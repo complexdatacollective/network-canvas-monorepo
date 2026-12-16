@@ -41,6 +41,7 @@ const protocol = CurrentProtocolSchema.parse({
         name: 'person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
+        label: 'default',
         variables: {
           [CLOSE]: { name: 'close', type: 'boolean' },
           [NAME]: { name: 'name', type: 'text' },

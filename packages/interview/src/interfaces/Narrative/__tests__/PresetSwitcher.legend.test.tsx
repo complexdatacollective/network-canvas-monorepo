@@ -23,8 +23,10 @@ vi.mock('../../../hooks/useStageSelector', async (importOriginal) => {
 
 import {
   asEntityAttributeReference,
+  type NodeDefinition,
   type Stage,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -196,7 +198,7 @@ describe('PresetSwitcher group legend', () => {
       localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
         node: {
-          [PERSON]: {
+          [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
             name: 'Person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
@@ -213,13 +215,13 @@ describe('PresetSwitcher group legend', () => {
                 ],
               },
             },
-          },
-          [PLACE]: {
+          }),
+          [PLACE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
             name: 'Place',
             color: 'node-color-seq-2',
             shape: { default: 'square' },
             variables: {},
-          },
+          }),
         },
         edge: {},
         layouts: { [LAYOUT]: { name: 'map' } },

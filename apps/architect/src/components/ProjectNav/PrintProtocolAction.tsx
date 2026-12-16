@@ -70,7 +70,12 @@ export const PrintProtocolAction = defineToolbarChild(
     }, [protocolName, intl]);
 
     return (
-      <ToolbarButton ref={ref} icon={<Printer />} onClick={handlePrint}>
+      <ToolbarButton
+        ref={ref}
+        icon={<Printer />}
+        collapsible
+        onClick={handlePrint}
+      >
         {intl.formatMessage(messages.print)}
       </ToolbarButton>
     );

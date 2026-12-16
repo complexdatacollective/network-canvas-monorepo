@@ -425,7 +425,7 @@ export const migrationNoteMessages = defineMessages({
   schema9IntroductionPanels: {
     id: 'protocolValidation.migrationNotes.schema9.introductionPanels',
     defaultMessage:
-      'Introduction panels within interfaces other than the Ego Form have been removed, so participant-facing instructions on those stages use the Information interface. The content of the introduction panel of a Per Alter Form, Per Alter Edge Form, Dyad Census or Tie-Strength Census stage is moved to a new Information stage just before it. The new stage is skipped whenever the original stage is skipped, and skip logic that jumped to the original stage now jumps to the new one.',
+      'Introduction panels have been removed from every interface. The introduction panel of an Ego Form is now the heading and text at the top of its form. On other stages, instructions for participants are now shown on an Information stage: the content of the introduction panel of a Per Alter Form, Per Alter Edge Form, Dyad Census or Tie-Strength Census stage is moved to a new Information stage just before it. The new stage is skipped whenever the original stage is skipped, and skip logic that jumped to the original stage now jumps to the new one.',
     description:
       'One complete Markdown bullet in schema 9 migration approval guidance: introductionPanels. An introduction panel is the screen with a title and text that opened a form or census stage before its questions. An Information stage is a stage type that shows a title and text to the participant. Per Alter Form, Per Alter Edge Form, Dyad Census, Tie-Strength Census, Ego Form and Information are names of stage types; translate them as the rest of the app does. Skip logic decides whether a stage is shown. The stage name is the name shown for the stage in the list of stages.',
   },
@@ -446,9 +446,16 @@ export const migrationNoteMessages = defineMessages({
   schema9InformationContent: {
     id: 'protocolValidation.migrationNotes.schema9.informationContent',
     defaultMessage:
-      "The page heading, text and media of an Information stage are now one piece of text, which you edit as a single document. The page heading is now a heading at the top of the text, and each image, audio recording or video is a block within the text, in the place it was shown before. A page heading that contained only spaces is left out, as is a file that is no longer among the protocol's resources; if the page then has nothing to show, it shows the name of the stage as its heading. A description you had written for a text item, which participants never saw, is not kept.",
+      "The page heading, text and media of an Information stage are now one piece of text, which you edit as a single document. The page heading is now a heading at the top of the text, and each image, each audio recording and each video is a block within the text, in the place where it was shown before. Each block is on a line of its own and is centered on that line, so an audio player that was shown where a line of text starts is now centered. A page heading that contained only spaces is left out, as is a file that is no longer among the protocol's resources; if the page then has nothing to show, it shows the name of the stage as its heading. A description that you had written for one of the separate pieces of text that the page used to contain is not kept. Participants never saw these descriptions.",
     description:
-      'One complete Markdown bullet in schema 9 migration approval guidance, read by a researcher upgrading a protocol: informationContent. Information is the name of an interface (stage type) that shows a page of text and media to participants. The page heading was a separate title field; the media are files the researcher added to the page. A block is an item that sits on its own line between paragraphs. The name of the stage is the name shown for the stage in the list of stages. A text item is one of the separate pieces of text the page was made of before this change; it is not one of the new blocks.',
+      'One complete Markdown bullet in schema 9 migration approval guidance, read by a researcher upgrading a protocol: informationContent. Information is the name of an interface (stage type) that shows a page of text and media to participants. The page heading was a separate title field; the media are files that the researcher added to the page. A block is an item that sits on its own line between paragraphs. The name of the stage is the name shown for the stage in the list of stages. A text item is one of the separate pieces of text that the page was made of before this change; it is not one of the new blocks.',
+  },
+  schema9FormDocuments: {
+    id: 'protocolValidation.migrationNotes.schema9.formDocuments',
+    defaultMessage:
+      'The form of an Ego Form, Per Alter Form, Per Alter Edge Form, Name Generator or Family Pedigree stage is now one piece of text, which you edit as a single document. Each question is a field within the text, in the order in which the form showed it. The forms of a Network Composer stage are unchanged.',
+    description:
+      'One complete Markdown bullet in schema 9 migration approval guidance, read by a researcher upgrading a protocol: formDocuments. Ego Form, Per Alter Form, Per Alter Edge Form, Name Generator, Family Pedigree and Network Composer are names of interfaces (stage types). A form is the list of questions on a stage; a Network Composer stage keeps its forms as lists. A field is the place in the text where one question and its answer box are shown.',
   },
   schema9ParticipantTextNotBlank: {
     id: 'protocolValidation.migrationNotes.schema9.participantTextNotBlank',
@@ -618,6 +625,20 @@ export const migrationNoteMessages = defineMessages({
     description:
       'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Family Pedigree" is the name Architect gives the interface; use the same name Architect uses for it.',
   },
+  schema9NodeLabels: {
+    id: 'protocolValidation.migrationNotes.schema9.nodeLabels',
+    defaultMessage:
+      'Every node type now has a Label, which names each node of that type wherever it is shown during the interview. The Label shows the answer to one of the node\'s Text attributes whose name contains "name". When attribute names are compared, capital and lower-case letters are treated as the same. An attribute called just "name" is tried first, then the others in the order of the codebook, and the Label shows the answer to the first one that has an answer. If none of them has an answer, the Label searches in the same way for Text attributes whose name contains "label". If neither search finds an answer, the Label shows the word "Node" followed by the node\'s number, such as "Node 3". In the languages supplied by Network Canvas, this word is already translated. Earlier versions of Network Canvas may have shown the answer to another attribute instead, so some nodes may now be labeled differently. You can change the Label of each node type in Architect.',
+    description:
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Label" is the name that Architect gives to the dynamic attribute that names each node of a node type; use the same name that Architect uses for it. "Text" is the name that Architect gives to this type of attribute. "name" and "label" are quoted in English and are not translated, because they are matched against the names of attributes. "Node 3" is an example of what the Label shows for a node with no such answer; translate "Node" as Network Canvas\'s default label does in your language.',
+  },
+  schema9DataFileColumns: {
+    id: 'protocolValidation.migrationNotes.schema9.dataFileColumns',
+    defaultMessage:
+      'Each Name Generator Roster stage, and each side panel that adds nodes from a data file, now lists the columns of the file that are stored on the nodes that it adds, and the attribute in which each column is stored. Columns that are not listed are not stored. A column whose heading is the name or the ID of an attribute of the stage\'s node type is stored in that attribute. If that attribute is encrypted, the column is not stored, because data files are not encrypted. A value that the attribute cannot store, such as a word in a Number attribute, is not stored, and Architect marks the column when you edit the stage. A column whose heading is the name or the ID of a layout attribute of the stage\'s node type is not listed, and neither is a column in a CSV file whose heading is that name or ID followed by "_x" or "_y". The values in these columns are stored as the positions of the nodes in that layout, and a setting that named one of these columns is removed. For each remaining column, a new attribute named after its heading is created, so the nodes keep the values in these columns. The new attribute is a Number if every value in the column is a number, a Date if every value is a date written as YYYY-MM-DD or every value is a month written as YYYY-MM, and Text otherwise. Empty values are not counted, and a column that has only empty values gets a Text attribute. If data files for the same node type have columns with the same heading, these columns are stored in one new attribute, and its type is chosen from the values in all of these columns. If the node type already has an attribute with that name, even one that differs only in capital or lower-case letters, the new attribute\'s name ends in a number, such as "age 2". A column whose heading cannot be used as the name of an attribute is not stored. The card, sort and search settings of a Name Generator Roster stage now name these attributes, and a setting that named a column that is not stored is removed. A side panel also lists each column whose heading is the name of an attribute that one of its filter rules is about, and a filter rule about an attribute in which no column can be stored, such as an encrypted attribute, is removed. A column that a setting or a filter rule refers to is listed even if the data file does not have it, so that the setting or rule works as it did before the upgrade. When you edit a stage that has one of these lists, Architect marks each listed column that the data file does not have. For each of these columns, remove the column from the list and change the settings or rules that refer to it, or choose a data file that has the column. If a data file could not be read during the upgrade, a Name Generator Roster stage lists only the columns named by its settings, and a side panel lists only the columns named by its filter rules, so check the columns of each of these stages and side panels in Architect.',
+    description:
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Name Generator Roster" is the name that Architect gives to the interface; use the same name that Architect uses for it. A side panel is the list beside a Name Generator stage from which participants add nodes. "age 2" is an example attribute name. "Number", "Date" and "Text" are the names that Architect gives to these types of attribute. YYYY-MM-DD and YYYY-MM are date formats; keep them as written. A layout attribute was the kind of node attribute that stored the positions of nodes on a canvas in older protocols. "_x" and "_y" are endings of column headings; keep them as written. CSV is a file format; keep it as written.',
+  },
 });
 
 // Each descriptor is a whole bullet. Markdown separators are structural:
@@ -714,6 +735,7 @@ const migrationNoteSets: Record<
     messages: [
       migrationNoteMessages.schema9IntroductionPanels,
       migrationNoteMessages.schema9InformationContent,
+      migrationNoteMessages.schema9FormDocuments,
       migrationNoteMessages.schema9DefaultLanguage,
       migrationNoteMessages.schema9FinishStage,
       migrationNoteMessages.schema9EncryptedAttributes,
@@ -756,6 +778,8 @@ const migrationNoteSets: Record<
       migrationNoteMessages.schema9OneToManyRemoval,
       migrationNoteMessages.schema9CensusPromptNodeTypes,
       migrationNoteMessages.schema9SingleLineText,
+      migrationNoteMessages.schema9NodeLabels,
+      migrationNoteMessages.schema9DataFileColumns,
     ],
   },
 };

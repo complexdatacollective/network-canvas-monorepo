@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import { testTypeId, testVariableId } from '../../testing/testId.ts';
@@ -45,7 +46,7 @@ const ATTRIBUTE = testVariableId('relationship_to_ego');
 /** What the researcher has typed into the enclosing form and not finished. */
 const HALF_TYPED = 'Who else have you spoken to';
 
-const PERSON: SectionDoc = {
+const PERSON: SectionDoc = nodeTypeFixture({
   name: 'Person',
   color: 'node-color-seq-1',
   icon: 'add-a-person',
@@ -57,7 +58,7 @@ const PERSON: SectionDoc = {
       component: 'Text',
     },
   },
-};
+});
 
 const applied = async (): Promise<CodebookWriteOutcome> => ({
   status: 'applied',
@@ -130,12 +131,12 @@ const editors = [
         mode="create"
         sessionKey="nested-entity"
         subject={{ entity: 'node', type: 'pending' }}
-        initialDraft={{
+        initialDraft={nodeTypeFixture({
           name: 'Place',
           color: 'node-color-seq-2',
           icon: 'add-a-place',
           shape: { default: 'square' },
-        }}
+        })}
         existingEntityNames={[]}
         onSubmit={onSubmitDocument}
         onApplied={() => undefined}

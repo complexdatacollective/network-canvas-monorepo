@@ -29,6 +29,7 @@ import {
 import { nonEmpty, type ResourcePromotion } from '../state/hooks.ts';
 import { useKeptRequestId, type KeptRequestId } from '../state/requestKey.ts';
 import {
+  type SectionFill,
   useStagedCodebookStore,
   type StagedCodebookStore,
 } from '../state/stagedCodebook.ts';
@@ -307,10 +308,11 @@ function stageCodebookChange(
   id: ProtocolSectionId,
   next: SectionUpdate,
   missing?: SectionDoc,
+  fills?: readonly SectionFill[],
 ): CodebookWriteOutcome {
   let refusal: ReturnType<StagedCodebookStore['stage']>;
   try {
-    refusal = store.stage(id, next, missing);
+    refusal = store.stage(id, next, missing, fills);
   } catch (error: unknown) {
     return builderRefusal(error);
   }
@@ -333,12 +335,19 @@ function stageCodebookChange(
  * the stage's draft, saved with the stage and discarded with it (see
  * `StagedCodebookStore`). Files imported for it are the stage edit's own, and
  * are committed by the stage's save, so `promote` is not used there.
+ *
+ * `fills` are the values that `next` writes on the editor's own initiative,
+ * where the section has none (`SectionFill`). `next` writes them only where
+ * the document it is given has none; inside a stage editor they are kept as
+ * fills (`StagedSection.fills`), so that a value that a collaborator writes
+ * there before the stage is saved stands, with what goes with it.
  */
 export function useCodebookSectionWrite(): (
   subject: CodebookSubject,
   next: SectionUpdate,
   /** Files imported while editing, committed in the same revision. */
   promote?: ResourcePromotion,
+  fills?: readonly SectionFill[],
 ) => Promise<CodebookWriteOutcome> {
   const { adapter, protocolId } = useProtocolBuilderContext();
   const queryClient = useQueryClient();
@@ -348,7 +357,7 @@ export function useCodebookSectionWrite(): (
   const egoKey = useKeptRequestId();
 
   return useCallback(
-    (subject, next, promote) =>
+    (subject, next, promote, fills) =>
       stagedCodebook !== undefined
         ? Promise.resolve(
             stageCodebookChange(
@@ -358,6 +367,7 @@ export function useCodebookSectionWrite(): (
               // The participant's section is the one a change may bring into
               // being, as the write below does.
               subject.entity === 'ego' ? {} : undefined,
+              fills,
             ),
           )
         : rewriteSection(

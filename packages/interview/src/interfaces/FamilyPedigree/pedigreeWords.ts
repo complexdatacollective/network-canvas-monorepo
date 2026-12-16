@@ -11,34 +11,41 @@ import {
 } from 'react';
 
 import {
+  type BoundWording,
   type CompleteFamilyPedigreeWording,
+  type ContextualBinding,
+  type ContextualValuesOf,
   isCompleteFamilyPedigreeWording,
   type LocalizationDeclaration,
   type LocalizedString,
+  type PEDIGREE_PERSON_BINDING,
 } from '@codaco/protocol-validation';
 
 import { DynamicTextParts } from '../../dynamicValues/DynamicText';
+import { useDynamicValueSources } from '../../dynamicValues/DynamicValueScope';
 import type {
   DynamicText,
   DynamicTextPart,
+  DynamicValueSources,
 } from '../../dynamicValues/resolveDynamicText';
-import type { LocalizedMessageValues } from '../../localization/messageFormatter';
 import {
-  type LocalizedMessagePartValues,
+  type ResolvedProtocolText,
   useContentLocale,
-  useLocalizedString,
-  useResolveLocalizedMessage,
-  useResolveLocalizedMessageParts,
+  useResolveLocalizedString,
+  useResolveLocalizedStringIn,
 } from '../../localization/ProtocolLocalizationProvider';
 import {
   type StageWording,
   stageWordingOf,
 } from '../../localization/useStageWording';
 
-/** Formats one of the stage's words, with the values its message takes. */
-export type PedigreeText = (
-  value: LocalizedString,
-  values?: LocalizedMessageValues,
+/**
+ * Formats one of the stage's words, with the contextual values that its
+ * binding takes, each of its type (`ContextualValuesOf`).
+ */
+export type PedigreeText = <B extends ContextualBinding>(
+  value: BoundWording<B>,
+  values?: ContextualValuesOf<B>,
 ) => string;
 
 /**
@@ -47,9 +54,9 @@ export type PedigreeText = (
  * is shown marked out as filled in by the interview: tinted, and not in
  * quotes (`showPiped`). A list value names each of its items.
  */
-export type PedigreePiped = (
-  value: LocalizedString,
-  values?: LocalizedMessagePartValues,
+export type PedigreePiped = <B extends ContextualBinding>(
+  value: BoundWording<B>,
+  values?: ContextualValuesOf<B>,
 ) => DynamicText;
 
 /** A message's parts, with the sentence they read as. */
@@ -60,16 +67,12 @@ const asDynamicText = (parts: readonly DynamicTextPart[]): DynamicText => ({
     .join(''),
 });
 
-/** `PedigreePiped` from a way of splitting a word into its parts. */
-export const pedigreePipedFrom =
-  (
-    partsOf: (
-      value: LocalizedString,
-      values: LocalizedMessagePartValues,
-    ) => readonly DynamicTextPart[],
-  ): PedigreePiped =>
-  (value, values = {}) =>
-    asDynamicText(partsOf(value, values));
+/** Resolved text as piped text: its parts, or its words when it shows no values. */
+export const pipedOf = ({
+  text,
+  parts,
+}: Pick<ResolvedProtocolText, 'text' | 'parts'>): DynamicText =>
+  parts === undefined ? { parts: [text], text } : { parts, text };
 
 /** Sentences said one after another, as one text. Undefined with none. */
 export const joinPiped = (
@@ -129,20 +132,22 @@ export const pedigreeWordingOf = (
  * shows it, by the kind of thing the tracker says is missing: the stage's own
  * text where it holds it, and Network Canvas's wording where it does not.
  */
+type PersonWording = BoundWording<typeof PEDIGREE_PERSON_BINDING>;
+
 export type CompletenessWording = Readonly<{
   itemText: Readonly<{
-    parents: Readonly<{ listItem: LocalizedString }>;
+    parents: Readonly<{ listItem: PersonWording }>;
     siblings: Readonly<{
-      listItem: LocalizedString;
-      noneButton: LocalizedString;
-      question: LocalizedString;
+      listItem: PersonWording;
+      noneButton: PersonWording;
+      question: PersonWording;
     }>;
     children: Readonly<{
-      listItem: LocalizedString;
-      noneButton: LocalizedString;
-      question: LocalizedString;
+      listItem: PersonWording;
+      noneButton: PersonWording;
+      question: PersonWording;
     }>;
-    details: Readonly<{ listItem: LocalizedString }>;
+    details: Readonly<{ listItem: PersonWording }>;
   }>;
   recommendedNote: LocalizedString;
 }>;
@@ -188,19 +193,63 @@ export type PedigreeWords = Readonly<{
   locale: string;
 }>;
 
-/** Formats a Family Pedigree word in the protocol's language. */
-export function usePedigreeText(): PedigreeText {
-  const resolveMessage = useResolveLocalizedMessage();
-  return useCallback(
-    (value, values = {}) => resolveMessage(value, values).text,
-    [resolveMessage],
+/**
+ * How a Family Pedigree stage's words are formatted in the protocol's
+ * language: as text, and as piped text (see `PedigreePiped`).
+ */
+export type PedigreeFormatters = Readonly<{
+  text: PedigreeText;
+  piped: PedigreePiped;
+}>;
+
+/**
+ * Formats a Family Pedigree stage's words with `sources`, the dynamic values
+ * of that stage (its own conditions and functions among them), and the
+ * contextual values given. The words are always read with the values of the
+ * stage they belong to, even where another stage shows them (a Narrative
+ * Pedigree shows its source stage's words: `useStageDynamicValueSources`).
+ */
+export function usePedigreeFormatters(
+  sources: DynamicValueSources | null,
+): PedigreeFormatters {
+  const resolveIn = useResolveLocalizedStringIn();
+  const text = useCallback<PedigreeText>(
+    (value, values) => resolveIn(value, sources, values).text,
+    [resolveIn, sources],
   );
+  const piped = useCallback<PedigreePiped>(
+    (value, values) => pipedOf(resolveIn(value, sources, values)),
+    [resolveIn, sources],
+  );
+  return useMemo(() => ({ text, piped }), [text, piped]);
 }
 
-/** Formats a Family Pedigree word as piped text (see `PedigreePiped`). */
-export function usePedigreePiped(): PedigreePiped {
-  const partsOf = useResolveLocalizedMessageParts();
-  return useMemo(() => pedigreePipedFrom(partsOf), [partsOf]);
+/**
+ * The words of a Family Pedigree stage, formatted with `sources`, that
+ * stage's dynamic values (see `usePedigreeFormatters`). Null without words.
+ */
+export function usePedigreeWordsIn(
+  wording: CompleteFamilyPedigreeWording,
+  sources: DynamicValueSources | null,
+): PedigreeWords;
+export function usePedigreeWordsIn(
+  wording: CompleteFamilyPedigreeWording | null,
+  sources: DynamicValueSources | null,
+): PedigreeWords | null;
+export function usePedigreeWordsIn(
+  wording: CompleteFamilyPedigreeWording | null,
+  sources: DynamicValueSources | null,
+): PedigreeWords | null {
+  const { text, piped } = usePedigreeFormatters(sources);
+  const locale = useKinshipLocale(wording ?? undefined);
+  const you = useMemo(
+    () => (wording === null ? '' : text(wording.you)),
+    [text, wording],
+  );
+  return useMemo(
+    () => (wording === null ? null : { wording, text, piped, you, locale }),
+    [wording, text, piped, you, locale],
+  );
 }
 
 /** The words of the stage a Family Pedigree interface is showing. */
@@ -209,25 +258,18 @@ export function usePedigreeWordsOf(stageWording: StageWording): PedigreeWords {
     () => pedigreeWordingFrom(stageWording),
     [stageWording],
   );
-  const text = usePedigreeText();
-  const piped = usePedigreePiped();
-  const locale = useKinshipLocale(wording);
-  const { text: you } = useLocalizedString(wording.you);
-  return useMemo(
-    () => ({ wording, text, piped, you, locale }),
-    [wording, text, piped, you, locale],
-  );
+  return usePedigreeWordsIn(wording, useDynamicValueSources());
 }
 
 /** The language a stage's kinship words are shown in, which can differ from
  * the interview's when the stage has no translation for it. */
-export function useKinshipLocale(
+function useKinshipLocale(
   wording: CompleteFamilyPedigreeWording | undefined,
 ): string {
-  const resolveMessage = useResolveLocalizedMessage();
+  const resolve = useResolveLocalizedString();
   const contentLocale = useContentLocale();
   return wording
-    ? resolveMessage(wording.relativeTerm, { term: 'other' }).locale
+    ? resolve(wording.relativeTerm, { term: 'other' }).locale
     : contentLocale;
 }
 

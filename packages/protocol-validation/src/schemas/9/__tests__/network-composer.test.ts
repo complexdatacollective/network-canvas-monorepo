@@ -176,8 +176,7 @@ describe('networkComposerStage schema', () => {
       {
         path: 'background.concentricCircles',
         code: 'custom',
-        message:
-          'concentricCircles cannot be set when background has an image.',
+        message: 'A background with an image cannot also have circles.',
       },
     ]);
   });
@@ -438,7 +437,7 @@ describe('ComposerFormFieldSchema', () => {
         path: 'nodes.0.form.fields.0.parameters.min',
         code: 'custom',
         message:
-          'DatePicker "min" must be a valid YYYY date matching the picker\'s resolution',
+          'The earliest date must be a real date, written as YYYY to match the date resolution.',
       },
     ]);
   });
@@ -469,7 +468,8 @@ describe('ComposerFormFieldSchema', () => {
       {
         path: 'edges.0.form.fields.0.parameters.before',
         code: 'custom',
-        message: 'RelativeDatePicker "before" must not be negative',
+        message:
+          'The number of days before the anchor date cannot be negative.',
       },
     ]);
   });
@@ -629,7 +629,7 @@ describe('ComposerFormSchema duplicate variables', () => {
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
-      candidate.message.includes('duplicate attribute "birth_year"'),
+      candidate.message.includes('the same attribute more than once'),
     );
     expect(issue?.path).toEqual(['nodes', 0, 'form', 'fields', 1, 'variable']);
   });
@@ -664,7 +664,7 @@ describe('ComposerFormSchema duplicate variables', () => {
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
-      candidate.message.includes('duplicate attribute "met_date"'),
+      candidate.message.includes('the same attribute more than once'),
     );
     expect(issue?.path).toEqual(['edges', 0, 'form', 'fields', 1, 'variable']);
   });

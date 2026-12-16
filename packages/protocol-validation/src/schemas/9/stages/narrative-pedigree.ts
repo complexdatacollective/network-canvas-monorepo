@@ -5,16 +5,13 @@ import {
   findDuplicateLocalizedLabels,
 } from '../../../localization/duplicateLabels.ts';
 import type { LocalizationDeclaration } from '../../../localization/localeTag.ts';
-import {
-  EVERY_VERSION,
-  type MessageArguments,
-} from '../../../localization/messageArguments.ts';
 import { withUniqueObjectIds } from '../../../utils/protocolObjectIds.ts';
 import { NodeColorReferenceSchema } from '../color-reference.ts';
+import { contextualBinding, EVERY_VERSION } from '../contextual-values.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import {
+  builtInStageWording,
   type LocalizedString,
-  localizedMessage,
   localizedString,
   nonBlankText,
 } from '../localized-string.ts';
@@ -39,18 +36,18 @@ export const findDuplicateDiseaseLabels = (
     localization,
   );
 
-// The snapshot's heading is built from the stage's title and the condition's
+// The snapshot's heading is built from the stage's name and the condition's
 // name, and from the focused person's name too for the inheritance heading.
 // A heading must show each of them.
-export const SNAPSHOT_CONDITION_ARGUMENTS: MessageArguments = {
-  title: { kind: 'text', required: EVERY_VERSION },
-  condition: { kind: 'text', required: EVERY_VERSION },
-};
+export const SNAPSHOT_CONDITION_BINDING = contextualBinding({
+  title: { value: 'stageName', required: EVERY_VERSION },
+  condition: { value: 'conditionName', required: EVERY_VERSION },
+});
 
-export const SNAPSHOT_INHERITANCE_ARGUMENTS: MessageArguments = {
-  ...SNAPSHOT_CONDITION_ARGUMENTS,
-  name: { kind: 'text', required: EVERY_VERSION },
-};
+export const SNAPSHOT_INHERITANCE_BINDING = contextualBinding({
+  ...SNAPSHOT_CONDITION_BINDING,
+  name: { value: 'focusedPersonName', required: EVERY_VERSION },
+});
 
 // A narrative pedigree describes the people of the FamilyPedigree it points
 // at, so its subject is that stage's alter node type. `sourceStageId` is
@@ -110,7 +107,7 @@ const narrativePedigreeStageShape = baseStageSchema.extend({
         }
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Diseases contain duplicate attribute "${disease.attribute}"`,
+          message: `Disease ${index + 1} uses the same attribute as an earlier disease. Each disease needs an attribute of its own.`,
           path: [index, 'attribute'],
         });
       });
@@ -120,22 +117,12 @@ const narrativePedigreeStageShape = baseStageSchema.extend({
   // Network Canvas's wording. The key's heading and rows and the clear focus
   // tooltip, which every Narrative Pedigree shows alike, are interface text
   // (`interface-text-wording.ts`).
-  saveSnapshot: localizedString(nonBlankText(), {
-    format: 'plain',
-    lines: 'single',
-  }).optional(),
+  saveSnapshot: builtInStageWording(),
   conditionText: z
     .strictObject({
-      selectCondition: localizedString(nonBlankText(), {
-        format: 'plain',
-        lines: 'single',
-      }).optional(),
-      snapshotCondition: localizedMessage(nonBlankText(), {
-        arguments: SNAPSHOT_CONDITION_ARGUMENTS,
-      }).optional(),
-      snapshotInheritance: localizedMessage(nonBlankText(), {
-        arguments: SNAPSHOT_INHERITANCE_ARGUMENTS,
-      }).optional(),
+      selectCondition: builtInStageWording(),
+      snapshotCondition: builtInStageWording(SNAPSHOT_CONDITION_BINDING),
+      snapshotInheritance: builtInStageWording(SNAPSHOT_INHERITANCE_BINDING),
     })
     .optional(),
 });

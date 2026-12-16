@@ -1,14 +1,15 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { testTypeId } from '../../__tests__/testIds';
+import { testTypeId, testVariableId } from '../../__tests__/testIds';
 import { createAnalyticsListenerMiddleware } from '../../store/middleware/analyticsListener';
 import protocol from '../../store/modules/protocol';
 import session, {
@@ -22,11 +23,12 @@ import session, {
   restoreNode,
 } from '../../store/modules/session';
 import ui from '../../store/modules/ui';
-import { makeVariableUUIDReplacer } from '../../utils/loadExternalData';
+import { applyColumnMapping } from '../../utils/loadExternalData';
 import { createTracker, type Tracker } from '../tracker';
 
 const NODE_TYPE_KEY = testTypeId('Close_Friend_TYPE_KEY_TRIGGER');
 const EDGE_TYPE_KEY = testTypeId('Shared_Secret_TYPE_KEY_TRIGGER');
+const LABEL = testVariableId('label');
 
 const SENTINELS = [
   'CODEBOOK_LABEL_TRIGGER',
@@ -65,7 +67,7 @@ function buildStore(tracker: Tracker) {
             {
               _uid: 'n1',
               type: NODE_TYPE_KEY,
-              [entityAttributesProperty]: { label: 'NODE_LABEL_TRIGGER' },
+              [entityAttributesProperty]: { [LABEL]: 'NODE_LABEL_TRIGGER' },
               promptIDs: [],
             },
           ],
@@ -81,11 +83,11 @@ function buildStore(tracker: Tracker) {
         description: 'PROMPT_TEXT_TRIGGER',
         codebook: {
           node: {
-            [NODE_TYPE_KEY]: {
+            [NODE_TYPE_KEY]: withDefaultNodeLabel({
               name: 'CODEBOOK_LABEL_TRIGGER',
               color: 'blue',
-              variables: {},
-            },
+              variables: { [LABEL]: { name: 'label', type: 'text' } },
+            }),
           },
           edge: {
             [EDGE_TYPE_KEY]: {
@@ -114,10 +116,9 @@ describe('PII guard — global listener events never leak sentinels', () => {
     await store.dispatch(
       addNode({
         type: NODE_TYPE_KEY,
-        attributeData: { label: 'NODE_LABEL_TRIGGER' },
+        attributeData: { [LABEL]: 'NODE_LABEL_TRIGGER' },
         modelData: { stageId: 's0' },
         currentStep: 0,
-        allowUnknownAttributes: true,
       } as never) as never,
     );
     store.dispatch(deleteNode('n1') as never);
@@ -181,15 +182,20 @@ describe('PII guard — global listener events never leak sentinels', () => {
 // through the real tracker — the boundary that pseudonymises — because that is
 // the only place the emitted identifier can be observed.
 const PERSON = testTypeId('person');
+const NAME = testVariableId('name');
+const AGE = testVariableId('age');
 
 const rosterCodebook: Codebook = {
   node: {
-    [PERSON]: {
+    [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
-      variables: {},
-    },
+      variables: {
+        [NAME]: { name: 'name', type: 'text' },
+        [AGE]: { name: 'age', type: 'number' },
+      },
+    }),
   },
 };
 
@@ -197,10 +203,16 @@ const rosterRow: Partial<NcNode> = {
   [entityAttributesProperty]: { name: 'Enumerable Person', age: '31' },
 };
 
-const rosterUid = makeVariableUUIDReplacer(rosterCodebook, PERSON)(
-  rosterRow,
-  0,
-)[entityPrimaryKeyProperty];
+// The row as the roster stage creates its node: each column stored in the
+// attribute it is mapped to.
+const rosterNode = applyColumnMapping(
+  [
+    { column: 'name', variable: NAME },
+    { column: 'age', variable: AGE },
+  ],
+  PERSON,
+)(rosterRow, 0);
+const rosterUid = rosterNode[entityPrimaryKeyProperty];
 
 const trackerSuperProps = {
   app: 'Interviewer',
@@ -261,9 +273,8 @@ async function runRosterSession(distinctId: string) {
     addNode({
       type: PERSON,
       modelData: { [entityPrimaryKeyProperty]: rosterUid },
-      attributeData: rosterRow[entityAttributesProperty],
+      attributeData: rosterNode[entityAttributesProperty],
       currentStep: 1,
-      allowUnknownAttributes: true,
     } as never) as never,
   );
   await store.dispatch(

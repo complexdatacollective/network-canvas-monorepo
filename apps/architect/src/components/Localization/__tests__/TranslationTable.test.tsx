@@ -1,10 +1,7 @@
-import { configureStore } from '@reduxjs/toolkit';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Provider } from 'react-redux';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import FormStoreProvider from '@codaco/fresco-ui/form/store/formStoreProvider';
 import {
   testOptionId,
   testTypeId,
@@ -12,12 +9,15 @@ import {
 } from '@codaco/protocol-builder/testing/testId';
 import { createProtocolObjectId } from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
-import { rootReducer } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
 
-import TranslationTable from '../TranslationTable';
+import {
+  type RenderedTable,
+  renderTranslationTable,
+} from './renderTranslationTable';
 
 // French is missing the welcome name and content, both thanks texts and the
 // person type's one answer option; Spanish is missing only the thanks texts,
@@ -32,7 +32,7 @@ const trilingual: CurrentProtocol = {
   assetManifest: {},
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -50,7 +50,7 @@ const trilingual: CurrentProtocol = {
             ],
           },
         },
-      },
+      }),
     },
     edge: {},
     ego: {},
@@ -71,25 +71,10 @@ const trilingual: CurrentProtocol = {
   ],
 };
 
-const renderTable = (protocol: CurrentProtocol = trilingual) => {
-  const store = configureStore({
-    reducer: rootReducer,
-    middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware({ serializableCheck: false }),
-  });
-  store.dispatch(setActiveProtocol(structuredClone(protocol)));
-  const onSaved = vi.fn();
-  render(
-    <Provider store={store}>
-      <FormStoreProvider>
-        <TranslationTable onSaved={onSaved} onCancel={vi.fn()} />
-      </FormStoreProvider>
-    </Provider>,
-  );
-  return { store, onSaved, user: userEvent.setup() };
-};
+const renderTable = (protocol: CurrentProtocol = trilingual) =>
+  renderTranslationTable(protocol);
 
-type Rendered = ReturnType<typeof renderTable>;
+type Rendered = RenderedTable;
 
 const cellName = (stage: string, row: string, language: string) =>
   new RegExp(`^Stage ${stage} .*\\b${row} ${language}$`);
@@ -127,6 +112,13 @@ const rowHeaders = () =>
     .getAllByRole('rowheader')
     .filter((header) => header.getAttribute('scope') === 'row');
 
+/**
+ * The name of a row: its header's text without the tag that says the row
+ * needs translating.
+ */
+const rowName = (header: HTMLElement) =>
+  header.firstElementChild?.textContent ?? '';
+
 const stageName = (store: Rendered['store'], index: number) =>
   getProtocol(store.getState())?.stages[index]?.label;
 
@@ -152,7 +144,7 @@ const filterMenu = () =>
  * English stops being one of the protocol's languages, so its column goes
  * while one of its cells still has focus, without that cell ever being left.
  */
-const dropEnglish = (store: ReturnType<typeof renderTable>['store']) =>
+const dropEnglish = (store: RenderedTable['store']) =>
   act(() => {
     store.dispatch(
       setActiveProtocol({
@@ -167,6 +159,58 @@ describe('TranslationTable', () => {
     window.history.replaceState(null, '', '/');
   });
 
+  it('lists a node type’s custom Label and each dynamic attribute as one row of text each', () => {
+    const NICKNAME = testTypeId('nickname');
+    const protocol = structuredClone(trilingual);
+    const person = protocol.codebook.node?.[PERSON];
+    if (person === undefined) throw new Error('expected the person type');
+    person.label = { en: '*Someone*', es: '*Alguien*' };
+    person.dynamicAttributes = {
+      [NICKNAME]: { name: 'Nickname', text: { en: 'Pal' } },
+    };
+    renderTable(protocol);
+
+    const headers = rowHeaders().map(rowName);
+    expect(headers).toContain('Label');
+    expect(headers).toContain('Dynamic attribute › Nickname');
+    // One row each: neither has versions of its own.
+    expect(headers.filter((header) => header === 'Label')).toHaveLength(1);
+    expect(
+      headers.filter((header) => header?.startsWith('Dynamic attribute ›')),
+    ).toHaveLength(1);
+  });
+
+  it('draws the default label of a node as text with inline logic: one If … else, with the functions that it uses', () => {
+    renderTable();
+
+    const row = rowHeaders()
+      .find((header) => rowName(header) === 'Messages › Default node label')
+      ?.closest('tr');
+    if (!row) throw new Error('expected the default node label row');
+    const english = within(row).getAllByRole('cell')[0];
+    if (!english) throw new Error('expected the English cell');
+    for (const placeholder of [
+      'Find attribute (name)',
+      'Find attribute (label)',
+      'Node number',
+      // One If … else, as any text with inline logic is drawn: each version
+      // headed by the rule that chooses it, the second as Else if.
+      'If … else',
+      'If: Find attribute (name) has an answer',
+      'Else if: Find attribute (label) has an answer',
+      'Otherwise',
+    ]) {
+      expect(within(english).getAllByText(placeholder).length).toBeGreaterThan(
+        0,
+      );
+    }
+    // Not a nested version for each case of each answer.
+    expect(within(english).queryByText(/has no answer/)).toBeNull();
+    // Not the names that validation messages give the same arguments.
+    expect(within(row).queryByText('Question label')).toBeNull();
+    expect(within(row).queryByText(/other question/)).toBeNull();
+  });
+
   it('lists a row per text under its stage, and a column per language in alphabetical order', () => {
     renderTable();
 
@@ -179,7 +223,7 @@ describe('TranslationTable', () => {
       expect.stringMatching(/^Spanish/),
     ]);
 
-    expect(rowHeaders().map((header) => header.textContent)).toEqual([
+    expect(rowHeaders().map(rowName)).toEqual([
       // Welcome: label and the page's content.
       'Stage name',
       'Content',
@@ -190,8 +234,8 @@ describe('TranslationTable', () => {
       'closeness › Option 1 label',
       // The words the interview itself shows, which Network Canvas supplies
       // in all three languages.
-      'Interview navigation › Exit button',
-      'Interview navigation › Exit explanation',
+      'Interview navigation › Exit interview button',
+      'Interview navigation › Exit interview explanation',
       'Interview navigation › Back button',
       'Interview navigation › Continue button',
       'Interview navigation › Exit failed message',
@@ -210,7 +254,7 @@ describe('TranslationTable', () => {
       'Buttons › Copied message',
       'Messages › Screen error message',
       'Messages › Error message',
-      'Messages › Unnamed label',
+      'Messages › Default node label',
       'Search › Search field',
       'Search › No results message',
     ]);
@@ -470,9 +514,7 @@ describe('TranslationTable', () => {
 
     await user.type(search, 'bienvenida');
     expect(shownCount()).toHaveTextContent('Showing 1 of 27 strings');
-    expect(rowHeaders().map((header) => header.textContent)).toEqual([
-      'Stage name',
-    ]);
+    expect(rowHeaders().map(rowName)).toEqual(['Stage name']);
 
     await user.clear(search);
     await user.type(search, 'thanks');
@@ -494,7 +536,7 @@ describe('TranslationTable', () => {
 
     // Neither stage's name or content is translated into every language.
     expect(shownCount()).toHaveTextContent('Showing 5 of 27 strings');
-    expect(rowHeaders().map((header) => header.textContent)).toEqual([
+    expect(rowHeaders().map(rowName)).toEqual([
       'Stage name',
       'Content',
       'Stage name',
@@ -525,6 +567,7 @@ describe('TranslationTable', () => {
 
     await user.selectOptions(filterMenu(), 'Missing Spanish');
 
+    // The two of the second stage.
     expect(shownCount()).toHaveTextContent('Showing 2 of 27 strings');
     expect(screen.getByRole('link', { name: 'Thanks' })).toBeInTheDocument();
     expect(

@@ -1,10 +1,7 @@
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
-import Field from '@codaco/fresco-ui/form/Field/Field';
 
-import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
-import { REQUIRED } from '../../../form/requiredField.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
+import { WordingRow, type WordingSetting } from '../../../form/WordingRow.tsx';
 import StageWordingSection from '../../../sections/supplied-wording/StageWordingSection.tsx';
 import {
   startingWording,
@@ -28,7 +25,13 @@ export const geospatialWordingMessages = defineMessages({
   },
 });
 
-const PATHS = ['outsideAreasLabel'];
+const OUTSIDE_AREAS: WordingSetting = {
+  path: 'outsideAreasLabel',
+  label: geospatialWordingMessages.outsideAreasLabel,
+  hint: geospatialWordingMessages.outsideAreasHint,
+};
+
+const PATHS = [OUTSIDE_AREAS.path];
 
 /**
  * The words a map shows a participant that this stage holds: the button for a
@@ -41,26 +44,19 @@ export const geospatialWording = (): StageSection => () => (
 );
 
 function GeospatialWordingSection() {
-  const intl = useAppIntl();
   const { committedFields } = useStageEditorForm();
   const supplied = useSuppliedStageWording('Geospatial');
 
   return (
     <StageWordingSection stageType="Geospatial" paths={PATHS}>
       {supplied !== undefined && (
-        <Field<typeof LocalizedInputField>
-          name="outsideAreasLabel"
-          component={LocalizedInputField}
-          label={intl.formatMessage(
-            geospatialWordingMessages.outsideAreasLabel,
-          )}
-          hint={intl.formatMessage(geospatialWordingMessages.outsideAreasHint)}
+        <WordingRow
+          setting={OUTSIDE_AREAS}
           initialValue={startingWording(
             committedFields,
-            'outsideAreasLabel',
+            OUTSIDE_AREAS.path,
             supplied,
           )}
-          required={REQUIRED}
         />
       )}
     </StageWordingSection>

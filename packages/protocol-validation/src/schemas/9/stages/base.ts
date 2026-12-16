@@ -6,6 +6,7 @@ import {
 } from '../../../localization/messageSyntax.ts';
 import { SkipLogicSchema } from '../common/index.ts';
 import { ConditionsSchema } from '../conditions.ts';
+import { FunctionsSchema } from '../functions.ts';
 import { localizedString, nonBlankText } from '../localized-string.ts';
 import { protocolObjectId } from '../protocol-object-id.ts';
 
@@ -63,4 +64,7 @@ export const baseStageSchema = z.strictObject({
   // `conditions.ts`); text names one by `condition_<id>` (see
   // `dynamic-values.ts`).
   conditions: ConditionsSchema.optional(),
+  // The uses of functions the stage's text shows and its conditions compare
+  // (see `functions.ts`); text names one by `function_<id>`.
+  functions: FunctionsSchema.optional(),
 });

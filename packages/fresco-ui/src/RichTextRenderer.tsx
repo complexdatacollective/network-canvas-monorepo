@@ -164,7 +164,8 @@ function renderNode(node: JSONContent, index: number): ReactNode {
       );
 
     case 'horizontalRule':
-      return <hr key={key} className="my-4 border-current/30" />;
+      // Drawn by the theme's own rule for `hr`, as the interview draws it.
+      return <hr key={key} />;
 
     case 'text':
       return (

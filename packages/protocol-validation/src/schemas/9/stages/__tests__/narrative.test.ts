@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { withFinishStage } from '../../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../../__tests__/schemaIssues.ts';
 import { testId } from '../../../../__tests__/testIds.ts';
+import { formOf } from '../../../../testing/fixtures.ts';
 import { findVariableRoleConflicts } from '../../../../utils/findVariableRoleConflicts.ts';
 import { createBaseProtocol, localized } from '../../../../utils/test-utils.ts';
 import { ProtocolSchemaV9 } from '../../schema.ts';
@@ -303,15 +304,13 @@ describe('the highlights of a Narrative preset', () => {
       type: 'AlterForm',
       label: localized('About each person'),
       subject: { entity: 'node', types: ['person'] },
-      form: {
-        fields: [
-          {
-            id: testId('field-close'),
-            variable: 'close',
-            prompt: localized('Are you close?'),
-          },
-        ],
-      },
+      form: formOf([
+        {
+          id: testId('field-close'),
+          variable: 'close',
+          prompt: localized('Are you close?'),
+        },
+      ]),
     };
     const protocol = protocolWith(
       {

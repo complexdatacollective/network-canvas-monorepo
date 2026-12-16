@@ -5,6 +5,7 @@ import type { RuleDraft } from '../rule.ts';
 import {
   describeRule,
   duplicateRuleIds,
+  type FunctionRuleReading,
   RULE_PROBLEM_CODES,
   type RuleProblemCode,
 } from '../ruleDescription.ts';
@@ -328,6 +329,13 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
         value: 3,
       },
     },
+    // A comparison of a function's result whose parameters were deleted from
+    // the text's owner: read with `NO_FUNCTIONS`, where no function exists.
+    missingFunction: {
+      id: 'a',
+      type: 'function',
+      options: { function: 'deleted', operator: 'EXISTS' },
+    },
     // Every part the editor asks for is answered; the one part it never asks
     // for, and the protocol schema requires, is not there.
     missingId: {
@@ -343,6 +351,15 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
       options: { type: PERSON, operator: 'EXISTS' },
     },
   });
+
+/**
+ * The uses of functions that the rules are read with: none, so a function
+ * rule compares a function whose parameters were deleted.
+ */
+const NO_FUNCTIONS: FunctionRuleReading = {
+  label: () => undefined,
+  resultType: () => undefined,
+};
 
 /**
  * The set each of those rules is read inside.
@@ -384,6 +401,7 @@ describe('every problem a rule can have', () => {
       codebook,
       targets: filterTargets,
       duplicateIds: duplicateRuleIds(rules),
+      functions: NO_FUNCTIONS,
     }).problems.find((candidate) => candidate.code === code);
     // The fixture's own proof: a rule that stopped producing this problem
     // would otherwise pass the two assertions below by having no problem at
@@ -393,12 +411,21 @@ describe('every problem a rule can have', () => {
     // A join every set carries, so a set of two rules is not refused for the
     // combination it never chose instead of for the rule this is about.
     expect(
-      ruleSetIssues({ join: 'AND', rules }, codebook, filterTargets),
+      ruleSetIssues({ join: 'AND', rules }, codebook, filterTargets, {
+        functions: NO_FUNCTIONS,
+      }),
     ).toContainEqual(
       expect.objectContaining({ position: 1, message: problem?.message }),
     );
     expect(
-      ruleSetValidationMessage({ join: 'AND', rules }, codebook, filterTargets),
+      ruleSetValidationMessage(
+        { join: 'AND', rules },
+        codebook,
+        filterTargets,
+        {
+          functions: NO_FUNCTIONS,
+        },
+      ),
     ).toEqual(expect.any(String));
   });
 });
@@ -433,22 +460,22 @@ describe('a rule on an encrypted attribute', () => {
       },
     );
 
-  it.each<RuleSetVariant>(['query', 'filter', 'interviewNetworkPanel'])(
-    'is reported where the rule reads interview answers: %s',
-    (variant) => {
-      expect(readAs(variant)).toEqual([
-        {
-          position: 1,
-          summary: 'unusable',
-          message:
-            'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
-        },
-      ]);
-    },
-  );
-
-  it('is accepted in a panel over an imported file', () => {
-    expect(readAs('externalDataPanel')).toEqual([]);
+  // A panel over an imported file is no exception: no column of the file can
+  // be mapped to an encrypted attribute, so its rows never carry one.
+  it.each<RuleSetVariant>([
+    'query',
+    'filter',
+    'interviewNetworkPanel',
+    'externalDataPanel',
+  ])('is reported in every rule set: %s', (variant) => {
+    expect(readAs(variant)).toEqual([
+      {
+        position: 1,
+        summary: 'unusable',
+        message:
+          'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
+      },
+    ]);
   });
 
   it.each<RuleSetVariant>([
@@ -499,6 +526,21 @@ describe('a rule on an encrypted attribute', () => {
 });
 
 describe('ruleSetValidationMessage', () => {
+  it('says that a rule comparing a deleted function cannot be used, not that the codebook changed', () => {
+    // The parameters of a function belong to the text's owner, not to the
+    // codebook.
+    expect(
+      ruleSetValidationMessage(
+        { rules: [RULE_BY_PROBLEM.missingFunction] },
+        codebook,
+        targets,
+        { functions: NO_FUNCTIONS },
+      ),
+    ).toBe(
+      'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
+    );
+  });
+
   it('reports the shape problem before looking at the codebook', () => {
     expect(ruleSetValidationMessage({ rules: [] }, codebook, targets)).toBe(
       'Please create at least one rule.',
@@ -695,5 +737,70 @@ describe('ruleSetValidationMessage', () => {
         targets,
       ),
     ).toBeUndefined();
+  });
+});
+
+/**
+ * A side panel that lists a data file filters the file's rows, which carry
+ * only the attributes that a column is mapped to. A rule about any other
+ * attribute of the file's node type never matches, so the set refuses it, as
+ * the protocol schema does.
+ */
+describe('a rule set that reads the rows of a data file', () => {
+  const ruleOn = (id: string, attribute: string, type = PERSON) => ({
+    id,
+    type: 'node',
+    options: { type, attribute, operator: 'EXISTS' },
+  });
+  const dataFileRows = { nodeType: PERSON, attributes: new Set([NOTE]) };
+  const filter = ruleSetTargets('externalDataPanel');
+
+  it('refuses a rule about an attribute that no column is mapped to', () => {
+    const value = {
+      join: 'AND',
+      rules: [ruleOn('a', NOTE), ruleOn('b', AGE)],
+    };
+
+    expect(ruleSetIssues(value, codebook, filter, { dataFileRows })).toEqual([
+      {
+        position: 2,
+        summary: 'unusable',
+        message:
+          'No column of the data file is mapped to the attribute in this rule, so the rule never matches. Map a column to this attribute, or choose another attribute.',
+      },
+    ]);
+    expect(
+      ruleSetValidationMessage(value, codebook, filter, { dataFileRows }),
+    ).toBe(
+      'Rule 2 cannot be used as it stands. Open it to fix it, or delete it.',
+    );
+  });
+
+  it('accepts the same rule where the set reads no data file', () => {
+    expect(
+      ruleSetIssues({ rules: [ruleOn('b', AGE)] }, codebook, filter),
+    ).toEqual([]);
+  });
+
+  it('leaves a deleted attribute to its own problem, and does not judge a rule without an attribute', () => {
+    const missing = testVariableId('missing');
+    expect(
+      ruleSetIssues(
+        {
+          join: 'AND',
+          rules: [
+            ruleOn('a', missing),
+            {
+              id: 'b',
+              type: 'node',
+              options: { type: PERSON, operator: 'EXISTS' },
+            },
+          ],
+        },
+        codebook,
+        filter,
+        { dataFileRows },
+      ).map(({ position, summary }) => ({ position, summary })),
+    ).toEqual([{ position: 1, summary: 'codebook' }]);
   });
 });

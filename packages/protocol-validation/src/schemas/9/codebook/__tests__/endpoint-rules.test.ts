@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { parseIssues } from '../../../../__tests__/schemaIssues.ts';
 import { testTypeId } from '../../../../__tests__/testIds.ts';
+import { withDefaultNodeLabel } from '../../../../testing/fixtures.ts';
 import { CodebookSchema } from '../codebook.ts';
 
 const PERSON = testTypeId('person');
@@ -10,11 +11,12 @@ const ADVICE = testTypeId('advice');
 const FRIEND = testTypeId('friend');
 const UNKNOWN = testTypeId('unknown');
 
-const nodeType = (name: string) => ({
-  name,
-  color: 'node-color-seq-1',
-  shape: { default: 'circle' },
-});
+const nodeType = (name: string) =>
+  withDefaultNodeLabel({
+    name,
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+  });
 
 const codebookWithEdge = (edge: Record<string, unknown>) => ({
   node: { [PERSON]: nodeType('Person'), [ORG]: nodeType('Organisation') },

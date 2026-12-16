@@ -427,7 +427,7 @@ describe('a census prompt about several node types', () => {
       path: 'stages.1.prompts.0.text.en',
       code: 'custom',
       message:
-        'This string cannot use an attribute of the first node of the pair, because this prompt asks about several node types, so only the label of the first node of the pair can be shown.',
+        'This wording cannot use an attribute of the first node of the pair, because this prompt asks about several node types, so only the label of the first node of the pair can be shown.',
     });
     // Each prompt is judged by its own node types.
     expect(

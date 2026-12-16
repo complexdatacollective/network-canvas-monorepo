@@ -3,23 +3,30 @@ import { describe, expect, it } from 'vitest';
 import { loadCatalog } from '@codaco/app-i18n/locales';
 import { createAppIntl } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
-import { VARIABLE_TYPE_VALIDATIONS } from '@codaco/protocol-validation';
+import {
+  findValidationContradictions,
+  VARIABLE_TYPE_VALIDATIONS,
+} from '@codaco/protocol-validation';
 
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
 import { enIntl, readMessage } from '../../testing/i18n.ts';
 import { testTypeId, testVariableId } from '../../testing/testId.ts';
+import { ValidationContradictionError } from '../editing.ts';
 import { variableRoleKey } from '../variableRoles.ts';
 import {
   buildProspectiveVariables,
   completeRuleValues,
+  describeContradiction,
   crossClassPickErrors,
   draftAdditionalAttributeVariableIds,
   draftFormFieldVariableIds,
   draftVariableId,
   findDraftContradictions,
   findLegalReferenceTargets,
-  getGroupedValidationsForVariableType,
+  floorIssue,
   getValidationOptionsForVariableType,
+  heldRuleValues,
+  incompleteRuleIssue,
   isRuleValueComplete,
   makeFieldEditorValidate,
   parseForRule,
@@ -27,6 +34,7 @@ import {
   ruleMapIssueForWrite,
   ruleMapPrecheck,
   validatedElsewhereMessage,
+  writableRuleValues,
   type RuleMapContext,
 } from '../variableValidation.ts';
 
@@ -79,11 +87,9 @@ describe('variable validation options', () => {
 
   it('keeps host-only passphrases narrow and removes unique for ego', () => {
     expect(
-      getGroupedValidationsForVariableType(
-        'passphrase',
-        'node',
-        enIntl,
-      ).flatMap(({ rules }) => rules.map(({ value }) => value)),
+      getValidationOptionsForVariableType('passphrase', 'node', enIntl).map(
+        ({ value }) => value,
+      ),
     ).toEqual(['minLength', 'maxLength']);
     expect(
       getValidationOptionsForVariableType('text', 'ego', enIntl).map(
@@ -102,15 +108,15 @@ describe('variable validation options', () => {
    * and the locale tag does not have to change with them: a host swapping in a
    * catalog it has just loaded, a module replacement in development, or a
    * nested provider mounted over the same language all produce a second
-   * formatter reading a different catalog under the same tag. The groups
-   * carry already-formatted headings and rule names, so a cache that files
-   * them under the tag hands the second formatter the first one's words.
+   * formatter reading a different catalog under the same tag. The list
+   * carries already-formatted rule names, so a cache that files it under the
+   * tag hands the second formatter the first one's words.
    */
   it('gives each formatter its own words, however the catalog behind it changed', () => {
     const catalog = spanishMessages;
-    const headingsFor = (intl: IntlShape) =>
-      getGroupedValidationsForVariableType('number', 'node', intl).map(
-        ({ heading }) => heading,
+    const namesFor = (intl: IntlShape) =>
+      getValidationOptionsForVariableType('number', 'node', intl).map(
+        ({ label }) => label,
       );
 
     const shipped = createAppIntl({ locale: 'es', messages: catalog });
@@ -118,15 +124,15 @@ describe('variable validation options', () => {
       locale: 'es',
       messages: {
         ...catalog,
-        'protocolBuilder.variableValidation.limitsHeading': 'Límites revisados',
+        'protocolValidation.rule.required': 'Respuesta revisada',
       },
     });
 
-    expect(headingsFor(shipped)).toContain('Límites');
-    expect(headingsFor(revised)).toContain('Límites revisados');
+    expect(namesFor(shipped)).not.toContain('Respuesta revisada');
+    expect(namesFor(revised)).toContain('Respuesta revisada');
     // Asked for again, so a cache that filed the revision under the language
     // cannot pass by answering the first reader correctly once.
-    expect(headingsFor(shipped)).toContain('Límites');
+    expect(namesFor(shipped)).not.toContain('Respuesta revisada');
   });
 });
 
@@ -141,7 +147,7 @@ describe('rule draft values', () => {
     const precheck = ruleMapPrecheck({ minValue: null, maxValue: 2 });
     expect(precheck.complete).toEqual({});
     expect(readMessage(precheck.issue ?? '')).toBe(
-      'Enter a value for "Minimum value", or switch the rule off.',
+      'Enter a value for "Minimum value", or uncheck the rule.',
     );
   });
 
@@ -151,13 +157,92 @@ describe('rule draft values', () => {
     ).toEqual({ maxLength: 0, required: false });
   });
 
-  it('rejects fractional integer rules before contradiction analysis', () => {
-    expect(readMessage(ruleMapPrecheck({ minValue: 1.5 }).issue ?? '')).toBe(
-      'minValue must be a whole number',
+  it('rejects fractional counts before contradiction analysis', () => {
+    expect(readMessage(ruleMapPrecheck({ minLength: 1.5 }).issue ?? '')).toBe(
+      'minLength must be a whole number',
     );
     expect(readMessage(ruleMapPrecheck({ maxSelected: -1 }).issue ?? '')).toBe(
       'maxSelected must be at least 0',
     );
+  });
+});
+
+describe('the rules of a map on screen that are written', () => {
+  const PATTERN = {
+    regex: '^A',
+    hint: { en: 'Starts with A' },
+    errorMessage: { en: 'Start with A' },
+  };
+
+  it('writes every finished rule, whatever is half-set beside it', () => {
+    expect(
+      writableRuleValues({ required: true, pattern: { regex: '^A' } }, {}),
+    ).toEqual({ required: true });
+  });
+
+  it('keeps the attribute’s own rule under a name being changed, until the change is finished', () => {
+    const next = { required: true, pattern: { regex: '^B' } };
+    expect(writableRuleValues(next, { pattern: PATTERN })).toEqual({
+      required: true,
+      pattern: PATTERN,
+    });
+    expect(heldRuleValues(next)).toEqual({ pattern: { regex: '^B' } });
+  });
+
+  it('holds back a rule that is refused by itself, and not the others', () => {
+    expect(
+      writableRuleValues({ unique: true, minLength: 1.5 }, { minLength: 1 }),
+    ).toEqual({ unique: true, minLength: 1 });
+  });
+});
+
+describe('rules added to schema 9', () => {
+  it('lets a number bound be a decimal, as a number answer can be', () => {
+    expect(ruleMapPrecheck({ minValue: 1.5, maxValue: 2.75 })).toEqual({
+      complete: { minValue: 1.5, maxValue: 2.75 },
+    });
+  });
+
+  it('treats Email address as a rule that takes no value', () => {
+    expect(parseForRule('email', '')).toBe(true);
+    expect(isRuleValueComplete('email', true)).toBe(true);
+  });
+
+  it('asks for all three parts of a text pattern', () => {
+    const hint = { 'en-US': 'Five digits' };
+    const errorMessage = { 'en-US': 'Enter five digits.' };
+    expect(isRuleValueComplete('pattern', null)).toBe(false);
+    expect(isRuleValueComplete('pattern', { regex: '^\\d{5}$', hint })).toBe(
+      false,
+    );
+    expect(
+      isRuleValueComplete('pattern', {
+        regex: '^\\d{5}$',
+        hint,
+        errorMessage: { 'en-US': '  ' },
+      }),
+    ).toBe(false);
+    expect(
+      isRuleValueComplete('pattern', { regex: '^\\d{5}$', hint, errorMessage }),
+    ).toBe(true);
+    expect(
+      readMessage(incompleteRuleIssue({ pattern: { regex: 'a' } }) ?? ''),
+    ).toBe(
+      'Enter the regular expression, the hint and the error message for "Text pattern", or uncheck the rule.',
+    );
+  });
+
+  it('refuses an expression that cannot be read', () => {
+    const hint = { 'en-US': 'Five digits' };
+    const errorMessage = { 'en-US': 'Enter five digits.' };
+    expect(
+      readMessage(
+        floorIssue('pattern', { regex: '[0-9', hint, errorMessage }) ?? '',
+      ),
+    ).toBe('This is not a valid regular expression.');
+    expect(
+      floorIssue('pattern', { regex: '[0-9]', hint, errorMessage }),
+    ).toBeUndefined();
   });
 });
 
@@ -578,5 +663,30 @@ describe('the rule-map gate that reads a stage and the codebook', () => {
         { ...dateWindow('2020', '2025') },
       ),
     ).toBeUndefined();
+  });
+});
+
+describe('the sentence about a contradiction that a codebook write refuses', () => {
+  // One sentence for a contradiction, wherever it is found: a write that it
+  // refuses names an attribute as the validation section does.
+  it('names an attribute that has no name as the validation section does', () => {
+    const variables = {
+      [testVariableId('unnamed')]: {
+        name: '',
+        type: 'number',
+        validation: { minValue: 10, maxValue: 2 },
+      },
+    };
+    const [contradiction] = findValidationContradictions(variables);
+    if (contradiction === undefined) throw new Error('No contradiction');
+
+    const refusal = readMessage(
+      new ValidationContradictionError(contradiction, variables).refusal,
+    );
+    expect(refusal).toBe(
+      readMessage(describeContradiction(contradiction, variables)),
+    );
+    expect(refusal).toContain('this attribute');
+    expect(refusal).not.toContain(testVariableId('unnamed'));
   });
 });

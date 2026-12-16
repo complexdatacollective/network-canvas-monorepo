@@ -15,6 +15,7 @@
  */
 import { unzipSync } from 'fflate';
 
+import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 // Interviewer's own runner: the same code path as Interviewer's Export dialog.
 import { runPipelineWithData } from '@codaco/interviewer/src/lib/export/exportPipelineRunner';
 import type {
@@ -263,6 +264,8 @@ async function exportVersion(
   return {
     hash,
     plan,
+    // GraphML labels each node with its type's Label, in the protocol's
+    // default language, as Interviewer's export does.
     input: {
       hash,
       name: protocol.name ?? payload.name,
@@ -273,6 +276,11 @@ async function exportVersion(
           usage.nodeTypes,
         ]),
       ),
+      localization: protocol.localization,
+      ...(protocol.interfaceText !== undefined && {
+        interfaceText: protocol.interfaceText,
+      }),
+      suppliedWording: SUPPLIED_WORDING,
     },
     withheld,
     hashesMatch: schemaVersion === CURRENT_SCHEMA_VERSION,

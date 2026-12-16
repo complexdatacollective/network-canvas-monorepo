@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { useEffect } from 'react';
 import { Provider } from 'react-redux';
@@ -17,7 +18,11 @@ import { useDndStoreApi } from '@codaco/fresco-ui/dnd/DndStoreProvider';
 import {
   asEntityAttributeReference,
   type Codebook,
+  dynamicValueNameFor,
+  type Label,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -126,7 +131,7 @@ const person = (
 
 const codebook: Codebook = {
   node: {
-    [NODE_TYPE]: {
+    [NODE_TYPE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -155,7 +160,7 @@ const codebook: Codebook = {
           component: 'Text',
         },
       },
-    },
+    }),
   },
   edge: {},
   ego: { variables: {} },
@@ -200,7 +205,16 @@ const buildSession = (nodes: NcNode[]): SessionState => ({
   },
 });
 
-const buildProtocol = (mode: Mode): ProtocolPayload => ({
+/** The codebook, with `label` as the person type's Label where it is given. */
+const codebookWithLabel = (label: Label | undefined): Codebook =>
+  label === undefined
+    ? codebook
+    : {
+        ...codebook,
+        node: { [NODE_TYPE]: { ...codebook.node![NODE_TYPE]!, label } },
+      };
+
+const buildProtocol = (mode: Mode, typeLabel?: Label): ProtocolPayload => ({
   id: 'protocol',
   hash: 'hash',
   importedAt: '2024-01-01T00:00:00.000Z',
@@ -208,7 +222,7 @@ const buildProtocol = (mode: Mode): ProtocolPayload => ({
   name: 'Test protocol',
   schemaVersion: 9,
   localization: { defaultLocale: 'en', locales: ['en'] },
-  codebook,
+  codebook: codebookWithLabel(typeLabel),
   stages: [buildStage(mode)],
 });
 
@@ -228,12 +242,13 @@ function renderStage(
   mode: Mode,
   nodes: NcNode[] = defaultNodes(),
   sounds = createSoundSpy(),
+  typeLabel?: Label,
 ) {
   const store = configureStore({
     reducer: { session, protocol, ui },
     preloadedState: {
       session: buildSession(nodes),
-      protocol: buildProtocol(mode),
+      protocol: buildProtocol(mode, typeLabel),
     },
     middleware: (getDefaultMiddleware) =>
       getDefaultMiddleware({ serializableCheck: false }).concat(
@@ -473,6 +488,28 @@ describe('CategoricalBin in select mode (#1652)', () => {
       interaction_mode: 'select',
     });
     await announcement('Ben');
+  });
+
+  it('names a person whose Label comes out blank in plain words', async () => {
+    // A Label that shows only the answer to "other", which nobody has yet.
+    const otherReason = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'node',
+      variableId: OTHER_REASON_VARIABLE,
+    });
+    renderStage('select', [person('a', 'Ann')], createSoundSpy(), {
+      en: `{${otherReason}}`,
+    });
+
+    await announcement('this item');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Place this item in Other' }),
+    );
+    // The person shown beside the question about "other".
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole('button', { name: 'Item without a name' }),
+    ).toBeInTheDocument();
   });
 
   it('asks about "other" for the focal person, and keeps them focal when cancelled', async () => {

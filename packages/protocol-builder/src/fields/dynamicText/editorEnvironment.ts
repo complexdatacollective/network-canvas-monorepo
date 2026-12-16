@@ -1,0 +1,207 @@
+import { createContext, useContext } from 'react';
+
+import type {
+  Codebook,
+  DynamicValueRole,
+  DynamicValueWithholding,
+  Functions,
+  LocaleTag,
+} from '@codaco/protocol-validation';
+
+import type { ConditionDraft } from '../../localization/conditionText.ts';
+import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
+import type { ConditionScope } from '../../rules/ConditionRulesControl.tsx';
+import type { ValueNaming } from './valueNaming.ts';
+
+/**
+ * The conditions that the text's logic tests, kept on the stage beside the
+ * text, and what their rules may be about.
+ */
+type EditorConditions = Readonly<{
+  values: Readonly<Record<string, unknown>>;
+  /** Writes them; absent where they are only read. */
+  set?: (next: Readonly<Record<string, unknown>>) => void;
+  scope: ConditionScope;
+  /** Whether rules can be written here at all. */
+  writes: boolean;
+}>;
+
+/**
+ * Who a text belongs to, which decides where the conditions and the uses of
+ * functions that it declares are kept: a stage's (`stage.conditions`,
+ * `stage.functions`), or a codebook entity type's, for a node type's Label
+ * and the dynamic attributes of a node type, an edge type or the
+ * participant. A codebook owner's text reads only its own entity.
+ */
+export type TextOwner =
+  | Readonly<{ kind: 'stage' }>
+  | Readonly<{
+      kind: 'codebook';
+      entity: 'node' | 'edge' | 'ego';
+      /** The node or edge type; absent for the participant. */
+      type?: string;
+      /**
+       * The key of the definition whose text is edited, as
+       * `codebookDefinitionsOf` names it: `LABEL_DEFINITION_KEY` for the
+       * Label, or a dynamic attribute's id. Its text contains the pills of
+       * its functions before the codebook does, so a function in it is never
+       * offered this definition to read.
+       */
+      definition?: string;
+    }>;
+
+/** The conditions and the uses of functions that an owner declares, by id. */
+export type TextDefinitions = Readonly<{
+  conditions: Readonly<Record<string, unknown>>;
+  functions: Readonly<Record<string, unknown>>;
+}>;
+
+/**
+ * The owner of the texts beneath it, given by whatever edits the owner: the
+ * stage editor (`StageEditorShell`), and the editors of the codebook's
+ * definitions. Each text editor reads it through `EditorOwnerContext`.
+ */
+export type EditorOwner = Readonly<{
+  owner: TextOwner;
+  definitions: TextDefinitions;
+  /**
+   * Writes the owner's definitions, given what they are now. Absent where
+   * they are only read: the texts beneath it can then change only the
+   * wording of their logic, never its rules or cases
+   * (`DynamicTextEnvironment.changesLogic`). A condition or a function that
+   * no text uses any more stays until the owner is saved
+   * (`withoutUnusedTextDefinitions`).
+   */
+  writeDefinitions?: (
+    update: (current: TextDefinitions) => TextDefinitions,
+  ) => void;
+}>;
+
+export const EditorOwnerContext = createContext<EditorOwner | null>(null);
+
+/**
+ * An entity in context where the text is shown: how the text names it, what
+ * it is, and its type in the codebook (absent for the participant, and for
+ * the ends of an edge, which can be nodes of any type).
+ */
+export type EditorEntity = Readonly<{
+  role: DynamicValueRole;
+  entity: 'node' | 'edge' | 'ego';
+  type?: string;
+  /** Whether it is the node that the stage is placing while the text shows. */
+  placed?: true;
+}>;
+
+/**
+ * An entity that the stage offers in another setting but not here, with the
+ * reason (`dynamicValueWithheldRolesAt`): the Insert attribute menu lists it,
+ * disabled, so the researcher learns which setting offers it.
+ */
+export type WithheldEntity = EditorEntity &
+  Readonly<{ withheld: DynamicValueWithholding }>;
+
+/**
+ * What the parameters of a function can choose from: the values that its
+ * parameters can read, the entities in context, and the codebook's node
+ * types.
+ */
+export type FunctionParameterSource = Readonly<{
+  naming: ValueNaming;
+  /** What text here can show, of which a parameter reads values of its type. */
+  choices: readonly DynamicValueChoice[];
+  entities: readonly EditorEntity[];
+  codebook: Readonly<Codebook> | undefined;
+  /**
+   * Whether a parameter may read a Label or a dynamic attribute. Not where a
+   * rule compares the function's result: rules cannot read either.
+   */
+  readsDynamicAttributes: boolean;
+}>;
+
+/**
+ * What the rules of a condition need to compare a function's result: the
+ * owner's uses of functions, and how to add some (absent where they cannot
+ * be written).
+ */
+export type FunctionRuleSource = FunctionParameterSource &
+  Readonly<{
+    functions: Functions;
+    /**
+     * Adds `uses` by id, each a new id (`createFunctionId`): the use that a
+     * rule compares, and the uses nested in its parameters. The rule editor
+     * calls it only when the rule that compares the use is saved.
+     */
+    add?: (uses: Functions) => void;
+  }>;
+
+/**
+ * What the views inside a text's editor (logic blocks and their branches)
+ * know about where the text is, read through a context: a node view is
+ * given only its own node.
+ */
+export type DynamicTextEnvironment = Readonly<{
+  /** The language being edited. */
+  locale: LocaleTag;
+  /** The protocol's default language. */
+  defaultLocale: LocaleTag;
+  naming: ValueNaming;
+  /** What text here can show and choose by. */
+  choices: readonly DynamicValueChoice[];
+  conditions: EditorConditions;
+  /** Who the text belongs to. */
+  owner: TextOwner;
+  /** The conditions and the uses of functions that the owner declares. */
+  definitions: TextDefinitions;
+  /** Writes them; absent where they cannot be written (see `EditorOwner`). */
+  writeDefinitions?: EditorOwner['writeDefinitions'];
+  /** The entities in context, in the order in which the text names them. */
+  entities: readonly EditorEntity[];
+  /** The entities that the stage offers in another setting, with why. */
+  withheldEntities?: readonly WithheldEntity[];
+  codebook: Readonly<Codebook> | undefined;
+  /** Whether the text is a form's, whose logic blocks can contain fields. */
+  isForm: boolean;
+  /**
+   * For the text of a form: the attribute that the field `fieldId` collects,
+   * or nothing for a field that has none yet. What a logic block's rules read
+   * as answers on the form.
+   */
+  formFieldVariable?: (fieldId: string) => string | undefined;
+  /** Whether the text can be changed. */
+  editable: boolean;
+  /**
+   * Whether its logic can be changed too, and new logic put in: the kind of
+   * each logic, its rules and its cases. Not where the owner's definitions
+   * are only read (an `EditorOwner` without `writeDefinitions`): there only
+   * the wording of each case can be changed.
+   */
+  changesLogic: boolean;
+  /** A translatable string in the language being edited, with its fallback. */
+  labelText: (label: unknown) => string;
+  /** A condition's rules as one phrase, or empty for one with none. */
+  sentenceOf: (condition: ConditionDraft) => string;
+  /**
+   * The rules of the condition `conditionId` (of those beside the text) as
+   * one phrase, or empty for one with none.
+   */
+  conditionSentence: (conditionId: string) => string;
+  /**
+   * The logic block just put in from the toolbar, whose settings open as it
+   * is drawn; null otherwise.
+   */
+  pendingLogicBlock: HTMLElement | null;
+  setPendingLogicBlock: (element: HTMLElement | null) => void;
+}>;
+
+export const DynamicTextEnvironmentContext =
+  createContext<DynamicTextEnvironment | null>(null);
+
+export function useDynamicTextEnvironment(): DynamicTextEnvironment {
+  const environment = useContext(DynamicTextEnvironmentContext);
+  if (environment === null) {
+    throw new Error(
+      'A view of a dynamic text editor was drawn outside its editor.',
+    );
+  }
+  return environment;
+}

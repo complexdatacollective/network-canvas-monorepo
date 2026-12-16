@@ -13,7 +13,10 @@ import type {
   Variable,
 } from '@codaco/protocol-validation';
 
-import { buildFieldValidationProps } from '../forms/buildFieldValidationProps';
+import {
+  buildFieldValidationProps,
+  type ResolveFieldText,
+} from '../forms/buildFieldValidationProps';
 import { resolveRenderedControl } from '../forms/resolveRenderedControl';
 import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
@@ -66,6 +69,7 @@ type FieldMetadata = Variable extends infer V
         label: LocalizedString;
         hint?: LocalizedString;
         showValidationHints?: boolean;
+        inline?: boolean;
       }
     : never
   : never;
@@ -105,6 +109,9 @@ const createFieldMetadata = (
 
   return fields.map((field) => {
     const { id, variable, hint, showValidationHints } = field;
+    // A Network Composer field has no `inline`: its question is always above
+    // its answer.
+    const inline = 'inline' in field ? field.inline : undefined;
     const codebookEntry = getCodebookEntry(variables, variable);
     if (!codebookEntry) {
       throw new Error(`Missing codebook entry for variable: ${variable}`);
@@ -160,6 +167,7 @@ const createFieldMetadata = (
       label,
       hint,
       showValidationHints,
+      ...(inline !== undefined && { inline }),
     };
   });
 };
@@ -234,13 +242,17 @@ function isRuleRecord(value: unknown): value is Record<string, unknown> {
  */
 export function validationPropsFor(
   field: ValidationSource,
+  resolveText: ResolveFieldText,
 ): Partial<ValidationPropsCatalogue> {
   const { validation } = field;
-  return buildFieldValidationProps({
-    type: field.type,
-    variable: field.variable,
-    ...(isRuleRecord(validation) ? { validation } : {}),
-  });
+  return buildFieldValidationProps(
+    {
+      type: field.type,
+      variable: field.variable,
+      ...(isRuleRecord(validation) ? { validation } : {}),
+    },
+    resolveText,
+  );
 }
 
 /**

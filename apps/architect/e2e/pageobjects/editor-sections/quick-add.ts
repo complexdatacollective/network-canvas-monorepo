@@ -20,13 +20,12 @@ import { chooseOrCreateAttribute } from './variables.js';
 //   into the codebook and selects the new attribute
 //   (`createQuickAddAttribute`). The requirement is deliberate — quick add's
 //   attribute is the only thing the participant gave.
-// - Once an attribute is held, the section mounts a nested toggleable
-//   "Validation" section over that attribute's own rules
-//   (`codebook/validation/CodebookVariableValidationSection.tsx`). It opens
-//   when the attribute already carries a rule, and switching it off clears
-//   them. The change is part of the stage's draft, saved with the stage and
-//   dropped if it is discarded. That is what `clearRequiredValidation`
-//   reaches.
+// - Once an attribute is chosen, the section shows a nested "Validation"
+//   section with that attribute's own rules
+//   (`codebook/validation/CodebookVariableValidationSection.tsx`), always
+//   open, with one checkbox for each rule. A change is part of the stage's
+//   draft, saved with the stage and dropped if the stage is discarded. That
+//   is what `clearRequiredValidation` uses.
 export async function selectOrCreateQuickAddVariable(
   editor: StageEditor,
   variableName: string,
@@ -41,14 +40,14 @@ export async function selectOrCreateQuickAddVariable(
   await chooseOrCreateAttribute(picker, variableName);
 
   if (options.clearRequiredValidation !== true) return;
-  const toggle = editor
-    .section('Validation')
-    .getByRole('switch', { name: 'Validation', exact: true });
-  // The attribute this stage just created carries `required`, so the section
-  // starts open; one click clears it. Asserted rather than assumed, because a
-  // section that opened switched off would take the click the other way and
-  // leave the rule in the codebook.
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  const required = editor
+    .section('Quick add configuration')
+    .getByRole('region', { name: 'Validation', exact: true })
+    .getByRole('checkbox', { name: 'Required answer', exact: true });
+  // The attribute that this stage has just created requires an answer, so the
+  // rule starts checked; one click clears it. Asserted rather than assumed,
+  // because a click on an unchecked rule would add the rule instead.
+  await expect(required).toBeChecked();
+  await required.click();
+  await expect(required).not.toBeChecked();
 }

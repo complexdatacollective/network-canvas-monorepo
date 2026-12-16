@@ -39,10 +39,10 @@ const messages = defineMessages({
 
 /**
  * One property or attribute a sort rule may order by — what a caller passes
- * to `getSortOrderOptionGetter`, whether it comes from this subject's codebook
- * attributes (via `variablesForSubject`, converted to options) or from
- * external-data column headers a roster stage reads instead. Every variable
- * type can be sorted by, so nothing a caller passes is filtered out.
+ * to `getSortOrderOptionGetter`: one of the subject's codebook attributes (via
+ * `variablesForSubject`, converted to options), or, on a roster stage, one of
+ * the attributes that its column mapping stores. Every variable type can be
+ * sorted by, so nothing a caller passes is filtered out.
  *
  * `disabled` marks a property that has to be SHOWN without being selectable —
  * a value a rule still names that it cannot be pointed at because the
@@ -216,7 +216,7 @@ export const unusableSortProperties = (
 /**
  * Builds the `OptionGetter` a sort-rule `MultiSelect` needs for its
  * `property` and `direction` columns — the bin/bucket sort order editors and
- * a roster stage's external-data sort options all build on this one helper.
+ * a roster stage's sort options all build on this one helper.
  *
  * Ported from Architect's two near-duplicate implementations
  * (`getSortOrderOptionGetter` for bin/bucket prompts, and

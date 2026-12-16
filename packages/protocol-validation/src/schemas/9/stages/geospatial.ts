@@ -6,7 +6,7 @@ import { ColorReferenceSchema } from '../color-reference.ts';
 import { geospatialPromptSchema } from '../common/index.ts';
 import { nodeStageSubjectFor } from '../common/subjects.ts';
 import { FilterSchema } from '../filters/index.ts';
-import { localizedString, nonBlankText } from '../localized-string.ts';
+import { builtInStageWording } from '../localized-string.ts';
 import { baseStageSchema } from './base.ts';
 
 const mapboxStyleOptions = [
@@ -66,10 +66,7 @@ export type MapOptions = z.infer<typeof mapOptions>;
  * (`interface-text-wording.ts`).
  */
 const geospatialWording = {
-  outsideAreasLabel: localizedString(nonBlankText(), {
-    format: 'plain',
-    lines: 'single',
-  }).optional(),
+  outsideAreasLabel: builtInStageWording(),
 };
 
 export const geospatialStage = withUniqueObjectIds(

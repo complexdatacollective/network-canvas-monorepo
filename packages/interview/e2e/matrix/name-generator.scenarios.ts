@@ -79,8 +79,8 @@ export const nameGeneratorScenarios: InterfaceScenarios = {
         });
         synth.addNodeType({ name: 'Organisation' }); // never used by this stage
         // A distinct name (redeclaring the auto-seeded "name" var would drop
-        // the validation) that still contains "name", so getNodeLabel resolves
-        // the node label from it (rule 2 of getNodeLabelAttribute).
+        // the validation) that still contains "name", so the type's default
+        // Label shows it (Find attribute (name)).
         person.addVariable({
           id: PERSON_NAME,
           name: 'personName',
@@ -154,7 +154,11 @@ export const nameGeneratorScenarios: InterfaceScenarios = {
 
     {
       id: 'node-edit-and-unique-validation',
-      covers: ['form.fields[].variable', 'codebook: variable.validation'],
+      covers: [
+        'form.fields[].variable',
+        'codebook: variable.validation',
+        'form.fields[].inline',
+      ],
       build: () => {
         const synth = new SyntheticInterview();
         const person = synth.addNodeType({ name: 'Person' });
@@ -173,13 +177,17 @@ export const nameGeneratorScenarios: InterfaceScenarios = {
           variable: PERSON_NAME,
           component: 'Text',
           prompt: 'Their name',
+          inline: true,
         });
         stage.addPrompt({ text: 'Who do you know?' });
         return synth;
       },
       run: async ({ page, stage, protocol, interview }) => {
-        // First add: 'Bob'.
+        // First add: 'Bob'. `inline`: the question is beside the answer.
         await stage.nameGenerator.openAddForm();
+        expect(
+          await stage.form.questionPlacement(stage.form.field(PERSON_NAME)),
+        ).toBe('beside');
         await stage.form.fillText(PERSON_NAME, 'Bob');
         await stage.nameGenerator.submitForm();
 
@@ -257,7 +265,8 @@ export const nameGeneratorScenarios: InterfaceScenarios = {
         expect(storedAge).toBe(30);
 
         // Bin drag deletes the node.
-        await stage.deleteNode('Unnamed');
+        // The node has no name, so its Label is its Node number.
+        await stage.deleteNode('Node 1');
         const afterDelete = await protocol.getNetworkState(
           interview.interviewId,
         );

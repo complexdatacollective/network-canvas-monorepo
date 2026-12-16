@@ -1,10 +1,16 @@
-import type { Stage, StructuralCodebook } from '@codaco/protocol-validation';
+import type {
+  LocalizationDeclaration,
+  Stage,
+  StructuralCodebook,
+} from '@codaco/protocol-validation';
 import type { VariableValue, NcEdge, NcNode } from '@codaco/shared-consts';
 
 import type { ValueGenerator } from '../ValueGenerator.ts';
 import type { ResolvedGenerationConfig } from './config.ts';
+import type { EntityScopeRef } from './constraints/generateEntityAttributes.ts';
 import type { EntityConstraints } from './constraints/types.ts';
 import type { UniqueRegistry } from './constraints/uniqueRegistry.ts';
+import type { UniqueRoom } from './uniqueRoom.ts';
 
 /**
  * The concrete member of the {@link Stage} discriminated union for a given
@@ -26,6 +32,16 @@ export type GenerationContext = {
   /** Pre-parsed roster rows keyed by stage id (see `generateNetwork`). */
   externalData: Record<string, NcNode[]> | undefined;
   respectSkipLogicAndFiltering: boolean;
+  /**
+   * The language whose forms the participant reads (see `generateNetwork`'s
+   * `formLanguage`).
+   */
+  formLanguage: string;
+  /**
+   * The protocol's languages, which say what language a form falls back to
+   * (see `generateNetwork`'s `localization`).
+   */
+  formLocalization: LocalizationDeclaration;
   /** Values already issued for `unique` variables, keyed by entity scope. */
   uniqueRegistry: UniqueRegistry;
   /**
@@ -37,6 +53,27 @@ export type GenerationContext = {
     node: Map<string, EntityConstraints>;
     edge: Map<string, EntityConstraints>;
   };
+  /**
+   * Each node type's rules that the interview checks at some point
+   * (`checkedConstraints`), which say which `unique` slots a value that a node
+   * is given rather than drawn is held in (`uniqueSlotsHeldEqual`). A type
+   * without an entry reads its `entityConstraints`.
+   */
+  checkedNodeConstraints?: ReadonlyMap<string, EntityConstraints>;
+  /**
+   * What each of the stages after the one running may write on an entity of
+   * `ref`, in interview order (`writtenAfter`). A draw keeps the rules that
+   * those stages check against the values that it draws
+   * (`presentConstraints`). Absent outside a run of the stages.
+   */
+  writtenLater?: (ref: EntityScopeRef) => readonly ReadonlySet<string>[];
+  /**
+   * How many more people or edges of a type the stage that is running may
+   * add before a `unique` answer that they must give runs out of values
+   * (`uniqueRoom`). Absent outside a run of the stages, where nothing limits
+   * them.
+   */
+  room?: UniqueRoom;
 };
 
 /**

@@ -1,7 +1,7 @@
 ---
 title: Información
 navOrder: 22
-translatedFrom: b3b9b373be62bdf94cd47e98c294dae076411d85
+translatedFrom: 994db3c25816e66cbc8d506668bbe38e46d5ecac
 ---
 
 <InterfaceSummary type="Information">
@@ -28,15 +28,20 @@ Para dar un encabezado a la página, coloca el cursor en la primera línea del t
 
 Para añadir un archivo, coloca el cursor donde deba ir y elige el botón de imagen, de audio o de vídeo de la barra de herramientas del editor (**Insert image**, **Insert audio** o **Insert video** para quienes usan lectores de pantalla), y después elige el recurso. El archivo se añade como un bloque independiente entre los párrafos que lo rodean. Un bloque se puede arrastrar a otro lugar del texto y eliminar como cualquier otra parte de este. Cuando seleccionas un texto que abarca un bloque, el bloque se sombrea como parte de la selección, y se copia, se corta o se elimina junto con el texto.
 
-Selecciona un bloque para cambiar cómo se muestra. El bloque queda resaltado con un contorno, y sus ajustes se abren a su lado y permanecen abiertos mientras el bloque esté seleccionado. Con el teclado, pulsa Intro en un bloque seleccionado para pasar a sus ajustes y Esc para volver al texto. En una ventana pequeña, puedes desplazarte por los ajustes para llegar a todos ellos.
+Para abrir los ajustes de un bloque, selecciona el bloque y, después, elige su botón de ajustes o pulsa Intro. Un bloque seleccionado queda resaltado con un contorno. Su botón de ajustes aparece mientras el bloque está seleccionado y mientras el puntero está sobre el bloque. Cuando abres los ajustes con Intro, el foco pasa a ellos, y Esc te devuelve al texto. En una ventana pequeña, puedes desplazarte por los ajustes para llegar a todos ellos. Junto al botón de ajustes hay un botón de eliminar, marcado con un icono de papelera. Este botón quita el bloque del texto. El archivo permanece en tu biblioteca de recursos.
 
 - **Descripción** se lee en voz alta a las personas participantes que usan un lector de pantalla. Déjala en blanco si la imagen es solo decorativa.
-- **Tamaño de visualización** se aplica a imágenes y vídeos. **Tamaño completo** los muestra con su altura natural, mientras que **Pequeño**, **Mediano** y **Grande** limitan su altura y mantienen sus proporciones. También puedes arrastrar el tirador redondo de la esquina inferior de una imagen o un vídeo seleccionados: arrástralo hacia arriba o hacia dentro para mostrarlo más pequeño, y hacia abajo o hacia fuera para mostrarlo más grande. Una etiqueta indica el tamaño que tendrá la imagen o el vídeo. Ese tamaño se aplica al soltar el tirador.
-- **Alineación** coloca un reproductor de audio, o una imagen o un vídeo con un **Tamaño de visualización** distinto de **Tamaño completo**, donde empieza una línea de texto, en el centro o donde termina una línea.
 - **Iniciar la reproducción automáticamente** se aplica al audio y al vídeo. Si está activado, la grabación empieza a reproducirse cuando la persona participante llega a la página. Un vídeo que empieza automáticamente se reproduce sin sonido hasta que la persona participante activa el sonido, porque los navegadores no permiten que una página inicie un vídeo con sonido.
 - **Repetir al terminar** se aplica al audio y al vídeo, y vuelve a reproducir la grabación desde el principio cada vez que termina.
-- **Imagen**, **Audio** o **Vídeo** muestra el archivo que contiene el bloque. Elige **Cambiar la imagen**, **Cambiar el archivo de audio** o **Cambiar el vídeo** para elegir otro recurso en su lugar. El bloque conserva su descripción, tamaño, alineación y ajustes de reproducción.
-- **Eliminar** quita el bloque del texto. El archivo permanece en tu biblioteca de recursos.
+- **Imagen**, **Audio** o **Vídeo** muestra el archivo que contiene el bloque. Elige **Cambiar la imagen**, **Cambiar el archivo de audio** o **Cambiar el vídeo** para elegir otro recurso en su lugar. El bloque conserva su descripción, tamaño y ajustes de reproducción.
+
+Cada imagen, vídeo y reproductor de audio se muestra centrado en su línea.
+
+Para cambiar el tamaño de una imagen o un vídeo, selecciónalo y arrastra el tirador redondo de su esquina inferior. Arrastra el tirador hacia arriba o hacia dentro para reducir la imagen o el vídeo, y hacia abajo o hacia fuera para ampliarlo. La imagen o el vídeo cambia de tamaño mientras arrastras, y una etiqueta indica el tamaño de visualización que tendrá. Al soltar el tirador, la imagen o el vídeo se ajusta al más cercano de los cuatro tamaños de visualización: **Pequeño**, **Mediano** y **Grande** limitan su altura y mantienen sus proporciones, y **Ancho completo** lo muestra con todo el ancho de la página, sin límite de altura. Para cambiar el tamaño con el teclado, selecciona el bloque, pulsa Tab hasta que el tirador tenga el foco y usa las teclas de flecha para pasar de un tamaño de visualización al siguiente. Pulsa Esc para volver al texto. Puedes deshacer un cambio de tamaño igual que cualquier otro cambio en el texto.
+
+### Mostrar valores y contenido que cambian {#showing-values-and-content-that-change}
+
+El texto puede mostrar [texto dinámico](/es/design-protocols/key-concepts/piped-text), como el nombre de la persona participante, que se inserta con el botón **Atributo** de la barra de herramientas del editor. También puede contener [bloques de lógica](/es/design-protocols/key-concepts/piped-text#logic-blocks), que muestran contenido distinto según el caso: por ejemplo, un párrafo que solo se muestra a las personas participantes que dieron cierta respuesta antes en la entrevista. Para añadir uno, elige **Bloque de lógica** en la barra de herramientas del editor. Para cambiar la redacción de una frase según el caso, elige en su lugar **Lógica** en la barra de herramientas, que añade [lógica en línea](/es/design-protocols/key-concepts/piped-text#inline-logic).
 
 Cuando un protocolo tiene [más de un idioma](/es/design-protocols/tutorials/translating-your-protocol), cada idioma tiene su propio texto, con sus propios bloques. Esto permite que una página muestre una imagen o una grabación distinta en cada idioma, y significa que un archivo añadido en un idioma no se muestra en otro idioma hasta que lo añadas también allí.
 

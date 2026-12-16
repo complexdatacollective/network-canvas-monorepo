@@ -2,13 +2,6 @@ import {
   defineMessages,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
-import {
-  MAX_NODES_ARGUMENTS,
-  type MessageArguments,
-  MIN_NODES_ARGUMENTS,
-  SUBJECT_ARGUMENTS,
-  UNNAMED_LABEL_ARGUMENTS,
-} from '@codaco/protocol-validation';
 
 import type { StageSection } from '../../editors/defineStageEditor.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
@@ -78,19 +71,6 @@ export const nameGeneratorWordingMessages = defineMessages({
     description:
       'Hint under the setting holding the everything added message, in the Customize built-in wording section of a Name Generator stage editor. It tells the researcher where the participant sees this text and what it is for.',
   },
-  unnamedLabelLabel: {
-    id: 'protocolBuilder.nameGeneratorWording.unnamedLabelLabel',
-    defaultMessage: 'Unnamed label',
-    description:
-      'Label of the field holding the label of a roster entry that has no name or other details to show.',
-  },
-  unnamedLabelHint: {
-    id: 'protocolBuilder.nameGeneratorWording.unnamedLabelHint',
-    defaultMessage:
-      'Label for a roster entry that has no name or other details to show. The number tells unnamed entries apart.',
-    description:
-      'Hint under the setting holding the unnamed label, in the Customize built-in wording section of a Name Generator for Roster Data stage editor. It tells the researcher where the participant sees this text and what it is for.',
-  },
 });
 
 /** Where a stage holds each setting, which the form names by path. */
@@ -101,40 +81,28 @@ const setting = (
   path: string,
   label: MessageDescriptor,
   hint: MessageDescriptor,
-  args: MessageArguments,
-): WordingSetting => ({ path, label, hint, arguments: args });
+): WordingSetting => ({ path, label, hint });
 
 const MIN_NOTICE = setting(
   'minNodesNotice',
   nameGeneratorWordingMessages.minNoticeLabel,
   nameGeneratorWordingMessages.minNoticeHint,
-  MIN_NODES_ARGUMENTS,
 );
 const MAX_NOTICE = setting(
   'maxNodesNotice',
   nameGeneratorWordingMessages.maxNoticeLabel,
   nameGeneratorWordingMessages.maxNoticeHint,
-  MAX_NODES_ARGUMENTS,
 );
 const ADD_NAME_PLACEHOLDER = setting(
   'addNamePlaceholder',
   nameGeneratorWordingMessages.addNamePlaceholderLabel,
   nameGeneratorWordingMessages.addNamePlaceholderHint,
-  SUBJECT_ARGUMENTS,
 );
 const ALL_ADDED = setting(
   'allAddedNotice',
   nameGeneratorWordingMessages.allAddedLabel,
   nameGeneratorWordingMessages.allAddedHint,
-  SUBJECT_ARGUMENTS,
 );
-const UNNAMED_LABEL = setting(
-  'unnamedLabel',
-  nameGeneratorWordingMessages.unnamedLabelLabel,
-  nameGeneratorWordingMessages.unnamedLabelHint,
-  UNNAMED_LABEL_ARGUMENTS,
-);
-
 /**
  * The words a name generator shows about its limits, its quick-add box and a
  * roster's list. Each appears only where its part of the stage is on, each
@@ -162,7 +130,7 @@ function NameGeneratorWordingSection({
     ...(hasMinimum ? [MIN_NOTICE] : []),
     ...(hasMaximum ? [MAX_NOTICE] : []),
     ...(stageType === 'NameGeneratorQuickAdd' ? [ADD_NAME_PLACEHOLDER] : []),
-    ...(stageType === 'NameGeneratorRoster' ? [ALL_ADDED, UNNAMED_LABEL] : []),
+    ...(stageType === 'NameGeneratorRoster' ? [ALL_ADDED] : []),
   ];
 
   return (

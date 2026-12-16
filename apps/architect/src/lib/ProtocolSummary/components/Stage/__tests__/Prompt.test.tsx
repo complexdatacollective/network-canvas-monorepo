@@ -76,6 +76,7 @@ const protocol: CurrentProtocol = {
       [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
+        label: 'default',
         shape: { default: 'circle' },
         variables: {
           [CLOSE]: { name: 'close', type: 'boolean' },
@@ -100,6 +101,7 @@ const protocol: CurrentProtocol = {
       [PLACE]: {
         name: 'Place',
         color: 'node-color-seq-2',
+        label: 'default',
         shape: { default: 'square' },
         variables: { [VISITED]: { name: 'visited', type: 'boolean' } },
       },
@@ -110,9 +112,9 @@ const protocol: CurrentProtocol = {
 };
 
 const index = [
-  { id: CLOSE, name: 'close', type: 'boolean', stages: [] },
-  { id: KIN, name: 'kin', type: 'categorical', stages: [] },
-  { id: VISITED, name: 'visited', type: 'boolean', stages: [] },
+  { id: CLOSE, name: 'close', type: 'boolean', stages: [], hits: [] },
+  { id: KIN, name: 'kin', type: 'categorical', stages: [], hits: [] },
+  { id: VISITED, name: 'visited', type: 'boolean', stages: [], hits: [] },
 ];
 
 describe('Protocol Summary Sociogram task', () => {
@@ -245,10 +247,15 @@ describe('Protocol Summary sort rules on a stage with several node types', () =>
 
     const rules = sortRules('Sort by property');
     expect(rules).toHaveLength(4);
-    expect(rules[0]).toHaveTextContent('Personclose (ascending)');
+    // Each attribute pill also tells assistive technology its type.
+    expect(rules[0]).toHaveTextContent(
+      'Personclose (attribute type: Boolean) (ascending)',
+    );
     expect(rules[1]).toHaveTextContent(/^Node type \(in this order\)/);
     expect(orderedItems(rules[1])).toEqual(['Place', 'Person']);
-    expect(rules[2]).toHaveTextContent('Placevisited (descending)');
+    expect(rules[2]).toHaveTextContent(
+      'Placevisited (attribute type: Boolean) (descending)',
+    );
     expect(rules[3]).toHaveTextContent('Order of nomination (descending)');
     expect(screen.queryByText('Order of node types')).not.toBeInTheDocument();
   });
@@ -266,7 +273,9 @@ describe('Protocol Summary sort rules on a stage with several node types', () =>
     });
 
     const [rule] = sortRules('Sort by property');
-    expect(rule).toHaveTextContent(/^Personkin \(in this order\)/);
+    expect(rule).toHaveTextContent(
+      /^Personkin \(attribute type: Categorical\) \(in this order\)/,
+    );
     // A value that is not one of the attribute's options prints as it is
     // stored.
     expect(orderedItems(rule)).toEqual(['Friend', 'neighbour', 'Family']);
@@ -281,7 +290,9 @@ describe('Protocol Summary sort rules on a bin stage', () => {
     });
 
     const [rule] = sortRules('Bucket sort order');
-    expect(rule).toHaveTextContent(/^kin \(in this order\)/);
+    expect(rule).toHaveTextContent(
+      /^kin \(attribute type: Categorical\) \(in this order\)/,
+    );
     expect(orderedItems(rule)).toEqual(['Family']);
   });
 });
@@ -446,7 +457,9 @@ describe('Protocol Summary One to Many Dyad Census prompt', () => {
     expect(orderedItems(focalRule)).toEqual(['Place', 'Person']);
     const binRules = sortRules('Bin sort order');
     expect(binRules).toHaveLength(2);
-    expect(binRules[0]).toHaveTextContent('Personclose (ascending)');
+    expect(binRules[0]).toHaveTextContent(
+      'Personclose (attribute type: Boolean) (ascending)',
+    );
     expect(orderedItems(binRules[1])).toEqual(['Person', 'Place']);
   });
 });

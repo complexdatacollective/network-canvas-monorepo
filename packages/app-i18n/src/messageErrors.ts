@@ -158,6 +158,26 @@ function formatEncodedMessageError(
   }
 }
 
+/**
+ * The named values an encoded error was created with, read without a
+ * reader: what a caller that acts on a refusal, rather than reading it out,
+ * needs to know about it. Undefined for ordinary text and for an error that
+ * cannot be read.
+ */
+export function messageErrorValues(
+  error: string,
+): MessageErrorValues | undefined {
+  if (!error.startsWith(PREFIX)) return undefined;
+  try {
+    const payload: unknown = JSON.parse(error.slice(PREFIX.length));
+    return isRecord(payload) && isValues(payload.values)
+      ? payload.values
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Resolve an encoded error in the current locale; ordinary text is left to its caller. */
 export function formatMessageError(
   error: string,

@@ -153,12 +153,12 @@ const NodeForm = (props: NodeFormProps) => {
   // the passphrase has been entered, or while they are still being decrypted,
   // they are shown locked and the person's other answers can be changed.
   const {
-    fieldComponents,
+    formContent,
     toAttributePatch,
     passphraseNeeded,
     lockedForPassphrase,
   } = useProtocolForm({
-    fields: form.fields,
+    form,
     autoFocus: true,
     currentEntityId: selectedNode?.[entityPrimaryKeyProperty],
     // A new person is created with the prompt's attributes, which the
@@ -273,7 +273,7 @@ const NodeForm = (props: NodeFormProps) => {
           <SubmittingObserver onChange={setSubmitting} />
           {/* The navigation's prompter cannot be reached past the dialog. */}
           <PassphraseEntry needed={passphraseNeeded || lockedForPassphrase} />
-          {fieldComponents}
+          {formContent}
         </Form>
       </Dialog>
     </>

@@ -27,18 +27,38 @@ import {
   variableExists,
 } from '../../utils/validation-helpers.ts';
 import { findAssetBlockProblems } from './asset-block-validation.ts';
+import { findColumnMappingProblems } from './common/data-file-columns.ts';
 import {
   type ConditionRole,
   type Conditions,
+  type FunctionRule,
   isEdgeCountRule,
 } from './conditions.ts';
-import { findDynamicValueProblems } from './dynamic-value-validation.ts';
+import { findDynamicAttributeProblems } from './dynamic-attribute-validation.ts';
+import type { DynamicValueRole } from './dynamic-value-names.ts';
 import {
+  findDynamicValueProblems,
+  type StageRoles,
+  stageRolesOf,
+} from './dynamic-value-validation.ts';
+import { stageRoleName } from './dynamic-values.ts';
+import {
+  FilterOperandKinds,
   LAYOUT_RULE_OPERATORS,
   OperatorsByVariableType,
   TypeLevelOperators,
 } from './filters/index.ts';
-import { findNodeLabelProblems } from './node-label.ts';
+import { findFormDocumentProblems } from './form-document-validation.ts';
+import {
+  encryptedAttributeReadBy,
+  findFunctionProblems,
+} from './function-validation.ts';
+import {
+  describeFunction,
+  FUNCTION_RESULT_TYPES,
+  functionReadsDynamicAttribute,
+  type Functions,
+} from './functions.ts';
 
 // Re-export all the split schemas
 export * from './assets/index.ts';
@@ -90,6 +110,8 @@ import {
 import { CATEGORICAL_BIN_MAX_BINS } from './stages/categorical-bin.ts';
 import type { Prompt, Stage } from './stages/index.ts';
 import type { ComposerFormField } from './stages/network-composer.ts';
+import { attributeOfType } from './variables/attribute-type-phrase.ts';
+import { contradictionSentence } from './variables/contradiction-messages.ts';
 import {
   ComponentTypes,
   NON_RENDERABLE_VARIABLE_TYPES,
@@ -120,15 +142,19 @@ type IssueReporter = (issue: {
  * protocol.
  *
  * `allowEgoRules` is false for stage NODE/EDGE filters, where an ego rule has no
- * meaning as a node/edge filter (it is silently dropped at runtime).
+ * meaning as a node/edge filter, and for a side panel that lists the rows of a
+ * data file, which has no participant to test. `egoRuleRefusal` is the
+ * message for an ego rule there, when it is not a stage filter's.
  *
- * `readsInterview` is false for an external-data panel, whose rules read the
- * researcher's own rows. Those rows are never encrypted, so a rule there may
- * compare an encrypted attribute's values.
+ * No rule set may compare an encrypted attribute's answers. A side panel that
+ * lists the rows of a data file is no exception: no column of the file can be
+ * mapped to an encrypted attribute (`findColumnMappingProblems`), so its rows
+ * never carry one.
  *
- * `allowLayoutRules` is false for a node type's label conditions. Deleting a
- * layout looks for the rules naming it in stages only, and schema 8 had no
- * label conditions that a migrated layout rule could be in.
+ * `allowLayoutRules` is false for the conditions of a codebook entity type
+ * (a node type's Label and dynamic attributes). Deleting a layout looks for
+ * the rules naming it in stages only, and schema 8 had no codebook conditions
+ * that a migrated layout rule could be in.
  */
 const validateFilterRules = (
   rules: FilterRule[],
@@ -137,11 +163,11 @@ const validateFilterRules = (
   addIssue: IssueReporter,
   {
     allowEgoRules,
-    readsInterview,
+    egoRuleRefusal = 'A filter of the nodes or edges of a stage cannot use a rule about the ego. Use a rule about a node or an edge.',
     allowLayoutRules,
   }: {
     allowEgoRules: boolean;
-    readsInterview: boolean;
+    egoRuleRefusal?: string;
     allowLayoutRules: boolean;
   },
 ) => {
@@ -151,8 +177,7 @@ const validateFilterRules = (
     // An ego rule inside a node/edge filter is degenerate.
     if (rule.type === 'ego' && !allowEgoRules) {
       addIssue({
-        message:
-          'Ego rules are not valid inside a stage node/edge filter; use a node or edge rule.',
+        message: egoRuleRefusal,
         path: [...rulePath, 'type'],
       });
       return;
@@ -164,8 +189,7 @@ const validateFilterRules = (
     // exists, so EXISTS/NOT_EXISTS against it has no meaning.
     if (rule.type === 'ego' && !hasAttribute) {
       addIssue({
-        message:
-          'An ego rule must reference an attribute; a type-level ego rule (no attribute) is not valid.',
+        message: 'A rule about the ego must name one of its attributes.',
         path: [...rulePath, 'options', 'attribute'],
       });
       return;
@@ -176,8 +200,8 @@ const validateFilterRules = (
       addIssue({
         message:
           rule.type === 'ego'
-            ? 'Entity type "Ego" is not defined in codebook'
-            : `Rule option type "${rule.options.type}" is not defined in codebook`,
+            ? 'This rule is about the ego, but the codebook does not define the ego.'
+            : `This rule is about ${rule.type === 'edge' ? 'an edge' : 'a node'} type that is not in the codebook.`,
         path: [...rulePath, 'options', 'type'],
       });
     }
@@ -195,7 +219,7 @@ const validateFilterRules = (
       if (!allowLayoutRules) {
         addIssue({
           message:
-            'A condition in the label of a node type cannot check a layout. Only the rules of a stage can check where a node is placed.',
+            'A condition of a node type’s Label or dynamic attributes cannot check a layout. Only the rules of a stage can check where a node is placed.',
           path: [...rulePath, 'options', 'attribute'],
         });
         return;
@@ -215,7 +239,7 @@ const validateFilterRules = (
       !hasAttribute || filterRuleAttributeExists(rule, codebook);
     if (!attributeExists && hasAttribute && 'attribute' in rule.options) {
       addIssue({
-        message: `"${rule.options.attribute}" is not a valid attribute ID`,
+        message: 'This rule is about an attribute that is not in the codebook.',
         path: [...rulePath, 'options', 'attribute'],
       });
     }
@@ -226,16 +250,15 @@ const validateFilterRules = (
     // what it skips or lists. Whether it was answered at all survives
     // encryption: an answer is encrypted into another string, and an
     // unanswered attribute is stored as no value.
-    const variable =
-      readsInterview && hasAttribute
-        ? getFilterRuleVariable(rule, codebook)
-        : undefined;
+    const variable = hasAttribute
+      ? getFilterRuleVariable(rule, codebook)
+      : undefined;
     if (
       variable?.encrypted &&
       !TypeLevelOperators.safeParse(rule.options.operator).success
     ) {
       addIssue({
-        message: `Attribute "${variable.name}" is encrypted, so a rule can only check whether it is answered (${TypeLevelOperators.options.join(' or ')}): rules are checked without the participant's passphrase, so they cannot compare its answers.`,
+        message: `The attribute "${variable.name}" is encrypted, so a rule can only check whether it has an answer. Rules are checked without the participant's passphrase, so they cannot compare its answers.`,
         path: [...rulePath, 'options', 'operator'],
       });
     }
@@ -249,7 +272,7 @@ const validateFilterRules = (
           validOperators && !validOperators.includes(rule.options.operator);
         if (shouldAddIssue) {
           addIssue({
-            message: `Operator "${rule.options.operator}" is not valid for attribute type "${variableType}". Valid operators: ${validOperators.join(', ')}`,
+            message: `This rule compares the answer in a way that ${attributeOfType(variableType)} cannot be compared. Choose another comparison.`,
             path: [...rulePath, 'options', 'operator'],
           });
         }
@@ -273,26 +296,176 @@ const SEVERAL_TYPES_NODE_RULE_MESSAGES: Record<
 };
 
 /**
+ * The problems with a rule that compares the result of a function (see
+ * `FunctionRuleSchema`), at `rulePath`: the function is one of the owner's
+ * (`functions`), the operator compares a result of its type, the value is
+ * one that the operator compares with, and the function reads no dynamic
+ * attribute or Label, which a rule cannot read. A function whose result may
+ * come from an encrypted attribute (`variablesFor` gives the variables that
+ * each role's entity may have) can only be checked for whether it gives a
+ * result, as a rule on the attribute itself can only check whether it is
+ * answered (see `validateFilterRules`).
+ */
+const validateFunctionRule = (
+  rule: FunctionRule,
+  rulePath: (string | number)[],
+  functions: Functions,
+  variablesFor: (
+    role: DynamicValueRole,
+  ) => readonly Readonly<Record<string, Variable>>[],
+  addIssue: IssueReporter,
+) => {
+  const optionsPath = [...rulePath, 'options'];
+  const { function: functionId, operator, value } = rule.options;
+  const use = Object.hasOwn(functions, functionId)
+    ? functions[functionId]
+    : undefined;
+  if (use === undefined) {
+    addIssue({
+      message: 'This rule uses a function that no longer exists.',
+      path: [...optionsPath, 'function'],
+    });
+    return;
+  }
+  if (functionReadsDynamicAttribute(functionId, functions)) {
+    addIssue({
+      message: `Rules cannot read a dynamic attribute or a Label, so this rule cannot use ${describeFunction(use)}, which reads one.`,
+      path: [...optionsPath, 'function'],
+    });
+    return;
+  }
+  const resultType = FUNCTION_RESULT_TYPES[use.function];
+  const validOperators = OperatorsByVariableType[resultType] ?? [];
+  if (!validOperators.includes(operator)) {
+    addIssue({
+      message: `This rule compares the result of ${describeFunction(use)}, which is ${resultType === 'number' ? 'a number' : 'text'}, in a way that ${resultType === 'number' ? 'a number' : 'text'} cannot be compared. Choose another comparison.`,
+      path: [...optionsPath, 'operator'],
+    });
+    return;
+  }
+  const encrypted = encryptedAttributeReadBy(
+    functionId,
+    functions,
+    variablesFor,
+  );
+  if (
+    encrypted !== undefined &&
+    !TypeLevelOperators.safeParse(operator).success
+  ) {
+    addIssue({
+      message: `The attribute "${encrypted.name}" is encrypted, and ${describeFunction(use)} ${encrypted.certain ? 'reads' : 'may read'} it, so a rule can only check whether the function gives a result. Rules are checked without the participant's passphrase, so they cannot compare its answers.`,
+      path: [...optionsPath, 'operator'],
+    });
+    return;
+  }
+  if (value === undefined) return;
+  const kind = FilterOperandKinds[operator];
+  const expected =
+    kind === 'none'
+      ? undefined
+      : kind === 'string' || (kind === 'attribute' && resultType === 'text')
+        ? 'string'
+        : 'number';
+  if (expected !== undefined && typeof value !== expected) {
+    addIssue({
+      message: `This rule compares the result of ${describeFunction(use)} with ${expected === 'string' ? 'text' : 'a number'}, so the value that it compares with must be ${expected === 'string' ? 'text' : 'a number'}.`,
+      path: [...optionsPath, 'value'],
+    });
+  }
+};
+
+/**
+ * Who declares a set of conditions, which decides what their rules may ask:
+ * - `stage`, a stage, whose rules are asked of its subject (`subject`) and
+ *   of the participant. A condition may be about only a role that some text
+ *   on the stage refers to (`roles`, `stageRolesOf`). A participant rule
+ *   needs a node that may be the participant (`roles.participantRoles`):
+ *   only the fields of a Family Pedigree's person form have one.
+ * - `codebook`, a codebook entity type, whose rules are asked of the entity
+ *   itself (`subject`, absent for the participant, whose conditions have
+ *   only rules about the participant's own attributes). Codebook text never
+ *   asks whether the node is the participant, so a participant rule is
+ *   refused in every codebook entity type's conditions.
+ */
+type ConditionsSubject =
+  | { entity: 'node'; types: readonly string[] }
+  | { entity: 'edge'; type: string }
+  | undefined;
+
+type ConditionsOwner =
+  | Readonly<{
+      kind: 'stage';
+      subject: ConditionsSubject;
+      roles: StageRoles;
+    }>
+  | Readonly<{
+      kind: 'codebook';
+      subject: ConditionsSubject;
+    }>;
+
+/**
+ * The variables of each entity type that the entity of `role` may be of, in
+ * the conditions of `owner`. A codebook entity type's conditions read only
+ * the entity itself. A stage's read the participant, and its subject by the
+ * roles of one node or one edge; the two ends of an edge can be nodes of any
+ * type.
+ */
+const conditionVariablesFor =
+  (codebook: Codebook, owner: ConditionsOwner) =>
+  (role: DynamicValueRole): readonly Readonly<Record<string, Variable>>[] => {
+    const { subject } = owner;
+    // The variables of each type the subject may be of: a stage that shows
+    // several node types has a node of any of them.
+    const subjectVariables =
+      subject === undefined
+        ? []
+        : subject.entity === 'node'
+          ? subject.types.map((type) => codebook.node?.[type]?.variables ?? {})
+          : [codebook.edge?.[subject.type]?.variables ?? {}];
+    if (owner.kind === 'codebook') {
+      if (subject === undefined) {
+        return role === 'ego' ? [codebook.ego?.variables ?? {}] : [];
+      }
+      return role === subject.entity ? subjectVariables : [];
+    }
+    if (role === 'ego') return [codebook.ego?.variables ?? {}];
+    if (role === 'edgeFrom' || role === 'edgeTo') {
+      return Object.values(codebook.node ?? {}).map(
+        (definition) => definition.variables ?? {},
+      );
+    }
+    const entity = role === 'edge' ? 'edge' : 'node';
+    return subject?.entity === entity ? subjectVariables : [];
+  };
+
+const PARTICIPANT_RULE_REFUSAL =
+  'A rule can ask whether a node is the participant only in the fields of a Family Pedigree stage’s person form. Remove this rule.';
+
+/**
  * Checks the rules of `conditions`, which sit at `basePath`, against the
- * codebook and the entity (`subject`) their node and edge rules are asked
- * of. A node rule is about a node of the subject's type; an edge rule asks
- * about that node's edges, or, where the subject is an edge, about that
- * edge itself; a rule that counts edges needs a node to count for.
+ * codebook, the entity (`owner.subject`) their node and edge rules are asked
+ * of, and the owner's `functions`. A node rule is about a node of the
+ * subject's type; an edge rule asks about that node's edges, or, where the
+ * subject is an edge, about that edge itself; a rule that counts edges needs
+ * a node to count for. A function rule compares one of the owner's
+ * functions; a participant rule asks about a node that may be the
+ * participant. A codebook entity type's conditions are about the entity
+ * itself.
  */
 const validateConditions = (
   conditions: Conditions | undefined,
   basePath: (string | number)[],
   codebook: Codebook,
-  subject:
-    | { entity: 'node'; types: readonly string[] }
-    | { entity: 'edge'; type: string }
-    | undefined,
+  owner: ConditionsOwner,
   {
     allowEgoRules,
     allowLayoutRules,
   }: { allowEgoRules: boolean; allowLayoutRules: boolean },
   addIssue: IssueReporter,
+  functions: Functions = {},
 ) => {
+  const { subject } = owner;
+  const variablesFor = conditionVariablesFor(codebook, owner);
   for (const [conditionId, condition] of Object.entries(conditions ?? {})) {
     const conditionPath = [...basePath, conditionId];
     const rulesPath = [...conditionPath, 'rules'];
@@ -303,14 +476,74 @@ const validateConditions = (
     ) {
       addIssue({
         message: aboutEdge
-          ? 'This condition is about an edge, but the string that contains it does not refer to an edge.'
-          : 'This condition is about a node, but the string that contains it does not refer to a node.',
+          ? 'This condition is about an edge, but the wording that uses it does not refer to an edge.'
+          : 'This condition is about a node, but the wording that uses it does not refer to a node.',
+        path: [...conditionPath, 'about'],
+      });
+      continue;
+    }
+    // A stage's condition is about a role that some text on the stage
+    // refers to; any other could never be used during the interview.
+    if (
+      owner.kind === 'stage' &&
+      condition.about !== undefined &&
+      !owner.roles.roles.has(condition.about)
+    ) {
+      addIssue({
+        message: `This condition is about ${stageRoleName(condition.about)}, but no wording on this stage refers to that ${condition.about === 'edge' ? 'edge' : 'node'}.`,
+        path: [...conditionPath, 'about'],
+      });
+      continue;
+    }
+    // A codebook entity type's definitions read only the entity itself.
+    if (
+      owner.kind === 'codebook' &&
+      condition.about !== undefined &&
+      condition.about !== 'node' &&
+      condition.about !== 'edge'
+    ) {
+      addIssue({
+        message:
+          'This condition must be about the node that the Label or dynamic attribute describes.',
         path: [...conditionPath, 'about'],
       });
       continue;
     }
     condition.rules.forEach((rule, ruleIndex) => {
       const rulePath = [...rulesPath, ruleIndex];
+      if (rule.type === 'function') {
+        validateFunctionRule(rule, rulePath, functions, variablesFor, addIssue);
+        return;
+      }
+      if (rule.type === 'participant') {
+        // The one table of where a node may be the participant
+        // (`dynamicValueParticipantRolesAt`): a codebook entity type's
+        // definitions have none.
+        const mayBeParticipant =
+          owner.kind === 'stage' &&
+          condition.about !== undefined &&
+          owner.roles.participantRoles.has(condition.about);
+        if (!mayBeParticipant) {
+          addIssue({
+            message: PARTICIPANT_RULE_REFUSAL,
+            path: [...rulePath, 'type'],
+          });
+        }
+        return;
+      }
+      // A node or an edge type's definitions read only the entity itself,
+      // never the participant; a stage filter's message would name a stage
+      // that is not there.
+      if (rule.type === 'ego' && owner.kind === 'codebook' && !allowEgoRules) {
+        addIssue({
+          message:
+            subject?.entity === 'edge'
+              ? 'An edge type’s dynamic attributes can test only the edge itself, so they cannot use a rule about the participant. Remove this rule.'
+              : 'A node type’s Label and dynamic attributes can test only the node itself, so they cannot use a rule about the participant. Remove this rule.',
+          path: [...rulePath, 'type'],
+        });
+        return;
+      }
       if (isEdgeCountRule(rule)) {
         if (aboutEdge) {
           addIssue({
@@ -322,7 +555,8 @@ const validateConditions = (
         const edgeType = rule.options.type;
         if (edgeType !== undefined && !codebook.edge?.[edgeType]) {
           addIssue({
-            message: `Rule option type "${edgeType}" is not defined in codebook`,
+            message:
+              'This rule counts the edges of a type that is not in the codebook.',
             path: [...rulePath, 'options', 'type'],
           });
         }
@@ -358,7 +592,7 @@ const validateConditions = (
       ) {
         addIssue({
           message:
-            'This rule is asked of the entity that the string refers to, so it must name that entity’s type.',
+            'This rule is about the node or edge that the wording refers to, so it must name the type of that node or edge.',
           path: [...rulePath, 'options', 'type'],
         });
       }
@@ -372,7 +606,7 @@ const validateConditions = (
             ...issue,
             path: [...rulePath, ...issue.path.slice(rulePath.length)],
           }),
-        { allowEgoRules, readsInterview: true, allowLayoutRules },
+        { allowEgoRules, allowLayoutRules },
       );
     });
   }
@@ -389,12 +623,12 @@ const validateFormFieldVariable = (
   if (!variable) return;
   if (NON_RENDERABLE_VARIABLE_TYPES.has(variable.type)) {
     addIssue({
-      message: `Form field attribute "${fieldVariable}" of type "${variable.type}" cannot be rendered as a form field.`,
+      message: `The attribute "${variable.name}" is ${attributeOfType(variable.type)}, which a form cannot ask about.`,
       path,
     });
   } else if (!('component' in variable) || variable.component === undefined) {
     addIssue({
-      message: `Form field attribute "${fieldVariable}" must define a component (input control) to be rendered as a form field.`,
+      message: `The attribute "${variable.name}" has no input control, so a form cannot ask about it. Choose an input control for it.`,
       path,
     });
   }
@@ -453,7 +687,7 @@ const validateComposerFieldComponents = (
         variable.options.length === 0
       ) {
         addIssue({
-          message: `NetworkComposer field for "${variable.name}" renders it with the "Boolean" control, but its codebook options are empty — the control has no choice to offer.`,
+          message: `A Network Composer field asks about "${variable.name}" with two buttons, but the attribute has no options for the buttons. Give the attribute its options, or choose another input control.`,
           path,
         });
       }
@@ -461,13 +695,13 @@ const validateComposerFieldComponents = (
     }
     if (allowedComponents.length === 0) {
       addIssue({
-        message: `NetworkComposer field attribute "${variable.name}" of type "${variable.type}" cannot be rendered as a form field.`,
+        message: `A Network Composer field asks about "${variable.name}", which is ${attributeOfType(variable.type)} that a form cannot ask about.`,
         path,
       });
       return;
     }
     addIssue({
-      message: `NetworkComposer field for "${variable.name}" uses the "${field.component}" input control, which cannot render a ${variable.type} attribute. Valid controls: ${allowedComponents.join(', ')}.`,
+      message: `A Network Composer field asks about "${variable.name}" with an input control that cannot collect ${attributeOfType(variable.type)}. Choose another input control.`,
       path,
     });
   });
@@ -541,6 +775,12 @@ const contradictionKey = (contradiction: ValidationContradiction): string =>
       .toSorted()
       .join(','),
   ].join('|');
+
+/** The attributes of a contradiction, by the names that the researcher gave them. */
+const namesOf = (
+  variables: Readonly<Record<string, Variable>>,
+  ids: readonly string[],
+): string[] => ids.map((id) => variables[id]?.name ?? id);
 
 const visibleVariablesForStage = (
   codebookVariables: Record<string, Variable>,
@@ -698,7 +938,7 @@ const validateComposerFieldContradictions = (
       const anchorName =
         codebookVariables[anchorField.variable]?.name ?? anchorField.variable;
       addIssue({
-        message: `NetworkComposer field overrides for "${anchorName}" make its validation contradictory: ${contradiction.message}`,
+        message: `The settings of the Network Composer field for "${anchorName}" leave its validation rules impossible to satisfy. ${contradictionSentence(contradiction, namesOf(codebookVariables, contradiction.variableIds))}`,
         path: [...fieldsPath, fieldIndex, 'parameters'],
       });
       continue;
@@ -723,7 +963,7 @@ const validateComposerFieldContradictions = (
     const causeField = causeIndex === -1 ? undefined : fields[causeIndex];
     if (!causeField) {
       addIssue({
-        message: `NetworkComposer field overrides on this form make validation contradictory: ${contradiction.message}`,
+        message: `The settings of the Network Composer fields on this form leave validation rules impossible to satisfy. ${contradictionSentence(contradiction, namesOf(codebookVariables, contradiction.variableIds))}`,
         path: fieldsPath,
       });
       continue;
@@ -731,7 +971,7 @@ const validateComposerFieldContradictions = (
     const causeName =
       codebookVariables[causeField.variable]?.name ?? causeField.variable;
     addIssue({
-      message: `NetworkComposer field overrides for "${causeName}" propagate through its validation rules and make its linked attributes contradictory: ${contradiction.message}`,
+      message: `The settings of the Network Composer field for "${causeName}" leave the validation rules of the attributes that it is compared with impossible to satisfy. ${contradictionSentence(contradiction, namesOf(codebookVariables, contradiction.variableIds))}`,
       path: [...fieldsPath, causeIndex, 'parameters'],
     });
   }
@@ -768,11 +1008,17 @@ const validateSharedFormContradictions = (
     if (!field) continue;
     const fieldName = codebookVariables[field.variable]?.name ?? field.variable;
     addIssue({
-      message: `Form field for "${fieldName}" renders its codebook component with contradictory validation: ${contradiction.message}`,
+      message: `The validation rules of "${fieldName}" cannot be satisfied with the input control that this form uses. ${contradictionSentence(contradiction, namesOf(codebookVariables, contradiction.variableIds))}`,
       path: [...fieldsPath, fieldIndex, 'variable'],
     });
   }
 };
+
+/** What a Geospatial stage calls each of its map's resources. */
+const MAP_RESOURCE_NAMES = {
+  tokenAssetId: 'map API key',
+  dataSourceAssetId: 'map data',
+} as const;
 
 /** A stage type as a researcher reads it: "a Family Pedigree stage". */
 const stageNameFor = (type: string | undefined): string => {
@@ -939,7 +1185,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
   for (const path of findEmptyTextPaths(protocol, localizedStrings, hits)) {
     ctx.addIssue({
       code: 'custom' as const,
-      message: 'This string must have at least one translation.',
+      message: 'This wording must have at least one translation.',
       path: [...path],
     });
   }
@@ -958,7 +1204,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         }
         ctx.addIssue({
           code: 'custom' as const,
-          message: `This string has a translation for "${locale}", which is not one of the protocol's languages.`,
+          message: `This wording has a translation for "${locale}", which is not one of the protocol's languages.`,
           path: [...hit.path, locale],
         });
       }
@@ -974,8 +1220,8 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     ctx.addIssue({ code: 'custom' as const, ...problem });
   }
 
-  // The values each stage's text shows: bound, available where shown, and
-  // guarded where they can be missing. Each language is checked on its own.
+  // The values each stage's text shows: bound, and available where shown.
+  // Each language is checked on its own.
   for (const problem of findDynamicValueProblems(
     { codebook: protocol.codebook, stages: protocol.stages },
     localizedStrings,
@@ -983,29 +1229,89 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     ctx.addIssue({ code: 'custom' as const, ...problem });
   }
 
-  // The values each node type's label shows, checked as a stage's text is.
-  for (const problem of findNodeLabelProblems(protocol, localizedStrings)) {
+  // The dynamic attributes of the codebook entity types (a node type's Label
+  // among them): never showing themselves.
+  for (const problem of findDynamicAttributeProblems({
+    codebook: protocol.codebook,
+    stages: protocol.stages,
+  })) {
     ctx.addIssue({ code: 'custom' as const, ...problem });
   }
 
-  // The rules of the conditions text chooses its wording by: a node type
-  // label's are asked of a node of that type and never of the participant
-  // (a label is drawn on every stage); a stage's are asked of its subject
-  // and of the participant.
+  // The documents of the forms: each language's places its fields once each,
+  // and every field is placed in some language.
+  for (const problem of findFormDocumentProblems(
+    { codebook: protocol.codebook, stages: protocol.stages },
+    localizedStrings,
+  )) {
+    ctx.addIssue({ code: 'custom' as const, ...problem });
+  }
+
+  // The uses of functions of the stages and codebook entity types: each one
+  // usable by its owner, reading text that it can read, and never itself.
+  for (const problem of findFunctionProblems(
+    { codebook: protocol.codebook, stages: protocol.stages },
+    localizedStrings,
+  )) {
+    ctx.addIssue({ code: 'custom' as const, ...problem });
+  }
+
+  // The column mappings of the stages and panels that add nodes from a data
+  // file, as far as they need the codebook.
+  for (const problem of findColumnMappingProblems({
+    codebook: protocol.codebook,
+    stages: protocol.stages,
+  })) {
+    ctx.addIssue({ code: 'custom' as const, ...problem });
+  }
+
+  // The rules of the conditions text chooses its wording by. A codebook
+  // entity type's are asked of the entity itself, and never of the
+  // participant unless the entity is the participant: its definitions are
+  // shown on every stage. A stage's are asked of its subject and of the
+  // participant, and only about a role that some text on the stage refers
+  // to.
+  const stageRoles = stageRolesOf(
+    { codebook: protocol.codebook, stages: protocol.stages },
+    localizedStrings,
+  );
   const reportIssue: IssueReporter = (issue) =>
     ctx.addIssue({ code: 'custom' as const, ...issue });
   for (const [nodeType, definition] of Object.entries(
     protocol.codebook.node ?? {},
   )) {
     validateConditions(
-      definition.dynamicLabel?.conditions,
-      ['codebook', 'node', nodeType, 'dynamicLabel', 'conditions'],
+      definition.conditions,
+      ['codebook', 'node', nodeType, 'conditions'],
       protocol.codebook,
-      { entity: 'node', types: [nodeType] },
+      { kind: 'codebook', subject: { entity: 'node', types: [nodeType] } },
       { allowEgoRules: false, allowLayoutRules: false },
       reportIssue,
+      definition.functions,
     );
   }
+  for (const [edgeType, definition] of Object.entries(
+    protocol.codebook.edge ?? {},
+  )) {
+    validateConditions(
+      definition.conditions,
+      ['codebook', 'edge', edgeType, 'conditions'],
+      protocol.codebook,
+      { kind: 'codebook', subject: { entity: 'edge', type: edgeType } },
+      { allowEgoRules: false, allowLayoutRules: false },
+      reportIssue,
+      definition.functions,
+    );
+  }
+  validateConditions(
+    protocol.codebook.ego?.conditions,
+    ['codebook', 'ego', 'conditions'],
+    protocol.codebook,
+    { kind: 'codebook', subject: undefined },
+    { allowEgoRules: true, allowLayoutRules: false },
+    reportIssue,
+    protocol.codebook.ego?.functions,
+  );
   protocol.stages.forEach((stage, stageIndex) => {
     const nodeTypes = getStageNodeTypes(stage);
     const subject =
@@ -1018,9 +1324,10 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       stage.conditions,
       ['stages', stageIndex, 'conditions'],
       protocol.codebook,
-      subject,
+      { kind: 'stage', subject, roles: stageRoles(stageIndex) },
       { allowEgoRules: true, allowLayoutRules: true },
       reportIssue,
+      stage.functions,
     );
   });
 
@@ -1260,13 +1567,14 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       if (destinationIndex === -1) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Skip destination stage "${skipDestination.stageId}" does not exist.`,
+          message:
+            'The skip logic of this stage goes to a stage that is not in the protocol.',
           path: ['stages', stageIndex, 'skipLogic', 'destination', 'stageId'],
         });
       } else if (destinationIndex <= stageIndex) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Skip destination stage "${skipDestination.stageId}" must come after the stage that references it.`,
+          message: 'The skip logic of this stage must go to a later stage.',
           path: ['stages', stageIndex, 'skipLogic', 'destination', 'stageId'],
         });
       }
@@ -1304,7 +1612,8 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       ) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: 'Stage subject is not defined in the codebook',
+          message:
+            'This stage is about a node or edge type that is not in the codebook.',
           path: ['stages', stageIndex, 'subject'],
         });
       }
@@ -1360,13 +1669,14 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       if (!asset) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Canvas background image "${imageAssetId}" does not reference an asset in the manifest.`,
+          message:
+            "The background image of this stage is not one of the protocol's resources. Choose another image.",
           path: ['stages', stageIndex, 'background', 'image'],
         });
       } else if (asset.type !== 'image') {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Canvas background image "${imageAssetId}" must reference an 'image' asset, but is of type "${asset.type}".`,
+          message: `The background image of this stage must be an image, but "${asset.name}" is not an image. Choose another image.`,
           path: ['stages', stageIndex, 'background', 'image'],
         });
       }
@@ -1512,7 +1822,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           ) {
             ctx.addIssue({
               code: 'custom' as const,
-              message: `"${prompt.createEdge}" definition for createEdge not found in codebook["edge"]`,
+              message: `Prompt ${promptIndex + 1} creates edges of a type that is not in the codebook.`,
               path: [
                 'stages',
                 stageIndex,
@@ -1795,7 +2105,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       if (variable && variable.type !== 'text') {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `quickAdd attribute "${stage.quickAdd}" must be of type "text", but is "${variable.type}".`,
+          message: `The attribute "${variable.name}" that quick add stores names in must be a text attribute, but is ${attributeOfType(variable.type)}.`,
           path: ['stages', stageIndex, 'quickAdd'],
         });
       }
@@ -1808,13 +2118,14 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       if (!asset) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Roster dataSource "${stage.dataSource}" does not reference an asset in the manifest.`,
+          message:
+            "The roster of this stage is not one of the protocol's resources. Choose another data file.",
           path: ['stages', stageIndex, 'dataSource'],
         });
       } else if (asset.type !== 'network') {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Roster dataSource "${stage.dataSource}" must reference a 'network' asset, but is of type "${asset.type}".`,
+          message: `The roster of this stage must be a network data file, but "${asset.name}" is not one. Choose another data file.`,
           path: ['stages', stageIndex, 'dataSource'],
         });
       }
@@ -1832,13 +2143,13 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         if (!asset) {
           ctx.addIssue({
             code: 'custom' as const,
-            message: `Geospatial ${field} "${assetId}" does not reference an asset in the manifest.`,
+            message: `The ${MAP_RESOURCE_NAMES[field]} of this stage is not one of the protocol's resources. Choose another resource.`,
             path: ['stages', stageIndex, 'mapOptions', field],
           });
         } else if (!allowedTypes.includes(asset.type)) {
           ctx.addIssue({
             code: 'custom' as const,
-            message: `Geospatial ${field} "${assetId}" must reference an asset of type ${allowedTypes.map((t) => `'${t}'`).join(' or ')}, but is of type "${asset.type}".`,
+            message: `The ${MAP_RESOURCE_NAMES[field]} of this stage must be ${field === 'tokenAssetId' ? 'an API key' : 'a GeoJSON or network data file'}, but "${asset.name}" is not. Choose another resource.`,
             path: ['stages', stageIndex, 'mapOptions', field],
           });
         }
@@ -1865,7 +2176,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             if (variable && variable.type !== 'location') {
               ctx.addIssue({
                 code: 'custom' as const,
-                message: `Geospatial prompt attribute "${prompt.variable}" must be of type "location", but is "${variable.type}".`,
+                message: `Prompt ${promptIndex + 1} stores the answer in the attribute "${variable.name}", which must be a location attribute, but is ${attributeOfType(variable.type)}.`,
                 path: [
                   'stages',
                   stageIndex,
@@ -1893,13 +2204,14 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       if (!sourceStage) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `NarrativePedigree sourceStageId "${stage.sourceStageId}" does not reference an existing stage.`,
+          message:
+            'This stage shows the family tree of a Family Pedigree stage that is not in the protocol. Choose another Family Pedigree stage.',
           path: ['stages', stageIndex, 'sourceStageId'],
         });
       } else if (sourceStage.type !== 'FamilyPedigree') {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `NarrativePedigree sourceStageId "${stage.sourceStageId}" must reference a FamilyPedigree stage, but references a "${sourceStage.type}" stage.`,
+          message: `This stage must show the family tree of a Family Pedigree stage, but the stage that it shows is ${stageNameFor(sourceStage.type)}.`,
           path: ['stages', stageIndex, 'sourceStageId'],
         });
       } else {
@@ -1908,7 +2220,8 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         if (sourceStageIndex > stageIndex) {
           ctx.addIssue({
             code: 'custom' as const,
-            message: `NarrativePedigree sourceStageId "${stage.sourceStageId}" must reference a FamilyPedigree stage that comes before it.`,
+            message:
+              'This stage must show the family tree of a Family Pedigree stage that comes before it.',
             path: ['stages', stageIndex, 'sourceStageId'],
           });
         }
@@ -1928,7 +2241,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             if (!sourceVariable) {
               ctx.addIssue({
                 code: 'custom' as const,
-                message: `NarrativePedigree disease attribute "${disease.attribute}" does not exist on source node type "${sourceNodeType}".`,
+                message: `Disease ${diseaseIndex + 1} uses an attribute that the people in the family tree do not have. Choose another attribute.`,
                 path: [
                   'stages',
                   stageIndex,
@@ -1943,7 +2256,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
               // affected set (a clinically blank pedigree).
               ctx.addIssue({
                 code: 'custom' as const,
-                message: `NarrativePedigree disease attribute "${disease.attribute}" must be a boolean attribute (affected/not affected), but is "${sourceVariable.type}".`,
+                message: `Disease ${diseaseIndex + 1} uses the attribute "${sourceVariable.name}", which must be a Boolean attribute (affected or not affected), but is ${attributeOfType(sourceVariable.type)}.`,
                 path: [
                   'stages',
                   stageIndex,
@@ -1978,7 +2291,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           if (variable && variable.type !== expectedType) {
             ctx.addIssue({
               code: 'custom' as const,
-              message: `${stage.type} prompt attribute "${prompt.variable}" must be of type "${expectedType}", but is "${variable.type}".`,
+              message: `Prompt ${promptIndex + 1} sorts nodes by the attribute "${variable.name}", which must be ${expectedType === 'ordinal' ? 'an ordinal' : 'a categorical'} attribute, but is ${attributeOfType(variable.type)}.`,
               path: ['stages', stageIndex, 'prompts', promptIndex, 'variable'],
             });
           } else if (
@@ -1992,7 +2305,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             if (binCount > CATEGORICAL_BIN_MAX_BINS) {
               ctx.addIssue({
                 code: 'custom' as const,
-                message: `CategoricalBin prompt draws ${binCount} bins, but the interface supports at most ${CATEGORICAL_BIN_MAX_BINS}. The "other" bin counts towards the limit when otherVariable is set.`,
+                message: `Prompt ${promptIndex + 1} would show ${binCount} bins for the options of the attribute "${variable.name}", but at most ${CATEGORICAL_BIN_MAX_BINS} bins fit on the screen. The bin for other answers counts towards this limit when it is turned on.`,
                 path: [
                   'stages',
                   stageIndex,
@@ -2010,13 +2323,14 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     // Filter rules validation (comprehensive)
     if ('filter' in stage && stage.filter?.rules) {
       // A stage NODE/EDGE filter cannot use ego rules (degenerate at
-      // runtime); ego rules remain valid in skipLogic/panel/query filters.
+      // runtime); ego rules remain valid in skip logic and in the filters
+      // of side panels that list the interview's own network.
       validateFilterRules(
         stage.filter.rules,
         protocol.codebook,
         ['stages', stageIndex, 'filter', 'rules'],
         (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-        { allowEgoRules: false, readsInterview: true, allowLayoutRules: true },
+        { allowEgoRules: false, allowLayoutRules: true },
       );
     }
 
@@ -2030,11 +2344,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             protocol.codebook,
             ['stages', stageIndex, 'presets', presetIndex, 'filter', 'rules'],
             (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-            {
-              allowEgoRules: false,
-              readsInterview: true,
-              allowLayoutRules: true,
-            },
+            { allowEgoRules: false, allowLayoutRules: true },
           );
         }
       });
@@ -2048,11 +2358,14 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         protocol.codebook,
         ['stages', stageIndex, 'skipLogic', 'filter', 'rules'],
         (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-        { allowEgoRules: true, readsInterview: true, allowLayoutRules: true },
+        { allowEgoRules: true, allowLayoutRules: true },
       );
     }
 
-    // 3g.iii. panels[].filter rules — same validation per panel.
+    // 3g.iii. panels[].filter rules — same validation per panel. A panel
+    // that lists the interview's network can test the participant, who is
+    // there while it is shown; one that lists the rows of a data file has
+    // no participant to test.
     if ('panels' in stage && stage.panels) {
       stage.panels.forEach((panel, panelIndex) => {
         if (panel.filter?.rules) {
@@ -2062,8 +2375,9 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             ['stages', stageIndex, 'panels', panelIndex, 'filter', 'rules'],
             (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
             {
-              allowEgoRules: true,
-              readsInterview: panel.dataSource === 'existing',
+              allowEgoRules: panel.dataSource === 'existing',
+              egoRuleRefusal:
+                'A side panel that lists the rows of a data file cannot filter them by a rule about the participant. Remove this rule.',
               allowLayoutRules: true,
             },
           );
@@ -2113,7 +2427,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         ) {
           ctx.addIssue({
             code: 'custom' as const,
-            message: `Shape "${reference}" refers to a custom shape "${shapeId}" that node type "${nodeDef.name}" does not define`,
+            message: `The node type "${nodeDef.name}" uses a custom shape that it does not have. Choose another shape.`,
             path,
           });
         }
@@ -2134,13 +2448,13 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         if (!asset) {
           ctx.addIssue({
             code: 'custom' as const,
-            message: `Custom shape "${customShape.name}" uses the image "${customShape.asset}", which is not an asset in the manifest.`,
+            message: `The custom shape "${customShape.name}" uses an image that is not one of the protocol's resources. Choose another image.`,
             path: assetPath,
           });
         } else if (asset.type !== 'image') {
           ctx.addIssue({
             code: 'custom' as const,
-            message: `Custom shape "${customShape.name}" must use an 'image' asset, but "${customShape.asset}" is of type "${asset.type}".`,
+            message: `The custom shape "${customShape.name}" must use an image, but "${asset.name}" is not an image. Choose another image.`,
             path: assetPath,
           });
         }
@@ -2158,7 +2472,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           ) {
             ctx.addIssue({
               code: 'custom' as const,
-              message: `Discrete shape mapping requires a categorical, ordinal, or boolean attribute, but "${dynamic.variable}" is of type "${variable.type}"`,
+              message: `A shape for each value needs a categorical, ordinal or Boolean attribute, but "${variable.name}" is ${attributeOfType(variable.type)}.`,
               path: [...basePath, 'type'],
             });
           }
@@ -2168,7 +2482,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           ) {
             ctx.addIssue({
               code: 'custom' as const,
-              message: `Breakpoint shape mapping requires a number or scalar attribute, but "${dynamic.variable}" is of type "${variable.type}"`,
+              message: `A shape for each range of values needs a number or scalar attribute, but "${variable.name}" is ${attributeOfType(variable.type)}.`,
               path: [...basePath, 'type'],
             });
           }

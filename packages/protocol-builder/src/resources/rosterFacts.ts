@@ -2,6 +2,7 @@ import { createMessageError } from '@codaco/app-i18n/messages';
 import {
   findCollidingAttributeNames,
   isUsableExternalAttributeName,
+  readDataFileColumns,
   readRosterCsv,
 } from '@codaco/protocol-validation';
 import {
@@ -26,9 +27,25 @@ export type RosterContent = Readonly<{
   source?: string;
 }>;
 
+/**
+ * One column of a roster, as protocol-validation's `readDataFileColumns`
+ * reads it: its heading and the type inferred from its values.
+ */
+export type RosterColumn = Awaited<
+  ReturnType<typeof readDataFileColumns>
+>[number];
+
 export type RosterFacts = Readonly<{
   counts: Readonly<{ nodes: number; edges: number }>;
+  /** Every attribute name, sorted, for a summary of the file. */
   variableNames: readonly string[];
+  /**
+   * The columns in the order of the file, each with the type inferred from
+   * its values, for a stage that maps them to attributes. Read with the
+   * reader that the 8→9 migration uses, so the editor and the migration see
+   * the same columns.
+   */
+  columns: readonly RosterColumn[];
 }>;
 
 /**
@@ -132,9 +149,7 @@ export function readRosterFacts(
   content: RosterContent,
 ): Promise<RosterFacts | RosterProblem> {
   const text = new TextDecoder().decode(content.bytes);
-  return isCsvRoster(content)
-    ? parseCsvRoster(text)
-    : Promise.resolve(parseJsonRoster(text));
+  return isCsvRoster(content) ? parseCsvRoster(text) : parseJsonRoster(text);
 }
 
 function isCsvRoster(content: RosterContent): boolean {
@@ -174,9 +189,12 @@ async function parseCsvRoster(
   const unusableName = unusableAttributeName(variableNames);
   if (unusableName !== undefined) return unusableName;
 
+  const read = await columnsOf(text, 'csv');
+  if (read === undefined) return unreadableRoster();
   return Object.freeze({
     counts: Object.freeze({ nodes: rows.length, edges: 0 }),
     variableNames,
+    columns: read,
   });
 }
 
@@ -192,7 +210,9 @@ async function parseCsvRoster(
  * with a manifest entry that looks perfectly valid — so the entry is named
  * and the file is refused instead.
  */
-function parseJsonRoster(text: string): RosterFacts | RosterProblem {
+async function parseJsonRoster(
+  text: string,
+): Promise<RosterFacts | RosterProblem> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -244,10 +264,29 @@ function parseJsonRoster(text: string): RosterFacts | RosterProblem {
   const unusableName = unusableAttributeName(variableNames);
   if (unusableName !== undefined) return unusableName;
 
+  const columns = await columnsOf(text, 'json');
+  if (columns === undefined) return unreadableRoster();
   return Object.freeze({
     counts: Object.freeze({ nodes: nodes.length, edges: edges.length }),
     variableNames,
+    columns,
   });
+}
+
+/**
+ * The columns of a roster that has already been read and accepted, or
+ * `undefined` in the case that should not arise: the shared reader refusing a
+ * file that the checks above accepted.
+ */
+async function columnsOf(
+  text: string,
+  kind: 'csv' | 'json',
+): Promise<readonly RosterColumn[] | undefined> {
+  try {
+    return Object.freeze(await readDataFileColumns({ content: text, kind }));
+  } catch {
+    return undefined;
+  }
 }
 
 /**

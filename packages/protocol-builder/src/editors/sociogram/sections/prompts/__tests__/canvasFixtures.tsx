@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import { background } from '../../../../../sections/background/background.tsx';
 import { attributeField } from '../../../../../testing/attributePicker.ts';
@@ -113,21 +114,36 @@ export const collectInAForm = (
   const stage = harness.protocolSections()[id];
   if (stage === undefined) throw new Error('the fixture has no alter form');
   const form = stage.form;
-  const held =
-    typeof form === 'object' && form !== null
-      ? Reflect.get(form, 'fields')
-      : undefined;
+  if (typeof form !== 'object' || form === null) {
+    throw new Error('the fixture alter form has no form');
+  }
+  const held: unknown = Reflect.get(form, 'fields');
   const fields: unknown[] = Array.isArray(held) ? held : [];
+  const content: unknown = Reflect.get(form, 'content');
+  if (typeof content !== 'object' || content === null) {
+    throw new Error('the fixture alter form has no document');
+  }
+  const fieldId = testId('field-added');
+  // A field the form collects is one its document places, so the new field
+  // goes at the end of every language's document, as the editor adds it.
+  const placed = Object.fromEntries(
+    Object.entries(content).map(([locale, text]) => [
+      locale,
+      `${String(text)}\n\n${fieldBlockMarkdown(fieldId)}`,
+    ]),
+  );
   const updated: SectionDoc = {
     ...stage,
     ...(nodeType === undefined
       ? {}
       : { subject: { entity: 'node', types: [nodeType] } }),
     form: {
+      ...form,
+      content: placed,
       fields: [
         ...fields,
         {
-          id: testId('field-added'),
+          id: fieldId,
           variable: variableId,
           prompt: { 'en-US': 'Is this so?' },
         },

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 
 import { testVariableId } from '../../testing/testId.ts';
 import type { ValidationMap } from '../variableValidation.ts';
@@ -8,42 +8,86 @@ import VariableValidationEditor from './VariableValidationEditor.tsx';
 
 const AGE = testVariableId('age');
 const HEIGHT = testVariableId('height');
+const CEILING = testVariableId('ceiling');
 const NICKNAME = testVariableId('nickname');
+const CONTACT_TYPE = testVariableId('contactType');
+const MET_ON = testVariableId('metOn');
 
 const variables = {
   [AGE]: { name: 'Age', type: 'number', component: 'Number' },
   [HEIGHT]: { name: 'Height', type: 'number', component: 'Number' },
   [NICKNAME]: { name: 'Nickname', type: 'text', component: 'Text' },
+  [CONTACT_TYPE]: {
+    name: 'Contact type',
+    type: 'categorical',
+    component: 'CheckboxGroup',
+    options: [
+      { label: { 'en-US': 'Phone' }, value: 'phone' },
+      { label: { 'en-US': 'Email' }, value: 'email' },
+      { label: { 'en-US': 'In person' }, value: 'inPerson' },
+    ],
+  },
+  [MET_ON]: { name: 'Met on', type: 'datetime', component: 'DatePicker' },
 };
 
+type Bounds = Readonly<{ min?: string; max?: string }>;
+
 function ValidationEditorProof({
+  variableType = 'number',
+  currentVariableId = AGE,
+  allVariables = variables,
   seed,
   ruleHints,
+  dateBounds,
 }: Readonly<{
+  variableType?: string;
+  currentVariableId?: string;
+  allVariables?: Readonly<Record<string, unknown>>;
   seed?: ValidationMap;
   ruleHints?: Readonly<Record<string, string>>;
+  /** The date picker's bounds to start from, for a date attribute. */
+  dateBounds?: Bounds;
 }>) {
   const [validation, setValidation] = useState<ValidationMap>(
     seed ?? { required: true, minValue: 0 },
   );
+  const [bounds, setBounds] = useState<Bounds>(dateBounds ?? {});
 
   return (
-    <main className="mx-auto max-w-2xl p-6">
-      {/* The ladder the editor really sits in: a row dialog's title, then the
-          nested Validation section's own heading, then each rule group's
-          legend — which is a `Heading level="label"`, an `h4`. Without the two
-          rungs above it a standalone host jumps from `h1` to `h4`, which is a
-          heading-order violation in a page nothing else is wrong with. */}
+    <main className="mx-auto max-w-xl p-6">
+      {/* The ladder the editor really sits in: a dialog's title, then the
+          nested Validation section's own heading. */}
       <h2 className="mb-4 text-2xl font-bold text-current">Edit form field</h2>
       <h3 className="mb-4 text-xl font-bold text-current">Validation</h3>
       <VariableValidationEditor
         entity="node"
-        variableType="number"
-        currentVariableId={AGE}
-        allVariables={variables}
+        variableType={variableType}
+        currentVariableId={currentVariableId}
+        allVariables={allVariables}
         value={validation}
         onChange={setValidation}
         {...(ruleHints === undefined ? {} : { ruleHints })}
+        {...(dateBounds === undefined
+          ? {}
+          : {
+              dateBounds: {
+                resolution: 'full' as const,
+                min: bounds.min,
+                max: bounds.max,
+                issues:
+                  bounds.min !== undefined &&
+                  bounds.max !== undefined &&
+                  bounds.min > bounds.max
+                    ? {
+                        max: [
+                          'The latest date cannot be earlier than the earliest date.',
+                        ],
+                      }
+                    : {},
+                onChange: (bound, next) =>
+                  setBounds((current) => ({ ...current, [bound]: next })),
+              },
+            })}
       />
     </main>
   );
@@ -58,77 +102,187 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+/** A number attribute with Required and Minimum value on. */
+export const Default: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
 
-/** The first fill painted behind a control, up to the group it sits in. */
-function paintedBehind(control: Element, group: Element): string | null {
-  let current = control.parentElement;
-  while (current !== null && current !== group) {
-    const fill = getComputedStyle(current).backgroundColor;
-    if (fill !== 'rgba(0, 0, 0, 0)' && fill !== 'transparent') return fill;
-    current = current.parentElement;
-  }
-  return null;
-}
+    // Every rule is a checkbox; no rule is a switch, and no group heading
+    // stands over them.
+    await expect(canvas.queryAllByRole('switch')).toHaveLength(0);
+    await expect(canvas.queryByText('Limits')).toBeNull();
 
-/** The colour `--rule-bg` paints as, resolved where the rows read it. */
-function fillOfRuleRows(group: Element): string {
-  const probe = document.createElement('div');
-  probe.style.backgroundColor = 'var(--rule-bg)';
-  group.append(probe);
-  const fill = getComputedStyle(probe).backgroundColor;
-  probe.remove();
-  return fill;
-}
+    const maximum = canvas.getByRole('spinbutton', { name: 'Maximum value' });
+    await expect(maximum).toBeDisabled();
+    await userEvent.click(
+      canvas.getByRole('checkbox', { name: 'Maximum value' }),
+    );
+    await expect(maximum).toBeEnabled();
+  },
+};
 
 /**
- * One rule on and one off in each of the three groups — the state the styling
- * is about.
- *
- * Architect gave each group a fieldset with a floating legend tab, and marked
- * a rule that is ON by filling its whole row
- * (`Validations/ValidationRule.tsx`'s `ROW_ON`, the same slate-blue rule row
- * the multi-select array field uses). A researcher reads which rules apply
- * from that fill rather than from the switches alone, so a story that shows
- * both states side by side in every group is what a reader — and Chromatic,
- * where this package has no project — checks the look against.
+ * The case drawn in the mockup: a categorical attribute, with Required and a
+ * minimum number of options on, and the maximum off with its box drawn and
+ * dimmed.
  */
-export const OneOnOneOffInEachGroup: Story = {
+export const CategoricalLikeTheMockup: Story = {
   args: {
-    seed: { required: true, minValue: 0, sameAs: HEIGHT },
+    variableType: 'categorical',
+    currentVariableId: CONTACT_TYPE,
+    seed: { required: true, minSelected: 1 },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    for (const group of [
-      'Requirements',
-      'Limits',
-      'Compare to another attribute',
-    ]) {
-      const groupElement = canvas.getByRole('group', { name: group });
-      const switches = within(groupElement).getAllByRole('switch');
-      const on = switches.filter(
-        (control) => control.getAttribute('aria-checked') === 'true',
-      );
-      const off = switches.filter(
-        (control) => control.getAttribute('aria-checked') !== 'true',
-      );
-      // Both states present, so the fill below is being compared against a
-      // row that does not have it rather than against nothing.
-      await expect(on).toHaveLength(1);
-      await expect(off.length).toBeGreaterThan(0);
+    await expect(
+      canvas.getByRole('checkbox', { name: 'Required answer' }),
+    ).toBeChecked();
+    const maximum = canvas.getByRole('spinbutton', {
+      name: 'Maximum selection',
+    });
+    await expect(maximum).toBeDisabled();
+    await userEvent.click(
+      canvas.getByRole('checkbox', { name: 'Maximum selection' }),
+    );
+    await expect(maximum).toBeEnabled();
+  },
+};
 
-      // The row carrying an enabled rule is filled; the row beside it is not.
-      // `--rule-bg` is the slate-blue Architect fills a live rule row with.
-      const ruleFill = fillOfRuleRows(groupElement);
-      const [onSwitch] = on;
-      const [offSwitch] = off;
-      if (onSwitch === undefined || offSwitch === undefined) {
-        throw new Error(`the ${group} group lost a switch`);
-      }
-      await expect(paintedBehind(onSwitch, groupElement)).toBe(ruleFill);
-      await expect(paintedBehind(offSwitch, groupElement)).not.toBe(ruleFill);
-    }
+/**
+ * A date attribute collected with the date picker: its earliest and latest
+ * dates are rows after Required, written to wherever the host stores them.
+ */
+export const DatePickerWithBounds: Story = {
+  args: {
+    variableType: 'datetime',
+    currentVariableId: MET_ON,
+    seed: { required: true },
+    dateBounds: { min: '2020-01-01' },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(
+      canvas.getByRole('checkbox', { name: 'Earliest date' }),
+    ).toBeChecked();
+    const latest = canvasElement.querySelector<HTMLInputElement>(
+      'input[name="validation-value-latestDate"]',
+    );
+    if (latest === null) throw new Error('no latest date box');
+    await expect(latest).toBeDisabled();
+    const latestRule = canvas.getByRole('checkbox', { name: 'Latest date' });
+    await userEvent.click(latestRule);
+    await expect(latest).toBeEnabled();
+    // And off again, which leaves the box empty and dimmed.
+    await userEvent.click(latestRule);
+    await expect(latest).toBeDisabled();
+  },
+};
+
+/**
+ * A comparison chooses its attribute with the attribute picker. An attribute
+ * that would make the rules impossible to satisfy is listed as unavailable,
+ * with the reason, rather than left out.
+ */
+export const ComparisonWithAnUnavailableTarget: Story = {
+  args: {
+    allVariables: {
+      ...variables,
+      // Pinned at most 1, so Age (at least 100) can never be less than it.
+      [CEILING]: {
+        name: 'Ceiling',
+        type: 'number',
+        component: 'Number',
+        validation: { maxValue: 1 },
+      },
+    },
+    seed: { minValue: 100 },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(
+      canvas.getByRole('checkbox', { name: 'Less than another attribute' }),
+    );
+    const picker = canvas.getByRole('combobox', {
+      name: /^Less than another attribute/,
+    });
+    await expect(picker).not.toHaveAttribute('aria-disabled');
+    await userEvent.click(picker);
+    const list = within(document.body).getByRole('listbox');
+    await expect(
+      within(list).getByRole('option', { name: /^Ceiling/ }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    await expect(
+      within(list).getByRole('option', { name: /^Height/ }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
+  },
+};
+
+/**
+ * No other attribute of the same type: one sentence takes the place of the
+ * comparison rows.
+ */
+export const NoCandidate: Story = {
+  args: {
+    variableType: 'text',
+    currentVariableId: NICKNAME,
+    seed: {},
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(
+      canvas.getByText(
+        'No other attribute of this type exists to compare against.',
+      ),
+    ).toBeVisible();
+    await expect(
+      canvas.queryByRole('checkbox', { name: 'Same as another attribute' }),
+    ).toBeNull();
+    const minimum = canvas.getByRole('spinbutton', {
+      name: 'Minimum text length',
+    });
+    await userEvent.click(
+      canvas.getByRole('checkbox', { name: 'Minimum text length' }),
+    );
+    await expect(minimum).toBeEnabled();
+  },
+};
+
+/**
+ * A text attribute's Email address and Text pattern rules. A pattern asks for
+ * its regular expression and the two sentences the participant reads.
+ */
+export const TextPatternAndEmail: Story = {
+  args: {
+    variableType: 'text',
+    currentVariableId: NICKNAME,
+    seed: {
+      email: true,
+      pattern: {
+        regex: '^[A-Z]{2}[0-9]{4}$',
+        hint: { 'en-US': 'Two capital letters, then four digits.' },
+        errorMessage: { 'en-US': 'Enter a code such as AB1234.' },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(
+      canvas.getByRole('checkbox', { name: 'Email address' }),
+    ).toBeChecked();
+    await expect(
+      canvas.getByRole('textbox', { name: 'Regular expression' }),
+    ).toHaveValue('^[A-Z]{2}[0-9]{4}$');
+    await userEvent.click(
+      canvas.getByRole('checkbox', { name: 'Text pattern' }),
+    );
+    await expect(
+      canvas.queryByRole('textbox', { name: 'Regular expression' }),
+    ).toBeNull();
   },
 };
 
@@ -147,10 +301,10 @@ export const GuidanceOnARule: Story = {
     const canvas = within(canvasElement);
 
     await expect(
-      canvas.getByRole('switch', { name: 'Maximum value' }),
+      canvas.getByRole('checkbox', { name: 'Maximum value' }),
     ).toHaveAccessibleDescription('Leave this off to allow any value.');
     await expect(
-      canvas.getByRole('switch', { name: 'Minimum value' }),
+      canvas.getByRole('checkbox', { name: 'Minimum value' }),
     ).toHaveAccessibleDescription('');
   },
 };

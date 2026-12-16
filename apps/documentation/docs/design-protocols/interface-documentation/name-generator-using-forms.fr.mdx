@@ -1,7 +1,7 @@
 ---
 title: Générateur de noms (avec formulaires)
 navOrder: 2
-translatedFrom: 934353efea43d3178a97f9241a3b4c55b622ada5
+translatedFrom: 69f9f9be035035ee4c6eaad1295c3b8672a3a30e
 ---
 
 <InterfaceSummary type="NameGenerator">
@@ -61,7 +61,7 @@ Avec l’interface « Générateur de noms (avec formulaires) », le bouton d�
 
 La section **Personnaliser la formulation intégrée** de l’éditeur d’étape contient les textes que les personnes participantes lisent à propos de cette étape. Chacun d’eux reprend au départ la formulation de Network Canvas, dans chaque langue pour laquelle Network Canvas en fournit une, et vous pouvez le modifier et le traduire comme n’importe quelle autre chaîne traduisible. Votre protocole ne conserve que les formulations que vous modifiez (consultez [Formulations fournies par Network Canvas](/fr/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies)). Un message ne figure dans la section que tant que la partie de l’étape à laquelle il se rapporte est configurée, et une étape qui n’en a aucun n’a pas cette section.
 
-Chaque message peut afficher le nom du type de nœud de l’étape, tel que le nomme le livre de codes (la définition des types de nœuds, de liens et de leurs attributs, comme le dictionnaire des codes d’une enquête), et les messages de limite peuvent aussi afficher la valeur de la limite (le nombre minimum ou maximum). Insérez l’un ou l’autre sous forme de pastille à l’aide du bouton de texte dynamique (piped text : des réponses ou des informations de l’entretien insérées automatiquement dans un texte) du champ.
+Chaque message peut afficher le nom du type de nœud de l’étape, tel que le nomme le livre de codes. Le message qui porte sur le nombre minimal de nœuds peut aussi afficher le minimum, et le message qui porte sur le nombre maximal de nœuds peut aussi afficher le maximum. Ces valeurs sont les [attributs contextuels](/fr/design-protocols/key-concepts/piped-text#contextual-attributes) des messages : **Type de nœud**, **Nombre minimal de nœuds** et **Nombre maximal de nœuds**. Pour insérer l’une de ces valeurs, cliquez sur le bouton **Attribut** de la barre d’outils du champ, ou saisissez `{`. Dans la liste qui s’ouvre, les attributs contextuels du message apparaissent en tête, sous **Attributs contextuels**. La formulation du message **Minimum non atteint** doit contenir le nombre minimal de nœuds.
 
 - **Minimum non atteint** s’affiche lorsque les personnes participantes essaient de continuer avant d’avoir ajouté le nombre minimum de nœuds demandé par l’étape. Il n’apparaît que lorsque l’étape a un minimum.
 - **Maximum atteint** s’affiche dès que les personnes participantes ont ajouté le nombre maximum de nœuds autorisé par l’étape. Il n’apparaît que lorsque l’étape a un maximum.
@@ -80,7 +80,7 @@ Utilisez cette interface lorsque vous voulez recueillir une petite quantité de 
 
 <GoodPractice>
 
-Veillez à recueillir dans votre formulaire une valeur pour un attribut appelé `name`, afin que les [libellés des nœuds](/fr/design-protocols/key-concepts/node-labelling) fonctionnent correctement.
+Ajoutez à votre formulaire un champ pour un attribut de texte appelé `name`, ou pour un autre attribut de texte dont le nom contient « name », afin que le [Libellé](/fr/design-protocols/key-concepts/node-labelling) par défaut du type de nœud affiche le nom de chaque nœud.
 
 </GoodPractice>
 

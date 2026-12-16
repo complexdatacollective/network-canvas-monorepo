@@ -13,7 +13,11 @@ import { NODE_TYPE_SORT_KEY } from '@codaco/protocol-validation';
  * used, so a protocol edited in either tool loses and keeps the same things:
  * the stage's identity and name, the notes for the interviewer, and a
  * roster's panel title, which is prose about the task
- * rather than about the type. The words a stage shows participants
+ * rather than about the type. A roster also keeps its data file, which lists
+ * the same people whatever type they become: its column mapping, which names
+ * the old type's attributes, is reset, and the editor maps the file's columns
+ * to the new type's attributes (`useMaintainedColumnMapping`). The words a
+ * stage shows participants
  * (`minNodesNotice`, `outsideAreasLabel`, a Family Pedigree's `wording` and
  * the rest) are prose the same way, and Network Canvas seeds them on every new
  * stage: a seeded message is not configuration, so choosing a type must not
@@ -26,10 +30,10 @@ export const SUBJECT_INDEPENDENT_FIELDS: readonly string[] = Object.freeze([
   'interviewScript',
   'panelTitle',
   'subject',
+  'dataSource',
   'allAddedNotice',
   'maxNodesNotice',
   'minNodesNotice',
-  'unnamedLabel',
   'addNamePlaceholder',
   'unplacedNodesNotice',
   'outsideAreasLabel',

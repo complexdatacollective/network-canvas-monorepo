@@ -7,6 +7,7 @@ import {
 } from '@codaco/interview/contract';
 import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
 import {
+  collectDataFileColumns,
   detectSchemaVersion,
   extractProtocolFromZip,
   getLocaleMetadata,
@@ -68,6 +69,11 @@ export async function installPreviewProtocol(
       }
       document = migrateProtocol(document, COMPATIBLE_PROTOCOL_SCHEMA_VERSION, {
         name: name.replace(/\.netcanvas$/i, ''),
+        // The 8→9 migration maps each column of a data file to an attribute.
+        dataFileColumns: await collectDataFileColumns(
+          document,
+          extracted.assets,
+        ),
       });
       migrated = true;
     }

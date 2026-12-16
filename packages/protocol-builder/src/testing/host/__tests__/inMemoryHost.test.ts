@@ -7,6 +7,7 @@ import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { assembleProtocolSections } from '@codaco/protocol-builder-core/sections/protocol-document';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { validateProtocol } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { attempt } from '../../../state/attempt.ts';
@@ -731,12 +732,12 @@ describe('the in-memory host', () => {
     const subject = createInMemoryHost({
       sections: {
         ...sectionsFromProtocol(FIXTURE),
-        [spare]: {
+        [spare]: nodeTypeFixture({
           name: 'Spare',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: {},
-        },
+        }),
       },
     });
 
@@ -2460,13 +2461,13 @@ function refusalData(refusal: object | undefined): unknown {
 
 describe('codebook sections written with a stage', () => {
   const INVENTED = sectionId({ kind: 'codebookNode', typeId: INVENTED_TYPE });
-  const invented = {
+  const invented = nodeTypeFixture({
     name: 'Invented',
     color: 'node-color-seq-2',
     icon: 'add-a-person',
     shape: { default: 'circle' },
     variables: {},
-  };
+  });
 
   const submitWith = async (
     subject: InMemoryHost,

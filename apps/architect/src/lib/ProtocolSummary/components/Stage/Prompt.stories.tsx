@@ -30,6 +30,7 @@ const protocol: CurrentProtocol = {
       [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
+        label: 'default',
         shape: { default: 'circle' },
         variables: {
           [CLOSE]: { name: 'close', type: 'boolean' },
@@ -54,6 +55,7 @@ const protocol: CurrentProtocol = {
       [PLACE]: {
         name: 'Place',
         color: 'node-color-seq-2',
+        label: 'default',
         shape: { default: 'square' },
         variables: { [VISITED]: { name: 'visited', type: 'boolean' } },
       },
@@ -71,9 +73,9 @@ const protocol: CurrentProtocol = {
 };
 
 const index: IndexEntry[] = [
-  { id: CLOSE, name: 'close', type: 'boolean', stages: [] },
-  { id: KIN, name: 'kin', type: 'categorical', stages: [] },
-  { id: VISITED, name: 'visited', type: 'boolean', stages: [] },
+  { id: CLOSE, name: 'close', type: 'boolean', stages: [], hits: [] },
+  { id: KIN, name: 'kin', type: 'categorical', stages: [], hits: [] },
+  { id: VISITED, name: 'visited', type: 'boolean', stages: [], hits: [] },
 ];
 
 const meta = {
@@ -149,10 +151,14 @@ export const LayoutTask: Story = {
     ).not.toBeInTheDocument();
     const rules = sortRules(canvasElement, 'Sort by property');
     await expect(rules).toHaveLength(4);
-    await expect(rules[0]).toHaveTextContent('Personclose (ascending)');
+    await expect(rules[0]).toHaveTextContent(
+      'Personclose (attribute type: Boolean) (ascending)',
+    );
     await expect(rules[1]).toHaveTextContent('Node type (in this order)');
     await expect(orderedItems(rules[1])).toEqual(['Place', 'Person']);
-    await expect(rules[2]).toHaveTextContent('Placevisited (descending)');
+    await expect(rules[2]).toHaveTextContent(
+      'Placevisited (attribute type: Boolean) (descending)',
+    );
     await expect(rules[3]).toHaveTextContent(
       'Order of nomination (descending)',
     );
@@ -177,7 +183,9 @@ export const SortByOrderOfValues: Story = {
   },
   play: async ({ canvasElement }) => {
     const [rule] = sortRules(canvasElement, 'Sort by property');
-    await expect(rule).toHaveTextContent('Personkin (in this order)');
+    await expect(rule).toHaveTextContent(
+      'Personkin (attribute type: Categorical) (in this order)',
+    );
     await expect(orderedItems(rule)).toEqual(['Friend', 'neighbour', 'Family']);
   },
 };

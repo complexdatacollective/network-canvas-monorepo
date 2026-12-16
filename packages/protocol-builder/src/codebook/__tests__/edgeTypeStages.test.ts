@@ -75,6 +75,7 @@ const nodeType = (name: string): NonNullable<Codebook['node']>[string] => ({
   color: 'node-color-seq-1',
   icon: 'add-a-person',
   shape: { default: 'circle' },
+  label: 'default',
 });
 const codebook: Codebook = {
   node: {

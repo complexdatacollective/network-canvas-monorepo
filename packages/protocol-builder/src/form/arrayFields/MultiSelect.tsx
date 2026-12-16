@@ -37,7 +37,7 @@ const messages = defineMessages({
   },
 });
 
-// Row background reads `--rule-bg` so callers (e.g. Validations error state)
+// Row background reads `--rule-bg` so callers
 // can flip it without re-defining the row layout.
 //
 // White text rather than Architect's `text-sortable-contrast`: that utility is

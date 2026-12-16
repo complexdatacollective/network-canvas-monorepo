@@ -4,6 +4,7 @@ import { navigate } from 'wouter/use-browser-location';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
 import {
+  collectDataFileColumns,
   type CurrentProtocol,
   type ExtractedAsset,
   extractProtocolFromZip,
@@ -439,11 +440,17 @@ export const openLocalNetcanvas = createAppAsyncThunk(
       }
       const protocolName = file.name.replace(/\.netcanvas$/, '');
 
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parsed from the file's protocol.json; handleProtocolMigration reads its schemaVersion and migrates an older one, then validateProtocol checks the result
+      const fileProtocol = protocol as CurrentProtocol;
       // Handle migration if needed
       const migrationResult = handleProtocolMigration({
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parsed from the file's protocol.json; handleProtocolMigration reads its schemaVersion and migrates an older one, then validateProtocol checks the result
-        protocol: protocol as CurrentProtocol,
+        protocol: fileProtocol,
         name: protocolName,
+        dataFileColumns: await dataFileColumnsForUpgrade(
+          fileProtocol,
+          migrationApproved,
+          assets,
+        ),
         approved: migrationApproved,
         source: 'local',
       });
@@ -546,14 +553,37 @@ type ProtocolMigrationResult =
       >;
     };
 
+/** The columns of each data file, with their types, by asset id. */
+type DataFileColumns = Awaited<ReturnType<typeof collectDataFileColumns>>;
+
+/**
+ * The columns of each data file that a stage of `protocol` creates nodes
+ * from, by asset id, for a migration that is about to run: the 8→9 migration
+ * maps each column to an attribute. Read only when the protocol is to be
+ * upgraded now, because reading a data file takes time. A file that is
+ * missing or cannot be read is left out, and the migration maps only the
+ * columns the stage's settings name.
+ */
+const dataFileColumnsForUpgrade = async (
+  protocol: CurrentProtocol,
+  approved: boolean,
+  assets: readonly ExtractedAsset[],
+): Promise<DataFileColumns | undefined> =>
+  approved &&
+  checkSchemaVersion(protocol) === schemaVersionStates.UPGRADE_PROTOCOL
+    ? await collectDataFileColumns(protocol, assets)
+    : undefined;
+
 const handleProtocolMigration = ({
   protocol,
   name,
+  dataFileColumns,
   approved,
   source,
 }: {
   protocol: CurrentProtocol;
   name: string;
+  dataFileColumns: DataFileColumns | undefined;
   approved: boolean;
   source: ImportSource;
 }): ProtocolMigrationResult => {
@@ -586,6 +616,7 @@ const handleProtocolMigration = ({
       try {
         const migratedProtocol = migrateProtocol(protocol, APP_SCHEMA_VERSION, {
           name,
+          ...(dataFileColumns === undefined ? {} : { dataFileColumns }),
         });
         return {
           status: 'ready',
@@ -1071,10 +1102,21 @@ export const upgradeLegacyProtocol = createAppAsyncThunk(
       const upgradedIdBefore = (await getLegacyProtocolChoice(legacyId))
         ?.upgradedId;
 
+      // The 8→9 migration maps each column of a data file to an attribute,
+      // so it is given the columns of the files the library holds.
+      const dataFileColumns = await collectDataFileColumns(
+        snapshot.row.protocol,
+        snapshot.assets.map(({ assetId, name, data }) => ({
+          id: assetId,
+          name,
+          data,
+        })),
+      );
       let protocol: CurrentProtocol;
       try {
         protocol = migrateProtocol(snapshot.row.protocol, APP_SCHEMA_VERSION, {
           name: snapshot.row.name,
+          dataFileColumns,
         });
       } catch (caught) {
         // As for a file: see `handleProtocolMigration`.

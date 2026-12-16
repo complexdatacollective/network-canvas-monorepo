@@ -45,7 +45,11 @@ type DefineMessage = <T extends MessageDescriptor>(message: T) => Readonly<T>;
 export const defineMessages: DefineMessages = defineIntlMessages;
 export const defineMessage: DefineMessage = defineIntlMessage;
 export type { IntlShape, MessageDescriptor };
-export { createMessageError, formatMessageError } from './messageErrors.ts';
+export {
+  createMessageError,
+  formatMessageError,
+  messageErrorValues,
+} from './messageErrors.ts';
 export {
   FIRST_STRONG_ISOLATE,
   POP_DIRECTIONAL_ISOLATE,

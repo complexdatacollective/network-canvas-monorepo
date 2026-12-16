@@ -8,6 +8,7 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { ENGLISH_FORMS } from '../../__tests__/englishForms.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 import { ValueGenerator } from '../../ValueGenerator.ts';
 import { resolveGenerationConfig } from '../config.ts';
@@ -111,6 +112,7 @@ function pairKeys(edges: NcEdge[]): string[] {
 describe('edge reuse across stages', () => {
   it('leaves one edge per pair when two census stages share an edge type', () => {
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 3,
       codebook,
       stages: [threePeople(), dyadCensus('census-a'), dyadCensus('census-b')],
@@ -127,6 +129,7 @@ describe('edge reuse across stages', () => {
     const both = { min: 1, max: 1 };
 
     const censusFirst = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 3,
       codebook,
       stages: [threePeople(), dyadCensus('census'), sociogram('sociogram')],
@@ -137,6 +140,7 @@ describe('edge reuse across stages', () => {
     });
 
     const sociogramFirst = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 3,
       codebook,
       stages: [threePeople(), sociogram('sociogram'), dyadCensus('census')],
@@ -159,6 +163,7 @@ describe('edge reuse across stages', () => {
     // positive answer — and the edge stays put, which is where the generator
     // deliberately parts company with the interface's delete-on-'No'.
     const { network, stageMetadata } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 3,
       codebook,
       stages: [threePeople(), sociogram('sociogram'), dyadCensus('census')],
@@ -205,6 +210,7 @@ describe('edge reuse across stages', () => {
     } as unknown as Stage;
 
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 3,
       codebook,
       stages: [composer],
@@ -229,6 +235,8 @@ describe('edge reuse and edge direction', () => {
     usedRosterUids: new Set(),
     externalData: undefined,
     respectSkipLogicAndFiltering: false,
+    formLanguage: ENGLISH_FORMS.formLanguage,
+    formLocalization: ENGLISH_FORMS.localization,
     uniqueRegistry: new UniqueRegistry(),
     entityConstraints: { ego: new Map(), node: new Map(), edge: new Map() },
   });

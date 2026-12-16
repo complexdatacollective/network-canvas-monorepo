@@ -1,7 +1,7 @@
 ---
 title: Libro de códigos
 navOrder: 5
-translatedFrom: b55b0c2737bf8251b8c1c55ba3b060db5fae593d
+translatedFrom: 72d66f005e7d4528ce82f8b23418c757b1242ff8
 ---
 
 <Definition>
@@ -112,7 +112,7 @@ Cada atributo muestra su nombre, su tipo, su [control de entrada](/es/design-pro
 
 En Architect, los atributos se renombran aquí, y no en el editor de una etapa: haz clic en el nombre del atributo, escribe el nombre nuevo y haz clic en **Guardar cambios**. Consulta [Modificar variables](/es/design-protocols/key-concepts/variables#modifying-variables).
 
-En Architect, los cambios que haces en el libro de códigos desde el editor de una etapa (como crear un atributo o modificar sus opciones de respuesta o sus reglas de validación) se guardan en el libro de códigos de inmediato. Cancelar los cambios en la etapa no los deshace, porque un atributo pertenece a todas las etapas que lo usan.
+En Architect, los cambios que haces en el libro de códigos desde el editor de una etapa (como crear un atributo o modificar sus opciones de respuesta o sus reglas de validación) se guardan en el libro de códigos al guardar la etapa. Si cancelas los cambios en la etapa, estos cambios también se descartan. Una vez guardados, se aplican a todas las etapas que usan el atributo.
 
 Si un atributo está definido pero deja de usarse, aparece en el libro de códigos marcado como **sin usar**. Solo se pueden eliminar del libro de códigos los atributos que no se usan. Los tipos de entidad tampoco se pueden eliminar a menos que no se usen en el protocolo.
 

@@ -10,7 +10,9 @@ import {
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  creationIndex,
   isProtocolObjectId,
+  type NodeDefinition,
   type StageType,
 } from '@codaco/protocol-validation';
 
@@ -47,16 +49,24 @@ export type StageEditorStoryHostProps = Readonly<{
    */
   stageId: string;
   /**
-   * A stage to add to the protocol, at the end of the interview, for an
-   * interface the fixture holds no stage of.
+   * A stage to add to the protocol, for an interface the fixture holds no
+   * stage of. It goes where a host would put a new stage of its type
+   * (`creationIndex`): before the finish stage, where a participant can reach
+   * it.
    */
   stage?: Readonly<{ type: StageType; fields: SectionDoc }>;
   /** The languages the protocol declares, in place of the fixture's own. */
   localization?: ProtocolLocalization;
   /** Layouts to add to the codebook, keyed by layout id. */
   layouts?: Readonly<Record<string, SectionDoc>>;
-  /** Node types to add to the codebook or replace in it, keyed by type id. */
-  nodeTypes?: Readonly<Record<string, SectionDoc>>;
+  /**
+   * Node types to add to the codebook or replace in it, keyed by type id.
+   *
+   * Typed as the codebook's own definitions: the read model leaves out a type
+   * that its schema refuses, so a story seeding one would otherwise find the
+   * type missing from every picker and summary, far from the cause.
+   */
+  nodeTypes?: Readonly<Record<string, NodeDefinition>>;
   /** Edge types to add to the codebook or replace in it, keyed by type id. */
   edgeTypes?: Readonly<Record<string, SectionDoc>>;
   /**
@@ -305,10 +315,21 @@ function storySections(
     };
     const order = sectionId({ kind: 'stageOrder' });
     const stored = sections[order]?.stages;
-    const stages = Array.isArray(stored) ? stored : [];
-    sections[order] = {
-      stages: stages.includes(stageId) ? stages : [...stages, stageId],
-    };
+    const stages = Array.isArray(stored)
+      ? stored.filter((entry): entry is string => typeof entry === 'string')
+      : [];
+    if (!stages.includes(stageId)) {
+      const stageTypes = stages.map((id) => {
+        const type = sections[sectionId({ kind: 'stage', stageId: id })]?.type;
+        return { type: typeof type === 'string' ? type : '' };
+      });
+      stages.splice(
+        creationIndex(stageTypes, { type: stage.type }, undefined),
+        0,
+        stageId,
+      );
+    }
+    sections[order] = { stages };
   }
   return sections;
 }

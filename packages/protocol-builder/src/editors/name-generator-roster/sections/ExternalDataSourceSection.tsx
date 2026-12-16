@@ -58,28 +58,16 @@ const messages = defineMessages({
   },
   noColumnsTitle: {
     id: 'protocolBuilder.externalDataSource.noColumnsTitle',
-    defaultMessage: 'This data file has no attributes',
+    defaultMessage: 'This data file has no columns',
     description:
-      'Warning heading shown when the chosen data file was read and its people carry no attributes at all. An attribute is one field the file records about a person.',
+      'Warning heading shown when the chosen data file was read and it has no columns at all. A column is one field that the file records about each person.',
   },
   noColumnsDescription: {
     id: 'protocolBuilder.externalDataSource.noColumnsDescription',
     defaultMessage:
-      'The people in it carry no attributes, so there is nothing to show on a card, sort by, or search. Check that the file is formatted as Network Canvas expects.',
+      'The data file has no columns, so there is nothing to show on a card, sort by, or search. Check that the file is formatted as Network Canvas expects.',
     description:
-      'Warning body shown when the chosen data file’s people carry no attributes, naming the three things the rest of the stage would have chosen from them. Network Canvas is the product name and is not translated.',
-  },
-  columnsTitle: {
-    id: 'protocolBuilder.externalDataSource.columnsTitle',
-    defaultMessage: 'What this data file holds',
-    description:
-      'Heading of the notice listing the attributes the chosen data file’s people carry.',
-  },
-  columnsDescription: {
-    id: 'protocolBuilder.externalDataSource.columnsDescription',
-    defaultMessage: 'The people in it carry these attributes: {names}.',
-    description:
-      'Body of the notice listing the attributes the chosen data file’s people carry. names is the column headings read out of the file, already joined into a list in the reader’s own language; they are the researcher’s own words and are never translated.',
+      'Warning body shown when the chosen data file has no columns, naming the three things that the rest of the stage would have chosen from them. Network Canvas is the product name and is not translated.',
   },
 });
 
@@ -92,9 +80,9 @@ const CHOOSE_A_FILE = createMessageError(messages.fieldRequired);
  * an optional capability — and it is the first thing a researcher configures,
  * because every other roster section is chosen from this file's columns.
  *
- * What the file contains is read through the resource gateway and summarised
- * here, so a researcher comparing two similarly named rosters can tell which
- * one they have chosen without opening it.
+ * The file is read through the resource gateway, and this section says when
+ * it cannot be read or has no columns. Its columns are listed by the section
+ * that maps them to attributes (`ColumnMappingSection`).
  */
 export default function ExternalDataSourceSection() {
   const intl = useAppIntl();
@@ -131,31 +119,16 @@ export default function ExternalDataSourceSection() {
         </Alert>
       )}
       {/*
-        Said only about a file that was actually read. `names` is `undefined`
-        until then — nothing chosen, still reading, or unreadable — and an
-        EMPTY list is the file's own answer, which is what this warns about.
+        Said only about a file that was actually read. `columns` is
+        `undefined` until then — nothing chosen, still reading, or unreadable
+        — and an EMPTY list is the file's own answer, which is what this warns
+        about.
       */}
-      {columns.names?.length === 0 && (
+      {columns.columns?.length === 0 && (
         <Alert variant="warning" className="my-7">
           <AlertTitle>{intl.formatMessage(messages.noColumnsTitle)}</AlertTitle>
           <AlertDescription>
             {intl.formatMessage(messages.noColumnsDescription)}
-          </AlertDescription>
-        </Alert>
-      )}
-      {columns.names !== undefined && columns.names.length > 0 && (
-        <Alert variant="info" className="my-7">
-          <AlertTitle>{intl.formatMessage(messages.columnsTitle)}</AlertTitle>
-          <AlertDescription>
-            {/*
-              Joined through `formatList` rather than with a comma: how a list
-              of things reads is a fact about the reader's language — English
-              puts "and" before the last one, and other languages neither use
-              that word nor put it there.
-            */}
-            {intl.formatMessage(messages.columnsDescription, {
-              names: intl.formatList([...columns.names]),
-            })}
           </AlertDescription>
         </Alert>
       )}

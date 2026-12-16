@@ -1,6 +1,8 @@
 import { DOMParser, MIME_TYPE } from '@xmldom/xmldom';
 import { describe, expect, it } from 'vitest';
 
+import type { NodeDefinition } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -10,6 +12,7 @@ import { parseCsvRecord } from '../formatters/__tests__/namesFixture';
 import type { ExportCodebook, InterviewExportInput } from '../input';
 import type { ExportOptions } from '../options';
 import { runRecordedExport } from './exportHarness';
+import { currentProtocolWording } from './suppliedWordingFixture';
 import { testTypeId, testVariableId } from './testIds';
 
 const options: ExportOptions = {
@@ -27,12 +30,12 @@ const personType = testTypeId('person');
 
 const codebook: Omit<ExportCodebook, 'layoutNodeTypes'> = {
   node: {
-    [personType]: {
+    [personType]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: { [testVariableId('name')]: { name: 'name', type: 'text' } },
-    },
+    }),
   },
   layouts: { [layoutId]: { name: 'map' } },
 };
@@ -74,6 +77,7 @@ describe('an export of a layout no node holds a position in', () => {
       name: 'Layouts',
       codebook,
       layoutNodeTypes: { [layoutId]: [personType] },
+      ...currentProtocolWording,
     });
 
     const [headerRow = ''] = fileEndingWith(files, 'Person.csv').split('\r\n');

@@ -339,6 +339,37 @@ describe('snapshotLayout', () => {
     expect(compareMirrored(first, second)).toEqual([]);
   });
 
+  it('leaves to the bidi algorithm an inline box whose line has text, also beside an inline parent', () => {
+    // A pill's run kept together as one inline-block, the only child of the
+    // pill's inline version, in a line with words around the pill: the bidi
+    // algorithm places it among the words, as it does a box beside text.
+    const line = (pillBox: string) => `
+      <p>Hello
+        <span data-style='{"display":"inline"}'>
+          <span data-box="${pillBox}" data-style='{"display":"inline-block"}'>you</span>
+        </span>, and welcome.
+      </p>`;
+    expect(
+      compareMirrored(
+        render('ltr', line('48 100')),
+        render('rtl', line('48 100')),
+      ),
+    ).toEqual([]);
+
+    // With no text in its line, it sits at the line's start, and is measured.
+    const alone = `
+      <p>
+        <span data-style='{"display":"inline"}'>
+          <span data-box="0 100" data-style='{"display":"inline-block"}'></span>
+        </span>
+      </p>`;
+    expect(compareMirrored(render('ltr', alone), render('rtl', alone))).toEqual(
+      [
+        '<span> is 0px from the left and 1100px from the right in ltr, but 1100px from the right and 0px from the left in rtl',
+      ],
+    );
+  });
+
   it('still reports a fixed box that sits on the left of the viewport both ways', () => {
     const page = `
       <div data-box="450 300">

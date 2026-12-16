@@ -4,9 +4,12 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { v4 as uuid } from 'uuid';
 
-import type { Codebook, CurrentProtocol } from '@codaco/protocol-validation';
 import {
+  type Codebook,
+  type CurrentProtocol,
+  collectDataFileColumns,
   CURRENT_SCHEMA_VERSION,
+  type ExtractedAsset,
   extractProtocol,
   missingAssetsError,
   migrateProtocol,
@@ -37,13 +40,17 @@ type InstalledProtocol = {
 };
 
 // Brought to the current schema the way a host does on import, so a fixture
-// saved by an earlier version of Architect still runs.
-const toCurrentProtocol = (
+// saved by an earlier version of Architect still runs. The 8→9 migration maps
+// each column of a data file to an attribute, so it is given the columns of
+// the fixture's data files.
+const toCurrentProtocol = async (
   protocolJson: unknown,
   protocolPath: string,
-): CurrentProtocol =>
+  assets: readonly ExtractedAsset[],
+): Promise<CurrentProtocol> =>
   migrateProtocol(protocolJson, CURRENT_SCHEMA_VERSION, {
     name: path.basename(protocolPath, path.extname(protocolPath)),
+    dataFileColumns: await collectDataFileColumns(protocolJson, assets),
   });
 
 /**
@@ -93,9 +100,10 @@ export class ProtocolFixture {
       /asset:\/\/([^"]+)/g,
       `${this.assetServerUrl}/${protocolId}/$1`,
     );
-    const rewrittenProtocol = toCurrentProtocol(
+    const rewrittenProtocol = await toCurrentProtocol(
       JSON.parse(rewrittenStr),
       protocolPath,
+      extractedAssets,
     );
 
     // Write each non-apikey asset to disk under the `source` filename from
@@ -148,7 +156,8 @@ export class ProtocolFixture {
   /** Install an asset-free protocol JSON fixture directly. */
   async installJson(protocolPath: string): Promise<InstalledProtocol> {
     const protocolJson = JSON.parse(await fs.readFile(protocolPath, 'utf8'));
-    const protocol = toCurrentProtocol(protocolJson, protocolPath);
+    // An asset-free fixture has no data files.
+    const protocol = await toCurrentProtocol(protocolJson, protocolPath, []);
     const protocolId = uuid();
     const payload = currentProtocolToPayload(protocol, {
       id: protocolId,

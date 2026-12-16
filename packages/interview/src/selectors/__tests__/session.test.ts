@@ -7,6 +7,10 @@ import {
   type NodeDefinition,
 } from '@codaco/protocol-validation';
 import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
+import {
   type DyadCensusMetadataItem,
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -110,12 +114,12 @@ describe('getNetworkNodesForPrompt', () => {
       localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
         node: {
-          [PERSON]: {
+          [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
             name: 'Person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
             variables: { [NAME]: { name: 'Name', type: 'text' } },
-          },
+          }),
         },
         edge: {},
         ego: { variables: {} },
@@ -201,24 +205,24 @@ describe('getNetworkNodesForType', () => {
       localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
         node: {
-          [PERSON]: {
+          [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
             name: 'Person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
             variables: { [NAME]: { name: 'Name', type: 'text' } },
-          },
-          [PET]: {
+          }),
+          [PET]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
             name: 'Pet',
             color: 'node-color-seq-2',
             shape: { default: 'square' },
             variables: {},
-          },
-          [PLACE]: {
+          }),
+          [PLACE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
             name: 'Place',
             color: 'node-color-seq-3',
             shape: { default: 'square' },
             variables: {},
-          },
+          }),
         },
         edge: {},
         ego: { variables: {} },
@@ -316,12 +320,12 @@ describe('stage filter rules naming a layout', () => {
       localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
         node: {
-          [PERSON]: {
+          [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
             name: 'Person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
             variables: { [NAME]: { name: 'Name', type: 'text' } },
-          },
+          }),
         },
         edge: {},
         ego: { variables: {} },
@@ -347,15 +351,13 @@ describe('stage filter rules naming a layout', () => {
               },
             ],
           },
-          form: {
-            fields: [
-              {
-                id: testId('name-field'),
-                variable: asEntityAttributeReference(NAME),
-                prompt: { en: 'Name' },
-              },
-            ],
-          },
+          form: formOf([
+            {
+              id: testId('name-field'),
+              variable: asEntityAttributeReference(NAME),
+              prompt: { en: 'Name' },
+            },
+          ]),
         },
       ] satisfies CurrentProtocol['stages'],
     };
@@ -421,18 +423,18 @@ describe('stage filters on a Sociogram showing two node types', () => {
       localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
         node: {
-          [PERSON]: {
+          [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
             name: 'Person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
             variables: { [NAME]: { name: 'Name', type: 'text' } },
-          },
-          [PET]: {
+          }),
+          [PET]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
             name: 'Pet',
             color: 'node-color-seq-2',
             shape: { default: 'square' },
             variables: {},
-          },
+          }),
         },
         edge: {
           [FOLLOWS]: {

@@ -1,8 +1,8 @@
 import type { FramingId } from '@codaco/protocol-validation';
 import type { VariableValue } from '@codaco/shared-consts';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { ContentFormat } from '../../localization/contentFormat';
-import { readOwnProperty } from '../../utils/ownProperty';
 import {
   formatPersonLabel,
   formatRelativeTerm,
@@ -153,9 +153,31 @@ export function labelEveryone(
 }
 
 /**
- * The label to save as the name of everyone the participant has not named,
- * keyed by person id. The participant is never given one, and nor is anyone
- * holding a name the stage cannot read.
+ * The label to save as the name of the participant's own node, keyed by
+ * their person id: "You" (`words.you`, without soft hyphens), as the canvas
+ * shows them. Empty when their node already holds a name, from this stage
+ * or elsewhere in the interview, which is kept as it is, and when it holds a
+ * name the stage cannot read. A label saved here on an earlier visit is not a
+ * name (`generatedLabels`), so it is saved again in the participant's
+ * current language.
+ */
+export function participantLabel(
+  family: Family,
+  words: PedigreeWords,
+): Map<string, string> {
+  const participant = family.people.find((person) => person.isEgo);
+  return participant === undefined ||
+    participant.name !== undefined ||
+    participant.hasUnreadableName
+    ? new Map()
+    : new Map([[participant.id, withoutSoftHyphens(words.you)]]);
+}
+
+/**
+ * The label to save as the name of everyone else the participant has not
+ * named, keyed by person id. The participant's own label is
+ * `participantLabel`'s, and no one holding a name the stage cannot read is
+ * given one.
  *
  * Each label starts from the person's kinship word, in the framing's words.
  * Labels are distinct from one another and from every typed name, compared
@@ -339,7 +361,7 @@ function resolveLabels(
     if (relative.isEgo) {
       return words.text(words.wording.generatedLabelOf, {
         relation,
-        isYou: 'true',
+        isYou: true,
         term,
         name: '',
       });
@@ -350,7 +372,7 @@ function resolveLabels(
     if (name === undefined) return undefined;
     return words.text(words.wording.generatedLabelOf, {
       relation,
-      isYou: 'false',
+      isYou: false,
       term,
       name,
     });
@@ -516,7 +538,7 @@ export function distinctNames(
       if (!relative) return undefined;
       const text = words.text(words.wording.generatedLabelOf, {
         relation: QUALIFIER_RELATION[qualifier],
-        isYou: relative.isEgo ? 'true' : 'false',
+        isYou: relative.isEgo,
         term: labels.get(member.id) ?? '',
         name: relative.isEgo ? '' : (labels.get(relative.id) ?? ''),
       });

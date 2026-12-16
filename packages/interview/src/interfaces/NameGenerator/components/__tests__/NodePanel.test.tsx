@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  asEntityAttributeReference,
   dynamicValueNameFor,
   type Panel as PanelType,
   type Stage,
@@ -19,10 +20,6 @@ import {
   testTypeId,
   testVariableId,
 } from '../../../../__tests__/testIds';
-import type { usePassphrase } from '../../../Anonymisation/usePassphrase';
-
-type Passphrase = ReturnType<typeof usePassphrase>;
-
 const externalDataMock = vi.fn();
 
 vi.mock('../../../../hooks/useExternalData', () => ({
@@ -36,14 +33,10 @@ const PERSON_TYPE = testTypeId('person');
 const NAME_VAR = testVariableId('name');
 const stageSubject = { entity: 'node', type: PERSON_TYPE };
 const panelNodesSelector = vi.fn();
-const stageVariables: Record<string, unknown> = {};
 
 vi.mock('../../../../hooks/useStageSelector', () => ({
   useStageSelector: (selector: unknown) => {
     if (selector === panelNodesSelector) return panelNodesSelector();
-    if (selector === 'getCodebookVariablesForSubjectType') {
-      return stageVariables;
-    }
     return stageSubject;
   },
 }));
@@ -52,53 +45,56 @@ vi.mock('../../../../selectors/session', () => ({
   getStageSubject: 'getStageSubject',
 }));
 
-vi.mock('../../../../selectors/protocol', () => ({
-  getCodebookVariablesForSubjectType: 'getCodebookVariablesForSubjectType',
-}));
-
-const passphraseState = { unlocked: false };
-const requirePassphrase = vi.fn();
-
-vi.mock('../../../Anonymisation/usePassphrase', async () => {
-  const { runtimeMessages } = await import('../../../../i18n/runtimeMessages');
-  return {
-    usePassphrase: (): Passphrase => ({
-      unlocked: passphraseState.unlocked,
-      passphraseChosen: true,
-      lockedNotice: runtimeMessages.protectedAnswersLocked,
-      unlock: vi.fn<Passphrase['unlock']>(),
-      submitPassphrase: vi.fn<Passphrase['submitPassphrase']>(),
-      requirePassphrase,
-      showPassphrasePrompter: false,
-    }),
-  };
-});
-
 vi.mock('../../../../selectors/name-generator', () => ({
   getPanelNodes: () => panelNodesSelector,
 }));
 
 // NodeList pulls in heavy dnd/collection machinery; stub it to a marker that
-// reports the number of items it was asked to render.
+// reports the number of items it was asked to render, and draws each item
+// labelled by the Node number it was given for it.
 vi.mock('../../../../components/NodeList', () => ({
   default: ({
     items,
     disabledKeys,
+    nodeNumbers,
+    renderItem,
   }: {
     items: NcNode[];
     disabledKeys?: string[];
+    nodeNumbers?: ReadonlyMap<string, number>;
+    renderItem?: (
+      node: NcNode,
+      itemProps: { ref: () => undefined },
+      label: string,
+    ) => React.ReactNode;
   }) => (
-    <div
-      data-testid="node-list"
-      data-disabled-keys={disabledKeys ? disabledKeys.join(',') : undefined}
-    >
-      {items.length}
-    </div>
+    <>
+      <div
+        data-testid="node-list"
+        data-disabled-keys={disabledKeys ? disabledKeys.join(',') : undefined}
+      >
+        {items.length}
+      </div>
+      {renderItem &&
+        items.map((item) => (
+          <div key={item[entityPrimaryKeyProperty]}>
+            {renderItem(
+              item,
+              { ref: () => undefined },
+              String(nodeNumbers?.get(item[entityPrimaryKeyProperty])),
+            )}
+          </div>
+        ))}
+    </>
   ),
 }));
 
 vi.mock('../ExternalNodeItem', () => ({
-  default: () => <div data-testid="external-node-item" />,
+  default: ({ node, label }: { node: NcNode; label: string }) => (
+    <div data-testid="external-node-item">
+      {`${node[entityPrimaryKeyProperty]}: ${label}`}
+    </div>
+  ),
 }));
 
 import { StageDynamicValues } from '../../../../dynamicValues/DynamicValueScope';
@@ -109,6 +105,9 @@ const externalPanelConfig: PanelType = {
   id: testId('panel-1'),
   title: { en: 'External Panel' },
   dataSource: 'asset-1',
+  columnMapping: [
+    { column: 'Name', variable: asEntityAttributeReference(NAME_VAR) },
+  ],
 };
 
 const makeNode = (id: string): NcNode => ({
@@ -199,6 +198,56 @@ describe('NodePanel external-data status handling', () => {
     expect(screen.queryByText('Loading…')).toBeNull();
     expect(screen.queryByText(/External data could not be loaded/i)).toBeNull();
   });
+
+  it("reads the panel's data file through the panel's column mapping", () => {
+    externalDataMock.mockReturnValue({
+      externalData: null,
+      status: { state: 'loading' },
+    });
+
+    renderPanel();
+
+    expect(externalDataMock).toHaveBeenCalledWith(
+      'asset-1',
+      expect.anything(),
+      externalPanelConfig.columnMapping,
+    );
+  });
+
+  it('numbers each row by its position in the data file', () => {
+    const rows = [makeNode('a'), makeNode('b')];
+    externalDataMock.mockReturnValue({
+      externalData: rows,
+      status: { state: 'ready' },
+    });
+    panelNodesSelector.mockReturnValue(rows);
+
+    renderPanel();
+
+    expect(
+      screen
+        .getAllByTestId('external-node-item')
+        .map((item) => item.textContent),
+    ).toEqual(['a: 1', 'b: 2']);
+  });
+
+  it('keeps each row’s number when an earlier row has been added', () => {
+    const rows = [makeNode('a'), makeNode('b'), makeNode('c')];
+    externalDataMock.mockReturnValue({
+      externalData: rows,
+      status: { state: 'ready' },
+    });
+    // `b` is in the network now, so the panel no longer lists it.
+    panelNodesSelector.mockReturnValue([rows[0], rows[2]]);
+
+    renderPanel();
+
+    expect(
+      screen
+        .getAllByTestId('external-node-item')
+        .map((item) => item.textContent),
+    ).toEqual(['a: 1', 'c: 3']);
+  });
 });
 
 describe('NodePanel node limit enforcement', () => {
@@ -231,49 +280,6 @@ describe('NodePanel node limit enforcement', () => {
     expect(
       screen.getByTestId('node-list').getAttribute('data-disabled-keys'),
     ).toBe('a,b');
-  });
-});
-
-describe('NodePanel external data with encrypted values', () => {
-  const rows: NcNode[] = [
-    {
-      [entityPrimaryKeyProperty]: 'a',
-      [entityAttributesProperty]: { [NAME_VAR]: 'Alice' },
-      type: PERSON_TYPE,
-    },
-  ];
-
-  beforeEach(() => {
-    stageVariables[NAME_VAR] = { name: 'name', type: 'text', encrypted: true };
-    externalDataMock.mockReturnValue({
-      externalData: rows,
-      status: { state: 'ready' },
-    });
-    panelNodesSelector.mockReturnValue(rows);
-  });
-
-  afterEach(() => {
-    cleanup();
-    vi.clearAllMocks();
-    delete stageVariables[NAME_VAR];
-    passphraseState.unlocked = false;
-  });
-
-  it('asks for the passphrase and holds the rows back until one is entered', () => {
-    renderPanel();
-
-    expect(requirePassphrase).toHaveBeenCalled();
-    expect(screen.queryByTestId('node-list')).toBeNull();
-    expect(screen.getByText(/enter your passphrase/i)).toBeTruthy();
-  });
-
-  it('offers the rows once the passphrase has been entered', () => {
-    passphraseState.unlocked = true;
-
-    renderPanel();
-
-    expect(requirePassphrase).not.toHaveBeenCalled();
-    expect(screen.getByTestId('node-list').textContent).toBe('1');
   });
 });
 

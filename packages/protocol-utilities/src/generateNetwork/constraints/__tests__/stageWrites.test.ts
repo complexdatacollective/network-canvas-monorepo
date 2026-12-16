@@ -6,7 +6,7 @@ import {
 } from '@codaco/protocol-validation';
 
 import { testId } from '../../../__tests__/testId.ts';
-import { lastExistingWriterByType } from '../stageWrites.ts';
+import { protocolWrites } from '../stageWrites.ts';
 
 const sociogram: Extract<Stage, { type: 'Sociogram' }> = {
   id: testId('stageWrites/stage-soc'),
@@ -35,11 +35,11 @@ const sociogram: Extract<Stage, { type: 'Sociogram' }> = {
   ],
 };
 
-describe('lastExistingWriterByType', () => {
+describe('protocolWrites', () => {
   it('records each highlight variable of a Sociogram showing two node types under its own type', () => {
-    const writers = lastExistingWriterByType([sociogram]);
+    const writes = protocolWrites([sociogram]);
 
-    expect(writers.get('person')).toEqual(new Map([['close', 0]]));
-    expect(writers.get('place')).toEqual(new Map([['favourite', 0]]));
+    expect(writes?.node.get('person')).toEqual(new Set(['close']));
+    expect(writes?.node.get('place')).toEqual(new Set(['favourite']));
   });
 });

@@ -16,7 +16,6 @@ import BuilderSection, {
   type SectionCapability,
 } from '../../../sections/BuilderSection.tsx';
 import {
-  DATA_SOURCE,
   useColumnSectionShell,
   useOrphanedColumnChoices,
   useRosterColumns,
@@ -255,9 +254,9 @@ const isEmptyChoice = (value: unknown): boolean =>
  *
  * Rendered inside the section's panel, so it mounts only once the search is on,
  * and it acts once, on that mount. Written as a value rather than handed to the
- * field as its initial one: choosing the data file first resets this section
- * (`resetOn`), and the reset parks the tolerance as empty, which a field's
- * initial value does not outrank when it registers.
+ * field as its initial one: choosing another node type resets this section,
+ * and the reset parks the tolerance as empty, which a field's initial value
+ * does not outrank when it registers.
  *
  * A search the stage arrived with is left alone, including one that names
  * attributes and no tolerance: that stage says so in the section's own words
@@ -299,27 +298,32 @@ export default function SearchOptionsSection() {
   const intl = useAppIntl();
   const columns = useRosterColumns();
 
-  // A checked column the file does not carry, so the researcher can see what
-  // their search is actually matching against. The list holds column names
-  // rather than rows, which is the only thing that differs from the card and
-  // sort lists — the judgement, the label and the refusal are the same ones.
-  const orphans = useOrphanedColumnChoices(MATCH_PROPERTIES, columns.names);
+  // A checked attribute to which no column is mapped, so the researcher can
+  // see what their search is actually matching against. The list holds
+  // attribute ids rather than rows, which is the only thing that differs from
+  // the card and sort lists — the judgement, the label and the refusal are the
+  // same ones.
+  const orphans = useOrphanedColumnChoices(
+    MATCH_PROPERTIES,
+    columns.attributes,
+  );
 
-  // Columns nobody has read yet and a file that carries none are both nothing
-  // to offer, so this section reads them the same way. Orphans are appended
-  // rather than mixed in: they are not columns of this file, they are names the
-  // stage still holds, and each is offered only while it is still checked.
+  // Attributes nobody knows yet and a mapping that maps nothing are both
+  // nothing to offer, so this section reads them the same way. Orphans are
+  // appended rather than mixed in: they are not mapped attributes, they are
+  // ids the stage still holds, and each is offered only while it is still
+  // checked.
   const options = useMemo(
     () => [
-      // A column name is whatever the file's author wrote, in no recorded
+      // An attribute name is whatever the researcher wrote, in no recorded
       // language: it reads in its own direction.
-      ...(columns.names ?? []).map((name) => ({
-        value: name,
-        label: { text: name, dir: 'auto' as const },
+      ...(columns.attributes ?? []).map(({ value, label }) => ({
+        value,
+        label: { text: label, dir: 'auto' as const },
       })),
       ...orphans.options.map(({ value, label }) => ({ value, label })),
     ],
-    [columns.names, orphans.options],
+    [columns.attributes, orphans.options],
   );
 
   const shell = useColumnSectionShell(
@@ -355,11 +359,8 @@ export default function SearchOptionsSection() {
       title={intl.formatMessage(messages.title)}
       description={shell.description}
       disabled={shell.disabled}
-      // Everything below names a column of the data file, so a different file
-      // makes every one of these a reference to something that may not be
-      // there. See `CardDisplaySection`, which resets on the same path for the
-      // same reason.
-      resetOn={DATA_SOURCE}
+      // Not reset when another data file is chosen. See `CardDisplaySection`,
+      // which keeps its rows for the same reason.
       capability={SEARCH_CAPABILITY}
     >
       <Section

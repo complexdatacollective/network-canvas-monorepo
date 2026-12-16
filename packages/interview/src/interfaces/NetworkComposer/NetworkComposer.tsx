@@ -52,7 +52,7 @@ import {
 import { getCodebook } from '../../store/modules/protocol';
 import { useAppDispatch } from '../../store/store';
 import type { StageProps } from '../../types';
-import { LOCKED_LABEL } from '../Anonymisation/nodeLabel';
+import { NAMELESS_NODE } from '../Anonymisation/nodeLabel';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { useProtectedFormValues } from '../Anonymisation/useProtectedFormValues';
@@ -707,18 +707,14 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
       ? stage.nodes.find((entry) => entry.subject.type === selectedNode.type)
       : undefined;
 
-  // The drawer shows and edits plaintext, and its title is the quick-add
-  // name, so both are read through the passphrase.
+  // The drawer shows and edits plaintext, so it is read through the
+  // passphrase. Its title is the person's label, which decrypts what it
+  // shows itself.
   const drawerFields = useMemo(
-    () =>
-      selectedNodeEntry === undefined
-        ? []
-        : [
-            ...(selectedNodeEntry.form?.fields ?? []),
-            { variable: selectedNodeEntry.quickAdd },
-          ],
+    () => selectedNodeEntry?.form?.fields ?? [],
     [selectedNodeEntry],
   );
+  const selectedNodeLabel = useNodeLabel(selectedNode ?? undefined);
   const selectedNodeValues = useProtectedFormValues(
     selectedNode,
     drawerFields,
@@ -761,23 +757,12 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
   // no form to edit (it then shows an empty state).
   const currentEditor: DrawerEditor | null = (() => {
     if (selectedNode !== null) {
-      const { values: attributes, unavailable, locked } = selectedNodeValues;
-      const quickAdd = selectedNodeEntry?.quickAdd;
-      const rawName = quickAdd !== undefined ? attributes[quickAdd] : undefined;
-      // A locked name is labelled as the canvas labels a locked person.
-      const title =
-        quickAdd !== undefined &&
-        Object.hasOwn(locked, quickAdd) &&
-        locked[quickAdd] === 'answered'
-          ? LOCKED_LABEL
-          : quickAdd !== undefined && unavailable.includes(quickAdd)
-            ? intl.formatMessage(runtimeMessages.answerUnavailable)
-            : typeof rawName === 'string' && rawName.trim() !== ''
-              ? rawName
-              : intl.formatMessage(runtimeMessages.unnamed);
+      // The form shows a locked or unavailable answer itself, and the title
+      // is the node's Label, which shows a locked answer as the canvas does.
+      const { values: attributes } = selectedNodeValues;
       return {
         kind: 'node',
-        title,
+        title: selectedNodeLabel ?? '',
         form: selectedNodeEntry?.form,
         subject: { entity: 'node' as const, type: selectedNode.type },
         sections: [
@@ -999,7 +984,17 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
         resizable
         open={currentEditor !== null}
         onClose={() => composerStore.getState().clearSelection()}
-        title={editor?.title ?? ''}
+        title={
+          editor?.kind === 'node' && editor.title === '' ? (
+            // A node whose Label comes out blank: the heading shows nothing,
+            // but the sheet it names keeps a name.
+            <span className="sr-only" lang="en">
+              {NAMELESS_NODE}
+            </span>
+          ) : (
+            (editor?.title ?? '')
+          )
+        }
       >
         {editor !== null && editor.sections.length > 1 ? (
           // Both edges of a reciprocal line, one after the other in one

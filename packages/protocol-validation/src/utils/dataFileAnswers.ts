@@ -1,0 +1,294 @@
+import { normalizeCodebookName } from '@codaco/shared-consts';
+
+import {
+  isIsoDate,
+  isValidDateAtResolution,
+} from '../schemas/9/variables/date-resolution.ts';
+
+/** The kind of a data file: a CSV file, whose values are all text, or a JSON network. */
+export type DataFileKind = 'csv' | 'json';
+
+/** A value that can be an option of a categorical or ordinal attribute. */
+type DataFileOptionValue = string | number | boolean;
+
+/**
+ * The attribute types, other than text, location, categorical and ordinal,
+ * whose values `dataFileAnswer` converts or refuses.
+ */
+const DATA_FILE_CHECKED_TYPES = [
+  'number',
+  'scalar',
+  'boolean',
+  'datetime',
+  'layout',
+] as const;
+
+type DataFileCheckedType = (typeof DATA_FILE_CHECKED_TYPES)[number];
+
+/** The part of an attribute that decides which values of a data file it stores. */
+export type DataFileTarget = Readonly<{
+  type: string;
+  options?: readonly Readonly<{ value: DataFileOptionValue }>[];
+}>;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+// A decimal number written out in full: digits with an optional sign, decimal
+// point and exponent. Not hexadecimal, not `Infinity`, and nothing before or
+// after it.
+const DECIMAL_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+/** Whether a value of a data file is no value: missing, or only spaces. */
+export const isEmptyDataFileValue = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (typeof value === 'string' && value.trim() === '');
+
+/**
+ * Whether a value of a data file is a number: a JSON number, or, in a CSV
+ * file, whose values are all text, text that is a whole decimal number such
+ * as `42`, `-3.5` or `1e3`. A value too large to be finite is not a number.
+ */
+export const isDataFileNumber = (
+  value: unknown,
+  kind: DataFileKind,
+): boolean => {
+  if (typeof value === 'number') return Number.isFinite(value);
+  return (
+    kind === 'csv' &&
+    typeof value === 'string' &&
+    DECIMAL_NUMBER.test(value.trim()) &&
+    Number.isFinite(Number(value))
+  );
+};
+
+/**
+ * The resolution of a value that is a date as a datetime attribute stores
+ * it: a whole date (YYYY-MM-DD), a month (YYYY-MM) or a year (YYYY).
+ * `undefined` for any other value.
+ */
+export const dataFileDateResolution = (
+  value: unknown,
+): 'full' | 'month' | 'year' | undefined => {
+  if (typeof value !== 'string') return undefined;
+  if (isIsoDate(value)) return 'full';
+  if (isValidDateAtResolution(value, 'month')) return 'month';
+  if (isValidDateAtResolution(value, 'year')) return 'year';
+  return undefined;
+};
+
+/** A CSV cell that may be JSON (a list of options, or a position), read as JSON. */
+const parsedCell = (value: unknown, kind: DataFileKind): unknown => {
+  if (kind !== 'csv' || typeof value !== 'string') return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+};
+
+const isOptionValue = (value: unknown): value is DataFileOptionValue =>
+  typeof value === 'string' ||
+  typeof value === 'number' ||
+  typeof value === 'boolean';
+
+/**
+ * The option values that a value of a data file names for a categorical or
+ * ordinal attribute: each item of a list, or the value itself. `undefined`
+ * when one of them cannot be an option value (an object, a list in a list).
+ */
+const dataFileOptionItems = (
+  value: unknown,
+  kind: DataFileKind,
+): DataFileOptionValue[] | undefined => {
+  const parsed = parsedCell(value, kind);
+  const items: unknown[] = Array.isArray(parsed) ? parsed : [parsed];
+  return items.every(isOptionValue) ? items : undefined;
+};
+
+/**
+ * Option text as schema 9 names an option value: control characters become
+ * spaces, then the text is trimmed and put in canonical form. The schema 9
+ * migration renames option values this way, but leaves data files as they
+ * were, so a file still spelling `"Yes "` finds the option now named `"Yes"`.
+ */
+const asOptionName = (text: string) =>
+  normalizeCodebookName(text.toWellFormed().replace(/[\p{Cc}￾￿]/gu, ' '));
+
+/**
+ * The attribute's own option value for an option value found in a data file,
+ * or `undefined` when it names none of the attribute's options. The codebook
+ * knows whether an option's value is a string, number or boolean, so an
+ * exact match comes first; then the value's text is compared in NFC, so text
+ * spelled decomposed still finds the option, and then as an option name, so
+ * text an option was renamed from still finds it.
+ */
+const dataFileOptionValue = (
+  options: readonly Readonly<{ value: DataFileOptionValue }>[],
+  item: DataFileOptionValue,
+): DataFileOptionValue | undefined => {
+  if (options.some((option) => option.value === item)) return item;
+
+  // A number or boolean a cell parsed to is compared as its text: the
+  // migration merges `1` into an earlier `"1"`, which a roster may still write
+  // as `[1]`, and turns a legacy `true` option into `"true"`.
+  const target = String(item).normalize('NFC');
+  const exact = options.find(
+    (option) => String(option.value).normalize('NFC') === target,
+  );
+  if (exact) return exact.value;
+
+  const name = asOptionName(String(item));
+  return options.find((option) => String(option.value) === name)?.value;
+};
+
+/**
+ * A value of a data file as the answer that an attribute stores, or
+ * `undefined` when the attribute cannot store it. A value is converted only
+ * as far as its kind of file needs: a CSV file has only text, so its cells
+ * are read as the attribute's type expects, while a JSON network's answers
+ * are already typed.
+ *
+ * - No value (missing, or an empty cell) is no answer.
+ * - Number and scalar: a number (`isDataFileNumber`).
+ * - Boolean: `true` or `false`: a JSON Boolean, or, in a CSV file, the text
+ *   `true` or `false` in any letter case.
+ * - Date: a date that a datetime attribute stores (`dataFileDateResolution`).
+ * - Layout: a position, an object with a number `x` and a number `y`, or a
+ *   CSV cell that is such an object written as JSON.
+ * - Categorical and ordinal: a value, or a list of values, each of which
+ *   names an option of the attribute (`dataFileOptionValue`); the answer
+ *   names the attribute's own option values, each once.
+ * - Text and location, and any other type: the value as the file writes it.
+ *
+ * The interview stores a data file's values with this rule, and Architect
+ * maps a column only to an attribute that can store every one of its values
+ * (`columnCanBeStoredIn`), so both read a value the same way.
+ */
+export const dataFileAnswer = (
+  target: DataFileTarget,
+  value: unknown,
+  kind: DataFileKind,
+): unknown => {
+  if (value === null || value === undefined || value === '') return undefined;
+
+  switch (target.type) {
+    case 'number':
+    case 'scalar':
+      return isDataFileNumber(value, kind) ? Number(value) : undefined;
+    case 'boolean': {
+      if (typeof value === 'boolean') return value;
+      if (kind !== 'csv' || typeof value !== 'string') return undefined;
+      const text = value.trim().toLowerCase();
+      if (text === 'true') return true;
+      if (text === 'false') return false;
+      return undefined;
+    }
+    case 'datetime':
+      return dataFileDateResolution(value) === undefined ? undefined : value;
+    case 'layout': {
+      const parsed = parsedCell(value, kind);
+      return isRecord(parsed) &&
+        typeof parsed.x === 'number' &&
+        Number.isFinite(parsed.x) &&
+        typeof parsed.y === 'number' &&
+        Number.isFinite(parsed.y)
+        ? { x: parsed.x, y: parsed.y }
+        : undefined;
+    }
+    case 'categorical':
+    case 'ordinal': {
+      const items = dataFileOptionItems(value, kind);
+      if (items === undefined) return undefined;
+      const options = target.options ?? [];
+      const resolved = items.map((item) => dataFileOptionValue(options, item));
+      if (!resolved.every((item) => item !== undefined)) return undefined;
+      // A list naming two options the migration merged names the merged
+      // option once.
+      return Array.isArray(parsedCell(value, kind))
+        ? [...new Set(resolved)]
+        : resolved[0];
+    }
+    default:
+      return value;
+  }
+};
+
+/** What `columnCanBeStoredIn` reads of a column of a data file. */
+export type DataFileColumnValues = Readonly<{
+  /**
+   * The types of `DATA_FILE_CHECKED_TYPES` that can store every value of the
+   * column that is not empty.
+   */
+  storableTypes: readonly DataFileCheckedType[];
+  /**
+   * The different option values that the column's values name
+   * (`dataFileOptionItems`), when there are no more than
+   * `MAX_OPTION_VALUES`; missing when there are more, or when a value cannot
+   * name an option.
+   */
+  optionValues?: readonly DataFileOptionValue[];
+}>;
+
+/**
+ * How many different option values a column carries. No categorical or
+ * ordinal attribute has nearly this many options, so a column with more
+ * values than this names a value that is not an option.
+ */
+const MAX_OPTION_VALUES = 500;
+
+const isCheckedType = (type: string): type is DataFileCheckedType =>
+  DATA_FILE_CHECKED_TYPES.some((checked) => checked === type);
+
+/**
+ * What a column's values can be stored in (`DataFileColumnValues`), from its
+ * values (`kind` is the kind of file that they were read from).
+ */
+export const dataFileColumnValues = (
+  values: readonly unknown[],
+  kind: DataFileKind,
+): DataFileColumnValues => {
+  const present = values.filter((value) => !isEmptyDataFileValue(value));
+  const storableTypes = DATA_FILE_CHECKED_TYPES.filter((type) =>
+    present.every(
+      (value) => dataFileAnswer({ type }, value, kind) !== undefined,
+    ),
+  );
+
+  const optionValues = new Map<string, DataFileOptionValue>();
+  for (const value of present) {
+    const items = dataFileOptionItems(value, kind);
+    if (items === undefined) return { storableTypes };
+    for (const item of items) {
+      optionValues.set(`${typeof item}:${String(item)}`, item);
+    }
+    if (optionValues.size > MAX_OPTION_VALUES) return { storableTypes };
+  }
+  return { storableTypes, optionValues: [...optionValues.values()] };
+};
+
+/**
+ * Whether an attribute can store every value of a column of a data file, so
+ * that the column can be mapped to it. Text and location attributes store
+ * any value; a categorical or ordinal attribute stores a column whose every
+ * value names one of its options; the other types store a column whose
+ * values convert to their type (`dataFileAnswer`).
+ */
+export const columnCanBeStoredIn = (
+  column: DataFileColumnValues,
+  target: DataFileTarget,
+): boolean => {
+  if (target.type === 'categorical' || target.type === 'ordinal') {
+    const options = target.options ?? [];
+    return (
+      column.optionValues?.every(
+        (item) => dataFileOptionValue(options, item) !== undefined,
+      ) ?? false
+    );
+  }
+  if (isCheckedType(target.type)) {
+    return column.storableTypes.includes(target.type);
+  }
+  return true;
+};

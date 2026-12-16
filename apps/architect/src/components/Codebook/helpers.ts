@@ -8,11 +8,16 @@ import { createSelector } from '@reduxjs/toolkit';
 
 import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
 import {
+  type Codebook,
+  codebookDefinitionsOf,
   type ColorReference,
+  dynamicAttributeValueNames,
   type EdgeDefinition,
   type EgoDefinition,
+  LABEL_DEFINITION_KEY,
   type NodeDefinition,
   type NodeShapeReference,
+  parseDynamicValueName,
   type Stage,
   type Variable,
   type Variables,
@@ -52,6 +57,24 @@ const extraMessages = defineMessages({
     description:
       "Entry in the Used In cell of a codebook node type or variable: it is used in the shape settings of a node type. name is that node type's name.",
   },
+  label: {
+    id: 'architect.codebook.usage.label',
+    defaultMessage: 'Used in the Label of "{type}"',
+    description:
+      "Entry in the Used In cell of a codebook attribute: the Label of a node type shows the attribute, or uses it to choose between versions of its wording. The Label is the dynamic attribute that labels each node of the type. type is the node type's name.",
+  },
+  dynamicAttribute: {
+    id: 'architect.codebook.usage.dynamicAttribute',
+    defaultMessage: 'Used in the dynamic attribute "{name}" of "{type}"',
+    description:
+      "Entry in the Used In cell of a codebook attribute: a dynamic attribute of a node type or edge type shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a nickname, that the codebook defines for a type. name is the dynamic attribute's name; type is the name of the node type or edge type.",
+  },
+  egoDynamicAttribute: {
+    id: 'architect.codebook.usage.egoDynamicAttribute',
+    defaultMessage: 'Used in the participant’s dynamic attribute "{name}"',
+    description:
+      "Entry in the Used In cell of a codebook attribute: a dynamic attribute of the participant (the person being interviewed) shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a greeting, that the codebook defines for the participant. name is the dynamic attribute's name.",
+  },
   endpointRule: {
     id: 'architect.codebook.usage.endpointRule',
     defaultMessage: 'Used in the allowed connections of "{name}"',
@@ -72,40 +95,35 @@ type StageMeta = {
 };
 
 /**
+ * Each stage's name (in the protocol's default language) and id, by its
+ * index. What a "Used In" description names a stage by, wherever one is
+ * drawn: the Codebook page and the printable summary.
+ */
+export const stageMetaOf = (
+  protocol: Readonly<{
+    stages: readonly Pick<Stage, 'label' | 'id'>[];
+    localization: Parameters<typeof declaredTranslationText>[1];
+  }>,
+): StageMeta[] =>
+  protocol.stages.map(({ label, id }) => ({
+    label: declaredTranslationText(label, protocol.localization),
+    id,
+  }));
+
+/**
  * Extract basic stage meta by index from the app state
  * @param {Object} state Application state
  * @returns {Object[]} Stage meta sorted by index in state
  */
 const getStageMetaByIndex = createSelector(
   [getProtocol],
-  (protocol): StageMeta[] => {
-    if (!protocol) return [];
-    return protocol.stages.map(({ label, id }: Stage) => ({
-      label: declaredTranslationText(label, protocol.localization),
-      id,
-    }));
-  },
+  (protocol): StageMeta[] => (protocol ? stageMetaOf(protocol) : []),
 );
 
 const getVariableMetaByIndex = createSelector([getCodebook], (codebook) => {
   if (!codebook) return {};
   const variables = getAllVariablesByUUID(codebook);
   return variables;
-});
-
-const getTypeMetaByIndex = createSelector([getCodebook], (codebook) => {
-  const typeNames: Record<string, string> = {};
-  if (!codebook) return typeNames;
-  for (const entity of ['node', 'edge'] as const) {
-    const types = codebook[entity];
-    if (!types) continue;
-    for (const [id, definition] of Object.entries(types)) {
-      if (definition && typeof definition.name === 'string') {
-        typeNames[id] = definition.name;
-      }
-    }
-  }
-  return typeNames;
 });
 
 type UsageMeta = {
@@ -123,9 +141,75 @@ type UsageHit = {
   path: readonly (string | number)[];
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const entryOf = (record: unknown, key: string): unknown =>
+  isRecord(record) && Object.hasOwn(record, key) ? record[key] : undefined;
+
+/**
+ * The keys of an entity type's definitions (`codebookDefinitionsOf`: its
+ * Label, then its dynamic attributes by id) whose text reads the condition or
+ * the use of a function `id` of the type: directly, through a condition's
+ * function rule, or through a function that reads another function's result.
+ * Read leniently.
+ */
+const definitionsReading = (
+  entityDefinition: unknown,
+  part: 'conditions' | 'functions',
+  id: string,
+): string[] => {
+  const conditions = entryOf(entityDefinition, 'conditions');
+  const functions = entryOf(entityDefinition, 'functions');
+
+  const reads = (definition: unknown): boolean => {
+    const seenConditions = new Set<string>();
+    const seenFunctions = new Set<string>();
+    const readFunction = (functionId: string): boolean => {
+      if (seenFunctions.has(functionId)) return false;
+      seenFunctions.add(functionId);
+      if (part === 'functions' && functionId === id) return true;
+      const input = entryOf(entryOf(functions, functionId), 'value');
+      return typeof input === 'string' && readName(input);
+    };
+    const readCondition = (conditionId: string): boolean => {
+      if (seenConditions.has(conditionId)) return false;
+      seenConditions.add(conditionId);
+      if (part === 'conditions' && conditionId === id) return true;
+      const rules = entryOf(entryOf(conditions, conditionId), 'rules');
+      return (Array.isArray(rules) ? rules : []).some((rule) => {
+        if (entryOf(rule, 'type') !== 'function') return false;
+        const functionId = entryOf(entryOf(rule, 'options'), 'function');
+        return typeof functionId === 'string' && readFunction(functionId);
+      });
+    };
+    const readName = (name: string): boolean => {
+      const parsed = parseDynamicValueName(name);
+      if (parsed?.kind === 'condition') {
+        return readCondition(parsed.conditionId);
+      }
+      if (parsed?.kind === 'function') return readFunction(parsed.id);
+      return false;
+    };
+    return dynamicAttributeValueNames(definition).some(readName);
+  };
+
+  return Object.entries(codebookDefinitionsOf(entityDefinition)).flatMap(
+    ([key, definition]) => (reads(definition) ? [key] : []),
+  );
+};
+
+/** The parts of an entity type's definition that are its own text. */
+const isCodebookTextPart = (part: unknown): boolean =>
+  part === 'label' ||
+  part === 'dynamicAttributes' ||
+  part === 'conditions' ||
+  part === 'functions';
+
 /**
  * Describes where a set of reference hits sit, as the rows of the Codebook's
- * "Used In" cell (with duplicates removed).
+ * "Used In" cell (with duplicates removed). The printable summary's "Used In"
+ * column is drawn from the same description.
  *
  * Reads the collector's own structured paths. It does NOT re-derive structure
  * from a joined string: segments arrive already separated, so a codebook
@@ -133,35 +217,71 @@ type UsageHit = {
  * variable or type correctly instead of degrading to "unknown", and a stage
  * index arrives as the number it is rather than something to re-parse.
  *
+ * A codebook entity type's own text — a node type's Label and each dynamic
+ * attribute — is named by what it is, including when it reads an attribute
+ * through one of the type's conditions or uses of a function.
+ *
  * NEVER EMPTY by construction — which is the guarantee that matters, and is
  * narrower than "every hit contributes". A hit sitting somewhere this function
  * has no wording for (a schema that tags a reference at a new kind of location)
  * contributes the generic entry ONLY when nothing else resolved: the fallback
- * below is gated on all three resolved buckets being empty, so an undescribable
+ * below is gated on every resolved bucket being empty, so an undescribable
  * hit sitting alongside a described one is dropped. That is harmless, because
  * the row is non-empty either way — and non-empty is the whole claim. An empty
  * result beside a disabled "In use — cannot be deleted" button is the exact
  * disagreement #1392 was filed for, and it must not be possible to reintroduce
  * by adding a reference site somewhere new.
  *
- * @param {Object[]} stageMetaByIndex Stage meta by index (as created by `getStageMetaByIndex()`)
+ * @param {Object[]} stageMetaByIndex Stage meta by index (as created by `stageMetaOf()`)
  * @param {Object[]} variableMetaByIndex Variable meta by index (as created by
  * `getVariableMetaByIndex()`)
  * @param {Object[]} hits Reference hits naming one variable or one entity type
+ * @param {Object} codebook The protocol's codebook, which names the types,
+ * Labels and dynamic attributes that hits within it sit in
  * @returns {Object[]} List of stage meta `{ label, id }`.
  */
 export const getUsageAsStageMeta = (
   stageMetaByIndex: StageMeta[],
   variableMetaByIndex: Variables,
   hits: readonly UsageHit[],
-  typeMetaByIndex: Record<string, string> = {},
+  codebook?: Codebook,
   intl: IntlShape = defaultIntl,
 ): UsageMeta[] => {
   const codebookVariableNames = new Set<string>();
   const shapeMappingTypeNames = new Set<string>();
+  // By entity, type and definition key, so one Label or dynamic attribute
+  // that reads an attribute in several places is named once.
+  const codebookTextUses = new Map<string, string>();
   const ruleEdgeTypeNames = new Set<string>();
   const stagesByIndex = new Map<number, StageMeta>();
   let hasUndescribableHit = false;
+
+  const unknown = () => intl.formatMessage(extraMessages.unknown);
+
+  /** The wording for a Label or dynamic attribute of one entity type. */
+  const describeDefinition = (
+    entity: string,
+    typeId: string | undefined,
+    entityDefinition: unknown,
+    key: string,
+  ) => {
+    const typeName = entryOf(entityDefinition, 'name');
+    const type = typeof typeName === 'string' ? typeName : unknown();
+    if (key === LABEL_DEFINITION_KEY) {
+      return intl.formatMessage(extraMessages.label, { type });
+    }
+    const dynamicAttributeName = entryOf(
+      entryOf(entryOf(entityDefinition, 'dynamicAttributes'), key),
+      'name',
+    );
+    const name =
+      typeof dynamicAttributeName === 'string'
+        ? dynamicAttributeName
+        : unknown();
+    return entity === 'ego'
+      ? intl.formatMessage(extraMessages.egoDynamicAttribute, { name })
+      : intl.formatMessage(extraMessages.dynamicAttribute, { name, type });
+  };
 
   for (const { path } of hits) {
     if (path[0] === 'stages') {
@@ -183,40 +303,64 @@ export const getUsageAsStageMeta = (
       //   codebook.ego.variables.<owner>.validation.<rule>
       //   codebook.<entity>.<typeId>.variables.<owner>.validation.<rule>
       //   codebook.node.<typeId>.shape.dynamic.variable
-      const withinDefinition =
-        path[1] === 'ego' ? path.slice(2) : path.slice(3);
+      //   codebook.node.<typeId>.label.<locale>
+      //   codebook.<entity>[.<typeId>].dynamicAttributes.<id>.text.<locale>
+      //   codebook.<entity>[.<typeId>].conditions.<id>.…
+      //   codebook.<entity>[.<typeId>].functions.<id>.value
+      const entity = path[1];
+      const isEgo = entity === 'ego';
+      const typeId =
+        !isEgo && typeof path[2] === 'string' ? path[2] : undefined;
+      const withinDefinition = isEgo ? path.slice(2) : path.slice(3);
+      const entityDefinition = isEgo
+        ? codebook?.ego
+        : entity === 'node' || entity === 'edge'
+          ? entryOf(codebook?.[entity], typeId ?? '')
+          : undefined;
+      const part = withinDefinition[0];
+      const partId = withinDefinition[1];
 
-      if (withinDefinition[0] === 'variables') {
-        const owningVariableId = withinDefinition[1];
+      if (part === 'variables') {
         const owner =
-          typeof owningVariableId === 'string'
-            ? variableMetaByIndex[owningVariableId]
-            : undefined;
-        codebookVariableNames.add(
-          owner?.name ?? intl.formatMessage(extraMessages.unknown),
-        );
+          typeof partId === 'string' ? variableMetaByIndex[partId] : undefined;
+        codebookVariableNames.add(owner?.name ?? unknown());
         continue;
       }
 
-      // An edge type names a node type only in its allowed connections.
-      if (path[1] === 'edge') {
-        const edgeTypeId = path[2];
-        const edgeTypeName =
-          typeof edgeTypeId === 'string'
-            ? typeMetaByIndex[edgeTypeId]
-            : undefined;
-        ruleEdgeTypeNames.add(
-          edgeTypeName ?? intl.formatMessage(extraMessages.unknown),
-        );
-        continue;
-      }
-
-      if (withinDefinition[0] === 'shape') {
-        const typeId = path[2];
-        const typeName =
-          typeof typeId === 'string' ? typeMetaByIndex[typeId] : undefined;
+      if (part === 'shape') {
+        const typeName = entryOf(entityDefinition, 'name');
         shapeMappingTypeNames.add(
-          typeName ?? intl.formatMessage(extraMessages.unknown),
+          typeof typeName === 'string' ? typeName : unknown(),
+        );
+        continue;
+      }
+
+      const keys =
+        part === 'label'
+          ? [LABEL_DEFINITION_KEY]
+          : part === 'dynamicAttributes' && typeof partId === 'string'
+            ? [partId]
+            : (part === 'conditions' || part === 'functions') &&
+                typeof partId === 'string'
+              ? definitionsReading(entityDefinition, part, partId)
+              : [];
+      if (keys.length > 0 && typeof entity === 'string') {
+        for (const key of keys) {
+          codebookTextUses.set(
+            `${entity}\u0000${typeId ?? ''}\u0000${key}`,
+            describeDefinition(entity, typeId, entityDefinition, key),
+          );
+        }
+        continue;
+      }
+
+      // Apart from its own text (its dynamic attributes, conditions and
+      // functions, described above), an edge type names a node type only in
+      // its allowed connections.
+      if (entity === 'edge' && !isCodebookTextPart(part)) {
+        const edgeTypeName = entryOf(entityDefinition, 'name');
+        ruleEdgeTypeNames.add(
+          typeof edgeTypeName === 'string' ? edgeTypeName : unknown(),
         );
         continue;
       }
@@ -237,6 +381,10 @@ export const getUsageAsStageMeta = (
     (name) => ({ label: intl.formatMessage(extraMessages.shape, { name }) }),
   );
 
+  const codebookTextWithMeta: UsageMeta[] = [
+    ...new Set(codebookTextUses.values()),
+  ].map((label) => ({ label }));
+
   const endpointRulesWithMeta: UsageMeta[] = [...ruleEdgeTypeNames].map(
     (name) => ({
       label: intl.formatMessage(extraMessages.endpointRule, { name }),
@@ -248,6 +396,7 @@ export const getUsageAsStageMeta = (
     stageVariablesWithMeta.length === 0 &&
     codebookVariablesWithMeta.length === 0 &&
     shapeMappingsWithMeta.length === 0 &&
+    codebookTextWithMeta.length === 0 &&
     endpointRulesWithMeta.length === 0
       ? [{ label: intl.formatMessage(extraMessages.elsewhere) }]
       : [];
@@ -256,6 +405,7 @@ export const getUsageAsStageMeta = (
     ...stageVariablesWithMeta,
     ...codebookVariablesWithMeta,
     ...shapeMappingsWithMeta,
+    ...codebookTextWithMeta,
     ...endpointRulesWithMeta,
     ...fallbackWithMeta,
   ];
@@ -295,10 +445,10 @@ export const makeGetEntityWithUsage = <
     [
       getStageMetaByIndex,
       getVariableMetaByIndex,
-      getTypeMetaByIndex,
+      getCodebook,
       getEntityTypeUsageHitsById,
     ],
-    (stageMetaByIndex, variableMetaByIndex, typeMetaByIndex, hitsByTypeId) => {
+    (stageMetaByIndex, variableMetaByIndex, codebook, hitsByTypeId) => {
       const search = utils.buildSearch([index]);
 
       return (_: unknown, id: string) => {
@@ -308,7 +458,7 @@ export const makeGetEntityWithUsage = <
               stageMetaByIndex,
               variableMetaByIndex,
               hitsByTypeId.get(id) ?? [],
-              typeMetaByIndex,
+              codebook ?? undefined,
               intl,
             )
           : [];
@@ -344,14 +494,14 @@ export const makeGetLayoutsWithUsage = (intl: IntlShape = defaultIntl) =>
       getProtocol,
       getStageMetaByIndex,
       getVariableMetaByIndex,
-      getTypeMetaByIndex,
+      getCodebook,
     ],
     (
       layouts,
       protocol,
       stageMetaByIndex,
       variableMetaByIndex,
-      typeMetaByIndex,
+      codebook,
     ): LayoutWithUsage[] => {
       const stageIndex = new Map<string, number>(
         (protocol?.stages ?? []).map((stage, index) => [stage.id, index]),
@@ -364,7 +514,7 @@ export const makeGetLayoutsWithUsage = (intl: IntlShape = defaultIntl) =>
             const index = stageIndex.get(stageId);
             return index === undefined ? [] : [{ path: ['stages', index] }];
           }),
-          typeMetaByIndex,
+          codebook ?? undefined,
           intl,
         );
       return layouts.map((layout) => ({
@@ -375,7 +525,7 @@ export const makeGetLayoutsWithUsage = (intl: IntlShape = defaultIntl) =>
         namedByRules: describe(layout.namedByRules),
         nodeTypes: layout.nodeTypes.map((id) => ({
           id,
-          name: typeMetaByIndex[id] ?? id,
+          name: codebook?.node?.[id]?.name ?? id,
         })),
         inUse: layout.inUse,
       }));
@@ -401,6 +551,8 @@ type EntityProperties = {
   shape?: NodeShapeReference;
   customShapes?: NodeDefinition['customShapes'];
   variables: Record<string, VariableWithUsage>;
+  /** The type's codebook entry, whose Label and dynamic attributes are listed. */
+  definition: NodeDefinition | EdgeDefinition | EgoDefinition;
 };
 
 // Type guard to check if entityType has name and color (nodes and edges do, ego does not)
@@ -449,7 +601,7 @@ export const getEntityProperties = (
       : undefined;
 
   const variableMeta = getVariableMetaByIndex(state);
-  const typeMeta = getTypeMetaByIndex(state);
+  const codebook = getCodebook(state) ?? undefined;
   const stageMetaByIndex = getStageMetaByIndex(state);
   const isUsedIndex = getIsUsed(state);
 
@@ -476,7 +628,7 @@ export const getEntityProperties = (
       stageMetaByIndex,
       variableMeta,
       getVariableUsageHits(state, id),
-      typeMeta,
+      codebook,
       intl,
     ).toSorted((a, b) => sortByLabel(a, b, intl));
 
@@ -498,5 +650,6 @@ export const getEntityProperties = (
     shape,
     customShapes,
     variables: variablesWithUsage,
+    definition: entityType,
   };
 };

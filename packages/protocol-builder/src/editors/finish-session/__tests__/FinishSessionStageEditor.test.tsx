@@ -98,7 +98,7 @@ describe('the editor for the screen that ends the interview', () => {
       [/Confirmation question/, 'Finish this interview?'],
       [/If finishing fails/, 'The interview could not be finished.'],
     ] as const) {
-      expect(screen.getByRole('textbox', { name })).toHaveValue(value);
+      expect(screen.getByRole('textbox', { name })).toHaveTextContent(value);
     }
   });
 
@@ -191,7 +191,7 @@ describe('the editor for the screen that ends the interview', () => {
     });
     await user.type(question, 'Finish now?');
     expect(question).toBeInTheDocument();
-    expect(question).toHaveValue('Finish now?');
+    expect(question).toHaveTextContent('Finish now?');
   });
 
   it('saves a stage whose closing text was cleared before it was set to finish automatically', async () => {

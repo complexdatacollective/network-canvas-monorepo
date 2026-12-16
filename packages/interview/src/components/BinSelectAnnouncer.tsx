@@ -2,6 +2,7 @@
 
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
+import { NAMELESS_NODE_IN_SENTENCE } from '../interfaces/Anonymisation/nodeLabel';
 import { useNodeLabel } from '../interfaces/Anonymisation/useNodeLabel';
 
 /**
@@ -23,6 +24,11 @@ export default function BinSelectAnnouncer({
 }) {
   const name = useNodeLabel(node);
   const nodeId = node?.[entityPrimaryKeyProperty];
+  // Screen-reader text stays English. A person whose label is blank is named
+  // in plain words.
+  const announcement = node
+    ? `Choose where ${name || NAMELESS_NODE_IN_SENTENCE} belongs.`
+    : 'Nothing left to place.';
 
   return (
     <output
@@ -33,10 +39,7 @@ export default function BinSelectAnnouncer({
       data-testid="bin-select-announcer"
     >
       {!settling && (
-        <span key={`${promptId}:${nodeId ?? 'complete'}`}>
-          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
-          {node ? `Choose where ${name} belongs.` : 'Nothing left to place.'}
-        </span>
+        <span key={`${promptId}:${nodeId ?? 'complete'}`}>{announcement}</span>
       )}
     </output>
   );

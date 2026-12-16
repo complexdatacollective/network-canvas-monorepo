@@ -23,7 +23,9 @@ import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import {
   asEntityAttributeReference,
   getLocaleMetadata,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -139,7 +141,7 @@ function makePayload(id: string): InterviewPayload {
       codebook: {
         ego: { variables: {} },
         node: {
-          [PERSON]: {
+          [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
             name: 'Person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
@@ -147,7 +149,7 @@ function makePayload(id: string): InterviewPayload {
             variables: {
               [NAME]: { name: 'Name', type: 'text' },
             },
-          },
+          }),
         },
         edge: {},
       },

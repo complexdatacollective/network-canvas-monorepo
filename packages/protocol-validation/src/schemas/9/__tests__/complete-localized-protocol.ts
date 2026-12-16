@@ -2,6 +2,7 @@ import {
   familyPedigreeWordingIn,
   interfaceTextAsShown,
 } from '../../../__tests__/suppliedWording.ts';
+import { formOf, withDefaultNodeLabel } from '../../../testing/fixtures.ts';
 import { localized, localizedOptions } from '../../../utils/test-utils.ts';
 import {
   PEDIGREE_RELATIONSHIP_KIND_OPTIONS,
@@ -109,7 +110,7 @@ const protocolDocument = () => ({
       },
     },
     node: {
-      person: {
+      person: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         shape,
@@ -163,8 +164,8 @@ const protocolDocument = () => ({
             type: 'location',
           },
         },
-      },
-      relative: {
+      }),
+      relative: withDefaultNodeLabel({
         name: 'Relative',
         color: 'node-color-seq-2',
         shape,
@@ -198,7 +199,7 @@ const protocolDocument = () => ({
             type: 'boolean',
           },
         },
-      },
+      }),
     },
     edge: {
       knows: {
@@ -257,12 +258,8 @@ const protocolDocument = () => ({
       id: 'egoForm',
       type: 'EgoForm',
       label: localized('About you'),
-      introductionPanel: {
-        title: localized('About you title'),
-        text: localized('About you text'),
-      },
-      form: {
-        fields: [
+      form: formOf(
+        [
           {
             id: 'field-1',
             variable: 'egoName',
@@ -270,7 +267,8 @@ const protocolDocument = () => ({
             hint: localized('First name is fine'),
           },
         ],
-      },
+        { before: '# About you title\n\nAbout you text' },
+      ),
     },
     {
       id: 'nameGenerator',
@@ -279,9 +277,9 @@ const protocolDocument = () => ({
       subject: { entity: 'node', types: ['person'] },
       form: {
         title: localized('Add a person'),
-        fields: [
+        ...formOf([
           { id: 'field-1', variable: 'name', prompt: localized('Their name') },
-        ],
+        ]),
       },
       behaviours: { minNodes: 1, maxNodes: 5 },
       minNodesNotice: localized(
@@ -300,6 +298,7 @@ const protocolDocument = () => ({
           id: 'external',
           title: localized('From the roster'),
           dataSource: 'roster',
+          columnMapping: [{ column: 'name', variable: 'name' }],
         },
       ],
       prompts: [{ id: 'p1', text: localized('Who do you know?') }],
@@ -320,6 +319,7 @@ const protocolDocument = () => ({
       label: localized('Roster'),
       subject: { entity: 'node', types: ['person'] },
       dataSource: 'roster',
+      columnMapping: [{ column: 'name', variable: 'name' }],
       panelTitle: localized('Available to add'),
       behaviours: { minNodes: 1, maxNodes: 5 },
       minNodesNotice: localized(
@@ -337,7 +337,6 @@ const protocolDocument = () => ({
       sortOptions: {
         sortableProperties: [{ label: localized('Sort by'), variable: 'name' }],
       },
-      unnamedLabel: localized('Unnamed {count}'),
       prompts: [{ id: 'p1', text: localized('Pick from the roster') }],
     },
     {
@@ -424,26 +423,22 @@ const protocolDocument = () => ({
       type: 'AlterForm',
       label: localized('About them'),
       subject: { entity: 'node', types: ['person'] },
-      form: {
-        fields: [
-          {
-            id: 'field-1',
-            variable: 'nickname',
-            prompt: localized('Nickname'),
-          },
-        ],
-      },
+      form: formOf([
+        {
+          id: 'field-1',
+          variable: 'nickname',
+          prompt: localized('Nickname'),
+        },
+      ]),
     },
     {
       id: 'alterEdgeForm',
       type: 'AlterEdgeForm',
       label: localized('About ties'),
       subject: { entity: 'edge', type: 'knows' },
-      form: {
-        fields: [
-          { id: 'field-1', variable: 'note', prompt: localized('Note') },
-        ],
-      },
+      form: formOf([
+        { id: 'field-1', variable: 'note', prompt: localized('Note') },
+      ]),
     },
     {
       id: 'dyadCensus',
@@ -605,16 +600,14 @@ const protocolDocument = () => ({
         relativesNotRecordedAttribute: 'relativesNotRecorded',
         ...pedigreeCompletenessText(),
       },
-      form: {
-        fields: [
-          {
-            id: 'field-1',
-            variable: 'birthYear',
-            prompt: localized('Birth year?'),
-            hint: localized('Approximate is fine'),
-          },
-        ],
-      },
+      form: formOf([
+        {
+          id: 'field-1',
+          variable: 'birthYear',
+          prompt: localized('Birth year?'),
+          hint: localized('Approximate is fine'),
+        },
+      ]),
       nominationPrompts: [
         {
           id: 'n1',

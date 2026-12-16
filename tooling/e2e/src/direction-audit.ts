@@ -141,6 +141,26 @@ export function snapshotLayout(options: SnapshotOptions = {}): LayoutSnapshot {
       );
     });
 
+  // Whether `element`, an atomic inline box, shares its line with text: text
+  // beside it in `parent`, or, where `parent` is itself part of the line (a
+  // plain inline or `display: contents` element, such as a run of a pill
+  // that contains only the box), text beside `parent` in the line around it.
+  const sharesLineWithText = (
+    element: Element,
+    parent: Element | null,
+  ): boolean => {
+    let child = element;
+    let container = parent;
+    while (container) {
+      if (hasLooseText(container, child)) return true;
+      const display = getComputedStyle(container).display;
+      if (display !== 'inline' && display !== 'contents') return false;
+      child = container;
+      container = container.parentElement;
+    }
+    return false;
+  };
+
   // The root's text outside the excluded subtrees, whose content is theirs
   // to vary (an animated background of made-up names).
   const visibleText = () => {
@@ -220,7 +240,10 @@ export function snapshotLayout(options: SnapshotOptions = {}): LayoutSnapshot {
       parent &&
       style.display !== 'contents' &&
       style.display !== 'inline' &&
-      !(style.display.startsWith('inline') && hasLooseText(parent, element)) &&
+      !(
+        style.display.startsWith('inline') &&
+        sharesLineWithText(element, element.parentElement)
+      ) &&
       style.visibility !== 'hidden'
     ) {
       const box = element.getBoundingClientRect();

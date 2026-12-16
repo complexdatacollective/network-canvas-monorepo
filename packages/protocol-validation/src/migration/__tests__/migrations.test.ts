@@ -84,6 +84,64 @@ describe('Protocol Migrations', () => {
       expect(info.canMigrate).toBe(false);
       expect(info.path).toEqual([]);
     });
+
+    it('lists the columns of data files as an optional dependency of the 8 to 9 step, beside the required ones', () => {
+      expect(getMigrationInfo(8, 9)).toMatchObject({
+        dependencies: [],
+        optionalDependencies: ['dataFileColumns'],
+      });
+      expect(getMigrationInfo(7, 9)).toMatchObject({
+        dependencies: ['name'],
+        optionalDependencies: ['dataFileColumns'],
+      });
+      expect(getMigrationInfo(7, 8).optionalDependencies).toEqual([]);
+    });
+  });
+
+  describe('optional dependencies', () => {
+    type Seen = { required?: unknown; optional?: unknown };
+    const chainSeeing = (seen: Seen[]) =>
+      new MigrationChain()
+        .register({
+          from: 7,
+          to: 8,
+          dependencies: { required: '' },
+          optionalDependencies: { optional: '' },
+          migrate: (document, { required, optional }) => {
+            seen.push({ required, optional });
+            return { ...document, schemaVersion: 8 } as ProtocolDocument<8>;
+          },
+        })
+        .register({
+          from: 8,
+          to: 9,
+          dependencies: {},
+          optionalDependencies: { required: '' },
+          migrate: (document) => ({ ...document, schemaVersion: 9 }),
+        });
+    const v7 = { schemaVersion: 7 } as ProtocolDocument<7>;
+
+    it('are given to the step when the host supplies them', () => {
+      const seen: Seen[] = [];
+      chainSeeing(seen).migrate(v7, 9, { required: 'r', optional: 'o' });
+      expect(seen).toEqual([{ required: 'r', optional: 'o' }]);
+    });
+
+    it('do not refuse a migration when they are absent', () => {
+      const seen: Seen[] = [];
+      chainSeeing(seen).migrate(v7, 9, { required: 'r' });
+      expect(seen).toEqual([{ required: 'r', optional: undefined }]);
+    });
+
+    it('are not listed when another step of the path requires the same name', () => {
+      const chain = chainSeeing([]);
+      expect(chain.getDependencies(7, 9)).toEqual(['required']);
+      expect(chain.getOptionalDependencies(7, 9)).toEqual(['optional']);
+      expect(chain.getOptionalDependencies(8, 9)).toEqual(['required']);
+      expect(() => chain.migrate(v7, 9, { optional: 'o' })).toThrow(
+        'Missing required migration dependencies: required',
+      );
+    });
   });
 
   describe('migrateProtocol', () => {

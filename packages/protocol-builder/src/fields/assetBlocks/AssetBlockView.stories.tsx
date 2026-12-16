@@ -1,13 +1,24 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { ReactNode } from 'react';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-
-import { assetBlockFrameVariants } from '@codaco/fresco-ui/form/fields/RichTextEditor';
-import { assetBlockAttributes } from '@codaco/fresco-ui/testing/assetBlock';
+import { type ComponentProps, useState } from 'react';
 import {
-  ASSET_BLOCK_ALIGNMENTS,
-  ASSET_BLOCK_SIZES,
-} from '@codaco/shared-consts';
+  expect,
+  fireEvent,
+  fn,
+  spyOn,
+  userEvent,
+  waitFor,
+  within,
+} from 'storybook/test';
+
+import { assetBlockMediaVariants } from '@codaco/fresco-ui/assetBlockLayout';
+import {
+  AssetBlockResizeHandle,
+  BLOCK_FRAME_OFFSET,
+  BLOCK_FRAME_WIDTH,
+} from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import { assetBlockAttributes } from '@codaco/fresco-ui/testing/assetBlock';
+import { withMod } from '@codaco/fresco-ui/testing/modKey';
+import { ASSET_BLOCK_SIZES, type AssetBlockSize } from '@codaco/shared-consts';
 
 import {
   IMAGE_RESOURCE,
@@ -17,7 +28,12 @@ import {
 import { PageContentStoryHost } from '../../testing/PageContentStoryHost.tsx';
 import { messages } from './assetBlockMessages.ts';
 import { createAssetBlockView } from './AssetBlockView.tsx';
-import { SETTINGS_MARGIN } from './settingsPlacement.ts';
+import {
+  KEEP_OUT_CLEARANCE,
+  PLAYER_CONTROLS_HEIGHT,
+  SETTINGS_MARGIN,
+  SETTINGS_OFFSET,
+} from './settingsPlacement.ts';
 
 // What a block's view draws, from stand-ins for where its files come from.
 const View = createAssetBlockView({
@@ -34,11 +50,15 @@ const meta = {
   args: {
     attributes: assetBlockAttributes({ size: 'small' }),
     selected: true,
+    hovered: false,
     editable: true,
     active: true,
     update: fn(),
+    resizeHandle: null,
+    resizing: undefined,
     remove: fn(),
     returnToText: fn(),
+    selectKeepingFocus: fn(),
   },
 } satisfies Meta<typeof View>;
 
@@ -46,37 +66,67 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * A selected image in a field the researcher is in: its picture, and over the
- * page beside it the settings that change how it shows, each a labelled field.
+ * Presses the settings button in the tab of the block in `scope`, and waits
+ * for the settings it opens, which stand over the page, outside the story's
+ * own element.
+ */
+const openSettings = async (scope: HTMLElement, name: string) => {
+  const button = await within(scope).findByRole('button', { name });
+  await userEvent.click(button);
+  return within(scope.ownerDocument.body).findByRole('dialog', { name });
+};
+
+/**
+ * A selected image in a field the researcher is in: its picture, with the
+ * settings button in its tab, and over the page beside the button the
+ * settings that change how it shows, each a labelled field. They open only
+ * from the button.
  */
 export const SelectedImage: Story = {
   play: async ({ canvasElement, args }) => {
-    // The settings stand over the page, outside the story's own element.
-    const settingsElement = await within(
-      canvasElement.ownerDocument.body,
-    ).findByRole('dialog', { name: 'Image settings' });
+    const body = within(canvasElement.ownerDocument.body);
+    // Selected, the block shows its settings button, and not its settings.
+    await expect(
+      await within(canvasElement).findByRole('button', {
+        name: 'Image settings',
+      }),
+    ).toBeVisible();
+    await expect(body.queryByRole('dialog')).toBeNull();
+
+    const settingsElement = await openSettings(canvasElement, 'Image settings');
     const settings = within(settingsElement);
     // Labelled, with their guidance shown under the label.
     await waitFor(() =>
       expect(settings.getByText('Description')).toBeVisible(),
+    );
+    // Focus is at the first of them.
+    await waitFor(() =>
+      expect(
+        settings.getByRole('textbox', { name: 'Description' }),
+      ).toHaveFocus(),
     );
     await expect(
       settings.getByText(
         'This is read aloud to participants who use screen reader technology. Leave it blank if the image is decorative.',
       ),
     ).toBeVisible();
-    await expect(settings.getByText('Display size')).toBeVisible();
-    const size = settings.getByRole('group', { name: 'Display size' });
-    await expect(size).toHaveAccessibleDescription(
-      'How tall this is shown on the page. Full size shows it at its natural height. You can also drag the handle at its corner.',
-    );
+    // Its size is set by dragging its corner, not with a control of their
+    // own; where it sits across the page is not something Markdown can say.
     await expect(
-      settings.getByRole('group', { name: 'Alignment' }),
-    ).toBeVisible();
-    await userEvent.click(within(size).getByRole('button', { name: 'Large' }));
-    await expect(args.update).toHaveBeenCalledWith({ size: 'large' });
-    // Delete, marked with a bin.
-    const remove = settings.getByRole('button', { name: 'Delete' });
+      settings.queryByRole('group', { name: 'Display size' }),
+    ).toBeNull();
+    await expect(
+      settings.queryByRole('group', { name: 'Alignment' }),
+    ).toBeNull();
+    // Delete is not among them: it is in the block's tab, beside the
+    // settings button, marked with a bin.
+    await expect(
+      settings.queryByRole('button', { name: 'Delete image' }),
+    ).toBeNull();
+    const remove = within(canvasElement).getByRole('button', {
+      name: 'Delete image',
+    });
+    await expect(remove.closest('[data-block-tab]')).not.toBeNull();
     await expect(remove.querySelector('svg')).toBeVisible();
     await userEvent.click(remove);
     await expect(args.remove).toHaveBeenCalled();
@@ -88,10 +138,30 @@ export const NotSelected: Story = {
   args: { selected: false },
   play: async ({ canvasElement }) => {
     await expect(
+      within(canvasElement).queryByRole('button', { name: 'Image settings' }),
+    ).toBeNull();
+    await expect(
       within(canvasElement.ownerDocument.body).queryByRole('button', {
-        name: 'Delete',
+        name: 'Delete image',
       }),
     ).toBeNull();
+  },
+};
+
+/**
+ * The pointer over a block that is not selected: its tab shows the settings
+ * button, which opens the settings and selects the block.
+ */
+export const Hovered: Story = {
+  args: { selected: false, active: false, hovered: true },
+  play: async ({ canvasElement, args }) => {
+    await expect(
+      within(canvasElement.ownerDocument.body).queryByRole('dialog'),
+    ).toBeNull();
+    await openSettings(canvasElement, 'Image settings');
+    // Selected, with focus left in the settings.
+    await expect(args.selectKeepingFocus).toHaveBeenCalled();
+    await expect(args.returnToText).not.toHaveBeenCalled();
   },
 };
 
@@ -116,61 +186,126 @@ const DrawnView = createAssetBlockView({
   Preview: ({ name, className }) => (
     <img src={SQUARE} alt={name} className={className} />
   ),
+  // A stand-in for the card that shows the file: as tall as a card with a
+  // picture, so that the settings are as tall as the placements below were
+  // laid out for.
+  FileField: () => (
+    <div className="bg-surface-1 h-56 rounded p-2">square.svg</div>
+  ),
 });
 
 /**
- * Where the corner that resizes the picture in `scope` is wanted: on the
- * bottom corner of the outline a selected block is drawn with, on the side
- * the picture grows towards, which is the left for a picture held against the
- * right of its box, and the right otherwise. Whatever size the picture is, so
- * that a small picture in a wide box has its corner where the selected box
- * has one. Read from the outline as it is drawn: around the block in the
- * editor, around a stand-in for it in the stories that draw a view alone.
+ * A picture drawn as its block's node view draws it in an editor: inside an
+ * element marked as the block, and, while it is selected and can be changed,
+ * with the editor's resize handle, which says what a drag would do and hands
+ * the size it is let go at to `update`.
  */
-const expectCornerOfTheBox = async (scope: Element) => {
+function DrawnBlock(args: ComponentProps<typeof DrawnView>) {
+  const [resizing, setResizing] = useState<
+    Readonly<{ size: AssetBlockSize | null }> | undefined
+  >(undefined);
+  const resizable = args.selected && args.editable;
+  return (
+    <div data-asset-block="" className="relative">
+      <DrawnView
+        {...args}
+        resizing={resizable ? resizing : undefined}
+        resizeHandle={
+          resizable ? (
+            <AssetBlockResizeHandle
+              size={args.attributes.size}
+              onPreview={setResizing}
+              onResize={(size) => args.update({ size })}
+              onLeave={args.returnToText}
+            />
+          ) : null
+        }
+      />
+    </div>
+  );
+}
+
+/**
+ * Drags the resize handle by `by` from its middle and lets it go, with
+ * pointer events. The browser gives pointer capture only to a real pointer,
+ * so capturing it is stood in for while it is dragged.
+ */
+const dragHandle = async (
+  handle: HTMLElement,
+  by: Readonly<{ x: number; y: number }>,
+  { release = true }: Readonly<{ release?: boolean }> = {},
+) => {
+  const { left, top, width, height } = handle.getBoundingClientRect();
+  const middle = { clientX: left + width / 2, clientY: top + height / 2 };
+  const to = { clientX: middle.clientX + by.x, clientY: middle.clientY + by.y };
+  const pointer = { pointerId: 1, pointerType: 'mouse', button: 0 };
+  const setCapture = spyOn(
+    window.HTMLElement.prototype,
+    'setPointerCapture',
+  ).mockImplementation(() => {});
+  try {
+    await fireEvent.pointerDown(handle, { ...pointer, buttons: 1, ...middle });
+    await fireEvent.pointerMove(handle, { ...pointer, buttons: 1, ...to });
+    if (release) await fireEvent.pointerUp(handle, { ...pointer, ...to });
+  } finally {
+    setCapture.mockRestore();
+  }
+};
+
+/**
+ * Where the handle that resizes the picture in `scope` is wanted: on the
+ * bottom corner of the frame drawn round the selected picture, at the end of
+ * the line (the right in text that reads left to right, the left in text
+ * that reads right to left). The frame goes round the picture
+ * as it is drawn, however much narrower than its box it is. Read from the
+ * frame where the editor draws one, and otherwise from where the view says
+ * the frame goes (`data-block-box`): its outer edge `BLOCK_FRAME_OFFSET`
+ * outside that, and its line `BLOCK_FRAME_WIDTH` wide inside the edge.
+ */
+const expectCornerOfTheFrame = async (scope: Element) => {
   const corner = await waitFor(() => {
     const found = scope.querySelector('[data-asset-block-resize]');
     if (found === null) throw new Error('No corner yet');
     return found.getBoundingClientRect();
   });
   const image = scope.querySelector('img');
-  const block = scope.querySelector('[data-asset-block]');
-  if (image === null || block === null) throw new Error('No picture');
-  const style = getComputedStyle(block);
-  await expect(style.outlineStyle).not.toBe('none');
-  // The middle of the line the outline is drawn as.
-  const out =
-    Number.parseFloat(style.outlineOffset) +
-    Number.parseFloat(style.outlineWidth) / 2;
-  const box = block.getBoundingClientRect();
-  const across =
-    Number.parseFloat(getComputedStyle(image).objectPosition) / 100;
-  const x = across === 1 ? box.left - out : box.right + out;
+  const framed = scope.querySelector('[data-block-box]');
+  if (image === null || framed === null) throw new Error('No picture');
+  const box = framed.getBoundingClientRect();
+  // The frame's outer edge.
+  const out = BLOCK_FRAME_OFFSET;
+  const frame = scope.querySelector('[data-block-frame="selected"]');
+  if (frame !== null) {
+    // The frame the editor draws is where the view says it goes, once it has
+    // followed the picture there.
+    await waitFor(() => {
+      const drawn = frame.getBoundingClientRect();
+      const placed = framed.getBoundingClientRect();
+      expect(Math.abs(drawn.left - (placed.left - out))).toBeLessThanOrEqual(1);
+      expect(Math.abs(drawn.right - (placed.right + out))).toBeLessThanOrEqual(
+        1,
+      );
+      expect(
+        Math.abs(drawn.bottom - (placed.bottom + out)),
+      ).toBeLessThanOrEqual(1);
+    });
+  }
+  // The middle of the line the frame is drawn as.
+  const middle = BLOCK_FRAME_OFFSET - BLOCK_FRAME_WIDTH / 2;
+  const x =
+    getComputedStyle(framed).direction === 'rtl'
+      ? box.left - middle
+      : box.right + middle;
   await expect(
     Math.abs((corner.left + corner.right) / 2 - x),
   ).toBeLessThanOrEqual(1);
   await expect(
-    Math.abs((corner.top + corner.bottom) / 2 - (box.bottom + out)),
+    Math.abs((corner.top + corner.bottom) / 2 - (box.bottom + middle)),
   ).toBeLessThanOrEqual(1);
 };
 
-/**
- * A view drawn alone, in the frame the editor draws around a selected block,
- * so that its corner is measured against the editor's own outline.
- */
-function Outlined({ children }: Readonly<{ children: ReactNode }>) {
-  return (
-    <div
-      data-asset-block=""
-      className={assetBlockFrameVariants({ selected: true })}
-    >
-      {children}
-    </div>
-  );
-}
-
-const cornerIsAtTheBoxsCorner: Story['play'] = async ({ canvasElement }) => {
-  await expectCornerOfTheBox(canvasElement);
+const cornerIsAtTheFramesCorner: Story['play'] = async ({ canvasElement }) => {
+  await expectCornerOfTheFrame(canvasElement);
 };
 
 // These stories are each about one direction of text, which they set
@@ -180,47 +315,27 @@ const ONE_DIRECTION = ['!mirror'];
 const drawnIn = (direction: 'ltr' | 'rtl'): Story['render'] =>
   function Drawn(args) {
     return (
-      <div dir={direction} className="w-[600px]">
-        <Outlined>
-          <DrawnView {...args} />
-        </Outlined>
+      <div dir={direction} className="w-[600px] pt-12">
+        <DrawnBlock {...args} />
       </div>
     );
   };
 
-/** Text that reads left to right, its picture where a line ends. */
-export const CornerOfAPictureAtTheEnd: Story = {
-  args: { attributes: { ...meta.args.attributes, align: 'end' } },
-  render: drawnIn('ltr'),
-  tags: ONE_DIRECTION,
-  play: cornerIsAtTheBoxsCorner,
-};
-
 /**
- * Text that reads right to left, its picture where a line starts: against the
- * right of its box, as above, though the page runs the other way.
+ * Text that reads right to left: the picture is centred, and the handle is
+ * on its bottom left corner, where the lines end.
  */
 export const CornerOfAPictureInRightToLeftText: Story = {
-  args: { attributes: { ...meta.args.attributes, align: 'start' } },
   render: drawnIn('rtl'),
   tags: ONE_DIRECTION,
-  play: cornerIsAtTheBoxsCorner,
-};
-
-/** Right to left, and where a line ends: against the left of its box. */
-export const CornerOfAPictureAtTheEndOfRightToLeftText: Story = {
-  args: { attributes: { ...meta.args.attributes, align: 'end' } },
-  render: drawnIn('rtl'),
-  tags: ONE_DIRECTION,
-  play: cornerIsAtTheBoxsCorner,
+  play: cornerIsAtTheFramesCorner,
 };
 
 const SIZE_CHOICES = [null, ...ASSET_BLOCK_SIZES] as const;
 
 /**
- * A picture at each size and in each place across the page, each selected:
- * its corner is at the corner of its box every time, the box's height being
- * the picture's and its width the page's.
+ * A picture at each size, each selected: its handle is at the corner of the
+ * frame round the picture every time.
  */
 export const CornerAtEverySize: Story = {
   args: { active: false },
@@ -228,36 +343,26 @@ export const CornerAtEverySize: Story = {
   render: function EverySize(args) {
     return (
       <div dir="ltr" className="flex w-[600px] flex-col gap-10">
-        {SIZE_CHOICES.flatMap((size) =>
-          ASSET_BLOCK_ALIGNMENTS.map((align) => (
-            <div
-              key={`${size}-${align}`}
-              data-testid={`${size ?? 'full'}-${align}`}
-            >
-              <Outlined>
-                <DrawnView
-                  {...args}
-                  attributes={{ ...args.attributes, size, align }}
-                />
-              </Outlined>
-            </div>
-          )),
-        )}
+        {SIZE_CHOICES.map((size) => (
+          <div key={size ?? 'full'} data-testid={`block-${size ?? 'full'}`}>
+            <DrawnBlock {...args} attributes={{ ...args.attributes, size }} />
+          </div>
+        ))}
       </div>
     );
   },
   play: async ({ canvasElement }) => {
-    const blocks = within(canvasElement).getAllByTestId(/-/);
-    await expect(blocks).toHaveLength(12);
-    for (const block of blocks) await expectCornerOfTheBox(block);
+    const blocks = within(canvasElement).getAllByTestId(/^block-/);
+    await expect(blocks).toHaveLength(4);
+    for (const block of blocks) await expectCornerOfTheFrame(block);
   },
 };
 
-/** A small picture in the middle of the page, with its settings beside it. */
+/** A small picture in the middle of the page. */
 export const SmallPicture: Story = {
   render: drawnIn('ltr'),
   tags: ONE_DIRECTION,
-  play: cornerIsAtTheBoxsCorner,
+  play: cornerIsAtTheFramesCorner,
 };
 
 // How much of the page the host in `KeptClearOfTheHostsBars` covers with bars
@@ -279,9 +384,7 @@ export const KeptClearOfTheHostsBars: Story = {
         className="h-[560px] w-[600px] overflow-y-auto [--protocol-builder-covered-bottom:100px] [--protocol-builder-covered-top:120px]"
       >
         <div className="h-[340px]" />
-        <Outlined>
-          <DrawnView {...args} />
-        </Outlined>
+        <DrawnBlock {...args} />
         <div className="h-[800px]" />
       </div>
     );
@@ -290,10 +393,7 @@ export const KeptClearOfTheHostsBars: Story = {
     const frame = within(canvasElement)
       .getByTestId('frame')
       .getBoundingClientRect();
-    const settings = await within(canvasElement.ownerDocument.body).findByRole(
-      'dialog',
-      { name: 'Image settings' },
-    );
+    const settings = await openSettings(canvasElement, 'Image settings');
     // Clear of each bar by the space the settings keep from it.
     await waitFor(() => {
       const box = settings.getBoundingClientRect();
@@ -308,6 +408,220 @@ export const KeptClearOfTheHostsBars: Story = {
   },
 };
 
+/** How far apart two boxes are: 0 where they touch or overlap. */
+const distanceBetween = (one: DOMRect, other: DOMRect): number =>
+  Math.hypot(
+    Math.max(other.left - one.right, one.left - other.right, 0),
+    Math.max(other.top - one.bottom, one.top - other.bottom, 0),
+  );
+
+type Layout = Readonly<{
+  /** How wide and tall the frame the page scrolls in is. */
+  frame: Readonly<{ wide: number; tall: number }>;
+  /** How far down the frame the picture starts. */
+  above: number;
+  /** How far in from the left of the frame the picture starts. */
+  left: number;
+  /** The picture's size: a square, as tall as the size holds it to. */
+  size: 'medium' | 'large';
+  /**
+   * How wide the picture's column is, where it is narrower than the size
+   * holds the picture to: the square is then as tall as it is wide.
+   */
+  wide?: number;
+}>;
+
+// How tall each size holds a picture to (`assetBlockMediaVariants`) in a
+// window 900 pixels tall, which is as wide as a square picture.
+const SIZE_PIXELS = { medium: 384, large: 540 } as const;
+
+/**
+ * A square picture in a frame that its page scrolls in, placed as `layout`
+ * says: where its settings fit beside their button is what the stories that
+ * use it are about. The settings of a picture are 628 pixels wide and about
+ * 450 tall, and stand 10 pixels from their button, which is 40 pixels square,
+ * inside the picture's top end corner. Under or over the button, their end
+ * is at the end of the picture, where their arrow, which points at the
+ * button's middle, keeps them; beside it, their top is 10 pixels below the
+ * picture's.
+ */
+const placedIn = ({
+  frame,
+  above,
+  left,
+  size,
+  wide = SIZE_PIXELS[size],
+}: Layout): Story['render'] =>
+  function Placed(args) {
+    return (
+      <div
+        data-testid="frame"
+        dir="ltr"
+        className="overflow-y-auto"
+        style={{ width: frame.wide, height: frame.tall }}
+      >
+        <div style={{ height: above }} />
+        <div style={{ marginLeft: left, width: wide }}>
+          <DrawnBlock {...args} attributes={{ ...args.attributes, size }} />
+        </div>
+        <div className="h-[800px]" />
+      </div>
+    );
+  };
+
+/**
+ * The settings open on `side` of their button, with the whole of them inside
+ * the frame, and leave the corner that resizes the picture uncovered, as far
+ * from it as they stand from the button. Where the corner is in the frame's
+ * view (`draggedTo` is the size that a drag from it gives), it is what a
+ * pointer pressed on its middle takes hold of: dragged up, it makes the
+ * picture smaller.
+ */
+const opensOn =
+  (
+    side: 'bottom' | 'top' | 'right' | 'left',
+    draggedTo: 'small' | 'medium' | null,
+  ): Story['play'] =>
+  async ({ canvasElement, args }) => {
+    const settings = await openSettings(canvasElement, 'Image settings');
+    const button = within(canvasElement).getByRole('button', {
+      name: 'Image settings',
+    });
+    const frame = within(canvasElement)
+      .getByTestId('frame')
+      .getBoundingClientRect();
+    const corner = await waitFor(() => {
+      const found = canvasElement.querySelector('[data-asset-block-resize]');
+      if (!(found instanceof HTMLElement)) throw new Error('No corner yet');
+      return found;
+    });
+    await waitFor(() => {
+      const box = settings.getBoundingClientRect();
+      expect(box.height).toBeGreaterThan(0);
+      expect(settings).toHaveAttribute('data-side', side);
+      expect(settings).not.toHaveAttribute('data-scrolls');
+      const at = button.getBoundingClientRect();
+      // On that side of the button.
+      if (side === 'bottom') expect(box.top).toBeGreaterThanOrEqual(at.bottom);
+      if (side === 'top') expect(box.bottom).toBeLessThanOrEqual(at.top);
+      if (side === 'right') expect(box.left).toBeGreaterThanOrEqual(at.right);
+      if (side === 'left') expect(box.right).toBeLessThanOrEqual(at.left);
+      // The whole of them, inside the frame.
+      expect(box.top).toBeGreaterThanOrEqual(frame.top - 0.5);
+      expect(box.bottom).toBeLessThanOrEqual(frame.bottom + 0.5);
+      expect(
+        distanceBetween(box, corner.getBoundingClientRect()),
+      ).toBeGreaterThanOrEqual(SETTINGS_OFFSET - 0.5);
+    });
+    if (draggedTo === null) return;
+    const { left, top, width, height } = corner.getBoundingClientRect();
+    const middle = { clientX: left + width / 2, clientY: top + height / 2 };
+    // What a pointer pressed there would press: the corner, not the settings.
+    const pressed = canvasElement.ownerDocument.elementFromPoint(
+      middle.clientX,
+      middle.clientY,
+    );
+    await expect(pressed).toBe(corner);
+
+    await dragHandle(corner, { x: 0, y: -220 });
+    await expect(args.update).toHaveBeenCalledWith({ size: draggedTo });
+  };
+
+/**
+ * Below the button of a large picture, the settings stand over the picture
+ * and stop well short of the corner at its bottom.
+ */
+export const SettingsBelowTheButton: Story = {
+  tags: ONE_DIRECTION,
+  render: placedIn({
+    frame: { wide: 1200, tall: 900 },
+    above: 60,
+    left: 400,
+    size: 'large',
+  }),
+  play: opensOn('bottom', 'medium'),
+};
+
+/**
+ * Below the button of a medium picture, the settings would come to the
+ * corner at its bottom: there is room for them there, but they open above
+ * the button instead.
+ */
+export const SettingsAboveTheButton: Story = {
+  tags: ONE_DIRECTION,
+  render: placedIn({
+    frame: { wide: 1200, tall: 900 },
+    above: 480,
+    left: 408,
+    size: 'medium',
+  }),
+  play: opensOn('top', 'small'),
+};
+
+/**
+ * Where they do not fit below the button (the frame ends first) or above
+ * it, they open at the end of the line: the right, in text that reads left
+ * to right. Beside the button they end above the corner of a picture 520
+ * pixels tall, which is below the frame's view.
+ */
+export const SettingsAtTheEndOfTheLine: Story = {
+  tags: ONE_DIRECTION,
+  render: placedIn({
+    frame: { wide: 1200, tall: 570 },
+    above: 80,
+    left: 20,
+    size: 'large',
+    wide: 520,
+  }),
+  play: opensOn('right', null),
+};
+
+/**
+ * With no room below the button, above it or at the end of the line, they
+ * open at the start of the line.
+ */
+export const SettingsAtTheStartOfTheLine: Story = {
+  tags: ONE_DIRECTION,
+  render: placedIn({
+    frame: { wide: 1200, tall: 560 },
+    above: 80,
+    left: 600,
+    size: 'medium',
+  }),
+  play: opensOn('left', 'small'),
+};
+
+/**
+ * Where they fit on no side of the button, they open below it, stop short of
+ * the corner, and scroll within.
+ */
+export const SettingsScrollWhereNoSideHasRoom: Story = {
+  tags: ONE_DIRECTION,
+  render: placedIn({
+    frame: { wide: 700, tall: 600 },
+    above: 80,
+    left: 158,
+    size: 'medium',
+  }),
+  play: async ({ canvasElement }) => {
+    const settings = await openSettings(canvasElement, 'Image settings');
+    const corner = await waitFor(() => {
+      const found = canvasElement.querySelector('[data-asset-block-resize]');
+      if (!(found instanceof HTMLElement)) throw new Error('No corner yet');
+      return found;
+    });
+    await waitFor(() => {
+      const box = settings.getBoundingClientRect();
+      expect(box.height).toBeGreaterThan(0);
+      expect(settings).toHaveAttribute('data-side', 'bottom');
+      expect(settings).toHaveAttribute('data-scrolls');
+      expect(box.bottom).toBeLessThanOrEqual(
+        corner.getBoundingClientRect().top - KEEP_OUT_CLEARANCE + 0.5,
+      );
+    });
+  },
+};
+
 /** A second picture to choose in place of the first: square, where it is wide. */
 const SQUARE_RESOURCE: StoryResource = Object.freeze({
   kind: 'image',
@@ -316,7 +630,7 @@ const SQUARE_RESOURCE: StoryResource = Object.freeze({
   source: 'square.svg',
   contentType: 'image/svg+xml',
   bytes:
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#6ecae8"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100" fill="#6ecae8"/></svg>',
 });
 
 /**
@@ -343,9 +657,10 @@ const isDrawn = (media: Element): boolean =>
     : media.getBoundingClientRect().height > 0;
 
 /**
- * Selects the block in the page, and waits for its settings. Clicked once
- * its file is drawn: the preview arrives after the block, and a click where
- * an empty block is lands in the text around it.
+ * Selects the block in the page, opens its settings from the button in its
+ * tab, and waits for them. Clicked once its file is drawn: the preview
+ * arrives after the block, and a click where an empty block is lands in the
+ * text around it.
  */
 const selectBlock = async (canvasElement: HTMLElement, name: string) => {
   const { block, target } = await waitFor(() => {
@@ -367,15 +682,13 @@ const selectBlock = async (canvasElement: HTMLElement, name: string) => {
     coords: { clientX: left + width / 2, clientY: top + height / 2 },
   });
   await waitFor(() => expect(block).toHaveAttribute('data-selected'));
-  const settings = await within(canvasElement.ownerDocument.body).findByRole(
-    'dialog',
-    { name },
-  );
+  // Selecting the block opens nothing.
+  await expect(
+    within(canvasElement.ownerDocument.body).queryByRole('dialog', { name }),
+  ).toBeNull();
+  const settings = await openSettings(block, name);
   return { block, settings: within(settings) };
 };
-
-const pressed = (button: HTMLElement) =>
-  expect(button).toHaveAttribute('aria-pressed', 'true');
 
 // The page is a whole editor rather than a layout in the reading direction:
 // the other stories mirror the block itself.
@@ -384,13 +697,14 @@ const WHOLE_EDITOR = ['!mirror'];
 /**
  * A picture's file replaced from its settings: the resource browser opens
  * over them, and once a file is chosen the block draws it, is still
- * selected, and keeps its description, size and place.
+ * selected, and keeps its description, size and place. The settings close
+ * with the view drawn for the first file, and open again from the block.
  */
 export const ReplacingThePicture: Story = {
   tags: WHOLE_EDITOR,
   render: () => (
     <PageHost
-      block={`![The neighbourhood](asset:${IMAGE_RESOURCE.id}?size=small&align=end)`}
+      block={`![The neighbourhood](asset:${IMAGE_RESOURCE.id}?size=small)`}
     />
   ),
   play: async ({ canvasElement }) => {
@@ -400,9 +714,9 @@ export const ReplacingThePicture: Story = {
       'Image settings',
     );
     const file = settings.getByRole('group', { name: 'Image' });
-    await expect(file).toHaveAccessibleDescription(
-      'The file shown here. Choosing another keeps the description and other settings.',
-    );
+    // How tall its size holds the first picture to.
+    const heldTo = block.querySelector('img')?.getBoundingClientRect().height;
+    if (heldTo === undefined) throw new Error('No picture');
     await expect(within(file).getByText('Neighbourhood photo')).toBeVisible();
 
     // Closed with nothing chosen, the browser leaves the block as it was.
@@ -442,14 +756,16 @@ export const ReplacingThePicture: Story = {
       expect(image?.naturalWidth).toBeGreaterThan(0);
       expect(image?.naturalWidth).toBe(image?.naturalHeight);
     });
-    // Still the selection, with the caret on it, where Enter goes back into
-    // its settings; and those are over the page again.
+    // Still the selection, with the caret on it. The view is made again for
+    // the new file, and its settings with it: Enter on the block opens them.
     await expect(block).toHaveAttribute('data-selected');
     await waitFor(() =>
       expect(
         within(canvasElement).getByRole('textbox', { name: /^Rich Text/ }),
       ).toHaveFocus(),
     );
+    await within(block).findByRole('button', { name: 'Image settings' });
+    await userEvent.keyboard('{Enter}');
     const again = within(
       await body.findByRole('dialog', { name: 'Image settings' }),
     );
@@ -458,19 +774,109 @@ export const ReplacingThePicture: Story = {
         'Square sketch',
       ),
     ).toBeVisible();
-    // Its corner is on the corner of the selected box, small as it is.
-    await expectCornerOfTheBox(canvasElement);
+    // Its corner is on the corner of the frame round it, small as it is.
+    await expectCornerOfTheFrame(canvasElement);
     // Its other settings are kept.
     await expect(
       again.getByRole('textbox', { name: 'Description' }),
     ).toHaveValue('The neighbourhood');
-    await pressed(again.getByRole('button', { name: 'Small' }));
-    await pressed(again.getByRole('button', { name: 'Align to the end' }));
+    // So is its size, which holds the new picture to the same height, in
+    // the middle of the line.
+    const picture = block.querySelector('img');
+    if (picture === null) throw new Error('No picture');
+    await expect(picture.getBoundingClientRect().height).toBeCloseTo(heldTo, 0);
+    await expect(getComputedStyle(picture).objectPosition).toBe('50% 50%');
     // And nothing else was chosen as the browser closed.
     await waitFor(() =>
       expect(
         body.queryByRole('dialog', { name: 'Choose an image' }),
       ).toBeNull(),
+    );
+  },
+};
+
+/**
+ * The settings reached from the keyboard: Enter on the selected block presses
+ * its settings button, and focus goes to the first setting; Escape closes
+ * them and gives focus back to the button, where Enter opens them again.
+ * Enter on the block changes nothing in the text.
+ */
+export const SettingsFromTheKeyboard: Story = {
+  tags: WHOLE_EDITOR,
+  render: () => (
+    <PageHost
+      block={`![The neighbourhood](asset:${IMAGE_RESOURCE.id}?size=small)`}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const block = await waitFor(() => {
+      const found =
+        canvasElement.querySelector<HTMLElement>('[data-asset-block]');
+      const image = found?.querySelector('img');
+      if (found === null || image === null || image === undefined) {
+        throw new Error('No picture yet');
+      }
+      if (!isDrawn(image)) throw new Error('The picture is not drawn yet');
+      return found;
+    });
+    const text = within(canvasElement).getByRole('textbox', {
+      name: /^Rich Text/,
+    });
+    // Selected with a click on the picture, which leaves focus in the text.
+    const image = block.querySelector('img');
+    if (image === null) throw new Error('No picture');
+    const { left, top, width, height } = image.getBoundingClientRect();
+    await userEvent.pointer({
+      keys: '[MouseLeft]',
+      target: image,
+      coords: { clientX: left + width / 2, clientY: top + height / 2 },
+    });
+    await waitFor(() => expect(block).toHaveAttribute('data-selected'));
+    await waitFor(() => expect(text).toHaveFocus());
+    await expect(body.queryByRole('dialog')).toBeNull();
+
+    await userEvent.keyboard('{Enter}');
+    const settings = within(
+      await body.findByRole('dialog', { name: 'Image settings' }),
+    );
+    const first = settings.getByRole('textbox', { name: 'Description' });
+    await waitFor(() => expect(first).toHaveFocus());
+
+    const button = within(block).getByRole('button', {
+      name: 'Image settings',
+    });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(body.queryByRole('dialog', { name: 'Image settings' })).toBeNull(),
+    );
+    await waitFor(() => expect(button).toHaveFocus());
+
+    // The button that deletes the block comes after the settings button,
+    // in the order of Tab.
+    await userEvent.tab();
+    await expect(
+      within(block).getByRole('button', { name: 'Delete image' }),
+    ).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    await expect(button).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(
+        within(body.getByRole('dialog', { name: 'Image settings' })).getByRole(
+          'textbox',
+          { name: 'Description' },
+        ),
+      ).toHaveFocus(),
+    );
+    // Enter went to the settings: the page still has its block, and no new
+    // paragraph took its place.
+    await expect(canvasElement.querySelector('[data-asset-block]')).not.toBe(
+      null,
+    );
+    await expect(text).toHaveTextContent(
+      /^Welcome to the study\.Please read on\.$/,
     );
   },
 };
@@ -482,7 +888,28 @@ export const VideoSettings: Story = {
     <PageHost block="![A walkthrough](asset:video-1?size=medium&autoplay=false)" />
   ),
   play: async ({ canvasElement }) => {
-    const { settings } = await selectBlock(canvasElement, 'Video settings');
+    const { block, settings } = await selectBlock(
+      canvasElement,
+      'Video settings',
+    );
+    // The bar of controls along the bottom of the video stays uncovered.
+    const video = block.querySelector('video');
+    if (video === null) throw new Error('No video');
+    const popup = settings
+      .getByRole('textbox', { name: 'Description' })
+      .closest('[role="dialog"]');
+    if (popup === null) throw new Error('No settings');
+    await waitFor(() => {
+      const shown = popup.getBoundingClientRect();
+      const file = video.getBoundingClientRect();
+      expect(shown.height).toBeGreaterThan(0);
+      const covers =
+        shown.top < file.bottom &&
+        shown.bottom > file.bottom - PLAYER_CONTROLS_HEIGHT &&
+        shown.left < file.right &&
+        shown.right > file.left;
+      expect(covers).toBe(false);
+    });
     await expect(
       settings.getByRole('switch', { name: 'Start playing automatically' }),
     ).not.toBeChecked();
@@ -493,7 +920,7 @@ export const VideoSettings: Story = {
       settings.getByRole('group', { name: 'Video' }),
     ).toBeInTheDocument();
     await expect(
-      settings.getByRole('button', { name: 'Delete' }),
+      within(block).getByRole('button', { name: 'Delete video' }),
     ).toBeInTheDocument();
   },
 };
@@ -511,10 +938,8 @@ export const InterfaceWordsInTextOfAnotherLanguage: Story = {
   tags: ONE_DIRECTION,
   render: function Drawn(args) {
     return (
-      <div lang="en-US" dir="ltr" className="w-[600px]">
-        <Outlined>
-          <DrawnView {...args} />
-        </Outlined>
+      <div lang="en-US" dir="ltr" className="w-[600px] pt-12">
+        <DrawnBlock {...args} />
       </div>
     );
   },
@@ -523,10 +948,9 @@ export const InterfaceWordsInTextOfAnotherLanguage: Story = {
       lang: element.closest('[lang]')?.getAttribute('lang'),
       dir: element.closest('[dir]')?.getAttribute('dir'),
     });
-    const settings = await within(canvasElement.ownerDocument.body).findByRole(
-      'dialog',
-      { name: 'Image settings' },
-    );
+    // The settings button is named in plain English for a screen reader,
+    // whatever the interface's language.
+    const settings = await openSettings(canvasElement, 'Image settings');
     const description = within(settings).getByRole('textbox');
     await expect(languageOf(description)).toEqual({
       lang: 'en-US',
@@ -542,7 +966,8 @@ export const InterfaceWordsInTextOfAnotherLanguage: Story = {
       if (!(found instanceof HTMLElement)) throw new Error('No corner yet');
       return found;
     });
-    await userEvent.pointer({ keys: '[MouseLeft>]', target: corner });
+    // While it is dragged, the size it would take is named by the handle.
+    await dragHandle(corner, { x: 0, y: -20 }, { release: false });
     const sizeName = await waitFor(() => {
       const found = corner.nextElementSibling;
       if (found === null) throw new Error('No size named yet');
@@ -550,6 +975,415 @@ export const InterfaceWordsInTextOfAnotherLanguage: Story = {
     });
     await expect(languageOf(sizeName)).toEqual({ lang: 'ar', dir: 'rtl' });
     await expect(getComputedStyle(sizeName).fontFamily).toMatch(/Readex Pro/);
-    await userEvent.pointer({ keys: '[/MouseLeft]', target: corner });
+    corner.dispatchEvent(
+      new PointerEvent('lostpointercapture', { pointerId: 1, bubbles: true }),
+    );
+  },
+};
+
+/**
+ * How wide a square picture is drawn at `size` in `block`, as the interview
+ * draws it: an image given the classes that the interview gives it
+ * (`assetBlockMediaVariants`), in a line as wide as the block's.
+ */
+const widthInTheInterview = async (
+  block: HTMLElement,
+  size: AssetBlockSize | null,
+): Promise<number> => {
+  const line = document.createElement('div');
+  line.style.width = `${block.getBoundingClientRect().width}px`;
+  const image = document.createElement('img');
+  image.src = `data:image/svg+xml,${encodeURIComponent(SQUARE_RESOURCE.bytes ?? '')}`;
+  image.className = assetBlockMediaVariants({ size: size ?? undefined });
+  line.append(image);
+  document.body.append(line);
+  try {
+    await waitFor(() => expect(isDrawn(image)).toBe(true));
+    const { width, height } = image.getBoundingClientRect();
+    // A square drawn whole inside the image's box.
+    return Math.min(width, height);
+  } finally {
+    line.remove();
+  }
+};
+
+/** How wide the picture in `block` is drawn, by the frame drawn round it. */
+const drawnWidth = (block: HTMLElement): number => {
+  const box = block.querySelector('[data-block-box]');
+  if (box === null) throw new Error('No picture drawn');
+  return box.getBoundingClientRect().width;
+};
+
+const sizeOf = (image: Element): AssetBlockSize | null =>
+  ASSET_BLOCK_SIZES.find((size) =>
+    image.classList.contains(
+      { small: 'max-h-48', medium: 'max-h-96', large: 'max-h-[60vh]' }[size],
+    ),
+  ) ?? null;
+
+/**
+ * A picture resized with its handle, in the editor. While the handle is
+ * dragged the picture grows and shrinks with the pointer and the size it
+ * would take is named; let go, it takes the nearest size, drawn as wide as
+ * the interview draws that size, and one undo takes it back. From the
+ * keyboard, Tab reaches the handle after the settings and delete buttons,
+ * and the arrow keys move it a size at a time.
+ */
+export const ResizedByDragging: Story = {
+  tags: WHOLE_EDITOR,
+  render: () => (
+    <PageHost block={`![A square](asset:${SQUARE_RESOURCE.id}?size=large)`} />
+  ),
+  play: async ({ canvasElement }) => {
+    const block = await waitFor(() => {
+      const found =
+        canvasElement.querySelector<HTMLElement>('[data-asset-block]');
+      const image = found?.querySelector('img');
+      if (found === null || image === null || image === undefined) {
+        throw new Error('No picture yet');
+      }
+      if (!isDrawn(image)) throw new Error('The picture is not drawn yet');
+      return found;
+    });
+    const image = block.querySelector('img');
+    if (image === null) throw new Error('No picture');
+    await userEvent.click(image);
+    await waitFor(() => expect(block).toHaveAttribute('data-selected'));
+    const handle = await within(block).findByRole('slider', {
+      name: 'Display size',
+    });
+    await expect(handle).toHaveAttribute('aria-valuetext', 'Large');
+    await waitFor(async () =>
+      expect(
+        Math.abs(
+          drawnWidth(block) - (await widthInTheInterview(block, 'large')),
+        ),
+      ).toBeLessThanOrEqual(1),
+    );
+    const large = drawnWidth(block);
+
+    // Dragged up a little: the picture follows the pointer, a square 60
+    // pixels shorter and narrower, between the sizes.
+    await dragHandle(handle, { x: 0, y: -60 }, { release: false });
+    await waitFor(() =>
+      expect(Math.abs(drawnWidth(block) - (large - 60))).toBeLessThanOrEqual(1),
+    );
+    const named = handle.nextElementSibling;
+    await expect(named?.textContent).toMatch(/^(Small|Medium|Large)$/);
+    handle.dispatchEvent(
+      new PointerEvent('lostpointercapture', { pointerId: 1, bubbles: true }),
+    );
+    // Let go of without a release, nothing changes.
+    await waitFor(() => expect(drawnWidth(block)).toBeCloseTo(large, 0));
+    await expect(sizeOf(image)).toBe('large');
+
+    // Dragged to the width that the interview draws Small at, and let go.
+    const small = await widthInTheInterview(block, 'small');
+    await dragHandle(handle, { x: 0, y: -(large - small) });
+    await waitFor(() => expect(sizeOf(image)).toBe('small'));
+    await expect(handle).toHaveAttribute('aria-valuetext', 'Small');
+    await expect(handle.nextElementSibling).toBeNull();
+    await waitFor(() =>
+      expect(Math.abs(drawnWidth(block) - small)).toBeLessThanOrEqual(1),
+    );
+
+    // One undo, in the text, takes it back.
+    const text = within(canvasElement).getByRole('textbox', {
+      name: /^Rich Text/,
+    });
+    await expect(text).toHaveFocus();
+    await userEvent.keyboard(withMod('z'));
+    await waitFor(() => expect(sizeOf(image)).toBe('large'));
+
+    // From the keyboard: Tab reaches the settings button, the delete
+    // button, then the handle.
+    await userEvent.tab();
+    await expect(
+      within(block).getByRole('button', { name: 'Image settings' }),
+    ).toHaveFocus();
+    await userEvent.tab();
+    await expect(
+      within(block).getByRole('button', { name: 'Delete image' }),
+    ).toHaveFocus();
+    await userEvent.tab();
+    await expect(handle).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    await waitFor(() => expect(sizeOf(image)).toBe('medium'));
+    await expect(handle).toHaveAttribute('aria-valuetext', 'Medium');
+    await expect(handle).toHaveFocus();
+    await waitFor(async () =>
+      expect(
+        Math.abs(
+          drawnWidth(block) - (await widthInTheInterview(block, 'medium')),
+        ),
+      ).toBeLessThanOrEqual(1),
+    );
+  },
+};
+
+/** A pointer event at (`x`, `y`) of the window, as a mouse sends it. */
+const pointerAt = (
+  type: 'pointerdown' | 'pointermove' | 'pointerup',
+  on: EventTarget,
+  x: number,
+  y: number,
+) =>
+  on.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX: x,
+      clientY: y,
+      pointerId: 1,
+      pointerType: 'mouse',
+      isPrimary: true,
+      button: 0,
+      buttons: type === 'pointerup' ? 0 : 1,
+    }),
+  );
+
+const middleOf = (element: Element) => {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return { x: left + width / 2, y: top + height / 2 };
+};
+
+/**
+ * A small picture, selected, in the middle of its line. Its drag handle
+ * stands in the gutter at the start of the line, 40 pixels before it, where
+ * every block's handle does, and not beside the picture; its tab stands
+ * inside the picture's top corner, off the block above. While its resize
+ * corner is dragged, the pointer stays over the picture, wherever it goes.
+ * Dragged by the handle, the copy that follows the pointer is the picture
+ * itself, cut to it, without the corner that resizes it.
+ */
+export const MovedByItsHandle: Story = {
+  tags: WHOLE_EDITOR,
+  render: () => (
+    <PageHost
+      block={`![The neighbourhood](asset:${IMAGE_RESOURCE.id}?size=small)`}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const page = canvasElement.ownerDocument;
+    const { block, image } = await waitFor(() => {
+      const found =
+        canvasElement.querySelector<HTMLElement>('[data-asset-block]');
+      const media = found?.querySelector('img');
+      if (found === null || media === null || media === undefined) {
+        throw new Error('No picture yet');
+      }
+      if (!isDrawn(media)) throw new Error('The picture is not drawn yet');
+      return { block: found, image: media };
+    });
+    await userEvent.click(image);
+    await waitFor(() => expect(block).toHaveAttribute('data-selected'));
+    const host = block.closest('[data-block-frames-host]');
+    if (host === null) throw new Error('No frames');
+    const box = await waitFor(() => {
+      const found = block.querySelector('[data-block-boxed]');
+      if (found === null) throw new Error('No picture drawn');
+      return found;
+    });
+    const picture = box.getBoundingClientRect();
+    const line = block.getBoundingClientRect();
+    // Small, so much narrower than its line.
+    await expect(picture.width).toBeLessThan(line.width - 100);
+
+    const over = middleOf(box);
+    pointerAt('pointermove', image, over.x, over.y);
+    const grip = await waitFor(() => {
+      const found = host.querySelector<HTMLElement>('[data-block-handle]');
+      if (found === null) throw new Error('No handle');
+      return found;
+    });
+    await expect(
+      Math.round(line.left - grip.getBoundingClientRect().left),
+    ).toBe(40);
+    const handleTop = grip.getBoundingClientRect().top;
+
+    const tab = block.querySelector('[data-block-tab]');
+    if (tab === null) throw new Error('No tab');
+    const tabBox = tab.getBoundingClientRect();
+    await expect(tabBox.top).toBeGreaterThanOrEqual(picture.top);
+    await expect(tabBox.right).toBeLessThanOrEqual(picture.right);
+
+    // The resize corner dragged down, below the picture, over the text
+    // after it: the handle stays beside the picture.
+    const corner = within(block).getByRole('slider', { name: 'Display size' });
+    await dragHandle(corner, { x: 0, y: 160 }, { release: false });
+    await expect(grip.isConnected).toBe(true);
+    await expect(grip.getBoundingClientRect().top).toBe(handleTop);
+    corner.dispatchEvent(
+      new PointerEvent('lostpointercapture', { pointerId: 1, bubbles: true }),
+    );
+    await expect(block).toHaveAttribute('data-selected');
+
+    // Picked up by the handle.
+    pointerAt('pointermove', image, over.x, over.y);
+    const held = await waitFor(() => {
+      const found = host.querySelector('[data-block-handle]');
+      if (found === null) throw new Error('No handle');
+      return found;
+    });
+    const from = middleOf(held);
+    pointerAt('pointerdown', held, from.x, from.y);
+    for (let step = 1; step <= 6; step += 1) {
+      pointerAt('pointermove', page, from.x + step * 4, from.y - step * 12);
+    }
+    const preview = await waitFor(() => {
+      const found = host.querySelector('[data-block-drag-preview]');
+      if (!(found instanceof HTMLElement)) throw new Error('No preview');
+      return found;
+    });
+    await expect(preview.querySelector('img')).not.toBeNull();
+    await expect(preview.querySelector('[data-asset-block-resize]')).toBeNull();
+    await expect(preview.querySelector('[data-block-tab]')).toBeNull();
+    const copied = preview.getBoundingClientRect();
+    await expect(copied.width).toBeCloseTo(picture.width, 0);
+    await expect(copied.height).toBeCloseTo(picture.height, 0);
+    // The picture, drawn in the middle of its element, is in the middle of
+    // the copy: the copy shows the picture and nothing beside it.
+    const copiedImage = preview.querySelector('img');
+    if (copiedImage === null) throw new Error('No picture in the copy');
+    const shown = middleOf(copiedImage);
+    const middle = middleOf(preview);
+    await expect(shown.x).toBeCloseTo(middle.x, 0);
+    await expect(shown.y).toBeCloseTo(middle.y, 0);
+
+    // Escape puts it down where it was.
+    page.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    pointerAt('pointerup', page, from.x, from.y);
+    await waitFor(() =>
+      expect(host.querySelector('[data-block-drag-preview]')).toBeNull(),
+    );
+  },
+};
+
+// A video drawn as a page draws one. Without a file, so that it never plays:
+// it says it is 640 by 320 pixels, and keeps that shape, as a file of that
+// size would once it loaded.
+const VideoView = createAssetBlockView({
+  useAsset: () => ({ kind: 'video', name: 'walkthrough.mp4' }),
+  Preview: ({ name, className }) => (
+    // oxlint-disable-next-line jsx-a11y/media-has-caption -- a stand-in with no file
+    <video
+      aria-label={name}
+      className={className}
+      style={{ aspectRatio: '2' }}
+      ref={(video) => {
+        if (video === null) return;
+        Object.defineProperties(video, {
+          videoWidth: { value: 640, configurable: true },
+          videoHeight: { value: 320, configurable: true },
+        });
+        video.dispatchEvent(new Event('loadedmetadata'));
+      }}
+    />
+  ),
+});
+
+/** Clicks `video` at `y`, and says whether the click was let through. */
+const clickAt = (video: HTMLVideoElement, y: number): boolean => {
+  const { left, width } = video.getBoundingClientRect();
+  return video.dispatchEvent(
+    new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      clientX: left + width / 2,
+      clientY: y,
+    }),
+  );
+};
+
+/**
+ * A click on a video's picture, in a field that can be changed, selects the
+ * block without starting or stopping the video; the bar of controls along
+ * its bottom still works, and so does a click on a video that cannot be
+ * changed.
+ */
+export const ClickOnAVideosPicture: Story = {
+  render: (args) => (
+    <div className="w-[600px]">
+      <div data-testid="editable">
+        <VideoView {...args} />
+      </div>
+      <div data-testid="read-only">
+        <VideoView {...args} editable={false} />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const videoIn = (testId: string) => {
+      const found = within(canvasElement)
+        .getByTestId(testId)
+        .querySelector('video');
+      if (found === null) throw new Error(`No video in ${testId}`);
+      return found;
+    };
+    const editable = videoIn('editable');
+    const { top, bottom } = editable.getBoundingClientRect();
+    await expect(bottom - top).toBeGreaterThan(PLAYER_CONTROLS_HEIGHT + 20);
+    // The picture: the click does not reach the player.
+    await expect(clickAt(editable, top + 10)).toBe(false);
+    await expect(clickAt(editable, bottom - PLAYER_CONTROLS_HEIGHT - 2)).toBe(
+      false,
+    );
+    // The bar of controls: it does.
+    await expect(clickAt(editable, bottom - PLAYER_CONTROLS_HEIGHT + 2)).toBe(
+      true,
+    );
+    await expect(clickAt(editable, bottom - 4)).toBe(true);
+    // Where nothing can be changed, a click is the player's.
+    const readOnly = videoIn('read-only');
+    await expect(
+      clickAt(readOnly, readOnly.getBoundingClientRect().top + 10),
+    ).toBe(true);
+  },
+};
+
+/**
+ * A video held to a size is drawn as large as an image of the same shape:
+ * as tall as the size, and no wider than the page, even where the file is
+ * smaller than that (this one is 640 by 320 pixels). Its element is exactly
+ * its picture, so that its frame, its corner and its controls are all the
+ * picture's.
+ */
+export const VideoAtEverySize: Story = {
+  args: { selected: false },
+  render: (args) => (
+    <div className="w-[900px]">
+      {(['small', 'medium', 'large'] as const).map((size) => (
+        <div key={size} data-testid={size}>
+          <VideoView {...args} attributes={{ ...args.attributes, size }} />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = canvasElement.ownerDocument.defaultView;
+    if (page === null) throw new Error('No window');
+    const heights = { small: 192, medium: 384, large: page.innerHeight * 0.6 };
+    for (const size of ['small', 'medium', 'large'] as const) {
+      const block = within(canvasElement).getByTestId(size);
+      const video = block.querySelector('video');
+      if (video === null) throw new Error(`No ${size} video`);
+      await waitFor(() => {
+        const drawn = video.getBoundingClientRect();
+        const width = Math.min(900, heights[size] * 2);
+        expect(drawn.width, `${size} width`).toBeCloseTo(width, 0);
+        expect(drawn.height, `${size} height`).toBeCloseTo(width / 2, 0);
+        // Centred on its line.
+        const line = block.getBoundingClientRect();
+        expect(drawn.left - line.left).toBeCloseTo(line.right - drawn.right, 0);
+        // What its frame goes round is the element itself.
+        const box = block.querySelector('[data-block-box]');
+        if (box === null) throw new Error(`${size} is not drawn`);
+        const framed = box.getBoundingClientRect();
+        expect(framed.width).toBeCloseTo(drawn.width, 0);
+        expect(framed.height).toBeCloseTo(drawn.height, 0);
+      });
+    }
   },
 };

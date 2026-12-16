@@ -1,7 +1,7 @@
 ---
 title: Generador de nombres (adición rápida)
 navOrder: 3
-translatedFrom: d3cbc4a2f455177ea0a625cd9bf4103ee59c6158
+translatedFrom: 9996a9829ac14b16844acc3d704cf0b618acb944
 ---
 
 <InterfaceSummary type="NameGeneratorQuickAdd">
@@ -55,7 +55,7 @@ Con la interfaz «Generador de nombres (adición rápida)», el botón de acció
 
 <AppOnly app="current">
 
-Que la persona participante tenga que escribir algo en el cuadro de adición rápida depende de las reglas de validación del atributo de adición rápida. Un atributo que creas desde el selector de adición rápida es obligatorio desde el principio, porque lo que escribe la persona participante es lo único que aporta sobre cada álter. Para permitir una respuesta vacía, desactiva **Respuesta obligatoria** en la sección **Validación** que hay debajo del selector. La misma sección permite añadir otras reglas que deben cumplir las respuestas del atributo. Estas reglas pertenecen al atributo en el libro de códigos, así que los cambios que hagas en ellas se guardan de inmediato y se aplican en cualquier lugar en el que una persona participante escriba el valor del atributo: en este cuadro, en un campo de formulario y en los demás selectores de atributos de texto que se enumeran en la [guía de validación de campos](/es/design-protocols/key-concepts/field-validation). Las interfaces que guardan el atributo a partir de lo que hace la persona participante, y no de lo que escribe (un contenedor, es decir, cada una de las zonas a las que se arrastran los nodos para clasificarlos; los valores de atributo fijos que asigna una pregunta; el resaltado de un sociograma; una valoración de la fuerza del vínculo), registran su valor sin aplicar las reglas.
+Que la persona participante tenga que escribir algo en el cuadro de adición rápida depende de las reglas de validación del atributo de adición rápida. Un atributo que creas desde el selector de adición rápida empieza siendo obligatorio, porque lo que escribe la persona participante es la única información que da sobre cada álter. Para permitir una respuesta vacía, desmarca **Respuesta obligatoria** en la sección **Validación** que hay debajo del selector. La misma sección permite añadir otras reglas que deben cumplir las respuestas del atributo. Estas reglas pertenecen al atributo en el libro de códigos. Los cambios que hagas en ellas se guardan en el libro de códigos al guardar la etapa y, a partir de entonces, se aplican en cualquier lugar en el que una persona participante escriba el valor del atributo: en este cuadro, en un campo de formulario y en los demás lugares que se enumeran en la [guía de validación de campos](/es/design-protocols/key-concepts/field-validation). Cuando el valor del atributo se asigna de otra forma que no sea escribiéndolo (un contenedor al que la persona participante arrastra un nodo, las asignaciones fijas de atributos de una pregunta, el resaltado de un sociograma o una valoración de la fuerza del vínculo), el valor se registra sin aplicar las reglas.
 
 </AppOnly>
 
@@ -69,13 +69,13 @@ A los álteres que se nombran en esta interfaz se les pueden añadir una o varia
 
 La sección **Personalizar la redacción predeterminada** del editor de la etapa contiene las palabras que leen quienes participan en esta etapa. Cada una empieza con la redacción de Network Canvas, en todos los idiomas para los que Network Canvas la tiene, y puedes cambiarla y traducirla como cualquier otra cadena traducible. Tu protocolo solo conserva la redacción que cambias (consulta [Palabras que aporta Network Canvas](/es/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies)). Un mensaje solo está en la sección mientras está configurada la parte de la etapa a la que pertenece.
 
-Cada mensaje puede mostrar el nombre del tipo de nodo de la etapa, tal como lo nombra el libro de códigos, y los avisos de límite también pueden mostrar su número. Cualquiera de los dos se inserta como una píldora con el botón de texto dinámico (piped text) del campo.
+Cada mensaje puede mostrar el nombre del tipo de nodo de la etapa, tal como lo nombra el libro de códigos. El mensaje sobre el número mínimo de nodos también puede mostrar el mínimo, y el mensaje sobre el número máximo de nodos también puede mostrar el máximo. Estos valores son los [atributos contextuales](/es/design-protocols/key-concepts/piped-text#contextual-attributes) de los mensajes: **Tipo de nodo**, **Número mínimo de nodos** y **Número máximo de nodos**. Para insertar uno, pulsa el botón **Atributo** de la barra de herramientas del campo, o escribe `{`. La lista que se abre muestra los atributos contextuales del mensaje en la parte superior, bajo el encabezado **Atributos contextuales**. La redacción del mensaje **Mínimo no alcanzado** tiene que incluir el número mínimo de nodos.
 
 - **Mínimo no alcanzado** se muestra cuando quienes participan intentan continuar antes de haber añadido el número mínimo de nodos que pide la etapa. Solo aparece cuando la etapa tiene un mínimo.
 - **Máximo alcanzado** se muestra cuando quienes participan han añadido el número máximo de nodos que permite la etapa. Solo aparece cuando la etapa tiene un máximo.
 - **Texto provisional de adición rápida** se muestra en el campo del nombre hasta que la persona participante empieza a escribir. Como el tipo de nodo de la etapa determina qué hay que escribir, y no todos los tipos de nodo tienen un nombre, es propio de cada etapa.
 
-La instrucción que hay junto al campo del nombre y que indica a quienes participan cómo terminar de añadir un nodo es la misma en todas las etapas «Generador de nombres (adición rápida)». Está en **Compartida por todas las etapas de este tipo**, en la misma sección, junto a los mensajes anteriores, que están en **Específica de esta etapa**. Un cambio en ella se aplica a todas esas etapas, y se guarda en cuanto sales del campo.
+La indicación que hay junto al campo del nombre y que explica a quienes participan cómo terminar de añadir un nodo es la misma en todas las etapas «Generador de nombres (adición rápida)». Está en **Compartida por todas las etapas de este tipo**, en la misma sección, junto a los mensajes anteriores, que están en **Específica de esta etapa**. Un cambio en ella se aplica a todas esas etapas. Se guarda al guardar la etapa.
 
 El mensaje que se muestra cuando no se ha podido cargar el archivo de datos de red de un panel lateral forma parte de la [redacción de la entrevista](/es/design-protocols/tutorials/translating-your-protocol#interview-text), en **Mensajes**.
 

@@ -29,6 +29,7 @@ import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcEdge,
+  type NcNetwork,
   type NcNode,
 } from '@codaco/shared-consts';
 
@@ -213,7 +214,12 @@ export const getCurrentPrompt = createSelector(
   },
 );
 
-export const getPromptAdditionalAttributes = createSelector(
+// Explicit signature: the enlarged stage union makes the inferred selector
+// type too large for TS to serialize (TS7056).
+export const getPromptAdditionalAttributes: (
+  state: RootState,
+  currentStep: number,
+) => Record<string, boolean> = createSelector(
   getCurrentPrompt,
   (prompt): Record<string, boolean> => {
     if (!prompt || !('additionalAttributes' in prompt)) {
@@ -321,8 +327,13 @@ const getStageFilter = createSelector(getCurrentStage, (stage) => {
   return null;
 });
 
-// Filtered network
-const getFilteredNetwork = createSelector(
+// Filtered network. Explicit signature: the enlarged stage union makes the
+// inferred type of every selector built on this one too large for TS to
+// serialize (TS7056).
+const getFilteredNetwork: (
+  state: RootState,
+  currentStep: number,
+) => NcNetwork | null = createSelector(
   getNetwork,
   getStageFilter,
   (network, nodeFilter) => {
@@ -358,7 +369,12 @@ export const getNetworkEdges = createSelector(
   (network) => network?.edges ?? [],
 );
 
-export const makeGetNodeById = createSelector(
+// Explicit signature: the enlarged codebook types make the inferred selector
+// type too large for TS to serialize (TS7056).
+export const makeGetNodeById: (
+  state: RootState,
+  currentStep: number,
+) => (nodeId: NcNode[EntityPrimaryKey]) => NcNode | null = createSelector(
   getNetworkNodes,
   (nodes) => (nodeId: NcNode[EntityPrimaryKey]) => {
     if (!nodes) {

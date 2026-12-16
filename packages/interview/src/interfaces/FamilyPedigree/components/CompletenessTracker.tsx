@@ -20,6 +20,7 @@ import {
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import type { FamilyPedigreeStageDefinition } from '@codaco/protocol-validation';
 
+import { useDynamicValueSources } from '../../../dynamicValues/DynamicValueScope';
 import { useLocalizedString } from '../../../localization/ProtocolLocalizationProvider';
 import { useContentFormat } from '../../../localization/useContentFormat';
 import type { CompletenessItem, CompletenessProgress } from '../completeness';
@@ -28,7 +29,7 @@ import type { Family } from '../model';
 import {
   type CompletenessWording,
   showPiped,
-  usePedigreePiped,
+  usePedigreeFormatters,
 } from '../pedigreeWords';
 
 /**
@@ -135,7 +136,9 @@ function CompletenessTracker({
   ref,
 }: CompletenessTrackerProps) {
   const intl = useAppIntl();
-  const piped = usePedigreePiped();
+  // The tracker is in the navigation, outside the stage's words, so it formats
+  // with the stage's dynamic values, which the stage chrome carries to it.
+  const { piped } = usePedigreeFormatters(useDynamicValueSources());
   const { text: recommendedNote } = useLocalizedString(
     completeness.recommendedNote,
   );
@@ -302,9 +305,7 @@ function CompletenessTracker({
             <ul className="flex flex-col gap-2">
               {progress.checklist.map(({ item, done }) => {
                 const values = {
-                  isYou: family.byId.get(item.personId)?.isEgo
-                    ? 'true'
-                    : 'false',
+                  isYou: family.byId.get(item.personId)?.isEgo === true,
                   name: displayName(item.personId),
                 };
                 const wording = completeness.itemText[item.kind];

@@ -1,7 +1,7 @@
 ---
 title: Narration
 navOrder: 10
-translatedFrom: 2d0a36b6bb100fadf30a49ce74f6c7ddc679e9bd
+translatedFrom: 13c32d747f1a775b50dc09f572e7bed095c2f574
 ---
 
 <InterfaceSummary type="Narrative">
@@ -113,7 +113,7 @@ Trois comportements, définis pour l’étape, modifient la façon dont les pers
 
 La section **Personnaliser la formulation intégrée** de l’éditeur d’étape contient les titres des panneaux, sous **Propre à cette étape**. Chaque titre contient au départ la formulation de Network Canvas, dans chaque langue pour laquelle Network Canvas en fournit une, et vous pouvez le modifier et le traduire comme n’importe quelle autre chaîne traduisible. Votre protocole ne conserve que les formulations que vous modifiez (voir [Formulations fournies par Network Canvas](/fr/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies)). Un titre ne figure dans la section que tant qu’un préréglage met en évidence des attributs, affiche des liens ou regroupe des nœuds, et il est supprimé lorsque plus aucun préréglage ne le fait.
 
-Les info-bulles des outils de dessin sont les mêmes dans toutes les étapes « Narration » : elles se trouvent donc sous **Commun à toutes les étapes de ce type**, dans la même section, tant que **Dessin libre** est activé. Une modification de ces info-bulles s’applique à toutes ces étapes, et elle est enregistrée dès que vous quittez le champ. Il y en a trois : **Info-bulle pour activer ou désactiver le dessin** nomme le bouton qui active et désactive le dessin, **Info-bulle pour figer ou laisser s’estomper les annotations** nomme le bouton qui fige les annotations ou les laisse de nouveau s’estomper, et **Info-bulle de réinitialisation des annotations** nomme le bouton qui les efface.
+Les info-bulles des outils de dessin sont les mêmes dans toutes les étapes « Narration » : elles se trouvent donc sous **Commun à toutes les étapes de ce type**, dans la même section, tant que **Dessin libre** est activé. Une modification de ces info-bulles s’applique à toutes ces étapes. Elle est enregistrée lorsque vous enregistrez l’étape. Il y en a trois : **Info-bulle pour activer ou désactiver le dessin** est l’info-bulle du bouton qui active et désactive le dessin, **Info-bulle pour figer ou laisser s’estomper les annotations** est l’info-bulle du bouton qui fige les annotations ou les laisse de nouveau s’estomper, et **Info-bulle de réinitialisation des annotations** est l’info-bulle du bouton qui efface les annotations.
 
 Les info-bulles des boutons qui suspendent et reprennent la disposition automatique font partie de la [formulation de l’entretien](/fr/design-protocols/tutorials/translating-your-protocol#interview-text) et sont communes avec l’interface « Sociogramme » ; elles se reformulent et se traduisent dans le tableau des traductions, sous **Boutons**.
 

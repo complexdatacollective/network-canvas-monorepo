@@ -1,0 +1,12 @@
+- main:
+  - heading "Done" [level=1]
+  - paragraph: Thank you.
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

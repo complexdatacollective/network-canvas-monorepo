@@ -7,6 +7,7 @@ import {
   type Protocol,
   createProtocolObjectId,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import {
   LEGACY_LIBRARIES,
@@ -311,11 +312,11 @@ export function protocolWithNodeType(name: string): CurrentProtocol {
     ...base,
     codebook: {
       node: {
-        [testTypeId(name)]: {
+        [testTypeId(name)]: nodeTypeFixture({
           name,
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
-        },
+        }),
       },
     },
   };

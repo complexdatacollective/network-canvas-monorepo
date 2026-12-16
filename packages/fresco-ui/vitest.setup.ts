@@ -29,6 +29,17 @@ class IntersectionObserverMock implements IntersectionObserver {
 
 global.IntersectionObserver = IntersectionObserverMock;
 
+// jsdom does not scroll. What the rich text toolbar puts in is scrolled into
+// view on the next frame (`revealInserted`); a test that checks the scroll
+// spies on this.
+if (!('scrollIntoView' in Element.prototype)) {
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    configurable: true,
+    writable: true,
+    value: () => undefined,
+  });
+}
+
 // ---------------------------------------------------------------------------
 // ResizeObserver mock
 // ---------------------------------------------------------------------------

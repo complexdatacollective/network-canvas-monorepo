@@ -153,7 +153,8 @@ const availableLayoutName = (
  * later layout in codebook order to `<name>_<node type name>`, followed by a
  * number if that clashes too. A node type whose layout attribute became a
  * layout with another name, by either rule, keeps the attribute's name in
- * `rosterLayoutNames`, which roster files are read with. Filter rules that
+ * `rosterLayoutNames`, which roster files are read with, beside the layout
+ * keys that `mapDataFileColumns` keeps there. Filter rules that
  * name a layout attribute keep naming it, now the layout.
  */
 export const moveLayoutVariablesToLayouts = (protocol: unknown) => {
@@ -231,12 +232,22 @@ export const moveLayoutVariablesToLayouts = (protocol: unknown) => {
   codebook.layouts = layouts;
 
   for (const [definition, names] of namesByType) {
-    const renamed = names.filter(
+    // The names that `mapDataFileColumns` kept for layouts that a data file
+    // names by key, then the attributes' own names.
+    const kept = isRecord(definition.rosterLayoutNames)
+      ? Object.entries(definition.rosterLayoutNames).flatMap(([name, key]) =>
+          typeof key === 'string' ? [[name, key] as [string, string]] : [],
+        )
+      : [];
+    const renamed = [...kept, ...names].filter(
       ([name, key]) =>
+        Object.hasOwn(layouts, key) &&
         name.normalize('NFC') !== layouts[key]?.name.normalize('NFC'),
     );
     if (renamed.length > 0) {
       definition.rosterLayoutNames = Object.fromEntries(renamed);
+    } else {
+      Reflect.deleteProperty(definition, 'rosterLayoutNames');
     }
   }
 };

@@ -66,7 +66,13 @@ const validProtocol = () => {
   setAt(
     protocol,
     ['stages', roster, 'sortOptions', 'sortOrder'],
-    [{ id: testId('kinds/sortRule'), property: 'name', direction: 'asc' }],
+    [
+      {
+        id: testId('kinds/sortRule'),
+        property: testVariableId('name'),
+        direction: 'asc',
+      },
+    ],
   );
   return protocol;
 };

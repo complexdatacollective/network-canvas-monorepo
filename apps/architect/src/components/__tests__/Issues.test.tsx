@@ -11,13 +11,25 @@ import { useContext, useState, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { describe, expect, it, vi } from 'vitest';
 
+import { createMessageError } from '@codaco/app-i18n/messages';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import FormStoreProvider, {
   FormStoreContext,
 } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import { SegmentedToolbar } from '@codaco/fresco-ui/SegmentedToolbar';
-import type { StageProblemsStore } from '@codaco/protocol-builder/stage-editor-contract';
+import { problemInLanguage } from '@codaco/protocol-builder/localization/problemLanguage';
+import {
+  ProtocolLocalizationProvider,
+  useEditingLanguage,
+} from '@codaco/protocol-builder/localization/ProtocolLocalization';
+import type {
+  ElsewhereProblem,
+  StageElsewhereStore,
+  StageProblemsStore,
+  StageSection,
+  StageSectionsStore,
+} from '@codaco/protocol-builder/stage-editor-contract';
 
 import { useIssuesToolbarControl } from '../Issues';
 
@@ -147,6 +159,32 @@ describe('<Issues />', () => {
     expect(within(rows[0] as HTMLElement).queryByRole('button')).toBeNull();
   });
 
+  /**
+   * A problem the editor reports before any save: one that the stage was
+   * opened with, which stops it being previewed. A stage with no changes
+   * offers no save, so the control is the only place the researcher can read
+   * it. It is listed, but the panel is not opened over the editor.
+   */
+  it('lists a problem the editor reports before any save', async () => {
+    renderStageForm({
+      children: (
+        <IssuesHarness
+          problems={['A setting this editor does not show has no value.']}
+        />
+      ),
+    });
+
+    const control = await screen.findByRole('button', { name: 'Issues (1)' });
+    expect(control).toBeVisible();
+    expect(screen.queryByTestId('issue')).toBeNull();
+
+    fireEvent.click(control);
+    const rows = await screen.findAllByTestId('issue');
+    expect(rows[0]).toHaveTextContent(
+      'A setting this editor does not show has no value.',
+    );
+  });
+
   /** Counted with the field errors, because a refused save is one event. */
   it('counts stage refusals alongside the field errors', async () => {
     const view = renderStageForm({
@@ -160,6 +198,42 @@ describe('<Issues />', () => {
 
     expect(await screen.findAllByTestId('issue')).toHaveLength(4);
     expect(screen.getByRole('button', { name: 'Issues (4)' })).toBeVisible();
+  });
+
+  /**
+   * The panel answers a refused save. Once the researcher has put every
+   * problem right, a new problem that their next change brings (a field they
+   * are still adding, say) is shown beside its field and counted on the
+   * button, but does not open the panel and take the keyboard from them.
+   */
+  it('opens again only for the next refused save, not for a new problem', async () => {
+    const view = renderStageForm({ children: <IssuesHarness /> });
+    const state = () => view.getStoreApi().getState();
+
+    act(() => {
+      state().setErrors({ formErrors: [], fieldErrors: { foo: ['bar'] } });
+      view.reportRefusedSubmit();
+    });
+    expect(await screen.findAllByTestId('issue')).toHaveLength(1);
+
+    // Put right: the control goes with the problem.
+    act(() => state().setErrors(null));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Issues/ })).toBeNull(),
+    );
+
+    // A new problem: counted, not opened.
+    act(() =>
+      state().setErrors({ formErrors: [], fieldErrors: { foo: ['bar'] } }),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Issues (1)' }),
+    ).toBeVisible();
+    expect(screen.queryByTestId('issue')).toBeNull();
+
+    // The next refused save opens it.
+    act(() => view.reportRefusedSubmit());
+    expect(await screen.findAllByTestId('issue')).toHaveLength(1);
   });
 
   describe('a field that fails several rules', () => {
@@ -556,5 +630,311 @@ describe('<Issues /> focus', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
 
     await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  /**
+   * A problem with the wording in one language leads to that language: the
+   * row switches the editor to it before it focuses the control, so the
+   * control shows the wording that has the problem.
+   */
+  describe('a problem with the wording in another language', () => {
+    const SPANISH_PROBLEM = problemInLanguage(
+      'This wording refers to an attribute that no longer exists.',
+      'es',
+      'Spanish',
+    );
+
+    /** The language every localized field is editing. */
+    const EditingLanguageProbe = () => (
+      <output data-testid="editing-language">
+        {useEditingLanguage().locale}
+      </output>
+    );
+
+    const sectionsStore = (
+      sections: readonly StageSection[],
+    ): StageSectionsStore => ({
+      subscribe: () => () => undefined,
+      getSnapshot: () => sections,
+      getServerSnapshot: () => sections,
+    });
+
+    function LocalizedIssuesHarness({
+      sections = [],
+    }: {
+      sections?: readonly StageSection[];
+    }) {
+      const { control } = useIssuesToolbarControl(
+        problemsStore(),
+        sectionsStore(sections),
+      );
+      return control ? (
+        <SegmentedToolbar aria-label="Stage editor actions">
+          {control}
+        </SegmentedToolbar>
+      ) : null;
+    }
+
+    const renderInEnglishAndSpanish = (children: ReactNode) =>
+      renderStageForm({
+        children: (
+          <ProtocolLocalizationProvider
+            localization={{ defaultLocale: 'en', locales: ['en', 'es'] }}
+          >
+            <EditingLanguageProbe />
+            {children}
+          </ProtocolLocalizationProvider>
+        ),
+      });
+
+    it('switches the editing language to the language of a field’s problem, then focuses the field', async () => {
+      const view = renderInEnglishAndSpanish(
+        <>
+          <Field name="content" label="Content" component={InputField} />
+          <LocalizedIssuesHarness />
+        </>,
+      );
+      act(() => {
+        view
+          .getStoreApi()
+          .getState()
+          .setErrors({
+            formErrors: [],
+            fieldErrors: { content: [SPANISH_PROBLEM] },
+          });
+        view.reportRefusedSubmit();
+      });
+
+      const [row] = await screen.findAllByTestId('issue');
+      expect(row).toHaveTextContent(
+        'Content - This wording refers to an attribute that no longer exists. The problem is in the Spanish wording.',
+      );
+      expect(screen.getByTestId('editing-language')).toHaveTextContent('en');
+
+      fireEvent.click(within(row as HTMLElement).getByRole('link'));
+
+      expect(screen.getByTestId('editing-language')).toHaveTextContent('es');
+      expect(screen.getByRole('textbox', { name: 'Content' })).toHaveFocus();
+    });
+
+    it('lists a section’s problem that no field states, and leads to the section in its language', async () => {
+      const view = renderInEnglishAndSpanish(
+        <>
+          <section id="section-form" tabIndex={-1} aria-label="Form" />
+          <LocalizedIssuesHarness
+            sections={[
+              {
+                id: 'section-form',
+                sectionKey: 'form-fields',
+                title: 'Form',
+                status: 'error',
+                problems: [SPANISH_PROBLEM],
+              },
+            ]}
+          />
+        </>,
+      );
+      act(() => view.reportRefusedSubmit());
+
+      const rows = await screen.findAllByTestId('issue');
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toHaveTextContent(
+        'Form - This wording refers to an attribute that no longer exists. The problem is in the Spanish wording.',
+      );
+
+      fireEvent.click(within(rows[0] as HTMLElement).getByRole('button'));
+
+      expect(screen.getByTestId('editing-language')).toHaveTextContent('es');
+      expect(screen.getByRole('region', { name: 'Form' })).toHaveFocus();
+    });
+
+    it('keeps the editing language for a problem in the language being edited', async () => {
+      const view = renderInEnglishAndSpanish(
+        <>
+          <Field name="content" label="Content" component={InputField} />
+          <LocalizedIssuesHarness />
+        </>,
+      );
+      act(() => {
+        view
+          .getStoreApi()
+          .getState()
+          .setErrors({
+            formErrors: [],
+            fieldErrors: {
+              content: [
+                problemInLanguage('Something is wrong.', 'en', 'English'),
+              ],
+            },
+          });
+        view.reportRefusedSubmit();
+      });
+
+      const [row] = await screen.findAllByTestId('issue');
+      fireEvent.click(within(row as HTMLElement).getByRole('link'));
+
+      expect(screen.getByTestId('editing-language')).toHaveTextContent('en');
+      expect(screen.getByRole('textbox', { name: 'Content' })).toHaveFocus();
+    });
+  });
+});
+
+/**
+ * The problems the stage's unsaved changes cause in another part of the
+ * protocol. A save is refused for them, and no part of the editor answers for
+ * them, so they are listed at once, in a group of their own.
+ */
+describe('<Issues /> problems elsewhere', () => {
+  const CATEGORICAL_BIN = createMessageError(
+    {
+      id: 'issuesTest.placeStage',
+      defaultMessage: 'Stage {position, number}: {stageName}',
+    },
+    { position: 12, stageName: 'Categorical Bin' },
+  );
+
+  const elsewhereStore = (
+    problems: readonly ElsewhereProblem[],
+  ): StageElsewhereStore => ({
+    subscribe: () => () => undefined,
+    getSnapshot: () => problems,
+    getServerSnapshot: () => problems,
+  });
+
+  const TOO_MANY_BINS: ElsewhereProblem = {
+    key: 'too-many-bins',
+    place: {
+      kind: 'stage',
+      stageId: 'categorical-bin',
+      position: 12,
+      label: 'Categorical Bin',
+    },
+    placeName: CATEGORICAL_BIN,
+    problem: 'A Categorical Bin can show at most 10 bins.',
+  };
+
+  function ElsewhereHarness({
+    elsewhere,
+  }: Readonly<{ elsewhere: readonly ElsewhereProblem[] }>) {
+    const { control } = useIssuesToolbarControl(
+      problemsStore(),
+      undefined,
+      elsewhereStore(elsewhere),
+    );
+    return control ? (
+      <SegmentedToolbar aria-label="Stage editor actions">
+        {control}
+      </SegmentedToolbar>
+    ) : null;
+  }
+
+  it('lists them before any save, under their own heading, naming where each is', async () => {
+    renderStageForm({
+      children: <ElsewhereHarness elsewhere={[TOO_MANY_BINS]} />,
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Issues (1)' }));
+
+    expect(
+      await screen.findByText(
+        'Problems that your changes cause in other parts of the protocol',
+      ),
+    ).toBeVisible();
+    const [row] = screen.getAllByTestId('issue-elsewhere');
+    expect(row).toHaveTextContent(
+      'Stage 12: Categorical Bin - A Categorical Bin can show at most 10 bins.',
+    );
+    // Going to the other stage would leave this one, and lose the change that
+    // causes the problem with it: the row leads nowhere.
+    expect(within(row as HTMLElement).queryByRole('link')).toBeNull();
+    expect(within(row as HTMLElement).queryByRole('button')).toBeNull();
+  });
+
+  it('is the only list when nothing inside the stage is listed, named by its heading', async () => {
+    renderStageForm({
+      children: <ElsewhereHarness elsewhere={[TOO_MANY_BINS]} />,
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Issues (1)' }));
+
+    const lists = await screen.findAllByRole('list');
+    expect(lists).toHaveLength(1);
+    expect(lists[0]).toHaveAccessibleName(
+      'Problems that your changes cause in other parts of the protocol',
+    );
+    expect(screen.getAllByRole('separator')).toHaveLength(1);
+  });
+
+  /**
+   * A problem elsewhere is long — it names the stage first — and the popup's
+   * own cap is the whole window, so the panel used to stretch across the
+   * screen. jsdom draws nothing, so the cap is read off the surface that
+   * holds the rows, as `Definition`'s test reads its own.
+   */
+  it('keeps the panel to a reading width, however long a row is', async () => {
+    renderStageForm({
+      children: <ElsewhereHarness elsewhere={[TOO_MANY_BINS]} />,
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Issues (1)' }));
+
+    const row = await screen.findByTestId('issue-elsewhere');
+    const dialog = screen.getByRole('dialog');
+    // The surface: the element inside the popup that holds every row.
+    const surface = dialog.firstElementChild;
+    expect(surface).toContainElement(row);
+    expect(surface).toHaveClass(
+      'max-w-[min(var(--available-width),var(--container-2xl))]',
+    );
+    expect(surface).not.toHaveClass('max-w-(--available-width)');
+  });
+
+  it('numbers every row through the content utility', async () => {
+    // jsdom computes no generated content, so the class is the oracle. An
+    // arbitrary `before:[content:…]` property loses to the `content:
+    // var(--tw-content)` that `before:[counter-increment:issue]` also
+    // writes, which left every row with an empty marker and no number;
+    // `before:content-[…]` sets `--tw-content` itself.
+    const view = renderStageForm({
+      children: <ElsewhereHarness elsewhere={[TOO_MANY_BINS]} />,
+    });
+    act(() => {
+      view.getStoreApi().getState().setErrors({ formErrors: [], fieldErrors });
+      view.reportRefusedSubmit();
+    });
+    await screen.findByRole('button', { name: 'Issues (4)' });
+
+    const rows = [
+      ...screen.getAllByTestId('issue'),
+      ...screen.getAllByTestId('issue-elsewhere'),
+    ];
+    expect(rows).toHaveLength(4);
+    for (const row of rows) {
+      const marker = row.firstElementChild;
+      expect(marker).toHaveClass("before:content-[counter(issue)_'.']");
+      expect(marker?.className).not.toContain('before:[content:');
+    }
+  });
+
+  it('counts them with the problems inside the stage', async () => {
+    const view = renderStageForm({
+      children: <ElsewhereHarness elsewhere={[TOO_MANY_BINS]} />,
+    });
+
+    act(() => {
+      view.getStoreApi().getState().setErrors({ formErrors: [], fieldErrors });
+      view.reportRefusedSubmit();
+    });
+
+    expect(
+      await screen.findByRole('button', { name: 'Issues (4)' }),
+    ).toBeVisible();
+    expect(screen.getAllByTestId('issue')).toHaveLength(3);
+    expect(screen.getAllByTestId('issue-elsewhere')).toHaveLength(1);
+    expect(
+      screen.getByRole('list', {
+        name: 'Problems that your changes cause in other parts of the protocol',
+      }),
+    ).toContainElement(screen.getByTestId('issue-elsewhere'));
   });
 });

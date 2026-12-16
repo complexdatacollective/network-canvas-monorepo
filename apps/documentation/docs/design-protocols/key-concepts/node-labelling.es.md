@@ -1,81 +1,104 @@
 ---
 title: Etiquetado de nodos
 navOrder: 13
-translatedFrom: 08eae4fcaf4a3eacc466cd5cf94b46c4257fa1bf
+translatedFrom: ce3da9b4cc59375a3f60721e0c487f4dc84fb28c
 ---
 
-## Cómo se elige la etiqueta de un nodo {#how-a-nodes-label-is-chosen}
+## La Etiqueta {#the-label}
 
-Cada nodo se muestra con una etiqueta: en un sociograma, en la lista de un generador de nombres, en un contenedor y en cualquier lugar donde la **Etiqueta del nodo** se [inserte](/es/design-protocols/key-concepts/piped-text) en la redacción de una etapa. La etiqueta de cada nodo se elige de la siguiente manera:
+Cada nodo se muestra con una etiqueta: en el propio nodo, en las listas de nodos, en un contenedor (cada una de las zonas a las que se arrastran los nodos para clasificarlos), en las tarjetas de una lista predefinida (una lista que se importa como archivo de datos) y en cualquier lugar donde la redacción de una etapa muestre la **Etiqueta** del nodo (consulta [Texto dinámico (piped text)](/es/design-protocols/key-concepts/piped-text)). La etiqueta la determina el tipo de nodo. Cada tipo de nodo tiene un [atributo dinámico](/es/design-protocols/key-concepts/piped-text#dynamic-attributes) llamado **Etiqueta**, que se calcula para cada nodo de ese tipo y se muestra como la etiqueta de ese nodo durante la entrevista.
 
-1. Si el tipo del nodo tiene una [etiqueta dinámica](#dynamic-labels), el nodo muestra esa etiqueta.
-2. En caso contrario, el nodo muestra su etiqueta predeterminada, que se obtiene de los propios datos del nodo: un atributo llamado «name»; si no lo hay, uno cuyo nombre contenga «name»; si tampoco, en los datos importados, una columna cuyo nombre contenga «name» aunque el [libro de códigos](/es/design-protocols/key-concepts/codebook) no la incluya; y, si no, el primer atributo de texto que tenga un valor.
-3. Un nodo que no tenga ninguno de ellos se muestra como «Sin nombre».
+Un tipo de nodo recibe su Etiqueta al crearse, y un protocolo actualizado desde el esquema 8 recibe una para cada uno de sus tipos de nodo. La Etiqueta no se puede eliminar ni renombrar.
 
-Si un nodo muestra una etiqueta inesperada, comprueba que su tipo tenga un atributo llamado «name» y que ese atributo reciba un valor durante la entrevista.
+## La etiqueta predeterminada {#the-default-label}
 
-## Etiquetar nodos a partir de datos de listas predefinidas {#labeling-nodes-from-roster-data}
+Un tipo de nodo nuevo usa la etiqueta predeterminada. No necesita configuración y nunca hay que actualizarla. La etiqueta predeterminada muestra:
 
-Para controlar el etiquetado de los nodos procedentes de recursos de archivos de red (listas predefinidas que se importan como archivos de datos), da a tus nodos un atributo llamado «name» (sin distinguir mayúsculas y minúsculas). Puedes incluir este atributo como columna en tu archivo CSV o como atributo con nombre en un archivo GraphML.
+1. el nombre del nodo, si lo tiene. Es la respuesta al primero de los atributos de tipo Texto del nodo que tenga respuesta y cuyo nombre contenga «name». No se distingue entre mayúsculas y minúsculas. Primero se prueba un atributo llamado solo «name» y después los demás, en el orden del [libro de códigos](/es/design-protocols/key-concepts/codebook). Por ejemplo, un tipo de nodo con un atributo llamado `name`, `first_name` o `alter_name` muestra su respuesta;
+2. si no, la respuesta a un atributo de tipo Texto cuyo nombre contenga «label», que se busca de la misma manera;
+3. si no, «Nodo» seguido del número del nodo, como «Nodo 3». El número es la posición del nodo entre los nodos de su tipo, en el orden en que se añadieron. Cuando se elimina un nodo, los nodos que se añadieron después de él se vuelven a numerar. Una tarjeta de una lista predefinida que todavía no se ha añadido se numera según su posición en la lista.
 
-Consulta también: [trabajar con recursos](/es/design-protocols/key-concepts/resources#network).
+La etiqueta predeterminada se construye con dos [funciones](/es/design-protocols/key-concepts/piped-text#functions), **Buscar atributo** y **Número de nodo**, y con [lógica en línea](/es/design-protocols/key-concepts/piped-text#inline-logic). No hace referencia a ningún atributo concreto, así que no tiene que cambiar cuando creas, renombras o eliminas atributos. Un tipo de nodo sin atributos muestra «Nodo 1», «Nodo 2», etc., y muestra nombres en cuanto tiene un atributo como `name`. Renombrar un atributo puede cambiar lo que encuentra la etiqueta predeterminada.
 
-## Etiquetas dinámicas {#dynamic-labels}
+Solo se buscan los atributos de tipo Texto. Para etiquetar los nodos con un número u otro tipo de respuesta, [cambia la Etiqueta](#changing-the-label).
 
-Una etiqueta dinámica es una etiqueta que escribes por tu cuenta para un tipo de nodo. Sustituye a la etiqueta predeterminada en todos los nodos de ese tipo, y puede cambiar de un nodo a otro y a lo largo de la entrevista: puede mostrar los atributos de un nodo y puede mostrar un texto distinto según esos atributos o según el lugar que el nodo ocupa en la red, por ejemplo cuántos vínculos tiene.
+Si el atributo que encuentra la etiqueta predeterminada está [cifrado](/es/design-protocols/key-concepts/variables#encrypted-variables), el nodo muestra su respuesta una vez que la persona participante ha introducido su frase de contraseña, igual que en cualquier otra parte de la entrevista.
 
-Las etiquetas dinámicas son una función avanzada. La mayoría de los protocolos no las necesitan, porque la etiqueta predeterminada ya muestra el nombre de cada nodo.
+### La etiqueta predeterminada en otros idiomas {#the-default-label-in-other-languages}
 
-Las etiquetas dinámicas funcionan en Interviewer y en [Fresco](/es/collect-data/fresco/about). Forman parte del propio protocolo, así que no hace falta ningún archivo adicional.
+La palabra «Nodo» («Node» en inglés) de la etiqueta predeterminada forma parte de la redacción que aporta Network Canvas. En los idiomas en los que Network Canvas aporta redacción, ya está traducida. En cualquier otro idioma, escríbela en la [tabla de traducciones](/es/design-protocols/tutorials/translating-your-protocol#interview-text), donde es el mensaje **Etiqueta predeterminada del nodo** de la redacción de la entrevista. Un cambio en ese mensaje se aplica a todos los tipos de nodo que usan la etiqueta predeterminada. Consulta [Palabras que aporta Network Canvas](/es/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies).
 
-### Activar una etiqueta dinámica {#turning-on-a-dynamic-label}
+## Cambiar la Etiqueta {#changing-the-label}
+
+La mayoría de los protocolos no necesitan cambiar la Etiqueta, porque la etiqueta predeterminada ya muestra el nombre de cada nodo. Cámbiala cuando los nodos deban etiquetarse con otra cosa, como un apodo, o con una combinación de atributos.
 
 1. En Architect, abre el **Libro de códigos** y edita el tipo de nodo. También puedes hacerlo desde una etapa, al crear un tipo de nodo o al editar el que usa la etapa.
-2. Activa **Etiqueta dinámica**.
-3. Escribe la etiqueta en el campo **Etiqueta**.
+2. Busca la sección **Etiqueta personalizada**. Mientras el tipo de nodo usa la etiqueta predeterminada, la sección está desactivada y su descripción indica lo que muestra la etiqueta predeterminada. Activa la sección.
+3. Edita la etiqueta en el editor. Mientras el tipo de nodo usa la etiqueta predeterminada, el editor muestra la redacción de la etiqueta predeterminada. Activar la sección no cambia la Etiqueta: tu primer cambio en el editor convierte esa redacción en la etiqueta propia del tipo de nodo.
 4. Guarda el tipo de nodo.
 
-Si vuelves a desactivar **Etiqueta dinámica**, se elimina la etiqueta que escribiste y el tipo de nodo vuelve a su etiqueta predeterminada.
+La Etiqueta es una sola línea de texto. Puedes escribir palabras y emojis, poner palabras en negrita o en cursiva, y usar la barra de herramientas del editor para insertar:
 
-### Escribir la etiqueta {#writing-the-label}
+- **atributos** del nodo, **atributos dinámicos** del tipo de nodo y **funciones**, con el botón **Atributo** o escribiendo `{`;
+- **lógica en línea**, que se inserta con el botón **Lógica** y muestra una redacción distinta en cada caso.
 
-La etiqueta es una sola línea de texto. Puedes escribir texto normal y emojis, e insertar dos clases de elementos desde la barra de herramientas del campo.
+Funcionan igual que en la redacción de una etapa (consulta [Texto dinámico](/es/design-protocols/key-concepts/piped-text)), con una diferencia: una Etiqueta puede mostrar un atributo cifrado, que el nodo muestra una vez que la persona participante ha introducido su frase de contraseña. Los demás atributos dinámicos del tipo de nodo pueden mostrar los atributos cifrados de ese tipo de nodo de la misma manera.
 
-**Valores, con el botón de la jeringa.** Un valor es un marcador de posición: en cada nodo, la etiqueta muestra en su lugar el valor que tiene ese nodo. Puedes insertar cualquier atributo del tipo de nodo, o la **Etiqueta predeterminada**, que es la etiqueta que el nodo habría tenido sin una etiqueta dinámica. Por ejemplo, una etiqueta formada por la etiqueta predeterminada seguida de la edad del nodo muestra «Alice 34» en un nodo y «Bo 27» en otro.
+Cuando abres un tipo de nodo que tiene su propia etiqueta, su sección **Etiqueta personalizada** ya está activada.
 
-Un atributo puede no tener valor en algunos nodos. Cuando insertes uno, selecciónalo en la etiqueta para escribir dos versiones del texto que lo rodea: una para cuando se conoce el valor y otra para cuando no. Consulta [Cuando falta información](/es/design-protocols/key-concepts/piped-text#when-information-is-missing).
+### Ejemplos {#examples}
 
-**Lógica, con el botón de lógica.** La lógica inserta un grupo de redacciones alternativas, de las que cada nodo muestra una:
+- **Etiquetar los nodos con su apodo.** Borra la redacción de la etiqueta predeterminada e inserta el atributo `nickname` del nodo.
+- **Añadir un emoji para cada respuesta.** Inserta **Primeras letras** del atributo `name`, con **Cuántas letras** fijado en 1, y después añade lógica en línea con **Redacción distinta para cada respuesta**, basada en un atributo categórico, y escribe un emoji en cada versión.
+- **Señalar a la persona mejor conectada en un sociograma.** Después de la redacción de la etiqueta predeterminada, añade lógica en línea con **Si … en caso contrario**, cuya regla sea que el número de vínculos de tipo «conoce» es el más alto entre los nodos de su tipo. Escribe un emoji de estrella en la primera versión de la lógica y deja vacía la versión **En caso contrario**. A medida que la persona participante dibuja vínculos, la estrella pasa al nodo que tenga más vínculos de ese tipo.
 
-- **Si … en caso contrario** muestra una redacción cuando se cumplen las reglas que definas y otra en caso contrario. **Si no se cumple … en caso contrario** hace lo inverso.
-- **Redacción distinta para cada respuesta** muestra una redacción para cada respuesta de un atributo categórico, ordinal o booleano.
+### Reglas en una Etiqueta {#rules-in-a-label}
 
-Selecciona un grupo en la etiqueta para abrirlo y escribir el texto de cada uno de sus casos. Un caso puede dejarse vacío, para no mostrar nada, y puede contener valores y más lógica.
-
-### Reglas {#rules}
-
-Un **Si** comprueba reglas sobre el nodo en el que está la etiqueta. Elige **Editar reglas** en su fila para definirlas. Una regla puede comprobar:
+Las reglas de la lógica en línea de una Etiqueta tratan sobre el nodo en el que está la etiqueta. Una regla puede comprobar:
 
 - un atributo del nodo, por ejemplo si su edad es de al menos 18;
 - si el nodo tiene un vínculo de un tipo determinado, o un atributo de uno de sus vínculos;
-- el número de vínculos que tiene el nodo, de un tipo o de cualquier tipo. El número puede compararse con un número que indiques (exactamente, más de, como máximo, etc.) o con los demás nodos del mismo tipo: **Es el más alto entre los nodos de su tipo** y **Es el más bajo entre los nodos de su tipo**. Los nodos que empatan en el número más alto, o en el más bajo, cumplen todos la regla. Ningún nodo la cumple cuando todos los nodos del tipo tienen el mismo número de vínculos.
+- el número de vínculos que tiene el nodo, de un tipo o de cualquier tipo. El número puede compararse con un número que indiques o con los demás nodos del mismo tipo, mediante **Es el más alto entre los nodos de su tipo** y **Es el más bajo entre los nodos de su tipo**. Los nodos que empatan en el número más alto, o en el más bajo, cumplen todos la regla. Ningún nodo la cumple cuando todos los nodos del tipo tienen el mismo número de vínculos;
+- el resultado de una función, por ejemplo si **Buscar atributo** tiene una respuesta.
 
-Cuando un **Si** tiene más de una regla, eliges si deben cumplirse todas o basta con cualquiera de ellas.
+Ni una Etiqueta ni ningún otro atributo dinámico pueden usar una regla que dependa de si el nodo es la persona participante. Solo el formulario de persona de una etapa [«Genealogía familiar»](/es/design-protocols/interface-documentation/family-pedigree) sabe si un nodo es la persona participante, y esa etapa etiqueta por sí misma el nodo de la persona participante como «Tú». También guarda «Tú» como nombre de la persona participante, en el atributo que usa la etapa para los nombres, salvo que la persona participante ya tenga un nombre.
 
-**Añadir «En caso contrario, si»** añade un caso más con sus propias reglas, que se comprueba cuando los casos anteriores no se aplican. El último caso, **En caso contrario**, se muestra cuando no se aplica ninguno de los demás.
+Una regla no puede comprobar la propia Etiqueta ni otro atributo dinámico, porque sus valores son redacción en el idioma de la persona participante. En su lugar, comprueba los atributos y las funciones con los que se construyen.
 
-Por ejemplo, para señalar a la persona mejor conectada en un sociograma, escribe la etiqueta predeterminada seguida de un **Si** cuya regla sea que el número de vínculos «conoce» es el más alto entre los nodos de su tipo, y pon un emoji de estrella en ese caso. A medida que la persona participante dibuja vínculos, la estrella pasa al nodo que tenga más.
+### Editar la Etiqueta desde una etapa {#editing-the-label-from-a-stage}
 
-### Cómo ven las personas participantes una etiqueta dinámica {#how-participants-see-a-dynamic-label}
+En la redacción de una etapa, la Etiqueta de un nodo es una píldora, como **Etiqueta** o **Primer nodo: Etiqueta**. Selecciona la píldora para editar la Etiqueta del tipo de nodo. Los ajustes indican que es la etiqueta de todos los nodos de ese tipo y que los cambios se aplican en todos los lugares donde se etiqueta un nodo de ese tipo. Tus cambios se guardan en el libro de códigos al guardar la etapa.
 
-Las personas participantes solo ven la etiqueta terminada. Se muestra en cualquier lugar donde se dibuje el nodo y en cualquier lugar donde la etiqueta del nodo se inserte en la redacción de una etapa. La etiqueta se vuelve a calcular cada vez que cambian los atributos o los vínculos del nodo, de modo que se mantiene al día a medida que avanza la entrevista.
+En una etapa [«Formulario de vínculos por álter»](/es/design-protocols/interface-documentation/per-alter-edge-form), los dos nodos que une un vínculo pueden ser de cualquier tipo de nodo. Por eso, cuando seleccionas **Primer nodo: Etiqueta** o **Segundo nodo: Etiqueta**, Architect pregunta primero **¿De qué tipo de nodo quieres editar la etiqueta?** La lista muestra los tipos de nodo cuyos nodos están unidos, en alguna etapa del protocolo, por vínculos del tipo por el que pregunta el formulario. Si ninguna etapa une nodos con vínculos de ese tipo, la lista muestra todos los tipos de nodo.
 
-Una etiqueta dinámica solo cambia lo que se muestra. No se guarda con el nodo ni se exporta: los atributos del nodo se exportan como de costumbre.
+### Volver a usar la etiqueta predeterminada {#using-the-default-label-again}
 
-### Traducir una etiqueta dinámica {#translating-a-dynamic-label}
+Desactiva la sección **Etiqueta personalizada** para sustituir la etiqueta propia del tipo de nodo por la etiqueta predeterminada, en todos los idiomas. Architect te pide que lo confirmes antes de hacerlo. Si cancelas, la sección sigue activada y el tipo de nodo conserva su propia etiqueta. Los ajustes de una píldora de Etiqueta en la redacción de una etapa tienen un botón **Usar la etiqueta predeterminada**, que hace lo mismo.
 
-En un protocolo con más de un idioma, una etiqueta dinámica se traduce como cualquier otra cadena traducible que contiene valores, en la [tabla de traducciones](/es/design-protocols/tutorials/translating-your-protocol#the-translation-table). Sus valores y su lógica se conservan en cada traducción, y se traduce la redacción de cada caso.
+## Una Etiqueta en blanco {#a-label-that-is-blank}
 
-### Protocolos que usaban un script de etiquetado de nodos {#protocols-that-used-a-node-label-worker}
+Si la Etiqueta de un nodo queda en blanco, el nodo no muestra ninguna etiqueta. Por ejemplo, una Etiqueta que solo muestra el atributo `nickname` queda en blanco en un nodo cuyo apodo nunca se indicó. Para evitarlo, añade lógica en línea con **Si … en caso contrario** y la regla de que `nickname` **existe**, muestra el apodo en su primera versión y muestra otra cosa en **En caso contrario**, como la palabra «Persona» seguida de la función **Número de nodo**.
 
-Los protocolos creados para versiones anteriores de Interviewer podían etiquetar los nodos con un script, `nodeLabelWorker.js`, colocado dentro del archivo del protocolo. Ni las versiones actuales de Interviewer ni Fresco ejecutan scripts. Usa una etiqueta dinámica en su lugar.
+## Cómo ven la Etiqueta las personas participantes {#how-participants-see-the-label}
+
+Las personas participantes solo ven la etiqueta terminada. Se muestra en cualquier lugar donde se dibuje el nodo, en las listas de nodos, en las sugerencias de una búsqueda, en las tarjetas de una lista predefinida, en los anuncios de un lector de pantalla y en cualquier lugar donde la redacción de una etapa muestre la Etiqueta del nodo. La etiqueta se vuelve a calcular cada vez que cambian los atributos o los vínculos que lee, de modo que se mantiene al día durante la entrevista.
+
+Una etapa [«Genealogía familiar»](/es/design-protocols/interface-documentation/family-pedigree) dibuja sus propias etiquetas en su árbol genealógico. Los nombres que la etapa guarda para los familiares a los que la persona participante no da nombre se muestran en la Etiqueta igual que cualquier otro nombre.
+
+La Etiqueta solo cambia lo que se muestra. No se guarda con el nodo y no forma parte de los datos exportados: los atributos del nodo se exportan como de costumbre. La única excepción es la exportación [GraphML](/es/analyze-data/data-export#graphml-format), que escribe la Etiqueta de cada nodo, en el idioma predeterminado del protocolo, como la etiqueta del nodo. Una Etiqueta que muestra un atributo cifrado se escribe como «Encrypted». Una Etiqueta que muestra **Fecha de hoy** muestra la fecha en que terminó la entrevista, en UTC, y no la fecha de la exportación.
+
+## Traducir la Etiqueta {#translating-the-label}
+
+La etiqueta propia de un tipo de nodo es una cadena traducible, y se traduce en la [tabla de traducciones](/es/design-protocols/tutorials/translating-your-protocol#the-translation-table) como cualquier otra. Tiene una fila, llamada **Etiqueta**, en el grupo de filas de su tipo de nodo. Las reglas de su lógica en línea son las mismas en todos los idiomas, pero cada idioma tiene su propia lógica, de modo que una traducción puede añadir o quitar casos allí donde su gramática lo requiera. Consulta [Traducir cadenas que muestran valores](/es/design-protocols/key-concepts/piped-text#translating-strings-that-show-values).
+
+La etiqueta predeterminada no se guarda en el tipo de nodo, así que no tiene fila propia. Su redacción es el mensaje **Etiqueta predeterminada del nodo** de la redacción de la entrevista (consulta [La etiqueta predeterminada en otros idiomas](#the-default-label-in-other-languages)).
+
+## Etiquetar nodos a partir de datos de listas predefinidas {#labeling-nodes-from-roster-data}
+
+Un nodo creado a partir de una lista predefinida o de otro archivo de datos solo tiene los atributos a los que se asignan las columnas del archivo (consulta [Asignar las columnas de un archivo de datos](/es/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file)). Para que la etiqueta predeterminada muestre nombres, asigna la columna que contiene el nombre de cada entrada a un atributo de tipo Texto cuyo nombre contenga «name», como `name`. Una columna cuyo encabezado es el nombre de un atributo se asigna a ese atributo automáticamente.
+
+Consulta también: [trabajar con recursos](/es/design-protocols/key-concepts/resources#network).
+
+## Protocolos que usaban un script de etiquetado de nodos {#protocols-that-used-a-node-label-worker}
+
+Los protocolos creados para versiones anteriores de Interviewer podían etiquetar los nodos con un script, `nodeLabelWorker.js`, colocado dentro del archivo del protocolo. Ni las versiones actuales de Interviewer ni Fresco ejecutan scripts. En su lugar, cambia la Etiqueta del tipo de nodo.

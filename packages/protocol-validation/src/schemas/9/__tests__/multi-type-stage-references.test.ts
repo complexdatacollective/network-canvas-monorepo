@@ -121,11 +121,12 @@ const SINGLE_TYPE_ONLY_FIELDS: Partial<
 };
 
 // Sites whose dynamic values cannot be about the entity the stage is on: text
-// about the stage as a whole shows only the participant, and a node label
-// sits on no stage. Every other site counts, so a new kind of site is checked
-// until it is added here.
+// about the stage as a whole shows only the participant, and the definitions
+// of a codebook entity type (a node type's Label among them) sit on no stage.
+// Every other site counts, so a new kind of site is checked until it is added
+// here.
 const STAGE_INDEPENDENT_DYNAMIC_VALUE_SITES: ReadonlySet<DynamicValueSite> =
-  new Set<DynamicValueSite>(['stageText', 'nodeLabel']);
+  new Set<DynamicValueSite>(['stageText', 'codebookDefinition']);
 
 // A prompt shows values only of the entities its interface is on while it
 // shows (`dynamicValueRolesAt`): on a canvas of many nodes that is the ego

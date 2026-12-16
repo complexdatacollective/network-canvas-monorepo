@@ -17,6 +17,7 @@ import type { LockedAnswer } from '../interfaces/Anonymisation/useProtectedFormV
 import { useResolveLocalizedString } from '../localization/ProtocolLocalizationProvider';
 import ProtocolField, {
   type ProtocolFieldDefinition,
+  protocolFieldLayout,
   shownHint,
   shownLabel,
 } from './ProtocolField';
@@ -82,17 +83,24 @@ export function LockedAnswerField({
   label,
   hint,
   answered,
+  inline,
 }: {
   /** The question's variable. */
   name: string;
   label: ReactNode;
   hint?: ReactNode;
   answered: boolean;
+  /**
+   * Whether the field is laid out beside its question, as the question is
+   * when it can be answered (see `protocolFieldLayout`).
+   */
+  inline?: boolean;
 }) {
   return (
     <UnconnectedField
       name={name}
       label={label}
+      {...protocolFieldLayout({ inline })}
       hint={
         <>
           {typeof hint === 'string' ? (
@@ -132,6 +140,7 @@ function UnavailableAnswer({
     <UnconnectedField
       name={field.variable}
       label={shownLabel(resolve(field.label))}
+      {...protocolFieldLayout(field)}
       hint={<AppMessage message={runtimeMessages.answerUnavailableKept} />}
       component={InputField}
       value={intl.formatMessage(runtimeMessages.answerUnavailable)}
@@ -192,6 +201,7 @@ export default function ProtocolFormField({
         label={shownLabel(resolve(field.label))}
         hint={authoredHint === undefined ? undefined : shownHint(authoredHint)}
         answered={locked === 'answered'}
+        inline={field.inline}
       />
     );
   }

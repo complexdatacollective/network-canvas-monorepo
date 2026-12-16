@@ -21,6 +21,7 @@ import type { StageEditorActionContext } from '@codaco/protocol-builder/stage-ed
 import { isStageType } from '@codaco/protocol-builder/stage-types';
 import type { StageEditTarget } from '@codaco/protocol-builder/stageEdit';
 import StageEditor from '@codaco/protocol-builder/StageEditor';
+import { creationIndex } from '@codaco/protocol-validation';
 import { registerStageDialogDraft } from '~/components/DialogForm/nestedDraftRegistry';
 import StageEditorNav from '~/components/ProjectNav/StageEditorNav';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
@@ -37,7 +38,6 @@ import StageEditorScroller from '~/components/StageEditor/StageEditorScroller';
 import { STAGE_FORM_ID } from '~/components/StageEditor/stageFormId';
 import { renderSectionWalkthroughButton } from '~/components/StageEditor/walkthrough/SectionWalkthroughButton';
 import { getActiveProtocolId, getProtocolOwnedHere } from '~/ducks/modules/app';
-import { creationIndex } from '~/ducks/modules/protocol/stages';
 import type { RootState } from '~/ducks/store';
 import {
   getLeavePersistence,
@@ -298,19 +298,26 @@ const StageEditorPage = () => {
     intl.formatMessage(messages.newStage);
 
   const renderChrome = useCallback(
-    ({ formId, readOnly, sections, problems }: StageEditorActionContext) => (
+    ({
+      formId,
+      readOnly,
+      sections,
+      problems,
+      check,
+      elsewhere,
+    }: StageEditorActionContext) => (
       <StageEditorChrome
         formId={formId}
         readOnly={readOnly}
         sections={sections}
         problems={problems}
+        check={check}
+        elsewhere={elsewhere}
         outlineHost={outlineHost}
-        stageId={stageId}
-        {...(insertAtIndex === undefined ? {} : { insertAtIndex })}
         onCancel={() => void handleCancel()}
       />
     ),
-    [handleCancel, insertAtIndex, outlineHost, stageId],
+    [handleCancel, outlineHost],
   );
 
   const renderHeader = useCallback(

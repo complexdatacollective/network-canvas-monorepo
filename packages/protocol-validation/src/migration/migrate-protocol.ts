@@ -209,7 +209,15 @@ export function getMigrationInfo(
     path,
     stepsRequired: path.length - 1,
     notes: protocolMigrations.getMigrationNotes(from, to),
+    /** What a host must supply: the migration is refused without each. */
     dependencies: protocolMigrations.getDependencies(from, to),
+    /**
+     * What a host supplies when it can: the migration does without each, at
+     * some cost the migration notes describe. `dataFileColumns`
+     * (`collectDataFileColumns(protocol, assets)`) lets the 8→9 step map
+     * every column of each data file that a stage creates nodes from.
+     */
+    optionalDependencies: protocolMigrations.getOptionalDependencies(from, to),
   };
 }
 

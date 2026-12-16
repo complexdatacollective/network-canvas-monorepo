@@ -7,6 +7,7 @@ import { IconButton } from '@codaco/fresco-ui/Button';
 import ArrayField, {
   ArrayFieldDragHandle,
   stripManagedProperties,
+  type ArrayFieldDensity,
   type ArrayFieldEditorProps,
   type ArrayFieldItemProps,
 } from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
@@ -16,8 +17,14 @@ import { shapeAssetIds } from '../codebook/customShapes.ts';
 import NodeShapeSvgs from '../codebook/NodeShapeSvgs.tsx';
 import { rowTemplate } from '../form/rowDialog.tsx';
 import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
+import { unmappedRuleProblem } from './dataFileRuleAttributes.ts';
 import type { RuleDraft } from './rule.ts';
 import type { RuleTargetType } from './ruleCodebook.ts';
+import {
+  useDataFileRowAttributes,
+  functionRuleReadingOf,
+  useFunctionRules,
+} from './ruleCodebookSource.ts';
 import { describeRule, duplicateRuleIds } from './ruleDescription.ts';
 import RuleEditorDialog, { type RuleTypeOption } from './RuleEditorDialog.tsx';
 import RulePreview from './RulePreview.tsx';
@@ -61,6 +68,7 @@ type RuleListBinding = Readonly<{
   allowEncryptedAttributes: boolean;
   duplicateIds: ReadonlySet<string>;
   shapeSvgs: Readonly<Record<string, string>>;
+  density: ArrayFieldDensity;
 }>;
 
 const RuleListBindingContext = createContext<RuleListBinding | null>(null);
@@ -84,6 +92,7 @@ function RuleListItem({
   onDelete,
   onMove,
   editTriggerRef,
+  deleteTriggerRef,
   disabled,
   readOnly,
 }: ArrayFieldItemProps<RuleDraft>) {
@@ -93,10 +102,20 @@ function RuleListItem({
     allowEncryptedAttributes,
     duplicateIds,
     shapeSvgs,
+    density,
   } = useRuleListBinding();
   const rule = asRule(item);
   const intl = useAppIntl();
   const { localization, locale } = useEditingLanguage();
+  const functionRules = useFunctionRules();
+  const dataFileRows = useDataFileRowAttributes();
+  const functions = useMemo(
+    () =>
+      functionRules === undefined
+        ? undefined
+        : functionRuleReadingOf(functionRules),
+    [functionRules],
+  );
   const textId = useId();
   const editActionId = useId();
   const deleteActionId = useId();
@@ -113,18 +132,61 @@ function RuleListItem({
         intl,
         localization,
         locale,
+        ...(functions !== undefined && { functions }),
       }),
     [
       allowEncryptedAttributes,
       allowedTargets,
       codebook,
       duplicateIds,
+      functions,
       intl,
       locale,
       localization,
       rule,
       shapeSvgs,
     ],
+  );
+
+  // A rule that reads the rows of a data file and is about an attribute that
+  // they do not carry. The rule set's validation refuses the same rule
+  // (`ruleSetIssues`' `dataFileRows`).
+  const unmappedProblem = unmappedRuleProblem(
+    rule,
+    dataFileRows,
+    codebook,
+    intl,
+  );
+
+  // The rule as a sentence, with everything wrong with it under it.
+  const sentence = (
+    <>
+      <RulePreview id={textId} description={description} />
+      {/*
+        Everything wrong with a rule is reported on the row itself, where
+        the researcher can act on it, rather than only as a field-level
+        error that names a position in a list. Every problem, not a chosen
+        few: the row and the rule set's own field validation read the same
+        list, so a rule the field refuses is exactly a rule the row marks.
+      */}
+      {description.problems.map((problem) => (
+        <p
+          key={problem.code}
+          className="text-destructive-ink text-sm"
+          data-rule-problem={problem.code}
+        >
+          {problem.message}
+        </p>
+      ))}
+      {unmappedProblem !== undefined && (
+        <p
+          className="text-destructive-ink text-sm"
+          data-rule-problem="unmappedAttribute"
+        >
+          {unmappedProblem}
+        </p>
+      )}
+    </>
   );
 
   // External editors own the active row while their dialog is open. Hiding it
@@ -155,65 +217,88 @@ function RuleListItem({
       <span id={deleteActionId} hidden lang="en">
         Delete rule:
       </span>
-      <div className="@container w-full">
-        <div className="flex w-full min-w-0 flex-col gap-3 @min-[34rem]:flex-row @min-[34rem]:items-center">
-          {/*
-            The list owns reordering; the row owns where the handle sits. The
-            handle carries its own arrow-key equivalent, so the order of a rule
-            set is changeable without a pointer.
-          */}
-          {isSortable && (
+      {density === 'compact' ? (
+        // One line: the handle (only where there is an order to change),
+        // the rule, and small icon buttons to edit and delete it.
+        <div className="flex w-full min-w-0 items-center gap-2">
+          {isSortable && itemCount > 1 && (
             <ArrayFieldDragHandle
               dragControls={dragControls}
               index={index}
               itemCount={itemCount}
               onMove={onMove}
               disabled={interactionDisabled}
-              className="shrink-0 self-start @min-[34rem]:self-center"
+              size="sm"
+              className="shrink-0"
             />
           )}
-          <div className="min-w-0 flex-1">
-            <RulePreview id={textId} description={description} />
-            {/*
-              Everything wrong with a rule is reported on the row itself, where
-              the researcher can act on it, rather than only as a field-level
-              error that names a position in a list. Every problem, not a
-              chosen few: the row and the rule set's own field validation read
-              the same list, so a rule the field refuses is exactly a rule the
-              row marks.
-            */}
-            {description.problems.map((problem) => (
-              <p
-                key={problem.code}
-                className="text-destructive-ink text-sm"
-                data-rule-problem={problem.code}
-              >
-                {problem.message}
-              </p>
-            ))}
-          </div>
-          <div className="flex shrink-0 items-center justify-end gap-3">
+          <div className="min-w-0 flex-1 py-1">{sentence}</div>
+          <div className="flex shrink-0 items-center gap-1">
             <IconButton
               ref={editTriggerRef}
               icon={<Pencil />}
               aria-labelledby={`${editActionId} ${textId}`}
-              variant="default"
-              className="shrink-0 text-current"
+              variant="text"
+              size="sm"
               disabled={interactionDisabled}
               onClick={onEdit}
             />
             <IconButton
+              ref={deleteTriggerRef}
               icon={<Trash2 />}
               aria-labelledby={`${deleteActionId} ${textId}`}
-              color="destructive"
-              variant="default"
-              className="shrink-0"
+              variant="text"
+              size="sm"
               disabled={interactionDisabled}
               onClick={onDelete}
             />
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="@container w-full">
+          <div className="flex w-full min-w-0 flex-col gap-3 @min-[34rem]:flex-row @min-[34rem]:items-center">
+            {/*
+            The list owns reordering; the row owns where the handle sits. The
+            handle carries its own arrow-key equivalent, so the order of a rule
+            set is changeable without a pointer.
+          */}
+            {isSortable && (
+              <ArrayFieldDragHandle
+                dragControls={dragControls}
+                index={index}
+                itemCount={itemCount}
+                onMove={onMove}
+                disabled={interactionDisabled}
+                className="shrink-0 self-start @min-[34rem]:self-center"
+              />
+            )}
+            <div className="min-w-0 flex-1">{sentence}</div>
+            <div className="flex shrink-0 items-center justify-end gap-3">
+              <IconButton
+                ref={editTriggerRef}
+                icon={<Pencil />}
+                aria-labelledby={`${editActionId} ${textId}`}
+                variant="default"
+                className="shrink-0 text-current"
+                disabled={interactionDisabled}
+                onClick={onEdit}
+              />
+              <IconButton
+                // Found by the list as this row is deleted, so that focus goes
+                // to the Delete button of the rule that takes its place.
+                ref={deleteTriggerRef}
+                icon={<Trash2 />}
+                aria-labelledby={`${deleteActionId} ${textId}`}
+                color="destructive"
+                variant="default"
+                className="shrink-0"
+                disabled={interactionDisabled}
+                onClick={onDelete}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -337,6 +422,12 @@ export type RuleListProps = Readonly<{
   hasError?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
+  /**
+   * `'compact'`: each rule is one line on a neutral surface, with small
+   * edit and delete buttons, and a handle only where there is more than one
+   * rule to order. For the rules of logic, inside its settings.
+   */
+  density?: ArrayFieldDensity;
 }>;
 
 const createEmptyRule = rowTemplate<RuleDraft>();
@@ -422,6 +513,7 @@ function RuleListBody({
   hasError = false,
   disabled = false,
   readOnly = false,
+  density = 'default',
   shapeSvgs,
 }: RuleListProps & Readonly<{ shapeSvgs: RuleListBinding['shapeSvgs'] }>) {
   const intl = useAppIntl();
@@ -437,11 +529,13 @@ function RuleListBody({
       allowEncryptedAttributes,
       duplicateIds,
       shapeSvgs,
+      density,
     }),
     [
       allowEncryptedAttributes,
       allowedTargets,
       codebook,
+      density,
       duplicateIds,
       shapeSvgs,
     ],
@@ -461,7 +555,9 @@ function RuleListBody({
           editorComponent={RuleListEditor}
           addButtonLabel={addButtonLabel}
           emptyStateMessage={intl.formatMessage(messages.emptyState)}
-          itemClasses="elevation-low"
+          {...(density === 'compact'
+            ? { density }
+            : { itemClasses: 'elevation-low' })}
           sortable
           disabled={disabled}
           readOnly={readOnly}

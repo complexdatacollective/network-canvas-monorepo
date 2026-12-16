@@ -1,7 +1,7 @@
 ---
 title: Ressources
 navOrder: 12
-translatedFrom: 4aa53fae59d6fc1f373457b4891cc4e9b68c3888
+translatedFrom: 0210aff34911e507f996fbfa86a597863e1373f9
 ---
 
 <Definition>
@@ -102,7 +102,7 @@ Interviewer Classic ne transmet pas la **Description** d’un élément à ses l
 
 ### Réseau {#network}
 
-Interviewer prend en charge les données de réseau au format CSV. La ligne d’en-tête sert à définir les noms des [variables](/fr/design-protocols/key-concepts/variables) de tous les nœuds introduits dans l’entretien. Veillez à avoir une colonne appelée `name` pour profiter des [libellés de nœuds](/fr/design-protocols/key-concepts/node-labelling) automatiques. Les en-têtes peuvent être rédigés dans n’importe quelle langue et contenir des espaces, mais ne peuvent pas contenir de sauts de ligne ni d’autres caractères de contrôle ; consultez [Utiliser des données de liste](/fr/design-protocols/tutorials/working-with-rosters#column-headings) pour connaître toutes les règles et savoir quoi faire si Architect refuse un fichier. Téléchargez un exemple simple de fichier CSV <DownloadLink href="/assets/previousInterview.csv">ici</DownloadLink>.
+Interviewer prend en charge les données de réseau au format CSV. La ligne d’en-tête nomme les colonnes du fichier. Dans Architect, une étape qui ajoute des nœuds à partir du fichier associe chaque colonne à un [attribut](/fr/design-protocols/key-concepts/variables) de son type de nœud, et les colonnes qui ne sont pas associées ne sont pas enregistrées sur les nœuds (consultez [Associer les colonnes d’un fichier de données](/fr/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file)). Ajoutez une colonne appelée `name` et associez-la à un attribut appelé `name` pour profiter des [libellés de nœuds](/fr/design-protocols/key-concepts/node-labelling) automatiques. Les en-têtes peuvent être rédigés dans n’importe quelle langue et contenir des espaces, mais ne peuvent pas contenir de sauts de ligne ni d’autres caractères de contrôle ; consultez [Utiliser des données de liste](/fr/design-protocols/tutorials/working-with-rosters#column-headings) pour connaître toutes les règles et savoir quoi faire si Architect refuse un fichier. Téléchargez un exemple simple de fichier CSV <DownloadLink href="/assets/previousInterview.csv">ici</DownloadLink>.
 
 ### Clés d’API {#api-keys}
 

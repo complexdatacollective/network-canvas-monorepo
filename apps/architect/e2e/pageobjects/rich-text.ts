@@ -130,3 +130,22 @@ export async function writeRichText(
   await box.click();
   await typeInlineRun(box.page(), markdown);
 }
+
+/**
+ * Puts the caret at the end of a rich text field's text, as a researcher does
+ * who clicks in the space after it: at the field's bottom corner on the side
+ * where its lines end, inside its padding. A click on the middle of the field
+ * would land on whatever is drawn there, and a pill of an attribute or of
+ * logic opens its settings when it is clicked instead of placing the caret.
+ */
+export async function placeCaretAtEnd(textbox: Locator): Promise<void> {
+  const box = await textbox.boundingBox();
+  if (box === null) throw new Error('the rich text field is not shown');
+  const rightToLeft = await textbox.evaluate(
+    (element) => getComputedStyle(element).direction === 'rtl',
+  );
+  await textbox.click({
+    position: { x: rightToLeft ? 2 : box.width - 2, y: box.height - 2 },
+  });
+  await expect(textbox).toBeFocused();
+}

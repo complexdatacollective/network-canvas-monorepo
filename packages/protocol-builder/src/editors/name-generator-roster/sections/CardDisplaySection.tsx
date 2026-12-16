@@ -15,7 +15,6 @@ import BuilderSection, {
   type SectionCapability,
 } from '../../../sections/BuilderSection.tsx';
 import {
-  DATA_SOURCE,
   useColumnOptionGetter,
   useColumnSectionShell,
   useOrphanedColumns,
@@ -65,9 +64,9 @@ export const cardDisplayMessages = defineMessages({
   titledByName: {
     id: 'protocolBuilder.cardDisplay.titledByName',
     defaultMessage:
-      'Every card is titled with the person’s <strong>name</strong> from the data file. These attributes appear beneath it.',
+      'Each card is titled with the node type’s <strong>Label</strong>. These attributes appear beneath it.',
     description:
-      'Notice above the list saying which column titles a card, so a researcher does not add the name a second time. The strong tag emphasises the word for the column the interview reads as a person’s name; move the tag with the word it marks.',
+      'Notice above the list saying what titles a card, so that a researcher does not add the same attribute a second time. Label is the name of the node type setting that says what each node is called; it is written with a capital letter as the name of that setting. The strong tag emphasises that word; move the tag with the word it marks.',
   },
   attributeColumn: {
     id: 'protocolBuilder.cardDisplay.attributeColumn',
@@ -145,9 +144,8 @@ const CARD_CAPABILITY: SectionCapability = {
  * moment two of them are called the same thing, which is what the extra
  * attributes are for.
  *
- * The attributes come from the data file rather than from the codebook — a
- * roster is external data, and a column in it need not be a codebook attribute
- * at all.
+ * The attributes are those that the stage's column mapping stores, because a
+ * person in the roster carries no other attribute.
  */
 export default function CardDisplaySection() {
   const intl = useAppIntl();
@@ -155,9 +153,9 @@ export default function CardDisplaySection() {
   const orphans = useOrphanedColumns(
     'variable',
     CARD_PROPERTIES,
-    columns.names,
+    columns.attributes,
   );
-  const options = useColumnOptionGetter(columns.names, orphans.options);
+  const options = useColumnOptionGetter(columns.attributes, orphans.options);
   const shell = useColumnSectionShell(columns, cardDisplayMessages.description);
   const properties = useMemo(() => cardPropertyColumns(intl), [intl]);
   const validation = useMemo(
@@ -171,14 +169,10 @@ export default function CardDisplaySection() {
       title={intl.formatMessage(cardDisplayMessages.title)}
       description={shell.description}
       disabled={shell.disabled}
-      // Everything below names a column of the data file, so a different file
-      // makes every one of these a reference to something that may not be
-      // there. The PATH of the file, so the choice that caused the clear
-      // travels in the same batch as the clear itself — a file this session
-      // staged is withheld from a live host, and its clears have to wait with
-      // it or the host is left describing the old file with none of the
-      // settings that described it.
-      resetOn={DATA_SOURCE}
+      // Not reset when another data file is chosen: everything below names an
+      // attribute, and a row whose attribute the new file's columns are still
+      // mapped to stays right. A row whose attribute is no longer mapped is
+      // refused (`useOrphanedColumns`).
       capability={CARD_CAPABILITY}
     >
       <Alert variant="info" className="my-7">
@@ -199,7 +193,7 @@ export default function CardDisplaySection() {
         case needs.
 
         An `OptionalList`, so deleting the last row writes what the empty state
-        beneath it already says: a card titled with the person's name and
+        beneath it already says: a card titled with the node type's Label and
         nothing else. This capability owns one list, so emptying it leaves
         `cardOptions` absent altogether, and the switch reads off when the stage
         is reopened — which is then the truth about the saved stage rather than
@@ -215,7 +209,7 @@ export default function CardDisplaySection() {
         options={options}
         // An orphan counts: the row holding it is one of the rows this limit
         // is counting, and it has to stay removable.
-        maxItems={(columns.names?.length ?? 0) + orphans.options.length}
+        maxItems={(columns.attributes?.length ?? 0) + orphans.options.length}
         {...validation}
       />
     </BuilderSection>

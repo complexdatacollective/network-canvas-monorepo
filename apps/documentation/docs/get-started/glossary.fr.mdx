@@ -2,7 +2,7 @@
 title: Glossaire
 navOrder: 4
 toc: true
-translatedFrom: f1c0ce6825580153e60f01c7ec1ac5c768476168
+translatedFrom: 030211a8fbdb084185baae4dc042bdbb022c8887
 ---
 
 Cette page donne des définitions courtes et en langage simple des termes que
@@ -27,6 +27,46 @@ données](/fr/analyze-data/working-with-data).
 
 La valeur d’une [variable](#variable) enregistrée pour une entité donnée (ego, nœud ou lien), par exemple l’âge enregistré pour un alter. Dans la version anglaise d’Architect, le champ défini dans le [livre de codes](#codebook) (qui définit l’ego, les types de nœuds et de liens, et les champs de chacun) s’appelle « variable », et la valeur stockée pour un nœud donné, « attribut ». La version française d’Architect appelle « attribut » le champ lui-même : sur ses écrans, « attribut » désigne donc le champ que vous définissez, et ce qui est enregistré pour chaque entité est la valeur de cet attribut. Voir
 [Livre de codes](/fr/design-protocols/key-concepts/codebook).
+
+## Attribut contextuel {#contextual-attribute}
+
+Une valeur qui est connue là où la formulation fournie par Network Canvas
+s’affiche pendant l’entretien, comme le nombre minimum de nœuds qu’exige une
+étape, le nom du type de nœud de l’étape, ou le fait qu’une personne d’une
+étape « Arbre généalogique » soit ou non la personne participante. Seule cette
+formulation peut afficher ses attributs contextuels, et certaines de ces
+formulations doivent obligatoirement les afficher. Un attribut contextuel
+booléen ou catégoriel choisit entre plusieurs versions de la formulation : cet
+attribut n’est lui-même jamais affiché. Voir [Attributs
+contextuels](/fr/design-protocols/key-concepts/piped-text#contextual-attributes).
+
+## Attribut de l’entretien {#interview-attribute}
+
+Une information sur l’entretien lui-même qu’une chaîne traduisible peut
+afficher : l’identifiant de l’entretien, le nom du protocole ou la langue de
+l’entretien. Elle ne change pas pendant l’entretien. Voir [Ce qui peut être
+inséré](/fr/design-protocols/key-concepts/piped-text#what-can-be-piped).
+
+## Attribut dynamique {#dynamic-attribute}
+
+Une valeur d’un type de nœud, d’un type de lien ou de l’[ego](#ego), définie
+dans le [livre de codes](#codebook), comme un surnom ou une courte expression.
+Elle est calculée pour chaque nœud, chaque lien ou chaque personne
+participante pendant l’entretien, à partir d’attributs, de
+[fonctions](#function) et de [logique](#logic), et elle peut être affichée dans
+le texte de n’importe quelle étape. Chaque type de nœud a un attribut
+dynamique appelé [Libellé](#label). Les attributs dynamiques ne sont pas
+enregistrés avec les données, et les règles ne peuvent pas les tester. Voir
+[Attributs
+dynamiques](/fr/design-protocols/key-concepts/piped-text#dynamic-attributes).
+
+## Bloc de logique {#logic-block}
+
+[Logique](#logic) placée dans une chaîne traduisible de plusieurs
+lignes, comme le texte d’une étape « Information » ou d’un formulaire, et
+dont les versions peuvent contenir des paragraphes, des titres, des listes,
+des images et, dans un formulaire, des champs. Voir [Blocs de
+logique](/fr/design-protocols/key-concepts/piped-text#logic-blocks).
 
 ## Consigne {#prompt}
 
@@ -73,6 +113,14 @@ entretien se compose d’une ou de plusieurs étapes, et chaque étape est une
 instance d’une [interface](#interface) configurée pour recueillir des données
 précises. Voir [Interfaces](/fr/design-protocols/key-concepts/interfaces).
 
+## Fonction {#function}
+
+Un calcul fourni par Network Canvas, qu’une chaîne traduisible peut afficher
+et que des règles peuvent tester, comme **Trouver un attribut**, **Numéro du
+nœud**, **Premières lettres** ou **Date du jour**. Certaines fonctions ont des
+paramètres, comme le texte que recherche **Trouver un attribut**. Voir
+[Fonctions](/fr/design-protocols/key-concepts/piped-text#functions).
+
 ## Générateur de noms {#name-generator}
 
 Une interface qui demande à la personne participante de citer les membres de
@@ -108,6 +156,17 @@ alters par catégories ou en remplissant un formulaire sur chacun d’eux. Voir
 [Interfaces de type interpréteur de
 noms](/fr/design-protocols/key-concepts/interfaces#name-interpreter-interfaces).
 
+## Libellé {#label}
+
+L’[attribut dynamique](#dynamic-attribute) qui, pour un type de nœud, détermine le
+libellé affiché sur chacun de ses [nœuds](#node) : sur le nœud, dans les
+listes et dans tout texte qui nomme le nœud. Chaque type de nœud possède cet attribut,
+qui ne peut être ni supprimé ni renommé. Tant que vous ne le modifiez pas, il
+affiche la réponse enregistrée dans un attribut de type Texte dont le nom contient
+« name » ; à défaut, la réponse enregistrée dans un attribut de type Texte dont le nom contient
+« label » ; sinon, « Nœud » suivi du numéro du nœud, par exemple « Nœud 3 ». Voir [Libellés des
+nœuds](/fr/design-protocols/key-concepts/node-labelling).
+
 ## Lien {#edge}
 
 Une connexion entre deux [nœuds](#node), qui enregistre une relation : par exemple, une
@@ -135,6 +194,24 @@ variable définie dans votre protocole. Architect construit le livre de codes
 automatiquement au fil de votre travail ; il vous aide à garder un protocole
 cohérent et à planifier l’analyse de vos données. Voir [Livre de
 codes](/fr/design-protocols/key-concepts/codebook).
+
+## Logique {#logic}
+
+Contenu d’une chaîne traduisible qui affiche une version différente selon le
+cas, choisie par des règles ou par une réponse précédente. La personne
+participante ne voit que la version qui s’applique. La logique est soit de la
+[logique dans le texte](#inline-logic), soit un [bloc de
+logique](#logic-block). Voir
+[Logique](/fr/design-protocols/key-concepts/piped-text#logic).
+
+## Logique dans le texte {#inline-logic}
+
+De la [logique](#logic) placée dans une ligne de texte, ou à l’intérieur d’un
+paragraphe. Chacune de ses versions est une formulation, généralement une
+phrase entière, comme « Êtes-vous en vie ou non ? » pour la personne
+participante et « Cette personne est-elle en vie ou non ? » pour toute autre
+personne. Voir [Logique dans le
+texte](/fr/design-protocols/key-concepts/piped-text#inline-logic).
 
 ## Nœud {#node}
 
@@ -187,7 +264,7 @@ Un texte dont la valeur change dynamiquement en fonction des données ou du
 contexte de l’entretien (en anglais, _piped text_). Vous insérez un espace
 réservé lorsque vous concevez votre entretien, et il est remplacé par la
 valeur réelle lorsque la personne participante voit le texte : une réponse
-précédente, le libellé du [nœud](#node) sur lequel porte une question, ou la
+précédente, le [Libellé](#label) du [nœud](#node) sur lequel porte une question, ou la
 date du jour. Le texte dynamique permet à une [consigne](#prompt) ou à une
 question de formulaire de nommer l’alter qu’elle concerne. Voir [Texte
 dynamique](/fr/design-protocols/key-concepts/piped-text).

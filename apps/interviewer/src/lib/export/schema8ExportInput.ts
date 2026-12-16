@@ -73,7 +73,8 @@ const mapTypes = (
  * `layout`. A node layout variable is handed over as a layout of the codebook,
  * held by the node types that declared it, so its position columns stay in
  * the export. An ego or edge one is dropped, as the schema 9 migration drops
- * it: no stage could place ego or an edge.
+ * it: no stage could place ego or an edge. Its node types have no Label, so
+ * the exporter labels its nodes as they were labelled before schema 9.
  */
 export function schema8ExportInput(
   protocol: StoredSchema8Protocol,
@@ -104,6 +105,7 @@ export function schema8ExportInput(
   return {
     hash: protocol.hash,
     name: protocol.name,
+    schemaVersion: 8,
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the schema 8 and current codebook types differ only in fields the exporter never reads, once layout variables are moved to layouts or dropped and edge direction is removed
     codebook: converted as ProtocolExportInput['codebook'],
     layoutNodeTypes,

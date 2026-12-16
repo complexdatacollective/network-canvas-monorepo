@@ -39,13 +39,13 @@ const protocol = {
     {
       id: 's1',
       type: 'NameGeneratorRoster',
-      subject: { entity: 'node', type: 'people' },
+      subject: { entity: 'node', types: ['people'] },
       dataSource: 'wave',
     },
     {
       id: 's2',
       type: 'NameGenerator',
-      subject: { entity: 'node', type: 'organizations' },
+      subject: { entity: 'node', types: ['organizations'] },
       panels: [{ id: 'p1', dataSource: 'wave' }],
     },
   ],

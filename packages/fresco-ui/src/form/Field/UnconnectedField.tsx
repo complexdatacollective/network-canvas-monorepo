@@ -8,6 +8,7 @@ import type { ValidationContext } from '../store/types';
 import type { ValidationPropKey } from '../validation/functions';
 import { BaseField } from './BaseField';
 import { fieldDescribedBy, fieldElementIds } from './fieldElements';
+import type { InlineControlWidth } from './fieldLayout';
 import type {
   ExtractValue,
   ValidationPropsForValue,
@@ -32,6 +33,8 @@ type FieldOwnProps<C extends ValidFieldComponent> = {
   labelHidden?: boolean;
   hint?: ReactNode | PresentationalText;
   inline?: boolean;
+  /** See `InlineControlWidth`. */
+  inlineControlWidth?: InlineControlWidth;
   initialValue?: ExtractValue<C> | undefined;
   showValidationHints?: boolean;
   disabled?: boolean;
@@ -85,6 +88,7 @@ export default function UnconnectedField<C extends ValidFieldComponent>({
   labelHidden,
   hint,
   inline,
+  inlineControlWidth,
   errors,
   showErrors,
   component,
@@ -129,6 +133,7 @@ export default function UnconnectedField<C extends ValidFieldComponent>({
         labelHidden={labelHidden}
         hint={hint}
         inline={inline}
+        inlineControlWidth={inlineControlWidth}
         required={required}
         errors={errors}
         showErrors={showErrors}

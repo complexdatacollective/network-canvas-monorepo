@@ -2,6 +2,8 @@ import { invariant } from 'es-toolkit';
 
 import type { ValidationPropsCatalogue } from '@codaco/fresco-ui/form/Field/types';
 import {
+  type LocalizedString,
+  type PatternRule,
   type Variable,
   VARIABLE_REFERENCE_VALIDATIONS,
 } from '@codaco/protocol-validation';
@@ -59,6 +61,26 @@ const isBoolean = (value: unknown): value is boolean =>
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && !Number.isNaN(value);
 const isString = (value: unknown): value is string => typeof value === 'string';
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isLocalizedString = (value: unknown): value is LocalizedString =>
+  isRecord(value) &&
+  Object.keys(value).length > 0 &&
+  Object.values(value).every(isString);
+const isPatternRule = (value: unknown): value is PatternRule =>
+  isRecord(value) &&
+  isString(value.regex) &&
+  value.regex.length > 0 &&
+  isLocalizedString(value.hint) &&
+  isLocalizedString(value.errorMessage);
+
+/**
+ * The words a field shows the participant, in the language of the interview.
+ * The protocol's own sentences (a pattern rule's hint and error) are
+ * translatable strings, so the caller, which knows the language, resolves
+ * them.
+ */
+export type ResolveFieldText = (text: LocalizedString) => string;
 
 /**
  * Map a codebook variable's validation object onto Field validation props.
@@ -67,6 +89,7 @@ const isString = (value: unknown): value is string => typeof value === 'string';
  */
 export function buildFieldValidationProps(
   field: ValidatedField,
+  resolveText: ResolveFieldText,
 ): Partial<ValidationPropsCatalogue> {
   const props: Partial<ValidationPropsCatalogue> = {};
   const validation = field.validation;
@@ -93,6 +116,25 @@ export function buildFieldValidationProps(
   ] as const) {
     const value = num(key);
     if (value !== undefined) props[key] = value;
+  }
+
+  if (bool('email') === true) props.email = true;
+
+  // The participant cannot read the expression, so the rule carries the
+  // sentences shown in its place, in each of the protocol's languages.
+  const pattern = readRule(
+    validation,
+    'pattern',
+    variable,
+    'a regular expression with a hint and an error message',
+    isPatternRule,
+  );
+  if (pattern !== undefined) {
+    props.pattern = {
+      regex: pattern.regex,
+      hint: resolveText(pattern.hint),
+      errorMessage: resolveText(pattern.errorMessage),
+    };
   }
 
   // The protocol stores `unique` as a boolean, but the validator needs the

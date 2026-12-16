@@ -7,6 +7,7 @@ import {
   familyPedigreeWordingIn,
 } from '@codaco/interview/supplied-wording';
 import {
+  testId,
   testOptionId,
   testTypeId,
   testVariableId,
@@ -16,17 +17,21 @@ import {
   createDefaultFinishSessionStage,
   type CurrentProtocol,
   DEFAULT_FINISH_SESSION_TEXT,
+  dynamicValueNameFor,
   escapeMessageText,
+  fieldBlockMarkdown,
   type LocalizedStringHit,
   messageText,
   PEDIGREE_RELATIONSHIP_KINDS,
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH,
   suppliedOptionLabel,
   suppliedOptionLabels,
+  textPlaceOf,
   validateProtocol,
   createProtocolObjectId,
   ProtocolObjectIdSchema,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import {
   addLocales,
@@ -39,6 +44,8 @@ import {
   setFallbackLocale,
   movedLocale,
   setTranslation,
+  setTranslations,
+  localeRemoval,
   withoutLocale,
 } from '../localeOperations';
 
@@ -84,7 +91,7 @@ const protocolIn = (
     assetManifest: {},
     codebook: {
       node: {
-        [NODE_TYPE]: {
+        [NODE_TYPE]: nodeTypeFixture({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -107,7 +114,7 @@ const protocolIn = (
               ],
             },
           },
-        },
+        }),
       },
       edge: {},
       ego: {},
@@ -205,7 +212,7 @@ const withPedigree = (
     ...monolingual(),
     codebook: {
       node: {
-        [RELATIVE]: {
+        [RELATIVE]: nodeTypeFixture({
           name: 'relative',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -220,7 +227,7 @@ const withPedigree = (
               })),
             },
           },
-        },
+        }),
       },
       edge: {
         [FAMILY]: {
@@ -431,6 +438,7 @@ describe('removeLocale', () => {
     // it unsaved, with the English deleted.
     const unsaved: LocalizedStringHit = {
       path: ['stages', 0, 'content'],
+      place: textPlaceOf(['stages', 0, 'content']),
       value: { fr: '# Bonjour' },
       format: 'plain',
       lines: 'single',
@@ -499,6 +507,353 @@ describe('removeLocale', () => {
     const removed = protocolOf(removeLocale(reworded, 'fr'));
     expect(removed.localization.locales).toEqual(['en']);
     expect(removed.interfaceText).toBeUndefined();
+  });
+
+  it('removes the functions and conditions that only text in the removed language used, on stages and node types', async () => {
+    const NAME_FIELD = testId('field-name');
+    const NAME = testVariableId('name');
+    const ASKED = testId('condition/asked');
+    const ASKED_NAME = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: ASKED,
+    });
+    const INITIALS = testId('function/initials');
+    const INITIALS_NAME = dynamicValueNameFor({
+      kind: 'function',
+      id: INITIALS,
+    });
+    const PERSON = testTypeId('labelled-person');
+    const LINKED = testId('condition/linked');
+    const LINKED_NAME = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: LINKED,
+    });
+    const localization = { defaultLocale: 'en', locales: ['en', 'es'] };
+    const field = fieldBlockMarkdown(NAME_FIELD);
+    // Only the Spanish heading shows the initials and tests the condition.
+    const protocol = {
+      name: 'Study',
+      schemaVersion: 9,
+      localization,
+      assetManifest: {},
+      codebook: {
+        node: {
+          // Only the Spanish Label tests whether the node is linked.
+          [PERSON]: {
+            name: 'person',
+            color: 'node-color-seq-1',
+            shape: { default: 'circle' },
+            label: {
+              en: 'Person',
+              es: `{${LINKED_NAME}, select, true {Persona enlazada} other {Persona}}`,
+            },
+            conditions: {
+              [LINKED]: {
+                about: 'node',
+                rules: [
+                  {
+                    type: 'edge',
+                    id: testId('rule/linked'),
+                    options: { count: 'GREATER_THAN', value: 0 },
+                  },
+                ],
+              },
+            },
+          },
+        },
+        edge: {},
+        ego: {
+          variables: {
+            [NAME]: { name: 'name', type: 'text', component: 'Text' },
+          },
+        },
+      },
+      stages: [
+        {
+          id: testId('about'),
+          type: 'EgoForm',
+          label: { en: 'About you', es: 'Sobre ti' },
+          conditions: {
+            [ASKED]: {
+              rules: [
+                {
+                  id: testId('rule/asked'),
+                  type: 'ego',
+                  options: {
+                    attribute: NAME,
+                    operator: 'EXACTLY',
+                    value: 'Sam',
+                  },
+                },
+              ],
+            },
+          },
+          functions: {
+            [INITIALS]: {
+              function: 'initials',
+              from: {
+                value: dynamicValueNameFor({
+                  kind: 'attribute',
+                  role: 'ego',
+                  variableId: NAME,
+                }),
+              },
+            },
+          },
+          form: {
+            content: {
+              en: ['# About you', field].join('\n\n'),
+              es: [
+                `# Hola, {${ASKED_NAME}, select, true {Sam} other {{${INITIALS_NAME}}}}`,
+                field,
+              ].join('\n\n'),
+            },
+            fields: [
+              {
+                id: NAME_FIELD,
+                variable: NAME,
+                prompt: { en: 'What is your name?', es: '¿Cómo te llamas?' },
+              },
+            ],
+          },
+        },
+        createDefaultFinishSessionStage({ id: testId('finish'), localization }),
+      ],
+    } as unknown as CurrentProtocol;
+    expect((await validateProtocol(protocol)).success).toBe(true);
+
+    const removed = protocolOf(removeLocale(protocol, 'es'));
+
+    const [stage] = removed.stages;
+    expect(stage).not.toHaveProperty('functions');
+    expect(stage).not.toHaveProperty('conditions');
+    const person = removed.codebook.node?.[PERSON];
+    expect(person?.label).toEqual({ en: 'Person' });
+    expect(person).not.toHaveProperty('conditions');
+    expect((await validateProtocol(removed)).success).toBe(true);
+  });
+
+  it('removes a form field that only the removed language’s form contained, as the stage editor saves the form', async () => {
+    const NAME_FIELD = testId('field-name');
+    const AGE_FIELD = testId('field-age');
+    const NAME = testVariableId('name');
+    const AGE = testVariableId('age');
+    const localization = { defaultLocale: 'en', locales: ['en', 'es'] };
+    const protocol = {
+      name: 'Study',
+      schemaVersion: 9,
+      localization,
+      assetManifest: {},
+      codebook: {
+        node: {},
+        edge: {},
+        ego: {
+          variables: {
+            [NAME]: { name: 'name', type: 'text', component: 'Text' },
+            [AGE]: { name: 'age', type: 'number', component: 'Number' },
+          },
+        },
+      },
+      stages: [
+        {
+          id: testId('about'),
+          type: 'EgoForm',
+          label: { en: 'About you', es: 'Sobre ti' },
+          form: {
+            content: {
+              en: fieldBlockMarkdown(NAME_FIELD),
+              es: [NAME_FIELD, AGE_FIELD].map(fieldBlockMarkdown).join('\n\n'),
+            },
+            fields: [
+              {
+                id: NAME_FIELD,
+                variable: NAME,
+                prompt: { en: 'What is your name?', es: '¿Cómo te llamas?' },
+              },
+              // English once asked it too; its form no longer does.
+              {
+                id: AGE_FIELD,
+                variable: AGE,
+                prompt: { en: 'How old are you?', es: '¿Qué edad?' },
+              },
+            ],
+          },
+        },
+        createDefaultFinishSessionStage({ id: testId('finish'), localization }),
+      ],
+    } as unknown as CurrentProtocol;
+    expect((await validateProtocol(protocol)).success).toBe(true);
+
+    const removed = protocolOf(removeLocale(protocol, 'es'));
+
+    const [stage] = removed.stages;
+    expect(stage?.type === 'EgoForm' ? stage.form.fields : undefined).toEqual([
+      { id: NAME_FIELD, variable: NAME, prompt: { en: 'What is your name?' } },
+    ]);
+    expect((await validateProtocol(removed)).success).toBe(true);
+  });
+
+  describe('a language whose form alone contains a field whose question is written only in that language', () => {
+    const NAME_FIELD = testId('field-name');
+    const AGE_FIELD = testId('field-age');
+    const NAME = testVariableId('name');
+    const AGE = testVariableId('age');
+    const localization = { defaultLocale: 'en', locales: ['en', 'es'] };
+    const protocol = {
+      name: 'Study',
+      schemaVersion: 9,
+      localization,
+      assetManifest: {},
+      codebook: {
+        node: {},
+        edge: {},
+        ego: {
+          variables: {
+            [NAME]: { name: 'name', type: 'text', component: 'Text' },
+            [AGE]: { name: 'age', type: 'number', component: 'Number' },
+          },
+        },
+      },
+      stages: [
+        {
+          id: testId('about'),
+          type: 'EgoForm',
+          label: { en: 'About you', es: 'Sobre ti' },
+          form: {
+            content: {
+              en: fieldBlockMarkdown(NAME_FIELD),
+              es: [AGE_FIELD, NAME_FIELD].map(fieldBlockMarkdown).join('\n\n'),
+            },
+            fields: [
+              // Only the Spanish form asks it, and only in Spanish.
+              { id: AGE_FIELD, variable: AGE, prompt: { es: '¿Qué edad?' } },
+              {
+                id: NAME_FIELD,
+                variable: NAME,
+                prompt: { en: 'What is your name?', es: '¿Cómo te llamas?' },
+              },
+            ],
+          },
+        },
+        createDefaultFinishSessionStage({ id: testId('finish'), localization }),
+      ],
+    } as unknown as CurrentProtocol;
+
+    it('is removed with that field, whose question is left in no text', async () => {
+      expect((await validateProtocol(protocol)).success).toBe(true);
+
+      const removed = protocolOf(removeLocale(protocol, 'es'));
+
+      const [stage] = removed.stages;
+      expect(stage?.type === 'EgoForm' ? stage.form.fields : undefined).toEqual(
+        [
+          {
+            id: NAME_FIELD,
+            variable: NAME,
+            prompt: { en: 'What is your name?' },
+          },
+        ],
+      );
+      expect((await validateProtocol(removed)).success).toBe(true);
+    });
+
+    it('strands the question in a stage open in an editor whose form asks for the field in another language too', () => {
+      // The editor's English form now asks for the age too, unsaved.
+      const [stage] = protocol.stages;
+      if (stage?.type !== 'EgoForm') throw new Error('The stage is a form.');
+      const open = {
+        ...stage,
+        form: {
+          ...stage.form,
+          content: {
+            ...stage.form.content,
+            en: [NAME_FIELD, AGE_FIELD].map(fieldBlockMarkdown).join('\n\n'),
+          },
+        },
+      };
+      const texts = collectLocalizedStrings({ ...protocol, stages: [open] });
+      expect(
+        getLocaleRemovalImpact(texts, 'es', undefined, () =>
+          localeRemoval(protocol, 'es', { index: 0, stage: open }),
+        ).strandedStrings.map(({ path }) => path),
+      ).toEqual([['stages', 0, 'form', 'fields', 0, 'prompt']]);
+    });
+
+    it('names the field that it removes, which only the Spanish form places', () => {
+      const texts = collectLocalizedStrings(protocol);
+      expect(
+        getLocaleRemovalImpact(texts, 'es', undefined, () =>
+          localeRemoval(protocol, 'es'),
+        ).removedFields,
+      ).toEqual([
+        { form: ['stages', 0, 'form'], fieldId: AGE_FIELD, variable: AGE },
+      ]);
+      // Without the protocol, what the removal deletes cannot be read.
+      expect(getLocaleRemovalImpact(texts, 'es').removedFields).toEqual([]);
+    });
+
+    it('removes no field that the open stage editor places in another language too', () => {
+      const [stage] = protocol.stages;
+      if (stage?.type !== 'EgoForm') throw new Error('The stage is a form.');
+      const open = {
+        ...stage,
+        form: {
+          ...stage.form,
+          content: {
+            ...stage.form.content,
+            en: [NAME_FIELD, AGE_FIELD].map(fieldBlockMarkdown).join('\n\n'),
+          },
+        },
+      };
+      const texts = [
+        ...collectLocalizedStrings(protocol),
+        ...collectLocalizedStrings({ ...protocol, stages: [open] }),
+      ];
+      expect(
+        getLocaleRemovalImpact(texts, 'es', undefined, () =>
+          localeRemoval(protocol, 'es', { index: 0, stage: open }),
+        ).removedFields,
+      ).toEqual([]);
+    });
+
+    it('does not work out the removal when every language places the same fields', () => {
+      const [stage] = protocol.stages;
+      if (stage?.type !== 'EgoForm') throw new Error('The stage is a form.');
+      const same = {
+        ...stage,
+        form: {
+          content: {
+            en: [AGE_FIELD, NAME_FIELD].map(fieldBlockMarkdown).join('\n\n'),
+            es: stage.form.content.es,
+          },
+          fields: stage.form.fields.map((field) => ({
+            ...field,
+            prompt: { en: 'A question', ...field.prompt },
+          })),
+        },
+      };
+      const texts = collectLocalizedStrings({ ...protocol, stages: [same] });
+      expect(
+        getLocaleRemovalImpact(texts, 'es', undefined, () => {
+          throw new Error('The removal is not worked out.');
+        }).removedFields,
+      ).toEqual([]);
+    });
+
+    it('strands no text, as the Languages page counts it', () => {
+      const texts = collectLocalizedStrings(protocol);
+      expect(
+        getLocaleRemovalImpact(texts, 'es', undefined, () =>
+          localeRemoval(protocol, 'es'),
+        ).strandedStrings,
+      ).toEqual([]);
+      // Read without the protocol, the question has no other translation.
+      expect(
+        getLocaleRemovalImpact(texts, 'es').strandedStrings.map(
+          ({ path }) => path,
+        ),
+      ).toEqual([['stages', 0, 'form', 'fields', 0, 'prompt']]);
+    });
   });
 
   it('refuses a language the protocol does not declare', () => {
@@ -1003,5 +1358,169 @@ describe('the interview’s shared words', () => {
     expect(
       backOf(protocolOf(addLocales(withBack({ en: 'Previous' }), ['ja']))),
     ).toEqual({ en: 'Previous' });
+  });
+});
+
+describe('setTranslations', () => {
+  const NAME_FIELD = testId('field-name');
+  const AGE_FIELD = testId('field-age');
+  const NAME = testVariableId('name');
+  const AGE = testVariableId('age');
+  const UNUSED = testId('condition/unused');
+  const localization = { defaultLocale: 'en', locales: ['en', 'es'] };
+  const name = fieldBlockMarkdown(NAME_FIELD);
+  const age = fieldBlockMarkdown(AGE_FIELD);
+  // Only the Spanish form asks the age, and only in Spanish. No text tests
+  // the condition.
+  const protocol = {
+    name: 'Study',
+    schemaVersion: 9,
+    localization,
+    assetManifest: {},
+    codebook: {
+      node: {},
+      edge: {},
+      ego: {
+        variables: {
+          [NAME]: { name: 'name', type: 'text', component: 'Text' },
+          [AGE]: { name: 'age', type: 'number', component: 'Number' },
+        },
+      },
+    },
+    stages: [
+      {
+        id: testId('about'),
+        type: 'EgoForm',
+        label: { en: 'About you', es: 'Sobre ti' },
+        conditions: {
+          [UNUSED]: {
+            rules: [
+              {
+                id: testId('rule/unused'),
+                type: 'ego',
+                options: { attribute: NAME, operator: 'EXACTLY', value: 'Sam' },
+              },
+            ],
+          },
+        },
+        form: {
+          content: { en: name, es: [name, age].join('\n\n') },
+          fields: [
+            {
+              id: NAME_FIELD,
+              variable: NAME,
+              prompt: { en: 'What is your name?', es: '¿Cómo te llamas?' },
+            },
+            { id: AGE_FIELD, variable: AGE, prompt: { es: '¿Qué edad?' } },
+          ],
+        },
+      },
+      createDefaultFinishSessionStage({ id: testId('finish'), localization }),
+    ],
+  } as unknown as CurrentProtocol;
+
+  it('saves a stage as the stage editor does: a question that no form asks goes, even its last translation, and so does a condition that nothing tests', async () => {
+    expect((await validateProtocol(protocol)).success).toBe(true);
+
+    const saved = protocolOf(
+      setTranslations(protocol, {
+        definitions: [],
+        updates: [
+          {
+            path: ['stages', 0, 'form', 'content'],
+            value: { en: name, es: name },
+          },
+        ],
+      }),
+    );
+
+    const [stage] = saved.stages;
+    expect(stage?.type === 'EgoForm' ? stage.form.fields : undefined).toEqual([
+      {
+        id: NAME_FIELD,
+        variable: NAME,
+        prompt: { en: 'What is your name?', es: '¿Cómo te llamas?' },
+      },
+    ]);
+    expect(stage && 'conditions' in stage).toBe(false);
+    expect((await validateProtocol(saved)).success).toBe(true);
+  });
+
+  it('keeps the conditions and functions that a node type’s Label and dynamic attributes read, and removes only those that nothing reads', () => {
+    const PERSON = testTypeId('person');
+    const NICKNAME = testVariableId('nickname');
+    const KNOWN = testId('condition/known');
+    const INITIALS = testId('function/initials');
+    const GREETING = testId('dynamic/greeting');
+    const STRAY = testId('condition/stray');
+    const known = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: KNOWN,
+    });
+    const initials = dynamicValueNameFor({ kind: 'function', id: INITIALS });
+    const nickname = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'node',
+      variableId: NICKNAME,
+    });
+    const rule = (id: string) => ({
+      id,
+      type: 'node',
+      options: { type: PERSON, attribute: NICKNAME, operator: 'EXISTS' },
+    });
+    const withPerson = {
+      ...protocol,
+      codebook: {
+        ...protocol.codebook,
+        node: {
+          [PERSON]: {
+            name: 'Person',
+            color: 'node-color-seq-1',
+            shape: { default: 'circle' },
+            variables: {
+              [NICKNAME]: { name: 'nickname', type: 'text', component: 'Text' },
+            },
+            label: {
+              en: `{${known}, select, true {{${nickname}}} other {Someone}}`,
+            },
+            dynamicAttributes: {
+              [GREETING]: {
+                name: 'Greeting',
+                text: { en: `Hi {${initials}}` },
+              },
+            },
+            conditions: {
+              [KNOWN]: { about: 'node', rules: [rule(testId('rule/known'))] },
+              [STRAY]: { about: 'node', rules: [rule(testId('rule/stray'))] },
+            },
+            functions: {
+              [INITIALS]: { function: 'initials', from: { value: nickname } },
+            },
+          },
+        },
+      },
+    } as unknown as CurrentProtocol;
+
+    const saved = protocolOf(
+      setTranslations(withPerson, {
+        definitions: [],
+        updates: [
+          {
+            path: ['codebook', 'node', PERSON, 'label'],
+            value: {
+              en: `{${known}, select, true {{${nickname}}} other {Someone}}`,
+              es: `{${known}, select, true {{${nickname}}} other {Alguien}}`,
+            },
+          },
+        ],
+      }),
+    );
+
+    const person = saved.codebook.node?.[PERSON];
+    expect(Object.keys(person?.conditions ?? {})).toEqual([KNOWN]);
+    expect(Object.keys(person?.functions ?? {})).toEqual([INITIALS]);
+    expect(person?.dynamicAttributes).toEqual(
+      withPerson.codebook.node?.[PERSON]?.dynamicAttributes,
+    );
   });
 });

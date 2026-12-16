@@ -1,6 +1,8 @@
 import { defineMessages } from '@codaco/app-i18n/messages';
+import { alterFormStage } from '@codaco/protocol-validation';
 
-import { formFields } from '../../sections/form-fields/formFields.tsx';
+import { markdownTextShapeAt } from '../../localization/textShape.ts';
+import { formDocument } from '../../sections/form-document/FormDocumentSection.tsx';
 import { interviewerGuidance } from '../../sections/interviewer-guidance/interviewerGuidance.tsx';
 import { skipLogic } from '../../sections/skip-logic/skipLogic.tsx';
 import { subjectPicker } from '../../sections/subject-picker/subjectPicker.tsx';
@@ -37,7 +39,10 @@ export const alterFormStageEditor = defineStageEditor('AlterForm', [
     description: subjectMessages.description,
     hint: subjectMessages.hint,
   }),
-  formFields({ subject: 'node' }),
+  formDocument({
+    subject: 'node',
+    contentShape: markdownTextShapeAt(alterFormStage, ['form', 'content']),
+  }),
   skipLogic(),
   interviewerGuidance(),
 ]);

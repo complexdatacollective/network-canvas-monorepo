@@ -6,11 +6,11 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { RenderMarkdown } from '@codaco/fresco-ui/RenderMarkdown';
 import type { VariableType } from '@codaco/protocol-validation';
 
-import AttributePill from '../../../../fields/AttributePill.tsx';
 import { DynamicTextPreview } from '../../../../fields/DynamicTextPreview.tsx';
 import { EdgeTypeChip } from '../../../../fields/EdgeTypeChip.tsx';
 import { NodeTypeChip } from '../../../../fields/EntityTypePickerField.tsx';
 import { asNominationEntries } from '../../../../fields/NominationField.tsx';
+import { VariablePill } from '../../../../fields/VariablePill.tsx';
 import type { RowPreviewProps } from '../../../../form/rowDialog.tsx';
 import { useLocalizedText } from '../../../../localization/ProtocolLocalization.tsx';
 import { variableForSubject } from '../../../../protocol-context.ts';
@@ -150,9 +150,10 @@ function NominationRows({
         })}
       >
         <span aria-hidden="true" className={VALUE_CLASS}>
-          <AttributePill
+          <VariablePill
             name={only.attribute}
-            type={only.attributeType}
+            kind={only.attributeType}
+            size="md"
             className={PILL_CLASS}
           />
         </span>
@@ -187,9 +188,10 @@ function NominationRows({
               className="size-4 shrink-0 text-current/70 rtl:-scale-x-100"
             />
             <span aria-hidden="true" className="flex min-w-0">
-              <AttributePill
+              <VariablePill
                 name={nomination.attribute}
-                type={nomination.attributeType}
+                kind={nomination.attributeType}
+                size="md"
                 className={PILL_CLASS}
               />
             </span>

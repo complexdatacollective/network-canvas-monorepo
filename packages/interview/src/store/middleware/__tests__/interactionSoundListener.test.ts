@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it, vi } from 'vitest';
 
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -86,14 +87,14 @@ function buildStore(
         schemaVersion: 9,
         codebook: {
           node: {
-            [PERSON]: {
+            [PERSON]: withDefaultNodeLabel({
               name: 'Person',
               color: 'blue',
               variables: {
                 [CLOSE]: { name: 'close', type: 'boolean' },
                 [BIN]: { name: 'bin', type: 'categorical' },
               },
-            },
+            }),
           },
           edge: { [KNOWS]: { name: 'Knows', color: 'red', variables: {} } },
         },

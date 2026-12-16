@@ -92,6 +92,9 @@ export default function NodeConfigurationSection() {
             draftBoundElsewhere={otherAnswerVariables.name}
             draftSlotMap={draftSlotMap}
             offerValidation
+            // The person form's field settings have a Validation section of
+            // their own, open over this page.
+            validationName="Name validation"
             unavailableValidationRules={{
               required: intl.formatMessage(messages.nameRequiredUnavailable),
             }}

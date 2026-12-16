@@ -760,10 +760,29 @@ describe('checkScreenReaderText', () => {
     ]);
   });
 
+  it('reports a message handed on as a prop that becomes an accessible name, or as a key of a spread object', () => {
+    const dir = sourceDir(
+      [
+        '<Section accessibleName={intl.formatMessage(messages.region)} />',
+        '<Section {...(open && {',
+        '  accessibleName: intl.formatMessage(messages.spread, { name }),',
+        '})} />',
+        "<span {...{ 'aria-label': intl.formatMessage(messages.quoted) }} />",
+      ].join('\n'),
+    );
+    expect(checkScreenReaderText(collectSourceFiles(dir), dir, {})).toEqual([
+      'screen-reader text is a message: Thing.tsx: messages.region',
+      'screen-reader text is a message: Thing.tsx: messages.spread',
+      'screen-reader text is a message: Thing.tsx: messages.quoted',
+    ]);
+  });
+
   it('accepts English written in the component, and translated visible copy', () => {
     const dir = sourceDir(
       [
         '<button aria-label="Close" lang="en" />',
+        '<Section accessibleName="Quick add attribute validation" />',
+        '<Pill label={cond ? a : intl.formatMessage(messages.visible)} />',
         '<input placeholder={intl.formatMessage(messages.search)} />',
         '<p title={intl.formatMessage(messages.tip)} />',
       ].join('\n'),

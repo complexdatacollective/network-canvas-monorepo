@@ -229,6 +229,47 @@ export const AttributePickerOpen: Story = {
 };
 
 /**
+ * The attribute picker of the first rule, left open, while the second rule
+ * sorts by the Name of a Person. That attribute is listed under "Not available
+ * here" rather than under its node type, so the row names its node type
+ * itself.
+ */
+export const AttributeUsedByAnotherRule: Story = {
+  args: {
+    initialValue: [
+      {
+        id: 'by-type',
+        property: NODE_TYPE_SORT_KEY,
+        order: [PERSON, FAMILY_MEMBER],
+      },
+      { id: 'by-name', type: PERSON, property: 'name', direction: 'desc' },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const byType = attributePickers(canvasElement)[0];
+    if (byType === undefined) throw new Error('The first rule is not shown.');
+    const list = await openPicker(byType);
+
+    const unavailable = within(list).getByRole('group', {
+      name: 'Not available here',
+    });
+    const name = within(unavailable).getByRole('option', { name: /^Name/u });
+    await expect(name).toHaveAttribute('aria-disabled', 'true');
+    await expect(
+      within(name).getByText('Person', { selector: '[data-option-group]' }),
+    ).toBeVisible();
+    // It has left the Person heading, which lists only what can be chosen.
+    await expect(
+      within(within(list).getByRole('group', { name: 'Person' })).queryByRole(
+        'option',
+        { name: /^Name/u },
+      ),
+    ).toBeNull();
+    await userEvent.keyboard('{Escape}');
+  },
+};
+
+/**
  * A stage that shows two node types. A Node type rule puts the types in
  * order, and moving the first type down by keyboard reports the new order.
  * Choosing the node type again in the second rule selects nothing and says

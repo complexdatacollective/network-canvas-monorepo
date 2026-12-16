@@ -15,7 +15,6 @@ import BuilderSection, {
   type SectionCapability,
 } from '../../../sections/BuilderSection.tsx';
 import {
-  DATA_SOURCE,
   useColumnOptionGetter,
   useColumnSectionShell,
   useOrphanedColumns,
@@ -185,36 +184,30 @@ export default function SortOptionsSection() {
   const intl = useAppIntl();
   const columns = useRosterColumns();
 
-  // Two lists, two columns holding column names, so the same lost column can
-  // strand a row in either — each is asked about its own.
+  // Two lists, two columns holding attributes, so the same unmapped attribute
+  // can strand a row in either — each is asked about its own.
   const orderOrphans = useOrphanedColumns(
     'property',
     SORT_ORDER,
-    columns.names,
+    columns.attributes,
   );
   const sortableOrphans = useOrphanedColumns(
     'variable',
     SORTABLE_PROPERTIES,
-    columns.names,
+    columns.attributes,
   );
 
   const sortableOptions = useColumnOptionGetter(
-    columns.names,
+    columns.attributes,
     sortableOrphans.options,
   );
   const orderOptions = useMemo(
     () =>
       getSortOrderOptionGetter(
-        [
-          ...(columns.names ?? []).map((name) => ({
-            value: name,
-            label: name,
-          })),
-          ...orderOrphans.options,
-        ],
+        [...(columns.attributes ?? []), ...orderOrphans.options],
         intl,
       ),
-    [columns.names, intl, orderOrphans.options],
+    [columns.attributes, intl, orderOrphans.options],
   );
 
   const shell = useColumnSectionShell(
@@ -240,11 +233,8 @@ export default function SortOptionsSection() {
       title={intl.formatMessage(sortOptionsMessages.title)}
       description={shell.description}
       disabled={shell.disabled}
-      // Everything below names a column of the data file, so a different file
-      // makes every one of these a reference to something that may not be
-      // there. See `CardDisplaySection`, which resets on the same path for the
-      // same reason.
-      resetOn={DATA_SOURCE}
+      // Not reset when another data file is chosen. See `CardDisplaySection`,
+      // which keeps its rows for the same reason.
       capability={SORT_CAPABILITY}
     >
       {/*
@@ -279,7 +269,9 @@ export default function SortOptionsSection() {
         options={sortableOptions}
         // An orphan counts: the row holding it is one of the rows this limit
         // is counting, and it has to stay removable.
-        maxItems={(columns.names?.length ?? 0) + sortableOrphans.options.length}
+        maxItems={
+          (columns.attributes?.length ?? 0) + sortableOrphans.options.length
+        }
         {...sortableValidation}
       />
     </BuilderSection>

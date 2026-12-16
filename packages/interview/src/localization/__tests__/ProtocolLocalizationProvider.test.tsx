@@ -2,15 +2,23 @@ import { render } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getLocaleMetadata } from '@codaco/protocol-validation';
+import {
+  FIRST_STRONG_ISOLATE as FSI,
+  POP_DIRECTIONAL_ISOLATE as PDI,
+} from '@codaco/app-i18n/messages';
+import {
+  type ContextualValues,
+  getLocaleMetadata,
+} from '@codaco/protocol-validation';
 
 import { InterviewI18nProvider } from '../../i18n/InterviewI18nProvider';
 import {
-  localizedMessageParts,
   ProtocolLocalizationProvider,
+  type ResolvedProtocolText,
   useContentLocaleIn,
   useLocalizedString,
   useProtocolLocale,
+  useResolveLocalizedString,
 } from '../ProtocolLocalizationProvider';
 
 type ProviderProps = Omit<
@@ -294,22 +302,90 @@ describe('useLocalizedString', () => {
   });
 });
 
-describe('localizedMessageParts', () => {
-  const shown = (parts: ReturnType<typeof localizedMessageParts>) =>
-    parts.map((part) => (typeof part === 'string' ? part : part.text)).join('');
+describe('useResolveLocalizedString with contextual values', () => {
+  function ContextualProbe({
+    value,
+    contextual,
+    onRender,
+  }: {
+    value: LocalizedValue;
+    contextual: ContextualValues;
+    onRender: (resolved: ResolvedProtocolText) => void;
+  }) {
+    onRender(useResolveLocalizedString()(value, contextual));
+    return null;
+  }
 
-  it('chooses the plural of a researcher’s message by the rules of the language holding it', () => {
+  const resolveIn = (
+    locale: string,
+    message: string,
+    contextual: ContextualValues,
+  ) => {
+    const rendered: ResolvedProtocolText[] = [];
+    render(
+      <Harness
+        props={makeProps({
+          localization: { defaultLocale: locale, locales: [locale] },
+          localeOptions: [getLocaleMetadata(locale)],
+        })}
+      >
+        <ContextualProbe
+          value={{ [locale]: message }}
+          contextual={contextual}
+          onRender={(resolved) => rendered.push(resolved)}
+        />
+      </Harness>,
+    );
+    const resolved = rendered.at(-1);
+    if (resolved === undefined) throw new Error('Nothing was resolved');
+    return resolved;
+  };
+
+  it('chooses the plural of a number by the rules of the language the wording is in', () => {
     expect(
-      shown(
-        localizedMessageParts(
-          '{count, plural, one {# item} other {# items}}',
-          'ja',
-          {
-            count: 1,
-          },
-        ),
-      ),
+      resolveIn('ja', '{count, plural, one {# item} other {# items}}', {
+        count: 1,
+      }).text,
     ).toBe('1 items');
+    expect(
+      resolveIn('en', '{count, plural, one {# item} other {# items}}', {
+        count: 1200,
+      }).text,
+    ).toBe('1,200 items');
+  });
+
+  it('chooses the true version for a yes-or-no that is true, and the other version otherwise', () => {
+    const message =
+      '{isYou, select, true {Add your parents} other {Add a parent for {name}}}';
+    expect(resolveIn('en', message, { isYou: true, name: 'Rob' }).text).toBe(
+      'Add your parents',
+    );
+    expect(resolveIn('en', message, { isYou: false, name: 'Rob' }).text).toBe(
+      'Add a parent for Rob',
+    );
+  });
+
+  it('isolates a value in a right-to-left sentence', () => {
+    const message =
+      '{isYou, select, true {أضف والديك} other {أضف والدًا لـ {name}}}';
+    expect(
+      resolveIn('ar', message, { isYou: false, name: 'Rob (B).' }).text,
+    ).toBe(`أضف والدًا لـ ${FSI}Rob (B).${PDI}`);
+  });
+
+  it('shows a list as the language joins one, each item a value of its own', () => {
+    const resolved = resolveIn('en', 'Remove {names}?', {
+      names: ['Ava', 'Ben', 'Cal'],
+    });
+    expect(resolved.parts).toEqual([
+      'Remove ',
+      { name: 'names', text: 'Ava' },
+      ', ',
+      { name: 'names', text: 'Ben' },
+      ', and ',
+      { name: 'names', text: 'Cal' },
+      '?',
+    ]);
   });
 });
 

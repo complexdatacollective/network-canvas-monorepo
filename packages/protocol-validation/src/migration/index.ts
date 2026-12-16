@@ -37,15 +37,34 @@ export type ProtocolDocument<V extends SchemaVersion> =
         [key: string]: unknown;
       };
 
+/**
+ * The optional dependencies a step may be given, each possibly absent. A step
+ * that declares none (`Record<string, never>`) is given nothing more.
+ */
+type Supplied<OptionalDeps extends Record<string, unknown>> =
+  string extends keyof OptionalDeps ? unknown : Partial<OptionalDeps>;
+
 export type ProtocolMigration<
   From extends SchemaVersion,
   To extends SchemaVersion,
   Deps extends Record<string, unknown> = Record<string, never>,
+  OptionalDeps extends Record<string, unknown> = Record<string, never>,
 > = {
   from: From;
   to: To;
   notes?: string;
+  /**
+   * What the host must supply, by name: a migration through this step is
+   * refused without each. The values are placeholders; only the names count.
+   */
   dependencies: Deps;
+  /**
+   * What the host supplies when it can, by name: the step reads each when it
+   * is given and does without it when it is not, so a migration is never
+   * refused for lack of one. The values are placeholders; only the names
+   * count.
+   */
+  optionalDependencies?: OptionalDeps;
   /**
    * `targetVersion` is the version the whole chain is migrating to. A step
    * whose output depends on it reads it; it is absent when a step is run on
@@ -53,7 +72,7 @@ export type ProtocolMigration<
    */
   migrate: (
     doc: ProtocolDocument<From>,
-    deps: Deps,
+    deps: Deps & Supplied<OptionalDeps>,
     targetVersion?: SchemaVersion,
   ) => ProtocolDocument<To>;
 };
@@ -67,23 +86,26 @@ export function createMigration<
   From extends SchemaVersion,
   To extends SchemaVersion,
   Deps extends Record<string, unknown>,
+  OptionalDeps extends Record<string, unknown> = Record<string, never>,
 >(config: {
   from: From;
   to: To;
   notes?: string;
   dependencies: Deps;
+  optionalDependencies?: OptionalDeps;
   migrate: (
     doc: ProtocolDocument<From>,
-    deps: Deps,
+    deps: Deps & Supplied<OptionalDeps>,
     targetVersion?: SchemaVersion,
   ) => ProtocolDocument<To>;
-}): ProtocolMigration<From, To, Deps> {
+}): ProtocolMigration<From, To, Deps, OptionalDeps> {
   return config;
 }
 
 type AnyMigration = ProtocolMigration<
   SchemaVersion,
   SchemaVersion,
+  Record<string, unknown>,
   Record<string, unknown>
 >;
 
@@ -94,7 +116,8 @@ export class MigrationChain {
     From extends SchemaVersion,
     To extends SchemaVersion,
     Deps extends Record<string, unknown>,
-  >(migration: ProtocolMigration<From, To, Deps>): this {
+    OptionalDeps extends Record<string, unknown>,
+  >(migration: ProtocolMigration<From, To, Deps, OptionalDeps>): this {
     if (this.migrations.has(migration.from)) {
       throw new Error(
         `Migration from version ${migration.from} already registered`,
@@ -119,30 +142,56 @@ export class MigrationChain {
     return current === to;
   }
 
+  /** The steps of the path from `from` to `to`, in order. */
+  private stepsBetween(from: SchemaVersion, to: SchemaVersion): AnyMigration[] {
+    const steps: AnyMigration[] = [];
+    let current = from;
+    while (current < to) {
+      const migration = this.migrations.get(current);
+      if (!migration) break;
+      steps.push(migration);
+      current = migration.to;
+    }
+    return steps;
+  }
+
   /**
    * Get all dependency keys required for a migration path.
    */
   getDependencies(from: SchemaVersion, to: SchemaVersion): string[] {
-    if (from >= to) return [];
-
     const allDeps = new Set<string>();
-    let current = from;
-
-    while (current < to) {
-      const migration = this.migrations.get(current);
-      if (!migration) break;
+    for (const migration of this.stepsBetween(from, to)) {
       for (const dep of Object.keys(migration.dependencies)) {
         allDeps.add(dep);
       }
-      current = migration.to;
     }
-
     return [...allDeps];
+  }
+
+  /**
+   * The dependency keys that the steps of a migration path read when a host
+   * supplies them, and do without otherwise. A key that another step of the
+   * path requires is required, so it is not listed here.
+   */
+  getOptionalDependencies(from: SchemaVersion, to: SchemaVersion): string[] {
+    const required = new Set(this.getDependencies(from, to));
+    const optional = new Set<string>();
+    for (const migration of this.stepsBetween(from, to)) {
+      for (const dep of Object.keys(migration.optionalDependencies ?? {})) {
+        if (!required.has(dep)) optional.add(dep);
+      }
+    }
+    return [...optional];
   }
 
   private executeStep<From extends SchemaVersion, To extends SchemaVersion>(
     document: ProtocolDocument<From>,
-    migration: ProtocolMigration<From, To, Record<string, unknown>>,
+    migration: ProtocolMigration<
+      From,
+      To,
+      Record<string, unknown>,
+      Record<string, unknown>
+    >,
     dependencies: Record<string, unknown>,
     targetVersion: SchemaVersion,
   ): ProtocolDocument<To> {

@@ -16,6 +16,7 @@ import {
   sectionId,
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
@@ -363,12 +364,14 @@ describe('the protocol state layer', () => {
       protocolId: host.protocolId,
       requestId: nextRequestId(),
       kind: 'codebookNode',
-      document: Redacted.make({
-        name: 'Place',
-        color: 'node-color-seq-3',
-        shape: { default: 'circle' },
-        variables: {},
-      }),
+      document: Redacted.make(
+        withDefaultNodeLabel({
+          name: 'Place',
+          color: 'node-color-seq-3',
+          shape: { default: 'circle' },
+          variables: {},
+        }),
+      ),
     });
     await waitFor(() => {
       expect(watched.applied()).toContain(created);

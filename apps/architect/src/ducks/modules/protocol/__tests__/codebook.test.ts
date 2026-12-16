@@ -162,6 +162,7 @@ describe('deleteTypeAsync', () => {
           [SPARE]: {
             name: 'Spare',
             color: 'node-color-seq-1',
+            label: 'default',
             shape: { default: 'circle' },
             variables: { [SPARE_NAME]: { name: 'name', type: 'text' } },
           },
@@ -209,6 +210,7 @@ describe('codebook.deleteLayout', () => {
   ): NonNullable<Codebook['node']>[string] => ({
     name,
     color: 'node-color-seq-1',
+    label: 'default',
     shape: { default: 'circle' },
     ...(rosterLayoutNames === undefined ? {} : { rosterLayoutNames }),
   });

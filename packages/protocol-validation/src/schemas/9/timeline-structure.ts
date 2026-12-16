@@ -61,3 +61,31 @@ export const findTimelineStructureProblems = (
 
   return problems;
 };
+
+/**
+ * Where a stage being created is inserted, by every host that creates one and
+ * by the editor's check of the stage before it is saved.
+ *
+ * Finish stages sit together at the end of the interview, so a stage that is
+ * not one never goes after the first finish stage, where no participant could
+ * reach it: a position at or past that stage, or no position at all, puts it
+ * just before. A finish stage, a further ending, goes at the end when no
+ * position is given, and never before the first finish stage, where it would
+ * cut the stages between the two off: a position before it puts the new one
+ * at the first finish stage's place, ahead of it among the protocol's endings.
+ * A protocol with no finish stage yet gets its first at the end.
+ */
+export const creationIndex = (
+  stages: readonly StageLike[],
+  stage: StageLike,
+  position: number | undefined,
+): number => {
+  const requested = Math.min(position ?? stages.length, stages.length);
+  const firstFinish = stages.findIndex(isFinishSessionStage);
+  if (isFinishSessionStage(stage)) {
+    return firstFinish === -1
+      ? stages.length
+      : Math.max(requested, firstFinish);
+  }
+  return firstFinish === -1 ? requested : Math.min(requested, firstFinish);
+};

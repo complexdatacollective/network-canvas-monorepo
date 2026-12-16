@@ -233,7 +233,8 @@ describe('node stage subjects', () => {
         issuesFor(withSubjectTypes(index, ['no-such-type'])),
       ).toContainEqual({
         path: `stages.${index}.subject`,
-        message: 'Stage subject is not defined in the codebook',
+        message:
+          'This stage is about a node or edge type that is not in the codebook.',
       });
     }
   });
@@ -302,7 +303,8 @@ describe('node stage subjects', () => {
         issuesWhenRaised(withSubjectTypes(index, [known, 'no-such-type'])),
       ).toContainEqual({
         path: `stages.${index}.subject`,
-        message: 'Stage subject is not defined in the codebook',
+        message:
+          'This stage is about a node or edge type that is not in the codebook.',
       });
     });
   });
