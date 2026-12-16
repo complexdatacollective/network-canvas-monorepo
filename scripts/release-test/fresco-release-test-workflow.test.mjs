@@ -28,9 +28,13 @@ import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
 
+import { readCoverage } from './release-line-harness.mjs';
+
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+// WF_UNDER_TEST overrides the script path for mutation-testing the guards.
 const source = readFileSync(
-  join(repoRoot, '.claude/workflows/fresco-release-test.js'),
+  process.env.WF_UNDER_TEST ??
+    join(repoRoot, '.claude/workflows/fresco-release-test.js'),
   'utf8',
 );
 // The only transform: `export const meta` is not valid inside a function body.
@@ -4608,4 +4612,335 @@ test('a migration phase that reports no checks is missing every check', async ()
       unaccounted: result.unaccounted,
     }),
   );
+});
+
+// ---------------------------------------------------------------------------
+// Hotfix runs of an older release line: the image is staged by this tooling,
+// the lanes and checks expected of it are the line's own.
+// ---------------------------------------------------------------------------
+
+const RELEASE_REF_4 = 'fresco@4.3.3';
+const HOTFIX_4 = {
+  hotfix: true,
+  releaseRef: RELEASE_REF_4,
+  expectedVersion: '4.3.4',
+};
+
+const tagSource = (spec) => {
+  try {
+    return execFileSync('git', ['show', spec], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch {
+    throw new Error(
+      `${spec} is not in this clone — these tests read the released line's own release test; run git fetch origin --tags`,
+    );
+  }
+};
+
+// The tables in fresco@4.3.3's own copy of this workflow, read the way the
+// release-line harness script reads them.
+const LINE_4_COVERAGE = readCoverage(
+  'fresco',
+  tagSource(`${RELEASE_REF_4}:.claude/workflows/fresco-release-test.js`),
+);
+
+const HARNESS_4 = {
+  ok: true,
+  app: 'fresco',
+  ref: RELEASE_REF_4,
+  refCommit: 'a'.repeat(40),
+  line: 4,
+  harnessRoot: '/repo',
+  harnessPaths: ['apps/fresco/release-test/scripts', 'packages/protocols/e2e'],
+  harnessChanges: [],
+  coverage: clone(LINE_4_COVERAGE),
+};
+
+const lineScript = (area) => ({
+  ok: true,
+  checks: LINE_4_COVERAGE.expectedScriptChecks[area].map((id) => ({
+    id,
+    status: 'pass',
+  })),
+});
+
+// A clean hotfix run of the Fresco 4 line, as the line's own lanes report it.
+const hotfixHappyPath = () => {
+  const r = happyPath();
+  for (const label of [
+    'migration-seed-result',
+    'migration-lane',
+    'migration-resume-lane',
+    'schema9-interview-lane',
+  ])
+    delete r[label];
+  r['build-image'] = {
+    ...r['build-image'],
+    version: '4.3.4',
+    vendorChangedSince: RELEASE_REF_4,
+  };
+  r['seed-baseline'] = {
+    ...r['seed-baseline'],
+    checks: passing(9),
+    counts: { protocols: 1, participants: 5, interviews: 5 },
+  };
+  r['interview-lane'] = lineScript('interview');
+  r['health-lane'] = lineScript('health');
+  r['localization-lane'] = lineScript('localization');
+  r['analytics-lane'] = lineScript('analytics');
+  r['two-factor-lane'] = lineScript('twoFactor');
+  r['audit-artifacts'] = { ...r['audit-artifacts'], stampVersion: '4.3.4' };
+  r['release-line-harness'] = clone(HARNESS_4);
+  return r;
+};
+
+test('a clean Fresco 4 hotfix run certifies with its own line’s lanes', async () => {
+  const { result, prompts } = await run(hotfixHappyPath(), HOTFIX_4);
+  assert.deepEqual(result.unaccounted, []);
+  assert.deepEqual(result.failures, []);
+  assert.equal(result.verdict, 'go');
+  assert.equal(result.releasable, true);
+  assert.equal(result.testedVersion, '4.3.4');
+  assert.deepEqual(result.releaseLine, {
+    line: 4,
+    ref: RELEASE_REF_4,
+    refCommit: HARNESS_4.refCommit,
+    notApplicable: [
+      'schema9',
+      'migrationSeed',
+      'migration',
+      'migrationResume',
+      'interview-ego-form-keeps-introduction-panel',
+    ],
+  });
+  const labels = new Set(prompts.map((p) => p.label));
+  for (const label of [
+    'migration-seed-result',
+    'migration-lane',
+    'migration-resume-lane',
+    'schema9-interview-lane',
+  ])
+    assert.ok(!labels.has(label), `${label} ran on the Fresco 4 line`);
+  assert.match(
+    promptFor(prompts, 'build-image'),
+    /VENDOR_CHANGED_SINCE='fresco@4\.3\.3' bash apps\/fresco\/release-test\/build-image\.sh/,
+  );
+  assert.match(
+    promptFor(prompts, 'release-line-harness'),
+    /release-line-harness\.mjs --app fresco --ref 'fresco@4\.3\.3'/,
+  );
+  // The seed checklist is the line's: nine items, the UI export eighth, and
+  // no schema 8 interview parked for a migration the line never had.
+  const seed = promptFor(prompts, 'seed-baseline');
+  assert.deepEqual(
+    [...seed.matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1])),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9],
+  );
+  assert.match(seed, /^8\. Export ALL interviews/m);
+  assert.match(seed, /generate 5 synthetic interviews/);
+  assert.doesNotMatch(seed, /migration-lane\.mjs|schema 7 protocol/);
+  assert.match(promptFor(prompts, 'upgrade-swap'), /protocol\/data migrations/);
+  const integrity = promptFor(prompts, 'verify-data-integrity');
+  assert.match(integrity, /interviews are 5 synthetic ones\)/);
+  assert.doesNotMatch(integrity, /migration|2 protocols imported since/);
+  assert.doesNotMatch(promptFor(prompts, 'verify-crud'), /migration-resume/);
+  assert.doesNotMatch(
+    promptFor(prompts, 'verify-fresh-setup'),
+    /without asking/,
+  );
+  const judge = promptFor(prompts, 'diff-judge');
+  assert.doesNotMatch(judge, /finishStageId|migration lane|reconciled/);
+  assert.match(judge, /A freshly re-run diff of exactly those files/);
+});
+
+test('main’s own run keeps every lane and names no release line', async () => {
+  const { result, prompts } = await run(happyPath());
+  assert.equal(result.releaseLine, null);
+  const seed = promptFor(prompts, 'seed-baseline');
+  assert.match(seed, /^6\. Seed the schema 8 interview/m);
+  assert.match(seed, /^9\. Export ALL interviews/m);
+  assert.match(seed, /generate 4 synthetic interviews/);
+  assert.match(promptFor(prompts, 'build-image'), /&& bash apps\/fresco/);
+  assert.doesNotMatch(
+    promptFor(prompts, 'build-image'),
+    /VENDOR_CHANGED_SINCE=/,
+  );
+  assert.ok(!prompts.some((p) => p.label === 'release-line-harness'));
+  assert.match(promptFor(prompts, 'diff-judge'), /finishStageId/);
+});
+
+test('hotfix arguments are checked before anything runs', async () => {
+  const r = hotfixHappyPath();
+  await assert.rejects(
+    run(r, { hotfix: true, expectedVersion: '4.3.4' }),
+    /go together/,
+  );
+  await assert.rejects(
+    run(r, { releaseRef: RELEASE_REF_4, expectedVersion: '4.3.4' }),
+    /go together/,
+  );
+  for (const releaseRef of [
+    '@codaco/interviewer@8.5.2',
+    'fresco@4.3',
+    'v4.3.3',
+    "fresco@4.3.3'; rm -rf /",
+  ])
+    await assert.rejects(
+      run(r, { ...HOTFIX_4, releaseRef }),
+      /Fresco release tag/,
+      releaseRef,
+    );
+  await assert.rejects(
+    run(r, { hotfix: true, releaseRef: RELEASE_REF_4 }),
+    /must pin args\.expectedVersion/,
+  );
+  await assert.rejects(
+    run(r, { ...HOTFIX_4, expectedVersion: '5.0.1' }),
+    /not on the release line/,
+  );
+  await assert.rejects(
+    run(r, { ...HOTFIX_4, skipBuild: true }),
+    /does not take skipBuild/,
+  );
+  await assert.rejects(run(r, { ...HOTFIX_4, hotfix: 'true' }), /boolean/);
+});
+
+const blockedWithHarness = async (harness, pattern) => {
+  const r = hotfixHappyPath();
+  r['release-line-harness'] = harness;
+  const { result } = await run(r, HOTFIX_4);
+  assert.equal(result.verdict, 'blocked', String(pattern));
+  assert.equal(result.releasable, false);
+  assert.ok(
+    result.unaccounted.some((u) => pattern.test(u)),
+    `${pattern} not in ${JSON.stringify(result.unaccounted)}`,
+  );
+};
+const harnessWithCoverage = (coverage) => ({
+  ...clone(HARNESS_4),
+  coverage: { ...clone(HARNESS_4.coverage), ...coverage },
+});
+const lineScripts = () => clone(LINE_4_COVERAGE.expectedScriptChecks);
+
+test('a hotfix run is blocked unless the checkout is exactly the line’s harness', async () => {
+  await blockedWithHarness(null, /returned no result/);
+  await blockedWithHarness(
+    { ok: false, error: 'tag fresco@4.3.3 is not in this clone' },
+    /could not be checked: tag fresco@4\.3\.3 is not in this clone/,
+  );
+  await blockedWithHarness(
+    { ...HARNESS_4, ref: 'fresco@4.3.2' },
+    /but this run names/,
+  );
+  await blockedWithHarness({ ...HARNESS_4, refCommit: 'abc' }, /no commit/);
+  await blockedWithHarness({ ...HARNESS_4, line: 5 }, /release line 5/);
+  await blockedWithHarness(
+    {
+      ...HARNESS_4,
+      harnessChanges: ['apps/fresco/release-test/scripts/migration-lane.mjs'],
+    },
+    /differ from fresco@4\.3\.3: .*migration-lane\.mjs/,
+  );
+  await blockedWithHarness(
+    harnessWithCoverage({
+      expectedChecks: { ...LINE_4_COVERAGE.expectedChecks, seed: 10 },
+    }),
+    /seed: .* numbers 10 checks, but this run's checklist numbers 9/,
+  );
+  await blockedWithHarness(
+    harnessWithCoverage({
+      expectedChecks: { ...LINE_4_COVERAGE.expectedChecks, extra: 3 },
+    }),
+    /extra: .* numbers 3 checks/,
+  );
+  await blockedWithHarness(
+    harnessWithCoverage({
+      expectedScriptChecks: { ...lineScripts(), schema9: ['x'] },
+    }),
+    /ran the schema9 lane\(s\), which this run would not/,
+  );
+  const noHealth = lineScripts();
+  delete noHealth.health;
+  await blockedWithHarness(
+    harnessWithCoverage({ expectedScriptChecks: noHealth }),
+    /health lane\(s\), which that line's own release test never ran/,
+  );
+  const panel = lineScripts();
+  panel.interview = [
+    ...panel.interview,
+    'interview-ego-form-keeps-introduction-panel',
+  ];
+  await blockedWithHarness(
+    harnessWithCoverage({ expectedScriptChecks: panel }),
+    /interview: fresco@4\.3\.3's own release test expects/,
+  );
+  const renamed = lineScripts();
+  renamed.health = renamed.health.map((id, i) => (i === 0 ? `${id}-x` : id));
+  await blockedWithHarness(
+    harnessWithCoverage({ expectedScriptChecks: renamed }),
+    /health: fresco@4\.3\.3's own release test expects/,
+  );
+  await blockedWithHarness(
+    { ...HARNESS_4, coverage: {} },
+    /no expectedChecks table/,
+  );
+  await blockedWithHarness(
+    harnessWithCoverage({ expectedChecks: 'seed' }),
+    /no expectedChecks table/,
+  );
+  await blockedWithHarness(
+    harnessWithCoverage({ expectedScriptChecks: 'interview' }),
+    /no expectedScriptChecks table/,
+  );
+  await blockedWithHarness(
+    {
+      ...HARNESS_4,
+      coverage: { expectedChecks: LINE_4_COVERAGE.expectedChecks },
+    },
+    /no expectedScriptChecks table/,
+  );
+});
+
+test('a hotfix image must be the one the Hotfix Release lane would stage', async () => {
+  const unvendored = hotfixHappyPath();
+  unvendored['build-image'].vendorChangedSince = null;
+  const { result } = await run(unvendored, HOTFIX_4);
+  assert.equal(result.releasable, false);
+  assert.ok(
+    result.failures.some((f) =>
+      /not the image the Hotfix Release lane would ship/.test(f),
+    ),
+    JSON.stringify(result.failures),
+  );
+  const otherTag = hotfixHappyPath();
+  otherTag['build-image'].vendorChangedSince = 'fresco@4.3.2';
+  assert.equal((await run(otherTag, HOTFIX_4)).result.releasable, false);
+  // And an image staged as a hotfix is not the pending release.
+  const mainline = happyPath();
+  mainline['build-image'].vendorChangedSince = RELEASE_REF_4;
+  const { result: main } = await run(mainline);
+  assert.equal(main.releasable, false);
+  assert.ok(
+    main.failures.some((f) => /staged as a hotfix/.test(f)),
+    JSON.stringify(main.failures),
+  );
+});
+
+test('a hotfix run still holds the line to every check it expects', async () => {
+  const r = hotfixHappyPath();
+  r['interview-lane'].checks.pop();
+  const { result } = await run(r, HOTFIX_4);
+  assert.equal(result.releasable, false);
+  assert.ok(
+    result.unaccounted.some((u) =>
+      /interview: the lane did not report/.test(u),
+    ),
+  );
+  const seed10 = hotfixHappyPath();
+  seed10['seed-baseline'].checks = passing(10);
+  assert.equal((await run(seed10, HOTFIX_4)).result.releasable, false);
 });

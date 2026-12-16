@@ -47,7 +47,8 @@ this command from Claude Code.)
    - `journeys` — a subset of: `protocol-management`, `conduct-offline`,
      `session-management`, `data-export`, `security-vault`,
      `schema8-interviewer8`, `pwa-offline`, `settings-and-chrome`,
-     `language-negotiation`, `offline-readiness`. A subset run
+     `language-negotiation`, `offline-readiness` (on a hotfix run, of the
+     journeys its release line has). A subset run
      returns `coverage: "partial"` and **never certifies a release** — use
      it for diagnosis and iteration, then run the full suite to certify.
    - `model` — `haiku` | `sonnet` | `opus` | `fable` for preflight and the
@@ -72,15 +73,22 @@ this command from Claude Code.)
      push to `main`, the developer site's Netlify deploy may simply not
      have finished — check before treating it as breakage.
 
-   - `hotfix` — pass `true` only when certifying a hotfix cut from an
-     older release line: it permits the documented pair-skip when the
-     newest development protocol's schema is newer than the candidate
-     supports. Every skip carries a machine-checked `skipCode` class, and
-     the `schema-skew` class is rejected in code on non-hotfix runs: on a
-     main-line candidate that rejection is a real protocol-support
-     regression and fails.
+   - `hotfix` and `releaseRef` — pass both, and only, when certifying a
+     hotfix: `hotfix: true` and `releaseRef` set to the tag the branch was
+     cut from (`@codaco/interviewer@<previous>`; run `git fetch origin
+     --tags` first). Preflight stages that tag's walkers and fixtures and
+     the walkers run from there, so the candidate is exercised by its own
+     line's harness, and the run covers exactly the journeys that tag's
+     own release test ran; the rest come back in
+     `result.releaseLine.notApplicable`, and a list that disagrees with the
+     tag's own workflow blocks preflight. `hotfix` also permits the
+     documented pair-skip when the newest development protocol's schema is
+     newer than the candidate supports. Every skip carries a
+     machine-checked `skipCode` class, and the `schema-skew` class is
+     rejected in code on non-hotfix runs: on a main-line candidate that
+     rejection is a real protocol-support regression and fails.
 2. Invoke the Workflow tool:
-   `Workflow({ name: 'interviewer-release-test-workflow', args: { url, expectedVersion, expectedCommit, hotfix, journeys, model } })`
+   `Workflow({ name: 'interviewer-release-test-workflow', args: { url, expectedVersion, expectedCommit, hotfix, releaseRef, journeys, model } })`
    (equivalently `scriptPath: '<repo-root>/.claude/workflows/interviewer-release-test.js'`).
    If the workflow file changed during the CURRENT session, invoke via
    `scriptPath` — name resolution has been observed serving a stale
@@ -95,7 +103,8 @@ this command from Claude Code.)
 ## Report
 
 Lead with the verdict, then render the returned `summaryMarkdown`, and
-always report the served `version` and `commit`:
+always report the served `version` and `commit` (and, on a hotfix run, the
+release line, its tag and the journeys not applicable to it):
 
 - `PASS` / `PASS_WITH_ISSUES` — releasable ONLY when
   `result.certifying === true` (full coverage, pinned with both

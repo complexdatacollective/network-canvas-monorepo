@@ -19,9 +19,14 @@
 //                            (a hotfix branch's deployment; the developer site
 //                            only ever serves main)
 // Run a subset of journeys:  args: { journeys: ['data-export', 'pwa-offline'] }
-// Hotfix certification:      args: { hotfix: true } (permits the newer-schema
-//                            dev-protocol pair-skip; on main-line candidates
-//                            that rejection is a protocol-support regression)
+// Hotfix certification:      args: { hotfix: true,
+//                                    releaseRef: '@codaco/interviewer@<previous>' }
+//                            (the tag the hotfix was cut from: the journeys run
+//                            that line's own walkers and fixtures, staged from
+//                            the tag, and only the journeys that line's own
+//                            release test ran; also permits the newer-schema
+//                            dev-protocol pair-skip, which on main-line
+//                            candidates is a protocol-support regression)
 //
 // Requirements: run from a checkout of this monorepo with dependencies
 // installed (`pnpm install`); Playwright's chromium browser is installed on
@@ -126,6 +131,25 @@ if (args && args.hotfix !== undefined && typeof args.hotfix !== 'boolean')
     `args.hotfix must be a boolean (got ${JSON.stringify(args.hotfix)}) — a truthy non-boolean like "false" must not enable the hotfix skip class`,
   );
 const hotfixRun = Boolean(args) && args.hotfix === true;
+// A hotfix candidate is exercised by the behavioral harness of its own release
+// line — the walkers and fixtures at the tag it was cut from — because main's
+// walkers and fixtures follow main's line (a newer schema, newer journeys) and
+// would fail a correct older build. Main keeps preflight, pinning and the
+// verdict. The two arguments go together.
+const releaseRef = (args && args.releaseRef) ?? null;
+if (hotfixRun !== (releaseRef !== null))
+  throw new Error(
+    'args.hotfix and args.releaseRef go together: a hotfix run names the release tag its branch was cut from (e.g. "@codaco/interviewer@8.5.2"), and only a hotfix run takes one',
+  );
+const releaseRefMatch =
+  releaseRef === null
+    ? null
+    : /^@codaco\/interviewer@(\d+)\.\d+\.\d+$/.exec(String(releaseRef));
+if (releaseRef !== null && !releaseRefMatch)
+  throw new Error(
+    `args.releaseRef must be an Interviewer release tag like "@codaco/interviewer@8.5.2" (got ${JSON.stringify(releaseRef)})`,
+  );
+const releaseLine = releaseRefMatch ? Number(releaseRefMatch[1]) : null;
 // Both values are interpolated into agent prompts and the shell commands
 // inside them: restrict them to inert shapes so a hostile value cannot
 // escape into shell, JS-string, or prompt context.
@@ -143,6 +167,14 @@ if (
 if (expectedCommit && !/^[0-9a-f]{40}$/.test(expectedCommit))
   throw new Error(
     'args.expectedCommit must be a full 40-character lowercase commit SHA (a placeholder like "unknown" would match a preflight that could not read the deployed commit)',
+  );
+if (
+  releaseLine !== null &&
+  expectedVersion &&
+  Number(expectedVersion.split('.')[0]) !== releaseLine
+)
+  throw new Error(
+    `args.expectedVersion ${expectedVersion} is not on the release line of ${releaseRef} — a hotfix ships the next version of the line it was cut from`,
   );
 
 // ---------------------------------------------------------------------------
@@ -232,6 +264,29 @@ const PREFLIGHT_SCHEMA = {
     },
     failures: { type: 'array', items: { type: 'string' } },
     notes: { type: 'string' },
+    harness: {
+      type: 'object',
+      description:
+        'Hotfix runs only: the JSON line release-line-harness.mjs printed, verbatim',
+      properties: {
+        ok: { type: 'boolean' },
+        error: { type: 'string' },
+        ref: { type: 'string' },
+        refCommit: { type: 'string' },
+        line: { type: 'number' },
+        harnessRoot: { type: 'string' },
+        harnessChanges: { type: 'array', items: { type: 'string' } },
+        coverage: {
+          type: 'object',
+          properties: {
+            expectedChecks: {
+              type: 'object',
+              additionalProperties: { type: 'number' },
+            },
+          },
+        },
+      },
+    },
   },
 };
 
@@ -501,6 +556,33 @@ const expectedChecks = {
 // open. "schema-skew" is additionally valid only on a hotfix run
 // (args.hotfix); on a main-line candidate the same condition is a
 // protocol-support regression, never a permission slip.
+// The journeys each OLDER release line's own release test ran, by the major
+// version of its tags. A hotfix of that line runs exactly these, against the
+// walkers and fixtures staged from its tag, and every other journey is
+// reported as not applicable to the line. A line with no entry here is main's
+// own line and runs every journey. Preflight holds each list to the
+// expectedChecks table in the tag's own copy of this workflow, so a line can
+// neither lose a journey it was certified with nor gain one whose walker it
+// never had, and every listed journey must keep the check count main's prompt
+// numbers.
+const releaseLineJourneys = {
+  8: [
+    'protocol-management',
+    'conduct-offline',
+    'session-management',
+    'data-export',
+    'security-vault',
+    'pwa-offline',
+    'settings-and-chrome',
+  ],
+};
+const lineJourneys =
+  (releaseLine !== null && releaseLineJourneys[releaseLine]) ||
+  Object.keys(expectedChecks);
+// Where an older line's app or walker differs from main's, the prompt text
+// for that line follows the line.
+const interviewer8Line = releaseLine === 8;
+
 const allowedSkips = {
   'protocol-management': {
     6: ['asset-unavailable', 'schema-skew'], // dev-protocol release asset
@@ -603,7 +685,11 @@ Return journey="protocol-management".`,
     key: 'conduct-offline',
     prompt: (
       ctx,
-    ) => `You are the "conduct-offline" journey of the Interviewer release smoke test: conduct a complete interview ENTIRELY OFFLINE via the repo's committed walker, proving the deployment's precache serves the whole interview engine without network, that every data-model write path (ego, node, layout, both edge-creation paths, categorical and ordinal attributes, encrypted attributes, a family pedigree) persists, and that the schema 9 runtime features work offline (participant-chosen language, dynamic values, the bin completion gate and tap-to-place, empty-stage skipping, a second finish stage reached by skip logic, the recorded finish stage).
+    ) => `You are the "conduct-offline" journey of the Interviewer release smoke test: conduct a complete interview ENTIRELY OFFLINE via the repo's committed walker, proving the deployment's precache serves the whole interview engine without network${
+      interviewer8Line
+        ? ' and that every data-model write path (ego, node, layout, both edge-creation paths, categorical attribute) persists.'
+        : ', that every data-model write path (ego, node, layout, both edge-creation paths, categorical and ordinal attributes, encrypted attributes, a family pedigree) persists, and that the schema 9 runtime features work offline (participant-chosen language, dynamic values, the bin completion gate and tap-to-place, empty-stage skipping, a second finish stage reached by skip logic, the recorded finish stage).'
+    }
 ${driving(ctx.workDir, ctx.repoRoot)}
 
 This journey is driven by the repo's canonical walker — RUN it, never
@@ -611,17 +697,26 @@ rebuild its driving logic yourself (its interactions are maintained in step
 with the e2e fixtures, and ad-hoc reimplementation is where this gate's
 past false failures came from):
 
-  cd ${ctx.repoRoot} && node scripts/release-test/interviewer-release-smoke-walker.mjs \\
+  cd ${ctx.harnessRoot} && node scripts/release-test/interviewer-release-smoke-walker.mjs \\
     --url ${url} --artifacts ${ctx.workDir}/conduct-offline
 
 Give that Bash call an explicit timeout of ~6 minutes — the walker enforces
 its own 5-minute hard watchdog (exit 2 = hang, with watchdog-timeout.png).
-It conducts the fourteen-stage, two-language (en-US, es) schema 9 Release
+${
+  interviewer8Line
+    ? `It conducts the six-stage Release Smoke fixture protocol
+(packages/protocols/e2e/release-smoke): one online visit installs the
+service worker and imports the protocol, the context then goes OFFLINE
+(with a positive control proving the flip is real), the entire interview is
+conducted offline, and the completed session is verified on /data at 100%
+both offline and after an online reload.`
+    : `It conducts the fourteen-stage, two-language (en-US, es) schema 9 Release
 Smoke fixture protocol (packages/protocols/e2e/release-smoke): one online
 visit installs the service worker and imports the protocol, the context
 then goes OFFLINE (with a positive control proving the flip is real), the
 entire interview is conducted offline, and the completed session is
-verified on /data at 100% both offline and after an online reload. It writes numbered evidence
+verified on /data at 100% both offline and after an online reload.`
+} It writes numbered evidence
 screenshots and result.json into the artifacts directory; the last stdout
 line is the result JSON. Exit codes: 0 all passed, 1 check failures,
 2 watchdog hang, 3 setup error — 2 and 3 are failed runs, never passes.
@@ -634,7 +729,12 @@ check's detail:
    worker asset the precache declares is served offline: steps
    "offline-positive-control", "offline-boot", and
    "deferred-chunks-offline".
-3. Every stage conducted offline, with the schema 9 runtime behaving:
+${
+  interviewer8Line
+    ? `3. All six stages conducted offline: steps "session-started",
+   "stage-information", "stage-egoform", "stage-quickadd",
+   "stage-sociogram", "stage-dyadcensus", "stage-catbin".`
+    : `3. Every stage conducted offline, with the schema 9 runtime behaving:
    steps "session-started", "stage-language" (choosing español switches
    the interview's language, interface controls and protocol text, and
    English switches them back), "stage-information" (today's date
@@ -648,18 +748,26 @@ check's detail:
    unplaced), "stage-catbin", "empty-stage-skipped" (a form with nobody to
    ask is passed going forward and back), "stage-ordbin" (tap-to-place),
    "stage-family-pedigree" (a parent added through the new-person
-   panel).
+   panel).`
+}
 4. Finish flow completes: step "finish".
 5. Completed session on /data at 100% while STILL offline: step
    "persisted-offline".
-6. The row survives an online reload, the stored payload is intact
+${
+  interviewer8Line
+    ? `6. The row survives an online reload, the stored payload is intact
+   (nodes, layouts, categorical values, both edge types, ego), and no
+   non-whitelisted console error accumulated across the walk: steps
+   "persisted-online", "persisted-payload", and "console-errors".`
+    : `6. The row survives an online reload, the stored payload is intact
    (nodes, layouts, categorical and ordinal values, both edge types, the
    family pedigree, ego), every person's name is stored only as ciphertext
    that decrypts, with the walk's passphrase, to the name given that person,
    the session records the finish stage and outcome the walk ended on, and
    no non-whitelisted console error accumulated across the walk: steps
    "persisted-online", "persisted-payload", "persisted-encryption",
-   "persisted-finish", and "console-errors".
+   "persisted-finish", and "console-errors".`
+}
 A failed "setup" step means the walker could not start at all — report the
 journey as failed with that note and let the verifier adjudicate.
 
@@ -750,7 +858,7 @@ CHECKS:
    "resume-probe" node (readable in plaintext — no vault is enrolled in
    this profile). Then exit via the in-interview Settings menu
    (data-testid="settings-button" → "Exit interview",
-   data-testid="exit-button" → confirm dialog "Exit interview"). Back on Home
+   data-testid="exit-button" → confirm ${interviewer8Line ? '"Exit this interview?"' : 'dialog "Exit interview"'}). Back on Home
    a "Resume last interview" pill names the protocol and "resume-check";
    clicking it reopens the interview at the SAME [data-stage-step] AND the
    "resume-probe" alter is listed again on the Quick Add stage.
@@ -860,7 +968,7 @@ driving logic yourself (its interactions are maintained in step with the
 app's e2e fixtures, and ad-hoc reimplementation is where this gate's past
 false failures and multi-hour runtimes came from):
 
-  cd ${ctx.repoRoot} && node scripts/release-test/interviewer-security-vault-walker.mjs \\
+  cd ${ctx.harnessRoot} && node scripts/release-test/interviewer-security-vault-walker.mjs \\
     --url ${url} --artifacts ${ctx.workDir}/security-vault
 
 Give that Bash call an explicit timeout of ~11 minutes — the walker enforces
@@ -953,7 +1061,7 @@ rebuild its driving logic yourself (its interactions are maintained in step
 with the bundled Interviewer 8, and ad-hoc reimplementation is where this
 gate's past false failures came from):
 
-  cd ${ctx.repoRoot} && node scripts/release-test/interviewer-schema8-walker.mjs \\
+  cd ${ctx.harnessRoot} && node scripts/release-test/interviewer-schema8-walker.mjs \\
     --url ${url} --artifacts ${ctx.workDir}/schema8-interviewer8
 
 Give that Bash call an explicit timeout of ~9 minutes — the walker enforces
@@ -1166,7 +1274,7 @@ rebuild its driving logic yourself (its expected words come from the app's
 own catalogs, and ad-hoc reimplementation is where this gate's past false
 failures came from):
 
-  cd ${ctx.repoRoot} && node scripts/release-test/interviewer-language-walker.mjs \\
+  cd ${ctx.harnessRoot} && node scripts/release-test/interviewer-language-walker.mjs \\
     --url ${url} --artifacts ${ctx.workDir}/language-negotiation
 
 Give that Bash call an explicit timeout of ~6 minutes — the walker enforces
@@ -1250,7 +1358,7 @@ rebuild its driving logic yourself (its interactions are maintained in step
 with the app's e2e fixtures, and ad-hoc reimplementation is where this
 gate's past false failures came from):
 
-  cd ${ctx.repoRoot} && node scripts/release-test/interviewer-offline-readiness-walker.mjs \\
+  cd ${ctx.harnessRoot} && node scripts/release-test/interviewer-offline-readiness-walker.mjs \\
     --url ${url} --artifacts ${ctx.workDir}/offline-readiness
 
 Give that Bash call an explicit timeout of ~11 minutes — the walker enforces
@@ -1351,9 +1459,13 @@ if (args && args.journeys !== undefined && !Array.isArray(args.journeys))
     'args.journeys must be an array of journey keys (got a non-array)',
   );
 const requested = args && Array.isArray(args.journeys) ? args.journeys : null;
+const applicable = journeyDefs.filter((j) => lineJourneys.includes(j.key));
+const notApplicable = journeyDefs
+  .filter((j) => !lineJourneys.includes(j.key))
+  .map((j) => j.key);
 const selected = requested
-  ? journeyDefs.filter((j) => requested.includes(j.key))
-  : journeyDefs;
+  ? applicable.filter((j) => requested.includes(j.key))
+  : applicable;
 if (requested) {
   const unknown = requested.filter(
     (k) => !journeyDefs.some((j) => j.key === k),
@@ -1366,11 +1478,20 @@ if (requested) {
         .map((j) => j.key)
         .join(', ')}`,
     );
+  const offLine = requested.filter((k) => notApplicable.includes(k));
+  if (offLine.length)
+    throw new Error(
+      `Journey(s) ${offLine.join(', ')} are not part of the Interviewer ${releaseLine} release line's own release test, so this hotfix run cannot exercise them`,
+    );
   log(`Running subset: ${selected.map((j) => j.key).join(', ')}`);
 }
 if (!selected.length) throw new Error('No valid journeys selected');
+if (notApplicable.length)
+  log(
+    `Interviewer ${releaseLine} line (${releaseRef}): not applicable — ${notApplicable.join(', ')}`,
+  );
 // A subset run is diagnostic, never release-certifying.
-const partial = selected.length !== journeyDefs.length;
+const partial = selected.length !== applicable.length;
 // A run certifies a release only when it is full-coverage and pinned to the
 // version AND commit the target deployment builds. The developer site is the
 // normal target: it is fronted by the same Cloudflare configuration as
@@ -1382,6 +1503,71 @@ const nonCertifyingReason = partial
   : !expectedVersion || !expectedCommit
     ? 'unpinned run'
     : null;
+
+// A hotfix run is only as good as the harness it ran: the staged tree must be
+// exactly the named tag's, and the journeys this run holds the candidate to
+// must be exactly the ones that tag's own release test ran, at the check
+// counts main's prompts number. Enforced here, from the script's own report.
+function releaseLineHarnessFailures(report) {
+  const h = report.harness;
+  if (!h || typeof h !== 'object')
+    return [
+      'preflight did not report the release-line harness, so nothing shows which walkers and fixtures this hotfix run would use',
+    ];
+  if (h.ok !== true)
+    return [
+      `the ${releaseRef} harness could not be staged: ${h.error || 'no reason given'}`,
+    ];
+  const failures = [];
+  if (h.ref !== releaseRef)
+    failures.push(
+      `the staged harness is ${JSON.stringify(h.ref)}, but this run names ${releaseRef}`,
+    );
+  if (!/^[0-9a-f]{40}$/.test(h.refCommit ?? ''))
+    failures.push(
+      `the staged harness reported no commit for ${releaseRef} (${JSON.stringify(h.refCommit)})`,
+    );
+  if (h.line !== releaseLine)
+    failures.push(
+      `the staged harness reports release line ${JSON.stringify(h.line)}, but ${releaseRef} is line ${releaseLine}`,
+    );
+  const root = canonPath(h.harnessRoot ?? '');
+  if (
+    !/^\/[A-Za-z0-9._/-]+$/.test(root) ||
+    root !== `${canonPath(report.workDir)}/harness`
+  )
+    failures.push(
+      `the harness was staged at ${JSON.stringify(h.harnessRoot)}, not in this run's work directory`,
+    );
+  if (!Array.isArray(h.harnessChanges) || h.harnessChanges.length)
+    failures.push(
+      `the staged harness differs from ${releaseRef}: ${Array.isArray(h.harnessChanges) ? h.harnessChanges.join(', ') : 'no list of changes reported'}`,
+    );
+  const lineChecks = h.coverage && h.coverage.expectedChecks;
+  if (!lineChecks || typeof lineChecks !== 'object') {
+    failures.push(
+      `the harness reported no expectedChecks table from ${releaseRef}'s own release test`,
+    );
+    return failures;
+  }
+  const lineKeys = Object.keys(lineChecks);
+  const unrun = lineKeys.filter((k) => !lineJourneys.includes(k));
+  if (unrun.length)
+    failures.push(
+      `${releaseRef}'s own release test ran ${unrun.join(', ')}, which this run would not — a hotfix may not be certified with less coverage than its line had`,
+    );
+  const unknown = lineJourneys.filter((k) => !lineKeys.includes(k));
+  if (unknown.length)
+    failures.push(
+      `this run would hold ${releaseRef} to ${unknown.join(', ')}, which that line's own release test never ran — its walkers and fixtures are not on the line`,
+    );
+  for (const k of lineKeys.filter((key) => lineJourneys.includes(key)))
+    if (lineChecks[k] !== expectedChecks[k])
+      failures.push(
+        `${k}: ${releaseRef}'s own release test numbers ${lineChecks[k]} checks, but this workflow's prompt numbers ${expectedChecks[k]} — the line needs its own prompt for it`,
+      );
+  return failures;
+}
 
 const preflight = await agent(
   `You are the preflight check of the Interviewer release smoke test against ${url}.
@@ -1425,9 +1611,23 @@ Do, in order:
     expectedCommit
       ? ` This run also certifies commit ${expectedCommit} — if the commit from step 4 is not exactly "${expectedCommit}", record that as a failure (the deployment is stale or wrong).`
       : ''
-  }
+  }${
+    hotfixRun
+      ? `
+7. Release-line harness (this is a hotfix run cut from ${releaseRef}): from
+   the repo root, run exactly this once (Bash timeout 300000):
+   node scripts/release-test/release-line-harness.mjs --app interviewer --ref '${releaseRef}' --stage <workDir>/harness
+   It stages that tag's walkers, fixtures and app tree and prints ONE line of
+   JSON. Report that JSON object VERBATIM as harness — every field exactly as
+   printed, none added, dropped or reworded. If it exits non-zero, still
+   report its line as harness and add its error to failures. Do not fetch,
+   check out or change anything else.
+8. ok=true only if every step above succeeded; otherwise ok=false with each
+   problem in failures.`
+      : `
 7. ok=true only if every step above succeeded; otherwise ok=false with each
-   problem in failures.`,
+   problem in failures.`
+  }`,
   {
     label: 'preflight',
     phase: 'Preflight',
@@ -1454,6 +1654,12 @@ const repoRootInvalid =
   preflight && !/^\/[A-Za-z0-9._/-]+$/.test(preflight.repoRoot ?? '');
 const fingerprintInvalid =
   preflight && !/^[0-9a-f]{16}$/.test(preflight.fingerprint ?? '');
+const canonPath = (p) =>
+  String(p)
+    .replace(/\/{2,}/g, '/')
+    .replace(/(.)\/+$/, '$1');
+const harnessFailures =
+  preflight && hotfixRun ? releaseLineHarnessFailures(preflight) : [];
 if (
   !preflight ||
   !preflight.ok ||
@@ -1462,7 +1668,8 @@ if (
   commitMismatch ||
   workDirInvalid ||
   repoRootInvalid ||
-  fingerprintInvalid
+  fingerprintInvalid ||
+  harnessFailures.length
 ) {
   const failures = preflight
     ? [
@@ -1474,7 +1681,11 @@ if (
           : []),
         ...(commitMismatch
           ? [
-              `deployment serves commit ${preflight.commit}, but this run certifies ${expectedCommit} — stale or wrong deploy`,
+              `deployment serves commit ${preflight.commit}, but this run certifies ${expectedCommit} — stale or wrong deploy${
+                hotfixRun && preflight.commit === 'unknown'
+                  ? ` (a hotfix branch cut from a tag older than the /build-info.json stamp must carry scripts/release/write-build-info.mjs and netlify.toml's stamping command)`
+                  : ''
+              }`,
             ]
           : []),
         ...(workDirInvalid
@@ -1492,6 +1703,7 @@ if (
               'preflight reported no valid deployment fingerprint — the run cannot be bound to one build',
             ]
           : []),
+        ...harnessFailures,
       ]
     : ['preflight agent returned no result'];
   log('Preflight failed — aborting');
@@ -1513,17 +1725,20 @@ log(
   `Preflight OK — deployed version ${preflight.version} at commit ${preflight.commit}, work dir ${preflight.workDir}`,
 );
 
-// Canonicalize before ANY comparison or interpolation: macOS $TMPDIR ends in
-// "/", so a preflight that reports "$TMPDIR/name" carries "//" — an agent
-// echoing that verbatim and one normalizing it claim the SAME directory (a
-// validation run proved the raw comparison INCOMPLETEs four honest journeys).
-const canonPath = (p) =>
-  String(p)
-    .replace(/\/{2,}/g, '/')
-    .replace(/(.)\/+$/, '$1');
+// Paths are canonicalized (canonPath, above) before ANY comparison or
+// interpolation: macOS $TMPDIR ends in "/", so a preflight that reports
+// "$TMPDIR/name" carries "//" — an agent echoing that verbatim and one
+// normalizing it claim the SAME directory (a validation run proved the raw
+// comparison INCOMPLETEs four honest journeys).
 preflight.workDir = canonPath(preflight.workDir);
 preflight.repoRoot = canonPath(preflight.repoRoot);
-const ctx = { workDir: preflight.workDir, repoRoot: preflight.repoRoot };
+const ctx = {
+  workDir: preflight.workDir,
+  repoRoot: preflight.repoRoot,
+  harnessRoot: hotfixRun
+    ? canonPath(preflight.harness.harnessRoot)
+    : preflight.repoRoot,
+};
 
 // ---------------------------------------------------------------------------
 // Phase 2 + 3: journeys fan out; each failure verifies as soon as it lands
@@ -2079,6 +2294,10 @@ if (!partial && !certifying)
 lines.push(
   `Journeys: ${journeys.length} run${deadJourneys.length ? `, ${deadJourneys.length} did not report (${deadJourneys.join(', ')})` : ''}${inconsistentJourneys.length ? `, ${inconsistentJourneys.length} inconsistent (${inconsistentJourneys.join(', ')})` : ''}. Checks: ${checkCounts.pass} passed, ${checkCounts.fail} failed, ${checkCounts.skipped} skipped.`,
 );
+if (hotfixRun)
+  lines.push(
+    `Release line: Interviewer ${releaseLine}, exercised with the walkers and fixtures of ${releaseRef} (${preflight.harness.refCommit}).${notApplicable.length ? ` Not applicable on this line, because its own release test never ran them: ${notApplicable.join(', ')}.` : ''}`,
+  );
 lines.push(`Evidence: ${preflight.workDir}`);
 lines.push('');
 for (const r of journeys) {
@@ -2127,6 +2346,15 @@ return {
   version: preflight.version,
   commit: preflight.commit,
   workDir: preflight.workDir,
+  releaseLine: hotfixRun
+    ? {
+        line: releaseLine,
+        ref: releaseRef,
+        refCommit: preflight.harness.refCommit,
+        harnessRoot: ctx.harnessRoot,
+        notApplicable,
+      }
+    : null,
   journeys,
   confirmedFailures,
   unverifiedFailures,
