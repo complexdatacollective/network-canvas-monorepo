@@ -399,6 +399,10 @@
     "defaultMessage": "A form cannot collect {typeName} attributes.",
     "description": "Shown under an attribute in the list of a form field’s attribute control, when the attribute is a kind that no form control can ask for, such as one that records a position on a map. typeName is the translated name of that kind, such as Location, as the codebook editor names it."
   },
+  "protocolBuilder.attributeUnavailable.formCollects": {
+    "defaultMessage": "The form on this stage collects this attribute, so a prompt cannot also assign a value to it.",
+    "description": "Shown under an attribute in the attribute list of a name generator prompt’s additional attributes, when the form of the same stage asks the participant for this attribute. The form is the set of questions asked about each person that the participant adds. A prompt is one question a participant is asked; a stage is one step of an interview."
+  },
   "protocolBuilder.attributeUnavailable.interfaceOwned": {
     "defaultMessage": "{count, plural, =0 {Another stage sets this attribute for its own use, so it cannot be used here.} one {The {stageLabels} stage sets this attribute for its own use, so it cannot be used here.} other {The stages {stageLabels} set this attribute for their own use, so it cannot be used here.}}",
     "description": "Shown under an attribute in the list of an attribute control, when a built-in interface (such as a Family Pedigree, which marks the participant) writes this attribute for its own purposes. A stage is one step of an interview. stageLabels is the researcher’s own name for each of those stages, already in quotation marks and separated by commas, and is not translated here. count is how many stages there are; 0 when they cannot be named."

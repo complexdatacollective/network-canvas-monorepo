@@ -1105,10 +1105,6 @@ const variableIdsFromRows = (rows: unknown): ReadonlySet<string> => {
   return ids;
 };
 
-export const draftFormFieldVariableIds = (
-  fields: unknown,
-): ReadonlySet<string> => variableIdsFromRows(fields);
-
 export const draftAdditionalAttributeVariableIds = (
   prompts: unknown,
 ): ReadonlySet<string> =>

@@ -19,7 +19,6 @@ import {
   describeContradiction,
   crossClassPickErrors,
   draftAdditionalAttributeVariableIds,
-  draftFormFieldVariableIds,
   draftVariableId,
   findDraftContradictions,
   findLegalReferenceTargets,
@@ -51,7 +50,6 @@ const COLORS = testVariableId('colors');
 const CATEGORY = testVariableId('category');
 const MET_ON = testVariableId('metOn');
 const BORN_ON = testVariableId('bornOn');
-const VALIDATED = testVariableId('validated');
 const FIRST = testVariableId('first');
 const SECOND = testVariableId('second');
 const PREVIOUS = testVariableId('previous');
@@ -509,10 +507,7 @@ describe('rule-map and field-editor save gates', () => {
 });
 
 describe('draft writer roles and cross-class picks', () => {
-  it('collects live form and additional-attribute writers', () => {
-    expect(
-      draftFormFieldVariableIds([{ variable: VALIDATED }, { variable: null }]),
-    ).toEqual(new Set([VALIDATED]));
+  it('collects live additional-attribute writers', () => {
     expect(
       draftAdditionalAttributeVariableIds([
         { additionalAttributes: [{ variable: FIRST }] },

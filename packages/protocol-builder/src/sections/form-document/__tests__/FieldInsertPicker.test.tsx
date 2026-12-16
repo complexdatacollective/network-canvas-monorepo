@@ -139,7 +139,6 @@ const anchorWidthOf = (picker: HTMLElement) =>
   picker.parentElement?.style.getPropertyValue('--anchor-width');
 
 afterEach(() => {
-  vi.useRealTimers();
   vi.restoreAllMocks();
   refuseControl.message = undefined;
 });
@@ -327,17 +326,15 @@ describe('the attribute list of a new field', () => {
   });
 
   // The press on Undo closes the list first, which takes the field back out
-  // as if it had never been put in: that is the whole of the undo. The edit
-  // made before the field was put in stays, and there is nothing to redo.
+  // by Undo, as if it had never been put in: that is the whole of the undo.
+  // The field went in as an edit of its own, however soon after the words
+  // typed before it, so those words stay; Redo can bring the field back, as
+  // after any Undo.
   it('takes away only the new field when Undo is pressed with the list open', async () => {
     const { harness, editor } = await openFormWithText();
     await caretAtEndOfFirstParagraph(harness, editor);
     await harness.user.keyboard(' Hello');
     await waitFor(() => expect(editor).toHaveTextContent('First words. Hello'));
-    // Later than ProseMirror groups an edit with the one before (half a
-    // second), so that the field goes in as an edit of its own.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(Date.now() + 1000);
     await harness.user.click(screen.getByRole('button', { name: 'Field' }));
     await insertPicker();
     expect(fieldBlocks(editor)).toHaveLength(3);
@@ -349,10 +346,12 @@ describe('the attribute list of a new field', () => {
       screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
     ).toBeNull();
     expect(editor).toHaveTextContent('First words. Hello');
-    expect(screen.getByRole('button', { name: 'Redo' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+
+    const redo = screen.getByRole('button', { name: 'Redo' });
+    expect(redo).not.toHaveAttribute('aria-disabled', 'true');
+    await harness.user.click(redo);
+    await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(3));
+    expect(editor).toHaveTextContent('First words. Hello');
   });
 
   // Undo pressed on the keyboard in the list's search box, or in its type
@@ -376,8 +375,6 @@ describe('the attribute list of a new field', () => {
       await waitFor(() =>
         expect(editor).toHaveTextContent('First words. Hello'),
       );
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(Date.now() + 1000);
       await harness.user.click(screen.getByRole('button', { name: 'Field' }));
       const picker = await insertPicker();
       const search = within(picker).getByRole('combobox');

@@ -307,3 +307,24 @@ export const variablesPlacedBy = (
     return variable === undefined || variable === '' ? [] : [variable];
   });
 };
+
+/**
+ * The attributes that a form asks: those of the fields that a language's
+ * document places. The form keeps a deleted field's entry until the stage is
+ * saved, so that Undo can bring the field back whole; a field that no
+ * document places asks nothing, and a save leaves it out
+ * (`withoutUnusedTextDefinitions`). A form whose last field has been deleted
+ * has no documents at all, and asks nothing.
+ */
+export const variablesAskedByForm = (
+  fields: unknown,
+  content: unknown,
+): ReadonlySet<string> => {
+  if (!isRecord(content)) return new Set();
+  const drafts = formFieldDraftsOf(fields);
+  return new Set(
+    Object.values(content).flatMap((message) =>
+      typeof message === 'string' ? variablesPlacedBy(drafts, message) : [],
+    ),
+  );
+};

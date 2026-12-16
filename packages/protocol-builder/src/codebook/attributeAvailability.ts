@@ -86,6 +86,13 @@ export const attributeAvailabilityMessages = defineMessages({
     description:
       'Shown under an attribute in the list of an attribute control that asks the participant for an answer, when a prompt of the same name generator stage sets this attribute on every person added through it, without asking. promptNumber is that prompt’s position in the stage’s list of prompts, starting at 1. A prompt is one question a participant is asked; a stage is one step of an interview.',
   },
+  formCollects: {
+    id: 'protocolBuilder.attributeUnavailable.formCollects',
+    defaultMessage:
+      'The form on this stage collects this attribute, so a prompt cannot also assign a value to it.',
+    description:
+      'Shown under an attribute in the attribute list of a name generator prompt’s additional attributes, when the form of the same stage asks the participant for this attribute. The form is the set of questions asked about each person that the participant adds. A prompt is one question a participant is asked; a stage is one step of an interview.',
+  },
   formCannotCollect: {
     id: 'protocolBuilder.attributeUnavailable.formCannotCollect',
     defaultMessage: 'A form cannot collect {typeName} attributes.',

@@ -56,13 +56,16 @@ function NameGeneratorFormFields() {
  * form's own heading above it, while an alter or alter edge form's own stage
  * name does that job.
  *
- * The two sections write the same subject with opposite validation: a field
- * asks the participant and checks the answer, a stamp sets a value with nobody
- * to check. The schema refuses an attribute written both ways, and the prompts
- * section already excludes what the live form collects — this is that rule read
- * in the other direction, so binding a stamp withdraws the attribute from the
- * form's picker at once instead of letting the contradiction surface at stage
- * submit, against the prompt the researcher was not looking at.
+ * The two sections write the same subject: a field asks the participant, a
+ * prompt's additional attribute sets a value without asking. An attribute
+ * that one of them uses is not available to the other on the same stage, and
+ * the prompts section already excludes what the live form collects — this is
+ * that rule read in the other direction, so binding a stamp withdraws the
+ * attribute from the form's picker at once. A field that the stage already
+ * has keeps its attribute (the picker holds it), so a stage saved before the
+ * rule, which does both, stays editable and saveable: during the interview
+ * the form's answer replaces the prompt's value, which stays where the field
+ * is hidden or left blank.
  *
  * Subscribed to here, in the section that reads it, rather than handed down by
  * the editor: the stage form exists only inside the shell, and reading it here

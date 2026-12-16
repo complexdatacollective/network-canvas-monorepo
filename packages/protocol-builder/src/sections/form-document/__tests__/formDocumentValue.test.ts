@@ -11,6 +11,7 @@ import {
   formFieldDraftsOf,
   type FormFieldDraft,
   formFieldProblems,
+  variablesAskedByForm,
   variablesPlacedBy,
 } from '../formDocumentValue.ts';
 
@@ -90,6 +91,19 @@ describe('reading a form', () => {
     expect(variablesPlacedBy(REGISTRY, CONTENT.es)).toEqual([NAME]);
     expect(fieldCollecting(REGISTRY, AGE)?.id).toBe(AGE_FIELD);
     expect(fieldCollecting(REGISTRY, '')).toBeUndefined();
+  });
+
+  it('names the attributes that any language asks, and not those of a deleted field', () => {
+    // Age is placed only by the English document.
+    expect(variablesAskedByForm(REGISTRY, CONTENT)).toEqual(
+      new Set([NAME, AGE]),
+    );
+    // Age's block has been deleted: its entry is kept for Undo only.
+    expect(variablesAskedByForm(REGISTRY, { es: CONTENT.es })).toEqual(
+      new Set([NAME]),
+    );
+    // Every block has been deleted, and the form has no documents left.
+    expect(variablesAskedByForm(REGISTRY, undefined)).toEqual(new Set());
   });
 });
 
