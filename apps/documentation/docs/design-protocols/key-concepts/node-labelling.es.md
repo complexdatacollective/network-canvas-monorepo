@@ -1,14 +1,14 @@
 ---
 title: Etiquetado de nodos
 navOrder: 13
-translatedFrom: ce3da9b4cc59375a3f60721e0c487f4dc84fb28c
+translatedFrom: b6c2df5a2b0acfb696a2682c6981f4de123eb453
 ---
 
 ## La Etiqueta {#the-label}
 
 Cada nodo se muestra con una etiqueta: en el propio nodo, en las listas de nodos, en un contenedor (cada una de las zonas a las que se arrastran los nodos para clasificarlos), en las tarjetas de una lista predefinida (una lista que se importa como archivo de datos) y en cualquier lugar donde la redacción de una etapa muestre la **Etiqueta** del nodo (consulta [Texto dinámico (piped text)](/es/design-protocols/key-concepts/piped-text)). La etiqueta la determina el tipo de nodo. Cada tipo de nodo tiene un [atributo dinámico](/es/design-protocols/key-concepts/piped-text#dynamic-attributes) llamado **Etiqueta**, que se calcula para cada nodo de ese tipo y se muestra como la etiqueta de ese nodo durante la entrevista.
 
-Un tipo de nodo recibe su Etiqueta al crearse, y un protocolo actualizado desde el esquema 8 recibe una para cada uno de sus tipos de nodo. La Etiqueta no se puede eliminar ni renombrar.
+Un tipo de nodo recibe su Etiqueta al crearse, y un protocolo migrado desde el esquema 8 recibe una para cada uno de sus tipos de nodo. La Etiqueta no se puede eliminar ni renombrar.
 
 ## La etiqueta predeterminada {#the-default-label}
 
@@ -26,7 +26,7 @@ Si el atributo que encuentra la etiqueta predeterminada está [cifrado](/es/desi
 
 ### La etiqueta predeterminada en otros idiomas {#the-default-label-in-other-languages}
 
-La palabra «Nodo» («Node» en inglés) de la etiqueta predeterminada forma parte de la redacción que aporta Network Canvas. En los idiomas en los que Network Canvas aporta redacción, ya está traducida. En cualquier otro idioma, escríbela en la [tabla de traducciones](/es/design-protocols/tutorials/translating-your-protocol#interview-text), donde es el mensaje **Etiqueta predeterminada del nodo** de la redacción de la entrevista. Un cambio en ese mensaje se aplica a todos los tipos de nodo que usan la etiqueta predeterminada. Consulta [Palabras que aporta Network Canvas](/es/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies).
+La palabra «Node» de la etiqueta predeterminada forma parte de la redacción que aporta Network Canvas. En los idiomas para los que Network Canvas aporta su propia redacción, la etiqueta predeterminada muestra la traducción de esta palabra en lugar de «Node». En cualquier otro idioma, escribe la traducción en la [tabla de traducciones](/es/design-protocols/tutorials/translating-your-protocol#interview-text), en el mensaje **Etiqueta predeterminada de los nodos** de la redacción de la entrevista. Un cambio en ese mensaje se aplica a todos los tipos de nodo que usan la etiqueta predeterminada. Consulta [Palabras que aporta Network Canvas](/es/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies).
 
 ## Cambiar la Etiqueta {#changing-the-label}
 
@@ -91,7 +91,7 @@ La Etiqueta solo cambia lo que se muestra. No se guarda con el nodo y no forma p
 
 La etiqueta propia de un tipo de nodo es una cadena traducible, y se traduce en la [tabla de traducciones](/es/design-protocols/tutorials/translating-your-protocol#the-translation-table) como cualquier otra. Tiene una fila, llamada **Etiqueta**, en el grupo de filas de su tipo de nodo. Las reglas de su lógica en línea son las mismas en todos los idiomas, pero cada idioma tiene su propia lógica, de modo que una traducción puede añadir o quitar casos allí donde su gramática lo requiera. Consulta [Traducir cadenas que muestran valores](/es/design-protocols/key-concepts/piped-text#translating-strings-that-show-values).
 
-La etiqueta predeterminada no se guarda en el tipo de nodo, así que no tiene fila propia. Su redacción es el mensaje **Etiqueta predeterminada del nodo** de la redacción de la entrevista (consulta [La etiqueta predeterminada en otros idiomas](#the-default-label-in-other-languages)).
+La etiqueta predeterminada no se guarda en el tipo de nodo, así que no tiene fila propia. Su redacción es el mensaje **Etiqueta predeterminada de los nodos** de la redacción de la entrevista (consulta [La etiqueta predeterminada en otros idiomas](#the-default-label-in-other-languages)).
 
 ## Etiquetar nodos a partir de datos de listas predefinidas {#labeling-nodes-from-roster-data}
 

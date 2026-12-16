@@ -2,7 +2,7 @@
 title: Trabajar con listas predefinidas
 wip: false
 navOrder: 2
-translatedFrom: 4717fc452c0343aff7f976a4c4918a608e612769
+translatedFrom: b7402146cb9287f59856372f04abd31050625ad8
 ---
 
 <SummaryCard duration="30 minutos">
@@ -180,13 +180,13 @@ En `simpsons-roster` puedes observar que la celda de la profesión de Maggie est
 
 Después de seleccionar la lista predefinida, la sección **Columnas del archivo de datos** de la etapa muestra cada una de las columnas del archivo. Para cada columna, elige en qué atributo del tipo de nodo de la etapa se guardan sus valores. Las columnas que no asignes no se incluyen en los nodos que crea la etapa, y no aparecen en los datos exportados.
 
-Al seleccionar un archivo, cada columna cuyo encabezado es el nombre de un atributo del tipo de nodo se asigna de inmediato a ese atributo y se marca como **Coincidencia por nombre**. Para cada una de las demás columnas, abre la lista desplegable de su fila y elige una de estas opciones:
+Al seleccionar un archivo, cada columna cuyo encabezado es el nombre de un atributo del tipo de nodo se asigna automáticamente a ese atributo y se marca como **Emparejada por nombre**. Para cada una de las demás columnas, abre la lista desplegable de su fila y elige una de estas opciones:
 
 - un atributo que el tipo de nodo ya tiene. No se puede elegir un atributo al que ya esté asignada otra columna, ni tampoco un atributo cifrado, porque el archivo de datos se guarda sin cifrar.
 - **Crear un nuevo atributo llamado** seguido del encabezado de la columna. El tipo del nuevo atributo se deduce de los valores de la columna. Los valores vacíos se ignoran. Si todos los valores que no están vacíos son números, el tipo es Número. Si todos esos valores son fechas (AAAA-MM-DD), o todos son meses (AAAA-MM), el tipo es Fecha. En cualquier otro caso, incluido cuando todos los valores están vacíos, el tipo es Texto. Después aparece un control **Tipo** junto al nuevo atributo, donde puedes elegir otro tipo.
 - **Dejar esta columna sin asignar**.
 
-El control **Tipo** aparece junto a cada atributo al que está asignada una columna, siempre que ninguna otra parte del protocolo dependa del tipo del atributo. Esto incluye los atributos que se crearon para las columnas de un archivo de datos al actualizar un protocolo antiguo. El control no aparece junto a un atributo por el que pregunta un formulario, ni junto a un atributo que se usa en una regla, en una Etiqueta o en otra etapa. Tampoco aparece junto a un atributo que una Etiqueta podría encontrar por el nombre del atributo. La etiqueta predeterminada muestra la respuesta guardada en un atributo de tipo Texto cuyo nombre contiene «name» o «label», así que cambiar el tipo de un atributo así podría cambiar el nombre que se da a los nodos. Los siguientes usos de un atributo no ocultan el control:
+El control **Tipo** aparece junto a cada atributo al que está asignada una columna, siempre que ninguna otra parte del protocolo dependa del tipo del atributo. Esto incluye los atributos que se crearon para las columnas de un archivo de datos al migrar un protocolo antiguo. El control no aparece junto a un atributo por el que pregunta un formulario, ni junto a un atributo que se usa en una regla, en una Etiqueta o en otra etapa. Tampoco aparece junto a un atributo que la función [**Buscar atributo**](/es/design-protocols/key-concepts/piped-text#functions) podría encontrar por el nombre del atributo, ya se use la función en una Etiqueta, en otro atributo dinámico o en el texto de una etapa. Por ejemplo, la etiqueta predeterminada usa esta función para mostrar la respuesta guardada en un atributo de tipo Texto cuyo nombre contiene «name» o «label», así que cambiar el tipo de un atributo así podría cambiar el nombre que se da a los nodos. Los siguientes usos de un atributo no ocultan el control:
 
 - Las secciones **Visualización de tarjetas**, **Orden de la lista** y **Búsqueda en la lista** de una etapa con una lista predefinida, que aceptan un atributo de cualquier tipo.
 - Una asignación de columnas de otra etapa o de otro panel lateral que asigna al atributo la misma columna del mismo archivo de datos.

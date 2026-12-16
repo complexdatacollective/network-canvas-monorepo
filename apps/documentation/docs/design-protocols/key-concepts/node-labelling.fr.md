@@ -1,14 +1,14 @@
 ---
 title: Libellés des nœuds
 navOrder: 13
-translatedFrom: ce3da9b4cc59375a3f60721e0c487f4dc84fb28c
+translatedFrom: b6c2df5a2b0acfb696a2682c6981f4de123eb453
 ---
 
 ## Le Libellé {#the-label}
 
 Chaque nœud est affiché avec un libellé : sur le nœud lui-même, dans les listes de nœuds, dans une case de classement, sur les cartes d’une liste prédéfinie, et partout où le texte d’une étape affiche le **Libellé** du nœud (voir [Texte dynamique](/fr/design-protocols/key-concepts/piped-text)). Le libellé est déterminé par le type de nœud. Chaque type de nœud a un [attribut dynamique](/fr/design-protocols/key-concepts/piped-text#dynamic-attributes) appelé **Libellé**, qui est calculé pour chaque nœud de ce type et affiché comme libellé de ce nœud pendant l’entretien.
 
-Un type de nœud reçoit son Libellé lorsqu’il est créé, et un protocole mis à niveau depuis le schéma 8 en reçoit un pour chacun de ses types de nœuds. Le Libellé ne peut être ni supprimé ni renommé.
+Un type de nœud reçoit son Libellé lorsqu’il est créé, et un protocole migré depuis le schéma 8 en reçoit un pour chacun de ses types de nœuds. Le Libellé ne peut être ni supprimé ni renommé.
 
 ## Le libellé par défaut {#the-default-label}
 
@@ -26,7 +26,7 @@ Si l’attribut que trouve le libellé par défaut est [chiffré](/fr/design-pro
 
 ### Le libellé par défaut dans d’autres langues {#the-default-label-in-other-languages}
 
-Le mot « Nœud » du libellé par défaut est une formulation fournie par Network Canvas. Dans les langues pour lesquelles Network Canvas fournit une formulation, il est déjà traduit. Dans toute autre langue, rédigez-le dans le [tableau des traductions](/fr/design-protocols/tutorials/translating-your-protocol#interview-text), où il correspond au message **Libellé de nœud par défaut** de la formulation de l’entretien. Une modification apportée à cet endroit s’applique à tous les types de nœuds qui utilisent le libellé par défaut. Voir [Formulations fournies par Network Canvas](/fr/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies).
+Le mot « Nœud » du libellé par défaut fait partie des formulations fournies par Network Canvas. Dans les langues pour lesquelles Network Canvas fournit ces formulations, le libellé par défaut affiche la traduction de ce mot à la place de « Nœud ». Dans toute autre langue, saisissez la traduction de ce mot dans le [tableau des traductions](/fr/design-protocols/tutorials/translating-your-protocol#interview-text), où elle correspond au message **Libellé de nœud par défaut** de la formulation de l’entretien. Une modification de ce message s’applique à tous les types de nœuds qui utilisent le libellé par défaut. Voir [Formulations fournies par Network Canvas](/fr/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies).
 
 ## Modifier le Libellé {#changing-the-label}
 

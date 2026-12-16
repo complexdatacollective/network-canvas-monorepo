@@ -1,7 +1,7 @@
 ---
 title: Ressources
 navOrder: 12
-translatedFrom: 0210aff34911e507f996fbfa86a597863e1373f9
+translatedFrom: 38781586c2ed3e41006086a3cdf962077a0a9da6
 ---
 
 <Definition>
@@ -62,6 +62,8 @@ Vous remarquerez que les ressources existantes qui ne sont pas utilisées porten
 ## Ressources manquantes {#missing-resources}
 
 Un fichier `.netcanvas` stocke ses ressources à l’intérieur. Si un fichier de protocole fait référence à une ressource qu’il ne contient pas réellement, Architect ouvre tout de même le protocole, et affiche le message **Certaines ressources sont manquantes**, qui nomme chaque fichier manquant. Toutes les étapes, consignes et variables du protocole sont conservées exactement telles qu’elles étaient.
+
+Cela ne s’applique qu’à un protocole qui utilise le schéma actuel. Un protocole créé avec une version antérieure d’Architect doit être migré avant de pouvoir être ouvert, et il ne peut pas être migré tant qu’un fichier est manquant. Architect indique plutôt le nom du fichier manquant, afin que vous puissiez l’ajouter de nouveau dans la version d’Architect qui a servi à créer le protocole (voir [Version 9 du schéma](/fr/get-started/protocol-schema-information#schema-version-9)).
 
 Pour réparer le protocole, ouvrez la page **Ressources**, où chaque ressource manquante est signalée par **Fichier manquant**, et ajoutez de nouveau le fichier. Tant que tous les fichiers manquants n’ont pas été restaurés :
 

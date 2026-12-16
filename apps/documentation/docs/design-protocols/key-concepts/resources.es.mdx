@@ -1,7 +1,7 @@
 ---
 title: Recursos
 navOrder: 12
-translatedFrom: 0210aff34911e507f996fbfa86a597863e1373f9
+translatedFrom: 38781586c2ed3e41006086a3cdf962077a0a9da6
 ---
 
 <Definition>
@@ -62,6 +62,8 @@ Verás que los recursos existentes que no se usan muestran una etiqueta roja **S
 ## Recursos que faltan {#missing-resources}
 
 Un archivo `.netcanvas` almacena sus recursos en su interior. Si un archivo de protocolo hace referencia a un recurso que en realidad no incluye, Architect abre el protocolo igualmente y muestra un mensaje **Faltan algunos recursos** que indica el nombre de cada archivo que falta. Todas las etapas, preguntas y variables del protocolo se conservan exactamente como estaban.
+
+Esto solo se aplica a un protocolo que usa la versión actual del esquema de protocolo. Un protocolo creado con una versión anterior de Architect debe migrarse antes de abrirse, y no se puede migrar mientras falte un archivo. En ese caso, en lugar de migrar el protocolo, Architect indica el nombre del archivo que falta, para que puedas volver a añadirlo en la versión de Architect con la que se creó el protocolo (consulta [Versión 9 del esquema](/es/get-started/protocol-schema-information#schema-version-9)).
 
 Para corregir el protocolo, abre la página **Recursos**, donde cada recurso que falta aparece marcado como **Falta el archivo**, y vuelve a añadir el archivo. Hasta que se hayan restaurado todos los archivos que faltan:
 

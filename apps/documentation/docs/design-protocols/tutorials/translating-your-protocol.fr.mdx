@@ -2,7 +2,7 @@
 title: Traduire votre protocole
 navOrder: 4
 date: 22nd October 2026
-translatedFrom: c00d73e0c80094f3f4a9be265689eb3654d26103
+translatedFrom: b8e15f309e1b7d3b2e382fc46384f8e53126784f
 ---
 
 <Definition>
@@ -227,7 +227,7 @@ Un décompte sous le tableau, comme « Affichage de 8 sur 209 éléments », i
 
 ### Modifier les traductions {#editing-translations}
 
-Sélectionner une cellule l’ouvre pour la modifier. Les modifications restent dans le tableau jusqu’à ce que vous sélectionniez **Enregistrer**, et un point dans le coin d’une cellule signale une modification non enregistrée. Appuyer sur Échap dans une cellule rétablit son texte enregistré, et effacer tout le texte d’une cellule supprime la traduction.
+Sélectionner une cellule l’ouvre pour la modifier, dans le même éditeur de texte enrichi que celui de l’éditeur d’étape. Les modifications restent dans le tableau jusqu’à ce que vous sélectionniez **Enregistrer**, et un point dans le coin d’une cellule indique que la cellule contient une modification non enregistrée. La barre d’outils située au-dessus du texte de la cellule comporte un bouton d’annulation et un bouton de rétablissement, qui annulent ou rétablissent une à une vos modifications de cette cellule. Lorsque vous revenez dans une cellule que vous avez modifiée plus tôt, son bouton d’annulation annule d’abord les modifications que vous avez faites depuis votre retour, puis ramène la cellule au texte enregistré. Le bouton d’annulation n’annule que les modifications de la formulation : si vous modifiez les règles de la logique intégrée au texte, ou celles d’un bloc de logique, cette modification est conservée jusqu’à ce que vous remettiez les règles dans leur état précédent ou que vous abandonniez les modifications du tableau. La barre d’outils d’une chaîne traduisible qui ne peut pas être mise en forme, comme le nom d’une étape, ne comporte que les boutons d’annulation et de rétablissement. Si la chaîne peut afficher des valeurs, la barre d’outils comporte aussi les boutons **Attribut** et **Logique**. Si vous appuyez sur Échap dans une cellule, vous quittez la cellule et vos modifications sont conservées. Une modification faite dans une fenêtre contextuelle qui s’ouvre depuis une cellule, comme la formulation d’un attribut dynamique, est conservée lorsque la fenêtre contextuelle se ferme. Cette modification appartient à la ligne qui contient cette formulation, et c’est cette ligne qui la signale comme non enregistrée. Le bouton d’annulation de la cellule qui a ouvert la fenêtre contextuelle ne l’annule donc pas : c’est le bouton d’annulation de la cellule située dans la ligne propre à la formulation qui l’annule. Effacer tout le texte d’une cellule supprime la traduction.
 
 Lorsque vous quittez une cellule, Architect vérifie que son texte peut être enregistré et, si ce n’est pas le cas, la cellule en explique la raison. Par exemple, la seule traduction d’une chaîne traduisible ne peut pas être effacée sans qu’une autre traduction ait d’abord été rédigée dans la même ligne. La formulation fournie par Network Canvas fait exception (voir [Formulations fournies par Network Canvas](#words-network-canvas-supplies)) : lorsqu’une cellule qui contient cette formulation est laissée vide, elle revient à la formulation de Network Canvas dans cette langue. **Enregistrer** n’enregistre rien tant qu’une cellule présente un problème ; il amène plutôt à la première de ces cellules et l’affiche, même si une recherche, un filtre ou une colonne masquée l’avait cachée.
 
@@ -247,13 +247,13 @@ Le texte mis en forme, comme le contenu d’une étape « Information », est 
 
 Le tableau peut être parcouru au clavier :
 
-| Touche                           | Effet                                                                                                                                               |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Entrée                           | Passe à la ligne suivante du tableau dans une chaîne d’une seule ligne ; commence une nouvelle ligne dans une chaîne comportant des sauts de ligne. |
-| Ctrl+Entrée, ou ⌘+Entrée sur Mac | Passe à la ligne suivante du tableau.                                                                                                               |
-| Flèches haut et bas              | Passent à la ligne du tableau située au-dessus ou au-dessous, depuis la première ou la dernière ligne de texte d’une cellule.                       |
-| Tab                              | Passe à la cellule suivante. Dans un texte mis en forme, passe d’abord aux commandes de mise en forme et, dans une liste, met l’élément en retrait. |
-| Échap                            | Rétablit le texte enregistré de la cellule.                                                                                                         |
+| Touche                           | Effet                                                                                                                                                                              |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entrée                           | Passe à la ligne suivante du tableau dans une chaîne d’une seule ligne ; commence une nouvelle ligne dans une chaîne comportant des sauts de ligne.                                |
+| Ctrl+Entrée, ou ⌘+Entrée sur Mac | Passe à la ligne suivante du tableau.                                                                                                                                              |
+| Flèches haut et bas              | Passent à la ligne du tableau située au-dessus ou au-dessous, depuis la première ou la dernière ligne de texte d’une cellule.                                                      |
+| Tab                              | Passe aux boutons de la barre d’outils de la cellule, puis à la cellule suivante. Dans une liste, met l’élément en retrait.                                                        |
+| Échap                            | Quitte la cellule et conserve ses modifications. Dans le texte d’un formulaire ou d’une étape « Information », le premier appui sélectionne le bloc dans lequel vous vous trouvez. |
 
 Le bouton d’aide (un point d’interrogation) situé au-dessus du tableau résume ces touches. **Enregistrer** applique toutes les modifications en une fois et ferme le tableau, et une seule commande « Annuler » (qui annule la dernière action) revient ensuite sur l’ensemble de l’enregistrement. Le bouton **Annuler** du tableau, lui, ferme le tableau sans enregistrer, après avoir demandé une confirmation s’il y a des modifications non enregistrées. Appuyer sur Échap en dehors d’une cellule, ou cliquer en dehors du tableau, ne le ferme pas, et Architect demande aussi une confirmation avant d’abandonner les modifications non enregistrées lorsque le bouton Retour du navigateur est utilisé ou que la page est rechargée.
 

@@ -2,7 +2,7 @@
 title: Traducir tu protocolo
 navOrder: 4
 date: 22nd October 2026
-translatedFrom: c00d73e0c80094f3f4a9be265689eb3654d26103
+translatedFrom: b8e15f309e1b7d3b2e382fc46384f8e53126784f
 ---
 
 <Definition>
@@ -226,7 +226,7 @@ Un recuento debajo de la tabla, como «Mostrando 8 de 209 elementos», indica cu
 
 ### Editar traducciones {#editing-translations}
 
-Al seleccionar una celda, esta se abre para editarla. Los cambios permanecen en la tabla hasta que se selecciona **Guardar**, y un punto en la esquina de una celda marca un cambio sin guardar. Al pulsar Escape en una celda se restaura su texto guardado, y al borrar todo el texto de una celda se elimina la traducción.
+Al seleccionar una celda, esta se abre para editarla en el mismo editor de texto enriquecido que se usa en el editor de etapas. Los cambios permanecen en la tabla hasta que se selecciona **Guardar**, y un punto en la esquina de una celda indica que la celda tiene un cambio sin guardar. La barra de herramientas situada encima del texto de la celda tiene botones de deshacer y rehacer, que revierten o restauran uno a uno tus cambios en esa celda. Cuando vuelves a una celda que has cambiado antes, su botón de deshacer revierte primero los cambios que haces después de volver y, a continuación, devuelve la celda al texto guardado. El botón de deshacer solo revierte los cambios en la redacción: un cambio en las reglas de la lógica en línea o de un bloque de lógica se mantiene hasta que vuelves a dejar las reglas como estaban o cancelas los cambios de la tabla. La barra de herramientas de una cadena traducible a la que no se puede dar formato, como el nombre de una etapa, solo tiene los botones de deshacer y rehacer. Si la cadena puede mostrar valores, la barra de herramientas también tiene los botones **Atributo** y **Lógica**. Al pulsar Escape en una celda se sale de la celda y se conserva el cambio. Un cambio hecho en una ventana emergente que se abre desde una celda, como la redacción de un atributo dinámico, se conserva al cerrarse la ventana emergente. Ese cambio pertenece a la fila que contiene la redacción, y esa fila muestra el cambio como no guardado, así que el botón de deshacer de la celda que abrió la ventana emergente no lo revierte; lo revierte el botón de deshacer de la celda que está en la fila de esa redacción. Al borrar todo el texto de una celda se elimina la traducción.
 
 Al salir de una celda, Architect comprueba que su texto se puede guardar y, si no se puede, la celda explica por qué. Por ejemplo, la única traducción de una cadena traducible no se puede borrar a menos que antes se escriba otra traducción en la misma fila. La redacción que aporta Network Canvas es distinta (consulta [Palabras que aporta Network Canvas](#words-network-canvas-supplies)): cuando una celda que contiene esa redacción se deja vacía, vuelve a la redacción de Network Canvas en ese idioma. **Guardar** no guarda nada mientras alguna celda tenga un problema; en su lugar, lleva a la primera de esas celdas y la muestra aunque una búsqueda, un filtro o una columna oculta la hubieran dejado fuera de la vista.
 
@@ -246,13 +246,13 @@ El texto con formato, como el contenido de una etapa «Información», se muestr
 
 La tabla se puede recorrer con el teclado:
 
-| Tecla                           | Efecto                                                                                                                                   |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Intro                           | Pasa a la fila siguiente en una cadena de una sola línea; inicia una línea nueva en una cadena con saltos de línea.                      |
-| Ctrl+Intro, o ⌘+Intro en un Mac | Pasa a la fila siguiente.                                                                                                                |
-| Flechas arriba y abajo          | Pasan a la fila anterior o siguiente, desde la primera o la última línea de una celda.                                                   |
-| Tabulador                       | Pasa a la celda siguiente. En un texto con formato, pasa primero a los controles de formato y, en una lista, aplica sangría al elemento. |
-| Escape                          | Restaura el texto guardado de la celda.                                                                                                  |
+| Tecla                           | Efecto                                                                                                                                                         |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Intro                           | Pasa a la fila siguiente en una cadena de una sola línea; inicia una línea nueva en una cadena con saltos de línea.                                            |
+| Ctrl+Intro, o ⌘+Intro en un Mac | Pasa a la fila siguiente.                                                                                                                                      |
+| Flechas arriba y abajo          | Pasan a la fila anterior o siguiente, desde la primera o la última línea de una celda.                                                                         |
+| Tabulador                       | Pasa a los botones de la barra de herramientas de la celda y, después, a la celda siguiente. En una lista, aplica sangría al elemento.                         |
+| Escape                          | Sale de la celda y conserva sus cambios. En el texto de un formulario o de una etapa «Información», la primera pulsación selecciona el bloque en el que estás. |
 
 El botón de ayuda (un signo de interrogación) situado encima de la tabla resume estas teclas. **Guardar** aplica todos los cambios a la vez y cierra la tabla, y un solo Deshacer revierte todo lo guardado. **Cancelar** cierra la tabla sin guardar, después de pedir confirmación si hay cambios sin guardar. Pulsar Escape fuera de una celda, o hacer clic fuera de la tabla, no la cierra, y Architect también pregunta antes de descartar los cambios sin guardar cuando se usa el botón Atrás del navegador o se recarga la página.
 
