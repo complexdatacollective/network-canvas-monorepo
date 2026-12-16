@@ -207,8 +207,11 @@ const rosterSettingSites = (stage: Record<string, unknown>): SettingSite[] => {
 /**
  * Removes from a roster stage's card, sort and search settings each item that
  * names a column that `isMapped` refuses: a column whose heading matches an
- * encrypted attribute, or cannot be the name of an attribute. No attribute
- * stores that column, so the setting could name nothing. A search setting left
+ * encrypted attribute, or cannot be the name of an attribute, or a column that
+ * gives a layout's position (`schema8LayoutColumn`). No attribute stores that
+ * column, so the setting could name nothing. Schema 8 turned a CSV file's
+ * coordinate columns into the layout's position, so a setting that named one
+ * found nothing then either. A search setting left
  * with nothing to search is removed, as the schema 8 migration removes an
  * empty one. The nomination order sort key names no column, so it is kept.
  */
@@ -247,13 +250,121 @@ const dropUnmappedSettings = (
 /**
  * Whether a schema 8 attribute is a layout, which becomes a layout of the
  * codebook rather than an attribute (`moveLayoutVariablesToLayouts`). A
- * column named after it is not mapped: the interview reads a layout's
- * positions from a data file by the layout's name, or by a name the node type
- * gives it in `rosterLayoutNames`, and a filter rule about it still reads
- * those positions.
+ * column that gives its positions is not mapped (`schema8LayoutColumn`): the
+ * interview reads a layout's positions from a data file by the layout's name,
+ * or by a name the node type gives it in `rosterLayoutNames`, and a filter
+ * rule about it still reads those positions.
  */
 const isLayoutVariable = (variable: unknown): boolean =>
   isRecord(variable) && variable.type === 'layout';
+
+/**
+ * Whether schema 8 read the data file `assetId` as a CSV file, by the
+ * extension of the file name in the asset manifest (`source`, or else
+ * `name`), as its roster loader did (`loadExternalData`). Schema 8 read
+ * coordinate columns only from a CSV file (`getVariableTypeReplacements`).
+ */
+const schema8ReadsCsv = (
+  protocol: Record<string, unknown>,
+  assetId: string,
+) => {
+  const manifest = isRecord(protocol.assetManifest)
+    ? protocol.assetManifest
+    : {};
+  const entry = Object.hasOwn(manifest, assetId)
+    ? manifest[assetId]
+    : undefined;
+  if (!isRecord(entry)) return false;
+  const fileName =
+    typeof entry.source === 'string'
+      ? entry.source
+      : typeof entry.name === 'string'
+        ? entry.name
+        : undefined;
+  return fileName?.split('.').pop() === 'csv';
+};
+
+/**
+ * The layout attribute of the node type whose position a data file's column
+ * gave in schema 8, with whether the heading named it by its key rather than
+ * by its name, or `undefined` for a column that gave no position.
+ * `variables` are the node type's schema 8 attributes, without those that the
+ * migration created.
+ *
+ * Schema 8 paired a heading with an attribute of the stage's node type
+ * (`getParentKeyByNameValue`): first one whose key is the heading or whose
+ * name is the heading in NFC, and a layout attribute paired that way gave a
+ * whole position. Otherwise, in a CSV file (`csv`), a heading ending in `_x`
+ * or `_y` gave one coordinate of the layout attribute whose name is the rest
+ * of the heading, in NFC, or else whose key is: a column `<name>_x` or
+ * `<key>_y`. The rest naming an attribute that is not a layout gave no
+ * coordinate. Names and keys are compared with their case. A JSON network's
+ * `_x` and `_y` attributes were kept as attributes, which the roster's
+ * settings could name, so they give no coordinate here.
+ *
+ * Schema 8 did not read a coordinate by a key that contains an underscore.
+ * Such a column is recognised too, because a column named after a layout is
+ * read as its coordinate rather than stored in a new attribute.
+ */
+const schema8LayoutColumn = (
+  variables: Record<string, unknown>,
+  column: string,
+  csv: boolean,
+): { key: string; byKey: boolean } | undefined => {
+  const named = Object.entries(namedVariables(variables));
+  const nameMatch = (text: string) => {
+    const target = text.normalize('NFC');
+    return named.find(([, { name }]) => name.normalize('NFC') === target)?.[0];
+  };
+  const layoutKey = (key: string) =>
+    Object.hasOwn(variables, key) && isLayoutVariable(variables[key])
+      ? key
+      : undefined;
+
+  if (Object.hasOwn(variables, column)) {
+    const key = layoutKey(column);
+    return key === undefined ? undefined : { key, byKey: true };
+  }
+  const whole = nameMatch(column);
+  if (whole !== undefined) {
+    const key = layoutKey(whole);
+    return key === undefined ? undefined : { key, byKey: false };
+  }
+  if (!csv || !(column.endsWith('_x') || column.endsWith('_y'))) {
+    return undefined;
+  }
+  const rest = column.slice(0, -2);
+  const byName = nameMatch(rest);
+  if (byName !== undefined) {
+    const key = layoutKey(byName);
+    return key === undefined ? undefined : { key, byKey: false };
+  }
+  const key = layoutKey(rest);
+  return key === undefined ? undefined : { key, byKey: true };
+};
+
+/**
+ * Adds each layout key in `keys` to the names by which a data file of the
+ * node type `definition` names its layouts (`rosterLayoutNames`), as schema 8
+ * read a column named with a layout attribute's key (`schema8LayoutColumn`).
+ * The interview reads a layout's positions only by its name or by one of
+ * those names, and the migration may give the layout a new id, so the key is
+ * kept as a name. `moveLayoutVariablesToLayouts` keeps it with the names that
+ * it adds.
+ */
+const keepLayoutKeysAsRosterNames = (
+  definition: Record<string, unknown>,
+  keys: readonly string[] | ReadonlySet<string>,
+) => {
+  if ([...keys].length === 0) return;
+  const names = isRecord(definition.rosterLayoutNames)
+    ? definition.rosterLayoutNames
+    : {};
+  definition.rosterLayoutNames = {
+    ...names,
+    ...Object.fromEntries([...keys].map((key) => [key, key])),
+  };
+};
 
 /**
  * The attributes of the node type `type` that the node rules of a side
@@ -399,11 +510,16 @@ const newVariableName = (
  * The mapping of `columns` onto the attributes of `definition`, the node type
  * `type`, creating an attribute for each column that matches none.
  *
- * A column matches an attribute as `matchColumnsToVariables` matches them: by
- * the attribute's id, or else by its name. A column that matches an encrypted
- * attribute is left unmapped, because a data file is stored without
- * encryption, and so is a column that matches a layout (`isLayoutVariable`).
- * Every other column that matches nothing gets a new attribute
+ * A column that gave a layout's position in schema 8 (`schema8LayoutColumn`,
+ * with `csv` saying whether schema 8 read the file as a CSV file) is left
+ * unmapped, so that the interview still reads it as that position, and the
+ * key of a layout that a heading names by its key is kept as one of the node
+ * type's names for the layout (`keepLayoutKeysAsRosterNames`).
+ *
+ * Any other column matches an attribute as `matchColumnsToVariables` matches
+ * them: by the attribute's id, or else by its name. A column that matches an
+ * encrypted attribute is left unmapped, because a data file is stored without
+ * encryption. Every other column that matches nothing gets a new attribute
  * named after its heading (`newVariableName`), whose id names the file, the
  * node type and the column, so a second stage reading the same file for the
  * same node type maps the column to the same attribute. A heading that cannot
@@ -416,6 +532,7 @@ const newVariableName = (
  */
 const mapColumns = (
   assetId: string,
+  csv: boolean,
   type: string,
   definition: Record<string, unknown>,
   columns: readonly string[],
@@ -425,6 +542,7 @@ const mapColumns = (
   if (!isRecord(definition.variables)) definition.variables = {};
   const variables = definition.variables;
   if (!isRecord(variables)) return [];
+  const schema8Variables = schema8VariablesOf(definition, created);
 
   const matched = matchColumnsToVariables(columns, namedVariables(variables));
   const taken = new Set(Object.values(matched));
@@ -440,14 +558,18 @@ const mapColumns = (
     }
   };
 
+  const layoutKeysNamed = new Set<string>();
   for (const column of columns) {
+    const layout = schema8LayoutColumn(schema8Variables, column, csv);
+    if (layout !== undefined) {
+      if (layout.byKey) layoutKeysNamed.add(layout.key);
+      continue;
+    }
+
     const match = Object.hasOwn(matched, column) ? matched[column] : undefined;
     if (match !== undefined) {
       const variable = variables[match];
-      if (
-        !(isRecord(variable) && variable.encrypted === true) &&
-        !isLayoutVariable(variable)
-      ) {
+      if (!(isRecord(variable) && variable.encrypted === true)) {
         map(column, match);
       }
       continue;
@@ -465,7 +587,52 @@ const mapColumns = (
     taken.add(id);
     map(column, id);
   }
+  keepLayoutKeysAsRosterNames(definition, layoutKeysNamed);
   return mapping;
+};
+
+/**
+ * The attributes of the node type that schema 8 declared: every attribute but
+ * those that the migration created for the columns of other files.
+ */
+const schema8VariablesOf = (
+  definition: Record<string, unknown>,
+  created: CreatedAttributes,
+): Record<string, unknown> =>
+  isRecord(definition.variables)
+    ? Object.fromEntries(
+        Object.entries(definition.variables).filter(
+          ([, variable]) => !(isRecord(variable) && created.has(variable)),
+        ),
+      )
+    : {};
+
+/**
+ * The keys of the node type's layout attributes that a file that the host
+ * could not read may name its layouts by, each kept as a name for its layout
+ * (`keepLayoutKeysAsRosterNames`).
+ *
+ * A key that another attribute of the node type has as its name is left out.
+ * In a CSV file schema 8 read a heading `<key>_x` by that attribute
+ * (`schema8LayoutColumn`), and the interview would read it by the kept name.
+ * The heading `<key>` alone, which schema 8 read as the layout, is then not
+ * read as its position. Which of the two headings the file has is not known.
+ */
+const layoutKeysOf = (
+  definition: Record<string, unknown>,
+  created: CreatedAttributes,
+): string[] => {
+  const variables = schema8VariablesOf(definition, created);
+  const named = Object.entries(namedVariables(variables));
+  return Object.entries(variables).flatMap(([key, variable]) =>
+    isLayoutVariable(variable) &&
+    !named.some(
+      ([other, { name }]) =>
+        other !== key && name.normalize('NFC') === key.normalize('NFC'),
+    )
+      ? [key]
+      : [],
+  );
 };
 
 /**
@@ -482,6 +649,9 @@ const mapColumns = (
  * and it stores every one of them. Text is inferred for a column of a file
  * that could not be read, whose values are not known, and a column that a
  * file that could be read does not have adds no values.
+ *
+ * A column that gave a layout's position in schema 8 is not mapped, so the
+ * interview still reads it as that position (`mapColumns`).
  *
  * A column whose heading matches an attribute that the codebook declares is
  * mapped to it whatever its values. Schema 8 read such a column by the
@@ -536,9 +706,16 @@ export const mapDataFileColumns = (
       const sites = rosterSettingSites(stage);
       const named = sites.map(({ value }) => value);
       const supplied = suppliedColumns(dataFileColumns, stage.dataSource);
+      if (supplied === undefined) {
+        keepLayoutKeysAsRosterNames(
+          definition,
+          layoutKeysOf(definition, created),
+        );
+      }
       const columns = unique([...(supplied?.keys() ?? []), ...named]);
       const mapping = mapColumns(
         stage.dataSource,
+        schema8ReadsCsv(protocol, stage.dataSource),
         type,
         definition,
         columns,
@@ -566,9 +743,16 @@ export const mapDataFileColumns = (
         continue;
       }
       const supplied = suppliedColumns(dataFileColumns, panel.dataSource);
+      if (supplied === undefined) {
+        keepLayoutKeysAsRosterNames(
+          definition,
+          layoutKeysOf(definition, created),
+        );
+      }
       const named = filterRuleColumns(panel, type, definition);
       const mapping = mapColumns(
         panel.dataSource,
+        schema8ReadsCsv(protocol, panel.dataSource),
         type,
         definition,
         unique([...(supplied?.keys() ?? []), ...named]),

@@ -483,7 +483,11 @@ describe('v8 to v9 localization migration', () => {
     }
     // No data file's columns are given, so the roster maps only the column
     // that its settings name, and the side panel that reads the file maps
-    // none.
+    // none. The file may name the person's layout by its schema 8 key, as
+    // schema 8 read it, so the key is kept as a name for the layout.
+    setAt(expected, ['codebook', 'node', 'person', 'rosterLayoutNames'], {
+      layoutPosition: 'layoutPosition',
+    });
     setAt(
       expected,
       [...stagePath(expected, 'roster'), 'columnMapping'],
