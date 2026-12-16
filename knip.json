@@ -51,6 +51,9 @@
         "scripts/release-test/architect-classic-release-walker.mjs",
         "scripts/release-test/classic-release-build.mjs",
         "scripts/release-test/interviewer-classic-cordova-upgrade.mjs",
+        // Run by apps/interviewer/netlify.toml's build command, which knip
+        // does not read. On main, CI workflows run it too.
+        "scripts/release/write-build-info.mjs",
         // Invoked by the CI workflow through POSTHOG_CLI_BINARY_PATH.
         "scripts/buildtime/posthog-cli-upload-stub.mjs",
         // Agent hooks are invoked by Claude Code (.claude/settings.json),
