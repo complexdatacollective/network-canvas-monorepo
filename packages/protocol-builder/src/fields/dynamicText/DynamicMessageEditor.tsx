@@ -151,6 +151,17 @@ type DynamicMessageEditorProps = Readonly<{
   fields?: DynamicMessageFields;
   message: string;
   onMessageChange: (message: string | undefined) => void;
+  /**
+   * The message that the editor's history starts from, for an editor that
+   * opens on a change that is not saved yet: the first Undo puts it back
+   * (see the rich text editor's `historyStart`).
+   */
+  historyStart?: string;
+  /**
+   * Whether the toolbar offers emoji, and typing `:` suggests them, as the
+   * rich text editor's `emojiMenu` says. Offered by default.
+   */
+  emojiMenu?: boolean;
   locale: LocaleTag;
   site: DynamicMessageSite;
   /**
@@ -277,6 +288,8 @@ export function DynamicMessageEditor({
   fields,
   message,
   onMessageChange,
+  historyStart,
+  emojiMenu = true,
   locale,
   site,
   showsProblems = true,
@@ -398,6 +411,7 @@ export function DynamicMessageEditor({
     // one text and pasted into another, or brought back by an undo, keeps its
     // rules.
     onWrite: onMessageChange,
+    historyStart,
   });
 
   // While a slot has the keyboard, the uses of its pill are being written:
@@ -583,6 +597,7 @@ export function DynamicMessageEditor({
           singleLine={singleLine}
           changeMode="input"
           toolbarOptions={toolbarOptions}
+          emojiMenu={emojiMenu}
           inlineValues={inlineValues}
           versions={{
             onActivate: (_meta, _element, _position, handle) => {
@@ -600,6 +615,9 @@ export function DynamicMessageEditor({
           {...(multiLine && { logicBlocks })}
           {...(fields !== undefined && { fieldBlocks: fields.blocks })}
           {...(assetBlocks !== undefined && { assetBlocks })}
+          {...(opened.historyStart !== undefined && {
+            historyStart: opened.historyStart,
+          })}
           value={opened.content ?? EMPTY_DOCUMENT}
           onChange={(next) => {
             opened.onDocumentChange(next);

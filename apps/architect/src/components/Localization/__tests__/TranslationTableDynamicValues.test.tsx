@@ -16,6 +16,9 @@ import { getProtocol } from '~/selectors/protocol';
 import { cellValue, readCellValue, translationFieldName } from '../cellNames';
 import { dynamicValuesProtocol, FIRST_NAME } from './dynamicValuesProtocol';
 import {
+  historyButton,
+  isMarkedUnsaved,
+  openCell,
   type RenderedTable,
   renderTranslationTable,
 } from './renderTranslationTable';
@@ -39,9 +42,7 @@ const titleCell = (language: string) =>
 
 /** Leaves the cell for the stage name's English cell. */
 const leaveCell = async (user: RenderedTable['user']) => {
-  await user.click(
-    screen.getByRole('textbox', { name: /Stage name English$/ }),
-  );
+  await openCell(user, /Stage name English$/);
 };
 
 describe('TranslationTable: text that shows values', () => {
@@ -432,13 +433,6 @@ const clickPill = async (user: RenderedTable['user'], pill: HTMLElement) => {
 describe("TranslationTable: a dynamic attribute's wording changed in its popover", () => {
   const greetingCell = () =>
     screen.getByRole('button', { name: /Greeting English$/ });
-  const undoButtonOf = (inCell: HTMLElement) => {
-    const td = inCell.closest('td');
-    if (td === null) throw new Error('Not in a cell.');
-    return within(td).queryByRole('button', {
-      name: 'Undo changes to this cell',
-    });
-  };
   const greetingIn = (store: RenderedTable['store']) => {
     const place = getProtocol(store.getState())?.codebook.node?.place;
     return place?.dynamicAttributes?.[GREETING]?.text;
@@ -492,6 +486,12 @@ describe("TranslationTable: a dynamic attribute's wording changed in its popover
       ).not.toBeInTheDocument(),
     );
     await waitFor(() => expect(label).toHaveFocus());
+    // The change is not one of the Label's own, so its Undo has nothing to
+    // take back.
+    expect(historyButton(label, 'Undo')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     await user.keyboard('{Escape}');
     // The change is the wording's own row's, kept there, unsaved.
     expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
@@ -499,10 +499,10 @@ describe("TranslationTable: a dynamic attribute's wording changed in its popover
       expect(screen.queryByRole('toolbar')).not.toBeInTheDocument(),
     );
     expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
-    expect(undoButtonOf(greetingCell())).toBeInTheDocument();
+    expect(isMarkedUnsaved(greetingCell())).toBe(true);
     expect(
-      undoButtonOf(screen.getByRole('button', { name: /Label English$/ })),
-    ).not.toBeInTheDocument();
+      isMarkedUnsaved(screen.getByRole('button', { name: /Label English$/ })),
+    ).toBe(false);
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
@@ -510,21 +510,18 @@ describe("TranslationTable: a dynamic attribute's wording changed in its popover
     );
   });
 
-  it("is put back by the undo button of the wording's own row", async () => {
+  it("is put back by Undo in the toolbar of the wording's own row", async () => {
     const { store, user } = renderTable(protocolWithCustomLabel);
     await changeGreeting(user);
     await user.keyboard('{Escape}');
     await leaveCell(user);
 
-    const undo = undoButtonOf(greetingCell());
-    if (undo === null) throw new Error('The changed row has no undo button.');
-    await user.click(undo);
+    const greeting = await openCell(user, /Greeting English$/);
+    expect(greeting).toHaveTextContent(/^Oh Hi/);
+    await user.click(historyButton(greeting, 'Undo'));
 
-    const restored = await screen.findByRole('textbox', {
-      name: /Greeting English$/,
-    });
-    expect(restored).not.toHaveTextContent('Oh');
-    expect(undoButtonOf(restored)).not.toBeInTheDocument();
+    expect(greeting).not.toHaveTextContent('Oh');
+    expect(isMarkedUnsaved(greeting)).toBe(false);
     await leaveCell(user);
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
@@ -1014,6 +1011,82 @@ describe('TranslationTable: inline logic', () => {
     expect(onSaved).toHaveBeenCalled();
     expect(questionOf(store, 0)).toEqual(prompt);
     expect(questionOf(store, 0)).not.toHaveProperty('fr');
+  });
+
+  describe('after Undo in the toolbar, once the cell is opened again', () => {
+    /**
+     * Opens the French cell of the question at `field`, types `words` in the
+     * logic's version at `version`, and leaves the cell.
+     */
+    const translateVersion = async (
+      user: RenderedTable['user'],
+      field: number,
+      version: number,
+      words: string,
+    ) => {
+      await user.click(questionCell(field, 'French'));
+      const editor = await screen.findByRole('textbox', {
+        name: /› Question French$/,
+      });
+      await waitFor(() => expect(editor).toHaveFocus());
+      const logic = editor.querySelector<HTMLElement>(
+        '[data-versions-mode="settings"] [data-versions-pill]',
+      );
+      if (logic === null) throw new Error('The editor shows no inline logic.');
+      await user.click(logic);
+      const settings = await screen.findByRole('dialog', { name: 'Logic' });
+      const show = within(settings).getAllByRole('textbox', {
+        name: /^Show: /,
+      })[version];
+      if (show === undefined) throw new Error('No such version.');
+      await user.click(show);
+      await user.keyboard(words);
+      await user.keyboard('{Escape}');
+      await leaveCell(user);
+    };
+
+    /** Opens the French cell of the question at `field` and undoes once. */
+    const undoInReopened = async (
+      user: RenderedTable['user'],
+      field: number,
+    ) => {
+      await user.click(questionCell(field, 'French'));
+      const editor = await screen.findByRole('textbox', {
+        name: /› Question French$/,
+      });
+      await waitFor(() => expect(editor).toHaveFocus());
+      await user.click(historyButton(editor, 'Undo'));
+      return editor;
+    };
+
+    const frenchField = (field: number) =>
+      translationFieldName(
+        ['stages', 0, 'form', 'fields', field, 'prompt'],
+        'fr',
+      );
+
+    it('has no translation again where it had none, rather than the English logic with every version empty', async () => {
+      const { user, form } = renderTable(inlineLogicProtocol);
+      await translateVersion(user, 0, 0, 'Ton nom ?');
+
+      const editor = await undoInReopened(user, 0);
+
+      const held = form().getState().getFieldState(frenchField(0));
+      expect(held?.value).toEqual(held?.initialValue);
+      expect(isMarkedUnsaved(editor)).toBe(false);
+    });
+
+    it('lacks again the version that the English gained, rather than having it empty', async () => {
+      const { user, form } = renderTable(inlineLogicProtocol);
+      // The version for Alex, which the French lacks.
+      await translateVersion(user, 1, 1, 'Où habites-tu, Alex ?');
+
+      const editor = await undoInReopened(user, 1);
+
+      const held = form().getState().getFieldState(frenchField(1));
+      expect(held?.value).toEqual(held?.initialValue);
+      expect(isMarkedUnsaved(editor)).toBe(false);
+    });
   });
 
   it('shows a version that the English gained empty in the translation, which needs translating', () => {

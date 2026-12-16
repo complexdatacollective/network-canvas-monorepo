@@ -6,6 +6,7 @@ import { getProtocol } from '~/selectors/protocol';
 
 import {
   type RenderedTable,
+  openCell,
   renderTranslationTable,
 } from './renderTranslationTable';
 
@@ -87,9 +88,7 @@ const editedText = async (language: string) => {
 
 /** Leaves the cell for the stage name's English cell. */
 const leaveCell = async (user: RenderedTable['user'], language: string) => {
-  await user.click(
-    screen.getByRole('textbox', { name: /Stage name English$/ }),
-  );
+  await openCell(user, /Stage name English$/);
   await waitFor(() =>
     expect(screen.queryByRole('textbox', { name: cellName(language) })).toBe(
       null,

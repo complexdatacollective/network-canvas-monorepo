@@ -203,9 +203,10 @@ export type RichTextVersionsHandle = Readonly<{
   /**
    * Takes back an element just put in around `wrapped` (a line's inline
    * content, the words that it wrapped), as if it had never been: when
-   * nothing outside it has changed since, the document and its undo history
-   * return to what they were before it was put in, so Undo does not bring it
-   * back (see `takeBackInsertion`). Otherwise `wrapped` goes where the
+   * nothing outside it has changed since, Undo takes it back, with any change
+   * made in it, so the document is what it was before the element was put in
+   * and Undo does not bring it back, though Redo can (see
+   * `takeBackInsertion`). Otherwise `wrapped` goes where the
    * element is, in its place, as one undoable edit, with the caret after it.
    * The keyboard goes back into the text unless `focus` is false
    * (`RemovalFocus`).

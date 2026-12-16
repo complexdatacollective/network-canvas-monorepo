@@ -1,9 +1,9 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { render } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ContextType, useContext } from 'react';
 import { Provider } from 'react-redux';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import FormStoreProvider, {
   FormStoreContext,
@@ -53,3 +53,57 @@ export const renderTranslationTable = (protocol: CurrentProtocol) => {
 };
 
 export type RenderedTable = ReturnType<typeof renderTranslationTable>;
+
+type CellName = string | RegExp;
+
+/** The cell named `name` before it has focus: the button that opens it. */
+export const closedCell = (name: CellName) =>
+  screen.getByRole('button', { name });
+
+/** Waits for the cell named `name` to be closed, and gives back its opener. */
+export const closedCellOnceLeft = (name: CellName) =>
+  waitFor(() => closedCell(name));
+
+/**
+ * The editor of the cell named `name`, once focus has opened the cell and
+ * reached the editor: every cell is shown as participants see it until it has
+ * focus, then edited in place with the rich text editor.
+ */
+export const editorWithFocus = async (name: CellName) => {
+  const editor = await screen.findByRole('textbox', { name });
+  await waitFor(() => expect(editor).toHaveFocus());
+  return editor;
+};
+
+/**
+ * Opens the cell named `name` with a click, unless it is open already, and
+ * gives back its editor once the editor has focus.
+ */
+export const openCell = async (user: RenderedTable['user'], name: CellName) => {
+  if (screen.queryByRole('textbox', { name }) === null) {
+    await user.click(closedCell(name));
+  }
+  return editorWithFocus(name);
+};
+
+/** The table cell that `inCell` is in. */
+export const tableCellOf = (inCell: HTMLElement) => {
+  const td = inCell.closest('td');
+  if (td === null) throw new Error('Not in a cell.');
+  return td;
+};
+
+/**
+ * The toolbar of the cell that `inCell` is in, which only an open cell
+ * draws.
+ */
+export const cellToolbar = (inCell: HTMLElement) =>
+  within(tableCellOf(inCell)).getByRole('toolbar');
+
+/** The Undo or Redo button in the toolbar of the open cell `inCell` is in. */
+export const historyButton = (inCell: HTMLElement, name: 'Undo' | 'Redo') =>
+  within(cellToolbar(inCell)).getByRole('button', { name });
+
+/** Whether the cell that `inCell` is in is marked as not saved yet. */
+export const isMarkedUnsaved = (inCell: HTMLElement) =>
+  tableCellOf(inCell).querySelector('[data-unsaved-mark]') !== null;

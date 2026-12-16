@@ -537,6 +537,102 @@ describe('RichTextEditorField', () => {
     expect(onChange).toHaveBeenCalledTimes(emitted);
   });
 
+  // A field that opens on a change that is not saved yet: the first Undo
+  // puts back the document the history starts from, and Redo the change.
+  it('opens with one step of history back to the document it starts from', async () => {
+    const user = withSafeTypingIntoRichText(userEvent.setup());
+    const onChange = vi.fn();
+    render(
+      <RichTextEditorField
+        id="bio"
+        name="bio"
+        aria-describedby="bio-hint"
+        aria-label="Biography"
+        changeMode="input"
+        onChange={onChange}
+        value={documentWithText}
+        historyStart={otherDocument}
+      />,
+    );
+    const editor = await screen.findByRole('textbox', { name: 'Biography' });
+    expect(editor).toHaveTextContent('Existing content');
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    const redo = screen.getByRole('button', { name: 'Redo' });
+    await waitFor(() => {
+      expect(undo).toHaveAttribute('aria-disabled', 'false');
+    });
+    // Opening is not a change.
+    expect(onChange).not.toHaveBeenCalled();
+
+    await user.click(undo);
+    expect(editor).toHaveTextContent('Replacement content');
+    expect(onChange).toHaveBeenLastCalledWith(otherDocument);
+    expect(undo).toHaveAttribute('aria-disabled', 'true');
+
+    await user.click(redo);
+    expect(editor).toHaveTextContent('Existing content');
+    expect(onChange).toHaveBeenLastCalledWith(documentWithText);
+  });
+
+  // The first edit after opening is a step of its own, however soon it
+  // comes and however close to the change that the field opened on: one
+  // Undo takes back the edit, and only the next that change.
+  it('keeps the first edit apart from the step it opens with', async () => {
+    const user = withSafeTypingIntoRichText(userEvent.setup());
+    render(
+      <RichTextEditorField
+        id="bio"
+        name="bio"
+        aria-describedby="bio-hint"
+        aria-label="Biography"
+        changeMode="input"
+        value={documentWithText}
+        // Ends where the change does, so the edit typed at the end touches
+        // the change.
+        historyStart={{
+          type: 'doc',
+          content: [
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: 'Existing' }],
+            },
+          ],
+        }}
+        autoFocus
+      />,
+    );
+    const editor = await screen.findByRole('textbox', { name: 'Biography' });
+    await waitFor(() => expect(editor).toHaveFocus());
+    await user.keyboard('!');
+    expect(editor).toHaveTextContent('Existing content!');
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(editor).toHaveTextContent('Existing content');
+    expect(editor).not.toHaveTextContent('!');
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(editor).toHaveTextContent(/^Existing$/);
+  });
+
+  it('opens with nothing to undo where the document it starts from is its value', async () => {
+    render(
+      <RichTextEditorField
+        id="bio"
+        name="bio"
+        aria-describedby="bio-hint"
+        aria-label="Biography"
+        changeMode="input"
+        value={documentWithText}
+        historyStart={documentWithText}
+      />,
+    );
+    await screen.findByRole('textbox', { name: 'Biography' });
+    await afterAutoFocus();
+    expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
   it('reports no change merely by mounting', async () => {
     const onChange = vi.fn();
     render(

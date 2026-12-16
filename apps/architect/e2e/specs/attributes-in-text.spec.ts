@@ -240,7 +240,7 @@ test.describe('text that names a value that does not exist', () => {
     await page.keyboard.press('End');
     await page.keyboard.type(' there');
     await table
-      .getByRole('textbox', { name: /^Stage 2 .*Stage name English$/ })
+      .getByRole('button', { name: /^Stage 2 .*Stage name English$/ })
       .click();
     await expect(table.getByRole('button', { name: cellName })).toHaveAttribute(
       'aria-invalid',

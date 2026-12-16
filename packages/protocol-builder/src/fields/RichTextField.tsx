@@ -54,6 +54,12 @@ type RichTextFieldProps = CreateFormFieldProps<
      * larger one.
      */
     'topHeadingLevel'?: TextHeadingLevel;
+    /**
+     * The markdown that the editor's history starts from, for an editor
+     * that opens on a change that is not saved yet: the first Undo puts it
+     * back (see the rich text editor's `historyStart`).
+     */
+    'historyStart'?: string;
   }
 >;
 
@@ -68,6 +74,7 @@ const RichTextField = ({
   disallowedTypes = [],
   assetBlocks,
   topHeadingLevel,
+  historyStart,
   ...props
 }: RichTextFieldProps) => {
   const holdsAssetBlocks = assetBlocks !== undefined;
@@ -90,6 +97,7 @@ const RichTextField = ({
     holds: (written, opened) =>
       isEqual(opened, markdownToRichTextContent(written, readOptions)),
     onWrite: (written) => onChange?.(written ?? ''),
+    historyStart,
   });
 
   return (
@@ -99,6 +107,9 @@ const RichTextField = ({
       changeMode="input"
       toolbarOptions={toolbarOptions}
       {...(assetBlocks !== undefined && { assetBlocks })}
+      {...(editorDocument.historyStart !== undefined && {
+        historyStart: editorDocument.historyStart,
+      })}
       value={editorDocument.content}
       onChange={editorDocument.onDocumentChange}
     />

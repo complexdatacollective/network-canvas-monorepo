@@ -131,7 +131,7 @@ describe("a cell's changes after its editor writes", () => {
       ...STORED,
       a: 'mine again',
     });
-    // Undo in this cell puts back the other cell's change.
+    // Without this cell's change, the table holds the other cell's.
     expect(withPatches(STORED, [theirs])).toEqual({ ...STORED, a: 'theirs' });
   });
 });

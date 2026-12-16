@@ -14,6 +14,8 @@ import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { getProtocol } from '~/selectors/protocol';
 
 import {
+  closedCellOnceLeft,
+  openCell,
   type RenderedTable,
   renderTranslationTable,
 } from './renderTranslationTable';
@@ -69,9 +71,7 @@ const openBack = async (user: ReturnType<typeof userEvent.setup>) => {
 
 /** Leaves the cell for the stage name's English cell. */
 const leaveCell = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(
-    screen.getByRole('textbox', { name: /Stage name English$/ }),
-  );
+  await openCell(user, /Stage name English$/);
   await waitFor(() =>
     expect(
       screen.queryByRole('textbox', { name: /Back button English$/ }),
@@ -149,11 +149,10 @@ describe('a text Network Canvas words, in the translation table', () => {
   it('still refuses to clear the only translation of a text Network Canvas does not word', async () => {
     const { user } = renderTranslationTable(study());
 
-    const title = screen.getByDisplayValue('Welcome');
-    await user.clear(title);
-    await user.tab();
+    await user.clear(await openCell(user, /Stage name English$/));
+    await user.keyboard('{Escape}');
 
-    expect(title).toHaveValue('');
+    const title = await closedCellOnceLeft(/Stage name English$/);
     await waitFor(() => expect(title).toHaveAttribute('aria-invalid', 'true'));
   });
 

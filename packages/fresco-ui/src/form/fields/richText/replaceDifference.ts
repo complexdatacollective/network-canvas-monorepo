@@ -98,7 +98,7 @@ const replacements = (
  * before and after it changes. Gives back whether it could; when it could
  * not (the replacements do not give `target` exactly), `tr` is unchanged.
  */
-export const replaceDifference = (
+const replaceDifference = (
   tr: Transaction,
   target: ProseMirrorNode,
 ): boolean => {

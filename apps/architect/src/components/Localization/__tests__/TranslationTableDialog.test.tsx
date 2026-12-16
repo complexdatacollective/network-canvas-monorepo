@@ -13,6 +13,12 @@ import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
 
+import {
+  closedCell,
+  closedCellOnceLeft,
+  openCell,
+} from './renderTranslationTable';
+
 const bilingual: CurrentProtocol = {
   name: 'Study',
   schemaVersion: 9,
@@ -65,10 +71,11 @@ const tableButton = (name: string) =>
     { name },
   );
 
-const frenchTitle = () =>
-  screen.getByRole('textbox', {
-    name: /^Stage 1 .*\bStage name French$/,
-  });
+const FRENCH_TITLE = /^Stage 1 .*\bStage name French$/;
+
+/** Opens the cell of the stage's French name, and gives back its editor. */
+const openFrenchTitle = (user: ReturnType<typeof userEvent.setup>) =>
+  openCell(user, FRENCH_TITLE);
 
 const stageTitle = (store: ReturnType<typeof renderPage>['store']) => {
   const stage = getProtocol(store.getState())?.stages[0];
@@ -160,18 +167,19 @@ describe('TranslationTableDialog', () => {
     const { user } = renderPage('/protocol/localization?table=open');
     await findTable();
 
-    await user.click(frenchTitle());
+    await openFrenchTitle(user);
     await user.keyboard('Bonjour');
     await user.keyboard('{Escape}');
-    expect(frenchTitle()).not.toHaveFocus();
-    expect(frenchTitle()).toHaveValue('Bonjour');
+    expect(await closedCellOnceLeft(FRENCH_TITLE)).toHaveAccessibleDescription(
+      'Bonjour',
+    );
 
     await user.keyboard('{Escape}');
     expect(
       screen.getByRole('dialog', { name: 'Translation table' }),
     ).toBeInTheDocument();
     expect(address()).toBe('/protocol/localization?table=open');
-    expect(frenchTitle()).toHaveValue('Bonjour');
+    expect(closedCell(FRENCH_TITLE)).toHaveAccessibleDescription('Bonjour');
   });
 
   it('saves every change and closes on Save', async () => {
@@ -181,7 +189,7 @@ describe('TranslationTableDialog', () => {
       screen.getByRole('link', { name: 'Open translation table' }),
     );
     await findTable();
-    await user.click(frenchTitle());
+    await openFrenchTitle(user);
     await user.keyboard('Bonjour');
     await user.click(tableButton('Save'));
 
@@ -208,14 +216,16 @@ describe('TranslationTableDialog', () => {
       screen.getByRole('link', { name: 'Open translation table' }),
     );
     await findTable();
-    await user.click(frenchTitle());
+    await openFrenchTitle(user);
     await user.keyboard('Bonjour');
 
     // Kept: the table stays open with the change in it.
     openDialog.mockResolvedValueOnce(false);
     await user.click(tableButton('Cancel'));
     expect(openDialog).toHaveBeenCalledTimes(1);
-    expect(frenchTitle()).toHaveValue('Bonjour');
+    expect(await closedCellOnceLeft(FRENCH_TITLE)).toHaveAccessibleDescription(
+      'Bonjour',
+    );
 
     // Thrown away: the table closes, and the protocol is as it was. It closes
     // by going back, and what guards Back finds nothing left to ask about.
@@ -239,7 +249,9 @@ describe('TranslationTableDialog', () => {
       screen.getByRole('link', { name: 'Open translation table' }),
     );
     await findTable();
-    expect(frenchTitle()).toHaveValue('');
+    expect(closedCell(FRENCH_TITLE)).toHaveAccessibleDescription(
+      /^Welcome Not translated yet\./,
+    );
   });
 
   it('tells Back and a refresh that it holds changes until they are saved', async () => {
@@ -251,7 +263,7 @@ describe('TranslationTableDialog', () => {
     await findTable();
     expect(hasDirtyNestedDraft()).toBe(false);
 
-    await user.click(frenchTitle());
+    await openFrenchTitle(user);
     await user.keyboard('Bonjour');
     expect(hasDirtyNestedDraft()).toBe(true);
 

@@ -4,7 +4,11 @@ import type { ComponentType, ReactNode } from 'react';
 
 import { insertBlockCommand } from './allowedHere';
 import { FIELD_BLOCK_NODE } from './fieldBlockNode';
-import { recordInsertion, type RemovalFocus } from './insertionTakeBack';
+import {
+  asOwnUndoStep,
+  recordInsertion,
+  type RemovalFocus,
+} from './insertionTakeBack';
 import { keepingNodeSelected } from './keepNodeSelected';
 import { revealInserted } from './revealInserted';
 
@@ -78,9 +82,10 @@ export type RichTextLogicBlockViewProps = Readonly<{
   remove: () => void;
   /**
    * Takes back a block just put in, as if it had never been: when nothing
-   * outside it has changed since, the document and its undo history return
-   * to what they were before it was put in, so Undo does not bring it back
-   * (see `takeBackInsertion`). Otherwise the block is removed, as `remove`.
+   * outside it has changed since, Undo takes it back, with any change made
+   * in it, so the document is what it was before the block was put in and
+   * Undo does not bring it back, though Redo can (see `takeBackInsertion`).
+   * Otherwise the block is removed, as `remove`.
    * The keyboard goes back into the text unless `focus` is false
    * (`RemovalFocus`).
    */
@@ -191,8 +196,9 @@ export const logicBlockInsertion = (
 
 /**
  * Puts a new logic block in at the caret (`logicBlockInsertion`), selected,
- * and notes the insertion so that it can be taken back
- * (`takeBackInsertion`). Returns where it went, or null.
+ * as a step of its own in the undo history, and notes the insertion so that
+ * it can be taken back (`takeBackInsertion`). Returns where it went, or
+ * null.
  */
 export const insertLogicBlock = (
   editor: Editor,
@@ -201,7 +207,9 @@ export const insertLogicBlock = (
 ): number | null => {
   if (!editor.isEditable) return null;
   const before = editor.state;
-  if (!editor.commands.command(logicBlockInsertion(meta, branches))) {
+  if (
+    !editor.commands.command(asOwnUndoStep(logicBlockInsertion(meta, branches)))
+  ) {
     return null;
   }
   const position = editor.state.selection.from;

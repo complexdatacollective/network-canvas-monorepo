@@ -455,6 +455,10 @@ export const useTranslationDraft = ({
 
   const stored = storedTranslation(row, locale);
   const text = field === undefined ? stored : readCellValue(field.value).text;
+  // What the protocol has, which the history of the cell's editor starts
+  // from while the cell has a change that is not saved yet.
+  const saved =
+    field === undefined ? stored : readCellValue(field.initialValue).text;
   const changed =
     field !== undefined && !isEqual(field.value, field.initialValue);
   const error =
@@ -562,26 +566,16 @@ export const useTranslationDraft = ({
     recheckLeftCells(formStore, name);
   };
 
-  /**
-   * Puts back what the protocol has (the cell's Undo button): the text, and
-   * the logic that the cell's editor changed.
-   */
-  const revert = () => {
-    const state = formStore.getState();
-    if (!state.fields.has(name)) return;
-    state.resetField(name);
-    recheckLeftCells(formStore);
-  };
-
   return {
     name,
     text,
-    /** Whether the cell differs from the protocol, which Undo puts back. */
+    /** Whether the cell differs from the protocol. */
     changed,
     error,
     change,
     leave,
-    revert,
+    /** The translation as the protocol has it. */
+    saved,
   };
 };
 
@@ -754,8 +748,10 @@ export const useDefinitionsInTable = (
  * Writes the wording of the row at `path` in `locale`, as the popover that a
  * pill opens in another cell changes it: as the row's own translation, so
  * the row shows it as unsaved, Save writes it with the rest of the table,
- * and the row's Undo button puts it back. Closing the popover, or leaving
- * the cell that opened it, keeps it.
+ * and Undo in the toolbar of the row's own cell takes it back. Closing the
+ * popover, or leaving the cell that opened it, keeps it. Undo in the cell
+ * that opened the popover does not take it back: the change is not one of
+ * that cell's own.
  */
 export const useWordingWrite = () => {
   const formStore = useTableForm();

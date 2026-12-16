@@ -19,6 +19,10 @@ import {
 
 import { cellValue } from '../cellNames';
 import {
+  closedCell,
+  closedCellOnceLeft,
+  editorWithFocus,
+  openCell,
   type RenderedTable,
   renderTranslationTable,
 } from './renderTranslationTable';
@@ -83,10 +87,19 @@ const bilingual = (): CurrentProtocol => {
 
 type Rendered = RenderedTable;
 
+const diseaseName = (position: number, language: string) =>
+  new RegExp(`Disease ${position} › Disease label ${language}$`);
+
+/** A disease's name, in its cell before the cell has focus. */
 const disease = (position: number, language: string) =>
-  screen.getByRole('textbox', {
-    name: new RegExp(`Disease ${position} › Disease label ${language}$`),
-  });
+  closedCell(diseaseName(position, language));
+
+/** Opens a disease's name for editing, and gives back its editor. */
+const openDisease = (
+  user: Rendered['user'],
+  position: number,
+  language: string,
+) => openCell(user, diseaseName(position, language));
 
 const optionLabelName = (position: number, language: string) =>
   new RegExp(`living_status › Option ${position} label ${language}$`);
@@ -143,10 +156,10 @@ describe('TranslationTable: the rules a field shares with its neighbours', () =>
     const { store, onSaved, user } = renderTranslationTable(bilingual());
     const before = getProtocol(store.getState());
 
-    await retype(user, disease(2, 'English'), 'cancer');
-    await user.tab();
+    await retype(user, await openDisease(user, 2, 'English'), 'cancer');
+    await user.keyboard('{Escape}');
 
-    const refused = disease(2, 'English');
+    const refused = await closedCellOnceLeft(diseaseName(2, 'English'));
     await waitFor(() =>
       expect(refused).toHaveAttribute('aria-invalid', 'true'),
     );
@@ -168,9 +181,12 @@ describe('TranslationTable: the rules a field shares with its neighbours', () =>
     // The second disease has no Spanish name, so Spanish readers see its
     // English one: "Diabetes", the first disease's Spanish name. No cell the
     // researcher edited breaks a rule; the protocol the save would write does.
-    await retype(user, disease(2, 'English'), 'Diabetes');
-    await user.tab();
-    expect(disease(2, 'English')).toHaveAttribute('aria-invalid', 'false');
+    await retype(user, await openDisease(user, 2, 'English'), 'Diabetes');
+    await user.keyboard('{Escape}');
+    expect(await closedCellOnceLeft(diseaseName(2, 'English'))).toHaveAttribute(
+      'aria-invalid',
+      'false',
+    );
 
     // The cell at fault is hidden twice over: by a search its row does not
     // match, and by hiding the Spanish column.
@@ -184,21 +200,20 @@ describe('TranslationTable: the rules a field shares with its neighbours', () =>
     );
     await user.keyboard('{Escape}');
     expect(
-      screen.queryByRole('textbox', { name: /Disease 1 › Disease label/ }),
+      screen.queryByRole('button', { name: /Disease 1 › Disease label/ }),
     ).toBeNull();
 
     await save(user);
 
     expect(getProtocol(store.getState())).toBe(before);
     expect(onSaved).not.toHaveBeenCalled();
-    const atFault = await waitFor(() => disease(1, 'Spanish'));
+    const atFault = await editorWithFocus(diseaseName(1, 'Spanish'));
     expect(atFault).toHaveAttribute('aria-invalid', 'true');
     expect(
       within(cellOf(atFault)).getByText(
         'Another disease has the same name in Spanish. Give each disease a name participants can tell apart.',
       ),
     ).toBeInTheDocument();
-    await waitFor(() => expect(atFault).toHaveFocus());
   });
 
   it('refuses an option label another option of the attribute has in a language other than the default', async () => {
@@ -208,6 +223,7 @@ describe('TranslationTable: the rules a field shares with its neighbours', () =>
     await openOptionLabel(user, 2, 'Spanish');
     await user.keyboard('{Control>}a{/Control}vivo');
     await user.click(disease(1, 'English'));
+    await editorWithFocus(diseaseName(1, 'English'));
 
     const refused = optionLabel(2, 'Spanish');
     await waitFor(() =>
@@ -237,7 +253,7 @@ describe('TranslationTable: the rules a field shares with its neighbours', () =>
       held = current;
     });
 
-    await user.type(disease(2, 'Spanish'), 'Cardiopatía');
+    await user.type(await openDisease(user, 2, 'Spanish'), 'Cardiopatía');
     await openOptionLabel(user, 3, 'Spanish');
     await user.keyboard('No lo sé');
     await save(user);
@@ -258,11 +274,9 @@ describe('TranslationTable: the rules a field shares with its neighbours', () =>
   });
 });
 
-/** The second stage's name in `language`, a one-line field of plain text. */
-const stageName = (language: string) =>
-  screen.getByRole('textbox', {
-    name: new RegExp(`^Stage 2 · .* Stage name ${language}$`),
-  });
+/** The name of the cell of the second stage's name in `language`, a one-line field of plain text. */
+const stageNameCell = (language: string) =>
+  new RegExp(`^Stage 2 · .* Stage name ${language}$`);
 
 describe('TranslationTable: a stage’s name', () => {
   it(`refuses a name longer than ${STAGE_LABEL_MAX_LENGTH} characters in its cell, and saves one that long`, async () => {
@@ -270,11 +284,11 @@ describe('TranslationTable: a stage’s name', () => {
     const before = getProtocol(store.getState());
     const longest = 'x'.repeat(STAGE_LABEL_MAX_LENGTH);
 
-    await user.click(stageName('Spanish'));
+    await openCell(user, stageNameCell('Spanish'));
     await user.paste(`${longest}y`);
-    await user.click(disease(1, 'English'));
+    await openDisease(user, 1, 'English');
 
-    const refused = stageName('Spanish');
+    const refused = await closedCellOnceLeft(stageNameCell('Spanish'));
     await waitFor(() =>
       expect(refused).toHaveAttribute('aria-invalid', 'true'),
     );
@@ -287,11 +301,14 @@ describe('TranslationTable: a stage’s name', () => {
     expect(getProtocol(store.getState())).toBe(before);
     expect(onSaved).not.toHaveBeenCalled();
 
-    await user.click(refused);
+    await openCell(user, stageNameCell('Spanish'));
     await user.keyboard('{Backspace}');
-    await user.click(disease(1, 'English'));
+    await openDisease(user, 1, 'English');
     await waitFor(() =>
-      expect(refused).toHaveAttribute('aria-invalid', 'false'),
+      expect(closedCell(stageNameCell('Spanish'))).toHaveAttribute(
+        'aria-invalid',
+        'false',
+      ),
     );
     await save(user);
     expect(onSaved).toHaveBeenCalledTimes(1);
@@ -307,8 +324,9 @@ describe('TranslationTable: a stage’s name', () => {
     const { store, onSaved, form, user } = renderTranslationTable(bilingual());
     const before = getProtocol(store.getState());
 
-    await user.type(stageName('Spanish'), 'Bienvenida');
-    const name = cellOf(stageName('Spanish')).dataset.fieldPath;
+    const editor = await openCell(user, stageNameCell('Spanish'));
+    await user.type(editor, 'Bienvenida');
+    const name = cellOf(editor).dataset.fieldPath;
     if (name === undefined) throw new Error('The cell has no field');
     act(() => {
       const state = form().getState();
@@ -317,7 +335,7 @@ describe('TranslationTable: a stage’s name', () => {
       void state.validateField(name);
     });
 
-    const refused = stageName('Spanish');
+    const refused = editor;
     await waitFor(() =>
       expect(refused).toHaveAttribute('aria-invalid', 'true'),
     );

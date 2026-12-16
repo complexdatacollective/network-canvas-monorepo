@@ -196,8 +196,7 @@ function translationTable(page: Page): Locator {
 
 /**
  * The text box holding a text's translation into a language, on the first
- * stage unless another is named. A formatted text's cell has one only while it
- * has focus.
+ * stage unless another is named. A cell has one only while it has focus.
  */
 function translationCell(
   page: Page,
@@ -206,6 +205,18 @@ function translationCell(
   stage = 1,
 ): Locator {
   return translationTable(page).getByRole('textbox', {
+    name: new RegExp(`^Stage ${stage} .*\\b${row} ${language}$`),
+  });
+}
+
+/** The same cell before it has focus, which opens it when pressed. */
+function closedTranslationCell(
+  page: Page,
+  row: string,
+  language: string,
+  stage = 1,
+): Locator {
+  return translationTable(page).getByRole('button', {
     name: new RegExp(`^Stage ${stage} .*\\b${row} ${language}$`),
   });
 }
@@ -431,13 +442,14 @@ test('adds a language, keeps the default language from being removed, translates
   ).toHaveAttribute('href', `/protocol/stage/${WELCOME_STAGE_ID}`);
   // An empty cell shows the English text participants see in place of French.
   await expect(
-    translationCell(page, 'Stage name', 'French'),
+    closedTranslationCell(page, 'Stage name', 'French'),
   ).toHaveAccessibleDescription(/^Welcome Not translated yet\./);
 
   // Enter moves to the next row from a text its field declares one line.
   // Rows translated while the filter is on stay until it changes, and nothing
   // reaches the protocol until the table is saved.
-  await translationCell(page, 'Stage name', 'French').click();
+  await closedTranslationCell(page, 'Stage name', 'French').click();
+  await expect(translationCell(page, 'Stage name', 'French')).toBeFocused();
   await page.keyboard.type('Bienvenue');
   await page.keyboard.press('Enter');
   await expect(translationCell(page, 'Content', 'French')).toBeFocused();

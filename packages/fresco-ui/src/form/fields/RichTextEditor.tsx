@@ -19,7 +19,7 @@ import { OrderedList } from '@tiptap/extension-ordered-list';
 import { Paragraph } from '@tiptap/extension-paragraph';
 import { Placeholder } from '@tiptap/extension-placeholder';
 import { GapCursor } from '@tiptap/pm/gapcursor';
-import { redoDepth, undoDepth } from '@tiptap/pm/history';
+import { closeHistory, redoDepth, undoDepth } from '@tiptap/pm/history';
 import {
   type DOMOutputSpec,
   Fragment,
@@ -168,6 +168,7 @@ import {
   type RichTextInlineValues,
 } from './richText/inlineValueNode';
 import {
+  asOwnUndoStep,
   elementRemovedSince,
   recordInsertion,
   removalMark,
@@ -1530,6 +1531,33 @@ const showHostDocument = (editor: Editor, content: JSONContent | null) => {
   editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false));
 };
 
+/**
+ * Gives a new editor one step of history, back to `start` (see
+ * `historyStart`): the editor's document is replaced with `start` outside the
+ * history, then put back as the step that Undo takes back. Neither
+ * replacement is reported as a change: the host already holds the document.
+ * Edits made afterwards are steps of their own.
+ */
+const startHistoryFrom = (editor: Editor, start: JSONContent) => {
+  if (editor.isDestroyed) return;
+  const opened = editor.state.doc;
+  const startDocument = documentFor(editor, start);
+  if (startDocument.eq(opened)) return;
+  editor.view.dispatch(
+    replaceDocument(editor.state.tr, startDocument)
+      .setMeta('addToHistory', false)
+      .setMeta('preventUpdate', true)
+      .setMeta(NOT_PLACED, true),
+  );
+  editor.view.dispatch(
+    replaceDocument(editor.state.tr, opened)
+      .setMeta('preventUpdate', true)
+      .setMeta(NOT_PLACED, true),
+  );
+  // The first edit is a step of its own, however soon it follows.
+  editor.view.dispatch(closeHistory(editor.state.tr));
+};
+
 const editorContentVariants = cva({
   base: cx(
     // Named for the rows of versions inside it, which stack when it is narrow.
@@ -1708,6 +1736,14 @@ type RichTextEditorFieldProps = CreateFormFieldProps<
      * has no blocks.
      */
     'assetBlocks'?: RichTextAssetBlocks;
+    /**
+     * The document that the editor's history starts from, for a field that
+     * opens on a change that is not saved yet. Where it differs from the
+     * value, the editor opens with the value and one step in its history, so
+     * that the first Undo puts this document back and Redo brings the value
+     * back again. Read as the editor is created.
+     */
+    'historyStart'?: JSONContent;
     'id': string;
     'name': string;
     'aria-describedby'?: string;
@@ -1769,6 +1805,7 @@ export default function RichTextEditorField({
   versions: versionsOption,
   emojiMenu: offersEmoji = true,
   assetBlocks,
+  historyStart,
   className,
   onFocus,
   onBlur,
@@ -2253,6 +2290,11 @@ export default function RichTextEditorField({
   const [focusAtMount] = useState(() =>
     typeof document === 'undefined' ? null : document.activeElement,
   );
+  // Read as each editor is created (`startHistoryFrom`).
+  const historyStartRef = useRef(historyStart);
+  useLayoutEffect(() => {
+    historyStartRef.current = historyStart;
+  });
   // The field as a whole, which focus has left when it leaves this.
   const fieldRef = useRef<HTMLDivElement>(null);
   // The consumer's `onActivate`, read when a pill is activated.
@@ -2387,6 +2429,15 @@ export default function RichTextEditorField({
         });
       },
       onCreate: ({ editor: created }) => {
+        const start = historyStartRef.current;
+        if (start !== undefined) {
+          startHistoryFrom(
+            created,
+            singleLine
+              ? oneLineDocumentOf(start, created.schema)
+              : documentInSchema(start, created.schema),
+          );
+        }
         if (!autoFocus) {
           placeUnplacedCaret(created);
           return;
@@ -2609,10 +2660,17 @@ export default function RichTextEditorField({
   // (`insertAtCaret`), which puts it only where it can stand.
   // Gives back the editor it went into, that editor's state before it, and
   // whether it replaced a typed trigger (`{` or `:`) rather than coming from
-  // the toolbar; or null where it went into none.
+  // the toolbar; or null where it went into none. What can be taken back (an
+  // inline value, `placedInlineValue`) goes in as a step of its own in the
+  // undo history (`ownUndoStep`).
   const insertItem = (
     item: RichTextEmojiMenuItem,
+    ownUndoStep = false,
   ): Readonly<{ into: Editor; before: EditorState; typed: boolean }> | null => {
+    const insertion = (range?: Readonly<{ from: number; to: number }>) => {
+      const command = insertAtCaret(item.content, range);
+      return ownUndoStep ? asOwnUndoStep(command) : command;
+    };
     // Where the caret is now: the editor picked in may have been replaced
     // by one holding the same document while the menu was open.
     const opened = triggered;
@@ -2639,7 +2697,7 @@ export default function RichTextEditorField({
         .chain()
         .focus()
         .command(
-          insertAtCaret(item.content, {
+          insertion({
             from: position,
             to: typed ? position + opened.typed.length : position,
           }),
@@ -2663,14 +2721,17 @@ export default function RichTextEditorField({
       });
     }
     const before = into.state;
-    into.chain().focus().command(insertAtCaret(item.content)).run();
+    into.chain().focus().command(insertion()).run();
     setCaretReturnsTo(into);
     return { into, before, typed: false };
   };
   // What the toolbar put in is scrolled to the middle of the page; what
   // replaced a typed trigger keeps ProseMirror's own scroll.
-  const insertItemFromMenu = (item: RichTextEmojiMenuItem) => {
-    const inserted = insertItem(item);
+  const insertItemFromMenu = (
+    item: RichTextEmojiMenuItem,
+    ownUndoStep = false,
+  ) => {
+    const inserted = insertItem(item, ownUndoStep);
     if (inserted !== null && !inserted.typed) revealInserted(inserted.into);
     return inserted;
   };
@@ -2692,17 +2753,20 @@ export default function RichTextEditorField({
     drawnCommands.current = {
       insertInlineValue: (valueId, inserting = {}) => {
         if (!offersInlineValues || isDisabled) return;
-        const inserted = insertItemFromMenu({
-          id: valueId,
-          label: valueId,
-          content: {
-            type: INLINE_VALUE_NODE,
-            attrs: {
-              id: valueId,
-              ...(inserting.data !== undefined && { data: inserting.data }),
+        const inserted = insertItemFromMenu(
+          {
+            id: valueId,
+            label: valueId,
+            content: {
+              type: INLINE_VALUE_NODE,
+              attrs: {
+                id: valueId,
+                ...(inserting.data !== undefined && { data: inserting.data }),
+              },
             },
           },
-        });
+          true,
+        );
         if (inserted !== null) {
           placedInlineValue(inserted.into, inserted.before, valueId, inserting);
         }
@@ -2731,7 +2795,7 @@ export default function RichTextEditorField({
         const into = writingIn();
         if (into === null || !offersVersions || isDisabled) return null;
         const before = into.state;
-        if (!into.commands.command(versionsInsertion(insert))) {
+        if (!into.commands.command(asOwnUndoStep(versionsInsertion(insert)))) {
           return null;
         }
         const position = into.state.selection.from;
@@ -2970,7 +3034,7 @@ export default function RichTextEditorField({
       // Closed by a pick, the menu hands the caret to the text the item went
       // into.
       finalFocus={() => handCaretBack(editor)}
-      onPick={insertItemFromMenu}
+      onPick={(item) => insertItemFromMenu(item)}
     />
   );
   const showHistory = options.history;

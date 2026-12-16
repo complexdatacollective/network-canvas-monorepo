@@ -1,39 +1,38 @@
-import { type Editor } from '@tiptap/core';
+import { type Command, type Editor } from '@tiptap/core';
+import { closeHistory, undoDepth, undoNoScroll } from '@tiptap/pm/history';
 import { type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import {
   type EditorState,
-  type Plugin,
-  Selection,
+  type Selection,
   type Transaction,
 } from '@tiptap/pm/state';
 import { type EditorView } from '@tiptap/pm/view';
 
-import { replaceDifference } from './replaceDifference';
 import { shownSelection } from './shownSelection';
 
 /**
- * The editor's undo history. prosemirror-history keys its plugin "history$"
- * and does not export the key; tiptap's own `unregisterPlugin('history')`
- * finds it by the same name. An editor that keeps no history of its own (a
- * version's, whose edits are the field's) has none.
+ * `insert`, a command that puts in an element that can be taken back
+ * (`takeBackInsertion`), as a step of its own in the undo history: Undo
+ * takes back the element and nothing typed before it, however soon it
+ * followed.
  */
-const historyPluginOf = (state: EditorState): Plugin | undefined =>
-  state.plugins.find(
-    (plugin) =>
-      'key' in plugin &&
-      typeof plugin.key === 'string' &&
-      plugin.key.startsWith('history$'),
-  );
+export const asOwnUndoStep =
+  (insert: Command): Command =>
+  (props) => {
+    if (!insert(props)) return false;
+    if (props.dispatch !== undefined) closeHistory(props.tr);
+    return true;
+  };
 
 /** The last element put in an editor, and the editor as it was before. */
 type Insertion = Readonly<{
-  history: Plugin;
-  /** The document, the selection and the history before it was put in. */
-  before: Readonly<{
-    doc: ProseMirrorNode;
-    selection: Selection;
-    historyState: unknown;
-  }>;
+  /** The document before it was put in. */
+  before: ProseMirrorNode;
+  /**
+   * Whether it went in as a step of its own in the undo history, not merged
+   * with the change made just before it.
+   */
+  ownStep: boolean;
   /** The document just after it was put in. */
   after: ProseMirrorNode;
   /** Where it went, and what it was as it went in. */
@@ -45,26 +44,27 @@ const lastInsertions = new WeakMap<Editor, Insertion>();
 
 /**
  * Notes that the element at `position` has just been put in `editor`, which
- * was `before`, so that it can be taken back (`takeBackInsertion`).
+ * was `before`, so that it can be taken back (`takeBackInsertion`). It can be
+ * only where it went in as a step of its own in the editor's undo history
+ * (`asOwnUndoStep`). An editor that keeps no history of its own (a
+ * version's, whose edits are the field's) takes none back: an element put
+ * in there is removed as an ordinary change.
  */
 export const recordInsertion = (
   editor: Editor,
   before: EditorState,
   position: number,
 ) => {
-  const history = historyPluginOf(before);
   const node = editor.state.doc.nodeAt(position);
-  if (history === undefined || node === null) {
+  if (node === null) {
     lastInsertions.delete(editor);
     return;
   }
   lastInsertions.set(editor, {
-    history,
-    before: {
-      doc: before.doc,
-      selection: before.selection,
-      historyState: history.getState(before),
-    },
+    before: before.doc,
+    // A step of its own adds one to the history, or drops the oldest steps
+    // where the history is full; a merged one leaves the count as it was.
+    ownStep: undoDepth(editor.state) !== undoDepth(before),
     after: editor.state.doc,
     position,
     node,
@@ -72,46 +72,39 @@ export const recordInsertion = (
 };
 
 /**
- * The transaction that takes the element at `position` back out of `editor`
- * as if it had never been put in, or null when that cannot be done: when it
- * is not the last element put in, or when anything outside it has changed
- * since. Only the element itself may have changed (its settings, say), and
- * those changes go with it. The document and the undo history return to
- * what they were before it was put in, so Undo does not bring it back and
- * Redo has nothing to redo; `selection` is the selection from then.
+ * How many steps Undo must take to take the element at `position` back out
+ * of `state` as if it had never been put in, or null when that cannot be
+ * done: when it is not the last element put in, or when anything outside it
+ * has changed since. Only the element itself may have changed (its
+ * settings, say), and Undo takes those changes back with it.
  */
-const takeBackTransaction = (
-  editor: Editor,
+const undoStepsToTakeBack = (
+  state: EditorState,
+  insertion: Insertion,
   position: number,
-): Readonly<{ tr: Transaction; selection: Selection }> | null => {
-  const insertion = lastInsertions.get(editor);
-  const { state } = editor;
+): number | null => {
   const node = state.doc.nodeAt(position);
-  if (
-    insertion === undefined ||
-    node === null ||
-    position !== insertion.position ||
-    historyPluginOf(state) !== insertion.history
-  ) {
-    return null;
-  }
+  if (node === null || position !== insertion.position) return null;
   const outsideUnchanged = state.tr
     .replaceWith(position, position + node.nodeSize, insertion.node)
     .doc.eq(insertion.after);
   if (!outsideUnchanged) return null;
-  const { before } = insertion;
-  const tr = state.tr;
-  // Only the part of the document that differs is replaced.
-  if (!replaceDifference(tr, before.doc)) return null;
-  // The history as it was, in place of one that records this change.
-  tr.setMeta(insertion.history, {
-    redo: false,
-    historyState: before.historyState,
-  });
-  return {
-    tr,
-    selection: Selection.fromJSON(tr.doc, before.selection.toJSON()),
-  };
+  if (!insertion.ownStep) return null;
+  // The steps taken since it went in, found by trying them one at a time
+  // until they bring back exactly the document from before. They are not
+  // counted from the history's depth, which drops its oldest steps when it
+  // is full. Every step taken since it went in leaves it in the text, so the
+  // first that brings back the document from before is the one that put it
+  // in.
+  let trial = state;
+  for (let steps = 1; steps <= undoDepth(state); steps += 1) {
+    const undone = undoNoScroll(trial, (tr) => {
+      trial = trial.apply(tr);
+    });
+    if (!undone) return null;
+    if (trial.doc.eq(insertion.before)) return steps;
+  }
+  return null;
 };
 
 /**
@@ -138,9 +131,9 @@ export const keptSelection = (
 };
 
 /**
- * Changes each time an element is taken out of an editor's text
- * (`dispatchRemoval`), whether it is taken back as if it had never been put
- * in or removed as an ordinary change. A control can then tell whether the
+ * Changes each time an element is taken out of an editor's text, whether it
+ * is taken back as if it had never been put in (`takeBackInsertion`) or
+ * removed as an ordinary change (`dispatchRemoval`). A control can then tell whether the
  * press that acts on it removed one as it began (`elementRemovedSince`):
  * the press closed the list or settings of an element that is removed when
  * they close.
@@ -168,7 +161,8 @@ export const elementRemovedSince = (
  * somewhere else, nothing the researcher did there is undone: the selection
  * that a press in the text put there stays (moved past the change), and the
  * page does not scroll. Every removal that a `RemovalFocus` governs is
- * dispatched here, and each one moves the editor's `removalMark`.
+ * dispatched here or taken back by `takeBackInsertion`, which places the
+ * selection in the same way, and each one moves the editor's `removalMark`.
  */
 export const dispatchRemoval = (
   editor: Editor,
@@ -189,18 +183,37 @@ export const dispatchRemoval = (
 
 /**
  * Takes the element at `position` back out of `editor`, as if it had never
- * been put in (see `takeBackTransaction`). The selection goes back to where
- * it was, with the keyboard, unless `focus` is false (`dispatchRemoval`).
- * Gives back whether it could; when it could not, nothing has changed.
+ * been put in, by Undo (see `undoStepsToTakeBack`): the document and the
+ * selection return to what they were before it went in, and Undo does not
+ * bring it back, though Redo can, as after any Undo. The keyboard goes back
+ * into the text, unless `focus` is false (`dispatchRemoval`). Gives back
+ * whether it could; when it could not, nothing has changed.
  */
 export const takeBackInsertion = (
   editor: Editor,
   position: number,
-  focus: RemovalFocus = {},
+  { focus = true }: RemovalFocus = {},
 ) => {
-  const taken = takeBackTransaction(editor, position);
+  const insertion = lastInsertions.get(editor);
   lastInsertions.delete(editor);
-  if (taken === null) return false;
-  dispatchRemoval(editor, taken.tr, taken.selection, focus);
+  if (insertion === undefined) return false;
+  const steps = undoStepsToTakeBack(editor.state, insertion, position);
+  if (steps === null) return false;
+  removalMarks.set(editor, {});
+  const { view } = editor;
+  // Read before the first step changes the text (`keptSelection`); null
+  // where the keyboard goes back into the text, or has gone out of it.
+  let kept = focus ? null : shownSelection(view);
+  for (let left = steps; left > 0; left -= 1) {
+    const undone: Transaction[] = [];
+    undoNoScroll(view.state, (tr) => undone.push(tr));
+    const [tr] = undone;
+    if (tr === undefined) break;
+    if (kept !== null) tr.setSelection(kept.map(tr.doc, tr.mapping));
+    else if (focus && left === 1) tr.scrollIntoView();
+    view.dispatch(tr);
+    if (kept !== null) kept = view.state.selection;
+  }
+  if (focus) view.focus();
   return true;
 };

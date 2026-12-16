@@ -1,7 +1,5 @@
-import { Undo } from 'lucide-react';
 import {
   type FocusEvent,
-  Fragment,
   type KeyboardEvent,
   type ReactNode,
   useEffect,
@@ -13,7 +11,6 @@ import {
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { IconButton } from '@codaco/fresco-ui/Button';
 import type { RichTextAssetBlocks } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useFormFieldScope } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import {
@@ -40,6 +37,7 @@ import {
   WordingSlot,
   type WordingSource,
 } from '@codaco/protocol-builder/fields/dynamicText/WordingPopover';
+import PlainTextField from '@codaco/protocol-builder/fields/PlainTextField';
 import RichTextField from '@codaco/protocol-builder/fields/RichTextField';
 import {
   localeDirection,
@@ -75,7 +73,7 @@ import {
   getStageNodeTypes,
   type Stage,
 } from '@codaco/protocol-validation';
-import { isRecord, lineBreaksAsSpaces } from '@codaco/shared-consts';
+import { isRecord } from '@codaco/shared-consts';
 import { LineInParagraph } from '~/components/LineInParagraph';
 import { useAppSelector } from '~/ducks/hooks';
 import type { TranslationRow } from '~/selectors/issues';
@@ -198,40 +196,24 @@ const CELL_CLASSES = cx(
 // that says why.
 const INVALID_CELL_CLASSES = 'focus-within:outline-destructive';
 
-/** The attribute that marks a cell's Undo button (`UndoButton`). */
-const UNDO_BUTTON_ATTRIBUTE = 'data-cell-undo';
-
-const isUndoButton = (target: EventTarget | null) =>
-  target instanceof Element && target.hasAttribute(UNDO_BUTTON_ATTRIBUTE);
-
 /**
- * In the end corner of a cell that has a change not yet saved into the
- * protocol: marks the change, and puts back what the protocol has. Saving
- * the table saves the change, and the button goes. Its name is read only by
- * a screen reader, so it is plain English.
+ * Marks a change not yet saved into the protocol, in the end corner of its
+ * cell. Saving the table saves it, and the mark goes. Undo and Redo in the
+ * toolbar of the cell's editor change its text.
  */
-const UndoButton = ({ onUndo }: { onUndo: () => void }) => (
-  <IconButton
-    size="sm"
-    variant="text"
-    color="primary"
-    icon={<Undo aria-hidden />}
-    aria-label="Undo changes to this cell"
-    lang="en"
-    data-cell-undo=""
-    onClick={onUndo}
-    className="absolute inset-e-1 bottom-1 size-6 text-sm"
+const UnsavedMark = () => (
+  <span
+    aria-hidden
+    data-unsaved-mark=""
+    className="bg-primary pointer-events-none absolute inset-e-1.5 bottom-1.5 size-1.5 rounded-full"
   />
 );
 
-// The text, the stand-in that shows through an empty cell, and the sizer that
-// grows the cell share one padding and wrapping, so each lines up over the
-// others. The padding at the end leaves room for the Undo button, so that it
-// never covers the text. A word longer than the column breaks wherever it
-// must: the cell is a grid item, which `break-word` would let widen past its
-// column.
-const CELL_END_PADDING = 'pe-8';
-const CELL_TEXT_CLASSES = cx('py-2 ps-3 wrap-anywhere', CELL_END_PADDING);
+// The text and the stand-in that shows through an empty cell share one
+// padding and wrapping, so each lines up over the other. A word longer than
+// the column breaks wherever it must: the cell is a grid item, which
+// `break-word` would let widen past its column.
+const CELL_TEXT_CLASSES = 'px-3 py-2 wrap-anywhere';
 const PLAIN_TEXT_CLASSES = cx(CELL_TEXT_CLASSES, 'whitespace-pre-wrap');
 
 /** Every declared language the text has a translation in. */
@@ -457,7 +439,7 @@ const DynamicSummary = ({
 const SuppliedWordingTag = () => {
   const intl = useAppIntl();
   return (
-    <p className={cx('ps-3 pb-2', CELL_END_PADDING)}>
+    <p className="px-3 pb-2">
       <span
         lang={intl.locale}
         dir="auto"
@@ -600,155 +582,10 @@ const ProblemNote = ({ id, children }: { id: string; children: string }) => {
       aria-live="polite"
       lang={intl.locale}
       dir="auto"
-      className={cx(
-        'text-destructive-ink text-match-parent block ps-3 pb-2 text-sm',
-        CELL_END_PADDING,
-      )}
+      className="text-destructive-ink text-match-parent block px-3 pb-2 text-sm"
     >
       {children}
     </output>
-  );
-};
-
-const isCaretAt = (element: HTMLTextAreaElement, edge: 'start' | 'end') => {
-  const { selectionStart, selectionEnd, value } = element;
-  if (selectionStart !== selectionEnd) return false;
-  return edge === 'start'
-    ? selectionStart === 0
-    : selectionEnd === value.length;
-};
-
-/**
- * Plain text, edited where it is shown. A change is kept in the table until
- * the table is saved, and checked once focus leaves the cell; Escape leaves
- * the cell and keeps the change, and the cell's Undo button puts back what
- * the protocol has.
- */
-const PlainTextCell = ({
-  row,
-  locale,
-  localization,
-  labelledBy,
-  rowIndex,
-  colIndex,
-  onMove,
-}: TranslationCellProps) => {
-  const fallbackId = useId();
-  const noteId = useId();
-  const formScope = useFormFieldScope();
-  // As the text's field declares it, so Enter in a one-line text moves on.
-  const { singleLine } = textFieldPropsFor(row);
-  const draft = useTranslationDraft({ row, locale });
-  const { text, error } = draft;
-  const empty = isBlankTranslation(row, text);
-  const fallbackShown = empty && error === undefined;
-
-  const textRef = useRef<HTMLTextAreaElement>(null);
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      event.stopPropagation();
-      // Leaving the cell checks it (`onBlur`).
-      event.currentTarget.blur();
-      return;
-    }
-    if (event.key === 'Enter' && !event.shiftKey && !event.altKey) {
-      const modifier = event.metaKey || event.ctrlKey;
-      if (!singleLine && !modifier) return;
-      event.preventDefault();
-      // The last row has nowhere to go, so the cell is checked where it is.
-      if (!onMove(1)) draft.leave();
-      return;
-    }
-    if (
-      (event.key === 'ArrowUp' && isCaretAt(event.currentTarget, 'start')) ||
-      (event.key === 'ArrowDown' && isCaretAt(event.currentTarget, 'end'))
-    ) {
-      if (onMove(event.key === 'ArrowUp' ? -1 : 1)) event.preventDefault();
-    }
-  };
-
-  // A trailing line break only takes up room once something follows it.
-  const sizerText = text.concat(' ');
-  const describedBy = [
-    fallbackShown ? fallbackId : undefined,
-    error === undefined ? undefined : noteId,
-  ]
-    .filter(Boolean)
-    .join(' ');
-
-  return (
-    <td
-      lang={locale}
-      dir={localeDirection(locale)}
-      // Typed in this column's language: nothing to guess.
-      data-typed-language=""
-      data-field-path={draft.name}
-      data-field-form={formScope}
-      className={cx(CELL_CLASSES, error !== undefined && INVALID_CELL_CLASSES)}
-    >
-      <div className="grid">
-        <div
-          aria-hidden
-          className={cx(
-            PLAIN_TEXT_CLASSES,
-            'invisible col-start-1 row-start-1',
-          )}
-        >
-          {sizerText}
-        </div>
-        {fallbackShown && (
-          <Fallback
-            id={fallbackId}
-            value={rowValueWithCell(row, locale, text)}
-            format={row.format}
-            singleLine={singleLine}
-            locale={locale}
-            localization={localization}
-          />
-        )}
-        <textarea
-          ref={textRef}
-          rows={1}
-          // The translation is in this column's language, whatever its first
-          // letter: an Arabic sentence that opens with a product name is
-          // still right to left.
-          dir={localeDirection(locale)}
-          value={text}
-          // A one-line text holds no line break: one typed with Shift+Enter
-          // or pasted becomes a space.
-          onChange={(event) =>
-            draft.change(
-              singleLine
-                ? lineBreaksAsSpaces(event.target.value)
-                : event.target.value,
-            )
-          }
-          onBlur={draft.leave}
-          onKeyDown={handleKeyDown}
-          aria-labelledby={labelledBy}
-          aria-describedby={describedBy || undefined}
-          aria-invalid={error !== undefined}
-          data-row={rowIndex}
-          data-col={colIndex}
-          className={cx(
-            PLAIN_TEXT_CLASSES,
-            'col-start-1 row-start-1 block size-full resize-none overflow-hidden bg-transparent outline-none',
-            'scroll-ms-(--translation-table-names) scroll-mt-(--translation-table-sticky-top)',
-          )}
-        />
-      </div>
-      {error !== undefined && <ProblemNote id={noteId}>{error}</ProblemNote>}
-      {draft.changed && (
-        <UndoButton
-          onUndo={() => {
-            draft.revert();
-            textRef.current?.focus();
-          }}
-        />
-      )}
-    </td>
   );
 };
 
@@ -779,7 +616,7 @@ const isEditableCaretAt = (editable: HTMLElement, edge: 'start' | 'end') => {
 // stays inside the cell rather than over the column beside it.
 const CELL_EDITOR_CLASSES = cx(
   'min-w-0 overflow-visible rounded-none border-0 bg-transparent text-current',
-  '[&>:first-child]:min-h-0 [&>:first-child]:py-2 [&>:first-child]:pe-8',
+  '[&>:first-child]:min-h-0 [&>:first-child]:py-2 [&>:first-child]:pe-3',
   '[&:not([data-block-frames-host])>:first-child]:ps-3 [&[data-block-frames-host]>:first-child]:ps-11',
   '[&_.tiptap.ProseMirror]:min-h-0 [&>:first-child>.tiptap]:py-0',
   '[&_.tiptap_:is(h1,h2,h3,h4)]:mt-0 [&_.tiptap_:is(h1,h2,h3,h4)]:mb-2 [&_.tiptap_:is(h1,h2,h3,h4)]:font-[inherit] [&_.tiptap_:is(h1,h2,h3,h4)]:text-base [&_.tiptap_:is(h1,h2,h3,h4)]:font-semibold',
@@ -802,11 +639,10 @@ const hasSelectedNode = (editable: HTMLElement) =>
 
 /**
  * A cell shown as participants see it until it has focus, then edited in
- * place: whether it is being edited, what to do as focus comes and goes, and
- * how its Undo button puts back what the protocol has. Leaving the cell
- * checks its text and keeps it. Escape leaves the cell once the editor has
- * nothing of its own to close or select with it, and Enter, where it moves
- * on, moves to the cell below.
+ * place: whether it is being edited, and what to do as focus comes and goes.
+ * Leaving the cell checks its text and keeps it. Escape leaves the cell once
+ * the editor has nothing of its own to close or select with it, and Enter,
+ * where it moves on, moves to the cell below.
  */
 const useEditedCell = ({
   draft,
@@ -822,9 +658,6 @@ const useEditedCell = ({
   const cellRef = useRef<HTMLTableCellElement>(null);
   const leaveTimer = useRef<number | null>(null);
   const [editing, setEditing] = useState(false);
-  // The editor takes no new value while it has focus, so putting back what
-  // the protocol has replaces it with a fresh one.
-  const [revision, setRevision] = useState(0);
 
   // The cell holds focus while the editor replaces what had it, so focus is
   // never left nowhere in between.
@@ -845,9 +678,6 @@ const useEditedCell = ({
 
   const onFocus = (event: FocusEvent<HTMLTableCellElement>) => {
     cancelLeaving();
-    // The Undo button is reached without opening the cell, and leaves an
-    // open cell open.
-    if (isUndoButton(event.target)) return;
     if (!editing) {
       holdFocus();
       setEditing(true);
@@ -891,16 +721,6 @@ const useEditedCell = ({
     cancelLeaving();
     setEditing(false);
     draft.leave();
-  };
-
-  /**
-   * Puts back what the protocol has, and returns to the cell's text, in a
-   * fresh editor where the cell was being edited.
-   */
-  const undo = () => {
-    draft.revert();
-    setRevision((current) => current + 1);
-    holdFocus();
   };
 
   // Whether a key is from the cell's own elements: a popup that the editor
@@ -978,8 +798,6 @@ const useEditedCell = ({
 
   return {
     editing,
-    revision,
-    undo,
     cellProps: {
       ref: cellRef,
       tabIndex: -1,
@@ -1088,7 +906,7 @@ const EditedCellFrame = ({
   const untranslatedId = useId();
   const formScope = useFormFieldScope();
   const { text, error } = draft;
-  const { editing, revision, undo, cellProps } = useEditedCell({
+  const { editing, cellProps } = useEditedCell({
     draft,
     singleLine,
     onMove,
@@ -1112,17 +930,13 @@ const EditedCellFrame = ({
           <Fallback id={contentId} {...fallback} blockFrames={blockFrames} />
         </div>
       )}
-      {/* The editor takes no new value while it has focus, so putting back
-          what the protocol has gives it a fresh one. */}
-      <Fragment key={revision}>
-        <CellWordingSlot locale={locale} localization={localization}>
-          {renderEditor({
-            id: editorId,
-            describedBy,
-            invalid: error !== undefined,
-          })}
-        </CellWordingSlot>
-      </Fragment>
+      <CellWordingSlot locale={locale} localization={localization}>
+        {renderEditor({
+          id: editorId,
+          describedBy,
+          invalid: error !== undefined,
+        })}
+      </CellWordingSlot>
     </>
   ) : (
     <>
@@ -1181,7 +995,7 @@ const EditedCellFrame = ({
         </span>
       )}
       {error !== undefined && <ProblemNote id={noteId}>{error}</ProblemNote>}
-      {draft.changed && <UndoButton onUndo={undo} />}
+      {draft.changed && <UnsavedMark />}
     </td>
   );
 };
@@ -1190,14 +1004,17 @@ const EditedCellFrame = ({
  * The message that a cell shows and edits for its translation as the table
  * holds it (`cellMessage`): where it has none, the source's logic that it
  * starts from (`starting`); where it lacks versions of the source's logic,
- * the translation with them put in, empty. And whether it still has
- * versions to translate (`untranslated`).
+ * the translation with them put in, empty. The same for the translation as
+ * the protocol has it (`savedMessage`), where the history of the cell's
+ * editor starts while the cell has a change that is not saved yet. And
+ * whether it still has versions to translate (`untranslated`).
  */
 const useCellLogic = (
   row: TranslationRow,
   locale: LocaleTag,
   localization: ProtocolLocalization,
   text: string,
+  saved: string,
 ) => {
   const missing = useAppSelector((state) =>
     missingVersionsOf(getMissingVersions(state), row.path, locale),
@@ -1208,6 +1025,7 @@ const useCellLogic = (
     return {
       source: sourceOf(row, locale, defaultLocale),
       message: cellMessage(row, locale, defaultLocale, text, missing),
+      savedMessage: cellMessage(row, locale, defaultLocale, saved, missing),
       starting:
         starting !== '' && isBlankTranslation(row, text) ? starting : undefined,
       untranslated: hasUntranslatedVersions(
@@ -1218,8 +1036,23 @@ const useCellLogic = (
         missing,
       ),
     };
-  }, [row, locale, defaultLocale, text, missing]);
+  }, [row, locale, defaultLocale, text, saved, missing]);
 };
+
+/**
+ * The translation that a cell's editor writes as the message `shown`: the
+ * translation as the protocol has it (`saved`) where `shown` is the message
+ * that it shows as (`savedShown`), else `shown` written as the cell keeps it.
+ * The message that a cell shows can add to its translation (`cellMessage`),
+ * so writing that message back would leave a cell that was put back as it
+ * was, by Undo or by hand, different from the protocol.
+ */
+const writtenTranslation = (
+  shown: string,
+  savedShown: string,
+  saved: string,
+  write: (message: string) => string = (message) => message,
+) => (shown === savedShown ? saved : write(shown));
 
 /**
  * Rich text, shown as participants see it until the cell has focus, then
@@ -1265,7 +1098,56 @@ const RichTextCell = (props: TranslationCellProps) => {
           singleLine={singleLine}
           {...(topHeadingLevel !== undefined && { topHeadingLevel })}
           assetBlocks={assetBlocks ? CELL_ASSET_BLOCKS : undefined}
-          // In this column's language, as the plain-text cell's box is.
+          {...(draft.changed && { historyStart: draft.saved })}
+          // In this column's language, whatever the first letter of the
+          // translation: an Arabic sentence that opens with a product name
+          // is still right to left.
+          dir={localeDirection(locale)}
+          className={CELL_EDITOR_CLASSES}
+          autoFocus
+        />
+      )}
+    />
+  );
+};
+
+/**
+ * Plain text, with no formatting at all, shown as participants see it until
+ * the cell has focus, then edited in the cell with the rich text editor, as
+ * every cell is: its toolbar offers undo and redo, and nothing that formats
+ * the text (`PlainTextField`).
+ */
+const PlainTextCell = (props: TranslationCellProps) => {
+  const { row, locale, localization, labelledBy } = props;
+  // As the text's field declares it, so Enter in a one-line text moves on.
+  const { singleLine } = textFieldPropsFor(row);
+  const draft = useTranslationDraft({ row, locale });
+  const value = rowValueWithCell(row, locale, draft.text);
+  return (
+    <EditedCellFrame
+      {...props}
+      draft={draft}
+      singleLine={singleLine}
+      fallback={{
+        value,
+        format: row.format,
+        singleLine,
+        locale,
+        localization,
+      }}
+      summaryClassName={PLAIN_TEXT_CLASSES}
+      summary={draft.text}
+      renderEditor={({ id, describedBy, invalid }) => (
+        <PlainTextField
+          id={id}
+          name={id}
+          aria-labelledby={labelledBy}
+          aria-describedby={describedBy}
+          aria-invalid={invalid}
+          value={draft.text}
+          onChange={(text) => draft.change(text ?? '')}
+          singleLine={singleLine}
+          {...(draft.changed && { historyStart: draft.saved })}
           dir={localeDirection(locale)}
           className={CELL_EDITOR_CLASSES}
           autoFocus
@@ -1348,8 +1230,8 @@ const conditionSubjectOf = (stage: Stage): ConditionSubject => {
  * conditions and functions that the type declares. A cell writes the
  * conditions as the stage editor does: its logic blocks can test new rules
  * (see `useDefinitionsInTable`). `locale` is the language of the cell whose
- * editor writes them, which keeps the change, so that the Undo button there
- * puts it back; without it they are only read.
+ * editor writes them, which keeps the change as one of its own, unsaved
+ * until the table is saved; without it they are only read.
  *
  * Built-in wording can also show its contextual attributes (`contextual`),
  * some of which it must show. Interface text belongs to no stage: it shows
@@ -1545,10 +1427,7 @@ const FormTextNote = () => {
     <p
       lang={intl.locale}
       dir="auto"
-      className={cx(
-        'text-match-parent ps-3 pb-2 text-sm text-current/70',
-        CELL_END_PADDING,
-      )}
+      className="text-match-parent px-3 pb-2 text-sm text-current/70"
     >
       {intl.formatMessage(messages.formFieldTextsInRows)}
     </p>
@@ -1591,12 +1470,8 @@ const FormContentCell = ({
     [fields, protocol],
   );
   const draft = useTranslationDraft({ row, locale });
-  const { message, starting, source, untranslated } = useCellLogic(
-    row,
-    locale,
-    localization,
-    draft.text,
-  );
+  const { message, savedMessage, starting, source, untranslated } =
+    useCellLogic(row, locale, localization, draft.text, draft.saved);
   const value = rowValueWithCell(row, locale, draft.text);
   const fieldSummary = (fieldId: string) => {
     const index = fields.findIndex(({ id }) => id === fieldId);
@@ -1660,7 +1535,12 @@ const FormContentCell = ({
             editable
             className={CELL_EDITOR_CLASSES}
             message={message}
-            onMessageChange={(next) => draft.change(next ?? '')}
+            onMessageChange={(next) =>
+              draft.change(
+                writtenTranslation(next ?? '', savedMessage, draft.saved),
+              )
+            }
+            {...(draft.changed && { historyStart: savedMessage })}
             content={value}
             fields={fields}
             locale={locale}
@@ -1723,7 +1603,14 @@ const DynamicTextCell = ({
   const { row, locale, localization, labelledBy } = props;
   const { markdown, singleLine, assetBlocks } = shape;
   const draft = useTranslationDraft({ row, locale });
-  const cellLogic = useCellLogic(row, locale, localization, draft.text);
+  const cellLogic = useCellLogic(
+    row,
+    locale,
+    localization,
+    draft.text,
+    draft.saved,
+  );
+  const savedMessage = wording.read(cellLogic.savedMessage);
   const { untranslated } = cellLogic;
   const message = wording.read(cellLogic.message);
   const starting =
@@ -1784,7 +1671,20 @@ const DynamicTextCell = ({
             singleLine={singleLine}
             assetBlocks={assetBlocks ? CELL_ASSET_BLOCKS : undefined}
             message={message}
-            onMessageChange={(next) => draft.change(wording.write(next ?? ''))}
+            onMessageChange={(next) =>
+              draft.change(
+                writtenTranslation(
+                  next ?? '',
+                  savedMessage,
+                  draft.saved,
+                  wording.write,
+                ),
+              )
+            }
+            {...(draft.changed && { historyStart: savedMessage })}
+            // Text that cannot be formatted is offered nothing to put in
+            // besides the values that it can show.
+            emojiMenu={markdown}
             locale={locale}
             site={site}
             showsProblems={false}
@@ -1972,7 +1872,13 @@ const WordingEditorFor = ({
   onChange: (text: string) => void;
 }>) => {
   const draft = useTranslationDraft({ row, locale });
-  const { message } = useCellLogic(row, locale, localization, draft.text);
+  const { message, savedMessage } = useCellLogic(
+    row,
+    locale,
+    localization,
+    draft.text,
+    draft.saved,
+  );
   // The target's own owner, in place of the opening cell's.
   return (
     <EditorOwnerContext value={owner}>
@@ -1986,7 +1892,16 @@ const WordingEditorFor = ({
           markdown
           singleLine
           message={wording.read(message)}
-          onMessageChange={(next) => onChange(wording.write(next ?? ''))}
+          onMessageChange={(next) =>
+            onChange(
+              writtenTranslation(
+                next ?? '',
+                wording.read(savedMessage),
+                draft.saved,
+                wording.write,
+              ),
+            )
+          }
           locale={locale}
           site={site}
           showsProblems={false}

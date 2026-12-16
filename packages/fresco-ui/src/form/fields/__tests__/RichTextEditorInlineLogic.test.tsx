@@ -155,6 +155,18 @@ function Host({
           <button type="button" onClick={() => opened.handle.remove()}>
             Delete logic
           </button>
+          {/* As a consumer takes back logic just put in: what it wrapped
+              goes back in its place. */}
+          <button
+            type="button"
+            onClick={() =>
+              opened.handle.takeBack(
+                opened.handle.attributes()?.versions[0]?.content ?? [],
+              )
+            }
+          >
+            Take back logic
+          </button>
           <button
             type="button"
             onClick={() =>
@@ -729,6 +741,68 @@ describe('insertVersions', () => {
     expect(editor.state.selection).toBeInstanceOf(NodeSelection);
     await waitFor(() => expect(view.onActivate).toHaveBeenCalledTimes(1));
     expect(view.onActivate.mock.lastCall?.[0].position).toBe(1);
+  });
+
+  it('is taken back by Undo, as if it had never been put in, and Redo can bring it back', async () => {
+    const view = renderHost(doc(paragraph(text('Are you here?'))));
+    const editor = await view.editor();
+    act(() => {
+      editor.commands.focus();
+      view.commands().insertVersions({
+        meta: META,
+        label: 'Logic',
+        versions: VERSIONS,
+        wrapSelection: true,
+      });
+    });
+    const settings = await screen.findByRole('region', { name: 'Settings' });
+
+    await view.user.click(
+      within(settings).getByRole('button', { name: 'Take back logic' }),
+    );
+
+    expect(editor.getJSON()).toEqual(doc(paragraph(text('Are you here?'))));
+    // Nothing for Undo to bring back.
+    expect(editor.can().undo()).toBe(false);
+    act(() => {
+      editor.commands.redo();
+    });
+    expect(versionsIn(editor.getJSON())?.attrs?.versions[0].content).toEqual([
+      text('Are you here?'),
+    ]);
+  });
+
+  it('is taken back apart from the words typed just before it, which Undo then takes back', async () => {
+    const view = renderHost(doc(paragraph(text('Are you here?'))));
+    const editor = await view.editor();
+    // Typed, and the logic put in around the line at once after it: one
+    // step of the undo history, were the logic not put in as a step of its
+    // own.
+    act(() => {
+      editor.commands.focus();
+      editor.view.dispatch(editor.state.tr.insertText(' Yes', 14));
+    });
+    act(() => {
+      view.commands().insertVersions({
+        meta: META,
+        label: 'Logic',
+        versions: VERSIONS,
+        wrapSelection: true,
+      });
+    });
+    const settings = await screen.findByRole('region', { name: 'Settings' });
+
+    await view.user.click(
+      within(settings).getByRole('button', { name: 'Take back logic' }),
+    );
+    expect(editor.getJSON()).toEqual(doc(paragraph(text('Are you here? Yes'))));
+    // Taken back by Undo, not removed as an ordinary change.
+    expect(editor.can().redo()).toBe(true);
+
+    act(() => {
+      editor.commands.undo();
+    });
+    expect(editor.getJSON()).toEqual(doc(paragraph(text('Are you here?'))));
   });
 
   it('wraps only what is selected, marks and values included', async () => {

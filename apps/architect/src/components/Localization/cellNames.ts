@@ -13,13 +13,12 @@ export type TextPath = TranslationRow['path'];
  * cell's translation, and the changes that its editor made to the logic of
  * the text's owner (its stage, or its codebook entity type), if it made any.
  * The field is unsaved while it holds anything other than what it was
- * registered with, and the cell's Undo button resets it, which puts back
- * both.
+ * registered with.
  *
  * The cell of a dynamic attribute's (or a Label's) wording is also written
  * by the popover that the attribute's pill opens in another cell: that
  * wording is this cell's translation like any other, unsaved here until the
- * table is saved, and put back by this cell's Undo button.
+ * table is saved.
  */
 export type CellValue = Readonly<{ text: string; logic?: CellLogic }>;
 

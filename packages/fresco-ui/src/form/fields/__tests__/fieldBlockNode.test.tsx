@@ -417,6 +417,53 @@ describe('a field block', () => {
     }
   });
 
+  it('takes back a field removed unwritten by Undo, which leaves the words typed just before it, and which Redo can reverse', async () => {
+    for (const insertWith of ['toolbar', 'keyboard'] as const) {
+      const view = renderSections({
+        value: doc(paragraph(text('Intro')), field('f1', 'age', 'How old?')),
+      });
+      const editor = await view.editor();
+      // Words typed, then at once a field where they end: one step in the
+      // history, were the field not a step of its own.
+      act(() => {
+        editor.commands.focus();
+        editor.commands.setTextSelection(1 + 'In'.length);
+        editor.commands.insertContent('side, in');
+      });
+      if (insertWith === 'toolbar') {
+        act(() => {
+          view.commands().insertFieldBlock({ fieldId: 'new-1', variable: '' });
+        });
+      } else {
+        press(editor, 'f', { mod: true, shift: true });
+      }
+      expect(blockAt(editor)).toHaveLength(2);
+
+      fireEvent.click(await screen.findByTestId('remove-new-1'));
+      expect(json(editor)).toEqual(
+        doc(paragraph(text('Inside, intro')), field('f1', 'age', 'How old?')),
+      );
+
+      // Undo takes back the words, and does not bring back the field.
+      act(() => {
+        editor.commands.undo();
+      });
+      expect(json(editor)).toEqual(
+        doc(paragraph(text('Intro')), field('f1', 'age', 'How old?')),
+      );
+      // Redo brings back the words, then the field, as after any Undo.
+      act(() => {
+        editor.commands.redo();
+      });
+      expect(blockAt(editor)).toHaveLength(1);
+      act(() => {
+        editor.commands.redo();
+      });
+      expect(blockAt(editor)).toHaveLength(2);
+      cleanup();
+    }
+  });
+
   it('puts in a field in place of the words selected, as a rule or a file goes in, and brings them back when the field is removed unwritten', async () => {
     const view = renderSections({
       value: doc(paragraph(text('Intro words')), field('f1', 'age')),

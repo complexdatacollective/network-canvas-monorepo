@@ -15,6 +15,9 @@ import { getProtocol } from '~/selectors/protocol';
 
 import { cellValue, translationFieldName } from '../cellNames';
 import {
+  historyButton,
+  isMarkedUnsaved,
+  openCell,
   type RenderedTable,
   renderTranslationTable,
 } from './renderTranslationTable';
@@ -196,9 +199,7 @@ const formCell = (locale: string) => {
 
 /** Leaves the cell for the stage name's English cell. */
 const leaveCell = async (user: Rendered['user']) => {
-  await user.click(
-    screen.getByRole('textbox', { name: /Stage name English$/ }),
-  );
+  await openCell(user, /Stage name English$/);
 };
 
 /**
@@ -307,11 +308,9 @@ describe('moving between the cells of the translation table', () => {
     // next stage's name.
     expect(screen.getByText('Not used in Spanish')).toBeVisible();
 
-    const stageName = screen.getByRole<HTMLTextAreaElement>('textbox', {
-      name: /Stage 2 .*Stage name Spanish$/,
-    });
-    await user.click(stageName);
-    stageName.setSelectionRange(0, 0);
+    const stageName = await openCell(user, /Stage 2 .*Stage name Spanish$/);
+    // Emptied, so that the caret is at the start of the name.
+    await user.clear(stageName);
     await user.keyboard('{ArrowUp}');
 
     await waitFor(() =>
@@ -339,6 +338,29 @@ describe('editing the text of a form in the translation table', () => {
     expect(
       within(name).queryByRole('button', { name: 'Field settings' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('takes back a change with Undo in its toolbar, also once the cell is opened again', async () => {
+    const { store, user } = renderTable();
+    const before = getProtocol(store.getState());
+
+    const editor = await openFormText(user, 'Spanish');
+    await user.keyboard('x');
+    expect(isMarkedUnsaved(editor)).toBe(true);
+    await leaveCell(user);
+    expect(
+      isMarkedUnsaved(screen.getByRole('button', { name: /Form Spanish$/ })),
+    ).toBe(true);
+
+    const reopened = await openFormText(user, 'Spanish');
+    await user.click(historyButton(reopened, 'Undo'));
+    expect(isMarkedUnsaved(reopened)).toBe(false);
+    await user.click(historyButton(reopened, 'Redo'));
+    expect(isMarkedUnsaved(reopened)).toBe(true);
+    await user.click(historyButton(reopened, 'Undo'));
+
+    await save(user);
+    expect(getProtocol(store.getState())).toBe(before);
   });
 
   it('selects the block that the caret is in with Escape, and leaves the cell with the next Escape, keeping the change', async () => {
@@ -624,6 +646,23 @@ describe('a form translated from its English text’s logic', () => {
       '[data-starting-translation]',
     );
     expect(starting).not.toBeNull();
+  });
+
+  it('is empty again after Undo in the toolbar, once the cell is opened again', async () => {
+    const { user, form } = renderTable(protocolWithFrench);
+    const field = translationFieldName(['stages', 0, 'form', 'content'], 'fr');
+
+    await openFormText(user, 'French');
+    await user.keyboard('x');
+    await leaveCell(user);
+    const reopened = await openFormText(user, 'French');
+    await user.click(historyButton(reopened, 'Undo'));
+
+    // The translation as the protocol has it: none, rather than the English
+    // logic that the cell starts from with every version empty.
+    const held = form().getState().getFieldState(field);
+    expect(held?.value).toEqual(held?.initialValue);
+    expect(isMarkedUnsaved(reopened)).toBe(false);
   });
 
   it('saves nothing for a French text that keeps the English logic and fields but has no words', async () => {

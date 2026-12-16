@@ -261,6 +261,34 @@ describe('a value with slots', () => {
     );
   });
 
+  it('is taken back apart from the words typed just before it, which Undo then takes back', async () => {
+    const view = render(line(text('Hi')));
+    const editor = await view.editor();
+    // Typed, and the value put in at once after it: one step of the undo
+    // history, were the value not put in as a step of its own.
+    act(() => {
+      editor.view.dispatch(editor.state.tr.insertText(' you ', 3));
+    });
+    act(() => {
+      view
+        .commands()
+        .insertInlineValue('greet', { data: { word: '' }, enterSlot: true });
+    });
+    await waitFor(() => expect(wordInput()).toHaveFocus());
+
+    act(() => {
+      fireEvent.keyDown(wordInput(), { key: 'Escape' });
+    });
+    expect(json(editor)).toEqual(line(text('Hi you ')));
+    // Taken back by Undo, not removed as an ordinary change.
+    expect(editor.can().redo()).toBe(true);
+
+    act(() => {
+      editor.commands.undo();
+    });
+    expect(json(editor)).toEqual(line(text('Hi')));
+  });
+
   it('goes back to its last data when the consumer says so, as one change that Undo reverses', async () => {
     const view = render(
       line(greeting({ word: 'there' })),

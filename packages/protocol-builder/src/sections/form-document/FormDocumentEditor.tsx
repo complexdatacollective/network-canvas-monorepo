@@ -145,6 +145,11 @@ type FormDocumentEditorProps = Readonly<{
   /** The document of the language being edited. */
   message: string;
   onMessageChange: (message: string | undefined) => void;
+  /**
+   * The document that the editor's history starts from, for an editor that
+   * opens on a change that is not saved yet: the first Undo puts it back.
+   */
+  historyStart?: string;
   /** The form's documents in every language. */
   content: LocalizedString;
   /** The form's fields in every language. */
@@ -191,6 +196,7 @@ export function FormDocumentEditor({
   className,
   message,
   onMessageChange,
+  historyStart,
   content,
   fields,
   locale,
@@ -464,6 +470,7 @@ export function FormDocumentEditor({
         logicLabelsRef={logicLabels}
         message={message}
         onMessageChange={onMessageChange}
+        {...(historyStart !== undefined && { historyStart })}
         locale={locale}
         site={site}
         showsProblems={showsProblems}

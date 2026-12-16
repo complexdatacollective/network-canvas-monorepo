@@ -138,7 +138,7 @@ const renderTableDefinitions = (
     const definitions =
       useDefinitionsInTable(ownerOfTextPath(cell.path), cell) ?? undefined;
     const form = useContext(FormStoreContext) ?? undefined;
-    // Whether the cell is changed, its logic included, and its Undo.
+    // Whether the cell is changed, its logic included.
     const logic = useTranslationDraft({ row, locale: cell.locale });
     useEffect(() => {
       held.definitions[index] = definitions;
@@ -357,7 +357,7 @@ describe('the logic that the cell of a dynamic attribute writes', () => {
   });
 });
 
-describe("the logic that a cell changed, put back with the cell's Undo", () => {
+describe('the logic that a cell changed', () => {
   // The English text has a logic block on whether the participant is Sam.
   const withLogicBlock = (() => {
     const seeded = structuredClone(protocol) as unknown as {
@@ -394,23 +394,6 @@ describe("the logic that a cell changed, put back with the cell's Undo", () => {
     });
 
     await waitFor(() => expect(table.logic().changed).toBe(true));
-  });
-
-  it('puts back the rules that the cell changed, so that a save leaves them as they were', async () => {
-    const table = renderTableDefinitions(withLogicBlock);
-    act(() => {
-      table.definitions().conditions.set({ [ASKED]: askedAlex });
-    });
-    await waitFor(() => expect(table.logic().changed).toBe(true));
-
-    act(() => table.logic().revert());
-
-    await waitFor(() => expect(table.logic().changed).toBe(false));
-    expect(table.definitions().conditions.values).toEqual({
-      [ASKED]: ASKED_CONDITION,
-    });
-    await act(() => table.save());
-    expect(table.stage().conditions).toEqual({ [ASKED]: ASKED_CONDITION });
   });
 
   describe('when two cells of the stage changed its logic one after the other', () => {
@@ -459,70 +442,21 @@ describe("the logic that a cell changed, put back with the cell's Undo", () => {
       return table;
     };
 
-    it("puts back with Undo in the first cell only that cell's change", async () => {
+    it('marks each cell as changed, and the table holds the changes of both', async () => {
       const table = await changeBoth();
 
-      act(() => table.logic(FIRST).revert());
-
-      await waitFor(() => expect(table.logic(FIRST).changed).toBe(false));
-      expect(table.logic(SECOND).changed).toBe(true);
       expect(table.definitions().conditions.values).toEqual({
-        [ASKED]: ASKED_CONDITION,
+        [ASKED]: askedAlex,
       });
       expect(shownFunction(table)).toEqual(LETTERS_USE);
     });
 
-    it("puts back with Undo in the second cell only that cell's change", async () => {
-      const table = await changeBoth();
-
-      act(() => table.logic(SECOND).revert());
-
-      await waitFor(() => expect(table.logic(SECOND).changed).toBe(false));
-      expect(table.logic(FIRST).changed).toBe(true);
-      expect(table.definitions().conditions.values).toEqual({
-        [ASKED]: askedAlex,
-      });
-      expect(shownFunction(table)).toEqual(INITIALS_USE);
-    });
-
-    it("keeps the second cell's change to the same rule after Undo in the first, and Undo in the second then puts the rule back as it was", async () => {
+    it('holds the later change where both cells changed the same rule', async () => {
       const table = await changeSameRule();
 
-      act(() => table.logic(FIRST).revert());
-
-      await waitFor(() => expect(table.logic(FIRST).changed).toBe(false));
-      expect(table.logic(SECOND).changed).toBe(true);
       expect(table.definitions().conditions.values).toEqual({
         [ASKED]: askedJo,
       });
-
-      act(() => table.logic(SECOND).revert());
-
-      await waitFor(() => expect(table.logic(SECOND).changed).toBe(false));
-      expect(table.definitions().conditions.values).toEqual({
-        [ASKED]: ASKED_CONDITION,
-      });
-    });
-
-    it("puts the same rule back to the first cell's change with Undo in the second, and as it was with Undo in the first", async () => {
-      const table = await changeSameRule();
-
-      act(() => table.logic(SECOND).revert());
-
-      await waitFor(() => expect(table.logic(SECOND).changed).toBe(false));
-      expect(table.logic(FIRST).changed).toBe(true);
-      expect(table.definitions().conditions.values).toEqual({
-        [ASKED]: askedAlex,
-      });
-
-      act(() => table.logic(FIRST).revert());
-
-      await waitFor(() => expect(table.logic(FIRST).changed).toBe(false));
-      expect(table.definitions().conditions.values).toEqual({
-        [ASKED]: ASKED_CONDITION,
-      });
-      await act(() => table.save());
-      expect(table.stage().conditions).toEqual({ [ASKED]: ASKED_CONDITION });
     });
   });
 });

@@ -13,7 +13,7 @@ import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { testProtocol } from '~/__tests__/helpers';
 import { getProtocol } from '~/selectors/protocol';
 
-import { renderTranslationTable } from './renderTranslationTable';
+import { openCell, renderTranslationTable } from './renderTranslationTable';
 
 const BLOCK = '![A map of the area](asset:map?size=medium&loop=false)';
 const ENGLISH = `# Welcome\n\n${BLOCK}\n\nSome text`;
@@ -118,7 +118,7 @@ describe('TranslationTable: files placed in the text of an Information stage', (
     renderTable();
 
     const prompt = screen.getByRole('button', {
-      name: /^Stage 2 .* English$/,
+      name: /^Stage 2 (?!.*Stage name).* English$/,
     });
     expect(
       prompt.closest('td')?.querySelector('[data-asset-block]'),
@@ -137,9 +137,7 @@ describe('TranslationTable: files placed in the text of an Information stage', (
     expect(editor.querySelector('[data-asset-block]')).not.toBeNull();
 
     await user.keyboard('!');
-    await user.click(
-      screen.getByRole('textbox', { name: /^Stage 1 .*Stage name French$/ }),
-    );
+    await openCell(user, /^Stage 1 .*Stage name French$/);
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {

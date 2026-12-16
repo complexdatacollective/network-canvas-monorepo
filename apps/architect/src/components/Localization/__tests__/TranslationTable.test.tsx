@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { isEqual } from 'es-toolkit';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -15,8 +16,16 @@ import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { getProtocol } from '~/selectors/protocol';
 
 import {
+  cellToolbar,
+  closedCell,
+  closedCellOnceLeft,
+  editorWithFocus,
+  historyButton,
+  isMarkedUnsaved,
+  openCell,
   type RenderedTable,
   renderTranslationTable,
+  tableCellOf,
 } from './renderTranslationTable';
 
 // French is missing the welcome name and content, both thanks texts and the
@@ -79,9 +88,20 @@ type Rendered = RenderedTable;
 const cellName = (stage: string, row: string, language: string) =>
   new RegExp(`^Stage ${stage} .*\\b${row} ${language}$`);
 
-/** The plain-text cell of `row` under `stage`, in `language`'s column. */
-const cell = (stage: string, row: string, language: string) =>
-  screen.getByRole('textbox', { name: cellName(stage, row, language) });
+/**
+ * The plain-text cell of `row` under `stage`, in `language`'s column, as it
+ * is before it has focus.
+ */
+const plainCell = (stage: string, row: string, language: string) =>
+  closedCell(cellName(stage, row, language));
+
+/** Opens the same cell, and gives back its editor once it has focus. */
+const openPlainCell = (
+  user: RenderedTable['user'],
+  stage: string,
+  row: string,
+  language: string,
+) => openCell(user, cellName(stage, row, language));
 
 /**
  * The formatted-text cell of the first item under `stage`, in `language`'s
@@ -101,14 +121,11 @@ const formattedEditor = async (stage: string, language: string) => {
   return editor;
 };
 
-/** The undo button of the cell that `inCell` is in, if it has one. */
-const undoButtonOf = (inCell: HTMLElement) => {
-  const td = inCell.closest('td');
-  if (td === null) throw new Error('Not in a cell.');
-  return within(td).queryByRole('button', {
-    name: 'Undo changes to this cell',
-  });
-};
+/** Every button in the cell that `inCell` is in, by its name. */
+const buttonsIn = (inCell: HTMLElement) =>
+  within(tableCellOf(inCell))
+    .queryAllByRole('button')
+    .map((button) => button.getAttribute('aria-label') ?? button.textContent);
 
 const pageContent = (store: Rendered['store'], stageIndex: number): unknown => {
   const stage = getProtocol(store.getState())?.stages[stageIndex];
@@ -283,14 +300,123 @@ describe('TranslationTable', () => {
     );
 
     // An empty cell shows what participants see instead.
-    const frenchTitle = cell('1', 'Stage name', 'French');
-    expect(frenchTitle).toHaveValue('');
+    const frenchTitle = plainCell('1', 'Stage name', 'French');
     expect(frenchTitle).toHaveAccessibleDescription(
       'Welcome Not translated yet. Participants see it in English, unless their browser also lists a language that has a translation.',
     );
     expect(
       screen.getByText(/^\* Unless the participant’s browser/),
     ).toBeInTheDocument();
+  });
+
+  // Every cell is edited in the rich text editor, whose toolbar has Undo and
+  // Redo. Text that cannot be formatted is offered nothing that formats it.
+  it.each([
+    {
+      row: /^Stage 1 .*Stage name Spanish$/,
+      kind: 'a plain one-line string',
+      formats: false,
+    },
+    {
+      row: /closeness › Option 1 label English$/,
+      kind: 'a one-line string that can be bold or italic',
+      formats: true,
+    },
+    {
+      row: /^Interview wording Interview navigation › Back button English$/,
+      kind: 'plain wording of the interview, which can show values',
+      formats: false,
+      values: true,
+    },
+    {
+      row: /^Stage 1 .*Content Spanish$/,
+      kind: 'formatted text of several lines',
+      formats: true,
+    },
+    {
+      row: /^Interview wording Messages › Default node label English$/,
+      kind: 'the default Label, a line with inline logic',
+      formats: true,
+    },
+  ])(
+    'edits $kind with Undo and Redo in its toolbar',
+    async ({ row, formats, values = false }) => {
+      const { user } = renderTable();
+
+      const editor = await openCell(user, row);
+      const toolbar = cellToolbar(editor);
+      const names = within(toolbar)
+        .getAllByRole('button')
+        .map(
+          (button) => button.getAttribute('aria-label') ?? button.textContent,
+        );
+      expect(names.slice(0, 2)).toEqual(['Undo', 'Redo']);
+      for (const name of ['Undo', 'Redo']) {
+        // Nothing to undo or redo yet.
+        expect(within(toolbar).getByRole('button', { name })).toHaveAttribute(
+          'aria-disabled',
+          'true',
+        );
+      }
+      const formatting = within(toolbar).queryAllByRole('button', {
+        name: /^(Bold|Italic|Add link|Bullet list|Numbered list)$/,
+      });
+      if (formats) expect(formatting.length).toBeGreaterThan(0);
+      else {
+        expect(formatting).toEqual([]);
+        // Besides Undo and Redo, only what puts in a value that the string
+        // can show, or wording chosen by one: nothing else puts anything in,
+        // typed or from the toolbar.
+        expect(names).not.toContain('Insert emoji');
+        expect(names).toEqual(
+          values ? ['Undo', 'Redo', 'Attribute', 'Logic'] : ['Undo', 'Redo'],
+        );
+        await user.keyboard(' :smil');
+        await expect(
+          screen.findByRole('listbox', {}, { timeout: 500 }),
+        ).rejects.toThrow();
+      }
+
+      // Its Undo takes back a change made before the cell was left, once
+      // the cell is opened again.
+      await user.keyboard('x');
+      expect(isMarkedUnsaved(editor)).toBe(true);
+      await openCell(user, /^Stage 1 .*Stage name English$/);
+      expect(isMarkedUnsaved(closedCell(row))).toBe(true);
+      const reopened = await openCell(user, row);
+      await user.click(historyButton(reopened, 'Undo'));
+      expect(isMarkedUnsaved(reopened)).toBe(false);
+    },
+  );
+
+  it('puts back with Undo the formatted string as the protocol spells it, though the editor spells it differently', async () => {
+    // Italics spelled with asterisks, which the editor writes with
+    // underscores.
+    const spelled = structuredClone(trilingual);
+    const closeness =
+      spelled.codebook.node?.[PERSON]?.variables?.[testVariableId('closeness')];
+    const option =
+      closeness !== undefined && 'options' in closeness
+        ? closeness.options?.[0]
+        : undefined;
+    if (typeof option !== 'object' || option === null) {
+      throw new Error('The variable has no option.');
+    }
+    option.label = { en: 'Close', es: '*Cercano*' };
+    const { form, user } = renderTable(spelled);
+    const row = /closeness › Option 1 label Spanish$/;
+
+    await openCell(user, row);
+    await user.keyboard('x');
+    await openCell(user, /^Stage 1 .*Stage name English$/);
+    const reopened = await openCell(user, row);
+    await user.click(historyButton(reopened, 'Undo'));
+
+    expect(isMarkedUnsaved(reopened)).toBe(false);
+    const field = [...form().getState().fields.values()].find(
+      (held) => !isEqual(held.value, held.initialValue),
+    );
+    expect(field).toBeUndefined();
   });
 
   it('marks every cell as typed in its column’s language, so nothing typed there is laid out by guesswork', () => {
@@ -306,10 +432,15 @@ describe('TranslationTable', () => {
     const { store, onSaved, user } = renderTable();
     const before = getProtocol(store.getState());
 
-    await user.type(cell('1', 'Stage name', 'French'), 'Bonjour');
-    await user.tab();
+    await user.type(
+      await openPlainCell(user, '1', 'Stage name', 'French'),
+      'Bonjour',
+    );
+    await user.keyboard('{Escape}');
     expect(getProtocol(store.getState())).toBe(before);
-    expect(cell('1', 'Stage name', 'French')).toHaveValue('Bonjour');
+    expect(
+      await closedCellOnceLeft(cellName('1', 'Stage name', 'French')),
+    ).toHaveAccessibleDescription('Bonjour');
 
     await save(user);
     expect(stageName(store, 0)).toEqual({
@@ -324,8 +455,14 @@ describe('TranslationTable', () => {
     const { store, user } = renderTable();
     const before = getProtocol(store.getState());
 
-    await user.type(cell('1', 'Stage name', 'French'), 'Bonjour');
-    await user.type(cell('2', 'Stage name', 'French'), 'Merci');
+    await user.type(
+      await openPlainCell(user, '1', 'Stage name', 'French'),
+      'Bonjour',
+    );
+    await user.type(
+      await openPlainCell(user, '2', 'Stage name', 'French'),
+      'Merci',
+    );
     await save(user);
     expect(stageName(store, 0)).toEqual({
       en: 'Welcome',
@@ -344,8 +481,8 @@ describe('TranslationTable', () => {
     const { store, onSaved, user } = renderTable();
     const before = getProtocol(store.getState());
 
-    await user.click(cell('1', 'Stage name', 'Spanish'));
-    await user.tab();
+    await openPlainCell(user, '1', 'Stage name', 'Spanish');
+    await user.keyboard('{Escape}');
     await save(user);
 
     expect(getProtocol(store.getState())).toBe(before);
@@ -356,12 +493,22 @@ describe('TranslationTable', () => {
     const { store, user } = renderTable();
     const before = getProtocol(store.getState());
 
-    const spanish = cell('1', 'Stage name', 'Spanish');
+    const spanish = await openPlainCell(user, '1', 'Stage name', 'Spanish');
     await user.type(spanish, ' amigos');
     await user.keyboard('{Escape}');
-    expect(spanish).not.toHaveFocus();
-    expect(spanish).toHaveValue('Bienvenida amigos');
-    expect(undoButtonOf(spanish)).toBeInTheDocument();
+    const closed = await closedCellOnceLeft(
+      cellName('1', 'Stage name', 'Spanish'),
+    );
+    expect(tableCellOf(closed)).not.toContainElement(
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null,
+    );
+    expect(closed).toHaveAccessibleDescription('Bienvenida amigos');
+    // Marked as not saved yet, with no button of its own besides the one
+    // that opens it.
+    expect(isMarkedUnsaved(closed)).toBe(true);
+    expect(buttonsIn(closed)).toHaveLength(1);
     expect(getProtocol(store.getState())).toBe(before);
 
     await save(user);
@@ -371,29 +518,67 @@ describe('TranslationTable', () => {
     });
   });
 
-  it('puts back the saved translation with the undo button of its cell, which only a changed cell has', async () => {
+  it('undoes and redoes the changes to a cell with the Undo and Redo buttons of its toolbar', async () => {
     const { store, user } = renderTable();
     const before = getProtocol(store.getState());
 
-    const spanish = cell('1', 'Stage name', 'Spanish');
-    expect(undoButtonOf(spanish)).not.toBeInTheDocument();
+    const spanish = await openPlainCell(user, '1', 'Stage name', 'Spanish');
+    expect(historyButton(spanish, 'Undo')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(isMarkedUnsaved(spanish)).toBe(false);
     await user.type(spanish, ' amigos');
-    await user.click(cell('2', 'Stage name', 'English'));
-    const undo = undoButtonOf(spanish);
-    if (undo === null) throw new Error('The changed cell has no undo button.');
-    await user.click(undo);
+    expect(isMarkedUnsaved(spanish)).toBe(true);
 
-    expect(spanish).toHaveValue('Bienvenida');
-    expect(spanish).toHaveFocus();
-    expect(undoButtonOf(spanish)).not.toBeInTheDocument();
+    await user.click(historyButton(spanish, 'Undo'));
+    expect(spanish).toHaveTextContent(/^Bienvenida$/);
+    expect(isMarkedUnsaved(spanish)).toBe(false);
+    await user.click(historyButton(spanish, 'Redo'));
+    expect(spanish).toHaveTextContent(/^Bienvenida amigos$/);
+    expect(isMarkedUnsaved(spanish)).toBe(true);
+    await user.click(historyButton(spanish, 'Undo'));
+
     await save(user);
     expect(getProtocol(store.getState())).toBe(before);
+  });
+
+  it('undoes the changes to a cell that was left, once the cell is opened again', async () => {
+    const { store, user } = renderTable();
+
+    await user.type(
+      await openPlainCell(user, '1', 'Stage name', 'Spanish'),
+      ' amigos',
+    );
+    await user.type(
+      await openPlainCell(user, '2', 'Stage name', 'French'),
+      'Merci',
+    );
+    const spanish = await openPlainCell(user, '1', 'Stage name', 'Spanish');
+    expect(spanish).toHaveTextContent(/^Bienvenida amigos$/);
+
+    // Back to what the protocol has, in one step, and forward again.
+    await user.click(historyButton(spanish, 'Undo'));
+    expect(spanish).toHaveTextContent(/^Bienvenida$/);
+    expect(isMarkedUnsaved(spanish)).toBe(false);
+    expect(historyButton(spanish, 'Undo')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await user.click(historyButton(spanish, 'Redo'));
+    expect(spanish).toHaveTextContent(/^Bienvenida amigos$/);
+    await user.click(historyButton(spanish, 'Undo'));
+
+    // The other cell keeps its change: each cell undoes only its own.
+    await save(user);
+    expect(stageName(store, 0)).toEqual({ en: 'Welcome', es: 'Bienvenida' });
+    expect(stageName(store, 1)).toEqual({ en: 'Thanks', fr: 'Merci' });
   });
 
   it('removes a translation that is cleared, rather than storing it empty', async () => {
     const { store, user } = renderTable();
 
-    await user.clear(cell('1', 'Stage name', 'Spanish'));
+    await user.clear(await openPlainCell(user, '1', 'Stage name', 'Spanish'));
     await save(user);
 
     expect(stageName(store, 0)).toEqual({ en: 'Welcome' });
@@ -402,41 +587,46 @@ describe('TranslationTable', () => {
   it('says why the only translation a text has cannot be cleared, once its cell is left', async () => {
     const { user } = renderTable();
 
-    const english = cell('2', 'Stage name', 'English');
-    await user.clear(english);
+    await user.clear(await openPlainCell(user, '2', 'Stage name', 'English'));
     expect(screen.queryByText(ONLY_ENGLISH)).not.toBeInTheDocument();
 
-    await user.tab();
+    await user.keyboard('{Escape}');
     expect(await screen.findByText(ONLY_ENGLISH)).toBeInTheDocument();
-    expect(english).toHaveValue('');
+    const english = plainCell('2', 'Stage name', 'English');
     expect(english).toHaveAttribute('aria-invalid', 'true');
-    expect(english).toHaveAccessibleDescription(ONLY_ENGLISH);
+    expect(english).toHaveAccessibleDescription(
+      `Not translated into any language. ${ONLY_ENGLISH}`,
+    );
   });
 
   it('refuses to save while a cell cannot be saved, and takes focus to it', async () => {
     const { store, onSaved, user } = renderTable();
     const before = getProtocol(store.getState());
 
-    await user.type(cell('1', 'Stage name', 'French'), 'Bonjour');
-    await user.clear(cell('2', 'Stage name', 'English'));
+    await user.type(
+      await openPlainCell(user, '1', 'Stage name', 'French'),
+      'Bonjour',
+    );
+    await user.clear(await openPlainCell(user, '2', 'Stage name', 'English'));
     await save(user);
 
     expect(getProtocol(store.getState())).toBe(before);
     expect(onSaved).not.toHaveBeenCalled();
-    await waitFor(() =>
-      expect(cell('2', 'Stage name', 'English')).toHaveFocus(),
-    );
+    await editorWithFocus(cellName('2', 'Stage name', 'English'));
     expect(screen.getByText(ONLY_ENGLISH)).toBeInTheDocument();
   });
 
   it('lets the only translation be cleared once another is written', async () => {
     const { store, user } = renderTable();
 
-    await user.clear(cell('2', 'Stage name', 'English'));
-    await user.tab();
+    await user.clear(await openPlainCell(user, '2', 'Stage name', 'English'));
+    await user.keyboard('{Escape}');
     expect(await screen.findByText(ONLY_ENGLISH)).toBeInTheDocument();
 
-    await user.type(cell('2', 'Stage name', 'French'), 'Merci');
+    await user.type(
+      await openPlainCell(user, '2', 'Stage name', 'French'),
+      'Merci',
+    );
     await waitFor(() =>
       expect(screen.queryByText(ONLY_ENGLISH)).not.toBeInTheDocument(),
     );
@@ -449,7 +639,7 @@ describe('TranslationTable', () => {
     const { store, onSaved, user } = renderTable();
 
     // Saved as no translation, as the protocol would read it.
-    await user.click(cell('1', 'Stage name', 'French'));
+    await openPlainCell(user, '1', 'Stage name', 'French');
     await user.paste('\u200B');
     await save(user);
     expect(onSaved).toHaveBeenCalledTimes(1);
@@ -459,25 +649,26 @@ describe('TranslationTable', () => {
   it('keeps a one-line text on one line, whatever is typed or pasted into it', async () => {
     const { store, user } = renderTable();
 
-    await user.click(cell('2', 'Stage name', 'French'));
-    // The space a break leaves stays while the text is being typed, so the
-    // next word typed is a word of its own.
-    await user.keyboard('Merci{Shift>}{Enter}{/Shift}beaucoup');
-    await user.paste(`${String.fromCodePoint(0x2029)}!`);
+    const french = await openPlainCell(user, '2', 'Stage name', 'French');
+    // A line break typed is nothing, and lines pasted are joined by a
+    // space.
+    await user.keyboard('Merci{Shift>}{Enter}{/Shift}');
+    await user.paste(' beaucoup\nde fois');
+    expect(french).toHaveAttribute('aria-multiline', 'false');
     await save(user);
     expect(stageName(store, 1)).toEqual({
       en: 'Thanks',
-      fr: 'Merci beaucoup !',
+      fr: 'Merci beaucoup de fois',
     });
   });
 
   it('does not count text participants would not see as another translation', async () => {
     const { user } = renderTable();
 
-    await user.click(cell('2', 'Stage name', 'French'));
+    await openPlainCell(user, '2', 'Stage name', 'French');
     await user.paste('\u200B');
-    await user.clear(cell('2', 'Stage name', 'English'));
-    await user.tab();
+    await user.clear(await openPlainCell(user, '2', 'Stage name', 'English'));
+    await user.keyboard('{Escape}');
 
     expect(await screen.findByText(ONLY_ENGLISH)).toBeInTheDocument();
   });
@@ -485,7 +676,10 @@ describe('TranslationTable', () => {
   it('saves a change in a row the search has since hidden', async () => {
     const { store, user } = renderTable();
 
-    await user.type(cell('2', 'Stage name', 'French'), 'Merci');
+    await user.type(
+      await openPlainCell(user, '2', 'Stage name', 'French'),
+      'Merci',
+    );
     await user.type(
       screen.getByRole('searchbox', { name: 'Search translations' }),
       'bienvenida',
@@ -499,7 +693,7 @@ describe('TranslationTable', () => {
   it('shows a refused cell the search and the hidden languages had taken away', async () => {
     const { user } = renderTable();
 
-    await user.clear(cell('2', 'Stage name', 'English'));
+    await user.clear(await openPlainCell(user, '2', 'Stage name', 'English'));
     await user.type(
       screen.getByRole('searchbox', { name: 'Search translations' }),
       'bienvenida',
@@ -510,21 +704,22 @@ describe('TranslationTable', () => {
     );
     await user.keyboard('{Escape}');
     expect(
-      screen.queryByRole('textbox', {
+      screen.queryByRole('button', {
         name: cellName('2', 'Stage name', 'English'),
       }),
     ).not.toBeInTheDocument();
 
     await save(user);
-    await waitFor(() =>
-      expect(cell('2', 'Stage name', 'English')).toHaveFocus(),
-    );
+    await editorWithFocus(cellName('2', 'Stage name', 'English'));
   });
 
   it('says above the table when a change can no longer be saved', async () => {
     const { store, onSaved, user } = renderTable();
 
-    await user.type(cell('1', 'Stage name', 'English'), '!');
+    await user.type(
+      await openPlainCell(user, '1', 'Stage name', 'English'),
+      '!',
+    );
     dropEnglish(store);
     const before = getProtocol(store.getState());
     await save(user);
@@ -741,11 +936,10 @@ describe('TranslationTable', () => {
       ).toBeInTheDocument();
 
       await user.type(editor, 'Lisez');
-      await user.click(cell('1', 'Stage name', 'Spanish'));
-      await waitFor(() =>
-        expect(screen.queryByRole('toolbar')).not.toBeInTheDocument(),
-      );
-      expect(formattedCell('1', 'French')).toHaveAccessibleDescription('Lisez');
+      await openPlainCell(user, '1', 'Stage name', 'Spanish');
+      expect(
+        await closedCellOnceLeft(cellName('1', 'Content', 'French')),
+      ).toHaveAccessibleDescription('Lisez');
       expect(getProtocol(store.getState())).toBe(before);
 
       await save(user);
@@ -779,7 +973,8 @@ describe('TranslationTable', () => {
           ? document.activeElement
           : null,
       );
-      expect(undoButtonOf(closed)).toBeInTheDocument();
+      expect(isMarkedUnsaved(closed)).toBe(true);
+      expect(buttonsIn(closed)).toHaveLength(1);
       expect(getProtocol(store.getState())).toBe(before);
 
       await save(user);
@@ -814,45 +1009,41 @@ describe('TranslationTable', () => {
       );
     });
 
-    it("puts back the saved text with the cell's undo button, in a fresh editor that has focus", async () => {
+    it('undoes and redoes its changes with the Undo and Redo buttons of its toolbar', async () => {
       const { store, user } = renderTable();
       const before = getProtocol(store.getState());
 
       await user.click(formattedCell('1', 'Spanish'));
       const editor = await formattedEditor('1', 'Spanish');
       await user.type(editor, ' ahora');
-      const undo = undoButtonOf(editor);
-      if (undo === null)
-        throw new Error('The changed cell has no undo button.');
-      await user.click(undo);
-
-      const restored = await formattedEditor('1', 'Spanish');
-      expect(restored).toHaveTextContent(/^Lea esto primero$/);
-      expect(undoButtonOf(restored)).not.toBeInTheDocument();
+      expect(isMarkedUnsaved(editor)).toBe(true);
+      await user.click(historyButton(editor, 'Undo'));
+      expect(editor).toHaveTextContent(/^Lea esto primero$/);
+      expect(isMarkedUnsaved(editor)).toBe(false);
+      await user.click(historyButton(editor, 'Redo'));
+      expect(editor).toHaveTextContent(/^Lea esto primero ahora$/);
+      await user.click(historyButton(editor, 'Undo'));
 
       await save(user);
       expect(getProtocol(store.getState())).toBe(before);
     });
 
-    it("opens a cell that was left with its change when the cell's undo button puts back the saved text", async () => {
+    it('undoes the changes to a cell that was left, once the cell is opened again', async () => {
       const { store, user } = renderTable();
       const before = getProtocol(store.getState());
 
       await user.click(formattedCell('1', 'Spanish'));
-      const editor = await formattedEditor('1', 'Spanish');
-      await user.type(editor, ' ahora');
-      await user.click(cell('2', 'Stage name', 'English'));
-      await waitFor(() =>
-        expect(screen.queryByRole('toolbar')).not.toBeInTheDocument(),
+      await user.type(await formattedEditor('1', 'Spanish'), ' ahora');
+      await openPlainCell(user, '2', 'Stage name', 'English');
+      await user.click(
+        await closedCellOnceLeft(cellName('1', 'Content', 'Spanish')),
       );
-      const undo = undoButtonOf(formattedCell('1', 'Spanish'));
-      if (undo === null)
-        throw new Error('The changed cell has no undo button.');
-      await user.click(undo);
+      const editor = await formattedEditor('1', 'Spanish');
+      expect(editor).toHaveTextContent(/^Lea esto primero ahora$/);
 
-      const restored = await formattedEditor('1', 'Spanish');
-      expect(restored).toHaveTextContent(/^Lea esto primero$/);
-      expect(undoButtonOf(restored)).not.toBeInTheDocument();
+      await user.click(historyButton(editor, 'Undo'));
+      expect(editor).toHaveTextContent(/^Lea esto primero$/);
+      expect(isMarkedUnsaved(editor)).toBe(false);
 
       await save(user);
       expect(getProtocol(store.getState())).toBe(before);
@@ -867,7 +1058,7 @@ describe('TranslationTable', () => {
       await user.keyboard('{Control>}{Enter}{/Control}');
 
       // The next row is the next stage's name.
-      expect(cell('2', 'Stage name', 'French')).toHaveFocus();
+      await editorWithFocus(cellName('2', 'Stage name', 'French'));
       await save(user);
       expect(pageContent(store, 0)).toEqual({
         en: 'Read **this** first',
@@ -876,32 +1067,7 @@ describe('TranslationTable', () => {
       });
     });
 
-    it('keeps a cell that was left closed while its undo button has focus, which Enter presses', async () => {
-      const { store, user } = renderTable();
-      const before = getProtocol(store.getState());
-
-      await user.click(formattedCell('1', 'Spanish'));
-      const editor = await formattedEditor('1', 'Spanish');
-      await user.type(editor, ' ahora');
-      await user.click(cell('2', 'Stage name', 'English'));
-      await waitFor(() =>
-        expect(screen.queryByRole('toolbar')).not.toBeInTheDocument(),
-      );
-      const undo = undoButtonOf(formattedCell('1', 'Spanish'));
-      if (undo === null)
-        throw new Error('The changed cell has no undo button.');
-      act(() => undo.focus());
-
-      expect(undo).toHaveFocus();
-      expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
-      await user.keyboard('{Enter}');
-      const restored = await formattedEditor('1', 'Spanish');
-      expect(restored).toHaveTextContent(/^Lea esto primero$/);
-      await save(user);
-      expect(getProtocol(store.getState())).toBe(before);
-    });
-
-    it('leaves by Tab through its toolbar and its undo button to the next cell', async () => {
+    it('leaves by Tab through its toolbar to the next cell', async () => {
       const { user } = renderTable();
 
       await user.click(formattedCell('1', 'French'));
@@ -913,9 +1079,7 @@ describe('TranslationTable', () => {
           ? document.activeElement
           : null,
       );
-      await user.tab();
-      expect(undoButtonOf(editor)).toHaveFocus();
-      // Still being edited while focus is on its undo button.
+      // Still being edited while focus is in its toolbar.
       expect(editor).toBeInTheDocument();
       await user.tab();
 
@@ -970,7 +1134,7 @@ describe('TranslationTable', () => {
       const editor = await formattedEditor('1', 'English');
       expect(editor.querySelector('h2')).toHaveTextContent('Welcome');
       await user.type(editor, '!');
-      await user.click(cell('1', 'Stage name', 'Spanish'));
+      await openPlainCell(user, '1', 'Stage name', 'Spanish');
       await save(user);
 
       expect(pageContent(store, 0)).toEqual({
@@ -1043,7 +1207,7 @@ describe('TranslationTable', () => {
       renderTable(census);
 
       const promptCell = screen.getByRole('button', {
-        name: /^Stage 1 .* English$/,
+        name: /^Stage 1 (?!.*Stage name).* English$/,
       });
       const promptTd = promptCell.closest('td');
       expect(promptTd).not.toBeNull();
@@ -1068,7 +1232,7 @@ describe('TranslationTable', () => {
       await user.click(formattedCell('2', 'English'));
       const editor = await formattedEditor('2', 'English');
       await user.clear(editor);
-      await user.click(cell('2', 'Stage name', 'English'));
+      await openPlainCell(user, '2', 'Stage name', 'English');
       expect(await screen.findByText(ONLY_ENGLISH)).toBeInTheDocument();
       expect(formattedCell('2', 'English')).toHaveAttribute(
         'aria-invalid',

@@ -8,15 +8,13 @@ import type { TextDefinitionKey } from '~/ducks/modules/protocol/localeOperation
  * made. A cell's text can test rules (a logic block) and show the results of
  * functions, and its editor creates and changes the conditions and the uses
  * of functions as the stage editor does. Each change is kept with the cell
- * that made it, in the cell's own field, so the form store's own reset (the
- * cell's Undo button) puts back exactly what that cell changed, and its own
- * dirty state says the cell is unsaved.
+ * that made it, in the cell's own field, so that the field's own dirty state
+ * says the cell is unsaved.
  *
  * The owner's conditions or uses of functions, as the table holds them, are
  * the protocol's with every cell's changes applied (`withPatches`): for each
  * id, the latest change wins. Two cells that changed the same condition
- * therefore resolve by which changed it last, and Undo in the later one
- * brings back the earlier one's change.
+ * therefore resolve by which changed it last.
  */
 
 /**

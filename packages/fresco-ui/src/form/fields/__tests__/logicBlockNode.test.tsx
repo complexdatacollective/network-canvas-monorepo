@@ -78,6 +78,43 @@ describe('a logic block', () => {
     }
   });
 
+  it('is taken back by Undo, which leaves the words typed just before it, and which Redo can reverse', async () => {
+    const view = renderSections({ value: doc(paragraph(text('Intro'))) });
+    const editor = await view.editor();
+    // Words typed, then at once a block where they end: one step in the
+    // history, were the block not a step of its own.
+    act(() => {
+      editor.commands.focus();
+      editor.commands.setTextSelection(1 + 'In'.length);
+      editor.commands.insertContent('side, in');
+      view.commands().insertLogicBlock(IF_ELSE, [
+        { key: 'if', meta: { condition: 'c1' } },
+        { key: 'otherwise', meta: null },
+      ]);
+    });
+    const takeBack = await screen.findByTestId('take-back-logic');
+
+    act(() => {
+      takeBack.click();
+    });
+    expect(json(editor)).toEqual(doc(paragraph(text('Inside, intro'))));
+
+    // Undo takes back the words, and does not bring back the block.
+    act(() => {
+      editor.commands.undo();
+    });
+    expect(json(editor)).toEqual(doc(paragraph(text('Intro'))));
+    // Redo brings back the words, then the block, as after any Undo.
+    act(() => {
+      editor.commands.redo();
+    });
+    expect(json(editor)).toEqual(doc(paragraph(text('Inside, intro'))));
+    act(() => {
+      editor.commands.redo();
+    });
+    expect(await screen.findAllByTestId('logic')).toHaveLength(1);
+  });
+
   it('draws its branches with the consumer’s labels, and says what an empty branch shows', async () => {
     const view = renderSections({
       value: doc(

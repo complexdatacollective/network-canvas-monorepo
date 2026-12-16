@@ -750,8 +750,8 @@ export const createInlineValueNode = (source: InlineValuesSource) =>
               announce(leaving.announcement);
               return;
             }
-            // Taken back as if never put in, so Undo does not bring it
-            // back; otherwise removed as an ordinary change.
+            // Taken back by Undo as if never put in, so Undo does not
+            // bring it back; otherwise removed as an ordinary change.
             const focus = side !== 'none';
             if (!takeBackInsertion(editor, position, { focus })) {
               const at = positionOf();

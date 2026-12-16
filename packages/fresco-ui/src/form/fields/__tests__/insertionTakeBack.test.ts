@@ -4,9 +4,12 @@ import { StarterKit } from '@tiptap/starter-kit';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  asOwnUndoStep,
   dispatchRemoval,
   elementRemovedSince,
+  recordInsertion,
   removalMark,
+  takeBackInsertion,
 } from '../richText/insertionTakeBack';
 
 const editors: Editor[] = [];
@@ -49,6 +52,31 @@ describe('the removal mark', () => {
     dispatchRemoval(editor, tr, TextSelection.create(tr.doc, 1), {
       focus: false,
     });
+
+    expect(editor.getText()).toBe('First');
+    expect(elementRemovedSince(editor, mark)).toBe(true);
+  });
+
+  it('moves when an element is taken back as if it had never been put in', () => {
+    const editor = editorWith('<p>First</p>');
+    const before = editor.state;
+    const at = before.doc.child(0).nodeSize;
+    editor.commands.command(
+      asOwnUndoStep(({ tr }) => {
+        const { schema } = editor;
+        const paragraph = schema.nodes.paragraph?.create(
+          null,
+          schema.text('Second'),
+        );
+        if (paragraph === undefined) return false;
+        tr.insert(at, paragraph);
+        return true;
+      }),
+    );
+    recordInsertion(editor, before, at);
+    const mark = removalMark(editor);
+
+    expect(takeBackInsertion(editor, at, { focus: false })).toBe(true);
 
     expect(editor.getText()).toBe('First');
     expect(elementRemovedSince(editor, mark)).toBe(true);

@@ -42,6 +42,7 @@ import { insertBlockCommand } from './allowedHere';
 import { BLOCK_OWN_FRAME_PROPS, useBlockHovered } from './blockFrames';
 import { INLINE_VALUE_NODE } from './inlineValueNode';
 import {
+  asOwnUndoStep,
   dispatchRemoval,
   recordInsertion,
   type RemovalFocus,
@@ -353,10 +354,11 @@ export const fieldBlockInsertion =
   };
 
 /**
- * Puts a new field block in at the caret (`fieldBlockInsertion`), scrolls it
- * to the middle of the page (`revealInserted`), and notes the insertion, so that removing the block before it has an attribute or
- * words takes it back (`removeFieldBlock`). Gives back where the block went,
- * or null when it could not go in.
+ * Puts a new field block in at the caret (`fieldBlockInsertion`), as a step
+ * of its own in the undo history, scrolls it to the middle of the page
+ * (`revealInserted`), and notes the insertion, so that removing the block
+ * before it has an attribute or words takes it back (`removeFieldBlock`).
+ * Gives back where the block went, or null when it could not go in.
  */
 export const insertFieldBlock = (
   editor: Editor,
@@ -365,7 +367,10 @@ export const insertFieldBlock = (
 ): number | null => {
   if (!editor.isEditable) return null;
   const before = editor.state;
-  if (!editor.commands.command(fieldBlockInsertion(attrs, text))) return null;
+  const inserted = editor.commands.command(
+    asOwnUndoStep(fieldBlockInsertion(attrs, text)),
+  );
+  if (!inserted) return null;
   const position = fieldBlockPosition(editor.state.doc, attrs.fieldId);
   if (position === null) return null;
   recordInsertion(editor, before, position);

@@ -149,6 +149,7 @@ function LogicView({
   meta,
   fieldScope,
   branchesWithContent,
+  takeBack,
 }: RichTextLogicBlockViewProps) {
   return (
     <div
@@ -159,6 +160,14 @@ function LogicView({
     >
       <div>Logic block</div>
       {content}
+      {/* What a consumer's control that takes back a block just put in calls. */}
+      <button
+        type="button"
+        hidden
+        data-testid="take-back-logic"
+        {...blockActionProps}
+        onClick={() => takeBack()}
+      />
     </div>
   );
 }
