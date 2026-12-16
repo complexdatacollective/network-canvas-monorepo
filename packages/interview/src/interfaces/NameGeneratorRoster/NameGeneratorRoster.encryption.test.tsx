@@ -435,4 +435,31 @@ describe('NameGeneratorRoster with a maximum, while an add is under way', () => 
     expect(taken).toBe(true);
     expect(addedIds(store)).toEqual(['roster-alice']);
   });
+  it('refuses a drop made through a list rendered before the last add finished', async () => {
+    external.rosterPeople = [aliceRow, bobRow];
+    const { store } = await renderRoster(
+      { resumed: true, locked: false },
+      undefined,
+      stageOfOne,
+    );
+    const [alice, bob] = roster.items;
+    if (!alice || !bob) throw new Error('The roster lists Alice and Bob');
+    // A drop target registered before Alice was added, which a drag already
+    // under way still delivers its drop to.
+    const dropOnEarlierList = dropOnAddedList;
+
+    await act(async () => {
+      await dropOnEarlierList?.([alice.data]);
+    });
+    expect(addedIds(store)).toEqual(['roster-alice']);
+
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await dropOnEarlierList?.([bob.data]);
+    });
+
+    expect(taken).toBe(false);
+    await store.writesSettled();
+    expect(addedIds(store)).toEqual(['roster-alice']);
+  });
 });
