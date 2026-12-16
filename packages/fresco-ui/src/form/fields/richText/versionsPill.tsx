@@ -7,6 +7,7 @@ import {
   distinctReadings,
   keepWithWords,
   type WordPieces,
+  type WordRun,
 } from '@codaco/shared-consts';
 
 import {
@@ -126,6 +127,141 @@ const fitsOnALine = (run: HTMLElement): boolean => {
 };
 
 /**
+ * The attribute of a pill that text touches, with no space between them:
+ * `start` where a character is straight before the pill, `end` where one is
+ * straight after it, or both, separated by a space (set by `TouchingText`).
+ * A line never breaks between the pill and that character.
+ */
+export const TOUCHING_TEXT_ATTRIBUTE = 'data-touching-text';
+
+/** The first or the last text with characters in it inside `node`. */
+const textAtEdge = (node: Node, side: 'start' | 'end'): Text | undefined => {
+  if (node instanceof Text) return node.data === '' ? undefined : node;
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  for (
+    let at = side === 'start' ? walker.firstChild() : walker.lastChild();
+    at !== null;
+    at = side === 'start' ? walker.nextNode() : walker.previousNode()
+  ) {
+    if (at instanceof Text && at.data !== '') return at;
+  }
+  return undefined;
+};
+
+/**
+ * The text with characters in it that comes straight before or after
+ * `element` inside `container`, outside `element`.
+ */
+const textBeside = (
+  element: Element,
+  side: 'before' | 'after',
+  container: Element,
+): Text | undefined => {
+  for (
+    let at: Node | null = element;
+    at !== null && at !== container;
+    at = at.parentNode
+  ) {
+    for (
+      let sibling = side === 'after' ? at.nextSibling : at.previousSibling;
+      sibling !== null;
+      sibling = side === 'after' ? sibling.nextSibling : sibling.previousSibling
+    ) {
+      const text = textAtEdge(sibling, side === 'after' ? 'start' : 'end');
+      if (text !== undefined) return text;
+    }
+  }
+  return undefined;
+};
+
+/**
+ * The rectangle of the character of `text` at its start or its end (one code
+ * point).
+ */
+const characterRect = (
+  text: Text,
+  side: 'start' | 'end',
+): DOMRect | undefined => {
+  const { data } = text;
+  const range = document.createRange();
+  if (side === 'start') {
+    range.setStart(text, 0);
+    range.setEnd(text, (data.codePointAt(0) ?? 0) > 0xffff ? 2 : 1);
+  } else {
+    const last = data.charCodeAt(data.length - 1);
+    const low = last >= 0xdc00 && last <= 0xdfff && data.length > 1;
+    range.setStart(text, data.length - (low ? 2 : 1));
+    range.setEnd(text, data.length);
+  }
+  return [...range.getClientRects()].find((rect) => rect.width > 0);
+};
+
+/** Whether `element` has no characters before or after `run` inside it. */
+const runIsAtEdge = (
+  run: HTMLElement,
+  element: Element,
+  side: 'start' | 'end',
+): boolean => {
+  const range = document.createRange();
+  if (side === 'start') {
+    range.setStart(element, 0);
+    range.setEndBefore(run);
+  } else {
+    range.setStartAfter(run);
+    range.setEnd(element, element.childNodes.length);
+  }
+  return range.toString() === '';
+};
+
+/**
+ * The characters that touch a run where it starts or ends a pill that text
+ * touches (`TOUCHING_TEXT_ATTRIBUTE`): the character straight before the
+ * pill, when the run starts it, and the one straight after the pill, when the
+ * run ends it.
+ */
+const touchingCharacters = (run: HTMLElement): DOMRect[] => {
+  const pill = run.closest(`[${TOUCHING_TEXT_ATTRIBUTE}]`);
+  const container = lineContainerOf(run);
+  if (pill === null || container === undefined) return [];
+  const sides = (pill.getAttribute(TOUCHING_TEXT_ATTRIBUTE) ?? '').split(' ');
+  const rects: (DOMRect | undefined)[] = [];
+  if (sides.includes('start') && runIsAtEdge(run, pill, 'start')) {
+    const text = textBeside(pill, 'before', container);
+    if (text !== undefined) rects.push(characterRect(text, 'end'));
+  }
+  if (sides.includes('end') && runIsAtEdge(run, pill, 'end')) {
+    const text = textBeside(pill, 'after', container);
+    if (text !== undefined) rects.push(characterRect(text, 'start'));
+  }
+  return rects.filter((rect): rect is DOMRect => rect !== undefined);
+};
+
+/**
+ * Whether a run drawn as a box of its own is on another line than a
+ * character that touches it (`touchingCharacters`). The box and that
+ * character are wider together than a line, and the line broke between them
+ * as it breaks inside a word that is wider than a line.
+ */
+const apartFromTouchingText = (run: HTMLElement): boolean => {
+  const characters = touchingCharacters(run);
+  if (characters.length === 0) return false;
+  const box = run.getBoundingClientRect();
+  return characters.some((character) => {
+    const middle = character.top + character.height / 2;
+    return middle < box.top || middle > box.bottom;
+  });
+};
+
+/**
+ * Whether a run drawn as a box of its own must be drawn among the words: it
+ * wraps inside itself, or a line breaks between it and a character that
+ * touches it. Among the words, the run wraps at its spaces, and that
+ * character stays on a line with the run's first or last word.
+ */
+const boxDoesNotFit = (run: HTMLElement): boolean =>
+  wrapsInsideItself(run) || apartFromTouchingText(run);
+
+/**
  * Draws each run as a box of its own when it fits on a line, and among the
  * words (`data-flows`) when it does not. All measuring is done before each
  * change, so that a page of runs is laid out twice, not once for each run.
@@ -136,17 +272,28 @@ const settleRuns = (runs: Iterable<HTMLElement>) => {
   for (const run of runs) {
     if (!run.isConnected) continue;
     if (run.dataset.flows === undefined) {
-      if (wrapsInsideItself(run)) toFlow.push(run);
+      if (boxDoesNotFit(run)) toFlow.push(run);
     } else if (fitsOnALine(run)) {
       toBox.push(run);
     }
   }
   for (const run of toBox) delete run.dataset.flows;
-  // A run's pieces of line leave out the spaces where it was broken, so one
-  // that only seemed to fit wraps once it is a box, and goes back among the
-  // words.
-  for (const run of toBox) if (wrapsInsideItself(run)) toFlow.push(run);
+  // A run's pieces of line leave out the spaces where it was broken, and
+  // the characters that touch it, so one that only seemed to fit does not
+  // fit once it is a box, and goes back among the words.
+  for (const run of toBox) if (boxDoesNotFit(run)) toFlow.push(run);
   for (const run of toFlow) run.dataset.flows = '';
+};
+
+/**
+ * Settles again every run kept together inside `root`, for a change that
+ * does not resize a run or the element its lines are laid out in, such as a
+ * character typed straight after a pill.
+ */
+export const settleInlineLogicRunsIn = (root: ParentNode) => {
+  settleRuns(
+    root.querySelectorAll<HTMLElement>('[data-inline-logic-together]'),
+  );
 };
 
 /**
@@ -211,7 +358,10 @@ const watchRun = (run: HTMLElement) => {
  * not on the lines inside a box. So a run that is wider than a whole line, and
  * would wrap inside its box, is drawn among the pill's words instead
  * (`data-flows`), wrapping at its spaces like them, until it fits on a line
- * again.
+ * again. So is a run that starts or ends a pill that text touches, where the
+ * run and the character that touches it do not fit on a line together
+ * (`TOUCHING_TEXT_ATTRIBUTE`): that character then stays on a line with the
+ * run's first or last word.
  */
 export const InlineLogicTogetherRun = ({
   children,
@@ -429,23 +579,47 @@ export const InlineLogicPillContent = ({
       <Fragment key={at}>{text}</Fragment>
     );
   };
-  const draw = (pieces: readonly PillPiece[]) =>
-    keepWithWords(pieces, PILL_PIECES).map((run, at) =>
-      run.together ? (
-        <InlineLogicTogetherRun key={at}>
-          {run.pieces.map(drawPiece)}
-        </InlineLogicTogetherRun>
-      ) : (
-        <Fragment key={at}>{run.pieces.map(drawPiece)}</Fragment>
-      ),
+  const drawRun = (run: WordRun<PillPiece>, at: number) =>
+    run.together ? (
+      <InlineLogicTogetherRun key={at}>
+        {run.pieces.map(drawPiece)}
+      </InlineLogicTogetherRun>
+    ) : (
+      <Fragment key={at}>{run.pieces.map(drawPiece)}</Fragment>
     );
+  // The pill itself does not wrap, so that a line never breaks straight
+  // after it (see `TouchingText`): its words wrap inside spans of their own.
+  // A browser may break a line after a box (here a run kept together)
+  // wherever an element whose words wrap closes after it. So where the pill
+  // ends in a run kept together, that run comes after the span of the words
+  // before it, and its own words wrap inside it.
+  const draw = (pieces: readonly PillPiece[], last: boolean): ReactNode => {
+    const runs = keepWithWords(pieces, PILL_PIECES);
+    const end = runs.at(-1);
+    if (!last || end === undefined || !end.together) {
+      return <span className="whitespace-normal">{runs.map(drawRun)}</span>;
+    }
+    return (
+      <>
+        <span className="whitespace-normal">
+          {runs.slice(0, -1).map(drawRun)}
+        </span>
+        <InlineLogicTogetherRun key={runs.length - 1}>
+          <span className="whitespace-normal">{end.pieces.map(drawPiece)}</span>
+        </InlineLogicTogetherRun>
+      </>
+    );
+  };
   if (shown.length === 0) {
     return (
       <>
-        {draw([
-          { kind: 'mark' },
-          { kind: 'fallback', text: presentationalTextValue(fallback) },
-        ])}
+        {draw(
+          [
+            { kind: 'mark' },
+            { kind: 'fallback', text: presentationalTextValue(fallback) },
+          ],
+          true,
+        )}
       </>
     );
   }
@@ -453,23 +627,26 @@ export const InlineLogicPillContent = ({
     <>
       {shown.map((version, index) => (
         <span key={version.key} data-inline-logic-version="">
-          {draw([
-            ...(index === 0 ? [{ kind: 'mark' } as const] : []),
-            ...version.parts,
-            ...(version.cut
-              ? [
-                  {
-                    kind: 'text',
-                    text: '…',
-                    bold: false,
-                    italic: false,
-                  } as const,
-                ]
-              : []),
-            ...(index < shown.length - 1
-              ? [{ kind: 'separator' } as const]
-              : []),
-          ])}
+          {draw(
+            [
+              ...(index === 0 ? [{ kind: 'mark' } as const] : []),
+              ...version.parts,
+              ...(version.cut
+                ? [
+                    {
+                      kind: 'text',
+                      text: '…',
+                      bold: false,
+                      italic: false,
+                    } as const,
+                  ]
+                : []),
+              ...(index < shown.length - 1
+                ? [{ kind: 'separator' } as const]
+                : []),
+            ],
+            index === shown.length - 1,
+          )}
         </span>
       ))}
     </>

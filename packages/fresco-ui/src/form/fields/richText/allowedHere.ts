@@ -795,14 +795,77 @@ const sliceFor = ($pos: ResolvedPos, slice: Slice, schema: Schema): Slice => {
 };
 
 /**
- * The node being dragged, as ProseMirror notes it at the start of a drag
- * (`view.dragging.node`, which its types leave out), or null when what is
- * dragged is the selection.
+ * The node that each editor's drag moves, noted as the drag begins: a node
+ * that can be dragged (a value, a piece of inline logic) that the drag began
+ * on, or null where the drag moves the selection.
  */
-const draggedNode = (view: EditorView): NodeSelection | null => {
-  const { dragging } = view;
-  if (dragging === null || !('node' in dragging)) return null;
-  return dragging.node instanceof NodeSelection ? dragging.node : null;
+const draggedNodes = new WeakMap<EditorView, NodeSelection | null>();
+
+/**
+ * The position of the innermost node whose element contains `target`, or
+ * null where `target` is not in the document's elements.
+ */
+const nodeContaining = (view: EditorView, target: Node): number | null => {
+  let position: number;
+  try {
+    position = view.posAtDOM(target, 0);
+  } catch {
+    return null;
+  }
+  const $position = view.state.doc.resolve(position);
+  const candidates = [position];
+  for (let depth = $position.depth; depth > 0; depth -= 1) {
+    candidates.push($position.before(depth));
+  }
+  return (
+    candidates.find((at) => view.nodeDOM(at)?.contains(target) === true) ?? null
+  );
+};
+
+/**
+ * What a drag that begins with `event` moves, by ProseMirror's rule: the
+ * selection, where the drag begins on it; otherwise the node that the drag
+ * begins on, where that node can be dragged; otherwise the selection.
+ */
+const draggedAt = (
+  view: EditorView,
+  event: DragEvent,
+): NodeSelection | null => {
+  const { selection, doc } = view.state;
+  const at = selection.empty
+    ? null
+    : view.posAtCoords({ left: event.clientX, top: event.clientY });
+  const end =
+    selection instanceof NodeSelection ? selection.to - 1 : selection.to;
+  if (at !== null && at.pos >= selection.from && at.pos <= end) return null;
+  const { target } = event;
+  if (!(target instanceof Node)) return null;
+  const position = nodeContaining(view, target);
+  const node = position === null ? null : doc.nodeAt(position);
+  return position !== null && node?.type.spec.draggable === true
+    ? NodeSelection.create(doc, position)
+    : null;
+};
+
+/**
+ * The node that a drag moves, kept at its place where the document changes
+ * during the drag, as ProseMirror keeps it: found where it was, or moved by
+ * as much as the document grew or shrank. Where it is found in neither
+ * place, the drag moves the selection, as ProseMirror's does.
+ */
+const keepDraggedNode = (view: EditorView, before: EditorState) => {
+  const dragged = draggedNodes.get(view);
+  const { doc } = view.state;
+  if (dragged === undefined || dragged === null || doc === before.doc) return;
+  const { from, node } = dragged;
+  const moved = from + (doc.content.size - before.doc.content.size);
+  const found = [from, moved].find(
+    (at) => at > 0 && at < doc.content.size && doc.nodeAt(at) === node,
+  );
+  draggedNodes.set(
+    view,
+    found === undefined ? null : NodeSelection.create(doc, found),
+  );
 };
 
 /** Marks `tr` as a paste, as ProseMirror's own paste does. */
@@ -836,7 +899,20 @@ export const ContentAtCaret = Extension.create({
     return [
       new Plugin({
         key: new PluginKey('contentAtCaret'),
+        view: () => ({ update: keepDraggedNode }),
         props: {
+          handleDOMEvents: {
+            // What a drag moves, noted before ProseMirror begins it, for
+            // `handleDrop`.
+            dragstart: (view, event) => {
+              draggedNodes.set(view, draggedAt(view, event));
+              return false;
+            },
+            dragend: (view) => {
+              draggedNodes.delete(view);
+              return false;
+            },
+          },
           // Text typed over a selection replaces it, and a selected block
           // is a selection: a whole field, file or paragraph would go with
           // one key. The words start a paragraph below it instead, as
@@ -884,10 +960,11 @@ export const ContentAtCaret = Extension.create({
             if (fitted.size === 0) return true;
             const { tr } = view.state;
             if (moved) {
-              const dragged = draggedNode(view);
+              const dragged = draggedNodes.get(view) ?? null;
               if (dragged === null) tr.deleteSelection();
               else dragged.replace(tr);
             }
+            draggedNodes.delete(view);
             const position = tr.mapping.map($mouse.pos);
             tr.replaceRange(position, position, fitted);
             let end = position;

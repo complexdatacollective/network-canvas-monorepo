@@ -780,6 +780,11 @@ function InlineLogicView({ node, editor, getPos }: ReactNodeViewProps) {
       as="span"
       data-versions-element=""
       data-versions-mode="settings"
+      // In place of TipTap's own `normal`: the pill's words wrap where it
+      // sets them to (`InlineLogicPillContent`), and never straight after
+      // its last run of words, so a character that touches the pill's end
+      // stays on a line with it (`TouchingText`).
+      style={{ whiteSpace: 'nowrap' }}
     >
       {/* oxlint-disable-next-line jsx-a11y/interactive-supports-focus, jsx-a11y/click-events-have-key-events -- an atom in the editor's line: the caret reaches it as a node selection and the editor's Enter and Space shortcuts activate it (openSelected), so it is not a tab stop of its own. */}
       <span

@@ -199,7 +199,9 @@ import {
   DocumentBlocks,
   SECTION_GROUP,
 } from './richText/sectionBlocks';
+import { shownSelection } from './richText/shownSelection';
 import { type HeadingLevel, TextStyleMenu } from './richText/TextStyleMenu';
+import { TouchingText } from './richText/touchingText';
 import { useCaretHandBack } from './richText/useCaretHandBack';
 import {
   activateOnceDrawn,
@@ -740,20 +742,11 @@ const createPlaceholderLanguage = (
  * draws a frame before that task runs, and ProseMirror then applies the key
  * to the selection it had before. A test driver, a screen reader or a script
  * that selects the whole text and presses Delete deleted nothing: the key
- * acted on the caret. Before ProseMirror handles a key, this sends the
- * document a `selectionchange` event of its own, so ProseMirror reads the
- * page's selection now, by its own rules: it takes the selection only if the
- * page's selection has changed since ProseMirror last read or set it. When
- * the browser's queued event runs, ProseMirror finds nothing new. Other
- * listeners on the page hear the event too; the ones in use here (other
- * editors and React's `onSelect`) compare the selection with the one they
- * last saw, so they act only on a real change, and only earlier. Keys of a
+ * acted on the caret. Before any handler reads the selection for a key, this
+ * reads the page's selection (`shownSelection`) and, where it is not the
+ * editor's own, selects it in the editor. When the browser's queued event
+ * runs, ProseMirror finds the page showing the editor's selection. Keys of a
  * composition are left alone, as ProseMirror leaves them.
- *
- * ProseMirror offers no public way to read a pending selection change
- * (`domObserver` is internal), so this uses the event that ProseMirror
- * already listens for. The story `DeleteStraightAfterSelectingEverything`
- * fails if ProseMirror stops reading the selection on that event.
  */
 const ReadSelectionBeforeKeys = Extension.create({
   name: 'readSelectionBeforeKeys',
@@ -775,9 +768,10 @@ const ReadSelectionBeforeKeys = Extension.create({
               ) {
                 return false;
               }
-              view.dom.ownerDocument.dispatchEvent(
-                new Event('selectionchange'),
-              );
+              const shown = shownSelection(view);
+              if (shown !== null && !shown.eq(view.state.selection)) {
+                view.dispatch(view.state.tr.setSelection(shown));
+              }
               // ProseMirror goes on to handle the key itself.
               return false;
             },
@@ -1114,6 +1108,10 @@ function createCustomExtensions({
 
   if (versions) {
     extensions.push(VersionsNode);
+  }
+
+  if (inlineValues !== undefined || versions) {
+    extensions.push(TouchingText);
   }
 
   // A block needs other blocks to sit among, which one line does not have.

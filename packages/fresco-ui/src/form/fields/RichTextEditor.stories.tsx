@@ -914,6 +914,66 @@ export const DraggingAnInlineValue: Story = {
   },
 };
 
+/**
+ * Where the text changes while a value is dragged, the drop still moves that
+ * value: it is found where the change put it.
+ */
+export const DraggingAValueWhileTheTextChanges: Story = {
+  render: () => (
+    <InlineValueEditor
+      label="Question"
+      labels={{ name: 'Name' }}
+      initial={oneValueLine}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole('textbox', { name: 'Question' });
+    await waitFor(() => expect(namePill(editor).draggable).toBe(true));
+
+    const dataTransfer = new DataTransfer();
+    namePill(editor).dispatchEvent(
+      new DragEvent('dragstart', {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer,
+      }),
+    );
+    // Words typed at the start of the line, before the value, while it is
+    // dragged.
+    await userEvent.click(editor);
+    const start = editor.ownerDocument.createRange();
+    start.selectNodeContents(editor);
+    start.collapse(true);
+    editor.ownerDocument.getSelection()?.removeAllRanges();
+    editor.ownerDocument.getSelection()?.addRange(start);
+    await userEvent.keyboard('So ');
+    await waitFor(() =>
+      expect(partsOf(canvasElement, 'Question')).toEqual([
+        'So Add ',
+        '{name}',
+        ' parents',
+      ]),
+    );
+
+    editor.dispatchEvent(
+      new DragEvent('drop', {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer,
+        ...endOf(editor),
+      }),
+    );
+    namePill(editor).dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+    await waitFor(() =>
+      expect(partsOf(canvasElement, 'Question')).toEqual([
+        'So Add  parents',
+        '{name}',
+      ]),
+    );
+  },
+};
+
 const offeredValues = inlineValuesFor(
   { name: 'Name', age: 'Age' },
   {
@@ -1910,6 +1970,498 @@ export const InlineLogic: Story = {
     await expect(
       await canvas.findByRole('button', { name: /^Logic: / }),
     ).toBeVisible();
+  },
+};
+
+const storyText = (text: string): JSONContent => ({ type: 'text', text });
+const storyValue = (id: string): JSONContent => ({
+  type: 'inlineValue',
+  attrs: { id },
+});
+const storyLogic = (
+  shown: readonly (readonly JSONContent[])[],
+): JSONContent => ({
+  type: 'versions',
+  attrs: {
+    label: 'Logic',
+    meta: { logic: 'if' },
+    versions: shown.map((content, index) => ({
+      key: IF_ELSE[index]?.key ?? String(index),
+      label: IF_ELSE[index]?.label ?? String(index),
+      content,
+    })),
+  },
+});
+
+/** The width of the column of `TextTouchingAPillWrapsWithIt`, at first. */
+const TOUCHING_TEXT_WIDTH = 520;
+
+/**
+ * The narrowest width of that column that the story tries. Narrower still,
+ * the words that are kept together across a pill ("of Name/your") are wider
+ * than a line, and break as a long word does.
+ */
+const TOUCHING_TEXT_NARROWEST = 280;
+
+const touchingTextValues = inlineValuesFor({
+  name: 'Name',
+  age: 'Age',
+  nickname: 'Nickname or first name',
+});
+
+const TOUCHING_TEXT_DOCUMENT: JSONContent = {
+  type: 'doc',
+  content: [
+    {
+      type: 'paragraph',
+      content: [
+        storyText('Tell us about '),
+        storyLogic([
+          [storyText('your brothers and sisters')],
+          [storyText('the brothers and sisters of '), storyValue('name')],
+        ]),
+        storyText('/'),
+        storyLogic([
+          [storyText('your parents')],
+          [storyText('the parents of '), storyValue('name')],
+        ]),
+        storyText(', or ask ('),
+        storyValue('name'),
+        storyText(') about '),
+        storyValue('age'),
+        storyText('’s friends, and of '),
+        storyLogic([[storyText('the person called '), storyValue('nickname')]]),
+        storyText('.'),
+      ],
+    },
+  ],
+};
+
+function TouchingTextEditor({
+  initial = TOUCHING_TEXT_DOCUMENT,
+}: Readonly<{ initial?: JSONContent }>) {
+  const [value, setValue] = useState<JSONContent | undefined>(initial);
+  return (
+    <div data-testid="column" style={{ width: TOUCHING_TEXT_WIDTH }}>
+      <RichTextEditorField
+        id="touching-text"
+        name="touching-text"
+        aria-label="Question"
+        inlineValues={touchingTextValues}
+        versions={{ onActivate: () => undefined }}
+        changeMode="input"
+        value={value}
+        onChange={setValue}
+      />
+    </div>
+  );
+}
+
+/** The rectangles of the lines that `element` is drawn on. */
+const linesOfElement = (element: Element): DOMRect[] =>
+  [...element.getClientRects()].filter((rect) => rect.width > 0);
+
+/** The rectangle of the character of the text node `node` at `at`. */
+const characterRect = (node: Node, at: number): DOMRect | undefined => {
+  const range = document.createRange();
+  range.setStart(node, at);
+  range.setEnd(node, at + 1);
+  return [...range.getClientRects()].find((rect) => rect.width > 0);
+};
+
+/** Whether two rectangles are on one line: each one's middle is inside the other. */
+const onOneLine = (one: DOMRect | undefined, other: DOMRect | undefined) => {
+  if (one === undefined || other === undefined) return false;
+  const middle = (rect: DOMRect) => rect.top + rect.height / 2;
+  return (
+    one.top <= middle(other) &&
+    middle(other) <= one.bottom &&
+    other.top <= middle(one) &&
+    middle(one) <= other.bottom
+  );
+};
+
+/**
+ * Text that touches a pill wraps with it, as punctuation wraps with the word
+ * it touches: at no width of the column does a line break between a value or
+ * inline logic and a character right before or after it ("{logic}/{logic}",
+ * "({value})", "{value}’s"). A space beside a pill is still a place to break,
+ * and a long piece of inline logic still wraps at the spaces inside it.
+ */
+export const TextTouchingAPillWrapsWithIt: Story = {
+  render: () => <TouchingTextEditor />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole('textbox', { name: 'Question' });
+    const column = canvas.getByTestId('column');
+    await document.fonts.ready;
+    const line = await waitFor(() => {
+      const found = editor.querySelector('p');
+      if (found?.querySelectorAll('[data-versions-pill]').length !== 3) {
+        throw new Error('The pills are not drawn yet');
+      }
+      return found;
+    });
+
+    // Each pill, as the element it is drawn in among the words of the line,
+    // and the line's own text around them.
+    const pills = [...line.querySelectorAll('[contenteditable="false"]')];
+    await expect(pills).toHaveLength(5);
+    const words: Text[] = [];
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    for (
+      let node = walker.nextNode();
+      node !== null;
+      node = walker.nextNode()
+    ) {
+      if (
+        node instanceof Text &&
+        !pills.some((pill) => pill.contains(node)) &&
+        node.data !== ''
+      ) {
+        words.push(node);
+      }
+    }
+    const textBefore = (pill: Element) =>
+      words.findLast(
+        (node) =>
+          (pill.compareDocumentPosition(node) &
+            Node.DOCUMENT_POSITION_PRECEDING) !==
+          0,
+      );
+    const textAfter = (pill: Element) =>
+      words.find(
+        (node) =>
+          (pill.compareDocumentPosition(node) &
+            Node.DOCUMENT_POSITION_FOLLOWING) !==
+          0,
+      );
+    // Where a character touches a pill: the pill, which side, and the text.
+    const touches = pills.flatMap((pill, index) => {
+      const before = textBefore(pill);
+      const after = textAfter(pill);
+      return [
+        ...(before !== undefined && !/\s$/u.test(before.data)
+          ? [
+              {
+                what: `the character before pill ${index + 1}`,
+                pill,
+                side: 'start' as const,
+                node: before,
+                at: before.data.length - 1,
+              },
+            ]
+          : []),
+        ...(after !== undefined && !/^\s/u.test(after.data)
+          ? [
+              {
+                what: `the character after pill ${index + 1}`,
+                pill,
+                side: 'end' as const,
+                node: after,
+                at: 0,
+              },
+            ]
+          : []),
+      ];
+    });
+    // "/" on both of its sides, "(" and ")", "," and "’", and ".".
+    await expect(touches.map(({ node, at }) => node.data[at])).toEqual([
+      '/',
+      '/',
+      ',',
+      '(',
+      ')',
+      '’',
+      '.',
+    ]);
+    // The first piece of inline logic, the last value with the text before
+    // it, which ends in a space, and the run of words that ends the last
+    // piece of inline logic ("called Nickname or first name").
+    const firstLogic = pills[0];
+    const lastValue = pills[3];
+    const about = lastValue === undefined ? undefined : textBefore(lastValue);
+    const lastRun = [
+      ...(pills[4]?.querySelectorAll('[data-inline-logic-together]') ?? []),
+    ].at(-1);
+    if (
+      firstLogic === undefined ||
+      lastValue === undefined ||
+      about?.data !== ') about ' ||
+      lastRun?.textContent !== 'called Nickname or first name'
+    ) {
+      throw new Error('The line is not drawn as the story wrote it');
+    }
+
+    const apart: string[] = [];
+    let brokeAtASpace = false;
+    let logicWrapped = false;
+    let lastRunWrapped = false;
+    for (
+      let width = TOUCHING_TEXT_WIDTH;
+      width >= TOUCHING_TEXT_NARROWEST;
+      width -= 2
+    ) {
+      column.style.width = `${width}px`;
+      // Inline logic settles whether a run of its words is a box of its own
+      // on the frame after the column's width changes.
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      const lastRunLines = linesOfElement(lastRun).length;
+      for (const { what, pill, side, node, at } of touches) {
+        const lines = linesOfElement(pill);
+        const edge = side === 'start' ? lines[0] : lines.at(-1);
+        if (!onOneLine(edge, characterRect(node, at))) {
+          apart.push(`${what}, at ${width}px`);
+        }
+      }
+      brokeAtASpace ||= !onOneLine(
+        characterRect(about, about.data.length - 2),
+        linesOfElement(lastValue)[0],
+      );
+      logicWrapped ||= linesOfElement(firstLogic).length > 1;
+      lastRunWrapped ||= lastRunLines > 1;
+    }
+    column.style.width = `${TOUCHING_TEXT_WIDTH}px`;
+
+    await expect(apart).toEqual([]);
+    // A space beside a pill is still a place to break the line, and inline
+    // logic still wraps inside itself, also inside the run of words that
+    // ends it, where that run is wider than a line.
+    await expect(brokeAtASpace).toBe(true);
+    await expect(logicWrapped).toBe(true);
+    await expect(lastRunWrapped).toBe(true);
+  },
+};
+
+/** Waits until the browser has drawn two more frames. */
+const twoFrames = () =>
+  new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve)),
+  );
+
+/**
+ * A character typed straight after inline logic wraps with it, also where
+ * the words that end the inline logic fit on a line by themselves, but not
+ * with that character. Those words are then drawn among the pill's words,
+ * and wrap at their spaces, so that the character stays on a line with the
+ * last of them. Typing the character changes neither the size of those words
+ * nor the number of lines, so nothing but the change to the text settles
+ * them again.
+ */
+export const CharacterTypedAfterAPillWrapsWithIt: Story = {
+  render: () => (
+    <TouchingTextEditor
+      initial={{
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              storyText('Ask about '),
+              storyLogic([
+                [storyText('the person called '), storyValue('nickname')],
+              ]),
+              storyText(' and so on'),
+            ],
+          },
+        ],
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole('textbox', { name: 'Question' });
+    const column = canvas.getByTestId('column');
+    await document.fonts.ready;
+    const { line, pill, lastRun } = await waitFor(() => {
+      const found = editor.querySelector('p');
+      const logic = found?.querySelector('[data-versions-pill]');
+      const run = [
+        ...(logic?.querySelectorAll<HTMLElement>(
+          '[data-inline-logic-together]',
+        ) ?? []),
+      ].at(-1);
+      if (
+        found === null ||
+        logic === null ||
+        logic === undefined ||
+        run?.textContent !== 'called Nickname or first name'
+      ) {
+        throw new Error('The pill is not drawn yet');
+      }
+      return { line: found, pill: logic, lastRun: run };
+    });
+
+    // The column is made as narrow as it can be while the words that end
+    // the pill ("called Nickname or first name") are a box on a line with
+    // the end of the pill, so that no character fits after them.
+    const room = () => {
+      const style = getComputedStyle(line);
+      const right =
+        line.getBoundingClientRect().right -
+        Number.parseFloat(style.paddingInlineEnd);
+      const end = linesOfElement(pill).at(-1);
+      return (
+        right -
+        (end?.right ?? right) -
+        Number.parseFloat(getComputedStyle(pill).marginInlineEnd)
+      );
+    };
+    column.style.width = '300px';
+    await twoFrames();
+    column.style.width = `${300 - Math.floor(room())}px`;
+    await twoFrames();
+    const spare = room();
+    if (
+      lastRun.dataset.flows !== undefined ||
+      linesOfElement(lastRun).length !== 1 ||
+      spare < 0 ||
+      spare >= 1
+    ) {
+      throw new Error('The column is not set up as the story needs it');
+    }
+
+    // A "." typed straight after the pill: the caret is put at the start of
+    // the text after it.
+    const after = [...line.childNodes].find(
+      (node): node is Text =>
+        node instanceof Text && node.data === ' and so on',
+    );
+    if (after === undefined)
+      throw new Error('The text after the pill is not drawn');
+    editor.focus();
+    document.getSelection()?.collapse(after, 0);
+    await twoFrames();
+    await userEvent.keyboard('.');
+    const typed = await waitFor(() => {
+      const text = [...line.childNodes].find(
+        (node): node is Text =>
+          node instanceof Text && node.data.startsWith('. and'),
+      );
+      if (text === undefined) throw new Error('The "." is not typed yet');
+      return text;
+    });
+
+    await waitFor(() =>
+      expect(
+        onOneLine(linesOfElement(pill).at(-1), characterRect(typed, 0)),
+      ).toBe(true),
+    );
+    // Once settled, the words stay among the pill's words: they are not
+    // drawn as a box again on a later frame, which would put the "." on a
+    // line of its own again until the frame after.
+    const frames: boolean[] = [];
+    for (let frame = 0; frame < 6; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      frames.push(
+        onOneLine(linesOfElement(pill).at(-1), characterRect(typed, 0)),
+      );
+    }
+    await expect(frames).toEqual(frames.map(() => true));
+    await expect(lastRun.dataset.flows).toBe('');
+    column.style.width = `${TOUCHING_TEXT_WIDTH}px`;
+  },
+};
+
+/**
+ * A character straight before inline logic wraps with it, also where the
+ * words that start the inline logic ("Nickname or first name and") fit on a
+ * line by themselves, but not with that character. Those words are then
+ * drawn among the pill's words, and wrap at their spaces, so that the
+ * character stays on a line with the first of them.
+ */
+export const TextBeforeAPillWrapsWithItsFirstWords: Story = {
+  render: () => (
+    <TouchingTextEditor
+      initial={{
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              storyText('Ask ('),
+              storyLogic([
+                [storyValue('nickname'), storyText(' and their friends')],
+              ]),
+              storyText(')'),
+            ],
+          },
+        ],
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole('textbox', { name: 'Question' });
+    const column = canvas.getByTestId('column');
+    await document.fonts.ready;
+    const { line, pill, firstRun, opening } = await waitFor(() => {
+      const found = editor.querySelector('p');
+      const logic = found?.querySelector('[data-versions-pill]');
+      const run = logic?.querySelector<HTMLElement>(
+        '[data-inline-logic-together]',
+      );
+      const text = [...(found?.childNodes ?? [])]
+        .flatMap((node) => (node instanceof Text ? [node] : []))
+        .concat(
+          [...(found?.querySelectorAll('[data-word-joiner]') ?? [])].flatMap(
+            (element) =>
+              [...element.childNodes].filter(
+                (node): node is Text => node instanceof Text,
+              ),
+          ),
+        )
+        .find((node) => node.data === '(');
+      if (
+        found === null ||
+        logic === null ||
+        logic === undefined ||
+        run?.textContent !== 'Nickname or first name and' ||
+        text === undefined
+      ) {
+        throw new Error('The pill is not drawn yet');
+      }
+      return { line: found, pill: logic, firstRun: run, opening: text };
+    });
+
+    // The column is made as narrow as the pill's start and the words that
+    // start it ("Nickname or first name and"), as a box, so that the "("
+    // does not fit on a line with them.
+    const contentWidth = () => {
+      const style = getComputedStyle(line);
+      return (
+        line.getBoundingClientRect().width -
+        Number.parseFloat(style.paddingInlineStart) -
+        Number.parseFloat(style.paddingInlineEnd) -
+        Number.parseFloat(style.borderInlineStartWidth) -
+        Number.parseFloat(style.borderInlineEndWidth)
+      );
+    };
+    const start = linesOfElement(pill)[0];
+    const box = firstRun.getBoundingClientRect();
+    if (start === undefined || firstRun.dataset.flows !== undefined) {
+      throw new Error('The pill is not drawn on one line');
+    }
+    const needed =
+      Number.parseFloat(getComputedStyle(pill).marginInlineStart) +
+      (box.left - start.left) +
+      box.width;
+    column.style.width = `${TOUCHING_TEXT_WIDTH - contentWidth() + needed + 0.5}px`;
+    await twoFrames();
+    if (Math.abs(contentWidth() - needed - 0.5) > 0.01) {
+      throw new Error('The column is not set up as the story needs it');
+    }
+
+    await waitFor(() =>
+      expect(
+        onOneLine(linesOfElement(pill)[0], characterRect(opening, 0)),
+      ).toBe(true),
+    );
+    // The words that start the pill wrap at their space.
+    await expect(linesOfElement(pill).length).toBeGreaterThan(1);
+    column.style.width = `${TOUCHING_TEXT_WIDTH}px`;
   },
 };
 
