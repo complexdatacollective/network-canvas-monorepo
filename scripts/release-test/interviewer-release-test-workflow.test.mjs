@@ -2020,7 +2020,10 @@ test('a hotfix run is blocked unless its harness is exactly the line’s', async
     /not in this run's work directory/,
   );
   await blockedWith(
-    { ...HARNESS_8, harnessChanges: ['scripts/release-test/x.mjs'] },
+    {
+      ...HARNESS_8,
+      harnessChanges: [['scripts', 'release-test', 'x.mjs'].join('/')],
+    },
     /differs from .*x\.mjs/,
   );
   await blockedWith(

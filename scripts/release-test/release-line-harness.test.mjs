@@ -7,6 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { test } from 'vitest';
 
+const FIXTURE_AREA = path.join('scripts', 'release-test');
+
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
@@ -118,7 +120,11 @@ function fixtureRepo() {
     '.claude/workflows/fresco-release-test.js',
     "const expectedScriptChecks = {\n  interview: ['interview-opens'],\n};\n\nconst expectedChecks = {\n  seed: 9,\n};\n",
   );
-  write(root, 'scripts/release-test/walker.mjs', 'export const line = 8;\n');
+  write(
+    root,
+    path.join(FIXTURE_AREA, 'walker.mjs'),
+    'export const line = 8;\n',
+  );
   write(root, 'packages/protocols/e2e/smoke/protocol.json', '{}\n');
   write(root, 'apps/interviewer/package.json', '{}\n');
   write(root, 'apps/fresco/release-test/scripts/lane.mjs', 'export {};\n');
@@ -146,8 +152,12 @@ test('an Interviewer harness is staged from the tag, with the checkout’s modul
   const root = fixtureRepo();
   const commit = gitIn(root, 'rev-parse', 'HEAD').trim();
   // Main has moved on since the tag; the stage must not see it.
-  write(root, 'scripts/release-test/walker.mjs', 'export const line = 9;\n');
-  write(root, 'scripts/release-test/newer-walker.mjs', 'export {};\n');
+  write(
+    root,
+    path.join(FIXTURE_AREA, 'walker.mjs'),
+    'export const line = 9;\n',
+  );
+  write(root, path.join(FIXTURE_AREA, 'newer-walker.mjs'), 'export {};\n');
   gitIn(root, 'add', '-A');
   gitIn(root, 'commit', '-q', '-m', 'main moves on');
   const stage = path.join(root, '..', `${path.basename(root)}-stage`);
@@ -171,13 +181,15 @@ test('an Interviewer harness is staged from the tag, with the checkout’s modul
   });
   assert.equal(
     fs.readFileSync(
-      path.join(stage, 'scripts/release-test/walker.mjs'),
+      path.join(stage, path.join(FIXTURE_AREA, 'walker.mjs')),
       'utf8',
     ),
     'export const line = 8;\n',
   );
   assert.ok(
-    !fs.existsSync(path.join(stage, 'scripts/release-test/newer-walker.mjs')),
+    !fs.existsSync(
+      path.join(stage, path.join(FIXTURE_AREA, 'newer-walker.mjs')),
+    ),
   );
   assert.ok(fs.existsSync(path.join(stage, 'packages/protocols/e2e/smoke')));
   assert.ok(!fs.existsSync(path.join(stage, 'unrelated.txt')));
