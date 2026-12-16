@@ -159,23 +159,21 @@ export function StageEditorStoryHost({
   createResourceId,
   collaboratorRevision,
 }: StageEditorStoryHostProps) {
-  if (addedStage !== undefined && !isProtocolObjectId(named)) {
-    throw new Error(
-      `A story adding a stage files it under a protocol object id, not "${named}".`,
-    );
-  }
-  const stageId = addedStage === undefined ? loadFixtureStage(named).id : named;
+  const stageId = storyStageId(named, addedStage);
   const [saved, setSaved] = useState<SectionDoc | null>(null);
   const [host] = useState(() => {
-    const assetManifest = { ...fixtureAssetManifest(), ...assets };
+    const sections = storyProtocolSections({
+      stageId: named,
+      stage: addedStage,
+      localization,
+      layouts,
+      nodeTypes,
+      edgeTypes,
+      assets,
+    });
+    const assetManifest = sections[sectionId({ kind: 'assets' })] ?? {};
     const built = createInMemoryHost({
-      sections: {
-        ...storySections(stageId, addedStage, localization, layouts, {
-          node: nodeTypes,
-          edge: edgeTypes,
-        }),
-        [sectionId({ kind: 'assets' })]: assetManifest,
-      },
+      sections,
       // Both places a resource has to exist to be referenced, as
       // `renderStageEditor` seeds them: the manifest says a file is there, and
       // the gateway holds its bytes. `inspect` reads a network file rather than
@@ -278,6 +276,53 @@ const hostChrome: StageEditorActions = ({ formId, readOnly }) => (
     </div>
   </>
 );
+
+/** The id of the stage a story opens, as {@link StageEditorStoryHost} files it. */
+const storyStageId = (
+  named: string,
+  addedStage: StageEditorStoryHostProps['stage'],
+): string => {
+  if (addedStage === undefined) return loadFixtureStage(named).id;
+  if (!isProtocolObjectId(named)) {
+    throw new Error(
+      `A story adding a stage files it under a protocol object id, not "${named}".`,
+    );
+  }
+  return named;
+};
+
+/**
+ * Every section of the protocol a story opens: the fixture's, with the story's
+ * own stage, languages, layouts, entity types and asset manifest entries in
+ * them. What {@link StageEditorStoryHost} serves, so a test can put a story's
+ * protocol to the schema without rendering it.
+ */
+export function storyProtocolSections(
+  props: Pick<
+    StageEditorStoryHostProps,
+    | 'stageId'
+    | 'stage'
+    | 'localization'
+    | 'layouts'
+    | 'nodeTypes'
+    | 'edgeTypes'
+    | 'assets'
+  >,
+): Record<string, SectionDoc> {
+  return {
+    ...storySections(
+      storyStageId(props.stageId, props.stage),
+      props.stage,
+      props.localization,
+      props.layouts,
+      { node: props.nodeTypes, edge: props.edgeTypes },
+    ),
+    [sectionId({ kind: 'assets' })]: {
+      ...fixtureAssetManifest(),
+      ...props.assets,
+    },
+  };
+}
 
 /**
  * The fixture's sections, with the story's own stage, languages, layouts and

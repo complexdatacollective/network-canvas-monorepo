@@ -2905,15 +2905,15 @@
   },
   "protocolBuilder.fieldPreview.empty": {
     "defaultMessage": "Select an attribute and input control to preview this field.",
-    "description": "Shown in place of the preview of a form field while the two things it would need to render — which attribute the answer is recorded under, and which control collects it — have not both been chosen."
+    "description": "Shown in place of the preview of a Network Composer field until the researcher has chosen both the attribute that the answer is recorded under and the input control that collects it."
   },
   "protocolBuilder.fieldPreview.placeholderQuestion": {
     "defaultMessage": "Your question will appear here.",
-    "description": "Stands in for the question of a form field in its preview, while the researcher has not written one yet."
+    "description": "Shown in the preview of a Network Composer field in place of the field’s question, until the researcher writes the question."
   },
   "protocolBuilder.fieldPreview.sharedAttribute": {
-    "defaultMessage": "When selecting an existing attribute, changes you make to the input control or validation options will also change other uses of this attribute.",
-    "description": "Notice shown in the preview of a form field bound to an attribute the codebook already holds, because the control and the rules belong to that attribute rather than to this one question."
+    "defaultMessage": "This field uses an existing attribute. If you change the values that participants can choose or the validation rules, the change also applies everywhere else that the attribute is used.",
+    "description": "Notice shown in the preview of a Network Composer field that uses an attribute already in the codebook. The values that participants can choose and the validation rules are stored on the attribute, so other stages and fields that use the attribute share them. The field’s input control and its settings belong to this field only, so the notice does not mention them."
   },
   "protocolBuilder.fieldPreview.title": {
     "defaultMessage": "Interactive preview",

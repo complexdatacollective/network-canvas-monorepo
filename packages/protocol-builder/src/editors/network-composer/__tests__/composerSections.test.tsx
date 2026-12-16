@@ -2153,10 +2153,8 @@ describe('what a composer field’s control accepts', () => {
 /**
  * The live preview beside a composer field's own controls.
  *
- * The same pane as the shared form family's, in the other of its two modes: a
- * composer field labels one box of a form the participant is filling in rather
- * than asking a question, and the control it renders with is the STAGE's
- * rather than the attribute's.
+ * The field carries its own label, input control and control settings on the
+ * STAGE, so the preview renders with those rather than with the attribute's.
  */
 describe('the live preview beside a composer form field', () => {
   const fieldOnAge = () =>

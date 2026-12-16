@@ -57,7 +57,6 @@ import {
   variablesForSubject,
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
-import { ATTRIBUTE_PARAMETERS_FIELD } from '../AttributeParameterFields.tsx';
 import { ATTRIBUTE_OPTIONS_FIELD } from '../AttributeValueFields.tsx';
 import { asText } from '../canvas/rowValues.ts';
 import {
@@ -93,44 +92,38 @@ const fieldPreviewMessages = defineMessages({
     defaultMessage:
       'Select an attribute and input control to preview this field.',
     description:
-      'Shown in place of the preview of a form field while the two things it would need to render — which attribute the answer is recorded under, and which control collects it — have not both been chosen.',
+      'Shown in place of the preview of a Network Composer field until the researcher has chosen both the attribute that the answer is recorded under and the input control that collects it.',
   },
   sharedAttribute: {
     id: 'protocolBuilder.fieldPreview.sharedAttribute',
     defaultMessage:
-      'When selecting an existing attribute, changes you make to the input control or validation options will also change other uses of this attribute.',
+      'This field uses an existing attribute. If you change the values that participants can choose or the validation rules, the change also applies everywhere else that the attribute is used.',
     description:
-      'Notice shown in the preview of a form field bound to an attribute the codebook already holds, because the control and the rules belong to that attribute rather than to this one question.',
+      'Notice shown in the preview of a Network Composer field that uses an attribute already in the codebook. The values that participants can choose and the validation rules are stored on the attribute, so other stages and fields that use the attribute share them. The field’s input control and its settings belong to this field only, so the notice does not mention them.',
   },
   placeholderQuestion: {
     id: 'protocolBuilder.fieldPreview.placeholderQuestion',
     defaultMessage: 'Your question will appear here.',
     description:
-      'Stands in for the question of a form field in its preview, while the researcher has not written one yet.',
+      'Shown in the preview of a Network Composer field in place of the field’s question, until the researcher writes the question.',
   },
 });
 
 /**
- * Row keys the preview follows as the researcher types.
- *
- * A network composer's field rows are its only family now. A key that the row
- * on screen never registers simply never has a live value, and asking for it
- * costs one `hasValue` read. The dialog-only spellings (`_newVariableName`,
- * `_component`) are written out here, as its own test writes them, so a key
- * that moves has to move in both places.
+ * Row keys the preview follows as the researcher types: the keys of a network
+ * composer's field row. The dialog-only spelling `_newVariableName` is written
+ * out here, as its own test writes it, so a key that moves has to move in both
+ * places.
  */
 const PREVIEW_DRAFT_FIELDS = [
   'variable',
   '_newVariableName',
-  '_component',
   'component',
   'parameters',
   // The answers the row is authoring inline for the attribute it binds. The
   // preview is what the participant will be shown, and a researcher writing
   // the words on two buttons is looking at those buttons.
   '_options',
-  '_parameters',
-  'prompt',
   'label',
   'hint',
   'showValidationHints',
@@ -202,15 +195,10 @@ export type FieldPreviewPaneProps = Readonly<{
   /** Whose codebook the previewed field collects into. */
   subject: CodebookSubject | undefined;
   /**
-   * Which family's row this is.
-   *
-   * The two keep their caption and their control in different places: a form
-   * field's caption is its `prompt` and its control is written to the
-   * codebook, while a network composer's field carries a `label` and a control
-   * of its own.
+   * The network composer's field row as the dialog opened on it; see
+   * {@link RowValues}. The row carries its own caption (`label`), control
+   * (`component`) and settings (`parameters`).
    */
-  mode?: 'form' | 'composer';
-  /** The row as the dialog opened on it; see {@link RowValues}. */
   item: RowValues;
 }>;
 
@@ -405,7 +393,6 @@ function FieldTrial({
 
 export default function FieldPreviewPane({
   subject,
-  mode = 'form',
   item,
 }: FieldPreviewPaneProps) {
   const intl = useAppIntl();
@@ -442,11 +429,9 @@ export default function FieldPreviewPane({
     variableId === undefined ? undefined : variables?.[variableId];
   const inventedName = asText(draft._newVariableName);
 
-  // The form family writes the control to the CODEBOOK, so a row reopened on a
-  // field that already exists has none until its own control registers — the
-  // attribute's is what the interview would render. A network composer's field
-  // carries its own.
-  const rowControl = mode === 'composer' ? draft.component : draft._component;
+  // The row carries its own control; the attribute's stands in where the row
+  // has none, or one this kind of answer does not allow.
+  const rowControl = draft.component;
   const draftControl = isInputControl(rowControl) ? rowControl : undefined;
   const codebookControl: unknown = Reflect.get(
     codebookVariable ?? {},
@@ -464,10 +449,9 @@ export default function FieldPreviewPane({
   // deleted from under it, or absent from an imported codebook — is not a
   // field the interview would render at all (`createFieldMetadata` throws on
   // it), so it previews nothing rather than a working field assembled from the
-  // control the row happens to still carry. That is the composer's own case
-  // (its picker offers only attributes the codebook holds, so a row naming a
-  // missing one is a row pointing at nothing) reached by the question that
-  // also answers the composer row which IS inventing one.
+  // control the row happens to still carry. The row's picker offers only
+  // attributes the codebook holds, so a row naming a missing one points at
+  // nothing.
   const inventing = variableId === NEW_VARIABLE;
   const variableType: string | undefined =
     codebookVariable?.type ??
@@ -492,9 +476,8 @@ export default function FieldPreviewPane({
 
   // The caption as written, in every language, where it says anything in the
   // language being edited; otherwise a stand-in until it is written.
-  const authored = mode === 'composer' ? draft.label : draft.prompt;
-  const authoredCopy = isAuthored(localize(authored).text)
-    ? asLocalizedString(authored)
+  const authoredCopy = isAuthored(localize(draft.label).text)
+    ? asLocalizedString(draft.label)
     : undefined;
   const caption: LocalizedString | string =
     authoredCopy ??
@@ -518,27 +501,17 @@ export default function FieldPreviewPane({
   const previewIdentity =
     codebookVariable === undefined ? INVENTED_ATTRIBUTE : previewVariableId;
 
-  // The composer's field carries its own settings and the codebook's stand
-  // behind them; everywhere else the schema keys them on the attribute's own
-  // control, so the codebook's are the only ones there are. Same order the
-  // interview reads them in.
-  const attributeParameters: unknown = Reflect.get(
-    codebookVariable ?? {},
-    'parameters',
-  );
-  const parameters =
-    mode === 'composer'
-      ? (draft.parameters ?? attributeParameters)
-      : Object.hasOwn(draft, ATTRIBUTE_PARAMETERS_FIELD)
-        ? draft[ATTRIBUTE_PARAMETERS_FIELD]
-        : attributeParameters;
+  // The field carries its own settings and the codebook's stand behind them,
+  // in the order the interview reads them.
+  const parameters: unknown =
+    draft.parameters ?? Reflect.get(codebookVariable ?? {}, 'parameters');
   const rules = Reflect.get(codebookVariable ?? {}, 'validation');
   // Whatever the attribute offers, on the interview's own terms: it keeps a
   // boolean's two labels under the same key as a list's values, and decides
   // for itself which of them a swapped control still answers with.
   // The row's own draft first, where it holds one: these are written to the
   // attribute by the row's save, so until then the draft is what the interview
-  // would be given. Same order the `parameters` above are read in.
+  // would be given.
   const attributeOptions: unknown =
     draft[ATTRIBUTE_OPTIONS_FIELD] ??
     Reflect.get(codebookVariable ?? {}, 'options');

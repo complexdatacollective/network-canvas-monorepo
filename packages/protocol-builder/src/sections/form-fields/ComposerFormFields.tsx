@@ -745,17 +745,10 @@ function shapeOf(
  * from here through the shared attribute controls — with their settings half
  * withheld, because here the settings are the field's.
  */
-/**
- * The preview beside a composer field's own controls.
- *
- * `mode="composer"`, because this family labels a box of a form the
- * participant is filling in rather than asking a question, and because the
- * control and its settings live on the STAGE here rather than on the
- * attribute.
- */
+/** The preview beside a composer field's own controls. */
 function ComposerFieldPreviewPane({ item }: RowAsideProps) {
   const { subject } = useComposerFormScope();
-  return <FieldPreviewPane subject={subject} mode="composer" item={item} />;
+  return <FieldPreviewPane subject={subject} item={item} />;
 }
 
 function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {

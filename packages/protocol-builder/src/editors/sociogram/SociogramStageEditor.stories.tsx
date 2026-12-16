@@ -19,7 +19,9 @@ const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const ASKS_FOR_ADVICE = fixtureTypeId('edge', 'asks_for_advice');
 const LIVES_WITH = fixtureTypeId('edge', 'lives_with');
-const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
+// An edge type of the story's own. Replacing one of the fixture's would change
+// it for every other stage of the protocol that uses it.
+const SUPPORTS = testTypeId('supports');
 const HAS_CONDITION = fixtureVariableId(
   { entity: 'node', typeName: 'family member' },
   'hasConditionX',
@@ -406,7 +408,7 @@ export const PromptSummaries: Story = {
   args: {
     stageId: testId('prompt-summaries-sociogram'),
     edgeTypes: {
-      [FAMILY_EDGE]: {
+      [SUPPORTS]: {
         name: 'supports',
         color: 'edge-color-seq-1',
         directed: true,
@@ -441,7 +443,7 @@ export const PromptSummaries: Story = {
             },
             edges: {
               create: ASKS_FOR_ADVICE,
-              display: [ASKS_FOR_ADVICE, FAMILY_EDGE, KNOWS],
+              display: [ASKS_FOR_ADVICE, SUPPORTS, KNOWS],
             },
           },
           {
@@ -587,10 +589,10 @@ const CLINIC_SHAPE =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="14" y="8" width="72" height="62" rx="8" fill="var(--node-color, #2f80ed)" stroke="#2b2340" stroke-width="3"/><path d="M44 18 H56 V28 H66 V40 H56 V50 H44 V40 H34 V28 H44 Z" fill="#ffffff"/><rect id="label-plate" x="10" y="62" width="80" height="32" rx="9" fill="#ffffff" stroke="#2b2340" stroke-width="3"/><rect id="label-area" x="16" y="64" width="68" height="28" fill="#2b2340"/></svg>';
 
 /**
- * A prompt that creates one edge type, displays another, and lets the
- * participant nominate nodes of two types. Every row of its summary is in one
- * grid: the labels are in the first column, and each value starts on the same
- * line as its label. Each node type that can be nominated is on its own line,
+ * A prompt that displays two edge types and lets the participant nominate
+ * nodes of two types. (A prompt cannot both nominate nodes and create edges.)
+ * Every row of its summary is in one grid: the labels are in the first column,
+ * and each value starts on the same line as its label. Each node type that can be nominated is on its own line,
  * drawn as its shape without a label, then its name, an arrow and the pill of
  * the attribute that records nominations of that type. The clinic's shape is
  * a custom shape.
@@ -652,9 +654,9 @@ export const NominationSummaryWithEdges: Story = {
             id: testId('nomination-summary-with-edges-prompt'),
             text: {
               'en-US':
-                'Draw a line between the people who know each other, and tap the people and clinics whose health advice you trust.',
+                'Tap the people and clinics whose health advice you trust.',
             },
-            edges: { create: KNOW, display: [KNOW, VISITS] },
+            edges: { display: [KNOW, VISITS] },
             highlight: [
               {
                 id: testId('nomination-summary-with-edges-person'),
@@ -681,8 +683,9 @@ export const NominationSummaryWithEdges: Story = {
       return line;
     };
 
-    const creates = await lineOf('Creates edges of type know.');
-    const displays = await lineOf('Also displays edges of type visits.');
+    const displays = await lineOf(
+      'Displays edges of these types: know and visits.',
+    );
     const person = await lineOf(
       'Records nominations of nodes of type Person in the attribute trusted_health_advice.',
     );
@@ -695,8 +698,7 @@ export const NominationSummaryWithEdges: Story = {
     }
 
     // One grid: every row is a child of the same element.
-    await expect(displays.parentElement).toBe(creates.parentElement);
-    await expect(nominates.parentElement).toBe(creates.parentElement);
+    await expect(nominates.parentElement).toBe(displays.parentElement);
     await expect(within(nominates).getByText('Nominates')).toBeVisible();
 
     // Each label starts on the first line of its value, whose pills, chips
@@ -705,12 +707,8 @@ export const NominationSummaryWithEdges: Story = {
     const height = (element: Element) => element.getBoundingClientRect().height;
     const label = within(nominates).getByText('Nominates');
     const personPill = person.querySelector('[data-attribute-type]');
-    const createdChip = creates.lastElementChild?.firstElementChild;
-    if (
-      personPill === null ||
-      createdChip === null ||
-      createdChip === undefined
-    ) {
+    const edgeChip = displays.lastElementChild?.firstElementChild;
+    if (personPill === null || edgeChip === null || edgeChip === undefined) {
       throw new Error('A pill is missing.');
     }
     await expect(
@@ -720,7 +718,7 @@ export const NominationSummaryWithEdges: Story = {
           (top(personPill) + height(personPill) / 2),
       ),
     ).toBeLessThan(1);
-    await expect(height(createdChip)).toBe(height(personPill));
+    await expect(height(edgeChip)).toBe(height(personPill));
 
     // The arrows line up, so the node type names take one column.
     const personArrow = person.querySelector('svg.lucide-arrow-right');
