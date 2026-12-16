@@ -18,28 +18,42 @@ const PERSON_NAME = fixtureVariableId(
   'name',
 );
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
 /**
- * The fixture's network composer, with a form for each new person.
+ * The fixture's network composer, with a form on its node entry for each new
+ * person.
  *
  * A composer's form is the one that is still edited a field at a time, in
  * this dialog; the other forms are written as documents.
  */
-const composerWithForm = (field: Record<string, unknown>) => ({
-  type: 'NetworkComposer' as const,
-  fields: {
-    ...loadFixtureStage('network-composer-1').fields,
-    nodeForm: {
-      fields: [
+const composerWithForm = (field: Record<string, unknown>) => {
+  const { fields } = loadFixtureStage('network-composer-1');
+  const [entry] = Array.isArray(fields.nodes) ? fields.nodes : [];
+  if (!isRecord(entry)) throw new Error('The fixture composer has no node.');
+  return {
+    type: 'NetworkComposer' as const,
+    fields: {
+      ...fields,
+      nodes: [
         {
-          id: testId('field-1'),
-          variable: PERSON_NAME,
-          component: 'Text',
-          ...field,
+          ...entry,
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: PERSON_NAME,
+                component: 'Text',
+                ...field,
+              },
+            ],
+          },
         },
       ],
     },
-  },
-});
+  };
+};
 
 /**
  * The two panes, as a browser lays them out.

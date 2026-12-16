@@ -154,9 +154,13 @@ export const ChooseAnAttribute: Story = {
     const menu = within(
       await body.findByRole('listbox', { name: 'Choose a value' }),
     );
-    await expect(
-      menu.getByRole('option', { name: /^First name/ }),
-    ).toBeVisible();
+    // The list fades in as it opens, and until it has, an option drawn at no
+    // opacity is not visible: asked again until it is.
+    await waitFor(async () => {
+      await expect(
+        menu.getByRole('option', { name: /^First name/ }),
+      ).toBeVisible();
+    });
     await expect(
       menu.queryByRole('option', { name: /^Age/ }),
     ).not.toBeInTheDocument();

@@ -48,8 +48,8 @@ const COLUMNS: readonly DataFileColumn[] = [
 
 /**
  * The same file with a `nickname` column of words and an `email` column of
- * long values, which no number, Boolean, date or position attribute can
- * store.
+ * long values, which no number, Boolean, date, categorical or ordinal
+ * attribute of the fixture can store.
  */
 const WITH_TEXT_COLUMNS: readonly DataFileColumn[] = [
   ...COLUMNS,
@@ -266,8 +266,9 @@ export const AttributesThatCannotStoreTheValues: Story = {
     await expect(flagged).toHaveAccessibleDescription(
       'Some values in this column are not Boolean values (true or false).',
     );
-    const layout = list.getByRole('option', { name: /^layout/ });
-    await expect(layout).toHaveAttribute('aria-disabled', 'true');
+    // The words are not options of a categorical attribute either.
+    const contactType = list.getByRole('option', { name: /^contactType/ });
+    await expect(contactType).toHaveAttribute('aria-disabled', 'true');
     const composer = list.getByRole('option', { name: /^composerName/ });
     await expect(composer).not.toHaveAttribute('aria-disabled', 'true');
 

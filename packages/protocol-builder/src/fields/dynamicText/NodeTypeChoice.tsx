@@ -84,8 +84,8 @@ export type NodeTypeChoiceSource = Readonly<{
 /**
  * The first step of a Label pill for an end of an edge, whose node can be of
  * any type: the node types whose Label can be edited, each with the stages
- * that connect its nodes with the edge type (`edgeEndNodeTypes`), or every
- * node type where no stage does. The stage editor's Label popover and the
+ * that connect its nodes with the edge type at that end
+ * (`edgeEndNodeTypes`), or every node type where no stage does. The stage editor's Label popover and the
  * translation table's wording popover both ask it.
  */
 export function NodeTypeChoice({
@@ -110,7 +110,9 @@ export function NodeTypeChoice({
       ? edgeDefinition.name
       : '';
   const connected =
-    edgeType === undefined ? [] : edgeEndNodeTypes(orderedStages, edgeType);
+    edgeType === undefined || codebook === undefined
+      ? []
+      : edgeEndNodeTypes(orderedStages, edgeType, end, codebook);
   // Every node type, where no stage connects nodes with the edge type.
   const choices =
     connected.length > 0

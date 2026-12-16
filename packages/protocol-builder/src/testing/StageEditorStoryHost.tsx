@@ -12,6 +12,7 @@ import {
 import {
   creationIndex,
   isProtocolObjectId,
+  type NodeDefinition,
   type StageType,
 } from '@codaco/protocol-validation';
 
@@ -58,8 +59,14 @@ export type StageEditorStoryHostProps = Readonly<{
   localization?: ProtocolLocalization;
   /** Layouts to add to the codebook, keyed by layout id. */
   layouts?: Readonly<Record<string, SectionDoc>>;
-  /** Node types to add to the codebook or replace in it, keyed by type id. */
-  nodeTypes?: Readonly<Record<string, SectionDoc>>;
+  /**
+   * Node types to add to the codebook or replace in it, keyed by type id.
+   *
+   * Typed as the codebook's own definitions: the read model leaves out a type
+   * that its schema refuses, so a story seeding one would otherwise find the
+   * type missing from every picker and summary, far from the cause.
+   */
+  nodeTypes?: Readonly<Record<string, NodeDefinition>>;
   /** Edge types to add to the codebook or replace in it, keyed by type id. */
   edgeTypes?: Readonly<Record<string, SectionDoc>>;
   /**

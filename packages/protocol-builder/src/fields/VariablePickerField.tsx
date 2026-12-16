@@ -157,7 +157,12 @@ export type VariablePickerFieldProps = CreateFormFieldProps<
     onSelectExisting?: (variableId: string) => void;
     /** See `VariablePickerList`. */
     groups?: VariablePickerListProps['groups'];
-    /** See `VariablePickerList`. */
+    /**
+     * See `VariablePickerList`. Without `groups`, defaults to `grouped` even
+     * when the options name groups of their own: an option that cannot be
+     * chosen is then listed under "Not available here" with its group's name
+     * beside it, as `VariablePickerOption.group` says.
+     */
     unavailableDisplay?: VariablePickerListProps['unavailableDisplay'];
     /** See `VariablePickerList`; also draws the held attribute. */
     optionPill?: VariablePickerListProps['optionPill'];
@@ -781,7 +786,9 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
             options={listed.options}
             {...(listed.groups === undefined ? {} : { groups: listed.groups })}
             {...(unavailableDisplay === undefined
-              ? {}
+              ? groups === undefined
+                ? { unavailableDisplay: 'grouped' as const }
+                : {}
               : { unavailableDisplay })}
             {...(optionPill === undefined ? {} : { optionPill })}
             {...(value === undefined ? {} : { value })}

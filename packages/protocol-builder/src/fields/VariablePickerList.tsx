@@ -726,6 +726,18 @@ export default function VariablePickerList(props: VariablePickerListProps) {
           <span className={cx('min-w-0 flex-1', isUnavailable && 'opacity-50')}>
             <VariablePill {...optionPillProps(option, optionPill)} />
           </span>
+          {isUnavailable && !inPlace && option.group !== undefined && (
+            // Under "Not available here" the row has left its group's
+            // heading, so it names the group itself: attributes of different
+            // node types can share a name.
+            <span
+              dir="auto"
+              data-option-group=""
+              className="text-match-parent shrink-0 text-sm text-current/70"
+            >
+              {option.group.label}
+            </span>
+          )}
           <Combobox.ItemIndicator className="flex size-5 shrink-0 items-center justify-center">
             <Check aria-hidden className="size-5" />
           </Combobox.ItemIndicator>

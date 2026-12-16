@@ -35,7 +35,7 @@ const CONNECTING: NodeTypeChoiceSource = {
   stages: Object.keys(STAGE_NAMES).map((id) => ({
     id,
     type: 'Sociogram',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     prompts: [{ id: `${id}-prompt`, edges: { create: KNOWS } }],
   })),
   stageName: (stageId) => STAGE_NAMES[stageId] ?? stageId,

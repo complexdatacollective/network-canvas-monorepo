@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   dynamicValueNameFor,
@@ -120,8 +121,16 @@ export const WritingACase: Story = {
   play: async ({ canvasElement }) => {
     const { canvas, settings } = await openSettings(canvasElement);
     const show = settings.getByRole('textbox', { name: 'Show: Otherwise' });
-    // A double click selects the word, which the typing replaces.
-    await userEvent.dblClick(within(show).getByText('there'));
+    // The editor's own Select All, which the typing replaces. Not a double
+    // click: the editor types over the selection it last read from the page,
+    // and it reads a selection that the browser makes only when the
+    // browser's `selectionchange` arrives, a task that a busy machine can run
+    // after the typing has begun. Its Select All sets the selection itself.
+    await userEvent.click(show);
+    await waitFor(async () => {
+      await expect(show).toHaveFocus();
+    });
+    await userEvent.keyboard(withMod('a'));
     await userEvent.keyboard('friend');
     await waitFor(async () => {
       await expect(show).toHaveTextContent(/^friend$/);

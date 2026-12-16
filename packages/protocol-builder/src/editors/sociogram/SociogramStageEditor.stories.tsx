@@ -603,6 +603,7 @@ export const NominationSummaryWithEdges: Story = {
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
+        label: 'default',
         variables: {
           [PERSON_TRUSTED]: {
             name: 'trusted_health_advice',
@@ -616,6 +617,7 @@ export const NominationSummaryWithEdges: Story = {
         color: 'node-color-seq-4',
         customShapes: { clinic: { name: 'Clinic', asset: 'clinic-shape' } },
         shape: { default: 'custom:clinic' },
+        label: 'default',
         variables: {
           [CLINIC_TRUSTED]: {
             name: 'trusted_health_advice',

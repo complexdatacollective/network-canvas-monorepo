@@ -261,7 +261,8 @@ export const RulePillsAtTheirOwnSize: Story = {
 /**
  * A stored rule that names a layout rather than an attribute. A layout is a
  * codebook entry of its own, so the rule is read back by the layout's name,
- * and no new rule can be written about one.
+ * as whether the node has been placed in it, and no new rule can be written
+ * about one.
  */
 export const ARuleNamingALayout: Story = {
   args: { seedEdit: holdingSkipLogic([PLACED]) },
@@ -271,7 +272,7 @@ export const ARuleNamingALayout: Story = {
 
     await expect(
       await canvas.findByRole('button', {
-        name: /^Edit rule: person where layout/u,
+        name: /^Edit rule: person placed in the layout \(layout\) layout$/u,
       }),
     ).toBeInTheDocument();
   },

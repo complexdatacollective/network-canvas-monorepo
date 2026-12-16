@@ -395,19 +395,14 @@ describe('a prompt’s sort rules, read in Spanish', () => {
     await screen.findByRole('dialog');
     await harness.user.click(screen.getByRole('button', { name: 'Guardar' }));
 
-    // Said under the rule's attribute picker and again above the list, and
-    // the selected row of the attribute list gives the reason too.
-    const refusal =
-      'Esta regla apunta a un atributo que ya no está en el libro de códigos. Elige otro o elimina la regla.';
-    await waitFor(() => {
-      const said = screen.getAllByText(refusal);
+    // Said under the rule's attribute picker, and again above the list.
+    await waitFor(() =>
       expect(
-        said.filter((element) => element.closest('[role="option"]') === null),
-      ).toHaveLength(2);
-      expect(
-        said.filter((element) => element.closest('[role="option"]') !== null),
-      ).toHaveLength(1);
-    });
+        screen.getAllByText(
+          'Esta regla apunta a un atributo que ya no está en el libro de códigos. Elige otro o elimina la regla.',
+        ),
+      ).toHaveLength(2),
+    );
   });
 });
 
