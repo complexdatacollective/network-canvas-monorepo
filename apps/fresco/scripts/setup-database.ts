@@ -11,7 +11,11 @@ import { PrismaPg } from '@prisma/adapter-pg';
 
 import { PrismaClient } from '~/lib/db/generated/client';
 
-import { applyMigrations, BASELINE_MIGRATION } from './database-migrations';
+import {
+  applyMigrations,
+  BASELINE_MIGRATION,
+  FailedMigrationError,
+} from './database-migrations';
 import { migrateInterviewCategoricals } from './migrate-interview-categoricals';
 import { migrateProtocolsToCompatibleVersion } from './migrate-protocols';
 
@@ -102,6 +106,14 @@ async function listAppliedMigrations(): Promise<string[]> {
   return rows.map((row) => row.migration_name);
 }
 
+async function listFailedMigrations(): Promise<string[]> {
+  const rows = await prisma.$queryRaw<MigrationRow[]>`
+    SELECT migration_name
+    FROM "_prisma_migrations"
+    WHERE finished_at IS NULL AND rolled_back_at IS NULL`;
+  return rows.map((row) => row.migration_name);
+}
+
 async function handleMigrations(): Promise<void> {
   try {
     console.log('Starting migration process...');
@@ -114,12 +126,17 @@ async function handleMigrations(): Promise<void> {
         }),
       schemaDiffers: checkForNeededMigrations,
       appliedMigrations: listAppliedMigrations,
+      failedMigrations: listFailedMigrations,
       localMigrations: listLocalMigrations,
       deploy: () => execSync('npx prisma migrate deploy', { stdio: 'inherit' }),
       log: (message) => console.log(message),
     });
   } catch (error) {
-    console.error('Error during migration process:', error);
+    if (error instanceof FailedMigrationError) {
+      console.error(error.message);
+    } else {
+      console.error('Error during migration process:', error);
+    }
     process.exit(1);
   }
 }
