@@ -636,9 +636,8 @@ export function requiredAddedAt(
  * `createEdgesForPairs` creates one only where `randomFloat(0, 1) <
  * probability`, and that draw is never negative, so a probability the config
  * cannot draw above zero leaves every pair unconnected however many pairs the
- * stage walks. The ceiling is the larger end of the range rather than `max`:
- * `randomFloat` is handed the range as written and does not normalise an
- * inverted one, so `{ min: 0.5, max: 0 }` must be read as reaching 0.5.
+ * stage walks. The ceiling is the larger end of the range, as the draw reads
+ * a range (`resolveGenerationConfig`): `{ min: 0.5, max: 0 }` reaches 0.5.
  */
 function createsEdges(probability: { min: number; max: number }): boolean {
   return Math.max(probability.min, probability.max) > 0;

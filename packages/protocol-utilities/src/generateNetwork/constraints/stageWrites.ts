@@ -76,6 +76,20 @@ function dataFilePanelVariables(stage: Stage): Set<string> | undefined {
   );
 }
 
+/**
+ * Whether participants can add people already in the network to a prompt of
+ * `stage` from a panel (`dataSource: 'existing'`).
+ */
+function listsNetworkInPanel(
+  stage: Stage,
+): stage is StageOfType<'NameGenerator' | 'NameGeneratorQuickAdd'> {
+  return (
+    (stage.type === 'NameGenerator' ||
+      stage.type === 'NameGeneratorQuickAdd') &&
+    (stage.panels ?? []).some((panel) => panel.dataSource === 'existing')
+  );
+}
+
 /** Whether participants can add people to `stage` from a data file's panel. */
 function addsPeopleFromDataFile(stage: Stage): boolean {
   return dataFilePanelVariables(stage) !== undefined;
@@ -235,7 +249,9 @@ const NO_VARIABLES: ReadonlySet<string> = new Set();
  * What a stage writes onto nodes that existed before it ran (`StageWrite`),
  * with the node type it writes on: an Alter Form asks the fields of its form,
  * and a Sociogram, a bin or a map gives the value that the participant
- * places, without a form. A Sociogram highlight entry names its own type, so
+ * places, without a form. A Name Generator with a panel that lists the
+ * interview's network gives its prompts' values to the people added to a
+ * prompt from the panel. A Sociogram highlight entry names its own type, so
  * a Sociogram that shows several types gives each variable on the nodes of
  * one of them.
  */
@@ -298,6 +314,14 @@ function nodeWritesOnExisting(
         given: NO_VARIABLES,
       });
     }
+    case 'NameGenerator':
+    case 'NameGeneratorQuickAdd':
+      if (!listsNetworkInPanel(stage)) return [];
+      return onSingleType({
+        asked: NO_VARIABLES,
+        askedWhenShown: NO_VARIABLES,
+        given: setOf(promptFixedVariables(stage)),
+      });
     case 'AlterEdgeForm':
     case 'Anonymisation':
     case 'DyadCensus':
@@ -306,8 +330,6 @@ function nodeWritesOnExisting(
     case 'FinishSession':
     case 'Information':
     case 'LanguageChooser':
-    case 'NameGenerator':
-    case 'NameGeneratorQuickAdd':
     case 'NameGeneratorRoster':
     case 'Narrative':
     case 'NarrativePedigree':
@@ -660,6 +682,10 @@ export function nodeWriteLineages(
     const created = nodeWritesOnCreation(stage, protocol, throughForm);
     for (const [index, { type, written }] of created.entries()) {
       const steps: StageWrite[] = [written];
+      // A person added on one prompt can be added from a panel that lists the
+      // interview's network to each later prompt, which gives them its values.
+      const laterPrompts = laterPromptsGiving(stage, index);
+      if (laterPrompts !== undefined) steps.push(laterPrompts);
       open.push({ type, steps });
       lineages.set(type, [
         ...(lineages.get(type) ?? []),
@@ -672,6 +698,26 @@ export function nodeWriteLineages(
     }
   }
   return lineages;
+}
+
+/**
+ * What the prompts after the prompt at `promptIndex` give to the people whom
+ * that prompt adds, on a Name Generator with a panel that lists the
+ * interview's network: the prompts' values, given to a person added to a
+ * prompt from the panel. Undefined when they give nothing.
+ */
+function laterPromptsGiving(
+  stage: Stage,
+  promptIndex: number,
+): StageWrite | undefined {
+  if (!listsNetworkInPanel(stage)) return undefined;
+  const given = setOf(
+    stage.prompts
+      .slice(promptIndex + 1)
+      .flatMap((prompt) => promptFixedVariables(stage, prompt)),
+  );
+  if (given.size === 0) return undefined;
+  return { asked: NO_VARIABLES, askedWhenShown: NO_VARIABLES, given };
 }
 
 /** What the Ego Forms write on the ego, in interview order. */

@@ -1950,14 +1950,30 @@ describe('generateNetwork with a census configured to create no edges', () => {
   });
 
   it('records the edge type for an inverted range whose larger end is above zero', () => {
-    // `randomFloat` is handed the range as written, so a `max` of zero says
-    // nothing on its own: reading it alone would call this stage edgeless.
+    // A range is read as the interval between its ends, so a `max` of zero
+    // says nothing on its own: reading it alone would call this stage
+    // edgeless.
     const inverted = resolveGenerationConfig({
       today: '2026-07-27',
       censusEdgeProbability: { min: 0.5, max: 0 },
     });
 
     expect(requiredEntityCounts(stages, inverted).edge.has('knows')).toBe(true);
+  });
+
+  it('generates edges, rather than throwing, for an inverted range', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        seed,
+        codebook,
+        stages,
+        config: { censusEdgeProbability: { min: 1, max: 0.9 } },
+      });
+
+      expect(network.nodes).toHaveLength(3);
+      expect(network.edges.length).toBeGreaterThan(0);
+    }
   });
 });
 

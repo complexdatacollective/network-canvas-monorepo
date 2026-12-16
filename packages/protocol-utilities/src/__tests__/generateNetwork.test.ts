@@ -2291,6 +2291,38 @@ describe('Sociogram placement', () => {
     expect(network.edges).toHaveLength(6);
   });
 
+  it('reads an inverted edge probability and layout range the other way round, rather than throwing', () => {
+    const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
+      codebook,
+      stages: [
+        generator('people', 4),
+        sociogram('links', [connectPrompt('link')]),
+      ],
+      seed: 7,
+      config: {
+        sociogramEdgeProbability: { min: 1, max: 0.99 },
+        sociogramLayoutRange: { min: 0.6, max: 0.4 },
+      },
+    });
+
+    expect(network.edges.length).toBeGreaterThan(0);
+    const positions = network.nodes.map(
+      (node) =>
+        node[entityAttributesProperty]['var-layout'] as {
+          x: number;
+          y: number;
+        },
+    );
+    expect(positions).toHaveLength(4);
+    for (const { x, y } of positions) {
+      for (const coordinate of [x, y]) {
+        expect(coordinate).toBeGreaterThanOrEqual(0.4);
+        expect(coordinate).toBeLessThanOrEqual(0.6);
+      }
+    }
+  });
+
   it('a connect-only Sociogram with automatic layout places everyone and connects them', () => {
     const network = generate([
       generator('people', 4),
@@ -2752,6 +2784,23 @@ describe('a Network Composer with several node entries', () => {
     expect(getStageNodeTypes({ type: 'NetworkComposer', nodes: [] })).toBe(
       undefined,
     );
+  });
+
+  it('reads an inverted edge probability or node count the other way round, rather than throwing', () => {
+    const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
+      codebook,
+      stages: [composer('edge-type-1')],
+      seed: 7,
+      config: {
+        networkComposerEdgeProbability: { min: 1, max: 0.99 },
+        nodeCount: { min: 6, max: 4 },
+      },
+    });
+
+    expect(network.nodes.length).toBeGreaterThanOrEqual(4);
+    expect(network.nodes.length).toBeLessThanOrEqual(6);
+    expect(network.edges.length).toBeGreaterThan(0);
   });
 
   it('creates nodes of every entry type', () => {

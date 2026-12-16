@@ -56,6 +56,44 @@ type NodeDrawPrompt = {
 };
 
 /**
+ * The form that settles each person that a stage makes up, before the person
+ * is built (`createNodesForStage`).
+ */
+export type CreationForm = Readonly<{
+  /**
+   * The variables that the form asks. The interview stores a new person's
+   * answers over the values that the prompt gives (`NodeForm` in
+   * `@codaco/interview`), so the prompt's value for a variable that the form
+   * asks is not held while the form is answered: the form's answer replaces
+   * it, and it stays only where the form leaves that field without an
+   * answer (`answerForm`).
+   */
+  asks: ReadonlySet<string>;
+  /**
+   * Settles the attributes of the person, given the person's id, the nodes
+   * that this call built before it (not yet in the network), `draw`, which
+   * draws the variables it is given, except those that the person holds
+   * without the form, with the rules that compare them with another variable
+   * reading `answers`, and the rules of `shown`, the answers that the form
+   * shows; and the prompt's values for variables that the form asks
+   * (`given`), and `restore`, which gives the person those of them that the
+   * form leaves without an answer.
+   */
+  settle: (
+    owner: string,
+    attributes: Record<string, VariableValue>,
+    earlier: readonly NcNode[],
+    draw: (
+      variables: ReadonlySet<string>,
+      answers: Readonly<Record<string, VariableValue>>,
+      shown: ReadonlySet<string>,
+    ) => ReadonlySet<string>,
+    given: Readonly<Record<string, VariableValue>>,
+    restore: (values: Readonly<Record<string, VariableValue>>) => void,
+  ) => void;
+}>;
+
+/**
  * Roster state for a name-generator stage.
  *
  * `pool` is the stage's unfiltered roster rows; the drawable rows are those in
@@ -474,26 +512,11 @@ export function createNodesForStage(
   stageNodeCount: number,
   roster: RosterDraw,
   /**
-   * Settles the attributes of each new node that is not added from a row
-   * before the node is built, given the node's id, the values that the node
-   * was given rather than drawn, the nodes that this call built before it
-   * (not yet in the network), and `draw`, which draws
-   * the variables it is given, except those that the node was given, with
-   * the rules that compare them with another variable reading `answers`, and
-   * the rules of `shown`, the answers that the form shows: a name generator's
-   * form answers the fields that its logic shows (`formAnswers.ts`).
+   * The form that settles each new node that is not added from a row: a name
+   * generator's form answers the fields that its logic shows
+   * (`formAnswers.ts`).
    */
-  settleAttributes?: (
-    owner: string,
-    attributes: Record<string, VariableValue>,
-    fixed: Readonly<Record<string, VariableValue>>,
-    earlier: readonly NcNode[],
-    draw: (
-      variables: ReadonlySet<string>,
-      answers: Readonly<Record<string, VariableValue>>,
-      shown: ReadonlySet<string>,
-    ) => ReadonlySet<string>,
-  ) => void,
+  form?: CreationForm,
   // A Network Composer creates nodes of each of its node entries' types.
   nodeType: string | undefined = getSingleStageNodeType(stage),
   // How many to create, where the caller has drawn it from the stage's bounds
@@ -710,7 +733,21 @@ export function createNodesForStage(
 
     let primaryKey = uuid();
     const fixed = fixedValuesFor(picked);
-    const definedFixed = definedAttributesOf(fixed);
+    // A person whom the generator makes up answers the stage's form, and the
+    // form's answer to a variable that the prompt gives replaces the
+    // prompt's value (`CreationForm.asks`). Such a value is not held while
+    // the form is answered, and is given back only where the form leaves its
+    // field without an answer.
+    const given: Record<string, VariableValue> = {};
+    const held = definedAttributesOf(fixed);
+    if (picked === undefined && form !== undefined) {
+      for (const variable of form.asks) {
+        const value = held[variable];
+        if (value === undefined) continue;
+        given[variable] = value;
+        delete held[variable];
+      }
+    }
 
     if (picked) {
       drawn += 1;
@@ -727,11 +764,12 @@ export function createNodesForStage(
     // those values, so their own rules are not checked (`StageWrite`): the
     // draw names no value as `checked`, and only the rules of the variables
     // that it draws compare against them.
-    // The given values are recorded before the draw, so an answer that the
-    // draw gives a variable held equal to one of them replaces the
-    // reservation that the given value made for it (`claimFixedValues`).
-    if (Object.keys(fixed).length > 0) {
-      claimFixedValues(ctx, scope, definedFixed, primaryKey);
+    // The values held without a form are recorded before the draw, so an
+    // answer that the draw gives a variable held equal to one of them
+    // replaces the reservation that the value made for it
+    // (`claimFixedValues`).
+    if (Object.keys(held).length > 0) {
+      claimFixedValues(ctx, scope, held, primaryKey);
     }
     const generated = generateAttributesForEntity(
       ctx,
@@ -739,7 +777,8 @@ export function createNodesForStage(
       nodeIndex,
       primaryKey,
       {
-        existing: definedFixed,
+        existing: held,
+        // The variables of `given` are drawn when the form asks them.
         only: new Set(
           variableIds.filter(
             (id) => drawnFor(picked).has(id) && !(id in fixed),
@@ -750,18 +789,17 @@ export function createNodesForStage(
 
     const attrs: Record<string, VariableValue> = {
       ...generated,
-      ...definedFixed,
+      ...held,
     };
     // A person added from a row answers no form.
     if (picked === undefined) {
-      settleAttributes?.(
+      form?.settle(
         primaryKey,
         attrs,
-        definedFixed,
         newNodes,
         (variables, answers, shown) => {
           const only = new Set(
-            variableIds.filter((id) => variables.has(id) && !(id in fixed)),
+            variableIds.filter((id) => variables.has(id) && !(id in held)),
           );
           if (only.size === 0) return new Set();
           return drawAnswers(ctx, scope, nodeIndex, primaryKey, attrs, {
@@ -772,8 +810,13 @@ export function createNodesForStage(
             // rules of the fields compare against them, but their own rules are
             // never checked (`StageWrite`).
             checked: shown,
-            answers: new Set([...shown].filter((id) => !(id in fixed))),
+            answers: new Set([...shown].filter((id) => !(id in held))),
           });
+        },
+        given,
+        (values) => {
+          Object.assign(attrs, values);
+          claimFixedValues(ctx, scope, values, primaryKey);
         },
       );
     }

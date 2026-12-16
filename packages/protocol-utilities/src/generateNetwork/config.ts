@@ -36,6 +36,13 @@ export type GenerationConfig = {
    * annotate a complete config object; it is always present after resolution.
    */
   sociogramHighlightProbability?: number;
+  /**
+   * Chance that a person whom a Name Generator panel lists from the
+   * interview's network is added to the prompt. Optional on the public type,
+   * as `sociogramHighlightProbability` is; it is always present after
+   * resolution.
+   */
+  networkPanelAddProbability?: number;
   /** Per-pair edge probability for DyadCensus and TieStrengthCensus prompts. */
   censusEdgeProbability: Range;
   /** Per-pair edge probability for NetworkComposer edge types. */
@@ -63,10 +70,14 @@ export type GenerationConfig = {
 export type ResolvedGenerationConfig = GenerationConfig & {
   today: string;
   sociogramHighlightProbability: number;
+  networkPanelAddProbability: number;
 };
 
 const DEFAULT_GENERATION_CONFIG: Omit<GenerationConfig, 'today'> &
-  Pick<ResolvedGenerationConfig, 'sociogramHighlightProbability'> = {
+  Pick<
+    ResolvedGenerationConfig,
+    'sociogramHighlightProbability' | 'networkPanelAddProbability'
+  > = {
   rosterDrawRatio: 0.7,
   nodeCount: { min: 1, max: 8 },
   dropOutFactor: 0.15,
@@ -78,10 +89,21 @@ const DEFAULT_GENERATION_CONFIG: Omit<GenerationConfig, 'today'> &
   sociogramEdgeProbability: { min: 0.08, max: 0.15 },
   sociogramLayoutRange: { min: 0.1, max: 0.9 },
   sociogramHighlightProbability: 0.35,
+  networkPanelAddProbability: 0.3,
   censusEdgeProbability: { min: 0.4, max: 0.6 },
   networkComposerEdgeProbability: { min: 0.05, max: 0.1 },
   inProgressClearRatio: 0.5,
 };
+
+/**
+ * A range as the interval between its two ends: one written with its larger
+ * end as `min` is read the other way round. A draw is handed `min` and `max`
+ * as they are, and a draw from an inverted range throws, so every range is
+ * read this way once, here, before anything draws from it.
+ */
+function interval({ min, max }: Range): Range {
+  return min <= max ? { min, max } : { min: max, max: min };
+}
 
 export function resolveGenerationConfig(
   overrides?: Partial<GenerationConfig>,
@@ -90,9 +112,16 @@ export function resolveGenerationConfig(
   // explicit `{ today: undefined }` still resolves to a date instead of
   // clobbering one.
   const { today, ...tuning } = overrides ?? {};
+  const resolved = { ...DEFAULT_GENERATION_CONFIG, ...tuning };
   return {
-    ...DEFAULT_GENERATION_CONFIG,
-    ...tuning,
+    ...resolved,
+    nodeCount: interval(resolved.nodeCount),
+    sociogramEdgeProbability: interval(resolved.sociogramEdgeProbability),
+    sociogramLayoutRange: interval(resolved.sociogramLayoutRange),
+    censusEdgeProbability: interval(resolved.censusEdgeProbability),
+    networkComposerEdgeProbability: interval(
+      resolved.networkComposerEdgeProbability,
+    ),
     today: today ?? todayYmd(),
   };
 }

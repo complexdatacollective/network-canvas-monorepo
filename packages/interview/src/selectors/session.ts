@@ -598,20 +598,3 @@ export const getNetworkNodesForPrompt: (
   (nodes, promptId) =>
     filter(nodes, (node) => includes(node.promptIDs ?? [], promptId)),
 );
-
-/**
- * makeNetworkNodesForOtherPrompts()
- *
- * Same as above, except returns a filtered node list that **excludes** nodes that match the current
- * prompt's promptId.
- */
-
-export const getNetworkNodesForOtherPrompts: (
-  state: RootState,
-  currentStep: number,
-) => NcNode[] = createSelector(
-  getNetworkNodesForType,
-  getPromptId,
-  (nodes, promptId) =>
-    filter(nodes, (node) => !includes(node.promptIDs ?? [], promptId)),
-);

@@ -337,11 +337,20 @@ type FormAnswering = AnswerClaims &
     attributes: Readonly<Record<string, VariableValue>>;
     subjects: FormSubjects;
     /**
-     * The variables whose values the entity keeps whatever the form shows: a
-     * name generator prompt's attributes, which the interview gives a new
-     * person together with the form's answers.
+     * The values that a new person is given with the form's answers, for
+     * variables that the form also asks: a Name Generator prompt's values.
+     * The interview stores the form's answers over them (`NodeForm` in
+     * `@codaco/interview`), so while the form is on screen the form reads
+     * only its own answer to such a variable, and a field that it shows is
+     * answered like any other. The prompt's value stays where the form leaves
+     * the field without an answer: hidden, or left blank.
      */
-    kept?: ReadonlySet<string>;
+    given?: Readonly<Record<string, VariableValue>>;
+    /**
+     * Gives the entity `values`, the values of `given` whose fields the form
+     * leaves without an answer, once the form is submitted.
+     */
+    restore?: (values: Readonly<Record<string, VariableValue>>) => void;
     /**
      * Draws the answers to the fields of `variables` into `attributes`, with
      * the rules that compare them with another variable reading `answers`
@@ -366,19 +375,17 @@ type FormAnswering = AnswerClaims &
 /**
  * The answers that a form clears when it is submitted while it shows the
  * fields `shown`: the stored answers to the fields that it asks but does not
- * show (`formValuesToAttributePatch` in `@codaco/interview`), except the
- * values that the entity keeps whatever the form shows (`kept`).
+ * show (`formValuesToAttributePatch` in `@codaco/interview`).
  */
 const clearedAnswers = (
   reading: FormDocumentReading,
   attributes: Readonly<Record<string, VariableValue>>,
   shown: readonly string[],
-  kept: ReadonlySet<string>,
 ): Set<string> => {
   const showing = new Set(shown);
   const cleared = new Set<string>();
   for (const [fieldId, variable] of reading.fieldVariables) {
-    if (showing.has(fieldId) || kept.has(variable)) continue;
+    if (showing.has(fieldId)) continue;
     if (readOwnProperty(attributes, variable) !== undefined) {
       cleared.add(variable);
     }
@@ -406,7 +413,8 @@ const readableAnswers = (
 /**
  * Answers a form for one entity, as a participant does: first the fields
  * that are always shown (unless `alwaysAnswered` says that they have been
- * drawn already), then, in the order of the document, the fields of each
+ * drawn already, which is never true of a field whose variable `given`
+ * gives), then, in the order of the document, the fields of each
  * version of a logic block that the answers drawn so far show. A field that
  * is not shown is never drawn.
  *
@@ -442,13 +450,17 @@ const readableAnswers = (
  * form whose logic keeps hiding and showing the same field still ends: after
  * that, an answer that is shown again keeps its value, which is claimed again
  * (`reclaim`).
+ *
+ * When the form is submitted, a variable of `given` whose field the form
+ * leaves without an answer is given its value again (`restore`).
  */
 export function answerForm(
   {
     reading,
     attributes,
     subjects,
-    kept = new Set(),
+    given = {},
+    restore,
     draw,
     release,
     reclaim,
@@ -464,6 +476,20 @@ export function answerForm(
     fieldsOf.set(variable, [...(fieldsOf.get(variable) ?? []), fieldId]);
   }
 
+  /**
+   * Gives back the values of `given` whose fields the form leaves without an
+   * answer, as the interview stores them under the form's answers.
+   */
+  const restoreGiven = () => {
+    const unanswered: Record<string, VariableValue> = {};
+    for (const [variable, value] of Object.entries(given)) {
+      if (readOwnProperty(attributes, variable) === undefined) {
+        unanswered[variable] = value;
+      }
+    }
+    if (Object.keys(unanswered).length > 0) restore?.(unanswered);
+  };
+
   /** The answers that the form hid when they were last worked out. */
   let hidden: ReadonlySet<string> = new Set();
   /** The answers that have been drawn again since the form showed them again. */
@@ -474,7 +500,7 @@ export function answerForm(
    * shown again is marked as not answered, so it is drawn again.
    */
   const hideAnswers = (shown: readonly string[]) => {
-    const cleared = clearedAnswers(reading, attributes, shown, kept);
+    const cleared = clearedAnswers(reading, attributes, shown);
     const keptAgain = new Set<string>();
     for (const variable of hidden) {
       if (cleared.has(variable)) continue;
@@ -516,25 +542,13 @@ export function answerForm(
     // The answers that the draw does not read: those that the form hides,
     // and those of the fields that it shows but has not answered yet, which
     // the participant can still change. Each of those is drawn when its turn
-    // comes, with the answers that a rule ties to it. The form reads a value
-    // that the entity keeps (`kept`) only while it shows that value's field,
-    // as it reads any variable that it asks only from its own answers
-    // (`formVariables` in the interview's validation context).
+    // comes, with the answers that a rule ties to it.
     const unread = new Set(cleared);
-    const showingVariables = new Set(
-      showing.map((fieldId) => reading.fieldVariables.get(fieldId)),
-    );
-    for (const variable of reading.fieldVariables.values()) {
-      if (kept.has(variable) && !showingVariables.has(variable)) {
-        unread.add(variable);
-      }
-    }
     for (const fieldId of showing) {
       if (answered.has(fieldId)) continue;
       const variable = reading.fieldVariables.get(fieldId);
       if (
         variable !== undefined &&
-        !kept.has(variable) &&
         !shown.has(variable) &&
         !variables.has(variable)
       ) {
@@ -549,11 +563,19 @@ export function answerForm(
     }
   };
 
-  const always = [...reading.fieldVariables.keys()].filter(
-    (fieldId) => places.get(fieldId) === '',
-  );
-  if (alwaysAnswered) for (const fieldId of always) answered.add(fieldId);
-  else if (always.length > 0) drawFields(always, hideAnswers(shownNow()));
+  // The fields that are always shown, less those that `alwaysAnswered` says
+  // were drawn with the entity. A field of a variable that `given` gives is
+  // never drawn with the entity, so it is drawn here.
+  const always: string[] = [];
+  for (const [fieldId, variable] of reading.fieldVariables) {
+    if (places.get(fieldId) !== '') continue;
+    if (alwaysAnswered && readOwnProperty(given, variable) === undefined) {
+      answered.add(fieldId);
+    } else {
+      always.push(fieldId);
+    }
+  }
+  if (always.length > 0) drawFields(always, hideAnswers(shownNow()));
 
   // Each round draws at least one field, and a field is drawn again at most
   // once, so the rounds end.
@@ -568,6 +590,7 @@ export function answerForm(
     const [next] = shown;
     if (next === undefined) {
       if (cleared.size > 0) discard(cleared);
+      restoreGiven();
       return;
     }
     const place = places.get(next);

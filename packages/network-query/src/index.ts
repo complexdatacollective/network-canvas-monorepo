@@ -41,6 +41,7 @@ export {
   readDynamicValue,
 } from './logicInputs.ts';
 export { createNetworkIndex, type NetworkIndex } from './networkIndex.ts';
+export { networkPanelNodes } from './panelNodes.ts';
 export {
   countOperators,
   default as predicate,

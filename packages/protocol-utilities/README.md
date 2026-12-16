@@ -61,6 +61,10 @@ As in the interview, a roster stage gives each person that it adds only the attr
 
 A synthetic person, edge or ego has only the values that some stage writes, as in the interview. A variable that no stage writes has no value. For example, an edge that a Dyad Census creates has no values, and an edge that a Tie Strength Census creates has only the value of the census's edge variable. A person whom the participant adds from a data-file panel of a Name Generator has only the attributes that the panel's column mapping names and the attributes that the prompt gives, because no form is shown for that person.
 
+When the prompt of a Name Generator gives an attribute that the stage's form also asks for, the person keeps the form's answer, as in the interview. The person keeps the prompt's value only if the form hides that field or the field is left blank.
+
+A panel of a Name Generator can list the people who are already in the network (`dataSource: 'existing'`). When a stage has such a panel, `generateNetwork` adds some of the people who are listed in the panel to each prompt, in the same way as a participant who drags them onto the prompt. The panel lists the same people as in the interview: the people of the stage's node type who are not on the prompt and who match the panel's filter. Each person who is added from the panel is given the attributes that the prompt gives, which replace any values that the person already has for those attributes. As in the interview, once the stage has as many people as its `maxNodes` allows, nobody else is added from a panel, not even a person who is already on another of the stage's prompts. If a stage does not set `maxNodes`, there is no limit on the people who are added from a panel. The `networkPanelAddProbability` setting is the chance that each person listed in the panel is added.
+
 ## Refused protocols
 
 A synthetic network contains only data that a participant could have entered. The interview checks the validation rules of a variable only on a form that shows a field for it, so `generateNetwork` applies the rules of a variable only to the answers that such a form asks for:

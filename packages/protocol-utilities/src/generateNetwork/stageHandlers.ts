@@ -3,6 +3,7 @@ import {
   type ConnectivityIndex,
   createNetworkIndex,
   type NetworkIndex,
+  networkPanelNodes,
   type StageLogicSources,
   stageLogicSources,
   withLogicEntities,
@@ -29,9 +30,14 @@ import type {
   StageOfType,
 } from './context.ts';
 import { createEdgesForPairs } from './edges.ts';
-import { getStageFilteredEdges, getStageFilteredNodes } from './filtering.ts';
+import {
+  getStageFilteredEdges,
+  getStageFilteredNetwork,
+  getStageFilteredNodes,
+} from './filtering.ts';
 import { answerForm, readForm } from './formAnswers.ts';
 import {
+  type CreationForm,
   createNodesForStage,
   getNodeCountBounds,
   type RosterDraw,
@@ -66,63 +72,60 @@ export function handleNameGenerators(
   // shown as it builds each node (`nodeVariablesDrawnOnCreation`), and the
   // form then answers the fields of each logic block that those answers show
   // (`answerForm`). A value that the node was given rather than drawn (a
-  // roster row's, a prompt's) is the interface's, not the form's, and stays.
+  // roster row's, a prompt's) is the interface's, not the form's, and stays,
+  // except a prompt's value for a variable that the form asks: the form's
+  // answer replaces it (`CreationForm.asks`).
   const reading =
     stage.type === 'NameGenerator'
       ? readForm(stage.form, ctx.formLanguage, ctx.formLocalization)
       : undefined;
   // A stage without a node type creates no nodes.
   const nodeType = getSingleStageNodeType(stage);
-  const settleAttributes =
+  const form: CreationForm | undefined =
     reading === undefined || nodeType === undefined
       ? undefined
-      : (
-          owner: string,
-          attributes: Record<string, VariableValue>,
-          fixed: Readonly<Record<string, VariableValue>>,
-          earlier: readonly NcNode[],
-          draw: (
-            variables: ReadonlySet<string>,
-            answers: Readonly<Record<string, VariableValue>>,
-            shown: ReadonlySet<string>,
-          ) => ReadonlySet<string>,
-        ) => {
-          // The network as the interview has it while the node is added: with
-          // the nodes added before it, on this stage too, and not the node.
-          const network = networkOf([...draft.nodes, ...earlier]);
-          answerForm(
-            {
-              ...answerClaims(
-                ctx,
-                { entity: 'node', type: nodeType },
-                owner,
-                attributes,
-              ),
-              reading,
-              attributes,
-              subjects: {
-                ...withLogicEntities(
-                  formSourcesOf(ctx, draft, stage, network),
-                  {
-                    attributes: { node: attributes },
-                    // A node not saved yet has no edges, and the next Node
-                    // number of its type.
-                    nodeNumbers: { node: network.countOf(nodeType) + 1 },
-                  },
-                  ctx.codebook,
+      : {
+          asks: new Set(reading.fieldVariables.values()),
+          settle: (owner, attributes, earlier, draw, given, restore) => {
+            // The network as the interview has it while the node is added:
+            // with the nodes added before it, on this stage too, and not the
+            // node.
+            const network = networkOf([...draft.nodes, ...earlier]);
+            answerForm(
+              {
+                ...answerClaims(
+                  ctx,
+                  { entity: 'node', type: nodeType },
+                  owner,
+                  attributes,
                 ),
-                answers: 'node',
+                reading,
+                attributes,
+                subjects: {
+                  ...withLogicEntities(
+                    formSourcesOf(ctx, draft, stage, network),
+                    {
+                      attributes: { node: attributes },
+                      // A node not saved yet has no edges, and the next Node
+                      // number of its type.
+                      nodeNumbers: { node: network.countOf(nodeType) + 1 },
+                    },
+                    ctx.codebook,
+                  ),
+                  answers: 'node',
+                },
+                // The interview stores the form's answers over the prompt's
+                // values (`NodeForm`).
+                given,
+                restore,
+                // A field's answer that the node holds is one that the form
+                // showed again, and is drawn again.
+                draw,
+                discard: (hidden) => removeAnswers(attributes, hidden),
               },
-              // The interview gives the person the prompt's attributes with
-              // the form's answers, whatever the form shows.
-              kept: new Set(Object.keys(fixed)),
-              // A field's answer that the node holds is one that the form
-              // showed again, and is drawn again.
-              draw,
-              discard: (hidden) => removeAnswers(attributes, hidden),
-            },
-            { alwaysAnswered: true },
-          );
+              { alwaysAnswered: true },
+            );
+          },
         };
 
   let stageNodeCount = 0;
@@ -134,11 +137,97 @@ export function handleNameGenerators(
       draft.nodes.length,
       stageNodeCount,
       roster,
-      settleAttributes,
+      form,
     );
     stageNodeCount += newNodes.length;
     draft.nodes.push(...newNodes);
+    stageNodeCount += addFromNetworkPanels(
+      ctx,
+      draft,
+      stage,
+      prompt,
+      stageNodeCount,
+    );
   }
+}
+
+/**
+ * Adds to `prompt` some of the people that the stage's panels list from the
+ * interview's network (`dataSource: 'existing'`), as a participant drags
+ * them onto the prompt. The panels list the people whom the interview's
+ * panels list (`networkPanelNodes`), and adding a person does what the
+ * interview does (`addNodeToPrompt` in @codaco/interview): the person is put
+ * on the prompt, and the prompt's values are written over the person's own.
+ * No form shows those values, so their rules are not checked
+ * (`assignGivenValue`).
+ *
+ * A person counts towards the stage's `maxNodes` once they are on one of its
+ * prompts. Once the stage has `maxNodes` people, the interview lets nobody
+ * be added from a panel (`disableAddNew` in NameGenerator), not even a person
+ * who is already on another of its prompts, so no more people are added from
+ * the panels from then on. As in the interview, the limit is the stage's own
+ * `maxNodes`: a stage that sets none has no limit here, whatever the
+ * generation config's nodeCount.
+ * Returns how many people were put on one of the stage's prompts for the
+ * first time.
+ */
+function addFromNetworkPanels(
+  ctx: GenerationContext,
+  draft: NetworkDraft,
+  stage: StageOfType<
+    'NameGenerator' | 'NameGeneratorQuickAdd' | 'NameGeneratorRoster'
+  >,
+  prompt: StageOfType<'NameGenerator'>['prompts'][number],
+  stageNodeCount: number,
+): number {
+  if (stage.type === 'NameGeneratorRoster') return 0;
+  const panels = (stage.panels ?? []).filter(
+    (panel) => panel.dataSource === 'existing',
+  );
+  const nodeType = getSingleStageNodeType(stage);
+  if (panels.length === 0 || nodeType === undefined) return 0;
+
+  const network = getStageFilteredNetwork(ctx, draft, stage);
+  const nodesOfType = network.nodes.filter((node) => node.type === nodeType);
+  const listed = new Set(
+    panels.flatMap((panel) =>
+      networkPanelNodes(
+        { nodes: nodesOfType, edges: network.edges, ego: network.ego },
+        prompt.id,
+        panel.filter,
+      ).map((node) => node[entityPrimaryKeyProperty]),
+    ),
+  );
+
+  const maxNodes = stage.behaviours?.maxNodes ?? Number.POSITIVE_INFINITY;
+  const promptIds = new Set<string>(stage.prompts.map(({ id }) => id));
+  const scope: EntityScopeRef = { entity: 'node', type: nodeType };
+  let added = 0;
+  // The people are taken in the order that the network has them, as the
+  // panel lists them.
+  for (const node of draft.nodes) {
+    if (stageNodeCount + added >= maxNodes) break;
+    if (!listed.has(node[entityPrimaryKeyProperty])) continue;
+    const onStage = (node.promptIDs ?? []).some((id) => promptIds.has(id));
+    if (
+      ctx.valueGen.randomFloat(0, 1) >= ctx.config.networkPanelAddProbability
+    ) {
+      continue;
+    }
+    node.promptIDs = [...(node.promptIDs ?? []), prompt.id];
+    for (const { variable, value } of prompt.additionalAttributes ?? []) {
+      assignGivenValue(
+        ctx,
+        node,
+        scope,
+        variable,
+        value,
+        uniqueSlotFor(ctx, scope, variable),
+      );
+    }
+    if (!onStage) added += 1;
+  }
+  return added;
 }
 
 /**
