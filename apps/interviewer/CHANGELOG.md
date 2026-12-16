@@ -1,5 +1,11 @@
 # @codaco/interviewer
 
+## 8.5.3
+
+### Bug fixes
+
+- On a Name Generator stage that has a maximum number of people and encrypts names, adding people quickly could go past the maximum while names were still being saved. Interviewer now counts the people still being saved, and holds back further adds until there is room. If the last place's save is refused, the quick-add field keeps what was typed.
+
 ## 8.5.2
 
 ### Bug fixes
