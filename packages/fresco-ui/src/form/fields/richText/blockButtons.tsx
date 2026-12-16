@@ -1,60 +1,110 @@
 'use client';
 
+import { Collapsible } from '@base-ui/react/collapsible';
 import { Settings2, Trash2 } from 'lucide-react';
-import { type ComponentProps, forwardRef } from 'react';
+import { type ComponentProps, forwardRef, type MouseEvent } from 'react';
 
 import { IconButton } from '../../../Button';
 import { blockActionProps } from './blockFrames';
+import { useBlockShelfOpener } from './blockShelf';
+
+// The buttons of a block's tab are 32 pixels square, larger than a small
+// icon button, so that they are easy to reach on a tablet.
+const TAB_BUTTON_SIZE = 'size-8';
 
 type BlockSettingsButtonProps = Omit<
   ComponentProps<typeof IconButton>,
-  'icon' | 'size' | 'variant' | 'color' | 'aria-label' | 'children'
+  | 'icon'
+  | 'size'
+  | 'variant'
+  | 'color'
+  | 'aria-label'
+  | 'children'
+  | 'className'
 > & {
   /**
    * The name of the button and of the settings it opens, such as "Field
    * settings". Read only by a screen reader, so plain English.
    */
   name: string;
+  /**
+   * For a block whose shelf shows more than its settings (a field's shelf
+   * also shows its input control): whether the shelf shows the settings
+   * now, and what a press does, in place of opening and closing the shelf.
+   */
+  shows?: Readonly<{ expanded: boolean; press: () => void }>;
 };
 
 /**
- * The button that opens a block's settings: the same for every block, in its
- * tab (`BlockTab`) or in its own header (a logic block). A small round icon
- * button with no fill, in the selected colour while its settings are open.
+ * The button that opens a block's settings: the same for every block, first
+ * in its tab (`BlockTab`). A round icon button with no fill, in the selected
+ * colour while its settings are open, since it says so (`aria-expanded`).
  *
- * Render it as the trigger of the settings' popover:
- *
- *     <PopoverTrigger nativeButton render={<BlockSettingsButton name="…" />} />
- *
- * so that the popover is attached to it, opening beside it with its arrow
- * pointing at it, and so that the popover's `aria-expanded` on it gives it
- * the selected colour while the settings are open (`Button` reads that
- * state). A button that opens its settings some other way says whether they
- * are open with `aria-expanded` itself, and anchors them to the button.
+ * It is the trigger of the block's shelf (`BlockShelfRoot`, `BlockShelf`):
+ * a press opens or closes it. A block whose shelf shows more than one thing
+ * says what this button shows (`shows`).
  *
  * Enter on the selected block presses it (`blockActionProps`).
  */
 export const BlockSettingsButton = forwardRef<
   HTMLButtonElement,
   BlockSettingsButtonProps
->(function BlockSettingsButton({ name, ...props }, ref) {
-  return (
+>(function BlockSettingsButton({ name, shows, onClick, ...props }, ref) {
+  const shelf = useBlockShelfOpener();
+  const remember = (event: MouseEvent<HTMLButtonElement>) => {
+    shelf?.opened(event.currentTarget);
+    onClick?.(event);
+  };
+  const button = (
     <IconButton
       ref={ref}
       size="sm"
       variant="text"
       aria-label={name}
+      lang="en"
       icon={<Settings2 aria-hidden />}
       data-block-button="settings"
       {...blockActionProps}
       {...props}
+      className={TAB_BUTTON_SIZE}
     />
   );
+  if (shows !== undefined || shelf === null) {
+    return (
+      <IconButton
+        ref={ref}
+        size="sm"
+        variant="text"
+        aria-label={name}
+        lang="en"
+        icon={<Settings2 aria-hidden />}
+        data-block-button="settings"
+        {...blockActionProps}
+        {...props}
+        aria-expanded={shows?.expanded ?? false}
+        aria-controls={
+          shows?.expanded === true && shelf !== null ? shelf.panelId : undefined
+        }
+        onClick={(event) => {
+          remember(event);
+          shows?.press();
+        }}
+        className={TAB_BUTTON_SIZE}
+      />
+    );
+  }
+  return <Collapsible.Trigger render={button} onClick={remember} />;
 });
 
 type BlockDeleteButtonProps = Omit<
   ComponentProps<typeof IconButton>,
-  'icon' | 'size' | 'variant' | 'color' | 'aria-label' | 'children'
+  | 'icon'
+  | 'size'
+  | 'variant'
+  | 'color'
+  | 'aria-label'
+  | 'children'
+  | 'className'
 > & {
   /**
    * The name of the button: what it deletes, such as "Delete field". Read
@@ -64,12 +114,12 @@ type BlockDeleteButtonProps = Omit<
 };
 
 /**
- * The button that deletes a block: the same for every block. A small round
- * icon button with a bin, in the destructive colour, beside the block's
- * settings button (`BlockSettingsButton`): in its tab (`BlockTab`), or in its
- * own header (a logic block). It comes after the settings button, so that
- * Enter on the selected block still opens the settings, and Tab reaches it
- * after them.
+ * The button that deletes a block: the same for every block. A round icon
+ * button with a bin, in the destructive colour, after the block's settings
+ * button (`BlockSettingsButton`) in its tab (`BlockTab`), so that Enter on
+ * the selected block still opens the settings, and Tab reaches it after
+ * them. A block with nothing to set (a file that cannot be shown) has it
+ * alone.
  *
  * It deletes at once, as one edit of the text that undo reverses. A block
  * whose deletion takes content with it asks first (a logic block).
@@ -89,6 +139,7 @@ export const BlockDeleteButton = forwardRef<
       icon={<Trash2 aria-hidden />}
       data-block-button="delete"
       {...props}
+      className={TAB_BUTTON_SIZE}
     />
   );
 });

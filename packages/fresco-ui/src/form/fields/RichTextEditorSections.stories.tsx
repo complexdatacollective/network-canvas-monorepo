@@ -9,16 +9,23 @@ import {
 import { type ComponentProps, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import { Popover, PopoverContent, PopoverTrigger } from '../../Popover';
+import { Popover, PopoverContent } from '../../Popover';
+import {
+  blockChromeProblems,
+  CHROME_BLOCK_SELECTOR,
+  pointAtBlock,
+  settledAt,
+} from '../../storybook-support/blockChrome';
 import { inlineValuesFor } from '../../testing/inlineValues';
 import { withMod } from '../../testing/modKey';
 import { cx } from '../../utils/cva';
 import RichTextEditorField, {
   assetBlockFileProps,
-  blockActionsProps,
   blockBoxProps,
   BlockDeleteButton,
   BlockSettingsButton,
+  BlockShelf,
+  BlockShelfRoot,
   BlockTab,
   type RichTextAssetBlockViewProps,
   type RichTextFieldBlocks,
@@ -59,68 +66,70 @@ const values = inlineValuesFor(LABELS);
 const pillClasses =
   'inline-flex items-center rounded-full border-2 border-current/30 px-3 text-sm leading-6 select-none';
 
-/** A stand-in for Architect's field view: the label and hint, the attribute, the control. */
+/**
+ * A stand-in for Architect's field view: the attribute, the label and hint,
+ * the control; its tab, with the settings and delete buttons, at the end of
+ * its line; and its settings in its shelf, as the last row of its box.
+ */
 function StoryFieldView({
   attributes,
   content,
-  selected,
-  hovered,
-  active,
   remove,
+  selectKeepingFocus,
 }: RichTextFieldBlockViewProps) {
   const indeterminate = attributes.variable === '';
   const [open, setOpen] = useState(false);
-  const showsActions = hovered || (selected && active) || open;
   return (
-    <div
-      className="flex flex-col gap-4"
-      data-field-required={indeterminate ? undefined : ''}
-      // A field whose attribute is called "broken" has a problem, as a form
-      // editor says of one (its ring turns to the invalid colour).
-      data-field-invalid={attributes.variable === 'broken' || undefined}
+    <BlockShelfRoot
+      open={open}
+      onOpenChange={(next) => {
+        if (next) selectKeepingFocus();
+        setOpen(next);
+      }}
     >
-      {/* The field's actions row, inside its box: the attribute, then the
-          settings and delete buttons, shown while the field is hovered or
-          selected. */}
       <div
-        contentEditable={false}
-        {...blockActionsProps}
-        className="flex min-w-0 items-center gap-1"
+        className="flex flex-col gap-4"
+        data-field-required={indeterminate ? undefined : ''}
+        // A field whose attribute is called "broken" has a problem, as a form
+        // editor says of one (its ring turns to the invalid colour).
+        data-field-invalid={attributes.variable === 'broken' || undefined}
       >
-        <span
-          data-testid="field-attribute"
-          className={cx(pillClasses, indeterminate && 'border-dashed italic')}
-        >
-          {indeterminate ? 'Choose an attribute' : attributes.variable}
-        </span>
-        <div
-          className={cx(
-            'flex items-center gap-1',
-            !showsActions && 'invisible',
-          )}
-        >
-          <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger
-              nativeButton
-              render={<BlockSettingsButton name="Field settings" />}
-            />
-            <PopoverContent align="end" aria-label="Field settings">
-              Settings
-            </PopoverContent>
-          </Popover>
+        <BlockTab>
+          <BlockSettingsButton name="Field settings" />
           <BlockDeleteButton name="Delete field" onClick={() => remove()} />
+        </BlockTab>
+        <div contentEditable={false} className="flex min-w-0 items-center">
+          <span
+            data-testid="field-attribute"
+            className={cx(pillClasses, indeterminate && 'border-dashed italic')}
+          >
+            {indeterminate ? 'Choose an attribute' : attributes.variable}
+          </span>
         </div>
+        <div className="min-w-0">{content}</div>
+        <div
+          contentEditable={false}
+          aria-hidden
+          className={cx(
+            'h-12 rounded-full border-2 border-current/15',
+            indeterminate && 'border-transparent bg-current/10',
+          )}
+        />
+        <BlockShelf
+          name="Field settings"
+          className="-mx-5 rounded-b-sm border-t border-current/10"
+          margins={{ bottom: '-1.25rem' }}
+        >
+          <label className="mb-3 flex flex-col gap-1 text-sm">
+            Attribute name
+            <input
+              className="text-own-direction rounded-sm border-2 border-current/20 px-2 py-1"
+              defaultValue={attributes.variable}
+            />
+          </label>
+        </BlockShelf>
       </div>
-      <div className="min-w-0">{content}</div>
-      <div
-        contentEditable={false}
-        aria-hidden
-        className={cx(
-          'h-12 rounded-full border-2 border-current/15',
-          indeterminate && 'border-transparent bg-current/10',
-        )}
-      />
-    </div>
+    </BlockShelfRoot>
   );
 }
 
@@ -133,23 +142,52 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const textAt = (value: unknown, key: string): string =>
   isRecord(value) && typeof value[key] === 'string' ? value[key] : '';
 
-/** A stand-in for Architect's logic block header. */
+/**
+ * A stand-in for Architect's logic block: its header, its tab, and its
+ * settings in its shelf, under the header.
+ */
 function StoryLogicView({
   meta: logicMeta,
   content,
+  remove,
+  selectKeepingFocus,
 }: RichTextLogicBlockViewProps) {
+  const [open, setOpen] = useState(false);
   return (
-    <>
+    <BlockShelfRoot
+      open={open}
+      onOpenChange={(next) => {
+        if (next) selectKeepingFocus();
+        setOpen(next);
+      }}
+    >
+      <BlockTab>
+        <BlockSettingsButton name="Logic block settings" />
+        <BlockDeleteButton name="Delete logic block" onClick={() => remove()} />
+      </BlockTab>
       <div
         contentEditable={false}
         className="bg-info/10 border-info/40 flex items-center gap-2 border-b border-dashed px-4 py-2 text-sm select-none"
+        data-logic-block-heading=""
       >
         <Split aria-hidden className="text-info size-4" />
         <span className="text-info font-bold">Logic block</span>
         <span>{textAt(logicMeta, 'option')}</span>
       </div>
+      <BlockShelf
+        name="Logic block settings"
+        className="border-info/40 border-b border-dashed"
+      >
+        <label className="mb-3 flex flex-col gap-1 px-4 text-sm">
+          Logic
+          <select className="rounded-sm border-2 border-current/20 px-2 py-1">
+            <option>If … else</option>
+            <option>Different content for each answer</option>
+          </select>
+        </label>
+      </BlockShelf>
       {content}
-    </>
+    </BlockShelfRoot>
   );
 }
 
@@ -161,26 +199,78 @@ function StoryBranchLabel({ branch }: RichTextLogicBranchLabelProps) {
   );
 }
 
+/**
+ * A stand-in for Architect's file block. A file whose id starts with
+ * "audio" is drawn as a short player across the line, with no shape of its
+ * own; the file "gone" is
+ * one the page cannot show, which has only its delete button; any other is
+ * a picture, with the corner that resizes it.
+ */
 function StoryAssetView({
   attributes,
-  selected,
-  hovered,
-  active,
+  remove,
+  selectKeepingFocus,
+  resizeHandle,
 }: RichTextAssetBlockViewProps) {
-  return (
-    <div
-      className="relative mx-auto flex h-40 w-96 items-center justify-center rounded-sm bg-current/10"
-      {...assetBlockFileProps}
-      {...blockBoxProps(true)}
-    >
-      <ImageIcon aria-hidden className="size-10 opacity-50" />
-      <span className="sr-only">{attributes.assetId}</span>
-      {(hovered || (selected && active)) && (
-        <BlockTab selected={selected && active} placement="inside">
-          <BlockSettingsButton name="Image settings" />
+  const [open, setOpen] = useState(false);
+  if (attributes.assetId === 'gone') {
+    return (
+      <div className="relative">
+        <BlockTab>
+          <BlockDeleteButton name="Delete block" onClick={() => remove()} />
         </BlockTab>
-      )}
-    </div>
+        <div
+          className="flex h-16 items-center justify-center rounded-sm border-2 border-dashed border-current/30 text-sm"
+          {...assetBlockFileProps}
+          {...blockBoxProps(true)}
+        >
+          This file cannot be shown.
+        </div>
+      </div>
+    );
+  }
+  const audio = attributes.assetId.startsWith('audio');
+  const tall = attributes.assetId === 'tall';
+  return (
+    <BlockShelfRoot
+      open={open}
+      onOpenChange={(next) => {
+        if (next) selectKeepingFocus();
+        setOpen(next);
+      }}
+      className="relative"
+    >
+      <BlockTab>
+        <BlockSettingsButton name="Image settings" />
+        <BlockDeleteButton name="Delete image" onClick={() => remove()} />
+      </BlockTab>
+      <div
+        className={cx(
+          'relative mx-auto flex items-center justify-center rounded-sm bg-current/10',
+          audio ? 'h-12 w-full' : tall ? 'h-[900px] w-96' : 'h-40 w-96',
+        )}
+        {...assetBlockFileProps}
+        // A player has no shape of its own, as in Architect.
+        {...blockBoxProps(!audio)}
+      >
+        <ImageIcon aria-hidden className="size-10 opacity-50" />
+        <span className="sr-only">{attributes.assetId}</span>
+        {!audio && resizeHandle}
+      </div>
+      <BlockShelf
+        name="Image settings"
+        className="rounded-sm"
+        margins={{ top: '0.5rem' }}
+      >
+        <label className="mb-3 flex flex-col gap-1 text-sm">
+          Description
+          <input
+            className="text-own-direction rounded-sm border-2 border-current/20 px-2 py-1"
+            defaultValue={attributes.description}
+          />
+        </label>
+      </BlockShelf>
+    </BlockShelfRoot>
   );
 }
 
@@ -1532,11 +1622,9 @@ const frameOf = (editor: Element, which: 'selected') =>
     .closest('[data-block-frames-host]')
     ?.querySelector(`[data-block-frame="${which}"]`) ?? null;
 
-/** The field's settings button, in its actions row. */
+/** The field's settings button, in its tab. */
 const settingsButtonOf = (field: Element): HTMLElement => {
-  const button = field.querySelector(
-    '[data-block-actions] [data-block-action]',
-  );
+  const button = field.querySelector('[data-block-tab] [data-block-action]');
   if (!(button instanceof HTMLElement)) throw new Error('No settings button');
   return button;
 };
@@ -1594,10 +1682,9 @@ export const BlockFramesAtRest: Story = {
     await expect(host?.querySelector('[data-block-handle]')).toBeNull();
     await expect(host?.querySelector('[data-block-tab]')).toBeNull();
     const field = blocksOf(editor).field;
-    // The field's attribute, inside its box, and its settings unseen.
+    // The field's attribute, inside its box; no block shows its tab.
     const attribute = canvas.getByTestId('field-attribute');
     await expect(field.contains(attribute)).toBe(true);
-    await expect(isVisible(settingsButtonOf(field))).toBe(false);
     // A field has a grey border of its own, with room inside it.
     const style = getComputedStyle(field);
     await expect(style.borderTopWidth).toBe('2px');
@@ -1610,10 +1697,10 @@ export const BlockFramesAtRest: Story = {
 /**
  * The pointer over any block shows its handle in the gutter before it, 40px
  * before the start of its line (a file's too, which is narrower than its
- * line), and draws no frame round it; a file also shows its tab, inside its
- * top corner, and a field shows its settings and delete buttons beside its
- * attribute, inside its box. A field's box does not change. Nothing in the
- * document moves.
+ * line), and draws no frame round it; a block with settings (a file, a
+ * field, a logic block) also shows its tab, in the gutter past the end of
+ * its line. A
+ * field's box does not change. Nothing in the document moves.
  */
 export const BlockFramesOnHover: Story = {
   render: () => <FormEditor initial={everyBlock} />,
@@ -1641,34 +1728,32 @@ export const BlockFramesOnHover: Story = {
         block.closest('[data-node-view-wrapper]') ?? block
       ).getBoundingClientRect();
       await expect(Math.round(line.left - grip.left), name).toBe(40);
-      const tab = editor.querySelector('[data-block-tab]');
-      if (name === 'field') {
-        await expect(tab, `${name} has no tab`).toBeNull();
-        // Its settings, inside its box.
-        const settings = settingsButtonOf(block);
-        await waitFor(() => expect(isVisible(settings)).toBe(true));
-        await expect(
-          settings.getBoundingClientRect().top,
-        ).toBeGreaterThanOrEqual(box.top);
-      } else if (name === 'file') {
-        await expect(tab, `${name} has a tab`).not.toBeNull();
-        // Inside the picture's top corner, off the block above.
-        await expect(tab?.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-          box.top,
-        );
+      if (name === 'field' || name === 'file' || name === 'logic') {
+        const tab = await waitFor(() => {
+          const found = editor.querySelectorAll('[data-block-tab]');
+          if (found.length !== 1) throw new Error(`${name} has no tab`);
+          return found[0];
+        });
+        // Past the end of the line, off the block above it.
+        await waitFor(() => {
+          const drawn = tab?.getBoundingClientRect();
+          expect(drawn?.left).toBeGreaterThanOrEqual(line.right);
+          expect(drawn?.top).toBeGreaterThanOrEqual(box.top - 8);
+        });
       } else {
+        const tab = editor.querySelector('[data-block-tab]');
         await expect(tab, `${name} has no tab`).toBeNull();
       }
       await expect(blockBoxes(editor), `${name} moved nothing`).toEqual(atRest);
     }
-    // The field's settings show only while the pointer is over the field;
-    // its border is the same either way.
+    // The field's tab shows only while the pointer is over the field; its
+    // border is the same either way.
     pointAt(blocks.field);
-    const settings = settingsButtonOf(blocks.field);
+    const settings = await waitFor(() => settingsButtonOf(blocks.field));
     await waitFor(() => expect(isVisible(settings)).toBe(true));
     const hoveredBorder = getComputedStyle(blocks.field).borderTopColor;
     pointAt(blocks.paragraph);
-    await waitFor(() => expect(isVisible(settings)).toBe(false));
+    await waitFor(() => expect(settings.isConnected).toBe(false));
     await expect(getComputedStyle(blocks.field).borderTopColor).toBe(
       hoveredBorder,
     );
@@ -1749,17 +1834,16 @@ export const SelectAndMoveABlock: Story = {
 };
 
 /**
- * A block's settings open only from its settings button: a click
- * on the block selects it and opens nothing. From the keyboard, Escape in the
- * field's question selects the field, Tab moves to its settings button,
- * Enter opens the settings, and Escape closes them, back on the button.
- * Enter on the selected block opens them too.
+ * A block's settings open only from its settings button, in its shelf: a
+ * click on the block selects it and opens nothing. From the keyboard, Escape
+ * in the field's question selects the field, Tab moves to its settings
+ * button, Enter opens the shelf, and Escape closes it, back on the button.
+ * Enter on the selected block opens it too.
  */
 export const SettingsFromTheButton: Story = {
   render: () => <FormEditor initial={everyBlock} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const page = within(canvasElement.ownerDocument.body);
     const editor = await canvas.findByRole('textbox', { name: 'Form' });
     const label = editor.querySelector(
       '[data-field-id="f1"] [data-field-label]',
@@ -1773,7 +1857,7 @@ export const SettingsFromTheButton: Story = {
     await waitFor(() => expect(ringed(field)).toBe(true));
     await expect(frameOf(editor, 'selected')).toBeNull();
     await expect(
-      page.queryByRole('dialog', { name: 'Field settings' }),
+      within(field).queryByRole('group', { name: 'Field settings' }),
     ).toBeNull();
 
     // Tab: to the settings button, which has the shared focus ring.
@@ -1783,10 +1867,10 @@ export const SettingsFromTheButton: Story = {
     });
     await waitFor(() => expect(button).toHaveFocus());
     await expect(
-      page.queryByRole('dialog', { name: 'Field settings' }),
+      within(field).queryByRole('group', { name: 'Field settings' }),
     ).toBeNull();
     await userEvent.keyboard('{Enter}');
-    const settings = await page.findByRole('dialog', {
+    const settings = await within(field).findByRole('group', {
       name: 'Field settings',
     });
     await userEvent.keyboard('{Escape}');
@@ -1802,7 +1886,7 @@ export const SettingsFromTheButton: Story = {
     await expect(frameOf(editor, 'selected')).toBeNull();
     await canvas.findByRole('button', { name: 'Field settings' });
     press(editor, 'Enter', 13);
-    await page.findByRole('dialog', { name: 'Field settings' });
+    await within(field).findByRole('group', { name: 'Field settings' });
   },
 };
 
@@ -2079,24 +2163,19 @@ export const DragShowsWhereTheBlockGoes: Story = {
     );
     await expect(host?.querySelector('[data-block-drag-preview]')).toBeNull();
     await expect(editor.querySelector('[data-block-drop-preview]')).toBeNull();
-    // Right below the file now, the field's actions row stands inside its
-    // own box, above its question: off the file.
+    // Right below the file now, the field's tab stands in the gutter at
+    // the end of its own line, below the file's: off the file.
     const placed = blocksOf(editor).field;
     pointAt(placed);
-    const actionsOf = (block: Element) => {
-      const found = block.querySelector('[data-block-actions]');
-      if (found === null) throw new Error('No actions row');
+    const tab = await waitFor(() => {
+      const found = placed.querySelector('[data-block-tab]');
+      if (found === null) throw new Error('No tab');
       return found.getBoundingClientRect();
-    };
-    const question = placed.querySelector('[data-field-text]');
-    if (question === null) throw new Error('No question');
-    const row = actionsOf(placed);
-    await expect(row.top).toBeGreaterThan(file.getBoundingClientRect().bottom);
-    await expect(row.top).toBeGreaterThanOrEqual(
-      placed.getBoundingClientRect().top,
-    );
-    await expect(row.bottom).toBeLessThanOrEqual(
-      question.getBoundingClientRect().top,
+    });
+    const fileNow = file.getBoundingClientRect();
+    await expect(tab.top).toBeGreaterThan(fileNow.bottom);
+    await expect(tab.left).toBeGreaterThanOrEqual(
+      placed.getBoundingClientRect().right,
     );
     await userEvent.keyboard(withMod('z'));
     await waitFor(() =>
@@ -2508,14 +2587,14 @@ const caretBelowTheBox = async (canvasElement: HTMLElement) => {
  * within 2px of its own.
  */
 const settlesInTheMiddle = async (scroller: HTMLElement, element: Element) => {
-  let settledAt: number | undefined;
+  let lastScroll: number | undefined;
   await waitFor(
     () => {
       const box = element.getBoundingClientRect();
       const view = scroller.getBoundingClientRect();
       const now = scroller.scrollTop;
-      const still = settledAt === now;
-      settledAt = now;
+      const still = lastScroll === now;
+      lastScroll = now;
       expect(still).toBe(true);
       expect(
         Math.abs(box.top + box.height / 2 - (view.top + view.height / 2)),
@@ -2558,5 +2637,476 @@ export const RuleScrolledToTheMiddle: Story = {
     );
     const rule = await within(editor).findByRole('separator');
     await settlesInTheMiddle(scroller, rule);
+  },
+};
+
+const asset = (assetId: string): JSONContent => ({
+  type: 'assetBlock',
+  attrs: { assetId, description: '', size: null, autoplay: true, loop: true },
+});
+
+/** The words of the chrome stories, in either direction. */
+const CHROME_WORDS = {
+  ltr: {
+    before: 'Please read this before you start.',
+    name: 'What is your first name?',
+    thanks: 'Thank you for working with us.',
+    employer: 'Who do you work for?',
+    week: 'Tell us about your week.',
+    end: 'Thank you.',
+  },
+  rtl: {
+    before: 'يرجى قراءة هذا قبل أن تبدأ.',
+    name: 'ما اسمك الأول؟',
+    thanks: 'شكرا لعملك معنا.',
+    employer: 'لمن تعمل؟',
+    week: 'أخبرنا عن أسبوعك.',
+    end: 'شكرا لك.',
+  },
+} as const;
+
+/**
+ * Every kind of block that shows a tab: a field at the top level and one in
+ * a branch of a logic block, the logic block, short audio as the last block
+ * of the branch, a picture with its corner, a file that cannot be shown,
+ * and short audio as the last block of the text.
+ */
+const chromeCases = (direction: 'ltr' | 'rtl'): JSONContent => {
+  const text = CHROME_WORDS[direction];
+  return {
+    type: 'doc',
+    content: [
+      paragraph(words(text.before)),
+      fieldBlock('f1', 'first_name', text.name),
+      {
+        type: 'logicBlock',
+        attrs: { meta: ifElse().meta },
+        content: [
+          {
+            type: 'logicBranch',
+            attrs: ifElse().branches[0],
+            content: [
+              paragraph(words(text.thanks)),
+              fieldBlock('f2', 'employer', text.employer),
+              asset('audio-branch'),
+            ],
+          },
+          {
+            type: 'logicBranch',
+            attrs: ifElse().branches[1],
+            content: [paragraph(words(text.week))],
+          },
+        ],
+      },
+      asset('image-1'),
+      asset('gone'),
+      paragraph(words(text.end)),
+      asset('audio-end'),
+    ],
+  };
+};
+
+/**
+ * Points at each of `blocks` and opens the settings of those that have
+ * any, checking each time that the block's chrome covers nothing
+ * (`blockChromeProblems`); `withSettings` of them have settings.
+ */
+const expectChromeOfEveryBlockClear = async (
+  editor: HTMLElement,
+  blocks: readonly HTMLElement[],
+  withSettings: number,
+) => {
+  const host = editor.closest('[data-block-frames-host]');
+  if (host === null) throw new Error('No frames');
+  const checked: string[] = [];
+  const measured = { chrome: 0, own: 0, others: 0 };
+  const check = async (block: HTMLElement, state: string) => {
+    const { problems, counts } = blockChromeProblems(editor, block);
+    await expect(problems).toEqual([]);
+    measured.chrome += counts.chrome;
+    measured.own += counts.own;
+    measured.others += counts.others;
+    checked.push(`${block.textContent?.slice(0, 24) ?? ''} (${state})`);
+  };
+  for (const block of blocks) {
+    block.scrollIntoView({ block: 'center' });
+    pointAtBlock(block);
+    const tab = await waitFor(() => {
+      const shown = host.querySelectorAll<HTMLElement>('[data-block-tab]');
+      expect(shown).toHaveLength(1);
+      const [only] = shown;
+      if (only === undefined || !block.contains(only)) {
+        throw new Error('The tab is another block’s');
+      }
+      return only;
+    });
+    await settledAt(tab);
+    await check(block, 'pointed at');
+    const settings = tab.querySelector<HTMLElement>('[data-block-action]');
+    if (settings === null) continue;
+    await userEvent.click(settings);
+    const shelf = await waitFor(() => {
+      const found = block.querySelector('[data-block-shelf]');
+      if (found === null) throw new Error('No shelf');
+      return found;
+    });
+    await settledAt(shelf);
+    await settledAt(tab);
+    await check(block, 'settings open');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(block.querySelector('[data-block-shelf]')).toBeNull(),
+    );
+    // Escape gave focus back to the settings button, whose block keeps its
+    // tab while it has focus: back to the text.
+    editor.focus();
+  }
+  await expect(checked).toHaveLength(blocks.length + withSettings);
+  await expect(measured.chrome).toBeGreaterThan(0);
+  await expect(measured.own).toBeGreaterThan(0);
+  await expect(measured.others).toBeGreaterThan(0);
+};
+
+/**
+ * Each block that shows a tab is pointed at, and then has its settings
+ * opened where it has any: both times, its chrome covers nothing that the
+ * text shows.
+ */
+const chromeNeverCovers: Story['play'] = async ({ canvasElement }) => {
+  const editor = await within(canvasElement).findByRole('textbox', {
+    name: 'Form',
+  });
+  const blocks = [
+    ...editor.querySelectorAll<HTMLElement>(CHROME_BLOCK_SELECTOR),
+  ];
+  await expect(blocks.length).toBe(7);
+  await expectChromeOfEveryBlockClear(editor, blocks, 6);
+};
+
+/**
+ * No block's tab, shelf, handle or picture corner covers what the text
+ * shows: another block's line, the block's own words or pictures, or the
+ * edge of the branch or the text that the block is in. Short audio at the
+ * end of a branch or of the text has its tab moved up beside it.
+ */
+export const BlockChromeNeverCoversContent: Story = {
+  render: () => <FormEditor initial={chromeCases('ltr')} />,
+  play: chromeNeverCovers,
+};
+
+/**
+ * The same, in Arabic, written right to left: the handle is on the right
+ * and the tab on the left.
+ */
+export const BlockChromeRightToLeft: Story = {
+  name: 'Block chrome, right to left',
+  // Pinned right to left, as the text is: the page's direction is not
+  // what it checks.
+  tags: ['!mirror'],
+  render: () => <FormEditor dir="rtl" initial={chromeCases('rtl')} />,
+  play: chromeNeverCovers,
+};
+
+/**
+ * One block shows its chrome at a time. While a block's shelf is open, its
+ * tab stays, and the pointer over another block shows no other tab. With
+ * nothing open, the pointer over a block shows its tab rather than the
+ * selected block's, until a key is pressed in the text.
+ */
+export const OneChromeAtATime: Story = {
+  render: () => <FormEditor initial={chromeCases('ltr')} />,
+  play: async ({ canvasElement }) => {
+    const editor = await within(canvasElement).findByRole('textbox', {
+      name: 'Form',
+    });
+    const host = editor.closest('[data-block-frames-host]');
+    if (host === null) throw new Error('No frames');
+    const picture = sectionIn(editor, '[data-asset-block]');
+    const field = sectionIn(editor, '[data-field-block-view]');
+    const tabs = () => [...host.querySelectorAll('[data-block-tab]')];
+    const onlyTabOf = (block: Element) =>
+      waitFor(() => {
+        expect(tabs()).toHaveLength(1);
+        expect(block.contains(tabs()[0] ?? null)).toBe(true);
+      });
+
+    // The picture's shelf open, the pointer over the field.
+    pointAt(picture.querySelector('[data-block-box]') ?? picture);
+    await onlyTabOf(picture);
+    await userEvent.click(
+      await within(picture).findByRole('button', { name: 'Image settings' }),
+    );
+    await within(picture).findByRole('group', { name: 'Image settings' });
+    pointAt(field);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await onlyTabOf(picture);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(within(picture).queryByRole('group')).toBeNull(),
+    );
+
+    // The picture selected, the pointer over the field: the field's tab.
+    const box = picture.querySelector('[data-block-box]');
+    if (box === null) throw new Error('No picture');
+    await userEvent.click(box);
+    await waitFor(() => expect(picture).toHaveAttribute('data-selected'));
+    pointAt(field);
+    await onlyTabOf(field);
+    // A key pressed in the text: the selected picture's.
+    await userEvent.keyboard('{Shift}');
+    await onlyTabOf(picture);
+
+    // The picture's settings opened and closed with the pointer: the focus
+    // that the press gave the settings button does not keep the picture's
+    // tab, and the pointer over the field shows the field's.
+    pointAt(box);
+    await onlyTabOf(picture);
+    await userEvent.click(
+      await within(picture).findByRole('button', { name: 'Image settings' }),
+    );
+    await within(picture).findByRole('group', { name: 'Image settings' });
+    await userEvent.click(
+      await within(picture).findByRole('button', { name: 'Image settings' }),
+    );
+    await waitFor(() =>
+      expect(within(picture).queryByRole('group')).toBeNull(),
+    );
+    pointAt(field);
+    await onlyTabOf(field);
+  },
+};
+
+/**
+ * A file's handle stays where it was as the file's settings open: level
+ * with the top of a picture, and beside the middle of an audio player,
+ * however tall the settings below them are.
+ */
+export const HandleStaysAsTheShelfOpens: Story = {
+  render: () => <FormEditor initial={chromeCases('ltr')} />,
+  play: async ({ canvasElement }) => {
+    const editor = await within(canvasElement).findByRole('textbox', {
+      name: 'Form',
+    });
+    const host = editor.closest('[data-block-frames-host]');
+    if (host === null) throw new Error('No frames');
+    const files = [
+      ...editor.querySelectorAll<HTMLElement>('[data-asset-block]'),
+    ].filter((block) =>
+      ['image-1', 'audio-end'].some((name) =>
+        block.textContent?.includes(name),
+      ),
+    );
+    await expect(files).toHaveLength(2);
+    for (const block of files) {
+      const file = block.querySelector('[data-block-box]');
+      if (file === null) throw new Error('No file');
+      block.scrollIntoView({ block: 'start' });
+      pointAt(file);
+      const handle = await waitFor(() => {
+        const found = host.querySelector('[data-block-handle]');
+        if (found === null) throw new Error('No handle');
+        return found;
+      });
+      const before = await settledAt(handle);
+      const fileBefore = file.getBoundingClientRect();
+      const settings = await within(block).findByRole('button', {
+        name: /settings$/,
+      });
+      await userEvent.click(settings);
+      const shelf = await within(block).findByRole('group');
+      await settledAt(shelf);
+      const after = await settledAt(handle);
+      const fileAfter = file.getBoundingClientRect();
+      // Where the handle is beside the file, before and after.
+      await expect(
+        Math.abs(after.top - fileAfter.top - (before.top - fileBefore.top)),
+      ).toBeLessThanOrEqual(1);
+      await expect(Math.abs(after.left - before.left)).toBeLessThanOrEqual(1);
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(shelf.isConnected).toBe(false));
+      editor.focus();
+    }
+  },
+};
+
+const tallText = (): JSONContent => ({
+  type: 'doc',
+  content: [
+    ...Array.from({ length: 8 }, (_, index) =>
+      paragraph(words(`Paragraph ${index + 1}. ${LONG_WORDS}`)),
+    ),
+    asset('tall'),
+    asset('image-1'),
+    ...Array.from({ length: 8 }, (_, index) =>
+      paragraph(words(`Paragraph ${index + 9}. ${LONG_WORDS}`)),
+    ),
+  ],
+});
+
+const LONG_WORDS =
+  'The answers stay with the study, and nobody outside it sees them. Take as long as you need over each one.';
+
+/** A page 600 pixels tall that scrolls, with the editor in it. */
+const ScrollingPage = ({ initial }: Readonly<{ initial: JSONContent }>) => (
+  <div data-testid="page" className="h-[600px] w-[62rem] overflow-y-auto">
+    <FormEditor initial={initial} />
+  </div>
+);
+
+/**
+ * A block's tab sticks at the top of the page as the page scrolls past the
+ * top of a tall block, 8 pixels below what the page's bars cover, and goes
+ * no lower than the block's frame.
+ */
+export const TabSticksToTheTop: Story = {
+  render: () => <ScrollingPage initial={tallText()} />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement).getByTestId('page');
+    const editor = await within(canvasElement).findByRole('textbox', {
+      name: 'Form',
+    });
+    const tall = await waitFor(() => {
+      const found = [
+        ...editor.querySelectorAll<HTMLElement>('[data-asset-block]'),
+      ].find((block) => block.textContent?.includes('tall'));
+      if (found === undefined) throw new Error('No tall block');
+      return found;
+    });
+    const box = tall.querySelector('[data-block-box]');
+    if (box === null) throw new Error('No picture');
+    // The block's top 200 pixels above the top of the page.
+    page.scrollBy({
+      top:
+        box.getBoundingClientRect().top -
+        page.getBoundingClientRect().top +
+        200,
+      behavior: 'instant',
+    });
+    pointAt(box);
+    const tab = await waitFor(() => {
+      const found = tall.querySelector<HTMLElement>('[data-block-tab]');
+      if (found === null) throw new Error('No tab');
+      return found;
+    });
+    const drawn = await settledAt(tab);
+    const covered = Number.parseFloat(
+      getComputedStyle(page).getPropertyValue('--rich-text-covered-top') || '0',
+    );
+    await expect(drawn.top).toBeGreaterThanOrEqual(
+      page.getBoundingClientRect().top + covered + 8 - 0.5,
+    );
+    await expect(drawn.bottom).toBeLessThanOrEqual(
+      box.getBoundingClientRect().bottom + 6,
+    );
+  },
+};
+
+/**
+ * A press on a paragraph below a block whose shelf is open closes the
+ * shelf, and the paragraph pressed stays where it was on the screen.
+ */
+export const HeldStillAsTheShelfCloses: Story = {
+  render: () => <ScrollingPage initial={tallText()} />,
+  play: async ({ canvasElement }) => {
+    const editor = await within(canvasElement).findByRole('textbox', {
+      name: 'Form',
+    });
+    const picture = await waitFor(() => {
+      const found = [
+        ...editor.querySelectorAll<HTMLElement>('[data-asset-block]'),
+      ].find((block) => block.textContent?.includes('image-1'));
+      if (found === undefined) throw new Error('No picture');
+      return found;
+    });
+    picture.scrollIntoView({ block: 'start' });
+    const box = picture.querySelector('[data-block-box]');
+    if (box === null) throw new Error('No picture');
+    pointAt(box);
+    await userEvent.click(
+      await within(picture).findByRole('button', { name: 'Image settings' }),
+    );
+    const shelf = await within(picture).findByRole('group', {
+      name: 'Image settings',
+    });
+    await settledAt(shelf);
+    const line = [...editor.children].find((child) => child.contains(picture));
+    const below = line?.nextElementSibling;
+    if (!(below instanceof HTMLElement)) throw new Error('No paragraph');
+    const before = below.getBoundingClientRect().top;
+    await userEvent.click(below);
+    await waitFor(() => expect(shelf.isConnected).toBe(false));
+    const after = await settledAt(below);
+    await expect(Math.abs(after.top - before)).toBeLessThanOrEqual(1);
+  },
+};
+
+/**
+ * Opening a block's settings does not scroll the page where the shelf is
+ * already in view, and does not move the block's picture. Near the bottom
+ * of the page, the page scrolls only as far as the bottom of the shelf's
+ * first row.
+ */
+export const ShelfOpensWithoutScrolling: Story = {
+  render: () => <ScrollingPage initial={tallText()} />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement).getByTestId('page');
+    const editor = await within(canvasElement).findByRole('textbox', {
+      name: 'Form',
+    });
+    const picture = await waitFor(() => {
+      const found = [
+        ...editor.querySelectorAll<HTMLElement>('[data-asset-block]'),
+      ].find((block) => block.textContent?.includes('image-1'));
+      if (found === undefined) throw new Error('No picture');
+      return found;
+    });
+    const box = picture.querySelector('[data-block-box]');
+    if (box === null) throw new Error('No picture');
+    const open = async () => {
+      pointAt(box);
+      await userEvent.click(
+        await within(picture).findByRole('button', { name: 'Image settings' }),
+      );
+      const shelf = await within(picture).findByRole('group', {
+        name: 'Image settings',
+      });
+      await waitFor(() =>
+        expect(within(shelf).getByRole('textbox')).toHaveFocus(),
+      );
+      await settledAt(shelf);
+      return shelf;
+    };
+
+    // In the middle of the page.
+    picture.scrollIntoView({ block: 'center' });
+    const pictureBefore = box.getBoundingClientRect();
+    const scrolledBefore = page.scrollTop;
+    const shelf = await open();
+    await expect(page.scrollTop).toBe(scrolledBefore);
+    const pictureAfter = box.getBoundingClientRect();
+    await expect(pictureAfter.top).toBe(pictureBefore.top);
+    await expect(pictureAfter.left).toBe(pictureBefore.left);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(shelf.isConnected).toBe(false));
+
+    // At the bottom of the page: the picture's bottom at the page's bottom.
+    page.scrollBy({
+      top:
+        box.getBoundingClientRect().bottom -
+        page.getBoundingClientRect().bottom,
+      behavior: 'instant',
+    });
+    await settledAt(box);
+    const scrolled = page.scrollTop;
+    const near = await open();
+    const firstRow = near.querySelector('[data-block-shelf-rows] > *');
+    if (firstRow === null) throw new Error('No row');
+    // How far below the picture the bottom of the first row is.
+    const rowBelow =
+      firstRow.getBoundingClientRect().bottom -
+      box.getBoundingClientRect().bottom;
+    await expect(page.scrollTop - scrolled).toBeGreaterThan(0);
+    await expect(page.scrollTop - scrolled).toBeLessThanOrEqual(rowBelow + 1);
+    await expect(rowBelow).toBeLessThan(near.getBoundingClientRect().height);
   },
 };

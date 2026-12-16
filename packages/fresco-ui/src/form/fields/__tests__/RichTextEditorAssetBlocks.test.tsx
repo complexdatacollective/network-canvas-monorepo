@@ -1,16 +1,20 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { assetBlockAttributes } from '../../../testing/assetBlock';
 import { withMod } from '../../../testing/modKey';
 import {
   assetBlockControlsProps,
-  firstSettingsControlIn,
+  assetBlockFileProps,
   type RichTextAssetBlockViewProps,
 } from '../richText/assetBlockNode';
-import { blockActionProps, BlockTab } from '../richText/blockFrames';
+import {
+  BlockDeleteButton,
+  BlockSettingsButton,
+} from '../richText/blockButtons';
+import { BlockTab } from '../richText/blockFrames';
+import { BlockShelf, BlockShelfRoot } from '../richText/blockShelf';
 import { block, doc, paragraph, renderField } from './richTextEditorField';
 
 const attributesShown = (): Record<string, unknown> =>
@@ -466,96 +470,113 @@ describe('where focus is', () => {
 });
 
 /**
- * A view whose settings are not in the block but over the page, opened from
- * the settings button in its tab.
+ * A view with settings, as a file's block draws them: its tab, with the
+ * settings button and the button that deletes the block, and its shelf
+ * under the file, with a description to type.
  */
-function ViewWithControlsElsewhere({
-  selected,
-  active,
-  returnToText,
+function ViewWithShelf({
+  attributes,
+  update,
+  remove,
+  selectKeepingFocus,
 }: RichTextAssetBlockViewProps) {
   const [open, setOpen] = useState(false);
   return (
-    <div data-testid="view">
-      {selected && active && (
-        <BlockTab selected placement="inside">
-          <button
-            type="button"
-            {...blockActionProps}
-            onClick={() => setOpen(true)}
-          >
-            Image settings
-          </button>
+    <BlockShelfRoot
+      open={open}
+      onOpenChange={(next) => {
+        if (next) selectKeepingFocus();
+        setOpen(next);
+      }}
+    >
+      <div data-testid="view">
+        <BlockTab>
+          <BlockSettingsButton name="Image settings" />
+          <BlockDeleteButton name="Delete image" onClick={() => remove()} />
         </BlockTab>
-      )}
-      {open &&
-        createPortal(
-          <div
-            ref={(drawn) => {
-              if (drawn !== null) firstSettingsControlIn(drawn)?.focus();
-            }}
-          >
-            <span tabIndex={-1}>Not a control</span>
-            <input aria-label="Description" />
-            <button type="button" onClick={returnToText}>
-              Back to the text
-            </button>
-          </div>,
-          document.body,
-        )}
-    </div>
+        <output data-testid="attributes">{JSON.stringify(attributes)}</output>
+        <div data-testid="picture" {...assetBlockFileProps} />
+        <BlockShelf name="Image settings">
+          <label>
+            Description
+            <input
+              value={attributes.description}
+              onChange={(event) => update({ description: event.target.value })}
+            />
+          </label>
+        </BlockShelf>
+      </div>
+    </BlockShelfRoot>
   );
 }
 
-describe('controls a view draws over the page', () => {
+describe('the settings of a block, in its shelf', () => {
   // Nothing but a block, so the field can only open with it selected: the
   // arrow keys are not something jsdom moves a caret with.
   const openOnBlock = async () => {
     const field = renderField({
       autoFocus: true,
-      assetBlocks: { View: ViewWithControlsElsewhere },
-      value: doc(block({ assetId: 'a1' })),
+      assetBlocks: { View: ViewWithShelf },
+      value: doc(block({ assetId: 'a1', description: 'A harbour' })),
     });
     const editor = await field.editor();
     await waitFor(() => {
       expect(editor).toHaveFocus();
     });
-    await screen.findByRole('button', { name: 'Image settings' });
-    // Opened only from their button, never by selecting the block.
-    expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull();
-    return { field, editor };
+    const button = await screen.findByRole('button', {
+      name: 'Image settings',
+    });
+    return { field, editor, button };
   };
+  const shelf = () => screen.queryByRole('group', { name: 'Image settings' });
+  const description = () =>
+    screen.getByRole('textbox', { name: 'Description' });
 
-  it('open with Enter on the selected block, which presses the settings button', async () => {
-    const { field } = await openOnBlock();
+  it('are reached from the keyboard, and Escape closes them and gives focus back to their button', async () => {
+    const { field, button } = await openOnBlock();
+    // Selecting the block opens nothing, and leaves focus in the text.
+    expect(shelf()).toBeNull();
+    expect(button).not.toHaveFocus();
+    expect(button).toHaveAttribute('aria-expanded', 'false');
 
+    await field.user.tab();
+    expect(button).toHaveFocus();
     await field.user.keyboard('{Enter}');
+    expect(shelf()).toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(button).toHaveAttribute('aria-controls', shelf()?.id);
+    await waitFor(() => expect(description()).toHaveFocus());
 
-    expect(screen.getByRole('textbox', { name: 'Description' })).toHaveFocus();
-    // Enter went to the controls: it started no paragraph.
+    await field.user.keyboard('{Escape}');
+    await waitFor(() => expect(shelf()).toBeNull());
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    // Nothing in the text changed on the way.
     expect(field.onChange).not.toHaveBeenCalled();
   });
 
-  it('stay while focus is in them, and hand it back to the block', async () => {
-    const { field, editor } = await openOnBlock();
+  it('take the keys typed in them, which the text never sees', async () => {
+    const { field } = await openOnBlock();
     await field.user.keyboard('{Enter}');
-    await field.user.keyboard('A harbour');
-    expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(
-      'A harbour',
-    );
+    await waitFor(() => expect(description()).toHaveFocus());
+    const before = attributesShown();
 
-    await field.user.click(
-      screen.getByRole('button', { name: 'Back to the text' }),
-    );
+    // Typing changes the description, and nothing else.
+    await field.user.clear(description());
+    await field.user.type(description(), 'The quay');
+    expect(attributesShown()).toEqual({ ...before, description: 'The quay' });
+    const typed = field.lastDocument();
 
-    await waitFor(() => {
-      expect(editor).toHaveFocus();
-    });
-    // The block is still the selection, so its controls are still there.
-    expect(
-      screen.getByRole('textbox', { name: 'Description' }),
-    ).toBeInTheDocument();
-    expect(field.onChange).not.toHaveBeenCalled();
+    // Mod-Z in the box is not the text's undo.
+    await field.user.keyboard(withMod('z'));
+    expect(field.lastDocument()).toEqual(typed);
+    expect(attributesShown()).toEqual({ ...before, description: 'The quay' });
+
+    // Backspace in the empty box does not delete the block.
+    await field.user.clear(description());
+    await field.user.keyboard('{Backspace}{Backspace}');
+    expect(screen.getByTestId('picture')).toBeInTheDocument();
+    expect(attributesShown()).toEqual({ ...before, description: '' });
   });
 });
 
@@ -563,14 +584,12 @@ describe('controls a view draws over the page', () => {
  * A view whose tab has a control but no action, as a file that cannot be
  * shown has only its delete button.
  */
-function ViewWithoutAction({ selected, active }: RichTextAssetBlockViewProps) {
+function ViewWithoutAction({ remove }: RichTextAssetBlockViewProps) {
   return (
     <div data-testid="view">
-      {selected && active && (
-        <BlockTab selected placement="inside">
-          <button type="button">Delete block</button>
-        </BlockTab>
-      )}
+      <BlockTab>
+        <BlockDeleteButton name="Delete block" onClick={() => remove()} />
+      </BlockTab>
     </div>
   );
 }

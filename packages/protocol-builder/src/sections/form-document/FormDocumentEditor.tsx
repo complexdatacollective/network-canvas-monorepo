@@ -8,6 +8,7 @@ import {
   type RichTextCommands,
   type RichTextFieldBlocks,
   type RichTextInsertState,
+  type RichTextOutsideHistory,
   ToolbarButton,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import {
@@ -37,7 +38,6 @@ import {
   TranslationFieldBlockView,
 } from './FieldBlockView.tsx';
 import type { FieldCodebookWrites } from './fieldCodebookWrites.ts';
-import { FieldInsertPicker } from './FieldInsertPicker.tsx';
 import {
   type FieldBlockHandle,
   type FieldErrorSeam,
@@ -150,6 +150,12 @@ type FormDocumentEditorProps = Readonly<{
    * opens on a change that is not saved yet: the first Undo puts it back.
    */
   historyStart?: string;
+  /**
+   * The value kept outside the text whose changes, made from within this
+   * editor, are steps of its undo history (see the rich text editor's
+   * `outsideHistory`). Only this editor's own field takes it.
+   */
+  outsideHistory?: RichTextOutsideHistory;
   /** The form's documents in every language. */
   content: LocalizedString;
   /** The form's fields in every language. */
@@ -197,6 +203,7 @@ export function FormDocumentEditor({
   message,
   onMessageChange,
   historyStart,
+  outsideHistory,
   content,
   fields,
   locale,
@@ -255,6 +262,12 @@ export function FormDocumentEditor({
   // The editor's commands, for giving the keyboard back once a picker shuts
   // and for putting a field's own block in.
   const commands = useRef<RichTextCommands | null>(null);
+  // The attribute list closes, and the keyboard goes back into the text
+  // unless it was moved elsewhere.
+  const closePicker = useCallback(({ focus }: Readonly<{ focus: boolean }>) => {
+    setPicker(null);
+    if (focus) commands.current?.focus();
+  }, []);
   // What the text calls its inline logic, for the questions of the fields
   // put in as blocks.
   const logicLabels = useRef<InlineLogicLabels | null>(null);
@@ -352,7 +365,8 @@ export function FormDocumentEditor({
       editable,
       registerBlock,
       openPicker: setPicker,
-      pickingFor: picker?.fieldId,
+      closePicker,
+      picking: picker ?? undefined,
       startField,
       showControlRefusal,
       takeField,
@@ -367,7 +381,8 @@ export function FormDocumentEditor({
       interfaceText,
       locale,
       localization,
-      picker?.fieldId,
+      closePicker,
+      picker,
       registerBlock,
       showControlRefusal,
       site,
@@ -379,8 +394,8 @@ export function FormDocumentEditor({
 
   // The Field button and Mod-Shift-F put in a field without an attribute
   // (which scrolls it to the middle of the page), and its attribute list
-  // opens from the new block's own "Choose an attribute" pill: at once if
-  // the block is drawn, or else as soon as it is (`registerBlock`).
+  // opens in the new block's shelf: at once if the block is drawn, or else
+  // as soon as it is (`registerBlock`).
   const pickAttributeFor = (fieldId: string) => {
     startField(fieldId);
     const handle = blocks.current.get(fieldId);
@@ -433,14 +448,6 @@ export function FormDocumentEditor({
           hintPlaceholder: intl.formatMessage(messages.hintPlaceholder),
         };
 
-  const closePicker = (
-    _outcome: 'chosen' | 'dismissed',
-    { focus }: Readonly<{ focus: boolean }>,
-  ) => {
-    setPicker(null);
-    if (focus) commands.current?.focus();
-  };
-
   return (
     <FormDocumentEnvironmentContext value={environment}>
       <DynamicMessageEditor
@@ -471,19 +478,12 @@ export function FormDocumentEditor({
         message={message}
         onMessageChange={onMessageChange}
         {...(historyStart !== undefined && { historyStart })}
+        {...(outsideHistory !== undefined && { outsideHistory })}
         locale={locale}
         site={site}
         showsProblems={showsProblems}
         className={className}
       />
-      {picker !== null && (
-        <FieldInsertPicker
-          key={picker.fieldId}
-          target={picker}
-          block={() => blocks.current.get(picker.fieldId)}
-          onClose={closePicker}
-        />
-      )}
     </FormDocumentEnvironmentContext>
   );
 }

@@ -73,6 +73,11 @@ function EditorCreate({
     // attribute that a name finishes is.
     ...(seedComponent !== undefined && { seedComponent }),
     title: intl.formatMessage(messages.newAttributeTitle, { name }),
+    // Once the attribute is created, the field's attribute list closes and
+    // puts the keyboard in the field's question; the editor leaves it there,
+    // rather than taking it back to the type that opened it, which goes as
+    // the list closes. A cancelled editor gives it back to that type.
+    finalFocus: () => created.current === undefined,
     onCreated: (variableId) => {
       created.current = variableId;
     },

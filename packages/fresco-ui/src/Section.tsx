@@ -260,7 +260,12 @@ export default function Section({
           )}
         </header>
 
-        <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden border-t border-current/10 opacity-100 transition-[height,opacity] duration-200 data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0">
+        {/*
+          Clipped as it opens and closes, without being a box that scrolls:
+          one that could scroll would hold what sticks inside it (a block's
+          tab in a rich text) to itself rather than to the page.
+        */}
+        <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-clip border-t border-current/10 opacity-100 transition-[height,opacity] duration-200 data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0">
           {open && (
             <FieldUnmountPolicyProvider
               discardOnUnmountRef={discardOnUnmountRef}

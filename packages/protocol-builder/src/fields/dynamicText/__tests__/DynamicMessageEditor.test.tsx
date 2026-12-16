@@ -15,6 +15,7 @@ import {
 import type { ProtocolLocalization } from '../../../localization/localizedText.ts';
 import { conditionVersionKey } from '../../../localization/messageDocument.ts';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
+import { selectBlock } from '../../../testing/selectBlock.ts';
 import { testId, testVariableId } from '../../../testing/testId.ts';
 import {
   type CodebookDefinitionSlot,
@@ -423,11 +424,12 @@ describe('a logic block', () => {
       message: ANSWERS_BLOCK,
       multiLine: true,
     });
-    await screen.findByRole('textbox');
+    // The selected block shows its tab.
+    await selectBlock(await screen.findByRole('textbox'), 'logicBlock');
     await user.click(
       await screen.findByRole('button', { name: 'Logic block settings' }),
     );
-    const popover = await screen.findByRole('dialog', {
+    const popover = await screen.findByRole('group', {
       name: 'Logic block settings',
     });
     await user.click(within(popover).getByRole('checkbox', { name: 'Happy' }));
@@ -444,21 +446,21 @@ describe('a logic block', () => {
     expect(held.current.message).toContain('Thanks.');
     // The settings stay open behind the question, and after it.
     expect(
-      screen.getByRole('dialog', { name: 'Logic block settings' }),
+      screen.getByRole('group', { name: 'Logic block settings' }),
     ).toBeInTheDocument();
     expect(
       within(popover).getByRole('checkbox', { name: 'Happy' }),
     ).not.toBeChecked();
 
-    // The block is deleted from its header, beside its settings button, as
-    // every block is from its tab: not from its settings.
+    // The block is deleted from its tab, beside its settings button, as
+    // every block is: not from its settings.
     expect(
       within(popover).queryByRole('button', { name: 'Delete logic block' }),
     ).toBeNull();
     await user.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Logic block settings' }),
+        screen.queryByRole('group', { name: 'Logic block settings' }),
       ).not.toBeInTheDocument(),
     );
     // It still contains content, so deleting it asks first.
@@ -476,8 +478,9 @@ describe('a logic block', () => {
     );
     expect(held.current.message).toContain(MOOD);
 
+    await selectBlock(screen.getByRole('textbox'), 'logicBlock');
     await user.click(
-      screen.getByRole('button', { name: 'Delete logic block' }),
+      await screen.findByRole('button', { name: 'Delete logic block' }),
     );
     const confirmDelete = await screen.findByRole('dialog', {
       name: 'Delete logic block?',
@@ -501,7 +504,7 @@ describe('a logic block', () => {
       ].join('\n'),
       multiLine: true,
     });
-    await screen.findByRole('textbox');
+    await selectBlock(await screen.findByRole('textbox'), 'logicBlock');
     await user.click(
       await screen.findByRole('button', { name: 'Delete logic block' }),
     );
@@ -511,7 +514,7 @@ describe('a logic block', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('is deleted from its header by the keyboard, after its settings button, and undo puts it back', async () => {
+  it('is deleted from its tab by the keyboard, after its settings button, and undo puts it back', async () => {
     const message = [
       'Before',
       '',
@@ -521,10 +524,13 @@ describe('a logic block', () => {
     ].join('\n');
     const { user, held } = renderHost({ message, multiLine: true });
     const editor = await screen.findByRole('textbox');
-    const settingsButton = await screen.findByRole('button', {
-      name: 'Logic block settings',
-    });
-    act(() => settingsButton.focus());
+    await selectBlock(editor, 'logicBlock');
+    // Tab from the selected block: to its settings button, then to its
+    // delete button.
+    await user.tab();
+    expect(
+      screen.getByRole('button', { name: 'Logic block settings' }),
+    ).toHaveFocus();
     await user.tab();
     const remove = screen.getByRole('button', { name: 'Delete logic block' });
     expect(remove).toHaveFocus();
@@ -548,7 +554,7 @@ describe('a logic block', () => {
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
     await user.click(screen.getByRole('button', { name: 'Logic block' }));
-    await screen.findByRole('dialog', { name: 'Logic block settings' });
+    await screen.findByRole('group', { name: 'Logic block settings' });
     await waitFor(() =>
       expect(held.current.message).toMatch(/\{condition_\w+, select,/),
     );
@@ -556,7 +562,7 @@ describe('a logic block', () => {
     await user.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Logic block settings' }),
+        screen.queryByRole('group', { name: 'Logic block settings' }),
       ).toBeNull(),
     );
     await waitFor(() => expect(held.current.message).toBe('Intro'));
@@ -567,15 +573,18 @@ describe('a logic block', () => {
   // name, the logic is taken out and the keyboard stays in that control:
   // what is typed next goes there, not into the text.
   it.each([
+    // A logic block's settings are in its shelf; inline logic's are in a
+    // popover over the text.
     {
       insert: 'Logic block',
       settings: 'Logic block settings',
+      role: 'group',
       multiLine: true,
     },
-    { insert: 'Logic', settings: 'Logic', multiLine: false },
+    { insert: 'Logic', settings: 'Logic', role: 'dialog', multiLine: false },
   ])(
     'taken out as a press on another control closes its settings ($insert), leaves the keyboard there',
-    async ({ insert, settings, multiLine }) => {
+    async ({ insert, settings, role, multiLine }) => {
       const { user, held } = renderHost({
         message: 'Intro',
         multiLine,
@@ -588,12 +597,12 @@ describe('a logic block', () => {
       try {
         await user.click(editor);
         await user.click(screen.getByRole('button', { name: insert }));
-        await screen.findByRole('dialog', { name: settings });
+        await screen.findByRole(role, { name: settings });
         await waitFor(() => expect(held.current.message).not.toBe('Intro'));
 
         await user.click(stageName);
         await waitFor(() =>
-          expect(screen.queryByRole('dialog', { name: settings })).toBeNull(),
+          expect(screen.queryByRole(role, { name: settings })).toBeNull(),
         );
         await waitFor(() => expect(held.current.message).toBe('Intro'));
         await user.keyboard('QQ');
@@ -623,7 +632,7 @@ describe('a logic block', () => {
     });
     separateInHistory();
     await user.click(screen.getByRole('button', { name: 'Logic block' }));
-    await screen.findByRole('dialog', { name: 'Logic block settings' });
+    await screen.findByRole('group', { name: 'Logic block settings' });
     await waitFor(() =>
       expect(held.current.message).toMatch(/\{condition_\w+, select,/),
     );
@@ -647,7 +656,7 @@ describe('a logic block', () => {
     await user.click(screen.getByRole('button', { name: 'Logic block' }));
 
     expect(
-      await screen.findByRole('dialog', { name: 'Logic block settings' }),
+      await screen.findByRole('group', { name: 'Logic block settings' }),
     ).toBeInTheDocument();
     await waitFor(() =>
       expect(held.current.message).toContain(`{${MOOD}, select,`),

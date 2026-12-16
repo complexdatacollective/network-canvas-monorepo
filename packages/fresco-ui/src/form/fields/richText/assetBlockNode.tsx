@@ -20,6 +20,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -52,9 +53,11 @@ import {
   widthsOfSteps,
 } from './assetBlockResize';
 import {
-  BLOCK_FRAME_OFFSET,
-  BLOCK_FRAME_WIDTH,
-  useBlockHovered,
+  BlockChromeContext,
+  isInBlockChrome,
+  selectBlock,
+  selectBlockKeepingFocus,
+  withBlockChrome,
 } from './blockFrames';
 import { updateNodeAttributes } from './keepNodeSelected';
 
@@ -91,15 +94,13 @@ type PickAssetBlock = (
 /** What a block's view is given to draw the file and change how it shows. */
 export type RichTextAssetBlockViewProps = Readonly<{
   attributes: RichTextAssetBlockAttributes;
-  /** The block is the selection: clicked, or reached with the arrow keys. */
-  selected: boolean;
   /**
-   * The pointer is over the block. While it is, or while the block is
-   * selected and focus is in the field (`active`), the view shows the
-   * block's tab (`BlockTab`) with its settings button, inside the element its
-   * frame is drawn round (`blockBoxProps`).
+   * The block is the selection: clicked, or reached with the arrow keys.
+   * The view draws the block's tab (`BlockTab`) and its shelf
+   * (`BlockShelfRoot`, `BlockShelf`), which show themselves when they
+   * should.
    */
-  hovered: boolean;
+  selected: boolean;
   /** The field can be changed; a read-only or disabled one cannot. */
   editable: boolean;
   /**
@@ -112,11 +113,11 @@ export type RichTextAssetBlockViewProps = Readonly<{
   /**
    * The handle that resizes the file: shown while the block is selected,
    * focus is in the field (`active`) and the field can be changed, `null`
-   * otherwise. A view that draws a picture
-   * (an image or a video) puts it inside the element its frame is drawn round
-   * (`blockBoxProps(true)`), on whose bottom corner at the end of the line it
-   * sits; one that draws no picture (an audio player, a file it cannot show)
-   * leaves it out.
+   * otherwise. A view that draws a picture (an image or a video) puts it
+   * inside the element its frame is drawn round (`blockBoxProps(true)`),
+   * beside whose bottom corner at the end of the line it stands, outside the
+   * picture; one that draws no picture (an audio player, a file it cannot
+   * show) leaves it out.
    *
    * Dragged, the picture grows and shrinks with the pointer, and takes the
    * nearest size when it is let go; from the keyboard, the arrow keys move it
@@ -238,27 +239,6 @@ export const assetBlockControlsProps = { [CONTROLS_ATTRIBUTE]: '' } as const;
 /** Spread on the element a view draws its file in (see `stopEvent`). */
 export const assetBlockFileProps = { [FILE_ATTRIBUTE]: '' } as const;
 
-// What a researcher can operate in a block's settings. Not judged by
-// `tabindex`: a popover takes its controls out of the Tab order
-// (`tabindex="-1"`) while focus is outside it, and puts them back as focus
-// comes in, so a control judged by it could be reached only once. Elements
-// that take focus only to scroll, or a hidden input that stands behind a
-// switch or a checkbox, are not controls.
-const CONTROL =
-  ':is(input:not([type="hidden"]), select, textarea, button, a[href]):not([disabled], [aria-hidden="true"])';
-
-/**
- * The first control that a researcher can operate in `container`: where
- * focus goes as a block's settings open, whether or not focus has been in
- * them before.
- */
-export const firstSettingsControlIn = (
-  container: ParentNode,
-): HTMLElement | null =>
-  Array.from(container.querySelectorAll<HTMLElement>(CONTROL)).find(
-    (control) => control.closest('[aria-hidden="true"], [inert]') === null,
-  ) ?? null;
-
 const isAssetBlock = (node: unknown): boolean =>
   typeof node === 'object' &&
   node !== null &&
@@ -278,14 +258,13 @@ const isInSelectedText = (decorations: readonly { spec: unknown }[]) =>
 // that are drawn.
 const HANDLE_SIZE = 24;
 
-// Where the handle's middle goes, out from the picture: on the middle of the
-// line of the frame drawn round a selected block (whose outer edge is
-// `BLOCK_FRAME_OFFSET` out), less half the handle.
-const HANDLE_OFFSET = -(
-  BLOCK_FRAME_OFFSET -
-  BLOCK_FRAME_WIDTH / 2 +
-  HANDLE_SIZE / 2
-);
+// Where the handle stands: beside the bottom corner of the frame drawn round
+// a selected picture, at the end of the line, wholly outside the picture, and
+// level with the frame's bottom edge (4 pixels below the picture), so that it
+// covers neither the picture nor a video's controls, and never reaches below
+// the block.
+const HANDLE_BESIDE = 6;
+const HANDLE_BOTTOM = -4;
 
 // How far the pointer moves before the picture follows it, so that a press
 // that does not move changes nothing.
@@ -315,8 +294,8 @@ type Held = {
 };
 
 /**
- * The handle on the bottom corner of a selected picture, at the end of the
- * line, that resizes it. Dragged, the picture grows and shrinks with the
+ * The handle beside the bottom corner of a selected picture, at the end of
+ * the line, that resizes it. Dragged, the picture grows and shrinks with the
  * pointer, and when it is let go it takes the nearest of the sizes it can be
  * given (`RESIZE_STEPS`). A slider to a screen reader: the arrow keys, Home
  * and End move it from one size to another, and Escape returns to the text.
@@ -461,8 +440,8 @@ export function AssetBlockResizeHandle({
       style={{
         width: HANDLE_SIZE,
         height: HANDLE_SIZE,
-        bottom: HANDLE_OFFSET,
-        insetInlineEnd: HANDLE_OFFSET,
+        bottom: HANDLE_BOTTOM,
+        insetInlineStart: `calc(100% + ${HANDLE_BESIDE}px)`,
       }}
       // A press here is not one on the block, which would select it again,
       // nor the start of moving it or of selecting text.
@@ -526,7 +505,6 @@ function AssetBlockView({
   deleteNode,
 }: ReactNodeViewProps) {
   const { blocks, editable, active } = useContext(AssetBlockFieldContext);
-  const hovered = useBlockHovered(editor, getPos);
   const attributes = attributesOf(node.attrs);
   // What a drag of the resize handle would do, while it is dragged.
   const [resizing, setResizing] = useState<
@@ -537,15 +515,12 @@ function AssetBlockView({
   // dragged stays until it is let go, since the settings that had focus are
   // hidden while it is.
   const resizable = selected && editable && (active || resizing !== undefined);
-  const select = () => {
-    const position = getPos();
-    if (position === undefined) return;
-    editor.chain().focus().setNodeSelection(position).run();
-  };
+  const select = () => selectBlock(editor, getPos);
   // Only while the field has focus: a selection the field has lost is not
   // what the keys act on, and the page may by then have selected something
   // else, which the editor does not hear of.
   const inSelectedText = active && isInSelectedText(decorations);
+  const chrome = useMemo(() => ({ editor, getPos }), [editor, getPos]);
 
   return (
     <NodeViewWrapper
@@ -560,11 +535,12 @@ function AssetBlockView({
       onPointerDown={(event: ReactPointerEvent<HTMLElement>) => {
         if (event.button !== 0) return;
         // Not a press in its tab, whose buttons select it themselves, nor
-        // on its resize handle, which needs it selected already.
+        // in its shelf, nor on its resize handle, which needs it selected
+        // already.
         if (
           event.target instanceof Element &&
           event.target.closest(`[${FILE_ATTRIBUTE}]`) !== null &&
-          event.target.closest('[data-block-tab]') === null &&
+          !isInBlockChrome(event.target) &&
           event.target.closest('[data-asset-block-resize]') === null
         ) {
           select();
@@ -572,49 +548,46 @@ function AssetBlockView({
       }}
     >
       {blocks === null ? null : (
-        <blocks.View
-          // A view belongs to its file: one given another file is made
-          // again, so that a player or a preview it draws is the new file's.
-          key={attributes.assetId}
-          attributes={attributes}
-          selected={selected}
-          hovered={hovered}
-          editable={editable}
-          active={active}
-          // A view may still be showing a control when the field stops being
-          // editable, and a command changes the text whether or not the
-          // editor is: neither does anything then.
-          update={(changes) => {
-            if (editable) updateNodeAttributes(editor, getPos(), changes);
-          }}
-          resizeHandle={
-            resizable ? (
-              <AssetBlockResizeHandle
-                size={attributes.size}
-                onPreview={setResizing}
-                // One change to the text, so one step to undo.
-                onResize={(size) =>
-                  updateNodeAttributes(editor, getPos(), { size })
-                }
-                onLeave={select}
-              />
-            ) : null
-          }
-          resizing={resizable ? resizing : undefined}
-          remove={() => {
-            if (!editable) return;
-            // Its controls go with the block, and focus that was in them
-            // would be left on nothing: it goes back to the text.
-            deleteNode();
-            editor.view.focus();
-          }}
-          returnToText={select}
-          selectKeepingFocus={() => {
-            const position = getPos();
-            if (position === undefined) return;
-            editor.commands.setNodeSelection(position);
-          }}
-        />
+        <BlockChromeContext value={chrome}>
+          <blocks.View
+            // A view belongs to its file: one given another file is made
+            // again, so that a player or a preview it draws is the new file's.
+            key={attributes.assetId}
+            attributes={attributes}
+            selected={selected}
+            editable={editable}
+            active={active}
+            // A view may still be showing a control when the field stops being
+            // editable, and a command changes the text whether or not the
+            // editor is: neither does anything then.
+            update={(changes) => {
+              if (editable) updateNodeAttributes(editor, getPos(), changes);
+            }}
+            resizeHandle={
+              resizable ? (
+                <AssetBlockResizeHandle
+                  size={attributes.size}
+                  onPreview={setResizing}
+                  // One change to the text, so one step to undo.
+                  onResize={(size) =>
+                    updateNodeAttributes(editor, getPos(), { size })
+                  }
+                  onLeave={select}
+                />
+              ) : null
+            }
+            resizing={resizable ? resizing : undefined}
+            remove={() => {
+              if (!editable) return;
+              // Its controls go with the block, and focus that was in them
+              // would be left on nothing: it goes back to the text.
+              deleteNode();
+              editor.view.focus();
+            }}
+            returnToText={select}
+            selectKeepingFocus={() => selectBlockKeepingFocus(editor, getPos)}
+          />
+        </BlockChromeContext>
       )}
     </NodeViewWrapper>
   );
@@ -629,10 +602,10 @@ function AssetBlockView({
  * consumer's (`RichTextAssetBlocks`).
  *
  * Reached with the arrow keys like any block, and selected by a press on its
- * file. Its settings open from the settings button in its tab (`BlockTab`),
- * or with Enter on the selected block (see `DocumentBlocks`). While it is
- * selected, a picture is resized with the handle on its corner
- * (`AssetBlockResizeHandle`), which Tab reaches after the settings button.
+ * file. Its settings open in its shelf (`BlockShelf`), under the file, from
+ * the settings button in its tab (`BlockTab`), or with Enter on the selected
+ * block (see `DocumentBlocks`). While it is selected, a picture is resized
+ * with the handle beside its corner (`AssetBlockResizeHandle`).
  */
 /**
  * The command that puts a block showing `assetId` in at the caret, where a
@@ -751,33 +724,36 @@ export const AssetBlockNode = TiptapNode.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(AssetBlockView, {
-      // Spaced as the interview spaces a block, on the element that stands
-      // among the document's other blocks (as a field block's is).
-      className: assetBlockSpacingVariants(),
-      stopEvent: ({ event }) =>
-        isIn(event, CONTROLS_ATTRIBUTE) ||
-        isIn(event, FILE_ATTRIBUTE) ||
-        isIn(event, 'data-block-tab'),
-      ignoreMutation: () => true,
-      // Left to itself, a view whose node is unchanged is not drawn again
-      // when only its decorations change, and a selection moving across a
-      // block changes nothing else about it.
-      update: ({
-        oldNode,
-        newNode,
-        oldDecorations,
-        newDecorations,
-        updateProps,
-      }) => {
-        if (
-          newNode !== oldNode ||
-          isInSelectedText(newDecorations) !== isInSelectedText(oldDecorations)
-        ) {
-          updateProps();
-        }
-        return true;
-      },
-    });
+    return withBlockChrome(
+      ReactNodeViewRenderer(AssetBlockView, {
+        // Spaced as the interview spaces a block, on the element that stands
+        // among the document's other blocks (as a field block's is).
+        className: assetBlockSpacingVariants(),
+        stopEvent: ({ event }) =>
+          isIn(event, CONTROLS_ATTRIBUTE) ||
+          isIn(event, FILE_ATTRIBUTE) ||
+          isInBlockChrome(event),
+        ignoreMutation: () => true,
+        // Left to itself, a view whose node is unchanged is not drawn again
+        // when only its decorations change, and a selection moving across a
+        // block changes nothing else about it.
+        update: ({
+          oldNode,
+          newNode,
+          oldDecorations,
+          newDecorations,
+          updateProps,
+        }) => {
+          if (
+            newNode !== oldNode ||
+            isInSelectedText(newDecorations) !==
+              isInSelectedText(oldDecorations)
+          ) {
+            updateProps();
+          }
+          return true;
+        },
+      }),
+    );
   },
 });

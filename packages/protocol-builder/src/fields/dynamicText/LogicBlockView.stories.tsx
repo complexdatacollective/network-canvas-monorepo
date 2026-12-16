@@ -76,7 +76,7 @@ export const PutInFromTheToolbar: Story = {
     await userEvent.click(editor);
     await userEvent.click(canvas.getByRole('button', { name: 'Logic block' }));
 
-    const settings = await body.findByRole('dialog', {
+    const settings = await body.findByRole('group', {
       name: 'Logic block settings',
     });
     await expect(within(settings).getByText('Logic')).toBeVisible();
@@ -104,7 +104,7 @@ export const PutInFromTheToolbar: Story = {
       });
       await expect(rules).toBeVisible();
       await expect(
-        body.getByRole('dialog', { name: 'Logic block settings' }),
+        body.getByRole('group', { name: 'Logic block settings' }),
       ).toBe(settings);
       await expect(
         // Hidden from assistive technology while the rule editor is open.

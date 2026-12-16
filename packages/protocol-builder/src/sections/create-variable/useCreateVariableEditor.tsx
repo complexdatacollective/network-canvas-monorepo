@@ -9,7 +9,9 @@ import {
   type VariableType,
 } from '@codaco/protocol-validation';
 
-import VariableEditorDialog from '../../codebook/components/VariableEditorDialog.tsx';
+import VariableEditorDialog, {
+  type VariableEditorDialogProps,
+} from '../../codebook/components/VariableEditorDialog.tsx';
 import {
   documentWithRebasedVariable,
   sectionIdForCodebookSubject,
@@ -82,6 +84,11 @@ export type CreateVariableEditorOptions = Readonly<{
    * choice of its own about each option.
    */
   editorOptions?: VariableEditorHostOptions;
+  /**
+   * Where the keyboard goes as the editor closes. By default it goes back to
+   * what was focused when the editor opened.
+   */
+  finalFocus?: VariableEditorDialogProps['finalFocus'];
   /**
    * Told the id of the attribute created, with the choice made on each of its
    * options' rows when `editorOptions` asked for one.
@@ -185,6 +192,7 @@ export function useCreateVariableEditor({
   seedValidation,
   seedComponent,
   editorOptions,
+  finalFocus,
   onCreated,
 }: CreateVariableEditorOptions): CreateVariableEditor {
   const { readOnly } = useStageEditorForm();
@@ -337,6 +345,7 @@ export function useCreateVariableEditor({
         onExitComplete={onSessionExited}
         title={title}
         onClose={requestClose}
+        {...(finalFocus === undefined ? {} : { finalFocus })}
         openId={session.key}
         subject={session.subject}
         authoritativeDocument={openedSection ?? session.openedDocument}

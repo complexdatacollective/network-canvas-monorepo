@@ -3,21 +3,22 @@ import { expect, type Locator } from '@playwright/test';
 // A stage's form is a rich text document (`@codaco/protocol-builder`'s
 // `FormDocumentSection`, "Form"): text, with each field as a block in it.
 // The toolbar's "Field" button puts a field in at the caret and opens the
-// attribute picker ("Attribute of the new field") beside it; the new field's
-// question is then typed into the block. Above its question each field has
-// an actions row: the pill of its attribute, then a "Field settings" button
-// and a "Delete field" button, which show while the pointer is over the
-// field or the field is selected (Escape from its question). Pressing Enter
-// on the selected block presses the settings button, which opens its
-// settings: the attribute, its options and its validation. The input control
-// is chosen on the field itself: a click on the control drawn in the block
-// opens the "Input control" popup, with a select that lists the input
-// controls for the attribute's type, and the chosen control's own settings
-// below it.
+// list of attributes ("Choose an attribute") in the new field's shelf, at
+// the bottom of its box; the new field's question is then typed into the
+// block. Above its question each field shows the pill of its attribute. In
+// the gutter at the end of its line, the field's tab has a "Field settings"
+// button and a "Delete field" button, which show while the pointer is over
+// the field or the field is selected (Escape from its question). Pressing
+// Enter on the selected block presses the settings button, which opens its
+// settings in its shelf: the attribute, its options and its validation. The
+// input control is chosen on the field itself: a click on the control drawn
+// in the block opens "Input control" in its shelf, with a select that lists
+// the input controls for the attribute's type, and the chosen control's own
+// settings below it.
 //
 // The helpers take the enclosing section `Locator`
-// (`editor.section('Form')`) and reach page-level popovers through
-// `section.page()`, scoped by their own accessible names.
+// (`editor.section('Form')`), and find a field's shelf by its accessible
+// name.
 
 /** The document's own text box. */
 export function formContent(section: Locator): Locator {
@@ -43,9 +44,15 @@ export function fieldBlock(section: Locator, question: string): Locator {
 const TEXT_END =
   process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End';
 
-/** Puts the caret at the end of the document. */
+/**
+ * Puts the caret at the end of the document. The click goes to a paragraph
+ * of the text, where there is one: a click in the middle of the document
+ * can land on a field's control, which opens the field's settings.
+ */
 export async function focusFormEnd(section: Locator): Promise<void> {
-  await formContent(section).click();
+  const text = formContent(section);
+  const paragraph = text.locator(':scope > p').first();
+  await ((await paragraph.count()) > 0 ? paragraph : text).click();
   await section.page().keyboard.press(TEXT_END);
 }
 
@@ -148,8 +155,8 @@ export async function addFormField(
 
   await focusFormEndForField(section);
   await section.getByRole('button', { name: 'Field', exact: true }).click();
-  const picker = page.getByRole('dialog', {
-    name: 'Attribute of the new field',
+  const picker = page.getByRole('group', {
+    name: 'Choose an attribute',
     exact: true,
   });
   await picker
@@ -205,8 +212,8 @@ export async function addFormField(
 
 /**
  * The button over the control drawn in the field that asks `question`,
- * which opens its "Input control" popup. Named "Input control: " and the
- * control's name.
+ * which opens "Input control" in the field's shelf. Named "Input control: "
+ * and the control's name.
  */
 export function inputControlTrigger(
   section: Locator,
@@ -231,8 +238,9 @@ export async function inputControlOf(
 }
 
 /**
- * Opens the "Input control" popup of the field that asks `question`, with a
- * click on the control drawn in the field.
+ * Opens "Input control" in the shelf of the field that asks `question`,
+ * with a click on the control drawn in the field, and answers with the
+ * shelf.
  */
 export async function openInputControlPopup(
   section: Locator,
@@ -241,13 +249,13 @@ export async function openInputControlPopup(
   await inputControlTrigger(section, question).click();
   const popup = section
     .page()
-    .getByRole('dialog', { name: 'Input control', exact: true });
+    .getByRole('group', { name: 'Input control', exact: true });
   await expect(popup).toBeVisible();
   return popup;
 }
 
 /**
- * Opens the list of input controls in the popup `popup`, and answers with
+ * Opens the list of input controls in the shelf `popup`, and answers with
  * the list.
  */
 export async function openInputControlList(popup: Locator): Promise<Locator> {
@@ -261,9 +269,9 @@ export async function openInputControlList(popup: Locator): Promise<Locator> {
 
 /**
  * Chooses `control` (a `CONTROL_LABELS` label) for the field that asks
- * `question`: a click on the field's control opens its "Input control"
- * popup, the popup's select opens the list of input controls, and the
- * control is chosen in it. The popup stays open after the choice, for the
+ * `question`: a click on the field's control opens "Input control" in its
+ * shelf, the shelf's select opens the list of input controls, and the
+ * control is chosen in it. The shelf stays open after the choice, for the
  * new control's settings, and is then closed with Escape.
  */
 export async function chooseInputControl(
@@ -339,7 +347,7 @@ const editorSelectionIsIn = (region: Locator): Promise<boolean> =>
 /**
  * Opens the settings of the field that asks `question`, the way a keyboard
  * user does: in the question's text, Escape selects the block, and Enter on
- * the selected block presses the settings button in its actions row.
+ * the selected block presses the settings button in its tab.
  */
 export async function openFieldSettings(
   section: Locator,
@@ -348,7 +356,7 @@ export async function openFieldSettings(
   const page = section.page();
   const block = fieldBlock(section, question);
   await selectFieldBlock(block);
-  const settings = page.getByRole('dialog', {
+  const settings = page.getByRole('group', {
     name: 'Field settings',
     exact: true,
   });
@@ -364,7 +372,7 @@ export async function openFieldSettings(
 
 /**
  * Deletes the field that asks `question` with the delete button in its
- * actions row, which the row shows once the field is selected (Escape from
+ * tab, which shows once the field is selected (Escape from
  * its question, as `openFieldSettings` selects it).
  */
 export async function deleteField(
@@ -380,7 +388,8 @@ export async function deleteField(
 }
 
 /**
- * Closes a field's settings with Escape, which gives focus back to the
+ * Closes a field's settings with Escape pressed in them (on their first
+ * control, unless focus is already in them), which gives focus back to the
  * settings button, and then leaves the field: from the text, the Down arrow
  * moves the selection below it.
  *
@@ -399,7 +408,16 @@ export async function closeFieldSettings(
   const selected = fieldBlocks(section).and(
     section.page().locator('[data-selected]'),
   );
-  await settings.focus();
+  if ((await settings.locator(':focus').count()) === 0) {
+    await settings.evaluate((shelf) => {
+      shelf
+        .querySelector<HTMLElement>(
+          'button:not([tabindex="-1"]), input:not([type="hidden"]):not([tabindex="-1"]), select, textarea',
+        )
+        ?.focus();
+    });
+  }
+  await expect(settings.locator(':focus')).toHaveCount(1);
   await section.page().keyboard.press('Escape');
   await expect(settings).toBeHidden();
   await text.focus();

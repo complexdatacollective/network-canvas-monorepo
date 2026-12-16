@@ -76,25 +76,26 @@ export const blockAtSelection = (state: EditorState): FoundBlock | null => {
 };
 
 /**
- * The tab of the block at `position` (`BlockTab`), or the row of its own
- * buttons drawn inside it (`blockActionsProps`), where it has one now: a
- * block that holds other blocks has none of its own.
+ * The tab of `block` (`BlockTab`), where it has one now: its own, and not
+ * the tab of a block inside it (a logic block's branches hold blocks of
+ * their own). A tab belongs to the block whose line (the element that its
+ * view draws, `data-node-view-wrapper`) is the nearest round it.
  */
 const tabOf = (view: EditorView, block: FoundBlock): HTMLElement | null => {
-  const first = block.node.firstChild;
-  if (first !== null && !block.node.isTextblock && holdsSections(first.type)) {
-    return null;
-  }
   const dom = view.nodeDOM(block.pos);
   if (!(dom instanceof HTMLElement)) return null;
-  const tab = dom.querySelector('[data-block-tab], [data-block-actions]');
-  return tab instanceof HTMLElement ? tab : null;
+  const line = dom.querySelector(':scope > [data-node-view-wrapper]') ?? dom;
+  return (
+    Array.from(dom.querySelectorAll<HTMLElement>('[data-block-tab]')).find(
+      (tab) => (tab.closest('[data-node-view-wrapper]') ?? dom) === line,
+    ) ?? null
+  );
 };
 
 /**
  * The first control of a block's tab that is a Tab stop: what Tab on the
  * selected block moves to. A button kept out of the Tab order (a field's
- * attribute, which its settings button reaches) is passed over.
+ * button that its settings button reaches) is passed over.
  */
 export const tabControlOf = (
   view: EditorView,

@@ -44,7 +44,6 @@ const meta = {
     update: fn(),
     remove: fn(),
     returnToText: fn(),
-    onBrowserOpenChange: fn(),
   },
 } satisfies Meta<typeof AssetBlockSettings>;
 

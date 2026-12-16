@@ -215,6 +215,7 @@
     "./stages/StageBar": "./src/stages/StageBar.tsx",
     "./stages/stageTypes": "./src/stages/stageTypes.ts",
     "./storybook-support/awaitPassiveEffects": "./src/storybook-support/awaitPassiveEffects.ts",
+    "./storybook-support/blockChrome": "./src/storybook-support/blockChrome.ts",
     "./storybook-support/colorContrast": "./src/storybook-support/colorContrast.ts",
     "./styles.css": "./src/styles.css",
     "./styles/controlVariants": "./src/styles/controlVariants.ts",
@@ -1033,6 +1034,10 @@
       "./storybook-support/awaitPassiveEffects": {
         "types": "./dist/storybook-support/awaitPassiveEffects.d.ts",
         "default": "./dist/storybook-support/awaitPassiveEffects.js"
+      },
+      "./storybook-support/blockChrome": {
+        "types": "./dist/storybook-support/blockChrome.d.ts",
+        "default": "./dist/storybook-support/blockChrome.js"
       },
       "./storybook-support/colorContrast": {
         "types": "./dist/storybook-support/colorContrast.d.ts",

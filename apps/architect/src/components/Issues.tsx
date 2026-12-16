@@ -379,7 +379,20 @@ export function useIssuesToolbarControl(
           className:
             'p-0 max-w-[min(var(--available-width),var(--container-2xl))]',
           showArrow: true,
-          finalFocus: () => finalFocusRef.current ?? true,
+          finalFocus: () => {
+            const target = finalFocusRef.current;
+            if (target === null || target === false) return target ?? true;
+            // The panel hands focus back once it has finished closing,
+            // which can be after the researcher has moved on from the
+            // control that the row sent them to (to the list of a field
+            // they have just put in, say): focus is then left where it is.
+            const active = target.ownerDocument.activeElement;
+            const stayed =
+              active === null ||
+              active === target ||
+              active === target.ownerDocument.body;
+            return stayed ? target : false;
+          },
         }}
         trigger={
           <ToolbarButton

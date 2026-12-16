@@ -18,7 +18,7 @@ import {
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../../testing/host/createInMemoryHost.ts';
 import { testId } from '../../testing/testId.ts';
-import { hostBarsStyle } from '../assetBlocks/settingsPlacement.ts';
+import { hostBarsStyle } from '../hostBars.ts';
 
 const NAME_GIVEN = testId('story/condition/inline-name-given');
 

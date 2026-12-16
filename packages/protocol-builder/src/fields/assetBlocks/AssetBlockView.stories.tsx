@@ -11,11 +11,7 @@ import {
 } from 'storybook/test';
 
 import { assetBlockMediaVariants } from '@codaco/fresco-ui/assetBlockLayout';
-import {
-  AssetBlockResizeHandle,
-  BLOCK_FRAME_OFFSET,
-  BLOCK_FRAME_WIDTH,
-} from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import { AssetBlockResizeHandle } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { assetBlockAttributes } from '@codaco/fresco-ui/testing/assetBlock';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import { ASSET_BLOCK_SIZES, type AssetBlockSize } from '@codaco/shared-consts';
@@ -29,16 +25,15 @@ import { PageContentStoryHost } from '../../testing/PageContentStoryHost.tsx';
 import { messages } from './assetBlockMessages.ts';
 import { createAssetBlockView } from './AssetBlockView.tsx';
 import {
-  KEEP_OUT_CLEARANCE,
   PLAYER_CLICK_HEIGHT,
   PLAYER_START_BUTTON_SIZE,
   PLAYER_TOP_CONTROLS,
-  SETTINGS_LEAST_TALL,
-  SETTINGS_MARGIN,
-  SETTINGS_OFFSET,
-} from './settingsPlacement.ts';
+} from './videoClicks.ts';
 
 // What a block's view draws, from stand-ins for where its files come from.
+// Drawn on its own, outside an editor, a block has no tab: its tab and its
+// shelf belong to the editor, and the stories that are about them draw a
+// whole page (`PageHost`).
 const View = createAssetBlockView({
   useAsset: (assetId) =>
     assetId === 'missing' ? undefined : { kind: 'image', name: 'harbour.png' },
@@ -53,7 +48,6 @@ const meta = {
   args: {
     attributes: assetBlockAttributes({ size: 'small' }),
     selected: true,
-    hovered: false,
     editable: true,
     active: true,
     update: fn(),
@@ -68,107 +62,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/**
- * Presses the settings button in the tab of the block in `scope`, and waits
- * for the settings it opens, which stand over the page, outside the story's
- * own element.
- */
-const openSettings = async (scope: HTMLElement, name: string) => {
-  const button = await within(scope).findByRole('button', { name });
-  await userEvent.click(button);
-  return within(scope.ownerDocument.body).findByRole('dialog', { name });
-};
-
-/**
- * A selected image in a field the researcher is in: its picture, with the
- * settings button in its tab, and over the page beside the button the
- * settings that change how it shows, each a labelled field. They open only
- * from the button.
- */
-export const SelectedImage: Story = {
-  play: async ({ canvasElement, args }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    // Selected, the block shows its settings button, and not its settings.
-    await expect(
-      await within(canvasElement).findByRole('button', {
-        name: 'Image settings',
-      }),
-    ).toBeVisible();
-    await expect(body.queryByRole('dialog')).toBeNull();
-
-    const settingsElement = await openSettings(canvasElement, 'Image settings');
-    const settings = within(settingsElement);
-    // Labelled, with their guidance shown under the label.
-    await waitFor(() =>
-      expect(settings.getByText('Description')).toBeVisible(),
-    );
-    // Focus is at the first of them.
-    await waitFor(() =>
-      expect(
-        settings.getByRole('textbox', { name: 'Description' }),
-      ).toHaveFocus(),
-    );
-    await expect(
-      settings.getByText(
-        'This is read aloud to participants who use screen reader technology. Leave it blank if the image is decorative.',
-      ),
-    ).toBeVisible();
-    // Its size is set by dragging its corner, not with a control of their
-    // own; where it sits across the page is not something Markdown can say.
-    await expect(
-      settings.queryByRole('group', { name: 'Display size' }),
-    ).toBeNull();
-    await expect(
-      settings.queryByRole('group', { name: 'Alignment' }),
-    ).toBeNull();
-    // Delete is not among them: it is in the block's tab, beside the
-    // settings button, marked with a bin.
-    await expect(
-      settings.queryByRole('button', { name: 'Delete image' }),
-    ).toBeNull();
-    const remove = within(canvasElement).getByRole('button', {
-      name: 'Delete image',
-    });
-    await expect(remove.closest('[data-block-tab]')).not.toBeNull();
-    await expect(remove.querySelector('svg')).toBeVisible();
-    await userEvent.click(remove);
-    await expect(args.remove).toHaveBeenCalled();
-  },
-};
-
-/** Not selected: just the picture, as the participant will meet it. */
-export const NotSelected: Story = {
-  args: { selected: false },
-  play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).queryByRole('button', { name: 'Image settings' }),
-    ).toBeNull();
-    await expect(
-      within(canvasElement.ownerDocument.body).queryByRole('button', {
-        name: 'Delete image',
-      }),
-    ).toBeNull();
-  },
-};
-
-/**
- * The pointer over a block that is not selected: its tab shows the settings
- * button, which opens the settings and selects the block.
- */
-export const Hovered: Story = {
-  args: { selected: false, active: false, hovered: true },
-  play: async ({ canvasElement, args }) => {
-    await expect(
-      within(canvasElement.ownerDocument.body).queryByRole('dialog'),
-    ).toBeNull();
-    await openSettings(canvasElement, 'Image settings');
-    // Selected, with focus left in the settings.
-    await expect(args.selectKeepingFocus).toHaveBeenCalled();
-    await expect(args.returnToText).not.toHaveBeenCalled();
-  },
-};
-
-/** A block naming a file the protocol no longer holds says so. */
+/** A block naming a file the protocol no longer contains says so. */
 export const MissingFile: Story = {
   args: { attributes: { ...meta.args.attributes, assetId: 'missing' } },
   play: async ({ canvasElement }) => {
@@ -188,12 +82,6 @@ const DrawnView = createAssetBlockView({
   useAsset: () => ({ kind: 'image', name: 'square.svg' }),
   Preview: ({ name, className }) => (
     <img src={SQUARE} alt={name} className={className} />
-  ),
-  // A stand-in for the card that shows the file: as tall as a card with a
-  // picture, so that the settings are as tall as the placements below were
-  // laid out for.
-  FileField: () => (
-    <div className="bg-surface-1 h-56 rounded p-2">square.svg</div>
   ),
 });
 
@@ -256,59 +144,35 @@ const dragHandle = async (
 };
 
 /**
- * Where the handle that resizes the picture in `scope` is wanted: on the
- * bottom corner of the frame drawn round the selected picture, at the end of
- * the line (the right in text that reads left to right, the left in text
- * that reads right to left). The frame goes round the picture
- * as it is drawn, however much narrower than its box it is. Read from the
- * frame where the editor draws one, and otherwise from where the view says
- * the frame goes (`data-block-box`): its outer edge `BLOCK_FRAME_OFFSET`
- * outside that, and its line `BLOCK_FRAME_WIDTH` wide inside the edge.
+ * Where the handle that resizes the picture in `scope` is wanted: beside the
+ * bottom corner of the picture at the end of the line (the right in text
+ * that reads left to right, the left in text that reads right to left), 6
+ * pixels past the picture's end and level with its bottom, 4 pixels below
+ * it, so that it never covers the picture or the frame round it. The
+ * picture is where the view says the frame goes (`data-block-box`), however
+ * much narrower than its line it is.
  */
-const expectCornerOfTheFrame = async (scope: Element) => {
-  const corner = await waitFor(() => {
+const expectHandleBesideTheCorner = async (scope: Element) => {
+  const handle = await waitFor(() => {
     const found = scope.querySelector('[data-asset-block-resize]');
-    if (found === null) throw new Error('No corner yet');
+    if (found === null) throw new Error('No handle yet');
     return found.getBoundingClientRect();
   });
-  const image = scope.querySelector('img');
   const framed = scope.querySelector('[data-block-box]');
-  if (image === null || framed === null) throw new Error('No picture');
+  if (framed === null) throw new Error('No picture');
   const box = framed.getBoundingClientRect();
-  // The frame's outer edge.
-  const out = BLOCK_FRAME_OFFSET;
-  const frame = scope.querySelector('[data-block-frame="selected"]');
-  if (frame !== null) {
-    // The frame the editor draws is where the view says it goes, once it has
-    // followed the picture there.
-    await waitFor(() => {
-      const drawn = frame.getBoundingClientRect();
-      const placed = framed.getBoundingClientRect();
-      expect(Math.abs(drawn.left - (placed.left - out))).toBeLessThanOrEqual(1);
-      expect(Math.abs(drawn.right - (placed.right + out))).toBeLessThanOrEqual(
-        1,
-      );
-      expect(
-        Math.abs(drawn.bottom - (placed.bottom + out)),
-      ).toBeLessThanOrEqual(1);
-    });
-  }
-  // The middle of the line the frame is drawn as.
-  const middle = BLOCK_FRAME_OFFSET - BLOCK_FRAME_WIDTH / 2;
-  const x =
+  const past =
     getComputedStyle(framed).direction === 'rtl'
-      ? box.left - middle
-      : box.right + middle;
-  await expect(
-    Math.abs((corner.left + corner.right) / 2 - x),
-  ).toBeLessThanOrEqual(1);
-  await expect(
-    Math.abs((corner.top + corner.bottom) / 2 - (box.bottom + middle)),
-  ).toBeLessThanOrEqual(1);
+      ? box.left - handle.right
+      : handle.left - box.right;
+  await expect(Math.abs(past - 6)).toBeLessThanOrEqual(1);
+  await expect(Math.abs(handle.bottom - (box.bottom + 4))).toBeLessThanOrEqual(
+    1,
+  );
 };
 
-const cornerIsAtTheFramesCorner: Story['play'] = async ({ canvasElement }) => {
-  await expectCornerOfTheFrame(canvasElement);
+const handleIsBesideTheCorner: Story['play'] = async ({ canvasElement }) => {
+  await expectHandleBesideTheCorner(canvasElement);
 };
 
 // These stories are each about one direction of text, which they set
@@ -326,21 +190,21 @@ const drawnIn = (direction: 'ltr' | 'rtl'): Story['render'] =>
 
 /**
  * Text that reads right to left: the picture is centred, and the handle is
- * on its bottom left corner, where the lines end.
+ * beside its bottom left corner, where the lines end.
  */
-export const CornerOfAPictureInRightToLeftText: Story = {
+export const HandleOfAPictureInRightToLeftText: Story = {
   render: drawnIn('rtl'),
   tags: ONE_DIRECTION,
-  play: cornerIsAtTheFramesCorner,
+  play: handleIsBesideTheCorner,
 };
 
 const SIZE_CHOICES = [null, ...ASSET_BLOCK_SIZES] as const;
 
 /**
- * A picture at each size, each selected: its handle is at the corner of the
- * frame round the picture every time.
+ * A picture at each size, each selected: its handle is beside the corner of
+ * the picture every time.
  */
-export const CornerAtEverySize: Story = {
+export const HandleAtEverySize: Story = {
   args: { active: false },
   tags: ONE_DIRECTION,
   render: function EverySize(args) {
@@ -357,275 +221,51 @@ export const CornerAtEverySize: Story = {
   play: async ({ canvasElement }) => {
     const blocks = within(canvasElement).getAllByTestId(/^block-/);
     await expect(blocks).toHaveLength(4);
-    for (const block of blocks) await expectCornerOfTheFrame(block);
+    for (const block of blocks) await expectHandleBesideTheCorner(block);
   },
 };
 
-/** A small picture in the middle of the page. */
-export const SmallPicture: Story = {
-  render: drawnIn('ltr'),
-  tags: ONE_DIRECTION,
-  play: cornerIsAtTheFramesCorner,
-};
-
-// How much of the page the host in `KeptClearOfTheHostsBars` covers with bars
-// of its own, at the top and the bottom.
-const BARS = { top: 120, bottom: 100 } as const;
-
 /**
- * A page that scrolls in a frame whose host covers its top and bottom with
- * bars of its own, and says so (`--protocol-builder-covered-top` and
- * `-bottom`): the settings of a picture low in the frame stand clear of both.
+ * While the handle is dragged, the size it would take is named on the
+ * picture, in the interface's language and direction, though the text
+ * around it is in another.
  */
-export const KeptClearOfTheHostsBars: Story = {
+export const SizeNamedInTheInterfaceLanguage: Story = {
+  globals: { appLocale: 'ar' },
+  // The text's direction is fixed by its language, whichever way the
+  // interface reads, so there is no other direction to draw it in.
   tags: ONE_DIRECTION,
-  render: function InAFrame(args) {
+  render: function Drawn(args) {
     return (
-      <div
-        data-testid="frame"
-        dir="ltr"
-        className="h-[560px] w-[600px] overflow-y-auto [--protocol-builder-covered-bottom:100px] [--protocol-builder-covered-top:120px]"
-      >
-        <div className="h-[340px]" />
+      <div lang="en-US" dir="ltr" className="w-[600px] pt-12">
         <DrawnBlock {...args} />
-        <div className="h-[800px]" />
       </div>
     );
   },
   play: async ({ canvasElement }) => {
-    const frame = within(canvasElement)
-      .getByTestId('frame')
-      .getBoundingClientRect();
-    const settings = await openSettings(canvasElement, 'Image settings');
-    // Clear of each bar by the space the settings keep from it.
-    await waitFor(() => {
-      const box = settings.getBoundingClientRect();
-      expect(box.height).toBeGreaterThan(0);
-      expect(box.top).toBeGreaterThanOrEqual(
-        frame.top + BARS.top + SETTINGS_MARGIN - 0.5,
-      );
-      expect(box.bottom).toBeLessThanOrEqual(
-        frame.bottom - BARS.bottom - SETTINGS_MARGIN + 0.5,
-      );
+    const languageOf = (element: Element) => ({
+      lang: element.closest('[lang]')?.getAttribute('lang'),
+      dir: element.closest('[dir]')?.getAttribute('dir'),
     });
-  },
-};
-
-/** How far apart two boxes are: 0 where they touch or overlap. */
-const distanceBetween = (one: DOMRect, other: DOMRect): number =>
-  Math.hypot(
-    Math.max(other.left - one.right, one.left - other.right, 0),
-    Math.max(other.top - one.bottom, one.top - other.bottom, 0),
-  );
-
-type Layout = Readonly<{
-  /** How wide and tall the frame the page scrolls in is. */
-  frame: Readonly<{ wide: number; tall: number }>;
-  /** How far down the frame the picture starts. */
-  above: number;
-  /** How far in from the left of the frame the picture starts. */
-  left: number;
-  /** The picture's size: a square, as tall as the size holds it to. */
-  size: 'medium' | 'large';
-  /**
-   * How wide the picture's column is, where it is narrower than the size
-   * holds the picture to: the square is then as tall as it is wide.
-   */
-  wide?: number;
-}>;
-
-// How tall each size holds a picture to (`assetBlockMediaVariants`) in a
-// window 900 pixels tall, which is as wide as a square picture.
-const SIZE_PIXELS = { medium: 384, large: 540 } as const;
-
-/**
- * A square picture in a frame that its page scrolls in, placed as `layout`
- * says: where its settings fit beside their button is what the stories that
- * use it are about. The settings of a picture are 628 pixels wide and about
- * 450 tall, and stand 10 pixels from their button, which is 40 pixels square,
- * inside the picture's top end corner. Under or over the button, their end
- * is at the end of the picture, where their arrow, which points at the
- * button's middle, keeps them; beside it, their top is 10 pixels below the
- * picture's.
- */
-const placedIn = ({
-  frame,
-  above,
-  left,
-  size,
-  wide = SIZE_PIXELS[size],
-}: Layout): Story['render'] =>
-  function Placed(args) {
-    return (
-      <div
-        data-testid="frame"
-        dir="ltr"
-        className="overflow-y-auto"
-        style={{ width: frame.wide, height: frame.tall }}
-      >
-        <div style={{ height: above }} />
-        <div style={{ marginLeft: left, width: wide }}>
-          <DrawnBlock {...args} attributes={{ ...args.attributes, size }} />
-        </div>
-        <div className="h-[800px]" />
-      </div>
-    );
-  };
-
-/**
- * The settings open on `side` of their button, with the whole of them inside
- * the frame, and leave the corner that resizes the picture uncovered, as far
- * from it as they stand from the button. Where the corner is in the frame's
- * view (`draggedTo` is the size that a drag from it gives), it is what a
- * pointer pressed on its middle takes hold of: dragged up, it makes the
- * picture smaller.
- */
-const opensOn =
-  (
-    side: 'bottom' | 'top' | 'right' | 'left',
-    draggedTo: 'small' | 'medium' | null,
-  ): Story['play'] =>
-  async ({ canvasElement, args }) => {
-    const settings = await openSettings(canvasElement, 'Image settings');
-    const button = within(canvasElement).getByRole('button', {
-      name: 'Image settings',
-    });
-    const frame = within(canvasElement)
-      .getByTestId('frame')
-      .getBoundingClientRect();
     const corner = await waitFor(() => {
       const found = canvasElement.querySelector('[data-asset-block-resize]');
       if (!(found instanceof HTMLElement)) throw new Error('No corner yet');
       return found;
     });
-    await waitFor(() => {
-      const box = settings.getBoundingClientRect();
-      expect(box.height).toBeGreaterThan(0);
-      expect(settings).toHaveAttribute('data-side', side);
-      expect(settings).not.toHaveAttribute('data-scrolls');
-      const at = button.getBoundingClientRect();
-      // On that side of the button.
-      if (side === 'bottom') expect(box.top).toBeGreaterThanOrEqual(at.bottom);
-      if (side === 'top') expect(box.bottom).toBeLessThanOrEqual(at.top);
-      if (side === 'right') expect(box.left).toBeGreaterThanOrEqual(at.right);
-      if (side === 'left') expect(box.right).toBeLessThanOrEqual(at.left);
-      // The whole of them, inside the frame.
-      expect(box.top).toBeGreaterThanOrEqual(frame.top - 0.5);
-      expect(box.bottom).toBeLessThanOrEqual(frame.bottom + 0.5);
-      expect(
-        distanceBetween(box, corner.getBoundingClientRect()),
-      ).toBeGreaterThanOrEqual(SETTINGS_OFFSET - 0.5);
-    });
-    if (draggedTo === null) return;
-    const { left, top, width, height } = corner.getBoundingClientRect();
-    const middle = { clientX: left + width / 2, clientY: top + height / 2 };
-    // What a pointer pressed there would press: the corner, not the settings.
-    const pressed = canvasElement.ownerDocument.elementFromPoint(
-      middle.clientX,
-      middle.clientY,
-    );
-    await expect(pressed).toBe(corner);
-
-    await dragHandle(corner, { x: 0, y: -220 });
-    await expect(args.update).toHaveBeenCalledWith({ size: draggedTo });
-  };
-
-/**
- * Below the button of a large picture, the settings stand over the picture
- * and stop well short of the corner at its bottom.
- */
-export const SettingsBelowTheButton: Story = {
-  tags: ONE_DIRECTION,
-  render: placedIn({
-    frame: { wide: 1200, tall: 900 },
-    above: 60,
-    left: 400,
-    size: 'large',
-  }),
-  play: opensOn('bottom', 'medium'),
-};
-
-/**
- * Below the button of a medium picture, the settings would come to the
- * corner at its bottom: there is room for them there, but they open above
- * the button instead.
- */
-export const SettingsAboveTheButton: Story = {
-  tags: ONE_DIRECTION,
-  render: placedIn({
-    frame: { wide: 1200, tall: 900 },
-    above: 480,
-    left: 408,
-    size: 'medium',
-  }),
-  play: opensOn('top', 'small'),
-};
-
-/**
- * Where they do not fit below the button (the frame ends first) or above
- * it, they open at the end of the line: the right, in text that reads left
- * to right. Beside the button they end above the corner of a picture 520
- * pixels tall, which is below the frame's view.
- */
-export const SettingsAtTheEndOfTheLine: Story = {
-  tags: ONE_DIRECTION,
-  render: placedIn({
-    frame: { wide: 1200, tall: 570 },
-    above: 80,
-    left: 20,
-    size: 'large',
-    wide: 520,
-  }),
-  play: opensOn('right', null),
-};
-
-/**
- * With no room below the button, above it or at the end of the line, they
- * open at the start of the line.
- */
-export const SettingsAtTheStartOfTheLine: Story = {
-  tags: ONE_DIRECTION,
-  render: placedIn({
-    frame: { wide: 1200, tall: 560 },
-    above: 80,
-    left: 600,
-    size: 'medium',
-  }),
-  play: opensOn('left', 'small'),
-};
-
-/**
- * Where they fit on no side of the button, they open below it, stop short of
- * the corner, and scroll within.
- */
-export const SettingsScrollWhereNoSideHasRoom: Story = {
-  tags: ONE_DIRECTION,
-  render: placedIn({
-    frame: { wide: 700, tall: 600 },
-    above: 80,
-    left: 158,
-    size: 'medium',
-  }),
-  play: async ({ canvasElement }) => {
-    const settings = await openSettings(canvasElement, 'Image settings');
-    const corner = await waitFor(() => {
-      const found = canvasElement.querySelector('[data-asset-block-resize]');
-      if (!(found instanceof HTMLElement)) throw new Error('No corner yet');
+    await dragHandle(corner, { x: 0, y: -20 }, { release: false });
+    const sizeName = await waitFor(() => {
+      const found = corner.nextElementSibling;
+      if (found === null) throw new Error('No size named yet');
       return found;
     });
-    await waitFor(() => {
-      const box = settings.getBoundingClientRect();
-      expect(box.height).toBeGreaterThan(0);
-      expect(settings).toHaveAttribute('data-side', 'bottom');
-      expect(settings).toHaveAttribute('data-scrolls');
-      expect(box.bottom).toBeLessThanOrEqual(
-        corner.getBoundingClientRect().top - KEEP_OUT_CLEARANCE + 0.5,
-      );
-    });
+    await expect(languageOf(sizeName)).toEqual({ lang: 'ar', dir: 'rtl' });
+    await expect(getComputedStyle(sizeName).fontFamily).toMatch(/Readex Pro/);
+    corner.dispatchEvent(
+      new PointerEvent('lostpointercapture', { pointerId: 1, bubbles: true }),
+    );
   },
 };
 
-/** A second picture to choose in place of the first: square, where it is wide. */
 const SQUARE_RESOURCE: StoryResource = Object.freeze({
   kind: 'image',
   id: 'image-2',
@@ -637,9 +277,18 @@ const SQUARE_RESOURCE: StoryResource = Object.freeze({
 });
 
 /**
- * A page being written in a stage editor, its text holding the block `block`
- * spells, over a host that also holds the square picture to replace a file
- * with.
+ * Whether `media` is drawn: a picture once it has loaded, which until then
+ * has no height, so its block has none either; a player once it has a box.
+ */
+const isDrawn = (media: Element): boolean =>
+  media instanceof HTMLImageElement
+    ? media.complete && media.naturalWidth > 0
+    : media.getBoundingClientRect().height > 0;
+
+/**
+ * A page being written in a stage editor, its text containing the block that
+ * `block` spells, over a host that also contains the square picture to
+ * replace a file with.
  */
 function PageHost({ block }: Readonly<{ block: string }>) {
   return (
@@ -650,23 +299,9 @@ function PageHost({ block }: Readonly<{ block: string }>) {
   );
 }
 
-/**
- * Whether `media` is drawn: a picture once it has loaded, which until then
- * has no height, so its block has none either; a player once it has a box.
- */
-const isDrawn = (media: Element): boolean =>
-  media instanceof HTMLImageElement
-    ? media.complete && media.naturalWidth > 0
-    : media.getBoundingClientRect().height > 0;
-
-/**
- * Selects the block in the page, opens its settings from the button in its
- * tab, and waits for them. Clicked once its file is drawn: the preview
- * arrives after the block, and a click where an empty block is lands in the
- * text around it.
- */
-const selectBlock = async (canvasElement: HTMLElement, name: string) => {
-  const { block, target } = await waitFor(() => {
+/** The block in the page, once its file is drawn. */
+const drawnBlock = (canvasElement: HTMLElement) =>
+  waitFor(() => {
     const found =
       canvasElement.querySelector<HTMLElement>('[data-asset-block]');
     const media = found?.querySelector('img, video, audio');
@@ -674,32 +309,406 @@ const selectBlock = async (canvasElement: HTMLElement, name: string) => {
       throw new Error('No file in the block yet');
     }
     if (!isDrawn(media)) throw new Error('The file is not drawn yet');
-    return { block: found, target: media };
+    return { block: found, media };
   });
+
+/**
+ * Selects the block in the page with a click on its file, opens its shelf
+ * from the settings button in its tab, and waits for the shelf. Clicked once
+ * its file is drawn: the preview arrives after the block, and a click where
+ * an empty block is lands in the text around it.
+ */
+const selectBlock = async (canvasElement: HTMLElement, name: string) => {
+  const { block, media } = await drawnBlock(canvasElement);
   // Clicked where it is drawn, as a pointer clicks: the text finds what was
   // clicked from where the click was.
-  const { left, top, width, height } = target.getBoundingClientRect();
+  const { left, top, width, height } = media.getBoundingClientRect();
   await userEvent.pointer({
     keys: '[MouseLeft]',
-    target,
+    target: media,
     coords: { clientX: left + width / 2, clientY: top + height / 2 },
   });
   await waitFor(() => expect(block).toHaveAttribute('data-selected'));
   // Selecting the block opens nothing.
-  await expect(
-    within(canvasElement.ownerDocument.body).queryByRole('dialog', { name }),
-  ).toBeNull();
-  const settings = await openSettings(block, name);
-  return { block, settings: within(settings) };
+  await expect(within(block).queryByRole('group', { name })).toBeNull();
+  await userEvent.click(await within(block).findByRole('button', { name }));
+  const settings = await within(block).findByRole('group', { name });
+  return { block, settings: within(settings), shelf: settings };
 };
+
+/** Resolves once `element` has been drawn in the same place for two frames. */
+const settledIn = async (element: Element) => {
+  const frame = () =>
+    new Promise<DOMRect>((resolve) => {
+      requestAnimationFrame(() => resolve(element.getBoundingClientRect()));
+    });
+  let last = await frame();
+  for (;;) {
+    const next = await frame();
+    if (
+      next.top === last.top &&
+      next.bottom === last.bottom &&
+      next.left === last.left &&
+      next.right === last.right
+    ) {
+      return next;
+    }
+    last = next;
+  }
+};
+
+/** Whether two boxes share any of the window. */
+const overlap = (one: DOMRect, other: DOMRect): boolean =>
+  one.left < other.right &&
+  other.left < one.right &&
+  one.top < other.bottom &&
+  other.top < one.bottom;
 
 // The page is a whole editor rather than a layout in the reading direction:
 // the other stories mirror the block itself.
 const WHOLE_EDITOR = ['!mirror'];
 
 /**
+ * A selected picture in a page being written: its tab, in the gutter at the
+ * end of its line, has the settings button and, after it, the button that
+ * deletes the picture. The settings open only from the button, in the
+ * picture's shelf, under the picture: each a labelled field, with focus at
+ * the first. Neither the tab nor the shelf covers any of the picture.
+ */
+export const SelectedImage: Story = {
+  tags: WHOLE_EDITOR,
+  render: () => (
+    <PageHost
+      block={`![The neighbourhood](asset:${IMAGE_RESOURCE.id}?size=small)`}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const { block, settings, shelf } = await selectBlock(
+      canvasElement,
+      'Image settings',
+    );
+    const tab = block.querySelector('[data-block-tab]');
+    if (tab === null) throw new Error('No tab');
+    await expect(
+      [...tab.querySelectorAll('button')].map((button) =>
+        button.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Image settings', 'Delete image']);
+    await expect(
+      within(block).getByRole('button', { name: 'Image settings' }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() =>
+      expect(
+        settings.getByRole('textbox', { name: 'Description' }),
+      ).toHaveFocus(),
+    );
+    await expect(
+      settings.getByText(
+        'This is read aloud to participants who use screen reader technology. Leave it blank if the image is decorative.',
+      ),
+    ).toBeVisible();
+    // Its size is set by dragging the handle beside its corner, not with a
+    // control of their own.
+    await expect(
+      settings.queryByRole('group', { name: 'Display size' }),
+    ).toBeNull();
+    await expect(
+      settings.queryByRole('button', { name: 'Delete image' }),
+    ).toBeNull();
+    const picture = block.querySelector('[data-block-box]');
+    if (picture === null) throw new Error('No picture');
+    const drawn = await settledIn(shelf);
+    const pictureBox = picture.getBoundingClientRect();
+    await expect(drawn.top).toBeGreaterThanOrEqual(pictureBox.bottom);
+    await expect(overlap(drawn, pictureBox)).toBe(false);
+    await expect(overlap(tab.getBoundingClientRect(), pictureBox)).toBe(false);
+  },
+};
+
+/**
+ * The settings reached from the keyboard: Tab from the selected block
+ * reaches its settings button, and Enter presses it, as Enter on the block
+ * does; focus goes to the first setting. Escape closes the shelf and gives
+ * focus back to the button, where Enter opens it again. Enter on the block
+ * changes nothing in the text.
+ */
+export const SettingsFromTheKeyboard: Story = {
+  tags: WHOLE_EDITOR,
+  render: () => (
+    <PageHost
+      block={`![The neighbourhood](asset:${IMAGE_RESOURCE.id}?size=small)`}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const { block, media } = await drawnBlock(canvasElement);
+    const text = within(canvasElement).getByRole('textbox', {
+      name: /^Rich Text/,
+    });
+    // Selected with a click on the picture, which leaves focus in the text.
+    const { left, top, width, height } = media.getBoundingClientRect();
+    await userEvent.pointer({
+      keys: '[MouseLeft]',
+      target: media,
+      coords: { clientX: left + width / 2, clientY: top + height / 2 },
+    });
+    await waitFor(() => expect(block).toHaveAttribute('data-selected'));
+    await waitFor(() => expect(text).toHaveFocus());
+    await expect(block.querySelector('[data-block-shelf]')).toBeNull();
+    // What the text is made of: a paragraph, the block, a paragraph.
+    const parts = () => [...text.children].map((part) => part.tagName);
+    const before = parts();
+
+    await userEvent.keyboard('{Enter}');
+    const settings = within(
+      await within(block).findByRole('group', { name: 'Image settings' }),
+    );
+    const first = settings.getByRole('textbox', { name: 'Description' });
+    await waitFor(() => expect(first).toHaveFocus());
+
+    const button = within(block).getByRole('button', {
+      name: 'Image settings',
+    });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(block.querySelector('[data-block-shelf]')).toBeNull(),
+    );
+    await waitFor(() => expect(button).toHaveFocus());
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+
+    // The button that deletes the block comes after the settings button,
+    // in the order of Tab.
+    await userEvent.tab();
+    await expect(
+      within(block).getByRole('button', { name: 'Delete image' }),
+    ).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    await expect(button).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(
+        within(
+          within(block).getByRole('group', { name: 'Image settings' }),
+        ).getByRole('textbox', { name: 'Description' }),
+      ).toHaveFocus(),
+    );
+    // Enter went to the settings: the page still has its block, and no new
+    // paragraph took its place.
+    await expect(canvasElement.querySelector('[data-asset-block]')).not.toBe(
+      null,
+    );
+    await expect(parts()).toEqual(before);
+  },
+};
+
+/**
+ * A video's settings: its playback, as well as how it shows, in its shelf
+ * under the video, which covers none of the video and so none of the
+ * controls that a browser draws over it.
+ */
+export const VideoSettings: Story = {
+  tags: WHOLE_EDITOR,
+  render: () => (
+    <PageHost block="![A walkthrough](asset:video-1?size=medium&autoplay=false)" />
+  ),
+  play: async ({ canvasElement }) => {
+    const { block, settings, shelf } = await selectBlock(
+      canvasElement,
+      'Video settings',
+    );
+    const video = block.querySelector('video');
+    if (video === null) throw new Error('No video');
+    const drawn = await settledIn(shelf);
+    await expect(overlap(drawn, video.getBoundingClientRect())).toBe(false);
+    await expect(
+      settings.getByRole('switch', { name: 'Start playing automatically' }),
+    ).not.toBeChecked();
+    await expect(
+      settings.getByRole('switch', { name: 'Repeat when it ends' }),
+    ).toBeChecked();
+    await expect(
+      settings.getByRole('group', { name: 'Video' }),
+    ).toBeInTheDocument();
+    await expect(
+      within(block).getByRole('button', { name: 'Delete video' }),
+    ).toBeInTheDocument();
+
+    // Every setting is as far from the next as a field is, the switches
+    // too, whether they stand side by side or one above the other.
+    const rows = shelf.querySelector('[data-block-shelf-rows]');
+    if (rows === null) throw new Error('No rows');
+    const autoplay = settings.getByRole('switch', {
+      name: 'Start playing automatically',
+    });
+    const switches = [...rows.children].find((row) => row.contains(autoplay));
+    const fieldOf = (control: Element): DOMRect => {
+      let at: Element | null = control;
+      while (at !== null && at.parentElement !== rows) {
+        if (at.parentElement === switches && switches !== rows) break;
+        at = at.parentElement;
+      }
+      if (at === null) throw new Error('Not a setting');
+      return at.getBoundingClientRect();
+    };
+    const description = fieldOf(
+      settings.getByRole('textbox', { name: /Description/ }),
+    );
+    const first = fieldOf(autoplay);
+    const second = fieldOf(
+      settings.getByRole('switch', { name: 'Repeat when it ends' }),
+    );
+    const file = fieldOf(settings.getByRole('group', { name: 'Video' }));
+    const spacing = first.top - description.bottom;
+    await expect(spacing).toBeGreaterThan(0);
+    await expect(
+      Math.abs(file.top - Math.max(first.bottom, second.bottom) - spacing),
+    ).toBeLessThanOrEqual(1);
+    if (second.top > first.top) {
+      await expect(
+        Math.abs(second.top - first.bottom - spacing),
+      ).toBeLessThanOrEqual(1);
+    }
+  },
+};
+
+const LONG_PARAGRAPH =
+  'The answers stay with the study, and nobody outside it sees them. Take as long as you need over each one, and ask the interviewer if anything is unclear.';
+
+/** `count` paragraphs of the page's text, numbered from `from`. */
+const paragraphs = (from: number, count: number) =>
+  Array.from(
+    { length: count },
+    (_, index) => `Paragraph ${from + index}. ${LONG_PARAGRAPH}`,
+  ).join('\n\n');
+
+/** The nearest element round `element` that scrolls, or the page's own. */
+const scrollerOf = (element: Element): Element => {
+  for (
+    let current = element.parentElement;
+    current !== null;
+    current = current.parentElement
+  ) {
+    const { overflowY } = getComputedStyle(current);
+    if (
+      (overflowY === 'auto' || overflowY === 'scroll') &&
+      current.scrollHeight > current.clientHeight
+    ) {
+      return current;
+    }
+  }
+  return document.scrollingElement ?? document.documentElement;
+};
+
+/** Selects the video by a click on its picture. */
+const selectVideo = async (block: HTMLElement, video: Element) => {
+  const { left, top, width, height } = video.getBoundingClientRect();
+  await userEvent.pointer({
+    keys: '[MouseLeft]',
+    target: video,
+    coords: { clientX: left + width / 2, clientY: top + height / 4 },
+  });
+  await waitFor(() => expect(block).toHaveAttribute('data-selected'));
+};
+
+/** Opens the selected video's settings from its tab. */
+const openVideoSettings = async (block: HTMLElement) => {
+  await userEvent.click(
+    await within(block).findByRole('button', { name: 'Video settings' }),
+  );
+  const shelf = await within(block).findByRole('group', {
+    name: 'Video settings',
+  });
+  await settledIn(shelf);
+  return shelf;
+};
+
+/**
+ * A video in a long page, with room below it, has its settings opened: the
+ * page does not scroll, and the video stays where it was, with its settings
+ * under it. Near the bottom of the page, the page scrolls only as far as
+ * the bottom of the first row of the settings, the description, which has
+ * focus: far enough to show it whole, and not as far as the next setting.
+ */
+export const VideoSettingsOpenInPlace: Story = {
+  tags: WHOLE_EDITOR,
+  render: () => (
+    <PageContentStoryHost
+      resources={[...PROTOCOL_RESOURCES, SQUARE_RESOURCE]}
+      content={`${paragraphs(1, 8)}\n\n![A walkthrough](asset:video-1?size=small&autoplay=false)\n\n${paragraphs(9, 20)}`}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const { block, media } = await drawnBlock(canvasElement);
+    const scroller = scrollerOf(block);
+    await selectVideo(block, media);
+    // The selected video just below the bars over the top of the page, where its
+    // settings have room below it.
+    const covered =
+      Number.parseFloat(
+        getComputedStyle(block).getPropertyValue('--rich-text-covered-top'),
+      ) || 0;
+    scroller.scrollBy({
+      top: media.getBoundingClientRect().top - covered - 24,
+      behavior: 'instant',
+    });
+    const before = await settledIn(media);
+    const scrolledBefore = scroller.scrollTop;
+    // The page could scroll further down: a scroll would show.
+    await expect(
+      scroller.scrollHeight - scroller.clientHeight - scrolledBefore,
+    ).toBeGreaterThan(200);
+    const shelf = await openVideoSettings(block);
+    await expect(scroller.scrollTop).toBe(scrolledBefore);
+    const after = media.getBoundingClientRect();
+    await expect(after.top, 'video top').toBe(before.top);
+    await expect(after.left).toBe(before.left);
+    await expect(shelf.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      after.bottom,
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(shelf.isConnected).toBe(false));
+
+    // The video's bottom at the bottom of the window, with focus back on
+    // its settings button.
+    const view = scroller === document.scrollingElement;
+    const bottomOfView = view
+      ? window.innerHeight
+      : scroller.getBoundingClientRect().bottom;
+    scroller.scrollBy({
+      top: media.getBoundingClientRect().bottom - bottomOfView,
+      behavior: 'instant',
+    });
+    const placed = await settledIn(media);
+    const scrolled = scroller.scrollTop;
+    const near = await openVideoSettings(block);
+    const firstRow = near.querySelector('[data-block-shelf-rows] > *');
+    if (firstRow === null) throw new Error('No row');
+    await expect(firstRow).toContainElement(
+      within(near).getByRole('textbox', { name: 'Description' }),
+    );
+    const rowBelow =
+      firstRow.getBoundingClientRect().bottom -
+      media.getBoundingClientRect().bottom;
+    const nextBelow =
+      within(near)
+        .getByRole('switch', { name: 'Start playing automatically' })
+        .getBoundingClientRect().top - media.getBoundingClientRect().bottom;
+    await expect(scroller.scrollTop - scrolled).toBeGreaterThan(0);
+    await expect(scroller.scrollTop - scrolled).toBeLessThanOrEqual(
+      rowBelow + 1,
+    );
+    await expect(scroller.scrollTop - scrolled).toBeLessThan(nextBelow);
+    // Shown whole: its bottom is at the bottom of the view, not under it.
+    await expect(firstRow.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      bottomOfView + 1,
+    );
+    await expect(placed.left).toBe(media.getBoundingClientRect().left);
+  },
+};
+
+/**
  * A picture's file replaced from its settings: the resource browser opens
- * over them, and once a file is chosen the block draws it, is still
+ * over the page, and once a file is chosen the block draws it, is still
  * selected, and keeps its description, size and place. The settings close
  * with the view drawn for the first file, and open again from the block.
  */
@@ -734,7 +743,7 @@ export const ReplacingThePicture: Story = {
       ).toBeNull(),
     );
     await expect(block).toHaveAttribute('data-selected');
-    const settingsAfterEscape = await body.findByRole('dialog', {
+    const settingsAfterEscape = await within(block).findByRole('group', {
       name: 'Image settings',
     });
     await expect(
@@ -770,15 +779,15 @@ export const ReplacingThePicture: Story = {
     await within(block).findByRole('button', { name: 'Image settings' });
     await userEvent.keyboard('{Enter}');
     const again = within(
-      await body.findByRole('dialog', { name: 'Image settings' }),
+      await within(block).findByRole('group', { name: 'Image settings' }),
     );
     await expect(
       within(again.getByRole('group', { name: 'Image' })).getByText(
         'Square sketch',
       ),
     ).toBeVisible();
-    // Its corner is on the corner of the frame round it, small as it is.
-    await expectCornerOfTheFrame(canvasElement);
+    // Its handle is beside the corner of the frame round it, small as it is.
+    await expectHandleBesideTheCorner(canvasElement);
     // Its other settings are kept.
     await expect(
       again.getByRole('textbox', { name: 'Description' }),
@@ -794,358 +803,6 @@ export const ReplacingThePicture: Story = {
       expect(
         body.queryByRole('dialog', { name: 'Choose an image' }),
       ).toBeNull(),
-    );
-  },
-};
-
-/**
- * The settings reached from the keyboard: Enter on the selected block presses
- * its settings button, and focus goes to the first setting; Escape closes
- * them and gives focus back to the button, where Enter opens them again.
- * Enter on the block changes nothing in the text.
- */
-export const SettingsFromTheKeyboard: Story = {
-  tags: WHOLE_EDITOR,
-  render: () => (
-    <PageHost
-      block={`![The neighbourhood](asset:${IMAGE_RESOURCE.id}?size=small)`}
-    />
-  ),
-  play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    const block = await waitFor(() => {
-      const found =
-        canvasElement.querySelector<HTMLElement>('[data-asset-block]');
-      const image = found?.querySelector('img');
-      if (found === null || image === null || image === undefined) {
-        throw new Error('No picture yet');
-      }
-      if (!isDrawn(image)) throw new Error('The picture is not drawn yet');
-      return found;
-    });
-    const text = within(canvasElement).getByRole('textbox', {
-      name: /^Rich Text/,
-    });
-    // Selected with a click on the picture, which leaves focus in the text.
-    const image = block.querySelector('img');
-    if (image === null) throw new Error('No picture');
-    const { left, top, width, height } = image.getBoundingClientRect();
-    await userEvent.pointer({
-      keys: '[MouseLeft]',
-      target: image,
-      coords: { clientX: left + width / 2, clientY: top + height / 2 },
-    });
-    await waitFor(() => expect(block).toHaveAttribute('data-selected'));
-    await waitFor(() => expect(text).toHaveFocus());
-    await expect(body.queryByRole('dialog')).toBeNull();
-
-    await userEvent.keyboard('{Enter}');
-    const settings = within(
-      await body.findByRole('dialog', { name: 'Image settings' }),
-    );
-    const first = settings.getByRole('textbox', { name: 'Description' });
-    await waitFor(() => expect(first).toHaveFocus());
-
-    const button = within(block).getByRole('button', {
-      name: 'Image settings',
-    });
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(body.queryByRole('dialog', { name: 'Image settings' })).toBeNull(),
-    );
-    await waitFor(() => expect(button).toHaveFocus());
-
-    // The button that deletes the block comes after the settings button,
-    // in the order of Tab.
-    await userEvent.tab();
-    await expect(
-      within(block).getByRole('button', { name: 'Delete image' }),
-    ).toHaveFocus();
-    await userEvent.tab({ shift: true });
-    await expect(button).toHaveFocus();
-
-    await userEvent.keyboard('{Enter}');
-    await waitFor(() =>
-      expect(
-        within(body.getByRole('dialog', { name: 'Image settings' })).getByRole(
-          'textbox',
-          { name: 'Description' },
-        ),
-      ).toHaveFocus(),
-    );
-    // Enter went to the settings: the page still has its block, and no new
-    // paragraph took its place.
-    await expect(canvasElement.querySelector('[data-asset-block]')).not.toBe(
-      null,
-    );
-    await expect(text).toHaveTextContent(
-      /^Welcome to the study\.Please read on\.$/,
-    );
-  },
-};
-
-/** A video's settings: its playback, as well as how it shows. */
-export const VideoSettings: Story = {
-  tags: WHOLE_EDITOR,
-  render: () => (
-    <PageHost block="![A walkthrough](asset:video-1?size=medium&autoplay=false)" />
-  ),
-  play: async ({ canvasElement }) => {
-    const { block, settings } = await selectBlock(
-      canvasElement,
-      'Video settings',
-    );
-    // The video, which a browser draws its controls over, stays uncovered.
-    const video = block.querySelector('video');
-    if (video === null) throw new Error('No video');
-    const popup = settings
-      .getByRole('textbox', { name: 'Description' })
-      .closest('[role="dialog"]');
-    if (popup === null) throw new Error('No settings');
-    await waitFor(() => {
-      const shown = popup.getBoundingClientRect();
-      expect(shown.height).toBeGreaterThan(0);
-      expect(
-        distanceBetween(shown, video.getBoundingClientRect()),
-      ).toBeGreaterThanOrEqual(SETTINGS_OFFSET - 0.5);
-    });
-    await expect(
-      settings.getByRole('switch', { name: 'Start playing automatically' }),
-    ).not.toBeChecked();
-    await expect(
-      settings.getByRole('switch', { name: 'Repeat when it ends' }),
-    ).toBeChecked();
-    await expect(
-      settings.getByRole('group', { name: 'Video' }),
-    ).toBeInTheDocument();
-    await expect(
-      within(block).getByRole('button', { name: 'Delete video' }),
-    ).toBeInTheDocument();
-  },
-};
-
-/** Resolves once `element` has been drawn in the same place for two frames. */
-const settledIn = async (element: Element) => {
-  const frame = () =>
-    new Promise<DOMRect>((resolve) => {
-      requestAnimationFrame(() => resolve(element.getBoundingClientRect()));
-    });
-  let last = await frame();
-  for (;;) {
-    const next = await frame();
-    if (
-      next.top === last.top &&
-      next.bottom === last.bottom &&
-      next.left === last.left &&
-      next.right === last.right
-    ) {
-      return next;
-    }
-    last = next;
-  }
-};
-
-/**
- * A video's settings in a short page, wherever the researcher scrolls the
- * page to once they are open, and in each of two heights of window: they
- * never come to the video, which browsers draw their controls over
- * (Chromium a bar along its bottom; Safari a bar there, buttons along its
- * top and one in its middle; Firefox a bar, a button in its middle and one
- * at its right edge), even where they are cut short and scroll within. The
- * page is not scrolled back to give them more room: where it is scrolled is
- * the researcher's choice.
- */
-export const VideoSettingsClearOfItsControls: Story = {
-  tags: WHOLE_EDITOR,
-  render: () => (
-    <div
-      data-testid="frame"
-      className="w-[900px] overflow-y-auto [--protocol-builder-covered-bottom:80px] [--protocol-builder-covered-top:60px]"
-      style={{ height: 560 }}
-    >
-      <PageHost block="![A walkthrough](asset:video-1?size=medium&autoplay=false)" />
-      <div className="h-[800px]" />
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
-    const frame = within(canvasElement).getByTestId('frame');
-    const { block, settings } = await selectBlock(
-      canvasElement,
-      'Video settings',
-    );
-    const video = block.querySelector('video');
-    const popup = settings
-      .getByRole('textbox', { name: 'Description' })
-      .closest('[role="dialog"]');
-    if (video === null || popup === null) throw new Error('Nothing to check');
-    const button = within(block).getByRole('button', {
-      name: 'Video settings',
-    });
-    let checked = 0;
-    let cutShort = 0;
-    for (const height of [560, 420]) {
-      frame.style.height = `${height}px`;
-      for (let scrolled = 0; scrolled <= 900; scrolled += 30) {
-        frame.scrollTop = scrolled;
-        const shown = await settledIn(popup);
-        const file = video.getBoundingClientRect();
-        const view = frame.getBoundingClientRect();
-        const at = button.getBoundingClientRect();
-        // Only where the video and the settings button are in sight, between
-        // the host's bars. Scrolled out of sight, the button has the
-        // settings drawn nowhere.
-        if (
-          file.bottom <= view.top ||
-          file.top >= view.bottom ||
-          at.top < view.top + 60 ||
-          at.bottom > view.bottom - 80
-        ) {
-          continue;
-        }
-        checked += 1;
-        await expect(
-          shown.height,
-          `${height}px window, scrolled ${scrolled}px: the settings are drawn`,
-        ).toBeGreaterThan(0);
-        if (popup.hasAttribute('data-scrolls')) cutShort += 1;
-        const gap = distanceBetween(shown, file);
-        await expect(
-          gap >= SETTINGS_OFFSET - 0.5,
-          `${height}px window, scrolled ${scrolled}px: the settings come ${gap}px from the video`,
-        ).toBe(true);
-      }
-    }
-    // The settings were checked, and were cut short somewhere among them.
-    await expect(checked).toBeGreaterThan(10);
-    await expect(cutShort).toBeGreaterThan(0);
-  },
-};
-
-/**
- * A video's settings opened where the page leaves them too little room over
- * or under the video.
- * The page scrolls as they open, so that they are shown at least
- * `SETTINGS_LEAST_TALL` tall, still clear of the video, with their button in
- * sight.
- */
-export const VideoSettingsMakeRoomAsTheyOpen: Story = {
-  tags: WHOLE_EDITOR,
-  render: () => (
-    <div
-      data-testid="frame"
-      className="w-[900px] overflow-y-auto [--protocol-builder-covered-bottom:80px] [--protocol-builder-covered-top:60px]"
-      style={{ height: 560 }}
-    >
-      <div className="h-[600px]" />
-      <PageHost block="![A walkthrough](asset:video-1?size=medium&autoplay=false)" />
-      <div className="h-[800px]" />
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
-    const frame = within(canvasElement).getByTestId('frame');
-    const video = await waitFor(() => {
-      const found = canvasElement.querySelector('[data-asset-block] video');
-      if (found === null || !isDrawn(found)) throw new Error('No video yet');
-      return found;
-    });
-    // The video near the middle of the page, between the host's bars: over
-    // it, and under it, there is too little room for the settings.
-    const view = frame.getBoundingClientRect();
-    frame.scrollTop +=
-      video.getBoundingClientRect().top -
-      (view.top + 60 + SETTINGS_MARGIN + 127);
-    const scrolled = frame.scrollTop;
-    const before = await settledIn(video);
-    const room = {
-      top: view.top + 60 + SETTINGS_MARGIN,
-      bottom: view.bottom - 80 - SETTINGS_MARGIN,
-    };
-    await expect(before.top - SETTINGS_OFFSET - room.top).toBeLessThan(
-      SETTINGS_LEAST_TALL,
-    );
-    await expect(room.bottom - before.bottom - SETTINGS_OFFSET).toBeLessThan(
-      SETTINGS_LEAST_TALL,
-    );
-    const { block, settings } = await selectBlock(
-      canvasElement,
-      'Video settings',
-    );
-    const popup = settings
-      .getByRole('textbox', { name: 'Description' })
-      .closest('[role="dialog"]');
-    const button = within(block).getByRole('button', {
-      name: 'Video settings',
-    });
-    if (popup === null) throw new Error('No settings');
-    const shown = await settledIn(popup);
-    const file = video.getBoundingClientRect();
-    const at = button.getBoundingClientRect();
-    // The page has scrolled, the settings stand clear of the video, at least
-    // as tall as the least height, and the button is in sight.
-    await expect(frame.scrollTop).not.toBe(scrolled);
-    await expect(shown.height).toBeGreaterThanOrEqual(
-      SETTINGS_LEAST_TALL - 0.5,
-    );
-    await expect(distanceBetween(shown, file)).toBeGreaterThanOrEqual(
-      SETTINGS_OFFSET - 0.5,
-    );
-    await expect(at.top).toBeGreaterThanOrEqual(view.top + 60);
-    await expect(at.bottom).toBeLessThanOrEqual(view.bottom - 80);
-  },
-};
-
-/**
- * A picture in English text, edited in an Arabic interface. The size the
- * corner is dragged to is named in the interface's words, over the text, so
- * it says the interface's language; the description, typed in settings that
- * stand over the page, is the text's own, and says the text's language.
- */
-export const InterfaceWordsInTextOfAnotherLanguage: Story = {
-  globals: { appLocale: 'ar' },
-  // The text's direction is fixed by its language, whichever way the
-  // interface reads, so there is no other direction to draw it in.
-  tags: ONE_DIRECTION,
-  render: function Drawn(args) {
-    return (
-      <div lang="en-US" dir="ltr" className="w-[600px] pt-12">
-        <DrawnBlock {...args} />
-      </div>
-    );
-  },
-  play: async ({ canvasElement }) => {
-    const languageOf = (element: Element) => ({
-      lang: element.closest('[lang]')?.getAttribute('lang'),
-      dir: element.closest('[dir]')?.getAttribute('dir'),
-    });
-    // The settings button is named in plain English for a screen reader,
-    // whatever the interface's language.
-    const settings = await openSettings(canvasElement, 'Image settings');
-    const description = within(settings).getByRole('textbox');
-    await expect(languageOf(description)).toEqual({
-      lang: 'en-US',
-      dir: 'ltr',
-    });
-    // What the settings say themselves is the interface's.
-    const label = settings.querySelector(`label[for="${description.id}"]`);
-    if (label === null) throw new Error('The description has no label');
-    await expect(languageOf(label).lang).toBe('ar');
-
-    const corner = await waitFor(() => {
-      const found = canvasElement.querySelector('[data-asset-block-resize]');
-      if (!(found instanceof HTMLElement)) throw new Error('No corner yet');
-      return found;
-    });
-    // While it is dragged, the size it would take is named by the handle.
-    await dragHandle(corner, { x: 0, y: -20 }, { release: false });
-    const sizeName = await waitFor(() => {
-      const found = corner.nextElementSibling;
-      if (found === null) throw new Error('No size named yet');
-      return found;
-    });
-    await expect(languageOf(sizeName)).toEqual({ lang: 'ar', dir: 'rtl' });
-    await expect(getComputedStyle(sizeName).fontFamily).toMatch(/Readex Pro/);
-    corner.dispatchEvent(
-      new PointerEvent('lostpointercapture', { pointerId: 1, bubbles: true }),
     );
   },
 };
@@ -1319,9 +976,11 @@ const middleOf = (element: Element) => {
 /**
  * A small picture, selected, in the middle of its line. Its drag handle
  * stands in the gutter at the start of the line, 40 pixels before it, where
- * every block's handle does, and not beside the picture; its tab stands
- * inside the picture's top corner, off the block above. While its resize
- * corner is dragged, the pointer stays over the picture, wherever it goes.
+ * every block's handle does, and not beside the picture; its tab stands in
+ * the gutter at the end of the line, level with the top of the frame round
+ * the picture.
+ * While its resize corner is dragged, the pointer stays over the picture,
+ * wherever it goes.
  * Dragged by the handle, the copy that follows the pointer is the picture
  * itself, cut to it, without the corner that resizes it.
  */
@@ -1373,8 +1032,12 @@ export const MovedByItsHandle: Story = {
     const tab = block.querySelector('[data-block-tab]');
     if (tab === null) throw new Error('No tab');
     const tabBox = tab.getBoundingClientRect();
-    await expect(tabBox.top).toBeGreaterThanOrEqual(picture.top);
-    await expect(tabBox.right).toBeLessThanOrEqual(picture.right);
+    // Past the end of the line, clear of the picture, level with the top of
+    // the frame round the picture, 4 pixels above it.
+    await expect(tabBox.left).toBeGreaterThanOrEqual(line.right);
+    await expect(Math.abs(tabBox.top - (picture.top - 4))).toBeLessThanOrEqual(
+      1,
+    );
 
     // The resize corner dragged down, below the picture, over the text
     // after it: the handle stays beside the picture.
@@ -1620,5 +1283,31 @@ export const VideoAtEverySize: Story = {
         expect(framed.height).toBeCloseTo(drawn.height, 0);
       });
     }
+  },
+};
+
+/**
+ * A click on a video in a page whose text does not have focus selects the
+ * video, and the page does not scroll: the video stays where it was clicked.
+ */
+export const SelectedWhereItIs: Story = {
+  tags: WHOLE_EDITOR,
+  render: () => (
+    <PageContentStoryHost
+      resources={[...PROTOCOL_RESOURCES, SQUARE_RESOURCE]}
+      content={`${paragraphs(1, 8)}\n\n![A walkthrough](asset:video-1?size=small&autoplay=false)\n\n${paragraphs(9, 20)}`}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const { block, media } = await drawnBlock(canvasElement);
+    const scroller = scrollerOf(block);
+    scroller.scrollBy({
+      top: media.getBoundingClientRect().top - 300,
+      behavior: 'instant',
+    });
+    const before = (await settledIn(media)).top;
+    await selectVideo(block, media);
+    const after = (await settledIn(media)).top;
+    await expect(after).toBe(before);
   },
 };

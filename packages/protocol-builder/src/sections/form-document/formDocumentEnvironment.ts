@@ -75,39 +75,26 @@ export type FieldBlockHandle = Readonly<{
    */
   control: () => string;
   /**
-   * Opens the field's list of input controls with `message`: a refused
+   * Opens the field's shelf on its input control with `message`: a refused
    * write of the control chosen for the field before its attribute.
    */
   showControlRefusal: (message: string) => void;
   element: () => HTMLElement | null;
   /**
-   * Opens the field's attribute list from its "Choose an attribute" pill
-   * after the field is put in, from the toolbar or with Mod-Shift-F, while
-   * the field is scrolled to the middle of the page (`revealing`).
+   * Opens the field's attribute list in its shelf after the field is put in,
+   * from the toolbar or with Mod-Shift-F.
    */
   openPicker: () => void;
 }>;
 
-/** Which field's attribute picker is open, and what it stands beside. */
+/** Which field's attribute list is open, in the field's shelf. */
 export type FieldPickerTarget = Readonly<{
   fieldId: string;
-  /**
-   * The field's "Choose an attribute" pill, from whose start the list opens,
-   * under the field or above it.
-   */
-  anchor: HTMLElement;
   /**
    * The field has an attribute that the codebook no longer has, and another
    * is chosen for it. Dismissing the list leaves the field as it is.
    */
   repair?: true;
-  /**
-   * The field was just put in, and the page is being scrolled to show it in
-   * the middle, where there is room under it: the list stays under the field
-   * until the page stops scrolling, rather than opening above the field and
-   * then moving under it.
-   */
-  revealing?: true;
 }>;
 
 /** What the attributes a form cannot collect are refused with, by its host. */
@@ -180,8 +167,13 @@ export type FormDocumentEnvironment = Readonly<{
   editable: boolean;
   registerBlock: (fieldId: string, handle: FieldBlockHandle) => () => void;
   openPicker: (target: FieldPickerTarget) => void;
-  /** The field whose attribute list is open, if any. */
-  pickingFor: string | undefined;
+  /**
+   * Closes the attribute list, with the keyboard back in the text if
+   * `focus`.
+   */
+  closePicker: (focus: Readonly<{ focus: boolean }>) => void;
+  /** The attribute list that is open, if any. */
+  picking: FieldPickerTarget | undefined;
   /** A field is being put in (see `FormDocumentStageEditing.onFieldStarted`). */
   startField: (fieldId: string) => void;
   /**

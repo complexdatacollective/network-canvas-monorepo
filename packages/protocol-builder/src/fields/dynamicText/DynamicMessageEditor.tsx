@@ -17,6 +17,7 @@ import RichTextEditorField, {
   type RichTextInlineValues,
   type RichTextInsertState,
   type RichTextVersion,
+  type RichTextOutsideHistory,
   type RichTextVersionsHandle,
   LogicIcon,
   ToolbarButton,
@@ -158,6 +159,12 @@ type DynamicMessageEditorProps = Readonly<{
    */
   historyStart?: string;
   /**
+   * The value kept outside the text whose changes, made from within this
+   * editor, are steps of its undo history (see the rich text editor's
+   * `outsideHistory`). Only this editor's own field takes it.
+   */
+  outsideHistory?: RichTextOutsideHistory;
+  /**
    * Whether the toolbar offers emoji, and typing `:` suggests them, as the
    * rich text editor's `emojiMenu` says. Offered by default.
    */
@@ -289,6 +296,7 @@ export function DynamicMessageEditor({
   message,
   onMessageChange,
   historyStart,
+  outsideHistory,
   emojiMenu = true,
   locale,
   site,
@@ -618,6 +626,7 @@ export function DynamicMessageEditor({
           {...(opened.historyStart !== undefined && {
             historyStart: opened.historyStart,
           })}
+          {...(outsideHistory !== undefined && { outsideHistory })}
           value={opened.content ?? EMPTY_DOCUMENT}
           onChange={(next) => {
             opened.onDocumentChange(next);

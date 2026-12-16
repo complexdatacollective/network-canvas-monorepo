@@ -29,6 +29,7 @@ import {
   controlTriggerOf,
   editIn,
   formEditor,
+  insertPicker,
   openControlPopup,
 } from './formDocumentTesting.ts';
 
@@ -387,7 +388,7 @@ describe('saving the form', () => {
 
     expect(componentOf(harness.hostCodebook())).toBe(before);
     expect(
-      within(document.body).queryByRole('dialog', { name: 'Field settings' }),
+      within(document.body).queryByRole('group', { name: 'Field settings' }),
     ).toBeNull();
   });
 });
@@ -488,7 +489,7 @@ describe('the actions row of a field block', () => {
     // Out of the Tab order: the settings button is the keyboard's way.
     expect(pill).toHaveAttribute('tabindex', '-1');
     await harness.user.click(pill);
-    await screen.findByRole('dialog', { name: 'Field settings' });
+    await screen.findByRole('group', { name: 'Field settings' });
   });
 
   it('keeps the "Choose an attribute" pill of a field that is not being worked on out of the Tab order', async () => {
@@ -523,9 +524,9 @@ describe('the actions row of a field block', () => {
   it('never has the field’s settings and its input control popup open together', async () => {
     const { harness, editor } = await openTwoFields();
     const settingsOpen = () =>
-      screen.queryByRole('dialog', { name: 'Field settings' }) !== null;
+      screen.queryByRole('group', { name: 'Field settings' }) !== null;
     const controlsOpen = () =>
-      screen.queryByRole('dialog', { name: 'Input control' }) !== null;
+      screen.queryByRole('group', { name: 'Input control' }) !== null;
 
     const pill = blockFor(editor, AGE_FIELD).querySelector<HTMLElement>(
       '[data-attribute-pill]',
@@ -573,9 +574,7 @@ describe('what the Field button puts in', () => {
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     try {
       await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-      const picker = await screen.findByRole('dialog', {
-        name: 'Attribute of the new field',
-      });
+      const picker = await insertPicker();
       const fieldId = picker.getAttribute('data-field-insert-picker') ?? '';
       await waitFor(() => expect(centred(scrolled)).toHaveLength(1));
       const [element] = centred(scrolled);
@@ -588,7 +587,7 @@ describe('what the Field button puts in', () => {
       );
       await waitFor(() =>
         expect(
-          screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+          screen.queryByRole('group', { name: 'Choose an attribute' }),
         ).toBeNull(),
       );
       await new Promise<void>((resolve) => {

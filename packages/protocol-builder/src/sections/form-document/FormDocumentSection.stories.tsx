@@ -106,6 +106,12 @@ const fieldFrame = (editor: HTMLElement, fieldId: string): HTMLElement => {
   return frame;
 };
 
+/** The id of the new field whose shelf lists the attributes, `picker`. */
+const addedFieldOf = (picker: HTMLElement): string =>
+  picker
+    .querySelector('[data-field-insert-picker]')
+    ?.getAttribute('data-field-insert-picker') ?? '';
+
 /** Puts the caret at the end of a field's question. */
 const caretInQuestion = async (editor: HTMLElement, fieldId: string) => {
   const label = fieldFrame(editor, fieldId).querySelector('[data-field-label]');
@@ -250,10 +256,10 @@ export const InsertFieldFromToolbar: Story = {
 
     await userEvent.click(canvas.getByRole('button', { name: 'Field' }));
 
-    const picker = await body.findByRole('dialog', {
-      name: 'Attribute of the new field',
+    const picker = await body.findByRole('group', {
+      name: 'Choose an attribute',
     });
-    const added = picker.getAttribute('data-field-insert-picker') ?? '';
+    const added = addedFieldOf(picker);
     await chooseThenType(picker, 'name', 'What is their name?');
 
     await waitFor(() =>
@@ -298,10 +304,10 @@ export const InsertFieldWithKeyboard: Story = {
 
     await userEvent.keyboard(withMod('{Shift>}f{/Shift}'));
 
-    const picker = await body.findByRole('dialog', {
-      name: 'Attribute of the new field',
+    const picker = await body.findByRole('group', {
+      name: 'Choose an attribute',
     });
-    const added = picker.getAttribute('data-field-insert-picker') ?? '';
+    const added = addedFieldOf(picker);
     await expect(fieldFrame(editor, added)).toHaveAttribute(
       'data-indeterminate',
     );
@@ -332,10 +338,10 @@ export const InsertFieldWithKeyboardThenType: Story = {
 
     await userEvent.keyboard(withMod('{Shift>}f{/Shift}'));
 
-    const picker = await body.findByRole('dialog', {
-      name: 'Attribute of the new field',
+    const picker = await body.findByRole('group', {
+      name: 'Choose an attribute',
     });
-    const added = picker.getAttribute('data-field-insert-picker') ?? '';
+    const added = addedFieldOf(picker);
     await chooseThenType(picker, 'name', 'What is their name?');
 
     await waitFor(() =>
@@ -357,9 +363,9 @@ const controlTrigger = (editor: HTMLElement, fieldId: string): HTMLElement => {
 };
 
 /**
- * A selected field shows its settings button and its delete button beside
- * its attribute, and the settings open from the settings button (or from Enter on the
- * selected field), not as the field is selected.
+ * A selected field shows its settings button and its delete button in its
+ * tab, and the settings open in its shelf from the settings button (or
+ * from Enter on the selected field), not as the field is selected.
  */
 export const SettingsFromTheFieldsButton: Story = {
   play: async ({ canvasElement }) => {
@@ -375,28 +381,24 @@ export const SettingsFromTheFieldsButton: Story = {
     const button = await within(frame).findByRole('button', {
       name: 'Field settings',
     });
-    await expect(body.queryByRole('dialog', { name: 'Field settings' })).toBe(
+    await expect(body.queryByRole('group', { name: 'Field settings' })).toBe(
       null,
     );
 
     await userEvent.click(button);
-    const settings = await body.findByRole('dialog', {
+    const settings = await body.findByRole('group', {
       name: 'Field settings',
     });
-    // Attached to the button, on the side of it they say they are on.
+    // In the field's shelf, at the bottom of its box, under its question.
+    await expect(frame.contains(settings)).toBe(true);
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
     await waitFor(() => {
-      const at = button.getBoundingClientRect();
+      const question = frame.querySelector('[data-field-label]');
       const shown = settings.getBoundingClientRect();
       expect(shown.height).toBeGreaterThan(0);
-      const side = settings.getAttribute('data-side');
-      const beside = {
-        bottom: shown.top >= at.bottom,
-        top: shown.bottom <= at.top,
-        right: shown.left >= at.right,
-        left: shown.right <= at.left,
-      };
-      expect(side !== null && side in beside).toBe(true);
-      expect(beside[side as keyof typeof beside]).toBe(true);
+      expect(shown.top).toBeGreaterThanOrEqual(
+        question?.getBoundingClientRect().bottom ?? Infinity,
+      );
     });
     // Focus is at the first of them.
     await waitFor(() =>
@@ -420,7 +422,7 @@ export const SettingsFromTheFieldsButton: Story = {
 
 /** The input control popup, once it is open. */
 const controlPopup = async (canvasElement: HTMLElement) =>
-  within(canvasElement.ownerDocument.body).findByRole('dialog', {
+  within(canvasElement.ownerDocument.body).findByRole('group', {
     name: 'Input control',
   });
 
@@ -459,7 +461,7 @@ export const ChooseInputControlWithThePointer: Story = {
     const popup = await controlPopup(canvasElement);
     await expect(controlSelect(popup)).toHaveTextContent('Text Input');
     await expect(
-      body.queryByRole('dialog', { name: 'Field settings' }),
+      body.queryByRole('group', { name: 'Field settings' }),
     ).not.toBeInTheDocument();
     await waitFor(() =>
       expect(fieldFrame(editor, RELATIONSHIP_FIELD)).toHaveAttribute(
@@ -558,7 +560,7 @@ export const ChooseInputControlWithTheKeyboard: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        body.queryByRole('dialog', { name: 'Input control' }),
+        body.queryByRole('group', { name: 'Input control' }),
       ).not.toBeInTheDocument(),
     );
     await waitFor(() =>
@@ -582,10 +584,10 @@ export const ChooseInputControlBeforeAttribute: Story = {
 
     // A new field, kept with its question when its list is dismissed.
     await userEvent.keyboard(withMod('{Shift>}f{/Shift}'));
-    const picker = await body.findByRole('dialog', {
-      name: 'Attribute of the new field',
+    const picker = await body.findByRole('group', {
+      name: 'Choose an attribute',
     });
-    const added = picker.getAttribute('data-field-insert-picker') ?? '';
+    const added = addedFieldOf(picker);
     await userEvent.click(
       fieldFrame(editor, added).querySelector('[data-field-label]') ?? editor,
     );
@@ -606,7 +608,7 @@ export const ChooseInputControlBeforeAttribute: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        body.queryByRole('dialog', { name: 'Input control' }),
+        body.queryByRole('group', { name: 'Input control' }),
       ).not.toBeInTheDocument(),
     );
 
@@ -618,8 +620,8 @@ export const ChooseInputControlBeforeAttribute: Story = {
       expect(fieldFrame(editor, added)).toHaveAttribute('data-selected'),
     );
     await userEvent.keyboard('{Enter}');
-    const list = await body.findByRole('dialog', {
-      name: 'Attribute of the new field',
+    const list = await body.findByRole('group', {
+      name: 'Choose an attribute',
     });
     const text = list.querySelector<HTMLElement>(
       `[role="option"][data-attribute-id="${NAME}"]`,
@@ -641,7 +643,7 @@ export const ChooseInputControlBeforeAttribute: Story = {
     );
     await waitFor(() =>
       expect(
-        body.queryByRole('dialog', { name: 'Attribute of the new field' }),
+        body.queryByRole('group', { name: 'Choose an attribute' }),
       ).not.toBeInTheDocument(),
     );
     await waitFor(() =>
@@ -675,7 +677,7 @@ export const MoveFieldIntoLogicBranch: Story = {
     // the caret in a question.
     await userEvent.keyboard('{Escape}');
     await userEvent.click(canvas.getByRole('button', { name: 'Logic block' }));
-    const settings = await body.findByRole('dialog', {
+    const settings = await body.findByRole('group', {
       name: 'Logic block settings',
     });
     await userEvent.click(
@@ -694,7 +696,7 @@ export const MoveFieldIntoLogicBranch: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        body.queryByRole('dialog', { name: 'Logic block settings' }),
+        body.queryByRole('group', { name: 'Logic block settings' }),
       ).toBeNull(),
     );
 

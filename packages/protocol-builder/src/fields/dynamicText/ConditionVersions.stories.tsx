@@ -7,6 +7,7 @@ import {
   INFORMATION_STAGE,
   pageContentField,
   seedPageWithLogic,
+  selectLogicBlock,
 } from '../../testing/dynamicTextStories.tsx';
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 
@@ -44,11 +45,12 @@ export const AddingAnElseIf: Story = {
     const body = within(canvasElement.ownerDocument.body);
     await awaitPassiveEffects();
 
+    await selectLogicBlock(canvasElement);
     await userEvent.click(
       await canvas.findByRole('button', { name: 'Logic block settings' }),
     );
     const settings = within(
-      await body.findByRole('dialog', { name: 'Logic block settings' }),
+      await body.findByRole('group', { name: 'Logic block settings' }),
     );
     await expect(settings.getByText('Rules')).toBeVisible();
 

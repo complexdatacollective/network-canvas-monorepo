@@ -189,8 +189,8 @@ test.describe('the translation table, for text that differs between languages', 
     // A click on the mood field selects it, and the new field goes after it.
     await editor.locator('[data-field-question]').last().click();
     await page.getByRole('button', { name: 'Field', exact: true }).click();
-    const picker = page.getByRole('dialog', {
-      name: 'Attribute of the new field',
+    const picker = page.getByRole('group', {
+      name: 'Choose an attribute',
     });
     // Only the form's own fields, by their attributes.
     await expect(picker.getByRole('option')).toHaveCount(3);
@@ -238,6 +238,55 @@ test.describe('the translation table, for text that differs between languages', 
       saved?.fields.find(({ id }) => id === FORM_FIELD_IDS.age)?.prompt,
     ).toEqual({ en: 'Your age?', es: '¿Tu edad?' });
   });
+
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 768, height: 1024 },
+  ]) {
+    test(`shows the tab of a field in a form's text inside its cell, where its Delete button is pressed, at ${viewport.width}×${viewport.height}`, async ({
+      architectPage: page,
+      seed,
+    }) => {
+      await page.setViewportSize(viewport);
+      await seed(protocolWithSpanishForm());
+      const table = await openTable(page);
+      const text = row(stageRows(table, /^Stage 1 · About you/), 'Form');
+      const cell = text.getByRole('cell').nth(1);
+
+      await text.getByRole('button', { name: /Form Spanish$/ }).click();
+      const editor = text.getByRole('textbox', { name: /Form Spanish$/ });
+      await expect(editor).toBeFocused();
+      const questions = editor.locator('[data-field-question]');
+      await questions.first().hover();
+      const tab = cell.locator('[data-block-tab]');
+      await expect(tab).toHaveCount(1);
+      const remove = tab.getByRole('button', { name: 'Delete field' });
+      await expect(remove).toBeVisible();
+
+      // Wholly inside the cell, beside the field rather than over it.
+      const cellBox = await cell.boundingBox();
+      const tabBox = await tab.boundingBox();
+      const fieldBox = await editor
+        .locator('[data-field-id]')
+        .first()
+        .boundingBox();
+      if (cellBox === null || tabBox === null || fieldBox === null) {
+        throw new Error('The cell, the tab or the field is not drawn');
+      }
+      expect(tabBox.x).toBeGreaterThanOrEqual(fieldBox.x + fieldBox.width);
+      expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(
+        cellBox.x + cellBox.width,
+      );
+      expect(tabBox.y).toBeGreaterThanOrEqual(cellBox.y);
+      expect(tabBox.y + tabBox.height).toBeLessThanOrEqual(
+        cellBox.y + cellBox.height,
+      );
+
+      // A press lands on the button, which nothing cuts off or covers.
+      await remove.click();
+      await expect(questions).toHaveText(['¿Tu ánimo?']);
+    });
+  }
 
   test("copies one language's text of a form into another, with its fields and logic blocks", async ({
     architectPage: page,
@@ -349,7 +398,7 @@ test.describe('the translation table, for text that differs between languages', 
     await text
       .getByRole('button', { name: 'Logic block', exact: true })
       .click();
-    const block = page.getByRole('dialog', {
+    const block = page.getByRole('group', {
       name: 'Logic block settings',
       exact: true,
     });

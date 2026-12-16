@@ -708,7 +708,7 @@ describe('a stage that already asks and assigns the same attribute', () => {
     await screen.findByRole('textbox', { name: 'Dialog title' });
 
     await openFieldSettings(harness, await formEditor(), FIELD);
-    const settings = await screen.findByRole('dialog', {
+    const settings = await screen.findByRole('group', {
       name: 'Field settings',
     });
     expect(
@@ -734,7 +734,7 @@ describe('a stage that already asks and assigns the same attribute', () => {
     await harness.user.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+        screen.queryByRole('group', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
 

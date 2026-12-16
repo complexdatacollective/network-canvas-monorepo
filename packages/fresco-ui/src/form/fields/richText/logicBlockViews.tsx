@@ -6,8 +6,13 @@ import {
   NodeViewWrapper,
   type ReactNodeViewProps,
 } from '@tiptap/react';
-import { useContext, useRef } from 'react';
+import { useContext, useMemo, useRef } from 'react';
 
+import {
+  BlockChromeContext,
+  selectBlock,
+  selectBlockKeepingFocus,
+} from './blockFrames';
 import { dispatchRemoval, takeBackInsertion } from './insertionTakeBack';
 import {
   branchesOf,
@@ -35,6 +40,7 @@ export function LogicBlockView({
 }: ReactNodeViewProps) {
   const { blocks, editable, active } = useContext(LogicBlocksContext);
   const frame = useRef<HTMLElement>(null);
+  const chrome = useMemo(() => ({ editor, getPos }), [editor, getPos]);
   const content = <NodeViewContent data-logic-branches="" />;
   return (
     <NodeViewWrapper
@@ -47,72 +53,67 @@ export function LogicBlockView({
     >
       {/*
         Clips what the consumer draws (a header's background, say) to the
-        block's rounded corners, inside its border.
+        block's rounded corners, inside its border. Its tab (`BlockTab`) is
+        placed from the block's own box, outside this, and is not clipped.
       */}
       <div className="overflow-clip rounded-[calc(var(--radius-sm)-2px)]">
         {blocks === null ? (
           content
         ) : (
-          <blocks.View
-            meta={node.attrs.meta as unknown}
-            branches={branchesOf(node)}
-            content={content}
-            selected={selected}
-            editable={editable}
-            active={active}
-            update={(meta, branches) => {
-              const position = getPos();
-              if (!editable || position === undefined) return;
-              setLogicBlock(editor, position, meta, branches);
-            }}
-            remove={() => {
-              if (!editable) return;
-              deleteNode();
-              editor.view.focus();
-            }}
-            takeBack={({ focus = true } = {}) => {
-              if (!editable) return;
-              const position = getPos();
-              if (position === undefined) return;
-              if (takeBackInsertion(editor, position, { focus })) return;
-              // Removed as an ordinary change, where the block was.
-              const tr = editor.state.tr.delete(
-                position,
-                position + node.nodeSize,
-              );
-              dispatchRemoval(
-                editor,
-                tr,
-                Selection.near(tr.doc.resolve(tr.mapping.map(position)), -1),
-                { focus },
-              );
-            }}
-            select={() => {
-              const position = getPos();
-              if (position === undefined) return;
-              editor.chain().focus().setNodeSelection(position).run();
-            }}
-            selectKeepingFocus={() => {
-              const position = getPos();
-              if (position === undefined) return;
-              editor.commands.setNodeSelection(position);
-            }}
-            element={() => frame.current}
-            fieldScope={() => {
-              const position = getPos();
-              return position === undefined
-                ? NO_FIELD_SCOPE
-                : logicBlockFieldScope(editor.state.doc, position);
-            }}
-            branchesWithContent={() => {
-              const position = getPos();
-              const block =
-                position === undefined
-                  ? null
-                  : editor.state.doc.nodeAt(position);
-              return block === null ? [] : branchesWithContent(block);
-            }}
-          />
+          <BlockChromeContext value={chrome}>
+            <blocks.View
+              meta={node.attrs.meta as unknown}
+              branches={branchesOf(node)}
+              content={content}
+              selected={selected}
+              editable={editable}
+              active={active}
+              update={(meta, branches) => {
+                const position = getPos();
+                if (!editable || position === undefined) return;
+                setLogicBlock(editor, position, meta, branches);
+              }}
+              remove={() => {
+                if (!editable) return;
+                deleteNode();
+                editor.view.focus();
+              }}
+              takeBack={({ focus = true } = {}) => {
+                if (!editable) return;
+                const position = getPos();
+                if (position === undefined) return;
+                if (takeBackInsertion(editor, position, { focus })) return;
+                // Removed as an ordinary change, where the block was.
+                const tr = editor.state.tr.delete(
+                  position,
+                  position + node.nodeSize,
+                );
+                dispatchRemoval(
+                  editor,
+                  tr,
+                  Selection.near(tr.doc.resolve(tr.mapping.map(position)), -1),
+                  { focus },
+                );
+              }}
+              select={() => selectBlock(editor, getPos)}
+              selectKeepingFocus={() => selectBlockKeepingFocus(editor, getPos)}
+              element={() => frame.current}
+              fieldScope={() => {
+                const position = getPos();
+                return position === undefined
+                  ? NO_FIELD_SCOPE
+                  : logicBlockFieldScope(editor.state.doc, position);
+              }}
+              branchesWithContent={() => {
+                const position = getPos();
+                const block =
+                  position === undefined
+                    ? null
+                    : editor.state.doc.nodeAt(position);
+                return block === null ? [] : branchesWithContent(block);
+              }}
+            />
+          </BlockChromeContext>
         )}
       </div>
     </NodeViewWrapper>
@@ -148,12 +149,13 @@ export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
         What the branch shows is written in a box of its own, as wide as the
         block, under its label. The box is not a block: it has no handle and
         is not moved. It starts with a gutter for the drag handles of the
-        blocks in it, 40px before them (see `BlockFrameLayer`). An empty
-        branch holds none: its one empty line says that nothing is shown.
+        blocks in it, 40px before them (see `BlockFrameLayer`), and ends with
+        one for their tabs (`BlockTab`). An empty branch holds none: its one
+        empty line says that nothing is shown.
       */}
       <NodeViewContent
         data-logic-branch-content=""
-        className="bg-input rounded-sm border border-current/15 py-2 ps-12 pe-4"
+        className="bg-input rounded-sm border border-current/15 py-2 ps-12 pe-14"
       />
     </NodeViewWrapper>
   );

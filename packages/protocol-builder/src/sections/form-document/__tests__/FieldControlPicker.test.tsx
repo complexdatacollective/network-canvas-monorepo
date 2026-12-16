@@ -221,7 +221,7 @@ describe('the input control popup of a field with an attribute', () => {
         'data-selected',
       ),
     );
-    expect(screen.queryByRole('dialog', { name: 'Field settings' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
   });
 
   it('lists the controls of the attribute’s type, each described, and draws a preview of each', async () => {
@@ -266,7 +266,7 @@ describe('the input control popup of a field with an attribute', () => {
       ).not.toBeNull(),
     );
     expect(
-      screen.getByRole('dialog', { name: 'Input control' }),
+      screen.getByRole('group', { name: 'Input control' }),
     ).toBeInTheDocument();
     expect(controlSelectIn(popup)).toHaveTextContent('Text Area');
     expect(controlTriggerOf(editor, RELATIONSHIP_FIELD)).toHaveAccessibleName(
@@ -291,7 +291,7 @@ describe('the input control popup of a field with an attribute', () => {
     expect(controlSelectIn(popup)).toHaveAttribute('aria-invalid', 'true');
     expect(controlSelectIn(popup)).toHaveTextContent('Text Input');
     expect(
-      screen.getByRole('dialog', { name: 'Input control' }),
+      screen.getByRole('group', { name: 'Input control' }),
     ).toBeInTheDocument();
     expect(
       variableIn(harness.editorCodebook(), RELATIONSHIP).component,
@@ -533,14 +533,12 @@ describe('the input control popup of a field with an attribute', () => {
     await harness.user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
     expect(
-      screen.getByRole('dialog', { name: 'Input control' }),
+      screen.getByRole('group', { name: 'Input control' }),
     ).toBeInTheDocument();
 
     await harness.user.keyboard('{Escape}');
     await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Input control' }),
-      ).toBeNull(),
+      expect(screen.queryByRole('group', { name: 'Input control' })).toBeNull(),
     );
     await waitFor(() =>
       expect(controlTriggerOf(editor, RELATIONSHIP_FIELD)).toHaveFocus(),
@@ -587,7 +585,7 @@ describe('the input control popup of a field with an attribute', () => {
     expect(trigger).toHaveAccessibleName('Input control: Text Input');
     const popup = await openControlPopup(harness, editor, RELATIONSHIP_FIELD);
     expect(
-      screen.getByRole('dialog', { name: 'Input control' }),
+      screen.getByRole('group', { name: 'Input control' }),
     ).toBeInTheDocument();
     // The select's label is shown, so it is in the interface language.
     const list = await openControlList(harness, popup, 'Control de entrada');
@@ -712,9 +710,7 @@ describe('the input control popup of a field without an attribute', () => {
     expect(popup.getAllByRole('combobox')).toEqual([controlSelectIn(popup)]);
     await harness.user.keyboard('{Escape}');
     await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Input control' }),
-      ).toBeNull(),
+      expect(screen.queryByRole('group', { name: 'Input control' })).toBeNull(),
     );
 
     await caretInQuestion(harness, editor, NEW_FIELD);

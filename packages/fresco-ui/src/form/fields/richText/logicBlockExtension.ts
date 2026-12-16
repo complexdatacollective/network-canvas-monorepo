@@ -9,6 +9,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { ReactNodeViewRenderer } from '@tiptap/react';
 
+import { withBlockChrome } from './blockFrames';
 import {
   isEmptyBranch,
   LOGIC_BLOCK_NODE,
@@ -149,9 +150,11 @@ export const createLogicBlockNodes = (
       // the element that stands among the document's other blocks (as a
       // field block's is). The interview draws no block: what it shows is
       // spaced by its own blocks.
-      return ReactNodeViewRenderer(LogicBlockView, {
-        className: 'not-last:mb-[1em]',
-      });
+      return withBlockChrome(
+        ReactNodeViewRenderer(LogicBlockView, {
+          className: 'not-last:mb-[1em]',
+        }),
+      );
     },
   });
 

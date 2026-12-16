@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -156,5 +156,67 @@ describe('TranslationTable: files placed in the text of an Information stage', (
     expect(content.en).toContain(`\n\n${BLOCK}\n\n`);
     expect(content.en).toBe(`${ENGLISH}!`);
     expect(content.fr).toBe(FRENCH);
+  });
+
+  it('closes a file’s settings on Escape in them, and keeps the cell open with its change', async () => {
+    const { user } = renderTable();
+    const editor = await openCell(user, /^Stage 1 .*Content English$/);
+    await user.keyboard('!');
+    expect(editor).toHaveTextContent('Some text!');
+
+    // The file selected, as a click on it does.
+    const tiptap: unknown = Reflect.get(editor, 'editor');
+    if (
+      typeof tiptap !== 'object' ||
+      tiptap === null ||
+      !('commands' in tiptap) ||
+      !('state' in tiptap)
+    ) {
+      throw new Error('No editor');
+    }
+    const { commands, state } = tiptap as {
+      commands: { setNodeSelection: (position: number) => boolean };
+      state: {
+        doc: {
+          descendants: (
+            visit: (node: { type: { name: string } }, at: number) => void,
+          ) => void;
+        };
+      };
+    };
+    let at = -1;
+    state.doc.descendants((node, position) => {
+      if (node.type.name === 'assetBlock' && at < 0) at = position;
+    });
+    expect(at).toBeGreaterThanOrEqual(0);
+    act(() => {
+      commands.setNodeSelection(at);
+    });
+
+    const block = editor.querySelector<HTMLElement>('[data-asset-block]');
+    if (block === null) throw new Error('No file');
+    const button = await within(block).findByRole('button', {
+      name: 'Image settings',
+    });
+    await user.click(button);
+    const settings = await within(block).findByRole('group', {
+      name: 'Image settings',
+    });
+    await waitFor(() =>
+      expect(settings.contains(document.activeElement)).toBe(true),
+    );
+
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        within(block).queryByRole('group', { name: 'Image settings' }),
+      ).toBeNull(),
+    );
+    // Back on the button, in the cell, which is still open, with its change.
+    expect(button).toHaveFocus();
+    expect(
+      screen.getByRole('textbox', { name: /^Stage 1 .*Content English$/ }),
+    ).toBe(editor);
+    expect(editor).toHaveTextContent('Some text!');
   });
 });

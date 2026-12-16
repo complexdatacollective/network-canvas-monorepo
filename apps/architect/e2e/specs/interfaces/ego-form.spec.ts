@@ -122,8 +122,8 @@ test('a refused save names the field whose question is missing, and goes to it',
   // A second field, on an attribute of its own, whose question is left out.
   await focusFormEnd(form);
   await form.getByRole('button', { name: 'Field', exact: true }).click();
-  const picker = architectPage.getByRole('dialog', {
-    name: 'Attribute of the new field',
+  const picker = architectPage.getByRole('group', {
+    name: 'Choose an attribute',
     exact: true,
   });
   await picker
@@ -183,7 +183,7 @@ test('a field on a new attribute with options is selected by a click on its cont
     control.x + control.width / 2,
     control.y + control.height / 2,
   );
-  const popup = architectPage.getByRole('dialog', {
+  const popup = architectPage.getByRole('group', {
     name: 'Input control',
     exact: true,
   });
@@ -197,7 +197,7 @@ test('a field on a new attribute with options is selected by a click on its cont
   ).toHaveAttribute('aria-selected', 'true');
   await expect(mood).toHaveAttribute('data-selected', /.*/);
   await expect(
-    architectPage.getByRole('dialog', { name: 'Field settings', exact: true }),
+    architectPage.getByRole('group', { name: 'Field settings', exact: true }),
   ).toHaveCount(0);
   // Escape closes the list first, then the popup.
   await architectPage.keyboard.press('Escape');
@@ -207,9 +207,21 @@ test('a field on a new attribute with options is selected by a click on its cont
   await expect(popup).toBeHidden();
   expect(await inputControlOf(form, 'How do you feel?')).toBe('Checkbox Group');
 
-  // Tab from the last of the field's settings goes on to its delete button
-  // and then to its control, as it does from the settings button.
+  // Tab goes through the field in the order of the page: its settings
+  // button, its delete button, its control, then its settings, and on out
+  // of the field. Shift+Tab goes back the same way.
   const settings = await openFieldSettings(form, 'How do you feel?');
+  await settings.getByRole('combobox').first().focus();
+  await architectPage.keyboard.press('Shift+Tab');
+  await expect(inputControlTrigger(form, 'How do you feel?')).toBeFocused();
+  await architectPage.keyboard.press('Shift+Tab');
+  await expect(
+    mood.getByRole('button', { name: 'Delete field', exact: true }),
+  ).toBeFocused();
+  await architectPage.keyboard.press('Shift+Tab');
+  await expect(
+    mood.getByRole('button', { name: 'Field settings', exact: true }),
+  ).toBeFocused();
   await settings
     .getByRole('switch', {
       name: 'Show the question beside the answer',
@@ -217,13 +229,9 @@ test('a field on a new attribute with options is selected by a click on its cont
     })
     .focus();
   await architectPage.keyboard.press('Tab');
-  await expect(
-    mood.getByRole('button', { name: 'Delete field', exact: true }),
-  ).toBeFocused();
-  await architectPage.keyboard.press('Tab');
-  await expect(inputControlTrigger(form, 'How do you feel?')).toBeFocused();
-  await architectPage.keyboard.press('Escape');
-  await expect(settings).toBeHidden();
+  await expect(mood.locator(':focus')).toHaveCount(0);
+  await expect(architectPage.locator(':focus')).toHaveCount(1);
+  await closeFieldSettings(form, settings);
 
   await editor.expectNoIssues();
   await editor.save();

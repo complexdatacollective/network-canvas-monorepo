@@ -32,7 +32,7 @@
     "./fields/assetBlocks/assetBlockDescription": "./src/fields/assetBlocks/assetBlockDescription.ts",
     "./fields/assetBlocks/assetBlockImages": "./src/fields/assetBlocks/assetBlockImages.tsx",
     "./fields/assetBlocks/AssetBlockView": "./src/fields/assetBlocks/AssetBlockView.tsx",
-    "./fields/assetBlocks/settingsPlacement": "./src/fields/assetBlocks/settingsPlacement.ts",
+    "./fields/hostBars": "./src/fields/hostBars.ts",
     "./fields/DynamicTextField": "./src/fields/DynamicTextField.tsx",
     "./fields/dynamicText/DynamicMessageEditor": "./src/fields/dynamicText/DynamicMessageEditor.tsx",
     "./fields/dynamicText/DynamicMessageSummary": "./src/fields/dynamicText/DynamicMessageSummary.tsx",

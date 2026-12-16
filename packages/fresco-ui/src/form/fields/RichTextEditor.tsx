@@ -19,7 +19,12 @@ import { OrderedList } from '@tiptap/extension-ordered-list';
 import { Paragraph } from '@tiptap/extension-paragraph';
 import { Placeholder } from '@tiptap/extension-placeholder';
 import { GapCursor } from '@tiptap/pm/gapcursor';
-import { closeHistory, redoDepth, undoDepth } from '@tiptap/pm/history';
+import {
+  closeHistory,
+  isHistoryTransaction,
+  redoDepth,
+  undoDepth,
+} from '@tiptap/pm/history';
 import {
   type DOMOutputSpec,
   Fragment,
@@ -35,6 +40,7 @@ import {
   type SelectionBookmark,
   type Transaction,
 } from '@tiptap/pm/state';
+import { Step, StepMap, StepResult } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import {
   EditorContent,
@@ -339,16 +345,24 @@ export {
   assetBlockControlsProps,
   assetBlockFileProps,
   AssetBlockResizeHandle,
-  firstSettingsControlIn,
 } from './richText/assetBlockNode';
 export {
-  BLOCK_FRAME_OFFSET,
-  BLOCK_FRAME_WIDTH,
   blockActionProps,
-  blockActionsProps,
   blockBoxProps,
   BlockTab,
+  RICH_TEXT_COVERED_TOP,
+  useBlockShowsChrome,
 } from './richText/blockFrames';
+export {
+  BlockShelf,
+  BlockShelfRoot,
+  firstSettingsControlIn,
+  useBlockShelfOpener,
+} from './richText/blockShelf';
+export type {
+  BlockShelfChange,
+  BlockShelfTakeOut,
+} from './richText/blockShelf';
 export {
   BlockDeleteButton,
   BlockSettingsButton,
@@ -542,6 +556,184 @@ class FieldEditorHistory implements SharedHistory {
       }
     }, 0);
     return done;
+  }
+}
+
+/**
+ * A value that a field's text goes with but that is kept outside its
+ * document, such as the conditions that the text's logic tests, as the host
+ * writes it (`RichTextOutsideHistory`).
+ */
+export type RichTextOutsideValue = Readonly<{
+  /** Writes `value`, as Undo or Redo takes a change back or makes it again. */
+  write: (value: unknown) => void;
+  /**
+   * Read as the field's editor is created, as `historyStart` is: the value
+   * that the history starts from and the value now, where they differ. The
+   * first Undo then puts back `from` with the document that `historyStart`
+   * gives, in one step. Undefined where the value has nothing to take back.
+   */
+  historyStart?: () => Readonly<{ from: unknown; to: unknown }> | undefined;
+}>;
+
+/**
+ * One change to a value kept outside the editor's document, as a step of the
+ * document's history: it leaves the document as it is, and its inverse is
+ * the change back. Undone or redone, it is written by the
+ * `RichTextOutsideHistory` that made it.
+ */
+class OutsideChangeStep extends Step {
+  readonly history: RichTextOutsideHistory;
+  readonly from: unknown;
+  readonly to: unknown;
+
+  constructor(history: RichTextOutsideHistory, from: unknown, to: unknown) {
+    super();
+    this.history = history;
+    this.from = from;
+    this.to = to;
+  }
+
+  apply(doc: ProseMirrorNode) {
+    return StepResult.ok(doc);
+  }
+
+  getMap() {
+    return StepMap.empty;
+  }
+
+  invert() {
+    return new OutsideChangeStep(this.history, this.to, this.from);
+  }
+
+  map() {
+    return this;
+  }
+
+  // Never written out: the history is kept only while the editor is open.
+  toJSON() {
+    return { stepType: 'outsideChange' };
+  }
+}
+
+/** Marks the transaction that records outside changes as they are made. */
+const OUTSIDE_CHANGE_RECORDED = 'outsideChangeRecorded';
+
+/** Whether `tr` changes only values kept outside the document. */
+const isOutsideChangeOnly = (tr: Transaction) =>
+  tr.steps.length > 0 &&
+  tr.steps.every((step) => step instanceof OutsideChangeStep);
+
+/**
+ * Makes each change to a value kept outside a field's document, made from
+ * within the field, one step of the field's undo history, as an edit of its
+ * text is: Undo in the field's toolbar or by its keys takes it back, and Redo
+ * makes it again. The host makes one for the value, gives it to one field as
+ * its `outsideHistory`, and makes each change to the value with `change`.
+ *
+ * A change made in the same event as an edit of the document (logic put in
+ * with its new condition, say) is the same step as that edit, whichever was
+ * made first. A change made while the field has no editor is written, with
+ * no history to keep it.
+ */
+export class RichTextOutsideHistory {
+  private editor: Editor | null = null;
+  // The changes of this event, recorded together once it is over.
+  private pending: { from: unknown; to: unknown }[] = [];
+  // Whether the document has been edited in this event.
+  private editedInEvent = false;
+  private readonly value: RichTextOutsideValue;
+
+  constructor(value: RichTextOutsideValue) {
+    this.value = value;
+  }
+
+  /** The field's editor, which keeps the history. */
+  attach(editor: Editor) {
+    this.editor = editor;
+  }
+
+  /** The field's editor has gone, unless another took its place. */
+  detach(editor: Editor) {
+    if (this.editor === editor) this.editor = null;
+  }
+
+  /** Writes `to` as the value, which was `from`, as one step of the history. */
+  change(from: unknown, to: unknown) {
+    this.value.write(to);
+    if (this.editor === null || this.editor.isDestroyed) return;
+    if (this.pending.length === 0) queueMicrotask(() => this.record());
+    this.pending.push({ from, to });
+  }
+
+  /** The change from the history's start to the value now, if any. */
+  startChange() {
+    return this.value.historyStart?.();
+  }
+
+  /** The step that makes `change`, for a transaction of the history. */
+  step(change: Readonly<{ from: unknown; to: unknown }>) {
+    return new OutsideChangeStep(this, change.from, change.to);
+  }
+
+  /**
+   * Told of each transaction of the field's editor: one that Undo or Redo
+   * made writes the value that its outside changes leave, and an edit of the
+   * document notes that this event edited it.
+   */
+  noteTransaction(tr: Transaction) {
+    if (isHistoryTransaction(tr)) {
+      this.editedInEvent = false;
+      const written = tr.steps.filter(
+        (step): step is OutsideChangeStep =>
+          step instanceof OutsideChangeStep && step.history === this,
+      );
+      for (const step of written) this.value.write(step.to);
+      return;
+    }
+    if (
+      !tr.docChanged ||
+      tr.getMeta('addToHistory') === false ||
+      tr.getMeta(OUTSIDE_CHANGE_RECORDED) === true
+    ) {
+      return;
+    }
+    if (!this.editedInEvent) {
+      this.editedInEvent = true;
+      // An event's work, and the promises it starts, are done before the
+      // next task.
+      setTimeout(() => {
+        this.editedInEvent = false;
+      }, 0);
+    }
+  }
+
+  private record() {
+    const changes = this.pending;
+    this.pending = [];
+    const editor = this.editor;
+    const [first] = changes;
+    const last = changes.at(-1);
+    if (
+      editor === null ||
+      editor.isDestroyed ||
+      first === undefined ||
+      last === undefined
+    ) {
+      return;
+    }
+    const tr = editor.state.tr
+      .step(this.step({ from: first.from, to: last.to }))
+      .setMeta(OUTSIDE_CHANGE_RECORDED, true)
+      .setMeta('preventUpdate', true)
+      .setMeta(NOT_PLACED, true);
+    // The history adds a transaction that another appended to the step that
+    // other transaction is in: so a change made in the same event as an
+    // edit of the document is one step with it. Any other change is a step
+    // of its own.
+    if (this.editedInEvent) tr.setMeta('appendedTransaction', tr);
+    else closeHistory(tr);
+    editor.view.dispatch(tr);
   }
 }
 
@@ -1533,26 +1725,40 @@ const showHostDocument = (editor: Editor, content: JSONContent | null) => {
 
 /**
  * Gives a new editor one step of history, back to `start` (see
- * `historyStart`): the editor's document is replaced with `start` outside the
- * history, then put back as the step that Undo takes back. Neither
- * replacement is reported as a change: the host already holds the document.
- * Edits made afterwards are steps of their own.
+ * `historyStart`) and, where the value kept outside its document changed too
+ * (`RichTextOutsideValue.historyStart`), back to that value's start with it:
+ * the editor's document is replaced with `start` outside the history, then
+ * put back as the step that Undo takes back, which also changes the outside
+ * value from its start to what it is now. Neither replacement is reported as
+ * a change, and the outside value is not written: the host already holds
+ * both. Edits made afterwards are steps of their own.
  */
-const startHistoryFrom = (editor: Editor, start: JSONContent) => {
+const startHistoryFrom = (
+  editor: Editor,
+  start: JSONContent | undefined,
+  outside: RichTextOutsideHistory | null,
+) => {
   if (editor.isDestroyed) return;
   const opened = editor.state.doc;
-  const startDocument = documentFor(editor, start);
-  if (startDocument.eq(opened)) return;
+  const startDocument =
+    start === undefined ? opened : documentFor(editor, start);
+  const outsideChange = outside?.startChange();
+  const documentChanged = !startDocument.eq(opened);
+  if (!documentChanged && outsideChange === undefined) return;
+  if (documentChanged) {
+    editor.view.dispatch(
+      replaceDocument(editor.state.tr, startDocument)
+        .setMeta('addToHistory', false)
+        .setMeta('preventUpdate', true)
+        .setMeta(NOT_PLACED, true),
+    );
+  }
+  const tr = replaceDocument(editor.state.tr, opened);
+  if (outside !== null && outsideChange !== undefined) {
+    tr.step(outside.step(outsideChange)).setMeta(OUTSIDE_CHANGE_RECORDED, true);
+  }
   editor.view.dispatch(
-    replaceDocument(editor.state.tr, startDocument)
-      .setMeta('addToHistory', false)
-      .setMeta('preventUpdate', true)
-      .setMeta(NOT_PLACED, true),
-  );
-  editor.view.dispatch(
-    replaceDocument(editor.state.tr, opened)
-      .setMeta('preventUpdate', true)
-      .setMeta(NOT_PLACED, true),
+    tr.setMeta('preventUpdate', true).setMeta(NOT_PLACED, true),
   );
   // The first edit is a step of its own, however soon it follows.
   editor.view.dispatch(closeHistory(editor.state.tr));
@@ -1595,9 +1801,11 @@ const editorContentVariants = cva({
       false: cx(multilineContentVariants(), '[&>.tiptap]:min-h-[120px]'),
     },
     // Text whose blocks have frames leaves a gutter at its start for their
-    // drag handles (see `BlockFrameLayer`).
+    // drag handles (see `BlockFrameLayer`), and one at its end for their
+    // tabs (`BlockTab`), with room under the last block for the tab of a
+    // short one.
     blockFrames: {
-      true: 'ps-13',
+      true: 'ps-13 pe-14 pb-6',
       false: '',
     },
   },
@@ -1744,6 +1952,14 @@ type RichTextEditorFieldProps = CreateFormFieldProps<
      * back again. Read as the editor is created.
      */
     'historyStart'?: JSONContent;
+    /**
+     * The value kept outside the document whose changes, made from within
+     * this field, are steps of this field's undo history
+     * (`RichTextOutsideHistory`). Given to this field alone: any other
+     * editor, such as one in a popover that writes another text, keeps a
+     * history of its own.
+     */
+    'outsideHistory'?: RichTextOutsideHistory;
     'id': string;
     'name': string;
     'aria-describedby'?: string;
@@ -1806,6 +2022,7 @@ export default function RichTextEditorField({
   emojiMenu: offersEmoji = true,
   assetBlocks,
   historyStart,
+  outsideHistory: outsideHistoryProp,
   className,
   onFocus,
   onBlur,
@@ -2295,6 +2512,14 @@ export default function RichTextEditorField({
   useLayoutEffect(() => {
     historyStartRef.current = historyStart;
   });
+  // The value kept outside the document whose changes are steps of this
+  // field's history, if the host has one; read as each editor is created and
+  // as each of its transactions is made.
+  const outsideHistory = outsideHistoryProp ?? null;
+  const outsideHistoryRef = useRef(outsideHistory);
+  useLayoutEffect(() => {
+    outsideHistoryRef.current = outsideHistory;
+  });
   // The field as a whole, which focus has left when it leaves this.
   const fieldRef = useRef<HTMLDivElement>(null);
   // The consumer's `onActivate`, read when a pill is activated.
@@ -2430,14 +2655,15 @@ export default function RichTextEditorField({
       },
       onCreate: ({ editor: created }) => {
         const start = historyStartRef.current;
-        if (start !== undefined) {
-          startHistoryFrom(
-            created,
-            singleLine
+        startHistoryFrom(
+          created,
+          start === undefined
+            ? undefined
+            : singleLine
               ? oneLineDocumentOf(start, created.schema)
               : documentInSchema(start, created.schema),
-          );
-        }
+          outsideHistoryRef.current,
+        );
         if (!autoFocus) {
           placeUnplacedCaret(created);
           return;
@@ -2463,7 +2689,10 @@ export default function RichTextEditorField({
         );
         view.focus();
       },
-      onUpdate: ({ editor: updateEditor }) => {
+      onUpdate: ({ editor: updateEditor, transaction }) => {
+        // Undo or Redo of a change kept outside the document leaves the
+        // document as it was: nothing to report.
+        if (isOutsideChangeOnly(transaction)) return;
         const updated = updateEditor.getJSON();
 
         if (changeModeRef.current === 'input') {
@@ -2476,6 +2705,7 @@ export default function RichTextEditorField({
       },
       onTransaction: ({ editor: changed, transaction }) => {
         notePlacedCaret(changed, transaction);
+        outsideHistoryRef.current?.noteTransaction(transaction);
       },
       onFocus: ({ editor: focused }) => {
         caretPlaced.add(focused);
@@ -2501,6 +2731,11 @@ export default function RichTextEditorField({
   useLayoutEffect(() => {
     sharedHistory.attach(editor);
   }, [sharedHistory, editor]);
+  useLayoutEffect(() => {
+    if (outsideHistory === null) return undefined;
+    outsideHistory.attach(editor);
+    return () => outsideHistory.detach(editor);
+  }, [outsideHistory, editor]);
   // The fields show which of them is being written only while the
   // researcher is working in the field.
   useLayoutEffect(() => {
@@ -3417,8 +3652,10 @@ export default function RichTextEditorField({
       ref={fieldRef}
       className={editorContainerVariants({
         state: inputState,
-        // The frames are placed over the editor, from its corner.
-        className: cx(showsBlockFrames && 'relative', className),
+        // The frames are placed over the editor, from its corner. It clips
+        // without being a scroller, so that a block's tab sticks below the
+        // top of what the page scrolls in (`BlockTab`).
+        className: cx(showsBlockFrames && 'relative overflow-clip!', className),
       })}
       data-block-frames-host={showsBlockFrames || undefined}
       onFocus={(event) => {

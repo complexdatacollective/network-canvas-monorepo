@@ -6,6 +6,10 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import {
   BlockDeleteButton,
+  BlockSettingsButton,
+  BlockShelf,
+  BlockShelfRoot,
+  BlockTab,
   LogicIcon,
   type RichTextLogicBlocks,
   type RichTextLogicBlockViewProps,
@@ -17,7 +21,6 @@ import {
   logicBlockMetaOf,
   conditionVersionMetaOf,
 } from '../../localization/messageDocument.ts';
-import { BlockSettingsPopover } from '../BlockSettingsPopover.tsx';
 import { type TakeOut, takeOutNow } from '../takeOutOnClose.ts';
 import { VariablePill } from '../VariablePill.tsx';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
@@ -53,22 +56,19 @@ const messages = defineMessages({
 
 /**
  * A logic block in researcher text: its heading (what decides which branch
- * is shown), its branches, and its settings, which open from the settings
- * button in the heading (the same button, attached to its settings in the
- * same way, as every other block's) and as the block is put in. Beside the
- * settings button, the heading has the button that deletes the block, which
- * asks first when the block has content. Like the tab of every other block,
- * it shows only while the pointer is over the block, while the block is
- * selected, while its settings are open, or while focus is in the heading
- * (so that Tab from the settings button reaches it).
+ * is shown), its branches, and its settings, which open in its shelf
+ * (`BlockShelf`) under the heading, from the settings button in its tab
+ * (`BlockTab`), as every other block's do, and as the block is put in. After
+ * the settings button, the tab has the button that deletes the block, which
+ * asks first when the block has content. The tab shows while the block
+ * shows its chrome: while the pointer is over it, while it is selected, or
+ * while its shelf is open.
  */
 function LogicBlockView({
   meta,
   branches,
   content,
-  selected,
   editable,
-  active,
   update,
   remove,
   takeBack,
@@ -96,13 +96,17 @@ function LogicBlockView({
       asking.current = next;
     },
   );
+  const changesLogic = editable && environment.changesLogic;
 
   const setSettingsOpen = (
     next: boolean,
     { takeOut = takeOutNow }: Readonly<{ takeOut?: TakeOut }> = {},
   ) => {
     if (!next && asking.current) return;
-    if (next && !open) setOpenings((count) => count + 1);
+    if (next && !open) {
+      setOpenings((count) => count + 1);
+      selectKeepingFocus();
+    }
     setOpen(next);
     if (next || !justPutIn) return;
     setJustPutIn(false);
@@ -140,55 +144,78 @@ function LogicBlockView({
       : [];
 
   return (
-    <div
-      // Opens the settings of a block just put in from the toolbar, once it
-      // is drawn. A new function on each render, so React calls it again
-      // after the toolbar names the block.
-      ref={(node) => {
-        // The toolbar names the block by the element the editor drew it in,
-        // which contains this one.
-        if (
-          node === null ||
-          pendingLogicBlock === null ||
-          !pendingLogicBlock.contains(node)
-        ) {
-          return;
-        }
-        setPendingLogicBlock(null);
-        setJustPutIn(true);
-        openSettings();
-      }}
-      className="group/logic-block flex flex-col"
-      data-logic-block={state.option}
+    <BlockShelfRoot
+      open={open && changesLogic}
+      onOpenChange={(next, { takeOut }) => setSettingsOpen(next, { takeOut })}
+      // A block just put in, whose rules are still to be written, is taken
+      // back by a press anywhere else on the page, as a new field that is
+      // still empty is.
+      closesOnOutsidePress={
+        justPutIn && logicWithoutRules(state, environment.conditions.values)
+      }
     >
-      {/*
-        The heading wraps rather than cutting off what decides the block: in
-        a narrow editor the kind of logic and its attribute's pill go onto
-        the next line, and the settings button stays at the end.
-      */}
       <div
-        contentEditable={false}
-        className="group/logic-heading bg-info/10 border-info/40 flex items-center gap-2 border-b border-dashed px-4 py-2 text-sm select-none"
+        // Opens the settings of a block just put in from the toolbar, once it
+        // is drawn. A new function on each render, so React calls it again
+        // after the toolbar names the block.
+        ref={(node) => {
+          // The toolbar names the block by the element the editor drew it in,
+          // which contains this one.
+          if (
+            node === null ||
+            pendingLogicBlock === null ||
+            !pendingLogicBlock.contains(node)
+          ) {
+            return;
+          }
+          setPendingLogicBlock(null);
+          setJustPutIn(true);
+          openSettings();
+        }}
+        className="group/logic-block flex flex-col"
+        data-logic-block={state.option}
       >
-        <LogicIcon className="text-info size-4 shrink-0" />
-        <span className="text-info shrink-0 font-bold">
-          {intl.formatMessage(logicBlockMessages.title)}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
-          <span>
-            {logicOptionLabel(intl, state.option, 'content')}
-            {pill === null ? '' : ':'}
+        {changesLogic && (
+          <BlockTab>
+            <BlockSettingsButton name="Logic block settings" />
+            <BlockDeleteButton
+              name="Delete logic block"
+              onClick={async () => {
+                if (!(await removeBlock())) return;
+                // The block is gone already, and its settings with it.
+                setJustPutIn(false);
+                setOpen(false);
+              }}
+            />
+          </BlockTab>
+        )}
+        {/*
+          The heading wraps rather than cutting off what decides the block:
+          in a narrow editor the kind of logic and its attribute's pill go
+          onto the next line.
+        */}
+        <div
+          contentEditable={false}
+          data-logic-block-heading=""
+          className="bg-info/10 border-info/40 flex items-center gap-2 border-b border-dashed px-4 py-2 text-sm select-none"
+        >
+          <LogicIcon className="text-info size-4 shrink-0" />
+          <span className="text-info shrink-0 font-bold">
+            {intl.formatMessage(logicBlockMessages.title)}
           </span>
-          {pill !== null && (
-            <span className="max-w-full min-w-0 shrink-0">{pill}</span>
-          )}
-        </span>
-        <BlockSettingsPopover
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span>
+              {logicOptionLabel(intl, state.option, 'content')}
+              {pill === null ? '' : ':'}
+            </span>
+            {pill !== null && (
+              <span className="max-w-full min-w-0 shrink-0">{pill}</span>
+            )}
+          </span>
+        </div>
+        <BlockShelf
           name="Logic block settings"
-          open={open}
-          onOpenChange={setSettingsOpen}
-          // Selected as they open, with focus left for them to take.
-          select={selectKeepingFocus}
+          className="border-info/40 border-b border-dashed"
         >
           <LogicBlockSettings
             key={openings}
@@ -201,63 +228,45 @@ function LogicBlockView({
             }}
             justPutIn={justPutIn}
           />
-        </BlockSettingsPopover>
-        {editable && environment.changesLogic && (
-          <BlockDeleteButton
-            name="Delete logic block"
-            // Hidden, not left out, so that focus in the heading shows it
-            // before Tab moves on from the settings button.
-            className={
-              (selected && active) || open
-                ? undefined
-                : 'invisible group-focus-within/logic-heading:visible group-hover/logic-block:visible'
-            }
-            onClick={async () => {
-              if (!(await removeBlock())) return;
-              // The block is gone already, and its settings with it.
-              setJustPutIn(false);
-              setOpen(false);
-            }}
-          />
+        </BlockShelf>
+        {content}
+        {changesLogic && missingAnswers.length > 0 && (
+          <div contentEditable={false} className="px-3 pb-2 select-none">
+            <Button
+              size="sm"
+              variant="text"
+              icon={<Plus aria-hidden />}
+              onClick={openSettings}
+            >
+              {intl.formatMessage(messages.addAnswer)}
+            </Button>
+          </div>
+        )}
+        {changesLogic && missingNumbers.length > 0 && (
+          <div contentEditable={false} className="px-3 pb-2 select-none">
+            <Button
+              size="sm"
+              variant="text"
+              icon={<Plus aria-hidden />}
+              onClick={() =>
+                update(
+                  meta,
+                  numberBranchesIn(
+                    state.value ?? '',
+                    branches,
+                    environment.locale,
+                  ),
+                )
+              }
+            >
+              {intl.formatMessage(messages.addNumberForms, {
+                language: languageName(environment.locale),
+              })}
+            </Button>
+          </div>
         )}
       </div>
-      {content}
-      {editable && environment.changesLogic && missingAnswers.length > 0 && (
-        <div contentEditable={false} className="px-3 pb-2 select-none">
-          <Button
-            size="sm"
-            variant="text"
-            icon={<Plus aria-hidden />}
-            onClick={openSettings}
-          >
-            {intl.formatMessage(messages.addAnswer)}
-          </Button>
-        </div>
-      )}
-      {editable && environment.changesLogic && missingNumbers.length > 0 && (
-        <div contentEditable={false} className="px-3 pb-2 select-none">
-          <Button
-            size="sm"
-            variant="text"
-            icon={<Plus aria-hidden />}
-            onClick={() =>
-              update(
-                meta,
-                numberBranchesIn(
-                  state.value ?? '',
-                  branches,
-                  environment.locale,
-                ),
-              )
-            }
-          >
-            {intl.formatMessage(messages.addNumberForms, {
-              language: languageName(environment.locale),
-            })}
-          </Button>
-        </div>
-      )}
-    </div>
+    </BlockShelfRoot>
   );
 }
 

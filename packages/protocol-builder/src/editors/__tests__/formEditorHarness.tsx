@@ -13,6 +13,7 @@ import {
   blockFor,
   formEditor,
   insertPicker,
+  noInsertPicker,
   openControlPopup,
   openFieldSettings,
   selectField,
@@ -56,21 +57,20 @@ export const mountedAs = <T extends StageType>(
  */
 
 /**
- * What the actions row of each field shows, in order: the pill of its
- * attribute, followed by its settings and delete buttons, which are named
- * only for a screen reader. The row is drawn above every field's question,
- * selected or not, so no field needs to be selected to read it.
+ * What the pill of each field shows: the name of its attribute, above its
+ * question. Every field shows it, selected or not, so no field needs to be
+ * selected to read it.
  */
-export const fieldActionsTexts = async (): Promise<string[]> => {
+export const fieldAttributeTexts = async (): Promise<string[]> => {
   const editor = await formEditor();
   return [...editor.querySelectorAll('[data-field-id]')].map((block) => {
-    const row = block.querySelector('[data-block-actions]');
-    if (row === null) {
+    const pill = block.querySelector('[data-field-attribute]');
+    if (pill === null) {
       throw new Error(
-        `Field "${block.getAttribute('data-field-id') ?? ''}" has no actions row.`,
+        `Field "${block.getAttribute('data-field-id') ?? ''}" has no attribute pill.`,
       );
     }
-    return row.textContent ?? '';
+    return pill.textContent ?? '';
   });
 };
 
@@ -400,8 +400,8 @@ export const authorsDateSettingsFromField = async (
   await harness.user.keyboard('When did you first meet?');
   const [dateId] = await draftedAttribute(harness, subject, 'met_on');
 
-  // The resolution belongs to the input control, and is set in the popup
-  // that the control opens.
+  // The resolution belongs to the input control, and is set in the field's
+  // shelf, which the control opens.
   const popup = await openControlPopup(harness, editor, fieldId);
   await harness.user.selectOptions(
     await popup.findByRole('combobox', { name: 'Date resolution' }),
@@ -414,7 +414,7 @@ export const authorsDateSettingsFromField = async (
   );
   await harness.user.keyboard('{Escape}');
   await waitFor(() =>
-    expect(screen.queryByRole('dialog', { name: 'Input control' })).toBeNull(),
+    expect(screen.queryByRole('group', { name: 'Input control' })).toBeNull(),
   );
 
   // The earliest date is a rule of the validation, in the field's settings,
@@ -424,7 +424,7 @@ export const authorsDateSettingsFromField = async (
     settings.getByRole('checkbox', { name: 'Earliest date' }),
   );
   const earliest = screen
-    .getByRole('dialog', { name: 'Field settings' })
+    .getByRole('group', { name: 'Field settings' })
     .querySelector<HTMLInputElement>(
       'input[name="validation-value-earliestDate"]',
     );
@@ -483,11 +483,7 @@ const addFieldFromToolbar = async (
   const row = await rowOf(picker);
   if (row === null) throw new Error('The attribute list has no such row.');
   await harness.user.click(row);
-  await waitFor(() =>
-    expect(
-      screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
-    ).toBeNull(),
-  );
+  await waitFor(() => noInsertPicker());
   await waitFor(() =>
     expect(blockFor(editor, fieldId)).not.toHaveAttribute('data-indeterminate'),
   );

@@ -32,6 +32,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useContext,
+  useMemo,
   useRef,
 } from 'react';
 
@@ -39,7 +40,13 @@ import { headingVariants } from '../../../typography/Heading';
 import { cx } from '../../../utils/cva';
 import { fieldSpacingVariants } from '../../Field/BaseField';
 import { insertBlockCommand } from './allowedHere';
-import { BLOCK_OWN_FRAME_PROPS, useBlockHovered } from './blockFrames';
+import {
+  BLOCK_OWN_FRAME_PROPS,
+  BlockChromeContext,
+  selectBlock,
+  selectBlockKeepingFocus,
+  withBlockChrome,
+} from './blockFrames';
 import { INLINE_VALUE_NODE } from './inlineValueNode';
 import {
   asOwnUndoStep,
@@ -112,21 +119,17 @@ export type RichTextFieldBlockViewProps = Readonly<{
    * text (`RichTextFieldBlocks.text`).
    */
   content: ReactNode;
-  /** The block is the selection: clicked, or reached with Escape or the arrow keys. */
-  selected: boolean;
   /**
-   * The pointer is over the block. While it is, or while the block is
-   * selected and focus is in the field (`active`), the view shows the
-   * buttons of its actions row: a row of the block's own controls (its
-   * attribute, its settings and delete buttons) drawn inside the box, at its
-   * top, carrying `blockActionsProps` so that Tab and Enter on the selected
-   * block find it. The block as a whole draws no hover state.
+   * The block is the selection: clicked, or reached with Escape or the arrow
+   * keys. The view draws the block's tab (`BlockTab`) and its shelf
+   * (`BlockShelfRoot`, `BlockShelf`), which show themselves when they
+   * should. The block as a whole draws no hover state.
    *
    * An element inside the view that carries `data-field-invalid` turns the
    * ring of the selected block to the invalid colour: the view says when the
    * field has a problem.
    */
-  hovered: boolean;
+  selected: boolean;
   /** The field can be changed; a read-only or disabled one cannot. */
   editable: boolean;
   /** Focus is in the field's editor, or in something it shows over the page. */
@@ -422,7 +425,7 @@ function FieldBlockView({
 }: ReactNodeViewProps) {
   const { blocks, editable, active } = useContext(FieldBlocksContext);
   const frame = useRef<HTMLElement>(null);
-  const hovered = useBlockHovered(editor, getPos);
+  const chrome = useMemo(() => ({ editor, getPos }), [editor, getPos]);
   const attributes = fieldBlockAttributesOf(node.attrs);
   const indeterminate = attributes.variable === '';
   // A block with no text is a leaf: it has no label or hint to be empty.
@@ -464,46 +467,37 @@ function FieldBlockView({
         ) {
           return;
         }
-        const position = getPos();
-        if (position === undefined) return;
+        if (getPos() === undefined) return;
         event.preventDefault();
-        editor.commands.setNodeSelection(position);
-        editor.view.focus();
+        selectBlock(editor, getPos);
       }}
     >
       {blocks === null ? (
         content
       ) : (
-        <blocks.View
-          attributes={attributes}
-          content={content}
-          selected={selected}
-          hovered={hovered}
-          editable={editable}
-          active={active}
-          empty={empty}
-          // The field stays selected as its attributes change, as when its
-          // attribute is chosen in its settings (`updateNodeAttributes`).
-          update={(changes) => {
-            if (editable) updateNodeAttributes(editor, getPos(), changes);
-          }}
-          remove={({ focus = true } = {}) => {
-            const position = getPos();
-            if (!editable || position === undefined) return;
-            removeFieldBlock(editor, position, { focus });
-          }}
-          select={() => {
-            const position = getPos();
-            if (position === undefined) return;
-            editor.chain().focus().setNodeSelection(position).run();
-          }}
-          selectKeepingFocus={() => {
-            const position = getPos();
-            if (position === undefined) return;
-            editor.commands.setNodeSelection(position);
-          }}
-          element={() => frame.current}
-        />
+        <BlockChromeContext value={chrome}>
+          <blocks.View
+            attributes={attributes}
+            content={content}
+            selected={selected}
+            editable={editable}
+            active={active}
+            empty={empty}
+            // The field stays selected as its attributes change, as when its
+            // attribute is chosen in its settings (`updateNodeAttributes`).
+            update={(changes) => {
+              if (editable) updateNodeAttributes(editor, getPos(), changes);
+            }}
+            remove={({ focus = true } = {}) => {
+              const position = getPos();
+              if (!editable || position === undefined) return;
+              removeFieldBlock(editor, position, { focus });
+            }}
+            select={() => selectBlock(editor, getPos)}
+            selectKeepingFocus={() => selectBlockKeepingFocus(editor, getPos)}
+            element={() => frame.current}
+          />
+        </BlockChromeContext>
       )}
     </NodeViewWrapper>
   );
@@ -522,6 +516,10 @@ const FIELD_BLOCK_CLASSES = cx(
   'data-indeterminate:border-dashed data-indeterminate:border-current/30',
   'data-selected:data-active:outline-selected data-selected:data-active:outline-2',
   'data-selected:data-active:has-[[data-field-invalid]]:outline-destructive',
+  // While its shelf is open the field keeps its ring, though focus may be in
+  // a list or a dialog opened from the shelf, outside the editor.
+  'data-selected:has-[[data-block-shelf]]:outline-selected data-selected:has-[[data-block-shelf]]:outline-2',
+  'data-selected:has-[[data-block-shelf]]:has-[[data-field-invalid]]:outline-destructive',
 );
 
 // The label looks as the interview's field label does, the hint as its hint.
@@ -1074,9 +1072,11 @@ export const createFieldBlockNodes = (
       // draws round the view, which stands among the document's other
       // blocks: on the view itself, "unless it is the last" would always
       // find it the last, as the only thing in that element.
-      return ReactNodeViewRenderer(FieldBlockView, {
-        className: fieldSpacingVariants(),
-      });
+      return withBlockChrome(
+        ReactNodeViewRenderer(FieldBlockView, {
+          className: fieldSpacingVariants(),
+        }),
+      );
     },
   });
 

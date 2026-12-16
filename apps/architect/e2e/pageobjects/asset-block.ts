@@ -3,8 +3,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { StageEditor } from './stage-editor.js';
 
 /**
- * The images, recordings and videos placed in a rich text as blocks, and what
- * stands beside a selected one: its settings and its resize corner.
+ * The images, recordings and videos placed in a rich text as blocks, and
+ * what a selected one shows: its tab, its settings and its resize corner.
  *
  * A block is saved as a markdown image whose address names a protocol
  * resource (`![alt](asset:<id>?size=medium)`); in the editor it is drawn as
@@ -39,24 +39,31 @@ export class AssetBlocks {
   }
 
   /**
-   * What changes how a block shows. It opens only from the settings button
-   * in the block's tab (or Enter on the selected block, which presses it),
-   * and stands over the page beside that button. Named for the kind of file
-   * the block shows.
+   * What changes how a block shows: its shelf, in the text under the file.
+   * It opens only from the settings button in the block's tab (or Enter on
+   * the selected block, which presses it). Named for the kind of file the
+   * block shows.
    */
   settings(kind: 'Image' | 'Video' | 'Audio' = 'Image'): Locator {
-    return this.page.getByRole('dialog', { name: `${kind} settings` });
+    return this.editor
+      .locator('[data-block-shelf]')
+      .and(this.page.getByRole('group', { name: `${kind} settings` }));
   }
 
   /**
-   * The settings button in the tab of `block`, which the tab shows while the
-   * block is selected or the pointer is over it.
+   * The tab of `block`, in the gutter at the end of its line, which shows
+   * while the block is selected or the pointer is over it.
    */
+  tab(block: Locator): Locator {
+    return block.locator('[data-block-tab]');
+  }
+
+  /** The settings button in the tab of `block`. */
   settingsButton(
     block: Locator,
     kind: 'Image' | 'Video' | 'Audio' = 'Image',
   ): Locator {
-    return block.getByRole('button', { name: `${kind} settings` });
+    return this.tab(block).getByRole('button', { name: `${kind} settings` });
   }
 
   /**
@@ -67,7 +74,7 @@ export class AssetBlocks {
     block: Locator,
     kind: 'Image' | 'Video' | 'Audio' = 'Image',
   ): Locator {
-    return block.getByRole('button', {
+    return this.tab(block).getByRole('button', {
       name: `Delete ${kind.toLowerCase()}`,
       exact: true,
     });
@@ -91,9 +98,9 @@ export class AssetBlocks {
     return settings;
   }
 
-  /** The settings of whichever block is selected, of any kind. */
+  /** The settings of whichever block has them open, of any kind. */
   anySettings(): Locator {
-    return this.page.getByRole('dialog', { name: /settings$/ });
+    return this.editor.locator('[data-block-shelf]');
   }
 
   /**

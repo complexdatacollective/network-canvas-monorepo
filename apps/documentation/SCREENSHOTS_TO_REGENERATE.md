@@ -460,6 +460,23 @@ it. The English descriptions of `field.png` and
 describe the earlier captures: `forms.es.mdx`, `forms.fr.mdx`,
 `piped-text.es.mdx` and `piped-text.fr.mdx`.
 
+### Outstanding: settings in the block
+
+The settings of a block no longer open in a popup. A block's settings button
+and delete button are now in a tab beside the block, at the end of its first
+line, and its settings, the list of attributes of a new field and the
+**Input control** menu open in the block itself, below its content. These
+captures show the earlier popups or the earlier place of the buttons, and
+need to be retaken:
+
+- Forms: `key-concepts/forms/form.png` (with a field hovered) and `field.png`.
+- Building a protocol: `input-control.png` and `validation.png`.
+
+These captures need to be compared with the current editor, and retaken if
+they show a block's buttons or settings:
+`interface-documentation/information/architect-items.png` and
+`piped-text/logic-block.png`.
+
 ## Node labels and dynamic attributes (schema 9)
 
 Every node type now has a Label, and dynamic attributes belong to node types,

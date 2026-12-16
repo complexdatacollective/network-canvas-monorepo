@@ -17,6 +17,7 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { selectBlock } from '../../../testing/selectBlock.ts';
 import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import { formEditor } from './formDocumentTesting.ts';
@@ -105,10 +106,15 @@ const openBlockSettings = async (
 ): Promise<HTMLElement> => {
   const editor = await formEditor();
   await within(editor).findByText('How do you know them?');
+  // The settings button is in the block's tab, which the selected block
+  // shows.
+  await selectBlock(editor, 'logicBlock');
   await harness.user.click(
-    within(editor).getByRole('button', { name: 'Logic block settings' }),
+    await within(editor).findByRole('button', {
+      name: 'Logic block settings',
+    }),
   );
-  return screen.findByRole('dialog', { name: 'Logic block settings' });
+  return screen.findByRole('group', { name: 'Logic block settings' });
 };
 
 type Listed = Readonly<{

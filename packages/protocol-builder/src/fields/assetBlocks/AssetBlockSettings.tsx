@@ -9,6 +9,7 @@ import type {
   RichTextAssetBlockViewProps,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import {
   DESCRIPTION_HINTS,
@@ -29,7 +30,6 @@ export type AssetBlockFileField = ComponentType<
     'div',
     {
       kind: RichTextAssetBlockKind;
-      onBrowserOpenChange?: (open: boolean) => void;
     }
   >
 >;
@@ -37,13 +37,15 @@ export type AssetBlockFileField = ComponentType<
 /**
  * The settings of an image, audio recording or video in a text: its
  * description, whether a recording plays by itself and repeats, and the file
- * (chosen with the resource picker that every stage setting uses). A
- * picture's size is set by dragging the handle on its corner
- * (`resizeHandle`), which is drawn while the block is selected, as it is
- * while its settings are open. The block is deleted from its tab, not from
- * here.
+ * (chosen with the resource picker that every stage setting uses), drawn in
+ * the block's shelf (`BlockShelf`), as wide as the line. A picture's size is
+ * set by dragging the handle beside its corner (`resizeHandle`), which is
+ * drawn while the block is selected, as it is while its shelf is open. The
+ * block is deleted from its tab, not from here.
  *
  * The fields are spaced by their own margins, as every list of fields is.
+ * The two switches of a recording stand side by side where the shelf is wide
+ * enough, and one above the other where it is not.
  */
 export function AssetBlockSettings({
   asset,
@@ -54,15 +56,12 @@ export function AssetBlockSettings({
   remove,
   returnToText,
   FileField,
-  onBrowserOpenChange,
 }: Pick<
   RichTextAssetBlockViewProps,
   'attributes' | 'update' | 'remove' | 'returnToText'
 > & {
   asset: KnownAsset;
-  /** Told when the file field's resource browser opens and closes. */
-  onBrowserOpenChange: (open: boolean) => void;
-  /** The direction the text runs in where the block sits. */
+  /** The direction that the text runs in where the block sits. */
   direction: 'ltr' | 'rtl';
   /** The language of the text where the block sits, where it says one. */
   language: string | undefined;
@@ -71,8 +70,10 @@ export function AssetBlockSettings({
   const intl = useAppIntl();
   const { kind } = asset;
 
+  // Each setting is a row of the shelf of its own, which the shelf shows
+  // whole as it takes focus (`BlockShelf`).
   return (
-    <div className="w-[30rem] max-w-full">
+    <>
       <UnconnectedField
         name="description"
         component={InputField}
@@ -87,7 +88,15 @@ export function AssetBlockSettings({
         onChange={(description) => update({ description: description ?? '' })}
       />
       {(kind === 'audio' || kind === 'video') && (
-        <>
+        <div
+          className={cx(
+            // Spaced from what follows as a field is (`fieldSpacingVariants`),
+            // as the switches are from each other where they are stacked.
+            'grid not-last:mb-8',
+            // Side by side, the switches are one row: neither has a margin.
+            '@[36rem]:grid-cols-2 @[36rem]:gap-x-8 @[36rem]:*:mb-0!',
+          )}
+        >
           <UnconnectedField
             name="autoplay"
             component={ToggleField}
@@ -104,7 +113,7 @@ export function AssetBlockSettings({
             value={attributes.loop}
             onChange={(loop) => update({ loop: loop === true })}
           />
-        </>
+        </div>
       )}
       {FileField !== undefined && (
         <UnconnectedField
@@ -112,7 +121,6 @@ export function AssetBlockSettings({
           component={FileField}
           label={intl.formatMessage(FILE_LABELS[kind])}
           kind={kind}
-          onBrowserOpenChange={onBrowserOpenChange}
           value={attributes.assetId}
           onChange={(assetId) => {
             // A block is its file: one whose file is taken away goes too.
@@ -127,6 +135,6 @@ export function AssetBlockSettings({
           }}
         />
       )}
-    </div>
+    </>
   );
 }

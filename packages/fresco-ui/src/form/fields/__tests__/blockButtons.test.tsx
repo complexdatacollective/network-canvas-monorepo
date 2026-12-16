@@ -1,12 +1,13 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { Popover, PopoverContent, PopoverTrigger } from '../../../Popover';
 import {
   BlockDeleteButton,
   BlockSettingsButton,
 } from '../richText/blockButtons';
+import { BlockShelf, BlockShelfRoot } from '../richText/blockShelf';
 import {
   doc,
   field,
@@ -17,33 +18,40 @@ import {
   text,
 } from './sectionEditor';
 
+function ShelfWithButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <BlockShelfRoot open={open} onOpenChange={setOpen}>
+      <BlockSettingsButton name="Field settings" />
+      <BlockShelf name="Field settings">
+        <input aria-label="Question" />
+      </BlockShelf>
+    </BlockShelfRoot>
+  );
+}
+
 describe("a block's settings button", () => {
-  it('shows the selected colour while the settings it opens are open', async () => {
+  it('opens and closes the shelf it names, and says whether it is open', async () => {
     const user = userEvent.setup();
-    render(
-      <Popover>
-        <PopoverTrigger
-          nativeButton
-          render={<BlockSettingsButton name="Field settings" />}
-        />
-        <PopoverContent aria-label="Field settings">Settings</PopoverContent>
-      </Popover>,
-    );
+    render(<ShelfWithButton />);
     const button = screen.getByRole('button', { name: 'Field settings' });
     // Enter on the selected block presses it.
     expect(button).toHaveAttribute('data-block-action');
-    expect(button).not.toHaveClass('bg-selected');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
 
     await user.click(button);
-    await screen.findByRole('dialog', { name: 'Field settings' });
+    const shelf = await screen.findByRole('group', { name: 'Field settings' });
     expect(button).toHaveAttribute('aria-expanded', 'true');
-    expect(button).toHaveClass('bg-selected');
+    expect(button).toHaveAttribute('aria-controls', shelf.id);
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Question' })).toHaveFocus(),
+    );
 
     await user.keyboard('{Escape}');
     await waitFor(() =>
       expect(button).toHaveAttribute('aria-expanded', 'false'),
     );
-    expect(button).not.toHaveClass('bg-selected');
+    expect(button).toHaveFocus();
   });
 });
 

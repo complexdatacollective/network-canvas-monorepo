@@ -400,8 +400,9 @@ describe('editing the text of a form in the translation table', () => {
 
     await user.click(screen.getByRole('button', { name: 'Field' }));
 
-    const picker = await screen.findByRole('dialog', {
-      name: 'Attribute of the new field',
+    // The list opens in the new field's shelf.
+    const picker = await screen.findByRole('group', {
+      name: 'Choose an attribute',
     });
     const rows = within(picker).getAllByRole('option');
     // Listed by name, as the stage editor lists them.
@@ -427,9 +428,7 @@ describe('editing the text of a form in the translation table', () => {
     ).not.toBeInTheDocument();
 
     await user.click(age);
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(picker).not.toBeInTheDocument());
     // The same field as in English, selected: its question is not typed
     // here, and is now used in Spanish.
     await waitFor(() =>

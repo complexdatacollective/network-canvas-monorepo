@@ -186,7 +186,7 @@ describe('a field that leaves the form and comes back', () => {
     await harness.user.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+        screen.queryByRole('group', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
     const editor = await formEditor();
@@ -356,7 +356,7 @@ describe('a field that leaves the form and comes back', () => {
       harness.user,
       attributeField(
         'Attribute',
-        await screen.findByRole('dialog', { name: 'Field settings' }),
+        await screen.findByRole('group', { name: 'Field settings' }),
       ),
       AGE,
     );
@@ -405,7 +405,7 @@ describe('a field that is being put in', () => {
     await harness.user.click(await attributeRow('name'));
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+        screen.queryByRole('group', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
     const editor = await formEditor();
@@ -468,7 +468,7 @@ describe('a field that is being put in', () => {
     await harness.user.click(await attributeRow('name'));
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+        screen.queryByRole('group', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
 
@@ -696,15 +696,15 @@ describe('a field whose attribute was deleted from the codebook', () => {
     );
     await harness.user.keyboard('{Enter}');
 
-    const picker = await screen.findByRole('dialog', {
-      name: 'Attribute of the field',
+    const picker = await screen.findByRole('group', {
+      name: 'Choose an attribute',
     });
     await harness.user.click(
       within(picker).getByRole('option', { name: /^age/ }),
     );
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Attribute of the field' }),
+        screen.queryByRole('group', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
 
@@ -733,11 +733,11 @@ describe('a field whose attribute was deleted from the codebook', () => {
         name: /Deleted attribute/,
       }),
     );
-    await screen.findByRole('dialog', { name: 'Attribute of the field' });
+    await screen.findByRole('group', { name: 'Choose an attribute' });
     await harness.user.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Attribute of the field' }),
+        screen.queryByRole('group', { name: 'Choose an attribute' }),
       ).toBeNull(),
     );
 

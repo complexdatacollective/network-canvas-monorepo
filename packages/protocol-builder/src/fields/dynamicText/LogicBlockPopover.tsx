@@ -20,7 +20,7 @@ export const logicBlockMessages = defineMessages({
     id: 'protocolBuilder.logicBlock.title',
     defaultMessage: 'Logic block',
     description:
-      'Name of a logic block: content in a string that is shown only in some cases. Heading of the block in the text editor, and of the popover where its settings are edited.',
+      'Name of a logic block: content in a string that is shown only in some cases. Heading of the block in the text editor.',
   },
   remove: {
     id: 'protocolBuilder.logicBlock.remove',
@@ -97,11 +97,11 @@ type LogicBlockSettingsProps = Readonly<{
 }>;
 
 /**
- * The settings of a logic block, drawn in the popover attached to the
- * settings button in its header (`BlockSettingsPopover`): its logic and rules
- * (`LogicSettingsControls`). Each change is made at once, as an edit of the
- * text that undo reverses; a change that removes versions with content asks
- * first. The block is deleted from its header, not from here.
+ * The settings of a logic block, drawn in its shelf (`BlockShelf`) under its
+ * heading, which opens from the settings button in its tab (`BlockTab`): its
+ * logic and rules (`LogicSettingsControls`). Each change is made at once, as
+ * an edit of the text that undo reverses; a change that removes versions
+ * with content asks first. The block is deleted from its tab, not from here.
  */
 export function LogicBlockSettings({
   state,
@@ -138,7 +138,7 @@ export function LogicBlockSettings({
   // The fields are spaced by their own margins, as every list of fields is,
   // in a block whose margins collapse into each other.
   return (
-    <div className="w-[40rem] max-w-full">
+    <div>
       <LogicSettingsControls
         name="logic-block"
         subject="content"

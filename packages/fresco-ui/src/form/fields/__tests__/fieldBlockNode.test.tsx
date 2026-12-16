@@ -316,6 +316,10 @@ describe('a field block', () => {
     const editor = await view.editor();
 
     caretIn(editor, 'fieldLabel', 2);
+    // The selected field shows its tab only while the editor has focus.
+    act(() => {
+      editor.view.dom.focus();
+    });
     const escape = new KeyboardEvent('keydown', {
       key: 'Escape',
       bubbles: true,

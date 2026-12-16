@@ -243,19 +243,23 @@ test('resizes an image by dragging the handle on its corner, to the nearest size
   await architectPage.mouse.move(x, y - 60, { steps: 5 });
   // While it is dragged, the picture is drawn at the height it is dragged
   // to, the size it would take is named beside the handle, and the settings
-  // stand aside.
+  // stay under the picture.
   await expect
     .poll(async () => (await image.boundingBox())?.height ?? 0)
     .toBeCloseTo(432 - 60, 0);
   const pill = (name: string) =>
     new StageEditor(architectPage).richText().getByText(name, { exact: true });
   await expect(pill('Medium')).toBeVisible();
-  await expect(settings).toBeHidden();
+  await expect(settings).toBeVisible();
+  const picture = await image.boundingBox();
+  const shelf = await settings.boundingBox();
+  if (picture === null || shelf === null) throw new Error('Nothing is drawn');
+  expect(shelf.y).toBeGreaterThanOrEqual(picture.y + picture.height);
   await architectPage.mouse.move(x, y - 220, { steps: 10 });
   await expect(pill('Small')).toBeVisible();
   await architectPage.mouse.up();
 
-  // Let go, the settings come back.
+  // Let go, the settings are still open.
   await expect(settings).toBeVisible();
 
   await blocks.saveFromText('Bye.');
@@ -267,9 +271,10 @@ test('resizes an image by dragging the handle on its corner, to the nearest size
   );
 });
 
-// The handle is drawn on the frame round the selected picture, on its bottom
-// corner at the end of the line: the right, in text that reads left to right.
-test('puts the resize handle on the bottom right corner of the frame of a selected image', async ({
+// The handle is drawn beside the frame round the selected picture, at its
+// bottom corner at the end of the line (the right, in text that reads left
+// to right), outside the frame, so that it covers none of the picture.
+test('puts the resize handle beside the bottom right corner of the frame of a selected image', async ({
   architectPage,
   openInformationPage,
 }) => {
@@ -290,23 +295,20 @@ test('puts the resize handle on the bottom right corner of the frame of a select
   if (handle === null) throw new Error('The handle is not drawn');
   const frame = await blocks.selectedFrame().evaluate((element) => {
     const box = element.getBoundingClientRect();
-    // The middle of the frame's line, inside its outer edge.
-    const inset =
-      Number.parseFloat(getComputedStyle(element).borderTopWidth) / 2;
     return {
       width: Number.parseFloat(getComputedStyle(element).borderTopWidth),
-      right: box.right - inset,
-      bottom: box.bottom - inset,
+      right: box.right,
+      bottom: box.bottom,
     };
   });
-  // A frame is drawn, or there is no line for the handle to sit on.
+  // A frame is drawn, or there is no corner for the handle to stand by.
   expect(frame.width).toBeGreaterThan(0);
-  const middle = {
-    x: handle.x + handle.width / 2,
-    y: handle.y + handle.height / 2,
-  };
-  expect(Math.abs(middle.y - frame.bottom)).toBeLessThanOrEqual(2);
-  expect(Math.abs(middle.x - frame.right)).toBeLessThanOrEqual(2);
+  // Past the frame's end, and level with its bottom.
+  expect(handle.x).toBeGreaterThanOrEqual(frame.right - 0.5);
+  expect(handle.x - frame.right).toBeLessThanOrEqual(12);
+  expect(Math.abs(handle.y + handle.height - frame.bottom)).toBeLessThanOrEqual(
+    2,
+  );
 });
 
 test('replaces the file of a placed image, keeping its settings', async ({
@@ -333,9 +335,11 @@ test('replaces the file of a placed image, keeping its settings', async ({
     name: 'Choose an image',
   });
   await expect(resourceBrowser).toBeVisible();
-  // The settings stand aside while the browser is open, and do not cover the
-  // files in it.
-  await expect(settings).toBeHidden();
+  // The browser is over the page, settings and all: its files are not
+  // covered.
+  await expect(
+    resourceBrowser.getByRole('button', { name: 'photo.svg', exact: true }),
+  ).toBeVisible();
   // Cancelled, they come back as they were, with the button that opened it.
   await resourceBrowser
     .getByRole('button', { name: 'Cancel', exact: true })
@@ -347,7 +351,7 @@ test('replaces the file of a placed image, keeping its settings', async ({
   });
   await expect(change).toBeFocused();
   await change.click();
-  await expect(settings).toBeHidden();
+  await expect(resourceBrowser).toBeVisible();
   await resourceBrowser
     .getByRole('button', { name: 'garden.svg', exact: true })
     .click();
@@ -413,12 +417,12 @@ test('marks a block that a selection of the text runs across, and outlines one s
   await expect(blocks.selectedFrame()).toBeVisible();
 });
 
-test('reaches the last of a video’s settings in a short window, and deletes the video from its tab', async ({
+test('opens a video’s settings under it, reaches the last of them in a short window, and deletes the video from its tab', async ({
   architectPage,
   openInformationPage,
 }) => {
-  // Shorter than an ordinary window, so that the whole of a video's settings
-  // cannot be seen at once (they can at 1280×720).
+  // Shorter than an ordinary window, so that the whole of a video and its
+  // settings cannot be seen at once.
   await architectPage.setViewportSize({ width: 1280, height: 560 });
   await openInformationPage(
     informationProtocol(
@@ -432,44 +436,18 @@ test('reaches the last of a video’s settings in a short window, and deletes th
   await expect(block).toHaveCount(1);
   const settings = await blocks.openSettings(block, 'Video');
 
-  // The settings stay in the window, below the bar at its top (and below the
-  // banner a browser tab shows over it), and scroll within themselves to what
-  // does not fit.
+  // The settings are in the text, under the video: none of them over it,
+  // and so none over the bar of controls along its bottom.
+  const video = await block.locator('video').boundingBox();
   const box = await settings.boundingBox();
-  const bars = await architectPage.evaluate(() => {
-    // The app's bar, drawn inside the padding of the header that holds it.
-    const top = document
-      .querySelector('header')
-      ?.firstElementChild?.getBoundingClientRect();
-    if (top === undefined) throw new Error('No bar at the top');
-    return { top: top.bottom, bottom: window.innerHeight };
-  });
-  if (box === null) throw new Error('Nothing is drawn');
-  expect(box.y).toBeGreaterThanOrEqual(bars.top);
-  expect(box.y + box.height).toBeLessThanOrEqual(bars.bottom);
+  if (video === null || box === null) throw new Error('Nothing is drawn');
+  expect(box.y).toBeGreaterThanOrEqual(video.y + video.height);
+  // The last setting is below the window, and is scrolled into sight whole
+  // as it is reached from the keyboard.
   const last = settings.getByRole('button', {
     name: 'Change the video',
     exact: true,
   });
-  // The last setting is out of sight, and the edge it is hidden behind
-  // fades, so that there is evidently more.
-  const hidden = await last.evaluate(
-    (element) =>
-      new Promise<boolean>((resolve) => {
-        new IntersectionObserver((entries, observer) => {
-          observer.disconnect();
-          resolve((entries[0]?.intersectionRatio ?? 0) < 1);
-        }).observe(element);
-      }),
-  );
-  expect(hidden).toBe(true);
-  const fade = await settings
-    .locator('.scroll-area-viewport')
-    .evaluate((element) =>
-      Number.parseFloat(getComputedStyle(element, '::after').height),
-    );
-  expect(fade).toBeGreaterThan(0);
-  // Reached from the keyboard, it is scrolled into sight whole.
   await last.focus();
   await expect(last).toBeInViewport({ ratio: 1 });
 
@@ -488,24 +466,19 @@ test('reaches the last of a video’s settings in a short window, and deletes th
   expect(pageText(stage)).toBe('# Welcome\n\nBye.');
 });
 
-// How far above the bottom of a video a press reaches Chromium's row of
-// buttons (play, volume, full screen), which stands over its timeline.
-const CHROMIUM_CONTROLS_REACH = 73;
-
-// A video's settings never come within 10px (the distance they stand from
-// their button) of the bar of controls along the bottom of the video, up to
-// where a press reaches Chromium's buttons: wherever the video is in the
-// window, and in windows short enough that the settings are cut short and
-// scroll within (`settingsPlacement`).
-for (const [width, height] of [
-  [1280, 560],
-  [1440, 560],
+// A video's settings open under it, clear of all of it (the bar of controls
+// along its bottom too). Where their first row fits in the window, the page
+// does not scroll, and the video stays where it was; where it does not, the
+// page scrolls only as far as it takes to show that row whole.
+for (const [height, fits] of [
+  [1000, true],
+  [560, false],
 ] as const) {
-  test(`keeps a video’s settings off its bar of controls at ${width}×${height}, wherever the video is`, async ({
+  test(`opens a video’s settings under it at 1280×${height}, scrolling the page ${fits ? 'not at all' : 'only to show their first row'}`, async ({
     architectPage,
     openInformationPage,
   }) => {
-    await architectPage.setViewportSize({ width, height });
+    await architectPage.setViewportSize({ width: 1280, height });
     const lines = (from: number) =>
       Array.from({ length: 20 }, (_, index) => `Line ${from + index}.`).join(
         '\n\n',
@@ -520,194 +493,142 @@ for (const [width, height] of [
     const blocks = new AssetBlocks(architectPage);
     const block = blocks.blocks();
     await expect(block).toHaveCount(1);
-    await placeBlockAt(block, 200);
-    const settings = await blocks.openSettings(block, 'Video');
     const video = block.locator('video');
 
-    let checked = 0;
-    let cutShort = 0;
-    for (let top = 40; top <= height - 40; top += 40) {
-      await placeBlockAt(block, top);
-      // Where the settings and the video are once the settings have been
-      // drawn in the same place for two frames.
-      const drawn = await settings.evaluate(
-        (popup, player) =>
-          new Promise<{
-            shown: { top: number; bottom: number; left: number; right: number };
-            file: { top: number; bottom: number; left: number; right: number };
-            scrolls: boolean;
-          }>((resolve) => {
-            let last = '';
-            const frame = () => {
-              const box = popup.getBoundingClientRect();
-              const at = `${box.top},${box.bottom},${box.left},${box.right}`;
-              if (at === last) {
-                resolve({
-                  shown: box.toJSON(),
-                  file: player.getBoundingClientRect().toJSON(),
-                  scrolls: popup.getAttribute('data-scrolls') === 'true',
-                });
-                return;
-              }
-              last = at;
-              requestAnimationFrame(frame);
-            };
-            requestAnimationFrame(frame);
-          }),
-        await video.elementHandle(),
-      );
-      const { shown, file } = drawn;
-      const controlsTop = Math.max(
-        file.top,
-        file.bottom - CHROMIUM_CONTROLS_REACH,
-      );
-      // Only where the bar is in the window, and the settings are drawn.
-      if (
-        file.bottom <= 0 ||
-        controlsTop >= height ||
-        shown.bottom <= shown.top
-      ) {
-        continue;
-      }
-      checked += 1;
-      if (drawn.scrolls) cutShort += 1;
-      const across = shown.left < file.right && shown.right > file.left;
-      const gap = Math.max(controlsTop - shown.bottom, shown.top - file.bottom);
-      expect(
-        !across || gap >= 9.5,
-        `video at ${top}px: the settings come ${gap}px from its bar of controls`,
-      ).toBe(true);
+    // Selected first, then placed 40px under the bar at the top of the
+    // window, clear of it.
+    await block.click();
+    await expect(block).toHaveAttribute('data-selected', 'true');
+    const topBar = await architectPage.evaluate(() => {
+      const bar = document.querySelector('header')?.firstElementChild;
+      if (bar === undefined || bar === null) throw new Error('No top bar');
+      return bar.getBoundingClientRect().bottom;
+    });
+    await placeBlockAt(block, topBar + 40);
+    const before = await video.boundingBox();
+    if (before === null) throw new Error('The video is not drawn');
+
+    await blocks.settingsButton(block, 'Video').click();
+    const settings = blocks.settings('Video');
+    await expect(settings).toBeVisible();
+    // The row of the control that has focus, once the page is still.
+    const row = settings
+      .locator('[data-block-shelf-rows] > *')
+      .filter({ has: architectPage.locator(':focus') });
+    await expect(row).toHaveCount(1);
+    await expect(row).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => {
+        const first = (await video.boundingBox())?.y;
+        await architectPage.evaluate(
+          () => new Promise((resolve) => requestAnimationFrame(resolve)),
+        );
+        return first === (await video.boundingBox())?.y;
+      })
+      .toBe(true);
+
+    const after = await video.boundingBox();
+    const shelf = await settings.boundingBox();
+    if (after === null || shelf === null) throw new Error('Nothing is drawn');
+    expect(shelf.y).toBeGreaterThanOrEqual(after.y + after.height);
+    if (fits) {
+      expect(Math.abs(after.y - before.y)).toBeLessThan(1);
+    } else {
+      // Scrolled up, and no further than to put the row's bottom at the
+      // bottom of what the page shows.
+      expect(after.y).toBeLessThan(before.y - 1);
+      const gap = await row.evaluate((element) => {
+        let scroller: Element | null = element.parentElement;
+        while (
+          scroller !== null &&
+          !/auto|scroll/.test(getComputedStyle(scroller).overflowY)
+        ) {
+          scroller = scroller.parentElement;
+        }
+        if (scroller === null) throw new Error('Nothing scrolls');
+        const padding = Number.parseFloat(
+          getComputedStyle(scroller).scrollPaddingBottom,
+        );
+        const shown =
+          Math.min(scroller.getBoundingClientRect().bottom, innerHeight) -
+          (Number.isNaN(padding) ? 0 : padding);
+        return shown - element.getBoundingClientRect().bottom;
+      });
+      expect(gap).toBeGreaterThanOrEqual(-1);
+      expect(gap).toBeLessThanOrEqual(2);
     }
-    // The settings were checked, and were cut short somewhere among them.
-    expect(checked).toBeGreaterThan(3);
-    expect(cutShort).toBeGreaterThan(0);
   });
 }
 
-// The bar at the top of the window and the action toolbar at its bottom stand
-// over the page, and each publishes how far into the page it reaches
-// (`--architect-nav-bar-reach`, `--architect-action-toolbar-reach`). In a
-// short window, an image's settings fit on no side of their button, so they
-// are cut short and scrolled within, on the side of the button with the most
-// room, and keep 8px clear of the bar that they run up against: above the
-// button and below the top bar when the image is low in the window; beside
-// the button, from the top of the room down to the toolbar, when it is high
-// (`settingsPlacement`). The windows are short enough that the settings fit
-// whole on no side: at 1440×640 they fit beside the button.
-for (const [width, height, cases] of [
-  [
-    1280,
-    560,
-    [
-      ['top bar', 560 - 140],
-      ['action toolbar', 205],
-    ],
-  ],
-  [
-    1440,
-    560,
-    [
-      ['top bar', 560 - 140],
-      ['action toolbar', 205],
-    ],
-  ],
+// The bar at the top of the window stands over the page, and publishes how
+// far into the page it reaches (`--architect-nav-bar-reach`). The tab of a
+// tall image whose top is scrolled under that bar sticks 8px below it.
+for (const [width, height] of [
+  [1280, 560],
+  [1440, 560],
 ] as const) {
-  for (const [bar, top] of cases) {
-    test(`keeps an image’s settings 8px clear of the ${bar} at ${width}×${height}`, async ({
-      architectPage,
-      openInformationPage,
-    }) => {
-      await architectPage.setViewportSize({ width, height });
-      const lines = (from: number) =>
-        Array.from({ length: 20 }, (_, index) => `Line ${from + index}.`).join(
-          '\n\n',
-        );
-      await openInformationPage(
-        informationProtocol(
-          `# Welcome\n\n${lines(1)}\n\n![A photo](asset:photo-asset?size=large)\n\n${lines(21)}`,
+  test(`keeps a tall image’s tab 8px below the top bar at ${width}×${height}`, async ({
+    architectPage,
+    openInformationPage,
+  }) => {
+    await architectPage.setViewportSize({ width, height });
+    const lines = (from: number) =>
+      Array.from({ length: 20 }, (_, index) => `Line ${from + index}.`).join(
+        '\n\n',
+      );
+    await openInformationPage(
+      informationProtocol(
+        `# Welcome\n\n${lines(1)}\n\n![A photo](asset:photo-asset?size=large)\n\n${lines(21)}`,
+      ),
+      DRAWN_FILES,
+    );
+    const blocks = new AssetBlocks(architectPage);
+    const block = blocks.block('A photo');
+    await blocks.image('A photo').click();
+    await expect(block).toHaveAttribute('data-selected', 'true');
+    // The top of the picture 60px under the top of the window.
+    await placeBlockAt(block, -60);
+
+    // What the bar publishes is how far it really reaches into the page,
+    // from the top of what the page scrolls in.
+    const bars = await architectPage.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      const header = document.querySelector('header');
+      const topBar = header?.firstElementChild?.getBoundingClientRect();
+      const page = header?.parentElement?.getBoundingClientRect();
+      if (topBar === undefined || page === undefined) {
+        throw new Error('The bar is not drawn');
+      }
+      return {
+        topBar: topBar.bottom,
+        topBarReach: topBar.bottom - page.top,
+        publishedTopBarReach: Number.parseFloat(
+          root.getPropertyValue('--architect-nav-bar-reach'),
         ),
-        DRAWN_FILES,
-      );
-      const blocks = new AssetBlocks(architectPage);
-      const settings = await blocks.openSettings(blocks.block('A photo'));
-      await placeBlockAt(blocks.block('A photo'), top);
-
-      // What each bar publishes is how far it really reaches into the page:
-      // the top bar from the top of what the page scrolls in, and the toolbar
-      // (the fixed box drawn around its controls) from the bottom of the
-      // window.
-      const toolbar = architectPage.getByRole('toolbar', {
-        name: 'Stage editor actions',
-      });
-      await expect(toolbar).toBeVisible();
-      const bars = await toolbar.evaluate((controls) => {
-        const root = getComputedStyle(document.documentElement);
-        const header = document.querySelector('header');
-        const topBar = header?.firstElementChild?.getBoundingClientRect();
-        const page = header?.parentElement?.getBoundingClientRect();
-        let fixed: Element | null = controls;
-        while (fixed !== null && getComputedStyle(fixed).position !== 'fixed') {
-          fixed = fixed.parentElement;
-        }
-        if (topBar === undefined || page === undefined || fixed === null) {
-          throw new Error('A bar is not drawn');
-        }
-        return {
-          topBar: topBar.bottom,
-          topBarReach: topBar.bottom - page.top,
-          publishedTopBarReach: Number.parseFloat(
-            root.getPropertyValue('--architect-nav-bar-reach'),
-          ),
-          toolbar: fixed.getBoundingClientRect().top,
-          toolbarReach: window.innerHeight - fixed.getBoundingClientRect().top,
-          publishedToolbarReach: Number.parseFloat(
-            root.getPropertyValue('--architect-action-toolbar-reach'),
-          ),
-        };
-      });
-      expect(bars.publishedTopBarReach).toBeCloseTo(bars.topBarReach, 0);
-      expect(bars.publishedToolbarReach).toBeCloseTo(bars.toolbarReach, 0);
-
-      // Cut short and scrolled within, on the side with the most room: above
-      // the button, or beside it at the start of the line.
-      await expect(settings).toHaveAttribute('data-scrolls', 'true');
-      await expect(settings).toHaveAttribute(
-        'data-side',
-        bar === 'top bar' ? 'top' : 'left',
-      );
-      // Clear of both, and held 8px (to the pixel) from the one it is against.
-      await expect
-        .poll(async () => {
-          const box = await settings.boundingBox();
-          if (box === null) throw new Error('The settings are not drawn');
-          return {
-            belowTopBar: Math.round(box.y - bars.topBar),
-            aboveToolbar: Math.round(bars.toolbar - (box.y + box.height)),
-          };
-        })
-        .toEqual(
-          bar === 'top bar'
-            ? { belowTopBar: 8, aboveToolbar: expect.any(Number) }
-            : { belowTopBar: expect.any(Number), aboveToolbar: 8 },
-        );
-      const box = await settings.boundingBox();
-      if (box === null) throw new Error('The settings are not drawn');
-      expect(box.y - bars.topBar).toBeGreaterThanOrEqual(7.5);
-      expect(bars.toolbar - (box.y + box.height)).toBeGreaterThanOrEqual(7.5);
+      };
     });
-  }
+    expect(bars.publishedTopBarReach).toBeCloseTo(bars.topBarReach, 0);
+
+    const tab = blocks.tab(block);
+    await expect(tab).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await tab.boundingBox();
+        if (box === null) throw new Error('The tab is not drawn');
+        return Math.round(box.y - bars.topBar);
+      })
+      .toBe(8);
+  });
 }
 
 // A small image in a long page, at the top of the window (just under the
-// app's bar), in the middle of it, and at the bottom of it: wherever it is,
-// its settings are seen whole in a window of an ordinary size, with nothing
-// of them scrolled out of sight.
+// app's bar) and in the middle of it: its settings open under it, and their
+// first row is seen whole, with nothing inside them scrolled out of sight.
 for (const [where, top] of [
   ['top', 110],
   ['middle', 404],
-  ['bottom', 1000 - 110 - 192],
 ] as const) {
-  test(`shows the whole of an image’s settings at 1440×1000 with the image at the ${where} of the window`, async ({
+  test(`shows an image’s settings under it at 1440×1000 with the image at the ${where} of the window`, async ({
     architectPage,
     openInformationPage,
   }) => {
@@ -724,17 +645,16 @@ for (const [where, top] of [
       DRAWN_FILES,
     );
     const blocks = new AssetBlocks(architectPage);
-    const settings = await blocks.openSettings(blocks.block('A photo'));
     await placeBlockAt(blocks.block('A photo'), top);
+    const settings = await blocks.openSettings(blocks.block('A photo'));
 
-    // Seen whole where they are, without scrolling the page or the settings.
-    for (const part of [
+    const picture = await blocks.image('A photo').boundingBox();
+    const box = await settings.boundingBox();
+    if (picture === null || box === null) throw new Error('Nothing is drawn');
+    expect(box.y).toBeGreaterThanOrEqual(picture.y + picture.height);
+    await expect(
       settings.getByLabel('Description', { exact: true }),
-      settings.getByRole('group', { name: 'Image', exact: true }),
-      settings.getByRole('button', { name: 'Change the image', exact: true }),
-    ]) {
-      await expect(part).toBeInViewport({ ratio: 1 });
-    }
+    ).toBeInViewport({ ratio: 1 });
     // Nothing inside them holds more than it shows.
     expect(
       await settings.evaluate((element) =>

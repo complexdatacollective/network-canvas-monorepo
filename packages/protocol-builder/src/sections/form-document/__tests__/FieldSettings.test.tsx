@@ -156,7 +156,7 @@ describe('the settings of a field', () => {
     const { harness, editor } = await openForm();
 
     await caretInQuestion(harness, editor, AGE_FIELD, 3);
-    expect(screen.queryByRole('dialog', { name: 'Field settings' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
 
     await harness.user.keyboard('{Escape}');
     await waitFor(() =>
@@ -164,7 +164,7 @@ describe('the settings of a field', () => {
     );
     const button = await settingsButtonOf(editor, AGE_FIELD);
     // Selected, the field shows its settings button, and not its settings.
-    expect(screen.queryByRole('dialog', { name: 'Field settings' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
 
     await harness.user.click(button);
     const settings = await fieldSettings();
@@ -178,7 +178,7 @@ describe('the settings of a field', () => {
     expect(
       attributeField(
         'Attribute',
-        screen.getByRole('dialog', { name: 'Field settings' }),
+        screen.getByRole('group', { name: 'Field settings' }),
       ),
     ).toBeVisible();
     expect(
@@ -201,7 +201,7 @@ describe('the settings of a field', () => {
     await waitFor(() =>
       expect(blockFor(editor, AGE_FIELD)).toHaveAttribute('data-selected'),
     );
-    expect(screen.queryByRole('dialog', { name: 'Field settings' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
   });
 
   // The padding of the field's box is the box's own, outside the rows that
@@ -214,7 +214,7 @@ describe('the settings of a field', () => {
     await harness.user.click(box);
 
     await waitFor(() => expect(box).toHaveAttribute('data-selected'));
-    expect(screen.queryByRole('dialog', { name: 'Field settings' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
   });
 
   it('open with Enter on the field, and close with Escape, giving focus back to their button', async () => {
@@ -222,7 +222,7 @@ describe('the settings of a field', () => {
     await selectField(harness, editor, AGE_FIELD);
     const button = await settingsButtonOf(editor, AGE_FIELD);
     const settings = () =>
-      screen.getByRole('dialog', { name: 'Field settings' });
+      screen.getByRole('group', { name: 'Field settings' });
     const focusInSettings = () =>
       expect(settings().contains(document.activeElement)).toBe(true);
     expect(editor).toHaveFocus();
@@ -235,7 +235,7 @@ describe('the settings of a field', () => {
     await harness.user.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Field settings' }),
+        screen.queryByRole('group', { name: 'Field settings' }),
       ).toBeNull(),
     );
     await waitFor(() => expect(button).toHaveFocus());
@@ -322,7 +322,7 @@ describe('the settings of a field', () => {
       harness.user,
       attributeField(
         'Attribute',
-        await screen.findByRole('dialog', { name: 'Field settings' }),
+        await screen.findByRole('group', { name: 'Field settings' }),
       ),
       NAME,
     );
@@ -470,7 +470,7 @@ describe('a field pointed at an attribute that has no input control', () => {
       harness.user,
       attributeField(
         'Attribute',
-        await screen.findByRole('dialog', { name: 'Field settings' }),
+        await screen.findByRole('group', { name: 'Field settings' }),
       ),
       AGE,
     );
@@ -496,7 +496,7 @@ describe('the attribute picker in the settings of a field', () => {
   const pickerIn = async () =>
     attributeField(
       'Attribute',
-      await screen.findByRole('dialog', { name: 'Field settings' }),
+      await screen.findByRole('group', { name: 'Field settings' }),
     );
 
   // As every attribute picker does (`VariablePickerField`): an attribute that
@@ -572,7 +572,7 @@ describe('the attribute picker in the settings of a field', () => {
     expect(
       attributeField(
         'Attribute',
-        await screen.findByRole('dialog', { name: 'Field settings' }),
+        await screen.findByRole('group', { name: 'Field settings' }),
       ),
     ).toBeVisible();
     // Collected with its type's first control, which the field shows.
@@ -597,12 +597,12 @@ describe('the attribute picker in the settings of a field', () => {
     await harness.user.keyboard('{Escape}');
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Field settings' }),
+        screen.queryByRole('group', { name: 'Field settings' }),
       ).toBeNull(),
     );
 
     await openFieldSettings(harness, editor, AGE_FIELD);
-    const reopened = await screen.findByRole('dialog', {
+    const reopened = await screen.findByRole('group', {
       name: 'Field settings',
     });
     expect(attributeField('Attribute', reopened)).toBeVisible();
@@ -611,7 +611,7 @@ describe('the attribute picker in the settings of a field', () => {
   });
 });
 
-describe('the delete button in the actions row of a field', () => {
+describe('the delete button in the tab of a field', () => {
   it('deletes the field from the form and from the fields it saves', async () => {
     const { harness, editor } = await openForm();
     await selectField(harness, editor, AGE_FIELD);
@@ -986,7 +986,7 @@ describe('the settings of a field whose control has settings', () => {
       validation: { required: true },
     });
     const settings = await openFieldSettings(harness, editor, MET_ON_FIELD);
-    const dialog = screen.getByRole('dialog', { name: 'Field settings' });
+    const dialog = screen.getByRole('group', { name: 'Field settings' });
 
     await harness.user.click(
       settings.getByRole('checkbox', { name: 'Earliest date' }),
@@ -1009,7 +1009,7 @@ describe('the settings of a field whose control has settings', () => {
       parameters: { max: '2000-01-01' },
     });
     const settings = await openFieldSettings(harness, editor, MET_ON_FIELD);
-    const dialog = screen.getByRole('dialog', { name: 'Field settings' });
+    const dialog = screen.getByRole('group', { name: 'Field settings' });
 
     await harness.user.click(
       settings.getByRole('checkbox', { name: 'Earliest date' }),

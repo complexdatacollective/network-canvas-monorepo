@@ -42,9 +42,10 @@ export const endBlockDrag = (tr: Transaction): Transaction =>
 
 /**
  * What a block looks like where it would go: a copy of it as it is drawn,
- * faded, with nothing in it to reach, to read out or to hear (its tab, the
- * corner that resizes a picture, its ids, its text are a copy's, and a
- * player in it is silent), and spaced as the block itself is.
+ * faded, with nothing in it to reach, to read out or to hear (its tab, its
+ * shelf and the handle that resizes a picture are left out, its ids and its
+ * text are a copy's, and a player in it is silent), and spaced as the block
+ * itself is.
  */
 export const copyOfBlock = (element: HTMLElement): HTMLElement => {
   const copy = element.cloneNode(true);
@@ -52,7 +53,7 @@ export const copyOfBlock = (element: HTMLElement): HTMLElement => {
   copy.style.removeProperty('display');
   copy.classList.remove('ProseMirror-selectednode');
   for (const drawnOver of copy.querySelectorAll(
-    '[data-block-tab], [data-asset-block-controls]',
+    '[data-block-tab-column], [data-block-tab], [data-block-shelf], [data-asset-block-controls]',
   )) {
     drawnOver.remove();
   }

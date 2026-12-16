@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -8,9 +8,11 @@ import type { RichTextAssetBlockKind } from '@codaco/fresco-ui/form/fields/RichT
 import { assetBlockAttributes } from '@codaco/fresco-ui/testing/assetBlock';
 
 import ResourceFailureNotice from '../../../resources/components/ResourceFailureNotice.tsx';
+import { selectBlock } from '../../../testing/selectBlock.ts';
 import { createAssetBlockImages } from '../assetBlockImages.tsx';
 import { messages } from '../assetBlockMessages.ts';
 import { createAssetBlockView } from '../AssetBlockView.tsx';
+import { AssetBlockEditor } from './assetBlockEditor.tsx';
 
 const locales = defineAppLocales([
   { locale: 'en', label: 'English', direction: 'ltr' },
@@ -70,13 +72,29 @@ const viewProps = {
   selectKeepingFocus: vi.fn(),
 };
 
-// Opens a block's settings from their button, whose name is plain English
-// for a screen reader whatever the interface's language.
-const openSettings = () => {
+// Selects the block, which shows its tab, and opens its settings from their
+// button, whose name is plain English for a screen reader whatever the
+// interface's language. Answers with the description box in them.
+const openSettings = async () => {
+  await selectBlock(
+    await screen.findByRole('textbox', { name: 'Content' }),
+    'assetBlock',
+  );
+  const button = await screen.findByRole('button', { name: 'Image settings' });
   act(() => {
-    fireEvent.click(screen.getByRole('button', { name: 'Image settings' }));
+    fireEvent.click(button);
   });
+  return within(
+    await screen.findByRole('group', { name: 'Image settings' }),
+  ).getByRole('textbox');
 };
+
+const harbourView = (View: ReturnType<typeof viewOf>) => (
+  <AssetBlockEditor
+    View={View}
+    attributes={{ description: 'A harbour at dawn' }}
+  />
+);
 
 describe('a block in text written in another language', () => {
   it('says a file it cannot show in the interface’s language', () => {
@@ -99,28 +117,26 @@ describe('a block in text written in another language', () => {
     });
   });
 
-  it('takes its description in the text’s language, in settings standing outside the text', () => {
+  it('takes its description in the text’s language, in settings whose own words are the interface’s', async () => {
     const View = viewOf({ kind: 'image', name: 'harbour.png' });
-    drawIn('ar', ENGLISH_TEXT, <View {...viewProps} />);
-    openSettings();
+    drawIn('ar', ENGLISH_TEXT, harbourView(View));
+    const description = await openSettings();
 
-    const description = screen.getByRole('textbox');
     expect(description).toHaveValue('A harbour at dawn');
     expect(description).toHaveAttribute('lang', 'en-US');
     expect(description).toHaveAttribute('dir', 'ltr');
-    // The settings stand over the page, not in the text: what they say
-    // themselves is in the interface's language.
+    // The settings stand in the text, but what they say themselves is in
+    // the interface's language.
     const label = document.querySelector(`label[for="${description.id}"]`);
     expect(label).not.toBeNull();
     expect(label && languageOf(label).lang).toBe('ar');
   });
 
-  it('takes an Arabic description from an English interface', () => {
+  it('takes an Arabic description from an English interface', async () => {
     const View = viewOf({ kind: 'image', name: 'harbour.png' });
-    drawIn('en', ARABIC_TEXT, <View {...viewProps} />);
-    openSettings();
+    drawIn('en', ARABIC_TEXT, harbourView(View));
+    const description = await openSettings();
 
-    const description = screen.getByRole('textbox');
     expect(description).toHaveAttribute('lang', 'ar');
     expect(description).toHaveAttribute('dir', 'rtl');
   });

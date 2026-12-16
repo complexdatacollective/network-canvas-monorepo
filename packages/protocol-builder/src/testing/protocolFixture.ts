@@ -286,6 +286,15 @@ export function fixtureAssetContent(source: string): Uint8Array | undefined {
   return content === undefined ? undefined : new TextEncoder().encode(content);
 }
 
+/** The type a file is served as, from the extension of its name. */
+const SERVED_TYPES: Readonly<Record<string, string>> = {
+  svg: 'image/svg+xml',
+  wav: 'audio/wav',
+};
+
+const servedTypeOf = (source: string): string =>
+  SERVED_TYPES[source.split('.').pop() ?? ''] ?? 'application/json';
+
 /**
  * The bytes a host holds for a manifest's assets, keyed by the filename the
  * manifest names, ready to seed a resource gateway with.
@@ -304,7 +313,9 @@ export function fixtureAssetContent(source: string): Uint8Array | undefined {
  * `extra` is the text a test wants served for a `source` of its own — a layer
  * with no feature properties, a roster with a column the fixture's has not.
  * A file the protocol does not ship is the only way to reach the states an
- * editor has for one, and they are researcher-visible states.
+ * editor has for one, and they are researcher-visible states. A picture
+ * (`.svg`) or a sound (`.wav`) is served as one, so that a page can draw or
+ * play it; anything else is served as JSON.
  */
 export function fixtureAssetContentFor(
   manifest: Readonly<Record<string, unknown>>,
@@ -317,7 +328,7 @@ export function fixtureAssetContentFor(
     if (typeof source !== 'string') continue;
     content[source] = new Blob(
       [extra[source] ?? FIXTURE_ASSET_CONTENT[source] ?? '{}'],
-      { type: 'application/json' },
+      { type: servedTypeOf(source) },
     );
   }
   return content;

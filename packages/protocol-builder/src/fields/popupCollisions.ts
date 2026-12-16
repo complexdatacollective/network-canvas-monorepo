@@ -12,17 +12,3 @@ export const DROPDOWN_COLLISIONS = {
   align: 'shift',
   fallbackAxisSide: 'none',
 } as const;
-
-/**
- * What a popup that stays on the side it was given does where it does not
- * fit: it is moved along that side to stay in the window, and never moved
- * to another side by the popover. Whoever places it chooses the side, and
- * makes sure that the side has room (a block's settings, `settingsPlacement`;
- * a new field's attribute list while the field is scrolled to the middle of
- * the page).
- */
-export const KEPT_ON_ITS_SIDE = {
-  side: 'none',
-  align: 'shift',
-  fallbackAxisSide: 'none',
-} as const;

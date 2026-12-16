@@ -14,10 +14,7 @@ import { PopoverContent } from '@codaco/fresco-ui/Popover';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
-import {
-  COVERED_PROBE_PROPS,
-  hostClearanceAt,
-} from '../assetBlocks/settingsPlacement.ts';
+import { COVERED_PROBE_PROPS, hostClearanceAt } from '../hostBars.ts';
 
 /**
  * Where the heading of a popover opened from a pill is drawn: above what
@@ -59,7 +56,7 @@ const sameClearance = (one: Clearance, other: Clearance) =>
  * that leaves more of it in sight, as Base UI measures the room on each side.
  * The room is the window, less the host's bars at its top and bottom (a
  * title, the bar that saves the stage), which it keeps clear of as a block's
- * settings do (`hostClearanceAt`). It is never taller than the room on its
+ * settings did (`hostClearanceAt`). It is never taller than the room on its
  * side: what does not fit scrolls within it, under its heading
  * (`PillPopoverHeading`), which stays in sight. Tab moves round its own
  * controls (`keepsFocus`), since it has no trigger to hand focus back to.

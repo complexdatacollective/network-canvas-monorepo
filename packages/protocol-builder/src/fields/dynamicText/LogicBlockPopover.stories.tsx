@@ -8,6 +8,7 @@ import {
   INFORMATION_STAGE,
   pageContentField,
   seedPageWithLogic,
+  selectLogicBlock,
 } from '../../testing/dynamicTextStories.tsx';
 import { FieldStoryHost } from '../../testing/FieldStoryHost.tsx';
 
@@ -40,51 +41,48 @@ const openSettings = async (canvasElement: HTMLElement) => {
   const body = within(canvasElement.ownerDocument.body);
   await awaitPassiveEffects();
   const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
+  await selectLogicBlock(canvasElement);
   await userEvent.click(
     await canvas.findByRole('button', { name: 'Logic block settings' }),
   );
-  const settings = await body.findByRole('dialog', {
+  const settings = await body.findByRole('group', {
     name: 'Logic block settings',
   });
-  return { editor, settings: within(settings) };
+  return { editor, settings: within(settings), shelf: settings };
 };
 
 /**
  * The settings show the block's logic and the rules of its “If”. They open
- * from the settings button in the block's header as every block's settings
- * open from its button: attached to it, on one side of it, with the button
- * drawn as pressed while they are open. Opening them selects the block.
+ * from the settings button in the block's tab as every block's settings
+ * open from its button: in the block's shelf, under its heading, with the
+ * button drawn as pressed while they are open.
  */
 export const ItsLogicAndRules: Story = {
   play: async ({ canvasElement }) => {
-    const { editor, settings } = await openSettings(canvasElement);
+    const { editor, settings, shelf } = await openSettings(canvasElement);
     const button = within(canvasElement).getByRole('button', {
       name: 'Logic block settings',
     });
     await expect(button).toHaveAttribute('aria-expanded', 'true');
-    const popup = settings.getByText('Rules').closest('[role="dialog"]');
-    if (!(popup instanceof HTMLElement)) throw new Error('No settings.');
+    const popup = shelf;
+    const heading = canvasElement.querySelector('[data-logic-block-heading]');
+    if (heading === null) throw new Error('No heading');
     await waitFor(() => {
-      const at = button.getBoundingClientRect();
-      const shown = popup.getBoundingClientRect();
-      const side = popup.getAttribute('data-side');
-      const beside = {
-        bottom: shown.top >= at.bottom,
-        top: shown.bottom <= at.top,
-        right: shown.left >= at.right,
-        left: shown.right <= at.left,
-      };
-      expect(side !== null && side in beside).toBe(true);
-      expect(beside[side as keyof typeof beside]).toBe(true);
+      expect(popup.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        heading.getBoundingClientRect().bottom,
+      );
     });
+    await expect(heading.closest('[data-logic-block-view]')).toContainElement(
+      popup,
+    );
     await expect(settings.getByText('Logic')).toBeVisible();
     await expect(settings.getByText('Rules')).toBeVisible();
     // The block is deleted from its header, not from its settings.
     await expect(
       settings.queryByRole('button', { name: 'Delete logic block' }),
     ).toBeNull();
-    // Opening them selected the block, as every block's settings do, and
-    // left focus in them, which stay open.
+    // The block stays selected, and focus is in the settings, which stay
+    // open.
     await waitFor(() =>
       expect(editor.querySelector('[data-logic-block-view]')).toHaveAttribute(
         'data-selected',
@@ -98,26 +96,27 @@ export const ItsLogicAndRules: Story = {
 };
 
 /**
- * Deleting the block, with the button beside its settings button in its
- * header, takes it and everything in it out of the page. The button shows
- * only while the pointer is over the block, while the block is selected or
- * its settings are open, or while focus is in its header, as here, where
- * Tab from the settings button reaches it. The block contains content, so
- * it asks first.
+ * Deleting the block, with the button after its settings button in its
+ * tab, takes it and everything in it out of the page. The tab shows only
+ * while the pointer is over the block, while the block is selected or its
+ * settings are open, or while focus is in the tab, as here, where Tab from
+ * the selected block reaches the settings button and then Delete. The
+ * block contains content, so it asks first.
  */
 export const DeletingTheBlock: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
     const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
-    const settings = await canvas.findByRole('button', {
-      name: 'Logic block settings',
-    });
-    // With the block neither hovered nor selected, there is no Delete to see.
+    // With the block neither hovered nor selected, there is no tab.
     await expect(
       canvas.queryByRole('button', { name: 'Delete logic block' }),
     ).toBeNull();
-    settings.focus();
+    await selectLogicBlock(canvasElement);
+    await userEvent.tab();
+    await expect(
+      canvas.getByRole('button', { name: 'Logic block settings' }),
+    ).toHaveFocus();
     await userEvent.tab();
     const remove = await canvas.findByRole('button', {
       name: 'Delete logic block',
@@ -162,9 +161,7 @@ const drawnAt = (document: Document, x: number, y: number) => {
  */
 export const TheRuleDialogOverTheSettings: Story = {
   play: async ({ canvasElement }) => {
-    const { settings } = await openSettings(canvasElement);
-    const popover = settings.getByText('Rules').closest('[role="dialog"]');
-    if (!(popover instanceof HTMLElement)) throw new Error('No settings.');
+    const { settings, shelf: popover } = await openSettings(canvasElement);
     await userEvent.click(
       settings.getByRole('button', { name: 'Add new rule' }),
     );
@@ -248,5 +245,32 @@ export const ProblemsOnceTheRulesAreChanged: Story = {
     await waitFor(() =>
       expect(canvasElement.ownerDocument.activeElement).toBe(addToIf),
     );
+  },
+};
+
+/**
+ * Escape in the list of the settings' “Logic” select closes the list, and
+ * the settings stay open, with focus back on the select. A second Escape
+ * closes the settings, and gives focus back to their button.
+ */
+export const EscapeClosesTheListFirst: Story = {
+  play: async ({ canvasElement }) => {
+    const { shelf, settings } = await openSettings(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const select = settings.getByRole('combobox', { name: 'Logic' });
+    await userEvent.click(select);
+    await body.findByRole('listbox');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(body.queryByRole('listbox')).toBeNull());
+    await expect(shelf).toBeInTheDocument();
+    await expect(shelf).toBeVisible();
+    await waitFor(() => expect(select).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(shelf.isConnected).toBe(false));
+    const button = within(canvasElement).getByRole('button', {
+      name: 'Logic block settings',
+    });
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(button).toHaveFocus();
   },
 };

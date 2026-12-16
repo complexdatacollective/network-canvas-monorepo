@@ -4,6 +4,7 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -11,7 +12,11 @@ import {
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import type { RichTextAssetBlocks } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import {
+  RICH_TEXT_COVERED_TOP,
+  type RichTextAssetBlocks,
+  type RichTextOutsideHistory,
+} from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useFormFieldScope } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import {
   markdownElementsFor,
@@ -96,6 +101,7 @@ import {
 import { isWholeLogic } from './sourceLogic';
 import {
   type DefinitionsInTable,
+  useCellLogicHistory,
   useDefinitionsInTable,
   useInTableAt,
   useTranslationDraft,
@@ -214,6 +220,14 @@ const UnsavedMark = () => (
 // the column breaks wherever it must: the cell is a grid item, which
 // `break-word` would let widen past its column.
 const CELL_TEXT_CLASSES = 'px-3 py-2 wrap-anywhere';
+
+/**
+ * Where a cell whose editor frames its blocks keeps its text, edited or not
+ * (`CELL_EDITOR_CLASSES`): past the gutters of the blocks' handles and tabs,
+ * and above the room below for a tab, so that the text stays in place as the
+ * cell is edited.
+ */
+const BLOCK_FRAMES_PADDING = 'ps-11 pe-14 pb-6';
 const PLAIN_TEXT_CLASSES = cx(CELL_TEXT_CLASSES, 'whitespace-pre-wrap');
 
 /** Every declared language the text has a translation in. */
@@ -493,7 +507,7 @@ const Fallback = ({
         lang={intl.locale}
         className={cx(
           CELL_TEXT_CLASSES,
-          blockFrames && 'ps-11',
+          blockFrames && BLOCK_FRAMES_PADDING,
           'pointer-events-none col-start-1 row-start-1 text-current/60 italic',
         )}
       >
@@ -514,7 +528,7 @@ const Fallback = ({
       dir={shown.dir}
       className={cx(
         format === 'markdown' ? CELL_TEXT_CLASSES : PLAIN_TEXT_CLASSES,
-        blockFrames && 'ps-11',
+        blockFrames && BLOCK_FRAMES_PADDING,
         'pointer-events-none col-start-1 row-start-1 flex flex-col items-start gap-1',
       )}
     >
@@ -612,12 +626,16 @@ const isEditableCaretAt = (editable: HTMLElement, edge: 'start' | 'end') => {
 // and stays in view below the sticky headings while a long text scrolls under
 // it, which it can only do while the editor's frame does not clip it. Text
 // whose blocks have frames keeps a start gutter wide enough for their drag
-// handles (`BlockFrameLayer` draws each 40px before its block), so a handle
-// stays inside the cell rather than over the column beside it.
+// handles (`BlockFrameLayer` draws each 40px before its block), and an end
+// gutter as wide as the stage editor's for the tab of a field, a logic block
+// or a file (`BlockTab`), with room below for the tab of a short last block,
+// so that a handle and a tab stay inside the cell rather than over the
+// column beside it (`BLOCK_FRAMES_PADDING`).
 const CELL_EDITOR_CLASSES = cx(
   'min-w-0 overflow-visible rounded-none border-0 bg-transparent text-current',
-  '[&>:first-child]:min-h-0 [&>:first-child]:py-2 [&>:first-child]:pe-3',
-  '[&:not([data-block-frames-host])>:first-child]:ps-3 [&[data-block-frames-host]>:first-child]:ps-11',
+  '[&>:first-child]:min-h-0 [&>:first-child]:py-2',
+  '[&:not([data-block-frames-host])>:first-child]:px-3',
+  '[&[data-block-frames-host]>:first-child]:ps-11 [&[data-block-frames-host]>:first-child]:pe-14 [&[data-block-frames-host]>:first-child]:pb-6',
   '[&_.tiptap.ProseMirror]:min-h-0 [&>:first-child>.tiptap]:py-0',
   '[&_.tiptap_:is(h1,h2,h3,h4)]:mt-0 [&_.tiptap_:is(h1,h2,h3,h4)]:mb-2 [&_.tiptap_:is(h1,h2,h3,h4)]:font-[inherit] [&_.tiptap_:is(h1,h2,h3,h4)]:text-base [&_.tiptap_:is(h1,h2,h3,h4)]:font-semibold',
   '[&_[role=toolbar]]:sticky [&_[role=toolbar]]:top-(--translation-table-sticky-top) [&_[role=toolbar]]:z-1 [&_[role=toolbar]]:mx-0.5 [&_[role=toolbar]]:mt-0.5 [&_[role=toolbar]]:w-auto [&_[role=toolbar]]:min-w-0 [&_[role=toolbar]]:px-1 [&_[role=toolbar]]:py-1',
@@ -662,6 +680,37 @@ const useEditedCell = ({
   // The cell holds focus while the editor replaces what had it, so focus is
   // never left nowhere in between.
   const holdFocus = () => cellRef.current?.focus({ preventScroll: true });
+
+  // The editor's toolbar sticks below the table's sticky headings: a block's
+  // tab sticks below both as a long text scrolls (`RICH_TEXT_COVERED_TOP`),
+  // rather than over the toolbar. The toolbar wraps as the cell narrows, so
+  // its height is measured.
+  useLayoutEffect(() => {
+    const cell = cellRef.current;
+    if (!editing || cell === null) return undefined;
+    const cover = () => {
+      const toolbar = cell.querySelector<HTMLElement>('[role="toolbar"]');
+      const below =
+        toolbar === null
+          ? 0
+          : toolbar.offsetHeight +
+            Number.parseFloat(getComputedStyle(toolbar).marginTop || '0');
+      cell.style.setProperty(
+        RICH_TEXT_COVERED_TOP,
+        `calc(var(--translation-table-sticky-top, 0px) + ${below}px)`,
+      );
+    };
+    cover();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    // The cell grows as its editor and toolbar are drawn, and as the
+    // toolbar wraps.
+    const observer = new ResizeObserver(cover);
+    observer.observe(cell);
+    return () => {
+      observer.disconnect();
+      cell.style.removeProperty(RICH_TEXT_COVERED_TOP);
+    };
+  }, [editing]);
 
   useEffect(
     () => () => {
@@ -948,7 +997,7 @@ const EditedCellFrame = ({
             id={contentId}
             className={cx(
               summaryClassName,
-              blockFrames && 'ps-11',
+              blockFrames && BLOCK_FRAMES_PADDING,
               'col-start-1 row-start-1',
             )}
           >
@@ -1231,7 +1280,8 @@ const conditionSubjectOf = (stage: Stage): ConditionSubject => {
  * conditions as the stage editor does: its logic blocks can test new rules
  * (see `useDefinitionsInTable`). `locale` is the language of the cell whose
  * editor writes them, which keeps the change as one of its own, unsaved
- * until the table is saved; without it they are only read.
+ * until the table is saved, and a step of the editor's undo history
+ * (`history`, see `useCellLogicHistory`); without it they are only read.
  *
  * Built-in wording can also show its contextual attributes (`contextual`),
  * some of which it must show. Interface text belongs to no stage: it shows
@@ -1242,12 +1292,17 @@ const useDynamicSite = (
   site: DynamicValueSite,
   locale?: LocaleTag,
   contextual?: ContextualBinding,
-): Readonly<{ site: DynamicMessageSite; owner: EditorOwner | null }> => {
+): Readonly<{
+  site: DynamicMessageSite;
+  owner: EditorOwner | null;
+  history: RichTextOutsideHistory | undefined;
+}> => {
   const protocol = useAppSelector(getProtocol);
   const stablePath = useStablePath(path);
+  const history = useCellLogicHistory(path, locale);
   const definitions = useDefinitionsInTable(
     ownerOfTextPath(path),
-    locale === undefined ? undefined : { path, locale },
+    locale === undefined ? undefined : { path, locale, history },
   );
   const conditions = definitions?.conditions;
   const functions = definitions?.functions;
@@ -1325,7 +1380,7 @@ const useDynamicSite = (
     conditions,
     functions,
   ]);
-  return { site: messageSite, owner };
+  return { site: messageSite, owner, history };
 };
 
 /**
@@ -1460,7 +1515,11 @@ const FormContentCell = ({
 }: TranslationCellProps & { formPath: TranslationRow['path'] }) => {
   const { row, locale, localization, labelledBy } = props;
   const protocol = useAppSelector(getProtocol);
-  const { site, owner } = useDynamicSite(row.path, 'formField', locale);
+  const { site, owner, history } = useDynamicSite(
+    row.path,
+    'formField',
+    locale,
+  );
   // The levels of heading that the form's declaration allows, as the stage
   // editor offers them.
   const { topHeadingLevel } = textFieldPropsFor(row);
@@ -1552,6 +1611,7 @@ const FormContentCell = ({
             {...(topHeadingLevel !== undefined && { topHeadingLevel })}
             variables={variables}
             editing={{ kind: 'translation' }}
+            {...(history !== undefined && { outsideHistory: history })}
           />
         </EditorOwnerContext>
       )}
@@ -1582,6 +1642,7 @@ const AS_WRITTEN: CellWording = {
 const DynamicTextCell = ({
   site,
   owner,
+  logicHistory,
   wording = AS_WRITTEN,
   shape,
   marksSupplied = false,
@@ -1590,6 +1651,12 @@ const DynamicTextCell = ({
   Readonly<{
     site: DynamicMessageSite;
     owner: EditorOwner | null;
+    /**
+     * The history of the logic that the cell changes, which its editor's
+     * undo history takes in (see `useCellLogicHistory`); absent where the
+     * cell changes no logic.
+     */
+    logicHistory?: RichTextOutsideHistory | undefined;
     wording?: CellWording;
     /** How the text's field declares it (see `RichTextCell`). */
     shape: Readonly<{
@@ -1689,6 +1756,9 @@ const DynamicTextCell = ({
             site={site}
             showsProblems={false}
             className={CELL_EDITOR_CLASSES}
+            {...(logicHistory !== undefined && {
+              outsideHistory: logicHistory,
+            })}
           />
         </EditorOwnerContext>
       )}
@@ -1701,7 +1771,7 @@ const DynamicCell = ({
   dynamicValues,
   ...props
 }: TranslationCellProps & { dynamicValues: DynamicValueSite }) => {
-  const { site, owner } = useDynamicSite(
+  const { site, owner, history } = useDynamicSite(
     props.row.path,
     dynamicValues,
     props.locale,
@@ -1712,6 +1782,7 @@ const DynamicCell = ({
       {...props}
       site={site}
       owner={owner}
+      logicHistory={history}
       shape={textFieldPropsFor(props.row)}
     />
   );

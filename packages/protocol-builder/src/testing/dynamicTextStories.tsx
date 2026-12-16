@@ -1,3 +1,5 @@
+import { expect, userEvent, waitFor } from 'storybook/test';
+
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
@@ -79,4 +81,32 @@ export const seedPageWithLogic = (host: InMemoryHost) => {
       },
     },
   });
+};
+
+/**
+ * Selects the page's logic block with a click on its heading, as a
+ * researcher does: its tab, with its settings button, shows while it is
+ * selected. Resolves to the block.
+ */
+export const selectLogicBlock = async (
+  canvasElement: HTMLElement,
+): Promise<HTMLElement> => {
+  const heading = await waitFor(() => {
+    const found = canvasElement.querySelector('[data-logic-block-heading]');
+    if (found === null) throw new Error('No logic block');
+    return found;
+  });
+  // On its start, past its icon: the middle of the heading may be the
+  // attribute's pill, which is a control of its own.
+  const { left, right, top, height } = heading.getBoundingClientRect();
+  const rtl = getComputedStyle(heading).direction === 'rtl';
+  await userEvent.pointer({
+    keys: '[MouseLeft]',
+    target: heading,
+    coords: { clientX: rtl ? right - 4 : left + 4, clientY: top + height / 2 },
+  });
+  const block = heading.closest<HTMLElement>('[data-logic-block-view]');
+  if (block === null) throw new Error('No logic block');
+  await waitFor(() => expect(block).toHaveAttribute('data-selected'));
+  return block;
 };

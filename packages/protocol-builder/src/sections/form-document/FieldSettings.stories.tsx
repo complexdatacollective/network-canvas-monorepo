@@ -7,7 +7,6 @@ import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
-import { SETTINGS_MARGIN } from '../../fields/assetBlocks/settingsPlacement.ts';
 import StageEditor from '../../StageEditor.tsx';
 import {
   fixtureProtocolSections,
@@ -189,7 +188,7 @@ const openSettings = async (
   });
   await userEvent.click(pill);
   const settings = await within(canvasElement.ownerDocument.body).findByRole(
-    'dialog',
+    'group',
     { name: 'Field settings' },
   );
   await waitFor(() =>
@@ -249,25 +248,31 @@ export const CategoricalOptionsInline: Story = {
 };
 
 /** What scrolls inside the settings `dialog`, which are cut short. */
-const scrollerIn = (dialog: HTMLElement): HTMLElement => {
-  const found = [...dialog.querySelectorAll<HTMLElement>('*')].find(
-    (element) =>
-      /(auto|scroll)/.test(getComputedStyle(element).overflowY) &&
-      element.scrollHeight > element.clientHeight,
-  );
-  if (found === undefined) throw new Error('The settings do not scroll.');
-  return found;
+/** What scrolls `element`: its nearest ancestor that scrolls. */
+const scrollerOf = (element: HTMLElement): HTMLElement => {
+  for (
+    let ancestor = element.parentElement;
+    ancestor !== null;
+    ancestor = ancestor.parentElement
+  ) {
+    if (
+      /(auto|scroll)/.test(getComputedStyle(ancestor).overflowY) &&
+      ancestor.scrollHeight > ancestor.clientHeight
+    ) {
+      return ancestor;
+    }
+  }
+  throw new Error('The page does not scroll.');
 };
 
 /**
- * Settings that are cut short stay scrolled where the researcher scrolled
- * them as they change height (an option added at the end of the options),
- * and the field stays selected as the settings change it (Show validation
- * hints).
+ * The page stays scrolled where the researcher scrolled it as the settings
+ * change height (an option added at the end of the options), and the field
+ * stays selected as the settings change it (Show validation hints).
  */
 export const KeepTheirPlaceAsTheyChange: Story = {
-  // The page scrolls in a box as large as a tablet held sideways, where the
-  // settings of a categorical field are cut short.
+  // The page scrolls in a box as large as a tablet held sideways, which the
+  // settings of a categorical field do not fit in.
   decorators: [
     (Story) => (
       <div className="h-[768px] w-[1024px] overflow-y-auto">
@@ -283,7 +288,7 @@ export const KeepTheirPlaceAsTheyChange: Story = {
     const block = fieldBlock(editor, CONTACT_FIELD);
     await waitFor(() => expect(block).toHaveAttribute('data-selected'));
 
-    const scroller = scrollerIn(dialog);
+    const scroller = scrollerOf(dialog);
     const create = settings.getByRole('button', { name: 'Create new option' });
     scroller.scrollTop = 100;
     const scrolledTo = scroller.scrollTop;
@@ -303,92 +308,6 @@ export const KeepTheirPlaceAsTheyChange: Story = {
       settings.getByRole('switch', { name: 'Show validation hints' }),
     ).toBeChecked();
     await expect(block).toHaveAttribute('data-selected');
-  },
-};
-
-/**
- * The settings of a field that are taller than the room around the field
- * open over the field that they configure, where they have the most room:
- * kept clear of the field, they would be cut down to the room left above,
- * below or beside it.
- */
-export const OpenOverTheField: Story = {
-  play: async ({ canvasElement }) => {
-    await awaitPassiveEffects();
-    const editor = await formEditor(canvasElement);
-    const block = fieldBlock(editor, CONTACT_FIELD);
-    // The field a third of the way down the window: there is more room
-    // under its settings button than above it, and less under the field.
-    block.scrollIntoView({ block: 'start', behavior: 'instant' });
-    let scroller = block.parentElement;
-    while (
-      scroller !== null &&
-      !(
-        /(auto|scroll)/.test(getComputedStyle(scroller).overflowY) &&
-        scroller.scrollHeight > scroller.clientHeight
-      )
-    ) {
-      scroller = scroller.parentElement;
-    }
-    (scroller ?? window).scrollBy({
-      top: block.getBoundingClientRect().top - window.innerHeight / 3,
-      behavior: 'instant',
-    });
-    await waitFor(() =>
-      expect(
-        Math.abs(block.getBoundingClientRect().top - window.innerHeight / 3),
-      ).toBeLessThanOrEqual(1),
-    );
-    const settings = await openSettings(canvasElement, editor, CONTACT_FIELD);
-    await waitFor(() => {
-      const drawn = settings.getBoundingClientRect();
-      const field = block.getBoundingClientRect();
-      // Taller than half the window: cut short only by its edges.
-      expect(drawn.height).toBeGreaterThan(window.innerHeight / 2);
-      // Over part of the field.
-      expect(
-        drawn.top < field.bottom &&
-          drawn.bottom > field.top &&
-          drawn.left < field.right &&
-          drawn.right > field.left,
-      ).toBe(true);
-    });
-  },
-};
-
-/**
- * The settings of a field are aligned to the end of their button, and are
- * wider than the room from the start edge of what the page scrolls in to
- * the button's end: they are moved along the line to stay inside it, and
- * keep clear of its edges, as a block's settings keep clear of the host's
- * bars.
- */
-export const KeptClearOfThePageEdges: Story = {
-  // The page scrolls in a box as wide as a tablet held upright, at the
-  // window's start edge.
-  decorators: [
-    (Story) => (
-      <div className="h-dvh w-[768px] overflow-y-auto">
-        <Story />
-      </div>
-    ),
-  ],
-  play: async ({ canvasElement }) => {
-    await awaitPassiveEffects();
-    const editor = await formEditor(canvasElement);
-    const block = fieldBlock(editor, CONTACT_FIELD);
-    const settings = await openSettings(canvasElement, editor, CONTACT_FIELD);
-    const button = block.querySelector<HTMLElement>(
-      '[aria-haspopup="dialog"][aria-expanded="true"]',
-    );
-    if (button === null) throw new Error('No open settings button');
-    await waitFor(() => {
-      const drawn = settings.getBoundingClientRect();
-      // Wider than the room before the button's end, so moved along.
-      expect(drawn.width).toBeGreaterThan(button.getBoundingClientRect().right);
-      expect(drawn.left).toBeGreaterThanOrEqual(SETTINGS_MARGIN);
-      expect(drawn.right).toBeLessThanOrEqual(768 - SETTINGS_MARGIN);
-    });
   },
 };
 
@@ -414,10 +333,19 @@ export const TextField: Story = {
  * to compare it with. Each rule's attribute picker stands on the line of the
  * rule's name, at the end of the row, however long the name is: a long name
  * wraps beside the picker rather than pushing the picker onto a line of its
- * own.
+ * own. Drawn in a narrow editor, where the field's shelf is narrow too.
  */
 export const ComparisonPickersBesideTheirRules: Story = {
   args: {
+    renderEditor: ({ actions, ...editor }) => (
+      <div className="w-[34rem]">
+        <StageEditor
+          {...editor}
+          registry={alterFormStageEditor}
+          actions={actions}
+        />
+      </div>
+    ),
     collaboratorRevision: {
       controlLabel: ADD_ATTRIBUTES,
       section: sectionId({ kind: 'codebookNode', typeId: PERSON }),

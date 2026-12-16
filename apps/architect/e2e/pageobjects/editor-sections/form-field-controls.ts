@@ -1,7 +1,7 @@
 import { expect, type Locator } from '@playwright/test';
 
 // Form field settings controls shared by the stage-editor specs. Drives
-// `@codaco/protocol-builder`'s `FieldSettingsPopover`.
+// `@codaco/protocol-builder`'s `FieldSettings`, in the field's shelf.
 
 /**
  * The rules that a participant's answer has to satisfy, for the attribute

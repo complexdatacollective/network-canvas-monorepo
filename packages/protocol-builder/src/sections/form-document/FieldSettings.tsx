@@ -1,4 +1,4 @@
-import { type RefObject, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
@@ -7,7 +7,6 @@ import type { Variable } from '@codaco/protocol-validation';
 
 import CodebookVariableValidationSection from '../../codebook/validation/CodebookVariableValidationSection.tsx';
 import { optionsShapeFor } from '../../codebook/variableOptions.ts';
-import { BlockSettingsPopover } from '../../fields/BlockSettingsPopover.tsx';
 import VariablePickerField, {
   type CreateOptionOutcome,
 } from '../../fields/VariablePickerField.tsx';
@@ -42,47 +41,31 @@ type FieldAttributes = Readonly<{
 
 type UpdateField = (changes: Partial<FieldAttributes>) => void;
 
-type FieldSettingsPopoverProps = Readonly<{
-  attributes: FieldAttributes;
-  variable: Readonly<Variable>;
-  update: UpdateField;
-  /** Selects the field and leaves focus where it is, as the settings open. */
-  selectKeepingFocus: () => void;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  /** Given the panel of the settings while they are drawn, for the block. */
-  panelRef?: RefObject<HTMLElement | null>;
-}>;
-
 /**
- * The settings button of a field (in the row at the top of its box) and the
- * field's settings, attached to the button: the attribute that the field
- * collects; the attribute's options, for a categorical or an ordinal
- * attribute, edited in place; the attribute's validation; whether the
- * field shows its validation hints; and whether its question is beside its
- * answer or above it. A change to the options or the
- * validation is a change to the attribute, kept with the stage until the
- * stage is saved. The input control and its own settings are chosen on the
- * field's control (`FieldControlPicker`), which also shows the field as the
- * participant meets it, and the field is deleted by the button beside this
- * one. Placed as an asset block's settings are (`BlockSettingsPopover`):
- * below the button where they fit, aligned to its end, over the field.
- * They may cover the field, which they are taller than in a short window:
- * kept clear of it, they would be cut down to the little room left above or
- * below it.
+ * What a field's shelf (`BlockShelf`) shows on the field's settings, under
+ * the field, drawn only while it does: the attribute that the field collects;
+ * the attribute's options, for a categorical or an ordinal attribute, edited
+ * in place; the attribute's validation; whether the field shows its
+ * validation hints; and whether its question is beside its answer or above
+ * it. A change to the options or the validation is a change to the
+ * attribute, kept with the stage until the stage is saved. The input
+ * control and its own settings are shown in the same shelf from the field's
+ * drawn control (`FieldControlButton`), and the field is deleted from its
+ * tab (`BlockTab`).
  *
- * The button is drawn for every field that has an attribute; what the
- * settings contain is drawn only while they are open.
+ * Creating an attribute from the attribute picker asks for its type in
+ * place of everything else (`NewAttributeTypeStep`), and the step goes as
+ * the settings close: they open again on the field's settings.
  */
-export function FieldSettingsPopover({
+export function FieldSettings({
   attributes,
   variable,
   update,
-  selectKeepingFocus,
-  open,
-  onOpenChange,
-  panelRef,
-}: FieldSettingsPopoverProps) {
+}: Readonly<{
+  attributes: FieldAttributes;
+  variable: Readonly<Variable>;
+  update: UpdateField;
+}>) {
   const stage = useFormStageEnvironment();
   // The name of the attribute being created, while its type is chosen.
   const [creating, setCreating] = useState<string | undefined>(undefined);
@@ -93,57 +76,33 @@ export function FieldSettingsPopover({
       update({ variable: created });
     },
   );
-  // The type step is part of what the settings show, and goes with them:
-  // closed however they close, they open again on the field's settings, not
-  // on the step of an attribute that was given up. The button (drawn while
-  // they are closed) keeps this component, and so this state, mounted.
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (!open) {
-      setCreating(undefined);
-      newAttribute.clearRefusal();
-    }
-  }
 
   return (
     <>
-      <BlockSettingsPopover
-        name="Field settings"
-        open={open}
-        onOpenChange={onOpenChange}
-        select={selectKeepingFocus}
-        hidden={newAttribute.editor !== null}
-        {...(panelRef !== undefined && { panelRef })}
-        popupProps={{ 'data-field-settings': attributes.fieldId }}
-      >
-        {creating !== undefined ? (
-          <div className="w-[36rem] max-w-full">
-            <NewAttributeTypeStep
-              name={creating}
-              refusal={newAttribute.refusal}
-              onBack={() => {
-                setCreating(undefined);
-                newAttribute.clearRefusal();
-              }}
-              onChoose={(type) => void newAttribute.createAs(creating, type)}
-            />
-          </div>
-        ) : (
-          <FieldSettings
-            attributes={attributes}
-            variable={variable}
-            update={update}
-            // The picker's create row, as the list of a new field takes it:
-            // the name is kept, and the settings ask for the type of the new
-            // attribute in place of everything else (`NewAttributeTypeStep`).
-            startCreate={(name) => {
-              setCreating(name);
-              return Promise.resolve({ status: 'created' });
-            }}
-          />
-        )}
-      </BlockSettingsPopover>
+      {creating !== undefined ? (
+        <NewAttributeTypeStep
+          name={creating}
+          refusal={newAttribute.refusal}
+          onBack={() => {
+            setCreating(undefined);
+            newAttribute.clearRefusal();
+          }}
+          onChoose={(type) => void newAttribute.createAs(creating, type)}
+        />
+      ) : (
+        <FieldSettingsFields
+          attributes={attributes}
+          variable={variable}
+          update={update}
+          // The picker's create row, as the list of a new field takes it:
+          // the name is kept, and the settings ask for the type of the new
+          // attribute in place of everything else (`NewAttributeTypeStep`).
+          startCreate={(name) => {
+            setCreating(name);
+            return Promise.resolve({ status: 'created' });
+          }}
+        />
+      )}
       {newAttribute.editor}
     </>
   );
@@ -154,7 +113,7 @@ export function FieldSettingsPopover({
  * attribute list here is worked out from the whole codebook and the form,
  * which no closed field needs.
  */
-function FieldSettings({
+function FieldSettingsFields({
   attributes,
   variable,
   update,
@@ -220,7 +179,7 @@ function FieldSettings({
     // The fields are spaced by their own margins, as every list of fields
     // is, in a block whose margins collapse into each other; what is not a
     // field keeps the same space below it.
-    <div className="w-[36rem] max-w-full">
+    <div>
       {/* Full width: an attribute's name can be long. */}
       <UnconnectedField
         name={`${fieldId}-attribute`}
@@ -250,7 +209,7 @@ function FieldSettings({
           );
           // An attribute stored with no input control takes its type's
           // first, so that the field never shows a control that is not
-          // stored; a refusal opens the field's input control popup.
+          // stored; a refusal opens the field's shelf on its input control.
           void (async () => {
             const outcome = await stage.writes.setDefaultControl(next);
             if (outcome.status === 'refused') {

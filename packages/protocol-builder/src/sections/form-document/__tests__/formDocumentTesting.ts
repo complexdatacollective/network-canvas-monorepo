@@ -103,17 +103,25 @@ export const selectField = async (
   );
 };
 
-/** The settings of the selected field. */
-export const fieldSettings = async () =>
-  within(await screen.findByRole('dialog', { name: 'Field settings' }));
+/**
+ * The shelf of a field, open on `name`: 'Field settings', 'Input control' or
+ * 'Choose an attribute'. A field's settings, its input control and the
+ * attribute list of a new field are shown in its shelf, the last row of its
+ * box.
+ */
+const fieldShelf = (name: string) => screen.findByRole('group', { name });
 
-/** The settings button in the actions row of the field `fieldId`. */
+/** The settings of the selected field, in its shelf. */
+export const fieldSettings = async () =>
+  within(await fieldShelf('Field settings'));
+
+/** The settings button in the tab of the field `fieldId`. */
 export const settingsButtonOf = (editor: HTMLElement, fieldId: string) =>
   within(blockFor(editor, fieldId)).findByRole('button', {
     name: 'Field settings',
   });
 
-/** The delete button in the actions row of the field `fieldId`. */
+/** The delete button in the tab of the field `fieldId`. */
 export const deleteButtonOf = (editor: HTMLElement, fieldId: string) =>
   within(blockFor(editor, fieldId)).findByRole('button', {
     name: 'Delete field',
@@ -122,7 +130,7 @@ export const deleteButtonOf = (editor: HTMLElement, fieldId: string) =>
 /**
  * Opens a field's settings the way the keyboard does: Escape from its
  * question selects the field, and Enter on it presses the settings button in
- * its actions row. Selecting a field opens nothing on its own.
+ * its tab. Selecting a field opens nothing on its own.
  */
 export const openFieldSettings = async (
   harness: Harness,
@@ -135,9 +143,25 @@ export const openFieldSettings = async (
   return fieldSettings();
 };
 
-/** The attribute list of a new field. */
-export const insertPicker = () =>
-  screen.findByRole('dialog', { name: 'Attribute of the new field' });
+/**
+ * The attribute list of a new field (or of a field whose attribute is
+ * missing), in the field's shelf: the element that names the field it is
+ * for (`data-field-insert-picker`).
+ */
+export const insertPicker = async (): Promise<HTMLElement> => {
+  const shelf = await fieldShelf('Choose an attribute');
+  return waitFor(() => {
+    const list = shelf.querySelector<HTMLElement>('[data-field-insert-picker]');
+    if (list === null) throw new Error('The shelf shows no attribute list.');
+    return list;
+  });
+};
+
+/** Whether no field's shelf shows an attribute list. */
+export const noInsertPicker = () =>
+  expect(
+    screen.queryByRole('group', { name: 'Choose an attribute' }),
+  ).toBeNull();
 
 /** The row of the attribute list for the attribute named `name`. */
 export const attributeRow = async (name: string) => {
@@ -223,9 +247,7 @@ export const chooseIn = async (
   await harness.user.click(row);
   const editor = await formEditor();
   await waitFor(() => {
-    expect(
-      screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
-    ).toBeNull();
+    noInsertPicker();
     expect(editor).toHaveFocus();
     const anchor = document.getSelection()?.anchorNode ?? null;
     const label = blockFor(editor, fieldId).querySelector('[data-field-label]');
@@ -251,11 +273,11 @@ export const controlTriggerOf = (
   return trigger;
 };
 
-/** The input control popup of a field, once it is open. */
+/** A field's shelf, open on its input control. */
 export const controlPopup = async () =>
-  within(await screen.findByRole('dialog', { name: 'Input control' }));
+  within(await fieldShelf('Input control'));
 
-/** Opens the input control popup of `fieldId` by clicking its control. */
+/** Opens the shelf of `fieldId` on its input control by clicking its control. */
 export const openControlPopup = async (
   harness: Harness,
   editor: HTMLElement,

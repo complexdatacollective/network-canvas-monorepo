@@ -12,7 +12,7 @@ import { vi } from 'vitest';
 import { inlineValuesFor } from '../../../testing/inlineValues';
 import type { RichTextAssetBlockViewProps } from '../richText/assetBlockNode';
 import { BlockDeleteButton } from '../richText/blockButtons';
-import { blockActionProps, blockActionsProps } from '../richText/blockFrames';
+import { blockActionProps, BlockTab } from '../richText/blockFrames';
 import type {
   RichTextFieldBlocks,
   RichTextFieldBlockViewProps,
@@ -105,11 +105,21 @@ function FieldView({
       data-view-selected={String(selected)}
       data-view-empty={String(empty)}
     >
-      {/* The field's actions row, inside the block, as a form editor's
-          field draws it: the attribute's pill, kept out of the Tab order,
-          then the settings button and the delete button, which are drawn
-          while the field is selected. */}
-      <div contentEditable={false} {...blockActionsProps}>
+      {/* The field's tab, at the end of its line, as a form editor's field
+          draws it: the settings button, then the delete button, drawn
+          while the field shows its chrome. Above the question, the
+          attribute's pill, kept out of the Tab order. */}
+      <BlockTab>
+        <button
+          type="button"
+          {...blockActionProps}
+          onClick={() => openSettings(attributes.fieldId)}
+        >
+          Field settings
+        </button>
+        <BlockDeleteButton name="Delete field" onClick={() => remove()} />
+      </BlockTab>
+      <div contentEditable={false}>
         <button
           type="button"
           tabIndex={-1}
@@ -117,18 +127,6 @@ function FieldView({
         >
           {attributes.variable}
         </button>
-        {selected && (
-          <>
-            <button
-              type="button"
-              {...blockActionProps}
-              onClick={() => openSettings(attributes.fieldId)}
-            >
-              Field settings
-            </button>
-            <BlockDeleteButton name="Delete field" onClick={() => remove()} />
-          </>
-        )}
       </div>
       {content}
       <div data-testid="control">Answer here</div>
