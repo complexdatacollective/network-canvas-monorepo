@@ -25,7 +25,7 @@ If the attribute that the default label finds is [encrypted](/en/design-protocol
 
 ### The Default Label in Other Languages
 
-The word "Node" in the default label is wording supplied by Network Canvas. In the languages for which Network Canvas supplies wording, the default label shows the translation of this word in place of "Node". In any other language, write it in the [translation table](/en/design-protocols/tutorials/translating-your-protocol#interview-text), where it is the **Default node label** message of the interview wording. A change there applies to every node type that uses the default label. See [Words supplied by Network Canvas](/en/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies).
+The word "Node" in the default label is wording supplied by Network Canvas. During the interview, this word is shown in the participant's language if Network Canvas supplies built-in wording for that language. For any other language, translate the default label's wording in the [translation table](/en/design-protocols/tutorials/translating-your-protocol#interview-text), where it is the **Default node label** message of the interview wording. A change there applies to every node type that uses the default label. Until the wording is translated, participants who use that language see the word in another of the protocol's languages. See [Words supplied by Network Canvas](/en/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies).
 
 ## Changing the Label
 

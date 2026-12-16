@@ -1831,7 +1831,7 @@ describe('Migrating a Narrative preset that chooses no layout from schema 8 to 9
         path: ['stages', 0, 'presets', 1, 'layout'],
         place: 'Stage “Tell the story”, preset 2 (“Support”)',
         message:
-          'This preset does not choose a layout variable, so the upgrade cannot know which layout the preset should use. Choose a layout variable for the preset.',
+          'This preset does not choose a layout variable, so there is no way to tell which layout the preset should use. Choose a layout variable for the preset.',
       },
     ]);
   });
@@ -3634,7 +3634,7 @@ describe('Migrating layouts from schema 8 to 9', () => {
         path: ['stages', 1, 'layout'],
         place: 'Stage “Map”',
         message:
-          'None of the prompts on this stage chooses a layout variable, so the upgrade cannot know which layout the stage should use. Choose a layout variable for its prompts.',
+          'None of the prompts on this stage chooses a layout variable, so there is no way to tell which layout the stage should use. Choose a layout variable for its prompts.',
       },
     ]);
   });
@@ -3664,7 +3664,7 @@ describe('Migrating layouts from schema 8 to 9', () => {
           path: ['stages', 1, 'layout'],
           place: 'Stage “Map”',
           message:
-            'The layout variable chosen by the prompts on this stage is not a layout attribute of any node type, so the upgrade cannot know which layout the stage should use. Choose a layout variable that the codebook defines.',
+            'The layout variable chosen by the prompts on this stage is not a layout attribute of any node type, so there is no way to tell which layout the stage should use. Choose a layout variable that the codebook defines.',
         },
       ]);
     },
@@ -3733,7 +3733,7 @@ describe("Migrating a Network Composer's node type from schema 8 to 9", () => {
         path: ['stages', 0, 'layout'],
         place: 'Stage “Compose”',
         message:
-          'This stage does not choose a layout variable, so the upgrade cannot know which layout the stage should use. Choose a layout variable for the stage.',
+          'This stage does not choose a layout variable, so there is no way to tell which layout the stage should use. Choose a layout variable for the stage.',
       },
     ]);
   });

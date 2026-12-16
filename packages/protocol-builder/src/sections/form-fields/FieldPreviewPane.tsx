@@ -97,7 +97,7 @@ const fieldPreviewMessages = defineMessages({
   sharedAttribute: {
     id: 'protocolBuilder.fieldPreview.sharedAttribute',
     defaultMessage:
-      'This field uses an existing attribute. If you change the values that participants can choose or the validation rules, the change also applies everywhere else that the attribute is used.',
+      'This field uses an existing attribute. If you change the validation rules or the values that participants can choose, the change also applies everywhere else that the attribute is used.',
     description:
       'Notice shown in the preview of a Network Composer field that uses an attribute already in the codebook. The values that participants can choose and the validation rules are stored on the attribute, so other stages and fields that use the attribute share them. The field’s input control and its settings belong to this field only, so the notice does not mention them.',
   },

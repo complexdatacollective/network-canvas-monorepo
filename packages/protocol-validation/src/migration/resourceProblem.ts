@@ -90,7 +90,7 @@ export const describeResourceProblemInEnglish = (
           : `A side panel on the stage “${text('stage')}”`;
     return problem.kind === 'missing'
       ? `${where} uses the file “${text('file')}”, which is not included in this protocol. The protocol cannot be migrated to the current version without this file. In the version of Architect that was used to make the protocol, add the file to the protocol's resources or choose another file, then open the protocol again. Nothing has been changed on this device.`
-      : `${where} uses the data file “${text('file')}”, which cannot be read as a CSV file or a JSON network file. The protocol cannot be migrated to the current version without reading this file. In the version of Architect that was used to make the protocol, replace the file with a CSV file or a JSON network file that can be read, then open the protocol again. Nothing has been changed on this device.`;
+      : `${where} uses the data file “${text('file')}”, which cannot be read as a CSV file or a JSON network file. The protocol cannot be migrated to the current version until this file can be read. In the version of Architect that was used to make the protocol, replace the file with one that can be read as a CSV file or a JSON network file, then open the protocol again. Nothing has been changed on this device.`;
   }
   if (problem.kind === 'layoutNameClash') {
     const because = `because “${text('name')}” is the ID of the layout attribute “${text('idLayout')}” and also the name of the layout attribute “${text('nameLayout')}”`;
@@ -98,7 +98,7 @@ export const describeResourceProblemInEnglish = (
       values.files === 'one'
         ? `In the data file “${text('file')}”, ${columnsPhrase(Number(values.columnCount), text('columns'))} give positions in two different layout attributes, ${because}.`
         : `${columnsPhrase(Number(values.columnCount), text('columns')).replace(/^t/, 'T')} in the data file “${text('file')}” and ${columnsPhrase(Number(values.otherColumnCount), text('otherColumns'))} in the data file “${text('otherFile')}” give positions in two different layout attributes, ${because}.`;
-    return `${first} In the current version, one name cannot refer to two layouts, so the protocol cannot be migrated. In the version of Architect that was used to make the protocol, replace the data file whose columns refer to “${text('idLayout')}” by its ID with one whose columns refer to it by its name, then open the protocol again. Nothing has been changed on this device.`;
+    return `${first} In the current version, “${text('name')}” cannot refer to two layouts, so the protocol cannot be migrated. In the version of Architect that was used to make the protocol, replace the data file whose columns use the ID of “${text('idLayout')}” with one whose columns use the name of “${text('idLayout')}”, then open the protocol again. Nothing has been changed on this device.`;
   }
   const what =
     values.axis === 'x'

@@ -169,7 +169,7 @@ const schema8WithBlankPrompt = () => ({
 });
 
 const REFUSED_CONTENT_MESSAGE =
-  'This protocol cannot be upgraded to the current version, because it contains something the current version does not accept. In the version of Architect the protocol was made with, correct each problem listed, then open the protocol again. Nothing has been changed on this device.';
+  'This protocol cannot be migrated to the current version, because it contains something that the current version does not accept. In the version of Architect that was used to make the protocol, correct each problem listed, then open the protocol again. Nothing has been changed on this device.';
 
 const makeProtocol = (): CurrentProtocol => ({
   name: 'My Study',

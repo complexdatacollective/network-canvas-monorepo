@@ -1160,7 +1160,7 @@ describe('v8 to v9 localization migration', () => {
 
     it('tells the researcher in the migration notes', () => {
       expect(migrationV8toV9.notes).toContain(
-        'A protocol cannot be upgraded while',
+        'A protocol cannot be migrated while',
       );
     });
 

@@ -72,23 +72,23 @@ export const protocolFileErrorMessages = defineMessages({
   cannotUpgrade: {
     id: 'protocolValidation.file.cannotUpgrade',
     defaultMessage:
-      'This protocol was made with a version of Network Canvas it cannot be upgraded from. Open it in the version that made it and save it there first.',
+      'This protocol was made with a version of Network Canvas from which it cannot be migrated. Open it in the version that was used to make it, and save it there first.',
     description:
       'Researcher-facing explanation and recovery guidance for a protocol file import failure: cannotUpgrade.',
   },
   upgradeStepFailed: {
     id: 'protocolValidation.file.upgradeStepFailed',
     defaultMessage:
-      'This protocol could not be upgraded to the current version. Nothing has been changed on this device.',
+      'This protocol could not be migrated to the current version. Nothing has been changed on this device.',
     description:
       'Researcher-facing explanation and recovery guidance for a protocol file import failure: upgradeStepFailed.',
   },
   upgradeRefusedContent: {
     id: 'protocolValidation.file.upgradeRefusedContent',
     defaultMessage:
-      'This protocol cannot be upgraded to the current version, because it contains something the current version does not accept. In the version of Architect the protocol was made with, correct each problem listed, then open the protocol again. Nothing has been changed on this device.',
+      'This protocol cannot be migrated to the current version, because it contains something that the current version does not accept. In the version of Architect that was used to make the protocol, correct each problem listed, then open the protocol again. Nothing has been changed on this device.',
     description:
-      'Shown to a researcher when opening an older protocol, which must be upgraded first, is refused because of the protocol’s own content: for example a prompt, an option value or an attribute name left empty. The host lists each problem, with the stage and field or the attribute and option, in English beneath this text. Architect is the app researchers design protocols in; “the version of Architect the protocol was made with” is the older release that created the file.',
+      'Shown to a researcher when opening an older protocol, which must be migrated first, is refused because of the protocol’s own content: for example a prompt, an option value or an attribute name left empty. The host lists each problem, with the stage and field or the attribute and option, in English beneath this text. Architect is the app researchers design protocols in; “the version of Architect that was used to make the protocol” is the older release that created the file.',
   },
   resourceMissing: {
     id: 'protocolValidation.file.resourceMissing',
@@ -100,14 +100,14 @@ export const protocolFileErrorMessages = defineMessages({
   dataFileUnreadable: {
     id: 'protocolValidation.file.dataFileUnreadable',
     defaultMessage:
-      '{place, select, stage {The stage “{stage}” uses the data file “{file}”, which cannot be read as a CSV file or a JSON network file.} titledPanel {The side panel “{panel}” on the stage “{stage}” uses the data file “{file}”, which cannot be read as a CSV file or a JSON network file.} other {A side panel on the stage “{stage}” uses the data file “{file}”, which cannot be read as a CSV file or a JSON network file.}} The protocol cannot be migrated to the current version without reading this file. In the version of Architect that was used to make the protocol, replace the file with a CSV file or a JSON network file that can be read, then open the protocol again. Nothing has been changed on this device.',
+      '{place, select, stage {The stage “{stage}” uses the data file “{file}”, which cannot be read as a CSV file or a JSON network file.} titledPanel {The side panel “{panel}” on the stage “{stage}” uses the data file “{file}”, which cannot be read as a CSV file or a JSON network file.} other {A side panel on the stage “{stage}” uses the data file “{file}”, which cannot be read as a CSV file or a JSON network file.}} The protocol cannot be migrated to the current version until this file can be read. In the version of Architect that was used to make the protocol, replace the file with one that can be read as a CSV file or a JSON network file, then open the protocol again. Nothing has been changed on this device.',
     description:
       'It is shown when Architect migrates a protocol made with an older version of Network Canvas, and the migration is refused because of one of the protocol’s data files. A data file is a CSV file or a JSON network file that the researcher added to the protocol’s resources, from which a Name Generator for Roster Data stage, or a side panel of a stage, adds nodes. Resources are the files that the protocol contains. Architect is the app in which researchers design protocols; “the version of Architect that was used to make the protocol” is the older release that created the file. Keep the quotation marks around each name. place is stage when the stage itself reads the file, titledPanel for a side panel that has a title, and panel for a side panel without one. stage is the name of the stage, panel is the title of the side panel, and file is the name of the data file, all as the researcher wrote them.',
   },
   layoutColumnsShareName: {
     id: 'protocolValidation.file.layoutColumnsShareName',
     defaultMessage:
-      '{files, select, one {In the data file “{file}”, {columnCount, plural, one {the column {columns}} other {the columns {columns}}} give positions in two different layout attributes, because “{name}” is the ID of the layout attribute “{idLayout}” and also the name of the layout attribute “{nameLayout}”.} other {{columnCount, plural, one {The column {columns}} other {The columns {columns}}} in the data file “{file}” and {otherColumnCount, plural, one {the column {otherColumns}} other {the columns {otherColumns}}} in the data file “{otherFile}” give positions in two different layout attributes, because “{name}” is the ID of the layout attribute “{idLayout}” and also the name of the layout attribute “{nameLayout}”.}} In the current version, one name cannot refer to two layouts, so the protocol cannot be migrated. In the version of Architect that was used to make the protocol, replace the data file whose columns refer to “{idLayout}” by its ID with one whose columns refer to it by its name, then open the protocol again. Nothing has been changed on this device.',
+      '{files, select, one {In the data file “{file}”, {columnCount, plural, one {the column {columns}} other {the columns {columns}}} give positions in two different layout attributes, because “{name}” is the ID of the layout attribute “{idLayout}” and also the name of the layout attribute “{nameLayout}”.} other {{columnCount, plural, one {The column {columns}} other {The columns {columns}}} in the data file “{file}” and {otherColumnCount, plural, one {the column {otherColumns}} other {the columns {otherColumns}}} in the data file “{otherFile}” give positions in two different layout attributes, because “{name}” is the ID of the layout attribute “{idLayout}” and also the name of the layout attribute “{nameLayout}”.}} In the current version, “{name}” cannot refer to two layouts, so the protocol cannot be migrated. In the version of Architect that was used to make the protocol, replace the data file whose columns use the ID of “{idLayout}” with one whose columns use the name of “{idLayout}”, then open the protocol again. Nothing has been changed on this device.',
     description:
       "It is shown when Architect migrates a protocol made with an older version of Network Canvas, and the migration is refused because of one of the protocol’s data files. A data file is a CSV file or a JSON network file that the researcher added to the protocol’s resources, from which a Name Generator for Roster Data stage, or a side panel of a stage, adds nodes. Resources are the files that the protocol contains. Architect is the app in which researchers design protocols; “the version of Architect that was used to make the protocol” is the older release that created the file. Keep the quotation marks around each name. A layout attribute stored the positions of nodes on a canvas, such as a Sociogram; the current version calls it a layout. A column of a data file gives a position in a layout attribute when its heading is the layout attribute's name or ID, or that name or ID followed by “_x” or “_y”. Here one name is the ID of one layout attribute and the name of another. files is one when the columns are in one data file, and two when they are in two. columns and otherColumns are lists of column headings, each in quotation marks; columnCount and otherColumnCount are how many headings each list contains. name, idLayout and nameLayout are names written by the researcher.",
   },
@@ -128,14 +128,14 @@ export const protocolFileErrorMessages = defineMessages({
   invalidBeforeUpgrade: {
     id: 'protocolValidation.file.invalidBeforeUpgrade',
     defaultMessage:
-      'This protocol did not pass the checks for the version it was made with, so it could not be upgraded.',
+      'This protocol did not pass the checks for the version that it was made with, so it could not be migrated.',
     description:
       'Researcher-facing explanation and recovery guidance for a protocol file import failure: invalidBeforeUpgrade.',
   },
   upgradeFailed: {
     id: 'protocolValidation.file.upgradeFailed',
     defaultMessage:
-      'This protocol could not be upgraded to the current version.',
+      'This protocol could not be migrated to the current version.',
     description:
       'Researcher-facing explanation and recovery guidance for a protocol file import failure: upgradeFailed.',
   },

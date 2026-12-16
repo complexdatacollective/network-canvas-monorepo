@@ -115,7 +115,7 @@ const { default: FieldPreviewPane } = await import('../FieldPreviewPane.tsx');
 // Asserted as literals rather than by formatting the descriptor the component
 // read: re-formatting would pass whatever the catalog said, including nothing.
 const SHARED_ATTRIBUTE =
-  'This field uses an existing attribute. If you change the values that participants can choose or the validation rules, the change also applies everywhere else that the attribute is used.';
+  'This field uses an existing attribute. If you change the validation rules or the values that participants can choose, the change also applies everywhere else that the attribute is used.';
 const EMPTY_STATE =
   'Select an attribute and input control to preview this field.';
 const REQUIRED_EN = 'You must answer this question before continuing.';
@@ -631,7 +631,7 @@ describe('FieldPreviewPane', () => {
     });
 
     expect(preview).toHaveTextContent(
-      'Al seleccionar un atributo existente, los cambios que hagas en el control de entrada o las opciones de validación también afectarán a los demás usos de ese atributo.',
+      'Este campo usa un atributo existente. Si cambias las reglas de validación o los valores que pueden elegir quienes participan, el cambio también se aplica en todos los demás lugares donde se usa el atributo.',
     );
     const field = await screen.findByRole('radio', { name: 'Yes' });
     const check = within(preview).getByRole('button', {
