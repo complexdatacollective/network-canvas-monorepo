@@ -13,7 +13,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '../../../DropdownMenu';
-import { useInterfaceLanguage } from '../../../interfaceLanguage';
 import { headingVariants } from '../../../typography/Heading';
 import { paragraphVariants } from '../../../typography/Paragraph';
 import { ToolbarButton } from './EditorToolbar';
@@ -79,10 +78,6 @@ export function TextStyleMenu({
   onPick: (level: HeadingLevel | undefined) => boolean;
 }>) {
   const intl = useAppIntl();
-  // The style's name is the interface's words, drawn in the toolbar of a
-  // field whose region is in the language of the text being written: it
-  // says its own language and direction, as a pill's label does.
-  const labelLanguage = useInterfaceLanguage();
   const [open, setOpen] = useState(false);
   // Whether the list is closing because a style was chosen.
   const picked = useRef(false);
@@ -123,10 +118,9 @@ export function TextStyleMenu({
         <span className="sr-only" lang="en">
           {'Text style:'}
         </span>{' '}
-        <span
-          {...labelLanguage}
-          className="text-match-parent min-w-0 flex-1 truncate"
-        >
+        {/* The style's name is the interface's words, as every labelled
+            control's are (`ToolbarControl`). */}
+        <span className="text-match-parent min-w-0 flex-1 truncate">
           {labelOf(current)}
         </span>
         <ChevronDown aria-hidden />

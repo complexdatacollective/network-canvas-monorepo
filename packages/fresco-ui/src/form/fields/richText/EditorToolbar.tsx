@@ -22,6 +22,7 @@ import {
   hasAriaSelectedState,
   iconButtonVariants,
 } from '../../../Button';
+import { useInterfaceLanguage } from '../../../interfaceLanguage';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../Popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../Tooltip';
 import { cx } from '../../../utils/cva';
@@ -104,10 +105,18 @@ function ToolbarControl({
   ...props
 }: ComponentProps<'button'> &
   Readonly<{ look: ToolbarLook; selected?: boolean }>) {
+  // The words a labelled control shows are the interface's, drawn in the
+  // toolbar of a field whose region is in the language of the text being
+  // written: they say their own language and direction, as a pill's label
+  // does, over the English of the group around them. An icon's name is
+  // English and says so itself, except the emoji button's
+  // (`EmojiMenuButton`).
+  const interfaceWords = useInterfaceLanguage();
   return (
     <button
       ref={ref}
       type="button"
+      {...(look === 'labelled' && interfaceWords)}
       {...props}
       className={cx(
         toolbarControlStyles(look, selected || hasAriaSelectedState(props)),
@@ -186,6 +195,10 @@ export function EmojiMenuButton({
   finalFocus?: () => boolean;
   onTriggerMouseDown?: () => void;
 }>) {
+  // Unlike the other icon buttons' English names, the button's name (and
+  // tooltip) is the interface's words, a translated message: it says the
+  // interface's language, over the text's or its group's.
+  const labelLanguage = useInterfaceLanguage();
   return (
     <Popover open={open && !disabled} onOpenChange={onOpenChange}>
       <Tooltip>
@@ -193,6 +206,7 @@ export function EmojiMenuButton({
           <TooltipTrigger
             render={
               <ToolbarButton
+                {...labelLanguage}
                 disabled={disabled}
                 aria-label={label}
                 onMouseDown={onTriggerMouseDown}
@@ -478,6 +492,10 @@ export function EditorToolbar({
               if (items.length === 1 && toggles === undefined && !named) {
                 return <Fragment key={key}>{drawn}</Fragment>;
               }
+              // The group's name is English, as screen-reader text is, and a
+              // screen reader reads it in the group's own language. A
+              // control that shows the interface's words says so itself
+              // (`ToolbarControl`, `EmojiMenuButton`).
               return (
                 <Toolbar.Group
                   key={key}

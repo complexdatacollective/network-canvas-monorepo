@@ -211,7 +211,10 @@ test('a field on a new attribute with options is selected by a click on its cont
   // and then to its control, as it does from the settings button.
   const settings = await openFieldSettings(form, 'How do you feel?');
   await settings
-    .getByRole('switch', { name: 'Show validation hints', exact: true })
+    .getByRole('switch', {
+      name: 'Show the question beside the answer',
+      exact: true,
+    })
     .focus();
   await architectPage.keyboard.press('Tab');
   await expect(

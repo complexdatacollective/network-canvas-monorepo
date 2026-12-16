@@ -83,12 +83,17 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
       columns.getByRole('row', { name: new RegExp(`^${heading} `) }),
     ).toContainText('New attribute');
   }
-  await expect(columns.getByRole('combobox', { name: 'Type name' })).toHaveText(
-    'Text',
-  );
+  // A new attribute offers a Type control while nothing else depends on its
+  // type. The default Label finds a Text attribute whose name contains
+  // "name", so the "name" column's attribute offers none, once the "age"
+  // column's shows that the controls are drawn, and keeps the type inferred
+  // for it (Text, read from the saved codebook below).
   await expect(columns.getByRole('combobox', { name: 'Type age' })).toHaveText(
     'Number',
   );
+  await expect(
+    columns.getByRole('combobox', { name: 'Type name' }),
+  ).toHaveCount(0);
   await expect(columns.getByRole('row', { name: /^nickname / })).toContainText(
     'Not included',
   );

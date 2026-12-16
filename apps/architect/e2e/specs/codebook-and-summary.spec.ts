@@ -11,6 +11,7 @@ import { typeIdNamed, variableIdNamed } from '../helpers/codebook-ids.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
 import { assertBaselinesCommitted, makeCapture } from '../helpers/visual.js';
+import { placeCaretAtEnd } from '../pageobjects/rich-text.js';
 import { Toolbar } from '../pageobjects/toolbar.js';
 
 // The summary cover prints "Document Created: <now>" from the time it
@@ -698,8 +699,7 @@ test.describe('the Custom label section of a node type', () => {
     await expect(defaultExplanation).toBeVisible();
 
     // A first edit makes it the type's own.
-    await label.click();
-    await page.keyboard.press('End');
+    await placeCaretAtEnd(label);
     await page.keyboard.type(' ⭐');
     await expect(defaultExplanation).toBeHidden();
     await dialog.getByRole('button', { name: 'Save entity' }).click();

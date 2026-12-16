@@ -474,6 +474,21 @@ describe('the Show fields of inline logic', () => {
     expect(toolbar.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
+  // Its name is the interface's words, a translated message, so it says the
+  // interface's language over the text's (see
+  // `RichTextEditorInterfaceLanguage.test.tsx` for the field's own toolbar).
+  it('name their emoji button in the interface’s language', async () => {
+    const view = renderHost();
+    const settings = await open(view);
+    const show = settings.getByRole('textbox', { name: 'Show for named' });
+    const field = show.closest('[data-version-field]');
+    if (!(field instanceof HTMLElement)) throw new Error('no Show field');
+
+    const button = within(field).getByRole('button', { name: 'Insert emoji' });
+    expect(button).toHaveAttribute('lang', 'en');
+    expect(button).toHaveAttribute('dir', 'ltr');
+  });
+
   it('open the emoji menu from their toolbar, keep it open, and put the emoji picked into the version', async () => {
     const view = renderHost();
     const settings = await open(view);

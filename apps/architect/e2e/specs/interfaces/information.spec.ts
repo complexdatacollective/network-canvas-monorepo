@@ -492,9 +492,12 @@ test('reaches the last of a video’s settings in a short window, and deletes th
 // over the page, and each publishes how far into the page it reaches
 // (`--architect-nav-bar-reach`, `--architect-action-toolbar-reach`). In a
 // short window, an image's settings fit on no side of their button, so they
-// are cut short and scrolled within, on the side of the button with more
-// room, and keep 8px clear of the bar on that side: below the top bar when
-// the image is low in the window, above the toolbar when it is high.
+// are cut short and scrolled within, on the side of the button with the most
+// room, and keep 8px clear of the bar that they run up against: above the
+// button and below the top bar when the image is low in the window; beside
+// the button, from the top of the room down to the toolbar, when it is high
+// (`settingsPlacement`). The windows are short enough that the settings fit
+// whole on no side: at 1440×640 they fit beside the button.
 for (const [width, height, cases] of [
   [
     1280,
@@ -506,9 +509,9 @@ for (const [width, height, cases] of [
   ],
   [
     1440,
-    640,
+    560,
     [
-      ['top bar', 640 - 140],
+      ['top bar', 560 - 140],
       ['action toolbar', 205],
     ],
   ],
@@ -569,11 +572,12 @@ for (const [width, height, cases] of [
       expect(bars.publishedTopBarReach).toBeCloseTo(bars.topBarReach, 0);
       expect(bars.publishedToolbarReach).toBeCloseTo(bars.toolbarReach, 0);
 
-      // Cut short and scrolled within, on the side with more room.
+      // Cut short and scrolled within, on the side with the most room: above
+      // the button, or beside it at the start of the line.
       await expect(settings).toHaveAttribute('data-scrolls', 'true');
       await expect(settings).toHaveAttribute(
         'data-side',
-        bar === 'top bar' ? 'top' : 'bottom',
+        bar === 'top bar' ? 'top' : 'left',
       );
       // Clear of both, and held 8px (to the pixel) from the one it is against.
       await expect

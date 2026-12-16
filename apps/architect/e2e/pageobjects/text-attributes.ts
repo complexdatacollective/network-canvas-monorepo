@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { placeCaretAtEnd } from './rich-text.js';
+
 /**
  * The attributes in a text that participants read: the toolbar's
  * "Attribute" button and the `{` key, which open the "Insert an attribute"
@@ -29,8 +31,7 @@ export class TextAttributes {
 
   /** Puts the caret at the end of the text. */
   async focusEnd(label: string): Promise<void> {
-    await this.textbox(label).click();
-    await this.page.keyboard.press('End');
+    await placeCaretAtEnd(this.textbox(label));
   }
 
   attributeButton(label: string): Locator {

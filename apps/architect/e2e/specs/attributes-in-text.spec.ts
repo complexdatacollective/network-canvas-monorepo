@@ -24,6 +24,7 @@ import {
 import { switchesIn } from '../helpers/message-switches.js';
 import { readProtocolJson, readStageJson } from '../helpers/read-store.js';
 import { allowErroneousWriteToLand } from '../helpers/refusal.js';
+import { placeCaretAtEnd } from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { TextAttributes } from '../pageobjects/text-attributes.js';
 
@@ -387,8 +388,7 @@ test.describe('inline logic', () => {
     await attributes.logicPills(PAGE_TEXT, EACH_ANSWER).click();
     await expect(logic).toBeVisible();
     const sadVersion = logic.getByRole('textbox', { name: 'Show: Sad' });
-    await sadVersion.click();
-    await page.keyboard.press('End');
+    await placeCaretAtEnd(sadVersion);
     await page.keyboard.type(' of yourself');
     await page.keyboard.press('Escape');
     await expect(logic).toBeHidden();
@@ -594,8 +594,7 @@ test.describe('a Label pill', () => {
     const label = popover.getByRole('textbox', {
       name: 'Label of Person nodes',
     });
-    await label.click();
-    await page.keyboard.press('End');
+    await placeCaretAtEnd(label);
     await page.keyboard.type(' ⭐');
     await expect(useDefault).toBeEnabled();
     await expect(
