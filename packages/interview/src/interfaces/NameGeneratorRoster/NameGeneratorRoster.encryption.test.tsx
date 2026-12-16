@@ -1,11 +1,20 @@
 import { act, render, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import type { DropCallback } from '@codaco/fresco-ui/dnd/types';
 import {
   entityAttributesProperty,
+  entityPrimaryKeyProperty,
   entitySecureAttributesMeta,
 } from '@codaco/shared-consts';
 
@@ -86,8 +95,12 @@ const stage: StageProps<'NameGeneratorRoster'>['stage'] = {
   prompts: [{ id: 'prompt-1', text: 'Who do you know?' }],
 };
 
-function renderRoster(passphrase?: string, encryptionEnabled = true) {
-  const store = createEncryptionStore([], [stage], undefined, {
+function renderRoster(
+  passphrase?: string,
+  encryptionEnabled = true,
+  rosterStage: StageProps<'NameGeneratorRoster'>['stage'] = stage,
+) {
+  const store = createEncryptionStore([], [rosterStage], undefined, {
     encryptionEnabled,
   });
   if (passphrase) store.dispatch(setPassphrase(passphrase));
@@ -98,7 +111,7 @@ function renderRoster(passphrase?: string, encryptionEnabled = true) {
         <CurrentStepProvider currentStep={0} onStepChange={vi.fn()}>
           <DndStoreProvider>
             <NameGeneratorRoster
-              stage={stage}
+              stage={rosterStage}
               getNavigationHelpers={() => ({
                 moveForward: () => {},
                 moveBackward: () => {},
@@ -265,5 +278,76 @@ describe('NameGeneratorRoster while a dropped person is being added', () => {
         description: runtimeMessages.protectedAnswersNotSaved.defaultMessage,
       }),
     );
+  });
+});
+
+describe('NameGeneratorRoster with a maximum, while an add is under way', () => {
+  const stageOfOne: StageProps<'NameGeneratorRoster'>['stage'] = {
+    ...stage,
+    behaviours: { maxNodes: 1 },
+  };
+  const bobRow = {
+    _uid: 'roster-bob',
+    type: 'person',
+    attributes: { name: 'Bob', age: 52 },
+  };
+
+  beforeEach(() => {
+    rosterPeople.push(bobRow);
+  });
+  afterEach(() => {
+    rosterPeople.splice(rosterPeople.indexOf(bobRow), 1);
+  });
+
+  const addedIds = (store: ReturnType<typeof renderRoster>['store']) =>
+    store
+      .getState()
+      .session.network.nodes.map((node) => node[entityPrimaryKeyProperty]);
+
+  it('lets no one else be dragged in, or dropped, until the add finishes', async () => {
+    const { store, draggable, startDroppingAlice } = renderRoster(
+      'pw',
+      true,
+      stageOfOne,
+    );
+    const [alice, bob] = roster.items;
+    if (!alice || !bob) throw new Error('The roster lists Alice and Bob');
+
+    startDroppingAlice(alice);
+
+    expect(store.getState().session.network.nodes).toEqual([]);
+    expect(draggable()).toEqual([]);
+
+    // A drag of Bob that began before Alice was dropped, ending on the list.
+    act(() => {
+      dropOnAddedList?.({ ...bob, itemType: 'SOURCE_NODES' });
+    });
+
+    await store.writesSettled();
+    expect(addedIds(store)).toEqual(['roster-alice']);
+  });
+
+  it('refuses a drop made through a list rendered before the last add finished', async () => {
+    const { store } = renderRoster('pw', true, stageOfOne);
+    const [alice, bob] = roster.items;
+    if (!alice || !bob) throw new Error('The roster lists Alice and Bob');
+    // A drop target registered before Alice was added, which a drag already
+    // under way still delivers its drop to.
+    const dropOnEarlierList = dropOnAddedList;
+
+    act(() => {
+      dropOnEarlierList?.({ ...alice, itemType: 'SOURCE_NODES' });
+    });
+    await store.writesSettled();
+    // Lets the add finish, as the drop handler does, before the next drop.
+    await act(async () => undefined);
+    expect(addedIds(store)).toEqual(['roster-alice']);
+
+    act(() => {
+      dropOnEarlierList?.({ ...bob, itemType: 'SOURCE_NODES' });
+    });
+
+    await store.writesSettled();
+    expect(addedIds(store)).toEqual(['roster-alice']);
   });
 });

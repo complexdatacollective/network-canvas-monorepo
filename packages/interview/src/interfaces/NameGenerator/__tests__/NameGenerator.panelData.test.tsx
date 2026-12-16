@@ -38,8 +38,20 @@ vi.mock('../../../components/NodeList', () => ({
 }));
 vi.mock('../../../components/NodeBin', () => ({ default: () => null }));
 vi.mock('../../../components/Prompts', () => ({ default: () => null }));
-vi.mock('../components/NodePanels', () => ({ default: () => null }));
-vi.mock('../components/NodeForm', () => ({ default: () => null }));
+// Whether the stage still lets people be added from a panel or the form.
+const addingAllowed = { fromPanels: true, fromForm: true };
+vi.mock('../components/NodePanels', () => ({
+  default: (props: { disableAddNew: boolean }) => {
+    addingAllowed.fromPanels = !props.disableAddNew;
+    return null;
+  },
+}));
+vi.mock('../components/NodeForm', () => ({
+  default: (props: { disabled: boolean }) => {
+    addingAllowed.fromForm = !props.disabled;
+    return null;
+  },
+}));
 vi.mock('../components/QuickNodeForm', () => ({ default: () => null }));
 vi.mock('../../../hooks/usePortalTarget', () => ({ default: () => null }));
 vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
@@ -81,15 +93,21 @@ const stage: StageProps<'NameGenerator'>['stage'] = {
   prompts: [{ id: 'p1', text: 'Name the people you know' }],
 };
 
-function makeStore(encryptionEnabled = true) {
-  const store = createEncryptionStore([], [stage], variables, {
+function makeStore(
+  encryptionEnabled = true,
+  stageToStore: StageProps<'NameGenerator'>['stage'] = stage,
+) {
+  const store = createEncryptionStore([], [stageToStore], variables, {
     encryptionEnabled,
   });
   if (encryptionEnabled) store.dispatch(setPassphrase(PASSPHRASE));
   return store;
 }
 
-function renderStage(store: ReturnType<typeof makeStore>) {
+function renderStage(
+  store: ReturnType<typeof makeStore>,
+  stageToRender: StageProps<'NameGenerator'>['stage'] = stage,
+) {
   mainListDrops.length = 0;
   function Wrapper({ children }: { children: ReactNode }) {
     return (
@@ -102,7 +120,7 @@ function renderStage(store: ReturnType<typeof makeStore>) {
   }
   render(
     <NameGenerator
-      stage={stage}
+      stage={stageToRender}
       getNavigationHelpers={() => ({
         moveForward: vi.fn(),
         moveBackward: vi.fn(),
@@ -163,5 +181,68 @@ describe('NameGenerator panel data while the encryptedVariables experiment is of
     expect(node?.[entityAttributesProperty][NAME_VAR]).toBe('Alice');
     expect(node?.[entitySecureAttributesMeta]).toBeUndefined();
     expect(store.getState().ui.showPassphrasePrompter).toBe(false);
+  });
+});
+
+describe('NameGenerator with a maximum, while an add is under way', () => {
+  const stageOfOne: StageProps<'NameGenerator'>['stage'] = {
+    ...stage,
+    behaviours: { maxNodes: 1 },
+  };
+  const firstNode: NcNode = {
+    [entityPrimaryKeyProperty]: 'roster-row-1',
+    type: NODE_TYPE,
+    [entityAttributesProperty]: { [NAME_VAR]: 'Alice' },
+  };
+  const secondNode: NcNode = {
+    [entityPrimaryKeyProperty]: 'roster-row-2',
+    type: NODE_TYPE,
+    [entityAttributesProperty]: { [NAME_VAR]: 'Bea' },
+  };
+
+  const addedIds = (store: ReturnType<typeof makeStore>) =>
+    store
+      .getState()
+      .session.network.nodes.map((node) => node[entityPrimaryKeyProperty]);
+
+  it('lets no one else be added, or dropped, until the add finishes', async () => {
+    const store = makeStore(true, stageOfOne);
+    renderStage(store, stageOfOne);
+    expect(addingAllowed).toEqual({ fromPanels: true, fromForm: true });
+
+    act(() => {
+      mainListDrops.at(-1)?.(firstNode);
+    });
+
+    expect(store.getState().session.network.nodes).toEqual([]);
+    expect(addingAllowed).toEqual({ fromPanels: false, fromForm: false });
+
+    // A drag of a second person that began before the first was dropped.
+    act(() => {
+      mainListDrops.at(-1)?.(secondNode);
+    });
+
+    await store.writesSettled();
+    expect(addedIds(store)).toEqual(['roster-row-1']);
+  });
+
+  it('refuses a drop made through a list rendered before the last add finished', async () => {
+    const store = makeStore(true, stageOfOne);
+    const dropOnEarlierList = renderStage(store, stageOfOne);
+
+    act(() => {
+      dropOnEarlierList(firstNode);
+    });
+    await store.writesSettled();
+    // Lets the add finish, as the drop handler does, before the next drop.
+    await act(async () => undefined);
+    expect(addedIds(store)).toEqual(['roster-row-1']);
+
+    act(() => {
+      dropOnEarlierList(secondNode);
+    });
+
+    await store.writesSettled();
+    expect(addedIds(store)).toEqual(['roster-row-1']);
   });
 });
