@@ -6,13 +6,19 @@ import {
   type Box,
   KEEP_OUT_CLEARANCE,
   type KeptOut,
-  PLAYER_CONTROLS_HEIGHT,
-  playerControlsIn,
+  mediaPlayersIn,
+  PLAYER_CLICK_HEIGHT,
+  PLAYER_START_BUTTON_SIZE,
+  PLAYER_TOP_CONTROLS,
   roomOverThePage,
+  scrollForRoom,
+  SETTINGS_LEAST_TALL,
   SETTINGS_MARGIN,
   SETTINGS_OFFSET,
   settingsKeptOn,
   settingsPlacement,
+  shownTall,
+  videoClickAt,
 } from '../settingsPlacement.ts';
 
 type Placement = ReturnType<typeof settingsPlacement>;
@@ -108,6 +114,49 @@ const inside = (box: Box, room: Box) =>
   box.left >= room.left &&
   box.right <= room.right;
 
+// Draws `element` at `box`, as the browser would lay it out.
+const drawAt = (element: Element, box: Box) => {
+  element.getBoundingClientRect = () =>
+    DOMRect.fromRect({
+      x: box.left,
+      y: box.top,
+      width: box.right - box.left,
+      height: box.bottom - box.top,
+    });
+};
+
+// A block with a media player and its settings button, in a page.
+const playerBlock = (kind: 'video' | 'audio') => {
+  const page = document.createElement('div');
+  const block = document.createElement('div');
+  block.setAttribute('data-asset-block', '');
+  const player = document.createElement(kind);
+  const button = document.createElement('button');
+  block.append(player, button);
+  page.append(block);
+  return { page, player, button };
+};
+const PLAYER_BLOCKS = {
+  video: playerBlock('video'),
+  audio: playerBlock('audio'),
+};
+
+/**
+ * What a block's settings never cover of its own video or audio player drawn
+ * at `file`, with their button at `button`, as the settings read it from the
+ * page (`mediaPlayersIn`).
+ */
+const ownPlayerKeptOut = (
+  file: Box,
+  kind: 'video' | 'audio',
+  button: Box,
+): KeptOut[] => {
+  const blockOf = PLAYER_BLOCKS[kind];
+  drawAt(blockOf.player, file);
+  drawAt(blockOf.button, button);
+  return mediaPlayersIn(blockOf.page, blockOf.button);
+};
+
 describe('where a block’s settings stand beside its settings button', () => {
   // The button whose settings just fit under it, and the one whose settings
   // just fit over it.
@@ -195,7 +244,7 @@ describe('where a block’s settings stand beside its settings button', () => {
 // them: the button in its tab, 10 pixels in from the file's end and over its
 // top; the corner that resizes a picture, 24 pixels square, its middle 3
 // pixels out from the bottom corner on the side the picture grows towards;
-// and the bar of controls along the bottom of a video.
+// and the whole of a video.
 const CORNER_SIZE = 24;
 const CORNER_OUT = 3;
 
@@ -222,14 +271,9 @@ const blockAt = (
   // button that opens it covers exactly.
   if (kind === 'control') return { button: file, keepOut: [file] };
   const keepOut: KeptOut[] = [corner];
-  if (kind === 'video') {
-    keepOut.push({
-      ...file,
-      top: file.bottom - PLAYER_CONTROLS_HEIGHT,
-      ownPlayer: true,
-    });
+  if (kind === 'video' || kind === 'audio') {
+    keepOut.push(...ownPlayerKeptOut(file, kind, button));
   }
-  if (kind === 'audio') keepOut.push({ ...file, ownPlayer: true });
   return { button, keepOut };
 };
 
@@ -238,15 +282,15 @@ describe('a block’s settings and the parts of the block they never cover', () 
   // under the button, in a window that leaves room beside the block.
   const file: Box = { top: 200, bottom: 392, left: 446, right: 1000 };
 
-  it('skip a side where they would cover the bar of a video’s controls', () => {
+  it('skip a side where they would cover a video', () => {
     // A video lower on the page, with room for its settings under the
     // button and over it.
     const lower: Box = { top: 500, bottom: 692, left: 446, right: 1000 };
     const short: Size = { wide: 360, tall: 300 };
     const { button, keepOut } = blockAt(lower, 'video');
-    // Without the bar to keep clear of, they stand below the button.
+    // Without the video to keep clear of, they stand below the button.
     expect(settingsPlacement(button, short, ROOM).side).toBe('bottom');
-    // Below the button, they would cover the bar: they stand above it.
+    // Below the button, they would cover the video: they stand above it.
     const placement = settingsPlacement(button, short, ROOM, keepOut);
     expect(placement).toEqual({
       side: 'top',
@@ -264,16 +308,18 @@ describe('a block’s settings and the parts of the block they never cover', () 
 
   it('stop short of what they never cover, and scroll, where every side would cover it', () => {
     // The page no wider than the block, no room above the tab, and little
-    // under the video: no side is clear of the corner and the controls. At
-    // the start of the line the settings can move up to the top of the page,
-    // so they are tallest there.
+    // under the block, with a part of the block that they never cover along
+    // its bottom: no side is clear of the corner and that part. At the start
+    // of the line the settings can move up to the top of the page, so they
+    // are tallest there.
     const narrow: Box = { top: 150, bottom: 520, left: 440, right: 1010 };
-    const { button, keepOut } = blockAt(file, 'video');
+    const { button, keepOut: corner } = blockAt(file, 'picture');
+    const along: Box = { ...file, top: file.bottom - 74 };
+    const keepOut = [...corner, along];
     const placement = settingsPlacement(button, SETTINGS, narrow, keepOut);
     expect(placement).toMatchObject({ side: 'start', scrolls: true });
-    const controlsTop = file.bottom - PLAYER_CONTROLS_HEIGHT;
     expect(placement.room.top).toBe(narrow.top);
-    expect(placement.room.bottom).toBe(controlsTop - KEEP_OUT_CLEARANCE);
+    expect(placement.room.bottom).toBe(along.top - KEEP_OUT_CLEARANCE);
     const drawn = drawnAt(placement, button, SETTINGS);
     for (const part of keepOut) {
       expect(distanceBetween(drawn, part)).toBeGreaterThanOrEqual(
@@ -340,10 +386,101 @@ describe('a block’s settings and the parts of the block they never cover', () 
   });
 });
 
-// How far above the bottom of a video a press reaches Chromium's row of
-// buttons (play, volume, full screen), which stands over its timeline:
-// measured in Chromium, the tallest bar that a browser draws.
-const CHROMIUM_CONTROLS_REACH = 73;
+/**
+ * Where each browser draws the controls of a video whose element is `file`:
+ * measured in Chromium 156 and WebKit 27.2 (Safari's engine), in videos from
+ * 240 to 640 pixels wide, in both directions, which move nothing. Firefox
+ * does not start here; its boxes are where its own controls are laid out,
+ * not measured.
+ *
+ * - Chromium: a bar along the bottom, whose buttons a press reaches up to 73
+ *   pixels above the bottom of the video.
+ * - Safari, once the video has started (`safari`): a bar along the bottom,
+ *   6 pixels in from each edge and 46 tall; and along the top, 6 pixels in,
+ *   the button for the full screen at the left (46 square) and the volume at
+ *   the right (190 wide), in either direction. Before it has started
+ *   (`safariBeforeItStarts`): only a button 60 pixels square in the middle.
+ * - Firefox: a bar along the bottom, 40 pixels tall; a button in the middle,
+ *   smaller than Safari's; and the button for picture in picture at the right
+ *   edge, halfway down.
+ */
+const controlsEachBrowserDraws = (
+  file: Box,
+): Readonly<
+  Record<
+    'chromium' | 'safari' | 'safariBeforeItStarts' | 'firefox',
+    readonly Box[]
+  >
+> => {
+  const middle = {
+    x: (file.left + file.right) / 2,
+    y: (file.top + file.bottom) / 2,
+  };
+  const within = (box: Box): Box => ({
+    top: Math.max(box.top, file.top),
+    bottom: Math.min(box.bottom, file.bottom),
+    left: Math.max(box.left, file.left),
+    right: Math.min(box.right, file.right),
+  });
+  const drawn = (boxes: readonly Box[]) =>
+    boxes
+      .map(within)
+      .filter((box) => box.bottom > box.top && box.right > box.left);
+  return {
+    chromium: drawn([{ ...file, top: file.bottom - 73 }]),
+    safari: drawn([
+      {
+        top: file.bottom - 52,
+        bottom: file.bottom - 6,
+        left: file.left + 6,
+        right: file.right - 6,
+      },
+      {
+        top: file.top + 6,
+        bottom: file.top + 52,
+        left: file.left + 6,
+        right: file.left + 52,
+      },
+      {
+        top: file.top + 6,
+        bottom: file.top + 52,
+        left: file.right - 196,
+        right: file.right - 6,
+      },
+    ]),
+    safariBeforeItStarts: drawn([
+      {
+        top: middle.y - 30,
+        bottom: middle.y + 30,
+        left: middle.x - 30,
+        right: middle.x + 30,
+      },
+    ]),
+    firefox: drawn([
+      { ...file, top: file.bottom - 40 },
+      {
+        top: middle.y - 24,
+        bottom: middle.y + 24,
+        left: middle.x - 24,
+        right: middle.x + 24,
+      },
+      {
+        top: middle.y - 20,
+        bottom: middle.y + 20,
+        left: file.right - 48,
+        right: file.right,
+      },
+    ]),
+  };
+};
+
+/** How near settings drawn at `drawn` come to any control of `file`. */
+const nearestControl = (drawn: Box, file: Box): number =>
+  Math.min(
+    ...Object.values(controlsEachBrowserDraws(file))
+      .flat()
+      .map((control) => distanceBetween(drawn, control)),
+  );
 
 // The settings button of a block as its view draws it: a picture or a video
 // has its tab inside its top end corner (8 pixels down, 14 in from the end),
@@ -392,27 +529,172 @@ describe('a media player’s settings and its own controls', () => {
   const video: Box = { top: 100, bottom: 484, left: 179, right: 862 };
   const settings: Size = { wide: 532, tall: 640 };
 
-  it('stop short of the whole of a video’s bar of controls, as tall as Chromium draws it, where they are cut short over the video', () => {
-    const button = tabButtonOf(video, 'video', 'ltr');
-    const controls: Box = {
-      ...video,
-      top: video.bottom - CHROMIUM_CONTROLS_REACH,
-    };
-    const keepOut = [
-      { ...video, top: video.bottom - PLAYER_CONTROLS_HEIGHT, ownPlayer: true },
-    ];
-    const placement = settingsPlacement(button, settings, room, keepOut);
-    expect(placement.scrolls).toBe(true);
-    const drawn = drawnAt(placement, button, settings);
-    expect(distanceBetween(drawn, controls)).toBeGreaterThanOrEqual(
-      KEEP_OUT_CLEARANCE,
+  it('stand under a video, not over it under their button, where there is room under it: over it they would cover Safari’s volume and its button in the middle', () => {
+    // A tall window, with room for the settings over the picture between
+    // the button and the bar along the bottom of the video, and under the
+    // video.
+    const page: Box = { top: 76, bottom: 1400, left: 8, right: 1432 };
+    const file: Box = { top: 100, bottom: 700, left: 179, right: 1100 };
+    const short: Size = { wide: 532, tall: 300 };
+    const button = tabButtonOf(file, 'video', 'ltr');
+    // Clear of only the bar along the bottom, they would stand under the
+    // button, over the picture, and cover controls that Safari draws there.
+    const barOnly = settingsPlacement(button, short, page, [
+      { ...file, top: file.bottom - 74, ownPlayer: true },
+    ]);
+    expect(barOnly.offset).toBe(SETTINGS_OFFSET);
+    expect(nearestControl(drawnAt(barOnly, button, short), file)).toBe(0);
+
+    const placement = settingsPlacement(
+      button,
+      short,
+      page,
+      ownPlayerKeptOut(file, 'video', button),
+    );
+    expect(placement).toEqual({
+      side: 'bottom',
+      offset: file.bottom + SETTINGS_OFFSET - button.bottom,
+      room: page,
+      scrolls: false,
+    });
+    const drawn = drawnAt(placement, button, short);
+    expect(drawn.top).toBe(file.bottom + SETTINGS_OFFSET);
+    expect(distanceBetween(drawn, file)).toBeGreaterThanOrEqual(
+      SETTINGS_OFFSET,
     );
   });
 
-  // A video with its bar of controls and the corner that resizes it, as its
-  // view draws them.
-  const partsOf = (file: Box): KeptOut[] => [
-    { ...file, top: file.bottom - PLAYER_CONTROLS_HEIGHT, ownPlayer: true },
+  it('stand over a video where there is room only over it', () => {
+    const page: Box = { top: 76, bottom: 900, left: 8, right: 1432 };
+    const file: Box = { top: 420, bottom: 860, left: 179, right: 1100 };
+    const short: Size = { wide: 532, tall: 300 };
+    const button = tabButtonOf(file, 'video', 'rtl');
+    const placement = settingsPlacement(
+      button,
+      short,
+      page,
+      ownPlayerKeptOut(file, 'video', button),
+      'rtl',
+    );
+    expect(placement).toEqual({
+      side: 'top',
+      offset: button.top - (file.top - SETTINGS_OFFSET),
+      room: page,
+      scrolls: false,
+    });
+    expect(drawnAt(placement, button, short, 'rtl').bottom).toBe(
+      file.top - SETTINGS_OFFSET,
+    );
+  });
+
+  it('without the page scrolled, are cut short to the room over or under a video that fills the page, and never stand over it', () => {
+    for (const direction of ['ltr', 'rtl'] as const) {
+      const button = tabButtonOf(video, 'video', direction);
+      const placement = settingsPlacement(
+        button,
+        settings,
+        room,
+        ownPlayerKeptOut(video, 'video', button),
+        direction,
+      );
+      expect(placement).toMatchObject({ side: 'top', scrolls: true });
+      const drawn = drawnAt(placement, button, settings, direction);
+      expect(drawn.bottom).toBe(video.top - SETTINGS_OFFSET);
+      expect(distanceBetween(drawn, video)).toBeGreaterThanOrEqual(
+        SETTINGS_OFFSET,
+      );
+    }
+  });
+
+  it('scroll the page as they open, where it leaves them too little room over or under a video, so that they are shown a usable height', () => {
+    for (const direction of ['ltr', 'rtl'] as const) {
+      // Measured, as the settings read it, by `getBoundingClientRect`.
+      const tab = tabButtonOf(video, 'video', direction);
+      const button = DOMRect.fromRect({
+        x: tab.left,
+        y: tab.top,
+        width: tab.right - tab.left,
+        height: tab.bottom - tab.top,
+      });
+      const keepOut = ownPlayerKeptOut(video, 'video', button);
+      // Where they stand, they are shown far too short to use.
+      const before = settingsPlacement(
+        button,
+        settings,
+        room,
+        keepOut,
+        direction,
+      );
+      expect(shownTall(before, button, settings.tall)).toBeLessThan(
+        SETTINGS_LEAST_TALL,
+      );
+      // The page scrolls up, and what is on it down, until there is room
+      // for them over the video.
+      const by = scrollForRoom(button, settings, room, keepOut, direction, {
+        back: 2000,
+        on: 2000,
+      });
+      expect(by).toBeLessThan(0);
+      const moved = {
+        ...tab,
+        top: button.top - by,
+        bottom: button.bottom - by,
+      };
+      const file = { ...video, top: video.top - by, bottom: video.bottom - by };
+      const after = settingsPlacement(
+        moved,
+        settings,
+        room,
+        ownPlayerKeptOut(file, 'video', moved),
+        direction,
+      );
+      expect(shownTall(after, moved, settings.tall)).toBe(SETTINGS_LEAST_TALL);
+      expect(inside(moved, room)).toBe(true);
+      const drawn = drawnAt(after, moved, settings, direction);
+      expect(drawn.bottom - drawn.top).toBe(SETTINGS_LEAST_TALL);
+      expect(distanceBetween(drawn, file)).toBeGreaterThanOrEqual(
+        SETTINGS_OFFSET,
+      );
+    }
+  });
+
+  it('scroll the page no further than it scrolls, nor out of sight of their button, and not at all where they already have room', () => {
+    const button = tabButtonOf(video, 'video', 'ltr');
+    const keepOut = ownPlayerKeptOut(video, 'video', button);
+    // With the page at its top, it cannot scroll up to make room.
+    expect(
+      scrollForRoom(button, settings, room, keepOut, 'ltr', {
+        back: 0,
+        on: 2000,
+      }),
+    ).toBeGreaterThanOrEqual(0);
+    // Able to scroll up only a little, it scrolls as far as it can.
+    expect(
+      scrollForRoom(button, settings, room, keepOut, 'ltr', {
+        back: 50,
+        on: 0,
+      }),
+    ).toBe(-50);
+    // Never so far that the button goes past the bottom of the room.
+    for (const back of [200, 400, 2000]) {
+      const by = scrollForRoom(button, settings, room, keepOut, 'ltr', {
+        back,
+        on: 0,
+      });
+      expect(button.bottom - by).toBeLessThanOrEqual(room.bottom);
+    }
+    // Under a button with room under it, nothing moves.
+    expect(
+      scrollForRoom(buttonAt(200), SETTINGS, ROOM, [], 'ltr', {
+        back: 2000,
+        on: 2000,
+      }),
+    ).toBe(0);
+  });
+
+  // A video and the corner that resizes it, as its view draws them.
+  const partsOf = (file: Box, button: Box): KeptOut[] => [
+    ...ownPlayerKeptOut(file, 'video', button),
     {
       top: file.bottom + CORNER_OUT - CORNER_SIZE / 2,
       bottom: file.bottom + CORNER_OUT + CORNER_SIZE / 2,
@@ -421,15 +703,14 @@ describe('a media player’s settings and its own controls', () => {
     },
   ];
 
-  it('stand under the video, past its bar of controls and its corner, where they fit only there', () => {
-    // A page little wider than the video, with no room over it: next to the
-    // button the settings would cover the bar of controls, and they are too
-    // wide to stand beside it.
+  it('stand under the video and its corner, where they fit only there', () => {
+    // A page little wider than the video, with no room over it: they are too
+    // wide to stand beside the button.
     const page: Box = { top: 76, bottom: 900, left: 380, right: 930 };
     const file: Box = { top: 90, bottom: 474, left: 400, right: 862 };
     const short: Size = { wide: 532, tall: 300 };
     const button = tabButtonOf(file, 'video', 'ltr');
-    const keepOut = partsOf(file);
+    const keepOut = partsOf(file, button);
     const placement = settingsPlacement(button, short, page, keepOut);
     const corner = keepOut[1]!;
     expect(placement).toEqual({
@@ -454,17 +735,20 @@ describe('a media player’s settings and its own controls', () => {
     expect(kept).toEqual({ ...placement, scrolls: true });
   });
 
-  it('stand under the video where that shows more of them than the strip between their button and its bar of controls', () => {
+  it('stand under a short video at the top of the page, cut short to the room under it', () => {
     // A video 150 pixels tall at the top of a page 1280 pixels wide and 560
-    // tall: under the button, they would have 2 pixels before the bar, and
-    // at the start of the line too little height for their arrow to point at
-    // the button. Under the video, they stand clear of its bar (the corner
-    // is beyond their end).
+    // tall, with no room over it, and at the start of the line too little
+    // height for their arrow to point at the button. Under the video, they
+    // stand clear of it (the corner is beyond their end).
     const page: Box = { top: 165, bottom: 472, left: 8, right: 1272 };
     const file: Box = { top: 160, bottom: 310, left: 461, right: 1143 };
     const button = tabButtonOf(file, 'video', 'ltr');
-    const keepOut = partsOf(file);
-    const placement = settingsPlacement(button, settings, page, keepOut);
+    const placement = settingsPlacement(
+      button,
+      settings,
+      page,
+      partsOf(file, button),
+    );
     expect(placement).toMatchObject({ side: 'bottom', scrolls: true });
     const drawn = drawnAt(placement, button, settings);
     expect(drawn.top).toBe(file.bottom + SETTINGS_OFFSET);
@@ -473,11 +757,14 @@ describe('a media player’s settings and its own controls', () => {
 
   // Every window from 1024×500 to 1440×1000 (less an app's bars), every
   // place on the page a video or an audio player can be scrolled to, a
-  // video at every size, each direction, and settings that fit or that are
-  // cut short: the settings never come within `SETTINGS_OFFSET` of the bar
-  // of a video's controls (as tall as Chromium draws it), or of any of an
-  // audio player.
-  it('never cover a video’s bar of controls or an audio player, in any window, at any place, in either direction', () => {
+  // video at every size and of either shape, each direction, and settings
+  // that fit or that are cut short. Once the page has scrolled as they open
+  // (`scrollForRoom`), on a page with more of it above and below: the
+  // settings never come within `SETTINGS_OFFSET` of any control that a
+  // browser draws over a video (`controlsEachBrowserDraws`), or of any of an
+  // audio player, and are shown whole or at least `SETTINGS_LEAST_TALL`
+  // tall, with their button in sight.
+  it('never cover a control that any browser draws over a video, or an audio player, and are shown a usable height, in any window, at any place, in either direction', () => {
     const misses: string[] = [];
     let checked = 0;
     for (const [windowWide, windowTall] of [
@@ -501,16 +788,23 @@ describe('a media player’s settings and its own controls', () => {
         { wide: 532, tall: 640 },
         { wide: 532, tall: 300 },
       ]) {
-        for (const [kind, fileTall] of [
-          ['video', 192],
-          ['video', 384],
-          ['video', Math.round(windowTall * 0.6)],
-          ['audio', 54],
+        // Each size of video, wide (16:9) and tall (9:16), and a video of
+        // no size, as wide as the page's column.
+        for (const [kind, sizeTall, shape] of [
+          ['video', 192, 16 / 9],
+          ['video', 384, 16 / 9],
+          ['video', Math.round(windowTall * 0.6), 16 / 9],
+          ['video', Number.POSITIVE_INFINITY, 16 / 9],
+          ['video', 384, 9 / 16],
+          ['video', Number.POSITIVE_INFINITY, 9 / 16],
+          ['audio', 54, 0],
         ] as const) {
           const fileWide =
             kind === 'audio'
               ? column - 96
-              : Math.min(column, Math.round((fileTall * 16) / 9));
+              : Math.round(Math.min(column, sizeTall * shape));
+          const fileTall =
+            kind === 'audio' ? sizeTall : Math.round(fileWide / shape);
           const left = columnLeft + (column - fileWide) / 2;
           for (let top = -fileTall; top <= windowTall; top += 10) {
             for (const direction of ['ltr', 'rtl'] as const) {
@@ -520,47 +814,49 @@ describe('a media player’s settings and its own controls', () => {
                 left,
                 right: left + fileWide,
               };
-              const button = tabButtonOf(file, kind, direction);
+              const opened = tabButtonOf(file, kind, direction);
               // Only a button that can be seen in the page opens them.
-              if (button.top < page.top || button.bottom > page.bottom) {
+              if (opened.top < page.top || opened.bottom > page.bottom) {
                 continue;
               }
-              const controls: Box =
-                kind === 'video'
-                  ? {
-                      ...file,
-                      top: Math.max(
-                        file.top,
-                        file.bottom - CHROMIUM_CONTROLS_REACH,
-                      ),
-                    }
-                  : file;
-              const keepOut: KeptOut[] = [
-                kind === 'video'
-                  ? {
-                      ...file,
-                      top: Math.max(
-                        file.top,
-                        file.bottom - PLAYER_CONTROLS_HEIGHT,
-                      ),
-                      ownPlayer: true,
-                    }
-                  : { ...file, ownPlayer: true },
-              ];
+              // The page scrolls as they open, if it leaves them too little
+              // room, and everything on it moves.
+              const by = scrollForRoom(
+                opened,
+                settingsSize,
+                page,
+                ownPlayerKeptOut(file, kind, opened),
+                direction,
+                { back: 5000, on: 5000 },
+              );
+              const shown = {
+                ...file,
+                top: file.top - by,
+                bottom: file.bottom - by,
+              };
+              const button = tabButtonOf(shown, kind, direction);
               const placement = settingsPlacement(
                 button,
                 settingsSize,
                 page,
-                keepOut,
+                ownPlayerKeptOut(shown, kind, button),
                 direction,
               );
               const drawn = drawnAt(placement, button, settingsSize, direction);
               checked += 1;
-              // Cut short to no height at all, they cover nothing.
-              if (drawn.bottom - drawn.top <= 0) continue;
-              if (distanceBetween(drawn, controls) < SETTINGS_OFFSET - 0.01) {
+              const near =
+                kind === 'video'
+                  ? nearestControl(drawn, shown)
+                  : distanceBetween(drawn, shown);
+              const tall = drawn.bottom - drawn.top;
+              if (
+                near < SETTINGS_OFFSET - 0.01 ||
+                tall <
+                  Math.min(settingsSize.tall, SETTINGS_LEAST_TALL) - 0.01 ||
+                !inside(button, page)
+              ) {
                 misses.push(
-                  `${JSON.stringify({ windowWide, windowTall, settingsSize, kind, fileTall, top, direction })} → ${JSON.stringify(placement)}`,
+                  `${JSON.stringify({ windowWide, windowTall, settingsSize, kind, fileTall, fileWide, top, direction, by, near, tall })} → ${JSON.stringify(placement)}`,
                 );
               }
             }
@@ -577,32 +873,28 @@ describe('the media of other blocks', () => {
   // A window 1440 pixels wide and 1000 tall, less an app's bars, and a field
   // whose settings button is at the end of its line, with the video of the
   // next block under it. Next to the button, the settings fit on no side
-  // clear of the video's bar of controls.
+  // clear of the video.
   const room: Box = { top: 76, bottom: 920, left: 8, right: 1432 };
   const video: Box = { top: 200, bottom: 400, left: 400, right: 1100 };
-  const controls: KeptOut = {
-    ...video,
-    top: video.bottom - PLAYER_CONTROLS_HEIGHT,
-  };
   const settings: Size = { wide: 532, tall: 420 };
 
   it('never take a block’s settings past the video of another block, away from their button', () => {
     const button: Box = { top: 125, bottom: 165, left: 1060, right: 1100 };
-    const placement = settingsPlacement(button, settings, room, [controls]);
+    const placement = settingsPlacement(button, settings, room, [video]);
     // Under the other block's video, they would point at it.
     expect(placement.offset).toBe(SETTINGS_OFFSET);
     const drawn = drawnAt(placement, button, settings);
     expect(drawn.top).toBeLessThan(video.top);
-    expect(distanceBetween(drawn, controls)).toBeGreaterThanOrEqual(
+    expect(distanceBetween(drawn, video)).toBeGreaterThanOrEqual(
       KEEP_OUT_CLEARANCE,
     );
     // The settings of the video itself do stand under it.
     const own = settingsPlacement(button, settings, room, [
-      { ...controls, ownPlayer: true },
+      { ...video, ownPlayer: true },
     ]);
     expect(own).toEqual({
       side: 'bottom',
-      offset: controls.bottom + SETTINGS_OFFSET - button.bottom,
+      offset: video.bottom + SETTINGS_OFFSET - button.bottom,
       room,
       scrolls: false,
     });
@@ -751,24 +1043,29 @@ describe('an audio player’s settings and the player under its tab', () => {
 });
 
 describe('settings that fit on no side', () => {
-  // A tall video, its settings taller than any side of its button has room
-  // for (the 27 November ruling: they may open on any side of the button).
-  const video: Box = { top: 150, bottom: 640, left: 446, right: 1240 };
+  // A tall picture with a part that they never cover along its bottom, its
+  // settings taller than any side of its button has room for (the 27
+  // November ruling: they may open on any side of the button).
+  const file: Box = { top: 150, bottom: 640, left: 446, right: 1240 };
+  const along: Box = { ...file, top: file.bottom - 74 };
   const tall: Size = { wide: 620, tall: 770 };
   const room: Box = { top: 96, bottom: 840, left: 0, right: 1440 };
+  const block = () => {
+    const { button, keepOut } = blockAt(file, 'picture');
+    return { button, keepOut: [...keepOut, along] };
+  };
 
   it('stand on the side that shows the most of them', () => {
-    const { button, keepOut } = blockAt(video, 'video');
+    const { button, keepOut } = block();
     const placement = settingsPlacement(button, tall, room, keepOut);
-    // Below the button they would have from its tab to the player's
-    // controls; at the start of the line, from the top of the room.
+    // Below the button they would have from its tab to the part along the
+    // bottom; at the start of the line, from the top of the room.
     expect(placement).toMatchObject({ side: 'start', scrolls: true });
     const drawn = drawnAt(placement, button, tall);
-    const controlsTop = video.bottom - PLAYER_CONTROLS_HEIGHT;
     expect(drawn.top).toBe(room.top);
-    expect(drawn.bottom).toBe(controlsTop - KEEP_OUT_CLEARANCE);
+    expect(drawn.bottom).toBe(along.top - KEEP_OUT_CLEARANCE);
     expect(drawn.bottom - drawn.top).toBeGreaterThan(
-      controlsTop - KEEP_OUT_CLEARANCE - (button.bottom + SETTINGS_OFFSET),
+      along.top - KEEP_OUT_CLEARANCE - (button.bottom + SETTINGS_OFFSET),
     );
     for (const part of keepOut) {
       expect(distanceBetween(drawn, part)).toBeGreaterThanOrEqual(
@@ -778,7 +1075,7 @@ describe('settings that fit on no side', () => {
   });
 
   it('stay under or over the button where the start of the line is too narrow for them', () => {
-    const { button, keepOut } = blockAt(video, 'video');
+    const { button, keepOut } = block();
     const narrow: Box = { ...room, left: 600 };
     expect(settingsPlacement(button, tall, narrow, keepOut).side).toBe(
       'bottom',
@@ -817,18 +1114,7 @@ describe('the room over the page of a stage editor', () => {
 });
 
 describe('the media players that settings never cover', () => {
-  // Draws `element` at `box`, as the browser would lay it out.
-  const drawAt = (element: Element, box: Box) => {
-    element.getBoundingClientRect = () =>
-      DOMRect.fromRect({
-        x: box.left,
-        y: box.top,
-        width: box.right - box.left,
-        height: box.bottom - box.top,
-      });
-  };
-
-  it('are the bar of each video’s controls and the whole of each audio player, in any block, each its own block’s player', () => {
+  it('are the whole of each video and of each audio player, in any block, each its own block’s player', () => {
     document.body.innerHTML = `
       <div data-asset-block=""><video></video><button data-testid="video-settings"></button></div>
       <div data-asset-block=""><audio></audio><button data-testid="audio-settings"></button></div>
@@ -844,51 +1130,179 @@ describe('the media players that settings never cover', () => {
     drawAt(audio!, audioBox);
     // A player shown in the settings themselves is not in the text.
     drawAt(preview!, { top: 0, bottom: 100, left: 0, right: 100 });
-    const videoControls = {
-      ...videoBox,
-      top: videoBox.bottom - PLAYER_CONTROLS_HEIGHT,
-    };
-    expect(playerControlsIn(document)).toEqual([
-      { ...videoControls, ownPlayer: false },
+    expect(mediaPlayersIn(document)).toEqual([
+      { ...videoBox, ownPlayer: false },
       { ...audioBox, ownPlayer: false },
     ]);
     // Only the player in the block whose settings button it is is that
     // block's own player.
-    expect(playerControlsIn(document, buttonOf('video-settings'))).toEqual([
-      { ...videoControls, ownPlayer: true },
+    expect(mediaPlayersIn(document, buttonOf('video-settings'))).toEqual([
+      { ...videoBox, ownPlayer: true },
       { ...audioBox, ownPlayer: false },
     ]);
-    expect(playerControlsIn(document, buttonOf('audio-settings'))).toEqual([
-      { ...videoControls, ownPlayer: false },
+    expect(mediaPlayersIn(document, buttonOf('audio-settings'))).toEqual([
+      { ...videoBox, ownPlayer: false },
       { ...audioBox, ownPlayer: true },
     ]);
-    expect(playerControlsIn(document, buttonOf('field-settings'))).toEqual([
-      { ...videoControls, ownPlayer: false },
+    expect(mediaPlayersIn(document, buttonOf('field-settings'))).toEqual([
+      { ...videoBox, ownPlayer: false },
       { ...audioBox, ownPlayer: false },
     ]);
+    // Every control that any browser draws over the video is inside it.
+    for (const control of Object.values(
+      controlsEachBrowserDraws(videoBox),
+    ).flat()) {
+      expect(inside(control, videoBox)).toBe(true);
+    }
   });
 
-  it('keep an audio block’s settings off the controls of the video above it', () => {
+  it('keep an audio block’s settings off the video above it', () => {
     // The audio block's tab sits over the bottom of the video above it.
-    const videoControls: Box = {
-      top: 450 - PLAYER_CONTROLS_HEIGHT,
-      bottom: 450,
-      left: 446,
-      right: 1000,
-    };
+    const video: Box = { top: 100, bottom: 450, left: 446, right: 1000 };
     const audio: Box = { top: 470, bottom: 524, left: 446, right: 1000 };
     const { button, keepOut } = blockAt(audio, 'audio');
     const settings: Size = { wide: 628, tall: 271 };
     const placement = settingsPlacement(button, settings, ROOM, [
       ...keepOut,
-      videoControls,
+      video,
     ]);
     const drawn = drawnAt(placement, button, settings);
-    expect(distanceBetween(drawn, videoControls)).toBeGreaterThanOrEqual(
+    expect(distanceBetween(drawn, video)).toBeGreaterThanOrEqual(
       SETTINGS_OFFSET,
     );
     expect(distanceBetween(drawn, audio)).toBeGreaterThanOrEqual(
       SETTINGS_OFFSET,
     );
+  });
+});
+
+describe('a click on a video in a field that can be changed', () => {
+  // A video 640 by 360 pixels.
+  const video: Box = { top: 100, bottom: 460, left: 200, right: 840 };
+  const middle = { x: 520, y: 280 };
+  const half = PLAYER_START_BUTTON_SIZE / 2;
+  // Safari's controls in the top corners, and its button in the middle.
+  const corners = [
+    video.left,
+    video.left + PLAYER_TOP_CONTROLS.left - 1,
+    video.right - PLAYER_TOP_CONTROLS.right,
+    video.right - 1,
+  ].flatMap((x) => [
+    [x, video.top],
+    [x, video.top + PLAYER_TOP_CONTROLS.tall - 1],
+  ]);
+  const startButton = [
+    [middle.x, middle.y],
+    [middle.x - half, middle.y - half],
+    [middle.x + half - 1, middle.y + half - 1],
+  ];
+
+  it('is left to the player on the bar of controls along the bottom, which every browser draws there', () => {
+    for (const started of [false, true]) {
+      for (const x of [video.left + 4, middle.x, video.right - 4]) {
+        expect(videoClickAt(video, x, video.bottom - 4, started)).toBe(
+          'player',
+        );
+        expect(
+          videoClickAt(video, x, video.bottom - PLAYER_CLICK_HEIGHT, started),
+        ).toBe('player');
+      }
+    }
+  });
+
+  it('reaches the controls that Safari draws in the top corners of a video that has started, and not the picture there before', () => {
+    for (const [x, y] of corners) {
+      expect(videoClickAt(video, x!, y!, true), `${x}, ${y}`).toBe('controls');
+      // Before the video has started, Safari draws the picture there, and a
+      // click that reached the player would start it.
+      expect(videoClickAt(video, x!, y!, false), `${x}, ${y}`).toBe('picture');
+    }
+  });
+
+  it('reaches the button that Safari draws in the middle of a video that has not started, and not the picture there after', () => {
+    for (const [x, y] of startButton) {
+      expect(videoClickAt(video, x!, y!, false), `${x}, ${y}`).toBe('controls');
+      // Once the video has started, Safari draws the picture there, and a
+      // click that reached the player would stop it.
+      expect(videoClickAt(video, x!, y!, true), `${x}, ${y}`).toBe('picture');
+    }
+  });
+
+  it('is on the picture everywhere else', () => {
+    for (const [x, y] of [
+      // Between Safari's controls along the top, and under them.
+      [video.left + PLAYER_TOP_CONTROLS.left, video.top + 29],
+      [middle.x, video.top],
+      [video.right - PLAYER_TOP_CONTROLS.right - 1, video.top + 29],
+      [video.left + 29, video.top + PLAYER_TOP_CONTROLS.tall],
+      [video.right - 29, video.top + PLAYER_TOP_CONTROLS.tall],
+      [video.right - 29, middle.y],
+      [middle.x + half, middle.y],
+      [middle.x, middle.y - half - 1],
+      [middle.x, video.bottom - PLAYER_CLICK_HEIGHT - 1],
+    ] as const) {
+      for (const started of [false, true]) {
+        expect(videoClickAt(video, x, y, started), `${x}, ${y}`).toBe(
+          'picture',
+        );
+      }
+    }
+  });
+
+  it('covers every control that Safari draws, and leaves the picture to the click elsewhere, before and after the video starts', () => {
+    // Every point of every control that Safari draws, at every size of
+    // video, is left to the controls or the player; every point of the
+    // picture inside the controls that it draws only in the other state is
+    // the picture's.
+    const misses: string[] = [];
+    for (const [wide, tall] of [
+      [240, 160],
+      [400, 300],
+      [640, 360],
+      [960, 540],
+    ] as const) {
+      const file: Box = {
+        top: 50,
+        bottom: 50 + tall,
+        left: 30,
+        right: 30 + wide,
+      };
+      const drawn = controlsEachBrowserDraws(file);
+      for (const started of [false, true]) {
+        const controls = started ? drawn.safari : drawn.safariBeforeItStarts;
+        const picture = started ? drawn.safariBeforeItStarts : drawn.safari;
+        const isControl = (x: number, y: number) =>
+          controls.some(
+            (control) =>
+              x >= control.left &&
+              x < control.right &&
+              y >= control.top &&
+              y < control.bottom,
+          );
+        // Each pixel, whose top left corner the click lands on.
+        for (const box of [...controls, ...picture]) {
+          for (let x = box.left; x < box.right; x += 1) {
+            for (let y = box.top; y < box.bottom; y += 1) {
+              const landed = videoClickAt(file, x, y, started);
+              const shouldReach = isControl(x, y);
+              // Above the bottom of the bar of controls
+              // (`PLAYER_CLICK_HEIGHT`), where Safari draws the picture in
+              // this state, the click must not reach the player.
+              const onPicture =
+                !shouldReach && y < file.bottom - PLAYER_CLICK_HEIGHT;
+              if (
+                (shouldReach && landed === 'picture') ||
+                (onPicture && landed !== 'picture')
+              ) {
+                misses.push(
+                  `${wide}×${tall} ${started ? 'started' : 'not started'} at ${x - file.left}, ${y - file.top}: ${landed}`,
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(misses.slice(0, 5)).toEqual([]);
   });
 });

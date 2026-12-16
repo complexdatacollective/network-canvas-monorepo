@@ -31,7 +31,9 @@ import { createAssetBlockView } from './AssetBlockView.tsx';
 import {
   KEEP_OUT_CLEARANCE,
   PLAYER_CLICK_HEIGHT,
-  PLAYER_CONTROLS_HEIGHT,
+  PLAYER_START_BUTTON_SIZE,
+  PLAYER_TOP_CONTROLS,
+  SETTINGS_LEAST_TALL,
   SETTINGS_MARGIN,
   SETTINGS_OFFSET,
 } from './settingsPlacement.ts';
@@ -893,7 +895,7 @@ export const VideoSettings: Story = {
       canvasElement,
       'Video settings',
     );
-    // The bar of controls along the bottom of the video stays uncovered.
+    // The video, which a browser draws its controls over, stays uncovered.
     const video = block.querySelector('video');
     if (video === null) throw new Error('No video');
     const popup = settings
@@ -902,14 +904,10 @@ export const VideoSettings: Story = {
     if (popup === null) throw new Error('No settings');
     await waitFor(() => {
       const shown = popup.getBoundingClientRect();
-      const file = video.getBoundingClientRect();
       expect(shown.height).toBeGreaterThan(0);
-      const covers =
-        shown.top < file.bottom &&
-        shown.bottom > file.bottom - PLAYER_CONTROLS_HEIGHT &&
-        shown.left < file.right &&
-        shown.right > file.left;
-      expect(covers).toBe(false);
+      expect(
+        distanceBetween(shown, video.getBoundingClientRect()),
+      ).toBeGreaterThanOrEqual(SETTINGS_OFFSET - 0.5);
     });
     await expect(
       settings.getByRole('switch', { name: 'Start playing automatically' }),
@@ -925,10 +923,6 @@ export const VideoSettings: Story = {
     ).toBeInTheDocument();
   },
 };
-
-// How far above the bottom of a video a press reaches Chromium's row of
-// buttons (play, volume, full screen), which stands over its timeline.
-const CHROMIUM_CONTROLS_REACH = 73;
 
 /** Resolves once `element` has been drawn in the same place for two frames. */
 const settledIn = async (element: Element) => {
@@ -952,10 +946,14 @@ const settledIn = async (element: Element) => {
 };
 
 /**
- * A video's settings in a short page, wherever the page is scrolled to and
- * in each of two heights of window: they never come to the bar of controls
- * along the bottom of the video, up to where a press reaches Chromium's
- * buttons, even where they are cut short and scroll within.
+ * A video's settings in a short page, wherever the researcher scrolls the
+ * page to once they are open, and in each of two heights of window: they
+ * never come to the video, which browsers draw their controls over
+ * (Chromium a bar along its bottom; Safari a bar there, buttons along its
+ * top and one in its middle; Firefox a bar, a button in its middle and one
+ * at its right edge), even where they are cut short and scroll within. The
+ * page is not scrolled back to give them more room: where it is scrolled is
+ * the researcher's choice.
  */
 export const VideoSettingsClearOfItsControls: Story = {
   tags: WHOLE_EDITOR,
@@ -980,6 +978,9 @@ export const VideoSettingsClearOfItsControls: Story = {
       .getByRole('textbox', { name: 'Description' })
       .closest('[role="dialog"]');
     if (video === null || popup === null) throw new Error('Nothing to check');
+    const button = within(block).getByRole('button', {
+      name: 'Video settings',
+    });
     let checked = 0;
     let cutShort = 0;
     for (const height of [560, 420]) {
@@ -989,34 +990,107 @@ export const VideoSettingsClearOfItsControls: Story = {
         const shown = await settledIn(popup);
         const file = video.getBoundingClientRect();
         const view = frame.getBoundingClientRect();
-        const controls = {
-          top: Math.max(file.top, file.bottom - CHROMIUM_CONTROLS_REACH),
-          bottom: file.bottom,
-        };
-        // Only where the bar is in sight, and the settings are drawn.
+        const at = button.getBoundingClientRect();
+        // Only where the video and the settings button are in sight, between
+        // the host's bars. Scrolled out of sight, the button has the
+        // settings drawn nowhere.
         if (
-          controls.bottom <= view.top ||
-          controls.top >= view.bottom ||
-          shown.height === 0
+          file.bottom <= view.top ||
+          file.top >= view.bottom ||
+          at.top < view.top + 60 ||
+          at.bottom > view.bottom - 80
         ) {
           continue;
         }
         checked += 1;
-        if (popup.hasAttribute('data-scrolls')) cutShort += 1;
-        const across = shown.left < file.right && shown.right > file.left;
-        const gap = Math.max(
-          controls.top - shown.bottom,
-          shown.top - controls.bottom,
-        );
         await expect(
-          !across || gap >= SETTINGS_OFFSET - 0.5,
-          `${height}px window, scrolled ${scrolled}px: the settings come ${gap}px from the bar of controls`,
+          shown.height,
+          `${height}px window, scrolled ${scrolled}px: the settings are drawn`,
+        ).toBeGreaterThan(0);
+        if (popup.hasAttribute('data-scrolls')) cutShort += 1;
+        const gap = distanceBetween(shown, file);
+        await expect(
+          gap >= SETTINGS_OFFSET - 0.5,
+          `${height}px window, scrolled ${scrolled}px: the settings come ${gap}px from the video`,
         ).toBe(true);
       }
     }
     // The settings were checked, and were cut short somewhere among them.
     await expect(checked).toBeGreaterThan(10);
     await expect(cutShort).toBeGreaterThan(0);
+  },
+};
+
+/**
+ * A video's settings opened where the page leaves them too little room over
+ * or under the video.
+ * The page scrolls as they open, so that they are shown at least
+ * `SETTINGS_LEAST_TALL` tall, still clear of the video, with their button in
+ * sight.
+ */
+export const VideoSettingsMakeRoomAsTheyOpen: Story = {
+  tags: WHOLE_EDITOR,
+  render: () => (
+    <div
+      data-testid="frame"
+      className="w-[900px] overflow-y-auto [--protocol-builder-covered-bottom:80px] [--protocol-builder-covered-top:60px]"
+      style={{ height: 560 }}
+    >
+      <div className="h-[600px]" />
+      <PageHost block="![A walkthrough](asset:video-1?size=medium&autoplay=false)" />
+      <div className="h-[800px]" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const frame = within(canvasElement).getByTestId('frame');
+    const video = await waitFor(() => {
+      const found = canvasElement.querySelector('[data-asset-block] video');
+      if (found === null || !isDrawn(found)) throw new Error('No video yet');
+      return found;
+    });
+    // The video near the middle of the page, between the host's bars: over
+    // it, and under it, there is too little room for the settings.
+    const view = frame.getBoundingClientRect();
+    frame.scrollTop +=
+      video.getBoundingClientRect().top -
+      (view.top + 60 + SETTINGS_MARGIN + 127);
+    const scrolled = frame.scrollTop;
+    const before = await settledIn(video);
+    const room = {
+      top: view.top + 60 + SETTINGS_MARGIN,
+      bottom: view.bottom - 80 - SETTINGS_MARGIN,
+    };
+    await expect(before.top - SETTINGS_OFFSET - room.top).toBeLessThan(
+      SETTINGS_LEAST_TALL,
+    );
+    await expect(room.bottom - before.bottom - SETTINGS_OFFSET).toBeLessThan(
+      SETTINGS_LEAST_TALL,
+    );
+    const { block, settings } = await selectBlock(
+      canvasElement,
+      'Video settings',
+    );
+    const popup = settings
+      .getByRole('textbox', { name: 'Description' })
+      .closest('[role="dialog"]');
+    const button = within(block).getByRole('button', {
+      name: 'Video settings',
+    });
+    if (popup === null) throw new Error('No settings');
+    const shown = await settledIn(popup);
+    const file = video.getBoundingClientRect();
+    const at = button.getBoundingClientRect();
+    // The page has scrolled, the settings stand clear of the video, at least
+    // as tall as the least height, and the button is in sight.
+    await expect(frame.scrollTop).not.toBe(scrolled);
+    await expect(shown.height).toBeGreaterThanOrEqual(
+      SETTINGS_LEAST_TALL - 0.5,
+    );
+    await expect(distanceBetween(shown, file)).toBeGreaterThanOrEqual(
+      SETTINGS_OFFSET - 0.5,
+    );
+    await expect(at.top).toBeGreaterThanOrEqual(view.top + 60);
+    await expect(at.bottom).toBeLessThanOrEqual(view.bottom - 80);
   },
 };
 
@@ -1379,24 +1453,49 @@ const VideoView = createAssetBlockView({
   ),
 });
 
-/** Clicks `video` at `y`, and says whether the click was let through. */
-const clickAt = (video: HTMLVideoElement, y: number): boolean => {
-  const { left, width } = video.getBoundingClientRect();
-  return video.dispatchEvent(
+/**
+ * Clicks `video` at `x`, `y` (from its top left corner), and says whether
+ * the click `reaches` the player, as a click on Safari's controls must, and
+ * whether its default action is `prevented`. A click on the picture starts
+ * or stops the video in Safari where it reaches the player, and in Chromium
+ * and Firefox where its default action is not prevented.
+ */
+const clickAt = (
+  video: HTMLVideoElement,
+  x: number,
+  y: number,
+): Readonly<{ reaches: boolean; prevented: boolean }> => {
+  const { left, top } = video.getBoundingClientRect();
+  let reaches = false;
+  const reached = () => {
+    reaches = true;
+  };
+  video.addEventListener('click', reached);
+  const letThrough = video.dispatchEvent(
     new MouseEvent('click', {
       bubbles: true,
       cancelable: true,
-      clientX: left + width / 2,
-      clientY: y,
+      clientX: left + x,
+      clientY: top + y,
     }),
   );
+  video.removeEventListener('click', reached);
+  return { reaches, prevented: !letThrough };
 };
+
+// What a click does on the picture (nothing reaches the player), on a
+// control that Safari draws (it reaches the player, which in Chromium and
+// Firefox does not start or stop the video), and on the bar of controls
+// along the bottom (the player has it untouched).
+const ON_THE_PICTURE = { reaches: false, prevented: true } as const;
+const ON_SAFARIS_CONTROLS = { reaches: true, prevented: true } as const;
+const ON_THE_BAR = { reaches: true, prevented: false } as const;
 
 /**
  * A click on a video's picture, in a field that can be changed, selects the
- * block without starting or stopping the video; the bar of controls along
- * its bottom still works, and so does a click on a video that cannot be
- * changed.
+ * block without starting or stopping the video, in any browser; the controls
+ * that any browser draws over it still work, and so does a click on a video
+ * that cannot be changed.
  */
 export const ClickOnAVideosPicture: Story = {
   render: (args) => (
@@ -1418,28 +1517,64 @@ export const ClickOnAVideosPicture: Story = {
       return found;
     };
     const editable = videoIn('editable');
-    const { top, bottom } = editable.getBoundingClientRect();
-    await expect(bottom - top).toBeGreaterThan(PLAYER_CONTROLS_HEIGHT + 20);
-    // The picture: the click does not reach the player.
-    await expect(clickAt(editable, top + 10)).toBe(false);
-    await expect(clickAt(editable, bottom - PLAYER_CLICK_HEIGHT - 2)).toBe(
-      false,
+    const { width, height } = editable.getBoundingClientRect();
+    await expect(height).toBeGreaterThan(
+      PLAYER_TOP_CONTROLS.tall + PLAYER_CLICK_HEIGHT + PLAYER_START_BUTTON_SIZE,
     );
+    await expect(width).toBeGreaterThan(
+      PLAYER_TOP_CONTROLS.left + PLAYER_TOP_CONTROLS.right + 40,
+    );
+    const middle = { x: width / 2, y: height / 2 };
+    // Between Safari's controls along the top.
+    const between =
+      (PLAYER_TOP_CONTROLS.left + width - PLAYER_TOP_CONTROLS.right) / 2;
+    // The picture: nothing reaches the player, so that no browser starts or
+    // stops the video. Along the top between Safari's controls, beside the
+    // button in its middle, and just above the bottom of the bar of
+    // controls.
+    await expect(clickAt(editable, between, 10)).toEqual(ON_THE_PICTURE);
+    await expect(clickAt(editable, 60, middle.y)).toEqual(ON_THE_PICTURE);
+    await expect(
+      clickAt(editable, middle.x + PLAYER_START_BUTTON_SIZE, middle.y),
+    ).toEqual(ON_THE_PICTURE);
+    await expect(
+      clickAt(editable, middle.x, height - PLAYER_CLICK_HEIGHT - 2),
+    ).toEqual(ON_THE_PICTURE);
     // Over the timeline, among Chromium's buttons, 65 pixels above the
-    // bottom: Firefox's shorter bar leaves the picture there, which a click
-    // would start or stop, and Chromium's buttons act on a click whether it
-    // reaches the player or not.
-    await expect(clickAt(editable, bottom - 65)).toBe(false);
-    // The bottom of the bar of controls: the click reaches the player.
-    await expect(clickAt(editable, bottom - PLAYER_CLICK_HEIGHT + 2)).toBe(
-      true,
+    // bottom: Firefox's and Safari's shorter bars leave the picture there,
+    // and Chromium's buttons act on a click that reaches nothing in the
+    // player.
+    await expect(clickAt(editable, middle.x, height - 65)).toEqual(
+      ON_THE_PICTURE,
     );
-    await expect(clickAt(editable, bottom - 4)).toBe(true);
+    // Before the video has started, Safari draws only the button in its
+    // middle, and the picture in the top corners.
+    await expect(clickAt(editable, middle.x, middle.y)).toEqual(
+      ON_SAFARIS_CONTROLS,
+    );
+    await expect(clickAt(editable, 29, 29)).toEqual(ON_THE_PICTURE);
+    await expect(clickAt(editable, width - 29, 29)).toEqual(ON_THE_PICTURE);
+    // Once it has played some of itself, Safari draws its controls along
+    // the top, in either corner, whatever the direction of the text, and the
+    // picture in the middle.
+    Object.defineProperty(editable, 'played', {
+      value: { length: 1 },
+      configurable: true,
+    });
+    await expect(clickAt(editable, 29, 29)).toEqual(ON_SAFARIS_CONTROLS);
+    await expect(clickAt(editable, width - 29, 29)).toEqual(
+      ON_SAFARIS_CONTROLS,
+    );
+    await expect(clickAt(editable, middle.x, middle.y)).toEqual(ON_THE_PICTURE);
+    // The bottom of the bar of controls.
+    await expect(
+      clickAt(editable, middle.x, height - PLAYER_CLICK_HEIGHT + 2),
+    ).toEqual(ON_THE_BAR);
+    await expect(clickAt(editable, 29, height - 4)).toEqual(ON_THE_BAR);
     // Where nothing can be changed, a click is the player's.
     const readOnly = videoIn('read-only');
-    await expect(
-      clickAt(readOnly, readOnly.getBoundingClientRect().top + 10),
-    ).toBe(true);
+    await expect(clickAt(readOnly, between, 10)).toEqual(ON_THE_BAR);
+    await expect(clickAt(readOnly, 60, middle.y)).toEqual(ON_THE_BAR);
   },
 };
 

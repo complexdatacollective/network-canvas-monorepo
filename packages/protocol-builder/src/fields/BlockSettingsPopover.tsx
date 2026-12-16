@@ -24,7 +24,7 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   type Box,
   COVERED_PROBE_PROPS,
-  playerControlsIn,
+  mediaPlayersIn,
   scrollerOf,
   SETTINGS_MARGIN,
   useSettingsPlacement,
@@ -147,8 +147,8 @@ type BlockSettingsPopoverProps = Readonly<{
   select: () => void;
   /**
    * The parts of the block the settings never cover, read from the settings
-   * button as they open. The controls of every media player in the text are
-   * never covered either, whichever block they are in.
+   * button as they open. No media player in the text (a video, an audio
+   * player) is ever covered either, whichever block it is in.
    */
   keepOut?: (button: HTMLElement) => readonly Box[];
   /**
@@ -175,7 +175,7 @@ type BlockSettingsPopoverProps = Readonly<{
  * settings, attached to the button. They open only from the button (or Enter
  * on the selected block, which presses it), on the first side of the button
  * where they fit (`settingsPlacement`), never covering the parts of the block
- * in `keepOut` or any media player's controls. Opening them selects the block
+ * in `keepOut` or any media player. Opening them selects the block
  * and moves focus to their first control, with the settings shown from their
  * start; Escape closes them and gives focus back to the button.
  */
@@ -219,7 +219,7 @@ export function BlockSettingsPopover({
     // The players of every block, the block's own among them, which the
     // settings may stand past (`KeptOut`), and the parts of the block.
     keepOut: (button) => [
-      ...playerControlsIn(button.ownerDocument, button),
+      ...mediaPlayersIn(button.ownerDocument, button),
       ...(keepOut?.(button) ?? []),
     ],
     direction,

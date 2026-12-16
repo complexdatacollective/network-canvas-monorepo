@@ -178,37 +178,102 @@ export const boundaryOf = (room: Box): Boundary => ({
 
 /**
  * How far the settings stop short of a part of a block they must not cover
- * (a player's controls, the corner that resizes a picture) when they cover
- * the rest of it.
+ * (a media player, the corner that resizes a picture) when they cover the
+ * rest of it.
  */
 export const KEEP_OUT_CLEARANCE = 12;
 
 /**
- * How tall the bar of controls that a browser draws along the bottom of a
- * video is, which the settings never cover: the tallest that a browser draws.
- * Chromium's is its row of buttons (play, volume, full screen) over the
- * timeline, and a press reaches its buttons up to 73 pixels above the bottom
- * of the video; Firefox's and Safari's are shorter.
- */
-export const PLAYER_CONTROLS_HEIGHT = 74;
-
-/**
  * How far above the bottom of a video, in a field that can be changed, a
- * click reaches the player, which a click on the picture does not: the
- * bottom of the bar of controls, where the controls act only on a click that
- * reaches it. That is Chromium's timeline, and Firefox's bar, which is
- * shorter. Chromium's buttons, above its timeline, act on a click whether it
- * reaches the player or not, and higher than this a click in a shorter bar
- * would be on the picture, which it would start or stop.
+ * click is left to the player untouched: the bottom of the bar of controls
+ * that every browser draws there, where the controls act only on a click that
+ * reaches them. That is Chromium's timeline, and the whole of Safari's bar
+ * and of Firefox's, which are shorter. Chromium's buttons, above its
+ * timeline, act on a click whether it reaches the player or not, and higher
+ * than this a click in a shorter bar would be on the picture.
  */
 export const PLAYER_CLICK_HEIGHT = 56;
 
 /**
+ * Where Safari draws controls along the top of a video once it has started
+ * (`videoHasStarted`), 6 pixels in from its edges: the button for the full
+ * screen at its top left and the volume at its top right, on the left and
+ * the right whatever the direction of the text. Each is as far from the top
+ * of the video, and from its side, as these say. Before then, and in other
+ * browsers, the picture is drawn there.
+ */
+export const PLAYER_TOP_CONTROLS = {
+  tall: 52,
+  left: 53,
+  right: 196,
+} as const;
+
+/**
+ * How wide and tall the button that Safari draws in the middle of a video
+ * that has not started (`videoHasStarted`) is: its only control until then.
+ * Once the video has started, the picture is drawn there. Firefox's button in
+ * the middle is smaller.
+ */
+export const PLAYER_START_BUTTON_SIZE = 60;
+
+/**
+ * Whether `video` has started: it is playing, or has played some of itself.
+ * Until then Safari draws only a button in its middle, which starts it; from
+ * then on, its controls along the top and the bottom.
+ */
+export const videoHasStarted = (
+  video: Readonly<{ paused: boolean; played: Readonly<{ length: number }> }>,
+): boolean => !video.paused || video.played.length > 0;
+
+/**
+ * What a click at `x`, `y` on a video in a field that can be changed does,
+ * by where it lands on the video, whose box is `video`, and whether the
+ * video has `started` (`videoHasStarted`). Browsers draw their controls in
+ * different places, and do not say where, so a click is left to the
+ * controls wherever any browser draws one:
+ *
+ * - `player`: on the bar of controls along the bottom of the video
+ *   (`PLAYER_CLICK_HEIGHT`). The click is left to the player untouched.
+ * - `controls`: on the controls that Safari draws in the top corners of a
+ *   video that has started (`PLAYER_TOP_CONTROLS`), or in the middle of one
+ *   that has not (`PLAYER_START_BUTTON_SIZE`), which act on a click that
+ *   reaches them. The click reaches them, but does not start or stop the
+ *   video in Chromium or Firefox, which draw the picture there.
+ * - `picture`: on the picture, where no browser draws a control. The click
+ *   selects the block and does nothing else: it reaches nothing in the
+ *   player, and does not start or stop the video in any browser.
+ */
+export const videoClickAt = (
+  video: Box,
+  x: number,
+  y: number,
+  started: boolean,
+): 'player' | 'controls' | 'picture' => {
+  if (y >= video.bottom - PLAYER_CLICK_HEIGHT) return 'player';
+  if (started) {
+    return y < video.top + PLAYER_TOP_CONTROLS.tall &&
+      (x < video.left + PLAYER_TOP_CONTROLS.left ||
+        x >= video.right - PLAYER_TOP_CONTROLS.right)
+      ? 'controls'
+      : 'picture';
+  }
+  const across = (video.left + video.right) / 2;
+  const down = (video.top + video.bottom) / 2;
+  const half = PLAYER_START_BUTTON_SIZE / 2;
+  return x >= across - half &&
+    x < across + half &&
+    y >= down - half &&
+    y < down + half
+    ? 'controls'
+    : 'picture';
+};
+
+/**
  * A part of the page that a block's settings never cover. `ownPlayer` where
- * it is the player of the block whose settings they are (the bar of its
- * video's controls, its audio player): only past such a part do the settings
- * stand away from their button (`edgesOn`). Past a part of another block,
- * they would stand by that block, with their arrow pointing at it.
+ * it is the player of the block whose settings they are (its video, its
+ * audio player): only past such a part do the settings stand away from their
+ * button (`edgesOn`). Past a part of another block, they would stand by that
+ * block, with their arrow pointing at it.
  */
 export type KeptOut = Box & Readonly<{ ownPlayer?: boolean }>;
 
@@ -217,12 +282,17 @@ const assetBlockOf = (element: Element): Element | null =>
   element.closest('[data-asset-block]');
 
 /**
- * What of every media player in the text on `page` a block's settings never
- * cover, whichever block they belong to: the bar of controls along the
- * bottom of each video, and all of each audio player. Each is `ownPlayer`
- * where it is in the block whose settings button is `button`.
+ * The media players in the text on `page`, which a block's settings never
+ * cover, whichever block they belong to: the whole of each video, and of each
+ * audio player. A browser draws a video's controls where it chooses, not
+ * only along its bottom: Chromium draws a bar along the bottom; Safari draws
+ * one there, a button for the full screen and the volume along the top, and
+ * a button in the middle before the video has played; Firefox draws a bar
+ * along the bottom, a button in the middle and a button for picture in
+ * picture at the right edge. Each is `ownPlayer` where it is in the block
+ * whose settings button is `button`.
  */
-export const playerControlsIn = (
+export const mediaPlayersIn = (
   page: ParentNode,
   button?: Element,
 ): KeptOut[] => {
@@ -232,15 +302,7 @@ export const playerControlsIn = (
     (player) => {
       const { top, bottom, left, right } = player.getBoundingClientRect();
       const ownPlayer = block !== null && assetBlockOf(player) === block;
-      return player.tagName === 'VIDEO'
-        ? {
-            top: Math.max(top, bottom - PLAYER_CONTROLS_HEIGHT),
-            bottom,
-            left,
-            right,
-            ownPlayer,
-          }
-        : { top, bottom, left, right, ownPlayer };
+      return { top, bottom, left, right, ownPlayer };
     },
   ).filter((part) => part.bottom > part.top && part.right > part.left);
 };
@@ -340,8 +402,9 @@ const clearAbove = (from: number, parts: readonly Box[]): number => {
 /**
  * Where the top of settings under `button` comes, across `parts`:
  * `SETTINGS_OFFSET` under the button, or, where that is on one of `parts`
- * (an audio player beside its block's tab), as far under that part, and past
- * each part that then follows. The settings then stand under what they never
+ * (a video whose tab is inside its top corner, an audio player beside its
+ * block's tab), as far under that part, and past each part that then
+ * follows. The settings then stand under what they never
  * cover, with their arrow pointing up at the button.
  */
 const topBelow = (button: Box, parts: readonly Box[]): number =>
@@ -350,8 +413,9 @@ const topBelow = (button: Box, parts: readonly Box[]): number =>
 /**
  * Where the bottom of settings over `button` comes, across `parts`: as
  * `topBelow`, upwards. `SETTINGS_OFFSET` over the button, or, where that is
- * on one of `parts` (an audio player beside its block's tab), as far over
- * that part, and past each part that then follows.
+ * on one of `parts` (a video whose tab is inside its top corner, an audio
+ * player beside its block's tab), as far over that part, and past each part
+ * that then follows.
  */
 const bottomAbove = (button: Box, parts: readonly Box[]): number =>
   clearAbove(button.top - SETTINGS_OFFSET, parts);
@@ -360,8 +424,8 @@ const bottomAbove = (button: Box, parts: readonly Box[]): number =>
  * The edges that settings under (`side` is `bottom`) or over `button` can
  * start from, across `parts`, the nearest first: next to the button
  * (`topBelow`, `bottomAbove`), and then past the block's own player
- * (`KeptOut`) where it is further from the button: under the block's video
- * and its bar of controls, or over its audio player. The arrow of settings
+ * (`KeptOut`) where it is further from the button: under or over the block's
+ * video, or over its audio player. The arrow of settings
  * that stand past the player still points at the button, which is in the
  * same block. They never stand past any other part of `parts`.
  */
@@ -562,14 +626,14 @@ const arrowReaches = (button: Box, room: Box): boolean =>
  * Where a block's settings stand beside its settings button: on the first
  * side of the button where the whole of them fits in `room` (below it, above
  * it, at the end of the line, at its start), skipping a side where they would
- * cover any of `keepOut` (a player's controls, the corner that resizes a
+ * cover any of `keepOut` (a media player, the corner that resizes a
  * picture, the drawn input control that a field's input control popup
  * configures). Below or above a button that stands on or beside a part of
  * `keepOut`, they stand under or over that part (`topBelow`, `bottomAbove`).
  * Where they fit whole on no side next to the button, they stand past the
  * block's own player (`KeptOut`) below or above it, on the first side where
- * they fit whole there (`edgesOn`): under the block's video and its bar of
- * controls, or over its audio player.
+ * they fit whole there (`edgesOn`): under or over the block's video, or over
+ * its audio player.
  *
  * Where they fit whole nowhere, they are cut short and scroll within,
  * wherever shows the most of them: next to the button or past the block's
@@ -677,6 +741,105 @@ export const settingsPlacement = (
       scrolls: true,
     }
   );
+};
+
+/**
+ * The least height that a block's settings are shown at as they open, where
+ * they are taller than this: enough for a few of their settings. They can be
+ * left less room than this on every side of their button, since they never
+ * cover a media player: beside a video almost as tall as the page, or taller.
+ * The page is then scrolled as they open, to give them this much
+ * (`scrollForRoom`).
+ */
+export const SETTINGS_LEAST_TALL = 240;
+
+/** How tall settings `tall` are shown where `placement` puts them. */
+export const shownTall = (
+  placement: SettingsPlacement,
+  button: Box,
+  tall: number,
+): number =>
+  placement.scrolls
+    ? clamp(
+        heightCutTo(placement.side, button, placement.room, placement.offset),
+        0,
+        tall,
+      )
+    : tall;
+
+/**
+ * Where `part` is drawn once the page has scrolled `by` further down. Read
+ * field by field: a box that `getBoundingClientRect` measured has none of
+ * its own to spread.
+ */
+const scrolledBy = (part: KeptOut, by: number): KeptOut => ({
+  top: part.top - by,
+  bottom: part.bottom - by,
+  left: part.left,
+  right: part.right,
+  ...(part.ownPlayer !== undefined && { ownPlayer: part.ownPlayer }),
+});
+
+/**
+ * How far to scroll the page as a block's settings open, so that they are
+ * shown at least `SETTINGS_LEAST_TALL` tall (or whole, where they are
+ * shorter), with their button still inside `room`: nothing where they
+ * already are. Otherwise, the least distance that gives them that much, or,
+ * where none does, the least distance that shows the most of them. A
+ * positive distance scrolls the page down, and what is on it moves up.
+ * `scrolls` is how far the page can scroll from where it is, `back` up and
+ * `on` down.
+ *
+ * Everything on the page (the button, every part of `keepOut`) moves with
+ * it; `room` does not.
+ */
+export const scrollForRoom = (
+  button: Box,
+  settings: Readonly<{ wide: number; tall: number }>,
+  room: Box,
+  keepOut: readonly KeptOut[],
+  direction: 'ltr' | 'rtl',
+  scrolls: Readonly<{ back: number; on: number }>,
+): number => {
+  const needed = Math.min(settings.tall, SETTINGS_LEAST_TALL);
+  const tallAfter = (by: number): number => {
+    const moved = scrolledBy(button, by);
+    return shownTall(
+      settingsPlacement(
+        moved,
+        settings,
+        room,
+        keepOut.map((part) => scrolledBy(part, by)),
+        direction,
+      ),
+      moved,
+      settings.tall,
+    );
+  };
+  let best = 0;
+  let bestTall = tallAfter(0);
+  if (bestTall >= needed) return 0;
+  // As far as the page scrolls, with the button still in the room.
+  const least = Math.max(
+    -Math.floor(scrolls.back),
+    Math.ceil(button.bottom - room.bottom),
+  );
+  const most = Math.min(
+    Math.floor(scrolls.on),
+    Math.floor(button.top - room.top),
+  );
+  for (let distance = 1; distance <= Math.max(-least, most); distance += 1) {
+    for (const by of [-distance, distance]) {
+      if (by < least || by > most) continue;
+      const tall = tallAfter(by);
+      if (tall >= needed) return by;
+      if (tall > bestTall) {
+        best = by;
+        bestTall = tall;
+      }
+    }
+  }
+  return best;
 };
 
 /**
@@ -872,8 +1035,9 @@ type SettingsPlacementSource = Readonly<{
 
 /**
  * Where a block's settings stand beside its settings button: chosen
- * (`settingsPlacement`) as they open, and again as the page scrolls or the
- * window changes size; kept on the side they stand on while they change
+ * (`settingsPlacement`) as they open, with the page scrolled first where it
+ * leaves them too little room (`scrollForRoom`), and again as the page
+ * scrolls or the window changes size; kept on the side they stand on while they change
  * height (`settingsKeptOn`), so that opening a section in them does not move
  * them. Scrolling inside the settings is not the page scrolling.
  */
@@ -911,6 +1075,8 @@ export function useSettingsPlacement({
     let moved = true;
     // Where they were last placed, since they opened.
     let placed: SettingsLayout | undefined;
+    // Whether the page has been scrolled to give them room, as they open.
+    let roomMade = false;
     const measure = () => {
       frame = undefined;
       const button = buttonRef.current;
@@ -923,6 +1089,25 @@ export function useSettingsPlacement({
       // small for it. It is placed once it is drawn, as its size changes.
       if (size.wide === 0 && size.tall === 0) return;
       const keptOut = latestKeepOut.current?.(button) ?? [];
+      // As they open, the page is scrolled where it leaves them too little
+      // room (`scrollForRoom`), once: after that, where the researcher
+      // scrolls the page is theirs.
+      if (!roomMade) {
+        roomMade = true;
+        const page = scroller ?? button.ownerDocument.scrollingElement;
+        const by =
+          page === null
+            ? 0
+            : scrollForRoom(at, size, roomShown, keptOut, direction, {
+                back: page.scrollTop,
+                on: page.scrollHeight - page.clientHeight - page.scrollTop,
+              });
+        if (page !== null && by !== 0) {
+          page.scrollTop += by;
+          measure();
+          return;
+        }
+      }
       const { side, offset, room, scrolls } =
         moved || standing === undefined
           ? settingsPlacement(at, size, roomShown, keptOut, direction)

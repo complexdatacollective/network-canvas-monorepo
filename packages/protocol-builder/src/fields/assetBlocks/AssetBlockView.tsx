@@ -26,7 +26,11 @@ import {
   type AssetBlockFileField,
 } from './AssetBlockSettings.tsx';
 import { hasRatio, useDrawnFile } from './drawnFile.ts';
-import { type Box, PLAYER_CLICK_HEIGHT } from './settingsPlacement.ts';
+import {
+  type Box,
+  videoClickAt,
+  videoHasStarted,
+} from './settingsPlacement.ts';
 
 /** A file a block names, as the page it is edited on knows it. */
 export type KnownAsset = Readonly<{
@@ -76,7 +80,7 @@ const DELETE_NAMES = {
  * pointer is over the block, or the block is selected, its tab shows the
  * settings button and the button that deletes the block; the settings
  * (`AssetBlockSettings`) open from the settings button,
- * attached to it, never covering a player's controls or the handle that
+ * attached to it, never covering a video, an audio player or the handle that
  * resizes a picture. While the block is selected, the editor's resize handle
  * (`resizeHandle`) sits on the bottom corner of a picture, and while it is
  * dragged the picture follows the pointer, with the size it would take named
@@ -154,7 +158,7 @@ export const createAssetBlockView = ({
       }
     }, [settingsOpen]);
     // What the settings never cover: the resize handle. (Every media
-    // player's controls, this block's among them, are kept clear by
+    // player, this block's among them, is kept clear by
     // `BlockSettingsPopover` itself.)
     const keepOut = (): Box[] => {
       const corner = boxRef.current
@@ -164,8 +168,12 @@ export const createAssetBlockView = ({
     };
     const boxed = asset !== undefined && asset.kind !== 'audio';
     const tab = showsTab && (
-      // Off the file's controls: an audio player is controls from end to
-      // end, and a picture or a video has none at its top corner.
+      // Beside an audio player, which is controls from end to end; inside
+      // the top end corner of a picture or a video. Chromium and Firefox
+      // draw no controls in a video's top corners, but Safari draws the
+      // button for the full screen and the volume there once the video has
+      // started (`PLAYER_TOP_CONTROLS`), and the tab is drawn over one of
+      // them.
       <BlockTab
         selected={selected && active}
         placement={asset?.kind === 'audio' ? 'beside' : 'inside'}
@@ -222,7 +230,12 @@ export const createAssetBlockView = ({
         {...(drawn === undefined && blockBoxProps(false))}
         // A click on a video's picture selects the block (as it is pressed)
         // and does not also start or stop the video, which only the
-        // player's controls along its bottom do. A video in the block's
+        // player's controls do (`videoClickAt`). Chromium and Firefox start
+        // or stop a video as the default action of a click on its picture;
+        // Safari does so as the click reaches the player, whether or not
+        // that is prevented, so a click on the picture does not go on to
+        // reach it. Where Safari draws its controls depends on whether the
+        // video has started (`videoHasStarted`). A video in the block's
         // settings, or in a dialog opened from them, is not the block's.
         onClickCapture={(event) => {
           const { target } = event;
@@ -233,10 +246,15 @@ export const createAssetBlockView = ({
           ) {
             return;
           }
-          const { bottom } = target.getBoundingClientRect();
-          if (event.clientY < bottom - PLAYER_CLICK_HEIGHT) {
-            event.preventDefault();
-          }
+          const landed = videoClickAt(
+            target.getBoundingClientRect(),
+            event.clientX,
+            event.clientY,
+            videoHasStarted(target),
+          );
+          if (landed === 'player') return;
+          event.preventDefault();
+          if (landed === 'picture') event.stopPropagation();
         }}
       >
         {asset === undefined ? (
