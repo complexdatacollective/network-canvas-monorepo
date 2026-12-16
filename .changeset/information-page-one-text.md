@@ -44,9 +44,10 @@ same page. Where items joined as they are would read differently (two numbered
 lists one after the other, which would number straight through as one list, or
 links in two items that share a label), the page's text is written again in a
 form that reads the same and keeps them apart. An audio recording keeps playing once, at the start of its line, as
-it did before. A page heading that contained only spaces is left out, as is an item
-whose file is no longer among the protocol's resources; a page that would then
-be empty shows the name of its stage as its heading. A note written on a block
+it did before. A page heading that contained only spaces is left out; a page
+that would then be empty shows the name of its stage as its heading. A protocol
+with a page that shows a file that is no longer among the protocol's resources
+cannot be migrated. A note written on a block
 of text, which participants never saw, is not kept. The migration notes
 describe this in English; the other languages follow.
 

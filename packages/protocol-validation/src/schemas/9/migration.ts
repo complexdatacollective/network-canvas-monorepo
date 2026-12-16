@@ -27,6 +27,7 @@ import {
 import {
   type DataFileColumns,
   mapDataFileColumns,
+  type Schema8Names,
 } from './data-file-column-migration.ts';
 import { withDefaultNodeLabel } from './default-node-label.ts';
 import {
@@ -53,6 +54,7 @@ import {
   assignOptionIds,
   assignProtocolObjectIds,
 } from './migration-object-ids.ts';
+import { refuseMissingResources } from './missing-resource-migration.ts';
 import { createProtocolObjectId } from './protocol-object-id.ts';
 import { withoutUnshownWording } from './protocol-wording.ts';
 import { ProtocolSchemaV9 } from './schema.ts';
@@ -79,13 +81,20 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * at that name, as it refuses a blank or repeated name that the protocol
  * already had. The migration does not name anything itself (see
  * `findRefusedContent`).
+ *
+ * Returns the name that each attribute had before, where it changed: a data
+ * file's headings name attributes as schema 8 named them
+ * (`mapDataFileColumns`).
  */
 const removeXmlIllegalCharactersFromNames = (
   protocol: Record<string, unknown>,
-) => {
+): Schema8Names => {
+  const schema8Names = new Map<object, string>();
   const strip = (owner: unknown) => {
     if (isRecord(owner) && typeof owner.name === 'string') {
-      owner.name = stripXmlIllegalCharacters(owner.name);
+      const stripped = stripXmlIllegalCharacters(owner.name);
+      if (stripped !== owner.name) schema8Names.set(owner, owner.name);
+      owner.name = stripped;
     }
   };
   const stripVariables = (entity: unknown) => {
@@ -95,7 +104,7 @@ const removeXmlIllegalCharactersFromNames = (
 
   strip(protocol);
   const { codebook } = protocol;
-  if (!isRecord(codebook)) return;
+  if (!isRecord(codebook)) return schema8Names;
   for (const kind of ['node', 'edge'] as const) {
     const types = codebook[kind];
     if (!isRecord(types)) continue;
@@ -105,6 +114,7 @@ const removeXmlIllegalCharactersFromNames = (
     }
   }
   stripVariables(codebook.ego);
+  return schema8Names;
 };
 
 // Under schema 8 the runtime encrypted an attribute marked `encrypted` only
@@ -1520,8 +1530,9 @@ const migrateDocument = (
   // each item where the researcher will find it.
   recordOriginalPositions(migrated);
   // Before anything reads a name, so no label is made from one that still
-  // has the characters.
-  removeXmlIllegalCharactersFromNames(migrated);
+  // has the characters. The names it changes are kept for matching the
+  // headings of data files, which name attributes as schema 8 did.
+  const schema8Names = removeXmlIllegalCharactersFromNames(migrated);
   const localization = {
     defaultLocale: DEFAULT_LOCALE,
     locales: [DEFAULT_LOCALE],
@@ -1547,7 +1558,7 @@ const migrateDocument = (
   migrateNarrativePedigreeStages(migrated);
   // Before the roster's card and sort labels are repaired below, which read
   // the attributes that the settings now name.
-  mapDataFileColumns(migrated, dataFileColumns);
+  mapDataFileColumns(migrated, dataFileColumns, schema8Names);
   addLegendLabels(migrated);
   // After the filters are rewritten above, which read each stage's own.
   moveNarrativeFiltersIntoPresets(migrated);
@@ -1570,7 +1581,7 @@ const migrateDocument = (
   splitSociogramsByLayout(migrated);
   // Before each prompt's layout settings are removed.
   sociogramAllowPositioningLeavesLayout(migrated);
-  moveLayoutVariablesToLayouts(migrated);
+  moveLayoutVariablesToLayouts(migrated, schema8Names);
   removeEgoAndEdgeLayoutVariables(migrated);
   sociogramPromptInteractions(migrated);
   sociogramSortRulesGainNodeType(migrated);
@@ -1626,6 +1637,9 @@ const migrateDocument = (
   // keys schema 8 gave, so one pass at the end renames each type and
   // variable that needs a new id, and every reference any step wrote.
   assignCodebookIds(assembled);
+  // After every step that writes or moves a reference to a file, such as the
+  // blocks of an Information page.
+  refuseMissingResources(assembled, localization.defaultLocale);
 
   // None of the wording Network Canvas supplies is written in: the
   // interview shows it for a protocol that does not hold it.
@@ -1640,11 +1654,11 @@ const migrationV8toV9 = createMigration({
   to: 9,
   dependencies: {},
   // The columns of each data file that a stage creates nodes from, by asset
-  // id (`collectDataFileColumns`). Without them, only the columns that a
-  // roster's card, sort and search settings name are mapped.
+  // id (`collectDataFileColumns`). A protocol with a stage that reads a data
+  // file whose columns are not given is refused (`MigrationResourceError`).
   optionalDependencies: { dataFileColumns: NO_DATA_FILE_COLUMNS },
   notes: `- Introduction panels have been removed from every interface. The introduction panel of an Ego Form is now the heading and text at the top of its form. On other stages, instructions for participants are now shown on an Information stage: the content of the introduction panel of a Per Alter Form, Per Alter Edge Form, Dyad Census or Tie-Strength Census stage is moved to a new Information stage just before it. The new stage is skipped whenever the original stage is skipped, and skip logic that jumped to the original stage now jumps to the new one.
-- The page heading, text and media of an Information stage are now one piece of text, which you edit as a single document. The page heading is now a heading at the top of the text, and each image, each audio recording and each video is a block within the text, in the place where it was shown before. Each block is on a line of its own and is centered on that line, so an audio player that was shown where a line of text starts is now centered. A page heading that contained only spaces is left out, as is a file that is no longer among the protocol's resources; if the page then has nothing to show, it shows the name of the stage as its heading. A description that you had written for one of the separate pieces of text that the page used to contain is not kept. Participants never saw these descriptions.
+- The page heading, text and media of an Information stage are now one piece of text, which you edit as a single document. The page heading is now a heading at the top of the text, and each image, each audio recording and each video is a block within the text, in the place where it was shown before. Each block is on a line of its own and is centered on that line, so an audio player that was shown where a line of text starts is now centered. A page heading that contained only spaces is left out; if the page then has nothing to show, it shows the name of the stage as its heading. A protocol with a page that shows a file that is no longer among the protocol's resources cannot be migrated: in the version of Architect that was used to make the protocol, add the file again or remove it from the page. A description that you had written for one of the separate pieces of text that the page used to contain is not kept. Participants never saw these descriptions.
 - The form of an Ego Form, Per Alter Form, Per Alter Edge Form, Name Generator or Family Pedigree stage is now one piece of text, which you edit as a single document. Each question is a field within the text, in the order in which the form showed it. The forms of a Network Composer stage are unchanged.
 - Protocols can now be written in multiple languages. Existing protocols are presumed to be in English. If your protocol is written in another language, change its default language on the Languages page in Architect.
 - The screen that ends the interview is now a Finish Screen stage at the end of your protocol, so you can change its heading and text and translate them like the rest of your protocol.
@@ -1681,7 +1695,7 @@ const migrationV8toV9 = createMigration({
 - A Dyad Census, Tie-Strength Census or One-to-Many Dyad Census stage no longer has a node type of its own. Instead, each prompt names the node types that it asks about, so the prompts of one stage can ask about different node types. Each prompt of an existing stage asks about the node type that its stage used.
 - Text that participants read as a single line, such as the name of a stage, a prompt, a form field question and its hint, or the label of an answer, can no longer contain line breaks. Where it did, each line break, together with any spaces around it, is replaced by a single space.
 - Every node type now has a Label, which names each node of that type wherever it is shown during the interview. The Label shows the answer to one of the node's Text attributes whose name contains "name". When attribute names are compared, capital and lower-case letters are treated as the same. An attribute called just "name" is tried first, then the others in the order of the codebook, and the Label shows the answer to the first one that has an answer. If none of them has an answer, the Label searches in the same way for Text attributes whose name contains "label". If neither search finds an answer, the Label shows the word "Node" followed by the node's number, such as "Node 3". In the languages supplied by Network Canvas, this word is already translated. Earlier versions of Network Canvas may have shown the answer to another attribute instead, so some nodes may now be labeled differently. You can change the Label of each node type in Architect.
-- Each Name Generator Roster stage, and each side panel that adds nodes from a data file, now lists the columns of the file that are stored on the nodes that it adds, and the attribute in which each column is stored. Columns that are not listed are not stored. A column whose heading is the name or the ID of an attribute of the stage's node type is stored in that attribute. If that attribute is encrypted, the column is not stored, because data files are not encrypted. A value that the attribute cannot store, such as a word in a Number attribute, is not stored, and Architect marks the column when you edit the stage. A column whose heading is the name or the ID of a layout attribute of the stage's node type is not listed, and neither is a column in a CSV file whose heading is that name or ID followed by "_x" or "_y". The values in these columns are stored as the positions of the nodes in that layout, and a setting that named one of these columns is removed. For each remaining column, a new attribute named after its heading is created, so the nodes keep the values in these columns. The new attribute is a Number if every value in the column is a number, a Date if every value is a date written as YYYY-MM-DD or every value is a month written as YYYY-MM, and Text otherwise. Empty values are not counted, and a column that has only empty values gets a Text attribute. If data files for the same node type have columns with the same heading, these columns are stored in one new attribute, and its type is chosen from the values in all of these columns. If the node type already has an attribute with that name, even one that differs only in capital or lower-case letters, the new attribute's name ends in a number, such as "age 2". A column whose heading cannot be used as the name of an attribute is not stored. The card, sort and search settings of a Name Generator Roster stage now name these attributes, and a setting that named a column that is not stored is removed. A side panel also lists each column whose heading is the name of an attribute that one of its filter rules is about, and a filter rule about an attribute in which no column can be stored, such as an encrypted attribute, is removed. A column that a setting or a filter rule refers to is listed even if the data file does not have it, so that the setting or rule works as it did before the upgrade. When you edit a stage that has one of these lists, Architect marks each listed column that the data file does not have. For each of these columns, remove the column from the list and change the settings or rules that refer to it, or choose a data file that has the column. If a data file could not be read during the upgrade, a Name Generator Roster stage lists only the columns named by its settings, and a side panel lists only the columns named by its filter rules, so check the columns of each of these stages and side panels in Architect.`,
+- Each Name Generator Roster stage, and each side panel that adds nodes from a data file, now lists the columns of the file that are stored on the nodes that it adds, and the attribute in which each column is stored. Columns that are not listed are not stored. A column whose heading is the name or the ID of an attribute of the stage's node type is stored in that attribute. If that attribute is encrypted, the column is not stored, because data files are not encrypted. A value that the attribute cannot store, such as a word in a Number attribute, is not stored, and Architect marks the column when you edit the stage. A column whose heading is the name or the ID of a layout attribute of the stage's node type is not listed, and neither is a column in a CSV file whose heading is that name or ID followed by "_x" or "_y". The values in these columns are stored as the positions of the nodes in that layout, and a setting that named one of these columns is removed. The protocol cannot be migrated if two of these columns in one data file give the same position, or the same coordinate of a position, in one layout attribute. It also cannot be migrated if the data files of a node type refer to two different layout attributes by the same name, because that name is the ID of one layout attribute and the name of the other. For each remaining column, a new attribute named after its heading is created, so the nodes keep the values in these columns. The new attribute is a Number if every value in the column is a number, a Date if every value is a date written as YYYY-MM-DD or every value is a month written as YYYY-MM, and Text otherwise. Empty values are not counted, and a column that has only empty values gets a Text attribute. If data files for the same node type have columns with the same heading, these columns are stored in one new attribute, and its type is chosen from the values in all of these columns. If the node type already has an attribute with that name, even one that differs only in capital or lower-case letters, the new attribute's name ends in a number, such as "age 2". A column whose heading cannot be used as the name of an attribute is not stored. The card, sort and search settings of a Name Generator Roster stage now name these attributes, and a setting that named a column that is not stored is removed. A side panel also lists each column whose heading is the name of an attribute that one of its filter rules is about, and a filter rule about an attribute in which no column can be stored, such as an encrypted attribute, is removed. A column that a setting or a filter rule refers to is listed even if the data file does not have it, so that the setting or rule works as it did before the migration. When you edit a stage that has one of these lists, Architect marks each listed column that the data file does not have. For each of these columns, remove the column from the list and change the settings or rules that refer to it, or choose a data file that has the column. The protocol cannot be migrated if a data file that a stage or side panel uses is not included in the protocol, or cannot be read as a CSV file or a JSON network file.`,
   migrate: migrateDocument,
 });
 

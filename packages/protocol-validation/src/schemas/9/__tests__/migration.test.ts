@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import {
   HIDDEN_FIELD_BLOCK,
   withFieldIdsHidden,
@@ -43,7 +44,10 @@ const migrateReadable = (
   dependencies?: Record<string, unknown>,
 ) =>
   withOriginalCodebookKeys(
-    migrateProtocol(document, targetVersion, dependencies),
+    migrateProtocol(document, targetVersion, {
+      ...readableDataFiles(document),
+      ...dependencies,
+    }),
     document,
   );
 
@@ -2764,6 +2768,59 @@ describe('Migrating layouts from schema 8 to 9', () => {
     );
     expect(migrated.codebook.node?.place?.rosterLayoutNames).toEqual({
       place_position: 'spot',
+    });
+  });
+
+  // Schema 8 read a heading as a layout attribute's key before it read it as
+  // another attribute's name, so a data file that names a layout by its key
+  // keeps reaching that layout when the key is also the name of a layout
+  // that was renamed.
+  it('gives a name that a data file reads as a layout key to that layout, rather than to a renamed layout with that name', () => {
+    const document = {
+      ...schema8({
+        node: {
+          person: nodeType('Person', {
+            home: layoutVariable('Spot'),
+            spot: layoutVariable('home'),
+          }),
+          // Whose attribute renames the layout `spot`.
+          place: nodeType('Place', { home: textVariable('home') }),
+        },
+        stages: [
+          nameGenerator('names'),
+          {
+            id: testId('roster'),
+            type: 'NameGeneratorRoster',
+            label: 'Roster',
+            subject: { entity: 'node', type: 'person' },
+            dataSource: 'people',
+            prompts: [{ id: testId('roster prompt'), text: 'Who?' }],
+          },
+          sociogram('homes', ['home']),
+          sociogram('spots', ['spot']),
+          nameGenerator('places', 'place'),
+        ],
+      }),
+      assetManifest: {
+        people: {
+          id: 'people',
+          type: 'network',
+          name: 'people.csv',
+          source: 'people.csv',
+        },
+      },
+    };
+    const migrated = migrateReadable(
+      document,
+      9,
+      readableDataFiles(document, {
+        people: [{ heading: 'home', inferredType: { type: 'text' } }],
+      }),
+    );
+
+    expect(layoutNames(migrated)).toEqual(['Spot', 'home_Person']);
+    expect(migrated.codebook.node?.person?.rosterLayoutNames).toEqual({
+      home: 'home',
     });
   });
 

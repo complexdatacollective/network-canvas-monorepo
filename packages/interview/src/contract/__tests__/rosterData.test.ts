@@ -658,8 +658,6 @@ describe('a data file of a schema 8 protocol, read after the migration', () => {
     place?: 'roster' | 'panel';
     file: string;
     data: string;
-    /** The host could not read the file, so no columns are passed. */
-    unreadable?: boolean;
     sortBy?: string;
     /** More card, sort and search settings of the roster stage. */
     rosterOptions?: Record<string, unknown>;
@@ -685,7 +683,6 @@ describe('a data file of a schema 8 protocol, read after the migration', () => {
     place = 'roster',
     file,
     data,
-    unreadable = false,
     sortBy,
     rosterOptions = {},
     earlier,
@@ -766,23 +763,16 @@ describe('a data file of a schema 8 protocol, read after the migration', () => {
       ['people', { file, data }],
       ...(earlier === undefined ? [] : [['earlier', earlier] as const]),
     ]);
-    const dataFileColumns = {
-      ...(earlier === undefined
-        ? {}
-        : await collectDataFileColumns(document, [
-            { id: 'earlier', name: earlier.file, data: earlier.data },
-          ])),
-      ...(unreadable
-        ? {}
-        : await collectDataFileColumns(document, [
-            { id: 'people', name: file, data },
-          ])),
-    };
+    const dataFileColumns = await collectDataFileColumns(
+      document,
+      [...files].map(([id, asset]) => ({
+        id,
+        name: asset.file,
+        data: asset.data,
+      })),
+    );
     expect(Object.keys(dataFileColumns).toSorted()).toEqual(
-      [
-        ...(earlier === undefined ? [] : ['earlier']),
-        ...(unreadable ? [] : ['people']),
-      ].toSorted(),
+      [...files.keys()].toSorted(),
     );
     const migrated = migrateProtocol(document, 9, { dataFileColumns });
 
@@ -958,37 +948,6 @@ describe('a data file of a schema 8 protocol, read after the migration', () => {
       },
       { [HOME]: position },
     ],
-    [
-      'the columns of a file that the host could not read, which a sort setting names',
-      {
-        types: { [PERSON]: person() },
-        file: 'people.csv',
-        data: 'Position_x,Position_y\n0.25,0.75\n',
-        unreadable: true,
-        sortBy: 'Position_x',
-      },
-      { [SPOT]: position },
-    ],
-    [
-      'the <id>_x and <id>_y columns of a file that the host could not read',
-      {
-        types: { [PERSON]: person() },
-        file: 'people.csv',
-        data: `${SPOT}_x,${SPOT}_y\n0.25,0.75\n`,
-        unreadable: true,
-      },
-      { [SPOT]: position },
-    ],
-    [
-      "a column named with the layout's id in a file that the host could not read",
-      {
-        types: { [PERSON]: person() },
-        file: 'people.csv',
-        data: `${SPOT}\n${CSV_POSITION}\n`,
-        unreadable: true,
-      },
-      { [SPOT]: position },
-    ],
   ])(
     'reads %s as the position that schema 8 read',
     async (_case, testCase, expected) => {
@@ -1049,6 +1008,21 @@ describe('a data file of a schema 8 protocol, read after the migration', () => {
     });
   });
 
+  // The migration removes the characters that XML cannot contain from the
+  // layout's name; the file still names the layout as schema 8 named it.
+  it('reads the coordinate columns named after the name that a layout attribute had in schema 8', async () => {
+    const { attributes } = await readAfterMigration({
+      types: {
+        [PERSON]: person({
+          [SPOT]: { name: 'Posi\u0007tion', type: 'layout' },
+        }),
+      },
+      file: 'people.csv',
+      data: 'Name,Posi\u0007tion_x,Posi\u0007tion_y\nAda,0.25,0.75\n',
+    });
+    expect(attributes).toEqual({ [PERSON_NAME]: 'Ada', [SPOT]: position });
+  });
+
   // The attributes created for one file are not attributes of schema 8, so
   // they do not change how the columns of another file are read.
   it('reads the coordinate columns of a CSV file after a JSON file has the same headings', async () => {
@@ -1084,47 +1058,52 @@ describe('a data file of a schema 8 protocol, read after the migration', () => {
     expect(attributes).toEqual({ [spot]: position });
   });
 
-  // In a CSV file schema 8 read a heading `<text>_x` by the attribute named
-  // <text> before the layout whose key is <text>, and the interview reads it
-  // by a name that the node type gives a layout before the layouts' own names.
-  // For a file that the host could not read, the migration does not know
-  // which headings the file has, so it does not keep a layout's key as a name
-  // when another attribute of the node type has that name.
-  it.each<[string, V8Variables, Record<string, unknown>]>([
-    [
-      'the coordinates of the layout named like the key of another layout',
-      {
-        spot: { name: 'Position', type: 'layout' },
-        [HOME]: { name: 'spot', type: 'layout' },
+  // The migration cannot know how schema 8 read the columns of a file that
+  // the host could not read, so the interview is never given a mapping that
+  // it guessed.
+  it('cannot be migrated when the host could not read the file', async () => {
+    const document = {
+      name: 'Rosters',
+      schemaVersion: 8,
+      codebook: {
+        node: { [PERSON]: person() },
+        edge: {},
+        ego: { variables: {} },
       },
-      { [PERSON_NAME]: 'Ada', [HOME]: position },
-    ],
-    [
-      'no coordinates for the columns named after an attribute that is not a layout',
-      {
-        spot: { name: 'Position', type: 'layout' },
-        [THING_POSITION]: { name: 'spot', type: 'text' },
-      },
-      { [PERSON_NAME]: 'Ada' },
-    ],
-  ])(
-    'reads %s from the spot_x and spot_y columns of a file that the host could not read',
-    async (_case, variables, expected) => {
-      const { attributes } = await readAfterMigration({
-        types: {
-          [PERSON]: v8Type('Person', 'node-color-seq-1', {
-            [PERSON_NAME]: { name: 'Name', type: 'text' },
-            ...variables,
-          }),
+      assetManifest: {
+        people: {
+          id: 'people',
+          type: 'network',
+          name: 'people.json',
+          source: 'people.json',
         },
-        file: 'people.csv',
-        data: 'Name,spot_x,spot_y\nAda,0.25,0.75\n',
-        unreadable: true,
-        sortBy: 'Name',
-      });
-      expect(attributes).toEqual(expected);
-    },
-  );
+      },
+      stages: [
+        {
+          id: testId('v8 roster'),
+          type: 'NameGeneratorRoster',
+          label: 'Roster',
+          subject: { entity: 'node', type: PERSON },
+          dataSource: 'people',
+          prompts: [{ id: testId('v8 roster prompt'), text: 'Who?' }],
+        },
+      ],
+    };
+    const dataFileColumns = await collectDataFileColumns(document, [
+      { id: 'people', name: 'people.json', data: '{nodes' },
+    ]);
+    expect(dataFileColumns).toEqual({ people: { failure: 'unreadable' } });
+    expect(() => migrateProtocol(document, 9, { dataFileColumns })).toThrow(
+      expect.objectContaining({
+        name: 'MigrationResourceError',
+        problem: {
+          kind: 'unreadable',
+          file: 'people.json',
+          place: { kind: 'stage', stage: 'Roster' },
+        },
+      }),
+    );
+  });
 
   // A file that the host could read shows which headings name a layout by its
   // key, so the key is kept even when another attribute has that name.

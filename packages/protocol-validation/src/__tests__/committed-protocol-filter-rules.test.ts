@@ -7,6 +7,7 @@ import { migrateProtocol } from '../migration/migrate-protocol.ts';
 import { ConditionRuleSchema } from '../schemas/9/conditions.ts';
 import { filterRuleSchema } from '../schemas/9/filters/filter.ts';
 import { CURRENT_SCHEMA_VERSION } from '../schemas/index.ts';
+import { collectDataFileColumns } from '../utils/dataFileColumns.ts';
 import { extractProtocol } from '../utils/extractProtocol.ts';
 
 /**
@@ -129,8 +130,9 @@ describe('filter rules in committed protocols', () => {
       const buffer = readFileSync(path.join(repoRoot, file));
 
       let protocol;
+      let assets;
       try {
-        ({ protocol } = await extractProtocol(buffer));
+        ({ protocol, assets } = await extractProtocol(buffer));
       } catch (error) {
         // A fixture that is deliberately not a protocol — the interviewer's
         // import-failure case. Reported as a skip rather than passed over, so
@@ -158,6 +160,8 @@ describe('filter rules in committed protocols', () => {
           ? protocol
           : migrateProtocol(protocol, CURRENT_SCHEMA_VERSION, {
               name: path.basename(file, '.netcanvas'),
+              // As a host gives the migration the columns of each data file.
+              dataFileColumns: await collectDataFileColumns(protocol, assets),
             });
 
       const rules: FoundRule[] = [];

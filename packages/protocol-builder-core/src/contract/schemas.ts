@@ -689,7 +689,7 @@ export const DataFileColumnSchema = Schema.Struct({
   inferredType: InferredColumnTypeSchema,
   sampleValues: Schema.Array(Schema.String),
   storableTypes: Schema.Array(
-    Schema.Literals(['number', 'scalar', 'boolean', 'datetime', 'layout']),
+    Schema.Literals(['number', 'scalar', 'boolean', 'datetime']),
   ),
   optionValues: Schema.optionalKey(
     Schema.Array(Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),

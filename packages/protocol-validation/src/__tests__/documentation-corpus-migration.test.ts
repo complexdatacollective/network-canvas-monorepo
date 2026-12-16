@@ -75,7 +75,7 @@ describe('documentation protocol corpus', () => {
     );
     const dataFileColumns = await collectDataFileColumns(protocol, assets);
     const columns = Object.values(dataFileColumns)
-      .flat()
+      .flatMap((entry) => ('failure' in entry ? [] : entry))
       .map(({ heading }) => heading);
     expect(columns.length).toBeGreaterThan(0);
 

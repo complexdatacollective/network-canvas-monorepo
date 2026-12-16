@@ -4,6 +4,7 @@ import {
   columnCanBeStoredIn,
   dataFileAnswer,
   dataFileColumnValues,
+  dataFilePosition,
 } from '../dataFileAnswers.ts';
 
 const options = (...values: (string | number | boolean)[]) =>
@@ -18,9 +19,6 @@ describe('dataFileAnswer', () => {
     expect(dataFileAnswer({ type: 'datetime' }, '1990-04-01', 'csv')).toBe(
       '1990-04-01',
     );
-    expect(
-      dataFileAnswer({ type: 'layout' }, '{"x":0.25,"y":0.5}', 'csv'),
-    ).toEqual({ x: 0.25, y: 0.5 });
     expect(dataFileAnswer({ type: 'text' }, '42', 'csv')).toBe('42');
     expect(dataFileAnswer({ type: 'location' }, 'anything', 'csv')).toBe(
       'anything',
@@ -34,10 +32,6 @@ describe('dataFileAnswer', () => {
     expect(dataFileAnswer({ type: 'boolean' }, 'yes', 'csv')).toBeUndefined();
     expect(
       dataFileAnswer({ type: 'datetime' }, '04/01/1990', 'csv'),
-    ).toBeUndefined();
-    expect(dataFileAnswer({ type: 'layout' }, 'Ama', 'csv')).toBeUndefined();
-    expect(
-      dataFileAnswer({ type: 'layout' }, '{"x":1}', 'csv'),
     ).toBeUndefined();
     expect(
       dataFileAnswer(
@@ -79,25 +73,40 @@ describe('dataFileAnswer', () => {
     expect(dataFileAnswer({ type: 'boolean' }, false, 'json')).toBe(false);
     expect(dataFileAnswer({ type: 'boolean' }, 'true', 'json')).toBeUndefined();
     expect(
-      dataFileAnswer({ type: 'layout' }, '{"x":1,"y":2}', 'json'),
-    ).toBeUndefined();
-    expect(
       columnCanBeStoredIn(dataFileColumnValues(['true', 'false'], 'json'), {
         type: 'boolean',
       }),
     ).toBe(false);
-    expect(dataFileAnswer({ type: 'layout' }, { x: 1, y: 2 }, 'json')).toEqual({
-      x: 1,
-      y: 2,
-    });
-    expect(dataFileAnswer({ type: 'layout' }, 'Ama', 'json')).toBeUndefined();
     expect(dataFileAnswer({ type: 'text' }, 42, 'json')).toBe(42);
+  });
+});
+
+describe('dataFilePosition', () => {
+  it('reads a position from a CSV cell written as JSON, or from a JSON network', () => {
+    expect(dataFilePosition('{"x":0.25,"y":0.5}', 'csv')).toEqual({
+      x: 0.25,
+      y: 0.5,
+    });
+    expect(dataFilePosition({ x: 1, y: 2 }, 'json')).toEqual({ x: 1, y: 2 });
+  });
+
+  it('gives no position for a value that is not one', () => {
+    expect(dataFilePosition('Ama', 'csv')).toBeUndefined();
+    expect(dataFilePosition('{"x":1}', 'csv')).toBeUndefined();
+    expect(dataFilePosition('{"x":1,"y":2}', 'json')).toBeUndefined();
+    expect(dataFilePosition('Ama', 'json')).toBeUndefined();
   });
 });
 
 describe('columnCanBeStoredIn', () => {
   const column = (values: unknown[], kind: 'csv' | 'json' = 'csv') =>
     dataFileColumnValues(values, kind);
+
+  it('offers no layout to store a column of positions in, as a layout is not an attribute', () => {
+    expect(column(['{"x":1,"y":2}', '{"x":0.5,"y":0}']).storableTypes).toEqual(
+      [],
+    );
+  });
 
   it('stores any column in a text or location attribute', () => {
     const names = column(['Ama', 'B']);
@@ -107,7 +116,7 @@ describe('columnCanBeStoredIn', () => {
 
   it('stores a column only in an attribute that can store each of its values', () => {
     const names = column(['Ama', 'B', '']);
-    for (const type of ['number', 'scalar', 'boolean', 'datetime', 'layout']) {
+    for (const type of ['number', 'scalar', 'boolean', 'datetime']) {
       expect(columnCanBeStoredIn(names, { type })).toBe(false);
     }
     expect(

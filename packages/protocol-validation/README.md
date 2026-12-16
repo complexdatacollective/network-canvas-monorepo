@@ -41,13 +41,14 @@ const migratedProtocol = migrateProtocol(protocolJson, undefined, {
 ```
 
 The third argument names the migration's dependencies. `getMigrationInfo(from, to)`
-lists them: a migration is refused without each of its `dependencies`, and does
-without each of its `optionalDependencies`.
+lists them: a migration is refused without each of its `dependencies`, and
+needs each of its `optionalDependencies` only for some protocols.
 
 The migration from schema 8 to schema 9 has one optional dependency,
 `dataFileColumns`: the columns of each data file that a stage creates nodes
 from, by asset id. The migration cannot read files, so a host that has the
-protocol's files reads the columns first with `collectDataFileColumns`:
+protocol's files reads the columns first with `collectDataFileColumns`, which
+also says which of those files are missing or cannot be read:
 
 ```js
 const { protocol, assets } = await extractProtocol(netcanvasFile);
@@ -62,9 +63,15 @@ node type, creating an attribute for each column that the codebook does not
 declare. The new attribute is a Number if every value in the column is a
 number, a Date if every value is a date written as YYYY-MM-DD or every value
 is a month written as YYYY-MM, and Text otherwise. Empty values are not
-counted. Without a file's columns, a roster maps only the columns that its
-card, sort and search settings name, and a side panel maps none. The migration
-notes ask the researcher to check the mapping.
+counted. A heading is compared with the names that the attributes had in
+schema 8. The migration refuses a protocol, with a `MigrationResourceError`
+that names the file and the stage or columns, when a stage or side panel
+uses a file that the protocol does not include, such as an image or a data
+file, when a data file that it reads cannot be read, when two columns of one
+data file give the same position, or the same coordinate of a position, in
+one layout variable, or when the data files of a node type refer to two
+different layout variables by the same name, because that name is the ID of
+one layout variable and the name of the other.
 
 2. canUpgrade - checks if protocol can be upgraded from one schema version to another
 
@@ -94,8 +101,8 @@ const validationResult = validateNames(variableNamesArray);
 
 `protocol-validation <file>` checks a `.netcanvas` file or a `protocol.json`
 file, and exits with 1 when it is not valid. A protocol from an earlier schema
-version is valid when it can be upgraded to a valid current protocol. For a
-`protocol.json` file, the data files of the upgrade (see `dataFileColumns`
+version is valid when it can be migrated to a valid current protocol. For a
+`protocol.json` file, the data files of the migration (see `dataFileColumns`
 above) are read from an `assets` folder next to it, or else from the folder
 that contains it. Build the package (`pnpm --filter @codaco/protocol-validation build`)
 before running the command from this repository.

@@ -212,10 +212,12 @@ export function getMigrationInfo(
     /** What a host must supply: the migration is refused without each. */
     dependencies: protocolMigrations.getDependencies(from, to),
     /**
-     * What a host supplies when it can: the migration does without each, at
-     * some cost the migration notes describe. `dataFileColumns`
-     * (`collectDataFileColumns(protocol, assets)`) lets the 8→9 step map
-     * every column of each data file that a stage creates nodes from.
+     * What a host supplies when it has it: the migration needs each only for
+     * some protocols. `dataFileColumns`
+     * (`collectDataFileColumns(protocol, assets)`) gives the 8→9 step the
+     * columns of each data file that a stage creates nodes from. Without the
+     * columns of a file that a stage reads, the step refuses the protocol
+     * (`MigrationResourceError`).
      */
     optionalDependencies: protocolMigrations.getOptionalDependencies(from, to),
   };

@@ -560,9 +560,10 @@ type DataFileColumns = Awaited<ReturnType<typeof collectDataFileColumns>>;
  * The columns of each data file that a stage of `protocol` creates nodes
  * from, by asset id, for a migration that is about to run: the 8→9 migration
  * maps each column to an attribute. Read only when the protocol is to be
- * upgraded now, because reading a data file takes time. A file that is
- * missing or cannot be read is left out, and the migration maps only the
- * columns the stage's settings name.
+ * migrated now, because reading a data file takes time. A file that is
+ * missing or cannot be read is reported as such, and the migration refuses
+ * the protocol (`MigrationResourceError`, which `describeMigrationFailure`
+ * describes).
  */
 const dataFileColumnsForUpgrade = async (
   protocol: CurrentProtocol,

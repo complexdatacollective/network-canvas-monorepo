@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { assetBlocksInMarkdown } from '../../../localization/assetBlock.ts';
 import { dynamicMessageParts } from '../../../localization/dynamicValueMessages.ts';
 import { markdownTree } from '../../../localization/markdownTree.ts';
+import { MigrationResourceError } from '../../../migration/errors.ts';
 import { migrateProtocol } from '../../../migration/migrate-protocol.ts';
 import {
   assetItem,
@@ -539,28 +540,30 @@ describe('combineInformationContent', () => {
       expect(blocksOf([asset('a', 'photo')])).not.toMatch(/loop/);
     });
 
-    it('leaves out an item naming a file missing from the manifest', () => {
+    // The migration refuses a protocol whose stage uses a file that the
+    // protocol does not include, once every stage is migrated.
+    it('keeps an item naming a file missing from the manifest as a block naming it, without a size', () => {
       expect(
         blocksOf([
           asset('a', 'gone', { size: 'SMALL', description: 'Lost' }),
           text('c', 'Kept'),
         ]),
-      ).toBe('# T\n\nKept');
+      ).toBe('# T\n\n![Lost](asset:gone)\n\nKept');
     });
 
-    it('leaves out an item naming a property every object has', () => {
+    it('keeps an item naming a property every object has as a block naming it', () => {
       expect(blocksOf([asset('a', 'constructor'), text('c', 'Kept')])).toBe(
-        '# T\n\nKept',
+        '# T\n\n![](asset:constructor)\n\nKept',
       );
     });
 
-    it('leaves out every file of a page with no manifest at all', () => {
+    it('keeps every file of a page with no manifest at all as a block naming it', () => {
       expect(
         combined(
           { title: 'T', items: [asset('a', 'photo')] },
           { manifest: null },
         ).content,
-      ).toBe('# T');
+      ).toBe('# T\n\n![](asset:photo)');
     });
 
     it('leaves out an item naming no file', () => {
@@ -935,11 +938,23 @@ describe('through the whole 8 to 9 migration', () => {
     ).toEqual({ en: '# Only a heading' });
   });
 
-  it('migrates a page whose item names a file missing from the manifest, without the item', () => {
-    const stage = infoStage(
-      schema8({ title: 'T', items: [asset('a', 'gone'), text('t', 'Kept')] }),
-    );
-    expect(stage?.content).toEqual({ en: '# T\n\nKept' });
+  it('refuses a page whose item names a file missing from the manifest, naming the stage and the file', () => {
+    const document = schema8({
+      title: 'T',
+      items: [asset('a', 'gone'), text('t', 'Kept')],
+    });
+    expect(() => migrateProtocol(document, 9)).toThrow(MigrationResourceError);
+    try {
+      migrateProtocol(document, 9);
+    } catch (error) {
+      expect(error).toMatchObject({
+        problem: {
+          kind: 'missing',
+          file: 'gone',
+          place: { kind: 'stage', stage: 'Intro' },
+        },
+      });
+    }
   });
 
   it('migrates a page whose item names a file a page cannot show, without the item', () => {

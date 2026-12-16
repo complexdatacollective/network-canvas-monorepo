@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import { escapeMessageText } from '../../../localization/messageSyntax.ts';
 import { migrateProtocol } from '../../../migration/migrate-protocol.ts';
 import { valueAt } from '../../../utils/protocolObjectIdRewrite.ts';
@@ -31,7 +32,7 @@ describe('the default Label, in the 8 to 9 migration', () => {
       expect(isRecord(definition) && 'label' in definition).toBe(false);
     }
 
-    const migrated = migrateProtocol(document, 9);
+    const migrated = migrateProtocol(document, 9, readableDataFiles(document));
 
     expect(nodeTypesOf(migrated)).toHaveLength(nodeTypesOf(document).length);
     for (const [, definition] of nodeTypesOf(migrated)) {
@@ -40,7 +41,11 @@ describe('the default Label, in the 8 to 9 migration', () => {
   });
 
   it('is written into the node type of a converted Family Pedigree', () => {
-    const migrated = migrateProtocol(structuredClone(ecoGeneticTemplate), 9);
+    const migrated = migrateProtocol(
+      structuredClone(ecoGeneticTemplate),
+      9,
+      readableDataFiles(ecoGeneticTemplate),
+    );
     const pedigree = (migrated.stages as unknown[]).find(
       (stage) => isRecord(stage) && stage.type === 'FamilyPedigree',
     );
@@ -54,7 +59,7 @@ describe('the default Label, in the 8 to 9 migration', () => {
 
   it('stores only that the Label is the default, and none of the definitions it reads', () => {
     const document = asSchema8Protocol(completeProtocol());
-    const migrated = migrateProtocol(document, 9);
+    const migrated = migrateProtocol(document, 9, readableDataFiles(document));
     for (const [, definition] of nodeTypesOf(migrated)) {
       expect(valueAt(definition, ['label'])).toBe('default');
       expect(valueAt(definition, ['conditions'])).toBeUndefined();
@@ -76,7 +81,7 @@ describe('the default Label, in the 8 to 9 migration', () => {
     }
     prompts[0].text = select;
 
-    const migrated = migrateProtocol(document, 9);
+    const migrated = migrateProtocol(document, 9, readableDataFiles(document));
 
     expect(
       valueAt(firstNameGenerator(migrated), ['prompts', 0, 'text']),

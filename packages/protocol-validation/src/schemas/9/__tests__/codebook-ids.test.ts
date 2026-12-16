@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import {
   testId,
@@ -896,7 +897,10 @@ describe('renaming layout ids', () => {
 describe('the schema 8 to 9 migration', () => {
   const schema8 = () => asSchema8Protocol(completeProtocol());
   const migrate = (document: unknown) =>
-    migrationV8toV9.migrate(ProtocolSchemaV8.parse(document), {});
+    migrationV8toV9.migrate(
+      ProtocolSchemaV8.parse(document),
+      readableDataFiles(document),
+    );
 
   const codebookKeys = (protocol: unknown) => {
     const codebook = recordAt(protocol, ['codebook']);

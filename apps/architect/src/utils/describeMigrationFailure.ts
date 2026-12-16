@@ -6,9 +6,11 @@ import {
 } from '@codaco/app-i18n/messages';
 import {
   DUPLICATE_LABEL,
+  MigrationResourceError,
   MigrationResultInvalidError,
   STAGE_LABEL_TOO_LONG,
 } from '@codaco/protocol-validation';
+import { describeProtocolFileErrorMessage } from '@codaco/protocol-validation/messages';
 
 const utilityMessages = defineMessages({
   twoAttributesShareAName: {
@@ -49,6 +51,24 @@ const utilityMessages = defineMessages({
       'The stage name “{name}” is longer than {max, number} characters. That was allowed when this protocol was made, but a longer name does not fit where stage names are shown. Open this protocol in the version of Architect that created it, shorten the name, then open it here again.',
     description:
       'Shown when Architect cannot open a protocol made with an older version because a stage’s name is longer than a stage name may now be. name is the stage’s name. max is the most characters a stage name may have. Architect does not shorten the name itself: the researcher does, in the older Architect.',
+  },
+  fileIsMissing: {
+    id: 'architect.utility.utils.describeMigrationFailure.fileIsMissing',
+    defaultMessage: 'A file is missing',
+    description:
+      'Title of the dialog shown when Architect cannot migrate a protocol made with an older version because a stage or side panel uses a file that is not included in the protocol, such as a data file, an image or a video.',
+  },
+  dataFileCannotBeRead: {
+    id: 'architect.utility.utils.describeMigrationFailure.dataFileCannotBeRead',
+    defaultMessage: 'A data file cannot be read',
+    description:
+      'Title of the dialog shown when Architect cannot migrate a protocol made with an older version because a stage or side panel uses a data file that cannot be read as a CSV file or a JSON network file.',
+  },
+  dataFilePositionsCannotBeMigrated: {
+    id: 'architect.utility.utils.describeMigrationFailure.dataFilePositionsCannotBeMigrated',
+    defaultMessage: 'The positions in a data file cannot be migrated',
+    description:
+      'Title of the dialog shown when Architect cannot migrate a protocol made with an older version because the columns of a data file that give the positions of nodes on a canvas cannot be read in the same way by the current version.',
   },
   failedToOpenProtocol: {
     id: 'architect.utility.utils.describeMigrationFailure.failedToOpenProtocol',
@@ -193,12 +213,40 @@ const describeRefusedContent = (
   return undefined;
 };
 
+/**
+ * A refusal because of one of the protocol's resources
+ * (`MigrationResourceError`): a file that a stage or side panel uses is not
+ * included in the protocol, cannot be read, or has columns that give
+ * positions that the current version cannot read in the same way. The
+ * researcher changes the file in the version of Architect that made the
+ * protocol.
+ */
+const describeResourceRefusal = (
+  error: Error,
+): { title: string; message: string } | undefined => {
+  if (!(error instanceof MigrationResourceError)) return undefined;
+  const described = describeProtocolFileErrorMessage(error);
+  if (described === null) return undefined;
+  const { kind } = error.problem;
+  return {
+    title: createMessageError(
+      kind === 'missing'
+        ? utilityMessages.fileIsMissing
+        : kind === 'unreadable'
+          ? utilityMessages.dataFileCannotBeRead
+          : utilityMessages.dataFilePositionsCannotBeMigrated,
+    ),
+    message: createMessageError(described.descriptor, described.values),
+  };
+};
+
 export const describeMigrationFailure = (
   error: Error,
   protocol: unknown,
   _intl: IntlShape = defaultIntl,
 ): { title: string; message: string; detail?: string } => {
-  const refused = describeRefusedContent(error);
+  const refused =
+    describeRefusedContent(error) ?? describeResourceRefusal(error);
   if (refused !== undefined) return { ...refused, detail: error.message };
 
   const duplicate = DUPLICATE_NAME.exec(error.message);

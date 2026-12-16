@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readableDataFiles } from '../../__tests__/dataFiles.ts';
 import { parseIssues } from '../../__tests__/schemaIssues.ts';
 import { withOriginalCodebookKeys } from '../../__tests__/testIds.ts';
 import migrationV1toV2 from '../../schemas/2/migration.ts';
@@ -11,7 +12,11 @@ import {
   CURRENT_SCHEMA_VERSION,
   VersionedProtocolSchema,
 } from '../../schemas/index.ts';
-import { SchemaVersionDetectionError } from '../errors.ts';
+import {
+  MigrationResourceError,
+  MigrationStepError,
+  SchemaVersionDetectionError,
+} from '../errors.ts';
 import { MigrationChain, type ProtocolDocument } from '../index.ts';
 import {
   detectSchemaVersion,
@@ -186,6 +191,49 @@ describe('Protocol Migrations', () => {
       );
     });
 
+    it('refuses a schema 8 protocol whose roster data file is not given, naming the stage and the file', () => {
+      const document = {
+        ...v8Doc,
+        codebook: {
+          node: {
+            person: {
+              name: 'Person',
+              color: 'node-color-seq-1',
+              variables: {},
+            },
+          },
+        },
+        assetManifest: {
+          classmates: {
+            id: 'classmates',
+            type: 'network',
+            name: 'classmates.csv',
+            source: 'classmates.csv',
+          },
+        },
+        stages: [
+          {
+            id: 'roster',
+            type: 'NameGeneratorRoster',
+            label: 'Classmates',
+            subject: { entity: 'node', type: 'person' },
+            dataSource: 'classmates',
+            prompts: [{ id: 'p1', text: 'Who?' }],
+          },
+        ],
+      };
+      expect(() => migrateProtocol(document, 9)).toThrow(
+        expect.objectContaining({
+          name: 'MigrationResourceError',
+          problem: {
+            kind: 'missing',
+            file: 'classmates.csv',
+            place: { kind: 'stage', stage: 'Classmates' },
+          },
+        }),
+      );
+    });
+
     it('throws error when trying to downgrade', () => {
       expect(() => migrateProtocol({ ...v8Doc, schemaVersion: 8 }, 7)).toThrow(
         'Nonsensical migration path',
@@ -275,6 +323,32 @@ describe('Protocol Migrations', () => {
       chain.register(migration);
       expect(() => chain.register(migration)).toThrow(
         'Migration from version 7 already registered',
+      );
+    });
+
+    // A host tells the researcher how to correct their data file, and reports
+    // any other failure of a step as a defect.
+    it('passes on a refusal because of a data file as it is, and wraps any other failure of a step', () => {
+      const refusal = new MigrationResourceError({
+        kind: 'missing',
+        file: 'roster.csv',
+        place: { kind: 'stage', stage: 'Roster' },
+      });
+      const failure = new TypeError('a defect');
+      const chainThrowing = (error: Error) =>
+        new MigrationChain().register({
+          from: 8,
+          to: 9,
+          dependencies: {},
+          migrate: () => {
+            throw error;
+          },
+        });
+      const v8 = { schemaVersion: 8 } as ProtocolDocument<8>;
+
+      expect(() => chainThrowing(refusal).migrate(v8, 9, {})).toThrow(refusal);
+      expect(() => chainThrowing(failure).migrate(v8, 9, {})).toThrow(
+        MigrationStepError,
       );
     });
 
@@ -480,6 +554,7 @@ describe('Protocol Migrations', () => {
 
       const migrated = migrateProtocol(v5Protocol, undefined, {
         name: 'Test Protocol',
+        ...readableDataFiles(v5Protocol),
       });
       expect(migrated.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
       // NameGeneratorAutoComplete should have been converted to NameGeneratorRoster by v5→v6

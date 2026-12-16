@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MigrationNotPossibleError,
   MigrationContentRefusedError,
+  MigrationResourceError,
   MigrationResultInvalidError,
   MigrationStepError,
   SchemaVersionDetectionError,
@@ -74,6 +75,51 @@ describe('isProtocolFileFault', () => {
     expect(getProtocolFileErrorKind(error)).toBe('upgradeRefusedContent');
     expect(isProtocolFileFault(error)).toBe(true);
   });
+
+  it.each([
+    [
+      'resourceMissing',
+      new MigrationResourceError({
+        kind: 'missing',
+        file: 'roster.csv',
+        place: { kind: 'stage', stage: 'Roster' },
+      }),
+    ],
+    [
+      'dataFileUnreadable',
+      new MigrationResourceError({
+        kind: 'unreadable',
+        file: 'roster.csv',
+        place: { kind: 'panel', stage: 'Names', panel: 'People' },
+      }),
+    ],
+    [
+      'layoutColumnsShareName',
+      new MigrationResourceError({
+        kind: 'layoutNameClash',
+        name: 'spot',
+        idLayout: 'Spot',
+        nameLayout: 'spot',
+        columns: [{ file: 'roster.csv', columns: ['spot', 'spot_x'] }],
+      }),
+    ],
+    [
+      'layoutColumnsGiveSamePosition',
+      new MigrationResourceError({
+        kind: 'layoutPositionClash',
+        file: 'roster.csv',
+        layout: 'Spot',
+        axis: 'x',
+        columns: ['spot_x', 'Spot_x'],
+      }),
+    ],
+  ])(
+    "treats a migration refused because of a data file as the file's fault: %s",
+    (kind, error) => {
+      expect(getProtocolFileErrorKind(error)).toBe(kind);
+      expect(isProtocolFileFault(error)).toBe(true);
+    },
+  );
 
   it("does not treat a failed migration step as the file's fault", () => {
     const error = new MigrationStepError(7);

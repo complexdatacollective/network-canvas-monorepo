@@ -265,10 +265,27 @@ export const readDataFileColumns = async ({
 };
 
 /**
+ * The stage types whose stage creates nodes from a data file (`dataSource`):
+ * the Name Generator Roster, and the two roster name generators that the 5→6
+ * migration turns into one, without their side panels.
+ */
+const ROSTER_STAGE_TYPES = new Set([
+  'NameGeneratorRoster',
+  'NameGeneratorList',
+  'NameGeneratorAutoComplete',
+]);
+const LEGACY_ROSTER_STAGE_TYPES = new Set([
+  'NameGeneratorList',
+  'NameGeneratorAutoComplete',
+]);
+
+/**
  * The ids of the assets that a stage creates nodes from: a roster stage's
  * data file, and the data file of each side panel that does not show the
- * interview network. Reads a schema 8 or schema 9 document, which name these
- * in the same places.
+ * interview network. Reads a document of any schema version, as a host reads
+ * the files of a protocol before migrating it: schemas 1 to 5 had two roster
+ * stage types, which name their data file in the same place, and whose side
+ * panels the 5→6 migration removes.
  */
 export const dataFileAssetIds = (protocol: unknown): string[] => {
   const stages = isRecord(protocol) ? protocol.stages : undefined;
@@ -278,12 +295,19 @@ export const dataFileAssetIds = (protocol: unknown): string[] => {
   for (const stage of stages) {
     if (!isRecord(stage)) continue;
     if (
-      stage.type === 'NameGeneratorRoster' &&
+      typeof stage.type === 'string' &&
+      ROSTER_STAGE_TYPES.has(stage.type) &&
       typeof stage.dataSource === 'string'
     ) {
       ids.add(stage.dataSource);
     }
-    if (!Array.isArray(stage.panels)) continue;
+    if (
+      (typeof stage.type === 'string' &&
+        LEGACY_ROSTER_STAGE_TYPES.has(stage.type)) ||
+      !Array.isArray(stage.panels)
+    ) {
+      continue;
+    }
     for (const panel of stage.panels) {
       if (
         isRecord(panel) &&
@@ -312,9 +336,21 @@ const stringField = (
 };
 
 /**
+ * Why the columns of a data file that a stage creates nodes from could not be
+ * read: the protocol does not include the file (`missing`), or the file
+ * cannot be read as a CSV file or a JSON network (`unreadable`).
+ */
+export type DataFileReadFailure = Readonly<{
+  failure: 'missing' | 'unreadable';
+}>;
+
+/**
  * The columns of every data file that a stage of the protocol creates nodes
  * from, by asset id (the id that the stage names), each with the type
- * inferred from its values (`readDataFileColumns`).
+ * inferred from its values (`readDataFileColumns`), or why they could not be
+ * read (`DataFileReadFailure`). Every data file that a stage reads has an
+ * entry, so the 8→9 migration, which is given these, can say which file it
+ * could not read and why.
  *
  * `assets` are the protocol's files as `extractProtocol` gives them: each has
  * its manifest id and its manifest name. An asset is found by its id only: a
@@ -322,48 +358,53 @@ const stringField = (
  * could read another resource's file. Its kind comes from the file name in the
  * manifest (`source`), or else from its name.
  *
- * An asset that is missing, is not a data file or cannot be read is left out,
- * so the caller can tell which files gave no columns.
+ * A file that `assets` does not include is `missing`. A file that is not a
+ * CSV file or a JSON network, or whose content cannot be read as its kind of
+ * file, is `unreadable`.
  */
 export const collectDataFileColumns = async (
   protocol: unknown,
   assets: readonly DataFileAsset[],
-): Promise<Record<string, readonly DataFileColumn[]>> => {
+): Promise<Record<string, readonly DataFileColumn[] | DataFileReadFailure>> => {
   const manifest =
     isRecord(protocol) && isRecord(protocol.assetManifest)
       ? protocol.assetManifest
       : {};
+  const missing: DataFileReadFailure = { failure: 'missing' };
+  const unreadable: DataFileReadFailure = { failure: 'unreadable' };
 
   const read = await Promise.all(
     dataFileAssetIds(protocol).map(
-      async (assetId): Promise<[string, readonly DataFileColumn[]][]> => {
+      async (
+        assetId,
+      ): Promise<[string, readonly DataFileColumn[] | DataFileReadFailure]> => {
         const definition = Object.hasOwn(manifest, assetId)
           ? manifest[assetId]
           : undefined;
         const entry = isRecord(definition) ? definition : undefined;
         const asset = assets.find((candidate) => candidate.id === assetId);
-        if (!asset) return [];
+        if (!asset) return [assetId, missing];
 
         const source = stringField(entry, 'source');
         const kind =
           (source === undefined ? undefined : dataFileKindOf(source)) ??
           dataFileKindOf(asset.name);
-        if (kind === undefined) return [];
+        if (kind === undefined) return [assetId, unreadable];
 
         try {
           const content =
             typeof asset.data === 'string'
               ? asset.data
               : await asset.data.text();
-          return [[assetId, await readDataFileColumns({ content, kind })]];
+          return [assetId, await readDataFileColumns({ content, kind })];
         } catch {
-          return [];
+          return [assetId, unreadable];
         }
       },
     ),
   );
 
-  return Object.fromEntries(read.flat());
+  return Object.fromEntries(read);
 };
 
 /**

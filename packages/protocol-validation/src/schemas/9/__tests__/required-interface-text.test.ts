@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import {
@@ -270,7 +271,11 @@ describe('the interface text a protocol may hold', () => {
   });
 
   it('migrates a schema 8 protocol to one that holds no interface text, as it only shows Network Canvas’s', async () => {
-    const migrated = migrateProtocol(asSchema8Protocol(completeProtocol()), 9);
+    const migrated = migrateProtocol(
+      asSchema8Protocol(completeProtocol()),
+      9,
+      readableDataFiles(asSchema8Protocol(completeProtocol())),
+    );
 
     expect(migrated.interfaceText).toBeUndefined();
     expect(interfaceTextFor(migrated)).toEqual({});

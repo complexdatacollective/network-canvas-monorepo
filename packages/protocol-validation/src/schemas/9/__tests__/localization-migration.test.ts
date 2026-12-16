@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { asOneLine } from '@codaco/shared-consts';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import { withFieldIdsHidden } from '../../../__tests__/fieldBlocks.ts';
 import {
   stageWithoutSuppliedText,
@@ -100,12 +101,18 @@ const schema8Protocol = (rewrite?: (text: string) => string) =>
 // `withOriginalCodebookKeys`).
 const migrateStep = (document: unknown) =>
   withOriginalCodebookKeys(
-    migrationV8toV9.migrate(ProtocolSchemaV8.parse(document), {}),
+    migrationV8toV9.migrate(
+      ProtocolSchemaV8.parse(document),
+      readableDataFiles(document),
+    ),
     document,
   );
 
 const migrateReadable = (document: unknown) =>
-  withOriginalCodebookKeys(migrateProtocol(document, 9), document);
+  withOriginalCodebookKeys(
+    migrateProtocol(document, 9, readableDataFiles(document)),
+    document,
+  );
 
 /**
  * Schema 8 held no label for a Narrative highlight or legend edge, so the
@@ -481,13 +488,8 @@ describe('v8 to v9 localization migration', () => {
       if (isRecord(definition))
         nodeTypes[type] = withDefaultNodeLabel(definition);
     }
-    // No data file's columns are given, so the roster maps only the column
-    // that its settings name, and the side panel that reads the file maps
-    // none. The file may name the person's layout by its schema 8 key, as
-    // schema 8 read it, so the key is kept as a name for the layout.
-    setAt(expected, ['codebook', 'node', 'person', 'rosterLayoutNames'], {
-      layoutPosition: 'layoutPosition',
-    });
+    // The data file has no columns, so the roster maps only the column that
+    // its settings name, and the side panel that reads the file maps none.
     setAt(
       expected,
       [...stagePath(expected, 'roster'), 'columnMapping'],
@@ -593,7 +595,7 @@ describe('v8 to v9 localization migration', () => {
     const legacy = (text: string) =>
       `> ${text} <b>{x}</b> it's '<'<br>www.example.org :smile:`;
     const document = schema8Protocol(legacy);
-    const migrated = migrateProtocol(document, 9);
+    const migrated = migrateProtocol(document, 9, readableDataFiles(document));
     const hits = withPanelTexts(
       collectLocalizedStrings(migrated),
       document,
@@ -1382,7 +1384,9 @@ describe('committed schema 8 protocols', () => {
       const schema8 = migrateProtocol(protocol, 8, {
         name: path.basename(file, '.netcanvas'),
       });
-      const result = await validateProtocol(migrateProtocol(schema8, 9));
+      const result = await validateProtocol(
+        migrateProtocol(schema8, 9, readableDataFiles(schema8)),
+      );
       const migrated = migrateReadable(schema8);
       const renames = migratedStageIds(schema8, migrated);
 

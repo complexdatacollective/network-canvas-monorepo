@@ -4,6 +4,7 @@ import {
   collectDataFileColumns,
   commonColumnType,
   DataFileColumnsError,
+  dataFileAssetIds,
   dataFileKindOf,
   inferColumnType,
   matchColumnsToVariables,
@@ -24,7 +25,7 @@ const NUMBERS = ['number', 'scalar'];
 /** What a column of whole dates or months can be stored in, besides text. */
 const DATES = ['datetime'];
 /** What a column with no values can be stored in: anything. */
-const ANYTHING = ['number', 'scalar', 'boolean', 'datetime', 'layout'];
+const ANYTHING = ['number', 'scalar', 'boolean', 'datetime'];
 
 const cafe = `caf${String.fromCharCode(0xe9)}`;
 const cafeDecomposed = `cafe${String.fromCharCode(0x301)}`;
@@ -238,6 +239,44 @@ describe('readDataFileColumns', () => {
   });
 });
 
+describe('dataFileAssetIds', () => {
+  it('lists the data file of each roster stage and of each side panel that does not show the interview network, once each', () => {
+    expect(
+      dataFileAssetIds({
+        stages: [
+          { type: 'NameGeneratorRoster', dataSource: 'roster' },
+          {
+            type: 'NameGenerator',
+            panels: [
+              { dataSource: 'existing' },
+              { dataSource: 'panelFile' },
+              { dataSource: 'roster' },
+            ],
+          },
+          { type: 'Sociogram', dataSource: 'ignored' },
+        ],
+      }),
+    ).toEqual(['roster', 'panelFile']);
+  });
+
+  // The 5→6 migration turns both into a Name Generator Roster stage that
+  // reads the same file, and removes their side panels.
+  it('lists the data file of the two roster stages of schemas 1 to 5, without their side panels', () => {
+    expect(
+      dataFileAssetIds({
+        stages: [
+          {
+            type: 'NameGeneratorList',
+            dataSource: 'small',
+            panels: [{ dataSource: 'removed' }],
+          },
+          { type: 'NameGeneratorAutoComplete', dataSource: 'large' },
+        ],
+      }),
+    ).toEqual(['small', 'large']);
+  });
+});
+
 describe('collectDataFileColumns', () => {
   const protocol = {
     assetManifest: {
@@ -277,9 +316,11 @@ describe('collectDataFileColumns', () => {
       { id: 'unused', name: 'unused.csv', data: 'unused\n' },
     ]);
 
-    // The missing file and the unreadable one give no columns, and a file
-    // that no stage creates nodes from is not read.
+    // The missing file and the unreadable one say why they give no columns,
+    // and a file that no stage creates nodes from is not read.
     expect(columns).toEqual({
+      missing: { failure: 'missing' },
+      broken: { failure: 'unreadable' },
       roster: [
         {
           heading: 'name',
@@ -308,7 +349,7 @@ describe('collectDataFileColumns', () => {
     });
   });
 
-  it('skips a missing file whose manifest name another file shares', async () => {
+  it('reports a missing file whose manifest name another file shares as missing', async () => {
     const columns = await collectDataFileColumns(
       {
         assetManifest: {
@@ -330,6 +371,7 @@ describe('collectDataFileColumns', () => {
     );
 
     expect(columns).toEqual({
+      a: { failure: 'missing' },
       b: [
         {
           heading: 'fromB',

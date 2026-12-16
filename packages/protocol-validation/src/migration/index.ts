@@ -15,6 +15,7 @@ import type ProtocolSchemaV7 from '../schemas/7/schema.ts';
 import type ProtocolSchemaV8 from '../schemas/8/schema.ts';
 import type { SchemaVersion } from '../schemas/index.ts';
 import {
+  MigrationResourceError,
   MigrationNotPossibleError,
   MigrationStepError,
   VersionMismatchError,
@@ -59,10 +60,10 @@ export type ProtocolMigration<
    */
   dependencies: Deps;
   /**
-   * What the host supplies when it can, by name: the step reads each when it
-   * is given and does without it when it is not, so a migration is never
-   * refused for lack of one. The values are placeholders; only the names
-   * count.
+   * What the host supplies when it has it, by name: the step reads each when
+   * it is given. A migration is refused for lack of one only when the
+   * protocol needs it, such as the columns of a data file that a stage reads.
+   * The values are placeholders; only the names count.
    */
   optionalDependencies?: OptionalDeps;
   /**
@@ -170,8 +171,8 @@ export class MigrationChain {
 
   /**
    * The dependency keys that the steps of a migration path read when a host
-   * supplies them, and do without otherwise. A key that another step of the
-   * path requires is required, so it is not listed here.
+   * supplies them, and need only for some protocols. A key that another step
+   * of the path requires is required, so it is not listed here.
    */
   getOptionalDependencies(from: SchemaVersion, to: SchemaVersion): string[] {
     const required = new Set(this.getDependencies(from, to));
@@ -199,8 +200,11 @@ export class MigrationChain {
       const result = migration.migrate(document, dependencies, targetVersion);
       return result;
     } catch (cause) {
+      // A refusal because of the researcher's own file, which the host
+      // describes to them, not a fault in the step.
+      if (cause instanceof MigrationResourceError) throw cause;
       // Kept on `cause`: this wrapper is indistinguishable from a protocol
-      // that legitimately cannot be upgraded, so without the original a host
+      // that legitimately cannot be migrated, so without the original a host
       // reporting it as a defect has nothing to act on.
       throw new MigrationStepError(migration.from, { cause });
     }

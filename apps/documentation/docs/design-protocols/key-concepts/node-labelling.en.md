@@ -7,7 +7,7 @@ navOrder: 13
 
 Every node is shown with a label: on the node itself, in lists of nodes, in a bin, on the cards of a roster, and wherever the text of a stage shows the node's **Label** (see [Piped Text](/en/design-protocols/key-concepts/piped-text)). The label is decided by the node type. Every node type has a [dynamic attribute](/en/design-protocols/key-concepts/piped-text#dynamic-attributes) called **Label**, which is worked out for each node of the type and shown as that node's label during the interview.
 
-A node type gets its Label when it is created, and a protocol upgraded from schema 8 gets one for each of its node types. The Label cannot be deleted or renamed.
+A node type gets its Label when it is created, and a protocol migrated from schema 8 gets one for each of its node types. The Label cannot be deleted or renamed.
 
 ## The Default Label
 

@@ -1,6 +1,8 @@
 import { defineMessage, defineMessages } from '@codaco/app-i18n/messages';
 import type { MessageDescriptor, IntlShape } from '@codaco/app-i18n/messages';
 
+import { MigrationResourceError } from './migration/errors.ts';
+import { resourceProblemValues } from './migration/resourceProblem.ts';
 import type {
   FUNCTION_DEFINITIONS,
   FunctionKind,
@@ -88,6 +90,34 @@ export const protocolFileErrorMessages = defineMessages({
     description:
       'Shown to a researcher when opening an older protocol, which must be upgraded first, is refused because of the protocol’s own content: for example a prompt, an option value or an attribute name left empty. The host lists each problem, with the stage and field or the attribute and option, in English beneath this text. Architect is the app researchers design protocols in; “the version of Architect the protocol was made with” is the older release that created the file.',
   },
+  resourceMissing: {
+    id: 'protocolValidation.file.resourceMissing',
+    defaultMessage:
+      "{place, select, stage {The stage “{stage}” uses the file “{file}”, which is not included in this protocol.} titledPanel {The side panel “{panel}” on the stage “{stage}” uses the file “{file}”, which is not included in this protocol.} other {A side panel on the stage “{stage}” uses the file “{file}”, which is not included in this protocol.}} The protocol cannot be migrated to the current version without this file. In the version of Architect that was used to make the protocol, add the file to the protocol's resources or choose another file, then open the protocol again. Nothing has been changed on this device.",
+    description:
+      'It is shown when Architect migrates a protocol made with an older version of Network Canvas, and the migration is refused because a stage uses a file that the protocol does not include. The file can be a data file (a CSV file or a JSON network file from which a stage adds nodes), an image, an audio recording, a video or a map file. Resources are the files that the protocol contains. Architect is the app in which researchers design protocols; “the version of Architect that was used to make the protocol” is the older release that created the file. Keep the quotation marks around each name. place is stage when the stage itself uses the file, titledPanel for a side panel that has a title, and panel for a side panel without one. stage is the name of the stage and panel is the title of the side panel, as the researcher wrote them. file is the name of the file among the protocol’s resources, or the ID by which the stage refers to the file when the protocol has no record of it.',
+  },
+  dataFileUnreadable: {
+    id: 'protocolValidation.file.dataFileUnreadable',
+    defaultMessage:
+      '{place, select, stage {The stage “{stage}” uses the data file “{file}”, which cannot be read as a CSV file or a JSON network file.} titledPanel {The side panel “{panel}” on the stage “{stage}” uses the data file “{file}”, which cannot be read as a CSV file or a JSON network file.} other {A side panel on the stage “{stage}” uses the data file “{file}”, which cannot be read as a CSV file or a JSON network file.}} The protocol cannot be migrated to the current version without reading this file. In the version of Architect that was used to make the protocol, replace the file with a CSV file or a JSON network file that can be read, then open the protocol again. Nothing has been changed on this device.',
+    description:
+      'It is shown when Architect migrates a protocol made with an older version of Network Canvas, and the migration is refused because of one of the protocol’s data files. A data file is a CSV file or a JSON network file that the researcher added to the protocol’s resources, from which a Name Generator for Roster Data stage, or a side panel of a stage, adds nodes. Resources are the files that the protocol contains. Architect is the app in which researchers design protocols; “the version of Architect that was used to make the protocol” is the older release that created the file. Keep the quotation marks around each name. place is stage when the stage itself reads the file, titledPanel for a side panel that has a title, and panel for a side panel without one. stage is the name of the stage, panel is the title of the side panel, and file is the name of the data file, all as the researcher wrote them.',
+  },
+  layoutColumnsShareName: {
+    id: 'protocolValidation.file.layoutColumnsShareName',
+    defaultMessage:
+      '{files, select, one {In the data file “{file}”, {columnCount, plural, one {the column {columns}} other {the columns {columns}}} give positions in two different layout attributes, because “{name}” is the ID of the layout attribute “{idLayout}” and also the name of the layout attribute “{nameLayout}”.} other {{columnCount, plural, one {The column {columns}} other {The columns {columns}}} in the data file “{file}” and {otherColumnCount, plural, one {the column {otherColumns}} other {the columns {otherColumns}}} in the data file “{otherFile}” give positions in two different layout attributes, because “{name}” is the ID of the layout attribute “{idLayout}” and also the name of the layout attribute “{nameLayout}”.}} In the current version, one name cannot refer to two layouts, so the protocol cannot be migrated. In the version of Architect that was used to make the protocol, replace the data file whose columns refer to “{idLayout}” by its ID with one whose columns refer to it by its name, then open the protocol again. Nothing has been changed on this device.',
+    description:
+      "It is shown when Architect migrates a protocol made with an older version of Network Canvas, and the migration is refused because of one of the protocol’s data files. A data file is a CSV file or a JSON network file that the researcher added to the protocol’s resources, from which a Name Generator for Roster Data stage, or a side panel of a stage, adds nodes. Resources are the files that the protocol contains. Architect is the app in which researchers design protocols; “the version of Architect that was used to make the protocol” is the older release that created the file. Keep the quotation marks around each name. A layout attribute stored the positions of nodes on a canvas, such as a Sociogram; the current version calls it a layout. A column of a data file gives a position in a layout attribute when its heading is the layout attribute's name or ID, or that name or ID followed by “_x” or “_y”. Here one name is the ID of one layout attribute and the name of another. files is one when the columns are in one data file, and two when they are in two. columns and otherColumns are lists of column headings, each in quotation marks; columnCount and otherColumnCount are how many headings each list contains. name, idLayout and nameLayout are names written by the researcher.",
+  },
+  layoutColumnsGiveSamePosition: {
+    id: 'protocolValidation.file.layoutColumnsGiveSamePosition',
+    defaultMessage:
+      '{axis, select, x {In the data file “{file}”, the columns {columns} all give the x coordinate of the position of a node in the layout attribute “{layout}”.} y {In the data file “{file}”, the columns {columns} all give the y coordinate of the position of a node in the layout attribute “{layout}”.} other {In the data file “{file}”, the columns {columns} all give the position of a node in the layout attribute “{layout}”.}} In the current version, only one column can give each position, so the protocol cannot be migrated. In the version of Architect that was used to make the protocol, replace the data file with one that has only one of these columns, then open the protocol again. Nothing has been changed on this device.',
+    description:
+      'It is shown when Architect migrates a protocol made with an older version of Network Canvas, and the migration is refused because of one of the protocol’s data files. A data file is a CSV file or a JSON network file that the researcher added to the protocol’s resources, from which a Name Generator for Roster Data stage, or a side panel of a stage, adds nodes. Resources are the files that the protocol contains. Architect is the app in which researchers design protocols; “the version of Architect that was used to make the protocol” is the older release that created the file. Keep the quotation marks around each name. A layout attribute stored the positions of nodes on a canvas, such as a Sociogram; the current version calls it a layout. axis is x or y when the columns give one coordinate of the position, and whole when they give the whole position. columns is a list of column headings, each in quotation marks. file and layout are names written by the researcher.',
+  },
   missingVersion: {
     id: 'protocolValidation.file.missingVersion',
     defaultMessage:
@@ -124,6 +154,9 @@ export function describeProtocolFileErrorMessage(error: unknown): {
       error instanceof MalformedNetcanvasError && {
         values: { assetName: error.assetName ?? '' },
       }),
+    ...(error instanceof MigrationResourceError && {
+      values: resourceProblemValues(error.problem),
+    }),
   };
 }
 

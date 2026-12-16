@@ -1,4 +1,8 @@
-import { type Codebook, dataFileAnswer } from '@codaco/protocol-validation';
+import {
+  type Codebook,
+  dataFileAnswer,
+  dataFilePosition,
+} from '@codaco/protocol-validation';
 import {
   type EntityAttributesProperty,
   entityAttributesProperty,
@@ -9,9 +13,6 @@ type Variables = NonNullable<
   NonNullable<Codebook['node']>[string]['variables']
 >;
 type Layouts = NonNullable<Codebook['layouts']>;
-
-/** What a layout stores on a node: a position, `{ x, y }`. */
-const LAYOUT_TARGET = { type: 'layout' } as const;
 
 /**
  * Attribute keys here are variable ids taken from a column mapping, so they
@@ -34,16 +35,15 @@ type AttributeValue = NcNode[EntityAttributesProperty][string];
  * Architect maps a column only to an attribute that can store its values). A
  * CSV file has only text, so the codebook says what each value is; a JSON
  * network's answers are already typed. A blank cell is no answer, and so is a
- * value that does not convert: text in a number attribute, a value that is
- * not a position in a layout attribute, or a value that names no option of a
- * categorical or ordinal attribute.
+ * value that does not convert: text in a number attribute, or a value that
+ * names no option of a categorical or ordinal attribute.
  */
 const storedValue = (
   variable: Parameters<typeof dataFileAnswer>[0],
   value: AttributeValue,
   kind: 'csv' | 'json',
 ): AttributeValue | undefined =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- dataFileAnswer returns a value of the attribute's type (a number, a Boolean, an {x, y} position, option values) or the file's own text, which are all attribute values
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- dataFileAnswer returns a value of the attribute's type (a number, a Boolean, option values) or the file's own text, which are all attribute values
   dataFileAnswer(variable, value, kind) as AttributeValue | undefined;
 
 const fileExtension = (fileName: string) => fileName.split('.').pop();
@@ -71,13 +71,13 @@ export const withCodebookTypes = (
   return nodes.map((node) => {
     const attributes = Object.fromEntries(
       Object.entries(node[entityAttributesProperty]).flatMap(([key, value]) => {
-        const variable =
-          getCodebookVariable(variables, key) ??
-          (layouts !== undefined && Object.hasOwn(layouts, key)
-            ? LAYOUT_TARGET
-            : undefined);
-        if (variable === undefined) return [];
-        const typed = storedValue(variable, value, kind);
+        const variable = getCodebookVariable(variables, key);
+        const typed =
+          variable !== undefined
+            ? storedValue(variable, value, kind)
+            : layouts !== undefined && Object.hasOwn(layouts, key)
+              ? dataFilePosition(value, kind)
+              : undefined;
         return typed === undefined ? [] : [[key, typed]];
       }),
     );

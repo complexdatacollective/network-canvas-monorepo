@@ -682,17 +682,37 @@ describe('userActions', () => {
       ]);
     });
 
-    it('maps only the columns the stage’s settings name when the file is missing', async () => {
-      await open(false);
+    // The migration cannot know the columns of a file that it is not given,
+    // so the researcher adds the file in the Architect that made the protocol.
+    it('refuses the protocol when the data file is missing, naming the stage and the file, and stores nothing', async () => {
+      const result = await open(false);
 
       expect(migrateProtocol).toHaveBeenCalledWith(
         expect.objectContaining({ schemaVersion: 8 }),
         APP_SCHEMA_VERSION,
-        { name: 'Older study', dataFileColumns: {} },
+        {
+          name: 'Older study',
+          dataFileColumns: { roster: { failure: 'missing' } },
+        },
       );
-      expect(mappedColumns(migrateProtocol.mock.results[0]?.value)).toEqual([
-        ['name', 'name', 'text'],
-      ]);
+      expect(messageFields(result.payload)).toMatchObject({
+        status: 'error',
+        title: 'A file is missing',
+        message: expect.stringMatching(
+          /^The stage “People” uses the file “People”, which is not included in this protocol\./,
+        ),
+      });
+      expect(putStoredProtocol).not.toHaveBeenCalled();
+      expect(reportError).not.toHaveBeenCalled();
+      expect(
+        capture.mock.calls.find(
+          ([event]) => event === 'protocol_import_failed',
+        )?.[1],
+      ).toEqual({
+        source: 'local',
+        reason: 'file',
+        error_kind: 'resourceMissing',
+      });
     });
   });
 

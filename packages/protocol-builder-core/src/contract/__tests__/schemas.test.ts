@@ -279,6 +279,13 @@ describe("a data file's columns on the wire", () => {
         columns: [{ ...column, storableTypes: ['text'] }],
       }),
     ).toBe(false);
+    // A layout is not an attribute, so no column is stored in one.
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [{ ...column, storableTypes: ['layout'] }],
+      }),
+    ).toBe(false);
     expect(
       accepts(Schema.toCodecJson(ResourceInspectionSchema), {
         descriptor: encodedDescriptor,

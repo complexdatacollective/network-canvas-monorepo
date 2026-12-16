@@ -139,13 +139,7 @@ describe('readColumnMapping', () => {
 describe('columnsWithUnstorableValues', () => {
   const column = (
     heading: string,
-    storableTypes: readonly (
-      | 'number'
-      | 'scalar'
-      | 'boolean'
-      | 'datetime'
-      | 'layout'
-    )[],
+    storableTypes: readonly ('number' | 'scalar' | 'boolean' | 'datetime')[],
     optionValues?: readonly string[],
   ) => ({
     heading,

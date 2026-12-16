@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { testId, testVariableId } from '../../../__tests__/testIds.ts';
 import { migrateProtocol } from '../../../migration/migrate-protocol.ts';
@@ -271,11 +272,19 @@ describe('freshenProtocolFragmentIds and options that share an id', () => {
 describe('the ids the migration gives options', () => {
   const migratedOptionIds = () =>
     collectProtocolObjectIds(
-      migrateProtocol(asSchema8Protocol(completeProtocol()), 9),
+      migrateProtocol(
+        asSchema8Protocol(completeProtocol()),
+        9,
+        readableDataFiles(asSchema8Protocol(completeProtocol())),
+      ),
     ).flatMap(({ id, kind }) => (kind === 'option' ? [id] : []));
 
   it('gives every option a UUID no other object has', () => {
-    const migrated = migrateProtocol(asSchema8Protocol(completeProtocol()), 9);
+    const migrated = migrateProtocol(
+      asSchema8Protocol(completeProtocol()),
+      9,
+      readableDataFiles(asSchema8Protocol(completeProtocol())),
+    );
     const ids = collectProtocolObjectIds(migrated).map(({ id }) => id);
     const optionIds = migratedOptionIds();
     expect(optionIds.length).toBeGreaterThan(4);

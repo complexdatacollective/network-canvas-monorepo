@@ -4236,6 +4236,15 @@ describe('Migration V7 to V8', () => {
           edge: { knows: { name: 'Knows', color: 'edge-color-seq-1' } },
           ego: {},
         },
+        // The data file that the panel reads, which a protocol includes.
+        assetManifest: {
+          external1: {
+            id: 'external1',
+            type: 'network',
+            name: 'external.csv',
+            source: 'external.csv',
+          },
+        },
         stages: [
           {
             id: 'stage1',

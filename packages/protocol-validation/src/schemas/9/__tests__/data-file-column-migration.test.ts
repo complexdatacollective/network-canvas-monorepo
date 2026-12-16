@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { withOriginalCodebookKeys } from '../../../__tests__/testIds.ts';
+import { MigrationResourceError } from '../../../migration/errors.ts';
 import { migrateProtocol } from '../../../migration/migrate-protocol.ts';
 import {
   columnCanBeStoredIn,
@@ -311,20 +312,315 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
     });
   });
 
+  it('maps only the columns that the roster settings name when the file has no columns, and none on a side panel', () => {
+    const migrated = migrate(schema8(), { roster: [] });
+    expect(roster(migrated).columnMapping).toEqual([
+      { column: 'name', variable: 'name' },
+    ]);
+    expect(externalPanel(migrated).columnMapping).toEqual([]);
+    expect(Object.keys(personVariables(migrated))).not.toContain('email');
+  });
+
+  /** The problem that refuses the migration of `document`. */
+  const refusalOf = (document: unknown, dataFileColumns?: unknown) => {
+    try {
+      migrate(document, dataFileColumns);
+    } catch (error) {
+      if (error instanceof MigrationResourceError) return error.problem;
+      throw error;
+    }
+    throw new Error('The migration was not refused');
+  };
+
+  // The fixture's Name Generator, whose side panel reads the file, comes
+  // before its roster stage.
+  const panelPlace = {
+    kind: 'panel',
+    stage: 'Name people',
+    panel: 'From the roster',
+  };
+
   it.each([
-    ['no columns are given', undefined],
-    ['the columns of another file are given', { other: textColumns('email') }],
+    ['no columns are given', undefined, 'missing'],
+    [
+      'the columns of another file are given',
+      { other: textColumns('email') },
+      'missing',
+    ],
+    [
+      'the host found the file missing',
+      { roster: { failure: 'missing' } },
+      'missing',
+    ],
+    [
+      'the host could not read the file',
+      { roster: { failure: 'unreadable' } },
+      'unreadable',
+    ],
+    ['the columns are not a list', { roster: 'name,email' }, 'unreadable'],
   ])(
-    'maps only the columns that the roster settings name when %s, and none on a side panel',
-    (_case, dataFileColumns) => {
-      const migrated = migrate(schema8(), dataFileColumns);
+    'refuses the migration, naming the side panel and the file, when %s',
+    (_case, dataFileColumns, kind) => {
+      expect(refusalOf(schema8(), dataFileColumns)).toEqual({
+        kind,
+        file: 'roster.csv',
+        place: panelPlace,
+      });
+    },
+  );
+
+  it('names the roster stage that reads a file that is missing', () => {
+    const document = schema8();
+    const nameGenerator = stageOfType(document, 'NameGenerator');
+    nameGenerator.panels = [{ id: 'existing', dataSource: 'existing' }];
+    const rosterStage = stageOfType(document, 'NameGeneratorRoster');
+    expect(refusalOf(document)).toEqual({
+      kind: 'missing',
+      file: 'roster.csv',
+      place: { kind: 'stage', stage: rosterStage.label },
+    });
+  });
+
+  it('names a side panel without a title by its stage', () => {
+    const document = schema8();
+    const [, panel] = valueAt(stageOfType(document, 'NameGenerator'), [
+      'panels',
+    ]) as Record<string, unknown>[];
+    if (panel === undefined) throw new Error('No panel');
+    panel.title = '  ';
+    expect(refusalOf(document)).toEqual({
+      kind: 'missing',
+      file: 'roster.csv',
+      place: { ...panelPlace, panel: '' },
+    });
+  });
+
+  // Schema 8 matched a heading with an attribute's name before the
+  // migration removed the characters that XML cannot contain from it.
+  it('matches a heading with the name that an attribute had in schema 8', () => {
+    const document = schema8();
+    recordAt(document, ['codebook', 'node', 'person', 'variables']).bell = {
+      name: 'Bell\u0007',
+      type: 'text',
+    };
+    // Each attribute but the layout attribute, which becomes a layout.
+    const declared = Object.values(
+      recordAt(document, ['codebook', 'node', 'person', 'variables']),
+    ).filter((variable) => valueAt(variable, ['type']) !== 'layout').length;
+    const migrated = migrate(document, { roster: textColumns('Bell\u0007') });
+    // Found by its name in schema 9, which no longer has the character.
+    const variables = personVariables(migrated);
+    const bell = Object.keys(variables).filter(
+      (key) => valueAt(variables, [key, 'name']) === 'Bell',
+    );
+    expect(bell).toHaveLength(1);
+    expect(roster(migrated).columnMapping).toEqual([
+      { column: 'Bell\u0007', variable: bell[0] },
+      { column: 'name', variable: 'name' },
+    ]);
+    expect(Object.keys(variables)).toHaveLength(declared);
+  });
+
+  // The fixture's node type `person` has the layout attribute
+  // `layoutPosition`, named "LayoutPosition". Schema 8 read a data file's
+  // column as a position in it when the heading was its key or its name, or,
+  // in a CSV file, its name or key followed by `_x` or `_y`.
+  describe('columns that gave positions in schema 8', () => {
+    /** The layout that `migrated` made from `layoutPosition`. */
+    const layoutId = (migrated: unknown) => {
+      const layouts = recordAt(migrated, ['codebook', 'layouts']);
+      const id = Object.keys(layouts).find(
+        (key) => valueAt(layouts, [key, 'name']) === 'LayoutPosition',
+      );
+      if (id === undefined) throw new Error('No layout LayoutPosition');
+      return id;
+    };
+
+    it('leaves each column that gave a position unmapped, and keeps the key that a heading named as a name for the layout', () => {
+      const migrated = migrate(schema8(), {
+        roster: textColumns('layoutPosition_x', 'LayoutPosition_y', 'email'),
+      });
+      expect(roster(migrated).columnMapping).toEqual([
+        { column: 'email', variable: 'email' },
+        { column: 'name', variable: 'name' },
+      ]);
+      expect(
+        recordAt(migrated, ['codebook', 'node', 'person']).rosterLayoutNames,
+      ).toEqual({ layoutPosition: layoutId(migrated) });
+    });
+
+    it('keeps no name for a layout that the headings name by its name', () => {
+      const migrated = migrate(schema8(), {
+        roster: textColumns('LayoutPosition_x', 'LayoutPosition_y'),
+      });
       expect(roster(migrated).columnMapping).toEqual([
         { column: 'name', variable: 'name' },
       ]);
-      expect(externalPanel(migrated).columnMapping).toEqual([]);
-      expect(Object.keys(personVariables(migrated))).not.toContain('email');
-    },
-  );
+      expect(
+        recordAt(migrated, ['codebook', 'node', 'person']),
+      ).not.toHaveProperty('rosterLayoutNames');
+    });
+
+    // Schema 8 read the heading by the name that the layout attribute had
+    // then. The layout's name no longer has the character that XML cannot
+    // contain, so that name is kept for the layout.
+    it('keeps the name that a layout attribute had in schema 8 when the headings name the layout by it', () => {
+      const document = schema8();
+      recordAt(document, [
+        'codebook',
+        'node',
+        'person',
+        'variables',
+        'layoutPosition',
+      ]).name = 'Layout\u0007Position';
+      const migrated = migrate(document, {
+        roster: textColumns('Layout\u0007Position_x', 'Layout\u0007Position_y'),
+      });
+      expect(roster(migrated).columnMapping).toEqual([
+        { column: 'name', variable: 'name' },
+      ]);
+      expect(
+        recordAt(migrated, ['codebook', 'node', 'person']).rosterLayoutNames,
+      ).toEqual({ 'Layout\u0007Position': layoutId(migrated) });
+    });
+
+    // During the interview a node gets each position from one column only.
+    it.each([
+      ['the whole position', ['layoutPosition', 'LayoutPosition'], {}],
+      [
+        'the x coordinate',
+        ['LayoutPosition_x', 'email', 'layoutPosition_x'],
+        { axis: 'x' },
+      ],
+      [
+        'the y coordinate',
+        ['layoutPosition_y', 'LayoutPosition_y'],
+        { axis: 'y' },
+      ],
+    ])(
+      'refuses a data file whose columns give %s in one layout attribute, naming the file and the columns',
+      (_case, headings, axis) => {
+        const columns = headings.filter((heading) => heading !== 'email');
+        expect(
+          refusalOf(schema8(), { roster: textColumns(...headings) }),
+        ).toEqual({
+          kind: 'layoutPositionClash',
+          file: 'roster.csv',
+          layout: 'LayoutPosition',
+          ...axis,
+          columns,
+        });
+      },
+    );
+
+    // As schema 8 read them, and the interview reads them: the coordinates
+    // replace the whole position.
+    it('migrates a data file with a column of whole positions and columns of coordinates in one layout attribute', () => {
+      const migrated = migrate(schema8(), {
+        roster: textColumns(
+          'LayoutPosition',
+          'LayoutPosition_x',
+          'LayoutPosition_y',
+        ),
+      });
+      expect(roster(migrated).columnMapping).toEqual([
+        { column: 'name', variable: 'name' },
+      ]);
+    });
+
+    // Only a column that the file has gave a position in schema 8.
+    it('counts no column that only a setting names, and removes the setting', () => {
+      const document = schema8();
+      stageNamed(document, 'roster').searchOptions = {
+        fuzziness: 0.5,
+        matchProperties: ['layoutPosition', 'name'],
+      };
+      const migrated = migrate(document, {
+        roster: textColumns('LayoutPosition'),
+      });
+      expect(roster(migrated).searchOptions).toEqual({
+        fuzziness: 0.5,
+        matchProperties: ['name'],
+      });
+      expect(
+        recordAt(migrated, ['codebook', 'node', 'person']),
+      ).not.toHaveProperty('rosterLayoutNames');
+    });
+
+    /**
+     * The fixture with a second layout attribute, `spot`, whose name is the
+     * key of `layoutPosition`.
+     */
+    const withSpot = () => {
+      const document = schema8();
+      recordAt(document, ['codebook', 'node', 'person', 'variables']).spot = {
+        name: 'layoutPosition',
+        type: 'layout',
+      };
+      return document;
+    };
+
+    it('refuses a data file in which one name gives positions in two layout attributes, as the ID of one and the name of the other', () => {
+      expect(
+        refusalOf(withSpot(), {
+          roster: textColumns('layoutPosition', 'layoutPosition_x'),
+        }),
+      ).toEqual({
+        kind: 'layoutNameClash',
+        name: 'layoutPosition',
+        idLayout: 'LayoutPosition',
+        nameLayout: 'layoutPosition',
+        columns: [
+          {
+            file: 'roster.csv',
+            columns: ['layoutPosition', 'layoutPosition_x'],
+          },
+        ],
+      });
+    });
+
+    it('refuses two data files of one node type that give positions in two layout attributes by one name', () => {
+      const document = withSpot();
+      recordAt(document, ['assetManifest']).places = {
+        id: 'places',
+        type: 'network',
+        name: 'places.csv',
+        source: 'places.csv',
+      };
+      const [, panel] = valueAt(stageOfType(document, 'NameGenerator'), [
+        'panels',
+      ]) as Record<string, unknown>[];
+      if (panel === undefined) throw new Error('No panel');
+      panel.dataSource = 'places';
+
+      // The side panel, which reads `places`, comes first.
+      expect(
+        refusalOf(document, {
+          places: textColumns('layoutPosition_x', 'layoutPosition_y'),
+          roster: textColumns('layoutPosition'),
+        }),
+      ).toEqual({
+        kind: 'layoutNameClash',
+        name: 'layoutPosition',
+        idLayout: 'LayoutPosition',
+        nameLayout: 'layoutPosition',
+        columns: [
+          {
+            file: 'places.csv',
+            columns: ['layoutPosition_x', 'layoutPosition_y'],
+          },
+          { file: 'roster.csv', columns: ['layoutPosition'] },
+        ],
+      });
+    });
+
+    it('migrates two data files of one node type that name one layout attribute in the same way', () => {
+      const document = withSpot();
+      expect(() =>
+        migrate(document, { roster: textColumns('layoutPosition_x') }),
+      ).not.toThrow();
+    });
+  });
 
   it('gives a new attribute the type inferred for its column, and text to one that a setting names but the file does not have', () => {
     const document = schema8();
@@ -476,13 +772,6 @@ describe('mapDataFileColumns', () => {
     expect(created('b')).toEqual({ name: 'b', type: 'number' });
     expect(created('c')).toEqual({ name: 'c', type: 'text' });
     expect(created('d')).toEqual({ name: 'd', type: 'text' });
-
-    const other = protocolWith({});
-    mapDataFileColumns(other, { file: 'a,b' });
-    expect(panels(other)).toEqual([
-      { dataSource: 'file', columnMapping: [] },
-      { dataSource: 'existing' },
-    ]);
   });
 
   // Under schema 8 a panel's rows kept every column under its heading, and a
@@ -501,7 +790,7 @@ describe('mapDataFileColumns', () => {
       return protocol;
     };
 
-    it('maps the column that each rule reads, even when the file is not given', () => {
+    it('maps the column that each rule reads, even when the file has none of them', () => {
       const protocol = filtered(
         {
           name: { name: 'Name', type: 'text' },
@@ -509,7 +798,7 @@ describe('mapDataFileColumns', () => {
         },
         [rule('name'), rule('age')],
       );
-      mapDataFileColumns(protocol, {});
+      mapDataFileColumns(protocol, { file: [] });
       expect(panels(protocol)).toEqual([
         {
           dataSource: 'file',
@@ -569,7 +858,7 @@ describe('mapDataFileColumns', () => {
         { secret: { name: 'Secret', type: 'text', encrypted: true } },
         [rule('secret', 'EXISTS')],
       );
-      mapDataFileColumns(only, {});
+      mapDataFileColumns(only, { file: [] });
       expect(panels(only)).toEqual([
         { dataSource: 'file', columnMapping: [] },
         { dataSource: 'existing' },
@@ -578,7 +867,7 @@ describe('mapDataFileColumns', () => {
 
     it('leaves a rule about an attribute that the codebook does not have for validation to report', () => {
       const protocol = filtered({}, [rule('missing')]);
-      mapDataFileColumns(protocol, {});
+      mapDataFileColumns(protocol, { file: [] });
       expect(panels(protocol)).toEqual([
         {
           dataSource: 'file',
@@ -803,13 +1092,24 @@ describe('columns of several data files that are mapped to one new attribute', (
     expect(dataFileAnswer(target, '42', 'csv')).toBe('42');
   });
 
-  it('gives the attribute the text type when a stage that maps a column to it reads a file that could not be read', async () => {
+  it('refuses the migration when a stage reads a file that could not be read, rather than guessing the type of its columns', async () => {
     const protocol = protocolReading([
       { file: 'first', place: 'roster' },
       { file: 'second', place: 'roster', sortBy: 'Age' },
     ]);
-    mapDataFileColumns(protocol, await readFiles({ first: 'Age\n42\n' }));
-    expect(createdAttribute(protocol)).toEqual({ name: 'Age', type: 'text' });
+    const columns = {
+      ...(await readFiles({ first: 'Age\n42\n' })),
+      second: { failure: 'unreadable' },
+    };
+    expect(() => mapDataFileColumns(protocol, columns)).toThrow(
+      expect.objectContaining({
+        problem: {
+          kind: 'unreadable',
+          file: 'second',
+          place: { kind: 'stage', stage: '' },
+        },
+      }),
+    );
   });
 
   it('keeps the inferred type when the other file has no such column', async () => {

@@ -20,7 +20,6 @@ const DATA_FILE_CHECKED_TYPES = [
   'scalar',
   'boolean',
   'datetime',
-  'layout',
 ] as const;
 
 type DataFileCheckedType = (typeof DATA_FILE_CHECKED_TYPES)[number];
@@ -155,8 +154,6 @@ const dataFileOptionValue = (
  * - Boolean: `true` or `false`: a JSON Boolean, or, in a CSV file, the text
  *   `true` or `false` in any letter case.
  * - Date: a date that a datetime attribute stores (`dataFileDateResolution`).
- * - Layout: a position, an object with a number `x` and a number `y`, or a
- *   CSV cell that is such an object written as JSON.
  * - Categorical and ordinal: a value, or a list of values, each of which
  *   names an option of the attribute (`dataFileOptionValue`); the answer
  *   names the attribute's own option values, each once.
@@ -187,16 +184,6 @@ export const dataFileAnswer = (
     }
     case 'datetime':
       return dataFileDateResolution(value) === undefined ? undefined : value;
-    case 'layout': {
-      const parsed = parsedCell(value, kind);
-      return isRecord(parsed) &&
-        typeof parsed.x === 'number' &&
-        Number.isFinite(parsed.x) &&
-        typeof parsed.y === 'number' &&
-        Number.isFinite(parsed.y)
-        ? { x: parsed.x, y: parsed.y }
-        : undefined;
-    }
     case 'categorical':
     case 'ordinal': {
       const items = dataFileOptionItems(value, kind);
@@ -213,6 +200,27 @@ export const dataFileAnswer = (
     default:
       return value;
   }
+};
+
+/**
+ * A value of a data file as the position that a layout stores, or `undefined`
+ * when it is not one: an object with a number `x` and a number `y`, or a CSV
+ * cell that is such an object written as JSON. A layout is not an attribute,
+ * so no column is mapped to one: the interview reads a position from the
+ * columns named after the layout.
+ */
+export const dataFilePosition = (
+  value: unknown,
+  kind: DataFileKind,
+): { x: number; y: number } | undefined => {
+  const parsed = parsedCell(value, kind);
+  return isRecord(parsed) &&
+    typeof parsed.x === 'number' &&
+    Number.isFinite(parsed.x) &&
+    typeof parsed.y === 'number' &&
+    Number.isFinite(parsed.y)
+    ? { x: parsed.x, y: parsed.y }
+    : undefined;
 };
 
 /** What `columnCanBeStoredIn` reads of a column of a data file. */

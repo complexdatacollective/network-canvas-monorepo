@@ -41,7 +41,7 @@ form fields, prompt and layout variables, and Narrative Pedigree attributes.
 Text in a schema 8 protocol cannot show values, so braces that it contains
 become ordinary characters, and there is no reference in it to update. Names
 do not change, so exported data keeps the same column
-names. The upgrade maps each column of a roster's data file to a variable
+names. The migration maps each column of a roster's data file to a variable
 before it replaces the ids, so a column whose heading is a variable's
 original id is still stored in that variable.
 Interviews already collected are not changed.

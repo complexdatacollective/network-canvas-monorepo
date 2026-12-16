@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import { withInterfaceText } from '../../../__tests__/suppliedWording.ts';
 import { testId, withTestCodebookIds } from '../../../__tests__/testIds.ts';
@@ -223,7 +224,11 @@ describe('v8 to v9 migration', () => {
   const schema8 = () => asSchema8Protocol(completeProtocol());
 
   it('appends one completed finish stage with the supplied English text, under the default language, and none of the wording Network Canvas supplies', () => {
-    const migrated = migrateProtocol(schema8(), 9);
+    const migrated = migrateProtocol(
+      schema8(),
+      9,
+      readableDataFiles(schema8()),
+    );
     const { defaultLocale } = migrated.localization;
     const finishStage = migrated.stages.at(-1);
     expect(finishStage).toEqual({
@@ -250,7 +255,7 @@ describe('v8 to v9 migration', () => {
       { ...document.stages[1]!, id: 'finish-2' },
       ...document.stages.slice(2),
     ];
-    const migrated = migrateProtocol(document, 9);
+    const migrated = migrateProtocol(document, 9, readableDataFiles(document));
     const finishId = migrated.stages.at(-1)?.id;
     expect(isProtocolObjectId(finishId)).toBe(true);
     expect(migrated.stages.slice(0, -1).map(({ id }) => id)).not.toContain(
@@ -260,7 +265,11 @@ describe('v8 to v9 migration', () => {
   });
 
   it('produces a protocol that validates, ending at its finish stage', () => {
-    const migrated = migrateProtocol(schema8(), 9);
+    const migrated = migrateProtocol(
+      schema8(),
+      9,
+      readableDataFiles(schema8()),
+    );
     expect(ProtocolSchemaV9.safeParse(migrated).success).toBe(true);
   });
 });

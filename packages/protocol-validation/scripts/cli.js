@@ -9,7 +9,6 @@ import {
   collectDataFileColumns,
   CURRENT_SCHEMA_VERSION,
   dataFileAssetIds,
-  dataFileKindOf,
   extractProtocol,
   migrateProtocol,
   missingAssetsError,
@@ -43,7 +42,6 @@ const dataFilesBeside = (protocol, directory) => {
     const entry = Object.hasOwn(manifest, id) ? manifest[id] : undefined;
     if (!isRecord(entry) || typeof entry.source !== 'string') return [];
     const fileName = path.basename(entry.source);
-    if (dataFileKindOf(fileName) === undefined) return [];
     const found = [
       path.join(directory, 'assets', fileName),
       path.join(directory, fileName),
@@ -52,31 +50,6 @@ const dataFilesBeside = (protocol, directory) => {
     const name = typeof entry.name === 'string' ? entry.name : fileName;
     return [{ id, name, data: fs.readFileSync(found, 'utf8') }];
   });
-};
-
-/**
- * Each data file whose columns could not be read, described by its resource
- * name in the manifest and, where the manifest gives one, its file name.
- *
- * @param {unknown} protocol
- * @param {Record<string, readonly import('../src/utils/dataFileColumns.ts').DataFileColumn[]>} dataFileColumns
- * @returns {string[]}
- */
-const unreadDataFiles = (protocol, dataFileColumns) => {
-  const manifest =
-    isRecord(protocol) && isRecord(protocol.assetManifest)
-      ? protocol.assetManifest
-      : {};
-  return dataFileAssetIds(protocol)
-    .filter((id) => !Object.hasOwn(dataFileColumns, id))
-    .map((id) => {
-      const entry = Object.hasOwn(manifest, id) ? manifest[id] : undefined;
-      if (!isRecord(entry)) return id;
-      const name = typeof entry.name === 'string' ? entry.name : id;
-      return typeof entry.source === 'string'
-        ? `${name} (${entry.source})`
-        : name;
-    });
 };
 
 /**
@@ -147,19 +120,11 @@ async function main() {
     // A superseded schema version is only checked loosely on its own, so an
     // older protocol is valid when it migrates to a valid current protocol.
     if (result.data.schemaVersion < CURRENT_SCHEMA_VERSION) {
-      // The upgrade maps the columns of each data file that a stage creates
-      // nodes from, so it is given the columns of every file it can read.
+      // The migration maps the columns of each data file that a stage
+      // creates nodes from, so it is given the columns of every file, or why a
+      // file could not be read. A protocol whose data file is missing or
+      // cannot be read is refused by the migration below.
       const dataFileColumns = await collectDataFileColumns(protocol, assets);
-      const unread = unreadDataFiles(protocol, dataFileColumns);
-      if (unread.length > 0) {
-        console.warn(
-          [
-            'These data files could not be read:',
-            ...unread.map((file) => `- ${file}`),
-            'In the upgraded protocol, a Name Generator Roster stage that reads one of these files maps only the columns named by its card, sort and search settings, and a side panel that reads one of them maps no columns.',
-          ].join('\n'),
-        );
-      }
       try {
         // The 7→8 step names the protocol, as Architect and Interviewer do on
         // import, after the file.

@@ -47,7 +47,10 @@ const names = namesEntry
 const ex = await PV.extractProtocolFromZip(archive);
 let doc = ex.protocol;
 if (PV.detectSchemaVersion(doc) !== PV.CURRENT_SCHEMA_VERSION) {
-  doc = PV.migrateProtocol(doc, PV.CURRENT_SCHEMA_VERSION, { name });
+  doc = PV.migrateProtocol(doc, PV.CURRENT_SCHEMA_VERSION, {
+    name,
+    dataFileColumns: await PV.collectDataFileColumns(doc, ex.assets),
+  });
 }
 const v = await PV.validateProtocol(doc);
 if (!v.success) throw new Error(`invalid protocol ${name}`);

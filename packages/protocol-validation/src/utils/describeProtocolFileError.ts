@@ -1,5 +1,9 @@
-import { MigrationContentRefusedError } from '../migration/errors.ts';
+import {
+  MigrationContentRefusedError,
+  MigrationResourceError,
+} from '../migration/errors.ts';
 import { formatRefusedContent } from '../migration/refusedContent.ts';
+import { describeResourceProblemInEnglish } from '../migration/resourceProblem.ts';
 import { NetcanvasInflationLimitError } from './extractProtocol.ts';
 import { MalformedNetcanvasError } from './malformedNetcanvasError.ts';
 import { getProtocolFileErrorKind } from './protocolFileErrorKind.ts';
@@ -55,6 +59,13 @@ export const describeProtocolFileError = (error: unknown): string | null => {
         ? `${sentence}\n${formatRefusedContent(error.problems)}`
         : sentence;
     }
+    case 'resourceMissing':
+    case 'dataFileUnreadable':
+    case 'layoutColumnsShareName':
+    case 'layoutColumnsGiveSamePosition':
+      return error instanceof MigrationResourceError
+        ? describeResourceProblemInEnglish(error.problem)
+        : null;
     case 'missingVersion':
       return 'This file does not say which version of Network Canvas made it, so it cannot be opened.';
     case 'invalidBeforeUpgrade':
