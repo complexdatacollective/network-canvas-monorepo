@@ -668,21 +668,17 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         // The pair's Labels: the name that Find attribute (name) finds, and
         // "Node" with its number for the node with no name. The nodes on
         // screen are labelled the same way.
-        await expect(
-          page.getByText(
-            /^Do Alex.*and Node 2.*know each other\? Person 1.*and person 2.*of 3.*\.$/,
-          ),
-        ).toBeVisible();
+        await expect(census.prompt).toHaveText(
+          /^Do Alex.*and Node 2.*know each other\? Person 1.*and person 2.*of 3.*\.$/,
+        );
         expect(await census.getPairLabels()).toEqual(['Alex', 'Node 2']);
 
         // The next pair: the functions are read on its nodes.
         await census.selectNo();
         await census.waitForPairChange(['Alex', 'Node 2']);
-        await expect(
-          page.getByText(
-            /^Do Alex.*and Sam.*know each other\? Person 1.*and person 3.*of 3.*\.$/,
-          ),
-        ).toBeVisible();
+        await expect(census.prompt).toHaveText(
+          /^Do Alex.*and Sam.*know each other\? Person 1.*and person 3.*of 3.*\.$/,
+        );
       },
     },
 
