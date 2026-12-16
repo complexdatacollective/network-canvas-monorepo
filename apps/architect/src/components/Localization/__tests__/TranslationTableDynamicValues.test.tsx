@@ -414,6 +414,126 @@ describe('TranslationTable: the text of a codebook definition', () => {
   });
 });
 
+/**
+ * Presses `pill`, as a pointer does: the editor reads what is under the
+ * pointer, which jsdom cannot place.
+ */
+const clickPill = async (user: RenderedTable['user'], pill: HTMLElement) => {
+  const original = document.elementFromPoint.bind(document);
+  const target = pill.querySelector('data') ?? pill;
+  document.elementFromPoint = () => target;
+  try {
+    await user.click(target);
+  } finally {
+    document.elementFromPoint = original;
+  }
+};
+
+describe("TranslationTable: a dynamic attribute's wording changed in its popover", () => {
+  const greetingCell = () =>
+    screen.getByRole('button', { name: /Greeting English$/ });
+  const undoButtonOf = (inCell: HTMLElement) => {
+    const td = inCell.closest('td');
+    if (td === null) throw new Error('Not in a cell.');
+    return within(td).queryByRole('button', {
+      name: 'Undo changes to this cell',
+    });
+  };
+  const greetingIn = (store: RenderedTable['store']) => {
+    const place = getProtocol(store.getState())?.codebook.node?.place;
+    return place?.dynamicAttributes?.[GREETING]?.text;
+  };
+
+  /**
+   * In the English cell of the Label, which shows the dynamic attribute,
+   * opens the attribute's popover and puts "Oh " before its wording. Returns
+   * the editor of the Label's cell, which is still being edited.
+   */
+  const changeGreeting = async (user: RenderedTable['user']) => {
+    const name = /Label English$/;
+    await user.click(screen.getByRole('button', { name }));
+    const editor = await screen.findByRole('textbox', { name });
+    await waitFor(() => expect(editor).toHaveFocus());
+    const pill = await waitFor(() => {
+      const found = editor.querySelector<HTMLElement>(
+        `[data-inline-value="${GREETING_VALUE}"]`,
+      );
+      if (found === null) throw new Error('The text shows no pill.');
+      return found;
+    });
+    await clickPill(user, pill);
+    const popover = await screen.findByRole('dialog', { name: 'Greeting' });
+    const wording = await within(popover).findByRole('textbox', {
+      name: 'Greeting',
+    });
+    await user.click(wording);
+    // At the start of the wording: the end of it is inside the attribute's
+    // pill, which typing does not reach.
+    const start = document
+      .createTreeWalker(wording, NodeFilter.SHOW_TEXT)
+      .nextNode();
+    if (start === null) throw new Error('The wording has no text.');
+    document.getSelection()?.collapse(start, 0);
+    await user.keyboard('Oh ');
+    await waitFor(() =>
+      expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/),
+    );
+    return editor;
+  };
+
+  it('keeps the change when Escape closes the popover and then leaves the cell', async () => {
+    const { store, user } = renderTable(protocolWithCustomLabel);
+    const label = await changeGreeting(user);
+
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Greeting' }),
+      ).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(label).toHaveFocus());
+    await user.keyboard('{Escape}');
+    // The change is the wording's own row's, kept there, unsaved.
+    expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
+    await waitFor(() =>
+      expect(screen.queryByRole('toolbar')).not.toBeInTheDocument(),
+    );
+    expect(greetingCell()).toHaveAccessibleDescription(/^Oh Hi/);
+    expect(undoButtonOf(greetingCell())).toBeInTheDocument();
+    expect(
+      undoButtonOf(screen.getByRole('button', { name: /Label English$/ })),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(greetingIn(store)).toEqual({ en: `Oh Hi {${PLACE_NAME}}` }),
+    );
+  });
+
+  it("is put back by the undo button of the wording's own row", async () => {
+    const { store, user } = renderTable(protocolWithCustomLabel);
+    await changeGreeting(user);
+    await user.keyboard('{Escape}');
+    await leaveCell(user);
+
+    const undo = undoButtonOf(greetingCell());
+    if (undo === null) throw new Error('The changed row has no undo button.');
+    await user.click(undo);
+
+    const restored = await screen.findByRole('textbox', {
+      name: /Greeting English$/,
+    });
+    expect(restored).not.toHaveTextContent('Oh');
+    expect(undoButtonOf(restored)).not.toBeInTheDocument();
+    await leaveCell(user);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled(),
+    );
+    expect(greetingIn(store)).toEqual({ en: `Hi {${PLACE_NAME}}` });
+  });
+});
+
 const MOOD = testVariableId('mood');
 const NICKNAME = testId('dynamic/nickname');
 const TIME_KNOWN = testId('dynamic/time-known');

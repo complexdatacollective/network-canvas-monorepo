@@ -101,6 +101,15 @@ const formattedEditor = async (stage: string, language: string) => {
   return editor;
 };
 
+/** The undo button of the cell that `inCell` is in, if it has one. */
+const undoButtonOf = (inCell: HTMLElement) => {
+  const td = inCell.closest('td');
+  if (td === null) throw new Error('Not in a cell.');
+  return within(td).queryByRole('button', {
+    name: 'Undo changes to this cell',
+  });
+};
+
 const pageContent = (store: Rendered['store'], stageIndex: number): unknown => {
   const stage = getProtocol(store.getState())?.stages[stageIndex];
   return stage && 'content' in stage ? stage.content : undefined;
@@ -343,17 +352,40 @@ describe('TranslationTable', () => {
     expect(onSaved).toHaveBeenCalledTimes(1);
   });
 
-  it('puts back the saved translation on Escape', async () => {
+  it('leaves the cell on Escape, keeping the change', async () => {
     const { store, user } = renderTable();
     const before = getProtocol(store.getState());
 
     const spanish = cell('1', 'Stage name', 'Spanish');
     await user.type(spanish, ' amigos');
-    await user.tab();
-    await user.click(spanish);
     await user.keyboard('{Escape}');
-    expect(spanish).toHaveValue('Bienvenida');
+    expect(spanish).not.toHaveFocus();
+    expect(spanish).toHaveValue('Bienvenida amigos');
+    expect(undoButtonOf(spanish)).toBeInTheDocument();
+    expect(getProtocol(store.getState())).toBe(before);
 
+    await save(user);
+    expect(stageName(store, 0)).toEqual({
+      en: 'Welcome',
+      es: 'Bienvenida amigos',
+    });
+  });
+
+  it('puts back the saved translation with the undo button of its cell, which only a changed cell has', async () => {
+    const { store, user } = renderTable();
+    const before = getProtocol(store.getState());
+
+    const spanish = cell('1', 'Stage name', 'Spanish');
+    expect(undoButtonOf(spanish)).not.toBeInTheDocument();
+    await user.type(spanish, ' amigos');
+    await user.click(cell('2', 'Stage name', 'English'));
+    const undo = undoButtonOf(spanish);
+    if (undo === null) throw new Error('The changed cell has no undo button.');
+    await user.click(undo);
+
+    expect(spanish).toHaveValue('Bienvenida');
+    expect(spanish).toHaveFocus();
+    expect(undoButtonOf(spanish)).not.toBeInTheDocument();
     await save(user);
     expect(getProtocol(store.getState())).toBe(before);
   });
@@ -724,17 +756,103 @@ describe('TranslationTable', () => {
       });
     });
 
-    it('puts back the saved text on Escape and keeps focus in the cell', async () => {
+    it('leaves the cell on Escape, keeping the change', async () => {
       const { store, user } = renderTable();
       const before = getProtocol(store.getState());
 
       await user.click(formattedCell('1', 'Spanish'));
       const editor = await formattedEditor('1', 'Spanish');
       await user.type(editor, ' ahora');
+      // The first Escape selects the block that the caret is in, as it does
+      // in the stage editor's text; the next leaves the cell.
       await user.keyboard('{Escape}');
+      expect(editor).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+
+      await waitFor(() =>
+        expect(screen.queryByRole('toolbar')).not.toBeInTheDocument(),
+      );
+      const closed = formattedCell('1', 'Spanish');
+      expect(closed).toHaveAccessibleDescription('Lea esto primero ahora');
+      expect(closed.closest('td')).not.toContainElement(
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null,
+      );
+      expect(undoButtonOf(closed)).toBeInTheDocument();
+      expect(getProtocol(store.getState())).toBe(before);
+
+      await save(user);
+      expect(pageContent(store, 0)).toEqual({
+        en: 'Read **this** first',
+        es: 'Lea esto primero ahora',
+      });
+    });
+
+    it('puts away its own list with Escape before Escape leaves the cell', async () => {
+      const { user } = renderTable();
+
+      await user.click(formattedCell('1', 'French'));
+      const editor = await formattedEditor('1', 'French');
+      await user.type(editor, 'Merci :smi');
+      await screen.findByRole('listbox', { name: 'Emoji suggestions' });
+      await user.keyboard('{Escape}');
+
+      await waitFor(() =>
+        expect(screen.queryByRole('listbox')).not.toBeInTheDocument(),
+      );
+      expect(editor).toHaveFocus();
+      // Then the block that the caret is in, and then the cell is left.
+      await user.keyboard('{Escape}');
+      expect(editor).toHaveFocus();
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.queryByRole('toolbar')).not.toBeInTheDocument(),
+      );
+      expect(formattedCell('1', 'French')).toHaveAccessibleDescription(
+        'Merci :smi',
+      );
+    });
+
+    it("puts back the saved text with the cell's undo button, in a fresh editor that has focus", async () => {
+      const { store, user } = renderTable();
+      const before = getProtocol(store.getState());
+
+      await user.click(formattedCell('1', 'Spanish'));
+      const editor = await formattedEditor('1', 'Spanish');
+      await user.type(editor, ' ahora');
+      const undo = undoButtonOf(editor);
+      if (undo === null)
+        throw new Error('The changed cell has no undo button.');
+      await user.click(undo);
 
       const restored = await formattedEditor('1', 'Spanish');
       expect(restored).toHaveTextContent(/^Lea esto primero$/);
+      expect(undoButtonOf(restored)).not.toBeInTheDocument();
+
+      await save(user);
+      expect(getProtocol(store.getState())).toBe(before);
+    });
+
+    it("opens a cell that was left with its change when the cell's undo button puts back the saved text", async () => {
+      const { store, user } = renderTable();
+      const before = getProtocol(store.getState());
+
+      await user.click(formattedCell('1', 'Spanish'));
+      const editor = await formattedEditor('1', 'Spanish');
+      await user.type(editor, ' ahora');
+      await user.click(cell('2', 'Stage name', 'English'));
+      await waitFor(() =>
+        expect(screen.queryByRole('toolbar')).not.toBeInTheDocument(),
+      );
+      const undo = undoButtonOf(formattedCell('1', 'Spanish'));
+      if (undo === null)
+        throw new Error('The changed cell has no undo button.');
+      await user.click(undo);
+
+      const restored = await formattedEditor('1', 'Spanish');
+      expect(restored).toHaveTextContent(/^Lea esto primero$/);
+      expect(undoButtonOf(restored)).not.toBeInTheDocument();
 
       await save(user);
       expect(getProtocol(store.getState())).toBe(before);
@@ -758,7 +876,32 @@ describe('TranslationTable', () => {
       });
     });
 
-    it('leaves by Tab through its toolbar to the next cell', async () => {
+    it('keeps a cell that was left closed while its undo button has focus, which Enter presses', async () => {
+      const { store, user } = renderTable();
+      const before = getProtocol(store.getState());
+
+      await user.click(formattedCell('1', 'Spanish'));
+      const editor = await formattedEditor('1', 'Spanish');
+      await user.type(editor, ' ahora');
+      await user.click(cell('2', 'Stage name', 'English'));
+      await waitFor(() =>
+        expect(screen.queryByRole('toolbar')).not.toBeInTheDocument(),
+      );
+      const undo = undoButtonOf(formattedCell('1', 'Spanish'));
+      if (undo === null)
+        throw new Error('The changed cell has no undo button.');
+      act(() => undo.focus());
+
+      expect(undo).toHaveFocus();
+      expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
+      await user.keyboard('{Enter}');
+      const restored = await formattedEditor('1', 'Spanish');
+      expect(restored).toHaveTextContent(/^Lea esto primero$/);
+      await save(user);
+      expect(getProtocol(store.getState())).toBe(before);
+    });
+
+    it('leaves by Tab through its toolbar and its undo button to the next cell', async () => {
       const { user } = renderTable();
 
       await user.click(formattedCell('1', 'French'));
@@ -770,6 +913,10 @@ describe('TranslationTable', () => {
           ? document.activeElement
           : null,
       );
+      await user.tab();
+      expect(undoButtonOf(editor)).toHaveFocus();
+      // Still being edited while focus is on its undo button.
+      expect(editor).toBeInTheDocument();
       await user.tab();
 
       // The next cell is formatted text too, so focus opens its editor.

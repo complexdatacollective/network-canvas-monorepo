@@ -156,20 +156,22 @@ describe('TranslationTableDialog', () => {
     await waitFor(() => expect(address()).toBe('/protocol/localization'));
   });
 
-  it('is not closed by Escape, which only undoes a change', async () => {
+  it('is not closed by Escape, which only leaves a cell and keeps its change', async () => {
     const { user } = renderPage('/protocol/localization?table=open');
     await findTable();
 
     await user.click(frenchTitle());
     await user.keyboard('Bonjour');
     await user.keyboard('{Escape}');
-    expect(frenchTitle()).toHaveValue('');
+    expect(frenchTitle()).not.toHaveFocus();
+    expect(frenchTitle()).toHaveValue('Bonjour');
 
     await user.keyboard('{Escape}');
     expect(
       screen.getByRole('dialog', { name: 'Translation table' }),
     ).toBeInTheDocument();
     expect(address()).toBe('/protocol/localization?table=open');
+    expect(frenchTitle()).toHaveValue('Bonjour');
   });
 
   it('saves every change and closes on Save', async () => {

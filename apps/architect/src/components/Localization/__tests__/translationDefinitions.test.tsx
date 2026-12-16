@@ -138,7 +138,7 @@ const renderTableDefinitions = (
     const definitions =
       useDefinitionsInTable(ownerOfTextPath(cell.path), cell) ?? undefined;
     const form = useContext(FormStoreContext) ?? undefined;
-    // Whether the cell is changed, its logic included, and Escape there.
+    // Whether the cell is changed, its logic included, and its Undo.
     const logic = useTranslationDraft({ row, locale: cell.locale });
     useEffect(() => {
       held.definitions[index] = definitions;
@@ -357,7 +357,7 @@ describe('the logic that the cell of a dynamic attribute writes', () => {
   });
 });
 
-describe('the logic that a cell changed, put back with Escape', () => {
+describe("the logic that a cell changed, put back with the cell's Undo", () => {
   // The English text has a logic block on whether the participant is Sam.
   const withLogicBlock = (() => {
     const seeded = structuredClone(protocol) as unknown as {
@@ -459,7 +459,7 @@ describe('the logic that a cell changed, put back with Escape', () => {
       return table;
     };
 
-    it("puts back with Escape in the first cell only that cell's change", async () => {
+    it("puts back with Undo in the first cell only that cell's change", async () => {
       const table = await changeBoth();
 
       act(() => table.logic(FIRST).revert());
@@ -472,7 +472,7 @@ describe('the logic that a cell changed, put back with Escape', () => {
       expect(shownFunction(table)).toEqual(LETTERS_USE);
     });
 
-    it("puts back with Escape in the second cell only that cell's change", async () => {
+    it("puts back with Undo in the second cell only that cell's change", async () => {
       const table = await changeBoth();
 
       act(() => table.logic(SECOND).revert());
@@ -485,7 +485,7 @@ describe('the logic that a cell changed, put back with Escape', () => {
       expect(shownFunction(table)).toEqual(INITIALS_USE);
     });
 
-    it("keeps the second cell's change to the same rule after Escape in the first, and Escape in the second then puts the rule back as it was", async () => {
+    it("keeps the second cell's change to the same rule after Undo in the first, and Undo in the second then puts the rule back as it was", async () => {
       const table = await changeSameRule();
 
       act(() => table.logic(FIRST).revert());
@@ -504,7 +504,7 @@ describe('the logic that a cell changed, put back with Escape', () => {
       });
     });
 
-    it("puts the same rule back to the first cell's change with Escape in the second, and as it was with Escape in the first", async () => {
+    it("puts the same rule back to the first cell's change with Undo in the second, and as it was with Undo in the first", async () => {
       const table = await changeSameRule();
 
       act(() => table.logic(SECOND).revert());

@@ -1840,8 +1840,8 @@
     "description": "Shown in a cell of the translation table that contains interface text shown to participants during the interview, such as a button’s label, when the cell is in the protocol’s default language and has been emptied: such a string must always be written in the default language. language is the default language."
   },
   "architect.localization.translationTable.keyboardHelp": {
-    "defaultMessage": "Select a cell to edit it. Your changes are kept in the table until you select Save, and each cell is checked when you leave it. Press Escape to undo your changes to a cell. When the cursor is on the first or last line of a cell, the up and down arrow keys move to the previous or next row. Ctrl+Enter (⌘+Enter on a Mac) also moves to the next row, as Enter does in a cell with one line. In a cell with formatting, Tab moves to the formatting buttons and then to the next cell, except in a list, where it indents the item.",
-    "description": "Help text for the translation table, explaining how editing its cells works. Nothing typed into the table reaches the protocol until the researcher selects Save. Ctrl, Enter, ⌘, Escape and Tab are the names of keys; use the names printed on keyboards in your language. A cell with formatting holds text with bold, italics, headings or lists, which is edited with a row of formatting buttons above it."
+    "defaultMessage": "Select a cell to edit it. Your changes are kept in the table until you select Save, and each cell is checked when you leave it. Press Escape to leave a cell. In the text of a form or of an Information stage, the first press of Escape selects the block that you are in. To undo your changes to a cell, select the undo button in its corner. When the cursor is on the first or last line of a cell, the up and down arrow keys move to the previous or next row. Ctrl+Enter (⌘+Enter on a Mac) also moves to the next row, as Enter does in a cell with one line. In a cell with formatting, Tab moves to the formatting buttons and then to the next cell, except in a list, where it indents the item. In a cell with changes that are not saved, Tab also moves to the cell’s undo button.",
+    "description": "Help text for the translation table, explaining how editing its cells works. Nothing typed into the table reaches the protocol until the researcher selects Save. Escape leaves a cell and keeps what was typed in it. Information is the name of a stage type. A block is a paragraph, heading, list, field, image or other part of the text, which can be selected as a whole. The undo button is a button with an arrow icon, in the corner of each cell that has changes that are not saved; it puts back the text that the protocol has. Ctrl, Enter, ⌘, Escape and Tab are the names of keys; use the names printed on keyboards in your language. A cell with formatting holds text with bold, italics, headings or lists, which is edited with a row of formatting buttons above it."
   },
   "architect.localization.translationTable.languages": {
     "defaultMessage": "Languages ({shown, number} of {total, number})",
@@ -4467,9 +4467,21 @@
     "defaultMessage": "Unknown stage ({value1})",
     "description": "Reference to a stage inside a skip-logic warning when that stage cannot be found in the timeline. value1 is the stage's internal identifier."
   },
+  "architect.utility.utils.describeMigrationFailure.dataFileCannotBeRead": {
+    "defaultMessage": "A data file cannot be read",
+    "description": "Title of the dialog shown when Architect cannot migrate a protocol made with an older version because a stage or side panel uses a data file that cannot be read as a CSV file or a JSON network file."
+  },
+  "architect.utility.utils.describeMigrationFailure.dataFilePositionsCannotBeMigrated": {
+    "defaultMessage": "The positions in a data file cannot be migrated",
+    "description": "Title of the dialog shown when Architect cannot migrate a protocol made with an older version because the columns of a data file that give the positions of nodes on a canvas cannot be read in the same way by the current version."
+  },
   "architect.utility.utils.describeMigrationFailure.failedToOpenProtocol": {
     "defaultMessage": "Failed to Open Protocol",
     "description": "Title of the dialog shown when Architect cannot open a protocol made with an older version and the cause is not one of the specific known problems."
+  },
+  "architect.utility.utils.describeMigrationFailure.fileIsMissing": {
+    "defaultMessage": "A file is missing",
+    "description": "Title of the dialog shown when Architect cannot migrate a protocol made with an older version because a stage or side panel uses a file that is not included in the protocol, such as a data file, an image or a video."
   },
   "architect.utility.utils.describeMigrationFailure.optionsHaveTheSameLabelWhenMade": {
     "defaultMessage": "Options {first, number} and {second, number} of the attribute “{attribute}” have the same label: “{firstLabel}” and “{secondLabel}”. That was allowed when this protocol was made, but participants could not tell them apart. Open this protocol in the version of Architect that created it, give the options different labels, then open it here again.",

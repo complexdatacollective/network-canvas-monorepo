@@ -225,7 +225,7 @@ A count beneath the table, such as "Showing 8 of 209 strings", reports how many 
 
 ### Editing translations
 
-Selecting a cell opens it for editing. Changes remain in the table until **Save** is selected, and a dot in the corner of a cell marks an unsaved change. Pressing Escape in a cell restores its saved text, and deleting all of a cell's text removes the translation.
+Selecting a cell opens it for editing. Changes remain in the table until **Save** is selected. A cell that has an unsaved change shows an undo button (an arrow) in its corner. Selecting the undo button restores the cell's saved text. Pressing Escape in a cell leaves the cell and keeps the change. A change made in a popover that opens from a cell, such as the wording of a dynamic attribute, is kept when the popover closes, and the row that contains that wording shows the change as unsaved. Deleting all of a cell's text removes the translation.
 
 When a cell is left, Architect checks that its text can be saved and, if it cannot, the cell explains why. For example, the only translation of a translatable string cannot be cleared unless another translation is first written in the same row. Wording supplied by Network Canvas is different (see [Words supplied by Network Canvas](#words-network-canvas-supplies)): when a cell that contains this wording is left empty, it goes back to Network Canvas's wording in that language. **Save** saves nothing while any cell has a problem; it moves to the first such cell instead, bringing it into view even if a search, filter or hidden column had concealed it.
 
@@ -245,13 +245,13 @@ Formatted text, such as the content of an Information stage, is displayed as par
 
 The table can be navigated with the keyboard:
 
-| Key                             | Effect                                                                                                                   |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Enter                           | Moves to the next row in a single-line string; starts a new line in a string with line breaks.                           |
-| Ctrl+Enter, or ⌘+Enter on a Mac | Moves to the next row.                                                                                                   |
-| Up and down arrows              | Move to the row above or below, from the first or last line of a cell.                                                   |
-| Tab                             | Moves to the next cell. In formatted text, it moves to the formatting controls first, and in a list it indents the item. |
-| Escape                          | Restores the cell's saved text.                                                                                          |
+| Key                             | Effect                                                                                                                                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Enter                           | Moves to the next row in a single-line string; starts a new line in a string with line breaks.                                                                                             |
+| Ctrl+Enter, or ⌘+Enter on a Mac | Moves to the next row.                                                                                                                                                                     |
+| Up and down arrows              | Move to the row above or below, from the first or last line of a cell.                                                                                                                     |
+| Tab                             | Moves to the next cell. In formatted text, it moves to the formatting controls first, and in a list it indents the item. In a cell with unsaved changes, it also moves to the undo button. |
+| Escape                          | Leaves the cell and keeps its changes. In the text of a form or of an Information stage, the first press selects the block that you are in.                                                |
 
 The help button (a question mark) above the table summarizes these keys. **Save** applies every change at once and closes the table, and a single Undo reverses the whole save. **Cancel** closes the table without saving, after asking for confirmation if there are unsaved changes. Pressing Escape outside a cell, or clicking outside the table, does not close it, and Architect also asks before discarding unsaved changes when the browser's Back button is used or the page is reloaded.
 

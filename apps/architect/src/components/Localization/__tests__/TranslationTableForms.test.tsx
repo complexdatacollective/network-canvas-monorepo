@@ -341,6 +341,37 @@ describe('editing the text of a form in the translation table', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('selects the block that the caret is in with Escape, and leaves the cell with the next Escape, keeping the change', async () => {
+    const { store, user } = renderTable();
+    const before = getProtocol(store.getState());
+    const editor = await openFormText(user, 'Spanish');
+    await user.keyboard('!');
+    expect(editor.querySelector('.ProseMirror-selectednode')).toBeNull();
+
+    await user.keyboard('{Escape}');
+    // The editor's own Escape: the heading's block is selected, and the
+    // cell is still being edited.
+    await waitFor(() =>
+      expect(editor.querySelector('.ProseMirror-selectednode')).not.toBeNull(),
+    );
+    expect(editor).toBeInTheDocument();
+    expect(formCell('es')).toContainElement(
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null,
+    );
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(editor).not.toBeInTheDocument());
+    expect(formCell('es')).not.toContainElement(
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null,
+    );
+    expect(formCell('es')).toHaveTextContent('!');
+    expect(getProtocol(store.getState())).toBe(before);
+  });
+
   it("puts in only the form's own fields, dimming those that this language's text already contains", async () => {
     const { store, user } = renderTable();
     const editor = await openFormText(user, 'Spanish');
