@@ -118,6 +118,70 @@ describe('evaluateNodeLabel, with the default Label', () => {
     expect(labelOf({ [ALIAS]: 'Ace' }).text).toBe('Node 2');
   });
 
+  describe('finds a name in any text attribute whose name contains "name", ignoring case', () => {
+    const FOUND = testVariableId('found');
+    /** The default Label of a node whose only attribute is `variable`, answered "Li". */
+    const labelWith = (variable: Variable) =>
+      labelOf(
+        { [FOUND]: 'Li' },
+        personType({ variables: { [FOUND]: variable } }),
+      ).text;
+
+    it.each([
+      'name',
+      'Name',
+      'NAME',
+      'last_name',
+      'first_name',
+      'Last Name',
+      'full name',
+      'fullName',
+      'surname',
+      'Nickname',
+      'person_name',
+    ])('finds a text attribute called "%s"', (name) => {
+      expect(labelWith({ name, type: 'text' })).toBe('Li');
+    });
+
+    it.each(['Nombre', 'naming', 'nom', 'n_a_m_e', 'Ｎａｍｅ'])(
+      'does not find a text attribute called "%s"',
+      (name) => {
+        expect(labelWith({ name, type: 'text' })).toBe('Node 2');
+      },
+    );
+
+    it('does not find an attribute that is not text, whatever its name', () => {
+      expect(
+        labelOf(
+          { [FOUND]: 3 },
+          personType({
+            variables: { [FOUND]: { name: 'name_count', type: 'number' } },
+          }),
+        ).text,
+      ).toBe('Node 2');
+    });
+
+    it('shows one attribute: "name" itself first, then the first answered in codebook order', () => {
+      const FIRST = testVariableId('first_name');
+      const LAST = testVariableId('last_name');
+      const EXACT = testVariableId('exact name');
+      const variables = {
+        [FIRST]: { name: 'first_name', type: 'text' },
+        [LAST]: { name: 'last_name', type: 'text' },
+        [EXACT]: { name: 'Name', type: 'text' },
+      } as Record<string, Variable>;
+      const definition = personType({ variables });
+      expect(
+        labelOf({ [FIRST]: 'Wei', [LAST]: 'Li', [EXACT]: 'Wei Li' }, definition)
+          .text,
+      ).toBe('Wei Li');
+      expect(labelOf({ [FIRST]: 'Wei', [LAST]: 'Li' }, definition).text).toBe(
+        'Wei',
+      );
+      expect(labelOf({ [LAST]: 'Li' }, definition).text).toBe('Li');
+    });
+  });
+
   it('is worded as Network Canvas supplies it in the interview language', () => {
     const localization = { defaultLocale: 'en', locales: ['en', 'fr'] };
     expect(defaultLabelIn('fr', { localization })).toBe('Nœud 2');
