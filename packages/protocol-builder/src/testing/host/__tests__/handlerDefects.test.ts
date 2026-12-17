@@ -2,11 +2,12 @@ import { Redacted } from 'effect';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { attempt } from '../../../state/attempt.ts';
 import type { ProtocolBuilderAdapter } from '../../../state/context.ts';
+import { fixtureStageId } from '../../protocolFixture.ts';
 import {
   createInMemoryHost,
   type InMemoryHost,
@@ -15,7 +16,10 @@ import { sectionsFromProtocol } from '../sectionsFromProtocol.ts';
 import { createWebSocketHost } from '../websocketHost.ts';
 
 const FIXTURE: Record<string, unknown> = allInterfaces;
-const INFORMATION = sectionId({ kind: 'stage', stageId: 'information-1' });
+const INFORMATION = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('information-1'),
+});
 const WRITER = {
   sessionId: 'writer-session',
   userId: 'writer',
@@ -111,7 +115,7 @@ describe.each(hosts)('a test host %s', (_, serve) => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: 'Written after a defect',
+        label: { 'en-US': 'Written after a defect' },
       }),
       revision: held.revision,
     });
@@ -130,6 +134,8 @@ describe.each(hosts)('a test host %s', (_, serve) => {
       protocolId: host.protocolId,
       sectionId: INFORMATION,
     });
-    expect(Redacted.value(read.document).label).toBe('Written after a defect');
+    expect(Redacted.value(read.document).label).toEqual({
+      'en-US': 'Written after a defect',
+    });
   });
 });

@@ -1,0 +1,33 @@
+- main:
+  - status:
+    - heading "Add the members of your family." [level=4]
+  - button "Hide instructions" [expanded]
+  - region "Your family":
+    - button "Tom"
+    - button "Rachel"
+    - button "Biological father"
+    - button "You": Me myself - matrix check
+  - toolbar "Family tree tools":
+    - group "What clicking a person does":
+      - button "Edit tool - matrix check"
+      - button "Link tool - matrix check" [pressed]
+      - button "Unlink tool - matrix check"
+    - separator
+    - group "History tools":
+      - button "Undo"
+      - button "Redo" [disabled]
+  - text: Tom and Rachel apart - matrix check
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "View controls":
+      - button "Zoom out"
+      - button "Zoom in"
+      - button "Show the whole family"
+    - paragraph: Pick two people to join - matrix check
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

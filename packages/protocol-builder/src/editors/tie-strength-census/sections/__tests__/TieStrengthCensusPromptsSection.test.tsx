@@ -1,8 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import {
   attributeField,
@@ -10,13 +10,29 @@ import {
   inventAttribute,
   offeredAttributes,
   openAttributePicker,
+  unavailableAttributes,
+  unavailableReason,
 } from '../../../../testing/attributePicker.ts';
+import {
+  fixtureStageId,
+  fixtureTypeId,
+  fixtureVariableId,
+  loadFixtureStage,
+} from '../../../../testing/protocolFixture.ts';
 import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../../testing/renderStageEditor.tsx';
 import { writeInto } from '../../../__tests__/writeInto.ts';
 import TieStrengthCensusPromptsSection from '../TieStrengthCensusPromptsSection.tsx';
+
+const PERSON = fixtureTypeId('node', 'person');
+const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
+const KNOWS = fixtureTypeId('edge', 'knows');
+const CLOSENESS = fixtureVariableId(
+  { entity: 'edge', typeName: 'knows' },
+  'closeness',
+);
 
 /** The label of the field a prompt's scale is chosen in. */
 const SCALE_LABEL = 'Ordinal attribute';
@@ -30,6 +46,16 @@ const SCALE_LABEL = 'Ordinal attribute';
 const findScaleField = async (): Promise<HTMLElement> => {
   await screen.findByText(SCALE_LABEL, { selector: 'label' });
   return attributeField(SCALE_LABEL);
+};
+
+/** The id the fixture gives its one prompt, read from the fixture itself. */
+const fixturePromptId = (): unknown => {
+  const [first] = [
+    loadFixtureStage('tie-strength-census-1').fields.prompts,
+  ].flat();
+  return typeof first === 'object' && first !== null && 'id' in first
+    ? first.id
+    : undefined;
 };
 
 const openSection = () => ({
@@ -97,16 +123,6 @@ async function addInlinePoint(
 }
 
 describe('the questions a tie-strength census asks about a pair', () => {
-  it('saves the stage it opened, unchanged', async () => {
-    const harness = renderStageEditor(openSection());
-
-    // The stage's name, the type it asks about and the screen shown before it
-    // belong to sections this mount does not include.
-    await harness.roundTrip({
-      unowned: ['subject', 'introductionPanel'],
-    });
-  });
-
   it('opens a prompt holding everything it was saved with', async () => {
     const harness = renderStageEditor(openSection());
 
@@ -117,9 +133,7 @@ describe('the questions a tie-strength census asks about a pair', () => {
     expect(await screen.findByRole('radio', { name: 'knows' })).toBeChecked();
     // The scale is the CONNECTION's attribute, not the person's.
     const picker = await findScaleField();
-    expect(await offeredAttributes(harness.user, picker)).toEqual([
-      'closeness',
-    ]);
+    expect(await offeredAttributes(harness.user, picker)).toEqual([CLOSENESS]);
     await waitFor(() =>
       expect(within(picker).getByText('closeness')).toBeVisible(),
     );
@@ -182,7 +196,7 @@ describe('the questions a tie-strength census asks about a pair', () => {
     ).toHaveAccessibleDescription(
       // The field's required marker is read out first, so the hint is matched
       // as the end of the description rather than the whole of it.
-      /Refer clearly to the two people shown and phrase the prompt for a yes or no response\.\s*$/,
+      /Refer clearly to the two nodes shown, and phrase the prompt so that every point of the scale, and the decline response, is a sensible answer\. To show the two nodes’ labels in the prompt, insert “First node: label” and “Second node: label” with the syringe button in the toolbar\.\s*$/,
     );
   });
 
@@ -240,14 +254,23 @@ describe('the questions a tie-strength census asks about a pair', () => {
       screen.getByRole('radio', { name: 'family_edge' }),
     );
 
-    // And it offers that connection type's own ordinal attributes; a
-    // `family_edge` has none, so the picker says so rather than offering the
-    // person's.
+    // And it lists that connection type's own attributes; a `family_edge`
+    // has no ordinal one, so none can be chosen, and the person's are not
+    // listed at all.
+    const scale = await findScaleField();
     expect(
-      await screen.findByText(
-        'This connection type has no ordinal attributes yet. Create one to say what the scale is.',
+      await within(scale).findByText(
+        'None of the existing attributes can be used here. Open the list to see why.',
       ),
     ).toBeInTheDocument();
+    expect(await offeredAttributes(harness.user, scale)).toEqual([]);
+    const listed = await unavailableAttributes(harness.user, scale);
+    expect(listed).not.toContain(CLOSENESS);
+    const [first] = listed;
+    if (first === undefined) throw new Error('family_edge lists no attributes');
+    expect(await unavailableReason(harness.user, scale, first)).toBe(
+      'Only Ordinal attributes can be used here.',
+    );
   });
 
   /**
@@ -278,7 +301,7 @@ describe('the questions a tie-strength census asks about a pair', () => {
 
     // The new connection type has no ordinal attributes at all, so the picker
     // has nothing to offer and nothing left over from the old one — it says so
-    // in place of the control, rather than holding the scale it was opened on.
+    // under the control, rather than holding the scale it was opened on.
     await waitFor(() =>
       expect(
         within(attributeField(SCALE_LABEL)).queryByText('closeness'),
@@ -286,7 +309,7 @@ describe('the questions a tie-strength census asks about a pair', () => {
     );
     expect(
       within(attributeField(SCALE_LABEL)).getByText(
-        'This connection type has no ordinal attributes yet. Create one to say what the scale is.',
+        'None of the existing attributes can be used here. Open the list to see why.',
       ),
     ).toBeVisible();
 
@@ -319,8 +342,8 @@ describe('the questions a tie-strength census asks about a pair', () => {
 
     const request = await harness.submit();
     expect(prompts(request?.stageDocument ?? {})[0]).toMatchObject({
-      createEdge: 'knows',
-      edgeVariable: 'closeness',
+      createEdge: KNOWS,
+      edgeVariable: CLOSENESS,
     });
   });
 
@@ -332,9 +355,10 @@ describe('the questions a tie-strength census asks about a pair', () => {
    * were reachable only from the codebook screen.
    *
    * They belong to the codebook attribute rather than to the prompt, so the
-   * change lands in the connection type's own section.
+   * change is made to the connection type's own section — held with the stage
+   * when the prompt is saved, and written to the protocol with the stage.
    */
-  it('shows the scale’s points beside the prompt and writes an edit to them', async () => {
+  it('shows the scale’s points beside the prompt and holds an edit to them with the stage', async () => {
     const harness = renderStageEditor(openSection());
 
     await harness.user.click(
@@ -357,22 +381,32 @@ describe('the questions a tie-strength census asks about a pair', () => {
     await harness.user.click(
       screen.getByRole('button', { name: 'Finish editing option' }),
     );
-    // The row's own save is what writes it, which is Architect's write model
-    // too: the list belongs to the codebook attribute and commits under that
-    // section's lock, from the prompt the researcher was writing.
+    // The row's own save is what carries it: the list belongs to the codebook
+    // attribute, so saving the prompt writes it to the stage's draft of that
+    // section, from the prompt the researcher was writing.
     await harness.user.click(screen.getByRole('button', { name: 'Save' }));
 
+    const edited = {
+      options: [
+        { label: { 'en-US': 'Inseparable' }, value: 3 },
+        { label: { 'en-US': 'Somewhat close' }, value: 2 },
+        { label: { 'en-US': 'Not close' }, value: 1 },
+      ],
+    };
     await waitFor(() =>
       expect(
-        harness.hostCodebook().edge?.knows?.variables?.closeness,
-      ).toMatchObject({
-        options: [
-          { label: 'Inseparable', value: 3 },
-          { label: 'Somewhat close', value: 2 },
-          { label: 'Not close', value: 1 },
-        ],
-      }),
+        harness.editorCodebook().edge?.[KNOWS]?.variables?.[CLOSENESS],
+      ).toMatchObject(edited),
     );
+    // The protocol keeps the old points until the stage is saved.
+    expect(
+      harness.hostCodebook().edge?.[KNOWS]?.variables?.[CLOSENESS],
+    ).not.toMatchObject(edited);
+
+    await harness.submit();
+    expect(
+      harness.hostCodebook().edge?.[KNOWS]?.variables?.[CLOSENESS],
+    ).toMatchObject(edited);
   });
 
   /**
@@ -422,11 +456,7 @@ describe('the questions a tie-strength census asks about a pair', () => {
       'How much trust?',
     );
     await harness.user.click(screen.getByRole('radio', { name: 'knows' }));
-    await chooseAttributeById(
-      harness.user,
-      await findScaleField(),
-      'closeness',
-    );
+    await chooseAttributeById(harness.user, await findScaleField(), CLOSENESS);
     await harness.user.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(
@@ -449,11 +479,7 @@ describe('the questions a tie-strength census asks about a pair', () => {
       'How much trust?',
     );
     await harness.user.click(screen.getByRole('radio', { name: 'knows' }));
-    await chooseAttributeById(
-      harness.user,
-      await findScaleField(),
-      'closeness',
-    );
+    await chooseAttributeById(harness.user, await findScaleField(), CLOSENESS);
     await writeInto(
       harness,
       screen.getByRole('textbox', { name: 'Decline option' }),
@@ -467,13 +493,14 @@ describe('the questions a tie-strength census asks about a pair', () => {
     const request = await harness.submit();
     const rows = prompts(request?.stageDocument ?? {});
     expect(rows).toHaveLength(2);
-    expect(rows[0]?.id).toBe('tie-strength-census-prompt-1');
+    expect(rows[0]?.id).toBe(fixturePromptId());
     expect(rows[1]).toEqual({
       id: expect.any(String) as unknown as string,
-      text: 'How much trust?',
-      createEdge: 'knows',
-      edgeVariable: 'closeness',
-      negativeLabel: 'Not at all',
+      text: { 'en-US': 'How much trust?' },
+      createEdge: KNOWS,
+      nodeTypes: [PERSON],
+      edgeVariable: CLOSENESS,
+      negativeLabel: { 'en-US': 'Not at all' },
     });
   });
 
@@ -496,16 +523,152 @@ describe('the questions a tie-strength census asks about a pair', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
 
-    await harness.roundTrip({
-      unowned: ['subject', 'introductionPanel'],
-    });
+    await harness.roundTrip();
   });
 });
 
 /**
  * Both of this prompt's codebook picks can be invented from inside it, and
- * each lands in the codebook on its own before the prompt is pointed at it.
+ * each is held with the prompt before the prompt is pointed at it, reaching the
+ * codebook with the stage's save.
  */
+/**
+ * A Tie-Strength Census asks about the same pairs of nodes as a Dyad Census,
+ * so its prompt dialog shows the same diagram and refuses the same edge types.
+ */
+describe('the pairs that a tie-strength census prompt asks about', () => {
+  /** `knows`, with allowed connections that include no pair of people. */
+  const knowsOnlyBetweenFamilyMembers = (harness: StageEditorHarness) => {
+    const knows = harness.hostCodebook().edge?.[KNOWS];
+    if (knows === undefined) throw new Error('The fixture has no knows type.');
+    return {
+      ...knows,
+      endpointRules: [{ sourceType: FAMILY_MEMBER, targetType: FAMILY_MEMBER }],
+    };
+  };
+
+  it('shows the pairs that the edge type asks about', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+
+    const edgeGroup = within(
+      screen.getByRole('region', { name: 'Edge creation' }),
+    );
+    expect(
+      within(
+        edgeGroup.getByRole('list', {
+          name: 'Pairs that the participant is asked about',
+        }),
+      ).getByText('Each pair of nodes of type person is asked about once.'),
+    ).toBeInTheDocument();
+  });
+
+  it('draws the pairs that a prompt asks about in the list of prompts', async () => {
+    renderStageEditor(openSection());
+
+    expect(
+      await screen.findByText(
+        'Each pair of nodes of type person is asked about once.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('knows')).toHaveLength(1);
+    expect(screen.getAllByText('person')).toHaveLength(2);
+  });
+
+  it('refuses an edge type whose allowed connections change to include no pair of the prompt’s node types', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: knowsOnlyBetweenFamilyMembers(harness),
+      },
+    });
+    expect(
+      await screen.findByText(
+        'A pair of nodes of type person is not asked about, because the allowed connections of knows do not include this pair of node types.',
+      ),
+    ).toBeInTheDocument();
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText(
+        'The edge type knows cannot connect two nodes of type person, so the participant would not be asked about any pair of nodes. Choose another edge type, change the node types of this prompt, or change the allowed connections of knows.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('shows every edge type in the codebook, and says why one that cannot connect the prompt’s node types cannot be chosen', async () => {
+    const harness = renderStageEditor(openSection());
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: knowsOnlyBetweenFamilyMembers(harness),
+      },
+    });
+
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+
+    expect(
+      await screen.findByRole('radio', { name: 'lives_with' }),
+    ).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between family member and family member. Its allowed connections do not include an edge between two nodes of type person. Press Tab to edit this edge type.',
+    );
+    expect(screen.getByRole('radio', { name: 'knows' })).toBeInTheDocument();
+  });
+});
+
+const nodeTypesField = () =>
+  within(screen.getByRole('group', { name: 'Node types' }));
+
+describe('the node types of a tie-strength census prompt', () => {
+  it('start as the types of the previous prompt, offered from every node type in the codebook', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+
+    expect(
+      nodeTypesField().getByRole('checkbox', { name: 'person' }),
+    ).toBeChecked();
+    expect(
+      nodeTypesField().getByRole('checkbox', { name: 'family member' }),
+    ).not.toBeChecked();
+  });
+
+  it('cannot include a node type that the edge type cannot connect, and say why', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    const person = nodeTypesField().getByRole('checkbox', { name: 'person' });
+    // With person ticked, lives_with cannot be chosen, so person is unticked
+    // first.
+    await harness.user.click(person);
+    await harness.user.click(
+      await screen.findByRole('radio', { name: 'lives_with' }),
+    );
+
+    await waitFor(() =>
+      expect(person).toHaveAccessibleDescription(
+        'The “lives_with” edge type does not allow connections to or from this node type.',
+      ),
+    );
+    expect(person).toHaveAttribute('aria-disabled', 'true');
+    await harness.user.click(person);
+    expect(person).not.toBeChecked();
+  });
+});
+
 describe('creating a scale from inside a tie-strength prompt', () => {
   /**
    * The scale hangs off the connection, so it is created on the CONNECTION
@@ -516,7 +679,7 @@ describe('creating a scale from inside a tie-strength prompt', () => {
    * that is the `stopPropagation` each codebook editor puts on its own submit,
    * and this is one of the cases that says the fix is still in place.
    */
-  it('writes the connection type’s own section, and leaves the prompt open', async () => {
+  it('holds it on the connection type’s own section, and leaves the prompt open', async () => {
     const harness = renderStageEditor(openSection());
 
     await harness.user.click(
@@ -549,17 +712,36 @@ describe('creating a scale from inside a tie-strength prompt', () => {
       within(spotlight).getByRole('option', { name: 'trust' }),
     ).toBeVisible();
 
-    // The connection type is where it landed, not the person and not the stage.
+    // Not in the protocol: nothing is written until the stage is saved.
     expect(
-      Object.values(harness.hostCodebook().edge?.knows?.variables ?? {}).map(
-        (variable) => variable.name,
-      ),
-    ).toContain('trust');
-    expect(
-      Object.values(harness.hostCodebook().node?.person?.variables ?? {}).map(
+      Object.values(harness.hostCodebook().edge?.[KNOWS]?.variables ?? {}).map(
         (variable) => variable.name,
       ),
     ).not.toContain('trust');
+
+    // Saving the prompt hands it to the stage, on the connection type — not
+    // the person and not the stage's own document.
+    await harness.user.keyboard('{Escape}');
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
+    );
+    expect(
+      Object.values(
+        harness.editorCodebook().edge?.[KNOWS]?.variables ?? {},
+      ).map((variable) => variable.name),
+    ).toContain('trust');
+    expect(
+      Object.values(
+        harness.editorCodebook().node?.[PERSON]?.variables ?? {},
+      ).map((variable) => variable.name),
+    ).not.toContain('trust');
+    await harness.submit();
+    expect(
+      Object.values(harness.hostCodebook().edge?.[KNOWS]?.variables ?? {}).map(
+        (variable) => variable.name,
+      ),
+    ).toContain('trust');
   });
 });
 
@@ -600,8 +782,14 @@ describe('a scale created on a connection type created in the same prompt', () =
     );
   }
 
-  const newEdgeVariables = (harness: StageEditorHarness) =>
-    Object.values(harness.hostCodebook().edge ?? {})
+  const newEdgeVariables = (
+    harness: StageEditorHarness,
+    codebook: 'host' | 'editor' = 'host',
+  ) =>
+    Object.values(
+      (codebook === 'host' ? harness.hostCodebook() : harness.editorCodebook())
+        .edge ?? {},
+    )
       .filter((definition) => definition.name === 'Edge')
       .flatMap((definition) =>
         Object.values(definition.variables ?? {}).map(
@@ -619,7 +807,14 @@ describe('a scale created on a connection type created in the same prompt', () =
 
     const picker = await findScaleField();
     await waitFor(() => expect(within(picker).getByText('f')).toBeVisible());
-    expect(newEdgeVariables(harness)).toEqual(['f']);
+    // The new connection type and its scale are the stage's once the prompt is
+    // saved, and the protocol's once the stage is.
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
+    );
+    expect(newEdgeVariables(harness, 'editor')).toEqual(['f']);
+    expect(newEdgeVariables(harness)).toEqual([]);
   });
 
   it.each([
@@ -650,6 +845,7 @@ describe('a scale created on a connection type created in the same prompt', () =
         ),
       ).toBeNull();
       expect(newEdgeVariables(harness)).toEqual([]);
+      expect(newEdgeVariables(harness, 'editor')).toEqual([]);
     },
   );
 });
@@ -672,12 +868,16 @@ describe('a tie-strength prompt whose scale has gone', () => {
 
     harness.receiveCodebookUpdate({
       edge: {
-        knows: { name: 'knows', color: 'edge-color-seq-1', variables: {} },
+        [KNOWS]: {
+          name: 'knows',
+          color: 'edge-color-seq-1',
+          variables: {},
+        },
       },
     });
     expect(
       await screen.findByText(
-        'closeness — this attribute is not available here',
+        `${CLOSENESS} — this attribute is not available here`,
       ),
     ).toBeInTheDocument();
 
@@ -694,18 +894,18 @@ describe('a tie-strength prompt whose scale has gone', () => {
 
 const PEDIGREE_SECTION = sectionId({
   kind: 'stage',
-  stageId: 'family-pedigree-1',
+  stageId: fixtureStageId('family-pedigree-1'),
 });
-const CENSUS_EDGE = 'knows';
+const CENSUS_EDGE = KNOWS;
 const CENSUS_EDGE_SECTION = sectionId({
   kind: 'codebookEdge',
   typeId: CENSUS_EDGE,
 });
 const PEDIGREE_EDGE_SECTION = sectionId({
   kind: 'codebookEdge',
-  typeId: 'family_edge',
+  typeId: fixtureTypeId('edge', 'family_edge'),
 });
-const SCALE_VARIABLE = 'closeness';
+const SCALE_VARIABLE = CLOSENESS;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -716,14 +916,13 @@ const variablesOf = (section: Readonly<SectionDoc> | undefined): SectionDoc =>
 /**
  * The protocol's Family Pedigree, recording its relationships as the
  * connection type this census asks about, and taking this prompt's scale as
- * the attribute that says whether a relationship is current.
+ * the attribute that says whether a partnership is current.
  *
  * A pedigree slot is claimed OUTRIGHT: the interface derives that attribute
  * from the tree the participant draws, so a second writer would go on
- * overwriting it. Nothing says what KIND of attribute a slot may claim —
- * `edgeConfig.isActiveVariable` declares no `requireType` — so a protocol can
- * hand an ordinal scale to the pedigree and leave a census prompt pointing at
- * the same attribute.
+ * overwriting it. The claim is made whatever the attribute's type, so a
+ * protocol that hands an ordinal scale to the pedigree and leaves a census
+ * prompt pointing at the same attribute is refused here too.
  *
  * The pedigree's own attributes travel with it onto the connection type it now
  * records, so the slots it keeps name attributes that exist.
@@ -731,23 +930,23 @@ const variablesOf = (section: Readonly<SectionDoc> | undefined): SectionDoc =>
 function pedigreeClaimsTheScale(harness: StageEditorHarness): void {
   const sections = harness.protocolSections();
   const pedigree = sections[PEDIGREE_SECTION];
-  const edgeConfig = isRecord(pedigree?.edgeConfig)
-    ? pedigree.edgeConfig
+  const edgeConfiguration = isRecord(pedigree?.edgeConfiguration)
+    ? pedigree.edgeConfiguration
     : undefined;
   const censusEdge = sections[CENSUS_EDGE_SECTION];
-  if (pedigree === undefined || edgeConfig === undefined) {
+  if (pedigree === undefined || edgeConfiguration === undefined) {
     throw new Error(
       'the fixture protocol has no "family-pedigree-1" stage with an edge configuration, so nothing here can claim the scale.',
     );
   }
   if (censusEdge === undefined) {
     throw new Error(
-      `the fixture protocol has no "${CENSUS_EDGE}" edge type, which is the one this census's prompt asks about.`,
+      `the fixture protocol has no "knows" edge type, which is the one this census's prompt asks about.`,
     );
   }
-  if (edgeConfig.type === CENSUS_EDGE) {
+  if (edgeConfiguration.type === CENSUS_EDGE) {
     throw new Error(
-      `the fixture pedigree already records "${CENSUS_EDGE}" connections, so pointing it there proves nothing.`,
+      `the fixture pedigree already records "knows" connections, so pointing it there proves nothing.`,
     );
   }
 
@@ -765,10 +964,10 @@ function pedigreeClaimsTheScale(harness: StageEditorHarness): void {
   act(() => {
     harness.host.store.applyAsCollaborator(PEDIGREE_SECTION, {
       ...pedigree,
-      edgeConfig: {
-        ...edgeConfig,
+      edgeConfiguration: {
+        ...edgeConfiguration,
         type: CENSUS_EDGE,
-        isActiveVariable: SCALE_VARIABLE,
+        currentPartnerAttribute: SCALE_VARIABLE,
       },
     });
   });
@@ -798,14 +997,14 @@ describe('a tie-strength prompt whose scale a pedigree sets', () => {
     // reference the researcher has to repair.
     const scale = await findScaleField();
     await waitFor(() =>
-      expect(within(scale).getByText(SCALE_VARIABLE)).toBeVisible(),
+      expect(within(scale).getByText('closeness')).toBeVisible(),
     );
 
     await harness.user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(
       await screen.findByText(
-        'This attribute is set by the Family Pedigree interface, which records whether a relationship is current, so it cannot be used here. Choose a different attribute.',
+        'This attribute is set by the Family Pedigree interface, which records whether a partnership is current, so it cannot be used here. Choose a different attribute.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();

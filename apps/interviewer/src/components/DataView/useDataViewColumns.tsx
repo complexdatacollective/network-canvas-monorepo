@@ -6,10 +6,11 @@ import { useLocation } from 'wouter';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import { type DataTableFeatures } from '@codaco/fresco-ui/DataTable/features';
 import { type DataTableColumnDef } from '@codaco/fresco-ui/DataTable/types';
 import Checkbox from '@codaco/fresco-ui/form/fields/Checkbox';
+import { springs } from '@codaco/fresco-ui/motion';
 import ProgressBar from '@codaco/fresco-ui/ProgressBar';
 import TimeAgo from '@codaco/fresco-ui/TimeAgo';
 import { updateSettings } from '~/lib/db/api';
@@ -19,47 +20,56 @@ const messages = defineMessages({
   selectAllInterviewsOnThisPage: {
     id: 'interviewer.dataViewColumns.selectAllInterviewsOnThisPage',
     defaultMessage: 'Select all interviews on this page',
-    description: 'The aria-label label in Interviewer Data View Columns.',
+    description:
+      'Accessible name of the checkbox in the interview table header that selects every interview on the current page, read only by screen readers.',
   },
   caseID: {
     id: 'interviewer.dataViewColumns.caseID',
     defaultMessage: 'Case ID',
-    description: 'The title label in Interviewer Data View Columns.',
+    description:
+      'Sortable column header in the interview table for the case ID, the identifier the researcher gave the participant.',
   },
   protocol: {
     id: 'interviewer.dataViewColumns.protocol',
     defaultMessage: 'Protocol',
-    description: 'The title label in Interviewer Data View Columns.',
+    description:
+      'Sortable column header in the interview table for the name of the protocol (interview design) each interview used.',
   },
   started: {
     id: 'interviewer.dataViewColumns.started',
     defaultMessage: 'Started',
-    description: 'The title label in Interviewer Data View Columns.',
+    description:
+      'Sortable column header in the interview table for when each interview was started.',
   },
   updated: {
     id: 'interviewer.dataViewColumns.updated',
     defaultMessage: 'Updated',
-    description: 'The title label in Interviewer Data View Columns.',
+    description:
+      'Sortable column header in the interview table for when each interview was last changed.',
   },
   progress: {
     id: 'interviewer.dataViewColumns.progress',
     defaultMessage: 'Progress',
-    description: 'The title label in Interviewer Data View Columns.',
+    description:
+      'Sortable column header in the interview table for how far through its stages each interview is.',
   },
   exportStatus: {
     id: 'interviewer.dataViewColumns.exportStatus',
     defaultMessage: 'Export status',
-    description: 'The title label in Interviewer Data View Columns.',
+    description:
+      'Sortable column header in the interview table showing when each interview was last exported. Export is a noun here.',
   },
   notExported: {
     id: 'interviewer.dataViewColumns.notExported',
     defaultMessage: 'Not exported',
-    description: 'Visible copy in Interviewer Data View Columns.',
+    description:
+      'Cell text in the export status column for an interview that has never been exported; a state, not an instruction.',
   },
   interviewActions: {
     id: 'interviewer.dataViewColumns.interviewActions',
     defaultMessage: 'Interview actions',
-    description: 'Visible copy in Interviewer Data View Columns.',
+    description:
+      'Accessible name of the table column holding per-row action buttons; hidden visually and read only by screen readers.',
   },
   review: {
     id: 'interviewer.dataViewColumns.review',
@@ -81,7 +91,8 @@ const messages = defineMessages({
   selectCase: {
     id: 'interviewer.dataViewColumns.selectCase',
     defaultMessage: 'Select {caseId}',
-    description: 'Administration text in Interviewer useDataViewColumns.',
+    description:
+      'Accessible name of a row checkbox in the interview table, read only by screen readers. caseId is the case ID of that row.',
   },
   stepProgress: {
     id: 'interviewer.dataViewColumns.stepProgress',
@@ -93,7 +104,8 @@ const messages = defineMessages({
   markCaseUnfinished: {
     id: 'interviewer.dataViewColumns.markCaseUnfinished',
     defaultMessage: 'Mark {caseId} unfinished',
-    description: 'Administration text in Interviewer useDataViewColumns.',
+    description:
+      "Accessible name of the icon button on a finished interview row that reopens it. caseId is that row's case ID. Unfinished is a state.",
   },
 });
 
@@ -110,14 +122,14 @@ function SortHeader<TData extends RowData>({
     <Button
       size="sm"
       variant={isActive ? 'default' : 'text'}
-      color={isActive ? 'primary' : 'dynamic'}
+      color={isActive ? 'primary' : 'default'}
       iconPosition="right"
       icon={
         sortDir ? (
           <motion.span
             initial={false}
             animate={{ rotate: sortDir === 'asc' ? 180 : 0 }}
-            transition={{ type: 'spring', stiffness: 280, damping: 22 }}
+            transition={springs.pop}
             className="inline-flex"
           >
             <ArrowDown size={14} aria-hidden />
@@ -146,10 +158,11 @@ export function useDataViewColumns({
   // Disables row mutations while a bulk mutation (export/delete) is
   // preparing or in flight, so a session update can't race it.
   mutationsBusy,
+  canMarkUnfinished,
   onMarkUnfinished,
 }: {
-  // Total interview steps (including the appended finish stage) by protocol
-  // hash, for the progress column's step label.
+  // Total interview steps by protocol hash, for the progress column's step
+  // label.
   protocolTotalSteps: Map<string, number>;
   isSelected: (id: string) => boolean;
   toggleRowSelected: (id: string) => void;
@@ -158,6 +171,9 @@ export function useDataViewColumns({
   someOnPageSelected: boolean;
   markingUnfinishedId: string | null;
   mutationsBusy: boolean;
+  // Whether this app can reopen the interview. Not a schema 8 one: reopening
+  // rewrites it, and only Interviewer 8 writes it in its own format.
+  canMarkUnfinished: (session: StoredSessionLite) => boolean;
   onMarkUnfinished: (session: StoredSessionLite) => void;
 }) {
   const intl = useAppIntl();
@@ -207,8 +223,12 @@ export function useDataViewColumns({
           />
         ),
         enableSorting: true,
+        // Typed by whoever started the interview, in its own direction.
         cell: ({ getValue }) => (
-          <span className="font-monospace text-xs font-bold">
+          <span
+            dir="auto"
+            className="text-match-parent font-monospace text-xs font-bold"
+          >
             {getValue<string>()}
           </span>
         ),
@@ -229,7 +249,11 @@ export function useDataViewColumns({
               aria-hidden
               className="bg-sea-green h-2.5 w-2.5 rounded-full"
             />
-            <span className="font-heading font-extrabold">
+            {/* The researcher's name for the protocol, in its own direction. */}
+            <span
+              dir="auto"
+              className="text-match-parent font-heading font-extrabold"
+            >
               {getValue<string>()}
             </span>
           </span>
@@ -280,7 +304,11 @@ export function useDataViewColumns({
                   orientation="horizontal"
                   percentProgress={percent}
                   label={intl.formatMessage(messages.stepProgress, {
-                    step: session.currentStep + 1,
+                    // A protocol's later endings are counted as its first.
+                    step:
+                      totalSteps > 0
+                        ? Math.min(session.currentStep + 1, totalSteps)
+                        : session.currentStep + 1,
                     total: totalSteps,
                     hasTotal: String(totalSteps > 0),
                   })}
@@ -341,21 +369,25 @@ export function useDataViewColumns({
                 >
                   {intl.formatMessage(messages.review)}
                 </Button>
-                <Button
-                  size="sm"
-                  variant="text"
-                  color="dynamic"
-                  icon={<RotateCcw aria-hidden />}
-                  aria-label={intl.formatMessage(messages.markCaseUnfinished, {
-                    caseId: session.caseId,
-                  })}
-                  disabled={markingUnfinishedId !== null || mutationsBusy}
-                  onClick={() => onMarkUnfinished(session)}
-                  className="min-w-max"
-                  data-testid="data-mark-unfinished"
-                >
-                  {intl.formatMessage(messages.markUnfinished)}
-                </Button>
+                {canMarkUnfinished(session) ? (
+                  <Button
+                    size="sm"
+                    variant="text"
+                    icon={<RotateCcw aria-hidden />}
+                    aria-label={intl.formatMessage(
+                      messages.markCaseUnfinished,
+                      {
+                        caseId: session.caseId,
+                      },
+                    )}
+                    disabled={markingUnfinishedId !== null || mutationsBusy}
+                    onClick={() => onMarkUnfinished(session)}
+                    className="min-w-max"
+                    data-testid="data-mark-unfinished"
+                  >
+                    {intl.formatMessage(messages.markUnfinished)}
+                  </Button>
+                ) : null}
               </div>
             );
           }
@@ -390,6 +422,7 @@ export function useDataViewColumns({
       markingUnfinishedId,
       mutationsBusy,
       navigate,
+      canMarkUnfinished,
       onMarkUnfinished,
     ],
   );

@@ -2,10 +2,17 @@
 
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { createSelector } from '@reduxjs/toolkit';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { type RefObject, useCallback, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Layers, Minus } from 'lucide-react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
+import {
+  type RefObject,
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
-import { useAppIntl, AppMessage } from '@codaco/app-i18n/react';
 import {
   Accordion,
   AccordionHeader,
@@ -13,26 +20,36 @@ import {
   AccordionPanel,
   AccordionTrigger,
 } from '@codaco/fresco-ui/Accordion';
+import { IconButton } from '@codaco/fresco-ui/Button';
 import { RadioItem } from '@codaco/fresco-ui/form/fields/RadioGroup';
+import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
+import { reduced, springs } from '@codaco/fresco-ui/motion';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { RenderMarkdown } from '@codaco/fresco-ui/RenderMarkdown';
-import {
-  SegmentedToolbar,
-  ToolbarButton,
-  ToolbarGroup,
-  ToolbarIconButton,
-  ToolbarPopover,
-} from '@codaco/fresco-ui/SegmentedToolbar';
+import { ToolbarButton } from '@codaco/fresco-ui/SegmentedToolbar';
+import Heading from '@codaco/fresco-ui/typography/Heading';
 import type {
+  LocalizedString,
   Stage,
   VariableOption,
   VariableOptionValue,
 } from '@codaco/protocol-validation';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
+import { StageChrome } from '../../components/StageChrome';
 import { useStageSelector } from '../../hooks/useStageSelector';
-import { getNetworkNodes, getSubjectType } from '../../selectors/session';
+import { LocalizedText } from '../../localization/LocalizedText';
+import {
+  useProtocolLocale,
+  useResolveLocalizedString,
+} from '../../localization/ProtocolLocalizationProvider';
+import { useContentFormat } from '../../localization/useContentFormat';
+import {
+  getNetworkNodes,
+  getSingleStageNodeType,
+} from '../../selectors/session';
 import { getCodebook } from '../../store/modules/protocol';
-import { interfaceMessages } from '../messages';
+import { compareAsText } from '../../utils/compareCodeUnits';
 
 type NarrativeStage = Extract<Stage, { type: 'Narrative' }>;
 type Preset = NarrativeStage['presets'][number];
@@ -54,21 +71,29 @@ type GroupLegendEntry = {
 export function buildGroupLegend(
   categoricalOptions: VariableOption[],
   groupValues: VariableOptionValue[],
+  resolveText: (label: LocalizedString) => string,
+  collator: Intl.Collator,
 ): GroupLegendEntry[] {
   const known = categoricalOptions.map((option, index) => ({
-    label: option.label,
+    label: resolveText(option.label),
     colorIndex: index + 1,
   }));
 
   const knownValues = new Set(categoricalOptions.map((option) => option.value));
+  // Colours are handed out in a language-independent order (the one the hulls
+  // use), so a value keeps its colour when the participant changes language.
+  // The legend itself is read, so it is listed in the reader's alphabetical
+  // order.
   const extraValues = [
     ...new Set(groupValues.filter((value) => !knownValues.has(value))),
-  ].toSorted((a, b) => String(a).localeCompare(String(b)));
+  ].toSorted(compareAsText);
 
-  const extra = extraValues.map((value, index) => ({
-    label: String(value),
-    colorIndex: categoricalOptions.length + 1 + index,
-  }));
+  const extra = extraValues
+    .map((value, index) => ({
+      label: String(value),
+      colorIndex: categoricalOptions.length + 1 + index,
+    }))
+    .toSorted((a, b) => collator.compare(a.label, b.label));
 
   return [...known, ...extra];
 }
@@ -76,9 +101,21 @@ export function buildGroupLegend(
 const SECTION_ATTRIBUTES = 'attributes';
 const SECTION_LINKS = 'links';
 const SECTION_GROUPS = 'groups';
+const SECTION_CLASS = 'border-t border-current/15';
+// The card and its segment in the navigation are one surface, which morphs
+// between the two. The segment is inside the toolbar's own layout group, so
+// both name the same group to share the id.
+const PANEL_LAYOUT_GROUP = 'narrative-presets';
+const PANEL_LAYOUT_ID = 'panel';
 
 type PresetSwitcherProps = {
   presets: Preset[];
+  /** The stage's words for the headings of the panel's sections. */
+  headings: Readonly<{
+    attributes: string | undefined;
+    links: string | undefined;
+    groups: string | undefined;
+  }>;
   activePreset: number;
   highlightIndex: number;
   showHighlighting: boolean;
@@ -89,11 +126,23 @@ type PresetSwitcherProps = {
   onToggleEdges: () => void;
   onChangeHighlightIndex: (index: number) => void;
   onToggleHighlighting: () => void;
+  /** The area the participant can drag the panel around in. */
   dragConstraints: RefObject<HTMLElement | null>;
 };
 
+/**
+ * The preset and its key, in a card that floats over the canvas like the
+ * prompt card on other canvases. The first line moves between presets and
+ * minimises the card; below it, each section of the key expands to show what
+ * it marks on the canvas and collapses to hide it. The participant can drag
+ * the card by any part that is not a button.
+ *
+ * Minimised, the card morphs into a segment of the navigation cluster that
+ * shows the current preset, and selecting it morphs it back into the card.
+ */
 export default function PresetSwitcher({
   presets,
+  headings,
   activePreset,
   highlightIndex,
   showHighlighting,
@@ -106,26 +155,26 @@ export default function PresetSwitcher({
   onToggleHighlighting,
   dragConstraints,
 }: PresetSwitcherProps) {
-  const intl = useAppIntl();
+  const resolve = useResolveLocalizedString();
+  const { collator } = useContentFormat();
+  const { metadata: interviewLocale } = useProtocolLocale();
+  const reduceMotion = usePrefersReducedMotion();
+  const morph = reduced(springs.snap, reduceMotion);
+  const restoreLabelId = useId();
+  const restoreNameId = useId();
   const currentPreset = presets[activePreset];
 
   const selector = useMemo(
     () =>
       createSelector(
         getCodebook,
-        getSubjectType,
+        getSingleStageNodeType,
         getNetworkNodes,
         (codebook, subjectType, nodes) => {
-          const highlightLabels = (currentPreset?.highlight ?? []).map(
-            (variableId: string) =>
-              (subjectType &&
-                codebook?.node?.[subjectType]?.variables?.[variableId]?.name) ??
-              '',
-          );
-
           const edges = (currentPreset?.edges?.display ?? []).map(
-            (type: string) => ({
-              label: codebook?.edge?.[type]?.name ?? '',
+            ({ id, type, label }) => ({
+              id,
+              label,
               color: codebook?.edge?.[type]?.color ?? 'edge-color-seq-1',
             }),
           );
@@ -137,11 +186,8 @@ export default function PresetSwitcher({
             const variable =
               codebook?.node?.[subjectType]?.variables?.[groupVariable];
             categoricalOptions =
-              variable && 'options' in variable && variable.options
-                ? variable.options.filter(
-                    (option): option is VariableOption =>
-                      typeof option.value !== 'boolean',
-                  )
+              variable?.type === 'categorical' || variable?.type === 'ordinal'
+                ? variable.options
                 : undefined;
 
             for (const node of nodes) {
@@ -155,23 +201,33 @@ export default function PresetSwitcher({
             }
           }
 
-          return { categoricalOptions, groupValues, edges, highlightLabels };
+          return { categoricalOptions, groupValues, edges };
         },
       ),
     [currentPreset],
   );
 
-  const { categoricalOptions, groupValues, edges, highlightLabels } =
-    useStageSelector(selector);
+  const { categoricalOptions, groupValues, edges } = useStageSelector(selector);
+  const highlights = currentPreset?.highlight ?? [];
 
   const groupLegend = useMemo(
-    () => buildGroupLegend(categoricalOptions ?? [], groupValues),
-    [categoricalOptions, groupValues],
+    () =>
+      buildGroupLegend(
+        categoricalOptions ?? [],
+        groupValues,
+        (label) => resolve(label).text,
+        collator,
+      ),
+    [categoricalOptions, groupValues, resolve, collator],
   );
 
-  const hasHighlights = highlightLabels.length > 0;
+  const hasHighlights = highlights.length > 0;
   const hasEdges = edges.length > 0;
   const hasGroups = groupLegend.length > 0;
+  const hasLegend =
+    (hasHighlights && headings.attributes !== undefined) ||
+    (hasEdges && headings.links !== undefined) ||
+    (hasGroups && headings.groups !== undefined);
 
   // Controlled accordion: open sections correspond to enabled features
   const accordionValue = useMemo(() => {
@@ -201,158 +257,240 @@ export default function PresetSwitcher({
     [accordionValue, onToggleHighlighting, onToggleEdges, onToggleHulls],
   );
 
-  const [popoverOpen, setPopoverOpen] = useState(true);
+  const [minimised, setMinimised] = useState(false);
+
+  // Minimising or restoring unmounts the button that was pressed, so focus
+  // moves to the control that replaces it.
+  const pendingFocusRef = useRef<'minimise' | 'restore' | null>(null);
+  const focusOnMount =
+    (control: 'minimise' | 'restore') =>
+    (element: HTMLButtonElement | null) => {
+      if (!element || pendingFocusRef.current !== control) return;
+      pendingFocusRef.current = null;
+      element.focus();
+    };
 
   if (!currentPreset) return null;
 
+  const isFirst = activePreset === 0;
+  const isLast = activePreset + 1 === presets.length;
+  const presetName = (
+    <LocalizedText value={currentPreset.label} render={<span />} />
+  );
+
   return (
-    <SegmentedToolbar
-      aria-label={intl.formatMessage(interfaceMessages.presets)}
-      size="lg"
-      draggable
-      dragConstraints={dragConstraints}
-      dragHandleLabel={intl.formatMessage(interfaceMessages.dragToReposition)}
-      className="absolute right-10 bottom-10 z-10"
-    >
-      <ToolbarGroup
-        aria-label={intl.formatMessage(interfaceMessages.presetNavigation)}
-      >
-        <ToolbarIconButton
-          aria-label={intl.formatMessage(interfaceMessages.previousPreset)}
-          icon={<ChevronLeft />}
-          disabled={activePreset === 0}
-          onClick={() => onChangePreset(activePreset - 1)}
-        />
-        <ToolbarPopover
-          open={popoverOpen}
-          onOpenChange={(open, event) => {
-            if (!open && event.reason !== 'trigger-press') return;
-            setPopoverOpen(open);
-          }}
-          trigger={
-            // A deliberately quieter `aria-expanded` treatment than the one
-            // `Button` gives every disclosure by default.
-            //
-            // That default — a solid `--selected` fill, which the interview
-            // theme resolves to pure WHITE, with contrast-flipped text — is
-            // sized for a TRANSIENT state: the brief moment a menu or popover
-            // is open. This popover is different. It opens itself on mount
-            // (`useState(true)` above) and a researcher normally leaves it
-            // open for the whole stage, so `aria-expanded` here is the
-            // RESTING state of the control, not a flash of one. At full
-            // strength it reads as the loudest thing on the canvas and
-            // competes with the network the participant is meant to be
-            // looking at.
-            //
-            // So: keep the fill, drop it to a tint, and keep the toolbar's own
-            // text colour instead of flipping to `--selected-contrast`. The
-            // segment still reads as active and still looks pressable; it just
-            // stops shouting. Scoped to this trigger on purpose — every other
-            // disclosure in the app is transient and wants the default.
-            <ToolbarButton className="aria-expanded:bg-selected/15 aria-expanded:text-(--component-text)">
-              {currentPreset.label}
-            </ToolbarButton>
-          }
-          contentProps={{
-            align: 'center',
-            sideOffset: 14,
-            className: 'min-w-2xs',
-          }}
-        >
-          <Accordion
-            multiple
-            value={accordionValue}
-            onValueChange={handleAccordionValueChange}
+    <>
+      {minimised && (
+        <StageChrome zone="cluster">
+          <ToolbarButton
+            key="narrative-presets"
+            ref={focusOnMount('restore')}
+            className="text-base"
+            aria-labelledby={`${restoreLabelId} ${restoreNameId}`}
+            aria-expanded={false}
+            onClick={() => {
+              pendingFocusRef.current = 'minimise';
+              setMinimised(false);
+            }}
+            data-testid="narrative-presets-restore"
           >
-            {hasHighlights && (
-              <AccordionItem value={SECTION_ATTRIBUTES}>
-                <AccordionHeader>
-                  <AccordionTrigger>
-                    <AppMessage message={interfaceMessages.attributes} />
-                  </AccordionTrigger>
-                </AccordionHeader>
-                <AccordionPanel>
-                  <RadioGroup
-                    value={String(highlightIndex)}
-                    onValueChange={(v) => onChangeHighlightIndex(Number(v))}
-                    className="flex flex-col gap-2"
-                  >
-                    {highlightLabels.map((label, index) => {
-                      const radioId = `highlight-radio-${index}`;
-                      return (
-                        <RadioItem
-                          key={index}
-                          id={radioId}
-                          value={String(index)}
-                          label={label}
-                        />
-                      );
-                    })}
-                  </RadioGroup>
-                </AccordionPanel>
-              </AccordionItem>
-            )}
+            <LayoutGroup id={PANEL_LAYOUT_GROUP} inherit={false}>
+              <motion.span
+                layoutId={PANEL_LAYOUT_ID}
+                transition={morph}
+                style={{ borderRadius: 32 }}
+                className="flex min-w-0 items-center gap-2"
+              >
+                <Layers aria-hidden className="size-[1.25em] shrink-0" />
+                {/* The navigation's own labels are in English; the preset's
+                  name is in the interview's language. */}
+                <span
+                  id={restoreNameId}
+                  lang={interviewLocale.locale}
+                  className="max-w-48 min-w-0 truncate"
+                >
+                  {presetName}
+                </span>
+              </motion.span>
+            </LayoutGroup>
+            <span id={restoreLabelId} className="sr-only" lang="en">
+              {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
+              {'Show presets:'}
+            </span>
+          </ToolbarButton>
+        </StageChrome>
+      )}
+      <LayoutGroup id={PANEL_LAYOUT_GROUP} inherit={false}>
+        <AnimatePresence initial={false}>
+          {!minimised && (
+            <MotionSurface
+              key="panel"
+              layoutId={PANEL_LAYOUT_ID}
+              transition={morph}
+              style={{ borderRadius: 24 }}
+              data-testid="narrative-presets"
+              data-motion-drag-container="preset-panel"
+              className="bg-surface/80 pointer-events-auto flex max-h-full w-85 max-w-full cursor-move flex-col gap-2 self-start backdrop-blur-md"
+              drag
+              dragConstraints={dragConstraints}
+              dragMomentum={false}
+              noContainer
+              spacing="sm"
+              shadow="lg"
+            >
+              <div className="flex items-center gap-2">
+                <IconButton
+                  size="sm"
+                  variant="text"
+                  className="bg-current/10"
+                  aria-label="Previous preset"
+                  lang="en"
+                  icon={<ChevronLeft className="rtl:rotate-180" />}
+                  // Announced but still focusable, so reaching the first preset
+                  // never drops keyboard focus.
+                  aria-disabled={isFirst || undefined}
+                  onClick={() => {
+                    if (!isFirst) onChangePreset(activePreset - 1);
+                  }}
+                />
+                <Heading
+                  level="h4"
+                  margin="none"
+                  className="min-w-0 flex-1 text-center"
+                >
+                  {presetName}
+                </Heading>
+                <IconButton
+                  size="sm"
+                  variant="text"
+                  className="bg-current/10"
+                  aria-label="Next preset"
+                  lang="en"
+                  icon={<ChevronRight className="rtl:rotate-180" />}
+                  aria-disabled={isLast || undefined}
+                  onClick={() => {
+                    if (!isLast) onChangePreset(activePreset + 1);
+                  }}
+                />
+                <span
+                  aria-hidden
+                  className="mx-1 w-px self-stretch bg-current/20"
+                />
+                <IconButton
+                  ref={focusOnMount('minimise')}
+                  size="sm"
+                  variant="text"
+                  className="bg-current/10"
+                  icon={<Minus />}
+                  aria-label="Hide presets"
+                  lang="en"
+                  onClick={() => {
+                    pendingFocusRef.current = 'restore';
+                    setMinimised(true);
+                  }}
+                  data-testid="narrative-presets-minimise"
+                />
+              </div>
+              {hasLegend && (
+                <Accordion
+                  multiple
+                  value={accordionValue}
+                  onValueChange={handleAccordionValueChange}
+                  className="-mx-2 min-h-0 cursor-auto overflow-y-auto px-2"
+                >
+                  {hasHighlights && headings.attributes !== undefined && (
+                    <AccordionItem
+                      value={SECTION_ATTRIBUTES}
+                      className={SECTION_CLASS}
+                    >
+                      <AccordionHeader>
+                        <AccordionTrigger>
+                          {headings.attributes}
+                        </AccordionTrigger>
+                      </AccordionHeader>
+                      <AccordionPanel>
+                        <RadioGroup
+                          value={String(highlightIndex)}
+                          onValueChange={(v) =>
+                            onChangeHighlightIndex(Number(v))
+                          }
+                          className="flex flex-col gap-2"
+                        >
+                          {highlights.map((highlight, index) => (
+                            <RadioItem
+                              key={highlight.id}
+                              id={`highlight-radio-${index}`}
+                              value={String(index)}
+                              label={resolve(highlight.label).text}
+                            />
+                          ))}
+                        </RadioGroup>
+                      </AccordionPanel>
+                    </AccordionItem>
+                  )}
 
-            {hasEdges && (
-              <AccordionItem value={SECTION_LINKS}>
-                <AccordionHeader>
-                  <AccordionTrigger>
-                    <AppMessage message={interfaceMessages.links} />
-                  </AccordionTrigger>
-                </AccordionHeader>
-                <AccordionPanel>
-                  <div className="flex flex-col gap-2">
-                    {edges.map((edge, index) => (
-                      <div
-                        key={index}
-                        className="flex items-center gap-4 text-base"
-                      >
-                        <EdgeSwatch color={edge.color} />
-                        {edge.label}
-                      </div>
-                    ))}
-                  </div>
-                </AccordionPanel>
-              </AccordionItem>
-            )}
+                  {hasEdges && headings.links !== undefined && (
+                    <AccordionItem
+                      value={SECTION_LINKS}
+                      className={SECTION_CLASS}
+                    >
+                      <AccordionHeader>
+                        <AccordionTrigger>{headings.links}</AccordionTrigger>
+                      </AccordionHeader>
+                      <AccordionPanel>
+                        <div className="flex flex-col gap-2">
+                          {edges.map((edge) => (
+                            <div
+                              key={edge.id}
+                              className="flex items-center gap-4 text-base"
+                            >
+                              <EdgeSwatch color={edge.color} />
+                              <LocalizedText
+                                value={edge.label}
+                                render={<span />}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </AccordionPanel>
+                    </AccordionItem>
+                  )}
 
-            {hasGroups && (
-              <AccordionItem value={SECTION_GROUPS}>
-                <AccordionHeader>
-                  <AccordionTrigger>
-                    <AppMessage message={interfaceMessages.groups} />
-                  </AccordionTrigger>
-                </AccordionHeader>
-                <AccordionPanel>
-                  <div className="flex flex-col gap-2">
-                    {groupLegend.map((entry, index) => (
-                      <div
-                        key={index}
-                        className="flex items-center gap-4 text-base"
-                      >
-                        <span
-                          className="inline-block size-3 rounded-full"
-                          style={{
-                            backgroundColor: `var(--cat-${entry.colorIndex})`,
-                          }}
-                        />
-                        <RenderMarkdown>{entry.label}</RenderMarkdown>
-                      </div>
-                    ))}
-                  </div>
-                </AccordionPanel>
-              </AccordionItem>
-            )}
-          </Accordion>
-        </ToolbarPopover>
-        <ToolbarIconButton
-          aria-label={intl.formatMessage(interfaceMessages.nextPreset)}
-          icon={<ChevronRight />}
-          disabled={activePreset + 1 === presets.length}
-          onClick={() => onChangePreset(activePreset + 1)}
-        />
-      </ToolbarGroup>
-    </SegmentedToolbar>
+                  {hasGroups && headings.groups !== undefined && (
+                    <AccordionItem
+                      value={SECTION_GROUPS}
+                      className={SECTION_CLASS}
+                    >
+                      <AccordionHeader>
+                        <AccordionTrigger>{headings.groups}</AccordionTrigger>
+                      </AccordionHeader>
+                      <AccordionPanel>
+                        <div className="flex flex-col gap-2">
+                          {groupLegend.map((entry) => (
+                            <div
+                              key={entry.colorIndex}
+                              className="flex items-center gap-4 text-base"
+                            >
+                              <span
+                                className="inline-block size-3 rounded-full"
+                                style={{
+                                  backgroundColor: `var(--cat-${entry.colorIndex})`,
+                                }}
+                              />
+                              <RenderMarkdown>{entry.label}</RenderMarkdown>
+                            </div>
+                          ))}
+                        </div>
+                      </AccordionPanel>
+                    </AccordionItem>
+                  )}
+                </Accordion>
+              )}
+            </MotionSurface>
+          )}
+        </AnimatePresence>
+      </LayoutGroup>
+    </>
   );
 }
 

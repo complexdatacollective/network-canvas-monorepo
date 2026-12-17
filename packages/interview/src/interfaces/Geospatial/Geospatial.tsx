@@ -1,10 +1,21 @@
 'use client';
 
+import { useDirection } from '@base-ui/react/direction-provider';
 import type { Action } from '@reduxjs/toolkit';
-import { LocateFixed, ZoomIn, ZoomOut } from 'lucide-react';
+import { skipToken, useQuery } from '@tanstack/react-query';
+import {
+  LocateFixed,
+  MapPinOff,
+  Search,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { AnimatePresence, motion, type Variants } from 'motion/react';
 import {
+  type ComponentProps,
   lazy,
+  type Ref,
   Suspense,
   useCallback,
   useEffect,
@@ -15,9 +26,16 @@ import {
 import { useDispatch } from 'react-redux';
 import type { ThunkDispatch } from 'redux-thunk';
 
-import { useAppIntl, AppMessage } from '@codaco/app-i18n/react';
-import Button, { IconButton } from '@codaco/fresco-ui/Button';
-import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import { Button, IconButton } from '@codaco/fresco-ui/Button';
+import { reduced, springs } from '@codaco/fresco-ui/motion';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
+import {
+  defineToolbarChild,
+  SegmentedToolbar,
+  ToolbarIconButton,
+  ToolbarSeparator,
+} from '@codaco/fresco-ui/SegmentedToolbar';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -25,28 +43,36 @@ import {
 
 import { useTrack } from '../../analytics/useTrack';
 import Node from '../../components/ConnectedNode';
+import PromptCard from '../../components/PromptCard';
 import { usePrompts } from '../../components/Prompts/usePrompts';
+import { StageChrome, useStageToolbarZone } from '../../components/StageChrome';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { useContractFlags } from '../../contract/context';
-import { writeFailureMessage } from '../../forms/writeSubmissionResult';
+import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
+import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
+import { writeSucceeded } from '../../forms/writeSubmissionResult';
 import { useAssetUrl } from '../../hooks/useAssetUrl';
 import useBeforeNext from '../../hooks/useBeforeNext';
 import useReadyForNextStage from '../../hooks/useReadyForNextStage';
 import useSavesInOrder from '../../hooks/useSavesInOrder';
 import { useStageSelector } from '../../hooks/useStageSelector';
-import { runtimeMessages } from '../../i18n/runtimeMessages';
+import { useLocalizedString } from '../../localization/ProtocolLocalizationProvider';
+import { useStageWording } from '../../localization/useStageWording';
 import { getCodebookVariablesForSubjectType } from '../../selectors/protocol';
 import { getNetworkNodesForType } from '../../selectors/session';
 import type { AttributePatch } from '../../store/entityAttributePatch';
 import { updateNode as updateNodeAction } from '../../store/modules/session';
 import type { RootState } from '../../store/store';
-import { useInterviewToast } from '../../toast/useInterviewToast';
-import type { Direction, NavigationIntent, StageProps } from '../../types';
-import { isAttributeEncrypted } from '../Anonymisation/isAttributeEncrypted';
-import { usePassphrase } from '../Anonymisation/usePassphrase';
+import type {
+  BeforeNextResult,
+  Direction,
+  NavigationIntent,
+  StageProps,
+} from '../../types';
+import { useNodeLabel } from '../Anonymisation/useNodeLabel';
+import { usePlacementLocked } from '../Anonymisation/usePlacementLocked';
 import { useProtectedFormValues } from '../Anonymisation/useProtectedFormValues';
 import { interfaceMessages } from '../messages';
-import CollapsablePrompts from '../Sociogram/CollapsablePrompts';
 import { isMapboxStubBrowser } from './isMapboxStubBrowser';
 import { useMapbox } from './useMapbox';
 
@@ -59,6 +85,42 @@ const GeospatialSearch = lazy(() => import('./GeospatialSearch'));
 // Lazy import keeps the stub out of production bundles. The stub is only
 // reachable when isE2E && isMapboxStubBrowser() — gated at the JSX level.
 const GeospatialStubSearch = lazy(() => import('./GeospatialStubSearch'));
+
+type MapSearchProps = ComponentProps<typeof GeospatialSearch> & {
+  ref?: Ref<HTMLButtonElement>;
+  useStub: boolean;
+};
+
+/**
+ * The search, loaded when it is first shown, as a button in the map's
+ * toolbar. Until it has loaded, the toolbar holds the button in its place,
+ * unavailable.
+ */
+const MapSearch = defineToolbarChild(function MapSearch({
+  ref,
+  useStub,
+  ...props
+}: MapSearchProps) {
+  return (
+    <Suspense
+      fallback={
+        <ToolbarIconButton
+          ref={ref}
+          icon={<Search />}
+          aria-label="Search location"
+          disabled
+          tooltip={false}
+        />
+      }
+    >
+      {useStub ? (
+        <GeospatialStubSearch ref={ref} />
+      ) : (
+        <GeospatialSearch ref={ref} {...props} />
+      )}
+    </Suspense>
+  );
+});
 
 const STUB_ZOOM_STEP = 1;
 
@@ -76,26 +138,40 @@ const fadeVariants: Variants = {
   },
 };
 
-const nodeAnimationVariants: Variants = {
-  initial: (navDirection: Direction) => ({
+type NodeTransition = {
+  direction: Direction | null;
+  rtl: boolean;
+  reduceMotion: boolean;
+};
+
+// A node moves along the reading direction: the next one comes in from the
+// end as the last leaves by the start, and going back reverses it.
+const nodeOffset = (
+  { direction, rtl, reduceMotion }: NodeTransition,
+  side: 'enter' | 'exit',
+) => {
+  if (!direction || reduceMotion) return 0;
+  const towardsEnd = (direction === 'forwards') === (side === 'enter');
+  return (towardsEnd !== rtl ? 1 : -1) * 48;
+};
+
+const nodeVariants: Variants = {
+  initial: (transition: NodeTransition) => ({
     opacity: 0,
-    y: navDirection === 'backwards' ? '-20%' : '20%',
+    x: nodeOffset(transition, 'enter'),
   }),
-  animate: {
+  animate: (transition: NodeTransition) => ({
     opacity: 1,
-    y: 0,
-    transition: {
-      ease: 'easeInOut',
-      duration: 0.4,
-    },
-  },
-  exit: (navDirection: Direction) => ({
+    x: 0,
+    transition: reduced(springs.settle, transition.reduceMotion),
+  }),
+  exit: (transition: NodeTransition) => ({
     opacity: 0,
-    y: navDirection === 'backwards' ? '20%' : '-20%',
-    transition: {
-      ease: 'easeInOut',
-      duration: 0.4,
-    },
+    x: nodeOffset(transition, 'exit'),
+    transition: reduced(
+      { duration: 0.15, ease: 'easeIn' },
+      transition.reduceMotion,
+    ),
   }),
 };
 
@@ -136,6 +212,10 @@ export default function GeospatialInterface({
 
   const { isE2E } = useContractFlags();
   const useStub = isE2E && isMapboxStubBrowser();
+  const mapUnavailable = intl.formatMessage(interfaceMessages.mapUnavailable);
+  const toolbarZone = useStageToolbarZone();
+  const { text: outsideAreasLabel, locale: outsideAreasLocale } =
+    useLocalizedString(useStageWording(stage).text('outsideAreasLabel'));
 
   const [navState, setNavState] = useState<{
     activeIndex: number;
@@ -177,18 +257,22 @@ export default function GeospatialInterface({
   );
 
   const track = useTrack();
-  const { showToast } = useInterviewToast();
   const variables = useStageSelector(getCodebookVariablesForSubjectType);
-  const { passphrase, passphraseInvalid, requirePassphrase, isEnabled } =
-    usePassphrase();
   const promptVariable = currentPrompt.variable;
-  // A location this prompt would encrypt is only taken once it could be saved.
-  const locationLocked =
-    !!promptVariable &&
-    isAttributeEncrypted(isEnabled, variables, promptVariable) &&
-    (!passphrase || passphraseInvalid);
+  const nodeBeingPlaced = stageNodes[navState.activeIndex];
+  const activeNodes = useMemo(
+    () => (nodeBeingPlaced ? [nodeBeingPlaced] : []),
+    [nodeBeingPlaced],
+  );
+  // Nobody is placed while the passphrase is needed for the name of the
+  // person being placed, or for the location itself: the map takes no
+  // choice until it is entered.
+  const { namesLocked, answerLocked } = usePlacementLocked(
+    activeNodes,
+    promptVariable,
+  );
+  const locationLocked = namesLocked || answerLocked;
 
-  // Whether the location was stored. A location that is not is reported here.
   const saveLocationValue = useCallback(
     async (value: string | null, selectionKind: 'search' | 'pin') => {
       const variable = currentPrompt.variable;
@@ -197,17 +281,7 @@ export default function GeospatialInterface({
       if (!activeNode) return true;
       const nodeId = activeNode[entityPrimaryKeyProperty];
 
-      if (value !== null && locationLocked) {
-        requirePassphrase();
-        showToast({
-          description: intl.formatMessage(
-            runtimeMessages.protectedAnswersLocked,
-          ),
-          variant: 'info',
-          anchor: 'forward',
-        });
-        return false;
-      }
+      if (locationLocked) return false;
 
       if (value !== null) {
         track('geospatial_location_selected', {
@@ -219,15 +293,7 @@ export default function GeospatialInterface({
         nodeId,
         attributePatch: locationValueToAttributePatch(variable, value),
       });
-      const failure = writeFailureMessage(result);
-      if (failure) {
-        showToast({
-          description: intl.formatMessage(failure),
-          variant: 'destructive',
-          anchor: 'forward',
-        });
-      }
-      return !failure;
+      return writeSucceeded(result);
     },
     [
       updateNode,
@@ -235,16 +301,11 @@ export default function GeospatialInterface({
       navState.activeIndex,
       currentPrompt.variable,
       locationLocked,
-      requirePassphrase,
-      showToast,
-      intl,
       track,
     ],
   );
 
-  // A location that takes longer to save, as a protected one can, never lands
-  // after one picked later. Every outcome of a save, including a refusal, is
-  // reported inside it.
+  // A refused save is reported by the interview itself.
   const saveLocationInOrder = useSavesInOrder(saveLocationValue, isStored);
   const setLocationValue = useCallback(
     (value: string | null, selectionKind: 'search' | 'pin' = 'pin') => {
@@ -263,10 +324,11 @@ export default function GeospatialInterface({
     locationFields,
     variables,
   );
-  const initialSelection =
-    promptVariable && savedLocation.status === 'ready'
-      ? savedLocation.values[promptVariable]
-      : undefined;
+  // A location still locked, or still being decrypted, is left out of the
+  // values, so none is shown until it can be.
+  const initialSelection = promptVariable
+    ? savedLocation.values[promptVariable]
+    : undefined;
   const initialSelectionValue =
     typeof initialSelection === 'string' ? initialSelection : undefined;
 
@@ -276,7 +338,7 @@ export default function GeospatialInterface({
   // violations.
   const {
     mapContainerRef,
-    mapRef,
+    map,
     accessToken,
     isStageReady,
     zoomLevel,
@@ -289,6 +351,7 @@ export default function GeospatialInterface({
     dataSourceAssetId: mapOptions.dataSourceAssetId,
     dataSourceUrl,
     initialSelectionValue,
+    selectionDisabled: locationLocked,
     onSelectionChange: (value: string) => {
       if (currentPrompt && stageNodes[navState.activeIndex]) {
         setLocationValue(value, 'search');
@@ -301,34 +364,31 @@ export default function GeospatialInterface({
   // resolved from the GeoJSON for click-to-select. Real mode ignores all
   // of this.
   const [stubZoom, setStubZoom] = useState<number>(mapOptions.initialZoom);
-  const [stubReady, setStubReady] = useState(false);
-  const [stubFeatureId, setStubFeatureId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!useStub) return;
-    if (!dataSourceUrl) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const response = await fetch(dataSourceUrl);
-        const json: unknown = await response.json();
-        if (cancelled) return;
-        const value = readFirstFeatureProperty(
-          json,
-          mapOptions.targetFeatureProperty,
-        );
-        setStubFeatureId(typeof value === 'string' ? value : 'stub-feature');
-        setStubReady(true);
-      } catch {
-        if (cancelled) return;
-        setStubFeatureId('stub-feature');
-        setStubReady(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [useStub, dataSourceUrl, mapOptions.targetFeatureProperty]);
+  const { data: stubFeature } = useQuery({
+    queryKey: [
+      'geospatial-stub-feature',
+      dataSourceUrl,
+      mapOptions.targetFeatureProperty,
+    ],
+    queryFn:
+      useStub && dataSourceUrl
+        ? async ({ signal }) => {
+            try {
+              const response = await fetch(dataSourceUrl, { signal });
+              const json: unknown = await response.json();
+              const value = readFirstFeatureProperty(
+                json,
+                mapOptions.targetFeatureProperty,
+              );
+              return typeof value === 'string' ? value : 'stub-feature';
+            } catch {
+              return 'stub-feature';
+            }
+          }
+        : skipToken,
+  });
+  const stubReady = stubFeature !== undefined;
+  const stubFeatureId = stubFeature ?? null;
 
   // Stub toolbar handlers — synchronous state updates so the fixture's
   // expect.poll() on data-zoom-level resolves on the next render tick.
@@ -411,7 +471,10 @@ export default function GeospatialInterface({
     });
   }, [navState.activeIndex]);
 
-  const beforeNext = (direction: Direction, intent: NavigationIntent) => {
+  const beforeNext = (
+    direction: Direction,
+    intent: NavigationIntent,
+  ): BeforeNextResult => {
     // Leave the stage if there are no nodes
     if (stageNodes.length === 0) {
       return true;
@@ -429,7 +492,7 @@ export default function GeospatialInterface({
       }
 
       previousNode();
-      return false;
+      return 'MOVED_WITHIN_STAGE';
     }
 
     // We are moving forwards.
@@ -437,7 +500,7 @@ export default function GeospatialInterface({
       return true;
     }
     nextNode();
-    return false;
+    return 'MOVED_WITHIN_STAGE';
   };
 
   useBeforeNext(beforeNext);
@@ -456,6 +519,23 @@ export default function GeospatialInterface({
     stageNodes,
   ]);
 
+  // The prompt keeps naming the person who is leaving until they have gone.
+  const placing = stageNodes[navState.activeIndex];
+  const placingLabel = useNodeLabel(placing);
+  const placingOnScreen = useValuesUntilExit(
+    placing?.[entityPrimaryKeyProperty],
+    {
+      attributes: { node: placing?.[entityAttributesProperty] },
+      labels: { node: placingLabel },
+      ids: { node: placing?.[entityPrimaryKeyProperty] },
+    },
+  );
+  const nodeTransition: NodeTransition = {
+    direction: navState.direction,
+    rtl: useDirection() === 'rtl',
+    reduceMotion: usePrefersReducedMotion() === true,
+  };
+
   return (
     <div className="relative flex size-full flex-col" ref={dragSafeRef}>
       <motion.div
@@ -472,9 +552,10 @@ export default function GeospatialInterface({
         {useStub && (
           <button
             type="button"
-            aria-label={intl.formatMessage(interfaceMessages.stubMap)}
+            aria-label="Stubbed map (click to select test feature)"
+            lang="en"
             onClick={handleStubMapClick}
-            disabled={!stubReady}
+            disabled={!stubReady || locationLocked}
             data-testid="geospatial-stub-click-area"
             className="bg-accent/10 absolute inset-0 cursor-crosshair"
           />
@@ -490,14 +571,7 @@ export default function GeospatialInterface({
           >
             <div className="bg-background absolute inset-0 opacity-90" />
             <div className="relative z-20 flex w-2/3 max-w-xl flex-col items-center gap-4 text-center">
-              <h2>
-                <AppMessage message={interfaceMessages.mapUnavailable} />
-              </h2>
-              <p>
-                <AppMessage
-                  message={interfaceMessages.mapUnavailableDescription}
-                />
-              </p>
+              <p>{mapUnavailable}</p>
             </div>
           </div>
         )}
@@ -510,31 +584,37 @@ export default function GeospatialInterface({
           >
             <div className="bg-background absolute inset-0 opacity-75" />
             <div className="relative z-20 flex w-1/3 flex-col items-center gap-6 text-center">
-              <h2>
-                <AppMessage message={interfaceMessages.outsideMapDescription} />
-              </h2>
-              <Button
-                size="sm"
+              <h2>{outsideAreasLabel}</h2>
+              <IconButton
                 onClick={() => {
                   setLocationValue(null);
                 }}
                 color="primary"
+                aria-label="Deselect"
+                lang="en"
+                icon={<X />}
+                disabled={locationLocked}
                 data-testid="deselect-outside-area-button"
-              >
-                <AppMessage message={interfaceMessages.deselect} />
-              </Button>
+              />
             </div>
           </div>
         )}
 
-        {mapOptions.allowSearch && (
-          <Suspense fallback={null}>
-            {useStub ? (
-              <GeospatialStubSearch className="absolute top-4 left-4 z-20" />
-            ) : (
-              <GeospatialSearch
+        {/* Search, zoom and the answer that the person lives outside the
+            areas on the map are the map's tools. */}
+        <StageChrome zone={toolbarZone}>
+          <SegmentedToolbar
+            aria-label="Map controls"
+            lang="en"
+            size="lg"
+            data-testid="map-toolbar"
+          >
+            {mapOptions.allowSearch && (
+              <MapSearch
+                key="search"
+                useStub={useStub}
                 accessToken={accessToken}
-                map={mapRef.current}
+                map={map}
                 proximity={mapOptions.center}
                 resetKey={navState.activeIndex}
                 onSearchPerformed={() => {
@@ -544,89 +624,89 @@ export default function GeospatialInterface({
                     node_id: node[entityPrimaryKeyProperty],
                   });
                 }}
-                className="absolute top-4 left-4 z-20"
               />
             )}
-          </Suspense>
-        )}
+            {mapOptions.allowSearch && (
+              <ToolbarSeparator key="search-separator" />
+            )}
+            <ToolbarIconButton
+              onClick={onZoomIn}
+              icon={<ZoomIn />}
+              aria-label="Zoom in"
+              tooltip={false}
+              data-testid="map-zoom-in"
+            />
+            <ToolbarIconButton
+              onClick={onZoomOut}
+              icon={<ZoomOut />}
+              aria-label="Zoom out"
+              tooltip={false}
+              data-testid="map-zoom-out"
+            />
+            <ToolbarIconButton
+              onClick={onRecenter}
+              icon={<LocateFixed />}
+              aria-label="Recenter Map"
+              tooltip={false}
+              data-testid="map-recenter"
+            />
+          </SegmentedToolbar>
+        </StageChrome>
 
-        {/* Map toolbar - zoom controls */}
-        <MotionSurface
-          noContainer
-          spacing="none"
-          shadow="none"
-          className="bg-surface/80 absolute right-4 bottom-4 z-5 flex flex-col gap-2 rounded-xl p-2 shadow-2xl backdrop-blur-md"
-          data-testid="map-toolbar"
-          variants={{
-            initial: {
-              opacity: 0,
-              x: '100%',
-            },
-            animate: {
-              opacity: 1,
-              x: 0,
-            },
-          }}
-        >
-          <IconButton
-            size="lg"
-            onClick={onZoomIn}
-            icon={<ZoomIn />}
-            aria-label={intl.formatMessage(interfaceMessages.zoomIn)}
-            color="dynamic"
-            data-testid="map-zoom-in"
-          />
-          <IconButton
-            size="lg"
-            onClick={onZoomOut}
-            icon={<ZoomOut />}
-            aria-label={intl.formatMessage(interfaceMessages.zoomOut)}
-            color="dynamic"
-            data-testid="map-zoom-out"
-          />
-          <IconButton
-            size="lg"
-            onClick={onRecenter}
-            icon={<LocateFixed />}
-            aria-label={intl.formatMessage(interfaceMessages.recenterMap)}
-            color="dynamic"
-            data-testid="map-recenter"
-          />
-        </MotionSurface>
-
-        {/* The prompt is the participant's core task on this stage, so it is
-            not collapsible. */}
-        <CollapsablePrompts dragConstraints={dragSafeRef} collapsible={false}>
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={stageNodes[navState.activeIndex]?.[entityPrimaryKeyProperty]}
-              variants={nodeAnimationVariants}
-              custom={navState.direction}
-              initial="initial"
-              animate="animate"
-              exit="exit"
+        {/* Like a census with no pairs, the prompt is not shown when there
+            is nobody to place (a stage reached directly, such as a preview of
+            it). The person being placed is beside it, and each person is
+            answered in turn: by choosing an area on the map, or with the
+            button below when they live outside every area. */}
+        {stageNodes.length > 0 && (
+          <DynamicValueEntity {...placingOnScreen.values}>
+            <PromptCard
+              dragConstraints={dragSafeRef}
+              minimisable={false}
+              subject={
+                <AnimatePresence
+                  mode="wait"
+                  initial={false}
+                  custom={nodeTransition}
+                  onExitComplete={placingOnScreen.onExitComplete}
+                >
+                  {placing && (
+                    <motion.div
+                      key={placing[entityPrimaryKeyProperty]}
+                      className="shrink-0"
+                      variants={nodeVariants}
+                      custom={nodeTransition}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                      data-testid="geospatial-placing-node"
+                    >
+                      <Node
+                        size="sm"
+                        nodeId={placing[entityPrimaryKeyProperty]}
+                        type={placing.type}
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              }
             >
-              {stageNodes[navState.activeIndex] && (
-                <Node
-                  size="sm"
-                  nodeId={
-                    stageNodes[navState.activeIndex]![entityPrimaryKeyProperty]
-                  }
-                  type={stageNodes[navState.activeIndex]!.type}
-                />
-              )}
-            </motion.div>
-          </AnimatePresence>
-          <Button
-            size="sm"
-            color="primary"
-            onClick={handleOutsideSelectableAreas}
-            disabled={initialSelectionValue === 'outside-selectable-areas'}
-            data-testid="outside-selectable-areas-button"
-          >
-            <AppMessage message={interfaceMessages.outsideSelectableAreas} />
-          </Button>
-        </CollapsablePrompts>
+              <Button
+                className="w-full"
+                icon={<MapPinOff />}
+                onClick={handleOutsideSelectableAreas}
+                disabled={
+                  locationLocked ||
+                  initialSelectionValue === 'outside-selectable-areas'
+                }
+                lang={outsideAreasLocale}
+                data-testid="outside-selectable-areas-button"
+              >
+                {outsideAreasLabel}
+              </Button>
+            </PromptCard>
+          </DynamicValueEntity>
+        )}
       </motion.div>
     </div>
   );

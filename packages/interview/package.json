@@ -23,8 +23,7 @@
     "./protocol-schema-version": "./src/protocolSchemaVersion.ts",
     "./protocol-payload": "./src/contract/protocolPayload.ts",
     "./analytics-events": "./src/analytics/events.ts",
-    "./locales": "./src/locales/catalogs.ts",
-    "./catalog": "./src/i18n/catalog.ts",
+    "./supplied-wording": "./src/wording/suppliedWording.ts",
     "./styles.css": "./src/styles.css"
   },
   "publishConfig": {
@@ -49,13 +48,9 @@
         "types": "./dist/analytics-events.d.ts",
         "default": "./dist/analytics-events.js"
       },
-      "./locales": {
-        "types": "./dist/locales/catalogs.d.ts",
-        "default": "./dist/locales.js"
-      },
-      "./catalog": {
-        "types": "./dist/i18n/catalog.d.ts",
-        "default": "./dist/catalog.js"
+      "./supplied-wording": {
+        "types": "./dist/supplied-wording.d.ts",
+        "default": "./dist/supplied-wording.js"
       },
       "./styles.css": "./dist/styles.css"
     },
@@ -75,7 +70,7 @@
     "dev:host": "tsx e2e/scripts/dev-host.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build --stats-json",
-    "chromatic": "chromatic --only-changed --exit-zero-on-changes --storybook-build-dir=storybook-static --storybook-base-dir=packages/interview --storybook-config-dir=.storybook --externals 'packages/interview/.storybook/static/**' --untraced 'apps/architect/package.json' --untraced 'apps/architect-classic/package.json' --untraced 'apps/interviewer/package.json' --untraced 'apps/interviewer-classic/package.json' --untraced 'packages/site-navigation-element/package.json'",
+    "chromatic": "chromatic --only-changed --storybook-build-dir=storybook-static --storybook-base-dir=packages/interview --storybook-config-dir=.storybook --externals 'packages/interview/.storybook/static/**' --untraced 'apps/architect/package.json' --untraced 'apps/architect-classic/package.json' --untraced 'apps/interviewer/package.json' --untraced 'apps/interviewer-classic/package.json' --untraced 'packages/site-navigation-element/package.json'",
     "prepublishOnly": "pnpm build",
     "clean": "rm -rf .turbo node_modules dist"
   },
@@ -83,17 +78,18 @@
     "@base-ui/react": "catalog:",
     "@codaco/app-i18n": "workspace:^",
     "@codaco/network-query": "workspace:^",
-    "@faker-js/faker": "catalog:",
     "@mapbox/search-js-react": "^1.6.0",
     "@reduxjs/toolkit": "catalog:",
+    "@tanstack/react-query": "catalog:",
+    "@use-gesture/react": "^10.3.1",
     "concaveman": "^2.0.0",
-    "csvtojson": "catalog:",
     "d3-force": "^3.0.0",
     "es-toolkit": "catalog:",
     "html-to-image": "^1.11.13",
-    "immer": "^11.1.18",
+    "immer": "^11.2.9",
+    "intl-messageformat": "catalog:",
     "lucide-react": "catalog:",
-    "mapbox-gl": "^3.32.0",
+    "mapbox-gl": "^3.33.0",
     "ohash": "^2.0.12",
     "posthog-js": "catalog:",
     "react-redux": "catalog:",
@@ -105,10 +101,12 @@
   "devDependencies": {
     "@chromatic-com/storybook": "catalog:",
     "@codaco/development-protocol": "workspace:^",
+    "@codaco/e2e-helpers": "workspace:^",
     "@codaco/fresco-ui": "workspace:^",
     "@codaco/interface-images": "workspace:^",
     "@codaco/protocol-utilities": "workspace:^",
     "@codaco/protocols": "workspace:^",
+    "@codaco/storybook-config": "workspace:^",
     "@codaco/tsconfig": "workspace:^",
     "@codaco/vitest-config": "workspace:^",
     "@microsoft/api-extractor": "catalog:",
@@ -121,7 +119,7 @@
     "@tailwindcss/vite": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
-    "@testing-library/user-event": "^14.6.7",
+    "@testing-library/user-event": "^14.6.8",
     "@types/concaveman": "^1.1.6",
     "@types/d3-force": "^3.0.10",
     "@types/geojson": "^7946.0.16",
@@ -136,6 +134,7 @@
     "chromatic": "catalog:",
     "effect": "catalog:",
     "jsdom": "catalog:",
+    "oxc-transform-react": "catalog:",
     "playwright": "catalog:",
     "storybook": "catalog:",
     "superjson": "^2.2.6",

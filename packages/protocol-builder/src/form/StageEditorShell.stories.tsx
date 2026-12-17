@@ -7,8 +7,8 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
 import { ResourceClientProvider } from '../resources/client.tsx';
@@ -32,11 +32,28 @@ const COLLABORATOR = {
 };
 
 const CONFIGURED: SectionDoc = {
-  label: 'Welcome',
+  label: { 'en-US': 'Welcome' },
   title: 'Welcome to the study',
   items: [],
   interviewScript: 'Read the welcome text aloud before continuing.',
 };
+
+/** Slots are called as functions, so each is declared once at module scope. */
+const renderHostTitle = () => <HostStageTitle />;
+
+const renderSubmitButton = ({
+  formId,
+  readOnly: locked,
+}: {
+  formId: string;
+  readOnly: boolean;
+}) => (
+  <div className="flex justify-end">
+    <SubmitButton form={formId} disabled={locked}>
+      Finished editing
+    </SubmitButton>
+  </div>
+);
 
 /**
  * A host with no Redux, no router and no store of its own: it serves the
@@ -55,7 +72,8 @@ function StageEditorHost({
       sections: {
         [sectionId({ kind: 'settings' })]: {
           name: 'Protocol builder proof host',
-          schemaVersion: 8,
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en-US', locales: ['en-US'] },
         },
         [sectionId({ kind: 'stageOrder' })]: { stages: [STAGE_ID] },
         [sectionId({ kind: 'assets' })]: {},
@@ -76,16 +94,11 @@ function StageEditorHost({
                 <StageEditorShell
                   // The header slot: above the form element and inside the
                   // form's provider, which is what a title needs.
-                  header={() => <HostStageTitle />}
-                  actions={({ formId, readOnly: locked }) => (
-                    <div className="flex justify-end">
-                      <SubmitButton form={formId} disabled={locked}>
-                        Finished editing
-                      </SubmitButton>
-                    </div>
-                  )}
+                  header={renderHostTitle}
+                  actions={renderSubmitButton}
                 >
                   <BuilderSection
+                    sectionKey="page-content"
                     title="Page content"
                     description="What this screen shows the participant."
                   >
@@ -128,7 +141,7 @@ type Story = StoryObj<typeof meta>;
 export const Editing: Story = {
   args: {
     readOnly: false,
-    fields: { label: 'Welcome', title: '', items: [] },
+    fields: { label: { 'en-US': 'Welcome' }, title: '', items: [] },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

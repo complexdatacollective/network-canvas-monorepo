@@ -10,11 +10,14 @@ export const STEP_TITLES: Record<StepId, string> = {
   design: 'Designing the study',
   wording: 'Writing titles and prompts',
   compile: 'Building the protocol',
-  validate: 'Checking it against schema 8',
+  validate: 'Checking it against schema 9',
 };
 
 // Who does each step, for the chip on its row.
-export const stepWho = (id: StepId, labels: JobModels | null): string => {
+export const stepWho = (
+  id: StepId,
+  labels: JobModels | null,
+): string | undefined => {
   switch (id) {
     case 'read':
       return 'Sketch';
@@ -26,6 +29,8 @@ export const stepWho = (id: StepId, labels: JobModels | null): string => {
       return 'Compiler';
     case 'validate':
       return 'Protocol validation';
+    default:
+      return undefined;
   }
 };
 

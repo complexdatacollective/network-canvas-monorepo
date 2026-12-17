@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
 import { datePickerWindows } from '@codaco/shared-consts';
 
 import { cx } from '../../utils/cva';
+import { useFieldValueFormat } from '../ContentLocale';
 import type { CreateFormFieldProps } from '../Field/types';
 import { todayYmd } from '../utils/ymd';
 import InputField from './InputField';
@@ -64,18 +63,14 @@ function formatYmd(ymd: Ymd): string {
   return `${year}-${month}-${day}`;
 }
 
-const messages = defineMessages({
-  year: {
-    id: 'frescoUi.datePicker.year',
-    defaultMessage: 'Year',
-    description: 'Label and placeholder of the year dropdown.',
-  },
-  month: {
-    id: 'frescoUi.datePicker.month',
-    defaultMessage: 'Month',
-    description: 'Label and placeholder of the month dropdown.',
-  },
-});
+// Field names ("Month", "Year") come from the browser's own locale data, as the
+// month names above do. The browser returns them in lower case, so the first
+// letter is raised for use as a label or placeholder.
+const dateTimeFieldName = (locale: string, field: 'month' | 'year'): string => {
+  const name =
+    new Intl.DisplayNames(locale, { type: 'dateTimeField' }).of(field) ?? field;
+  return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
+};
 
 const MONTH_VALUES = [
   '01',
@@ -131,7 +126,10 @@ const getMonthParts = (value: unknown) => {
 };
 
 export default function DatePickerField(props: DatePickerFieldProps) {
-  const intl = useAppIntl();
+  const format = useFieldValueFormat();
+  // In the language of the month names beside them.
+  const yearLabel = dateTimeFieldName(format.locale, 'year');
+  const monthLabel = dateTimeFieldName(format.locale, 'month');
   const {
     type: resolutionType = 'full',
     min,
@@ -238,16 +236,18 @@ export default function DatePickerField(props: DatePickerFieldProps) {
       // be a different thing entirely.
       arr.push({
         value: y.toString(),
-        label: intl.formatNumber(y, { useGrouping: false }),
+        label: format.formatNumber(y, { useGrouping: false }),
       });
     }
     return arr;
-  }, [coarseMinYmd.year, coarseMaxYmd.year, intl]);
+  }, [coarseMinYmd.year, coarseMaxYmd.year, format]);
 
   const months = useMemo(
     () =>
-      datePickerMonthOptions((date, options) => intl.formatDate(date, options)),
-    [intl],
+      datePickerMonthOptions((date, options) =>
+        format.formatDate(date, options),
+      ),
+    [format],
   );
 
   const getAvailableMonths = (yearValue?: string) => {
@@ -300,13 +300,23 @@ export default function DatePickerField(props: DatePickerFieldProps) {
   };
 
   const interactionDisabled = Boolean(disabled) || Boolean(readOnly);
-  const yearPartLabelId = id ? `${id}-year-part` : undefined;
-  const monthPartLabelId = id ? `${id}-month-part` : undefined;
+  // The two month-mode controls share one field name, so each also needs a name
+  // of its own ("Year", "Month") or a screen reader cannot tell them apart.
+  // These are derived from a generated id, not the caller's `id`, so a picker
+  // rendered without one is still named.
+  const partIdBase = useId();
+  const yearPartLabelId = `${partIdBase}-year-part`;
+  const monthPartLabelId = `${partIdBase}-month-part`;
+  const ariaLabel = rest['aria-label'];
+  const ariaLabelId = ariaLabel ? `${partIdBase}-name` : undefined;
   const labelledBy = rest['aria-labelledby'];
-  const yearLabelledBy = [labelledBy, yearPartLabelId]
+  // `aria-labelledby` overrides `aria-label`, so a caller's `aria-label` is
+  // referenced from the controls as an element, like the field's own label.
+  const monthFieldNames = [labelledBy, ariaLabelId].filter(Boolean).join(' ');
+  const yearLabelledBy = [monthFieldNames, yearPartLabelId]
     .filter(Boolean)
     .join(' ');
-  const monthLabelledBy = [labelledBy, monthPartLabelId]
+  const monthLabelledBy = [monthFieldNames, monthPartLabelId]
     .filter(Boolean)
     .join(' ');
   const controlAriaProps = {
@@ -320,22 +330,23 @@ export default function DatePickerField(props: DatePickerFieldProps) {
   if (resolutionType === 'month') {
     return (
       <div className={cx('flex gap-2', className)}>
-        {yearPartLabelId && (
-          <span id={yearPartLabelId} className="sr-only">
-            {intl.formatMessage(messages.year)}
+        {ariaLabelId && (
+          <span id={ariaLabelId} className="sr-only">
+            {ariaLabel}
           </span>
         )}
-        {monthPartLabelId && (
-          <span id={monthPartLabelId} className="sr-only">
-            {intl.formatMessage(messages.month)}
-          </span>
-        )}
+        <span id={yearPartLabelId} className="sr-only">
+          {yearLabel}
+        </span>
+        <span id={monthPartLabelId} className="sr-only">
+          {monthLabel}
+        </span>
         <SelectField
           id={id}
           size={size}
           name={name ? `${name}-year` : undefined}
           options={years}
-          placeholder={intl.formatMessage(messages.year)}
+          placeholder={yearLabel}
           value={selectedYear}
           onChange={(selectValue) =>
             handleChange(String(selectValue), undefined)
@@ -344,7 +355,7 @@ export default function DatePickerField(props: DatePickerFieldProps) {
           onBlur={onBlur}
           onFocus={onFocus}
           {...controlAriaProps}
-          aria-labelledby={yearLabelledBy || undefined}
+          aria-labelledby={yearLabelledBy}
           className="w-fit"
         />
         <SelectField
@@ -352,7 +363,7 @@ export default function DatePickerField(props: DatePickerFieldProps) {
           size={size}
           name={name ? `${name}-month` : undefined}
           options={availableMonths}
-          placeholder={intl.formatMessage(messages.month)}
+          placeholder={monthLabel}
           value={selectedMonth}
           onChange={(selectValue) =>
             handleChange(undefined, String(selectValue))
@@ -361,7 +372,7 @@ export default function DatePickerField(props: DatePickerFieldProps) {
           onBlur={onBlur}
           onFocus={onFocus}
           {...controlAriaProps}
-          aria-labelledby={monthLabelledBy || undefined}
+          aria-labelledby={monthLabelledBy}
           className="w-fit"
         />
       </div>
@@ -374,7 +385,7 @@ export default function DatePickerField(props: DatePickerFieldProps) {
         id={id}
         size={size}
         options={years}
-        placeholder={intl.formatMessage(messages.year)}
+        placeholder={yearLabel}
         value={value}
         onChange={(v) =>
           onChange?.(v === undefined || v === '' ? undefined : String(v))

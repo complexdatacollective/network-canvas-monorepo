@@ -1,16 +1,24 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import { v4 as uuid } from 'uuid';
 
-import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import { useDialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
-import type { VariableOption, VariableType } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  createOptionId,
+  createVariableId,
+  type VariableType,
+} from '@codaco/protocol-validation';
 
-import VariableEditor from '../../codebook/components/VariableEditor.tsx';
+import VariableEditorDialog from '../../codebook/components/VariableEditorDialog.tsx';
 import {
   documentWithRebasedVariable,
   sectionIdForCodebookSubject,
 } from '../../codebook/editing.ts';
+import type {
+  OptionRowChoiceValue,
+  OptionSeed,
+  VariableEditorHostOptions,
+} from '../../codebook/optionRowChoice.ts';
 import { useCodebookSectionWrite } from '../../codebook/writes.ts';
 import type { CreateOptionOutcome } from '../../fields/VariablePickerField.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
@@ -19,6 +27,7 @@ import {
   useProtocolContext,
   useProtocolSections,
 } from '../../state/protocolContext.ts';
+import { useLatest } from '../../state/useLatest.ts';
 
 export type CreateVariableEditorOptions = Readonly<{
   /** The type the attribute is created on. `null` while none is chosen. */
@@ -40,7 +49,13 @@ export type CreateVariableEditorOptions = Readonly<{
    * researcher may not edit them — and the schema refuses an attribute bound
    * to one of these slots whose options differ.
    */
-  lockedOptions?: readonly VariableOption[];
+  lockedOptions?: readonly OptionSeed[];
+  /**
+   * Options the new attribute starts with, which the researcher may edit, add
+   * to and remove from. The counterpart of `lockedOptions` for an interface
+   * that suggests a starting list but does not own the values.
+   */
+  seedOptions?: readonly OptionSeed[];
   /** Title of the editor's dialog, already formatted. */
   title: string;
   /**
@@ -55,7 +70,19 @@ export type CreateVariableEditorOptions = Readonly<{
    * can take it off.
    */
   seedValidation?: Readonly<Record<string, unknown>>;
-  onCreated(variableId: string): void;
+  /**
+   * Passed on to the editor, for a slot whose host fixes the type or keeps a
+   * choice of its own about each option.
+   */
+  editorOptions?: VariableEditorHostOptions;
+  /**
+   * Told the id of the attribute created, with the choice made on each of its
+   * options' rows when `editorOptions` asked for one.
+   */
+  onCreated(
+    variableId: string,
+    optionRowChoices?: readonly OptionRowChoiceValue[],
+  ): void;
 }>;
 
 export type CreateVariableEditor = Readonly<{
@@ -111,13 +138,11 @@ type EditorSession = Readonly<{
  * Creates a codebook attribute through the codebook's own editor, and hands
  * its id back to the slot that asked for it.
  *
- * The attribute is created under the codebook section's own lock, which is
- * what puts it into the protocol atomically and reports the specific lock
- * holder when it cannot. Binding it to the slot afterwards is an ordinary form
- * change rather than part of that edit, and deliberately so: an attribute in
- * the codebook is valid on its own, while a stage pointing at it may not be
- * finished yet — saved as one edit, a host keeping its stored protocol valid
- * would be right to refuse the pair.
+ * The attribute is created in the codebook the stage editor shows, and kept
+ * with the stage's draft: it is written with the stage when the stage is
+ * saved, and cancelling the stage takes it away (see `StagedCodebookStore`).
+ * Binding it to the slot afterwards is an ordinary form change, so the stage
+ * and the attribute it names reach the protocol together or not at all.
  *
  * A hook and a rendered dialog rather than a button, because the act of
  * inventing an attribute is reached from more than one control: a picker's
@@ -129,8 +154,10 @@ export function useCreateVariableEditor({
   subject,
   variableTypes,
   lockedOptions,
+  seedOptions,
   title,
   seedValidation,
+  editorOptions,
   onCreated,
 }: CreateVariableEditorOptions): CreateVariableEditor {
   const { readOnly } = useStageEditorForm();
@@ -139,35 +166,6 @@ export function useCreateVariableEditor({
   const writeCodebookSection = useCodebookSectionWrite();
   const { session, openSession, closeSession, onSessionExited } =
     useDialogSession<EditorSession>();
-  /**
-   * Whether the editor's save is with the host right now.
-   *
-   * Held HERE rather than inside the editor because it is the DIALOG that has
-   * to answer for it: what a dismissal mid-flight unmounts is the editor, and
-   * a state living there would go with it. See `submitEdit`.
-   */
-  const [submitting, setSubmitting] = useState(false);
-  /**
-   * Where the editor paints its own actions: the dialog's fixed footer. Held
-   * in state rather than a ref because the editor renders INTO it, and a ref
-   * set during the dialog's render does not re-render the editor beside it.
-   */
-  const [footerSlot, setFooterSlot] = useState<HTMLDivElement | null>(null);
-  /**
-   * Whether the open editor may be written, readable when an ANSWER lands
-   * rather than as it stood when the request left.
-   *
-   * The editor's submit handler awaits the host and then calls the
-   * `onComplete` it captured before the await, so the completion below is a
-   * closure from an earlier render. Read from that closure, `editorReadOnly`
-   * says what was true when the researcher pressed Create — and a slot
-   * repointed at another type in the meantime, by this researcher or by a
-   * collaborator, would be bound to an attribute of the type the editor opened
-   * against: a cross-type reference nothing on screen explains and the stage
-   * save then refuses.
-   */
-  const writable = useRef(false);
-
   const authoritativeDocument =
     subject === null
       ? undefined
@@ -185,43 +183,7 @@ export function useCreateVariableEditor({
     readOnly || subject === null || authoritativeDocument === undefined
       ? undefined
       : { subject, openedDocument: authoritativeDocument };
-  const launchableRef = useRef(launchable);
-  launchableRef.current = launchable;
-
-  const createOption = useCallback(
-    (variableName: string) =>
-      new Promise<CreateOptionOutcome>((resolve) => {
-        const target = launchableRef.current;
-        // Nothing to add an attribute to, or nothing this researcher may
-        // write: no editor opens and nothing was created, so the name they
-        // typed is still theirs. The control that asked says why — it is the
-        // one that knows what is missing.
-        if (target === undefined) {
-          resolve({ status: 'refused' });
-          return;
-        }
-        openSession({
-          key: uuid(),
-          variableId: uuid(),
-          name: variableName,
-          settle: resolve,
-          ...target,
-        });
-      }),
-    [],
-  );
-
-  /*
-    An editor ALREADY OPEN is a different question, and the answer is that it
-    stays. The draft inside it — the name the researcher is typing, the values
-    they are entering — exists nowhere else, and unmounting it to say the stage
-    is read-only would throw that away to report something the editor says for
-    itself with its own save refused. The same rule the row dialog around
-    `AttributeCodebookControls` follows when the same thing happens.
-  */
-  if (launchable === undefined && session === null) {
-    return { launchable: false, createOption, editor: null };
-  }
+  const launchableNow = useLatest(launchable);
 
   // The section the OPEN editor is reading, resolved live so a collaborator's
   // changes to it still reach the editor, and falling back to the copy taken
@@ -247,16 +209,59 @@ export function useCreateVariableEditor({
     session === null ||
     sectionIdForCodebookSubject(subject) !==
       sectionIdForCodebookSubject(session.subject);
-  writable.current = !editorReadOnly;
+  /**
+   * Whether the open editor may be written, readable when an ANSWER lands
+   * rather than as it stood when the request left.
+   *
+   * The editor's submit handler awaits the host and then calls the
+   * `onComplete` it captured before the await, so the completion below is a
+   * closure from an earlier render. Read from that closure, `editorReadOnly`
+   * says what was true when the researcher pressed Create — and a slot
+   * repointed at another type in the meantime, by this researcher or by a
+   * collaborator, would be bound to an attribute of the type the editor opened
+   * against: a cross-type reference nothing on screen explains and the stage
+   * save then refuses.
+   */
+  const writable = useLatest(!editorReadOnly);
+
+  const createOption = useCallback(
+    (variableName: string) =>
+      new Promise<CreateOptionOutcome>((resolve) => {
+        const target = launchableNow();
+        // Nothing to add an attribute to, or nothing this researcher may
+        // write: no editor opens and nothing was created, so the name they
+        // typed is still theirs. The control that asked says why — it is the
+        // one that knows what is missing.
+        if (target === undefined) {
+          resolve({ status: 'refused' });
+          return;
+        }
+        openSession({
+          key: uuid(),
+          variableId: createVariableId(),
+          name: variableName,
+          settle: resolve,
+          ...target,
+        });
+      }),
+    [launchableNow, openSession],
+  );
+
+  /*
+    An editor ALREADY OPEN is a different question, and the answer is that it
+    stays. The draft inside it — the name the researcher is typing, the values
+    they are entering — exists nowhere else, and unmounting it to say the stage
+    is read-only would throw that away to report something the editor says for
+    itself with its own save refused. The same rule the row dialog around
+    `AttributeCodebookControls` follows when the same thing happens.
+  */
+  if (launchable === undefined && session === null) {
+    return { launchable: false, createOption, editor: null };
+  }
 
   /**
-   * The codebook write the editor asks for, with the dialog held shut while it
-   * is in flight.
-   *
-   * The write outlives the dialog: dismissed mid-flight, the editor is
-   * unmounted but the handler awaiting the host is still alive, so a refusal
-   * is shown to nobody and a success still runs `onComplete` — binding a slot
-   * to an attribute the researcher watched no editor finish.
+   * The codebook write the editor asks for. `VariableEditorDialog` holds the
+   * dialog shut while it is in flight.
    *
    * Only the attribute being created crosses into the write, for the reason
    * `documentWithRebasedVariable` gives: the section the lock hands back may
@@ -264,35 +269,27 @@ export function useCreateVariableEditor({
    * does not.
    */
   const submitEdit =
-    (target: CodebookSubject, variableId: string) =>
-    async (document: SectionDoc) => {
-      setSubmitting(true);
-      try {
-        return await writeCodebookSection(target, (authoritative) =>
-          documentWithRebasedVariable({
-            subject: target,
-            authoritativeDocument: authoritative,
-            variableId,
-            submittedDocument: document,
-          }),
-        );
-      } finally {
-        setSubmitting(false);
-      }
-    };
+    (target: CodebookSubject, variableId: string) => (document: SectionDoc) =>
+      writeCodebookSection(target, (authoritative) =>
+        documentWithRebasedVariable({
+          subject: target,
+          authoritativeDocument: authoritative,
+          variableId,
+          submittedDocument: document,
+          layouts: protocolContext.codebook.layouts,
+        }),
+      );
 
   /**
-   * Every way out of the editor, which is one handler.
-   *
-   * Escape, a press outside and the close button all arrive at `closeDialog`,
-   * so refusing here covers all three — and `dismissible` takes the close
-   * button away rather than leaving a control on screen that does nothing.
+   * What closing the editor without saving does. `VariableEditorDialog` sends
+   * every way out here, once a save is no longer in flight and the researcher
+   * has agreed to lose what they changed.
    *
    * A dismissal wrote nothing, which is exactly what the create that opened
    * this was waiting to hear: the name is still the researcher's to correct.
    */
   const requestClose = () => {
-    if (submitting || session === null) return;
+    if (session === null) return;
     session.settle({ status: 'refused' });
     closeSession();
   };
@@ -309,59 +306,59 @@ export function useCreateVariableEditor({
 
   const editor =
     session === null ? null : (
-      <Dialog
+      <VariableEditorDialog
+        mode="create"
         open={session.open}
         onExitComplete={onSessionExited}
         title={title}
-        size="readable"
-        dismissible={!submitting}
-        closeDialog={requestClose}
-        // The editor paints Cancel and its own submit in here, so the dialog's
-        // actions are where every other dialog keeps them.
-        footer={<div ref={setFooterSlot} className="contents" />}
-      >
-        <VariableEditor
-          mode="create"
-          openId={session.key}
-          subject={session.subject}
-          authoritativeDocument={openedSection ?? session.openedDocument}
-          readOnly={editorReadOnly}
-          variableId={session.variableId}
-          initialDraft={{
-            name: session.name,
-            ...(onlyType === undefined ? {} : { type: onlyType }),
-            ...(seedValidation === undefined
-              ? {}
-              : { validation: seedValidation }),
-          }}
-          allowedVariableTypes={variableTypes}
-          lockedOptions={lockedOptions ?? null}
-          protocolContext={protocolContext}
-          chrome="dialog"
-          footerSlot={footerSlot}
-          onCancel={requestClose}
-          onSubmitDocument={submitEdit(session.subject, session.variableId)}
-          onComplete={(variableId) => {
-            // Bound only while the slot still names attributes of the type the
-            // attribute was created on. An answer that arrives after the type
-            // has moved would otherwise put a reference to the old type's
-            // attribute into a slot the type change has just cleared.
-            //
-            // Asked of the LIVE answer rather than of this closure's own
-            // `editorReadOnly`: the editor calls the callback it captured
-            // before it awaited the host, so a closure read would answer for
-            // the render that started the request. See `writable`.
-            if (writable.current) {
-              onCreated(variableId);
-              session.settle({ status: 'created' });
-            } else {
-              // The codebook holds it, and the slot it was for has moved on.
-              session.settle({ status: 'unassigned' });
-            }
-            closeSession();
-          }}
-        />
-      </Dialog>
+        onClose={requestClose}
+        openId={session.key}
+        subject={session.subject}
+        authoritativeDocument={openedSection ?? session.openedDocument}
+        readOnly={editorReadOnly}
+        variableId={session.variableId}
+        initialDraft={{
+          name: session.name,
+          ...(onlyType === undefined ? {} : { type: onlyType }),
+          ...(seedOptions === undefined
+            ? {}
+            : {
+                // Fresh ids for every attribute created from the seed: an
+                // option id is unique across the protocol.
+                options: seedOptions.map((option) => ({
+                  ...option,
+                  id: createOptionId(),
+                })),
+              }),
+          ...(seedValidation === undefined
+            ? {}
+            : { validation: seedValidation }),
+        }}
+        allowedVariableTypes={variableTypes}
+        lockedOptions={lockedOptions ?? null}
+        protocolContext={protocolContext}
+        onSubmitDocument={submitEdit(session.subject, session.variableId)}
+        {...editorOptions}
+        onComplete={(variableId, _variableName, optionRowChoices) => {
+          // Bound only while the slot still names attributes of the type the
+          // attribute was created on. An answer that arrives after the type
+          // has moved would otherwise put a reference to the old type's
+          // attribute into a slot the type change has just cleared.
+          //
+          // Asked of the LIVE answer rather than of this closure's own
+          // `editorReadOnly`: the editor calls the callback it captured
+          // before it awaited the host, so a closure read would answer for
+          // the render that started the request. See `writable`.
+          if (writable()) {
+            onCreated(variableId, optionRowChoices);
+            session.settle({ status: 'created' });
+          } else {
+            // The codebook holds it, and the slot it was for has moved on.
+            session.settle({ status: 'unassigned' });
+          }
+          closeSession();
+        }}
+      />
     );
 
   return { launchable: launchable !== undefined, createOption, editor };

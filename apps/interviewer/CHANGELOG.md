@@ -1,5 +1,17 @@
 # @codaco/interviewer
 
+## 8.5.2
+
+### Bug fixes
+
+- Older protocols that failed to import with an "Unrecognized key: parameters" error now import. This happened when an attribute's type or input control had been changed in Architect Classic, which left behind settings the new attribute type cannot use. Importing the protocol now removes those settings.
+
+## 8.5.1
+
+### Bug fixes
+
+- The Network Canvas logo on the home and welcome screens now shows the first time you open Interviewer offline after installing it. Before, it could appear as a broken image until you had opened the app online again.
+
 ## 8.5.0
 
 ### New features
@@ -76,7 +88,7 @@ These improvements to the interview are shared with Architect's Preview and Fres
     re-declaring one.
   - `Fiber.RuntimeFiber` collapsed into `Fiber.Fiber` in Effect 4, so the sink
     handle that `makeZipOutput` carries is typed `Fiber.Fiber<OutputResult,
-OutputError>`.
+    OutputError>`.
 
   Error classes are unchanged: they remain `Data.TaggedError`, so nothing in the
   package's public types pulls in Effect Schema.

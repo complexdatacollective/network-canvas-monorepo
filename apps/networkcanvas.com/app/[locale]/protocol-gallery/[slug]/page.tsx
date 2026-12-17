@@ -4,7 +4,7 @@ import { hasLocale } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import { SITE_NAVIGATION_SKIP_TARGET_ID } from '@codaco/fresco-ui/navigation/SiteNavigation.constants';
 import Eyebrow from '@codaco/fresco-ui/typography/Eyebrow';
@@ -96,7 +96,7 @@ export default async function ProtocolDetailPage({
                 asChild
                 color="default"
                 size="sm"
-                icon={<ArrowLeft aria-hidden />}
+                icon={<ArrowLeft aria-hidden className="rtl:-scale-x-100" />}
               >
                 <a href={protocolGalleryHref(locale)}>{t('detail.back')}</a>
               </Button>
@@ -121,7 +121,8 @@ export default async function ProtocolDetailPage({
                     variant="subtitle"
                     margin="none"
                     render={<p />}
-                    className="mt-3"
+                    dir="auto"
+                    className="text-match-parent mt-3"
                   >
                     {protocol.title}
                   </Heading>
@@ -129,7 +130,8 @@ export default async function ProtocolDetailPage({
                     margin="none"
                     intent="meta"
                     emphasis="muted"
-                    className="mt-3"
+                    dir="auto"
+                    className="text-match-parent mt-3"
                   >
                     {protocol.authors}
                   </Paragraph>
@@ -140,14 +142,22 @@ export default async function ProtocolDetailPage({
                       downloads={protocol.downloads}
                     />
                   </div>
-                  <Paragraph margin="none" className="mt-8">
+                  <Paragraph
+                    margin="none"
+                    dir="auto"
+                    className="text-match-parent mt-8"
+                  >
                     {protocol.summary}
                   </Paragraph>
                 </div>
 
                 <Surface noContainer spacing="lg" shadow="md">
                   <OverlineHeading>{t('detail.demonstrates')}</OverlineHeading>
-                  <Paragraph margin="none" className="mt-3">
+                  <Paragraph
+                    margin="none"
+                    dir="auto"
+                    className="text-match-parent mt-3"
+                  >
                     {protocol.description}
                   </Paragraph>
                 </Surface>

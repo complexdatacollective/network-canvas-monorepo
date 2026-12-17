@@ -1,12 +1,12 @@
 {
   "name": "Colored Eco-Genetic Relationship Map (CEGRM)",
   "description": "An implementation of the Colored Eco-Genetic Relationship Map (CEGRM) method for families living with an inherited condition. It combines a family pedigree with the participant's wider social network, records exchanges of information, practical help, emotional and spiritual support, and closes on a visual map and an inheritance view.",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "lastModified": "2026-08-06T00:00:00.000Z",
   "codebook": {
     "ego": {
       "variables": {
-        "participant_consent": {
+        "f81db039-7145-59a2-94f1-66e1c59984ef": {
           "name": "participant_consent",
           "type": "boolean",
           "component": "Boolean",
@@ -15,41 +15,57 @@
           },
           "options": [
             {
-              "label": "Yes. I agree to take part.",
+              "label": {
+                "en": "Yes. I agree to take part."
+              },
               "value": true,
               "negative": false
             },
             {
-              "label": "No. I do not agree to take part.",
+              "label": {
+                "en": "No. I do not agree to take part."
+              },
               "value": false,
               "negative": true
             }
           ]
         },
-        "ego_age": {
+        "fd2d79c3-d9ef-5704-beee-b7ab7853154b": {
           "name": "ego_age",
           "type": "number",
           "component": "Number"
         },
-        "ego_education": {
+        "4388d706-4392-5e77-97bb-757d7a75da40": {
           "name": "ego_education",
           "type": "ordinal",
           "component": "RadioGroup",
           "options": [
             {
-              "label": "Secondary school or less",
+              "id": "7cf4e65f-8693-5b58-abe6-a43cb637cefc",
+              "label": {
+                "en": "Secondary school or less"
+              },
               "value": 1
             },
             {
-              "label": "Post-secondary or vocational training",
+              "id": "3c8d93b2-e2aa-54ae-b508-ceca4b0d01b5",
+              "label": {
+                "en": "Post-secondary or vocational training"
+              },
               "value": 2
             },
             {
-              "label": "University degree",
+              "id": "75252c9e-6d42-544b-8469-edbe533b842f",
+              "label": {
+                "en": "University degree"
+              },
               "value": 3
             },
             {
-              "label": "Postgraduate degree",
+              "id": "3947febf-2ff8-5b11-830b-56a79661f57c",
+              "label": {
+                "en": "Postgraduate degree"
+              },
               "value": 4
             }
           ]
@@ -57,7 +73,7 @@
       }
     },
     "node": {
-      "person": {
+      "3b8699d5-cc06-599c-b1d4-3fc09da1398b": {
         "name": "Person",
         "color": "node-color-seq-1",
         "icon": "add-a-person",
@@ -65,18 +81,22 @@
           "default": "diamond",
           "dynamic": {
             "type": "discrete",
-            "variable": "biologicalSex",
+            "variable": "bb13f4ab-d580-5ded-905c-2d6aeb375299",
             "map": [
               {
-                "value": "male",
+                "value": "man",
                 "shape": "square"
               },
               {
-                "value": "female",
+                "value": "woman",
                 "shape": "circle"
               },
               {
-                "value": "intersex",
+                "value": "nonBinary",
+                "shape": "diamond"
+              },
+              {
+                "value": "differentIdentity",
                 "shape": "diamond"
               },
               {
@@ -91,7 +111,7 @@
           }
         },
         "variables": {
-          "name": {
+          "d22b2968-c4e6-516f-8b0d-9089e9bd058d": {
             "name": "name",
             "type": "text",
             "component": "Text",
@@ -100,78 +120,66 @@
               "unique": true
             }
           },
-          "is_ego": {
+          "85ecf5b7-e347-50de-84aa-82f97631a9a6": {
             "name": "is_ego",
             "type": "boolean",
             "component": "Toggle"
           },
-          "relationship_to_ego": {
-            "name": "relationship_to_ego",
-            "type": "text",
-            "component": "Text"
+          "2c9c4c4e-d6c2-59eb-a390-a79c3699dfc8": {
+            "name": "non_kin",
+            "type": "boolean",
+            "component": "Toggle"
           },
-          "biologicalSex": {
-            "name": "biologicalSex",
-            "type": "categorical",
-            "options": [
-              {
-                "value": "female",
-                "label": "Female"
-              },
-              {
-                "value": "male",
-                "label": "Male"
-              },
-              {
-                "value": "intersex",
-                "label": "Intersex or a variation in sex characteristics"
-              },
-              {
-                "value": "unknown",
-                "label": "Don’t know"
-              },
-              {
-                "value": "preferNotToSay",
-                "label": "Prefer not to say"
-              }
-            ]
-          },
-          "layout": {
-            "name": "layout",
-            "type": "layout"
-          },
-          "tie_type": {
+          "4274a5f4-3a85-5a09-ad5c-c62feb516e42": {
             "name": "tie_type",
             "type": "categorical",
             "component": "ToggleButtonGroup",
             "options": [
               {
-                "label": "Close friend",
+                "id": "3bddef72-47fb-5907-8ece-1f071ce912d5",
+                "label": {
+                  "en": "Close friend"
+                },
                 "value": "close_friend"
               },
               {
-                "label": "Friend",
+                "id": "aeb6bba4-bc58-55c0-b384-49cd379d5a4d",
+                "label": {
+                  "en": "Friend"
+                },
                 "value": "friend"
               },
               {
-                "label": "Colleague or classmate",
+                "id": "94d44c0f-2da0-5c75-b21d-90060c38987a",
+                "label": {
+                  "en": "Colleague or classmate"
+                },
                 "value": "colleague"
               },
               {
-                "label": "Neighbour",
+                "id": "de2d9176-e591-51f9-a777-6f17b95fd355",
+                "label": {
+                  "en": "Neighbour"
+                },
                 "value": "neighbour"
               },
               {
-                "label": "Faith community",
+                "id": "b8fcbb96-47cf-5d55-9aa4-f49539729aca",
+                "label": {
+                  "en": "Faith community"
+                },
                 "value": "faith"
               },
               {
-                "label": "Health professional",
+                "id": "95ad5959-99e4-54bd-819f-1fc248708b7c",
+                "label": {
+                  "en": "Health professional"
+                },
                 "value": "professional"
               }
             ]
           },
-          "tie_type_other": {
+          "7da02acd-905b-5a5c-92d3-ceb35b0bd973": {
             "name": "tie_type_other",
             "type": "text",
             "component": "Text",
@@ -179,232 +187,398 @@
               "required": true
             }
           },
-          "has_condition": {
+          "dbfcc767-71d7-51b0-93a5-f95c3733bca8": {
             "name": "has_condition",
             "type": "boolean",
             "component": "Toggle"
           },
-          "had_testing": {
+          "f03c2a1f-f4bf-5932-865c-0a284c66ccd8": {
             "name": "had_testing",
             "type": "boolean",
             "component": "Toggle"
           },
-          "living_status": {
+          "a514cd54-540e-5f78-b0f1-5d4f7bf2c401": {
             "name": "living_status",
             "type": "categorical",
             "component": "ToggleButtonGroup",
             "options": [
               {
-                "label": "Living",
+                "id": "fa0e0aff-c6d0-50ba-857c-9d5163cf914d",
+                "label": {
+                  "en": "Living"
+                },
                 "value": "living"
               },
               {
-                "label": "Deceased",
+                "id": "b76b2ed5-d2ba-50a8-8bb1-38af9d001ed0",
+                "label": {
+                  "en": "Deceased"
+                },
                 "value": "deceased"
               },
               {
-                "label": "Don’t know",
+                "id": "d2e894ac-7b74-5f6f-bd22-3cb4ce3a0228",
+                "label": {
+                  "en": "Don’t know"
+                },
                 "value": "unknown"
               }
             ]
           },
-          "birth_year": {
+          "8b12abb5-ac11-5800-b6d7-315a2dab2536": {
             "name": "birth_year",
             "type": "number",
             "component": "Number"
           },
-          "closeness": {
+          "29c37fee-bded-5543-91a7-d6b49d3ce990": {
             "name": "closeness",
             "type": "ordinal",
             "component": "LikertScale",
             "options": [
               {
-                "label": "Not close",
+                "id": "fe75d89a-c4fb-5b4b-9d9d-ec445ed5f869",
+                "label": {
+                  "en": "Not close"
+                },
                 "value": 1
               },
               {
-                "label": "A little close",
+                "id": "5428552b-b376-5eac-817a-103787b7bbbb",
+                "label": {
+                  "en": "A little close"
+                },
                 "value": 2
               },
               {
-                "label": "Quite close",
+                "id": "40bb0c77-a8ca-5e6c-bee7-63d515271d2d",
+                "label": {
+                  "en": "Quite close"
+                },
                 "value": 3
               },
               {
-                "label": "Very close",
+                "id": "4db36bbc-e9ce-5ebe-9fef-8a903c9b4a6d",
+                "label": {
+                  "en": "Very close"
+                },
                 "value": 4
               }
             ]
           },
-          "contact_frequency": {
+          "dbcd8266-fef7-5c68-8061-2ab209185706": {
             "name": "contact_frequency",
             "type": "ordinal",
             "component": "LikertScale",
             "options": [
               {
-                "label": "No contact",
+                "id": "89dff09e-a3d4-5815-9317-35858e68ac90",
+                "label": {
+                  "en": "No contact"
+                },
                 "value": 1
               },
               {
-                "label": "Less than once a year",
+                "id": "f3a99356-3aff-50ce-a6fb-0efd9a40981a",
+                "label": {
+                  "en": "Less than once a year"
+                },
                 "value": 2
               },
               {
-                "label": "A few times a year",
+                "id": "04d4fdc4-0bdb-57a7-a188-e22b75ca4a50",
+                "label": {
+                  "en": "A few times a year"
+                },
                 "value": 3
               },
               {
-                "label": "Monthly",
+                "id": "dfc02750-158d-59cf-b2a7-98c62eb91c5f",
+                "label": {
+                  "en": "Monthly"
+                },
                 "value": 4
               },
               {
-                "label": "Weekly",
+                "id": "dec526bb-69ea-5e15-9963-7093dd108e12",
+                "label": {
+                  "en": "Weekly"
+                },
                 "value": 5
               },
               {
-                "label": "Daily or almost daily",
+                "id": "3b92394c-da1b-5cc9-a085-e069500ce19a",
+                "label": {
+                  "en": "Daily or almost daily"
+                },
                 "value": 6
               }
             ]
           },
-          "exch_information": {
+          "f0a04c28-9d21-5eab-9a8b-d1fe83e9e096": {
             "name": "exch_information",
             "type": "boolean",
             "component": "Toggle"
           },
-          "exch_tangible": {
+          "ac30061c-f1d0-5f76-8e30-58d6331f57f3": {
             "name": "exch_tangible",
             "type": "boolean",
             "component": "Toggle"
           },
-          "exch_emotional": {
+          "ebed7466-4e07-5a01-8019-7b05fb13b463": {
             "name": "exch_emotional",
             "type": "boolean",
             "component": "Toggle"
           },
-          "exch_spiritual": {
+          "94a99940-7d07-542b-9780-4678d0814fe7": {
             "name": "exch_spiritual",
             "type": "boolean",
             "component": "Toggle"
           },
-          "role_gatherer": {
+          "daa3b5ec-b3a0-50fc-a73d-5a9db535e8c6": {
             "name": "role_gatherer",
             "type": "boolean",
             "component": "Toggle"
           },
-          "role_disseminator": {
+          "5609e618-49dd-5033-b64c-69ecd27f84c7": {
             "name": "role_disseminator",
             "type": "boolean",
             "component": "Toggle"
           },
-          "role_blocker": {
+          "c0b4f7ea-3258-5a38-b27c-9c0cfde63f7f": {
             "name": "role_blocker",
             "type": "boolean",
             "component": "Toggle"
+          },
+          "bb13f4ab-d580-5ded-905c-2d6aeb375299": {
+            "name": "genderIdentity",
+            "type": "categorical",
+            "options": [
+              {
+                "id": "5030bed2-c2d6-59ed-aa6c-188fc464001b",
+                "value": "woman",
+                "label": {
+                  "en": "Woman"
+                }
+              },
+              {
+                "id": "a549315a-364d-5f7c-8227-b87f88a76dfb",
+                "value": "man",
+                "label": {
+                  "en": "Man"
+                }
+              },
+              {
+                "id": "d6c95433-54fb-5fa5-a71b-2cdcf8979b9c",
+                "value": "nonBinary",
+                "label": {
+                  "en": "Non-binary"
+                }
+              },
+              {
+                "id": "a98eb818-d128-550a-ad3c-fd6dc912f28c",
+                "value": "differentIdentity",
+                "label": {
+                  "en": "A different identity"
+                }
+              },
+              {
+                "id": "381436a1-6473-5b7d-8289-58d2b11b9079",
+                "value": "unknown",
+                "label": {
+                  "en": "Don’t know"
+                }
+              },
+              {
+                "id": "38692cfe-ed00-58a0-807b-d986661e4f7e",
+                "value": "preferNotToSay",
+                "label": {
+                  "en": "Prefer not to say"
+                }
+              }
+            ]
+          },
+          "8f931b44-63c5-5c58-8340-fa97fa236d7a": {
+            "name": "sexAssignedAtBirth",
+            "type": "categorical",
+            "options": [
+              {
+                "id": "aa3362d0-8f4e-5eae-9a4f-ecb066a351a0",
+                "value": "female",
+                "label": {
+                  "en": "Female"
+                }
+              },
+              {
+                "id": "44cb31e9-5590-521b-ba10-c2a5f5b67326",
+                "value": "male",
+                "label": {
+                  "en": "Male"
+                }
+              },
+              {
+                "id": "5f8a8d35-1b73-5577-9378-f11a1e52287f",
+                "value": "intersex",
+                "label": {
+                  "en": "Intersex"
+                }
+              },
+              {
+                "id": "07681d99-8fb4-52a4-b85a-b02f885091ba",
+                "value": "unknown",
+                "label": {
+                  "en": "Don’t know"
+                }
+              },
+              {
+                "id": "8dd50a04-2fef-5109-8428-49a60e5657d0",
+                "value": "preferNotToSay",
+                "label": {
+                  "en": "Prefer not to say"
+                }
+              }
+            ]
           }
         }
       }
     },
     "edge": {
-      "family_relationship": {
+      "ca615c89-8954-5655-bed4-3f5ff538b0ff": {
         "name": "Family relationship",
         "color": "edge-color-seq-1",
         "variables": {
-          "relationshipType": {
-            "name": "relationshipType",
+          "178d38e7-bcba-5d5e-8ca0-41ab21134608": {
+            "name": "relationshipKind",
             "type": "categorical",
             "options": [
               {
-                "value": "biological",
-                "label": "Biological"
-              },
-              {
-                "value": "social",
-                "label": "Social"
-              },
-              {
-                "value": "donor",
-                "label": "Donor"
-              },
-              {
-                "value": "surrogate",
-                "label": "Surrogate"
-              },
-              {
-                "value": "adoptive",
-                "label": "Adoptive"
-              },
-              {
+                "id": "7015a881-69b3-5385-b1c3-7e3af1d4c0a7",
                 "value": "partner",
-                "label": "Partner"
+                "label": {
+                  "en": "Partner"
+                }
+              },
+              {
+                "id": "85b70289-6214-546c-a17e-d7b37b5fa5e8",
+                "value": "biological",
+                "label": {
+                  "en": "Biological parent"
+                }
+              },
+              {
+                "id": "9ff7445e-ac78-567e-b10d-70bfdafa1dd9",
+                "value": "adoptive",
+                "label": {
+                  "en": "Adoptive parent"
+                }
+              },
+              {
+                "id": "4253c60d-dcb9-501f-abb7-0bdb3287c043",
+                "value": "social",
+                "label": {
+                  "en": "Step or social parent"
+                }
+              },
+              {
+                "id": "7ba45fe9-43f0-52b5-929d-6a81189e1d8c",
+                "value": "donor",
+                "label": {
+                  "en": "Donor"
+                }
+              },
+              {
+                "id": "006636d0-ffb9-5629-93f7-45e415ad4792",
+                "value": "surrogate",
+                "label": {
+                  "en": "Surrogate"
+                }
+              },
+              {
+                "id": "f16c8709-98c6-5518-a5b9-e4bda0c540e1",
+                "value": "identicalTwin",
+                "label": {
+                  "en": "Identical twin"
+                }
+              },
+              {
+                "id": "02a43fc2-f715-56a9-b134-92d99dae32a3",
+                "value": "fraternalTwin",
+                "label": {
+                  "en": "Fraternal twin"
+                }
+              },
+              {
+                "id": "3cd6041d-fc25-545c-8017-8c8beafc9815",
+                "value": "unknownZygosityTwin",
+                "label": {
+                  "en": "Twin, not known if identical"
+                }
               }
             ]
           },
-          "isActive": {
-            "name": "isActive",
-            "type": "boolean"
-          },
-          "isGestationalCarrier": {
+          "a4936fec-d605-5e4b-8783-84f3f806b7d8": {
             "name": "isGestationalCarrier",
             "type": "boolean"
           },
-          "gameteRole": {
-            "name": "gameteRole",
-            "type": "categorical",
-            "options": [
-              {
-                "value": "egg",
-                "label": "Egg"
-              },
-              {
-                "value": "sperm",
-                "label": "Sperm"
-              }
-            ]
+          "503d9c75-5a98-5b8e-a4c3-e85e010ecbe5": {
+            "name": "isCurrentPartner",
+            "type": "boolean"
           }
         }
       },
-      "knows": {
+      "a2c89998-4caa-569b-a761-41284575c7e0": {
         "name": "Knows",
         "color": "edge-color-seq-2"
+      }
+    },
+    "layouts": {
+      "b1df922c-05fd-5e69-9514-02f6798664fc": {
+        "name": "layout"
       }
     }
   },
   "stages": [
     {
-      "id": "information-researcher-notes",
+      "id": "46fc5f14-b9ae-5c31-ac39-67430461e652",
       "type": "Information",
-      "label": "Template notes (delete before fielding)",
-      "title": "Template notes",
-      "items": [
-        {
-          "id": "researcher-notes",
-          "type": "text",
-          "content": "## For researchers\n\n_Delete this screen before you field the study._\n\nThis template adapts the **Colored Eco-Genetic Relationship Map (CEGRM)**, a conjointly constructed instrument that overlays a personal support network onto a genetic pedigree. It blends the genetic pedigree, the family systems genogram and the ecomap, and is grounded in social exchange and resource theory. Published sessions run 20–60 minutes and are led by the interviewer alongside the participant.\n\n### Before you field this\n\n- **Name the condition.** Every prompt says \"this condition\". Replace it with the condition your study is about, in the words your participants use.\n- **Set the inheritance pattern.** The closing inheritance view deliberately defaults to `unknown`, and possible at-risk statuses are switched off. Only select a clinically supported inheritance pattern, and only enable inferred statuses when a qualified professional will interpret them under an approved disclosure procedure. The display is not a diagnosis and assumes full penetrance.\n- **Adapt the consent and support plan.** Replace the example consent language, participant information, confidentiality statement, referral pathways, safeguarding process and distress procedure with those approved for your setting.\n- **Review the scope.** The four support domains are asked about family and non-family contacts. Gatherer, disseminator and blocker are configured as family health-communication roles. Widen that stage only when non-family information brokerage is part of the research question.\n- **Review spiritual support.** Retain, adapt or remove the spiritual/religious prompt according to the population and study purpose.\n- **Plan how to capture reflection.** Narrative drawings and conversation are not exported. Arrange approved audio, notes or screen capture when the qualitative account is research data.\n\n### What it measures\n\nFour exchange domains (information, practical help, feelings, spiritual connection) are recorded for family and non-family contacts. Three communication roles (gatherer, disseminator, blocker) are recorded for family members. Closeness and contact frequency are collected as ordinal Network Canvas measures for the whole living network. From the exchange variables you can derive the published measures: **breadth** of support (how many people), **types** of support (which domains), and **depth** (how many domains one relationship covers, 0–4). Relationship categories are collected only for people added beyond the pedigree; use `relationship_to_ego` for family relationships and `tie_type` for non-family contacts in analysis.\n\n**Caveat:** these counts are a discussion aid, not a validated support scale. The instrument's own literature treats the conversation the map provokes as the primary data.\n\n### The instrument's literature\n\n- Kenen R, Peters J. [The Colored, Eco-Genetic Relationship Map (CEGRM): a conceptual approach and tool for genetic counseling research.](https://doi.org/10.1023/A:1016627426430) J Genet Couns. 2001;10(4):289–309.\n- Peters JA, et al. [Exploratory study of the feasibility and utility of the CEGRM in women at high genetic risk of developing breast cancer.](https://pubmed.ncbi.nlm.nih.gov/15378540/) Am J Med Genet A. 2004.\n- Peters JA, et al. [Evolution of the CEGRM for assessing social functioning in women in hereditary breast-ovarian (HBOC) families.](https://pubmed.ncbi.nlm.nih.gov/17111216/) J Genet Couns. 2006. — adds the spiritual/religious domain.\n- Koehly LM, et al. [Characteristics of health information gatherers, disseminators, and blockers within families at risk of hereditary cancer.](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2775786/) Am J Public Health. 2009.\n- Peters JA, et al. [Easing the burden: describing the role of social, emotional and spiritual support in research families with Li-Fraumeni syndrome.](https://pubmed.ncbi.nlm.nih.gov/26621765/) J Genet Couns. 2016. — the breadth/types/depth framework."
-        }
-      ]
+      "label": {
+        "en": "Template notes (delete before fielding)"
+      },
+      "content": {
+        "en": "# Template notes\n\n## For researchers\n\n_Delete this screen before you field the study._\n\nThis template adapts the **Colored Eco-Genetic Relationship Map (CEGRM)**, a conjointly constructed instrument that overlays a personal support network onto a genetic pedigree. It blends the genetic pedigree, the family systems genogram and the ecomap, and is grounded in social exchange and resource theory. Published sessions run 20–60 minutes and are led by the interviewer alongside the participant.\n\n### Before you field this\n\n- **Name the condition.** Every prompt says \"this condition\". Replace it with the condition your study is about, in the words your participants use.\n- **Set the inheritance pattern.** The closing inheritance view deliberately defaults to `unknown`, and possible at-risk statuses are switched off. Only select a clinically supported inheritance pattern, and only enable inferred statuses when a qualified professional will interpret them under an approved disclosure procedure. The display is not a diagnosis and assumes full penetrance.\n- **Adapt the consent and support plan.** Replace the example consent language, participant information, confidentiality statement, referral pathways, safeguarding process and distress procedure with those approved for your setting.\n- **Review the scope.** The four support domains are asked about family and non-family contacts. Gatherer, disseminator and blocker are configured as family health-communication roles. Widen that stage only when non-family information brokerage is part of the research question.\n- **Review spiritual support.** Retain, adapt or remove the spiritual/religious prompt according to the population and study purpose.\n- **Plan how to capture reflection.** Narrative drawings and conversation are not exported. Arrange approved audio, notes or screen capture when the qualitative account is research data.\n\n### What it measures\n\nFour exchange domains (information, practical help, feelings, spiritual connection) are recorded for family and non-family contacts. Three communication roles (gatherer, disseminator, blocker) are recorded for family members. Closeness and contact frequency are collected as ordinal Network Canvas measures for the whole living network. From the exchange variables you can derive the published measures: **breadth** of support (how many people), **types** of support (which domains), and **depth** (how many domains one relationship covers, 0–4). Relationship categories are collected only for people added beyond the pedigree; family relationships are the family edges the pedigree records, and `tie_type` describes non-family contacts in analysis. The people named in the **People in your life** stage are marked `non_kin`; everyone the pedigree adds, including relatives the participant did not describe and parents the interface adds automatically, is not. The beyond-family stages and the family health-communication roles are filtered on that attribute rather than on any pedigree answer, so the pedigree can leave gender identity switched off.\n\n**Caveat:** these counts are a discussion aid, not a validated support scale. The instrument's own literature treats the conversation the map provokes as the primary data.\n\n### The instrument's literature\n\n- Kenen R, Peters J. [The Colored, Eco-Genetic Relationship Map (CEGRM): a conceptual approach and tool for genetic counseling research.](https://doi.org/10.1023/A:1016627426430) J Genet Couns. 2001;10(4):289–309.\n- Peters JA, et al. [Exploratory study of the feasibility and utility of the CEGRM in women at high genetic risk of developing breast cancer.](https://pubmed.ncbi.nlm.nih.gov/15378540/) Am J Med Genet A. 2004.\n- Peters JA, et al. [Evolution of the CEGRM for assessing social functioning in women in hereditary breast-ovarian (HBOC) families.](https://pubmed.ncbi.nlm.nih.gov/17111216/) J Genet Couns. 2006. — adds the spiritual/religious domain.\n- Koehly LM, et al. [Characteristics of health information gatherers, disseminators, and blockers within families at risk of hereditary cancer.](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2775786/) Am J Public Health. 2009.\n- Peters JA, et al. [Easing the burden: describing the role of social, emotional and spiritual support in research families with Li-Fraumeni syndrome.](https://pubmed.ncbi.nlm.nih.gov/26621765/) J Genet Couns. 2016. — the breadth/types/depth framework."
+      }
     },
     {
-      "id": "information-intro",
+      "id": "26e4299a-7c2b-5c20-99ef-487a1df48ee6",
       "type": "EgoForm",
-      "label": "Welcome and consent",
+      "label": {
+        "en": "Welcome and consent"
+      },
       "introductionPanel": {
-        "title": "About this interview",
-        "text": "## Thank you for taking part\n\nIn this interview we will build a map together. First your family and who in it has been affected by this condition, then the friends and other people who matter to you, and then what you share with each of them — information, practical help, feelings, and spiritual connection.\n\n### Some of these questions are personal\n\nWe will ask about illness and about people in your family who have died. We will also ask who finds this subject hard to talk about. You are free to skip any question, to pause, or to stop at any time, and you do not have to give a reason. The people you name are recorded only by the first name or nickname you choose, and your answers are kept confidential and used only for research.\n\n### Your consent\n\nThe researcher should explain the study and give you a chance to ask questions before you choose an option below. If you do not agree to take part, the interview will end. If you would like to stop at any later point, just let the interviewer know.\n\n**If talking about your family's health brings up difficult feelings, please tell the interviewer. They can help you pause and find appropriate support whether or not you choose to take part.**"
+        "title": {
+          "en": "About this interview"
+        },
+        "text": {
+          "en": "## Thank you for taking part\n\nIn this interview we will build a map together. First your family and who in it has been affected by this condition, then the friends and other people who matter to you, and then what you share with each of them — information, practical help, feelings, and spiritual connection.\n\n### Some of these questions are personal\n\nWe will ask about illness and about people in your family who have died. We will also ask who finds this subject hard to talk about. You are free to skip any question, to pause, or to stop at any time, and you do not have to give a reason. The people you name are recorded only by the first name or nickname you choose, and your answers are kept confidential and used only for research.\n\n### Your consent\n\nThe researcher should explain the study and give you a chance to ask questions before you choose an option below. If you do not agree to take part, the interview will end. If you would like to stop at any later point, just let the interviewer know.\n\n**If talking about your family's health brings up difficult feelings, please tell the interviewer. They can help you pause and find appropriate support whether or not you choose to take part.**"
+        }
       },
       "form": {
         "fields": [
           {
-            "variable": "participant_consent",
-            "prompt": "Do you consent to participate in this study?"
+            "id": "727917e3-e0d2-5bff-a7bc-19e2c01b0c33",
+            "variable": "f81db039-7145-59a2-94f1-66e1c59984ef",
+            "prompt": {
+              "en": "Do you consent to participate in this study?"
+            }
           }
         ]
       }
     },
     {
-      "id": "ego-form-background",
+      "id": "cc153ac8-ff58-512b-bc51-92d3d88cc215",
       "type": "EgoForm",
-      "label": "About you",
+      "label": {
+        "en": "About you"
+      },
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -413,7 +587,7 @@
               "id": "c0a8f2d1-4b6e-4a9c-8f3d-2e7b1a5c9d40",
               "type": "ego",
               "options": {
-                "attribute": "participant_consent",
+                "attribute": "f81db039-7145-59a2-94f1-66e1c59984ef",
                 "operator": "EXACTLY",
                 "value": false
               }
@@ -421,113 +595,386 @@
           ]
         },
         "destination": {
-          "type": "finish"
+          "type": "stage",
+          "stageId": "52981a5b-09e2-5bae-9968-728562698acf"
         }
       },
       "introductionPanel": {
-        "title": "A little about you",
-        "text": "A few short questions before we start on the map."
+        "title": {
+          "en": "A little about you"
+        },
+        "text": {
+          "en": "A few short questions before we start on the map."
+        }
       },
       "form": {
         "fields": [
           {
-            "variable": "ego_age",
-            "prompt": "How old are you?"
+            "id": "7dd0a5a1-83b4-56bb-abf5-0bff96e4fc0f",
+            "variable": "fd2d79c3-d9ef-5704-beee-b7ab7853154b",
+            "prompt": {
+              "en": "How old are you?"
+            }
           },
           {
-            "variable": "ego_education",
-            "prompt": "What is the highest level of education you have completed?"
+            "id": "6528ef79-06ee-5aab-9e99-b74b37ecd55d",
+            "variable": "4388d706-4392-5e77-97bb-757d7a75da40",
+            "prompt": {
+              "en": "What is the highest level of education you have completed?"
+            }
           }
         ]
       }
     },
     {
-      "id": "family-pedigree",
-      "type": "FamilyPedigree",
-      "label": "Family pedigree",
-      "interviewScript": "Build the pedigree with the participant rather than handing them the device. Published CEGRM sessions are co-constructed, and recent studies pre-populate the pedigree before the session and review it with the participant instead of drawing it from scratch — do that if your study design allows, since it substantially reduces burden.\n\nLiving status and birth year are collected while each person is added. The two questions after the pedigree is finalised are asked by tapping people on the finished tree. Take them slowly. Illness, testing and bereavement will often prompt a story; let it run, and capture it using your approved study procedure.",
-      "nodeConfig": {
-        "type": "person",
-        "nodeLabelVariable": "name",
-        "egoVariable": "is_ego",
-        "relationshipVariable": "relationship_to_ego",
-        "biologicalSexVariable": "biologicalSex",
-        "form": [
-          {
-            "variable": "living_status",
-            "prompt": "Is this person living or deceased?"
-          },
-          {
-            "variable": "birth_year",
-            "prompt": "What year was this person born?",
-            "hint": "Leave this blank if you do not know."
-          }
-        ]
-      },
-      "edgeConfig": {
-        "type": "family_relationship",
-        "relationshipTypeVariable": "relationshipType",
-        "isActiveVariable": "isActive",
-        "isGestationalCarrierVariable": "isGestationalCarrier",
-        "gameteRoleVariable": "gameteRole"
-      },
-      "framing": {
-        "mode": "participantChoice"
-      },
-      "boundaries": {
-        "requireGrandparents": "recommended",
-        "requireChildrenContributors": "recommended"
-      },
-      "introScreen": {
-        "items": [
-          {
-            "id": "pedigree-intro",
-            "type": "text",
-            "content": "A family tree records everyone in your family — including partners, step-parents, adoptive and social parents, donors, surrogates, and anyone else who helped you come into the world.\n\nIt also keeps track of which relationships are **biological**, because that is what lets us follow how a condition may pass down a family. You will be asked about both, so please include everyone who belongs in your family story."
-          }
-        ]
-      },
-      "censusPrompt": "Let's map out your family. Who is in it?",
-      "nominationPrompts": [
-        {
-          "id": "nom-condition",
-          "text": "Who in your family has had **this condition**?",
-          "variable": "has_condition"
+      "id": "1f971fa1-4450-56c1-a1c7-3bd89e414a32",
+      "wording": {
+        "alsoParentOfLabel": {
+          "en": "Are they also the parent of…"
         },
-        {
-          "id": "nom-testing",
-          "text": "Who has had **genetic testing** for it?",
-          "variable": "had_testing"
+        "biologicalParentBoth": {
+          "en": "{firstIsYou, select, true {Both you and {second}} other {Both {first} and {second}}}"
+        },
+        "biologicalParentHint": {
+          "en": "A parent who is not a biological parent is added as a step or social parent."
+        },
+        "biologicalParentLabel": {
+          "en": "Who is the child’s biological parent?"
+        },
+        "carriedSiblingsPregnancyLabel": {
+          "en": "{single, select, true {{isYou, select, true {Was this parent pregnant with you?} other {Was this parent pregnant with {name}?}}} other {Was this parent pregnant with each of the {count} people chosen above who have nobody recorded as having carried them?}}"
+        },
+        "carrierLabel": {
+          "en": "Who carried the pregnancy?"
+        },
+        "carrierUnknown": {
+          "en": "Someone else, or I don’t know"
+        },
+        "childKindAdoptive": {
+          "en": "An adopted child"
+        },
+        "childKindBiological": {
+          "en": "A biological child"
+        },
+        "childKindSocial": {
+          "en": "{isYou, select, true {A step-child or other child you raise} other {A step-child or other child they raise}}"
+        },
+        "childKindLabel": {
+          "en": "Is this child…"
+        },
+        "connectParent": {
+          "en": "{parentIsYou, select, true {You are a parent of {child}} other {{childIsYou, select, true {{parent} is your parent} other {{parent} is a parent of {child}}}}}"
+        },
+        "connectPartners": {
+          "en": "{current, select, true {{firstIsYou, select, true {You and {second} are partners} other {{first} and {second} are partners}}} other {{firstIsYou, select, true {You and {second} were partners} other {{first} and {second} were partners}}}}"
+        },
+        "connectQuestion": {
+          "en": "{firstIsYou, select, true {How are you and {second} related?} other {How are {first} and {second} related?}}"
+        },
+        "disconnectConfirmDescription": {
+          "en": "Both people stay in your family tree. Only the connection between them is removed."
+        },
+        "disconnectConfirmTitle": {
+          "en": "{firstIsYou, select, true {Remove the connection between you and {second}?} other {Remove the connection between {first} and {second}?}}"
+        },
+        "disconnectWouldCutOff": {
+          "en": "{count, plural, one {Removing this connection would leave {names} outside your family tree. Connect them to someone else in your family first.} other {Removing this connection would leave {names} outside your family tree. Connect them to someone else in your family first.}}"
+        },
+        "panelTitle": {
+          "en": "{relation, select, edit {{isYou, select, true {About you} other {About {name}}}} parent {{isYou, select, true {Add your parent} other {Add a parent of {name}}}} sibling {{isYou, select, true {Add your sibling} other {Add a sibling of {name}}}} partner {{isYou, select, true {Add your partner} other {Add a partner of {name}}}} other {{isYou, select, true {Add your child} other {Add a child of {name}}}}}"
+        },
+        "genderIdentityLabel": {
+          "en": "Gender identity"
+        },
+        "generatedLabelOf": {
+          "en": "{relation, select, partner {{isYou, select, true {{term} (your partner)} other {{term} (partner of {name})}}} formerPartner {{isYou, select, true {{term} (your former partner)} other {{term} (former partner of {name})}}} parent {{isYou, select, true {{term} (your parent)} other {{term} (parent of {name})}}} sibling {{isYou, select, true {{term} (your sibling)} other {{term} (sibling of {name})}}} owner {{owner}’s {term}} other {{isYou, select, true {{term} (your child)} other {{term} (child of {name})}}}}"
+        },
+        "otherParentLabel": {
+          "en": "Who is the child’s other parent?"
+        },
+        "otherParentNone": {
+          "en": "No other parent"
+        },
+        "otherParentUnknown": {
+          "en": "Someone not shown yet"
+        },
+        "parentCarriedLabel": {
+          "en": "{named, select, true {{parentIsYou, select, true {Did you carry the pregnancy?} other {Did {parent} carry the pregnancy?}}} other {Did this parent carry the pregnancy?}}"
+        },
+        "parentKindLabel": {
+          "en": "What kind of parent are they?"
+        },
+        "parentLinkKindLabel": {
+          "en": "{parentIsYou, select, true {What kind of parent are you to {child}?} other {{personIsYou, select, true {What kind of parent is {parent} to you?} other {What kind of parent is {parent} to {child}?}}}}"
+        },
+        "carrierReplaced": {
+          "en": "{who, select, carrierIsYou {Choosing {answer} means you will no longer be recorded as having carried {child}, as only one person carries a pregnancy.} childIsYou {Choosing {answer} means {carrier} will no longer be recorded as having carried you, as only one person carries a pregnancy.} other {Choosing {answer} means {carrier} will no longer be recorded as having carried {child}, as only one person carries a pregnancy.}}"
+        },
+        "geneticParentReplaced": {
+          "en": "{who, select, parentIsYou {Choosing {answer} means you will no longer be recorded as a biological parent of {child}. You will be asked what kind of parent you are to {child} instead.} childIsYou {Choosing {answer} means {parent} will no longer be recorded as your biological parent. You will be asked what kind of parent {parent} is to you instead.} other {Choosing {answer} means {parent} will no longer be recorded as a biological parent of {child}. You will be asked what kind of parent {parent} is to {child} instead.}}"
+        },
+        "identicalTwinSharesParents": {
+          "en": "{who, select, personIsYou {Choosing {answer} records the same biological parents and donors for you and {twin}.} twinIsYou {Choosing {answer} records the same biological parents and donors for {name} and you.} other {Choosing {answer} records the same biological parents and donors for {name} and {twin}.}}"
+        },
+        "parentPartnerLabel": {
+          "en": "Are they the partner of another parent?"
+        },
+        "placeholderParentsNote": {
+          "en": "{shared, select, eggParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the egg parent, and is given a sperm parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the mother, and is given a biological father of their own.}}} spermParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the sperm parent, and is given an egg parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the father, and is given a biological mother of their own.}}} other {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later, so the family tree can show these siblings together.} other {A biological mother and a biological father will be added for you to fill in later, so the family tree can show these siblings together.}}}}"
+        },
+        "relativeTerm": {
+          "en": "{term, select, mother {Mother} father {Father} parent {Parent} eggParent {Egg parent} spermParent {Sperm parent} biologicalMother {Bio­logical mother} biologicalFather {Bio­logical father} adoptiveMother {Adoptive mother} adoptiveFather {Adoptive father} adoptiveParent {Adoptive parent} stepmother {Step­mother} stepfather {Step­father} stepparent {Step-parent} eggDonor {Egg donor} spermDonor {Sperm donor} donor {Donor} surrogate {Surro­gate} daughter {Daughter} son {Son} child {Child} stepdaughter {Step­daughter} stepson {Stepson} stepchild {Stepchild} donorConceivedChild {Donor-conceived child} surrogacyChild {Surro­gacy child} sister {Sister} brother {Brother} sibling {Sibling} halfSister {Half-sister} halfBrother {Half-brother} halfSibling {Half-sibling} adoptiveSister {Adoptive sister} adoptiveBrother {Adoptive brother} adoptiveSibling {Adoptive sibling} stepsister {Step­sister} stepbrother {Step­brother} stepsibling {Step-sibling} partner {Partner} formerPartner {Former partner} grandmother {Grand­mother} grandfather {Grand­father} grandparent {Grand­parent} maternalGrandmother {Maternal grand­mother} maternalGrandfather {Maternal grand­father} maternalGrandparent {Maternal grand­parent} paternalGrandmother {Paternal grand­mother} paternalGrandfather {Paternal grand­father} paternalGrandparent {Paternal grand­parent} greatGrandmother {Great-grand­mother} greatGrandfather {Great-grand­father} greatGrandparent {Great-grand­parent} stepGrandmother {Step-grand­mother} stepGrandfather {Step-grand­father} stepGrandparent {Step-grand­parent} granddaughter {Grand­daughter} grandson {Grandson} grandchild {Grand­child} greatGranddaughter {Great-grand­daughter} greatGrandson {Great-grandson} greatGrandchild {Great-grand­child} aunt {Aunt} uncle {Uncle} maternalAunt {Maternal aunt} maternalUncle {Maternal uncle} paternalAunt {Paternal aunt} paternalUncle {Paternal uncle} parentsSibling {Parent’s sibling} greatAunt {Great-aunt} greatUncle {Great-uncle} grandparentsSibling {Grand­parent’s sibling} niece {Niece} nephew {Nephew} siblingsChild {Sibling’s child} cousin {Cousin} motherInLaw {Mother-in-law} fatherInLaw {Father-in-law} parentInLaw {Parent-in-law} sisterInLaw {Sister-in-law} brotherInLaw {Brother-in-law} siblingInLaw {Sibling-in-law} daughterInLaw {Daugh­ter-in-law} sonInLaw {Son-in-law} childInLaw {Child-in-law} other {Relative}}"
+        },
+        "removeConfirmDescription": {
+          "en": "{hasOthers, select, true {They will be removed from your family tree, along with their connections to other people. {count, plural, one {{names} is connected to you only through them, so will be removed too.} other {{names} are connected to you only through them, so will be removed too.}}} other {They will be removed from your family tree, along with their connections to other people.}}"
+        },
+        "removeConfirmTitle": {
+          "en": "Remove {name}?"
+        },
+        "sexAssignedAtBirthLabel": {
+          "en": "Sex assigned at birth"
+        },
+        "sexChangeClearsCoParentSex": {
+          "en": "{who, select, personIsYou {You and {coParent} are both genetic parents of {children}, and {coParent} is also recorded as {sex} at birth. Nobody has two genetic parents of the same sex at birth, so if you save, the sex at birth of {coParent} will be cleared for you to answer again.} childIsYou {This person and {coParent} are both your genetic parents, and {coParent} is also recorded as {sex} at birth. Nobody has two genetic parents of the same sex at birth, so if you save, the sex at birth of {coParent} will be cleared for you to answer again.} coParentIsYou {You and this person are both genetic parents of {children}, and you are also recorded as {sex} at birth. Nobody has two genetic parents of the same sex at birth, so if you save, your own sex at birth will be cleared for you to answer again.} other {This person and {coParent} are both genetic parents of {children}, and {coParent} is also recorded as {sex} at birth. Nobody has two genetic parents of the same sex at birth, so if you save, the sex at birth of {coParent} will be cleared for you to answer again.}}"
+        },
+        "sexChangeEndsCarrying": {
+          "en": "{who, select, personIsYou {You are recorded as having carried {children}, and nobody recorded as {sex} at birth can carry a pregnancy. If you save, you will no longer be recorded as having carried {children}.} childIsYou {This person is recorded as having carried you, and nobody recorded as {sex} at birth can carry a pregnancy. If you save, they will no longer be recorded as having carried you.} other {This person is recorded as having carried {children}, and nobody recorded as {sex} at birth can carry a pregnancy. If you save, they will no longer be recorded as having carried {children}.}}"
+        },
+        "sharedParentCountBoth": {
+          "en": "Both parents"
+        },
+        "sharedParentCountLabel": {
+          "en": "{isYou, select, true {Which parents do they share with you?} other {Which parents do they share with {name}?}}"
+        },
+        "sharedParentEggOnly": {
+          "en": "{parent, select, egg {{framing, select, gamete {Only the egg parent} other {Only the biological mother}}} other {{framing, select, gamete {Only the sperm parent} other {Only the biological father}}}}"
+        },
+        "siblingKindLabel": {
+          "en": "To the parents they share, are they…"
+        },
+        "stillTogetherLabel": {
+          "en": "{named, select, true {{personIsYou, select, true {Are you still together with {partner}?} other {{partnerIsYou, select, true {Are you still together?} other {Are they still together with {partner}?}}}}} other {Are they still together?}}"
+        },
+        "you": {
+          "en": "You"
+        },
+        "changeWouldCutOff": {
+          "en": "{count, plural, one {This would leave {names} outside your family tree, because it removes their only connection to you. Connect them to someone else in your family first.} other {This would leave {names} outside your family tree, because it removes their only connection to you. Connect them to someone else in your family first.}}"
+        },
+        "childKindDonor": {
+          "en": "{isYou, select, true {A child conceived with an egg or sperm you donated} other {A child conceived with an egg or sperm they donated}}"
+        },
+        "childKindSurrogate": {
+          "en": "{isYou, select, true {A child you carried as a surrogate} other {A child they carried as a surrogate}}"
+        },
+        "parentKindCarrier": {
+          "en": "{parentKind} (carried the pregnancy)"
+        },
+        "sharedDonorsLabel": {
+          "en": "{isYou, select, true {{hasSurrogate, select, true {Do they share any of your donors, or the surrogate who carried you?} other {Do they share any of your donors?}}} other {{hasSurrogate, select, true {Do they share any donors with {name}, or the surrogate who carried {name}?} other {Do they share any donors with {name}?}}}}"
+        },
+        "siblingBiologicalParentLabel": {
+          "en": "Which of them is the sibling’s biological parent?"
+        },
+        "siblingTwinFraternal": {
+          "en": "Yes, fraternal (non-identical) twins"
+        },
+        "siblingTwinHint": {
+          "en": "Answer yes for triplets and other multiple births too."
+        },
+        "siblingTwinIdentical": {
+          "en": "Yes, identical twins"
+        },
+        "siblingTwinLabel": {
+          "en": "{isYou, select, true {Are they your twin?} other {Are they a twin of {name}?}}"
+        },
+        "siblingTwinNo": {
+          "en": "No"
+        },
+        "siblingTwinUnknown": {
+          "en": "Yes, but I don’t know if they are identical"
+        },
+        "twinsHint": {
+          "en": "Include triplets and other multiple births."
+        },
+        "twinsLabel": {
+          "en": "{isYou, select, true {Are any of these siblings your twins?} other {Are any of these siblings twins with {name}?}}"
+        },
+        "twinZygosityLabel": {
+          "en": "{who, select, personIsYou {Are you and {twin} identical twins?} twinIsYou {Are {name} and you identical twins?} other {Are {name} and {twin} identical twins?}}"
+        },
+        "unavailableAncestor": {
+          "en": "{who, select, parentIsYou {You cannot be a parent of {child}, who is already one of your ancestors.} childIsYou {{parent} cannot be your parent, because you are already one of their ancestors.} other {{parent} cannot be a parent of {child}, who is already one of their ancestors.}}"
+        },
+        "unavailableBothSameSex": {
+          "en": "{firstIsYou, select, true {{count, plural, one {{answers} is unavailable because you and {second} are both recorded as {sex} at birth, so you cannot both be the child’s genetic parents. To choose it, first change one of your sexes at birth.} other {{answers} are unavailable because you and {second} are both recorded as {sex} at birth, so you cannot both be the child’s genetic parents. To choose one, first change one of your sexes at birth.}}} other {{count, plural, one {{answers} is unavailable because {first} and {second} are both recorded as {sex} at birth, so they cannot both be the child’s genetic parents. To choose it, first change the sex at birth of one of them.} other {{answers} are unavailable because {first} and {second} are both recorded as {sex} at birth, so they cannot both be the child’s genetic parents. To choose one, first change the sex at birth of one of them.}}}}"
+        },
+        "unavailableCannotCarry": {
+          "en": "{who, select, you {{count, plural, one {{answers} is unavailable because you are recorded as {sex} at birth, so you cannot have carried a pregnancy. To choose it, first change your sex at birth.} other {{answers} are unavailable because you are recorded as {sex} at birth, so you cannot have carried a pregnancy. To choose one, first change your sex at birth.}}} this {{count, plural, one {{answers} is unavailable because this person is recorded as {sex} at birth, so they cannot have carried a pregnancy. To choose it, first change their sex at birth.} other {{answers} are unavailable because this person is recorded as {sex} at birth, so they cannot have carried a pregnancy. To choose one, first change their sex at birth.}}} other {{count, plural, one {{answers} is unavailable because {name} is recorded as {sex} at birth, so they cannot have carried a pregnancy. To choose it, first change their sex at birth.} other {{answers} are unavailable because {name} is recorded as {sex} at birth, so they cannot have carried a pregnancy. To choose one, first change their sex at birth.}}}}"
+        },
+        "unavailableCarried": {
+          "en": "{who, select, personIsYou {{sex} is unavailable because you are recorded as having carried {children}, and nobody recorded as {sex} at birth can carry a pregnancy. To choose it, first change how you are connected to {children}.} childIsYou {{sex} is unavailable because this person is recorded as having carried you, and nobody recorded as {sex} at birth can carry a pregnancy. To choose it, first change how they are connected to you.} other {{sex} is unavailable because this person is recorded as having carried {children}, and nobody recorded as {sex} at birth can carry a pregnancy. To choose it, first change how they are connected to {children}.}}"
+        },
+        "unavailableCarrierRecorded": {
+          "en": "{who, select, carrierIsYou {{count, plural, one {{answers} is unavailable because you are recorded as having carried {child}, and only one person carries a pregnancy. To choose it, first change how you are connected to {child}.} other {{answers} are unavailable because you are recorded as having carried {child}, and only one person carries a pregnancy. To choose one, first change how you are connected to {child}.}}} childIsYou {{count, plural, one {{answers} is unavailable because {carrier} is recorded as having carried you, and only one person carries a pregnancy. To choose it, first change how {carrier} is connected to you.} other {{answers} are unavailable because {carrier} is recorded as having carried you, and only one person carries a pregnancy. To choose one, first change how {carrier} is connected to you.}}} other {{count, plural, one {{answers} is unavailable because {carrier} is recorded as having carried {child}, and only one person carries a pregnancy. To choose it, first change how {carrier} is connected to {child}.} other {{answers} are unavailable because {carrier} is recorded as having carried {child}, and only one person carries a pregnancy. To choose one, first change how {carrier} is connected to {child}.}}}}"
+        },
+        "unavailableGeneticParentsFull": {
+          "en": "{who, select, childIsYou {{count, plural, one {{answers} is unavailable because you already have two genetic parents recorded, {first} and {second}. To choose it, first change how one of them is connected to you.} other {{answers} are unavailable because you already have two genetic parents recorded, {first} and {second}. To choose one, first change how one of them is connected to you.}}} includesYou {{count, plural, one {{answers} is unavailable because {child} already has two genetic parents recorded, you and {second}. To choose it, first change how one of you is connected to {child}.} other {{answers} are unavailable because {child} already has two genetic parents recorded, you and {second}. To choose one, first change how one of you is connected to {child}.}}} other {{count, plural, one {{answers} is unavailable because {child} already has two genetic parents recorded, {first} and {second}. To choose it, first change how one of them is connected to {child}.} other {{answers} are unavailable because {child} already has two genetic parents recorded, {first} and {second}. To choose one, first change how one of them is connected to {child}.}}}}"
+        },
+        "unavailableSameSexGeneticParent": {
+          "en": "{who, select, coParentIsYou {{count, plural, one {{answers} is unavailable because you are recorded as {sex} at birth and are a genetic parent of {child}, who cannot have two genetic parents of the same sex at birth. To choose it, first change your sex at birth or how you are connected to {child}.} other {{answers} are unavailable because you are recorded as {sex} at birth and are a genetic parent of {child}, who cannot have two genetic parents of the same sex at birth. To choose one, first change your sex at birth or how you are connected to {child}.}}} childIsYou {{count, plural, one {{answers} is unavailable because {coParent}, your genetic parent, is recorded as {sex} at birth, and you cannot have two genetic parents of the same sex at birth. To choose it, first change the sex at birth of {coParent} or how they are connected to you.} other {{answers} are unavailable because {coParent}, your genetic parent, is recorded as {sex} at birth, and you cannot have two genetic parents of the same sex at birth. To choose one, first change the sex at birth of {coParent} or how they are connected to you.}}} other {{count, plural, one {{answers} is unavailable because {coParent}, a genetic parent of {child}, is recorded as {sex} at birth, and {child} cannot have two genetic parents of the same sex at birth. To choose it, first change the sex at birth of {coParent} or how they are connected to {child}.} other {{answers} are unavailable because {coParent}, a genetic parent of {child}, is recorded as {sex} at birth, and {child} cannot have two genetic parents of the same sex at birth. To choose one, first change the sex at birth of {coParent} or how they are connected to {child}.}}}}"
+        },
+        "zygosityFraternal": {
+          "en": "No, fraternal (non-identical)"
+        },
+        "zygosityIdentical": {
+          "en": "Yes, identical"
+        },
+        "disconnectStandIn": {
+          "en": "{childIsYou, select, true {{standIn} stands in for a parent of yours who has not been added yet, so this connection cannot be removed. Add that parent to you instead, and they will take this place.} other {{standIn} stands in for a parent of {child} who has not been added yet, so this connection cannot be removed. Add that parent to {child} instead, and they will take this place.}}"
+        },
+        "otherParentBiologicalLabel": {
+          "en": "{otherIsYou, select, true {Are you the child’s biological parent?} other {Is {other} the child’s biological parent?}}"
+        },
+        "sharedParentsNotSibling": {
+          "en": "{isYou, select, true {Someone who shares only {chosen} with you is not your sibling. Choose a parent you both share as well, or add them as a child of their own parent instead.} other {Someone who shares only {chosen} with {name} is not their sibling. Choose a parent they both share as well, or add them as a child of their own parent instead.}}"
+        },
+        "sharedSurrogateLabel": {
+          "en": "{isYou, select, true {Did the surrogate who carried you carry them too?} other {Did the surrogate who carried {name} carry them too?}}"
+        },
+        "siblingOtherBiologicalParentLabel": {
+          "en": "Which of them is the sibling’s other biological parent?"
+        },
+        "standInPlaceTaken": {
+          "en": "{anchorIsYou, select, true {{count, plural, one {{names} has the same unnamed parent as you, so this person becomes their parent too.} other {{names} have the same unnamed parent as you, so this person becomes their parent too.}}} other {{count, plural, one {{names} has the same unnamed parent as {anchor}, so this person becomes their parent too.} other {{names} have the same unnamed parent as {anchor}, so this person becomes their parent too.}}}}"
         }
-      ]
-    },
-    {
-      "id": "information-beyond-family",
-      "type": "Information",
-      "label": "Beyond the family",
-      "title": "The people beyond your family",
-      "items": [
-        {
-          "id": "beyond-text",
-          "type": "text",
-          "content": "You have mapped the people who belong in your family story. The next few screens add everyone else who matters — friends, colleagues, neighbours, people from groups you belong to, and the people who look after your health.\n\nThey will sit alongside your family on the same map."
-        }
-      ]
-    },
-    {
-      "id": "ng-non-kin",
-      "type": "NameGeneratorQuickAdd",
-      "label": "People in your life",
-      "interviewScript": "The same person can belong in several of these questions. Add them once, then pick them from the panel of people already named rather than typing the name again.\n\nThe published instrument treats this step as widening the map to the participant's whole social universe, so do not rush it — friends and co-members of groups are where the spiritual and emotional domains usually turn out to live.",
+      },
+      "type": "FamilyPedigree",
+      "label": {
+        "en": "Family pedigree"
+      },
+      "interviewScript": "Build the pedigree with the participant rather than handing them the device. Published CEGRM sessions are co-constructed, and recent studies pre-populate the pedigree before the session and review it with the participant instead of drawing it from scratch — do that if your study design allows, since it substantially reduces burden.\n\nLiving status, birth year, whether the person has had the condition, and whether they have had genetic testing for it are all asked while each person is added. Take the condition and testing questions slowly. Illness, testing and bereavement will often prompt a story; let it run, and capture it using your approved study procedure.",
       "subject": {
         "entity": "node",
-        "type": "person"
+        "types": ["3b8699d5-cc06-599c-b1d4-3fc09da1398b"]
       },
-      "quickAdd": "name",
+      "prompt": {
+        "en": "Let's map out your family. Who is in it?"
+      },
+      "nodeConfiguration": {
+        "nameAttribute": "d22b2968-c4e6-516f-8b0d-9089e9bd058d",
+        "nameField": {
+          "prompt": {
+            "en": "Name (optional)"
+          },
+          "hint": {
+            "en": "A first name or nickname is fine. If you don’t know it, leave this blank and they will be shown by how they are related to you."
+          }
+        },
+        "genderIdentity": {
+          "attribute": "bb13f4ab-d580-5ded-905c-2d6aeb375299",
+          "terms": [
+            {
+              "value": "woman",
+              "words": "feminine"
+            },
+            {
+              "value": "man",
+              "words": "masculine"
+            },
+            {
+              "value": "nonBinary",
+              "words": "neutral"
+            },
+            {
+              "value": "differentIdentity",
+              "words": "neutral"
+            },
+            {
+              "value": "unknown",
+              "words": "unknown"
+            },
+            {
+              "value": "preferNotToSay",
+              "words": "neutral"
+            }
+          ]
+        },
+        "sexAssignedAtBirthAttribute": "8f931b44-63c5-5c58-8340-fa97fa236d7a",
+        "egoAttribute": "85ecf5b7-e347-50de-84aa-82f97631a9a6"
+      },
+      "edgeConfiguration": {
+        "type": "ca615c89-8954-5655-bed4-3f5ff538b0ff",
+        "kindAttribute": "178d38e7-bcba-5d5e-8ca0-41ab21134608",
+        "gestationalCarrierAttribute": "a4936fec-d605-5e4b-8783-84f3f806b7d8",
+        "currentPartnerAttribute": "503d9c75-5a98-5b8e-a4c3-e85e010ecbe5"
+      },
+      "form": {
+        "fields": [
+          {
+            "id": "27b7efbb-fd25-5a14-8be1-11ec41ba1dd3",
+            "variable": "a514cd54-540e-5f78-b0f1-5d4f7bf2c401",
+            "prompt": {
+              "en": "{node_isParticipant, select, true {Are you living or deceased?} other {Is {node_label} living or deceased?}}"
+            }
+          },
+          {
+            "id": "130a76d8-352a-5458-a960-5faac4d8a1a5",
+            "variable": "8b12abb5-ac11-5800-b6d7-315a2dab2536",
+            "prompt": {
+              "en": "{node_isParticipant, select, true {What year were you born?} other {What year was {node_label} born?}}"
+            },
+            "hint": {
+              "en": "Leave this blank if you do not know."
+            }
+          }
+        ]
+      },
+      "nominationPrompts": [
+        {
+          "id": "e128abea-7a2d-5979-9984-c211d72b6fbd",
+          "text": {
+            "en": "Who in your family has had **this condition**?"
+          },
+          "attribute": "dbfcc767-71d7-51b0-93a5-f95c3733bca8"
+        },
+        {
+          "id": "299062cf-1ec1-5af1-8635-d13150921956",
+          "text": {
+            "en": "Who has had **genetic testing** for it?"
+          },
+          "attribute": "f03c2a1f-f4bf-5932-865c-0a284c66ccd8"
+        }
+      ]
+    },
+    {
+      "id": "71e5002a-7150-5cdd-b619-6a55b19393f0",
+      "type": "Information",
+      "label": {
+        "en": "Beyond the family"
+      },
+      "content": {
+        "en": "# The people beyond your family\n\nYou have mapped the people who belong in your family story. The next few screens add everyone else who matters — friends, colleagues, neighbours, people from groups you belong to, and the people who look after your health.\n\nThey will sit alongside your family on the same map."
+      }
+    },
+    {
+      "id": "d525e0e3-ac7a-535f-85e1-f4b875e3a2c9",
+      "type": "NameGeneratorQuickAdd",
+      "label": {
+        "en": "People in your life"
+      },
+      "interviewScript": "The same person can belong in several of these questions. Add them once, then pick them from the panel of people already named rather than typing the name again.\n\nThe published instrument treats this step as widening the map to the participant's whole social universe, so do not rush it — friends and co-members of groups are where the spiritual and emotional domains usually turn out to live.\n\nEveryone added here is recorded as a non-kin member of the network (`non_kin`). That is how the next screens tell them apart from the family on the pedigree, so a relative who was missed in the pedigree should be added to the pedigree, not here.",
+      "subject": {
+        "entity": "node",
+        "types": ["3b8699d5-cc06-599c-b1d4-3fc09da1398b"]
+      },
+      "quickAdd": "d22b2968-c4e6-516f-8b0d-9089e9bd058d",
       "panels": [
         {
-          "id": "already-mentioned",
-          "title": "People you added earlier",
+          "id": "b48b9fb2-8912-5d0b-a26e-c41f0f5b612b",
+          "title": {
+            "en": "People you added earlier"
+          },
           "dataSource": "existing",
           "filter": {
             "join": "AND",
@@ -536,8 +983,8 @@
                 "id": "c0a8f2d1-4b6e-4a9c-8f3d-2e7b1a5c9d46",
                 "type": "node",
                 "options": {
-                  "type": "person",
-                  "attribute": "is_ego",
+                  "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+                  "attribute": "85ecf5b7-e347-50de-84aa-82f97631a9a6",
                   "operator": "NOT",
                   "value": true
                 }
@@ -546,9 +993,10 @@
                 "id": "c0a8f2d1-4b6e-4a9c-8f3d-2e7b1a5c9d47",
                 "type": "node",
                 "options": {
-                  "type": "person",
-                  "attribute": "relationship_to_ego",
-                  "operator": "NOT_EXISTS"
+                  "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+                  "attribute": "2c9c4c4e-d6c2-59eb-a390-a79c3699dfc8",
+                  "operator": "EXACTLY",
+                  "value": true
                 }
               }
             ]
@@ -557,50 +1005,97 @@
       ],
       "prompts": [
         {
-          "id": "p-friends",
-          "text": "Who are the **friends** who matter most to you?"
+          "id": "23cbc5a1-7c61-50f2-8126-479ffaab72b5",
+          "text": {
+            "en": "Who are the **friends** who matter most to you?"
+          },
+          "additionalAttributes": [
+            {
+              "id": "0e30d8c2-33fe-5fb4-8163-d3f123964be5",
+              "variable": "2c9c4c4e-d6c2-59eb-a390-a79c3699dfc8",
+              "value": true
+            }
+          ]
         },
         {
-          "id": "p-work",
-          "text": "Who are the people you know through **work or study**?"
+          "id": "c6f1237e-62db-5de7-9a0d-788a5b64f70e",
+          "text": {
+            "en": "Who are the people you know through **work or study**?"
+          },
+          "additionalAttributes": [
+            {
+              "id": "6a58edf6-b44c-5d2f-9328-ca7fc8d9e0d0",
+              "variable": "2c9c4c4e-d6c2-59eb-a390-a79c3699dfc8",
+              "value": true
+            }
+          ]
         },
         {
-          "id": "p-groups",
-          "text": "Who do you know through **groups you belong to** — a faith community, a team, a club, or a community you are part of online?"
+          "id": "e8460561-40b3-5472-a8e0-efd2b1421fed",
+          "text": {
+            "en": "Who do you know through **groups you belong to** — a faith community, a team, a club, or a community you are part of online?"
+          },
+          "additionalAttributes": [
+            {
+              "id": "27a2df6c-ab15-5eb1-a250-6037f7c1e9de",
+              "variable": "2c9c4c4e-d6c2-59eb-a390-a79c3699dfc8",
+              "value": true
+            }
+          ]
         },
         {
-          "id": "p-care",
-          "text": "Who is involved in looking after your **health**?"
+          "id": "d8b9babc-78ea-5b6d-b645-9f45c2477d5d",
+          "text": {
+            "en": "Who is involved in looking after your **health**?"
+          },
+          "additionalAttributes": [
+            {
+              "id": "5ea7ea02-cb96-57b6-b6ac-42b415f44771",
+              "variable": "2c9c4c4e-d6c2-59eb-a390-a79c3699dfc8",
+              "value": true
+            }
+          ]
         }
-      ]
+      ],
+      "addNamePlaceholder": {
+        "en": "Type a name, then press Enter"
+      }
     },
     {
-      "id": "bin-tie-type",
+      "id": "345038c0-98cf-5c97-b41a-f87267e177f6",
       "type": "CategoricalBin",
-      "label": "How you know each person",
+      "label": {
+        "en": "How you know each person"
+      },
       "subject": {
         "entity": "node",
-        "type": "person"
+        "types": ["3b8699d5-cc06-599c-b1d4-3fc09da1398b"]
       },
       "prompts": [
         {
-          "id": "p-tie-type",
-          "text": "Sort the people you have just named by **how you know them**.",
-          "variable": "tie_type",
-          "otherVariable": "tie_type_other",
-          "otherVariablePrompt": "How would you describe how you know this person?",
-          "otherOptionLabel": "Something else"
+          "id": "6762f858-680e-58b2-b2c6-31e8033b63df",
+          "text": {
+            "en": "Sort the people you have just named by **how you know them**."
+          },
+          "variable": "4274a5f4-3a85-5a09-ad5c-c62feb516e42",
+          "otherVariable": "7da02acd-905b-5a5c-92d3-ceb35b0bd973",
+          "otherVariablePrompt": {
+            "en": "How would you describe how you know {node_label}?"
+          },
+          "otherOptionLabel": {
+            "en": "Something else"
+          }
         }
       ],
       "filter": {
         "join": "AND",
         "rules": [
           {
-            "id": "c0a8f2d1-4b6e-4a9c-8f3d-2e7b1a5c9d40",
+            "id": "13686464-a4c1-59f4-b864-a785db03dabe",
             "type": "node",
             "options": {
-              "type": "person",
-              "attribute": "is_ego",
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "attribute": "85ecf5b7-e347-50de-84aa-82f97631a9a6",
               "operator": "NOT",
               "value": true
             }
@@ -609,28 +1104,33 @@
             "id": "c0a8f2d1-4b6e-4a9c-8f3d-2e7b1a5c9d44",
             "type": "node",
             "options": {
-              "type": "person",
-              "attribute": "relationship_to_ego",
-              "operator": "NOT_EXISTS"
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "attribute": "2c9c4c4e-d6c2-59eb-a390-a79c3699dfc8",
+              "operator": "EXACTLY",
+              "value": true
             }
           }
         ]
       }
     },
     {
-      "id": "bin-closeness",
+      "id": "7d02e5db-7ef2-5143-b5a2-498477591173",
       "type": "OrdinalBin",
-      "label": "How close you feel",
+      "label": {
+        "en": "How close you feel"
+      },
       "interviewScript": "Closeness is a Network Canvas addition rather than a CEGRM symbol. It locates the support exchanges within the participant's perceived relationship structure and makes it possible to distinguish emotionally close ties from ties that perform a particular support function.",
       "subject": {
         "entity": "node",
-        "type": "person"
+        "types": ["3b8699d5-cc06-599c-b1d4-3fc09da1398b"]
       },
       "prompts": [
         {
-          "id": "p-closeness",
-          "text": "Sort each person by **how close you feel** to them now.",
-          "variable": "closeness",
+          "id": "305a839e-6da4-56e6-8ccc-47a99d6c48b8",
+          "text": {
+            "en": "Sort each person by **how close you feel** to them now."
+          },
+          "variable": "29c37fee-bded-5543-91a7-d6b49d3ce990",
           "color": "ord-color-seq-1"
         }
       ],
@@ -640,8 +1140,8 @@
             "id": "c0a8f2d1-4b6e-4a9c-8f3d-2e7b1a5c9d48",
             "type": "node",
             "options": {
-              "type": "person",
-              "attribute": "is_ego",
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "attribute": "85ecf5b7-e347-50de-84aa-82f97631a9a6",
               "operator": "NOT",
               "value": true
             }
@@ -650,19 +1150,23 @@
       }
     },
     {
-      "id": "bin-contact-frequency",
+      "id": "6eef4adb-5945-5157-8699-0a7cf1f27cec",
       "type": "OrdinalBin",
-      "label": "How often you are in contact",
+      "label": {
+        "en": "How often you are in contact"
+      },
       "interviewScript": "Contact frequency is a Network Canvas addition rather than a CEGRM symbol. Ask about contact by any channel during the past 12 months. People recorded as deceased are excluded because a current-frequency category would be inapplicable; people whose living status is unknown remain available.",
       "subject": {
         "entity": "node",
-        "type": "person"
+        "types": ["3b8699d5-cc06-599c-b1d4-3fc09da1398b"]
       },
       "prompts": [
         {
-          "id": "p-contact-frequency",
-          "text": "Thinking about the past 12 months, sort each person by **how often you have been in contact** — in person, by phone, or online.",
-          "variable": "contact_frequency",
+          "id": "96256760-992d-5b81-8513-b8110344fbce",
+          "text": {
+            "en": "Thinking about the past 12 months, sort each person by **how often you have been in contact** — in person, by phone, or online."
+          },
+          "variable": "dbcd8266-fef7-5c68-8061-2ab209185706",
           "color": "ord-color-seq-2"
         }
       ],
@@ -673,8 +1177,8 @@
             "id": "c0a8f2d1-4b6e-4a9c-8f3d-2e7b1a5c9d49",
             "type": "node",
             "options": {
-              "type": "person",
-              "attribute": "is_ego",
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "attribute": "85ecf5b7-e347-50de-84aa-82f97631a9a6",
               "operator": "NOT",
               "value": true
             }
@@ -683,8 +1187,8 @@
             "id": "c0a8f2d1-4b6e-4a9c-8f3d-2e7b1a5c9d50",
             "type": "node",
             "options": {
-              "type": "person",
-              "attribute": "living_status",
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "attribute": "a514cd54-540e-5f78-b0f1-5d4f7bf2c401",
               "operator": "EXCLUDES",
               "value": "deceased"
             }
@@ -693,88 +1197,96 @@
       }
     },
     {
-      "id": "socio-exchanges",
+      "id": "8da19c98-4b25-576b-8a59-f5a86fd277aa",
       "type": "Sociogram",
-      "label": "Exchanges of support",
+      "label": {
+        "en": "Exchanges of support"
+      },
       "interviewScript": "These four questions are the coloured dots of the original paper instrument: information, practical help, feelings, and spiritual connection. Each is asked about every person on the map, family and non-family alike.\n\nAll the people are placed automatically so the participant reads the map rather than arranging it. Answer the first question about who knows whom before the four exchange questions — the connections make the later views legible.",
       "subject": {
         "entity": "node",
-        "type": "person"
+        "types": ["3b8699d5-cc06-599c-b1d4-3fc09da1398b"]
       },
       "background": {
         "concentricCircles": 0
       },
       "behaviours": {
-        "automaticLayout": true,
-        "allowRepositioning": true
+        "automaticLayout": true
       },
       "prompts": [
         {
-          "id": "p-ties",
-          "text": "Connect any of these people who **know one another**.",
-          "layout": {
-            "layoutVariable": "layout"
+          "id": "c471379a-3b92-50dd-9f89-67fc1889c5c5",
+          "text": {
+            "en": "Connect any of these people who **know one another**."
           },
           "edges": {
-            "create": "knows",
-            "display": ["knows"]
+            "create": "a2c89998-4caa-569b-a761-41284575c7e0",
+            "display": ["a2c89998-4caa-569b-a761-41284575c7e0"]
           }
         },
         {
-          "id": "p-information",
-          "text": "Who do you **share health or genetic information** with?",
-          "layout": {
-            "layoutVariable": "layout"
-          },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "exch_information"
+          "id": "6ceeaaea-65ec-519b-aa57-f430a8dbbdc4",
+          "text": {
+            "en": "Who do you **share health or genetic information** with?"
           },
           "edges": {
-            "display": ["knows"]
-          }
+            "display": ["a2c89998-4caa-569b-a761-41284575c7e0"]
+          },
+          "highlight": [
+            {
+              "id": "92503c4c-c640-4f91-99f4-a5f6e879b045",
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "variable": "f0a04c28-9d21-5eab-9a8b-d1fe83e9e096"
+            }
+          ]
         },
         {
-          "id": "p-tangible",
-          "text": "Who gives you **practical help** — a lift to an appointment, a meal, looking after the children?",
-          "layout": {
-            "layoutVariable": "layout"
-          },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "exch_tangible"
+          "id": "0f9b0974-cdb5-524b-aef5-8b56f4952927",
+          "text": {
+            "en": "Who gives you **practical help** — a lift to an appointment, a meal, looking after the children?"
           },
           "edges": {
-            "display": ["knows"]
-          }
+            "display": ["a2c89998-4caa-569b-a761-41284575c7e0"]
+          },
+          "highlight": [
+            {
+              "id": "1870f927-1c2e-43cb-bbc1-574b95dcee7a",
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "variable": "ac30061c-f1d0-5f76-8e30-58d6331f57f3"
+            }
+          ]
         },
         {
-          "id": "p-emotional",
-          "text": "Who do you **share your feelings** with about all of this?",
-          "layout": {
-            "layoutVariable": "layout"
-          },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "exch_emotional"
+          "id": "3449d339-d70e-5e52-bf28-4d438bf52ad0",
+          "text": {
+            "en": "Who do you **share your feelings** with about all of this?"
           },
           "edges": {
-            "display": ["knows"]
-          }
+            "display": ["a2c89998-4caa-569b-a761-41284575c7e0"]
+          },
+          "highlight": [
+            {
+              "id": "a9ed7ed6-2a20-4f10-b432-c083a5552d90",
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "variable": "ebed7466-4e07-5a01-8019-7b05fb13b463"
+            }
+          ]
         },
         {
-          "id": "p-spiritual",
-          "text": "Who do you share a **spiritual or religious connection** with?",
-          "layout": {
-            "layoutVariable": "layout"
-          },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "exch_spiritual"
+          "id": "3b2ae83b-faa8-53a1-95e9-341b1802e91f",
+          "text": {
+            "en": "Who do you share a **spiritual or religious connection** with?"
           },
           "edges": {
-            "display": ["knows"]
-          }
+            "display": ["a2c89998-4caa-569b-a761-41284575c7e0"]
+          },
+          "highlight": [
+            {
+              "id": "0925b2a0-4ef2-4f2a-938f-7c379294891a",
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "variable": "94a99940-7d07-542b-9780-4678d0814fe7"
+            }
+          ]
         }
       ],
       "filter": {
@@ -783,23 +1295,26 @@
             "id": "c0a8f2d1-4b6e-4a9c-8f3d-2e7b1a5c9d41",
             "type": "node",
             "options": {
-              "type": "person",
-              "attribute": "is_ego",
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "attribute": "85ecf5b7-e347-50de-84aa-82f97631a9a6",
               "operator": "NOT",
               "value": true
             }
           }
         ]
-      }
+      },
+      "layout": "b1df922c-05fd-5e69-9514-02f6798664fc"
     },
     {
-      "id": "socio-roles",
+      "id": "db9c4410-1ec0-5d82-a225-89494d02beb3",
       "type": "Sociogram",
-      "label": "Talking about the condition",
-      "interviewScript": "These three questions are the coloured stars of the paper instrument — the gatherer, disseminator and blocker roles described by Koehly and colleagues. They are configured for family members because the published roles describe communication within families at hereditary risk. Widen the filter only when non-family information brokerage is part of the research question.\n\nThis stage keeps the positions established on the preceding all-contact Sociogram. Do not enable automatic layout here: recomputing only the filtered family subset would make the relatives' coordinates incompatible with the non-family contacts when the completed map combines them again.\n\nThe third question names someone as a barrier to family communication, so frame it gently and without judgement: people usually have reasons, and those reasons are often the most useful thing the participant tells you.",
+      "label": {
+        "en": "Talking about the condition"
+      },
+      "interviewScript": "These three questions are the coloured stars of the paper instrument — the gatherer, disseminator and blocker roles described by Koehly and colleagues. They are configured for everyone who is not marked `non_kin`, which is the family from the pedigree, because the published roles describe communication within families at hereditary risk. Widen the filter only when non-family information brokerage is part of the research question.\n\nThis stage keeps the positions established on the preceding all-contact Sociogram. Do not enable automatic layout here: recomputing only the filtered family subset would make the relatives' coordinates incompatible with the non-family contacts when the completed map combines them again.\n\nThe third question names someone as a barrier to family communication, so frame it gently and without judgement: people usually have reasons, and those reasons are often the most useful thing the participant tells you.",
       "subject": {
         "entity": "node",
-        "type": "person"
+        "types": ["3b8699d5-cc06-599c-b1d4-3fc09da1398b"]
       },
       "background": {
         "concentricCircles": 0
@@ -809,46 +1324,52 @@
       },
       "prompts": [
         {
-          "id": "p-gatherer",
-          "text": "Who in your family **looks for information** about this condition — reads about it, asks questions, or keeps track of what is known?",
-          "layout": {
-            "layoutVariable": "layout"
-          },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "role_gatherer"
+          "id": "ba904edc-da2e-5212-b0a0-99adbb51f6e8",
+          "text": {
+            "en": "Who in your family **looks for information** about this condition — reads about it, asks questions, or keeps track of what is known?"
           },
           "edges": {
-            "display": ["knows"]
-          }
+            "display": ["a2c89998-4caa-569b-a761-41284575c7e0"]
+          },
+          "highlight": [
+            {
+              "id": "cc674481-3b7d-4b5b-8907-bef8e9a5fecc",
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "variable": "daa3b5ec-b3a0-50fc-a73d-5a9db535e8c6"
+            }
+          ]
         },
         {
-          "id": "p-disseminator",
-          "text": "Who in your family **helps people talk** about it and passes news on?",
-          "layout": {
-            "layoutVariable": "layout"
-          },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "role_disseminator"
+          "id": "612421c7-70a1-5bc0-804f-a1b73074d4ea",
+          "text": {
+            "en": "Who in your family **helps people talk** about it and passes news on?"
           },
           "edges": {
-            "display": ["knows"]
-          }
+            "display": ["a2c89998-4caa-569b-a761-41284575c7e0"]
+          },
+          "highlight": [
+            {
+              "id": "da816582-4662-46c5-bf12-bb4fd50c71aa",
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "variable": "5609e618-49dd-5033-b64c-69ecd27f84c7"
+            }
+          ]
         },
         {
-          "id": "p-blocker",
-          "text": "Who in your family finds it **hard to talk** about it, or would rather not know?",
-          "layout": {
-            "layoutVariable": "layout"
-          },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "role_blocker"
+          "id": "7a07dd97-d91d-5b11-bd10-7b0f708999f9",
+          "text": {
+            "en": "Who in your family finds it **hard to talk** about it, or would rather not know?"
           },
           "edges": {
-            "display": ["knows"]
-          }
+            "display": ["a2c89998-4caa-569b-a761-41284575c7e0"]
+          },
+          "highlight": [
+            {
+              "id": "bcf2e0d8-5ae3-4995-9edd-e31b3a2ecab9",
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "variable": "c0b4f7ea-3258-5a38-b27c-9c0cfde63f7f"
+            }
+          ]
         }
       ],
       "filter": {
@@ -858,8 +1379,8 @@
             "id": "c0a8f2d1-4b6e-4a9c-8f3d-2e7b1a5c9d42",
             "type": "node",
             "options": {
-              "type": "person",
-              "attribute": "is_ego",
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "attribute": "85ecf5b7-e347-50de-84aa-82f97631a9a6",
               "operator": "NOT",
               "value": true
             }
@@ -868,22 +1389,32 @@
             "id": "c0a8f2d1-4b6e-4a9c-8f3d-2e7b1a5c9d45",
             "type": "node",
             "options": {
-              "type": "person",
-              "attribute": "relationship_to_ego",
-              "operator": "EXISTS"
+              "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+              "attribute": "2c9c4c4e-d6c2-59eb-a390-a79c3699dfc8",
+              "operator": "NOT",
+              "value": true
             }
           }
         ]
-      }
+      },
+      "layout": "b1df922c-05fd-5e69-9514-02f6798664fc"
     },
     {
-      "id": "narrative-cegrm",
+      "id": "b2b39ff2-d6d7-5d51-8833-84450677794b",
+      "attributesHeading": {
+        "en": "Attributes"
+      },
+      "linksHeading": {
+        "en": "Links"
+      },
       "type": "Narrative",
-      "label": "The completed map",
+      "label": {
+        "en": "The completed map"
+      },
       "interviewScript": "This is the payoff of the whole session, and the point at which the CEGRM stops being a questionnaire and becomes an elicitation device. Operate it yourself and use it to prompt the participant.\n\nBegin with everyone and their connections. Then use Forms of support to move through information, practical help, feelings and spiritual connection, followed by Family health communication for the gatherer, disseminator and blocker roles. Ask what the participant notices. Where do the colours cluster? Where are they absent? Absence is as informative as presence — a person with no one in the feelings overlay, or a family where practical help comes entirely from outside it, is the finding.\n\nMove between overlays at the participant's pace and let them ask to go back. The positions are kept fixed so comparisons remain meaningful. Nothing drawn on this screen is saved, so capture the conversation using your approved study procedure.",
       "subject": {
         "entity": "node",
-        "type": "person"
+        "types": ["3b8699d5-cc06-599c-b1d4-3fc09da1398b"]
       },
       "background": {
         "concentricCircles": 3,
@@ -896,81 +1427,500 @@
       },
       "presets": [
         {
-          "id": "preset-everyone",
-          "label": "Everyone on your map",
-          "layoutVariable": "layout",
+          "id": "6a44a2a7-00ba-554a-ad38-e146a6f7925a",
+          "label": {
+            "en": "Everyone on your map"
+          },
+          "filter": {
+            "rules": [
+              {
+                "id": "c0a8f2d1-4b6e-4a9c-8f3d-2e7b1a5c9d43",
+                "type": "node",
+                "options": {
+                  "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+                  "attribute": "85ecf5b7-e347-50de-84aa-82f97631a9a6",
+                  "operator": "NOT",
+                  "value": true
+                }
+              }
+            ]
+          },
           "edges": {
-            "display": ["knows"]
-          }
+            "display": [
+              {
+                "id": "51500dcc-0a89-53ea-888a-ed12f8cfae72",
+                "type": "a2c89998-4caa-569b-a761-41284575c7e0",
+                "label": {
+                  "en": "Knows"
+                }
+              }
+            ]
+          },
+          "layout": "b1df922c-05fd-5e69-9514-02f6798664fc"
         },
         {
-          "id": "preset-support",
-          "label": "Forms of support",
-          "layoutVariable": "layout",
+          "id": "89a74f0f-55ff-53fe-90b1-35ee12e2ae89",
+          "label": {
+            "en": "Forms of support"
+          },
+          "filter": {
+            "rules": [
+              {
+                "id": "26f38874-adf2-57a7-b9b5-b2b1b8ef9c14",
+                "type": "node",
+                "options": {
+                  "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+                  "attribute": "85ecf5b7-e347-50de-84aa-82f97631a9a6",
+                  "operator": "NOT",
+                  "value": true
+                }
+              }
+            ]
+          },
           "edges": {
-            "display": ["knows"]
+            "display": [
+              {
+                "id": "7960c975-1775-517f-8e97-b0bc3620c258",
+                "type": "a2c89998-4caa-569b-a761-41284575c7e0",
+                "label": {
+                  "en": "Knows"
+                }
+              }
+            ]
           },
           "highlight": [
-            "exch_information",
-            "exch_tangible",
-            "exch_emotional",
-            "exch_spiritual"
-          ]
+            {
+              "id": "a44d3208-a1d8-5043-a5c1-a5ec73320357",
+              "label": {
+                "en": "Shares health or genetic information"
+              },
+              "attributes": [
+                {
+                  "id": "c494cda5-d186-4949-a416-d239559f2378",
+                  "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+                  "variable": "f0a04c28-9d21-5eab-9a8b-d1fe83e9e096"
+                }
+              ]
+            },
+            {
+              "id": "26af3d91-c059-5137-85ea-59720f763c03",
+              "label": {
+                "en": "Gives practical help"
+              },
+              "attributes": [
+                {
+                  "id": "3976863a-dd9e-452c-9ee1-ee6165ec5dca",
+                  "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+                  "variable": "ac30061c-f1d0-5f76-8e30-58d6331f57f3"
+                }
+              ]
+            },
+            {
+              "id": "31624d69-01ed-5043-bd18-15a01e0454d2",
+              "label": {
+                "en": "Shares feelings"
+              },
+              "attributes": [
+                {
+                  "id": "74a96aee-8f35-4f9a-a9a5-f7058ecaa4e2",
+                  "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+                  "variable": "ebed7466-4e07-5a01-8019-7b05fb13b463"
+                }
+              ]
+            },
+            {
+              "id": "da4f572a-2ab0-5c08-a971-64d9af82d299",
+              "label": {
+                "en": "Spiritual or religious connection"
+              },
+              "attributes": [
+                {
+                  "id": "81d4a404-3a33-4a8b-884a-bc5b88fe4aaa",
+                  "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+                  "variable": "94a99940-7d07-542b-9780-4678d0814fe7"
+                }
+              ]
+            }
+          ],
+          "layout": "b1df922c-05fd-5e69-9514-02f6798664fc"
         },
         {
-          "id": "preset-roles",
-          "label": "Family health communication",
-          "layoutVariable": "layout",
-          "edges": {
-            "display": ["knows"]
+          "id": "43a8eb2d-c26e-562c-90c6-a728e6408b91",
+          "label": {
+            "en": "Family health communication"
           },
-          "highlight": ["role_gatherer", "role_disseminator", "role_blocker"]
-        }
-      ],
-      "filter": {
-        "rules": [
-          {
-            "id": "c0a8f2d1-4b6e-4a9c-8f3d-2e7b1a5c9d43",
-            "type": "node",
-            "options": {
-              "type": "person",
-              "attribute": "is_ego",
-              "operator": "NOT",
-              "value": true
+          "filter": {
+            "rules": [
+              {
+                "id": "046d132b-beb8-51f9-87ee-bcd41da749cb",
+                "type": "node",
+                "options": {
+                  "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+                  "attribute": "85ecf5b7-e347-50de-84aa-82f97631a9a6",
+                  "operator": "NOT",
+                  "value": true
+                }
+              }
+            ]
+          },
+          "edges": {
+            "display": [
+              {
+                "id": "4a8c997a-7b66-5d63-9071-cde7f7bd6fc4",
+                "type": "a2c89998-4caa-569b-a761-41284575c7e0",
+                "label": {
+                  "en": "Knows"
+                }
+              }
+            ]
+          },
+          "highlight": [
+            {
+              "id": "6b1354b4-f632-54c0-b288-8b7da43910a4",
+              "label": {
+                "en": "Looks for information"
+              },
+              "attributes": [
+                {
+                  "id": "727ed9fb-2c09-40c8-9382-f52cd5d756dc",
+                  "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+                  "variable": "daa3b5ec-b3a0-50fc-a73d-5a9db535e8c6"
+                }
+              ]
+            },
+            {
+              "id": "2556ac10-4cdd-58f9-afab-5276c99a6e10",
+              "label": {
+                "en": "Helps people talk about it"
+              },
+              "attributes": [
+                {
+                  "id": "676fa347-3472-47a3-8634-d02e5ee00e40",
+                  "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+                  "variable": "5609e618-49dd-5033-b64c-69ecd27f84c7"
+                }
+              ]
+            },
+            {
+              "id": "eb50e0f2-8aef-51e9-a3c9-e436afe7f51f",
+              "label": {
+                "en": "Finds it hard to talk about it"
+              },
+              "attributes": [
+                {
+                  "id": "44311bd4-907a-4108-8a88-7a783034aede",
+                  "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+                  "variable": "c0b4f7ea-3258-5a38-b27c-9c0cfde63f7f"
+                }
+              ]
             }
-          }
-        ]
-      }
+          ],
+          "layout": "b1df922c-05fd-5e69-9514-02f6798664fc"
+        }
+      ]
     },
     {
-      "id": "narrative-pedigree",
+      "id": "12d95794-c88e-5940-b41a-ff7139adc617",
+      "saveSnapshot": {
+        "en": "Save snapshot"
+      },
+      "conditionText": {
+        "selectCondition": {
+          "en": "Select a condition"
+        },
+        "snapshotCondition": {
+          "en": "{title}: {condition}"
+        },
+        "snapshotInheritance": {
+          "en": "{title}: {condition} — inheritance for {name}"
+        }
+      },
       "type": "NarrativePedigree",
-      "label": "How the condition runs in the family",
+      "label": {
+        "en": "How the condition runs in the family"
+      },
       "interviewScript": "This view reports the family structure and the people the participant identified as having the condition. It does not establish a diagnosis.\n\nThe inheritance pattern deliberately defaults to unknown and possible at-risk statuses are switched off. Before fielding, select a clinically supported pattern if one applies. Only enable inferred statuses when a qualified professional will interpret them under an approved disclosure procedure; the inference assumes full penetrance and may surface information a participant has not previously been told.",
-      "sourceStageId": "family-pedigree",
+      "sourceStageId": "1f971fa1-4450-56c1-a1c7-3bd89e414a32",
       "showAtRiskStatuses": false,
       "diseases": [
         {
-          "id": "condition",
-          "label": "This condition",
+          "id": "7884d0b6-1c73-5787-8887-327a1a8475cd",
+          "label": {
+            "en": "This condition"
+          },
           "color": "node-color-seq-1",
-          "variable": "has_condition",
+          "attribute": "dbfcc767-71d7-51b0-93a5-f95c3733bca8",
           "inheritancePattern": "unknown"
         }
       ]
     },
     {
-      "id": "information-close",
+      "id": "c1cbb23b-df6b-5b6e-ac6c-d8705081d2a9",
       "type": "Information",
-      "label": "Closing",
-      "title": "Thank you",
-      "items": [
-        {
-          "id": "close-text",
-          "type": "text",
-          "content": "Thank you for building this map with us.\n\nIf anything we have talked about today has left you wanting to speak to someone, please tell the interviewer before you leave. They can help you find the right support."
-        }
-      ]
+      "label": {
+        "en": "Closing"
+      },
+      "content": {
+        "en": "# Thank you\n\nThank you for building this map with us.\n\nIf anything we have talked about today has left you wanting to speak to someone, please tell the interviewer before you leave. They can help you find the right support."
+      }
+    },
+    {
+      "id": "e7e32b33-2b53-5306-ad42-1ba0ad8a0573",
+      "finishLabel": {
+        "en": "Finish"
+      },
+      "finishConfirmation": {
+        "en": "Are you sure you want to finish the interview?"
+      },
+      "finishFailed": {
+        "en": "The interview could not be finished. Please try again. If the problem continues, contact the study organizer."
+      },
+      "type": "FinishSession",
+      "mode": "confirmation",
+      "label": {
+        "en": "Finish Interview"
+      },
+      "content": {
+        "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
+      },
+      "finishedContent": {
+        "en": "# Interview Finished\n\nThank you for participating!"
+      },
+      "outcome": "completed"
+    },
+    {
+      "id": "52981a5b-09e2-5bae-9968-728562698acf",
+      "type": "FinishSession",
+      "mode": "confirmation",
+      "label": {
+        "en": "Not Taking Part"
+      },
+      "content": {
+        "en": "# You Chose Not to Take Part\n\nThank you for your time. Because you chose not to take part in this study, the interview ends here. If you chose this by mistake, go back and change your answer. Otherwise, press Finish."
+      },
+      "finishedContent": {
+        "en": "# Interview Finished\n\nThank you for your time."
+      },
+      "finishLabel": {
+        "en": "Finish"
+      },
+      "finishConfirmation": {
+        "en": "Are you sure you want to finish the interview?"
+      },
+      "finishFailed": {
+        "en": "The interview could not be finished. Please try again. If the problem continues, contact the study organizer."
+      },
+      "outcome": "terminated"
     }
-  ]
+  ],
+  "localization": {
+    "defaultLocale": "en",
+    "locales": ["en"]
+  },
+  "interfaceText": {
+    "navigation": {
+      "exitInterview": {
+        "en": "Exit interview"
+      },
+      "exitInterviewDescription": {
+        "en": "Your answers so far will be saved and you can continue later."
+      },
+      "back": {
+        "en": "Back"
+      },
+      "continue": {
+        "en": "Continue"
+      },
+      "exitFailed": {
+        "en": "Your answers could not be saved, so the interview has not been closed. Please try again. If the problem continues, contact the study organizer."
+      }
+    },
+    "interviewer": {
+      "exitReview": {
+        "en": "Exit review"
+      },
+      "exitReviewTitle": {
+        "en": "Exit this review?"
+      },
+      "exitReviewDescription": {
+        "en": "Changes made during this review will not be saved."
+      },
+      "showScreenTitle": {
+        "en": "Show this screen?"
+      },
+      "hiddenScreenDescription": {
+        "en": "This screen is hidden based on the answers given so far. Do you want to show it anyway?"
+      },
+      "outsidePathDescription": {
+        "en": "This screen is outside the current interview path based on the answers given so far. Do you want to show it anyway?"
+      },
+      "showScreen": {
+        "en": "Show screen"
+      }
+    },
+    "buttons": {
+      "cancel": {
+        "en": "Cancel"
+      },
+      "delete": {
+        "en": "Delete"
+      },
+      "yes": {
+        "en": "Yes"
+      },
+      "no": {
+        "en": "No"
+      },
+      "save": {
+        "en": "Save"
+      },
+      "dontKnow": {
+        "en": "Don’t know"
+      },
+      "pauseLayout": {
+        "en": "Pause automatic layout"
+      },
+      "resumeLayout": {
+        "en": "Resume automatic layout"
+      },
+      "copy": {
+        "en": "Copy"
+      },
+      "copied": {
+        "en": "Copied"
+      },
+      "zoomOut": {
+        "en": "Zoom out"
+      },
+      "zoomIn": {
+        "en": "Zoom in"
+      },
+      "undo": {
+        "en": "Undo"
+      },
+      "redo": {
+        "en": "Redo"
+      },
+      "skip": {
+        "en": "Skip"
+      }
+    },
+    "messages": {
+      "stageError": {
+        "en": "# There was an error\n\nThere was an error with the interview software, and this task could not be displayed.\n\nSome tasks, such as maps, need an internet connection, so check your connection and then try refreshing the page.\n\nIf the problem persists, please contact the study organizer and send them the debug information, which you can copy with the button below. You may be able to continue your interview by clicking the next button."
+      },
+      "error": {
+        "en": "An error occurred."
+      },
+      "unnamed": {
+        "en": "Unnamed"
+      }
+    },
+    "search": {
+      "searchLabel": {
+        "en": "Search"
+      },
+      "searchNoMatch": {
+        "en": "Nothing matched your search term."
+      }
+    },
+    "forms": {
+      "discardChangesTitle": {
+        "en": "Discard changes?"
+      },
+      "discardChangesDescription": {
+        "en": "Do you want to discard your changes?"
+      }
+    },
+    "validation": {
+      "required": {
+        "en": "You must answer this question before continuing."
+      },
+      "unique": {
+        "en": "Must be unique."
+      }
+    },
+    "familyTreeView": {
+      "zoomOutDescription": {
+        "en": "Make your family tree smaller, to see more of it at once."
+      },
+      "zoomInDescription": {
+        "en": "Make your family tree bigger, to see part of it more closely."
+      },
+      "showWholeFamily": {
+        "en": "Show the whole family"
+      },
+      "showWholeFamilyDescription": {
+        "en": "Fit your whole family tree on the screen."
+      }
+    },
+    "familyPedigree": {
+      "pointerTool": {
+        "en": "Add and edit"
+      },
+      "pointerToolDescription": {
+        "en": "Select a family member to edit their details or add their relatives."
+      },
+      "connectTool": {
+        "en": "Connect"
+      },
+      "connectToolDescription": {
+        "en": "Select two family members to connect them and say how they are related."
+      },
+      "connectHint": {
+        "en": "Select a person, then select another to connect them."
+      },
+      "disconnectTool": {
+        "en": "Disconnect"
+      },
+      "disconnectToolDescription": {
+        "en": "Select two connected family members to remove the connection between them."
+      },
+      "disconnectHint": {
+        "en": "Select a person, then select someone they are connected to, to remove that connection."
+      },
+      "undoDescription": {
+        "en": "Undo your last change to your family tree."
+      },
+      "redoDescription": {
+        "en": "Bring back the change you undid."
+      }
+    },
+    "narrativePedigree": {
+      "keyHeading": {
+        "en": "Key"
+      },
+      "hasCondition": {
+        "en": "Has this condition"
+      },
+      "willDevelop": {
+        "en": "Will develop this condition"
+      },
+      "carries": {
+        "en": "Carries this condition"
+      },
+      "notKnown": {
+        "en": "Not known"
+      },
+      "clearFocus": {
+        "en": "Clear focus"
+      }
+    },
+    "quickAdd": {
+      "quickAddHint": {
+        "en": "Press Enter when you are finished."
+      }
+    },
+    "narrative": {
+      "toggleDrawing": {
+        "en": "Toggle drawing"
+      },
+      "toggleFreezing": {
+        "en": "Toggle freezing annotations"
+      },
+      "resetAnnotations": {
+        "en": "Reset annotations"
+      }
+    }
+  }
 }

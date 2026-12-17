@@ -1,10 +1,9 @@
 import { act, waitFor, within } from '@testing-library/react';
-import { useMemo, useState, type ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import Section from '@codaco/fresco-ui/Section';
-import { parseSectionId } from '@codaco/studio-sync/taxonomy';
 
 import VariablePickerField, {
   type CreateOptionOutcome,
@@ -23,10 +22,13 @@ import {
   attributeField,
   openAttributePicker,
 } from '../../../testing/attributePicker.ts';
+import { fixtureTypeId } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { useCreateAttributeForSlot } from '../useCreateAttributeForSlot.ts';
 
-const SUBJECT: CodebookSubject = { entity: 'node', type: 'person' };
+const PERSON = fixtureTypeId('node', 'person');
+
+const SUBJECT: CodebookSubject = { entity: 'node', type: PERSON };
 const SLOT = 'highlight';
 const LABEL = 'Attribute that marks a person';
 
@@ -39,9 +41,37 @@ const LABEL = 'Attribute that marks a person';
  * late reads it here rather than through a window that has moved on.
  */
 type Capture = {
-  createOption?: (variableName: string) => Promise<CreateOptionOutcome>;
   created: string[];
-  stopWriting?: () => void;
+  /** The slot reports its picker's `onCreateOption` here, after each commit. */
+  offerCreateOption: (
+    createOption:
+      | ((variableName: string) => Promise<CreateOptionOutcome>)
+      | undefined,
+  ) => void;
+  /** The form wrapper reports how to make the form read-only. */
+  offerStopWriting: (stopWriting: () => void) => void;
+  createOption: () =>
+    | ((variableName: string) => Promise<CreateOptionOutcome>)
+    | undefined;
+  stopWriting: () => void;
+};
+
+const makeCapture = (): Capture => {
+  let createOption:
+    | ((variableName: string) => Promise<CreateOptionOutcome>)
+    | undefined;
+  let stopWriting: () => void = () => undefined;
+  return {
+    created: [],
+    offerCreateOption: (offered) => {
+      createOption = offered;
+    },
+    offerStopWriting: (offered) => {
+      stopWriting = offered;
+    },
+    createOption: () => createOption,
+    stopWriting: () => stopWriting(),
+  };
 };
 
 /**
@@ -73,7 +103,9 @@ function BooleanSlot({ capture }: Readonly<{ capture?: Capture }>) {
       storeApi.getState().setFieldValue(SLOT, variableId);
     },
   });
-  if (capture !== undefined) capture.createOption = createProps.onCreateOption;
+  useLayoutEffect(() => {
+    capture?.offerCreateOption(createProps.onCreateOption);
+  });
 
   return (
     <Section title="What marks a person">
@@ -108,7 +140,9 @@ function UntilTheFormIsReadOnly({
 }: Readonly<{ capture: Capture; children: ReactNode }>) {
   const context = useStageEditorForm();
   const [readOnly, setReadOnly] = useState(false);
-  capture.stopWriting = () => setReadOnly(true);
+  useLayoutEffect(() => {
+    capture.offerStopWriting(() => setReadOnly(true));
+  }, [capture]);
   const value = useMemo(() => ({ ...context, readOnly }), [context, readOnly]);
   return (
     <StageEditorFormContext value={value}>{children}</StageEditorFormContext>
@@ -116,42 +150,15 @@ function UntilTheFormIsReadOnly({
 }
 
 /**
- * Holds every codebook write open at the host, and hands back the release.
- *
- * A codebook write takes the section's own lock before it writes anything, so
- * a lock the host has not answered yet holds the whole round trip — which is
- * the only way to put anything in the window between the press and the answer.
- * Only the codebook's own sections: the stage's acquire and its save run
- * through the same method, and holding those would leave no stage to act on.
+ * The attribute as the EDITOR holds it: a create made inside a stage editor is
+ * part of that stage's draft, so the protocol does not hold it until the stage
+ * is saved.
  */
-const holdCodebookWrites = (harness: ReturnType<typeof renderStageEditor>) => {
-  const { store } = harness.host;
-  const acquire = store.acquire.bind(store);
-  let release: () => void = () => undefined;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const delayed = async (...args: Parameters<typeof acquire>) => {
-    const [id] = args;
-    if (!parseSectionId(id).kind.startsWith('codebook')) {
-      return acquire(...args);
-    }
-    await held;
-    return acquire(...args);
-  };
-  vi.spyOn(store, 'acquire').mockImplementation(
-    delayed as unknown as typeof acquire,
-  );
-  return () => {
-    release();
-  };
-};
-
 const createdAttribute = (
   harness: ReturnType<typeof renderStageEditor>,
   name: string,
 ) =>
-  Object.entries(harness.hostCodebook().node?.person?.variables ?? {}).find(
+  Object.entries(harness.editorCodebook().node?.[PERSON]?.variables ?? {}).find(
     ([, variable]) => variable.name === name,
   );
 
@@ -168,14 +175,14 @@ describe('a slot whose attribute a name finishes', () => {
       attributeField(LABEL),
     );
     await harness.user.type(
-      within(dialog).getByRole('searchbox', {
+      within(dialog).getByRole('combobox', {
         name: 'Find or create an attribute',
       }),
       'is_participant',
     );
     await harness.user.click(
       within(dialog).getByRole('option', {
-        name: 'Create new attribute called “is_participant”.',
+        name: 'Create “is_participant”',
       }),
     );
 
@@ -185,6 +192,21 @@ describe('a slot whose attribute a name finishes', () => {
     expect(
       within(attributeField(LABEL)).getByText('is_participant'),
     ).toBeInTheDocument();
+    // Kept in the stage's draft rather than written to the protocol...
+    expect(
+      Object.values(
+        harness.hostCodebook().node?.[PERSON]?.variables ?? {},
+      ).some((variable) => variable.name === 'is_participant'),
+    ).toBe(false);
+    // ...so cancelling the stage drops it. (Saving it with the stage is
+    // proved where a whole stage is mounted: this slot's `highlight` key is no
+    // part of a name generator, so this form cannot be saved.)
+    await harness.cancel();
+    expect(
+      Object.values(
+        harness.hostCodebook().node?.[PERSON]?.variables ?? {},
+      ).some((variable) => variable.name === 'is_participant'),
+    ).toBe(false);
   });
 
   /**
@@ -198,7 +220,7 @@ describe('a slot whose attribute a name finishes', () => {
    * (`useCreateVariableEditor`).
    */
   it('does not fill the slot when the form stopped being writable mid-write', async () => {
-    const capture: Capture = { created: [] };
+    const capture = makeCapture();
     const harness = renderStageEditor({
       stageId: 'name-generator-1',
       sections: (
@@ -208,23 +230,23 @@ describe('a slot whose attribute a name finishes', () => {
       ),
     });
     await harness.opened();
-    const release = holdCodebookWrites(harness);
-
-    const createOption = capture.createOption;
+    const createOption = capture.createOption();
     expect(createOption).toBeDefined();
     const pending = createOption?.('is_participant');
 
+    // Between the press and the answer: the create is asked, and the form
+    // stops being writable before the continuation that would fill the slot
+    // runs (it resumes on a later microtask than this synchronous act).
     act(() => {
-      capture.stopWriting?.();
+      capture.stopWriting();
     });
 
-    release();
     let outcome: CreateOptionOutcome | undefined;
     await act(async () => {
       outcome = await pending;
     });
 
-    // The codebook holds it: the write landed and nothing undoes it.
+    // The draft holds it: the create landed and nothing undoes it.
     await waitFor(() =>
       expect(createdAttribute(harness, 'is_participant')).toBeDefined(),
     );

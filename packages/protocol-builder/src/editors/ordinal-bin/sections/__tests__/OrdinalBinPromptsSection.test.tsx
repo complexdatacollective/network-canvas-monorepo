@@ -3,12 +3,24 @@ import { describe, expect, it } from 'vitest';
 
 import {
   attributeField,
+  chooseAttribute,
   chooseAttributeById,
   offeredAttributes,
 } from '../../../../testing/attributePicker.ts';
+import {
+  fixtureTypeId,
+  fixtureVariableId,
+  loadFixtureStage,
+} from '../../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../../testing/renderStageEditor.tsx';
+import { testId } from '../../../../testing/testId.ts';
 import { writeInto } from '../../../__tests__/writeInto.ts';
 import OrdinalBinPromptsSection from '../OrdinalBinPromptsSection.tsx';
+
+const PERSON = fixtureTypeId('node', 'person');
+const personVariable = (name: string) =>
+  fixtureVariableId({ entity: 'node', typeName: 'person' }, name);
+const CONTACT_FREQ = personVariable('contactFreq');
 
 /** The label of the field a prompt's scale is chosen in. */
 const SCALE_LABEL = 'Attribute';
@@ -28,6 +40,14 @@ const openSection = () => ({
   stageId: 'ordinal-bin-1' as const,
   sections: <OrdinalBinPromptsSection />,
 });
+
+/** The id the fixture gives its one prompt, read from the fixture itself. */
+const fixturePromptId = (): unknown => {
+  const [first] = [loadFixtureStage('ordinal-bin-1').fields.prompts].flat();
+  return typeof first === 'object' && first !== null && 'id' in first
+    ? first.id
+    : undefined;
+};
 
 const prompts = (stage: Record<string, unknown>): Record<string, unknown>[] =>
   Array.isArray(stage.prompts)
@@ -81,7 +101,7 @@ describe('the questions an ordinal bin asks', () => {
     // gives `person` one, and the rest are text, boolean, number, layout and
     // categorical.
     expect(await offeredAttributes(harness.user, picker)).toEqual([
-      'contactFreq',
+      CONTACT_FREQ,
     ]);
     await waitFor(() =>
       expect(within(picker).getByText('contactFreq')).toBeVisible(),
@@ -141,7 +161,7 @@ describe('the questions an ordinal bin asks', () => {
     await chooseAttributeById(
       harness.user,
       await findScaleField(),
-      'contactFreq',
+      CONTACT_FREQ,
     );
 
     // Already chosen, so the prompt is complete without the researcher
@@ -175,16 +195,18 @@ describe('the questions an ordinal bin asks', () => {
   it('refuses a prompt that arrived with no gradient, and says which one', async () => {
     const harness = renderStageEditor({
       stage: {
-        id: 'ordinal-bin-legacy',
+        id: testId('ordinal-bin-legacy'),
         type: 'OrdinalBin',
         fields: {
-          label: 'Ordinal Bin',
-          subject: { entity: 'node', type: 'person' },
+          label: { 'en-US': 'Ordinal Bin' },
+          subject: { entity: 'node', types: [PERSON] },
           prompts: [
             {
-              id: 'ordinal-bin-legacy-prompt-1',
-              text: 'How often do you have contact with this person?',
-              variable: 'contactFreq',
+              id: testId('ordinal-bin-legacy-prompt-1'),
+              text: {
+                'en-US': 'How often do you have contact with this person?',
+              },
+              variable: CONTACT_FREQ,
             },
           ],
         },
@@ -225,65 +247,12 @@ describe('the questions an ordinal bin asks', () => {
     await chooseAttributeById(
       harness.user,
       attributeField(SCALE_LABEL),
-      'contactFreq',
+      CONTACT_FREQ,
     );
 
     await waitFor(() =>
       expect(screen.getByRole('switch', { name: 'Bin order' })).toBeEnabled(),
     );
-  });
-
-  /**
-   * A sort order the prompt already has opens switched on, holding its rules.
-   *
-   * The test above covers the direction that fails loudly. This is the quiet
-   * one: a configured ordering that opened switched off would look exactly
-   * like a prompt that never had one, and closing a `Section` clears the
-   * fields inside it, so re-saving the prompt would drop the rules without
-   * saying so.
-   */
-  it('opens a prompt’s sort order switched on, holding the rule it was saved with', async () => {
-    const harness = renderStageEditor({
-      stage: {
-        type: 'OrdinalBin',
-        fields: {
-          label: 'Ordinal Bin',
-          subject: { entity: 'node', type: 'person' },
-          prompts: [
-            {
-              id: 'prompt-a',
-              text: 'How often?',
-              variable: 'contactFreq',
-              color: 'ord-color-seq-1',
-              bucketSortOrder: [{ property: 'name', direction: 'asc' }],
-            },
-          ],
-        },
-      },
-      sections: <OrdinalBinPromptsSection />,
-    });
-
-    await harness.user.click(
-      screen.getByRole('button', { name: 'Edit prompt' }),
-    );
-    await screen.findByRole('dialog');
-
-    await waitFor(() =>
-      expect(
-        screen.getByRole('switch', {
-          name: 'Bucket order',
-        }),
-      ).toBeChecked(),
-    );
-    expect(screen.getByRole('combobox', { name: 'Property' })).toHaveValue(
-      'name',
-    );
-    expect(screen.getByRole('combobox', { name: 'Direction' })).toHaveValue(
-      'asc',
-    );
-    // The ordering the prompt does NOT have stays switched off, so "already
-    // configured" is what opens a group rather than "the prompt was opened".
-    expect(screen.getByRole('switch', { name: 'Bin order' })).not.toBeChecked();
   });
 
   /**
@@ -304,13 +273,14 @@ describe('the questions an ordinal bin asks', () => {
     const values = within(
       await screen.findByRole('region', { name: 'Choice values' }),
     );
-    // The fixture's attribute has three values, so five is still within what
+    // The fixture's attribute has three values, so six is still within what
     // the screen draws and nothing is said yet.
     await addInlineValue(harness, values, 'Yearly', 4);
     await addInlineValue(harness, values, 'Never', 5);
+    await addInlineValue(harness, values, 'Once', 6);
     expect(screen.queryByText('More bins than fit on one screen')).toBeNull();
 
-    await addInlineValue(harness, values, 'Not any more', 6);
+    await addInlineValue(harness, values, 'Not any more', 7);
 
     expect(
       await screen.findByText('More bins than fit on one screen'),
@@ -334,8 +304,12 @@ describe('the questions an ordinal bin asks', () => {
         name: 'Add new bin sort rule',
       }),
     );
-    await harness.user.selectOptions(
-      await screen.findByRole('combobox', { name: 'Property' }),
+    await chooseAttribute(
+      harness.user,
+      attributeField(
+        'Attribute',
+        await screen.findByRole('region', { name: 'Bin order' }),
+      ),
       'age',
     );
     await harness.user.selectOptions(
@@ -351,12 +325,57 @@ describe('the questions an ordinal bin asks', () => {
     const saved = prompts(request?.stageDocument ?? {})[0];
     expect(saved?.color).toBe('ord-color-seq-3');
     expect(saved?.binSortOrder).toEqual([
-      { property: 'age', direction: 'asc' },
+      {
+        id: expect.any(String),
+        property: personVariable('age'),
+        direction: 'asc',
+      },
     ]);
-    expect(saved?.id).toBe('ordinal-bin-prompt-1');
+    expect(saved?.id).toBe(fixturePromptId());
     // The rule went into the prompt, not beside it: a list inside a row dialog
     // has no document key of its own to insert against.
     expect(prompts(request?.stageDocument ?? {})).toHaveLength(1);
+  });
+
+  it('saves a rule that puts the options of an ordinal attribute in order', async () => {
+    const harness = renderStageEditor(openSection());
+
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('switch', { name: 'Bucket order' }),
+    );
+    const bucketOrder = await screen.findByRole('region', {
+      name: 'Bucket order',
+    });
+    await harness.user.click(
+      within(bucketOrder).getByRole('button', {
+        name: 'Add new bucket sort rule',
+      }),
+    );
+    await chooseAttribute(
+      harness.user,
+      attributeField('Attribute', bucketOrder),
+      'contactFreq',
+    );
+    within(within(bucketOrder).getByRole('list', { name: 'Order of values' }))
+      .getByRole('button', { name: 'Reorder “Rarely” (3 of 3)' })
+      .focus();
+    await harness.user.keyboard('{ArrowUp}');
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    const request = await harness.submit();
+    expect(prompts(request?.stageDocument ?? {})[0]?.bucketSortOrder).toEqual([
+      {
+        id: expect.any(String),
+        property: personVariable('contactFreq'),
+        order: [3, 1, 2],
+      },
+    ]);
   });
 });
 
@@ -377,17 +396,18 @@ describe('an ordinal bin prompt whose scale is not an ordinal attribute', () => 
   it('refuses the save, and says so under the picker', async () => {
     const harness = renderStageEditor({
       stage: {
+        id: testId('OrdinalBin-stage'),
         type: 'OrdinalBin',
         fields: {
-          label: 'Ordinal Bin',
-          subject: { entity: 'node', type: 'person' },
+          label: { 'en-US': 'Ordinal Bin' },
+          subject: { entity: 'node', types: [PERSON] },
           prompts: [
             {
-              id: 'prompt-a',
-              text: 'How often?',
+              id: testId('prompt-a'),
+              text: { 'en-US': 'How often?' },
               // Categorical: its values have no order for a scale to run
               // along, so this interface cannot draw them.
-              variable: 'contactType',
+              variable: personVariable('contactType'),
               color: 'ord-color-seq-1',
             },
           ],

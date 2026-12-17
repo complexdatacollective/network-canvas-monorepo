@@ -35,6 +35,47 @@ const redirectTests: RedirectTest[] = [
     expectedDestination: '/en/design-protocols/installing-architect-classic',
     description: 'Installing Architect page renamed to Architect Classic',
   },
+
+  // Design Protocols reorganisation: each moved page, in every language.
+  {
+    from: '/en/design-protocols/piped-text',
+    expectedDestination: '/en/design-protocols/key-concepts/piped-text',
+    description: 'Piped Text moved into Key concepts',
+  },
+  {
+    from: '/en/design-protocols/dynamic-values',
+    expectedDestination: '/en/design-protocols/key-concepts/piped-text',
+    description: 'Dynamic values goes straight to Piped Text in Key concepts',
+  },
+  {
+    from: '/es/design-protocols/translating-your-protocol',
+    expectedDestination:
+      '/es/design-protocols/tutorials/translating-your-protocol',
+    description: 'Translating Your Protocol moved into Tutorials (Spanish)',
+  },
+  {
+    from: '/fr/design-protocols/custom-node-shapes',
+    expectedDestination: '/fr/design-protocols/tutorials/custom-node-shapes',
+    description: 'Custom node shapes moved into Tutorials (French)',
+  },
+  {
+    from: '/en/design-protocols/key-concepts/responsive-svg-backgrounds',
+    expectedDestination:
+      '/en/design-protocols/tutorials/responsive-svg-backgrounds',
+    description:
+      'Old responsive SVG backgrounds address goes straight to Tutorials',
+  },
+  {
+    from: '/en/design-protocols/protocol-gallery',
+    expectedDestination: 'https://protocolgallery.networkcanvas.com/',
+    description: 'Removed Protocol Gallery page sends readers to the gallery',
+  },
+  {
+    from: '/fr/design-protocols/protocol-gallery',
+    expectedDestination: 'https://protocolgallery.networkcanvas.com/fr/',
+    description:
+      'Removed Protocol Gallery page sends readers to the French gallery',
+  },
   {
     from: '/citing-the-software',
     expectedDestination:
@@ -62,9 +103,22 @@ const redirectTests: RedirectTest[] = [
     description: 'Installation guide redirect',
   },
   {
+    from: '/design-protocols/interface-documentation/network-composer',
+    expectedDestination:
+      '/en/design-protocols/interface-documentation/network-composer',
+    description: 'Page path without a language gains the reader language',
+  },
+  {
+    from: '/asd/design-protocols/interface-documentation/network-composer',
+    expectedDestination:
+      '/en/design-protocols/interface-documentation/network-composer',
+    description: 'Unsupported first segment is replaced by the reader language',
+  },
+  {
     from: '/some-new-page',
-    expectedDestination: '/en/get-started/network-canvas',
-    description: 'Catch-all fallback for unknown legacy paths',
+    expectedDestination: '/en',
+    description:
+      'Unknown single-segment path lands on the reader language home',
   },
 
   // Legacy flat splat rules (path-preserving) and the exact-match rules that
@@ -166,15 +220,18 @@ async function testRedirect(
     const actualStatus = response.status;
     const actualLocation = response.headers.get('location') || '';
 
-    // Normalize locations for comparison (handle both absolute and relative URLs)
+    // Normalize locations for comparison (handle both absolute and relative
+    // URLs). An expected destination on another site is compared whole.
     const normalizedExpected = test.expectedDestination;
-    const normalizedActual = actualLocation.startsWith('http')
-      ? new URL(actualLocation).pathname
-      : actualLocation;
+    const expectsOtherSite = normalizedExpected.startsWith('http');
+    const normalizedActual =
+      actualLocation.startsWith('http') && !expectsOtherSite
+        ? new URL(actualLocation).pathname
+        : actualLocation;
 
-    // Check if redirect is correct (301 or 302 are both acceptable)
-    const isRedirect =
-      actualStatus === 301 || actualStatus === 302 || actualStatus === 308;
+    // Any redirect status is acceptable: netlify.toml answers 301, and the
+    // locale edge function answers 307 because its answer depends on the reader
+    const isRedirect = [301, 302, 307, 308].includes(actualStatus);
     const destinationMatches = normalizedActual === normalizedExpected;
 
     return {

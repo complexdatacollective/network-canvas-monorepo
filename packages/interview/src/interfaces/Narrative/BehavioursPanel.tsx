@@ -12,15 +12,25 @@ import {
 
 import { interfaceMessages } from '../messages';
 
+/** The words of the free-draw annotation controls. */
+export type DrawingWords = Readonly<{
+  toggleDrawing: string;
+  toggleFreezing: string;
+  resetAnnotations: string;
+}>;
+
 type BehavioursPanelProps = {
-  // Auto-layout pause/resume. Shown whenever the automatic layout is active
-  // (there are positioned nodes). Pausing freezes the layout so dragging a node
-  // repositions it manually instead of reheating the simulation.
+  // Whether to show the auto-layout toggle, which the protocol's interface
+  // text words (`buttons.pauseLayout`): only while the automatic layout is
+  // active (there are positioned nodes). Pausing freezes the layout so
+  // dragging a node repositions it manually instead of reheating the
+  // simulation.
   showLayoutToggle: boolean;
   simulationEnabled: boolean;
   onToggleSimulation: () => void;
-  // Free-draw annotation controls, shown only when the stage enables freeDraw.
-  showDrawingControls: boolean;
+  // The stage's words for the free-draw controls, given only when the stage
+  // enables freeDraw.
+  drawingWords: DrawingWords | undefined;
   isDrawingEnabled: boolean;
   isFrozen: boolean;
   onToggleDrawing: () => void;
@@ -28,14 +38,14 @@ type BehavioursPanelProps = {
   onReset: () => void;
 };
 
-// Floating bottom-left toolbar collecting the Narrative interface's behaviour
-// controls: the automatic-layout pause/resume toggle and (when enabled) the
-// free-draw annotation tools.
+// The vertical toolbar on the start edge that collects the Narrative
+// interface's tools: the automatic-layout pause/resume toggle and (when
+// enabled) the free-draw annotation tools.
 export default function BehavioursPanel({
   showLayoutToggle,
   simulationEnabled,
   onToggleSimulation,
-  showDrawingControls,
+  drawingWords,
   isDrawingEnabled,
   isFrozen,
   onToggleDrawing,
@@ -43,62 +53,49 @@ export default function BehavioursPanel({
   onReset,
 }: BehavioursPanelProps) {
   const intl = useAppIntl();
-  if (!showLayoutToggle && !showDrawingControls) return null;
+  if (!showLayoutToggle && drawingWords === undefined) return null;
 
   return (
     <SegmentedToolbar
-      aria-label={intl.formatMessage(interfaceMessages.layoutAndDrawing)}
+      aria-label="Layout and drawing tools"
+      orientation="vertical"
       size="lg"
-      className="absolute bottom-10 left-10 z-10"
+      className="pointer-events-auto self-center"
     >
       {showLayoutToggle ? (
-        <ToolbarGroup
-          key="layout"
-          aria-label={intl.formatMessage(interfaceMessages.layoutControls)}
-        >
+        <ToolbarGroup key="layout" aria-label="Layout controls">
           <ToolbarIconButton
-            aria-label={
+            aria-label={intl.formatMessage(
               simulationEnabled
-                ? intl.formatMessage(interfaceMessages.pauseAutomaticLayout)
-                : intl.formatMessage(interfaceMessages.resumeAutomaticLayout)
-            }
+                ? interfaceMessages.pauseLayout
+                : interfaceMessages.resumeLayout,
+            )}
             icon={simulationEnabled ? <Pause /> : <Play />}
             onClick={onToggleSimulation}
           />
         </ToolbarGroup>
       ) : null}
 
-      {showLayoutToggle && showDrawingControls ? (
+      {showLayoutToggle && drawingWords !== undefined ? (
         <ToolbarSeparator key="drawing-separator" />
       ) : null}
 
-      {showDrawingControls ? (
-        <ToolbarGroup
-          key="drawing"
-          aria-label={intl.formatMessage(interfaceMessages.drawingControls)}
-        >
+      {drawingWords !== undefined ? (
+        <ToolbarGroup key="drawing" aria-label="Drawing controls">
           <ToolbarIconButton
-            aria-label={
-              isDrawingEnabled
-                ? intl.formatMessage(interfaceMessages.disableDrawing)
-                : intl.formatMessage(interfaceMessages.enableDrawing)
-            }
+            aria-label={drawingWords.toggleDrawing}
             icon={<Pencil />}
             pressed={isDrawingEnabled}
             onPressedChange={onToggleDrawing}
           />
           <ToolbarIconButton
-            aria-label={
-              isFrozen
-                ? intl.formatMessage(interfaceMessages.unfreezeAnnotations)
-                : intl.formatMessage(interfaceMessages.freezeAnnotations)
-            }
+            aria-label={drawingWords.toggleFreezing}
             icon={<Snowflake />}
             pressed={isFrozen}
             onPressedChange={onToggleFreeze}
           />
           <ToolbarIconButton
-            aria-label={intl.formatMessage(interfaceMessages.resetAnnotations)}
+            aria-label={drawingWords.resetAnnotations}
             icon={<RotateCcw />}
             onClick={onReset}
           />

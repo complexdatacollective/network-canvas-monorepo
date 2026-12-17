@@ -10,8 +10,10 @@ import {
   nodeExportIDProperty,
 } from '@codaco/shared-consts';
 
+import { testTypeId, testVariableId } from '../../../__tests__/testIds';
 import type { NodeWithResequencedID } from '../../../input';
 import type { ExportOptions } from '../../../options';
+import getKeyElementGenerator from '../generateKeyElements';
 import processAttributes from '../processAttributes';
 
 const mockExportOptions: ExportOptions = {
@@ -23,6 +25,14 @@ const mockExportOptions: ExportOptions = {
     screenLayoutWidth: 1920,
   },
 };
+
+const keyIdsFor = async (codebook: Codebook, node: NodeWithResequencedID) =>
+  (
+    await getKeyElementGenerator(
+      codebook,
+      mockExportOptions,
+    )({ ego: [], node: [node], edge: [] })
+  ).keyIds;
 
 // Helper to extract data elements from the document fragment
 const getDataElements = (fragment: XmlDomDocumentFragment) => {
@@ -42,11 +52,11 @@ describe('processAttributes', () => {
       // This test verifies that "male" is NOT matched when only "female" is selected
       const codebook = {
         node: {
-          person: {
+          [testTypeId('person')]: {
             name: 'person',
             color: 'color',
             variables: {
-              'gender-uuid': {
+              [testVariableId('gender-uuid')]: {
                 name: 'gender',
                 type: 'categorical',
                 options: [
@@ -61,17 +71,17 @@ describe('processAttributes', () => {
 
       const node = {
         [entityPrimaryKeyProperty]: '1',
-        type: 'person',
+        type: testTypeId('person'),
         [entityAttributesProperty]: {
-          'gender-uuid': ['female'], // Only female is selected
+          [testVariableId('gender-uuid')]: ['female'], // Only female is selected
         },
       } as unknown as NodeWithResequencedID;
 
-      const result = await processAttributes(
+      const result = processAttributes(
         node,
         codebook,
         mockExportOptions,
-        new Map(),
+        await keyIdsFor(codebook, node),
       );
       const dataElements = getDataElements(result);
 
@@ -90,11 +100,11 @@ describe('processAttributes', () => {
       // '10' option, not '1' or '100' via substring matching.
       const codebook = {
         node: {
-          person: {
+          [testTypeId('person')]: {
             name: 'person',
             color: 'color',
             variables: {
-              'rating-uuid': {
+              [testVariableId('rating-uuid')]: {
                 name: 'rating',
                 type: 'categorical',
                 options: [
@@ -110,17 +120,17 @@ describe('processAttributes', () => {
 
       const node = {
         [entityPrimaryKeyProperty]: '1',
-        type: 'person',
+        type: testTypeId('person'),
         [entityAttributesProperty]: {
-          'rating-uuid': ['10'],
+          [testVariableId('rating-uuid')]: ['10'],
         },
       } as unknown as NodeWithResequencedID;
 
-      const result = await processAttributes(
+      const result = processAttributes(
         node,
         codebook,
         mockExportOptions,
-        new Map(),
+        await keyIdsFor(codebook, node),
       );
       const dataElements = getDataElements(result);
 
@@ -133,88 +143,65 @@ describe('processAttributes', () => {
     });
   });
 
-  describe('encrypted values', () => {
-    const codebookWithName = (encrypted: boolean): Codebook => ({
+  describe('encrypted variables', () => {
+    const codebook: Codebook = {
       node: {
-        person: {
+        [testTypeId('person')]: {
           name: 'person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: {
-            'name-uuid': { name: 'name', type: 'text', encrypted },
+            [testVariableId('name-uuid')]: {
+              name: 'name',
+              type: 'text',
+              encrypted: true,
+            },
+            [testVariableId('city-uuid')]: { name: 'city', type: 'text' },
           },
         },
       },
-    });
+    };
+    const ciphertext = [201, 17, 93, 4, 250, 66, 128, 7, 33, 180, 2, 99];
 
-    it('exports a value saved as ciphertext as ENCRYPTED, though the codebook no longer asks for encryption', async () => {
-      const node: NodeWithResequencedID = {
-        [entityPrimaryKeyProperty]: '1',
-        [egoProperty]: 'ego-1',
-        [nodeExportIDProperty]: 1,
-        type: 'person',
-        [entityAttributesProperty]: {
-          'name-uuid': [12, 34, 56],
-          'external-uuid': [78, 90],
-        },
-        [entitySecureAttributesMeta]: {
-          'name-uuid': { iv: [1], salt: [2] },
-          'external-uuid': { iv: [3], salt: [4] },
-        },
-      };
+    it.each([
+      {
+        label: 'metadata without a salt',
+        metadata: { iv: [15, 243, 77, 120] },
+      },
+      {
+        label: 'schema 8 metadata with a salt',
+        metadata: { iv: [15, 243, 77, 120], salt: [44, 130, 213, 61] },
+      },
+    ])(
+      'writes the marker in place of the ciphertext, with $label',
+      async ({ metadata }) => {
+        const node: NodeWithResequencedID = {
+          [entityPrimaryKeyProperty]: '1',
+          [egoProperty]: 'ego-1',
+          [nodeExportIDProperty]: 1,
+          type: testTypeId('person'),
+          [entityAttributesProperty]: {
+            [testVariableId('name-uuid')]: ciphertext,
+            [testVariableId('city-uuid')]: 'Lisbon',
+          },
+          [entitySecureAttributesMeta]: {
+            [testVariableId('name-uuid')]: metadata,
+          },
+        };
 
-      const result = await processAttributes(
-        node,
-        codebookWithName(false),
-        mockExportOptions,
-        new Map([['external-uuid', 'external-key']]),
-      );
+        const result = processAttributes(
+          node,
+          codebook,
+          mockExportOptions,
+          await keyIdsFor(codebook, node),
+        );
+        const values = Object.values(getDataElements(result));
 
-      expect(getDataElements(result)).toEqual({
-        'name-uuid': 'ENCRYPTED',
-        'external-key': 'ENCRYPTED',
-      });
-    });
-
-    it('exports a value saved as plaintext as itself, though the codebook now asks for encryption', async () => {
-      const node: NodeWithResequencedID = {
-        [entityPrimaryKeyProperty]: '1',
-        [egoProperty]: 'ego-1',
-        [nodeExportIDProperty]: 1,
-        type: 'person',
-        [entityAttributesProperty]: { 'name-uuid': 'Alice' },
-      };
-
-      const result = await processAttributes(
-        node,
-        codebookWithName(true),
-        mockExportOptions,
-        new Map(),
-      );
-
-      expect(getDataElements(result)).toEqual({ 'name-uuid': 'Alice' });
-    });
-
-    it('exports a plaintext value as itself, though metadata from an encrypted value it replaced was left with it', async () => {
-      const node: NodeWithResequencedID = {
-        [entityPrimaryKeyProperty]: '1',
-        [egoProperty]: 'ego-1',
-        [nodeExportIDProperty]: 1,
-        type: 'person',
-        [entityAttributesProperty]: { 'name-uuid': 'Alice' },
-        [entitySecureAttributesMeta]: {
-          'name-uuid': { iv: [1], salt: [2] },
-        },
-      };
-
-      const result = await processAttributes(
-        node,
-        codebookWithName(true),
-        mockExportOptions,
-        new Map(),
-      );
-
-      expect(getDataElements(result)).toEqual({ 'name-uuid': 'Alice' });
-    });
+        expect(values).toHaveLength(2);
+        expect(values).toContain('ENCRYPTED');
+        expect(values).toContain('Lisbon');
+        expect(values.join('')).not.toContain(ciphertext.join(','));
+      },
+    );
   });
 });

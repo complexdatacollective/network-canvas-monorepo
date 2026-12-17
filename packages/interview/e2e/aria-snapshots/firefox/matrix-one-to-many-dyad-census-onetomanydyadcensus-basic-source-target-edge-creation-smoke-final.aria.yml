@@ -6,14 +6,15 @@
       - emphasis: italic
       - text: ""
   - button "Carol"
-  - button "Select all that apply, then click next":
-    - heading "Select all that apply, then click next" [level=3]
   - listbox "Target nodes":
-    - option "Alice"
+    - option "Alice" [selected]
     - option "Bob"
-  - navigation:
-    - button "Settings"
-    - button "Previous Step" [disabled]
-    - progressbar "Progress indicator": x
-    - button "Next Step"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
   - region "Interview notifications"

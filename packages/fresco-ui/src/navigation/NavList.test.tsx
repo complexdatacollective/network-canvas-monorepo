@@ -101,8 +101,10 @@ describe('NavList', () => {
 
   it('keeps list semantics that WebKit drops from an unbulleted flex list', () => {
     const { container } = render(studySidebar);
+    const lists = container.querySelectorAll('ul');
 
-    for (const list of container.querySelectorAll('ul')) {
+    expect(lists).toHaveLength(4);
+    for (const list of lists) {
       expect(list).toHaveAttribute('role', 'list');
     }
   });
@@ -166,7 +168,6 @@ describe('NavList', () => {
   it('keeps a component that renders a destination in the surrounding list', () => {
     // A component's element hides what it renders, and for a destination that
     // does not matter: it is a row, which is what an ungrouped run is made of.
-    // This is the shape Studio's `ManifestNav` uses.
     const Destination = ({ label }: { label: string }) => (
       <NavItem href={`/team/1/${label}`} label={label} />
     );

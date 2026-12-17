@@ -1,10 +1,19 @@
 {
-  "extends": ["../../.oxlintrc.json", "../../tooling/oxlint/react.json"],
+  "extends": [
+    "../../.oxlintrc.json",
+    "../../tooling/oxlint/react.json",
+    "../../tooling/oxlint/direction.json"
+  ],
   "plugins": ["nextjs"],
   "jsPlugins": ["oxlint-tailwindcss", "eslint-plugin-formatjs"],
   "settings": {
     "tailwindcss": {
-      "entryPoint": "apps/fresco/styles/globals.css"
+      "entryPoint": "apps/fresco/styles/globals.css",
+      "variablePatterns": [
+        "[a-z](?:Class|ClassNames?|Classes)$",
+        "_CLASS(?:ES|_NAMES?)?$"
+      ],
+      "attributePatterns": ["^[a-z][A-Za-z]*ClassName$"]
     }
   },
   "rules": {
@@ -16,9 +25,28 @@
     "nextjs/no-img-element": "off",
     "tailwindcss/no-unknown-classes": "error",
     "tailwindcss/no-duplicate-classes": "error",
-    "tailwindcss/no-conflicting-classes": "warn",
+    // `focusable` sets its transition only under :focus-visible, a more
+    // specific selector, so an element's own transition classes apply until
+    // the ring shows. The rule reads that nested block as unconditional.
+    "tailwindcss/no-conflicting-classes": [
+      "error",
+      {
+        "allow": [
+          [
+            "(^|:)focusable(-within)?$",
+            "(^|:)(transition|duration|ease|delay)(-|$)"
+          ]
+        ]
+      }
+    ],
     "tailwindcss/no-unnecessary-whitespace": "error",
-    "tailwindcss/enforce-canonical": "warn",
+    "tailwindcss/enforce-canonical": "error",
+    // Right-to-left languages. The same rule, with the same exception, as
+    // `@codaco/fresco-ui`'s configuration, which says why.
+    "tailwindcss/enforce-logical": [
+      "error",
+      { "direction": "inline", "allowlist": ["(^|:)left-1/2$"] }
+    ],
     "no-restricted-imports": [
       "error",
       {
@@ -27,6 +55,16 @@
             "name": "next/cache",
             "importNames": ["cacheTag", "updateTag", "revalidateTag"],
             "message": "Use safeCacheTag, safeUpdateTag, or safeRevalidateTag from ~/lib/cache for type-safe cache tags."
+          },
+          {
+            "name": "motion/react",
+            "importNames": ["useReducedMotion"],
+            "message": "Use usePrefersReducedMotion from @codaco/fresco-ui/reducedMotion. Motion's hook reads only the operating system and ignores AnimationProvider's reducedMotion setting."
+          },
+          {
+            "name": "framer-motion",
+            "importNames": ["useReducedMotion"],
+            "message": "Use usePrefersReducedMotion from @codaco/fresco-ui/reducedMotion. Motion's hook reads only the operating system and ignores AnimationProvider's reducedMotion setting."
           }
         ]
       }
@@ -34,15 +72,11 @@
   },
   "overrides": [
     {
-      "files": [
-        "app/dashboard/**",
-        "app/(blobs)/**",
-        "app/error.tsx",
-        "app/global-error.tsx",
-        "app/not-found.tsx",
-        "components/**",
-        "i18n/**"
-      ],
+      // Every component the app renders. The app is localised end to end, so
+      // user-visible text is a message descriptor, never a literal. JSX is the
+      // only place this rule can see: text built in a plain .ts module (a
+      // `metadata` object, a thrown message shown to the user) is not covered.
+      "files": ["**/*.tsx"],
       "rules": {
         "formatjs/no-literal-string-in-jsx": [
           "error",
@@ -51,7 +85,7 @@
               "include": [
                 [
                   "*",
-                  "{label,placeholder,title,itemLabel,description,alt,required,submittingText,fallback,errorTitle}"
+                  "{label,placeholder,title,description,hint,message,heading,header,caption,text,fallback,required,alt,noResults,showMore,announcedName,unsavedWorkCaveat,*Label,*Text,*Title,*Message,*Description,*Placeholder,*Heading,*Caption,*Hint}"
                 ]
               ]
             }
@@ -60,7 +94,14 @@
       }
     },
     {
-      "files": ["**/*.test.*", "**/*.stories.*", "**/__tests__/**"],
+      "files": [
+        "**/*.test.*",
+        "**/*.stories.*",
+        "**/__tests__/**",
+        ".storybook/**",
+        "release-test/**",
+        "scripts/**"
+      ],
       "rules": { "formatjs/no-literal-string-in-jsx": "off" }
     },
     {
@@ -88,6 +129,16 @@
                 "message": "Use safeCacheTag, safeUpdateTag, or safeRevalidateTag from ~/lib/cache for type-safe cache tags."
               },
               {
+                "name": "motion/react",
+                "importNames": ["useReducedMotion"],
+                "message": "Use usePrefersReducedMotion from @codaco/fresco-ui/reducedMotion. Motion's hook reads only the operating system and ignores AnimationProvider's reducedMotion setting."
+              },
+              {
+                "name": "framer-motion",
+                "importNames": ["useReducedMotion"],
+                "message": "Use usePrefersReducedMotion from @codaco/fresco-ui/reducedMotion. Motion's hook reads only the operating system and ignores AnimationProvider's reducedMotion setting."
+              },
+              {
                 "name": "zod",
                 "message": "Import from 'zod/mini' instead for smaller client bundles. Standard zod is allowed in server-only files (actions/, queries/)."
               },
@@ -113,6 +164,16 @@
                 "name": "next/cache",
                 "importNames": ["cacheTag", "updateTag", "revalidateTag"],
                 "message": "Use safeCacheTag, safeUpdateTag, or safeRevalidateTag from ~/lib/cache for type-safe cache tags."
+              },
+              {
+                "name": "motion/react",
+                "importNames": ["useReducedMotion"],
+                "message": "Use usePrefersReducedMotion from @codaco/fresco-ui/reducedMotion. Motion's hook reads only the operating system and ignores AnimationProvider's reducedMotion setting."
+              },
+              {
+                "name": "framer-motion",
+                "importNames": ["useReducedMotion"],
+                "message": "Use usePrefersReducedMotion from @codaco/fresco-ui/reducedMotion. Motion's hook reads only the operating system and ignores AnimationProvider's reducedMotion setting."
               }
             ]
           }

@@ -1,0 +1,84 @@
+import { z } from 'zod';
+
+import { withUniqueObjectIds } from '../../../utils/protocolObjectIds.ts';
+import { assetReference } from '../asset-reference.ts';
+import { ColorReferenceSchema } from '../color-reference.ts';
+import { geospatialPromptSchema } from '../common/index.ts';
+import { nodeStageSubjectFor } from '../common/subjects.ts';
+import { FilterSchema } from '../filters/index.ts';
+import { localizedString, nonBlankText } from '../localized-string.ts';
+import { baseStageSchema } from './base.ts';
+
+const mapboxStyleOptions = [
+  { label: 'Standard', value: 'mapbox://styles/mapbox/standard' },
+  {
+    label: 'Standard Satellite',
+    value: 'mapbox://styles/mapbox/standard-satellite',
+  },
+  { label: 'Streets', value: 'mapbox://styles/mapbox/streets-v12' },
+  { label: 'Outdoors', value: 'mapbox://styles/mapbox/outdoors-v12' },
+  { label: 'Light', value: 'mapbox://styles/mapbox/light-v11' },
+  { label: 'Dark', value: 'mapbox://styles/mapbox/dark-v11' },
+  { label: 'Satellite', value: 'mapbox://styles/mapbox/satellite-v9' },
+  {
+    label: 'Satellite Streets',
+    value: 'mapbox://styles/mapbox/satellite-streets-v12',
+  },
+  {
+    label: 'Navigation Day',
+    value: 'mapbox://styles/mapbox/navigation-day-v1',
+  },
+  {
+    label: 'Navigation Night',
+    value: 'mapbox://styles/mapbox/navigation-night-v1',
+  },
+];
+
+const styleOptions = z.enum(
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- mapboxStyleOptions is a fixed non-empty list, which z.enum needs typed as a tuple
+  mapboxStyleOptions.map((option) => option.value) as [string, ...string[]],
+);
+
+const mapOptions = z.strictObject({
+  tokenAssetId: assetReference(),
+  style: styleOptions,
+  center: z.tuple([z.number(), z.number()]),
+  initialZoom: z
+    .number()
+    .min(0, { message: 'Zoom must be at least 0' })
+    .max(22, { message: 'Zoom must be less than or equal to 22' }),
+  dataSourceAssetId: assetReference(),
+  color: ColorReferenceSchema,
+  targetFeatureProperty: z
+    .string()
+    .min(1, { message: 'Target feature property must not be empty' }), // property of geojson to select
+  showTransit: z.boolean().optional(),
+  allowSearch: z.boolean().optional(),
+});
+
+export type MapOptions = z.infer<typeof mapOptions>;
+
+/**
+ * The label of the map's choice for a place outside its selectable areas
+ * (`stage-wording/geospatial.ts`), which each stage may word for its own map;
+ * a stage that omits it shows Network Canvas's wording.
+ * The notices every map shows alike are interface text
+ * (`interface-text-wording.ts`).
+ */
+const geospatialWording = {
+  outsideAreasLabel: localizedString(nonBlankText(), {
+    format: 'plain',
+    lines: 'single',
+  }).optional(),
+};
+
+export const geospatialStage = withUniqueObjectIds(
+  baseStageSchema.extend({
+    type: z.literal('Geospatial'),
+    subject: nodeStageSubjectFor('Geospatial'),
+    filter: FilterSchema.optional(),
+    mapOptions: mapOptions,
+    ...geospatialWording,
+    prompts: z.array(geospatialPromptSchema).min(1),
+  }),
+);

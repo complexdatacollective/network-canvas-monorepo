@@ -17,17 +17,13 @@ import {
   SortManagerContext,
   useCollectionStore,
 } from '../contexts';
+import type { DragAndDropHooks } from '../dnd/types';
 import { useCollectionSetup } from '../hooks/useCollectionSetup';
 import { useFilterState } from '../hooks/useFilterState';
 import { useSortState } from '../hooks/useSortState';
 import { getInitialSortRules } from '../sorting/initialSortRules';
 import type { SortState } from '../sorting/types';
-import type {
-  CollectionProps,
-  ItemRenderer,
-  Key,
-  KeyExtractor,
-} from '../types';
+import type { CollectionProps, Key } from '../types';
 import { StaticRenderer } from './StaticRenderer';
 import { VirtualizedRenderer } from './VirtualizedRenderer';
 
@@ -50,6 +46,14 @@ type CollectionContentProps<T> = Omit<
  * Internal component that renders the collection items.
  * Separated to use hooks within the provider context.
  */
+/**
+ * Which drag-and-drop hooks a collection calls. They are hooks, so the set a
+ * mounted collection calls cannot change: a collection that gains or loses
+ * one mounts its content afresh, keyed on this.
+ */
+const dragAndDropHooksInUse = (hooks: DragAndDropHooks | undefined) =>
+  `draggable:${Boolean(hooks?.useDraggableItemProps)} droppable:${Boolean(hooks?.useDroppableCollectionState)}`;
+
 function CollectionContent<T extends Record<string, unknown>>({
   items,
   keyExtractor,
@@ -77,6 +81,7 @@ function CollectionContent<T extends Record<string, unknown>>({
   fade,
   orientation,
   layoutGroupId,
+  movingInKeys,
   // Sort props
   sortBy,
   sortDirection,
@@ -86,6 +91,7 @@ function CollectionContent<T extends Record<string, unknown>>({
   defaultSortType,
   onSortChange,
   sortRules,
+  sortLocale,
   // Filter props
   filterQuery,
   filterExecution,
@@ -112,6 +118,7 @@ function CollectionContent<T extends Record<string, unknown>>({
     selectionManager,
     collectionProps,
     dndCollectionProps,
+    containerCallbackRef,
     dropState,
   } = useCollectionSetup<T>(
     {
@@ -138,6 +145,7 @@ function CollectionContent<T extends Record<string, unknown>>({
     defaultSortType,
     onSortChange,
     sortRules,
+    sortLocale,
   });
 
   // Use filter state hook for filtering (only if filterKeys is provided)
@@ -152,7 +160,7 @@ function CollectionContent<T extends Record<string, unknown>>({
     filterDebounceMs,
     filterMinQueryLength,
     items,
-    keyExtractor: keyExtractor as KeyExtractor<Record<string, unknown>>,
+    keyExtractor,
   });
 
   // Reset scroll position when filter results or sort state changes
@@ -182,10 +190,12 @@ function CollectionContent<T extends Record<string, unknown>>({
   const focusedKey = useCollectionStore<unknown, Key | null>(
     (state) => state.focusedKey,
   );
+  // A new filter or sort is a different list: show it from the top.
   useEffect(() => {
     if (containerRef.current) {
       containerRef.current.scrollTop = 0;
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the query and sort are the triggers for the scroll reset; the effect has no use for their values
   }, [filterDebouncedQuery, storeSortProperty, storeSortDirection]);
 
   // Extract ref and tabIndex from dndCollectionProps
@@ -202,17 +212,30 @@ function CollectionContent<T extends Record<string, unknown>>({
   };
   // tabIndex is intentionally unused - Collection's tabIndex takes precedence
   void tabIndex;
-  const mergedRef = useMergeRefs({ containerRef, dndRef });
+  const mergedRef = useMergeRefs({
+    containerRef,
+    containerCallbackRef,
+    dndRef,
+  });
 
   useEffect(() => {
     // Consumer bundlers replace this flag, so the check is dropped from
     // production builds.
     if (import.meta.env.DEV && !scrollable && virtualized) {
+      // oxlint-disable-next-line no-console -- dev-only warning for a misconfigured prop, dead-code-eliminated from production builds by the DEV guard above
       console.warn(
         'Collection: `virtualized` needs a scroll container to measure against and is ignored when `scrollable` is false.',
       );
     }
   }, [scrollable, virtualized]);
+
+  // An empty listbox is allowed; one holding anything but options is not. The
+  // empty state is drawn where the items would be, so in a listbox it is
+  // hidden from assistive technology and given to the list as its
+  // description instead: "Added people, list box, No items".
+  const showEmptyState = collection.size === 0 && !!emptyState;
+  const emptyStateId = `${collectionId}-empty`;
+  const describesEmptyState = showEmptyState && !nativeItemSemantics;
 
   const regionProps = {
     'role': nativeItemSemantics ? undefined : 'listbox',
@@ -228,6 +251,7 @@ function CollectionContent<T extends Record<string, unknown>>({
         : undefined,
     ...(nativeItemSemantics ? {} : collectionProps),
     ...restDndProps,
+    'aria-describedby': describesEmptyState ? emptyStateId : undefined,
     'className': 'size-full',
   };
 
@@ -256,10 +280,17 @@ function CollectionContent<T extends Record<string, unknown>>({
           collectionId={collectionId}
           dragAndDropHooks={dragAndDropHooks}
           layoutGroupId={layoutGroupId}
+          movingInKeys={movingInKeys}
         />
       )}
-      {collection.size === 0 && emptyState && (
-        <div className="text-center text-current/70">{emptyState}</div>
+      {showEmptyState && (
+        <div
+          id={emptyStateId}
+          aria-hidden={describesEmptyState || undefined}
+          className="text-center text-current/70"
+        >
+          {emptyState}
+        </div>
       )}
     </>
   );
@@ -365,6 +396,7 @@ export function Collection<T extends Record<string, unknown>>({
   fade,
   orientation,
   layoutGroupId,
+  movingInKeys,
   // Sort props
   sortBy,
   sortDirection,
@@ -374,6 +406,7 @@ export function Collection<T extends Record<string, unknown>>({
   defaultSortType,
   onSortChange,
   sortRules,
+  sortLocale,
   // Filter props
   filterQuery,
   filterExecution,
@@ -387,6 +420,7 @@ export function Collection<T extends Record<string, unknown>>({
   children,
 }: CollectionProps<T>) {
   const intl = useAppIntl();
+  const resolvedSortLocale = sortLocale ?? intl.locale;
 
   const disabledKeysSet = useMemo(
     () => (disabledKeys ? new Set(disabledKeys) : undefined),
@@ -416,16 +450,20 @@ export function Collection<T extends Record<string, unknown>>({
           defaultSortType,
           sortRules,
         }),
+        // Text is ordered in the language the host says it is in, else the
+        // interface language, rather than whichever the runtime defaults to.
+        sortLocale: resolvedSortLocale,
         disabledKeys: disabledKeysSet,
         selectionMode,
         selectedKeys: selectedKeysSet ?? defaultSelectedKeysSet,
       }}
     >
       <CollectionContent
+        key={dragAndDropHooksInUse(dragAndDropHooks)}
         items={items}
         keyExtractor={keyExtractor}
         layout={layout}
-        renderItem={renderItem as ItemRenderer<Record<string, unknown>>}
+        renderItem={renderItem}
         emptyState={
           // `undefined` only, not nullish: `emptyState` is a ReactNode, and
           // `null` is how a caller says "render no empty state at all" —
@@ -455,6 +493,7 @@ export function Collection<T extends Record<string, unknown>>({
         fade={fade}
         orientation={orientation}
         layoutGroupId={layoutGroupId}
+        movingInKeys={movingInKeys}
         // Sort props
         sortBy={sortBy}
         sortDirection={sortDirection}
@@ -464,6 +503,7 @@ export function Collection<T extends Record<string, unknown>>({
         defaultSortType={defaultSortType}
         onSortChange={onSortChange}
         sortRules={sortRules}
+        sortLocale={resolvedSortLocale}
         // Filter props
         filterQuery={filterQuery}
         filterExecution={filterExecution}

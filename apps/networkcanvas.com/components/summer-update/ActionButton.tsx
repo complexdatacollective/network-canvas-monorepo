@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 
 export function ActionButton({
   children,
@@ -18,10 +18,10 @@ export function ActionButton({
   return (
     <Button
       asChild
-      color={secondary ? 'dynamic' : 'success'}
+      color={secondary ? 'default' : 'success'}
       size={compact ? 'md' : 'lg'}
       textStyle={secondary ? 'uppercase' : undefined}
-      variant={secondary ? 'outline' : 'raised'}
+      variant={secondary ? 'default' : 'raised'}
     >
       <a href={href} target={target} rel="noreferrer">
         {children}

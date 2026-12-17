@@ -7,28 +7,25 @@ import type {
   ComponentType,
   ComposerFormField,
   FormField,
+  LocalizedString,
+  ProtocolObjectId,
+  ResolvedSubject,
   Variable,
 } from '@codaco/protocol-validation';
 
 import { buildFieldValidationProps } from '../forms/buildFieldValidationProps';
-import { authoredFieldLabel } from '../forms/buildVariableLabels';
 import { resolveRenderedControl } from '../forms/resolveRenderedControl';
 import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
 import { getNetwork, getStageSubject } from './session';
-
-export type Subject = {
-  entity: 'node' | 'edge' | 'ego';
-  type?: string;
-};
 
 /**
  * Selector that gets codebook variables for a subject passed as a prop.
  * This is used when the subject is known from component props rather than
  * from the current stage in Redux state.
  */
-const getCodebookVariablesForProvidedSubject = createSelector(
-  [getCodebook, (_state, subject: Subject | null) => subject],
+export const getCodebookVariablesForProvidedSubject = createSelector(
+  [getCodebook, (_state, subject: ResolvedSubject | null) => subject],
   (codebook, subject) => {
     if (!subject) {
       return {};
@@ -39,10 +36,6 @@ const getCodebookVariablesForProvidedSubject = createSelector(
     }
 
     const { entity, type } = subject;
-    if (!type) {
-      return {};
-    }
-
     return codebook?.[entity]?.[type]?.variables ?? {};
   },
 );
@@ -58,20 +51,20 @@ const getCodebookVariablesForProvidedSubject = createSelector(
  */
 type FieldMetadata = Variable extends infer V
   ? V extends Variable
-    ? Omit<V, 'component' | 'parameters'> & {
+    ? Omit<V, 'component' | 'parameters' | 'label'> & {
+        id: ProtocolObjectId;
         component: ComponentType;
         parameters?: Record<string, unknown>;
         variable: string;
-        /** What the participant reads as this field's caption. */
-        label: string;
         /**
-         * The researcher-authored part of that caption, absent when nothing
-         * was authored and `label` fell back to the codebook variable's name.
-         * This — never `label` — is what may be repeated back to a participant
-         * away from the field itself, e.g. by a comparison validator.
+         * The caption the researcher authored for this field on the stage,
+         * never the codebook variable's own label. The schema requires it to
+         * say something, so it is always shown as the field's caption and may
+         * be repeated back to a participant away from the field itself, e.g.
+         * by a comparison validator.
          */
-        authoredLabel?: string;
-        hint?: string;
+        label: LocalizedString;
+        hint?: LocalizedString;
         showValidationHints?: boolean;
       }
     : never
@@ -111,17 +104,15 @@ const createFieldMetadata = (
   }
 
   return fields.map((field) => {
-    const { variable, hint, showValidationHints } = field;
+    const { id, variable, hint, showValidationHints } = field;
     const codebookEntry = getCodebookEntry(variables, variable);
     if (!codebookEntry) {
       throw new Error(`Missing codebook entry for variable: ${variable}`);
     }
 
     // Shared form fields caption with a required `prompt`; NetworkComposer
-    // fields carry an optional `label` instead, falling back to the codebook
-    // variable's name so an unlabelled attribute still reads naturally.
-    const fieldLabel = 'label' in field ? field.label : undefined;
-    const fieldPrompt = 'prompt' in field ? field.prompt : undefined;
+    // fields with a required `label`.
+    const label = 'prompt' in field ? field.prompt : field.label;
 
     // The control (component) and its parameters may live on the stage field
     // (NetworkComposer) or, for every other stage, on the codebook variable.
@@ -160,24 +151,13 @@ const createFieldMetadata = (
         ? codebookEntry
         : { ...codebookEntry, options: undefined };
 
-    // The one rule for what this field is called. `authoredLabel` is the
-    // researcher's participant-facing caption, and it is what the
-    // variable-comparison validators may name this variable by; `label` adds
-    // the fallbacks a rendered control needs, which include the codebook
-    // variable's `name` — a researcher identifier that must not travel any
-    // further than the caption it is standing in for.
-    const authoredLabel = authoredFieldLabel({
-      label: fieldLabel,
-      prompt: fieldPrompt,
-    });
-
     return {
       ...renderedEntry,
       ...(parameters !== undefined ? { parameters } : {}),
+      id,
       component,
       variable,
-      label: authoredLabel ?? codebookEntry.name ?? variable,
-      authoredLabel,
+      label,
       hint,
       showValidationHints,
     };
@@ -272,7 +252,7 @@ export const selectFieldMetadataWithSubject = createSelector(
     getCodebookVariablesForProvidedSubject,
     (
       _state,
-      _subject: Subject | null,
+      _subject: ResolvedSubject | null,
       fields: Array<FormField | ComposerFormField>,
     ) => fields,
   ],

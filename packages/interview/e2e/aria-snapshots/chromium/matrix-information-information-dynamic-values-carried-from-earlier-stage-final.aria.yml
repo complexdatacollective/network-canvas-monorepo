@@ -1,0 +1,15 @@
+- main:
+  - heading "Welcome, **bold** [link](https://example.com) <img src=x onerror=window.__pwned=1>" [level=1]
+  - paragraph:
+    - text: Thanks for
+    - strong: joining
+    - text: ", **bold** [link](https://example.com) <img src=x onerror=window.__pwned=1>."
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

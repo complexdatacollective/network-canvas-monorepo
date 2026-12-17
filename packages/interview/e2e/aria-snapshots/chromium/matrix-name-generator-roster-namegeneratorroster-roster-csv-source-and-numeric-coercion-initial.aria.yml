@@ -3,6 +3,7 @@
     - 'heading "Stage A: please add a person from this list." [level=2]'
   - button "Available to add":
     - heading "Available to add" [level=3]
+  - status
   - searchbox "Filter"
   - listbox "Available Roster Nodes":
     - option "John":
@@ -27,13 +28,14 @@
       - heading "Robert" [level=4]
     - option "Edward":
       - heading "Edward" [level=4]
-    - option "Harry":
-      - heading "Harry" [level=4]
   - slider "Resize panel and node list areas"
   - listbox "Added Nodes"
-  - navigation:
-    - button "Settings"
-    - button "Previous Step" [disabled]
-    - progressbar "Progress indicator": x
-    - button "Next Step"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status: You can continue to the next step.
   - region "Interview notifications"

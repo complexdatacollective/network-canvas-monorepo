@@ -1,15 +1,30 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { testTypeId } from '@codaco/protocol-builder/testing/testId';
+import {
+  createProtocolObjectId,
+  ProtocolObjectIdSchema,
+} from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import activeProtocolReducer, { actionCreators } from '../activeProtocol';
 import { test as stagesTest } from '../protocol/stages';
 
+const PERSON = testTypeId('person');
+
+const ANON_STAGE_ID = ProtocolObjectIdSchema.parse(
+  '89f2ab4e-316b-486c-83cc-cdeee9847f3b',
+);
+const FINISH_STAGE_ID = ProtocolObjectIdSchema.parse(
+  'e727bae5-72ab-46f5-8956-2ea25bc96720',
+);
+
 const mockProtocol: CurrentProtocol = {
   name: 'Test Protocol',
   description: 'test description',
-  schemaVersion: 8,
+  schemaVersion: 9,
+  localization: { defaultLocale: 'en', locales: ['en'] },
   stages: [],
   codebook: {
     node: {},
@@ -22,31 +37,32 @@ const mockProtocol: CurrentProtocol = {
 const mockProtocol2: CurrentProtocol = {
   name: 'Test Protocol 2',
   description: 'another description',
-  schemaVersion: 8,
+  schemaVersion: 9,
+  localization: { defaultLocale: 'en', locales: ['en'] },
   stages: [
     {
-      id: 'stage-1',
+      id: createProtocolObjectId(),
       type: 'NameGenerator',
-      label: 'Test Stage',
+      label: { en: 'Test Stage' },
       form: {
-        title: 'Test Form',
+        title: { en: 'Test Form' },
         fields: [],
       },
       subject: {
         entity: 'node',
-        type: 'person',
+        types: [PERSON],
       },
       prompts: [
         {
-          id: 'prompt-1',
-          text: 'Test prompt',
+          id: createProtocolObjectId(),
+          text: { en: 'Test prompt' },
         },
       ],
     },
   ],
   codebook: {
     node: {
-      person: {
+      [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -223,7 +239,11 @@ describe('activeProtocol', () => {
 
     it('should set protocol and allow assetManifest to be added later', () => {
       // Set a protocol without assetManifest (like loading an old protocol)
-      store.dispatch(actionCreators.setActiveProtocol({} as CurrentProtocol));
+      store.dispatch(
+        actionCreators.setActiveProtocol({
+          localization: { defaultLocale: 'en', locales: ['en'] },
+        } as CurrentProtocol),
+      );
 
       const state = store.getState();
       const protocol = state.activeProtocol;
@@ -232,37 +252,6 @@ describe('activeProtocol', () => {
       expect(protocol).not.toBeNull();
       // assetManifest is undefined initially but will be initialized by sub-reducer when needed
       expect(protocol?.assetManifest).toBeUndefined();
-    });
-  });
-
-  describe('action creators', () => {
-    it('should create setActiveProtocol action', () => {
-      const action = actionCreators.setActiveProtocol(mockProtocol);
-
-      expect(action.type).toBe(actionCreators.setActiveProtocol.type);
-      expect(action.payload).toEqual(mockProtocol);
-    });
-
-    it('should create updateProtocol action', () => {
-      const updates = { description: 'updated' };
-      const action = actionCreators.updateProtocol(updates);
-
-      expect(action.type).toBe(actionCreators.updateProtocol.type);
-      expect(action.payload).toEqual(updates);
-    });
-
-    it('should create updateProtocolDescription action', () => {
-      const options = { description: 'Updated desc' };
-      const action = actionCreators.updateProtocolDescription(options);
-
-      expect(action.type).toBe(actionCreators.updateProtocolDescription.type);
-      expect(action.payload).toEqual(options);
-    });
-
-    it('should create clearActiveProtocol action', () => {
-      const action = actionCreators.clearActiveProtocol();
-
-      expect(action.type).toBe(actionCreators.clearActiveProtocol.type);
     });
   });
 
@@ -294,7 +283,60 @@ describe('activeProtocol', () => {
       if (!state) return;
       expect(state.description).toBe('another description');
       expect(state.stages).toHaveLength(1);
-      expect(state.codebook.node?.person).toBeDefined();
+      expect(state.codebook.node?.[PERSON]).toBeDefined();
+    });
+
+    // Network Canvas words the Back button "Back" and the finish button
+    // "Finish"; "Onwards" and "Really finish?" are the researcher's own.
+    const holdingSuppliedWording = {
+      ...mockProtocol,
+      stages: [
+        {
+          id: ANON_STAGE_ID,
+          type: 'Anonymisation',
+          label: { en: 'Passphrase' },
+        },
+        {
+          id: FINISH_STAGE_ID,
+          type: 'FinishSession',
+          label: { en: 'Finish' },
+          finishLabel: { en: 'Finish' },
+          finishConfirmation: { en: 'Really finish?' },
+        },
+      ],
+      interfaceText: {
+        navigation: { back: { en: 'Back' }, continue: { en: 'Onwards' } },
+        passphrase: { passphraseAccepted: { en: 'Thank you' } },
+      },
+    } as unknown as CurrentProtocol;
+
+    it('stores a protocol holding only the wording its author changed', () => {
+      store.dispatch(actionCreators.setActiveProtocol(holdingSuppliedWording));
+
+      const state = store.getState().activeProtocol;
+      expect(state?.interfaceText).toEqual({
+        navigation: { continue: { en: 'Onwards' } },
+        passphrase: { passphraseAccepted: { en: 'Thank you' } },
+      });
+      expect(state?.stages[1]).toEqual({
+        id: FINISH_STAGE_ID,
+        type: 'FinishSession',
+        label: { en: 'Finish' },
+        finishConfirmation: { en: 'Really finish?' },
+      });
+    });
+
+    it('drops wording for a shared text once no stage shows it', () => {
+      store.dispatch(actionCreators.setActiveProtocol(holdingSuppliedWording));
+
+      // Only a passphrase stage shows the "passphrase accepted" text.
+      store.dispatch(stagesTest.deleteStage(ANON_STAGE_ID));
+
+      const state = store.getState().activeProtocol;
+      expect(state?.stages.map(({ id }) => id)).toEqual([FINISH_STAGE_ID]);
+      expect(state?.interfaceText).toEqual({
+        navigation: { continue: { en: 'Onwards' } },
+      });
     });
 
     it('should not process sub-reducers when no protocol data', () => {

@@ -9,7 +9,8 @@ import ResourcePreview from './ResourcePreview.tsx';
 
 export type ResourcePreviewBandProps = Readonly<{
   descriptor: ResourceDescriptor;
-  shape?: 'thumbnail' | 'canvas';
+  /** `tile` is the small square of a compact list of images. */
+  shape?: 'thumbnail' | 'canvas' | 'tile';
   presentational?: boolean;
 }>;
 
@@ -41,15 +42,23 @@ export default function ResourcePreviewBand({
           presentational={presentational}
           className={cx(
             'col-start-1 row-start-1 w-full object-contain object-center',
-            shape === 'canvas' ? 'size-full' : 'max-h-40',
+            {
+              'size-full': shape === 'canvas',
+              'max-h-40': shape === 'thumbnail',
+              'size-14': shape === 'tile',
+            },
           )}
         />
       )}
     </>
   );
   const className = cx(
-    'group grid w-full shrink-0 place-items-center overflow-hidden rounded-t',
-    shape === 'canvas' ? 'aspect-video' : 'min-h-40',
+    'group grid w-full shrink-0 place-items-center overflow-hidden',
+    {
+      'aspect-video rounded-t': shape === 'canvas',
+      'min-h-40 rounded-t': shape === 'thumbnail',
+      'h-21 rounded-sm p-2': shape === 'tile',
+    },
   );
 
   // On the interview's ground, so transparency reads as a participant sees it.

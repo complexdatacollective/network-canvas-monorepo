@@ -1,5 +1,6 @@
 'use client';
-import { AnimatePresence, motion } from 'motion/react';
+import { Users } from 'lucide-react';
+import { AnimatePresence, motion, useMotionValue } from 'motion/react';
 import {
   type RefObject,
   useCallback,
@@ -10,22 +11,26 @@ import {
 } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { type DragMetadata, useDropTarget } from '@codaco/fresco-ui/dnd/dnd';
-import {
-  getMarkdownLabelText,
-  RenderMarkdown,
-} from '@codaco/fresco-ui/RenderMarkdown';
+import { Button } from '@codaco/fresco-ui/Button';
+import { useDropTarget } from '@codaco/fresco-ui/dnd/dnd';
+import useTokenRadius from '@codaco/fresco-ui/hooks/useTokenRadius';
+import { exitTween, springs } from '@codaco/fresco-ui/motion';
+import OptionLabel from '@codaco/fresco-ui/OptionLabel';
+import { getMarkdownLabelText } from '@codaco/fresco-ui/RenderMarkdown';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { Stage } from '@codaco/protocol-validation';
 import type { NcNode } from '@codaco/shared-consts';
 
 import BinLabel from '../../../components/BinLabel';
+import { toDropTargetOptions } from '../../../components/dragAndDropProps';
 import NodeList from '../../../components/NodeList';
 import { usePrompts } from '../../../components/Prompts/usePrompts';
 import { useCelebrate } from '../../../hooks/useCelebrate';
 import { useStageSelector } from '../../../hooks/useStageSelector';
+import { useContentFormat } from '../../../localization/useContentFormat';
 import { getCurrentStageId } from '../../../selectors/session';
+import type { DropSound } from '../../../sounds/InteractionSounds';
 import { interfaceMessages } from '../../messages';
 import BinSummary from './BinSummary';
 
@@ -39,10 +44,19 @@ type CategoricalBinItemProps = {
   index: number;
   label: string;
   isExpanded: boolean;
+  /**
+   * True for the circle that this bin's open panel is closing into. The
+   * circle then rounds its corners in pixels until the change finishes, so
+   * that they animate from the panel's corners (see `circleRadius`).
+   */
+  isClosingFromPanel?: boolean;
   onToggleExpand: () => void;
   catColor: string | null;
-  /** Resolves true only when the drop commits a bin assignment. */
-  onDropNode: (node: NcNode) => Promise<boolean>;
+  /**
+   * Places the people dropped on the bin. Resolves true only when the drop
+   * commits a bin assignment for at least one of them.
+   */
+  onDropNodes: (nodes: readonly NcNode[]) => Promise<boolean>;
   nodes: NcNode[];
   /**
    * 1-based position among in-flow (non-expanded) bins. Drives the
@@ -51,18 +65,38 @@ type CategoricalBinItemProps = {
    * and not part of the in-flow sequence).
    */
   flowOrdinal: number | undefined;
+  /**
+   * True while the bin cannot take anyone until the passphrase is entered
+   * (see `usePlacementLocked`): the bin takes no drops and no selections, and
+   * the people in it cannot be dragged out. It can still be opened to see who
+   * is in it.
+   */
+  disabled?: boolean;
+  /**
+   * Present in select mode (#1652): tapping the bin places the focal person,
+   * opening it moves to a button of its own, and neither the bin nor its
+   * people take part in drag and drop.
+   */
+  select?: {
+    /** The focal person's name, or undefined once everyone is placed. */
+    focalName: string | undefined;
+    focalNodeId: string | undefined;
+    /** Resolves true only when the placement commits. */
+    onSelect: () => Promise<boolean>;
+    onChoose: (node: NcNode) => void;
+  };
 };
 
-const springTransition = {
-  type: 'spring' as const,
-  stiffness: 200,
-  damping: 25,
-};
+/**
+ * What makes the people on the stage drag sources, in the drawer and in the
+ * bins alike.
+ */
+export const BIN_NODE_DRAG_SOURCE = { type: 'NODE' };
 
 const binItemVariants = {
   initial: { opacity: 0, scale: 0.4 },
-  animate: { opacity: 1, scale: 1, transition: { type: 'spring' as const } },
-  exit: { opacity: 0, scale: 0.4, transition: { duration: 0.15 } },
+  animate: { opacity: 1, scale: 1, transition: springs.pop },
+  exit: { opacity: 0, scale: 0.4, transition: exitTween },
 };
 
 type CategoricalBinPrompts = Extract<
@@ -138,22 +172,32 @@ export const useSummaryFits = (
     observer.observe(title);
     observer.observe(summaryText);
     return () => observer.disconnect();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `hasSummary` says when the summary text mounts or unmounts, which the refs alone never re-run this for
   }, [contentRef, titleRef, summaryTextRef, hasSummary]);
 
   return fits;
 };
 
+function itemCount(count: number) {
+  return count === 1 ? '1 item' : `${count} items`;
+}
+
 const CategoricalBinItem = (props: CategoricalBinItemProps) => {
   const intl = useAppIntl();
+  // The count sits beside the bin's label, so in the protocol's digits.
+  const contentFormat = useContentFormat();
   const {
     index,
     label,
     isExpanded,
+    isClosingFromPanel = false,
     onToggleExpand,
     catColor,
-    onDropNode,
+    onDropNodes,
     nodes,
     flowOrdinal,
+    select,
+    disabled = false,
   } = props;
 
   const {
@@ -161,6 +205,33 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
   } = usePrompts<CategoricalBinPrompts>();
   const stageId = useStageSelector(getCurrentStageId);
   const binRef = useRef<HTMLDivElement>(null);
+  // The expanded panel grows out of the circle through its `layoutId`, and
+  // Motion keeps its corners true only for a numeric radius, so the panel's
+  // `rounded-sm` is passed to `style` too.
+  const panelRadius = useTokenRadius(binRef);
+  // Motion animates the corners between the circle and the panel only when
+  // both radii are in the same unit: between `50%` and pixels it jumps
+  // straight to the end. So for those two changes the circle is rounded with
+  // half its diameter in pixels instead, which draws the same circle. At rest
+  // it keeps `50%`: a pixel radius stays the same size on screen while Motion
+  // scales the box, so a circle shrinking to make room for another bin's
+  // panel would look square until it reached its new size.
+  const circleRadius = useMotionValue<number | string>('50%');
+  const roundInPixels = useCallback(() => {
+    const circle = binRef.current;
+    if (circle) circleRadius.set(circle.offsetWidth / 2);
+  }, [circleRadius]);
+  // Motion keeps the radius the circle had when the panel replaced it, so
+  // opening switches to pixels just before the panel appears.
+  const expand = () => {
+    roundInPixels();
+    onToggleExpand();
+  };
+  // Closing reads the circle's radius on every frame, so the circle keeps
+  // pixels until the change has finished (`onLayoutAnimationComplete`).
+  useLayoutEffect(() => {
+    if (isClosingFromPanel) roundInPixels();
+  }, [isClosingFromPanel, roundInPixels]);
   const contentRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const summaryTextRef = useRef<HTMLParagraphElement>(null);
@@ -179,9 +250,22 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
     particleColor: catColor ?? 'random',
   });
 
-  const handleDrop = async (metadata?: DragMetadata) => {
-    const node = metadata as NcNode;
-    const committed = await onDropNode(node);
+  const handleDrop = async (dropped: readonly NcNode[]) => {
+    const committed = await onDropNodes(dropped);
+    if (committed) celebrate();
+    // The bin's drop sound plays only for a placement that was saved: not
+    // for a refused write, nor for an "other" question that was cancelled.
+    return committed;
+  };
+
+  // Not `disabled` on the buttons: placing the last person would then drop
+  // keyboard focus to the page.
+  const selectUnavailable =
+    disabled || select?.focalNodeId === undefined || undefined;
+
+  const handleSelect = async () => {
+    if (!select || disabled) return;
+    const committed = await select.onSelect();
     if (committed) celebrate();
   };
 
@@ -194,11 +278,13 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
     willAccept,
   } = useDropTarget({
     id: getCatBinDropTargetId(stageId, promptId, index),
-    accepts: ['NODE'],
-    announcedName: intl.formatMessage(interfaceMessages.categoryDrop, {
-      label: spokenLabel,
+    ...toDropTargetOptions({
+      accepts: [BIN_NODE_DRAG_SOURCE.type],
+      announcedName: `Category: ${spokenLabel}`,
+      dropSound: 'toggle-on' satisfies DropSound,
+      onDrop: handleDrop,
     }),
-    onDrop: handleDrop,
+    disabled: !!select || disabled,
   });
 
   const mergedRef = useCallback(
@@ -210,12 +296,13 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
   );
 
   const colorStyle = catColor
-    ? ({ '--cat-color': catColor } as React.CSSProperties)
+    ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- @types/react does not type custom properties
+      ({ '--cat-color': catColor } as React.CSSProperties)
     : {};
 
   if (isExpanded) {
     const panelClasses = cx(
-      'catbin-expanded z-10 flex flex-col overflow-hidden border-4 transition-colors',
+      'catbin-expanded z-10 flex flex-col overflow-hidden rounded-sm border-4 transition-colors',
       catColor && 'border-(--cat-color)',
       !catColor && 'border-outline',
       isOver &&
@@ -223,10 +310,32 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
         'shadow-[0_0_24px_var(--cat-color)] ring-4 ring-(--cat-color)',
     );
 
-    const headerClasses = cx(
-      'flex shrink-0 cursor-pointer items-center gap-3 px-4 py-3',
+    const headerRowClasses = cx(
       catColor && 'bg-[oklch(from_var(--cat-color)_l_c_h/0.15)]',
       !catColor && 'bg-surface-1',
+    );
+
+    const headerClasses = cx(
+      'flex shrink-0 cursor-pointer items-center gap-3 px-4 py-3',
+      select ? 'min-w-0 flex-1' : headerRowClasses,
+    );
+
+    const collapseButton = (
+      <button
+        type="button"
+        className={headerClasses}
+        onClick={onToggleExpand}
+        aria-expanded={true}
+        aria-label={`Category ${spokenLabel}, ${itemCount(nodes.length)}, expanded`}
+      >
+        <OptionLabel
+          label={label}
+          render={<Heading level="h3" className="[&_strong]:font-black" />}
+        />
+        <span className="ms-auto text-sm opacity-60">
+          {contentFormat.formatNumber(nodes.length)}
+        </span>
+      </button>
     );
 
     return (
@@ -235,30 +344,35 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
         layout
         layoutId={layoutId}
         className={panelClasses}
-        style={{ ...colorStyle, borderRadius: 16 }}
+        style={{ ...colorStyle, borderRadius: panelRadius }}
         onClick={(e) => e.stopPropagation()}
-        transition={springTransition}
+        transition={springs.settle}
         variants={binItemVariants}
         initial="initial"
         animate="animate"
       >
-        <button
-          type="button"
-          className={headerClasses}
-          onClick={onToggleExpand}
-          aria-expanded={true}
-          aria-label={intl.formatMessage(
-            interfaceMessages.categoryContentsExpanded,
-            { label: spokenLabel, count: nodes.length },
-          )}
-        >
-          <Heading level="h3" className="[&_strong]:font-black">
-            <RenderMarkdown>{label}</RenderMarkdown>
-          </Heading>
-          <span className="ml-auto text-sm opacity-60">
-            {intl.formatNumber(nodes.length)}
-          </span>
-        </button>
+        {select ? (
+          // The header keeps opening and closing the bin; placing someone here
+          // is a button of its own beside it.
+          <div className={cx(headerRowClasses, 'flex shrink-0 items-center')}>
+            {collapseButton}
+            <Button
+              size="sm"
+              className="mx-3 shrink-0"
+              onClick={() => void handleSelect()}
+              aria-disabled={selectUnavailable}
+              aria-label={
+                selectUnavailable
+                  ? undefined
+                  : `Place ${select.focalName ?? ''} in ${spokenLabel}`
+              }
+            >
+              {intl.formatMessage(interfaceMessages.binSelectPlaceHere)}
+            </Button>
+          </div>
+        ) : (
+          collapseButton
+        )}
         <div
           ref={dropRef}
           {...dropPropsRest}
@@ -269,10 +383,13 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
               id={listId}
               items={nodes}
               nodeSize="sm"
-              announcedName={intl.formatMessage(
-                interfaceMessages.categoryList,
-                { label: spokenLabel },
-              )}
+              // The bin around the list takes the drops, not the list.
+              {...(select
+                ? {
+                    onItemClick: disabled ? undefined : select.onChoose,
+                    selectedItemId: select.focalNodeId,
+                  }
+                : { dragSource: disabled ? undefined : BIN_NODE_DRAG_SOURCE })}
             />
           </motion.div>
         </div>
@@ -282,7 +399,9 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
 
   const circleClasses = cx(
     'catbin-item',
-    'focusable flex min-w-0 cursor-pointer flex-col items-center justify-center overflow-hidden text-center outline-(--cat-color)',
+    select && 'relative',
+    !select && 'focusable',
+    'flex min-w-0 cursor-pointer flex-col items-center justify-center overflow-hidden text-center outline-(--cat-color)',
     'border-4',
     'border-(--cat-color)',
     catColor && 'bg-[oklch(from_var(--cat-color)_l_c_h/0.1)]',
@@ -295,8 +414,6 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
   return (
     <motion.div
       ref={mergedRef}
-      role="button"
-      tabIndex={0}
       layout
       layoutId={layoutId}
       {...dropPropsRest}
@@ -304,23 +421,63 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
       data-flow-index={flowOrdinal}
       style={{
         ...colorStyle,
-        borderRadius: '50%',
+        borderRadius: circleRadius,
       }}
-      onClick={(e) => {
-        e.stopPropagation();
-        onToggleExpand();
-      }}
-      aria-expanded={false}
-      aria-label={intl.formatMessage(interfaceMessages.categoryContents, {
-        label: spokenLabel,
-        count: nodes.length,
-      })}
-      transition={springTransition}
+      {...(select
+        ? {}
+        : {
+            'role': 'button',
+            'tabIndex': 0,
+            'onClick': (e: React.MouseEvent) => {
+              e.stopPropagation();
+              expand();
+            },
+            'aria-expanded': false,
+            'aria-label': `Category ${spokenLabel}, ${itemCount(nodes.length)}`,
+          })}
+      transition={springs.settle}
+      onLayoutAnimationComplete={() => circleRadius.set('50%')}
       variants={binItemVariants}
     >
+      {select && (
+        // The whole circle places the focal person. Opening the bin to see
+        // who is in it moves to the smaller button below, a sibling rather
+        // than a child so neither button sits inside the other.
+        <button
+          type="button"
+          className="focusable absolute inset-0 cursor-pointer rounded-full [--focus-color:var(--cat-color)] focus-visible:-outline-offset-6 aria-disabled:cursor-default"
+          onClick={(e) => {
+            e.stopPropagation();
+            void handleSelect();
+          }}
+          aria-disabled={selectUnavailable}
+          aria-label={
+            selectUnavailable
+              ? `Category ${spokenLabel}, ${itemCount(nodes.length)}`
+              : `Place ${select.focalName ?? ''} in ${spokenLabel}`
+          }
+          data-testid={`catbin-select-${index}`}
+        />
+      )}
+      {select && hasSummary && (
+        <button
+          type="button"
+          className="focusable bg-surface/80 absolute bottom-[3cqb] left-1/2 z-10 flex size-[max(2.75rem,12cqi)] -translate-x-1/2 cursor-pointer items-center justify-center rounded-full"
+          onClick={(e) => {
+            e.stopPropagation();
+            expand();
+          }}
+          aria-expanded={false}
+          aria-label={`Show what is in ${spokenLabel}, ${itemCount(nodes.length)}`}
+          lang="en"
+          data-testid={`catbin-expand-${index}`}
+        >
+          <Users aria-hidden className="size-1/2" />
+        </button>
+      )}
       <div
         ref={contentRef}
-        className="catbin-content"
+        className={cx('catbin-content', select && 'pointer-events-none')}
         data-has-summary={hasSummary || undefined}
       >
         <BinLabel

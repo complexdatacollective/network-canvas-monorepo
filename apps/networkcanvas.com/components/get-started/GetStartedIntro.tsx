@@ -1,12 +1,13 @@
 'use client';
 
 import { ArrowDownRight } from 'lucide-react';
-import { motion, useAnimationControls, useReducedMotion } from 'motion/react';
+import { motion, useAnimationControls } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 
 import { Badge, type BadgeColor } from '@codaco/fresco-ui/Badge';
 import { SITE_NAVIGATION_SKIP_TARGET_ID } from '@codaco/fresco-ui/navigation/SiteNavigation.constants';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { Header } from '~/components/layout/Header';
@@ -51,7 +52,7 @@ const startingPaths: readonly StartingPath[] = [
 // `children` is the rest of the page's main content, after the intro.
 export function GetStartedIntro({ children }: { children?: ReactNode }) {
   const t = useTranslations('GetStarted');
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = usePrefersReducedMotion();
   const entrance = createHeroEntrance(reduceMotion ?? true);
   const controls = useAnimationControls();
   const entranceStarted = useRef(false);
@@ -149,10 +150,16 @@ export function GetStartedIntro({ children }: { children?: ReactNode }) {
                   <span className="font-heading text-text tablet-portrait:text-2xl mt-8 block max-w-lg text-xl font-black tracking-tight text-balance">
                     {t(`intro.stages.${stage.id}.title`)}
                   </span>
+                  {/* The arrow points into the corner it sits in and moves
+                      further into it on hover: the end corner, so both
+                      turn round in a right-to-left language. */}
                   <span
-                    className={`${ACCENT_DISC[stage.accent]} tablet-portrait:right-10 tablet-portrait:bottom-10 absolute right-8 bottom-8 flex size-12 items-center justify-center rounded-full text-white transition-transform group-hover:translate-x-1 group-hover:translate-y-1 group-focus-visible:translate-x-1 group-focus-visible:translate-y-1 motion-reduce:transform-none`}
+                    className={`${ACCENT_DISC[stage.accent]} tablet-portrait:inset-e-10 tablet-portrait:bottom-10 absolute inset-e-8 bottom-8 flex size-12 items-center justify-center rounded-full text-white transition-transform group-hover:translate-x-1 group-hover:translate-y-1 group-focus-visible:translate-x-1 group-focus-visible:translate-y-1 motion-reduce:transform-none rtl:group-hover:-translate-x-1 rtl:group-focus-visible:-translate-x-1`}
                   >
-                    <ArrowDownRight aria-hidden className="size-6" />
+                    <ArrowDownRight
+                      aria-hidden
+                      className="size-6 rtl:-scale-x-100"
+                    />
                   </span>
                 </motion.a>
               ))}

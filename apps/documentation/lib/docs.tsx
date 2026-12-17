@@ -16,7 +16,7 @@ import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { z } from 'zod';
 
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import {
   Table,
   TableBody,
@@ -35,11 +35,13 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 import InterfacePicture, {
   type InterfacePictureProps,
 } from '@codaco/interface-images/InterfacePicture';
-import type {
-  SidebarFolder,
-  SidebarPage,
-  SidebarSection,
-  TSideBar,
+import {
+  type SidebarFolder,
+  type SidebarPage,
+  type SidebarSection,
+  SideBarSchema,
+  toSection,
+  type TSideBar,
 } from '~/app/types';
 import AppCompatibilityTable from '~/components/customComponents/AppCompatibilityTable';
 import { AppOnly } from '~/components/customComponents/AppOnly';
@@ -77,12 +79,14 @@ import DownloadLink from '~/components/DownloadLink';
 import Link from '~/components/Link';
 import { Details, Summary } from '~/components/ui/typography/Details';
 import { ListItem } from '~/components/ui/typography/ListItem';
+import { toLocale } from '~/lib/i18n/locales';
 import { getCompatibility } from '~/lib/interfaceCompatibility';
 
+import { explicitHeadingIds } from './headingIds';
 import { DOCS_PATH, get } from './helper_functions';
 import processPreTags from './processPreTags';
 import processYamlMatter from './processYamlMatter';
-import { type HeadingNode, headingTree } from './tableOfContents';
+import { headingTree } from './tableOfContents';
 import unwrapBlockComponents from './unwrapBlockComponents';
 
 const getSidebar = (): Partial<TSideBar> => {
@@ -91,7 +95,7 @@ const getSidebar = (): Partial<TSideBar> => {
     return {};
   }
   const sidebarContent = readFileSync(sidebarPath, 'utf-8');
-  return JSON.parse(sidebarContent) as TSideBar;
+  return SideBarSchema.parse(JSON.parse(sidebarContent));
 };
 
 const FrontmatterSchema = z.object({
@@ -143,7 +147,12 @@ export const getDocsForRouteSegment = ({
   section: string;
 }) => {
   const sidebar = getSidebar();
-  const sidebarData = get(sidebar, [locale, section], null) as SidebarSection;
+  const sidebarLocale = toLocale(locale);
+  const sidebarSection = toSection(section);
+  const sidebarData =
+    sidebarLocale && sidebarSection
+      ? sidebar[sidebarLocale]?.[sidebarSection]
+      : undefined;
 
   if (!sidebarData) {
     // oxlint-disable-next-line no-console -- Logging missing sidebar data
@@ -211,14 +220,12 @@ const getSourceFile = (
   pathSegment?: string[],
 ) => {
   const sidebar = getSidebar();
-  const sectionSourceFile = get(
-    sidebar,
-    [locale, section, 'sourceFile'],
-    null,
-  ) as string;
+  const sectionSourceFile = get(sidebar, [locale, section, 'sourceFile'], null);
 
   if (!pathSegment)
-    return join(process.cwd(), 'docs', stripDocsPrefix(sectionSourceFile));
+    return typeof sectionSourceFile === 'string'
+      ? join(process.cwd(), 'docs', stripDocsPrefix(sectionSourceFile))
+      : null;
 
   const pathSegmentWithChildren = pathSegment.flatMap((segment, index) => {
     if (index === 0) {
@@ -232,9 +239,9 @@ const getSourceFile = (
     sidebar,
     [locale, section, 'children', ...pathSegmentWithChildren, 'sourceFile'],
     null,
-  ) as string | null;
+  );
 
-  if (!folderSourceFile) return null;
+  if (typeof folderSourceFile !== 'string' || !folderSourceFile) return null;
 
   return join(process.cwd(), 'docs', stripDocsPrefix(folderSourceFile));
 };
@@ -396,6 +403,11 @@ const createMarkdownComponents = (docSlug?: string) => ({
   td: (props: ComponentProps<typeof TableCell>) => (
     <TableCell className="w-auto align-top whitespace-normal" {...props} />
   ),
+  // Wrap a markdown table in <EqualColumns> (blank lines around the table) to
+  // give every column the same width instead of sizing columns to their text.
+  equalcolumns: (props: { children: ReactNode }) => (
+    <div className="[&_table]:table-fixed">{props.children}</div>
+  ),
   details: Details,
   summary: Summary,
 });
@@ -428,6 +440,7 @@ export async function getDocumentForPath({
     .use(rehypeFigure)
     .use(rehypeRaw)
     .use(unwrapBlockComponents)
+    .use(explicitHeadingIds)
     .use(slug)
     .use(headingTree)
     .use(processPreTags)
@@ -444,7 +457,7 @@ export async function getDocumentForPath({
 
   return {
     frontmatter: validatedFrontmatter,
-    headings: result.data.headings as HeadingNode[],
+    headings: result.data.headings ?? [],
     component: result.result,
   };
 }

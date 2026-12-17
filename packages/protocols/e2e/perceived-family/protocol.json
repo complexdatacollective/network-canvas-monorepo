@@ -1,0 +1,646 @@
+{
+  "name": "Who feels like family? (queer youth discussion prototype)",
+  "description": "Participant-defined family, belonging, support and narrative reflection. Hypothetical prototype for collaborator review, not a validated instrument.",
+  "schemaVersion": 9,
+  "localization": {
+    "defaultLocale": "en-US",
+    "locales": ["en-US"]
+  },
+  "lastModified": "2026-10-05T00:00:00.000Z",
+  "codebook": {
+    "node": {
+      "0c277a33-2b8f-5150-809e-c90a5ae1b63e": {
+        "name": "Person",
+        "color": "node-color-seq-1",
+        "shape": {
+          "default": "circle"
+        },
+        "variables": {
+          "f0d503d0-aa92-5698-ab50-a1d1102e99fc": {
+            "name": "name",
+            "type": "text",
+            "component": "Text",
+            "validation": {
+              "required": true,
+              "unique": true
+            }
+          },
+          "8eef57b5-f05a-525c-af34-7d6632009601": {
+            "name": "relationship_words",
+            "type": "text",
+            "component": "TextArea"
+          },
+          "514a898b-76ad-5f5f-8f28-fe033ef4c9ef": {
+            "name": "family_categories",
+            "type": "categorical",
+            "component": "CheckboxGroup",
+            "options": [
+              {
+                "id": "a97a0f1d-935b-5759-9f2f-e3db26180b01",
+                "label": {
+                  "en-US": "Family I grew up with"
+                },
+                "value": "grew_up"
+              },
+              {
+                "id": "a48f7a32-d7df-5c51-ae07-2cc29f860f2f",
+                "label": {
+                  "en-US": "Chosen family"
+                },
+                "value": "chosen"
+              },
+              {
+                "id": "d8c4190d-0698-5968-a885-02fd0a028478",
+                "label": {
+                  "en-US": "Partner or partner's family"
+                },
+                "value": "partner"
+              },
+              {
+                "id": "84f91ce7-0bc9-5e3e-814c-461eb88330ae",
+                "label": {
+                  "en-US": "Another kind of family"
+                },
+                "value": "another"
+              }
+            ]
+          },
+          "59169f79-1200-5ccc-994d-7462b2528845": {
+            "name": "category_words",
+            "type": "text",
+            "component": "Text"
+          },
+          "b095f131-10a8-5eb2-8e30-b94b29a98769": {
+            "name": "feels_family",
+            "type": "boolean",
+            "component": "Toggle"
+          },
+          "c3fedc1a-67c7-5751-a7e7-26ad69c4eb1a": {
+            "name": "emotional_support",
+            "type": "boolean",
+            "component": "Toggle"
+          },
+          "e30f5f02-6af0-54bf-8703-4fef629130a0": {
+            "name": "practical_support",
+            "type": "boolean",
+            "component": "Toggle"
+          },
+          "9495f2bf-b7d1-5a80-9e9c-6ea413cb96bc": {
+            "name": "identity_affirming",
+            "type": "boolean",
+            "component": "Toggle"
+          },
+          "00c32401-d048-5a0a-b521-a1723f333746": {
+            "name": "closeness",
+            "type": "ordinal",
+            "component": "RadioGroup",
+            "options": [
+              {
+                "id": "0cf9f0a4-e6c9-5694-84db-b8d562c9b739",
+                "label": {
+                  "en-US": "Not close right now"
+                },
+                "value": 1
+              },
+              {
+                "id": "fee7c8cc-fcfc-51a4-b423-d925dfb10a4b",
+                "label": {
+                  "en-US": "Somewhat close"
+                },
+                "value": 2
+              },
+              {
+                "id": "6f47ab2d-a3c4-5569-8d50-5f9346574ad3",
+                "label": {
+                  "en-US": "Very close"
+                },
+                "value": 3
+              }
+            ]
+          }
+        }
+      }
+    },
+    "edge": {
+      "d55899cd-98bd-581e-a6d8-4251a45dd221": {
+        "name": "Knows",
+        "color": "edge-color-seq-1",
+        "variables": {}
+      }
+    },
+    "layouts": {
+      "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9": {
+        "name": "family_layout"
+      }
+    }
+  },
+  "stages": [
+    {
+      "id": "a958f20f-d2bb-5e23-bc46-2be743e6d5b2",
+      "label": {
+        "en-US": "Prototype notes (delete before fielding)"
+      },
+      "type": "Information",
+      "content": {
+        "en-US": "# For researchers\n\n## Discussion prototype\n\n_Delete this screen before collecting any data._\n\nCo-design the wording and recruitment with Liz McConnell's group and youth advisers. No participant age range is assumed. If minors are involved, the group will need to establish age-appropriate consent, confidentiality and safeguarding procedures for its setting.\n\nThis protocol starts with perceived family, not biology. It does not ask sex assigned at birth, reproductive history or medical conditions. Add a structural pedigree only if youth advisers find it useful, as a separate optional component; the current pedigree wizard asks about sex recorded at birth and may not fit this research question.\n\nArrange approved consent before this prototype begins. Use participant-selected nicknames; do not infer identities of relatives. Categories may overlap and their absence is not evidence of rejection. Discuss whether prompted identity affirmation fits the study. Narrative drawing is transient and is not exported: capture the conversation only through the approved audio/notes procedure.\n\nDo not share identifiable maps, link family members across interviews or infer genetic risk from perceived-family ties."
+      }
+    },
+    {
+      "id": "a71c899e-e0bd-5283-9419-9d23cb56a929",
+      "label": {
+        "en-US": "Welcome"
+      },
+      "type": "Information",
+      "content": {
+        "en-US": "# Who feels like family to you?\n\nYou decide what family means for this conversation. It might include people you grew up with, chosen family, partners, friends, or anyone else. There is no correct kind of family.\n\nYou can use nicknames, leave things out, change your mind, or stop. Tell the interviewer if a question does not fit."
+      }
+    },
+    {
+      "id": "c0700cd3-da78-5979-a3b0-d4ab0a68bd03",
+      "label": {
+        "en-US": "People who matter"
+      },
+      "type": "NameGenerator",
+      "subject": {
+        "entity": "node",
+        "types": ["0c277a33-2b8f-5150-809e-c90a5ae1b63e"]
+      },
+      "form": {
+        "fields": [
+          {
+            "id": "aea4add8-64e5-5c6c-9730-6664434735e5",
+            "variable": "f0d503d0-aa92-5698-ab50-a1d1102e99fc",
+            "prompt": {
+              "en-US": "What name or nickname should we use?"
+            }
+          },
+          {
+            "id": "464fc598-6a45-5953-889f-7319dac6d6fa",
+            "variable": "8eef57b5-f05a-525c-af34-7d6632009601",
+            "prompt": {
+              "en-US": "What words do you use for your relationship with this person?"
+            },
+            "hint": {
+              "en-US": "Optional. Use your own words."
+            }
+          }
+        ],
+        "title": {
+          "en-US": "Name this person"
+        }
+      },
+      "prompts": [
+        {
+          "id": "6511b101-acf8-5e9a-9ec8-674c3469df86",
+          "text": {
+            "en-US": "Who feels like family to you at the moment?"
+          }
+        },
+        {
+          "id": "8e94fdc6-d7ff-5536-81c5-764fb8c8bbf9",
+          "text": {
+            "en-US": "Are there people whose place in your family feels complicated, changing, or uncertain? Include them only if you want to."
+          }
+        }
+      ],
+      "panels": [
+        {
+          "id": "d4de5025-4926-5c6a-acb8-34e48ac22494",
+          "title": {
+            "en-US": "People already mentioned"
+          },
+          "dataSource": "existing"
+        }
+      ]
+    },
+    {
+      "id": "626011fe-cb45-5630-8d14-707cc49a32c9",
+      "type": "Information",
+      "label": {
+        "en-US": "Your words for family"
+      },
+      "content": {
+        "en-US": "# Your words for family\n\nWhich descriptions fit each person? A person can fit more than one, and you can use your own words. You can also leave these questions blank."
+      }
+    },
+    {
+      "id": "1265ac1a-45de-5cd0-9710-c37d691503a3",
+      "label": {
+        "en-US": "Your words for family"
+      },
+      "type": "AlterForm",
+      "subject": {
+        "entity": "node",
+        "types": ["0c277a33-2b8f-5150-809e-c90a5ae1b63e"]
+      },
+      "form": {
+        "fields": [
+          {
+            "id": "1a61158f-3a65-552d-aa25-aa1a68fcf781",
+            "variable": "514a898b-76ad-5f5f-8f28-fe033ef4c9ef",
+            "prompt": {
+              "en-US": "Which descriptions fit this person?"
+            },
+            "hint": {
+              "en-US": "Optional. Select all that fit."
+            }
+          },
+          {
+            "id": "70483994-835c-5784-9875-45477721f80e",
+            "variable": "59169f79-1200-5ccc-994d-7462b2528845",
+            "prompt": {
+              "en-US": "What other words would you use?"
+            },
+            "hint": {
+              "en-US": "Optional. Your own words can sit alongside any categories you selected."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "a57cfd21-4c9d-5729-af99-a628ba258785",
+      "label": {
+        "en-US": "Closeness now"
+      },
+      "type": "OrdinalBin",
+      "subject": {
+        "entity": "node",
+        "types": ["0c277a33-2b8f-5150-809e-c90a5ae1b63e"]
+      },
+      "prompts": [
+        {
+          "id": "faf8d037-8182-5213-9158-a27406b0a8d1",
+          "text": {
+            "en-US": "How close do you feel to each person right now?"
+          },
+          "variable": "00c32401-d048-5a0a-b521-a1723f333746",
+          "color": "ord-color-seq-1"
+        }
+      ]
+    },
+    {
+      "id": "384a5c7d-1628-5260-ad81-285049562c44",
+      "label": {
+        "en-US": "Your family map"
+      },
+      "type": "Sociogram",
+      "subject": {
+        "entity": "node",
+        "types": ["0c277a33-2b8f-5150-809e-c90a5ae1b63e"]
+      },
+      "background": {
+        "concentricCircles": 3,
+        "skewedTowardCenter": true
+      },
+      "prompts": [
+        {
+          "id": "32653099-a030-57fe-a801-0b9ae86b6659",
+          "text": {
+            "en-US": "Place people on the map in a way that makes sense to you. You can put people closer to the centre if they feel closer to you."
+          }
+        },
+        {
+          "id": "aeba8608-4b99-58a0-813a-7e5602fc4605",
+          "text": {
+            "en-US": "Which people know one another? Connect them if you want to."
+          },
+          "edges": {
+            "create": "d55899cd-98bd-581e-a6d8-4251a45dd221",
+            "display": ["d55899cd-98bd-581e-a6d8-4251a45dd221"]
+          }
+        },
+        {
+          "id": "5672f97e-82d3-5618-bd4d-3148b917c84b",
+          "text": {
+            "en-US": "Who on this map feels like family to you right now?"
+          },
+          "edges": {
+            "display": ["d55899cd-98bd-581e-a6d8-4251a45dd221"]
+          },
+          "highlight": [
+            {
+              "id": "0947d742-e479-4a39-b057-0ad860d5df4c",
+              "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+              "variable": "b095f131-10a8-5eb2-8e30-b94b29a98769"
+            }
+          ]
+        },
+        {
+          "id": "03d59d06-0e65-5148-9461-095845ea04a5",
+          "text": {
+            "en-US": "Who can you turn to when you need to talk about something personal?"
+          },
+          "edges": {
+            "display": ["d55899cd-98bd-581e-a6d8-4251a45dd221"]
+          },
+          "highlight": [
+            {
+              "id": "78a143e7-bd75-4db4-b5c9-dfe5a075d82b",
+              "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+              "variable": "c3fedc1a-67c7-5751-a7e7-26ad69c4eb1a"
+            }
+          ]
+        },
+        {
+          "id": "dce616da-e2e4-590d-9f7c-9c13544be15b",
+          "text": {
+            "en-US": "Who helps with everyday needs, such as a place to stay, transport or practical advice?"
+          },
+          "edges": {
+            "display": ["d55899cd-98bd-581e-a6d8-4251a45dd221"]
+          },
+          "highlight": [
+            {
+              "id": "9a1955a9-d7c1-4d5e-9616-7cac05a7d66c",
+              "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+              "variable": "e30f5f02-6af0-54bf-8703-4fef629130a0"
+            }
+          ]
+        },
+        {
+          "id": "55256163-12f5-5d1e-996c-66ad69687b57",
+          "text": {
+            "en-US": "Who helps you feel recognised and accepted as you are?"
+          },
+          "edges": {
+            "display": ["d55899cd-98bd-581e-a6d8-4251a45dd221"]
+          },
+          "highlight": [
+            {
+              "id": "9dbd1655-a4f1-4c25-ba5c-ff7aeb00adf4",
+              "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+              "variable": "9495f2bf-b7d1-5a80-9e9c-6ea413cb96bc"
+            }
+          ]
+        }
+      ],
+      "layout": "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9"
+    },
+    {
+      "id": "bbfc9a04-52b9-5a1f-b5a0-44a872a5dcc1",
+      "attributesHeading": {
+        "en-US": "Attributes"
+      },
+      "linksHeading": {
+        "en-US": "Links"
+      },
+      "groupsHeading": {
+        "en-US": "Groups"
+      },
+      "label": {
+        "en-US": "The story of your family"
+      },
+      "type": "Narrative",
+      "subject": {
+        "entity": "node",
+        "types": ["0c277a33-2b8f-5150-809e-c90a5ae1b63e"]
+      },
+      "background": {
+        "concentricCircles": 3,
+        "skewedTowardCenter": true
+      },
+      "behaviours": {
+        "freeDraw": true,
+        "allowRepositioning": false,
+        "automaticLayout": false
+      },
+      "presets": [
+        {
+          "id": "59addabd-e5d2-5d80-995b-1a1c4df3efaa",
+          "label": {
+            "en-US": "Everyone on your map"
+          },
+          "edges": {
+            "display": [
+              {
+                "id": "1e60ec1a-506d-5be6-83fb-e1adbd9a8e84",
+                "type": "d55899cd-98bd-581e-a6d8-4251a45dd221",
+                "label": {
+                  "en-US": "Knows"
+                }
+              }
+            ]
+          },
+          "layout": "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9"
+        },
+        {
+          "id": "d639c187-adb4-5281-85c4-d0757ecfcb5d",
+          "label": {
+            "en-US": "Belonging and support"
+          },
+          "groupVariable": "514a898b-76ad-5f5f-8f28-fe033ef4c9ef",
+          "highlight": [
+            {
+              "id": "e84120c2-7bfc-586f-9ccc-c133b28273b5",
+              "label": {
+                "en-US": "feels_family"
+              },
+              "attributes": [
+                {
+                  "id": "2accb9b8-ed4e-4ac0-a030-d95051dd715a",
+                  "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+                  "variable": "b095f131-10a8-5eb2-8e30-b94b29a98769"
+                }
+              ]
+            },
+            {
+              "id": "ed134544-eb0f-57bf-ab2f-d5851f9ac49f",
+              "label": {
+                "en-US": "emotional_support"
+              },
+              "attributes": [
+                {
+                  "id": "d7f2871a-e6d9-4792-ac95-f338002462dd",
+                  "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+                  "variable": "c3fedc1a-67c7-5751-a7e7-26ad69c4eb1a"
+                }
+              ]
+            },
+            {
+              "id": "7ae27ed3-9ad5-5780-9d55-929ca8bfd590",
+              "label": {
+                "en-US": "practical_support"
+              },
+              "attributes": [
+                {
+                  "id": "b8348b78-ffb1-4b1c-96ac-ad358647bbdf",
+                  "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+                  "variable": "e30f5f02-6af0-54bf-8703-4fef629130a0"
+                }
+              ]
+            },
+            {
+              "id": "4f9ca6b5-14e8-51f9-8444-8cbf7c1353a4",
+              "label": {
+                "en-US": "identity_affirming"
+              },
+              "attributes": [
+                {
+                  "id": "f5332bfa-99e4-4336-8fbb-4220d5b15c02",
+                  "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+                  "variable": "9495f2bf-b7d1-5a80-9e9c-6ea413cb96bc"
+                }
+              ]
+            }
+          ],
+          "edges": {
+            "display": [
+              {
+                "id": "ffcc808e-c4a8-5adb-9df9-cbb9182b59c5",
+                "type": "d55899cd-98bd-581e-a6d8-4251a45dd221",
+                "label": {
+                  "en-US": "Knows"
+                }
+              }
+            ]
+          },
+          "layout": "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9"
+        }
+      ],
+      "interviewScript": "Ask: What makes someone family? Does this map capture your family as you experience it? Who is difficult to place, or missing? Can someone feel like family without offering support? How has this changed? What wording or symbols would you change? Never treat chosen family as an inferior substitute or assume conflict with birth family. Draw only to help discussion; drawings are not exported. Record the qualitative account using the approved procedure."
+    },
+    {
+      "id": "838dfdb5-1168-5835-aadb-57fad0022a11",
+      "label": {
+        "en-US": "Reflection"
+      },
+      "type": "Information",
+      "content": {
+        "en-US": "# How was making this map?\n\nWhat felt easy or difficult? Did any question or picture fail to fit your experience? Is there anything you would change or remove?\n\nPlease tell the interviewer what you would want people studying family to understand."
+      }
+    },
+    {
+      "id": "553e2eb0-0b9f-5412-9028-f4f16943546d",
+      "finishLabel": {
+        "en-US": "Finish"
+      },
+      "finishConfirmation": {
+        "en-US": "Are you sure you want to finish the interview?"
+      },
+      "finishFailed": {
+        "en-US": "The interview could not be finished. Please try again. If the problem continues, contact the study organizer."
+      },
+      "type": "FinishSession",
+      "mode": "confirmation",
+      "label": {
+        "en-US": "Finish Interview"
+      },
+      "content": {
+        "en-US": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
+      },
+      "finishedContent": {
+        "en-US": "# Interview Finished\n\nThank you for participating!"
+      },
+      "outcome": "completed"
+    }
+  ],
+  "interfaceText": {
+    "navigation": {
+      "exitInterview": {
+        "en-US": "Exit interview"
+      },
+      "exitInterviewDescription": {
+        "en-US": "Your answers so far will be saved and you can continue later."
+      },
+      "back": {
+        "en-US": "Back"
+      },
+      "continue": {
+        "en-US": "Continue"
+      },
+      "exitFailed": {
+        "en-US": "Your answers could not be saved, so the interview has not been closed. Please try again. If the problem continues, contact the study organizer."
+      }
+    },
+    "interviewer": {
+      "exitReview": {
+        "en-US": "Exit review"
+      },
+      "exitReviewTitle": {
+        "en-US": "Exit this review?"
+      },
+      "exitReviewDescription": {
+        "en-US": "Changes made during this review will not be saved."
+      },
+      "showScreenTitle": {
+        "en-US": "Show this screen?"
+      },
+      "hiddenScreenDescription": {
+        "en-US": "This screen is hidden based on the answers given so far. Do you want to show it anyway?"
+      },
+      "outsidePathDescription": {
+        "en-US": "This screen is outside the current interview path based on the answers given so far. Do you want to show it anyway?"
+      },
+      "showScreen": {
+        "en-US": "Show screen"
+      }
+    },
+    "buttons": {
+      "cancel": {
+        "en-US": "Cancel"
+      },
+      "done": {
+        "en-US": "Done"
+      },
+      "yes": {
+        "en-US": "Yes"
+      },
+      "no": {
+        "en-US": "No"
+      },
+      "copy": {
+        "en-US": "Copy"
+      },
+      "copied": {
+        "en-US": "Copied"
+      }
+    },
+    "messages": {
+      "stageError": {
+        "en-US": "There was an error with the interview software, and this task could not be displayed. Some tasks, such as maps, need an internet connection, so check your connection and then try refreshing the page. If the problem persists, please contact the study organizer and send them the debug information, which you can copy with the button below. You may be able to continue your interview by clicking the next button."
+      },
+      "error": {
+        "en-US": "An error occurred."
+      },
+      "unnamed": {
+        "en-US": "Unnamed"
+      }
+    },
+    "search": {
+      "searchLabel": {
+        "en-US": "Search"
+      },
+      "searchNoMatch": {
+        "en-US": "Nothing matched your search term."
+      }
+    },
+    "forms": {
+      "discardChangesTitle": {
+        "en-US": "Discard changes?"
+      },
+      "discardChangesDescription": {
+        "en-US": "Do you want to discard your changes?"
+      }
+    },
+    "validation": {
+      "required": {
+        "en-US": "You must answer this question before continuing."
+      },
+      "unique": {
+        "en-US": "Must be unique."
+      }
+    },
+    "narrative": {
+      "toggleDrawing": {
+        "en-US": "Toggle drawing"
+      },
+      "toggleFreezing": {
+        "en-US": "Toggle freezing annotations"
+      },
+      "resetAnnotations": {
+        "en-US": "Reset annotations"
+      }
+    }
+  }
+}

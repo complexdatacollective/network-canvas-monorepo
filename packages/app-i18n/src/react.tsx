@@ -19,7 +19,7 @@ import {
 import type { ReactNode } from 'react';
 import type { IntlShape } from 'react-intl';
 
-import { PSEUDO_LOCALE } from './locales.ts';
+import { isPseudoLocale } from './locales.ts';
 import type { AppLocale, CatalogMessages, CatalogSource } from './locales.ts';
 import { createAppIntl, formatMessageError } from './messages.ts';
 import type { AppIntlErrorHandler, MessageDescriptor } from './messages.ts';
@@ -44,6 +44,14 @@ type ShownLoadFailure = Readonly<{
 }>;
 
 const AppI18nContext = createContext<AppI18nContextValue | null>(null);
+
+/** The formatter an `AppIntlOverlay` puts in place of the one above it. */
+const AppIntlOverlayContext = createContext<IntlShape | null>(null);
+
+/** The direction an `AppDirectionOverride` shows every language beneath it in. */
+const AppDirectionOverrideContext = createContext<
+  AppLocale['direction'] | null
+>(null);
 
 /**
  * `<html lang>`/`<html dir>` have to be written in the layout phase, not after
@@ -73,7 +81,7 @@ const getDefaultIntl = (): IntlShape => {
 
 export type AppI18nProviderProps = Readonly<{
   /**
-   * Active locale tag: one of `locales`, or the pseudo-locale.
+   * Active locale tag: one of `locales`, or a pseudo-locale.
    *
    * A tag the registry does not declare renders as `locales[0]` rather than
    * throwing. A provider wraps the whole application, so a bad tag — a stored
@@ -127,7 +135,18 @@ export function AppI18nProvider(props: AppI18nProviderProps) {
     throw new Error('AppI18nProvider: the locale registry is empty');
   }
   const declared = locales.find((entry) => entry.locale === locale);
-  const active = declared ?? locales[0]!;
+  const shown = declared ?? locales[0]!;
+  // An override changes the direction the language is shown in and nothing
+  // else about it, so everything below — the document, `useAppLocale`,
+  // `useAppDirection` — reads the one entry and cannot disagree.
+  const directionOverride = useContext(AppDirectionOverrideContext);
+  const active = useMemo(
+    () =>
+      directionOverride === null || directionOverride === shown.direction
+        ? shown
+        : { ...shown, direction: directionOverride },
+    [shown, directionOverride],
+  );
   // The catalog was chosen for the locale that was asked for. When that tag
   // is not declared and the registry default stands in for it, keeping the
   // catalog would render one language's words under another's `lang` — so the
@@ -136,15 +155,22 @@ export function AppI18nProvider(props: AppI18nProviderProps) {
 
   const intl = useMemo(
     () =>
-      active.locale === PSEUDO_LOCALE
-        ? createPseudoIntl({ messages: activeMessages, onError, timeZone })
+      isPseudoLocale(active.locale)
+        ? createPseudoIntl({
+            locale: active.locale,
+            messages: activeMessages,
+            onError,
+            timeZone,
+            direction: active.direction,
+          })
         : createAppIntl({
             locale: active.locale,
             messages: activeMessages,
             onError,
             timeZone,
+            direction: active.direction,
           }),
-    [active.locale, activeMessages, onError, timeZone],
+    [active.locale, active.direction, activeMessages, onError, timeZone],
   );
 
   const setLocale = useCallback(
@@ -178,8 +204,13 @@ export function AppI18nProvider(props: AppI18nProviderProps) {
     [intl, active, locales, setLocale, failure],
   );
 
+  // An overlay above this provider worded the language above it, not this one.
   return (
-    <AppI18nContext.Provider value={value}>{children}</AppI18nContext.Provider>
+    <AppI18nContext.Provider value={value}>
+      <AppIntlOverlayContext.Provider value={null}>
+        {children}
+      </AppIntlOverlayContext.Provider>
+    </AppI18nContext.Provider>
   );
 }
 
@@ -251,11 +282,21 @@ const LONGEST_RETRY_MS = 30_000;
  * `preloaded` is a catalog delivered some other way — a server passing the
  * request locale's messages down as props — which renders without a load
  * while it matches `locale`.
+ *
+ * `restored` is a locale the host brought back from storage after mounting,
+ * such as a choice kept from before a reload. The host only learns it once
+ * something is on screen, but to the user it is the language the page opens
+ * in, so while `locale` is `restored` a change to it suspends until it has
+ * loaded, as a first load does, instead of keeping the language on screen.
+ * Wording the host shows from elsewhere then changes over in the same render
+ * as the catalog, rather than ahead of it. A restored locale that cannot be
+ * loaded leaves the language on screen and is reported as `failure`.
  */
 export function useLocaleCatalog(
   source: CatalogSource,
   locale: string,
   preloaded?: RenderedCatalog,
+  restored?: string,
 ): RenderedCatalog & Readonly<{ failure?: LocaleLoadFailure }> {
   const peek = () => source.peek(locale);
   const loaded = useSyncExternalStore(source.subscribe, peek, peek);
@@ -286,7 +327,7 @@ export function useLocaleCatalog(
   const failures = current.count;
 
   useEffect(() => {
-    if (ready !== undefined) return;
+    if (ready !== undefined) return undefined;
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const retry = () => {
@@ -318,19 +359,24 @@ export function useLocaleCatalog(
   }, [source, locale, ready, failures]);
 
   if (ready !== undefined) return { locale, messages: ready };
-  if (rendered !== null) {
+  if (
+    rendered !== null &&
+    (restored !== locale || current.failure !== undefined)
+  ) {
     return current.failure === undefined
       ? rendered
       : { ...rendered, failure: current.failure };
   }
   const outcome = use(outcomeOf(source.attempt(locale)));
   if ('messages' in outcome) return { locale, messages: outcome.messages };
-  // From here English is on screen, so a later render must not suspend
-  // again while the retries above are in flight.
+  // From here the fallback is on screen, so a later render must not suspend
+  // again while the retries above are in flight. A first load falls back to
+  // English; a restored locale keeps the language already shown.
   const failure = { locale, error: outcome.error };
-  setRendered(SOURCE_LANGUAGE);
+  const shown = rendered ?? SOURCE_LANGUAGE;
+  setRendered(shown);
   setFailed({ locale, count: 0, failure });
-  return { ...SOURCE_LANGUAGE, failure };
+  return { ...shown, failure };
 }
 
 /**
@@ -340,8 +386,54 @@ export function useLocaleCatalog(
  * useIntl (which throws without a provider).
  */
 export function useAppIntl(): IntlShape {
+  const overlay = useContext(AppIntlOverlayContext);
   const context = useContext(AppI18nContext);
+  if (overlay !== null) return overlay;
   return context === null ? getDefaultIntl() : context.intl;
+}
+
+/**
+ * The text an overlay shows for a message in place of its catalog's, or
+ * undefined to leave the message to the catalog.
+ */
+export type AppMessageOverride = (
+  message: MessageDescriptor,
+  values: Parameters<IntlShape['formatMessage']>[1],
+) => string | undefined;
+
+/**
+ * Shows other text for some messages beneath it: each message `override`
+ * answers for, in place of its catalog's wording, and every other message as
+ * the formatter above it would. A host uses it for wording that comes from
+ * somewhere other than a package catalog, such as a protocol that words the
+ * interface itself. Everything else about the formatter, the locale included,
+ * is the one above it.
+ */
+export function AppIntlOverlay({
+  override,
+  children,
+}: Readonly<{ override: AppMessageOverride; children: ReactNode }>) {
+  const parent = useAppIntl();
+  const intl = useMemo((): IntlShape => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- FormatMessage is an overload set that no single implementation signature satisfies; the one here serves its untyped overload
+    const formatMessage = ((
+      message: MessageDescriptor,
+      values?: Parameters<IntlShape['formatMessage']>[1],
+      options?: Parameters<IntlShape['formatMessage']>[2],
+    ) =>
+      override(message, values) ??
+      parent.formatMessage(
+        message,
+        values,
+        options,
+      )) as IntlShape['formatMessage'];
+    return { ...parent, formatMessage, $t: formatMessage };
+  }, [parent, override]);
+  return (
+    <AppIntlOverlayContext.Provider value={intl}>
+      {children}
+    </AppIntlOverlayContext.Provider>
+  );
 }
 
 /**
@@ -364,6 +456,42 @@ export function useAppLocale(): Readonly<{
     locales: context.locales,
     setLocale: context.setLocale,
   };
+}
+
+/**
+ * The writing direction of the language on screen. Works with or without a
+ * mounted provider, as `useAppIntl` does: without one the text is the
+ * descriptors' English, which is left to right.
+ */
+export function useAppDirection(): AppLocale['direction'] {
+  const override = useContext(AppDirectionOverrideContext);
+  const context = useContext(AppI18nContext);
+  return override ?? context?.locale.direction ?? 'ltr';
+}
+
+/**
+ * Shows every language beneath it in one writing direction, whatever each
+ * language's own is; `null` leaves them as declared. Every `AppI18nProvider`
+ * beneath it, however deeply nested, then writes that direction to the
+ * document and reports it from `useAppLocale` and `useAppDirection`.
+ *
+ * It exists for tools that have to look at an interface in a direction its
+ * language does not have, such as Storybook's direction control, which reads
+ * English right to left. An app never needs it: an app's direction is its
+ * language's.
+ */
+export function AppDirectionOverride({
+  direction,
+  children,
+}: Readonly<{
+  direction: AppLocale['direction'] | null;
+  children: ReactNode;
+}>) {
+  return (
+    <AppDirectionOverrideContext.Provider value={direction}>
+      {children}
+    </AppDirectionOverrideContext.Provider>
+  );
 }
 
 /**

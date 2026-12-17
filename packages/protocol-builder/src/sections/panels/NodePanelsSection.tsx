@@ -1,12 +1,5 @@
 import { Redacted } from 'effect';
-import {
-  type ComponentType,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-} from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
@@ -14,16 +7,18 @@ import type { IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import Field from '@codaco/fresco-ui/form/Field/Field';
+import type { FieldValue } from '@codaco/fresco-ui/form/Field/types';
 import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
-import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import Section from '@codaco/fresco-ui/Section';
 import type { Asset } from '@codaco/protocol-validation';
 
 import AssetPickerField from '../../fields/AssetPickerField.tsx';
+import { DynamicTextPreview } from '../../fields/DynamicTextPreview.tsx';
+import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import { FilterRuleSetField } from '../../fields/RuleSetField.tsx';
-import { withoutAbsentValues } from '../../form/absentValues.ts';
+import { withoutAbsentEntries } from '../../form/absentValues.ts';
 import {
   RowDialog,
   RowList,
@@ -37,6 +32,8 @@ import {
   type RowPreviewProps,
 } from '../../form/rowDialog.tsx';
 import { useStageValue } from '../../form/stageFormHooks.ts';
+import { asLocalizedString } from '../../localization/localizedText.ts';
+import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';
 import { useStagedResources } from '../../resources/client.tsx';
 import { acceptsResourceKind } from '../../resources/components/resourceKinds.ts';
 import type {
@@ -44,13 +41,18 @@ import type {
   ResourceKind,
 } from '../../resources/types.ts';
 import {
+  type RowFilterClearWords,
+  useRowFilterCapability,
+  useRowFilterValidation,
+} from '../../rules/rowFilter.ts';
+import {
+  isRuleSetValue,
   ruleSetRules,
   ruleSetTargets,
-  ruleSetValidationMessage,
-  type RuleSetValue,
   type RuleSetVariant,
 } from '../../rules/ruleSet.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
+import { useLatest } from '../../state/useLatest.ts';
 import { useRowValue } from '../AttributeCodebookControls.tsx';
 import BuilderSection, { type SectionCapability } from '../BuilderSection.tsx';
 import { useStageSubject } from '../useStageSubject.ts';
@@ -72,7 +74,7 @@ const INTERVIEW_NETWORK = 'existing';
  */
 const MAX_PANELS = 2;
 
-const messages = defineMessages({
+export const nodePanelsMessages = defineMessages({
   title: {
     id: 'protocolBuilder.nodePanels.title',
     defaultMessage: 'Side panels',
@@ -309,9 +311,9 @@ const messages = defineMessages({
 const PANELS_CAPABILITY: SectionCapability = {
   fields: [PANELS],
   confirmClear: {
-    title: messages.clearTitle,
-    description: messages.clearDescription,
-    confirmLabel: messages.clearConfirm,
+    title: nodePanelsMessages.clearTitle,
+    description: nodePanelsMessages.clearDescription,
+    confirmLabel: nodePanelsMessages.clearConfirm,
   },
 };
 
@@ -325,15 +327,19 @@ const PANELS_CAPABILITY: SectionCapability = {
  * handler, and there is no descriptor seam between here and the screen.
  */
 const unanswerableRulesConfirm = (intl: IntlShape) => ({
-  title: intl.formatMessage(messages.unanswerableRulesClearTitle),
-  description: intl.formatMessage(messages.unanswerableRulesClearDescription),
-  confirmLabel: intl.formatMessage(messages.unanswerableRulesClearConfirm),
+  title: intl.formatMessage(nodePanelsMessages.unanswerableRulesClearTitle),
+  description: intl.formatMessage(
+    nodePanelsMessages.unanswerableRulesClearDescription,
+  ),
+  confirmLabel: intl.formatMessage(
+    nodePanelsMessages.unanswerableRulesClearConfirm,
+  ),
   cancelLabel: intl.formatMessage(commonMessages.cancel),
   intent: 'warning' as const,
   onConfirm: () => undefined,
 });
 
-const INCOMPLETE_PANEL = createMessageError(messages.incompletePanel);
+const INCOMPLETE_PANEL = createMessageError(nodePanelsMessages.incompletePanel);
 
 /**
  * The cap is the screen's, not the schema's: `panelSchema` accepts any number
@@ -347,14 +353,17 @@ const INCOMPLETE_PANEL = createMessageError(messages.incompletePanel);
  * Refused rather than trimmed: deleting a panel a researcher wrote is their
  * decision, and each one on screen has a delete beside it.
  */
-const TOO_MANY_PANELS = createMessageError(messages.tooManyPanels);
+const TOO_MANY_PANELS = createMessageError(nodePanelsMessages.tooManyPanels);
 
-const ResourcePicker = AssetPickerField as ComponentType<
-  Record<string, unknown>
->;
+const ResourcePicker = AssetPickerField;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const hasTranslatedText = (value: unknown): boolean =>
+  Object.values(asLocalizedString(value) ?? {}).some(
+    (text) => text.trim() !== '',
+  );
 
 const asString = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
@@ -412,7 +421,7 @@ const panelSource = (
  *
  * The source's KIND is judged here for the same reason. The picker refuses a
  * resource of the wrong kind when one is CHOSEN, but a stage authored
- * elsewhere never went through the picker, and `ProtocolSchemaV8` says nothing
+ * elsewhere never went through the picker, and the protocol schema says nothing
  * about a panel's `dataSource` kind — it checks a `NameGeneratorRoster`'s and
  * stops there. So a panel pointing at an image, a recording or a map layer
  * saves, and the interview tells the participant the external data is
@@ -424,11 +433,9 @@ const panelSource = (
 function usePanelsValidation() {
   const protocolContext = useProtocolContext();
   const { staged } = useStagedResources();
-  const resolve = useRef<(dataSource: string) => PanelSource | undefined>(
-    () => undefined,
+  const resolve = useLatest((dataSource: string): PanelSource | undefined =>
+    panelSource(dataSource, protocolContext.assets, staged),
   );
-  resolve.current = (dataSource) =>
-    panelSource(dataSource, protocolContext.assets, staged);
 
   return useMemo(
     () => ({
@@ -438,8 +445,7 @@ function usePanelsValidation() {
         (value: unknown) =>
           rowsOf(value).every(
             (panel) =>
-              typeof panel.title === 'string' &&
-              panel.title.trim() !== '' &&
+              hasTranslatedText(panel.title) &&
               typeof panel.dataSource === 'string' &&
               panel.dataSource !== '',
           )
@@ -451,7 +457,7 @@ function usePanelsValidation() {
             if (dataSource === undefined || dataSource === INTERVIEW_NETWORK) {
               return true;
             }
-            const source = resolve.current(dataSource);
+            const source = resolve()(dataSource);
             return (
               source === undefined ||
               acceptsResourceKind(PANEL_SOURCE_KIND, source.kind)
@@ -461,7 +467,7 @@ function usePanelsValidation() {
             : SOURCE_NOT_NETWORK,
       ]),
     }),
-    [],
+    [resolve],
   );
 }
 
@@ -471,7 +477,9 @@ function usePanelsValidation() {
  */
 const PANEL_SOURCE_KIND = 'network' as const;
 
-const SOURCE_NOT_NETWORK = createMessageError(messages.sourceNotNetwork);
+const SOURCE_NOT_NETWORK = createMessageError(
+  nodePanelsMessages.sourceNotNetwork,
+);
 
 /**
  * The lists of people shown beside a name generator.
@@ -497,9 +505,12 @@ export default function NodePanelsSection() {
 
   return (
     <BuilderSection
-      title={intl.formatMessage(messages.title)}
+      sectionKey="side-panels"
+      title={intl.formatMessage(nodePanelsMessages.title)}
       description={intl.formatMessage(
-        waiting ? messages.waitingDescription : messages.description,
+        waiting
+          ? nodePanelsMessages.waitingDescription
+          : nodePanelsMessages.description,
       )}
       disabled={waiting}
       capability={PANELS_CAPABILITY}
@@ -507,12 +518,12 @@ export default function NodePanelsSection() {
       <RowList config={PANEL_ROWS}>
         <Field<typeof ArrayField<RowValues>>
           name={PANELS}
-          label={intl.formatMessage(messages.fieldLabel)}
+          label={intl.formatMessage(nodePanelsMessages.fieldLabel)}
           component={ArrayField}
           getId={rowId}
-          addButtonLabel={intl.formatMessage(messages.addLabel)}
-          itemLabel={messages.itemNoun}
-          emptyStateMessage={intl.formatMessage(messages.emptyState)}
+          addButtonLabel={intl.formatMessage(nodePanelsMessages.addLabel)}
+          itemLabel={nodePanelsMessages.itemNoun}
+          emptyStateMessage={intl.formatMessage(nodePanelsMessages.emptyState)}
           itemComponent={RowListItem}
           editorComponent={RowDialog}
           itemTemplate={rowTemplate(newPanel)}
@@ -543,11 +554,11 @@ const newPanel = () => ({ dataSource: INTERVIEW_NETWORK });
 const PANEL_ROWS: RowListConfig = {
   Preview: PanelPreview,
   Editor: PanelEditor,
-  addTitle: messages.addTitle,
-  editTitle: messages.editTitle,
+  addTitle: nodePanelsMessages.addTitle,
+  editTitle: nodePanelsMessages.editTitle,
   formId: 'panel-editor',
   name: PANELS,
-  normalize: (row) => withoutAbsentValues(row) as RowValues,
+  normalize: (row) => withoutAbsentEntries(row),
 };
 
 /**
@@ -593,9 +604,10 @@ function PanelEditor({ item, editIndex }: RowEditorProps) {
   // may offer and hold. Read from the LIVE source: switching to an imported
   // file changes what the rules can ask about the moment it is switched.
   const panelVariant = panelRuleSetVariant(dataSource);
-  const filterValidation = usePanelFilterValidation(panelVariant);
-  const { hasRules, requestFilterOpenChange } = usePanelFilterCapability(
+  const filterValidation = useRowFilterValidation(panelVariant);
+  const { hasRules, requestFilterOpenChange } = useRowFilterCapability(
     item.filter,
+    PANEL_FILTER_CLEAR_WORDS,
   );
   useUnanswerableRulesClearedWithSource(dataSource);
 
@@ -608,22 +620,27 @@ function PanelEditor({ item, editIndex }: RowEditorProps) {
         neither field is optional, so there is nothing here to switch off.
       */}
       <Section
-        title={intl.formatMessage(messages.configurationGroupTitle)}
-        description={intl.formatMessage(messages.configurationGroupDescription)}
+        title={intl.formatMessage(nodePanelsMessages.configurationGroupTitle)}
+        description={intl.formatMessage(
+          nodePanelsMessages.configurationGroupDescription,
+        )}
       >
-        <Field<typeof InputField>
+        <Field<typeof LocalizedInputField>
           name="title"
-          component={InputField}
-          label={intl.formatMessage(messages.panelTitleLabel)}
-          hint={intl.formatMessage(messages.panelTitleHint)}
-          initialValue={asString(item.title) ?? ''}
+          component={LocalizedInputField}
+          dynamicValues="stageText"
+          label={intl.formatMessage(nodePanelsMessages.panelTitleLabel)}
+          hint={intl.formatMessage(nodePanelsMessages.panelTitleHint)}
+          initialValue={asLocalizedString(item.title)}
           required={PANEL_TITLE_REQUIRED}
         />
         <Field<typeof ResourcePicker>
           name="dataSource"
           component={ResourcePicker}
-          label={intl.formatMessage(messages.sourceLabel, { position })}
-          hint={intl.formatMessage(messages.sourceHint)}
+          label={intl.formatMessage(nodePanelsMessages.sourceLabel, {
+            position,
+          })}
+          hint={intl.formatMessage(nodePanelsMessages.sourceHint)}
           kind={PANEL_SOURCE_KIND}
           canUseExisting
           initialValue={openedDataSource}
@@ -631,8 +648,10 @@ function PanelEditor({ item, editIndex }: RowEditorProps) {
         />
       </Section>
       <Section
-        title={intl.formatMessage(messages.filterGroupTitle)}
-        description={intl.formatMessage(messages.filterGroupDescription)}
+        title={intl.formatMessage(nodePanelsMessages.filterGroupTitle)}
+        description={intl.formatMessage(
+          nodePanelsMessages.filterGroupDescription,
+        )}
         // A filter is optional and most panels have none — an unfiltered panel
         // lists everyone, which is what its absence means — so it is a
         // capability like every other one in this builder rather than an empty
@@ -645,10 +664,10 @@ function PanelEditor({ item, editIndex }: RowEditorProps) {
         <Field<typeof FilterRuleSetField>
           name="filter"
           component={FilterRuleSetField}
-          label={intl.formatMessage(messages.filterRulesLabel)}
-          hint={intl.formatMessage(messages.filterRulesHint)}
+          label={intl.formatMessage(nodePanelsMessages.filterRulesLabel)}
+          hint={intl.formatMessage(nodePanelsMessages.filterRulesHint)}
           variant={panelVariant}
-          initialValue={item.filter as RuleSetValue | undefined}
+          initialValue={isRuleSetValue(item.filter) ? item.filter : undefined}
           {...filterValidation}
         />
       </Section>
@@ -661,64 +680,22 @@ function PanelEditor({ item, editIndex }: RowEditorProps) {
  * formatted: `required` crosses `Field`'s string-only contract, and
  * `FieldErrors` decodes it in the reader's own language where it is shown.
  */
-const PANEL_TITLE_REQUIRED = createMessageError(messages.panelTitleRequired);
-const PANEL_SOURCE_REQUIRED = createMessageError(messages.sourceRequired);
+const PANEL_TITLE_REQUIRED = createMessageError(
+  nodePanelsMessages.panelTitleRequired,
+);
+const PANEL_SOURCE_REQUIRED = createMessageError(
+  nodePanelsMessages.sourceRequired,
+);
 
 /**
- * What switching a panel's filter off destroys, in its own words.
- *
- * The stage-level counterpart is `NetworkFilterSection`'s, and reads the same:
- * a researcher who has narrowed a stage meets the same question when they
- * narrow a panel.
+ * What switching a panel's filter off destroys, in its own words. Asked by
+ * the switch every row's filter shares (`useRowFilterCapability`).
  */
-const filterConfirm = (intl: IntlShape) => ({
-  title: intl.formatMessage(messages.filterClearTitle),
-  description: intl.formatMessage(messages.filterClearDescription),
-  confirmLabel: intl.formatMessage(messages.filterClearConfirm),
-  cancelLabel: intl.formatMessage(commonMessages.cancel),
-  intent: 'warning' as const,
-  onConfirm: () => undefined,
-});
-
-/**
- * The panel filter's own switch: on when there is something to switch off, and
- * asking before it throws anything away.
- *
- * Cleared here rather than left to the collapsed panel's unmount, for the
- * reason `BuilderSection` states: a field parked behind a closed group is not
- * unmounted again, so its value would survive and be written back with the
- * row.
- */
-function usePanelFilterCapability(committed: unknown) {
-  const intl = useAppIntl();
-  const storeApi = useContext(FormStoreContext);
-  const { confirm } = useDialog();
-  // The panel as it was opened, not as it stands: this decides whether the
-  // switch STARTS on, and a live read would reopen the group under the
-  // researcher the moment they cleared it.
-  const hasRules = ruleSetRules(committed).length > 0;
-
-  const requestFilterOpenChange = useCallback(
-    async (open: boolean) => {
-      if (open) return true;
-      const state = storeApi?.getState();
-      const filter = state?.hasValue('filter')
-        ? state.getValue('filter')
-        : undefined;
-      if (ruleSetRules(filter).length > 0) {
-        const confirmed = await confirm(filterConfirm(intl));
-        if (confirmed !== true) return false;
-      }
-      // Absent rather than an empty rule set: the schema has no way to say
-      // "filtered by nothing", and an empty one is refused.
-      state?.setFieldValue('filter', undefined as never);
-      return true;
-    },
-    [confirm, intl, storeApi],
-  );
-
-  return { hasRules, requestFilterOpenChange };
-}
+const PANEL_FILTER_CLEAR_WORDS: RowFilterClearWords = {
+  title: nodePanelsMessages.filterClearTitle,
+  description: nodePanelsMessages.filterClearDescription,
+  confirmLabel: nodePanelsMessages.filterClearConfirm,
+};
 
 /**
  * Asks about the rules an imported network cannot answer, the moment the panel
@@ -751,15 +728,17 @@ function useUnanswerableRulesClearedWithSource(dataSource: string): void {
   useEffect(() => {
     const wasUsingInterview = previous.current === INTERVIEW_NETWORK;
     previous.current = dataSource;
-    if (!wasUsingInterview || dataSource === INTERVIEW_NETWORK) return;
-    if (storeApi === undefined) return;
+    if (!wasUsingInterview || dataSource === INTERVIEW_NETWORK) {
+      return undefined;
+    }
+    if (storeApi === undefined) return undefined;
 
     const state = storeApi.getState();
     const filter = state.hasValue('filter')
       ? state.getValue('filter')
       : undefined;
     const remaining = withoutUnanswerableRules(filter);
-    if (remaining === filter) return;
+    if (remaining === filter) return undefined;
 
     // Read afresh inside the answer: the dialog is open for as long as the
     // researcher takes, and the row's store is live behind it.
@@ -768,7 +747,7 @@ function useUnanswerableRulesClearedWithSource(dataSource: string): void {
       const confirmed = await confirm(unanswerableRulesConfirm(intl));
       if (abandoned) return;
       if (confirmed === true) {
-        storeApi.getState().setFieldValue('filter', remaining as never);
+        storeApi.getState().setFieldValue('filter', remaining);
         return;
       }
       // The source goes back, and `previous` with it, so putting it back does
@@ -792,7 +771,7 @@ function useUnanswerableRulesClearedWithSource(dataSource: string): void {
  * rules may be about is also what decides which of the ones it holds have to
  * go, so the two can never disagree.
  */
-function withoutUnanswerableRules(filter: unknown): unknown {
+function withoutUnanswerableRules(filter: FieldValue): FieldValue {
   if (!isRecord(filter)) return filter;
   const answerable = new Set<string>(ruleSetTargets('externalDataPanel'));
   const rules = ruleSetRules(filter);
@@ -805,53 +784,13 @@ function withoutUnanswerableRules(filter: unknown): unknown {
   return kept.length === 0 ? undefined : { ...filter, rules: kept };
 }
 
-/**
- * The rule set's own verdict, as this field's validation.
- *
- * The stage-level counterpart (`useRuleSetValidation`) reads the value at a
- * stage path, which a panel's filter does not have: it lives inside a row of a
- * list that is itself one field value. The verdict is the same one, so a
- * researcher reads the same words whether the rules narrow a stage or a panel.
- *
- * The rule closure is built once and reads the codebook through a ref, because
- * a field's validation is memoised for the field's lifetime — a rule rebuilt
- * each render would be pinned to whichever codebook the first one closed over,
- * and a type a collaborator deleted would go on being legal.
- *
- * The targets are the ones the panel's own SOURCE names, and the variant is
- * read through a ref for the same reason the codebook is: the researcher can
- * switch the source while the dialog is open, and a rule that was fine over
- * the interview's own network is not fine over an imported file.
- */
-function usePanelFilterValidation(variant: PanelRuleSetVariant) {
-  const protocolContext = useProtocolContext();
-  const codebook = useRef(protocolContext.codebook);
-  codebook.current = protocolContext.codebook;
-  const currentVariant = useRef(variant);
-  currentVariant.current = variant;
-
-  return useMemo(
-    () => ({
-      custom: messageRuleValidation([
-        (value: unknown) =>
-          value === undefined
-            ? undefined
-            : ruleSetValidationMessage(
-                value,
-                codebook.current,
-                ruleSetTargets(currentVariant.current),
-              ),
-      ]),
-    }),
-    [],
-  );
-}
-
 /** How one panel reads in the list when its dialog is closed. */
 function PanelPreview({ item }: RowPreviewProps) {
   const intl = useAppIntl();
   const protocolContext = useProtocolContext();
   const { staged } = useStagedResources();
+  const localize = useLocalizedText();
+  const title = localize(item.title);
   const dataSource = asString(item.dataSource) ?? INTERVIEW_NETWORK;
   const rules = ruleSetRules(item.filter).length;
   // The imported file's own name, which the researcher gave it, or one of two
@@ -861,17 +800,25 @@ function PanelPreview({ item }: RowPreviewProps) {
   // the missing phrase is what it having no answer reads as.
   const source =
     dataSource === INTERVIEW_NETWORK
-      ? intl.formatMessage(messages.interviewSource)
+      ? intl.formatMessage(nodePanelsMessages.interviewSource)
       : (panelSource(dataSource, protocolContext.assets, staged)?.name ??
-        intl.formatMessage(messages.missingSource));
+        intl.formatMessage(nodePanelsMessages.missingSource));
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="m-0 font-bold">
-        {asString(item.title) ?? intl.formatMessage(messages.untitledPanel)}
-      </p>
+      {title.text === '' ? (
+        <p className="m-0 font-bold">
+          {intl.formatMessage(nodePanelsMessages.untitledPanel)}
+        </p>
+      ) : (
+        <DynamicTextPreview
+          value={item.title}
+          markdown={false}
+          render={<p className="m-0 font-bold" />}
+        />
+      )}
       <p className="m-0 text-sm text-current/70">
-        {intl.formatMessage(messages.panelSummary, { rules, source })}
+        {intl.formatMessage(nodePanelsMessages.panelSummary, { rules, source })}
       </p>
     </div>
   );

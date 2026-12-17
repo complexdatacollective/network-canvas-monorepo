@@ -1,11 +1,7 @@
 'use client';
 
-import {
-  motion,
-  useReducedMotion,
-  useScroll,
-  useTransform,
-} from 'motion/react';
+import { useDirection } from '@base-ui/react/direction-provider';
+import { motion, useScroll, useTransform } from 'motion/react';
 import {
   Children,
   type ComponentProps,
@@ -16,6 +12,7 @@ import {
 } from 'react';
 
 import useHasHydrated from '@codaco/fresco-ui/hooks/useHasHydrated';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 
 type RevealDirection = 'left' | 'right' | 'up' | 'zoom';
 
@@ -55,6 +52,19 @@ function getEntryOffset(direction: RevealDirection, distance: number) {
   };
 }
 
+/**
+ * Where the content starts from. A reveal from the left or the right is
+ * written for a left-to-right page, where it brings content in from the side
+ * of the page it sits on; a right-to-left language mirrors the page, so it
+ * mirrors the side too. The direction is the same on the server as in the
+ * browser, so the offset is safe in the server's markup.
+ */
+function useEntryOffset(direction: RevealDirection, distance: number) {
+  const mirrored = useDirection() === 'rtl';
+  const offset = getEntryOffset(direction, distance);
+  return mirrored && offset.x !== 0 ? { ...offset, x: -offset.x } : offset;
+}
+
 function ScrollLinkedReveal({
   children,
   className,
@@ -80,7 +90,7 @@ function ScrollLinkedReveal({
   // `useHasHydrated()` is what keeps the preference out of the server markup:
   // it is `false` for the server render and the first client render alike, so
   // both agree on the plain `style` before the preference is ever consulted.
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const hasHydrated = useHasHydrated();
   const motionEnabled = hasHydrated && shouldReduceMotion === false;
   const { scrollYProgress } = useScroll({
@@ -94,7 +104,7 @@ function ScrollLinkedReveal({
     0.78 - phaseShift,
     1 - phaseShift,
   ];
-  const entryOffset = getEntryOffset(direction, distance);
+  const entryOffset = useEntryOffset(direction, distance);
   const opacity = useTransform(scrollYProgress, phases, [0, 1, 1, 0.12]);
   const x = useTransform(scrollYProgress, phases, [
     entryOffset.x,
@@ -146,7 +156,7 @@ function InViewReveal({
   easing,
   ...props
 }: RevealContentProps) {
-  const entryOffset = getEntryOffset(direction, distance);
+  const entryOffset = useEntryOffset(direction, distance);
   const initial = {
     opacity: 0,
     ...entryOffset,
@@ -157,7 +167,7 @@ function InViewReveal({
     <motion.div
       // Nothing here consults the reduced-motion preference, and nothing may:
       // motion resolves `initial` into an inline style in the server markup,
-      // and the server cannot know the preference (`useReducedMotion()` answers
+      // and the server cannot know the preference (`usePrefersReducedMotion()` answers
       // `null` there and `true`/`false` on the client), so any prop that fed
       // off it would make this component a hydration mismatch for every visitor
       // who prefers reduced motion.

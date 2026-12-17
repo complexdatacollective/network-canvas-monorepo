@@ -31,8 +31,22 @@
     --theme-root-size: var(--theme-root-size-fluid);
   }
 
+  /* Every scroll that does not name its own behaviour (anchor jumps, focus
+     following) glides, except under reduced motion. Reduced motion follows
+     AnimationProvider's `data-reduced-motion` override before the system
+     preference, as tooling/tailwind/fresco/reduced-motion.css does. */
   html {
     scroll-behavior: smooth;
+  }
+
+  :root[data-reduced-motion='always'] {
+    scroll-behavior: auto;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-reduced-motion='never']) {
+      scroll-behavior: auto;
+    }
   }
 
   html[data-entrance-motion='enabled']
@@ -56,16 +70,28 @@
   font-size: var(--theme-root-size);
 }
 
-/* Continuous horizontal marquee used by the desktop news ticker. */
+/*
+ * Continuous horizontal marquee used by the desktop news ticker. The strip
+ * holds its items twice and travels half its own width towards the start
+ * edge: to the left, or to the right in a right-to-left language, where the
+ * strip overflows the other way.
+ *
+ * It moves in steps, thirty a second, rather than on every screen refresh.
+ * The strip sits over a blurred backdrop and behind an edge mask, both of
+ * which the browser has to redo for every frame the strip moves in; at about
+ * a pixel a step the motion still reads as continuous, for a quarter of the
+ * frames a 120Hz display would otherwise be asked for. The page background's
+ * signals step at the same rate (NetworkWeaveBackground in @codaco/art).
+ */
 @keyframes marquee-x {
   from {
     transform: translateX(0);
   }
   to {
-    transform: translateX(-50%);
+    transform: translateX(var(--marquee-travel, -50%));
   }
 }
 
 @utility animate-marquee {
-  animation: marquee-x 56s linear infinite;
+  animation: marquee-x 56s steps(1680) infinite;
 }

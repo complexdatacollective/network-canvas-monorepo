@@ -2,19 +2,18 @@ import { get } from 'es-toolkit/compat';
 import Fuse from 'fuse.js';
 import { Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { connect, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { useLocation } from 'wouter';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import Button, { IconButton } from '@codaco/fresco-ui/Button';
+import { Button, IconButton } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Tag from '@codaco/fresco-ui/Tag';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import type { RootState } from '~/ducks/modules/root';
-import { getExperiments, getTimelineLocus } from '~/selectors/protocol';
+import { getTimelineLocus } from '~/selectors/protocol';
 
 import InterfaceList from './InterfaceList';
 import {
@@ -29,37 +28,25 @@ const messages = defineMessages({
     id: 'architect.screens.newStageScreen.newStageScreen.selectAnInterfaceType',
     defaultMessage: 'Select an Interface Type',
     description:
-      'The title text in components / Screens / NewStageScreen / NewStageScreen.',
-  },
-  searchInterfaces: {
-    id: 'architect.screens.newStageScreen.newStageScreen.searchInterfaces',
-    defaultMessage: 'Search interfaces',
-    description:
-      'The aria-label text in components / Screens / NewStageScreen / NewStageScreen.',
+      'Title of the full-screen dialog, opened by adding a stage to the timeline, in which the researcher picks the interface type (the kind of screen) for the new stage.',
   },
   searchInterfacesByNameOrKeyword: {
     id: 'architect.screens.newStageScreen.newStageScreen.searchInterfacesByNameOrKeyword',
     defaultMessage: 'Search interfaces by name or keyword...',
     description:
-      'The placeholder text in components / Screens / NewStageScreen / NewStageScreen.',
+      'Placeholder inside the search field of the dialog for choosing a new stage type. Interfaces are the available stage types, searched by their name or keywords.',
   },
   clearSearch: {
     id: 'architect.screens.newStageScreen.newStageScreen.clearSearch',
     defaultMessage: 'Clear search',
     description:
-      'The aria-label text in components / Screens / NewStageScreen / NewStageScreen.',
+      'Accessible name and tooltip of the small button inside the search field that empties the search text. It appears only once something has been typed.',
   },
   filterByCapabilities: {
     id: 'architect.screens.newStageScreen.newStageScreen.filterByCapabilities',
     defaultMessage: 'Filter by capabilities:',
     description:
-      'Visible text in components / Screens / NewStageScreen / NewStageScreen.',
-  },
-  interfaceCapabilityFilters: {
-    id: 'architect.screens.newStageScreen.newStageScreen.interfaceCapabilityFilters',
-    defaultMessage: 'Interface capability filters',
-    description:
-      'The aria-label text in components / Screens / NewStageScreen / NewStageScreen.',
+      'Heading beside the row of toggleable capability tags that narrow the list of interface types in the dialog for choosing a new stage type.',
   },
 });
 
@@ -109,16 +96,12 @@ type NewStageScreenProps = {
   insertAtIndex?: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  experiments?: {
-    encryptedVariables?: boolean;
-  };
 };
 
 const NewStageScreen = ({
   insertAtIndex,
   open,
   onOpenChange,
-  experiments = {},
 }: NewStageScreenProps) => {
   const intl = useAppIntl();
   const interfaces = useMemo(() => getInterfaceTypes(intl), [intl]);
@@ -132,21 +115,13 @@ const NewStageScreen = ({
 
   const _locus = useSelector(getTimelineLocus);
 
-  const filteredInterfaces = useMemo(() => {
-    let matchingInterfaces = search(query, interfaces, fuse).filter(
-      ({ tags: interfaceTags }) =>
-        // eslint-disable-next-line implicit-arrow-linebreak
+  const filteredInterfaces = useMemo(
+    () =>
+      search(query, interfaces, fuse).filter(({ tags: interfaceTags }) =>
         interfaceHasAllSelectedTags(selectedTags, interfaceTags),
-    );
-
-    if (!experiments.encryptedVariables) {
-      matchingInterfaces = matchingInterfaces.filter(
-        ({ type }) => type !== 'Anonymisation',
-      );
-    }
-
-    return matchingInterfaces;
-  }, [query, selectedTags, experiments, interfaces, fuse]);
+      ),
+    [query, selectedTags, interfaces, fuse],
+  );
 
   const filteredInterfaceTags = useMemo(
     () =>
@@ -308,7 +283,7 @@ const NewStageScreen = ({
           <div className="w-full">
             <InputField
               type="search"
-              aria-label={intl.formatMessage(messages.searchInterfaces)}
+              aria-label={'Search interfaces'}
               placeholder={intl.formatMessage(
                 messages.searchInterfacesByNameOrKeyword,
               )}
@@ -324,7 +299,6 @@ const NewStageScreen = ({
                     title={intl.formatMessage(messages.clearSearch)}
                     size="sm"
                     variant="text"
-                    color="dynamic"
                     onClick={() => setQuery('')}
                     icon={<X aria-hidden />}
                   />
@@ -340,12 +314,9 @@ const NewStageScreen = ({
             >
               {intl.formatMessage(messages.filterByCapabilities)}
             </Heading>
-            <div
+            <fieldset
               className="flex min-w-0 flex-wrap gap-1"
-              role="group"
-              aria-label={intl.formatMessage(
-                messages.interfaceCapabilityFilters,
-              )}
+              aria-label={'Interface capability filters'}
             >
               {tags.map(({ value, selected, disabled }) => (
                 <Tag
@@ -358,7 +329,7 @@ const NewStageScreen = ({
                   {interfaceTagLabel(value, intl)}
                 </Tag>
               ))}
-            </div>
+            </fieldset>
           </div>
         </div>
       }
@@ -380,8 +351,4 @@ const NewStageScreen = ({
   );
 };
 
-const mapStateToProps = (state: RootState) => ({
-  experiments: getExperiments(state),
-});
-
-export default connect(mapStateToProps)(NewStageScreen);
+export default NewStageScreen;

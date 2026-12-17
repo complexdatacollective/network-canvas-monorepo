@@ -1,6 +1,18 @@
 import type { Page } from '@playwright/test';
 
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { testTypeId } from '@codaco/protocol-builder/testing/testId';
+import {
+  createDefaultFinishSessionStage,
+  type CurrentProtocol,
+  type Protocol,
+  createProtocolObjectId,
+} from '@codaco/protocol-validation';
+
+import {
+  LEGACY_LIBRARIES,
+  PROTOCOL_DB_NAME,
+  SESSION_PREFIX,
+} from '../../src/utils/storageNames.js';
 
 export type SeedAsset = {
   assetId: string;
@@ -14,25 +26,14 @@ export type SeedAsset = {
   // which `~/utils/bundleProtocol.ts` requires to carry `Blob` data (a
   // string there is treated as an apikey value and skipped from exports).
   data: string;
+  // What kind of file the `Blob` says it is. A browser draws a picture from a
+  // `Blob` only when this names an image type, so a spec that needs the
+  // picture drawn (and not just placed) gives it; without it the `Blob` has
+  // no type, as before.
+  mediaType?: string;
 };
 
-const DB_NAME = 'ArchitectProtocolDB';
-// The app's `assetDb.version(1).stores(...)` in `~/utils/assetDB`: Dexie
-// multiplies its version by ten, so the IndexedDB version is 10.
-const DB_VERSION = 10;
-
-export type SeedOptions = {
-  id?: string;
-  name?: string;
-  assets?: SeedAsset[];
-  /**
-   * The page to seed from, relative to the config's baseURL. Storage is per
-   * origin, so any page of it will do. The sub-path suite passes Architect 9's
-   * root (stubbed), because /v8/'s own root never stays put: it returns to
-   * Architect 9.
-   */
-  at?: string;
-};
+const DB_NAME = PROTOCOL_DB_NAME;
 
 // Deterministic id so create-from-scratch snapshots are stable across runs.
 const FIXED_ID = 'e2e-protocol';
@@ -47,7 +48,7 @@ const FIXED_ID = 'e2e-protocol';
 export async function seedProtocol(
   page: Page,
   protocol: CurrentProtocol,
-  opts: SeedOptions = {},
+  opts: { id?: string; name?: string; assets?: SeedAsset[] } = {},
 ): Promise<string> {
   const id = opts.id ?? FIXED_ID;
   const name = opts.name ?? protocol.name;
@@ -60,43 +61,52 @@ export async function seedProtocol(
   const seededProtocol: CurrentProtocol =
     opts.name === undefined ? protocol : { ...protocol, name };
 
-  // 1. Navigate to a page of the app's origin, then write the durable
-  //    protocol row + asset rows via raw IndexedDB (Dexie isn't on `window`,
-  //    so this talks to the native API directly). `./` is the config's
-  //    baseURL itself: the origin root for the root suite, /v8/ for the
-  //    sub-path suite (playwright.subpath.config.ts).
-  await page.goto(opts.at ?? './');
+  // 1. Navigate once so Dexie creates the app's library, then write the
+  //    durable protocol row + asset rows via raw IndexedDB (Dexie isn't on
+  //    `window`, so this talks to the native API directly).
+  await page.goto('/');
   await page.evaluate(
-    async ({ dbName, dbVersion, storageId, protocolName, proto, assets }) => {
-      // Opened at the app's own version, creating the stores exactly as Dexie
-      // declares them when this open is the first: nothing on a page that
-      // never shows the start screen has opened the database yet. A
-      // versionless open would instead create an empty version-1 database
-      // that Dexie then has to upgrade. If the app's Dexie got there first,
-      // this is an ordinary open of what it made.
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const req = indexedDB.open(dbName, dbVersion);
-        req.onupgradeneeded = () => {
-          const created = req.result;
-          if (!created.objectStoreNames.contains('assets')) {
-            created
-              .createObjectStore('assets', { keyPath: 'id' })
-              .createIndex('protocolId', 'protocolId');
-          }
-          if (!created.objectStoreNames.contains('protocols')) {
-            created
-              .createObjectStore('protocols', { keyPath: 'id' })
-              .createIndex('updatedAt', 'updatedAt');
-          }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
+    async ({
+      dbName,
+      storageId,
+      protocolName,
+      protocolJson,
+      description,
+      schemaVersion,
+      assets,
+    }) => {
+      const open = () =>
+        new Promise<IDBDatabase>((resolve, reject) => {
+          const req = indexedDB.open(dbName);
+          req.onsuccess = () => resolve(req.result);
+          req.addEventListener('error', () => reject(req.error));
+        });
+      // A versionless open that wins the race with Dexie's first open would
+      // CREATE an empty version-1 DB with no object stores, and the
+      // transaction below would then throw NotFoundError. Wait until the
+      // app's Dexie instance (assetDB.ts) has created both stores, closing
+      // between polls so an in-flight Dexie upgrade is never blocked by this
+      // connection.
+      let db = await open();
+      const deadline = Date.now() + 10_000;
+      while (
+        !db.objectStoreNames.contains('protocols') ||
+        !db.objectStoreNames.contains('assets')
+      ) {
+        db.close();
+        if (Date.now() > deadline) {
+          throw new Error(
+            `stores missing from ${dbName} — app never opened its Dexie DB`,
+          );
+        }
+        await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
+        db = await open();
+      }
       const now = Date.now();
       await new Promise<void>((resolve, reject) => {
         const tx = db.transaction(['protocols', 'assets'], 'readwrite');
         tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
+        tx.addEventListener('error', () => reject(tx.error));
         // A reseed with the same storageId must not leave asset rows from a
         // previous seed behind: a stale Blob could satisfy a later fixture
         // that forgot to declare the asset, masking missing fixture data.
@@ -107,11 +117,11 @@ export async function seedProtocol(
         );
         tx.objectStore('protocols').put({
           id: storageId,
-          protocol: proto,
+          protocol: JSON.parse(protocolJson),
           name: protocolName,
-          description: proto.description,
+          description,
           sourceRef: { kind: 'e2e', id: 'e2e-fixture' },
-          schemaVersion: proto.schemaVersion,
+          schemaVersion,
           validated: true,
           createdAt: now,
           updatedAt: now,
@@ -124,7 +134,10 @@ export async function seedProtocol(
             name: asset.name,
             // Built here (inside the evaluate callback) so it's a real,
             // browser-native `Blob` — see the `SeedAsset.data` comment.
-            data: new Blob([asset.data]),
+            data: new Blob(
+              [asset.data],
+              asset.mediaType === undefined ? {} : { type: asset.mediaType },
+            ),
           });
         }
       });
@@ -132,10 +145,13 @@ export async function seedProtocol(
     },
     {
       dbName: DB_NAME,
-      dbVersion: DB_VERSION,
       storageId: id,
       protocolName: name,
-      proto: seededProtocol,
+      // As text: a protocol's experiments hold arbitrary JSON, a recursive
+      // type that Playwright's argument typing cannot unfold.
+      protocolJson: JSON.stringify(seededProtocol),
+      description: seededProtocol.description,
+      schemaVersion: seededProtocol.schemaVersion,
       assets: opts.assets ?? [],
     },
   );
@@ -144,28 +160,163 @@ export async function seedProtocol(
   //    same canonical IndexedDB restore path as a real tab refresh. Delete the
   //    legacy body key explicitly so a stale test context cannot mask a
   //    regression by rehydrating protocol content from sessionStorage.
-  await page.evaluate((storageId) => {
-    sessionStorage.setItem(
-      '@@remember-app',
-      JSON.stringify({ activeProtocolId: storageId }),
-    );
-    sessionStorage.removeItem('@@remember-activeProtocol');
-  }, id);
+  await page.evaluate(
+    ({ storageId, sessionPrefix }) => {
+      sessionStorage.setItem(
+        `${sessionPrefix}app`,
+        JSON.stringify({ activeProtocolId: storageId }),
+      );
+      sessionStorage.removeItem(`${sessionPrefix}activeProtocol`);
+      sessionStorage.removeItem('@@remember-activeProtocol');
+    },
+    { storageId: id, sessionPrefix: SESSION_PREFIX },
+  );
   await page.reload();
 
   return id;
 }
 
-// A minimal empty schema-8 protocol for create-from-scratch specs. Built to
-// satisfy `CurrentProtocolSchema` directly (all four fields are the schema's
-// only required top-level keys; `codebook`'s `node`/`edge`/`ego` are all
-// optional) rather than asserting, so a schema drift here is a real type
-// error instead of a silently-stale cast.
-export function emptyProtocol(): CurrentProtocol {
+const [{ dbName: LEGACY_DB_NAME }] = LEGACY_LIBRARIES;
+
+// Architect 8's Dexie declares `version(1).stores({ protocols: 'id, updatedAt',
+// assets: 'id, protocolId' })`; Dexie multiplies a declared version by ten.
+const LEGACY_DB_NATIVE_VERSION = 10;
+
+export type LegacySeed = {
+  /** Architect 8 names its rows with `crypto.randomUUID()`. */
+  id: string;
+  protocol: Protocol<8>;
+  assets?: SeedAsset[];
+  updatedAt?: number;
+};
+
+// Writes protocols into Architect 8's own library, `ArchitectProtocolDB`, which
+// Architect 9 lists beside its own and must never write. The database is
+// created exactly as Architect 8's Dexie creates it — same native version,
+// stores, key paths and indexes — because anything else would make Architect 8
+// bump its schema the next time it opened it, and the "never touched" oracles
+// in `read-store.ts` would then be comparing against a library Architect 8
+// itself would not have made.
+//
+// Architect 9 lists that library once, when the library view mounts, so this
+// reloads afterwards for the rows to appear.
+export async function seedLegacyProtocols(
+  page: Page,
+  rows: LegacySeed[],
+): Promise<void> {
+  await page.goto('/');
+  await page.evaluate(
+    async ({ dbName, version, seeds }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open(dbName, version);
+        req.onupgradeneeded = (event) => {
+          if (event.oldVersion !== 0) return;
+          const protocols = req.result.createObjectStore('protocols', {
+            keyPath: 'id',
+          });
+          protocols.createIndex('updatedAt', 'updatedAt');
+          const assets = req.result.createObjectStore('assets', {
+            keyPath: 'id',
+          });
+          assets.createIndex('protocolId', 'protocolId');
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.addEventListener('error', () => reject(req.error));
+        req.onblocked = () => reject(new Error(`${dbName} open blocked`));
+      });
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(['protocols', 'assets'], 'readwrite');
+        tx.oncomplete = () => resolve();
+        tx.addEventListener('error', () => reject(tx.error));
+        for (const { id, protocol, assets, updatedAt } of seeds) {
+          tx.objectStore('protocols').put({
+            id,
+            protocol,
+            name: protocol.name,
+            description: protocol.description,
+            schemaVersion: protocol.schemaVersion,
+            validated: true,
+            createdAt: updatedAt,
+            updatedAt,
+          });
+          for (const asset of assets) {
+            tx.objectStore('assets').put({
+              id: `${id}::${asset.assetId}`,
+              assetId: asset.assetId,
+              protocolId: id,
+              name: asset.name,
+              // Built here, in the browser, for the reason `seedProtocol` gives.
+              data: new Blob(
+                [asset.data],
+                asset.mediaType === undefined ? {} : { type: asset.mediaType },
+              ),
+            });
+          }
+        }
+      });
+      db.close();
+    },
+    {
+      dbName: LEGACY_DB_NAME,
+      version: LEGACY_DB_NATIVE_VERSION,
+      seeds: rows.map((row) => ({
+        id: row.id,
+        protocol: row.protocol,
+        assets: row.assets ?? [],
+        updatedAt: row.updatedAt ?? Date.now(),
+      })),
+    },
+  );
+  await page.reload();
+}
+
+// A minimal current-schema protocol for create-from-scratch specs: what
+// Architect's New Protocol makes, a protocol holding only the finish stage
+// that ends the interview. Built to satisfy `CurrentProtocolSchema` directly
+// (all five fields are the schema's only required top-level keys;
+// `codebook`'s `node`/`edge`/`ego` are all optional) rather than asserting, so
+// a schema drift here is a real type error instead of a silently-stale cast.
+// A stage created in it goes before the finish stage, so it is stage 0.
+// It holds no interface text, which Architect writes when it opens the
+// protocol: a spec that builds a protocol on it and parses it adds the text
+// for the protocol it ends with (`withInterfaceText`), in its languages.
+export function emptyProtocol(
+  localization: CurrentProtocol['localization'] = {
+    defaultLocale: 'en',
+    locales: ['en'],
+  },
+): CurrentProtocol {
   return {
     name: 'E2E Protocol',
-    schemaVersion: 8,
+    schemaVersion: 9,
+    localization,
     codebook: {},
-    stages: [],
+    stages: [
+      createDefaultFinishSessionStage({
+        id: createProtocolObjectId(),
+        localization,
+      }),
+    ],
+  };
+}
+
+/**
+ * `emptyProtocol()` with one node type, called `name`, in its codebook. A
+ * census stage chooses the node types of each prompt from the codebook, so a
+ * spec that builds one from scratch seeds the type that it asks about.
+ */
+export function protocolWithNodeType(name: string): CurrentProtocol {
+  const base = emptyProtocol();
+  return {
+    ...base,
+    codebook: {
+      node: {
+        [testTypeId(name)]: {
+          name,
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+        },
+      },
+    },
   };
 }

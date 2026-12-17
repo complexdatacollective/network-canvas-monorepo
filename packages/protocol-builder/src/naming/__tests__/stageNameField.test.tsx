@@ -6,10 +6,15 @@ import {
   type StageFormStoreApi,
   useStageEditorForm,
 } from '../../form/stageEditorContext.ts';
+import { fixtureStageId } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
+import { testId } from '../../testing/testId.ts';
 import { useStageName } from '../useStageName.ts';
 
 const NAME = { name: 'Stage name' } as const;
+
+/** The all-interfaces fixture is written in this one language. */
+const FIXTURE_LANGUAGE = 'en-US';
 
 /**
  * The stage's name as a host mounts it: the title in the header slot, OUTSIDE
@@ -45,8 +50,10 @@ describe('the stage name drawn outside the form', () => {
     await harness.user.keyboard('{Enter}');
 
     await waitFor(() => {
-      expect(harness.protocolSections()['stage:information-1']).toMatchObject({
-        label: 'Information (revised)',
+      expect(
+        harness.protocolSections()[`stage:${fixtureStageId('information-1')}`],
+      ).toMatchObject({
+        label: { [FIXTURE_LANGUAGE]: 'Information (revised)' },
       });
     });
   });
@@ -82,9 +89,12 @@ describe('a second reader of the name', () => {
   it('comes and goes without taking the registered field with it', async () => {
     const harness = renderStageEditor({
       stage: {
-        id: 'information-unnamed',
+        id: testId('information-unnamed'),
         type: 'Information',
-        fields: { label: 'Named', title: 'Welcome', items: [] },
+        fields: {
+          label: { [FIXTURE_LANGUAGE]: 'Named' },
+          content: { [FIXTURE_LANGUAGE]: '# Welcome' },
+        },
       },
       sections: <RenameDialog />,
     });
@@ -161,7 +171,9 @@ describe('a host that draws no name control at all', () => {
     expect(screen.getByText('Called: Renamed from a menu')).toBeInTheDocument();
 
     const saved = await harness.submit();
-    expect(saved?.stageDocument.label).toBe('Renamed from a menu');
+    expect(saved?.stageDocument.label).toEqual({
+      [FIXTURE_LANGUAGE]: 'Renamed from a menu',
+    });
   });
 
   /**
@@ -202,8 +214,10 @@ describe('a host that draws no name control at all', () => {
     });
     // Refused before the protocol was asked, so the schema said nothing.
     expect(harness.problems()).toEqual([]);
-    expect(harness.protocolSections()['stage:information-1']).toMatchObject({
-      label: 'Information',
+    expect(
+      harness.protocolSections()[`stage:${fixtureStageId('information-1')}`],
+    ).toMatchObject({
+      label: { [FIXTURE_LANGUAGE]: 'Information' },
     });
   });
 });
@@ -259,5 +273,62 @@ describe('a spectator', () => {
         'This stage is read-only, so your change was not made. Somebody else is editing it.',
       ),
     ).toBeInTheDocument();
+  });
+});
+
+/**
+ * A stage being created is named in the protocol's default language when
+ * Network Canvas has wording in it, and left for the researcher to name when
+ * it has none.
+ */
+describe('a stage being created', () => {
+  it('is proposed a name in a default language Network Canvas has wording in', async () => {
+    const harness = renderStageEditor({
+      create: {
+        type: 'Information',
+        position: 0,
+        fields: { content: { es: '# Bienvenida' } },
+      },
+      localization: { defaultLocale: 'es', locales: ['es', 'en'] },
+      sections: <></>,
+    });
+
+    const box = screen.getByRole('textbox', NAME);
+    await waitFor(() => expect(box).toHaveValue('Información'));
+    expect(box.closest('[lang]')).toHaveAttribute('lang', 'es');
+
+    const saved = await harness.submit();
+    expect(saved?.stageDocument.label).toEqual({ es: 'Información' });
+  });
+
+  it('is told to be named, and saves only once it is, where Network Canvas has no wording', async () => {
+    const harness = renderStageEditor({
+      create: {
+        type: 'Information',
+        position: 0,
+        fields: { content: { sw: '# Karibu' } },
+      },
+      localization: { defaultLocale: 'sw', locales: ['sw'] },
+      sections: <></>,
+    });
+
+    const box = screen.getByRole('textbox', NAME);
+    // Long enough for a proposal to have been written, if one were going to be.
+    await harness.opened();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+    expect(box).toHaveValue('');
+
+    // Not saved with a blank name, and the refusal says what is missing.
+    expect(await harness.submit()).toBeNull();
+    expect(
+      await screen.findByText('This field is required.'),
+    ).toBeInTheDocument();
+    expect(box).toHaveAttribute('aria-invalid', 'true');
+
+    await harness.user.type(box, 'Marafiki');
+    const saved = await harness.submit();
+    expect(saved?.stageDocument.label).toEqual({ sw: 'Marafiki' });
   });
 });

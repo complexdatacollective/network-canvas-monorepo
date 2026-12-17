@@ -2,11 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { loadCatalog } from '@codaco/app-i18n/locales';
 import { createAppIntl } from '@codaco/app-i18n/messages';
-import type {
-  Stage,
-  StructuralCodebook,
-  Variables,
-} from '@codaco/protocol-validation';
+import type { Stage, StructuralCodebook } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -16,15 +12,11 @@ import {
 import { generateNetwork } from '../../../generateNetwork.ts';
 import { protocolUtilitiesCatalogLoaders } from '../../../locales/catalogs.ts';
 import { formatConstraintConflictReason } from '../../../messages.ts';
-import { ValueGenerator } from '../../../ValueGenerator.ts';
 import { resolveGenerationConfig } from '../../config.ts';
 import { CONTENT_STAGE_TYPES } from '../../contentStages.ts';
-import type { GenerationContext } from '../../context.ts';
-import { buildEntityConstraints } from '../buildConstraints.ts';
+import { describeValue } from '../describeValue.ts';
 import { SyntheticDataConstraintError } from '../error.ts';
 import { analyseFeasibility } from '../feasibility.ts';
-import { generateEntityAttributes } from '../generateEntityAttributes.ts';
-import { UniqueRegistry } from '../uniqueRegistry.ts';
 import { MAX_TEXT_DRAW_LENGTH } from '../valueSpace.ts';
 
 const config = resolveGenerationConfig({ today: '2026-07-27' });
@@ -33,29 +25,14 @@ const spanishMessages = await loadCatalog(
   protocolUtilitiesCatalogLoaders,
 );
 
-/**
- * Enough context to run one draw directly, for the guards that assert what the
- * generator does with a set of rules this pass judges. The per-type maps stay
- * empty: those guards hand their constraints to `generateEntityAttributes`.
- */
-function makeDrawContext(seed = 1): GenerationContext {
-  return {
-    codebook: {},
-    valueGen: new ValueGenerator(seed, config.today),
-    config,
-    usedRosterUids: new Set(),
-    externalData: undefined,
-    respectSkipLogicAndFiltering: false,
-    uniqueRegistry: new UniqueRegistry(),
-    entityConstraints: { ego: new Map(), node: new Map(), edge: new Map() },
-  };
-}
-
 const nameGenerator = {
   id: 'stage-1',
   type: 'NameGenerator',
+  maxNodesNotice: {
+    en: 'You have completed this task. Click the next arrow to continue.',
+  },
   label: 'Name generator',
-  subject: { entity: 'node', type: 'person' },
+  subject: { entity: 'node', types: ['person'] },
   prompts: [{ id: 'p1', text: 'Name people' }],
   behaviours: { maxNodes: 8 },
 } as unknown as Stage;
@@ -66,8 +43,10 @@ const egoForm = {
   id: 'stage-ef',
   type: 'EgoForm',
   label: 'About you',
-  form: { fields: [{ variable: 'name', prompt: 'Your name' }] },
-  introductionPanel: { title: 'About you', text: 'Tell us about yourself.' },
+  form: {
+    title: 'About you',
+    fields: [{ id: 'field-1', variable: 'name', prompt: 'Your name' }],
+  },
 } as unknown as Stage;
 
 function codebookWith(variables: Record<string, unknown>): StructuralCodebook {
@@ -1045,7 +1024,7 @@ describe('analyseFeasibility', () => {
     // carries no entity, and is not analysed at all.
     const generator = {
       ...nameGenerator,
-      subject: { entity: 'node', type: key },
+      subject: { entity: 'node', types: [key] },
     } as unknown as Stage;
 
     const conflicts = analyseFeasibility(codebook, [generator], config);
@@ -1076,8 +1055,13 @@ describe('a unique group whose members a roster populates unevenly', () => {
   const roster = {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
+    allAddedNotice: { en: 'There is nothing left to add from this list.' },
+    unnamedLabel: { en: 'Unnamed {count}' },
+    maxNodesNotice: {
+      en: 'You have completed this task. Click the next arrow to continue.',
+    },
     label: 'Roster',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     dataSource: 'roster-asset',
     prompts: [{ id: 'p1', text: 'Pick people' }],
     behaviours: { maxNodes: 3 },
@@ -1138,7 +1122,7 @@ describe('values a prompt fixes', () => {
       id,
       type: 'NameGenerator',
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: `${id}-p1`,
@@ -1263,6 +1247,8 @@ describe('values a prompt fixes', () => {
     const stage = {
       ...fixingGenerator(2, 'stage-roster'),
       type: 'NameGeneratorRoster',
+      allAddedNotice: { en: 'There is nothing left to add from this list.' },
+      unnamedLabel: { en: 'Unnamed {count}' },
     } as unknown as Stage;
 
     expect(
@@ -1279,6 +1265,8 @@ describe('values a prompt fixes', () => {
     const stage = {
       ...fixingGenerator(2, 'stage-roster'),
       type: 'NameGeneratorRoster',
+      allAddedNotice: { en: 'There is nothing left to add from this list.' },
+      unnamedLabel: { en: 'Unnamed {count}' },
     } as unknown as Stage;
 
     const conflicts = analyseFeasibility(uniqueFlag, [stage], config, {
@@ -1293,6 +1281,8 @@ describe('values a prompt fixes', () => {
     const stage = {
       ...fixingGenerator(8, 'stage-roster'),
       type: 'NameGeneratorRoster',
+      allAddedNotice: { en: 'There is nothing left to add from this list.' },
+      unnamedLabel: { en: 'Unnamed {count}' },
     } as unknown as Stage;
 
     expect(
@@ -1377,8 +1367,16 @@ describe('a value a prompt fixes and a roster row carries', () => {
   const rosterStage = {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
+    allAddedNotice: { en: 'There is nothing left to add from this list.' },
+    unnamedLabel: { en: 'Unnamed {count}' },
+    minNodesNotice: {
+      en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+    },
+    maxNodesNotice: {
+      en: 'You have completed this task. Click the next arrow to continue.',
+    },
     label: 'Roster',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     prompts: [{ id: 'r-p1', text: 'Pick people' }],
     behaviours: { minNodes: 1, maxNodes: 1 },
   } as unknown as Stage;
@@ -1388,8 +1386,14 @@ describe('a value a prompt fixes and a roster row carries', () => {
     return {
       id: 'stage-panel',
       type: 'NameGenerator',
+      minNodesNotice: {
+        en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        en: 'You have completed this task. Click the next arrow to continue.',
+      },
       label: 'Panel',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p-p1',
@@ -1461,7 +1465,9 @@ describe('a value a prompt fixes and a roster row carries', () => {
       });
       const flags = network.nodes
         .map((node) => node[entityAttributesProperty].flagged)
-        .toSorted((left, right) => String(left).localeCompare(String(right)));
+        .toSorted((left, right) =>
+          describeValue(left).localeCompare(describeValue(right)),
+        );
 
       expect(flags, `seed ${seed}`).toEqual([false, true]);
     }
@@ -1498,8 +1504,14 @@ describe('a value a prompt fixes and a roster row carries', () => {
     const carrying = {
       id: 'stage-carry',
       type: 'NameGenerator',
+      minNodesNotice: {
+        en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        en: 'You have completed this task. Click the next arrow to continue.',
+      },
       label: 'Carrying panel',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [{ id: 'c-p1', text: 'Name people' }],
       behaviours: { minNodes: 1, maxNodes: 1 },
     } as unknown as Stage;
@@ -1722,8 +1734,14 @@ describe('a value a prompt fixes and a roster row carries', () => {
       const carrying = {
         id: 'stage-carry',
         type: 'NameGenerator',
+        minNodesNotice: {
+          en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+        },
+        maxNodesNotice: {
+          en: 'You have completed this task. Click the next arrow to continue.',
+        },
         label: 'Carrying panel',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [{ id: 'c-p1', text: 'Name people' }],
         behaviours: { minNodes: 1, maxNodes: 1 },
       } as unknown as Stage;
@@ -1751,170 +1769,6 @@ describe('a value a prompt fixes and a roster row carries', () => {
   });
 });
 
-/** The complete pedigree pins one ego flag and several non-ego flags. */
-describe('the ego flag a pedigree stage pins', () => {
-  function pedigree(id = 'stage-fp', variable = 'isEgo'): Stage {
-    return {
-      id,
-      type: 'FamilyPedigree',
-      label: 'Pedigree',
-      nodeConfig: { type: 'person', egoVariable: variable },
-      edgeConfig: { type: 'kin' },
-      prompts: [],
-    } as unknown as Stage;
-  }
-
-  const compactConfig = resolveGenerationConfig({
-    today: '2026-07-27',
-    familyPedigreeNodeCount: { min: 7, max: 7 },
-  });
-
-  const uniqueFlag = codebookWith({
-    isEgo: { name: 'Is ego', type: 'boolean', validation: { unique: true } },
-  });
-
-  it('reports both the finite value space and the repeated fixed flag', () => {
-    const conflicts = analyseFeasibility(
-      uniqueFlag,
-      [pedigree()],
-      compactConfig,
-    );
-
-    expect(conflicts).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ rules: ['unique'] }),
-        expect.objectContaining({ rules: ['unique', 'egoVariable'] }),
-      ]),
-    );
-  });
-
-  it('reports repeated false even when the declared domain is wide enough', () => {
-    const conflicts = analyseFeasibility(
-      codebookWith({
-        isEgo: {
-          name: 'Is ego',
-          type: 'number',
-          validation: { unique: true, minValue: 0, maxValue: 20 },
-        },
-      }),
-      [pedigree()],
-      compactConfig,
-    );
-
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.rules).toEqual(['unique', 'egoVariable']);
-    expect(conflicts[0]?.reason).toMatch(/false on up to 9 nodes/);
-  });
-
-  it('counts fixed values for every externally introduced contributor branch', () => {
-    const shared = {
-      nodeConfig: { type: 'person', egoVariable: 'isEgo' },
-      edgeConfig: {
-        type: 'kin',
-        relationshipTypeVariable: 'relationshipType',
-      },
-    };
-    const first = {
-      ...pedigree('first-pedigree'),
-      ...shared,
-      boundaries: { requireChildrenContributors: 'off' },
-    } as unknown as Stage;
-    const pairing = {
-      id: 'pair-relatives',
-      type: 'Sociogram',
-      label: 'Pair relatives',
-      subject: { entity: 'node', type: 'person' },
-      prompts: [
-        {
-          id: 'pair-prompt',
-          text: 'Connect relatives',
-          edges: { create: 'kin' },
-        },
-      ],
-    } as unknown as Stage;
-    const second = {
-      ...pedigree('second-pedigree'),
-      ...shared,
-      boundaries: { requireChildrenContributors: 'required' },
-    } as unknown as Stage;
-
-    const conflicts = analyseFeasibility(
-      codebookWith({
-        isEgo: {
-          name: 'Is ego',
-          type: 'number',
-          validation: { unique: true, minValue: 0, maxValue: 1000 },
-        },
-      }),
-      [first, pairing, second],
-      compactConfig,
-    );
-
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.rules).toEqual(['unique', 'egoVariable']);
-    expect(conflicts[0]?.reason).toMatch(/false on up to 98 nodes/);
-  });
-
-  it('accepts an ego flag no rule holds unique', () => {
-    const codebook = codebookWith({
-      isEgo: { name: 'Is ego', type: 'boolean' },
-    });
-
-    expect(analyseFeasibility(codebook, [pedigree()], compactConfig)).toEqual(
-      [],
-    );
-  });
-
-  it('ignores a unique codebook variable no stage writes', () => {
-    const stage = {
-      ...pedigree(),
-      nodeConfig: { type: 'person' },
-    } as unknown as Stage;
-
-    const conflicts = analyseFeasibility(uniqueFlag, [stage], compactConfig);
-    expect(conflicts).toEqual([]);
-  });
-
-  it('names both protocol writers when a prompt and pedigree pin true', () => {
-    const fixingGenerator = {
-      id: 'stage-fix',
-      type: 'NameGenerator',
-      label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
-      prompts: [
-        {
-          id: 'p1',
-          text: 'Name people',
-          additionalAttributes: [{ variable: 'isEgo', value: true }],
-        },
-      ],
-      behaviours: { minNodes: 1, maxNodes: 1 },
-    } as unknown as Stage;
-
-    const conflicts = analyseFeasibility(
-      codebookWith({
-        isEgo: {
-          name: 'Is ego',
-          type: 'number',
-          validation: { unique: true, minValue: 0, maxValue: 30 },
-        },
-      }),
-      [fixingGenerator, pedigree()],
-      compactConfig,
-    );
-
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.rules.toSorted()).toEqual([
-      'additionalAttributes',
-      'egoVariable',
-      'unique',
-    ]);
-    expect(conflicts[0]?.reason).toMatch(
-      /true on up to 2 nodes and to false on up to 9 nodes/,
-    );
-  });
-});
-
 /**
  * A prompt naming both ends of a rule leaves the draw nothing to choose
  * between them, so whether the pair satisfies the rule is settled by the
@@ -1929,7 +1783,7 @@ describe('a rule between two values one prompt fixes', () => {
       id: 'stage-pin',
       type,
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
@@ -2061,7 +1915,7 @@ describe('a value one prompt fixes against its own rules', () => {
       id: 'stage-pin',
       type,
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
@@ -2193,7 +2047,7 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
       id: 'stage-pin',
       type,
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: values.map((set, index) => ({
         id: `p${index + 1}`,
         text: 'Name people',
@@ -2327,8 +2181,14 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
       {
         id: 'stage-pin',
         type: 'NameGenerator',
+        minNodesNotice: {
+          en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+        },
+        maxNodesNotice: {
+          en: 'You have completed this task. Click the next arrow to continue.',
+        },
         label: 'Name generator',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [
           {
             id: 'p1',
@@ -2444,18 +2304,17 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
       id: 'stage-ts',
       type: 'TieStrengthCensus',
       label: 'Tie strength',
-      subject: { entity: 'node', type: 'person' },
       createEdge: 'friend',
       prompts: [
         {
           id: 'p1',
           text: 'How close?',
           createEdge: 'friend',
+          nodeTypes: ['person'],
           edgeVariable: 'closeness',
           negativeLabel: 'Not close',
         },
       ],
-      introductionPanel: { title: 'Tie strength', text: 'How close?' },
     } as unknown as Stage;
 
     const codebook = {
@@ -2577,8 +2436,8 @@ describe('a codebook scope no stage names', () => {
       id: 'stage-af',
       type: 'AlterForm',
       label: 'Alter form',
-      subject: { entity: 'node', type: 'artefact' },
-      form: { fields: [{ variable: 'code', prompt: 'Code' }] },
+      subject: { entity: 'node', types: ['artefact'] },
+      form: { fields: [{ id: 'field-1', variable: 'code', prompt: 'Code' }] },
     } as unknown as Stage;
   }
 
@@ -2624,7 +2483,7 @@ describe('a codebook scope no stage names', () => {
         {
           ...nameGenerator,
           id: 'stage-ng-artefact',
-          subject: { entity: 'node', type: 'artefact' },
+          subject: { entity: 'node', types: ['artefact'] },
         } as unknown as Stage,
         artefactForm(),
       ],
@@ -2645,7 +2504,7 @@ describe('a codebook scope no stage names', () => {
       id: 'stage-socio',
       type: 'Sociogram',
       label: 'Place them',
-      subject: { entity: 'node', type: 'artefact' },
+      subject: { entity: 'node', types: ['artefact'] },
       prompts: [{ id: 'p1', text: 'Place them' }],
     } as unknown as Stage;
 
@@ -2719,7 +2578,7 @@ describe('a codebook scope no stage names', () => {
       type: 'AlterForm',
       label: 'Ego-subject stage',
       subject: { entity: 'ego' },
-      form: { fields: [{ variable: 'code', prompt: 'Code' }] },
+      form: { fields: [{ id: 'field-1', variable: 'code', prompt: 'Code' }] },
     } as unknown as Stage;
 
     const conflicts = analyseFeasibility(
@@ -2730,347 +2589,6 @@ describe('a codebook scope no stage names', () => {
 
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0]?.entity).toBe('ego');
-  });
-});
-
-/**
- * The edge half of the same question, one level finer. A pedigree edge is the
- * one entity born with no attributes, so its type is created while a variable
- * of it may never be written at all — and a rule is applied where a value is
- * written, not where a type exists. These cover the acceptance and, for each
- * way a writer can reach the variable, the refusal that has to keep standing.
- */
-describe('a pedigree edge variable no stage writes', () => {
-  const contradiction = {
-    name: 'Code',
-    type: 'text',
-    validation: { minLength: 10, maxLength: 5 },
-  };
-
-  const person = {
-    name: 'Person',
-    color: 'node-color-seq-1',
-    variables: { name: { name: 'Name', type: 'text' } },
-  };
-
-  const pedigree = {
-    id: 'stage-fp',
-    type: 'FamilyPedigree',
-    label: 'Pedigree',
-    nodeConfig: { type: 'person' },
-    edgeConfig: { type: 'kin' },
-    prompts: [],
-  } as unknown as Stage;
-
-  function edgeForm(...variables: string[]): Stage {
-    return {
-      id: 'stage-aef',
-      type: 'AlterEdgeForm',
-      label: 'About this tie',
-      subject: { entity: 'edge', type: 'kin' },
-      form: {
-        fields: variables.map((variable) => ({ variable, prompt: 'Tell us' })),
-      },
-    } as unknown as Stage;
-  }
-
-  function codebookWithEdgeVariables(
-    variables: Record<string, unknown>,
-  ): StructuralCodebook {
-    return {
-      node: { person },
-      edge: {
-        kin: { name: 'Kin', color: 'edge-color-seq-1', variables },
-      },
-    } as unknown as StructuralCodebook;
-  }
-
-  const codeOnly = codebookWithEdgeVariables({ code: contradiction });
-
-  it('accepts a contradiction nothing writes', () => {
-    // This partial fixture names no semantic edge variable, so no value of
-    // `code` is ever drawn or submitted and its rules are never applied.
-    expect(analyseFeasibility(codeOnly, [pedigree], config)).toEqual([]);
-  });
-
-  it('generates that protocol rather than moving the refusal to the draw', () => {
-    // The premise the acceptance rests on: the edges really do exist, and
-    // really do hold nothing.
-    const { network } = generateNetwork({
-      seed: 1,
-      codebook: codeOnly,
-      stages: [pedigree],
-    });
-
-    expect(network.edges.length).toBeGreaterThan(0);
-    expect(
-      network.edges.every(
-        (edge) => edge[entityAttributesProperty].code === undefined,
-      ),
-    ).toBe(true);
-  });
-
-  it('still refuses where a form after the pedigree renders it', () => {
-    const conflicts = analyseFeasibility(
-      codeOnly,
-      [pedigree, edgeForm('code')],
-      config,
-    );
-
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.entity).toBe('edge');
-    expect(conflicts[0]?.entityTypeName).toBe('Kin');
-    expect(conflicts[0]?.reason).toBe('minLength 10 exceeds maxLength 5');
-  });
-
-  it('exempts only the variables the form leaves out', () => {
-    // `handleAlterEdgeForm` passes its field list to `generateEntityAttributes`
-    // as `only`, so the exemption is per variable and not per type: the same
-    // edges carry `note` and no `code`.
-    const bothContradict = codebookWithEdgeVariables({
-      code: contradiction,
-      note: { name: 'Note', type: 'text', validation: { minLength: 9 } },
-    });
-
-    const conflicts = analyseFeasibility(
-      bothContradict,
-      [pedigree, edgeForm('note')],
-      config,
-    );
-
-    expect(conflicts).toEqual([]);
-
-    const both = analyseFeasibility(
-      codebookWithEdgeVariables({
-        code: contradiction,
-        note: { ...contradiction, name: 'Note' },
-      }),
-      [pedigree, edgeForm('note')],
-      config,
-    );
-
-    expect(both).toHaveLength(1);
-    expect(both[0]?.variableNames).toEqual(['Note']);
-  });
-
-  it('still refuses where the form renders a variable held equal to it', () => {
-    // The members share one value, so writing `mirror` writes the group's
-    // value: reading the exemption per variable would exempt the very member
-    // carrying the contradiction.
-    const heldEqual = codebookWithEdgeVariables({
-      code: contradiction,
-      mirror: { name: 'Mirror', type: 'text', validation: { sameAs: 'code' } },
-    });
-
-    const conflicts = analyseFeasibility(
-      heldEqual,
-      [pedigree, edgeForm('mirror')],
-      config,
-    );
-
-    expect(conflicts).toHaveLength(2);
-    expect(conflicts[0]?.variableNames).toEqual(['Code']);
-    expect(conflicts[1]?.variableNames).toEqual(['Code', 'Mirror']);
-  });
-
-  it('still refuses where a TieStrengthCensus writes it onto reused edges', () => {
-    // The second writer of edges it did not create: its `edgeVariable` is
-    // filled over the pedigree's edges as well as its own new ones.
-    const census = {
-      id: 'stage-tsc',
-      type: 'TieStrengthCensus',
-      label: 'How close?',
-      subject: { entity: 'node', type: 'person' },
-      prompts: [
-        {
-          id: 'p1',
-          text: 'How close are they?',
-          createEdge: 'kin',
-          edgeVariable: 'closeness',
-          negativeLabel: 'Not close',
-        },
-      ],
-    } as unknown as Stage;
-
-    const conflicts = analyseFeasibility(
-      codebookWithEdgeVariables({
-        closeness: {
-          name: 'Closeness',
-          type: 'ordinal',
-          options: [{ label: 'Close', value: 1 }],
-          validation: { minSelected: 2 },
-        },
-      }),
-      [pedigree, census],
-      config,
-    );
-
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.entityTypeName).toBe('Kin');
-  });
-
-  it('still refuses where another stage creates edges of the type filled', () => {
-    // Only a pedigree's edges are born empty. A Sociogram generates the whole
-    // attribute set of every edge it creates, so `code` is on all of them
-    // whether or not a form ever mentions it.
-    const sociogram = {
-      id: 'stage-sociogram',
-      type: 'Sociogram',
-      label: 'Link them',
-      subject: { entity: 'node', type: 'person' },
-      prompts: [
-        {
-          id: 'p1',
-          text: 'Who knows who?',
-          layout: { layoutVariable: 'layout' },
-          edges: { create: 'kin' },
-        },
-      ],
-    } as unknown as Stage;
-
-    const conflicts = analyseFeasibility(
-      codeOnly,
-      [nameGenerator, sociogram],
-      config,
-    );
-
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.entityTypeName).toBe('Kin');
-  });
-
-  it('drops an edge type only an alter form names', () => {
-    // The node half's rule: with the pedigree gone nothing builds a `kin` edge,
-    // so `handleAlterEdgeForm` walks an empty `getStageFilteredEdges` and
-    // writes onto nobody — and `AlterEdgeForm.tsx` advances past an empty item
-    // list without mounting a SlidesForm, so no Field renders either.
-    expect(analyseFeasibility(codeOnly, [edgeForm('code')], config)).toEqual(
-      [],
-    );
-  });
-
-  it('still refuses where a census creates the edges that form fills', () => {
-    // The drop is gated on the count: a stage that creates `kin` edges puts
-    // every variable of the type back in play.
-    const census = {
-      id: 'stage-dc',
-      type: 'DyadCensus',
-      label: 'Related?',
-      subject: { entity: 'node', type: 'person' },
-      prompts: [{ id: 'p1', text: 'Are they related?', createEdge: 'kin' }],
-    } as unknown as Stage;
-
-    const conflicts = analyseFeasibility(
-      codeOnly,
-      [nameGenerator, census, edgeForm('code')],
-      config,
-    );
-
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.entityTypeName).toBe('Kin');
-  });
-
-  it('accepts it where the only form runs before the pedigree', () => {
-    // A form fills the edges standing when it runs, and the pedigree's do not
-    // exist yet — so its edges reach nobody and stay as they were built.
-    expect(
-      analyseFeasibility(codeOnly, [edgeForm('code'), pedigree], config),
-    ).toEqual([]);
-  });
-
-  /**
-   * Why the exemption above is all-or-nothing across an equality group, stated
-   * as the property that decides it: the value a form's field ends up holding
-   * is drawn against every member's bounds, including members the form never
-   * renders and the draw never emits.
-   *
-   * `handleAlterEdgeForm` passes only its field ids to
-   * `generateEntityAttributes` as `only`, and that set decides what is EMITTED:
-   * a group with any member in it is drawn, and `produced[id]` is written only
-   * for the members `only` holds. What the group is drawn AGAINST is settled
-   * elsewhere — `plan.groups` comes from `intersectGroupConstraints` over the
-   * whole entity, which folds every member's bounds into one range. So an
-   * unrendered sibling's floor is applied to the rendered member's value, and a
-   * group whose members' bounds do not overlap has no value the draw can give
-   * the field the participant actually sees.
-   */
-  describe('a group only one of whose members a form renders', () => {
-    const pair = {
-      source: {
-        name: 'Source',
-        type: 'text',
-        validation: { minLength: 10 },
-      },
-      confirm: {
-        name: 'Confirm',
-        type: 'text',
-        validation: { maxLength: 5, sameAs: 'source' },
-      },
-    };
-
-    it('refuses bounds the rendered member alone would satisfy', () => {
-      // Neither variable contradicts itself, and no writer ever populates
-      // `source`. Held equal, they leave the draw no value at all.
-      const conflicts = analyseFeasibility(
-        codebookWithEdgeVariables(pair),
-        [pedigree, edgeForm('confirm')],
-        config,
-      );
-
-      expect(conflicts).toHaveLength(1);
-      expect(conflicts[0]?.variableNames).toEqual(['Source', 'Confirm']);
-      expect(conflicts[0]?.reason).toBe(
-        'these attributes are held to a single value, but their bounds do not ' +
-          'overlap: minLength 10 exceeds maxLength 5',
-      );
-    });
-
-    it('is what the draw does with that group, not a stricter reading of it', () => {
-      // The refusal's premise, run: `only` keeps `source` out of the emitted
-      // attributes, and `source`'s floor still lands on the value `confirm`
-      // holds — ten characters, which `confirm`'s own maxLength rejects. The
-      // interview would refuse that submission, which is the defect this pass
-      // exists to remove rather than a protocol it should have generated.
-      const attributes = generateEntityAttributes(
-        buildEntityConstraints(pair as unknown as Variables, config.today),
-        makeDrawContext(),
-        { entity: 'edge', type: 'kin' },
-        0,
-        { only: new Set(['confirm']) },
-      );
-
-      expect(attributes.source).toBeUndefined();
-      expect(typeof attributes.confirm).toBe('string');
-      expect(attributes.confirm).toHaveLength(10);
-    });
-
-    it('exempts the group where the form renders neither member', () => {
-      // The other direction: with nothing of the group named, no writer reaches
-      // it, every edge leaves both undefined, and the same bounds are accepted.
-      const withNote = codebookWithEdgeVariables({
-        ...pair,
-        note: { name: 'Note', type: 'text' },
-      });
-
-      expect(
-        analyseFeasibility(withNote, [pedigree, edgeForm('note')], config),
-      ).toEqual([]);
-
-      const { network } = generateNetwork({
-        seed: 1,
-        codebook: withNote,
-        stages: [pedigree, edgeForm('note')],
-      });
-
-      expect(network.edges.length).toBeGreaterThan(0);
-      expect(
-        network.edges.every((edge) => {
-          const attributes = edge[entityAttributesProperty];
-          return (
-            attributes.source === undefined && attributes.confirm === undefined
-          );
-        }),
-      ).toBe(true);
-    });
   });
 });
 
@@ -3103,12 +2621,12 @@ describe('a codebook scope only a content stage names', () => {
       id: 'stage-nr',
       type: 'Narrative',
       label: 'Narrative',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       presets: [
         {
           id: 'preset-1',
           label: 'Ties',
-          layoutVariable: 'layout',
+          layout: 'layout',
           ...(displayed ? { edges: { display: displayed } } : {}),
         },
       ],
@@ -3146,7 +2664,7 @@ describe('a codebook scope only a content stage names', () => {
         id: `stage-${type}`,
         type,
         label: type,
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [{ id: 'p1', text: 'Read this' }],
       } as unknown as Stage;
 
@@ -3225,17 +2743,27 @@ describe('a codebook scope only a content stage names', () => {
       id: 'stage-sg',
       type: 'Sociogram',
       label: 'Sociogram',
-      subject: { entity: 'node', type: 'person' },
-      prompts: [{ id: 'p1', text: 'Draw ties', edges: { create: 'kin' } }],
+      subject: { entity: 'node', types: ['person'] },
+      prompts: [
+        {
+          id: 'p1',
+          text: 'Draw ties',
+          edges: { create: 'kin' },
+        },
+      ],
     } as unknown as Stage;
 
     const dyadCensus = {
       id: 'stage-dc',
       type: 'DyadCensus',
       label: 'Dyad census',
-      subject: { entity: 'node', type: 'person' },
       prompts: [
-        { id: 'p1', text: 'Do these two know each other?', createEdge: 'kin' },
+        {
+          id: 'p1',
+          text: 'Do these two know each other?',
+          createEdge: 'kin',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
 
@@ -3243,7 +2771,14 @@ describe('a codebook scope only a content stage names', () => {
       id: 'stage-nc',
       type: 'NetworkComposer',
       label: 'Composer',
-      subject: { entity: 'node', type: 'person' },
+      nodes: [
+        {
+          id: 'n1',
+          subject: { entity: 'node', type: 'person' },
+          label: { en: 'Add a person' },
+          quickAdd: 'name',
+        },
+      ],
       edges: [{ subject: { entity: 'edge', type: 'kin' } }],
     } as unknown as Stage;
 
@@ -3340,23 +2875,26 @@ describe('a text length beyond what a generated value can hold', () => {
   });
 
   it('refuses it on an edge type', () => {
-    const pedigree = {
-      id: 'stage-fp',
-      type: 'FamilyPedigree',
-      label: 'Pedigree',
-      nodeConfig: { type: 'person' },
-      edgeConfig: { type: 'kin' },
-      prompts: [],
+    const census = {
+      id: 'stage-dc',
+      type: 'DyadCensus',
+      label: 'Related?',
+      prompts: [
+        {
+          id: 'p1',
+          text: 'Are they related?',
+          createEdge: 'kin',
+          nodeTypes: ['person'],
+        },
+      ],
     } as unknown as Stage;
 
-    // A pedigree edge is born empty, so the floor is only ever asked of one
-    // whose value some later stage writes — see `unwrittenEdgeVariables`.
     const edgeForm = {
       id: 'stage-aef',
       type: 'AlterEdgeForm',
       label: 'About this tie',
       subject: { entity: 'edge', type: 'kin' },
-      form: { fields: [{ variable: 'bio', prompt: 'Bio' }] },
+      form: { fields: [{ id: 'field-1', variable: 'bio', prompt: 'Bio' }] },
     } as unknown as Stage;
 
     const codebook = {
@@ -3378,7 +2916,7 @@ describe('a text length beyond what a generated value can hold', () => {
 
     const conflicts = analyseFeasibility(
       codebook,
-      [pedigree, edgeForm],
+      [nameGenerator, census, edgeForm],
       config,
     );
 
@@ -3450,8 +2988,13 @@ describe('roster rows the rules turn away, at the seam the counts feed', () => {
   const roster = {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
+    allAddedNotice: { en: 'There is nothing left to add from this list.' },
+    unnamedLabel: { en: 'Unnamed {count}' },
+    maxNodesNotice: {
+      en: 'You have completed this task. Click the next arrow to continue.',
+    },
     label: 'Roster',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     dataSource: 'roster-asset',
     prompts: [{ id: 'p1', text: 'Pick people' }],
     behaviours: { maxNodes: 3 },
@@ -3461,9 +3004,13 @@ describe('roster rows the rules turn away, at the seam the counts feed', () => {
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', type: 'person' },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 

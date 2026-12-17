@@ -11,7 +11,7 @@ const reorderHarness = vi.hoisted(() => ({
 
 vi.mock('motion/react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('motion/react')>();
-  const { forwardRef } = await import('react');
+  const { forwardRef, useEffect } = await import('react');
 
   type GroupProps = {
     children: ReactNode;
@@ -38,8 +38,10 @@ vi.mock('motion/react', async (importOriginal) => {
     style,
     values,
   }: GroupProps) => {
-    reorderHarness.reorder = onReorder;
-    reorderHarness.values = values;
+    useEffect(() => {
+      reorderHarness.reorder = onReorder;
+      reorderHarness.values = values;
+    });
     return (
       <ul className={className} role={role} style={style}>
         {children}
@@ -54,6 +56,7 @@ vi.mock('motion/react', async (importOriginal) => {
           ? String(value.id)
           : undefined;
       return (
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a stand-in for motion's Reorder.Item, which takes these drag callbacks; the real item's controls carry its semantics.
         <li
           ref={ref}
           className={className}

@@ -53,6 +53,17 @@ const TWO_TRACTS_ASSET: SyntheticAssetSpec = {
   localPath: TWO_TRACTS_GEOJSON_PATH,
 };
 
+// A researcher's own words for the map's messages, each distinct from the text
+// Network Canvas supplies, so an assertion on one proves the stage's own
+// setting is what the participant sees.
+const MAP_UNAVAILABLE = 'Maps are not available here - matrix check';
+const OUTSIDE_AREAS_LABEL = 'Somewhere else entirely - matrix check';
+// The fixture finds the search box by a name containing "search", which its
+// placeholder supplies.
+const SEARCH_LABEL = 'Search for a place - matrix check';
+const SEARCH_NO_MATCH = 'No such place - matrix check';
+const SEARCH_FAILED = 'The place search broke - matrix check';
+
 type GeoMapOptions = {
   tokenAssetId: string;
   style: string;
@@ -144,7 +155,7 @@ function buildCoreClickScenario(): ScenarioDefinition {
       const geo = synth.addStage('Geospatial', {
         label: 'Home location capture (internal)',
         interviewScript: 'Ask about primary residence.',
-        subject: { entity: 'node', type: person.id },
+        subject: { entity: 'node', types: [person.id] },
         initialNodes: { count: 1 },
         mapOptions: chicagoMapOptions(),
       });
@@ -166,8 +177,16 @@ function buildCoreClickScenario(): ScenarioDefinition {
       await expect(
         page.getByText('Where does this person currently live?'),
       ).toBeVisible();
-      // Non-collapsible prompt: no toggle chevron ever renders.
+      // The prompt card stays open: the person being placed and the answer
+      // that they live outside the areas on the map are in it.
+      const promptCard = page.getByTestId('collapsible-prompts');
       await expect(page.getByTestId('prompts-toggle')).toHaveCount(0);
+      await expect(
+        promptCard.getByTestId('geospatial-placing-node'),
+      ).toBeVisible();
+      await expect(
+        promptCard.getByTestId('outside-selectable-areas-button'),
+      ).toBeVisible();
       // Author-only fields are never rendered to the participant.
       await expect(
         page.getByText('Home location capture (internal)'),
@@ -186,7 +205,7 @@ function buildCoreClickScenario(): ScenarioDefinition {
       expect(isStub).toBe(browserName !== 'chromium');
 
       await stage.geospatial.clickOnMap(0.5, 0.5);
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
 
       const state = await protocol.getNetworkState(interview.interviewId);
       const value = state!.nodes[0]![entityAttributesProperty][variableId];
@@ -218,7 +237,7 @@ function buildTargetFeaturePropertyScenario(): ScenarioDefinition {
       variableId = locationVar.id;
 
       const geo = synth.addStage('Geospatial', {
-        subject: { entity: 'node', type: person.id },
+        subject: { entity: 'node', types: [person.id] },
         initialNodes: { count: 1 },
         mapOptions: {
           tokenAssetId: TOKEN_ASSET_ID,
@@ -247,7 +266,7 @@ function buildTargetFeaturePropertyScenario(): ScenarioDefinition {
       // Right-of-centre click (x=0.75) always lands in tract-east: the map is
       // centred on [0, 0], so screen x=0.5 is longitude 0 by construction.
       await stage.geospatial.clickOnMap(0.75, 0.5);
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
 
       const stateAfterClick = await protocol.getNetworkState(
         interview.interviewId,
@@ -286,7 +305,7 @@ function buildOutsideSelectableAreasScenario(): ScenarioDefinition {
 
   return {
     id: 'outside-selectable-areas-button-and-deselect',
-    covers: ['outside-selectable-areas'],
+    covers: ['outside-selectable-areas', 'outsideAreasLabel'],
     slow: true,
     build: () => {
       const { synth, person } = newPersonInterview();
@@ -297,9 +316,10 @@ function buildOutsideSelectableAreasScenario(): ScenarioDefinition {
       variableId = locationVar.id;
 
       const geo = synth.addStage('Geospatial', {
-        subject: { entity: 'node', type: person.id },
+        subject: { entity: 'node', types: [person.id] },
         initialNodes: { count: 1 },
         mapOptions: chicagoMapOptions(),
+        wording: { outsideAreasLabel: OUTSIDE_AREAS_LABEL },
       });
       geo.addPrompt({
         variable: locationVar.id,
@@ -315,12 +335,22 @@ function buildOutsideSelectableAreasScenario(): ScenarioDefinition {
     run: async ({ interview, stage, protocol }) => {
       await stage.geospatial.waitForMapIdle();
 
+      // The button carries the stage's own label, not Network Canvas's.
+      await expect(stage.geospatial.outsideSelectableAreasButton).toHaveText(
+        OUTSIDE_AREAS_LABEL,
+      );
+
       await stage.geospatial.selectOutsideSelectableAreas();
       await expect(stage.geospatial.outsideSelectableOverlay).toBeVisible();
       await expect(
+        stage.geospatial.outsideSelectableOverlay.getByRole('heading', {
+          name: OUTSIDE_AREAS_LABEL,
+        }),
+      ).toBeVisible();
+      await expect(
         stage.geospatial.outsideSelectableAreasButton,
       ).toBeDisabled();
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
 
       const stateSelected = await protocol.getNetworkState(
         interview.interviewId,
@@ -332,7 +362,7 @@ function buildOutsideSelectableAreasScenario(): ScenarioDefinition {
       await stage.geospatial.deselectOutsideArea();
       await expect(stage.geospatial.outsideSelectableOverlay).not.toBeVisible();
       await expect(stage.geospatial.outsideSelectableAreasButton).toBeEnabled();
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(false);
+      await interview.expectNotReadyToContinue();
 
       await expect
         .poll(async () => {
@@ -361,7 +391,7 @@ function buildNodeSteppingScenario(): ScenarioDefinition {
 
       synth.addInformationStage({ title: 'Before the map' });
       const geo = synth.addStage('Geospatial', {
-        subject: { entity: 'node', type: person.id },
+        subject: { entity: 'node', types: [person.id] },
         initialNodes: { count: 3 },
         mapOptions: chicagoMapOptions(),
       });
@@ -388,17 +418,17 @@ function buildNodeSteppingScenario(): ScenarioDefinition {
       // next button and settle on the new node badge instead.
       await expect(stage.geospatial.getNode('Node 1')).toBeVisible();
       await stage.geospatial.clickOnMap(0.5, 0.5);
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
       await interview.nextButton.click();
 
       await expect(stage.geospatial.getNode('Node 2')).toBeVisible();
       await stage.geospatial.clickOnMap(0.5, 0.5);
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
       await interview.nextButton.click();
 
       await expect(stage.geospatial.getNode('Node 3')).toBeVisible();
       await stage.geospatial.clickOnMap(0.5, 0.5);
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
 
       const state = await protocol.getNetworkState(interview.interviewId);
       expect(state!.nodes).toHaveLength(3);
@@ -449,7 +479,7 @@ function buildMultiPromptScenario(): ScenarioDefinition {
       workVarId = workVar.id;
 
       const geo = synth.addStage('Geospatial', {
-        subject: { entity: 'node', type: person.id },
+        subject: { entity: 'node', types: [person.id] },
         initialNodes: { count: 2 },
         mapOptions: chicagoMapOptions(),
       });
@@ -477,12 +507,12 @@ function buildMultiPromptScenario(): ScenarioDefinition {
       await expect(page.getByText('Where is the home location?')).toBeVisible();
       await expect(stage.geospatial.getNode('Node 1')).toBeVisible();
       await stage.geospatial.clickOnMap(0.5, 0.5);
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
       await interview.nextButton.click();
 
       await expect(stage.geospatial.getNode('Node 2')).toBeVisible();
       await stage.geospatial.clickOnMap(0.5, 0.5);
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
       await interview.nextButton.click();
 
       // Prompt boundary crossed: text switches and the node cursor resets.
@@ -491,12 +521,12 @@ function buildMultiPromptScenario(): ScenarioDefinition {
 
       // Prompt 2 for both nodes.
       await stage.geospatial.clickOnMap(0.5, 0.5);
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
       await interview.nextButton.click();
 
       await expect(stage.geospatial.getNode('Node 2')).toBeVisible();
       await stage.geospatial.clickOnMap(0.5, 0.5);
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
 
       const state = await protocol.getNetworkState(interview.interviewId);
       expect(state!.nodes).toHaveLength(2);
@@ -528,7 +558,7 @@ function buildSelectionRestoreScenario(): ScenarioDefinition {
       variableId = locationVar.id;
 
       const geo = synth.addStage('Geospatial', {
-        subject: { entity: 'node', type: person.id },
+        subject: { entity: 'node', types: [person.id] },
         initialNodes: { count: 2 },
         mapOptions: chicagoMapOptions(),
       });
@@ -550,7 +580,7 @@ function buildSelectionRestoreScenario(): ScenarioDefinition {
 
       await expect(stage.geospatial.getNode('Node 1')).toBeVisible();
       await stage.geospatial.clickOnMap(0.5, 0.5);
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
 
       const stateNode1 = await protocol.getNetworkState(interview.interviewId);
       const node1Value =
@@ -561,13 +591,13 @@ function buildSelectionRestoreScenario(): ScenarioDefinition {
       await interview.nextButton.click();
       await expect(stage.geospatial.getNode('Node 2')).toBeVisible();
       await stage.geospatial.clickOnMap(0.35, 0.35);
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
 
       // Back to Node 1: its stored value is unchanged and the button pulses on
       // arrival with no re-selection.
       await page.getByTestId('previous-button').click();
       await expect(stage.geospatial.getNode('Node 1')).toBeVisible();
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
 
       const stateAfterBack = await protocol.getNetworkState(
         interview.interviewId,
@@ -619,7 +649,7 @@ function buildSubjectFiltersScenario(): ScenarioDefinition {
       }).id;
 
       const geo = synth.addStage('Geospatial', {
-        subject: { entity: 'node', type: person.id },
+        subject: { entity: 'node', types: [person.id] },
         initialNodes: { count: 2 },
         mapOptions: chicagoMapOptions(),
       });
@@ -647,12 +677,12 @@ function buildSubjectFiltersScenario(): ScenarioDefinition {
 
       await expect(stage.geospatial.getNode('Node 1')).toBeVisible();
       await stage.geospatial.clickOnMap(0.5, 0.5);
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
       await interview.nextButton.click();
 
       await expect(stage.geospatial.getNode('Node 2')).toBeVisible();
       await stage.geospatial.clickOnMap(0.5, 0.5);
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
 
       await expect(stage.geospatial.getNode('Venue 1')).toHaveCount(0);
 
@@ -681,8 +711,9 @@ function buildEmptySubjectScenario(): ScenarioDefinition {
         name: 'Location',
       });
 
+      synth.addInformationStage({ title: 'Previous stage' });
       const geo = synth.addStage('Geospatial', {
-        subject: { entity: 'node', type: person.id },
+        subject: { entity: 'node', types: [person.id] },
         mapOptions: chicagoMapOptions(),
       });
       geo.addPrompt({
@@ -695,16 +726,21 @@ function buildEmptySubjectScenario(): ScenarioDefinition {
     assets: [TOKEN_ASSET, CHICAGO_ASSET],
     currentStep: 0,
     seedNetwork: true,
-    run: async ({ page, interview, stage }) => {
-      await stage.geospatial.waitForMapIdle();
-
-      // No node exists, so no node badge renders.
-      await expect(page.getByRole('button', { name: /^Node/ })).toHaveCount(0);
-
-      // beforeNext returns true immediately, so the single Next leaves the
-      // stage directly.
+    run: async ({ page, interview }) => {
+      // No one to place on the map: navigation passes the map stage (step 1)
+      // in both directions, so its prompt never shows.
       await interview.next();
+      await expect(page).toHaveURL(/step=2/);
       await expect(page.getByRole('heading', { name: 'Done' })).toBeVisible();
+      await expect(
+        page.getByText('Where does this person currently live?'),
+      ).toHaveCount(0);
+
+      await page.getByTestId('previous-button').click();
+      await expect(page).toHaveURL(/step=0/);
+      await expect(
+        page.getByRole('heading', { name: 'Previous stage' }),
+      ).toBeVisible();
     },
   };
 }
@@ -726,7 +762,7 @@ function buildZoomControlsScenario(): ScenarioDefinition {
       });
 
       const geo = synth.addStage('Geospatial', {
-        subject: { entity: 'node', type: person.id },
+        subject: { entity: 'node', types: [person.id] },
         initialNodes: { count: 1 },
         mapOptions: chicagoMapOptions({ initialZoom: 10 }),
       });
@@ -793,7 +829,7 @@ function buildMapStyleColorTransitScenario(): ScenarioDefinition {
 
       synth.addInformationStage({ title: 'Before the map' });
       const geo = synth.addStage('Geospatial', {
-        subject: { entity: 'node', type: person.id },
+        subject: { entity: 'node', types: [person.id] },
         initialNodes: { count: 1 },
         mapOptions: chicagoMapOptions({
           style: 'mapbox://styles/mapbox/dark-v11',
@@ -850,7 +886,7 @@ function buildSearchFlowScenario(): ScenarioDefinition {
 
   return {
     id: 'search-flow-select-suggestion-and-ux',
-    covers: ['mapOptions.allowSearch', 'analytics-events'],
+    covers: ['mapOptions.allowSearch', 'analytics-events', 'searchLabel'],
     slow: true,
     build: () => {
       const { synth, person, nameVarId } = newPersonInterview();
@@ -861,10 +897,11 @@ function buildSearchFlowScenario(): ScenarioDefinition {
       variableId = locationVar.id;
 
       const geo = synth.addStage('Geospatial', {
-        subject: { entity: 'node', type: person.id },
+        subject: { entity: 'node', types: [person.id] },
         initialNodes: { count: 1 },
         mapOptions: chicagoMapOptions({ allowSearch: true }),
       });
+      synth.setInterfaceText('search', 'searchLabel', SEARCH_LABEL);
       geo.addPrompt({
         variable: locationVar.id,
         text: 'Search for or select this person’s neighbourhood.',
@@ -886,28 +923,38 @@ function buildSearchFlowScenario(): ScenarioDefinition {
       // Search renders (allowSearch true) and returns the mocked suggestion.
       await stage.geospatial.search('Sidetrack');
       await expect(stage.geospatial.getSuggestions()).toHaveCount(1);
+      // The search box is labelled with the stage's own words.
+      await expect(stage.geospatial.searchInput).toHaveAttribute(
+        'placeholder',
+        SEARCH_LABEL,
+      );
 
       // Tabbing PAST the panel closes it and leaves focus where the browser
-      // sent it. #1394: restoring focus from that close — the document
-      // `focusout` path — wins over the browser's pending move in chromium,
-      // which would bounce Tab backwards onto the toggle and wipe the query.
+      // sent it: on past the map toolbar, whose other controls are reached
+      // with the arrow keys. #1394: restoring focus from that close wins over
+      // the browser's pending move in chromium, which would bounce Tab
+      // backwards onto the toggle and wipe the query.
       await stage.geospatial.searchInput.focus();
       await page.keyboard.press('Tab');
       await expect(stage.geospatial.getSuggestions().first()).toBeFocused();
       await page.keyboard.press('Tab');
-      await expect(stage.geospatial.zoomInButton).toBeFocused();
+      await expect(stage.geospatial.searchInput).not.toBeVisible();
       expect(await stage.geospatial.isSearchOpen()).toBe(false);
+      await expect(stage.geospatial.searchToggle).not.toBeFocused();
+      await expect(
+        page.getByTestId('map-toolbar').locator(':focus'),
+      ).toHaveCount(0);
 
       // The filed keyboard route: ArrowDown onto the suggestion, Enter to
-      // choose it. Focus returns to "Search location", so the next Tab resumes
-      // from the toggle and reaches Zoom In in sequence — rather than resuming
-      // where the removed option used to sit and skipping the toggle entirely.
+      // choose it. Focus returns to "Search location", so the toolbar's arrow
+      // keys carry on from the toggle to Zoom in — rather than focus resuming
+      // where the removed option used to sit.
       await stage.geospatial.search('Sidetrack');
       await stage.geospatial.searchInput.press('ArrowDown');
       await expect(stage.geospatial.getSuggestions().first()).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(stage.geospatial.searchToggle).toBeFocused();
-      await page.keyboard.press('Tab');
+      await page.keyboard.press('ArrowRight');
       await expect(stage.geospatial.zoomInButton).toBeFocused();
 
       // Selecting a suggestion flies the camera to FLY_TO_ZOOM (14) but never
@@ -957,10 +1004,82 @@ function buildSearchFlowScenario(): ScenarioDefinition {
   };
 }
 
+function buildSearchNoMatchAndFailureScenario(): ScenarioDefinition {
+  // Mapbox's suggest endpoint, which the e2e host mocks (mapbox-mocks.ts).
+  const SUGGEST = /https:\/\/api\.mapbox\.com\/search\/searchbox\/v1\/suggest/;
+
+  return {
+    id: 'search-no-match-and-failure-wording',
+    covers: ['searchNoMatch', 'interfaceText.geospatial.searchFailed'],
+    // Firefox and webkit run the stub search, which never asks Mapbox.
+    chromiumOnly: true,
+    slow: true,
+    build: () => {
+      const { synth, person } = newPersonInterview();
+      const locationVar = person.addVariable({
+        type: 'location',
+        name: 'Location',
+      });
+
+      const geo = synth.addStage('Geospatial', {
+        subject: { entity: 'node', types: [person.id] },
+        initialNodes: { count: 1 },
+        mapOptions: chicagoMapOptions({ allowSearch: true }),
+      });
+      synth.setInterfaceText('search', 'searchNoMatch', SEARCH_NO_MATCH);
+      synth.setInterfaceText('geospatial', 'searchFailed', SEARCH_FAILED);
+      geo.addPrompt({
+        variable: locationVar.id,
+        text: 'Search for this person’s neighbourhood.',
+      });
+
+      clearNodeLocations(synth, [0], [locationVar.id]);
+      return synth;
+    },
+    assets: [TOKEN_ASSET, CHICAGO_ASSET],
+    currentStep: 0,
+    seedNetwork: true,
+    run: async ({ page, stage }) => {
+      await stage.geospatial.waitForMapIdle();
+      await stage.geospatial.openSearch();
+      const emptyList = page.getByTestId('geospatial-search-empty');
+
+      // A search that reached Mapbox and found nothing says nothing matched,
+      // in the stage's own words, in the panel and to a screen reader.
+      await page.route(SUGGEST, (route) =>
+        route.fulfill({
+          headers: { 'access-control-allow-origin': '*' },
+          json: {
+            suggestions: [],
+            attribution: 'e2e mock',
+            response_id: 'e2e-mock-empty',
+          },
+        }),
+      );
+      await stage.geospatial.searchInput.fill('Nowhere at all');
+      await expect(emptyList).toHaveText(SEARCH_NO_MATCH);
+      await expect(stage.geospatial.searchStatus).toHaveText(SEARCH_NO_MATCH);
+
+      // A search that never reached Mapbox says it failed, not that nothing
+      // matched. Routes registered later win, so this replaces the empty one.
+      await page.route(SUGGEST, (route) =>
+        route.fulfill({
+          status: 500,
+          headers: { 'access-control-allow-origin': '*' },
+          json: { message: 'e2e mock failure' },
+        }),
+      );
+      await stage.geospatial.searchInput.fill('Still nowhere');
+      await expect(emptyList).toHaveText(SEARCH_FAILED);
+      await expect(stage.geospatial.searchStatus).toHaveText(SEARCH_FAILED);
+    },
+  };
+}
+
 function buildMapErrorOverlayScenario(): ScenarioDefinition {
   return {
     id: 'map-error-overlay-webgl-failure',
-    covers: ['map-error-overlay'],
+    covers: ['map-error-overlay', 'interfaceText.geospatial.mapUnavailable'],
     chromiumOnly: true,
     slow: true,
     build: () => {
@@ -972,10 +1091,11 @@ function buildMapErrorOverlayScenario(): ScenarioDefinition {
 
       synth.addInformationStage({ title: 'Before the map' });
       const geo = synth.addStage('Geospatial', {
-        subject: { entity: 'node', type: person.id },
+        subject: { entity: 'node', types: [person.id] },
         initialNodes: { count: 1 },
         mapOptions: chicagoMapOptions(),
       });
+      synth.setInterfaceText('geospatial', 'mapUnavailable', MAP_UNAVAILABLE);
       geo.addPrompt({
         variable: locationVar.id,
         text: 'Where does this person currently live?',
@@ -995,7 +1115,10 @@ function buildMapErrorOverlayScenario(): ScenarioDefinition {
       // across the client-side navigation to the Geospatial stage.
       await page.evaluate(() => {
         const proto = HTMLCanvasElement.prototype;
-        const original = proto.getContext;
+        const original: typeof proto.getContext = Reflect.get(
+          proto,
+          'getContext',
+        );
         Object.defineProperty(proto, 'getContext', {
           configurable: true,
           writable: true,
@@ -1021,7 +1144,7 @@ function buildMapErrorOverlayScenario(): ScenarioDefinition {
       await expect(stage.geospatial.mapContainer).toBeVisible();
       await expect(page.getByTestId('map-error-overlay')).toBeVisible();
       await expect(
-        page.getByText('The map could not be displayed'),
+        page.getByTestId('map-error-overlay').getByText(MAP_UNAVAILABLE),
       ).toBeVisible();
 
       // The stage did not crash to the error boundary and stays navigable.
@@ -1033,7 +1156,7 @@ function buildMapErrorOverlayScenario(): ScenarioDefinition {
 function buildOfflineIndicatorScenario(): ScenarioDefinition {
   return {
     id: 'offline-indicator-geospatial-only',
-    covers: ['offline-indicator'],
+    covers: ['offline-indicator', 'interfaceText.geospatial.offlineNotice'],
     slow: true,
     build: () => {
       const { synth, person } = newPersonInterview();
@@ -1043,7 +1166,7 @@ function buildOfflineIndicatorScenario(): ScenarioDefinition {
       });
 
       const geo = synth.addStage('Geospatial', {
-        subject: { entity: 'node', type: person.id },
+        subject: { entity: 'node', types: [person.id] },
         initialNodes: { count: 1 },
         mapOptions: chicagoMapOptions(),
       });
@@ -1076,7 +1199,7 @@ function buildOfflineIndicatorScenario(): ScenarioDefinition {
       // Move to the following Information stage, where the indicator must never
       // mount.
       await stage.geospatial.clickOnMap(0.5, 0.5);
-      await expect.poll(() => interview.nextButtonHasPulse()).toBe(true);
+      await interview.expectReadyToContinue();
       await interview.next();
       await expect(
         page.getByRole('heading', { name: 'Other stage' }),
@@ -1109,6 +1232,7 @@ export const geospatialScenarios: InterfaceScenarios = {
     buildZoomControlsScenario(),
     buildMapStyleColorTransitScenario(),
     buildSearchFlowScenario(),
+    buildSearchNoMatchAndFailureScenario(),
     buildMapErrorOverlayScenario(),
     buildOfflineIndicatorScenario(),
   ],

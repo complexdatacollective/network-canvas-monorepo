@@ -1,32 +1,46 @@
 import { Redacted } from 'effect';
 
+import { interfaceTextWithUpdates } from '@codaco/interview/supplied-wording';
 import type {
   CodebookSubject,
   Presence,
   ProtocolEvent,
   Revision,
-  SectionReference,
+  StageCodebookSection,
 } from '@codaco/protocol-builder-core/contract/schemas';
-import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
+import { retirableAssetsInSections } from '@codaco/protocol-builder-core/retired-assets';
 import {
-  validateSection,
-  validateStageSectionIdentity,
-  type SectionIssue,
-} from '@codaco/studio-sync/section-validation';
+  contentHash,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
+  planEdgeTypeDirection,
+  type EdgeTypeDirectionChange,
+} from '@codaco/protocol-builder-core/sections/edge-type-direction';
+import {
+  assembledProtocol,
+  entityTypeReferences,
+  layoutReferences,
+  stageReferences,
+  sweepReferences,
+  variableReferences,
+  type SectionReference,
+} from '@codaco/protocol-builder-core/sections/references';
 import {
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  sectionShapeIssues,
+  type SectionIssue,
+} from '@codaco/protocol-builder-core/sections/validation';
+import {
+  type InterfaceTextUpdate,
+  withoutRosterLayoutNamesOf,
+} from '@codaco/protocol-validation';
 
 import { EventQueue } from './eventQueue.ts';
-import {
-  entityTypeReferences,
-  inRemovalOrder,
-  stageReferences,
-  variableReferences,
-  withoutReference,
-} from './references.ts';
 
 export type HostPrincipal = Readonly<{
   sessionId: string;
@@ -66,7 +80,12 @@ export type SubmitOutcome =
   | Readonly<{ status: 'written'; revision: Revision }>
   | Readonly<{ status: 'notLockHolder'; holder?: Presence }>
   | Readonly<{ status: 'blocked'; blocked: SectionHolder[] }>
-  | Readonly<{ status: 'invalidShape'; issues: SectionIssue[] }>;
+  | Readonly<{
+      status: 'invalidShape';
+      /** The section refused, when it is not the one submitted. */
+      sectionId?: ProtocolSectionId;
+      issues: SectionIssue[];
+    }>;
 
 export type CreateOutcome =
   | Readonly<{
@@ -94,14 +113,18 @@ export type RefactorOutcome =
 
 type SectionWrite = readonly [ProtocolSectionId, SectionDoc | undefined];
 
+const CODEBOOK_CHANGED_MESSAGE =
+  'This codebook section changed since you read it, or was created by someone else. Review it and try again.';
 const ASSETS = sectionId({ kind: 'assets' });
+const SETTINGS = sectionId({ kind: 'settings' });
 const STAGE_ORDER = sectionId({ kind: 'stageOrder' });
 
 export type CreatableSectionKind =
   | 'stage'
   | 'codebookNode'
   | 'codebookEdge'
-  | 'codebookEgo';
+  | 'codebookEgo'
+  | 'codebookLayout';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -223,34 +246,92 @@ export class InMemoryProtocolStore {
    *
    * The entries are the submit's promotion: the bytes behind them are already
    * with the host, and this is where they and the section naming them become
-   * a single revision. A refusal writes neither.
+   * a single revision. A refusal writes neither. So are the shared words a
+   * stage brings in, which are written into the settings, and the deletion of
+   * each retired resource that nothing names after the write.
    */
   submit(
     id: ProtocolSectionId,
     document: SectionDoc,
     principal: HostPrincipal,
     assetEntries?: Readonly<Record<string, unknown>>,
+    interfaceText?: readonly InterfaceTextUpdate[],
+    codebook?: readonly StageCodebookSection[],
+    retire?: readonly string[],
   ): SubmitOutcome {
     this.read(id);
     const owner = this.#locks.get(id);
     if (owner === undefined || owner.sessionId !== principal.sessionId) {
       return { status: 'notLockHolder', holder: this.holderOf(id) };
     }
-    const issues = shapeIssues(id, document);
+    const issues = sectionShapeIssues(id, document);
     if (issues.length > 0) return { status: 'invalidShape', issues };
-    if (assetEntries !== undefined) {
+    if (assetEntries !== undefined || retire !== undefined) {
       // The manifest is a section like any other and a promotion writes it, so
       // it is taken on the terms every cross-section write uses. An editor
       // holding it would submit its own whole manifest next, over the entry
       // this promotion added, leaving the saved section naming a resource the
-      // protocol no longer has.
+      // protocol no longer has. A retirement writes it too.
       const blocked = this.#blockedBy([ASSETS], new Set([id]), principal);
       if (blocked.length > 0) return { status: 'blocked', blocked };
     }
+    let settings: SectionDoc | undefined;
+    if (interfaceText !== undefined) {
+      // Taken on the same terms as the manifest: an editor holding the
+      // settings would submit them whole next, without these words.
+      const blocked = this.#blockedBy([SETTINGS], new Set([id]), principal);
+      if (blocked.length > 0) return { status: 'blocked', blocked };
+      settings = this.#settingsWith(interfaceText);
+      const refused = sectionShapeIssues(SETTINGS, settings);
+      if (refused.length > 0) {
+        return { status: 'invalidShape', sectionId: SETTINGS, issues: refused };
+      }
+    }
+    let codebookWrites: (readonly [ProtocolSectionId, SectionDoc])[] = [];
+    if (codebook !== undefined) {
+      const planned = this.#planCodebook(
+        codebook,
+        parseSectionId(id).kind === 'stage',
+        principal,
+      );
+      if (planned.status !== 'ok') return planned;
+      codebookWrites = planned.writes;
+    }
+    const writes: SectionWrite[] = [[id, document], ...codebookWrites];
+    if (assetEntries !== undefined) {
+      writes.push([ASSETS, { ...this.read(ASSETS).document, ...assetEntries }]);
+    }
+    const manifest = this.#withoutRetired(writes, retire);
     const sequence = this.#advance();
     const revision = this.#write(id, document, sequence);
-    if (assetEntries !== undefined) this.#mergeAssets(assetEntries, sequence);
+    if (manifest !== undefined) this.#write(ASSETS, manifest, sequence);
+    if (settings !== undefined) this.#write(SETTINGS, settings, sequence);
+    for (const [codebookId, codebookDocument] of codebookWrites) {
+      this.#write(codebookId, codebookDocument, sequence);
+    }
     return { status: 'written', revision };
+  }
+
+  /**
+   * The manifest a write leaves: the promotion's entries merged in, less each
+   * retired resource that no section names once the write is applied, or
+   * `undefined` when the write does not change it.
+   */
+  #withoutRetired(
+    writes: readonly SectionWrite[],
+    retire: readonly string[] | undefined,
+  ): SectionDoc | undefined {
+    const documents = this.#documentsWith(writes);
+    const promoted = writes.some(([writtenId]) => writtenId === ASSETS);
+    const retired =
+      retire === undefined ? [] : retirableAssetsInSections(documents, retire);
+    if (retired.length === 0) return promoted ? documents[ASSETS] : undefined;
+    const gone = new Set(retired);
+    return Object.fromEntries(
+      Object.entries(documents[ASSETS] ?? {}).filter(
+        ([assetId]) => !gone.has(assetId),
+      ),
+    );
   }
 
   /**
@@ -259,13 +340,19 @@ export class InMemoryProtocolStore {
    *
    * The entries are the create's promotion, and the manifest is taken on the
    * same terms as the pointer section: a create holds no lock, so an editor
-   * holding the manifest blocks it, whoever they are.
+   * holding the manifest blocks it, whoever they are. The shared words a stage
+   * brings in are written into the settings on those terms too, and so is the
+   * deletion of each retired resource that nothing names after the write.
    */
   create(
     kind: CreatableSectionKind,
     document: SectionDoc,
     position: number | undefined,
     assetEntries?: Readonly<Record<string, unknown>>,
+    interfaceText?: readonly InterfaceTextUpdate[],
+    codebook?: readonly StageCodebookSection[],
+    principal?: HostPrincipal,
+    retire?: readonly string[],
   ): CreateOutcome {
     // The stage order is the created stage's pointer section, and this write
     // registers it there. An editor holding the order has a whole-section
@@ -276,7 +363,8 @@ export class InMemoryProtocolStore {
     // there is none it could be writing through.
     const touched = [
       ...(kind === 'stage' ? [STAGE_ORDER] : []),
-      ...(assetEntries === undefined ? [] : [ASSETS]),
+      ...(assetEntries === undefined && retire === undefined ? [] : [ASSETS]),
+      ...(interfaceText === undefined ? [] : [SETTINGS]),
     ];
     if (touched.length > 0) {
       const blocked = this.#blockedBy(touched, new Set<ProtocolSectionId>());
@@ -292,16 +380,51 @@ export class InMemoryProtocolStore {
     }
     const created: SectionDoc =
       kind === 'stage' && id !== undefined ? { ...document, id } : document;
-    const issues = shapeIssues(target, created);
+    const issues = sectionShapeIssues(target, created);
     if (issues.length > 0) {
       return { status: 'invalidShape', sectionId: target, issues };
     }
+    const settings =
+      interfaceText === undefined
+        ? undefined
+        : this.#settingsWith(interfaceText);
+    if (settings !== undefined) {
+      const refused = sectionShapeIssues(SETTINGS, settings);
+      if (refused.length > 0) {
+        return { status: 'invalidShape', sectionId: SETTINGS, issues: refused };
+      }
+    }
+    let codebookWrites: (readonly [ProtocolSectionId, SectionDoc])[] = [];
+    if (codebook !== undefined) {
+      const planned = this.#planCodebook(codebook, kind === 'stage', principal);
+      if (planned.status === 'blocked') return planned;
+      if (planned.status === 'invalidShape') {
+        return {
+          status: 'invalidShape',
+          sectionId: planned.sectionId ?? target,
+          issues: planned.issues,
+        };
+      }
+      codebookWrites = planned.writes;
+    }
+    const order =
+      kind === 'stage' && id !== undefined
+        ? this.#orderWithStage(id, position)
+        : undefined;
+    const writes: SectionWrite[] = [[target, created], ...codebookWrites];
+    if (order !== undefined) writes.push([STAGE_ORDER, order]);
+    if (assetEntries !== undefined) {
+      writes.push([ASSETS, { ...this.read(ASSETS).document, ...assetEntries }]);
+    }
+    const manifest = this.#withoutRetired(writes, retire);
     const sequence = this.#advance();
     const revision = this.#write(target, created, sequence);
-    if (kind === 'stage' && id !== undefined) {
-      this.#registerStagePointer(id, position, sequence);
+    if (order !== undefined) this.#write(STAGE_ORDER, order, sequence);
+    if (manifest !== undefined) this.#write(ASSETS, manifest, sequence);
+    if (settings !== undefined) this.#write(SETTINGS, settings, sequence);
+    for (const [codebookId, codebookDocument] of codebookWrites) {
+      this.#write(codebookId, codebookDocument, sequence);
     }
-    if (assetEntries !== undefined) this.#mergeAssets(assetEntries, sequence);
     return { status: 'created', sectionId: target, revision };
   }
 
@@ -327,7 +450,10 @@ export class InMemoryProtocolStore {
     if (!this.has(STAGE_ORDER)) {
       return { status: 'notFound', sectionId: STAGE_ORDER };
     }
-    const remaining = stageReferences(this.#documentsWith([]), stageId);
+    const remaining = stageReferences(
+      assembledProtocol(this.#documentsWith([])),
+      stageId,
+    );
     if (remaining.length > 0) return { status: 'referenced', remaining };
     const order = this.read(STAGE_ORDER).document;
     const stages = stageList(order).filter((entry) => entry !== stageId);
@@ -336,6 +462,40 @@ export class InMemoryProtocolStore {
         [target, undefined],
         [STAGE_ORDER, { ...order, stages }],
       ],
+      principal,
+      new Set<ProtocolSectionId>(),
+    );
+  }
+
+  /**
+   * Removes a codebook layout, with the roster names that node types give it
+   * and the filter rules that name it.
+   *
+   * A stage that stores or shows positions in the layout refuses it: a
+   * Sociogram, a Network Composer or a Narrative preset without a layout is
+   * not one the researcher would recognise. The refusal is asked first, so a
+   * preset is never dropped as a reference the sweep could remove.
+   */
+  deleteLayout(layoutId: string, principal: HostPrincipal): RefactorOutcome {
+    const target = sectionId({ kind: 'codebookLayout', layoutId });
+    if (!this.has(target)) return { status: 'notFound', sectionId: target };
+    const seed: SectionWrite[] = [[target, undefined]];
+    for (const [id, { document }] of this.#sections) {
+      if (parseSectionId(id).kind !== 'codebookNode') continue;
+      const next = withoutRosterLayoutNamesOf(document, layoutId);
+      if (next !== document) seed.push([id, next]);
+    }
+    const { stages } = layoutReferences(
+      assembledProtocol(this.#documentsWith(seed)),
+      layoutId,
+    );
+    if (stages.length > 0) return { status: 'referenced', remaining: stages };
+    // A layout is never open in a dialog the way a codebook type is, so even
+    // the caller's own lock on it refuses the deletion.
+    return this.#refactor(
+      seed,
+      (documents) =>
+        layoutReferences(assembledProtocol(documents), layoutId).rules,
       principal,
       new Set<ProtocolSectionId>(),
     );
@@ -360,7 +520,8 @@ export class InMemoryProtocolStore {
     delete nextVariables[variableId];
     return this.#refactor(
       [[owner, { ...state.document, variables: nextVariables }]],
-      (documents) => variableReferences(documents, subject, variableId),
+      (documents) =>
+        variableReferences(assembledProtocol(documents), subject, variableId),
       principal,
     );
   }
@@ -378,8 +539,34 @@ export class InMemoryProtocolStore {
     if (!this.has(owner)) return { status: 'notFound', sectionId: owner };
     return this.#refactor(
       [[owner, undefined]],
-      (documents) => entityTypeReferences(documents, entity, typeId),
+      (documents) =>
+        entityTypeReferences(assembledProtocol(documents), entity, typeId),
       principal,
+    );
+  }
+
+  /**
+   * Makes an edge type directed or undirected, with the stage changes that go
+   * with it, and the rest of the edge type when the change carries it. The
+   * edge type's own section is the caller's to change under its lock; every
+   * stage it rewrites has to be free.
+   */
+  setEdgeTypeDirection(
+    change: EdgeTypeDirectionChange,
+    principal: HostPrincipal,
+  ):
+    | RefactorOutcome
+    | Readonly<{
+        status: 'invalidShape';
+        sectionId: ProtocolSectionId;
+        issues: SectionIssue[];
+      }> {
+    const plan = planEdgeTypeDirection(this.#documentsWith([]), change);
+    if (plan.status !== 'ok') return plan;
+    return this.#applyRefactor(
+      plan.writes,
+      principal,
+      new Set([sectionId({ kind: 'codebookEdge', typeId: change.edgeTypeId })]),
     );
   }
 
@@ -406,10 +593,10 @@ export class InMemoryProtocolStore {
    * Takes a lease back without telling anybody, as an expiry does.
    *
    * The one way a section stops being held that publishes no lock event.
-   * Studio renews a lease for as long as the tab is there, but a renewal that
-   * the storage answers "no such row" to is a lease that ran out
-   * (`apps/studio/api/src/protocol-builder/leases.ts`): an acquire that TOOK it
-   * publishes its own event, and an expiry nobody took has none to publish.
+   * A host that renews a lease for as long as the tab is open treats a renewal
+   * that the storage answers "no such row" to as a lease that ran out: an
+   * acquire that TOOK it publishes its own event, and an expiry nobody took has
+   * none to publish.
    * The holder learns of it from the refusal its next save comes back with.
    */
   expireLease(id: ProtocolSectionId): void {
@@ -485,20 +672,14 @@ export class InMemoryProtocolStore {
       documents: Readonly<Record<string, SectionDoc>>,
     ) => SectionReference[],
     principal: HostPrincipal,
+    owned: ReadonlySet<ProtocolSectionId> = new Set(seed.map(([id]) => id)),
   ): RefactorOutcome {
-    const documents = this.#documentsWith(seed);
-    const rewritten = new Map<ProtocolSectionId, SectionDoc>();
-    let remaining = referencesTo(documents);
-    while (remaining.length > 0) {
-      if (!removeOneReference(documents, rewritten, remaining)) break;
-      remaining = referencesTo(documents);
-    }
-    if (remaining.length > 0) return { status: 'referenced', remaining };
-    return this.#applyRefactor(
-      [...seed, ...rewritten],
-      principal,
-      new Set(seed.map(([id]) => id)),
+    const { rewritten, remaining } = sweepReferences(
+      this.#documentsWith(seed),
+      referencesTo,
     );
+    if (remaining.length > 0) return { status: 'referenced', remaining };
+    return this.#applyRefactor([...seed, ...rewritten], principal, owned);
   }
 
   /** Every section document, with a refactor's own writes folded in. */
@@ -548,6 +729,75 @@ export class InMemoryProtocolStore {
   }
 
   /**
+   * The codebook sections a stage's write carries, shape-checked and free to
+   * write, or why not. Sections the protocol lacks are created by the write.
+   * The writer's own lock on a section is no obstacle, which is how a client
+   * keeps collaborators out between reading a section and writing it.
+   *
+   * A section that exists when the write is applied is written only by the
+   * editor holding its lock, so a section another editor created or changed
+   * since this writer read it is never overwritten unseen.
+   */
+  #planCodebook(
+    codebook: readonly StageCodebookSection[],
+    isStage: boolean,
+    principal: HostPrincipal | undefined,
+  ):
+    | Readonly<{
+        status: 'ok';
+        writes: (readonly [ProtocolSectionId, SectionDoc])[];
+      }>
+    | Readonly<{ status: 'blocked'; blocked: SectionHolder[] }>
+    | Readonly<{
+        status: 'invalidShape';
+        sectionId?: ProtocolSectionId;
+        issues: SectionIssue[];
+      }> {
+    if (!isStage) {
+      return {
+        status: 'invalidShape',
+        issues: [
+          {
+            path: ['codebook'],
+            message: 'only a stage is written with codebook sections',
+          },
+        ],
+      };
+    }
+    for (const entry of codebook) {
+      const issues = sectionShapeIssues(
+        entry.sectionId,
+        Redacted.value(entry.document),
+      );
+      if (issues.length > 0) {
+        return { status: 'invalidShape', sectionId: entry.sectionId, issues };
+      }
+    }
+    const ids = codebook.map((entry) => entry.sectionId);
+    const blocked = this.#blockedBy(ids, new Set(ids), principal);
+    if (blocked.length > 0) return { status: 'blocked', blocked };
+    for (const id of ids) {
+      if (!this.#sections.has(id)) continue;
+      const owner = this.#locks.get(id);
+      if (owner !== undefined && owner.sessionId === principal?.sessionId) {
+        continue;
+      }
+      return {
+        status: 'invalidShape',
+        sectionId: id,
+        issues: [{ path: ['codebook'], message: CODEBOOK_CHANGED_MESSAGE }],
+      };
+    }
+    return {
+      status: 'ok',
+      writes: codebook.map((entry) => [
+        entry.sectionId,
+        Redacted.value(entry.document),
+      ]),
+    };
+  }
+
+  /**
    * The sections of `ids` an editor holds that this write may not write
    * through, with who holds each.
    *
@@ -573,16 +823,12 @@ export class InMemoryProtocolStore {
     return blocked;
   }
 
-  #registerStagePointer(
-    stageId: string,
-    position: number | undefined,
-    sequence: bigint,
-  ): void {
+  #orderWithStage(stageId: string, position: number | undefined): SectionDoc {
     const order = this.read(STAGE_ORDER).document;
     const stages = stageList(order);
     const at = position === undefined ? stages.length : position;
     stages.splice(at, 0, stageId);
-    this.#write(STAGE_ORDER, { ...order, stages }, sequence);
+    return { ...order, stages };
   }
 
   #write(
@@ -607,15 +853,13 @@ export class InMemoryProtocolStore {
     return revision;
   }
 
-  #mergeAssets(
-    entries: Readonly<Record<string, unknown>>,
-    sequence: bigint,
-  ): void {
-    this.#write(
-      ASSETS,
-      { ...this.read(ASSETS).document, ...entries },
-      sequence,
-    );
+  /** The settings as they stand, holding `updates` over their shared words. */
+  #settingsWith(updates: readonly InterfaceTextUpdate[]): SectionDoc {
+    const settings = this.read(SETTINGS).document;
+    return {
+      ...settings,
+      interfaceText: interfaceTextWithUpdates(settings.interfaceText, updates),
+    };
   }
 
   #remove(id: ProtocolSectionId, sequence: bigint): Revision {
@@ -725,37 +969,17 @@ export class InMemoryProtocolStore {
   }
 }
 
-/**
- * Removes the first reference the sweep can take, reporting whether it took
- * one. One at a time, because removing a list entry moves every path after it.
- */
-function removeOneReference(
-  documents: Record<string, SectionDoc>,
-  rewritten: Map<ProtocolSectionId, SectionDoc>,
-  remaining: readonly SectionReference[],
-): boolean {
-  for (const reference of inRemovalOrder(remaining)) {
-    const current = documents[reference.sectionId];
-    if (current === undefined) continue;
-    const next = withoutReference(current, reference.path);
-    if (next === undefined) continue;
-    if (shapeIssues(reference.sectionId, next).length > 0) continue;
-    documents[reference.sectionId] = next;
-    rewritten.set(reference.sectionId, next);
-    return true;
-  }
-  return false;
-}
-
 function createdSectionId(
   kind: CreatableSectionKind,
   id: string | undefined,
 ): ProtocolSectionId {
   if (kind === 'codebookEgo') return sectionId({ kind: 'codebookEgo' });
   if (id === undefined) throw new Error(`a ${kind} section needs an id`);
-  return kind === 'stage'
-    ? sectionId({ kind: 'stage', stageId: id })
-    : sectionId({ kind, typeId: id });
+  if (kind === 'stage') return sectionId({ kind: 'stage', stageId: id });
+  if (kind === 'codebookLayout') {
+    return sectionId({ kind: 'codebookLayout', layoutId: id });
+  }
+  return sectionId({ kind, typeId: id });
 }
 
 function stageList(order: SectionDoc): string[] {
@@ -790,18 +1014,4 @@ function codebookSectionId(subject: CodebookSubject): ProtocolSectionId {
     return sectionId({ kind: 'codebookNode', typeId: subject.type });
   }
   return sectionId({ kind: 'codebookEdge', typeId: subject.type });
-}
-
-function shapeIssues(
-  id: ProtocolSectionId,
-  document: SectionDoc,
-): SectionIssue[] {
-  const result = validateSection(id, document);
-  const issues = result.success ? [] : [...result.issues];
-  const ref = parseSectionId(id);
-  if (ref.kind === 'stage') {
-    const identity = validateStageSectionIdentity(ref.stageId, document);
-    if (!identity.success) issues.push(...identity.issues);
-  }
-  return issues;
 }

@@ -4,16 +4,17 @@ import { fileURLToPath } from 'node:url';
 
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv, normalizePath, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 import { appI18n } from '@codaco/app-i18n/vite';
 
+import { createLegacyAppPreviewPlugin } from '../../scripts/buildtime/legacy-app-preview-plugin.ts';
 import {
-  appCachePrefix,
-  rebaseSwMatcher,
-  resolveAppBasePath,
-} from '../../scripts/buildtime/app-base-path.mjs';
+  legacyApp,
+  legacyAppDefine,
+  loadLegacyAppV8,
+} from '../../scripts/buildtime/legacy-app.ts';
 import { createPostHogSourceMapsPlugin } from '../../scripts/buildtime/posthog-source-maps-plugin.ts';
 import {
   createPwaCacheReclamationPlugin,
@@ -21,39 +22,18 @@ import {
   matchRetainedPwaAsset,
 } from '../../scripts/buildtime/pwa-cache-reclamation-plugin.ts';
 import { version } from './package.json';
+import { contentSecurityPolicy } from './scripts/content-security-policy';
 import { createProtocolSourceAuthoringPlugin } from './scripts/protocol-source-authoring';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(rootDir, '../..');
-
-// The Content-Security-Policy directives a <meta http-equiv> can express — i.e.
-// everything except frame-ancestors, which is header-only and stays in
-// public/_headers. It is injected into the built HTML (see injectCspMeta) rather
-// than served purely as an HTTP header so that a change to it rides the service
-// worker's content-revisioning: because the app precaches its HTML shell, a
-// header-only CSP change is frozen in the cached response and never reaches
-// already-installed clients, whereas a change to this in-content policy alters
-// the HTML, bumps its precache revision, and propagates on the next update.
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "font-src 'self' data:",
-  "img-src 'self' data: blob:",
-  "media-src 'self' blob:",
-  "connect-src 'self' data: blob: https://api.github.com https://api.mapbox.com https://events.mapbox.com https://ph-relay.networkcanvas.com",
-  "worker-src 'self' blob:",
-  "frame-src 'self'",
-  "base-uri 'none'",
-  "object-src 'none'",
-  "form-action 'self'",
-].join('; ');
+const legacyArchitect = legacyApp('architect');
 
 // Inject the CSP as the first <head> tag of every built HTML entry so it governs
 // every resource parsed after it. Build-only: in dev a <meta> CSP would block
 // Vite's HMR / react-refresh (inline + eval) scripts and the HMR websocket, and
 // the dev server serves no _headers anyway.
-const injectCspMeta = (): Plugin => ({
+const injectCspMeta = (policy: string): Plugin => ({
   name: 'architect-inject-csp-meta',
   apply: 'build',
   transformIndexHtml: {
@@ -63,7 +43,7 @@ const injectCspMeta = (): Plugin => ({
         tag: 'meta',
         attrs: {
           'http-equiv': 'Content-Security-Policy',
-          'content': CONTENT_SECURITY_POLICY,
+          'content': policy,
         },
         injectTo: 'head-prepend',
       },
@@ -71,48 +51,16 @@ const injectCspMeta = (): Plugin => ({
   },
 });
 
-// Architect 8 ships inside Architect 9's deploy as the editor alone: no start
-// screen, and none of the research templates, the Sample protocol or their
-// media (video, CSV, GeoJSON, audio). A sub-path build replaces two modules
-// before any of their imports are resolved:
-//
-// - the start screen, which Routes never renders there (it returns to
-//   Architect 9's instead), so the library, Open file and everything else only
-//   it imports stay out;
-// - src/templates/bundled-protocols.ts, the editor's one way to the bundled
-//   protocols, with its "nothing bundled" value.
-//
-// The replacement has to happen at load time: an eager `import.meta.glob`
-// emits its asset files as the module loads, so a branch that merely stops
-// using them still ships every file. scripts/assert-pwa-build.mjs fails a
-// sub-path build that ships any of them.
-const subpathReplacements = new Map([
-  [
-    normalizePath(resolve(rootDir, 'src/components/Home/Home.tsx')),
-    'export default function Home() { return null; }',
-  ],
-  [
-    normalizePath(resolve(rootDir, 'src/templates/bundled-protocols.ts')),
-    'export const bundledProtocols = null;',
-  ],
-]);
-const omitFromSubpathBuild = (): Plugin => ({
-  name: 'architect-omit-from-subpath-build',
-  enforce: 'pre',
-  load: (id) => subpathReplacements.get(id),
-});
-
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, rootDir, '');
-  // `/` everywhere except the Architect 8 build that ships inside Architect 9's
-  // deploy at `/v8/` (see scripts/buildtime/app-base-path.mjs). Every sub-path difference
-  // below is derived from these two values; a root build is unchanged by them.
-  const appBase = resolveAppBasePath(env, 'ARCHITECT_BASE_PATH');
-  const isSubpath = appBase !== '/';
-  const cachePrefix = appCachePrefix('architect', appBase);
-  // "Architect 8": the major is the schema line a sub-path build is kept for.
-  const subpathAppName = `Architect ${version.split('.')[0]}`;
+  // Whether this build bundles Architect 8 at /v8/: the same decision
+  // build.mjs acts on after Vite, so the app offers Architect 8 exactly when
+  // dist/v8 will hold it. The dev server serves no /v8/, so it never does.
+  const legacyArchitectV8 =
+    command === 'build'
+      ? legacyAppDefine(loadLegacyAppV8(legacyArchitect, rootDir, env))
+      : null;
   // This ID belongs to the generated bundle, not just its package release. Dev
   // deploys can publish several different bundles at the same package version;
   // sharing a precache between them would let the newer worker prune files that
@@ -121,7 +69,7 @@ export default defineConfig(({ mode }) => {
   const pwaBuildId = env.TURBO_HASH
     ? `turbo-${env.TURBO_HASH}`
     : `direct-${randomUUID()}`;
-  const pwaCacheId = `${cachePrefix}${version}-${pwaBuildId}`;
+  const pwaCacheId = `architect-${version}-${pwaBuildId}`;
   const pwaCacheReclamationScript =
     getPwaCacheReclamationScriptFileName(pwaCacheId);
 
@@ -139,36 +87,36 @@ export default defineConfig(({ mode }) => {
   const uploadSourceMaps = !!posthogPersonalApiKey && !!posthogProjectId;
 
   return {
-    base: appBase,
     define: {
       __APP_VERSION__: JSON.stringify(version),
       __PWA_BUILD_ID__: JSON.stringify(pwaCacheId),
+      __ARCHITECT_V8__: JSON.stringify(legacyArchitectV8),
     },
     resolve: {
       tsconfigPaths: true,
     },
     plugins: [
       ...appI18n(),
-      ...(isSubpath ? [omitFromSubpathBuild()] : []),
-      injectCspMeta(),
+      injectCspMeta(contentSecurityPolicy(env.VITE_PROTOCOL_REVIEW_URL)),
       createProtocolSourceAuthoringPlugin({
         repoRoot,
         enabled: env.VITE_PROTOCOL_SOURCE_AUTHORING === 'true',
       }),
-      react(),
+      // Fresco compiles with the React Compiler too, so every host runs the same
+      // code (oxc-transform-react, the compiler's Rust port).
+      react({ compiler: true }),
       tailwindcss(),
+      // `vite preview` applies no _redirects, so its SPA fallback would
+      // answer a /v8/ deep link with this app's shell; this serves Architect
+      // 8's from dist/v8 whenever a build (or an e2e setup) has put one there.
+      createLegacyAppPreviewPlugin(legacyArchitect),
       // Architect 8 is served at /v8/ beside the root app with its own worker
       // and 'architect-v8-' caches, which 'architect-' would otherwise match.
-      // The /v8/ build itself hosts no nested app, so it passes nothing extra.
       createPwaCacheReclamationPlugin({
-        appCachePrefix: cachePrefix,
+        appCachePrefix: 'architect-',
         buildId: pwaCacheId,
-        ...(isSubpath
-          ? {}
-          : {
-              foreignCachePrefixes: ['architect-v8-'],
-              foreignScopePaths: ['/v8/'],
-            }),
+        foreignCachePrefixes: [legacyArchitect.cachePrefix],
+        foreignScopePaths: ['/v8/'],
       }),
       VitePWA({
         registerType: 'prompt',
@@ -177,18 +125,14 @@ export default defineConfig(({ mode }) => {
         devOptions: { enabled: false },
         pwaAssets: { config: true },
         manifest: {
-          // A sub-path build is the editor inside Architect 9, not an app of
-          // its own: `display: 'browser'` keeps browsers from offering to
-          // install it (its start URL would only go back to Architect 9). Its
-          // name still tells the two apart wherever a browser lists them.
-          name: isSubpath ? subpathAppName : 'Network Canvas Architect',
-          short_name: isSubpath ? subpathAppName : 'Architect',
+          name: 'Network Canvas Architect',
+          short_name: 'Architect',
           description: 'Design Network Canvas interview protocols.',
           theme_color: '#00b38f',
           background_color: '#edf2f8',
-          display: isSubpath ? 'browser' : 'standalone',
-          start_url: appBase,
-          scope: appBase,
+          display: 'standalone',
+          start_url: '/',
+          scope: '/',
           // Listed explicitly so the maskable entry can point at its own
           // artwork: pwa-assets generates the full-bleed `any` icons from
           // public/architect-icon.png, while the maskable icon is committed
@@ -209,20 +153,14 @@ export default defineConfig(({ mode }) => {
           // desktop File Handling API; Safari has no equivalent, and the web
           // manifest has no viewer/editor role field — the role is functional:
           // Architect opens the file for editing). Launched files arrive via
-          // window.launchQueue — see src/utils/fileLaunchQueue.ts. Only the
-          // root app claims .netcanvas files: in a sub-path build Architect 9
-          // owns file launches and decides which app opens each protocol.
-          ...(isSubpath
-            ? {}
-            : {
-                launch_handler: { client_mode: 'focus-existing' as const },
-                file_handlers: [
-                  {
-                    action: '/',
-                    accept: { 'application/octet-stream': ['.netcanvas'] },
-                  },
-                ],
-              }),
+          // window.launchQueue — see src/utils/fileLaunchQueue.ts.
+          launch_handler: { client_mode: 'focus-existing' },
+          file_handlers: [
+            {
+              action: '/',
+              accept: { 'application/octet-stream': ['.netcanvas'] },
+            },
+          ],
         },
         workbox: {
           // App and worker maps are uploaded before Workbox runs. The service
@@ -242,12 +180,18 @@ export default defineConfig(({ mode }) => {
           globPatterns: [
             '**/*.{js,css,html}',
             '**/*.4x3.*.webp',
-            // Architect 9 installs a sub-path build's worker in the background,
-            // so its first visit may already be offline and never fills the
-            // runtime font and image caches. Precache the fonts and the hashed
-            // header icon (components/Brand.tsx) every screen renders.
-            ...(isSubpath ? ['**/*.woff2', 'assets/architect-icon-*.png'] : []),
+            // Every bundled font face. A browser fetches a face only when
+            // text on the page needs it, and the installing page's requests
+            // never fill a runtime cache, so a device that had not yet shown
+            // a script (Arabic, Cyrillic, the accented Latin letters) would
+            // show it in a system font the first time it is typed offline.
+            '**/*.woff2',
           ],
+          // Architect 8 (dist/v8) has its own worker and precache. It is
+          // written after this worker is generated, so this only repeats the
+          // build order; setting globIgnores replaces Workbox's default, which
+          // is the node_modules entry.
+          globIgnores: ['**/node_modules/**/*', 'v8/**'],
           // vite-plugin-pwa defaults this to index.html; disable it so it
           // cannot shadow the runtime navigation route below.
           navigateFallback: undefined,
@@ -267,13 +211,10 @@ export default defineConfig(({ mode }) => {
               // Preview is a separate HTML entry. With directoryIndex disabled
               // for fresh root launches, keep /preview/ explicitly mapped to
               // its own precached shell for fully offline preview starts.
-              urlPattern: rebaseSwMatcher(
-                ({ request, sameOrigin, url }) =>
-                  sameOrigin &&
-                  request.mode === 'navigate' &&
-                  url.pathname.startsWith('/preview/'),
-                appBase,
-              ),
+              urlPattern: ({ request, sameOrigin, url }) =>
+                sameOrigin &&
+                request.mode === 'navigate' &&
+                url.pathname.startsWith('/preview/'),
               handler: 'NetworkOnly',
               options: {
                 plugins: [
@@ -316,13 +257,16 @@ export default defineConfig(({ mode }) => {
               // The handler keeps offline launch via the precached fallback
               // while preventing a still-old service worker from caching new
               // HTML whose matching hashed chunks it has not precached.
-              urlPattern: rebaseSwMatcher(
-                ({ request, sameOrigin, url }) =>
-                  sameOrigin &&
-                  request.mode === 'navigate' &&
-                  !url.pathname.startsWith('/preview/'),
-                appBase,
-              ),
+              // Architect 8 at /v8/ has its own worker and shell: answering
+              // its navigations here would serve this app's shell at /v8/
+              // when offline. (Literals: Workbox serialises this function
+              // into the worker, so it cannot read a module constant.)
+              urlPattern: ({ request, sameOrigin, url }) =>
+                sameOrigin &&
+                request.mode === 'navigate' &&
+                !url.pathname.startsWith('/preview/') &&
+                url.pathname !== '/v8' &&
+                !url.pathname.startsWith('/v8/'),
               handler: 'NetworkOnly',
               options: {
                 plugins: [
@@ -366,38 +310,33 @@ export default defineConfig(({ mode }) => {
               // so an exact global cache lookup is unambiguous and lets that
               // tab keep working offline. Never broaden this to stable HTML or
               // image URLs such as index.html or PWA icons.
-              urlPattern: rebaseSwMatcher(
-                ({ sameOrigin, url }) =>
-                  sameOrigin &&
-                  url.pathname.startsWith('/assets/') &&
-                  (/\.(?:js|css)$/i.test(url.pathname) ||
-                    /\.4x3\.\d+-[^/]+\.webp$/i.test(url.pathname)),
-                appBase,
-              ),
+              urlPattern: ({ sameOrigin, url }) =>
+                sameOrigin &&
+                url.pathname.startsWith('/assets/') &&
+                (/\.(?:js|css)$/i.test(url.pathname) ||
+                  /\.4x3\.\d+-[^/]+\.webp$/i.test(url.pathname)),
               handler: matchRetainedPwaAsset,
             },
             {
               // Stable PWA icons are replaced in place and must reach the
               // network so their no-store response headers can take effect.
-              // Other images keep the existing bounded offline cache.
-              urlPattern: rebaseSwMatcher(
-                ({ url }) =>
-                  /\.(?:png|jpg|jpeg|svg|webp|gif)$/i.test(url.pathname) &&
-                  ![
-                    '/apple-touch-icon-180x180.png',
-                    '/pwa-64x64.png',
-                    '/pwa-192x192.png',
-                    '/pwa-512x512.png',
-                    '/maskable-icon-512x512.png',
-                    '/architect-icon.png',
-                  ].includes(url.pathname),
-                appBase,
-              ),
+              // Other images keep the existing bounded offline cache, except
+              // Architect 8's, whose own worker caches them (and whose icons
+              // are just as stable).
+              urlPattern: ({ url }) =>
+                !url.pathname.startsWith('/v8/') &&
+                /\.(?:png|jpg|jpeg|svg|webp|gif)$/i.test(url.pathname) &&
+                ![
+                  '/apple-touch-icon-180x180.png',
+                  '/pwa-64x64.png',
+                  '/pwa-192x192.png',
+                  '/pwa-512x512.png',
+                  '/maskable-icon-512x512.png',
+                  '/architect-icon.png',
+                ].includes(url.pathname),
               handler: 'CacheFirst',
               options: {
-                // Runtime cache names carry the build's prefix: two workers on
-                // one origin sharing a name would prune each other's entries.
-                cacheName: `${cachePrefix}images`,
+                cacheName: 'architect-images',
                 expiration: {
                   maxEntries: 400,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
@@ -406,13 +345,21 @@ export default defineConfig(({ mode }) => {
               },
             },
             {
-              // Self-hosted fonts (bundled via @codaco/tailwind-config). Matched
-              // before the /assets/ catch-all below so font files get the long
-              // one-year expiry.
-              urlPattern: /\.(?:woff2?|ttf|otf|eot)$/i,
+              // Fonts this build does not precache: the faces of an older
+              // bundle a tab still runs, when the font files have changed
+              // since. Matched before the /assets/ catch-all below so they get
+              // the long one-year expiry. A function rather than a RegExp so it can leave
+              // Architect 8's fonts to its own worker; `sameOrigin` keeps what
+              // the RegExp matched, since Workbox matches a RegExp route
+              // cross-origin only from the start of the URL, which a path
+              // pattern never is.
+              urlPattern: ({ sameOrigin, url }) =>
+                sameOrigin &&
+                !url.pathname.startsWith('/v8/') &&
+                /\.(?:woff2?|ttf|otf|eot)$/i.test(url.pathname),
               handler: 'CacheFirst',
               options: {
-                cacheName: `${cachePrefix}fonts`,
+                cacheName: 'architect-fonts',
                 expiration: {
                   maxEntries: 30,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
@@ -425,14 +372,11 @@ export default defineConfig(({ mode }) => {
               // GeoJSON, CSV, etc.). Content-hashed and same-origin; the JS/CSS in
               // /assets are already precached and served from there first, and
               // Architect has no backend, so caching all of /assets is safe.
-              urlPattern: rebaseSwMatcher(
-                ({ url, sameOrigin }) =>
-                  sameOrigin && url.pathname.startsWith('/assets/'),
-                appBase,
-              ),
+              urlPattern: ({ url, sameOrigin }) =>
+                sameOrigin && url.pathname.startsWith('/assets/'),
               handler: 'CacheFirst',
               options: {
-                cacheName: `${cachePrefix}bundled-assets`,
+                cacheName: 'architect-bundled-assets',
                 expiration: {
                   maxEntries: 100,
                   maxAgeSeconds: 60 * 60 * 24 * 30,

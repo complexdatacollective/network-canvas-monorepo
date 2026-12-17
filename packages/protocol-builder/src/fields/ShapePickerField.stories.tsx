@@ -5,6 +5,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
+import { fixtureStageId } from '../testing/protocolFixture.ts';
 import ShapePickerField from './ShapePickerField.tsx';
 
 /**
@@ -49,7 +50,7 @@ const meta = {
     },
   },
   args: {
-    stageId: 'sociogram-1',
+    stageId: fixtureStageId('sociogram-1'),
     sectionTitle: 'Node appearance',
     children: <ShapePicker />,
   },
@@ -106,6 +107,12 @@ export const ReadOnly: Story = {
       name: 'Default shape',
     });
     await expect(group).toHaveAttribute('aria-readonly', 'true');
+    await expect(
+      within(group).getByRole('radio', { name: 'Select shape Square' }),
+    ).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(
+      within(group).getByRole('radio', { name: 'Select shape Circle' }),
+    );
     await expect(
       within(group).getByRole('radio', { name: 'Select shape Square' }),
     ).toHaveAttribute('aria-checked', 'true');

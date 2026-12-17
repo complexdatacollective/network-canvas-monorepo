@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 
 import {
   createMessageError,
@@ -20,9 +20,11 @@ import {
   useDiscardStageValues,
   useStageValue,
 } from '../../../form/stageFormHooks.ts';
+import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { useOnResearcherChange } from '../../../sections/researcherChange.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
+import { useLatest } from '../../../state/useLatest.ts';
 import { narrativePedigreeMessages } from './narrativePedigreeMessages.ts';
 import {
   resolveSourceStages,
@@ -95,6 +97,7 @@ const SOURCE_CHANGE_QUESTION: SourceChangeQuestion = Object.freeze({
  */
 export default function SourcePedigreeSection() {
   const intl = useAppIntl();
+  const localize = useLocalizedText();
   const { creation, identity, storeApi } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const sourceStageId = useStageValue(SOURCE_FIELD);
@@ -138,10 +141,10 @@ export default function SourcePedigreeSection() {
       value: option.value,
       label: intl.formatMessage(narrativePedigreeMessages.sourceStageOption, {
         position: option.position,
-        stageLabel: option.label,
+        stageLabel: localize(option.label).text,
       }),
     }),
-    [intl],
+    [intl, localize],
   );
 
   // A stored choice the list no longer contains is still offered, as the
@@ -150,23 +153,24 @@ export default function SourcePedigreeSection() {
   // write the blank back over it. Named as the researcher named it while the
   // stage is still there; by its identifier only once there is no stage left
   // to read a name from.
-  const selectOptions = useMemo<SourcePedigreeOption[]>(
-    () =>
-      problem === null || typeof sourceStageId !== 'string'
-        ? options.map(numbered)
-        : [
-            ...options.map(numbered),
-            {
-              value: sourceStageId,
-              label: intl.formatMessage(
-                narrativePedigreeMessages.sourceUnusableOption,
-                { stageName: chosenLabel ?? sourceStageId },
-              ),
-              disabled: true,
-            },
-          ],
-    [chosenLabel, intl, numbered, options, problem, sourceStageId],
-  );
+  const selectOptions = useMemo<SourcePedigreeOption[]>(() => {
+    if (problem === null || typeof sourceStageId !== 'string') {
+      return options.map(numbered);
+    }
+    const chosenName =
+      chosenLabel === undefined ? '' : localize(chosenLabel).text;
+    return [
+      ...options.map(numbered),
+      {
+        value: sourceStageId,
+        label: intl.formatMessage(
+          narrativePedigreeMessages.sourceUnusableOption,
+          { stageName: chosenName === '' ? sourceStageId : chosenName },
+        ),
+        disabled: true,
+      },
+    ];
+  }, [chosenLabel, intl, localize, numbered, options, problem, sourceStageId]);
 
   /**
    * The resolver's verdict, expressed as the control's own validation.
@@ -180,24 +184,25 @@ export default function SourcePedigreeSection() {
    * submit, and lets the section outline say this section has a problem rather
    * than that it is finished.
    *
-   * The verdict is read through a ref because `useField` memoises its
+   * The verdict is read through a getter of the latest one because `useField` memoises its
    * validation on a JSON of its props, which drops functions: a rule rebuilt
    * each render would serialise identically and pin the first closure — and
    * its first protocol — forever. One entry for the field's lifetime, reading
    * the current verdict, keeps it live without ever re-registering the field.
    */
-  const problemRef = useRef(problem);
-  problemRef.current = problem;
+  const latestProblem = useLatest(problem);
   const sourceValidation = useMemo(
     () => ({
       custom: messageRuleValidation([
-        () =>
-          problemRef.current === null
+        () => {
+          const standing = latestProblem();
+          return standing === null
             ? undefined
-            : createMessageError(PROBLEM_MESSAGES[problemRef.current]),
+            : createMessageError(PROBLEM_MESSAGES[standing]);
+        },
       ]),
     }),
-    [],
+    [latestProblem],
   );
 
   // Field validation runs when the researcher touches a control, and on
@@ -229,6 +234,7 @@ export default function SourcePedigreeSection() {
 
   return (
     <BuilderSection
+      sectionKey="pedigree-source"
       title={intl.formatMessage(narrativePedigreeMessages.sourceTitle)}
     >
       {problem !== null && (

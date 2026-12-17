@@ -1,28 +1,48 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { DEFAULT_PASSPHRASE_MIN_LENGTH } from '@codaco/shared-consts';
 
 import {
   StageEditorFormContext,
   useStageEditorForm,
 } from '../../../form/stageEditorContext.ts';
 import {
+  attributeField,
+  chooseAttributeById,
+} from '../../../testing/attributePicker.ts';
+import {
+  fixtureLayoutId,
+  fixtureStageId,
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../../testing/protocolFixture.ts';
+import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
+import { testId } from '../../../testing/testId.ts';
 import { anonymisationStageEditor } from '../AnonymisationStageEditor.ts';
 import EncryptedAttributesSection from '../sections/EncryptedAttributesSection.tsx';
 import {
   alreadyProtecting,
+  answeredRule,
   attributeCheckbox,
   collaboratorSets,
-  heldWrites,
   personDocument,
-  personVariable,
+  personRule,
   switchOnType,
+  withStageFields,
 } from './anonymisationFixtures.tsx';
+
+const PERSON = fixtureTypeId('node', 'person');
+const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
+const RELATIONSHIP_TO_EGO = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'relationship_to_ego',
+);
 
 /**
  * Mounts a section on a form the test can make read-only without taking it
@@ -35,21 +55,73 @@ import {
  * answers, and the context it reads that from is what moves here.
  */
 function UntilTheEditorIsReadOnly({
-  stop,
+  onStop,
   children,
-}: Readonly<{ stop: { now: () => void }; children: ReactNode }>) {
+}: Readonly<{
+  /** Handed the function that makes the editor read-only, once mounted. */
+  onStop: (now: () => void) => void;
+  children: ReactNode;
+}>) {
   const context = useStageEditorForm();
   const [readOnly, setReadOnly] = useState(false);
-  stop.now = () => setReadOnly(true);
+  useEffect(() => {
+    onStop(() => setReadOnly(true));
+  }, [onStop]);
   const value = useMemo(() => ({ ...context, readOnly }), [context, readOnly]);
   return (
     <StageEditorFormContext value={value}>{children}</StageEditorFormContext>
   );
 }
 
+/**
+ * One codebook attribute as the EDITOR shows it: the protocol's, with the
+ * changes this stage is holding laid over it. The flag a tick sets is here at
+ * once, and in `hostVariable` only when the stage has been saved.
+ */
+const editorVariable = (
+  harness: StageEditorHarness,
+  variableId: string,
+): Readonly<Record<string, unknown>> => {
+  const variable =
+    harness.editorCodebook().node?.[PERSON]?.variables?.[variableId];
+  if (variable === undefined) {
+    throw new Error(`the person type has no "${variableId}" attribute`);
+  }
+  return variable;
+};
+
+/** The same attribute as the PROTOCOL holds it. */
+const hostVariable = (
+  harness: StageEditorHarness,
+  variableId: string,
+): Readonly<Record<string, unknown>> => {
+  const variable =
+    harness.hostCodebook().node?.[PERSON]?.variables?.[variableId];
+  if (variable === undefined) {
+    throw new Error(`the person type has no "${variableId}" attribute`);
+  }
+  return variable;
+};
+
 const openEditor = (): StageEditorHarness =>
   renderStageEditor({
-    stageId: 'anonymisation-1',
+    stageId: fixtureStageId('anonymisation-1'),
+    registry: anonymisationStageEditor,
+  });
+
+const openWithRules = (
+  validation: Readonly<{ minLength?: number; maxLength?: number }>,
+): StageEditorHarness =>
+  renderStageEditor({
+    stage: {
+      id: testId('anonymisation-rules'),
+      type: 'Anonymisation',
+      fields: {
+        label: { 'en-US': 'Anonymisation' },
+        explanationText: { 'en-US': '# Privacy\n\nChoose a passphrase.' },
+        validation,
+      },
+    },
     registry: anonymisationStageEditor,
   });
 
@@ -65,39 +137,73 @@ describe('the sections of an anonymisation stage', () => {
     ]);
   });
 
-  it('saves a rewritten explanation', async () => {
+  /**
+   * The heading is part of the text rather than a field of its own, so it is
+   * written the way any heading in a passage is, and saved as markdown with
+   * the prose under it.
+   */
+  it('saves a rewritten explanation, heading and all', async () => {
     const harness = openEditor();
 
-    const heading = await screen.findByRole('textbox', {
-      name: 'Title',
+    const explanation = await screen.findByRole('textbox', {
+      name: 'Explanation',
     });
-    await harness.user.clear(heading);
-    await harness.user.type(heading, 'Your answers are protected');
+    await harness.user.clear(explanation);
+    await harness.user.click(
+      screen.getByRole('button', { name: /^Text style:\s*Paragraph$/ }),
+    );
+    await harness.user.click(
+      await screen.findByRole('menuitemradio', { name: 'Heading 1' }),
+    );
+    // The editor takes focus back from the toolbar a frame later; typing
+    // before then goes to the button and is lost.
+    await waitFor(() => expect(explanation).toHaveFocus());
+    expect(explanation.querySelector('h1')).not.toBeNull();
+    // Typing without clicking keeps the caret in the heading just made: a
+    // click into the editor can land below it, in a new paragraph.
+    await harness.user.type(explanation, 'Your answers are protected', {
+      skipClick: true,
+    });
+    await harness.user.keyboard('{Enter}');
+    await harness.user.type(
+      explanation,
+      'Choose a passphrase to protect them.',
+      { skipClick: true },
+    );
 
     const saved = await harness.submit();
     expect(saved?.stageDocument.explanationText).toEqual({
-      title: 'Your answers are protected',
-      body: expect.stringContaining('encrypt the names of people'),
+      'en-US':
+        '# Your answers are protected\n\nChoose a passphrase to protect them.',
     });
   });
 
+  it('tells assistive technology the explanation is required', async () => {
+    openEditor();
+
+    // It can show values the interview fills in, so it is drawn by the editor
+    // for such text rather than the plain one.
+    expect(
+      await screen.findByRole('textbox', { name: 'Explanation' }),
+    ).toHaveAttribute('aria-required', 'true');
+  });
+
   /**
-   * The schema refuses an explanation with no heading, but only once the save
-   * has been attempted and only against a path. The section has to refuse it
+   * The schema refuses a stage with no explanation, but only once the save has
+   * been attempted and only against a path. The section has to refuse it
    * where the researcher is looking.
    */
-  it('refuses to save an explanation with no heading', async () => {
+  it('refuses to save an explanation with nothing written', async () => {
     const harness = openEditor();
 
     await harness.user.clear(
-      await screen.findByRole('textbox', { name: 'Title' }),
+      await screen.findByRole('textbox', { name: 'Explanation' }),
     );
 
     expect(await harness.submit()).toBeNull();
-    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
+    expect(
+      screen.getByRole('textbox', { name: 'Explanation' }),
+    ).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('refuses passphrase rules whose shortest allowed length exceeds its longest', async () => {
@@ -267,10 +373,83 @@ describe('how the passphrase rules are put on screen', () => {
   });
 
   /**
-   * A protocol that ARRIVES holding a contradiction — a minimum above the
-   * maximum — is the state of anyone opening one, and nothing has been typed
-   * or blurred, so the field states nothing and the rule editor's own sentence
-   * is the whole of what the researcher reads. It has to be the repair
+   * The interview applies the shared default minimum when the stage sets none,
+   * so the minimum row says so — on the row itself, and from the constant the
+   * interview reads rather than a number written here, so the two cannot
+   * drift. It stays when the researcher switches the minimum on or off, and
+   * the maximum, which has no default, says nothing.
+   */
+  it('says what minimum applies when none is set', async () => {
+    const harness = openEditor();
+    const hint = `Defaults to ${DEFAULT_PASSPHRASE_MIN_LENGTH} characters if no minimum is set.`;
+
+    const minimum = await screen.findByRole('switch', {
+      name: 'Minimum text length',
+    });
+    expect(minimum).toBeChecked();
+    expect(minimum).toHaveAccessibleDescription(hint);
+
+    await harness.user.click(minimum);
+    await waitFor(() => expect(minimum).not.toBeChecked());
+    expect(minimum).toHaveAccessibleDescription(hint);
+    expect(
+      screen.getByRole('switch', { name: 'Maximum text length' }),
+    ).toHaveAccessibleDescription('');
+  });
+
+  /**
+   * The interview never holds a participant to a default minimum longer than
+   * the researcher's own maximum (`effectivePassphraseMinLength`), so a short
+   * maximum on its own lowers the default to it. That is explained rather than
+   * refused: the stage works, and schema 8 protocols holding one exist.
+   */
+  it('says a shorter maximum lowers the default minimum, and saves it', async () => {
+    const harness = openWithRules({ maxLength: 6 });
+
+    const minimum = await screen.findByRole('switch', {
+      name: 'Minimum text length',
+    });
+    expect(minimum).not.toBeChecked();
+    expect(minimum).toHaveAccessibleDescription(
+      `Defaults to the maximum, 6 characters, if no minimum is set, because the maximum is shorter than the usual default of ${DEFAULT_PASSPHRASE_MIN_LENGTH}.`,
+    );
+
+    const saved = await harness.submit();
+    expect(saved?.stageDocument.validation).toEqual({ maxLength: 6 });
+  });
+
+  it('says the usual default minimum beside a maximum that does not lower it', async () => {
+    openWithRules({ maxLength: 12 });
+
+    expect(
+      await screen.findByRole('switch', { name: 'Minimum text length' }),
+    ).toHaveAccessibleDescription(
+      `Defaults to ${DEFAULT_PASSPHRASE_MIN_LENGTH} characters if no minimum is set.`,
+    );
+  });
+
+  it('still refuses a minimum above a maximum shorter than the default', async () => {
+    const harness = openWithRules({ minLength: 9, maxLength: 6 });
+
+    await screen.findByRole('switch', { name: 'Minimum text length' });
+    expect(await harness.submit()).toBeNull();
+    expect(
+      await screen.findByText(
+        'The shortest passphrase you allow cannot be longer than the longest one.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  /**
+   * A stage that ARRIVES holding a contradiction — a minimum above the
+   * maximum. A schema 9 protocol cannot carry one: the 8 to 9 migration
+   * removes the pair and schema 9 refuses it. A stored row can still bring
+   * one, though: Architect opens a current-schema row already marked
+   * validated without validating it again (`admitStoredProtocol`), so a row
+   * a development build saved before that refusal existed reaches this editor
+   * as it is. Nothing has been typed or blurred, so the field states nothing
+   * and the rule editor's own sentence is the whole of what the researcher
+   * reads. It has to be the repair
    * guidance in their language, never the analyser's technical diagnostic
    * (`Attribute "this attribute": minLength (40) is greater than maxLength
    * (5)`), which names the schema's own rule keys and is written for a
@@ -279,11 +458,11 @@ describe('how the passphrase rules are put on screen', () => {
   it('says what to do about a contradiction that arrived with the protocol', async () => {
     renderStageEditor({
       stage: {
-        id: 'anonymisation-contradictory',
+        id: testId('anonymisation-contradictory'),
         type: 'Anonymisation',
         fields: {
-          label: 'Anonymisation',
-          explanationText: { title: 'Privacy', body: 'Choose a passphrase.' },
+          label: { 'en-US': 'Anonymisation' },
+          explanationText: { 'en-US': '# Privacy\n\nChoose a passphrase.' },
           validation: { minLength: 40, maxLength: 5 },
         },
       },
@@ -339,22 +518,39 @@ describe('the attributes a passphrase protects', () => {
   });
 
   /**
-   * `encrypted` belongs to the codebook attribute, not to this stage, so the
-   * toggle is a codebook edit taken under that section's own lock and
-   * committed at once — never part of the stage's save.
+   * `encrypted` belongs to the codebook attribute, not to this stage's own
+   * fields — but ticking it inside the stage editor is part of editing the
+   * stage: the editor shows it at once, the stage form is dirty, and the
+   * protocol holds it only when the stage is saved.
    */
-  it('writes the flag to the codebook, and puts nothing on the stage', async () => {
+  it('keeps the flag with the stage, puts nothing on the stage document, and writes it when the stage is saved', async () => {
     const harness = openEditor();
     await switchOnType(harness, 'person');
 
     await harness.user.click(attributeCheckbox('person', 'name'));
 
     await waitFor(() =>
-      expect(personVariable(harness, 'name').encrypted).toBe(true),
+      expect(editorVariable(harness, NAME).encrypted).toBe(true),
     );
-    // The stage itself is untouched: the flag is not a stage field, and the
-    // stage still saves as the stage it opened.
+    expect(Object.hasOwn(hostVariable(harness, NAME), 'encrypted')).toBe(false);
+    // The flag is not a stage field, so the stage still saves as the stage it
+    // opened — and the same save is what writes the flag.
     await harness.roundTrip();
+    expect(hostVariable(harness, NAME).encrypted).toBe(true);
+  });
+
+  it('discards the flag when the stage is cancelled', async () => {
+    const harness = openEditor();
+    await switchOnType(harness, 'person');
+
+    await harness.user.click(attributeCheckbox('person', 'name'));
+    await waitFor(() =>
+      expect(editorVariable(harness, NAME).encrypted).toBe(true),
+    );
+
+    await harness.cancel();
+
+    expect(Object.hasOwn(hostVariable(harness, NAME), 'encrypted')).toBe(false);
   });
 
   /** Absence is how the schema spells "not encrypted". */
@@ -364,29 +560,29 @@ describe('the attributes a passphrase protects', () => {
 
     await harness.user.click(attributeCheckbox('person', 'name'));
     await waitFor(() =>
-      expect(personVariable(harness, 'name').encrypted).toBe(true),
+      expect(editorVariable(harness, NAME).encrypted).toBe(true),
     );
 
     await harness.user.click(attributeCheckbox('person', 'name'));
     await waitFor(() =>
-      expect(Object.hasOwn(personVariable(harness, 'name'), 'encrypted')).toBe(
+      expect(Object.hasOwn(editorVariable(harness, NAME), 'encrypted')).toBe(
         false,
       ),
     );
   });
 
   /**
-   * The codebook edit commits on its own, so an edit the researcher has in
-   * progress on the stage has to be untouched by it — ticking a box must not
+   * The codebook edit is staged beside the stage's fields, so an edit the
+   * researcher has in progress on them has to be untouched by it — ticking a box must not
    * discard the sentence they were part way through writing.
    */
   it('keeps an unsaved stage edit made before the toggle', async () => {
     const harness = openEditor();
-    const heading = await screen.findByRole('textbox', {
-      name: 'Title',
+    const explanation = await screen.findByRole('textbox', {
+      name: 'Explanation',
     });
-    await harness.user.clear(heading);
-    await harness.user.type(heading, 'Rewritten heading');
+    await harness.user.clear(explanation);
+    await harness.user.type(explanation, 'Rewritten explanation');
     await switchOnType(harness, 'person');
 
     await harness.user.click(attributeCheckbox('person', 'name'));
@@ -394,12 +590,13 @@ describe('the attributes a passphrase protects', () => {
       expect(attributeCheckbox('person', 'name')).toBeChecked(),
     );
 
-    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue(
-      'Rewritten heading',
-    );
+    // A rich-text editor rather than an input: it shows its text.
+    expect(
+      screen.getByRole('textbox', { name: 'Explanation' }).textContent,
+    ).toBe('Rewritten explanation');
     const saved = await harness.submit();
-    expect(saved?.stageDocument.explanationText).toMatchObject({
-      title: 'Rewritten heading',
+    expect(saved?.stageDocument.explanationText).toEqual({
+      'en-US': 'Rewritten explanation',
     });
   });
 
@@ -428,11 +625,11 @@ describe('the attributes a passphrase protects', () => {
     const person = personDocument(harness);
     const variables = {
       ...(person.variables as Record<string, unknown>),
-      name: { name: 'name', type: 'number' },
+      [NAME]: { name: 'name', type: 'number' },
     };
 
     harness.receiveCodebookUpdate({
-      node: { person: { ...person, variables } },
+      node: { [PERSON]: { ...person, variables } },
     });
 
     await waitFor(() =>
@@ -447,7 +644,7 @@ describe('the attributes a passphrase protects', () => {
     const person = personDocument(harness);
 
     harness.receiveCodebookUpdate({
-      node: { person: { ...person, variables: {} } },
+      node: { [PERSON]: { ...person, variables: {} } },
     });
 
     expect(
@@ -458,17 +655,298 @@ describe('the attributes a passphrase protects', () => {
   });
 
   /**
-   * The codebook section is locked before it is written, so a collaborator
-   * holding the type is refused by name rather than silently ignored — and
-   * the codebook is left exactly as they have it.
+   * Rules are checked without the participant's passphrase, so the protocol
+   * schema refuses a rule over interview answers that compares an encrypted
+   * attribute. Encrypting one a rule already compares would leave that rule
+   * refused on a stage this editor is not editing, so the tick is refused here
+   * instead, naming the stages to go to. A rule that only asks whether the
+   * attribute was answered keeps working, so it does not stand in the way.
    */
-  it('refuses the change, naming whoever holds the type', async () => {
+  describe('an attribute a rule reads', () => {
+    it('encrypts it when the rules only ask whether it is answered', async () => {
+      const harness = renderStageEditor({
+        stageId: fixtureStageId('anonymisation-1'),
+        registry: anonymisationStageEditor,
+        adapter: withStageFields({
+          [fixtureStageId('name-generator-1')]: {
+            skipLogic: {
+              action: 'SHOW',
+              filter: { rules: [answeredRule(testId('skip-a'), NAME)] },
+            },
+          },
+        }),
+      });
+      await switchOnType(harness, 'person');
+
+      await harness.user.click(attributeCheckbox('person', 'name'));
+
+      await waitFor(() =>
+        expect(editorVariable(harness, NAME).encrypted).toBe(true),
+      );
+      expect(screen.queryByText(/cannot be encrypted/)).toBeNull();
+    });
+
+    it('counts only the rules that compare its answers', async () => {
+      const harness = renderStageEditor({
+        stageId: fixtureStageId('anonymisation-1'),
+        registry: anonymisationStageEditor,
+        adapter: withStageFields({
+          [fixtureStageId('name-generator-1')]: {
+            skipLogic: {
+              action: 'SKIP',
+              filter: {
+                join: 'OR',
+                rules: [
+                  answeredRule(testId('skip-a'), NAME),
+                  personRule(testId('skip-b'), NAME),
+                ],
+              },
+            },
+          },
+          [fixtureStageId('sociogram-1')]: {
+            filter: { rules: [answeredRule(testId('filter-a'), NAME)] },
+          },
+        }),
+      });
+      await switchOnType(harness, 'person');
+
+      await harness.user.click(attributeCheckbox('person', 'name'));
+
+      expect(
+        await screen.findByText(
+          '"name" cannot be encrypted while a rule in "Name Generator" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.',
+        ),
+      ).toBeInTheDocument();
+      expect(attributeCheckbox('person', 'name')).not.toBeChecked();
+    });
+
+    it('refuses to encrypt it, naming the stages whose rules read it', async () => {
+      const harness = renderStageEditor({
+        stageId: fixtureStageId('anonymisation-1'),
+        registry: anonymisationStageEditor,
+        adapter: withStageFields({
+          [fixtureStageId('name-generator-1')]: {
+            skipLogic: {
+              action: 'SKIP',
+              filter: { rules: [personRule(testId('skip-a'), NAME)] },
+            },
+          },
+          [fixtureStageId('sociogram-1')]: {
+            filter: { rules: [personRule(testId('filter-a'), NAME)] },
+          },
+        }),
+      });
+      await switchOnType(harness, 'person');
+
+      await harness.user.click(attributeCheckbox('person', 'name'));
+
+      const refusal = await screen.findByText(
+        '"name" cannot be encrypted while 2 rules in "Name Generator" and "Sociogram" compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.',
+      );
+      // A notice rather than an alert: nothing is wrong with the protocol, and
+      // the tick is fine once the rules are gone.
+      expect(refusal.closest('[role]')).toHaveAttribute('role', 'status');
+      expect(attributeCheckbox('person', 'name')).not.toBeChecked();
+      expect(Object.hasOwn(editorVariable(harness, NAME), 'encrypted')).toBe(
+        false,
+      );
+    });
+
+    /**
+     * A narrative stage has no filter of its own: each preset narrows the
+     * network for itself, and those rules read interview answers too.
+     */
+    it('counts the rules in a narrative preset’s own filter', async () => {
+      const harness = renderStageEditor({
+        stageId: fixtureStageId('anonymisation-1'),
+        registry: anonymisationStageEditor,
+        adapter: withStageFields({
+          [fixtureStageId('narrative-1')]: {
+            presets: [
+              {
+                id: testId('narrative-preset-1'),
+                label: { 'en-US': 'Default layout' },
+                layout: fixtureLayoutId('layout'),
+                filter: {
+                  rules: [personRule(testId('preset-a'), NAME)],
+                },
+              },
+            ],
+          },
+        }),
+      });
+      await switchOnType(harness, 'person');
+
+      await harness.user.click(attributeCheckbox('person', 'name'));
+
+      expect(
+        await screen.findByText(
+          '"name" cannot be encrypted while a rule in "Narrative" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.',
+        ),
+      ).toBeInTheDocument();
+      expect(attributeCheckbox('person', 'name')).not.toBeChecked();
+    });
+
+    /**
+     * A panel over an imported file reads the researcher's own rows, which
+     * nothing encrypts — so its rules do not stand in the way. One over the
+     * interview's own network reads interview answers, and does.
+     */
+    it('counts only the panels that read the interview’s own network', async () => {
+      const harness = renderStageEditor({
+        stageId: fixtureStageId('anonymisation-1'),
+        registry: anonymisationStageEditor,
+        adapter: withStageFields({
+          [fixtureStageId('name-generator-1')]: {
+            panels: [
+              {
+                id: testId('panel-network'),
+                title: { 'en-US': 'People already named' },
+                dataSource: 'existing',
+                filter: {
+                  rules: [personRule(testId('panel-a'), NAME)],
+                },
+              },
+              {
+                id: testId('panel-roster'),
+                title: { 'en-US': 'Roster' },
+                dataSource: 'roster_data',
+                filter: {
+                  rules: [personRule(testId('panel-b'), RELATIONSHIP_TO_EGO)],
+                },
+              },
+            ],
+          },
+        }),
+      });
+      await switchOnType(harness, 'person');
+
+      await harness.user.click(attributeCheckbox('person', 'name'));
+      expect(
+        await screen.findByText(
+          '"name" cannot be encrypted while a rule in "Name Generator" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.',
+        ),
+      ).toBeInTheDocument();
+
+      await harness.user.click(
+        attributeCheckbox('person', 'relationship_to_ego'),
+      );
+      await waitFor(() =>
+        expect(editorVariable(harness, RELATIONSHIP_TO_EGO).encrypted).toBe(
+          true,
+        ),
+      );
+      expect(screen.queryByText(/cannot be encrypted/)).toBeNull();
+    });
+
+    /**
+     * The tick reads the SAVED stages, so a rule only this stage's draft
+     * holds does not stop it. That rule is then marked, and keeps the draft
+     * from being saved, because the skip logic re-reads the codebook as the
+     * editor now shows it, with the tick laid over it.
+     */
+    it('refuses to save this stage’s own draft rule once its attribute is encrypted', async () => {
+      const harness = renderStageEditor({
+        stageId: fixtureStageId('anonymisation-1'),
+        registry: anonymisationStageEditor,
+        adapter: withStageFields({
+          [fixtureStageId('anonymisation-1')]: {
+            skipLogic: {
+              action: 'SKIP',
+              filter: {
+                rules: [personRule(testId('skip-a'), RELATIONSHIP_TO_EGO)],
+              },
+            },
+          },
+        }),
+      });
+
+      await harness.user.click(
+        await screen.findByRole('button', { name: /^Edit rule:/ }),
+      );
+      await screen.findByRole('dialog', { name: 'Construct a Rule' });
+      await chooseAttributeById(
+        harness.user,
+        await waitFor(() => attributeField('Node attribute')),
+        NAME,
+      );
+      await harness.user.selectOptions(
+        await screen.findByRole('combobox', { name: /Operator/ }),
+        'EXACTLY',
+      );
+      await harness.user.type(
+        await screen.findByRole('textbox', { name: /Attribute value/ }),
+        'Ada',
+      );
+      await harness.user.click(
+        screen.getByRole('button', { name: 'Finish and Close' }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Construct a Rule' }),
+        ).toBeNull(),
+      );
+
+      await switchOnType(harness, 'person');
+      await harness.user.click(attributeCheckbox('person', 'name'));
+      await waitFor(() =>
+        expect(editorVariable(harness, NAME).encrypted).toBe(true),
+      );
+
+      expect(
+        await screen.findByText(
+          'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
+        ),
+      ).toBeInTheDocument();
+      expect(await harness.submit()).toBeNull();
+    });
+
+    /** Unticking is the way out of a protocol that already holds both. */
+    it('still lets it be unencrypted', async () => {
+      const harness = renderStageEditor({
+        stageId: fixtureStageId('anonymisation-1'),
+        registry: anonymisationStageEditor,
+        adapter: withStageFields(
+          {
+            [fixtureStageId('name-generator-1')]: {
+              skipLogic: {
+                action: 'SKIP',
+                filter: { rules: [personRule(testId('skip-a'), NAME)] },
+              },
+            },
+          },
+          alreadyProtecting(NAME),
+        ),
+      });
+      await screen.findByRole('group', {
+        name: 'Encrypted attributes for person',
+      });
+      expect(attributeCheckbox('person', 'name')).toBeChecked();
+
+      await harness.user.click(attributeCheckbox('person', 'name'));
+
+      await waitFor(() =>
+        expect(Object.hasOwn(editorVariable(harness, NAME), 'encrypted')).toBe(
+          false,
+        ),
+      );
+      expect(screen.queryByText(/cannot be encrypted/)).toBeNull();
+    });
+  });
+
+  /**
+   * Nothing is locked while the researcher ticks, so a collaborator holding
+   * the type cannot refuse a tick. The stage SAVE is refused by name — as a
+   * notice, because a section somebody else is holding is not a fault — and
+   * the tick stays in the draft for a later save.
+   */
+  it('refuses the stage save naming whoever holds the type, and keeps the tick', async () => {
     const harness = renderStageEditor({
-      stageId: 'anonymisation-1',
+      stageId: fixtureStageId('anonymisation-1'),
       registry: anonymisationStageEditor,
       heldSections: [
         {
-          sectionId: sectionId({ kind: 'codebookNode', typeId: 'person' }),
+          sectionId: sectionId({ kind: 'codebookNode', typeId: PERSON }),
           displayName: 'Robin',
         },
       ],
@@ -476,62 +954,13 @@ describe('the attributes a passphrase protects', () => {
     await switchOnType(harness, 'person');
 
     await harness.user.click(attributeCheckbox('person', 'name'));
+    expect(screen.queryByText(/Robin/)).toBeNull();
+    expect(attributeCheckbox('person', 'name')).toBeChecked();
 
-    const refusal = await screen.findByText(/Robin/);
-    // A notice rather than an alert, as every other codebook writer says it:
-    // a section somebody else is holding is not a fault, and the change lands
-    // once they are finished.
-    expect(refusal.closest('[role]')).toHaveAttribute('role', 'status');
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(Object.hasOwn(personVariable(harness, 'name'), 'encrypted')).toBe(
-      false,
-    );
-  });
-
-  /**
-   * Every checkbox here goes disabled while a codebook write is in flight, so
-   * a tick made in that window reaches nothing. Saying the section is saving
-   * is what keeps that from being silent: without it the researcher ticks a
-   * second attribute, watches the box refuse to move, and is told nothing
-   * about why or about the change that is already on its way.
-   */
-  it('says a change is in flight, so a tick the section drops is not silent', async () => {
-    const held = heldWrites();
-    const harness = renderStageEditor({
-      stageId: 'anonymisation-1',
-      registry: anonymisationStageEditor,
-      adapter: held.adapter,
-    });
-    await switchOnType(harness, 'person');
-
-    await harness.user.click(attributeCheckbox('person', 'name'));
-
-    // On screen while the protocol has the write and has not answered.
-    expect(await screen.findByText('Saving…')).toBeInTheDocument();
-    expect(attributeCheckbox('person', 'relationship_to_ego')).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-
-    await harness.user.click(
-      attributeCheckbox('person', 'relationship_to_ego'),
-    );
-    held.release();
-
-    await waitFor(() =>
-      expect(personVariable(harness, 'name').encrypted).toBe(true),
-    );
-    await waitFor(() => expect(screen.queryByText('Saving…')).toBeNull());
-    // The second tick was dropped, and nothing on screen claims otherwise.
-    expect(
-      Object.hasOwn(
-        personVariable(harness, 'relationship_to_ego'),
-        'encrypted',
-      ),
-    ).toBe(false);
-    expect(
-      attributeCheckbox('person', 'relationship_to_ego'),
-    ).not.toBeChecked();
+    expect(await harness.submit()).toBeNull();
+    expect(await screen.findByText(/Robin/)).toBeInTheDocument();
+    expect(Object.hasOwn(hostVariable(harness, NAME), 'encrypted')).toBe(false);
+    expect(editorVariable(harness, NAME).encrypted).toBe(true);
   });
 
   /**
@@ -546,9 +975,9 @@ describe('the attributes a passphrase protects', () => {
   describe('switching a whole type off', () => {
     const openProtecting = (): StageEditorHarness =>
       renderStageEditor({
-        stageId: 'anonymisation-1',
+        stageId: fixtureStageId('anonymisation-1'),
         registry: anonymisationStageEditor,
-        adapter: alreadyProtecting('name'),
+        adapter: alreadyProtecting(NAME),
       });
 
     /** The confirmation this loss is worth, answered. */
@@ -579,7 +1008,7 @@ describe('the attributes a passphrase protects', () => {
         attributeCheckbox('person', 'relationship_to_ego'),
       );
       await waitFor(() =>
-        expect(personVariable(harness, 'relationship_to_ego').encrypted).toBe(
+        expect(editorVariable(harness, RELATIONSHIP_TO_EGO).encrypted).toBe(
           true,
         ),
       );
@@ -588,13 +1017,13 @@ describe('the attributes a passphrase protects', () => {
       await confirmClear(harness);
 
       await waitFor(() =>
-        expect(
-          Object.hasOwn(personVariable(harness, 'name'), 'encrypted'),
-        ).toBe(false),
+        expect(Object.hasOwn(editorVariable(harness, NAME), 'encrypted')).toBe(
+          false,
+        ),
       );
       expect(
         Object.hasOwn(
-          personVariable(harness, 'relationship_to_ego'),
+          editorVariable(harness, RELATIONSHIP_TO_EGO),
           'encrypted',
         ),
       ).toBe(false);
@@ -626,13 +1055,13 @@ describe('the attributes a passphrase protects', () => {
           }),
         ).toBeNull(),
       );
-      expect(personVariable(harness, 'name').encrypted).toBe(true);
+      expect(editorVariable(harness, NAME).encrypted).toBe(true);
       expect(attributeCheckbox('person', 'name')).toBeChecked();
     });
 
     /**
-     * The sweep is written against the codebook as it stands when the lock is
-     * taken, not against the boxes the researcher was looking at.
+     * The sweep is merged over the codebook as it stands when the stage is
+     * saved, not against the boxes the researcher was looking at.
      *
      * A collaborator encrypting an attribute while the confirmation is on
      * screen is the case: the researcher has just said no attribute of this
@@ -653,11 +1082,11 @@ describe('the attributes a passphrase protects', () => {
       const person = personDocument(harness);
       harness.receiveCodebookUpdate({
         node: {
-          person: {
+          [PERSON]: {
             ...person,
             variables: {
               ...(person.variables as Record<string, unknown>),
-              relationship_to_ego: {
+              [RELATIONSHIP_TO_EGO]: {
                 name: 'relationship_to_ego',
                 type: 'text',
                 encrypted: true,
@@ -671,12 +1100,12 @@ describe('the attributes a passphrase protects', () => {
       await waitFor(() =>
         expect(
           Object.hasOwn(
-            personVariable(harness, 'relationship_to_ego'),
+            editorVariable(harness, RELATIONSHIP_TO_EGO),
             'encrypted',
           ),
         ).toBe(false),
       );
-      expect(Object.hasOwn(personVariable(harness, 'name'), 'encrypted')).toBe(
+      expect(Object.hasOwn(editorVariable(harness, NAME), 'encrypted')).toBe(
         false,
       );
     });
@@ -697,10 +1126,14 @@ describe('the attributes a passphrase protects', () => {
     it('does not sweep when the editor goes read-only mid-confirmation', async () => {
       const stopWriting = { now: () => undefined as void };
       const harness = renderStageEditor({
-        stageId: 'anonymisation-1',
-        adapter: alreadyProtecting('name'),
+        stageId: fixtureStageId('anonymisation-1'),
+        adapter: alreadyProtecting(NAME),
         sections: (
-          <UntilTheEditorIsReadOnly stop={stopWriting}>
+          <UntilTheEditorIsReadOnly
+            onStop={(now) => {
+              stopWriting.now = now;
+            }}
+          >
             <EncryptedAttributesSection />
           </UntilTheEditorIsReadOnly>
         ),
@@ -727,7 +1160,7 @@ describe('the attributes a passphrase protects', () => {
           }),
         ).toBeNull(),
       );
-      expect(personVariable(harness, 'name').encrypted).toBe(true);
+      expect(editorVariable(harness, NAME).encrypted).toBe(true);
       expect(screen.getByRole('switch', { name: 'person' })).toBeChecked();
       // And the researcher is told why, as every other refusal here tells
       // them: a switch that sprang back with nothing said is the one decline
@@ -744,7 +1177,7 @@ describe('the attributes a passphrase protects', () => {
       const harness = openEditor();
       await switchOnType(harness, 'person');
 
-      expect(Object.hasOwn(personVariable(harness, 'name'), 'encrypted')).toBe(
+      expect(Object.hasOwn(editorVariable(harness, NAME), 'encrypted')).toBe(
         false,
       );
       expect(
@@ -770,7 +1203,7 @@ describe('the attributes a passphrase protects', () => {
       await harness.opened();
       expect(screen.getByRole('switch', { name: 'person' })).not.toBeChecked();
 
-      collaboratorSets(harness, 'person', 'name', {
+      collaboratorSets(harness, PERSON, NAME, {
         name: 'name',
         type: 'text',
         encrypted: true,
@@ -786,15 +1219,15 @@ describe('the attributes a passphrase protects', () => {
 
     it('closes the switch once a collaborator clears the last flag', async () => {
       const harness = renderStageEditor({
-        stageId: 'anonymisation-1',
+        stageId: fixtureStageId('anonymisation-1'),
         registry: anonymisationStageEditor,
-        adapter: alreadyProtecting('name'),
+        adapter: alreadyProtecting(NAME),
       });
       await waitFor(() =>
         expect(attributeCheckbox('person', 'name')).toBeChecked(),
       );
 
-      collaboratorSets(harness, 'person', 'name', {
+      collaboratorSets(harness, PERSON, NAME, {
         name: 'name',
         type: 'text',
       });
@@ -815,14 +1248,14 @@ describe('the attributes a passphrase protects', () => {
       const harness = openEditor();
       await switchOnType(harness, 'person');
 
-      collaboratorSets(harness, 'person', 'relationship_to_ego', {
+      collaboratorSets(harness, PERSON, RELATIONSHIP_TO_EGO, {
         name: 'relationship_to_ego',
         type: 'text',
       });
       await waitFor(() =>
         expect(
           personDocument(harness).variables as Record<string, unknown>,
-        ).toHaveProperty('relationship_to_ego'),
+        ).toHaveProperty(RELATIONSHIP_TO_EGO),
       );
 
       expect(screen.getByRole('switch', { name: 'person' })).toBeChecked();
@@ -838,9 +1271,9 @@ describe('the attributes a passphrase protects', () => {
      */
     it('leaves the panel open when the researcher unticks the last attribute', async () => {
       const harness = renderStageEditor({
-        stageId: 'anonymisation-1',
+        stageId: fixtureStageId('anonymisation-1'),
         registry: anonymisationStageEditor,
-        adapter: alreadyProtecting('name'),
+        adapter: alreadyProtecting(NAME),
       });
       await waitFor(() =>
         expect(attributeCheckbox('person', 'name')).toBeChecked(),
@@ -849,107 +1282,12 @@ describe('the attributes a passphrase protects', () => {
       await harness.user.click(attributeCheckbox('person', 'name'));
 
       await waitFor(() =>
-        expect(
-          Object.hasOwn(personVariable(harness, 'name'), 'encrypted'),
-        ).toBe(false),
+        expect(Object.hasOwn(editorVariable(harness, NAME), 'encrypted')).toBe(
+          false,
+        ),
       );
       expect(screen.getByRole('switch', { name: 'person' })).toBeChecked();
       expect(attributeCheckbox('person', 'name')).not.toBeChecked();
-    });
-
-    /**
-     * A write of this section's own is in flight for AS LONG AS THE HOST
-     * TAKES, and a collaborator's change to another type in that window is
-     * still news the researcher has to be told.
-     *
-     * Deferred rather than dropped: re-seeding a type while this section is
-     * mid-write would take the panel away under the gesture that started the
-     * write, so the switch that has to move waits for that write to settle and
-     * moves then. Saying "not now" and never coming back would leave the type
-     * protecting an attribute behind a switch that says it protects nothing,
-     * for the rest of the session — and every later revision on that type
-     * would find the switch already agreeing with the codebook it is lying
-     * about.
-     */
-    it('re-seeds a type a collaborator changed while this section had a write in flight', async () => {
-      const held = heldWrites();
-      const harness = renderStageEditor({
-        stageId: 'anonymisation-1',
-        registry: anonymisationStageEditor,
-        adapter: held.adapter,
-      });
-      await switchOnType(harness, 'person');
-
-      await harness.user.click(attributeCheckbox('person', 'name'));
-      // This section's own write is with the host and unanswered.
-      expect(await screen.findByText('Saving…')).toBeInTheDocument();
-      collaboratorSets(
-        harness,
-        'family_member',
-        'fm_name',
-        { name: 'fm_name', type: 'text', encrypted: true },
-        { name: 'household member' },
-      );
-      // The revision is on screen while the write is still in flight: the
-      // rename it carries is a prop the type's section takes every render,
-      // where the switch is state it seeded once.
-      expect(
-        await screen.findByRole('switch', { name: 'household member' }),
-      ).toBeInTheDocument();
-
-      held.release();
-
-      await waitFor(() =>
-        expect(personVariable(harness, 'name').encrypted).toBe(true),
-      );
-      await waitFor(() =>
-        expect(
-          screen.getByRole('switch', { name: 'household member' }),
-        ).toBeChecked(),
-      );
-      // And the panel that switch controls is on screen, which is where the
-      // affordance that could clear the attribute lives.
-      expect(attributeCheckbox('household member', 'fm_name')).toBeChecked();
-    });
-
-    /** The same for a collaborator taking the last flag of another type off. */
-    it('closes the switch of a type a collaborator cleared while this section had a write in flight', async () => {
-      const held = heldWrites(alreadyProtecting('fm_name', 'family_member'));
-      const harness = renderStageEditor({
-        stageId: 'anonymisation-1',
-        registry: anonymisationStageEditor,
-        adapter: held.adapter,
-      });
-      await waitFor(() =>
-        expect(
-          screen.getByRole('switch', { name: 'family member' }),
-        ).toBeChecked(),
-      );
-      await switchOnType(harness, 'person');
-
-      await harness.user.click(attributeCheckbox('person', 'name'));
-      expect(await screen.findByText('Saving…')).toBeInTheDocument();
-      collaboratorSets(
-        harness,
-        'family_member',
-        'fm_name',
-        { name: 'fm_name', type: 'text' },
-        { name: 'household member' },
-      );
-      expect(
-        await screen.findByRole('switch', { name: 'household member' }),
-      ).toBeInTheDocument();
-
-      held.release();
-
-      await waitFor(() =>
-        expect(personVariable(harness, 'name').encrypted).toBe(true),
-      );
-      await waitFor(() =>
-        expect(
-          screen.getByRole('switch', { name: 'household member' }),
-        ).not.toBeChecked(),
-      );
     });
   });
 
@@ -958,10 +1296,10 @@ describe('the attributes a passphrase protects', () => {
     // panel stands open and its checkboxes are on screen to be read — which
     // is the only state in which a spectator could try to change one.
     renderStageEditor({
-      stageId: 'anonymisation-1',
+      stageId: fixtureStageId('anonymisation-1'),
       registry: anonymisationStageEditor,
       readOnly: true,
-      adapter: alreadyProtecting('name'),
+      adapter: alreadyProtecting(NAME),
     });
 
     await waitFor(() =>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDirection } from '@base-ui/react/direction-provider';
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
 
 import { isEventFromOwnSubtree } from '../isEventFromOwnSubtree';
@@ -46,6 +47,8 @@ export function useSelectableCollection(
     disallowTypeAhead = false,
   } = options;
 
+  const isRtl = useDirection() === 'rtl';
+
   // Type-ahead search state
   const searchRef = useRef('');
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -90,14 +93,26 @@ export function useSelectableCollection(
       // an open overlay is never what the researcher asked for.
       if (!isEventFromOwnSubtree(e)) return;
 
-      // If an item-level handler (e.g. DnD keyboard drag) already handled
-      // this event, don't interfere.
+      // A key that something inside the collection has already handled is
+      // left alone: a keyboard drag's keys, or the Escape with which a node
+      // closes its revealed label, which must not also clear the selection.
       if (e.defaultPrevented) return;
 
       const { focusedKey } = selectionManager;
 
+      // An order-following delegate's "left" is the previous item, which a
+      // right-to-left layout places on the right.
+      const swapHorizontal = isRtl && keyboardDelegate.horizontalFollowsOrder;
+      const key = !swapHorizontal
+        ? e.key
+        : e.key === 'ArrowLeft'
+          ? 'ArrowRight'
+          : e.key === 'ArrowRight'
+            ? 'ArrowLeft'
+            : e.key;
+
       // Handle navigation keys
-      switch (e.key) {
+      switch (key) {
         case 'ArrowDown': {
           e.preventDefault();
           const nextKey = focusedKey
@@ -217,7 +232,8 @@ export function useSelectableCollection(
             selectionManager.selectionMode !== 'none'
           ) {
             e.preventDefault();
-            selectionManager.toggleSelection(focusedKey);
+            // A key held down repeats its keydown, but it is still one press.
+            if (!e.repeat) selectionManager.toggleSelection(focusedKey);
           }
           break;
         }
@@ -259,6 +275,7 @@ export function useSelectableCollection(
       disallowSelectAll,
       options.disallowEmptySelection,
       handleTypeAhead,
+      isRtl,
     ],
   );
 
@@ -276,7 +293,10 @@ export function useSelectableCollection(
 
       // Only handle focus if it's entering the collection from outside
       // (not when focus moves between items within the collection)
-      if (ref?.current?.contains(e.relatedTarget as Node)) {
+      if (
+        e.relatedTarget instanceof Node &&
+        ref?.current?.contains(e.relatedTarget)
+      ) {
         return;
       }
 
@@ -308,7 +328,10 @@ export function useSelectableCollection(
       // into the list unprompted.
       //
       // Only handle blur if focus is leaving the collection entirely
-      if (ref?.current?.contains(e.relatedTarget as Node)) {
+      if (
+        e.relatedTarget instanceof Node &&
+        ref?.current?.contains(e.relatedTarget)
+      ) {
         return;
       }
 

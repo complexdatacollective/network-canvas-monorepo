@@ -5,7 +5,6 @@ import {
   useCallback,
   useContext,
   useMemo,
-  useRef,
   type ComponentType,
 } from 'react';
 
@@ -23,17 +22,23 @@ import FrescoBooleanField from '@codaco/fresco-ui/form/fields/Boolean';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import type { Variables } from '@codaco/protocol-validation';
 
+import { markListed } from '../../codebook/attributeAvailability.ts';
 import {
   buildVariableRoleMap,
   hasValidatedUse,
 } from '../../codebook/variableRoles.ts';
+import { variableNameScope } from '../../fields/variableNameRules.ts';
 // The contract the picker's `onCreateOption` prop is written in, taken from
 // where that prop is declared. A type, so nothing about which picker a host
 // injects is decided here — see `variablePickerComponent`.
-import type { CreateOptionOutcome } from '../../fields/VariablePickerField.tsx';
+import type {
+  CreateOptionOutcome,
+  VariablePickerOption,
+} from '../../fields/VariablePickerField.tsx';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { variablesForSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
+import { useLatest } from '../../state/useLatest.ts';
 import { rowsOf } from '../rowDialog.tsx';
 import { useStageEditorForm } from '../stageEditorContext.ts';
 import { cellIssues, requiredCell } from './cellRules.ts';
@@ -49,15 +54,14 @@ const FrescoBooleanControl = FrescoBooleanField as ComponentType<
   Record<string, unknown>
 >;
 
-export type VariableOption = {
-  disabled?: boolean;
-  isUsed?: boolean;
-  label: string;
-  type?: string;
-  value: string;
-};
+/**
+ * One attribute a row can list: the picker's own option, so an attribute that
+ * cannot be chosen carries the sentence saying why.
+ */
+export type VariableOption = VariablePickerOption;
 
 export type AttributeValue = {
+  id?: string;
   variable?: string;
   value?: boolean;
 };
@@ -82,8 +86,13 @@ export type AssignAttributesContextValue = {
   /** Resolved name of the array field these rows belong to. */
   arrayName: string;
   subject: CodebookSubject;
-  /** The shared pool, already narrowed to assignable types. */
+  /**
+   * The shared pool, with every attribute the host's rules rule out already
+   * marked. Each row also marks the attributes the OTHER rows assign.
+   */
   variableOptions: VariableOption[];
+  /** The attribute each row of the list assigns, by row position. */
+  rowVariables: readonly (string | undefined)[];
   /**
    * The control that picks (and optionally creates) a codebook variable.
    *
@@ -121,6 +130,13 @@ const useAssignAttributesContext = () => {
 };
 
 const messages = defineMessages({
+  assignedByAnotherRow: {
+    id: 'protocolBuilder.assignAttributes.assignedByAnotherRow',
+    defaultMessage:
+      'Another row in this list already assigns a value to this attribute.',
+    description:
+      'Shown under an attribute in the attribute list of one row of the list of attributes that a prompt sets on every node it creates, when another row of the same list already sets this attribute. A prompt is the question a participant reads.',
+  },
   booleanTrue: {
     id: 'protocolBuilder.assignAttributes.booleanTrue',
     defaultMessage: 'True',
@@ -177,12 +193,6 @@ const messages = defineMessages({
     defaultMessage: 'Every node created on this prompt is given this value.',
     description:
       'Hint under the value control, saying what stamping means: a node is a member of the interview network, and a prompt is the question a participant reads.',
-  },
-  deleteRow: {
-    id: 'protocolBuilder.assignAttributes.deleteRow',
-    defaultMessage: 'Delete attribute',
-    description:
-      'Accessible name of the button that removes one row from the list of attributes a prompt stamps onto the nodes it creates. It removes the row, not the attribute from the codebook.',
   },
 });
 
@@ -312,7 +322,8 @@ export default function Attribute({
   const {
     arrayName,
     subject,
-    variableOptions,
+    variableOptions: sharedOptions,
+    rowVariables,
     variablePickerComponent,
     onCreateVariable,
     draftValidatedVariables,
@@ -335,10 +346,8 @@ export default function Attribute({
   // point is that the two are different moments. The handler is read the same
   // way and for the same reason — `ArrayField` withdraws it while the list is
   // not accepting changes, which can happen inside that window too.
-  const rowRef = useRef(item);
-  rowRef.current = item;
-  const onUpdateRef = useRef(onUpdate);
-  onUpdateRef.current = onUpdate;
+  const latestRow = useLatest(item);
+  const latestOnUpdate = useLatest(onUpdate);
   // A DISPLAY path only — the `data-field-name` seam E2E specs target. It is
   // the live position (fresco-ui's `committedIndex` holds it steady through a
   // drag preview) and is never an identity: nothing about this row's VALUE may
@@ -346,6 +355,19 @@ export default function Attribute({
   const rowFieldName = `${arrayName}[${committedIndex ?? index}]`;
   const variable =
     typeof item.variable === 'string' ? item.variable : undefined;
+  // Every attribute another row assigns is marked, so no two rows set the
+  // same attribute. This row's own attribute is never marked: it is in the
+  // list too, and the researcher has to be able to keep it.
+  const variableOptions = useMemo(
+    () =>
+      markListed(
+        sharedOptions,
+        rowVariables.filter((id): id is string => id !== undefined),
+        intl.formatMessage(messages.assignedByAnotherRow),
+        variable,
+      ),
+    [intl, rowVariables, sharedOptions, variable],
+  );
 
   // The DISPLAY half of the cross-class gate. Its blocking counterpart is the
   // owning array field's `crossClassPicks` rule, which runs this identical
@@ -362,12 +384,17 @@ export default function Attribute({
     () => variablesForSubject(protocolContext, subject),
     [protocolContext, subject],
   );
-  // What the picker's create row checks a typed name against. Every name this
-  // type holds, not just the ones a row may bind: the codebook refuses a
+  // What the picker's create row checks a typed name against. Every attribute
+  // this type holds, not just the ones a row may bind: the codebook refuses a
   // duplicate whatever kind of answer the attribute wearing it records.
-  const namesInUse = useMemo(
-    () => Object.values(allVariables).map((held) => held.name),
-    [allVariables],
+  const nameScope = useMemo(
+    () =>
+      variableNameScope(
+        subject.entity,
+        allVariables,
+        protocolContext.codebook.layouts,
+      ),
+    [allVariables, protocolContext.codebook.layouts, subject.entity],
   );
 
   const crossClassValidate = useCallback(
@@ -410,18 +437,12 @@ export default function Attribute({
     ? async (variableName: string): Promise<CreateOptionOutcome> => {
         // The row this creation was started FROM, as it stands right now.
         // Creating a codebook variable is a round trip through the host, and
-        // the list can move while it runs. These rows carry no id of their own,
-        // so `onUpdate` is bound to an internal id `ArrayField` infers from the
-        // row's content when the value is replaced: a row that has itself been
-        // edited meanwhile — or one of two rows nothing can tell apart — leaves
-        // this handle naming a row the researcher never looked at, and the new
-        // variable is stamped onto that one's attribute.
-        //
-        // Content is the only identity such a row has, and it is enough for
-        // the same reason it is enough anywhere a dialog outlives the row it
-        // was opened on: two rows the researcher cannot tell apart are two rows
-        // this control described identically.
-        const createdFrom = stripManagedProperties(rowRef.current);
+        // the list can move while it runs. `onUpdate` follows the row's id, so
+        // it still names this row however the list moves around it, but a row
+        // whose attribute was changed meanwhile is no longer the row the
+        // creation was started from, and the new variable is not stamped onto
+        // an attribute the researcher has since replaced.
+        const createdFrom = stripManagedProperties(latestRow());
         const outcome = await onCreateVariable(variableName);
         // The one answer that is a refusal: nothing was written, so the name
         // is still the researcher's to correct, and the reason travels with it
@@ -436,9 +457,9 @@ export default function Attribute({
         // control now names, and whether the list will still take a write to
         // it. Either can have changed inside the round trip, and neither is
         // something the assignment itself would report.
-        const assign = onUpdateRef.current;
+        const assign = latestOnUpdate();
         const stillTheSameRow = isEqual(
-          stripManagedProperties(rowRef.current),
+          stripManagedProperties(latestRow()),
           createdFrom,
         );
         const unassigned = async (description: string) => {
@@ -501,7 +522,7 @@ export default function Attribute({
           aria-invalid={showVariableErrors}
           options={variableOptions}
           onCreateOption={handleCreateOption}
-          namesInUse={namesInUse}
+          nameScope={nameScope}
           disabled={disabled || readOnly}
         />
         {variable && (
@@ -527,7 +548,8 @@ export default function Attribute({
       </div>
       <IconButton
         icon={<Trash2 />}
-        aria-label={intl.formatMessage(messages.deleteRow)}
+        aria-label="Delete attribute"
+        lang="en"
         color="destructive"
         disabled={disabled || readOnly}
         onClick={onDelete}

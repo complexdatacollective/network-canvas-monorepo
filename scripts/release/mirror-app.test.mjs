@@ -259,12 +259,24 @@ test('a staged tree can be published later, from a checkout that never staged it
 
   // Phase 1: no token. The trusted publisher is checked against the remote
   // now, so a mismatch surfaces here rather than at the push.
+  const stagedSha = 'abcdef0123456789abcdef0123456789abcdef01';
   execFileSync('node', stageArgs(trustedPublisher), {
     cwd: REPO_ROOT,
-    env: { ...process.env, MIRROR_STAGE_DIR: stage, MIRROR_REPO_URL: remote },
+    env: {
+      ...process.env,
+      MIRROR_STAGE_DIR: stage,
+      MIRROR_REPO_URL: remote,
+      MONOREPO_SHA: stagedSha,
+    },
     stdio: 'pipe',
   });
   assert.ok(existsSync(join(stage, 'app.ts')));
+  // The image is built without the tree's .git, so the commit it reports is
+  // the one recorded here.
+  assert.equal(
+    readFileSync(join(stage, 'source-commit'), 'utf8'),
+    `${stagedSha}\n`,
+  );
   assert.equal(
     readFileSync(
       join(stage, '.github', 'workflows', 'docker-publish.yml'),
@@ -515,6 +527,9 @@ test('the mirror’s own catalog entries include the vendored Vitest config’s'
   assert.ok(!entries.includes('effect'), 'effect is not catalog-backed');
 });
 
+const overrideLine = (yaml) =>
+  yaml.match(/^\s+'effect@3\.17\.7':\s*'([^']*)'\s*$/m)?.[1];
+
 // `@uploadthing/shared@7.1.10` pins `effect: 3.17.7` exactly and is written
 // against the Effect 3 API. The root catalog's `effect` entry is on Effect 4,
 // so neither generator may resolve that override from it: the workspace's
@@ -528,9 +543,6 @@ test('the UploadThing Effect 3 override never takes the catalog’s Effect versi
     catalog.effect.startsWith('4.'),
     `this test is only meaningful while the catalog is on Effect 4, not ${catalog.effect}`,
   );
-
-  const overrideLine = (yaml) =>
-    yaml.match(/^\s+'effect@3\.17\.7':\s*'([^']*)'\s*$/m)?.[1];
 
   const generated = overrideLine(frescoWorkspaceYaml());
   assert.ok(generated, 'the generated Fresco policy carries the override');

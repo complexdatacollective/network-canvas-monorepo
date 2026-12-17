@@ -8,25 +8,34 @@ export { default as useOnline } from './hooks/useOnline';
 // Public types
 export type {
   AssetRequestHandler,
+  CompletedAction,
   FinishHandler,
   InterviewAnalyticsMetadata,
   InterviewerFlags,
   InterviewPayload,
   ProtocolPayload,
   ResolvedAsset,
+  SessionFinish,
   SessionPayload,
+  SessionSnapshot,
   StepChangeHandler,
   StepChangeMeta,
   SyncHandler,
   SyncOptions,
 } from './contract/types';
 // Runtime
-export { default as Shell, type NavigationOrientation } from './Shell';
+export { default as Shell } from './Shell';
 export { InterviewI18nProvider } from './i18n/InterviewI18nProvider';
 export {
   default as ProtocolField,
   type ProtocolFieldDefinition,
 } from './forms/ProtocolField';
+export { InterfaceTextOverlay } from './localization/InterfaceTextOverlay';
+export {
+  ProtocolLocalizationProvider,
+  useContentLocale,
+  useContentLocaleIn,
+} from './localization/ProtocolLocalizationProvider';
 
 export { createDebouncedSyncHandler } from './contract/debouncedSync';
 export { createInitialNetwork } from './contract/network';

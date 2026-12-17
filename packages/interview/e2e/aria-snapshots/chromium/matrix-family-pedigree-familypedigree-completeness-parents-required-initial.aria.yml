@@ -1,0 +1,36 @@
+- main:
+  - status:
+    - heading "Add the members of your family." [level=4]
+  - button "Hide instructions" [expanded]
+  - region "Your family":
+    - button "You"
+    - toolbar "Add your relatives":
+      - button "Parent"
+      - button "Sibling"
+      - button "Partner"
+      - button "Child"
+  - toolbar "Family tree tools":
+    - group "What clicking a person does":
+      - button "Add and edit" [pressed]
+      - button "Connect"
+      - button "Disconnect"
+    - separator
+    - group "History tools":
+      - button "Undo" [disabled]
+      - button "Redo" [disabled]
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "View controls":
+      - button "Zoom out"
+      - button "Zoom in"
+      - button "Show the whole family"
+    - toolbar "Interview controls":
+      - group "Screen controls":
+        - button "Family tree 0% complete. Show what’s still needed."
+      - separator
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

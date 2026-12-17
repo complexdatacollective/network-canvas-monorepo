@@ -1,13 +1,53 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { useCollectionStoreApi } from '../contexts';
 import { Selection } from '../selection/Selection';
 import { SelectionManager } from '../selection/SelectionManager';
 import type { SelectionProps, SelectionState } from '../selection/types';
 import type { Key } from '../types';
-import { useCollectionData } from './useCollection';
+import { createCollectionView } from './useCollection';
+
+/**
+ * Whether selection is controlled, and the change callback, as of the latest
+ * render. The SelectionManager lives for the hook's whole lifetime, so its
+ * `setState` reads these when it runs rather than capturing them; a layout
+ * effect keeps them current.
+ */
+class SelectionChangeTarget {
+  isControlled = false;
+  onSelectionChange: ((keys: Set<Key>) => void) | undefined;
+  /**
+   * In controlled mode, the last selection handed to `onSelectionChange`. Its
+   * keys come back through `selectedKeys`, which has no range, so the range
+   * (the anchor and current key of a Shift selection) is kept here until then.
+   */
+  proposedSelection: Selection | null = null;
+
+  propose(keys: Set<Key> | 'all' | undefined) {
+    this.proposedSelection = keys instanceof Selection ? keys : null;
+  }
+
+  update(
+    isControlled: boolean,
+    onSelectionChange: ((keys: Set<Key>) => void) | undefined,
+  ) {
+    this.isControlled = isControlled;
+    this.onSelectionChange = onSelectionChange;
+  }
+}
+
+function hasSameKeys(a: Set<Key>, b: Set<Key>) {
+  return a.size === b.size && [...a].every((key) => b.has(key));
+}
 
 /**
  * Hook to manage selection state within a collection.
@@ -46,17 +86,16 @@ export function useSelectionState(
   } = props;
 
   const storeApi = useCollectionStoreApi<unknown>();
-  const collection = useCollectionData();
 
   // Track if we're in controlled mode
   const isControlled = controlledSelectedKeys !== undefined;
-  const onSelectionChangeRef = useRef(onSelectionChange);
-  onSelectionChangeRef.current = onSelectionChange;
 
-  // Keep a ref to the latest collection so the stable SelectionManager can
-  // resolve it lazily without being re-created on every collection update.
-  const collectionRef = useRef(collection);
-  collectionRef.current = collection;
+  // Track controlled mode and the change callback outside render so `setState`
+  // stays stable across renders.
+  const [changeTarget] = useState(() => new SelectionChangeTarget());
+  useLayoutEffect(() => {
+    changeTarget.update(isControlled, onSelectionChange);
+  });
 
   // Initialize selection state from props
   useEffect(() => {
@@ -78,13 +117,23 @@ export function useSelectionState(
     }
   }, [storeApi, selectionMode, selectionBehavior, disallowEmptySelection]);
 
-  // Sync controlled selectedKeys
+  // Sync controlled selectedKeys. Once the owner has applied the selection
+  // last proposed, perhaps over several renders, it keeps that selection's
+  // range (the anchor and current key of a Shift selection). Keys changed for
+  // any other reason start without a range.
   useEffect(() => {
     if (isControlled && controlledSelectedKeys !== undefined) {
-      const newKeys = new Selection(controlledSelectedKeys);
-      storeApi.getState().setSelectedKeys(newKeys);
+      const keys = new Set(controlledSelectedKeys);
+      const proposed = changeTarget.proposedSelection;
+      const range =
+        proposed && hasSameKeys(proposed, keys) ? proposed : undefined;
+      storeApi
+        .getState()
+        .setSelectedKeys(
+          new Selection(keys, range?.anchorKey, range?.currentKey),
+        );
     }
-  }, [storeApi, isControlled, controlledSelectedKeys]);
+  }, [storeApi, changeTarget, isControlled, controlledSelectedKeys]);
 
   // Set default selected keys on mount (uncontrolled mode)
   const hasInitialized = useRef(false);
@@ -102,10 +151,6 @@ export function useSelectionState(
   useEffect(() => {
     storeApi.getState().setDisabledKeys(new Set(disabledKeysProp ?? []));
   }, [storeApi, disabledKeysProp]);
-
-  // Track controlled mode via ref so `setState` stays stable across renders.
-  const isControlledRef = useRef(isControlled);
-  isControlledRef.current = isControlled;
 
   // Create setState function for SelectionManager. Reads everything lazily so
   // it never changes identity — this is what lets SelectionManager itself stay
@@ -125,12 +170,13 @@ export function useSelectionState(
       };
 
       // In controlled mode, only call onChange, don't update state directly
-      if (isControlledRef.current && 'selectedKeys' in updates) {
+      if (changeTarget.isControlled && 'selectedKeys' in updates) {
         const newKeys = updates.selectedKeys;
+        changeTarget.propose(newKeys);
         if (newKeys && newKeys !== 'all') {
-          onSelectionChangeRef.current?.(new Set(newKeys));
+          changeTarget.onSelectionChange?.(new Set(newKeys));
         } else if (newKeys === 'all') {
-          onSelectionChangeRef.current?.(materializeAll());
+          changeTarget.onSelectionChange?.(materializeAll());
         }
         // Remove selectedKeys from updates in controlled mode
         const otherUpdates = Object.fromEntries(
@@ -145,26 +191,34 @@ export function useSelectionState(
         if ('selectedKeys' in updates && updates.selectedKeys !== undefined) {
           const newKeys = updates.selectedKeys;
           if (newKeys === 'all') {
-            onSelectionChangeRef.current?.(materializeAll());
+            changeTarget.onSelectionChange?.(materializeAll());
           } else {
-            onSelectionChangeRef.current?.(new Set(newKeys));
+            changeTarget.onSelectionChange?.(new Set(newKeys));
           }
         }
       }
     },
-    [storeApi],
+    [storeApi, changeTarget],
   );
 
   // Create a stable SelectionManager. Both the collection and state are
-  // resolved lazily (via refs / store getters), so a single instance serves
-  // the component's entire lifetime — no re-creation on selection changes.
-  // This avoids a context-cascade re-render of every CollectionItem on every
+  // resolved lazily from the store, so a single instance serves the
+  // component's entire lifetime — no re-creation on selection changes. This
+  // avoids a context-cascade re-render of every CollectionItem on every
   // toggle. SelectionManager's own `onSelectionChange` option is intentionally
-  // not set here — `setState` above already notifies via `onSelectionChangeRef`.
+  // not set here — `setState` above already notifies via `changeTarget`.
   const selectionManager = useMemo(
     () =>
       new SelectionManager(
-        () => collectionRef.current,
+        () => {
+          const store = storeApi.getState();
+          return createCollectionView(
+            store,
+            store.items,
+            store.orderedKeys,
+            store.size,
+          );
+        },
         () => storeApi.getState(),
         setState,
       ),

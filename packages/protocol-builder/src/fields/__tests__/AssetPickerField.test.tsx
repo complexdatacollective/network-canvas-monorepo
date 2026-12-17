@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import { REQUIRED } from '../../form/requiredField.ts';
 import {
@@ -20,7 +20,10 @@ import {
 } from '../../resources/components/__tests__/resourceHost.ts';
 import type { ProtocolBuilderAdapter } from '../../state/context.ts';
 import type { InMemoryHost } from '../../testing/host/createInMemoryHost.ts';
+import { fixtureTypeId } from '../../testing/protocolFixture.ts';
 import AssetPickerField from '../AssetPickerField.tsx';
+
+const PERSON = fixtureTypeId('node', 'person');
 
 const HOST_UNAVAILABLE = 'the resource host is temporarily unavailable';
 
@@ -157,10 +160,13 @@ function countedProcedures() {
   return { counts, wrap };
 }
 
+/** Copy in the protocol's language, as schema 9 holds it. */
+const en = (text: string) => ({ en: text });
+
 /** The `fields` an Information stage holding a background image opens with. */
 const withBackgroundImage = (id: string): SectionDoc => ({
-  label: 'Welcome',
-  title: 'Welcome',
+  label: en('Welcome'),
+  title: en('Welcome'),
   items: [],
   backgroundImage: id,
 });
@@ -261,6 +267,40 @@ describe('AssetPickerField', () => {
     await waitFor(() => expect(fieldValue('audio')).toBe('audio-1'));
     const preview = await screen.findByLabelText('Spoken instructions');
     expect(preview.tagName).toBe('AUDIO');
+  });
+
+  it('shows a field laid out as a line: the name, and a button to change it', async () => {
+    const user = userEvent.setup();
+    const { fieldValue } = renderResourceEditor({
+      resources: [imageSeed, secondImageSeed],
+      fields: withBackgroundImage('image-1'),
+      children: (
+        <Field
+          component={AssetPickerField}
+          name="backgroundImage"
+          label="Background image"
+          kind="image"
+          layout="line"
+        />
+      ),
+    });
+
+    const group = await screen.findByRole('group', {
+      name: 'Background image',
+    });
+    expect(await within(group).findByText('Neighbourhood photo')).toBeVisible();
+    // No picture, no card: the name is all that is drawn of the resource.
+    expect(within(group).queryByRole('img')).toBeNull();
+    expect(within(group).queryByRole('article')).toBeNull();
+    // The button is the same one, and changes the resource the same way.
+    await user.click(
+      within(group).getByRole('button', { name: 'Change the image' }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Community centre' }),
+    );
+    await waitFor(() => expect(fieldValue('backgroundImage')).toBe('image-2'));
+    expect(await within(group).findByText('Community centre')).toBeVisible();
   });
 
   it('offers every stored resource to an untyped file field', async () => {
@@ -420,7 +460,12 @@ describe('AssetPickerField', () => {
     const nodes = await screen.findByText('Nodes');
     expect(nodes.nextElementSibling).toHaveTextContent('2');
     expect(screen.getByText('Edges').nextElementSibling).toHaveTextContent('1');
-    expect(screen.getByText('age, name')).toBeVisible();
+    // Each name a researcher's file supplied reads in its own direction.
+    const attributes = screen.getByText('age', {
+      selector: 'bdi',
+    }).parentElement;
+    expect(attributes).toHaveTextContent('age, name');
+    expect(attributes).toBeVisible();
   });
 
   it('uses the interview network without asking the host for a resource', async () => {
@@ -583,6 +628,42 @@ describe('AssetPickerField', () => {
     await waitFor(() => expect(fieldValue('backgroundImage')).toBeUndefined());
     expect(await screen.findByText('No resource selected.')).toBeVisible();
     expect(await staged()).toEqual([]);
+  });
+
+  it('offers no discard on a line, beside settings that take the file away', async () => {
+    const user = userEvent.setup();
+    const { fieldValue } = renderResourceEditor({
+      children: (
+        <Field
+          component={AssetPickerField}
+          name="backgroundImage"
+          label="Background image"
+          kind="image"
+          layout="line"
+        />
+      ),
+    });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Select an image' }),
+    );
+    await user.upload(
+      await screen.findByLabelText('Choose a file from your computer'),
+      new File(['fake-png-bytes'], 'skyline.png', { type: 'image/png' }),
+    );
+    await waitFor(() =>
+      expect(fieldValue('backgroundImage')).toBe('staged-resource-1'),
+    );
+
+    // Imported, and named on the line: what a card would offer to discard.
+    const group = screen.getByRole('group', { name: 'Background image' });
+    expect(await within(group).findByText('skyline.png')).toBeVisible();
+    expect(
+      within(group).getByRole('button', { name: 'Change the image' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Discard this resource' }),
+    ).toBeNull();
   });
 
   /**
@@ -953,29 +1034,29 @@ describe('a picker whose in-flight call is superseded', () => {
 });
 
 /**
- * An Information stage whose two items can hold the same image, which is what
+ * A name generator whose two side panels can name the same data file, which is what
  * makes "another field is still using this" a state a researcher can reach.
  *
- * The item's `id` and `type` are rendered alongside its content because a
+ * The panel's `id` and `title` are rendered alongside its data source because a
  * section owning part of a nested value has to render every part of it: the
- * form replaces the whole `items` key, so an item whose type no field carries
- * stops being an asset item the moment the form is read.
+ * form replaces the whole `panels` key, so a panel whose title no field carries
+ * stops being a panel the moment the form is read.
  */
 function itemIdentityFields(index: number) {
   return (
     <>
       <Field
         component={InputField}
-        name={`items[${index}].id`}
+        name={`panels[${index}].id`}
         nameMode="path"
         label={`Item ${index + 1} id`}
         labelHidden
       />
       <Field
         component={InputField}
-        name={`items[${index}].type`}
+        name={`panels[${index}].title`}
         nameMode="path"
-        label={`Item ${index + 1} type`}
+        label={`Item ${index + 1} title`}
         labelHidden
       />
     </>
@@ -986,20 +1067,20 @@ function itemPicker(index: number, label: string) {
   return (
     <Field
       component={AssetPickerField}
-      name={`items[${index}].content`}
+      name={`panels[${index}].dataSource`}
       nameMode="path"
       label={label}
-      kind="image"
+      kind="network"
     />
   );
 }
 
 const ASSET_ITEMS: SectionDoc = {
-  label: 'Welcome',
-  title: 'Welcome',
-  items: [
-    { id: 'item-1', type: 'asset', content: '' },
-    { id: 'item-2', type: 'asset', content: '' },
+  label: en('People'),
+  subject: { entity: 'node', types: [PERSON] },
+  panels: [
+    { id: 'panel-1', title: en('One'), dataSource: '' },
+    { id: 'panel-2', title: en('Two'), dataSource: '' },
   ],
 };
 
@@ -1016,11 +1097,11 @@ describe('discarding a resource other fields may share', () => {
     group: HTMLElement,
   ) {
     await user.click(
-      within(group).getByRole('button', { name: 'Select an image' }),
+      within(group).getByRole('button', { name: 'Select a data file' }),
     );
     await user.upload(
       await screen.findByLabelText('Choose a file from your computer'),
-      new File(['fake-png-bytes'], 'skyline.png', { type: 'image/png' }),
+      new File([ROSTER], 'people.json', { type: 'application/json' }),
     );
   }
 
@@ -1028,6 +1109,7 @@ describe('discarding a resource other fields may share', () => {
     adapter?: (host: InMemoryHost) => ProtocolBuilderAdapter,
   ) {
     const { formValues, staged, resourceClient } = renderResourceEditor({
+      stageType: 'NameGenerator',
       fields: ASSET_ITEMS,
       ...(adapter === undefined ? {} : { adapter }),
       children: (
@@ -1040,8 +1122,8 @@ describe('discarding a resource other fields may share', () => {
       ),
     });
     const contents = (): unknown[] =>
-      (formValues().items as { content?: unknown }[] | undefined)?.map(
-        (item) => item.content,
+      (formValues().panels as { dataSource?: unknown }[] | undefined)?.map(
+        (panel) => panel.dataSource,
       ) ?? [];
     return Object.assign(contents, { staged, resourceClient });
   }
@@ -1058,10 +1140,10 @@ describe('discarding a resource other fields may share', () => {
     // The second item is pointed at the very same import, which the browser
     // offers because it lists everything staged in this edit.
     await user.click(
-      within(second).getByRole('button', { name: 'Select an image' }),
+      within(second).getByRole('button', { name: 'Select a data file' }),
     );
     await user.click(
-      await screen.findByRole('button', { name: 'skyline.png' }),
+      await screen.findByRole('button', { name: 'people.json' }),
     );
     await waitFor(() => expect(contents()[1]).toBe('staged-resource-1'));
 
@@ -1088,10 +1170,10 @@ describe('discarding a resource other fields may share', () => {
     await importInto(user, first);
     await waitFor(() => expect(contents()[0]).toBe('staged-resource-1'));
     await user.click(
-      within(second).getByRole('button', { name: 'Select an image' }),
+      within(second).getByRole('button', { name: 'Select a data file' }),
     );
     await user.click(
-      await screen.findByRole('button', { name: 'skyline.png' }),
+      await screen.findByRole('button', { name: 'people.json' }),
     );
     await waitFor(() => expect(contents()[1]).toBe('staged-resource-1'));
 
@@ -1143,9 +1225,9 @@ describe('discarding a resource other fields may share', () => {
     // The second field opens its browser, which reads the list once. Nothing
     // refreshes it after that.
     await user.click(
-      within(second).getByRole('button', { name: 'Select an image' }),
+      within(second).getByRole('button', { name: 'Select a data file' }),
     );
-    await screen.findByRole('button', { name: 'skyline.png' });
+    await screen.findByRole('button', { name: 'people.json' });
 
     // The first field discards the resource, and the host finishes carrying it
     // out — so the in-flight mark that would have covered this is lifted again
@@ -1161,7 +1243,7 @@ describe('discarding a resource other fields may share', () => {
     });
     expect(await contents.staged()).toEqual([]);
 
-    await user.click(screen.getByRole('button', { name: 'skyline.png' }));
+    await user.click(screen.getByRole('button', { name: 'people.json' }));
     await act(flushPendingWork);
 
     expect(within(second).getByRole('alert')).toHaveTextContent(
@@ -1196,10 +1278,10 @@ describe('discarding a resource other fields may share', () => {
     // its own button, which the first field's discard does not disable — and
     // the browser still lists the resource, because it is still staged.
     await user.click(
-      within(second).getByRole('button', { name: 'Select an image' }),
+      within(second).getByRole('button', { name: 'Select a data file' }),
     );
     await user.click(
-      await screen.findByRole('button', { name: 'skyline.png' }),
+      await screen.findByRole('button', { name: 'people.json' }),
     );
     await act(flushPendingWork);
 
@@ -1335,8 +1417,8 @@ describe('a picker the researcher backs out of', () => {
     const { fieldValue } = renderResourceEditor({
       resources: [networkSeed],
       fields: {
-        label: 'Roster',
-        title: 'Roster',
+        label: en('Roster'),
+        title: en('Roster'),
         items: [],
         dataSource: 'existing',
       },

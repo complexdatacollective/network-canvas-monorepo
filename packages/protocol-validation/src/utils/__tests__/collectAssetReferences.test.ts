@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { collectAssetReferences } from '../collectEntityAttributeReferences.ts';
+import { localized } from '../test-utils.ts';
 
 // Walks the REAL protocol schema, so this covers both the walker and the
 // `assetReference` tagging of each schema spot. Stage fixtures are minimal:
@@ -12,15 +13,21 @@ const protocol = {
     {
       id: 'roster',
       type: 'NameGeneratorRoster',
-      subject: { entity: 'node', type: 'person' },
+      allAddedNotice: localized('There is nothing left to add from this list.'),
+      unnamedLabel: localized('Unnamed {count}'),
+      subject: { entity: 'node', types: ['person'] },
       dataSource: 'roster-asset',
     },
     {
       id: 'ng',
       type: 'NameGenerator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       panels: [
-        { id: 'panel-1', title: 'From roster', dataSource: 'panel-asset' },
+        {
+          id: 'panel-1',
+          title: localized('From roster'),
+          dataSource: 'panel-asset',
+        },
         // The sentinel names the interview network, not the manifest.
         { id: 'panel-2', title: 'Already added', dataSource: 'existing' },
       ],
@@ -28,13 +35,20 @@ const protocol = {
     {
       id: 'soc',
       type: 'Sociogram',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       background: { image: 'background-asset' },
     },
     {
       id: 'geo',
       type: 'Geospatial',
-      subject: { entity: 'node', type: 'person' },
+      offlineNotice: localized(
+        'You are offline — the map will not load until you reconnect.',
+      ),
+      mapUnavailable: localized(
+        'This can happen if your browser or device does not support the features the map requires (for example, WebGL). Try a different browser or device, or contact the study organizer. You may be able to continue your interview by selecting the next arrow.',
+      ),
+      outsideAreasLabel: localized('Outside Selectable Areas'),
+      subject: { entity: 'node', types: ['person'] },
       mapOptions: {
         tokenAssetId: 'token-asset',
         style: 'mapbox://styles/mapbox/standard',
@@ -48,21 +62,9 @@ const protocol = {
     {
       id: 'info',
       type: 'Information',
-      title: 'About this study',
-      items: [
-        { id: 'i1', type: 'text', content: 'Some words about the study.' },
-        { id: 'i2', type: 'asset', content: 'information-asset' },
-      ],
-    },
-    {
-      id: 'ped',
-      type: 'FamilyPedigree',
-      introScreen: {
-        items: [
-          { id: 'ii1', type: 'text', content: 'Introductory words.' },
-          { id: 'ii2', type: 'asset', content: 'intro-asset' },
-        ],
-      },
+      content: localized(
+        '# About this study\n\nSome words about the study.\n\n![](asset:information-asset)',
+      ),
     },
   ],
 };
@@ -70,14 +72,13 @@ const protocol = {
 const assetIdsIn = (value: unknown) =>
   collectAssetReferences(value)
     .map((hit) => hit.assetId)
-    .sort();
+    .toSorted();
 
 describe('collectAssetReferences', () => {
   it('finds every asset a protocol names, from the schema tags alone', () => {
     expect(assetIdsIn(protocol)).toEqual([
       'background-asset',
       'information-asset',
-      'intro-asset',
       'map-data-asset',
       'panel-asset',
       'roster-asset',
@@ -99,8 +100,7 @@ describe('collectAssetReferences', () => {
       'background-asset': 'stages.2.background.image',
       'token-asset': 'stages.3.mapOptions.tokenAssetId',
       'map-data-asset': 'stages.3.mapOptions.dataSourceAssetId',
-      'information-asset': 'stages.4.items.1.content',
-      'intro-asset': 'stages.5.introScreen.items.1.content',
+      'information-asset': 'stages.4.content.en',
     });
   });
 
@@ -114,14 +114,120 @@ describe('collectAssetReferences', () => {
   });
 
   /**
-   * The whole point of deriving this from the schema: an Information item's
-   * `content` is an asset id on the `asset` branch and plain prose on the
-   * `text` branch, and only the tagged branch may be collected. A path list
-   * that named `items[].content` could not tell them apart.
+   * An Information page's `content` is prose with files shown as blocks
+   * among it, and only the blocks name assets: the words around them are
+   * not ids.
    */
-  it('reads an item body as an asset only on the asset branch', () => {
+  it('reads a page as naming only the assets its blocks name', () => {
     expect(assetIdsIn(protocol)).not.toContain('Some words about the study.');
-    expect(assetIdsIn(protocol)).not.toContain('Introductory words.');
+    expect(assetIdsIn(protocol)).not.toContain('# About this study');
+  });
+
+  describe('files shown as blocks in text', () => {
+    const page = (content: unknown) => ({
+      schemaVersion: 9,
+      stages: [{ id: 'info', type: 'Information', content }],
+    });
+    const found = (content: unknown) =>
+      collectAssetReferences(page(content)).map((hit) => [
+        hit.assetId,
+        hit.path.join('.'),
+      ]);
+
+    it('collects the blocks of every language, each at its translation', () => {
+      expect(
+        found({
+          en: '![A](asset:one)\n\n![B](asset:two)',
+          fr: '![C](asset:three)',
+        }),
+      ).toEqual([
+        ['one', 'stages.0.content.en'],
+        ['two', 'stages.0.content.en'],
+        ['three', 'stages.0.content.fr'],
+      ]);
+    });
+
+    it('collects an asset named twice once for each time it is named', () => {
+      expect(
+        found({
+          en: '![A](asset:one)\n\n![B](asset:one?size=small)',
+          fr: '![C](asset:one)',
+        }),
+      ).toEqual([
+        ['one', 'stages.0.content.en'],
+        ['one', 'stages.0.content.en'],
+        ['one', 'stages.0.content.fr'],
+      ]);
+    });
+
+    it('collects a block in any version a select chooses between', () => {
+      expect(
+        found({
+          en: '{kind, select, a {![A](asset:one)} other {![B](asset:two)}}',
+        }),
+      ).toEqual([
+        ['one', 'stages.0.content.en'],
+        ['two', 'stages.0.content.en'],
+      ]);
+    });
+
+    it('does not collect an image that does not name a file of the protocol', () => {
+      expect(found({ en: '![A](https://example.com/a.png)' })).toEqual([]);
+    });
+
+    it('does not collect a block that names no asset', () => {
+      expect(found({ en: '![A](asset:)' })).toEqual([]);
+    });
+
+    it('does not throw on a draft whose translation is not text', () => {
+      expect(found({ en: 42, fr: null, de: '![A](asset:one)' })).toEqual([
+        ['one', 'stages.0.content.de'],
+      ]);
+      expect(found('![A](asset:one)')).toEqual([]);
+      expect(found(undefined)).toEqual([]);
+    });
+
+    it('does not collect an image in text not declared to hold blocks', () => {
+      expect(
+        collectAssetReferences({
+          schemaVersion: 9,
+          stages: [
+            {
+              id: 'finish',
+              type: 'FinishSession',
+              content: { en: '![A](asset:one)' },
+            },
+          ],
+        }),
+      ).toEqual([]);
+    });
+  });
+
+  it("finds the images a node type's custom shapes draw with", () => {
+    const hits = collectAssetReferences({
+      schemaVersion: 9,
+      codebook: {
+        node: {
+          person: {
+            name: 'Person',
+            color: 'node-color-seq-1',
+            shape: { default: 'custom:star' },
+            customShapes: {
+              star: { name: 'Star', asset: 'star-asset' },
+              moon: { name: 'Moon', asset: 'moon-asset' },
+            },
+          },
+        },
+      },
+      stages: [],
+    });
+
+    expect(
+      Object.fromEntries(hits.map((hit) => [hit.assetId, hit.path.join('.')])),
+    ).toEqual({
+      'moon-asset': 'codebook.node.person.customShapes.moon.asset',
+      'star-asset': 'codebook.node.person.customShapes.star.asset',
+    });
   });
 
   it('finds nothing in a protocol that names no assets', () => {
@@ -137,8 +243,7 @@ describe('collectAssetReferences', () => {
           {
             id: 'empty-asset',
             type: 'Information',
-            title: 'Invalid asset item',
-            items: [{ id: 'item-1', type: 'asset', content: '' }],
+            content: localized('![Invalid asset item](asset:)'),
           },
         ],
       }),

@@ -2,7 +2,7 @@ import { BookOpenText, Download } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import Eyebrow from '@codaco/fresco-ui/typography/Eyebrow';
 import { PreviewProtocolButton } from '~/components/protocol-gallery/PreviewProtocolButton';
 import type { ProtocolDownload } from '~/lib/protocolGallery';
@@ -56,6 +56,7 @@ function WaveGroup({
   const labelId = useId();
 
   return (
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a labelled set of download and preview links: not form controls for a <fieldset>.
     <div role="group" aria-labelledby={labelId} className="min-w-0">
       <Eyebrow id={labelId}>{label}</Eyebrow>
       <div className="mt-2 flex flex-wrap gap-3">

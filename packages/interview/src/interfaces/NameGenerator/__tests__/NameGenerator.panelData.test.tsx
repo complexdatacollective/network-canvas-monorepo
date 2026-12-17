@@ -10,39 +10,51 @@ import {
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
-  entitySecureAttributesMeta,
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
+import type { DropTargetProp } from '../../../components/dragAndDropProps';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
-import { setPassphrase } from '../../../store/modules/ui';
+import { getStageNodeCount } from '../../../selectors/session';
+import { updatePrompt } from '../../../store/modules/session';
 import type { StageProps } from '../../../types';
-import { createEncryptionStore } from '../../Anonymisation/__tests__/encryptionFixtures';
-import { isNumberArray } from '../../Anonymisation/decryptionScope';
-import { decryptData } from '../../Anonymisation/utils';
+import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
+import {
+  createEncryptionStore,
+  encryptionFor,
+  unlockWith,
+} from '../../Anonymisation/__tests__/encryptionFixtures';
+import { readEncryptedAttribute } from '../../Anonymisation/decryptionScope';
+import { decryptValue } from '../../Anonymisation/encryptionFormat';
 
 // The main list's drop handler is the subject; everything else the stage
 // renders is stubbed.
-const mainListDrops: ((metadata?: Record<string, unknown>) => void)[] = [];
+type DropOnList = DropTargetProp['onDrop'];
+const mainListDrops: DropOnList[] = [];
 
 vi.mock('../../../components/NodeList', () => ({
-  default: (props: {
-    id?: string;
-    onDrop?: (metadata?: Record<string, unknown>) => void;
-  }) => {
-    if (props.id === 'MAIN_NODE_LIST' && props.onDrop) {
-      mainListDrops.push(props.onDrop);
+  default: (props: { id?: string; dropTarget?: DropTargetProp }) => {
+    if (props.id === 'MAIN_NODE_LIST' && props.dropTarget) {
+      mainListDrops.push(props.dropTarget.onDrop);
     }
     return null;
   },
 }));
 vi.mock('../../../components/NodeBin', () => ({ default: () => null }));
 vi.mock('../../../components/Prompts', () => ({ default: () => null }));
-// Whether the stage still lets people be added from a panel or the form.
+// Whether the stage still lets people be added from a panel or the form. A
+// panel is asked about someone new to the stage.
 const addingAllowed = { fromPanels: true, fromForm: true };
+let isPanelNodeDisabled: ((node: NcNode) => boolean) | undefined;
 vi.mock('../components/NodePanels', () => ({
-  default: (props: { disableAddNew: boolean }) => {
-    addingAllowed.fromPanels = !props.disableAddNew;
+  default: (props: { isNodeDisabled: (node: NcNode) => boolean }) => {
+    isPanelNodeDisabled = props.isNodeDisabled;
+    addingAllowed.fromPanels = !props.isNodeDisabled({
+      [entityPrimaryKeyProperty]: 'someone-new',
+      type: NODE_TYPE,
+      [entityAttributesProperty]: {},
+    });
     return null;
   },
 }));
@@ -53,14 +65,13 @@ vi.mock('../components/NodeForm', () => ({
   },
 }));
 vi.mock('../components/QuickNodeForm', () => ({ default: () => null }));
-vi.mock('../../../hooks/usePortalTarget', () => ({ default: () => null }));
 vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
 
 const { default: NameGenerator } = await import('../NameGenerator');
 
-const NODE_TYPE = 'person';
-const NAME_VAR = 'var-name';
-const NICKNAME_VAR = 'var-nickname';
+const NODE_TYPE = testTypeId('person');
+const NAME_VAR = testVariableId('var-name');
+const NICKNAME_VAR = testVariableId('var-nickname');
 const PASSPHRASE = 'name generator passphrase';
 
 const variables: Record<string, Variable> = {
@@ -70,51 +81,73 @@ const variables: Record<string, Variable> = {
     component: 'Text',
     encrypted: true,
   },
-  [NICKNAME_VAR]: { name: 'nickname', type: 'text', component: 'Text' },
+  [NICKNAME_VAR]: {
+    name: 'nickname',
+    type: 'text',
+    component: 'Text',
+  },
 };
 
 // The stage's own form asks only for a value that is not encrypted, so the
 // encrypted name can only arrive through the panel's external data.
 const stage: StageProps<'NameGenerator'>['stage'] = {
-  id: 'ng1',
+  id: testId('ng1'),
   type: 'NameGenerator',
-  label: 'Name Generator',
-  subject: { entity: 'node', type: NODE_TYPE },
+  label: { en: 'Name Generator' },
+  subject: { entity: 'node', types: [NODE_TYPE] },
   form: {
-    title: 'Add a person',
+    title: { en: 'Add a person' },
     fields: [
       {
+        id: testId('field-1'),
         variable: asEntityAttributeReference(NICKNAME_VAR),
-        prompt: 'Nickname',
+        prompt: { en: 'Nickname' },
       },
     ],
   },
-  panels: [{ id: 'panel-1', title: 'Roster', dataSource: 'roster-asset' }],
-  prompts: [{ id: 'p1', text: 'Name the people you know' }],
+  panels: [
+    {
+      id: testId('panel-1'),
+      title: { en: 'Roster' },
+      dataSource: 'roster-asset',
+    },
+  ],
+  prompts: [{ id: testId('p1'), text: { en: 'Name the people you know' } }],
 };
 
-function makeStore(
-  encryptionEnabled = true,
-  stageToStore: StageProps<'NameGenerator'>['stage'] = stage,
-) {
-  const store = createEncryptionStore([], [stageToStore], variables, {
-    encryptionEnabled,
-  });
-  if (encryptionEnabled) store.dispatch(setPassphrase(PASSPHRASE));
+const externalNode: NcNode = {
+  [entityPrimaryKeyProperty]: 'roster-row-1',
+  type: NODE_TYPE,
+  [entityAttributesProperty]: { [NAME_VAR]: 'Alice' },
+};
+
+async function makeStore({
+  unlocked,
+  stageToRender = stage,
+  nodes = [],
+}: {
+  unlocked: boolean;
+  stageToRender?: StageProps<'NameGenerator'>['stage'];
+  nodes?: NcNode[];
+}) {
+  const store = createEncryptionStore(nodes, [stageToRender], variables);
+  if (unlocked) await unlockWith(store, PASSPHRASE);
   return store;
 }
 
 function renderStage(
-  store: ReturnType<typeof makeStore>,
+  store: Awaited<ReturnType<typeof makeStore>>,
   stageToRender: StageProps<'NameGenerator'>['stage'] = stage,
 ) {
   mainListDrops.length = 0;
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <Provider store={store}>
-        <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-          {children}
-        </CurrentStepProvider>
+        <TestProtocolLocalization>
+          <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
+            {children}
+          </CurrentStepProvider>
+        </TestProtocolLocalization>
       </Provider>
     );
   }
@@ -134,115 +167,269 @@ function renderStage(
 }
 
 describe('NameGenerator with an encrypted variable in panel data', () => {
-  it('stores a dropped external value as ciphertext with its metadata', async () => {
-    const store = makeStore();
+  it('stores a dropped external value as ciphertext bound to the id the person keeps', async () => {
+    const store = await makeStore({ unlocked: true });
     const drop = renderStage(store);
 
-    const externalNode: NcNode = {
-      [entityPrimaryKeyProperty]: 'roster-row-1',
-      type: NODE_TYPE,
-      [entityAttributesProperty]: { [NAME_VAR]: 'Alice' },
-    };
-    act(() => {
-      drop(externalNode);
+    // The list says it took the drop once the person is stored, which is
+    // when its drop sound plays.
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await drop([externalNode]);
     });
+    expect(taken).toBe(true);
 
     await waitFor(() => {
       expect(store.getState().session.network.nodes).toHaveLength(1);
     });
     const [node] = store.getState().session.network.nodes;
-    const value = node?.[entityAttributesProperty][NAME_VAR];
-    const secure = node?.[entitySecureAttributesMeta]?.[NAME_VAR];
-    if (!isNumberArray(value)) throw new Error('Expected a stored ciphertext');
-    if (!secure) throw new Error('Expected secure-attribute metadata');
-    expect(
-      await decryptData({ secureAttributes: secure, data: value }, PASSPHRASE),
-    ).toBe('Alice');
+    expect(node?.[entityPrimaryKeyProperty]).toBe('roster-row-1');
+    const stored = node
+      ? readEncryptedAttribute(node, NAME_VAR, variables)
+      : undefined;
+    if (stored?.status !== 'encrypted') {
+      throw new Error('Expected the name to be stored encrypted');
+    }
+    expect(stored.value.nodeId).toBe('roster-row-1');
+    const { key } = await encryptionFor(PASSPHRASE);
+    await expect(decryptValue(key, stored.value, stored.value)).resolves.toBe(
+      'Alice',
+    );
   });
-});
 
-describe('NameGenerator panel data while the encryptedVariables experiment is off', () => {
-  it('stores a dropped external value as plaintext without a passphrase', async () => {
-    const store = makeStore(false);
+  it('asks for the passphrase instead of storing a dropped encrypted value it could not save', async () => {
+    const store = await makeStore({ unlocked: false });
     const drop = renderStage(store);
-
-    act(() => {
-      drop({
-        [entityPrimaryKeyProperty]: 'roster-row-1',
-        type: NODE_TYPE,
-        [entityAttributesProperty]: { [NAME_VAR]: 'Alice' },
-      });
-    });
-
-    await waitFor(() => {
-      expect(store.getState().session.network.nodes).toHaveLength(1);
-    });
-    const [node] = store.getState().session.network.nodes;
-    expect(node?.[entityAttributesProperty][NAME_VAR]).toBe('Alice');
-    expect(node?.[entitySecureAttributesMeta]).toBeUndefined();
+    const before = store.getState().session.network;
     expect(store.getState().ui.showPassphrasePrompter).toBe(false);
+
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await drop([externalNode]);
+      await encryptionFor(PASSPHRASE);
+    });
+
+    // Refused, so the list's drop sound does not play.
+    expect(taken).toBe(false);
+    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
+    expect(store.getState().session.network).toBe(before);
+  });
+
+  it('stores everyone dropped together', async () => {
+    const store = await makeStore({ unlocked: true });
+    const drop = renderStage(store);
+    const secondNode: NcNode = {
+      [entityPrimaryKeyProperty]: 'roster-row-2',
+      type: NODE_TYPE,
+      [entityAttributesProperty]: { [NAME_VAR]: 'Bea' },
+    };
+
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await drop([externalNode, secondNode]);
+    });
+
+    expect(taken).toBe(true);
+    await waitFor(() => {
+      expect(
+        store
+          .getState()
+          .session.network.nodes.map((node) => node[entityPrimaryKeyProperty]),
+      ).toEqual(['roster-row-1', 'roster-row-2']);
+    });
+  });
+
+  it('stores nobody dropped together, and asks once for the passphrase, when it could not save them', async () => {
+    const store = await makeStore({ unlocked: false });
+    const drop = renderStage(store);
+    const before = store.getState().session.network;
+
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await drop([
+        externalNode,
+        { ...externalNode, [entityPrimaryKeyProperty]: 'roster-row-2' },
+      ]);
+      await encryptionFor(PASSPHRASE);
+    });
+
+    expect(taken).toBe(false);
+    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
+    expect(store.getState().session.network).toBe(before);
   });
 });
 
 describe('NameGenerator with a maximum, while an add is under way', () => {
-  const stageOfOne: StageProps<'NameGenerator'>['stage'] = {
-    ...stage,
-    behaviours: { maxNodes: 1 },
-  };
-  const firstNode: NcNode = {
-    [entityPrimaryKeyProperty]: 'roster-row-1',
-    type: NODE_TYPE,
-    [entityAttributesProperty]: { [NAME_VAR]: 'Alice' },
-  };
+  const stageOfOne = { ...stage, behaviours: { maxNodes: 1 } };
   const secondNode: NcNode = {
     [entityPrimaryKeyProperty]: 'roster-row-2',
     type: NODE_TYPE,
     [entityAttributesProperty]: { [NAME_VAR]: 'Bea' },
   };
 
-  const addedIds = (store: ReturnType<typeof makeStore>) =>
+  const addedIds = (store: Awaited<ReturnType<typeof makeStore>>) =>
     store
       .getState()
       .session.network.nodes.map((node) => node[entityPrimaryKeyProperty]);
 
   it('lets no one else be added, or dropped, until the add finishes', async () => {
-    const store = makeStore(true, stageOfOne);
+    const store = await makeStore({
+      unlocked: true,
+      stageToRender: stageOfOne,
+    });
     renderStage(store, stageOfOne);
     expect(addingAllowed).toEqual({ fromPanels: true, fromForm: true });
 
     act(() => {
-      mainListDrops.at(-1)?.(firstNode);
+      void mainListDrops.at(-1)?.([externalNode]);
     });
 
     expect(store.getState().session.network.nodes).toEqual([]);
     expect(addingAllowed).toEqual({ fromPanels: false, fromForm: false });
 
     // A drag of a second person that began before the first was dropped.
-    act(() => {
-      mainListDrops.at(-1)?.(secondNode);
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await mainListDrops.at(-1)?.([secondNode]);
     });
 
+    expect(taken).toBe(false);
     await store.writesSettled();
     expect(addedIds(store)).toEqual(['roster-row-1']);
   });
 
-  it('refuses a drop made through a list rendered before the last add finished', async () => {
-    const store = makeStore(true, stageOfOne);
-    const dropOnEarlierList = renderStage(store, stageOfOne);
-
-    act(() => {
-      dropOnEarlierList(firstNode);
+  it('adds only as many of the people dropped together as the maximum allows', async () => {
+    const store = await makeStore({
+      unlocked: true,
+      stageToRender: stageOfOne,
     });
-    await store.writesSettled();
-    // Lets the add finish, as the drop handler does, before the next drop.
-    await act(async () => undefined);
-    expect(addedIds(store)).toEqual(['roster-row-1']);
+    const drop = renderStage(store, stageOfOne);
 
-    act(() => {
-      dropOnEarlierList(secondNode);
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await drop([externalNode, secondNode]);
     });
 
+    expect(taken).toBe(true);
     await store.writesSettled();
     expect(addedIds(store)).toEqual(['roster-row-1']);
+  });
+});
+
+describe('NameGenerator with a maximum, on a stage with several prompts', () => {
+  const promptA = testId('p1');
+  const promptB = testId('p2');
+  const stageOfTwo: StageProps<'NameGenerator'>['stage'] = {
+    ...stage,
+    behaviours: { maxNodes: 2 },
+    prompts: [
+      { id: promptA, text: { en: 'Name the people you know' } },
+      { id: promptB, text: { en: 'Name the people you trust' } },
+    ],
+  };
+  const namedOnPromptA: NcNode = {
+    [entityPrimaryKeyProperty]: 'already-named',
+    type: NODE_TYPE,
+    promptIDs: [promptA],
+    [entityAttributesProperty]: { [NICKNAME_VAR]: 'Cy' },
+  };
+
+  it('still takes someone already named on this stage once the maximum is reached, refusing only the new people past it', async () => {
+    const store = await makeStore({
+      unlocked: true,
+      stageToRender: stageOfTwo,
+      nodes: [namedOnPromptA],
+    });
+    store.dispatch(updatePrompt(1));
+    const drop = renderStage(store, stageOfTwo);
+
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await drop([
+        externalNode,
+        { ...externalNode, [entityPrimaryKeyProperty]: 'roster-row-2' },
+        namedOnPromptA,
+      ]);
+    });
+    await store.writesSettled();
+
+    expect(taken).toBe(true);
+    const nodes = store.getState().session.network.nodes;
+    expect(nodes.map((node) => node[entityPrimaryKeyProperty])).toEqual([
+      'already-named',
+      'roster-row-1',
+    ]);
+    expect(
+      nodes.find((node) => node[entityPrimaryKeyProperty] === 'already-named')
+        ?.promptIDs,
+    ).toEqual([promptA, promptB]);
+    expect(getStageNodeCount(store.getState(), 0)).toBe(2);
+  });
+});
+
+describe('NameGenerator panels at the maximum, on a stage with several prompts', () => {
+  const promptA = testId('p1');
+  const promptB = testId('p2');
+  const stageOfTwo: StageProps<'NameGenerator'>['stage'] = {
+    ...stage,
+    behaviours: { maxNodes: 2 },
+    prompts: [
+      { id: promptA, text: { en: 'Name the people you know' } },
+      { id: promptB, text: { en: 'Name the people you trust' } },
+    ],
+  };
+  const onPromptA = (id: string, nickname: string): NcNode => ({
+    [entityPrimaryKeyProperty]: id,
+    type: NODE_TYPE,
+    promptIDs: [promptA],
+    [entityAttributesProperty]: { [NICKNAME_VAR]: nickname },
+  });
+
+  it('lets someone already named on the stage be dragged in, and holds back someone new', async () => {
+    const alice = onPromptA('alice', 'Alice');
+    const store = await makeStore({
+      unlocked: true,
+      stageToRender: stageOfTwo,
+      nodes: [alice, onPromptA('bob', 'Bob')],
+    });
+    store.dispatch(updatePrompt(1));
+    renderStage(store, stageOfTwo);
+
+    expect(isPanelNodeDisabled).toBeInstanceOf(Function);
+    expect(isPanelNodeDisabled?.(alice)).toBe(false);
+    expect(isPanelNodeDisabled?.(externalNode)).toBe(true);
+    // From a panel of the existing network: in it, but on another stage.
+    expect(
+      isPanelNodeDisabled?.({
+        ...externalNode,
+        promptIDs: [testId('another-stage-prompt')],
+      }),
+    ).toBe(true);
+  });
+
+  it('holds back everyone while the passphrase its answers need is missing', async () => {
+    // The stage's own form asks for the encrypted name.
+    const askingForName: StageProps<'NameGenerator'>['stage'] = {
+      ...stageOfTwo,
+      form: {
+        title: { en: 'Add a person' },
+        fields: [
+          {
+            id: testId('field-name'),
+            variable: asEntityAttributeReference(NAME_VAR),
+            prompt: { en: 'Name' },
+          },
+        ],
+      },
+    };
+    const alice = onPromptA('alice', 'Alice');
+    const store = await makeStore({
+      unlocked: false,
+      stageToRender: askingForName,
+      nodes: [alice],
+    });
+    renderStage(store, askingForName);
+
+    expect(isPanelNodeDisabled?.(alice)).toBe(true);
   });
 });

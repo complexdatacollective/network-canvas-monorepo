@@ -1,11 +1,10 @@
-import { find, get, isEmpty, toPairs } from 'es-toolkit/compat';
+import { isEmpty, toPairs } from 'es-toolkit/compat';
 import type { ReactNode } from 'react';
 import React, { useContext } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { Variable } from '@codaco/protocol-validation';
-import Markdown from '~/components/Markdown';
 import { VariablePill } from '~/components/VariablePill';
 import { VARIABLE_TYPES } from '~/config/variables';
 import { formatConfig } from '~/i18n/formatConfig';
@@ -15,37 +14,33 @@ import DualLink from './DualLink';
 import { SummaryValue } from './helpers';
 import MiniTable from './MiniTable';
 import SummaryContext from './SummaryContext';
+import { DefaultLanguageText, SummaryMarkdown } from './SummaryText';
 const messages = defineMessages({
   name: {
     id: 'architect.protocolSummary.variables.name',
     defaultMessage: 'Name',
     description:
-      'Visible text in lib / ProtocolSummary / components / Variables.',
+      "Column header in the table of variables of the printable protocol summary; each row shows a variable's name.",
   },
   type: {
     id: 'architect.protocolSummary.variables.type',
     defaultMessage: 'Type',
     description:
-      'Visible text in lib / ProtocolSummary / components / Variables.',
+      "Column header in the table of variables of the printable protocol summary; each row shows the variable's data type, such as text or number.",
   },
   usedIn: {
     id: 'architect.protocolSummary.variables.usedIn',
     defaultMessage: 'Used In',
     description:
-      'Visible text in lib / ProtocolSummary / components / Variables.',
+      'Column header in the table of variables of the printable protocol summary; each row lists the stages that use the variable.',
   },
   noAttributesToDisplay: {
     id: 'architect.protocolSummary.variables.noAttributesToDisplay',
     defaultMessage: 'No attributes to display.',
     description:
-      'Visible text in lib / ProtocolSummary / components / Variables.',
+      'Shown in the printable protocol summary in place of the variables table when a node type, edge type or the ego has no variables.',
   },
 });
-
-type ProtocolType = {
-  stages?: Array<{ id: string; label: string }>;
-  [key: string]: unknown;
-};
 
 type IndexEntry = {
   id: string;
@@ -53,34 +48,22 @@ type IndexEntry = {
   [key: string]: unknown;
 };
 
-const getStageName = (protocol: ProtocolType) => (stageId: string) => {
-  const stageConfiguration = find(protocol.stages, ['id', stageId]);
-  return get(stageConfiguration, 'label');
-};
-
-// TODO: Make this part of the index?
-const makeGetUsedIn =
-  (protocol: ProtocolType) => (indexEntry: IndexEntry | undefined) => {
-    const stages = get(indexEntry, 'stages', []) as string[];
-
-    return stages.map((stageId: string) => [
-      stageId,
-      getStageName(protocol)(stageId),
-    ]);
-  };
-
 type VariablesProps = {
-  variables?: Record<string, unknown>;
+  variables?: Record<string, Variable>;
 };
 
 const Variables = ({ variables }: VariablesProps) => {
   const intl = useAppIntl();
   const { protocol, index } = useContext(SummaryContext);
 
-  const getUsedIn = makeGetUsedIn(protocol as ProtocolType);
+  const getUsedIn = (indexEntry: IndexEntry | undefined) =>
+    (indexEntry?.stages ?? []).flatMap((stageId) => {
+      const stage = protocol.stages.find(({ id }) => id === stageId);
+      return stage ? [stage] : [];
+    });
 
   const sortedVariables = toPairs(variables).toSorted((a, b) =>
-    (a[1] as Variable).name.localeCompare((b[1] as Variable).name, intl.locale),
+    a[1].name.localeCompare(b[1].name, intl.locale),
   );
 
   return (
@@ -101,8 +84,7 @@ const Variables = ({ variables }: VariablesProps) => {
               </td>
             </tr>
           )}
-          {sortedVariables.map(([variableId, variableConfiguration]) => {
-            const config = variableConfiguration as Variable;
+          {sortedVariables.map(([variableId, config]) => {
             const { name, type } = config;
 
             const indexEntry = index.find(
@@ -117,7 +99,10 @@ const Variables = ({ variables }: VariablesProps) => {
                   <span key={`val-${String(value)}`}>
                     {<SummaryValue value={value} />}
                   </span>,
-                  <Markdown key={`label-${String(value)}`} label={label} />,
+                  <SummaryMarkdown
+                    key={`label-${String(value)}`}
+                    value={label}
+                  />,
                 ]) ?? [];
             }
 
@@ -148,10 +133,14 @@ const Variables = ({ variables }: VariablesProps) => {
                   )}
                 </td>
                 <td>
-                  {getUsedIn(indexEntry).map(([stageId, stageName]) => (
-                    <React.Fragment key={String(stageId)}>
-                      <DualLink to={`#stage-${String(stageId)}`}>
-                        {String(stageName)}
+                  {getUsedIn(indexEntry).map((stage) => (
+                    <React.Fragment key={stage.id}>
+                      <DualLink to={`#stage-${stage.id}`}>
+                        {/* A stage name may be one long word; it breaks
+                            rather than widening the table. */}
+                        <span className="wrap-anywhere">
+                          <DefaultLanguageText value={stage.label} />
+                        </span>
                       </DualLink>
                       <br />
                     </React.Fragment>

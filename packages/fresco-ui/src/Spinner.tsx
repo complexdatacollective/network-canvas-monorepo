@@ -4,6 +4,7 @@ import { motion, useAnimationControls } from 'motion/react';
 import { useEffect, useRef } from 'react';
 
 import { useShouldSkipAnimations } from './hooks/useSafeAnimate';
+import { type CSSVariablesStyle } from './utils/cssVariables';
 import { cva, cx, type VariantProps } from './utils/cva';
 
 const ANIMATION_DURATION = 1.8;
@@ -12,20 +13,20 @@ type SpinnerColor = { light: string; dark: string };
 
 const spinnerColors: readonly SpinnerColor[] = [
   {
-    light: 'oklch(73.83% 0.13 217.55)', // sea-serpent
-    dark: 'oklch(68.83% 0.13 217.55)', // sea-serpent-dark
+    light: 'var(--color-sea-serpent)',
+    dark: 'var(--color-sea-serpent-dark)',
   },
   {
-    light: 'oklch(81% 0.17 86.39)', // mustard
-    dark: 'oklch(76% 0.17 86.39)', // mustard-dark
+    light: 'var(--color-mustard)',
+    dark: 'var(--color-mustard-dark)',
   },
   {
-    light: 'oklch(57.33% 0.2584 11.57)', // neon-coral
-    dark: 'oklch(52.33% 0.2584 11.57)', // neon-coral-dark
+    light: 'var(--color-neon-coral)',
+    dark: 'var(--color-neon-coral-dark)',
   },
   {
-    light: 'oklch(70% 0.2 171.52)', // sea-green
-    dark: 'oklch(65% 0.2 171.52)', // sea-green-dark
+    light: 'var(--color-sea-green)',
+    dark: 'var(--color-sea-green-dark)',
   },
 ];
 
@@ -115,8 +116,8 @@ export default function Spinner({
   playOnMount = false,
   className,
 }: SpinnerProps) {
-  const customSizeStyle = customSize
-    ? ({ '--circle-size': customSize } as React.CSSProperties)
+  const customSizeStyle: CSSVariablesStyle | undefined = customSize
+    ? { '--circle-size': customSize }
     : undefined;
 
   const shouldLoop = animationMode === 'infinite';
@@ -148,14 +149,36 @@ export default function Spinner({
   // Track if animation is currently running (for hover mode)
   const isAnimatingRef = useRef(false);
 
+  const darkHalfRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const lightHalfRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const resolvedColorsRef = useRef<SpinnerColor[] | null>(null);
+
+  const resolveColors = () => {
+    resolvedColorsRef.current ??= circlePositions.map((_, i) => {
+      const colors = spinnerColors[i] ?? fallbackColor;
+      const darkHalf = darkHalfRefs.current[i];
+      const lightHalf = lightHalfRefs.current[i];
+      return {
+        dark: darkHalf
+          ? getComputedStyle(darkHalf).backgroundColor
+          : colors.dark,
+        light: lightHalf
+          ? getComputedStyle(lightHalf).backgroundColor
+          : colors.light,
+      };
+    });
+    return resolvedColorsRef.current;
+  };
+
   // Run one animation cycle
   const runCycle = async () => {
     isAnimatingRef.current = true;
     const containerPromise = containerControls.start(containerAnimation);
 
     // Animate half-circles: merge then split
+    const resolvedColors = resolveColors();
     halfCircleControls.forEach((ctrl, i) => {
-      const colors = spinnerColors[i] ?? fallbackColor;
+      const colors = resolvedColors[i] ?? fallbackColor;
       void ctrl.start({
         x: ['50%', '0%', '50%'],
         backgroundColor: [colors.dark, colors.light, colors.dark],
@@ -182,11 +205,11 @@ export default function Spinner({
 
   // Handle automatic animation modes (infinite, once, controlled)
   useEffect(() => {
-    if (shouldReduceMotion) return;
+    if (shouldReduceMotion) return undefined;
     // Skip if playOnMount will handle the initial animation and mode is 'once'
-    if (playOnMount && animationMode === 'once') return;
+    if (playOnMount && animationMode === 'once') return undefined;
 
-    let isMounted = true;
+    const unmounted = new AbortController();
 
     const shouldAnimate =
       animationMode === 'infinite' ||
@@ -194,7 +217,7 @@ export default function Spinner({
       (isControlled && isAnimating);
 
     const loop = async () => {
-      while (isMounted && shouldAnimate) {
+      while (!unmounted.signal.aborted) {
         await runCycle();
         if (!shouldLoop) break;
       }
@@ -205,7 +228,7 @@ export default function Spinner({
     }
 
     return () => {
-      isMounted = false;
+      unmounted.abort();
       containerControls.stop();
       halfCircleControls.forEach((ctrl) => {
         ctrl.stop();
@@ -222,6 +245,9 @@ export default function Spinner({
 
   return (
     <motion.div
+      // Arcs placed by coordinates and turning on the spot: a drawing, not a
+      // layout, so the right-to-left mirror check leaves it out.
+      data-direction-exempt
       className={cx(spinnerVariants({ size }), className)}
       style={customSizeStyle}
       initial={{ rotate: 45, scale: 1 }}
@@ -242,11 +268,17 @@ export default function Spinner({
             }}
           >
             <motion.div
+              ref={(element) => {
+                darkHalfRefs.current[index] = element;
+              }}
               className={cx(halfCircleBase)}
               initial={{ x: '50%', backgroundColor: colors.dark }}
               animate={halfCircleControls[index]}
             />
             <div
+              ref={(element) => {
+                lightHalfRefs.current[index] = element;
+              }}
               className={cx(
                 halfCircleBase,
                 'rotate-180',

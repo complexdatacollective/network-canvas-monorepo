@@ -1,17 +1,21 @@
 'use client';
 
-import { createElement, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
-import { AppMessage } from '@codaco/app-i18n/react';
+import type { LocalizedString } from '@codaco/protocol-validation';
 
-import { runtimeMessages as messages } from '../i18n/runtimeMessages';
+import { useResolveLocalizedMessage } from '../localization/ProtocolLocalizationProvider';
 import useReadyForNextStage from './useReadyForNextStage';
+import { useStageSubjectName } from './useStageSubjectName';
 import useStageValidation from './useStageValidation';
 
 type UseNodeLimitsOptions = {
   stageNodeCount: number;
   minNodes: number;
   maxNodes: number;
+  /** The stage's words for a minimum and a maximum, shown only when set. */
+  minNodesNotice?: LocalizedString;
+  maxNodesNotice?: LocalizedString;
   isLastPrompt: boolean;
 };
 
@@ -19,73 +23,74 @@ function useNodeLimits({
   stageNodeCount,
   minNodes,
   maxNodes,
+  minNodesNotice,
+  maxNodesNotice,
   isLastPrompt,
 }: UseNodeLimitsOptions) {
+  const resolveMessage = useResolveLocalizedMessage();
+  const subject = useStageSubjectName();
+
   const maxNodesReached = stageNodeCount >= maxNodes;
   const minNodesMet = !minNodes || !isLastPrompt || stageNodeCount >= minNodes;
 
   const { updateReady } = useReadyForNextStage();
 
-  const minNodesMessage = createElement(
-    'span',
-    null,
-    createElement(AppMessage, {
-      message: messages.minimumItems,
-      values: {
-        count: minNodes,
-        strong: (chunks) => createElement('strong', null, chunks),
-      },
-    }),
-  );
+  // A stage that sets no minimum has no notice to show, and the schema makes
+  // the notice required whenever it does set one.
+  const minNodesMessage = minNodesNotice
+    ? resolveMessage(minNodesNotice, { count: minNodes, subject }).text
+    : undefined;
 
-  const { showToast, closeToast } = useStageValidation({
+  const { showHint, closeHint } = useStageValidation({
     constraints: [
       {
         direction: 'forwards',
         isMet: minNodesMet,
-        toast: {
+        hint: {
           description: minNodesMessage,
           variant: 'destructive',
-          anchor: 'forward',
           timeout: 4000,
         },
       },
     ],
   });
 
-  const maxToastRef = useRef<string | null>(null);
+  // Resolved on every render, so a change of interview language replaces the
+  // maximum's notice, which stays up until the participant moves on.
+  const maxNodesMessage = maxNodesNotice
+    ? resolveMessage(maxNodesNotice, { count: maxNodes, subject }).text
+    : undefined;
+
+  const maxHintRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!maxNodesReached) {
-      if (maxToastRef.current) {
-        closeToast(maxToastRef.current);
-        maxToastRef.current = null;
+      if (maxHintRef.current) {
+        closeHint(maxHintRef.current);
+        maxHintRef.current = null;
       }
-      return;
+      return undefined;
     }
 
-    // Defer toast creation so StrictMode's cleanup (clearTimeout) cancels
-    // the pending timer rather than closing an already-rendered toast.
+    // Defer showing the hint so StrictMode's cleanup (clearTimeout) cancels
+    // the pending timer rather than closing a hint already on screen.
     const timeout = setTimeout(() => {
-      maxToastRef.current = showToast({
-        description: createElement(AppMessage, {
-          message: messages.taskComplete,
-        }),
+      maxHintRef.current = showHint({
+        target: 'forward',
+        description: maxNodesMessage,
         variant: 'success',
-        anchor: 'forward',
         timeout: 0,
       });
     }, 0);
 
     return () => {
       clearTimeout(timeout);
-      if (maxToastRef.current) {
-        closeToast(maxToastRef.current);
-        maxToastRef.current = null;
+      if (maxHintRef.current) {
+        closeHint(maxHintRef.current);
+        maxHintRef.current = null;
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maxNodesReached]);
+  }, [maxNodesReached, maxNodesMessage, showHint, closeHint]);
 
   useEffect(() => {
     updateReady(minNodesMet || maxNodesReached);

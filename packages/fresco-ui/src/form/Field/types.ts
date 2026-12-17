@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { Variable } from '@codaco/protocol-validation';
 
+import type { PresentationalText } from '../../PresentationalText';
 import type { FieldNameMode } from '../FieldNamespace';
 import type { CustomFieldValidation, ValidationContext } from '../store/types';
 import type { ValidationPropKey } from '../validation/functions';
@@ -168,7 +169,7 @@ export type ValidationPropsForValue<V> = CommonValidationProps &
 export type CreateFormFieldProps<
   V extends FieldValue,
   TElement extends keyof React.JSX.IntrinsicElements,
-  TCustom = Record<never, never>,
+  TCustom = unknown,
 > = FieldValueProps<V> &
   InjectedFieldProps &
   Omit<
@@ -269,10 +270,13 @@ type FieldOwnProps<C extends ValidFieldComponent> = {
    * @default legacy
    */
   nameMode?: FieldNameMode;
-  /** Strings retain protocol Markdown; React nodes support literal rich labels. */
-  label: ReactNode;
+  /**
+   * Strings retain protocol Markdown; React nodes support literal rich labels.
+   * A `PresentationalText` object is Markdown shown under its own `lang`/`dir`.
+   */
+  label: ReactNode | PresentationalText;
   /** Supplementary text rendered below the label. */
-  hint?: ReactNode;
+  hint?: ReactNode | PresentationalText;
   /**
    * Visually hide the label while keeping it as the control's accessible name.
    * Use when a surrounding heading already names the field, so the redundant
@@ -330,11 +334,16 @@ type FieldOwnProps<C extends ValidFieldComponent> = {
  * Validation props are inferred based on the component's value type.
  */
 export type FieldProps<C extends ValidFieldComponent> = FieldOwnProps<C> &
+  // The field shows its own label and hint and never hands them to the
+  // control, so a control's own `label` (a Boolean's legend) does not narrow
+  // what the field can show.
   Omit<
     React.ComponentProps<C>,
     | keyof InjectedFieldProps
     | keyof FieldValueProps<FieldValue>
     | ValidationPropKey
+    | 'label'
+    | 'hint'
   > &
   ValidationPropsForValue<ExtractValue<C>> & {
     component: C;

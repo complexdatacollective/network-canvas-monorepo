@@ -1,9 +1,14 @@
 - main:
-  - heading "Relationship details" [level=1]
-  - paragraph: Answer the following.
-  - navigation:
-    - button "Settings"
-    - button "Previous Step" [disabled]
-    - progressbar "Progress indicator": x
-    - button "Next Step"
+  - button "Avery"
+  - button "Blair"
+  - text: Where did you meet?
+  - textbox "Where did you meet?"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status: You can continue to the next step.
   - region "Interview notifications"

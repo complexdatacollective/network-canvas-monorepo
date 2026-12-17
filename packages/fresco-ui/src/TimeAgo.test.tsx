@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Profiler } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   createCatalogSource,
@@ -12,6 +12,7 @@ import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { frescoUiCatalogLoaders } from './locales/catalogs';
 import TimeAgo from './TimeAgo';
 
+const MINUTE_MS = 60000;
 const DAY_MS = 86400000;
 
 const catalogs = createCatalogSource(frescoUiCatalogLoaders);
@@ -109,24 +110,80 @@ describe('TimeAgo', () => {
     },
   );
 
+  // Dates are built from local fields so the formatted string does not depend
+  // on the machine's time zone.
   it('falls back to the locale-formatted date beyond a week', () => {
-    const date = new Date(Date.now() - 8 * DAY_MS);
-    render(<TimeAgo date={date} />);
-    const element = screen.getByTestId('time-ago');
-    // The exact string is locale-dependent; it must match the title, which
-    // always carries the locale-formatted timestamp.
-    expect(element.textContent).toBe(element.getAttribute('title'));
+    vi.useFakeTimers({ now: new Date(2026, 2, 15, 12, 0) });
+    try {
+      render(<TimeAgo date={new Date(2026, 2, 1, 9, 30)} />);
+
+      expect(screen.getByTestId('time-ago')).toHaveTextContent(
+        '3/1/2026, 9:30 AM',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('toggles to the raw timestamp on click', async () => {
-    const user = userEvent.setup();
-    render(<TimeAgo date={new Date(Date.now() - 2 * DAY_MS)} />);
-    const element = screen.getByTestId('time-ago');
+    vi.useFakeTimers({
+      now: new Date(2026, 2, 15, 12, 0),
+      shouldAdvanceTime: true,
+    });
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<TimeAgo date={new Date(2026, 2, 13, 9, 30)} />);
+      const element = screen.getByTestId('time-ago');
 
-    await user.click(element);
-    expect(element.textContent).toBe(element.getAttribute('title'));
+      await user.click(element);
+      expect(element).toHaveTextContent('3/13/2026, 9:30 AM');
 
-    await user.click(element);
-    expect(element).toHaveTextContent('2 days ago');
+      await user.click(element);
+      expect(element).toHaveTextContent('2 days ago');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves on from "just now" the moment a minute has passed', () => {
+    vi.useFakeTimers();
+    try {
+      render(<TimeAgo date={new Date(Date.now() - 50_000)} />);
+      const element = screen.getByTestId('time-ago');
+      expect(element).toHaveTextContent('just now');
+
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(element).toHaveTextContent('1 minute ago');
+
+      act(() => {
+        vi.advanceTimersByTime(MINUTE_MS);
+      });
+      expect(element).toHaveTextContent('2 minutes ago');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps time from a new date, not the one it mounted with', () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(
+        <TimeAgo date={new Date(Date.now() - 5 * MINUTE_MS)} />,
+      );
+      const element = screen.getByTestId('time-ago');
+      expect(element).toHaveTextContent('5 minutes ago');
+
+      rerender(<TimeAgo date={new Date(Date.now() - 20_000)} />);
+      expect(element).toHaveTextContent('just now');
+
+      act(() => {
+        vi.advanceTimersByTime(40_000);
+      });
+      expect(element).toHaveTextContent('1 minute ago');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

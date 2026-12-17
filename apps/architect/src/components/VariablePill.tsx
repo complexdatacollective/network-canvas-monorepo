@@ -1,25 +1,27 @@
-import { get } from 'es-toolkit/compat';
 import { Check, X } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
-import {
-  type MessageDescriptor,
-  defineMessages,
-} from '@codaco/app-i18n/messages';
-import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
-import Button from '@codaco/fresco-ui/Button';
+import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import { Button } from '@codaco/fresco-ui/Button';
 import FieldErrors from '@codaco/fresco-ui/form/FieldErrors';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Modal from '@codaco/fresco-ui/Modal';
 import ModalPopup from '@codaco/fresco-ui/Modal/ModalPopup';
+import { reduced, springs } from '@codaco/fresco-ui/motion';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@codaco/fresco-ui/Tooltip';
-import type { VariableType } from '@codaco/protocol-validation';
+import {
+  variableNameRefusal,
+  variableNameScope,
+} from '@codaco/protocol-builder/fields/variableNameRules';
+import { normalizeCodebookName } from '@codaco/shared-consts';
 import {
   getVariableTypeLabel,
   getColorForType,
@@ -32,68 +34,46 @@ import {
   getVariablesForSubject,
   makeGetVariableWithEntity,
 } from '~/selectors/codebook';
+import { getCodebook } from '~/selectors/protocol';
 import { cx } from '~/utils/cva';
-import { createValidations } from '~/utils/validations';
 const messages = defineMessages({
-  editing: {
-    id: 'architect.variablePill.editing',
-    defaultMessage: 'Editing attribute {name}',
-    description: 'Live announcement when the attribute name editor opens.',
-  },
-  cancelled: {
-    id: 'architect.variablePill.cancelled',
-    defaultMessage: 'Attribute name edit cancelled',
-    description: 'Live announcement after cancelling an attribute rename.',
-  },
-  renamed: {
-    id: 'architect.variablePill.renamed',
-    defaultMessage: 'Attribute renamed to {name}',
-    description:
-      'Live announcement after an attribute rename. Name is authored data.',
-  },
-  attribute: {
-    id: 'architect.variablePill.attribute',
-    defaultMessage: '{type} attribute',
-    description: 'The alt text in components / VariablePill.',
-  },
   editAttributeName: {
     id: 'architect.variablePill.editAttributeName',
     defaultMessage: 'Edit attribute name: {label}',
-    description: 'The aria-label text in components / VariablePill.',
-  },
-  editAttributeName62aa3: {
-    id: 'architect.variablePill.editAttributeName62aa3',
-    defaultMessage: 'Edit attribute name',
-    description: 'The aria-label text in components / VariablePill.',
-  },
-  attributeName: {
-    id: 'architect.variablePill.attributeName',
-    defaultMessage: 'Attribute name',
-    description: 'The aria-label text in components / VariablePill.',
+    description:
+      'Accessible name and tooltip of the pill button that opens the attribute rename editor. label is the current attribute name.',
   },
   enterAnAttributeName: {
     id: 'architect.variablePill.enterAnAttributeName',
     defaultMessage: 'Enter an attribute name...',
-    description: 'The placeholder text in components / VariablePill.',
+    description:
+      'Placeholder shown in the empty text field of the attribute rename dialog.',
   },
   saveChanges: {
     id: 'architect.variablePill.saveChanges',
     defaultMessage: 'Save Changes',
-    description: 'Visible text in components / VariablePill.',
+    description:
+      'Button in the attribute rename dialog that saves the new attribute name. Disabled until the name is valid and changed.',
   },
 });
 const finalMessages = defineMessages({
   required: {
     id: 'architect.final.components.VariablePill.required',
     defaultMessage: 'You must enter an attribute name',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      'Validation error in the attribute rename dialog when the name field is empty.',
   },
 });
 
 export type VariablePillProps = {
   className?: string;
   label: string;
-  type: VariableType;
+  /**
+   * The variable's type. The pill falls back to a neutral look for a type it
+   * does not know, such as the empty type of a variable missing from the
+   * codebook.
+   */
+  type: string;
   /**
    * Swaps the static type-coloured border for the orbiting gradient. For the
    * attribute picker's held value only, never for a pill that is merely listed.
@@ -128,12 +108,6 @@ const EDIT_MODE_SCALE = 1.5;
 const EDITOR_FRAME_GUTTER = 32;
 const EDITOR_FRAME_MIN_WIDTH = 320;
 const EDITOR_FRAME_PADDING = 24;
-const EDIT_MODE_LAYOUT_SPRING = {
-  type: 'spring',
-  stiffness: 260,
-  damping: 30,
-  mass: 1.2,
-} as const;
 
 const getRawColorToken = (color: string) =>
   color.endsWith(DARK_COLOR_SUFFIX)
@@ -166,7 +140,7 @@ const getResolvedMaximumWidth = (
   return Math.max(currentWidth, numericMaxWidth);
 };
 
-const getVariablePillStyle = (type: VariableType): VariablePillStyle => {
+const getVariablePillStyle = (type: string): VariablePillStyle => {
   const accentColor = getRawColorToken(getColorForType(type));
   return {
     '--variable-pill-accent': `oklch(var(--${accentColor}))`,
@@ -195,7 +169,7 @@ const getVariablePillClassName = ({
     animated ? 'variable-pill-effect-border' : 'bg-(--variable-pill-accent)',
     !interactive && 'cursor-default',
     interactive &&
-      'focusable hover:effect-shadow focus-visible:effect-shadow active:effect-shadow data-popup-open:effect-shadow cursor-pointer appearance-none border-0 text-left transition-[box-shadow,translate] duration-150 ease-out hover:-translate-y-0.5 focus-visible:-translate-y-0.5 active:-translate-y-0.5 data-popup-open:-translate-y-0.5',
+      'focusable hover:effect-shadow focus-visible:effect-shadow active:effect-shadow data-popup-open:effect-shadow cursor-pointer appearance-none border-0 text-start transition-[box-shadow,translate] duration-150 ease-out hover:-translate-y-0.5 focus-visible:-translate-y-0.5 active:-translate-y-0.5 data-popup-open:-translate-y-0.5',
     className,
   );
 
@@ -206,7 +180,7 @@ function VariablePillContents({
 }: {
   children: React.ReactNode;
   fill?: boolean;
-  type: VariableType;
+  type: string;
 }) {
   const intl = useAppIntl();
   const icon = useMemo(() => getIconForType(type), [type]);
@@ -223,16 +197,16 @@ function VariablePillContents({
           : 'grid-cols-[3rem_minmax(0,auto)]',
       )}
     >
-      <span className="flex items-center justify-center border-r border-white/25 bg-(--variable-pill-accent) [&_.icon]:w-5">
+      <span className="flex items-center justify-center border-e border-white/25 bg-(--variable-pill-accent) [&_.icon]:w-5">
         <img
           // oxlint-disable-next-line tailwindcss/no-unknown-classes -- icon selector hook for the parent
           className="icon opacity-80"
           src={icon}
-          alt={intl.formatMessage(messages.attribute, {
-            type: getVariableTypeLabel(type, intl).toLocaleLowerCase(
-              intl.locale,
-            ),
-          })}
+          // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text
+          alt={`${getVariableTypeLabel(type, intl).toLocaleLowerCase(
+            intl.locale,
+          )} attribute`}
+          lang="en"
         />
       </span>
       <span className="flex min-w-0 items-center justify-between">
@@ -260,32 +234,29 @@ export const VariablePill = ({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef(false);
   const closingRef = useRef(false);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = usePrefersReducedMotion();
   const validationId = useId();
 
   const [editing, setEditing] = useState(false);
   const [closing, setClosing] = useState(false);
   const [editorAnchor, setEditorAnchor] =
     useState<VariablePillEditorAnchor | null>(null);
-  const [announcement, setAnnouncement] = useState<{
-    message: MessageDescriptor;
-    values?: { name: string };
-  } | null>(null);
+  const [announcement, setAnnouncement] = useState<string | null>(null);
 
   const [newName, setNewName] = useState(label);
-  const hasChanges = newName !== label;
+  // What the rename would save: the draft as typed may carry padding or a
+  // decomposed accent, which saving normalizes away.
+  const savedName = normalizeCodebookName(newName);
+  const hasChanges = savedName !== label;
 
-  const getValidation = (value: string) => {
-    const required = createValidations(intl).required(
-      intl.formatMessage(finalMessages.required),
-    )(value);
-    const external = validateLabel?.(value);
-    const allowed = createValidations(intl).allowedVariableName()(value);
+  // A name that saves as nothing is missing, whatever whitespace was typed;
+  // every other rule a name answers to is the caller's (`validateLabel`).
+  const getValidation = (value: string) =>
+    normalizeCodebookName(value) === ''
+      ? intl.formatMessage(finalMessages.required)
+      : (validateLabel?.(value) ?? null);
 
-    return required || external || allowed || null;
-  };
-
-  const validation = editing ? getValidation(newName) : null;
+  const validation = editing ? getValidation(savedName) : null;
   const isValid = !validation;
 
   useEffect(() => {
@@ -323,7 +294,7 @@ export const VariablePill = ({
       width: triggerBounds.width,
     });
     setNewName(label);
-    setAnnouncement({ message: messages.editing, values: { name: label } });
+    setAnnouncement(`Editing attribute ${label}`);
     restoreFocusRef.current = true;
     setEditing(true);
   };
@@ -332,7 +303,7 @@ export const VariablePill = ({
     announcement: nextAnnouncement,
     beforeClose,
   }: {
-    announcement: { message: MessageDescriptor; values?: { name: string } };
+    announcement: string;
     beforeClose?: () => void;
   }) => {
     if (closingRef.current) {
@@ -349,7 +320,7 @@ export const VariablePill = ({
 
   const handleCancel = () => {
     closeEditor({
-      announcement: { message: messages.cancelled },
+      announcement: 'Attribute name edit cancelled',
     });
   };
 
@@ -359,8 +330,8 @@ export const VariablePill = ({
     }
 
     closeEditor({
-      announcement: { message: messages.renamed, values: { name: newName } },
-      beforeClose: () => onLabelChange(newName),
+      announcement: `Attribute renamed to ${savedName}`,
+      beforeClose: () => onLabelChange(savedName),
     });
   };
 
@@ -436,7 +407,10 @@ export const VariablePill = ({
         style={style}
       >
         <VariablePillContents type={type}>
-          <span className="m-0 min-w-0 grow overflow-hidden px-6 break-keep text-ellipsis whitespace-nowrap">
+          <span
+            dir="auto"
+            className="text-match-parent m-0 min-w-0 grow overflow-hidden px-6 break-keep text-ellipsis whitespace-nowrap"
+          >
             {label}
           </span>
         </VariablePillContents>
@@ -465,7 +439,10 @@ export const VariablePill = ({
               onClick={handleStartEditing}
             >
               <VariablePillContents type={type}>
-                <span className="m-0 min-w-0 grow overflow-hidden px-6 break-keep text-ellipsis whitespace-nowrap">
+                <span
+                  dir="auto"
+                  className="text-match-parent m-0 min-w-0 grow overflow-hidden px-6 break-keep text-ellipsis whitespace-nowrap"
+                >
                   {label}
                 </span>
               </VariablePillContents>
@@ -489,7 +466,7 @@ export const VariablePill = ({
         {editorFrame && (
           <ModalPopup
             key="variable-pill-editor"
-            aria-label={intl.formatMessage(messages.editAttributeName62aa3)}
+            aria-label="Edit attribute name"
             className="fixed z-40 flex flex-col items-center gap-6 p-6 outline-none"
             style={editorFrame.style}
             initial={{ opacity: 0.9999 }}
@@ -511,9 +488,7 @@ export const VariablePill = ({
                 scale: 1,
                 width: editorFrame.initialPillWidth,
               }}
-              transition={
-                reduceMotion ? { duration: 0 } : EDIT_MODE_LAYOUT_SPRING
-              }
+              transition={reduced(springs.settle, reduceMotion === true)}
               className={getVariablePillClassName({
                 animated: false,
               })}
@@ -522,10 +497,10 @@ export const VariablePill = ({
               <VariablePillContents fill type={type}>
                 <InputField
                   autoFocus
-                  aria-label={intl.formatMessage(messages.attributeName)}
+                  aria-label="Attribute name"
                   aria-invalid={validation ? true : undefined}
                   aria-describedby={validation ? validationId : undefined}
-                  className="h-full w-full rounded-l-none! outline-none!"
+                  className="h-full w-full rounded-s-none! outline-none!"
                   placeholder={intl.formatMessage(
                     messages.enterAnAttributeName,
                   )}
@@ -580,8 +555,8 @@ export const VariablePill = ({
         )}
       </Modal>
 
-      <span className="sr-only" aria-live="polite">
-        {announcement && <AppMessage {...announcement} />}
+      <span className="sr-only" aria-live="polite" lang="en">
+        {announcement}
       </span>
     </>
   );
@@ -612,12 +587,15 @@ const ConnectedVariablePillComponent = ({
     getVariablesForSubject(state, subject),
   );
 
-  const existingVariableNames = useMemo(
-    () =>
-      Object.entries(existingVariables ?? {})
-        .filter(([variableId]) => variableId !== uuid)
-        .map(([, existingVariable]) => get(existingVariable, 'name')),
-    [existingVariables, uuid],
+  // The rule protocol-builder's attribute editors ask of a name — taken,
+  // unstorable, or clashing with an export column — so a rename here and one
+  // in a stage editor are refused for the same reasons in the same words.
+  const layouts = useAppSelector(
+    (state: RootState) => getCodebook(state)?.layouts,
+  );
+  const nameScope = useMemo(
+    () => variableNameScope(entity ?? 'node', existingVariables ?? {}, layouts),
+    [entity, existingVariables, layouts],
   );
 
   if (!type) {
@@ -636,7 +614,14 @@ const ConnectedVariablePillComponent = ({
         void dispatch(action);
       }}
       validateLabel={(nextName) =>
-        createValidations(intl).uniqueByList(existingVariableNames)(nextName)
+        variableNameRefusal(nextName, {
+          intl,
+          scope: nameScope,
+          // Self-excluded by record id, so a change of case is not refused as
+          // a name already taken, and the attribute's own columns do not stand
+          // in the way of the ones its new name would write.
+          excluding: uuid,
+        })
       }
     />
   );

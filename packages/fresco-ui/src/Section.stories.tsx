@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Info } from 'lucide-react';
 import { action } from 'storybook/actions';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { IconButton } from './Button';
 import useDialog from './dialogs/useDialog';
 import Field from './form/Field/Field';
 import InputField from './form/fields/InputField';
@@ -9,6 +11,8 @@ import Form from './form/Form';
 import SubmitButton from './form/SubmitButton';
 import Section from './Section';
 import { withDialogProvider } from './storybook-support/withDialogProvider';
+import Paragraph from './typography/Paragraph';
+import { OrderedList } from './typography/UnorderedList';
 
 const meta = {
   title: 'Components/Section',
@@ -33,7 +37,7 @@ const meta = {
 </Section>
 \`\`\`
 
-Props: \`title\`, \`description?\`, \`toggleable?\`, \`defaultOpen?\` and \`onOpenChange?\` (only accepted when \`toggleable\` is true), \`disabled?\`, and \`children\`.`,
+Props: \`title\`, \`description?\`, \`toggleable?\`, \`defaultOpen?\` and \`onOpenChange?\` (only accepted when \`toggleable\` is true), \`disabled?\`, \`headerAction?\` (a small control beside the title), and \`children\`.`,
       },
     },
   },
@@ -45,7 +49,8 @@ Props: \`title\`, \`description?\`, \`toggleable?\`, \`defaultOpen?\` and \`onOp
     },
     description: {
       control: 'text',
-      description: 'Supporting text shown beneath the heading.',
+      description:
+        'Supporting text shown beneath the heading, which also describes the section. A string is one paragraph; elements, such as paragraphs and a list, are laid out as given.',
     },
     toggleable: {
       control: 'boolean',
@@ -89,6 +94,7 @@ function SectionPreview({
   toggleable,
   defaultOpen,
   disabled,
+  headerAction,
 }: NonNullable<Story['args']>) {
   const toggleProps = toggleable
     ? {
@@ -110,6 +116,7 @@ function SectionPreview({
         description={description}
         {...toggleProps}
         disabled={disabled}
+        headerAction={headerAction}
         key={`${String(toggleable)}-${String(defaultOpen)}`}
       >
         <Field
@@ -266,6 +273,60 @@ export const AlwaysOpen: Story = {
     toggleable: false,
   },
   render: (args) => <SectionPreview {...args} />,
+};
+
+export const HeaderAction: Story = {
+  args: {
+    title: 'Mapbox API key',
+    description:
+      'Provide the API key used to load Mapbox maps in this interface.',
+    toggleable: false,
+    headerAction: (
+      <IconButton
+        size="sm"
+        variant="text"
+        icon={<Info aria-hidden />}
+        aria-label="About the Mapbox API key"
+        onClick={action('headerAction')}
+      />
+    ),
+  },
+  render: (args) => <SectionPreview {...args} />,
+};
+
+export const BlockDescription: Story = {
+  args: {
+    title: 'Interview languages',
+    description: (
+      <>
+        <Paragraph>
+          Participants can take the interview in any of these languages. Each
+          text is shown in the first of the following that has a translation of
+          it:
+        </Paragraph>
+        <OrderedList>
+          <li>The language the participant chose.</li>
+          <li>Another language their browser lists.</li>
+          <li>The protocol’s default language.</li>
+        </OrderedList>
+      </>
+    ),
+    toggleable: false,
+  },
+  render: (args) => <SectionPreview {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const section = canvas.getByRole('region', {
+      name: 'Interview languages',
+    });
+    const steps = within(section).getByRole('list');
+
+    await expect(steps.tagName).toBe('OL');
+    await expect(steps.closest('p')).toBeNull();
+    await expect(section).toHaveAccessibleDescription(
+      expect.stringContaining('The protocol’s default language.'),
+    );
+  },
 };
 
 export const InitiallyCollapsed: Story = {

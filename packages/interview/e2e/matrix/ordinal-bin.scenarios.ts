@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
+import { createProtocolObjectId } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -74,7 +75,7 @@ export const ordinalBinScenarios: InterfaceScenarios = {
           const stage = synth.addStage('OrdinalBin', {
             label: 'Rate Closeness',
             interviewScript: 'Read this prompt aloud before starting.',
-            subject: { entity: 'node', type: person.id },
+            subject: { entity: 'node', types: [person.id] },
           });
           stage.addPrompt({
             text: 'How close are you to *these* people?',
@@ -155,7 +156,7 @@ export const ordinalBinScenarios: InterfaceScenarios = {
           });
           closenessVarId = closeness.id;
           const stage = synth.addStage('OrdinalBin', {
-            subject: { entity: 'node', type: person.id },
+            subject: { entity: 'node', types: [person.id] },
           });
           stage.addPrompt({ text: 'Rate closeness', variable: closeness.id });
           synth.addManualNode(stage.id, person.id, bobUid, {
@@ -247,7 +248,7 @@ export const ordinalBinScenarios: InterfaceScenarios = {
           });
           closenessVarId = closeness.id;
           const stage = synth.addStage('OrdinalBin', {
-            subject: { entity: 'node', type: person.id },
+            subject: { entity: 'node', types: [person.id] },
           });
           stage.addPrompt({ text: 'Rate closeness', variable: closeness.id });
           synth.addManualNode(stage.id, person.id, danaUid, {
@@ -265,15 +266,15 @@ export const ordinalBinScenarios: InterfaceScenarios = {
           expect(await stage.ordinalBin.getUnplacedCount()).toBe(2);
           await expect(stage.ordinalBin.getNodeInDrawer('Dana')).toBeVisible();
           await expect(stage.ordinalBin.getNodeInDrawer('Erin')).toBeVisible();
-          expect(await interview.nextButtonHasPulse()).toBe(false);
+          await interview.expectNotReadyToContinue();
 
           await stage.ordinalBin.dragNodeToBin('Dana', 'Close');
           // Still one unplaced (Erin) — not ready yet.
-          expect(await interview.nextButtonHasPulse()).toBe(false);
+          await interview.expectNotReadyToContinue();
 
           await stage.ordinalBin.dragNodeToBin('Erin', 'Not close');
           expect(await stage.ordinalBin.getUnplacedCount()).toBe(0);
-          expect(await interview.nextButtonHasPulse()).toBe(true);
+          await interview.expectReadyToContinue();
 
           const network = await protocol.getNetworkState(interview.interviewId);
           const dana = network?.nodes.find(
@@ -322,7 +323,7 @@ export const ordinalBinScenarios: InterfaceScenarios = {
           });
           availabilityVarId = availability.id;
           const stage = synth.addStage('OrdinalBin', {
-            subject: { entity: 'node', type: person.id },
+            subject: { entity: 'node', types: [person.id] },
           });
           stage.addPrompt({ text: 'Rate closeness', variable: closeness.id });
           stage.addPrompt({
@@ -412,7 +413,7 @@ export const ordinalBinScenarios: InterfaceScenarios = {
           closenessVarId = closeness.id;
           availabilityVarId = availability.id;
           const stage = synth.addStage('OrdinalBin', {
-            subject: { entity: 'node', type: person.id },
+            subject: { entity: 'node', types: [person.id] },
           });
           stage.addPrompt({ text: 'Rate closeness', variable: closeness.id });
           stage.addPrompt({
@@ -489,7 +490,7 @@ export const ordinalBinScenarios: InterfaceScenarios = {
             ],
           });
           const stage = synth.addStage('OrdinalBin', {
-            subject: { entity: 'node', type: person.id },
+            subject: { entity: 'node', types: [person.id] },
           });
           // Prompt 1 omits `color`. resolveOrdinalBinPrompt auto-assigns
           // ORDINAL_COLORS[0] === 'ord-color-seq-1' for the first OrdinalBin
@@ -579,7 +580,7 @@ export const ordinalBinScenarios: InterfaceScenarios = {
             ],
           });
           const stage = synth.addStage('OrdinalBin', {
-            subject: { entity: 'node', type: person.id },
+            subject: { entity: 'node', types: [person.id] },
           });
           // Prompt 1 sorts the unplaced drawer by name descending.
           stage.addPrompt({
@@ -681,12 +682,12 @@ export const ordinalBinScenarios: InterfaceScenarios = {
             type: 'boolean',
           });
           const stage = synth.addStage('OrdinalBin', {
-            subject: { entity: 'node', type: person.id },
+            subject: { entity: 'node', types: [person.id] },
             filter: {
               rules: [
                 {
                   type: 'node',
-                  id: 'eligible-only',
+                  id: createProtocolObjectId(),
                   options: {
                     // The node type owning the referenced attribute; the
                     // attribute reference cannot be resolved without it.
@@ -739,7 +740,7 @@ export const ordinalBinScenarios: InterfaceScenarios = {
           await stage.ordinalBin.dragNodeToBin('Frank', 'Very close');
 
           // Readiness ignores the filtered-out and off-subject nodes.
-          expect(await interview.nextButtonHasPulse()).toBe(true);
+          await interview.expectReadyToContinue();
 
           const network = await protocol.getNetworkState(interview.interviewId);
           const grace = network?.nodes.find(
@@ -778,7 +779,7 @@ export const ordinalBinScenarios: InterfaceScenarios = {
           });
           closenessVarId = closeness.id;
           const stage = synth.addStage('OrdinalBin', {
-            subject: { entity: 'node', type: person.id },
+            subject: { entity: 'node', types: [person.id] },
           });
           stage.addPrompt({ text: 'Rate closeness', variable: closeness.id });
           synth.addManualNode(stage.id, person.id, hanaUid, {
@@ -806,6 +807,148 @@ export const ordinalBinScenarios: InterfaceScenarios = {
           await page.setViewportSize({ width: 1280, height: 800 });
           await expect(closeListbox).toHaveClass(/overflow-auto/);
           await expect(closeListbox).not.toHaveClass(/overflow-x-auto/);
+        },
+      };
+    })(),
+    {
+      id: 'require-complete-placement',
+      covers: [
+        'behaviours',
+        'behaviours.requireCompletePlacement',
+        'unplacedNodesNotice',
+      ],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const person = synth.addNodeType({ name: 'Person' });
+        const nameVar = person.addVariable({ name: 'name', type: 'text' });
+        const closeness = person.addVariable({
+          name: 'Closeness',
+          type: 'ordinal',
+          options: [
+            { label: 'Not close', value: 1 },
+            { label: 'Close', value: 2 },
+          ],
+        });
+        const stage = synth.addStage('OrdinalBin', {
+          subject: { entity: 'node', types: [person.id] },
+          behaviours: { requireCompletePlacement: true },
+        });
+        stage.addPrompt({ text: 'Rate closeness', variable: closeness.id });
+        for (const name of ['Ivy', 'Jon']) {
+          synth.addManualNode(stage.id, person.id, `n-${name}`, {
+            [nameVar.id]: name,
+            [closeness.id]: null,
+          });
+        }
+        // A trailing stage so a successful advance is observable.
+        synth.addInformationStage({
+          label: 'Done',
+          title: 'All done',
+          text: 'Thanks.',
+        });
+        return synth;
+      },
+      run: async ({ page, interview, stage }) => {
+        await interview.expectNotReadyToContinue();
+        // Unplaced nodes: forward navigation is blocked with the supplied notice.
+        await interview.nextButton.click();
+        await expect(page.getByText(/must place every item/i)).toBeVisible();
+        expect(page.url()).toContain('step=0');
+
+        // One node still waiting: still blocked.
+        await stage.ordinalBin.dragNodeToBin('Ivy', 'Close');
+        await interview.nextButton.click();
+        expect(page.url()).toContain('step=0');
+
+        // Every node placed: advancing succeeds.
+        await stage.ordinalBin.dragNodeToBin('Jon', 'Not close');
+        expect(await stage.ordinalBin.getUnplacedCount()).toBe(0);
+        // Ready for the next stage once every node is placed.
+        await interview.expectReadyToContinue();
+        await interview.next();
+        await expect(
+          page.getByRole('heading', { name: 'All done' }),
+        ).toBeVisible();
+      },
+    },
+    (() => {
+      // Tap to place (#1652): one person at a time, placed by tapping a bin.
+      let closenessVarId = '';
+      return {
+        id: 'select-mode-tap-to-place',
+        covers: ['behaviours', 'behaviours.interactionMode'],
+        visual: true,
+        seedNetwork: true,
+        build: () => {
+          const synth = new SyntheticInterview();
+          const person = synth.addNodeType({ name: 'Person' });
+          const nameVar = person.addVariable({ name: 'name', type: 'text' });
+          const closeness = person.addVariable({
+            name: 'Closeness',
+            type: 'ordinal',
+            options: [
+              { label: 'Not close', value: 1 },
+              { label: 'Close', value: 2 },
+              { label: 'Very close', value: 3 },
+            ],
+          });
+          closenessVarId = closeness.id;
+          const stage = synth.addStage('OrdinalBin', {
+            subject: { entity: 'node', types: [person.id] },
+            behaviours: { interactionMode: 'select' },
+          });
+          stage.addPrompt({ text: 'Rate closeness', variable: closeness.id });
+          for (const name of ['Alice', 'Bob']) {
+            synth.addManualNode(stage.id, person.id, `n-${name}`, {
+              [nameVar.id]: name,
+              [closeness.id]: null,
+            });
+          }
+          return synth;
+        },
+        run: async ({ page, interview, protocol }) => {
+          // The node being placed is the one shown selected in the drawer.
+          const drawerNode = (name: string) =>
+            page.getByRole('button', { name, exact: true });
+          const announcer = page.getByTestId('bin-select-announcer');
+          await expect(drawerNode('Alice')).toHaveAttribute(
+            'aria-pressed',
+            'true',
+          );
+          await expect(announcer).toHaveText('Choose where Alice belongs.');
+
+          // Tapping a person in the drawer makes them the one being placed.
+          await drawerNode('Bob').click();
+          await expect(drawerNode('Bob')).toHaveAttribute(
+            'aria-pressed',
+            'true',
+          );
+          await expect(drawerNode('Alice')).not.toHaveAttribute(
+            'aria-pressed',
+            'true',
+          );
+          await page
+            .getByRole('button', { name: 'Place Bob in Not close' })
+            .click();
+
+          // The next unplaced person follows.
+          await expect(drawerNode('Alice')).toHaveAttribute(
+            'aria-pressed',
+            'true',
+          );
+          await page
+            .getByRole('button', { name: 'Place Alice in Very close' })
+            .click();
+          await expect(announcer).toHaveText('Nothing left to place.');
+
+          const network = await protocol.getNetworkState(interview.interviewId);
+          const valueOf = (uid: string) =>
+            network?.nodes.find((n) => n[entityPrimaryKeyProperty] === uid)?.[
+              entityAttributesProperty
+            ][closenessVarId];
+          expect(valueOf('n-Alice')).toBe(3);
+          expect(valueOf('n-Bob')).toBe(1);
         },
       };
     })(),

@@ -8,28 +8,38 @@ import {
 import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import {
   asEntityAttributeReference,
+  dynamicValueNameFor,
   type Variable,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
-  entityPrimaryKeyProperty,
   entitySecureAttributesMeta,
+  entityPrimaryKeyProperty,
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { testId, testVariableId } from '../../../__tests__/testIds';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
-import { StageMetadataContext } from '../../../contexts/StageMetadataContext';
+import { InterviewQueryClientProvider } from '../../../contexts/InterviewQueryClientProvider';
 import { ContractProvider } from '../../../contract/context';
+import { StageDynamicValues } from '../../../dynamicValues/DynamicValueScope';
 import { InterviewI18nProvider } from '../../../i18n/InterviewI18nProvider';
-import { setPassphrase } from '../../../store/modules/ui';
 import { WritesInFlightProvider } from '../../../store/WritesInFlightContext';
 import { interviewToastManager } from '../../../toast/interviewToastManager';
-import type { BeforeNextFunction, StageProps } from '../../../types';
-import { createEncryptionStore } from '../../Anonymisation/__tests__/encryptionFixtures';
-import { isNumberArray } from '../../Anonymisation/decryptionScope';
-import { decryptData } from '../../Anonymisation/utils';
+import type { StageProps } from '../../../types';
+import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
+import {
+  createEncryptionStore,
+  encryptionFor,
+  NODE_TYPE,
+  unlockWith,
+} from '../../Anonymisation/__tests__/encryptionFixtures';
+import { readEncryptedAttribute } from '../../Anonymisation/decryptionScope';
+import { decryptValue } from '../../Anonymisation/encryptionFormat';
+import { generateSecureAttributes } from '../../Anonymisation/utils';
 import GeospatialInterface from '../Geospatial';
 
 // The stage is driven through its stub map (jsdom's user agent is not
@@ -37,10 +47,16 @@ import GeospatialInterface from '../Geospatial';
 vi.mock('mapbox-gl/esm', () => ({ Map: vi.fn() }));
 
 // Holds back the result of the next encryption while `held` is set, so a
-// test can make an earlier save slower than a later one. Counts every
-// encryption begun and ended, so a test can wait for all of them.
+// test can make an earlier save slower than a later one, and fails the next
+// one while `failNext` is set, as Web Crypto can. Counts every encryption
+// begun and ended, so a test can wait for all of them.
 const encryptionGate = vi.hoisted(() => {
-  const gate: { held?: Promise<void>; begun: number; ended: number } = {
+  const gate: {
+    held?: Promise<void>;
+    failNext?: boolean;
+    begun: number;
+    ended: number;
+  } = {
     begun: 0,
     ended: 0,
   };
@@ -57,7 +73,10 @@ vi.mock('../../Anonymisation/utils', async (importOriginal) => {
       encryptionGate.begun += 1;
       const held = encryptionGate.held;
       encryptionGate.held = undefined;
+      const fail = encryptionGate.failNext;
+      encryptionGate.failNext = undefined;
       try {
+        if (fail) throw new Error('The encryption failed');
         const result = await actual.generateSecureAttributes(...args);
         await held;
         return result;
@@ -79,9 +98,12 @@ beforeAll(() => {
   vi.stubGlobal('IntersectionObserver', StubObserver);
 });
 
+const NAME_VAR = testVariableId('name');
+const NEIGHBOURHOOD_VAR = testVariableId('neighbourhood');
+
 const variables: Record<string, Variable> = {
-  name: { name: 'name', type: 'text', component: 'Text' },
-  neighbourhood: {
+  [NAME_VAR]: { name: 'name', type: 'text', component: 'Text' },
+  [NEIGHBOURHOOD_VAR]: {
     name: 'Neighbourhood',
     type: 'text',
     component: 'Text',
@@ -90,10 +112,11 @@ const variables: Record<string, Variable> = {
 };
 
 const stage: StageProps<'Geospatial'>['stage'] = {
-  id: 'geospatial-stage',
+  id: testId('geospatial-stage'),
   type: 'Geospatial',
-  label: 'Where people live',
-  subject: { entity: 'node', type: 'person' },
+  outsideAreasLabel: { en: 'Outside Selectable Areas' },
+  label: { en: 'Where people live' },
+  subject: { entity: 'node', types: [NODE_TYPE] },
   mapOptions: {
     tokenAssetId: 'mapbox-token',
     style: 'mapbox://styles/mapbox/standard',
@@ -105,37 +128,48 @@ const stage: StageProps<'Geospatial'>['stage'] = {
   },
   prompts: [
     {
-      id: 'prompt-1',
-      text: 'Where does this person live?',
-      variable: asEntityAttributeReference('neighbourhood'),
+      id: testId('prompt-1'),
+      text: { en: 'Where does this person live?' },
+      variable: asEntityAttributeReference(NEIGHBOURHOOD_VAR),
     },
   ],
 };
 
 const person: NcNode = {
   [entityPrimaryKeyProperty]: 'n1',
-  type: 'person',
-  [entityAttributesProperty]: { name: 'Alice' },
+  type: NODE_TYPE,
+  [entityAttributesProperty]: { [NAME_VAR]: 'Alice' },
 };
 
-function renderGeospatial(passphrase?: string, encryptionEnabled = true) {
-  const store = createEncryptionStore([person], [stage], variables, {
-    encryptionEnabled,
-  });
-  if (passphrase) store.dispatch(setPassphrase(passphrase));
+// The person's name, which labels them, protected, and their location not.
+const namedVariables: Record<string, Variable> = {
+  ...variables,
+  [NAME_VAR]: {
+    name: 'name',
+    type: 'text',
+    component: 'Text',
+    encrypted: true,
+  },
+  [NEIGHBOURHOOD_VAR]: {
+    name: 'Neighbourhood',
+    type: 'text',
+    component: 'Text',
+  },
+};
 
-  const beforeNext = new Map<string, BeforeNextFunction>();
-  function registerBeforeNext(fn: BeforeNextFunction | null): void;
-  function registerBeforeNext(key: string, fn: BeforeNextFunction | null): void;
-  function registerBeforeNext(
-    keyOrFn: string | BeforeNextFunction | null,
-    maybeFn?: BeforeNextFunction | null,
-  ) {
-    const key = typeof keyOrFn === 'string' ? keyOrFn : 'stage';
-    const fn = typeof keyOrFn === 'string' ? maybeFn : keyOrFn;
-    if (fn) beforeNext.set(key, fn);
-    else beforeNext.delete(key);
-  }
+async function renderGeospatial({
+  unlocked = false,
+  stageUnderTest = stage,
+  nodes = [person],
+  stageVariables = variables,
+}: {
+  unlocked?: boolean;
+  stageUnderTest?: StageProps<'Geospatial'>['stage'];
+  nodes?: NcNode[];
+  stageVariables?: Record<string, Variable>;
+} = {}) {
+  const store = createEncryptionStore(nodes, [stageUnderTest], stageVariables);
+  if (unlocked) await unlockWith(store, 'pw');
 
   render(
     <ContractProvider
@@ -146,24 +180,30 @@ function renderGeospatial(passphrase?: string, encryptionEnabled = true) {
       flags={{ isE2E: true }}
     >
       <Provider store={store}>
-        <WritesInFlightProvider
-          writesSettled={store.writesSettled}
-          trackWrite={store.trackWrite}
-        >
-          <InterviewI18nProvider requestedLocale="en">
-            <CurrentStepProvider currentStep={0} onStepChange={vi.fn()}>
-              <StageMetadataContext.Provider value={registerBeforeNext}>
-                <GeospatialInterface
-                  stage={stage}
-                  getNavigationHelpers={() => ({
-                    moveForward: vi.fn(),
-                    moveBackward: vi.fn(),
-                  })}
-                />
-              </StageMetadataContext.Provider>
-            </CurrentStepProvider>
-          </InterviewI18nProvider>
-        </WritesInFlightProvider>
+        <InterviewQueryClientProvider protocolKey="test-protocol">
+          <WritesInFlightProvider
+            writesSettled={store.writesSettled}
+            trackWrite={store.trackWrite}
+          >
+            <TestProtocolLocalization>
+              <InterviewI18nProvider>
+                <CurrentStepProvider currentStep={0} onStepChange={vi.fn()}>
+                  <StageDynamicValues stage={stageUnderTest}>
+                    <DndStoreProvider>
+                      <GeospatialInterface
+                        stage={stageUnderTest}
+                        getNavigationHelpers={() => ({
+                          moveForward: vi.fn(),
+                          moveBackward: vi.fn(),
+                        })}
+                      />
+                    </DndStoreProvider>
+                  </StageDynamicValues>
+                </CurrentStepProvider>
+              </InterviewI18nProvider>
+            </TestProtocolLocalization>
+          </WritesInFlightProvider>
+        </InterviewQueryClientProvider>
       </Provider>
     </ContractProvider>,
   );
@@ -187,60 +227,119 @@ function renderGeospatial(passphrase?: string, encryptionEnabled = true) {
 }
 
 async function readStoredLocation(node: NcNode | undefined) {
-  const data = node?.[entityAttributesProperty].neighbourhood;
-  const secureAttributes = node?.[entitySecureAttributesMeta]?.neighbourhood;
-  if (!isNumberArray(data)) throw new Error('Expected a stored ciphertext');
-  if (!secureAttributes) throw new Error('Expected secure-attribute metadata');
-  return decryptData({ secureAttributes, data }, 'pw');
+  const attribute = node
+    ? readEncryptedAttribute(node, NEIGHBOURHOOD_VAR, variables)
+    : undefined;
+  if (attribute?.status !== 'encrypted') {
+    throw new Error('Expected the location to be stored encrypted');
+  }
+  const { key } = await encryptionFor('pw');
+  return decryptValue(key, attribute.value, attribute.value);
 }
 
-describe('Geospatial asking for an encrypted location', () => {
-  it('asks for the passphrase instead of taking a location it could not save', async () => {
-    const toast = vi.spyOn(interviewToastManager, 'add');
-    const { store, selectArea } = renderGeospatial();
-    const before = store.getState().session.network;
+describe('Geospatial prompt', () => {
+  const namingStage: StageProps<'Geospatial'>['stage'] = {
+    ...stage,
+    prompts: stage.prompts.map((prompt) => ({
+      ...prompt,
+      text: {
+        en: `Where does {${dynamicValueNameFor({ kind: 'label', role: 'node' })}} live?`,
+      },
+    })),
+  };
 
-    await selectArea();
+  it('names the node being placed by its label', async () => {
+    const { waitForMap } = await renderGeospatial({
+      stageUnderTest: namingStage,
+    });
+    await waitForMap();
+    const value = await screen.findByText('Alice', { selector: 'bdi' });
+    expect(value.closest('[data-dynamic-value]')).not.toBeNull();
+  });
+
+  // A stage with nobody to place is skipped, but one reached directly (a
+  // preview of it) still renders: its prompt would name nobody.
+  it('asks nothing when there is nobody to place', async () => {
+    const { waitForMap } = await renderGeospatial({
+      stageUnderTest: namingStage,
+      nodes: [],
+    });
+    await waitForMap();
+    expect(screen.queryByText(/^Where does/)).toBeNull();
+    expect(screen.queryByTestId('outside-selectable-areas-button')).toBeNull();
+  });
+});
+
+describe('Geospatial asking for an encrypted location', () => {
+  it('asks for the passphrase, and takes no location, until one could be saved', async () => {
+    const toast = vi.spyOn(interviewToastManager, 'add');
+    const { store, waitForMap } = await renderGeospatial();
+    await waitForMap();
 
     expect(store.getState().ui.showPassphrasePrompter).toBe(true);
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        description: expect.stringContaining(
-          'Some answers here are protected by your passphrase.',
-        ),
-      }),
+    // The map and the button are disabled rather than refusing a location
+    // with a notice.
+    expect(screen.getByTestId('geospatial-stub-click-area')).toBeDisabled();
+    expect(
+      screen.getByTestId('outside-selectable-areas-button'),
+    ).toBeDisabled();
+    expect(toast).not.toHaveBeenCalled();
+
+    await act(() => unlockWith(store, 'pw'));
+    await waitFor(() =>
+      expect(screen.getByTestId('geospatial-stub-click-area')).toBeEnabled(),
     );
-    expect(store.getState().session.network).toBe(before);
+    expect(screen.getByTestId('outside-selectable-areas-button')).toBeEnabled();
+  });
+
+  it('takes no location while the name of the person being placed is locked', async () => {
+    const { encryptedAttributes, secureAttributes } =
+      await generateSecureAttributes(
+        { [NAME_VAR]: 'Alice' },
+        namedVariables,
+        (await encryptionFor('pw')).key,
+        person[entityPrimaryKeyProperty],
+      );
+    const { store, waitForMap } = await renderGeospatial({
+      stageVariables: namedVariables,
+      nodes: [
+        {
+          ...person,
+          [entityAttributesProperty]: encryptedAttributes,
+          [entitySecureAttributesMeta]: secureAttributes,
+        },
+      ],
+    });
+    await waitForMap();
+
+    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
+    expect(screen.getByTestId('geospatial-stub-click-area')).toBeDisabled();
   });
 
   it('saves the location encrypted once the passphrase is in force', async () => {
-    const { store, selectArea } = renderGeospatial('pw');
+    const { store, selectArea } = await renderGeospatial({ unlocked: true });
 
     await selectArea();
 
-    await waitFor(() =>
-      expect(
-        isNumberArray(
-          store.getState().session.network.nodes[0]?.[entityAttributesProperty]
-            .neighbourhood,
-        ),
-      ).toBe(true),
-    );
-    const [saved] = store.getState().session.network.nodes;
-    const data = saved?.[entityAttributesProperty].neighbourhood;
-    const secureAttributes = saved?.[entitySecureAttributesMeta]?.neighbourhood;
-    if (!isNumberArray(data)) throw new Error('Expected a stored ciphertext');
-    if (!secureAttributes)
-      throw new Error('Expected secure-attribute metadata');
-    await expect(decryptData({ secureAttributes, data }, 'pw')).resolves.toBe(
-      'Riverside',
-    );
+    const stored = await waitFor(() => {
+      const [saved] = store.getState().session.network.nodes;
+      const attribute = saved
+        ? readEncryptedAttribute(saved, NEIGHBOURHOOD_VAR, variables)
+        : undefined;
+      if (attribute?.status !== 'encrypted') {
+        throw new Error('Expected the location to be stored encrypted');
+      }
+      return attribute.value;
+    });
+    expect(stored.nodeId).toBe(person[entityPrimaryKeyProperty]);
+    const { key } = await encryptionFor('pw');
+    await expect(decryptValue(key, stored, stored)).resolves.toBe('Riverside');
   });
 });
 
 describe('Geospatial saving locations in the order they were picked', () => {
   it('stores the later location when the earlier one is still being protected', async () => {
-    const { store, selectArea } = renderGeospatial('pw');
+    const { store, selectArea } = await renderGeospatial({ unlocked: true });
     const begunBefore = encryptionGate.begun;
     let release: () => void = () => undefined;
     encryptionGate.held = new Promise((resolve) => {
@@ -252,8 +351,8 @@ describe('Geospatial saving locations in the order they were picked', () => {
     act(() => {
       fireEvent.click(screen.getByTestId('outside-selectable-areas-button'));
     });
-    // Long enough for a later location that did not wait for the earlier one to
-    // be stored first.
+    // Long enough for a later location that did not wait for the earlier one
+    // to be stored first.
     await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
     release();
 
@@ -268,7 +367,7 @@ describe('Geospatial saving locations in the order they were picked', () => {
   });
 
   it('counts a location waiting its turn as being saved until it is stored', async () => {
-    const { store, selectArea } = renderGeospatial('pw');
+    const { store, selectArea } = await renderGeospatial({ unlocked: true });
     const begunBefore = encryptionGate.begun;
     let release: () => void = () => undefined;
     encryptionGate.held = new Promise((resolve) => {
@@ -296,8 +395,11 @@ describe('Geospatial saving locations in the order they were picked', () => {
   });
 
   it('counts a location it could not take as not saved', async () => {
-    const { store, waitForMap } = renderGeospatial();
+    const { store, waitForMap } = await renderGeospatial({ unlocked: true });
     await waitForMap();
+    const refused = vi.fn();
+    const stopListening = store.onWriteRefused(refused);
+    encryptionGate.failNext = true;
 
     let settling: Promise<boolean> | undefined;
     act(() => {
@@ -306,48 +408,8 @@ describe('Geospatial saving locations in the order they were picked', () => {
     });
 
     await expect(settling).resolves.toBe(false);
-    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
-  });
-});
-
-describe('Geospatial showing an encrypted location', () => {
-  it('stops showing the saved location once the passphrase that read it is replaced', async () => {
-    const { store, waitForMap } = renderGeospatial('pw');
-    await waitForMap();
-
-    act(() => {
-      fireEvent.click(screen.getByTestId('outside-selectable-areas-button'));
-    });
-    expect(
-      await screen.findByTestId('outside-selectable-overlay'),
-    ).toBeVisible();
-
-    act(() => {
-      store.dispatch(setPassphrase('another passphrase'));
-    });
-
-    await waitFor(() =>
-      expect(store.getState().ui.passphraseInvalid).toBe(true),
-    );
-    expect(screen.queryByTestId('outside-selectable-overlay')).toBeNull();
-  });
-});
-
-describe('Geospatial with the encrypted-variables experiment off', () => {
-  it('saves the location as plaintext without asking for a passphrase', async () => {
-    const { store, selectArea } = renderGeospatial(undefined, false);
-
-    await selectArea();
-
-    await waitFor(() =>
-      expect(
-        store.getState().session.network.nodes[0]?.[entityAttributesProperty]
-          .neighbourhood,
-      ).toBe('Riverside'),
-    );
-    expect(
-      store.getState().session.network.nodes[0]?.[entitySecureAttributesMeta],
-    ).toBeUndefined();
-    expect(store.getState().ui.showPassphrasePrompter).toBe(false);
+    // Reported by the interview (RefusedWriteDialog), not by the stage.
+    expect(refused).toHaveBeenCalledTimes(1);
+    stopListening();
   });
 });

@@ -4,12 +4,9 @@ import { Slider } from '@base-ui/react/slider';
 import { motion } from 'motion/react';
 import { useRef, useState } from 'react';
 
-import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
-
-import { RenderMarkdown } from '../../RenderMarkdown';
+import { springs } from '../../motion';
+import { type PresentationalText } from '../../PresentationalText';
 import {
-  controlLabelVariants,
   sliderControlVariants,
   sliderRootVariants,
   sliderThumbSurfaceVariants,
@@ -17,9 +14,11 @@ import {
   sliderTrackVariants,
 } from '../../styles/controlVariants';
 import { cx } from '../../utils/cva';
+import { type FieldValueFormat, useFieldValueFormat } from '../ContentLocale';
 import type { CreateFormFieldProps } from '../Field/types';
 import { getInputState } from '../utils/getInputState';
 import { omitWidgetOnlyAria } from '../utils/omitWidgetOnlyAria';
+import ScaleLabel from './scale/ScaleLabel';
 import ScaleValuePopover from './scale/ScaleValuePopover';
 import { useSliderActive } from './scale/useSliderActive';
 
@@ -30,8 +29,8 @@ type VisualAnalogScaleFieldProps = CreateFormFieldProps<
     min?: number;
     max?: number;
     step?: number;
-    minLabel?: string;
-    maxLabel?: string;
+    minLabel?: PresentationalText;
+    maxLabel?: PresentationalText;
   }
 >;
 
@@ -39,59 +38,35 @@ type VisualAnalogScaleFieldProps = CreateFormFieldProps<
 // a percentage; custom ranges show the value in their own units. The bubble is
 // only visible mid-drag, so no persistent number anchors the participant.
 //
-// Both forms go through the reader's formatter rather than `Math.round`/
-// `toFixed`, which write the digits, decimal mark and percent sign of the
-// source language whatever language the scale's labels are in.
+// Both forms go through the formatter of the language the scale's labels are
+// written in (the content language where a host names one, else the
+// interface language) rather than `Math.round`/`toFixed`, which write the
+// digits, decimal mark and percent sign of the source language whatever
+// language the labels are in.
 function formatVasValue(
-  intl: IntlShape,
+  format: FieldValueFormat,
   value: number,
   min: number,
   max: number,
 ) {
   if (min === 0 && max === 1) {
-    return intl.formatNumber(value, {
+    return format.formatNumber(value, {
       style: 'percent',
       maximumFractionDigits: 0,
     });
   }
   const range = max - min;
   const decimals = range >= 10 ? 0 : range >= 1 ? 1 : 2;
-  return intl.formatNumber(value, {
+  return format.formatNumber(value, {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });
 }
 
-const messages = defineMessages({
-  sliderLabel: {
-    id: 'frescoUi.visualAnalogScale.sliderLabel',
-    defaultMessage: 'Visual analog scale value',
-    description:
-      'Accessible name of the scale’s slider thumb, when the caller named neither the field nor the control.',
-  },
-  /**
-   * What the scale announces before anything has been chosen.
-   *
-   * A native `input[type=range]` always carries an `aria-valuenow`, and the
-   * thumb has to rest somewhere, so an unanswered scale would otherwise
-   * announce its resting midpoint as though the participant had chosen it —
-   * leaving a required scale sounding answered while validation still blocks
-   * the participant. Assistive technology announces `aria-valuetext` in
-   * preference to `aria-valuenow`, so this is what actually reaches a screen
-   * reader, and it matches the muted resting thumb a sighted participant sees.
-   */
-  unansweredValue: {
-    id: 'frescoUi.visualAnalogScale.unansweredValue',
-    defaultMessage: 'No value chosen yet',
-    description:
-      'Announced in place of a number while the participant has not yet chosen a position on the scale.',
-  },
-});
-
 export default function VisualAnalogScaleField(
   props: VisualAnalogScaleFieldProps,
 ) {
-  const intl = useAppIntl();
+  const format = useFieldValueFormat();
   const {
     className,
     value,
@@ -235,14 +210,16 @@ export default function VisualAnalogScaleField(
                 aria-label={
                   ariaLabelledBy
                     ? undefined
-                    : (ariaLabel ?? intl.formatMessage(messages.sliderLabel))
+                    : (ariaLabel ?? 'Visual analog scale value')
                 }
                 aria-labelledby={ariaLabelledBy}
                 aria-describedby={ariaDescribedBy}
                 getAriaValueText={(_, currentValue) =>
                   hasValue
-                    ? formatVasValue(intl, currentValue, min, max)
-                    : intl.formatMessage(messages.unansweredValue)
+                    ? formatVasValue(format, currentValue, min, max)
+                    : // aria-valuetext wins over aria-valuenow, so an unanswered
+                      // scale announces this instead of its resting midpoint.
+                      'No value chosen yet'
                 }
               >
                 <motion.div
@@ -252,11 +229,7 @@ export default function VisualAnalogScaleField(
                   // tab stop. Keep the div out of the tab order.
                   tabIndex={-1}
                   whileTap={{ scale: 1.1 }}
-                  transition={{
-                    type: 'spring',
-                    duration: 0.3,
-                    bounce: 0.4,
-                  }}
+                  transition={springs.press}
                   className={sliderThumbSurfaceVariants({ state: thumbState })}
                 />
               </Slider.Thumb>
@@ -265,30 +238,16 @@ export default function VisualAnalogScaleField(
         </Slider.Root>
 
         <ScaleValuePopover visible={active.active && hasValue} anchor={thumbEl}>
-          {formatVasValue(intl, sliderValue, min, max)}
+          {formatVasValue(format, sliderValue, min, max)}
         </ScaleValuePopover>
 
         {(minLabel ?? maxLabel) && (
           <div className="relative mt-2 flex justify-between px-3">
             {minLabel && (
-              <div
-                className={cx(
-                  controlLabelVariants({ size: 'sm' }),
-                  'max-w-24 text-left',
-                )}
-              >
-                <RenderMarkdown>{minLabel}</RenderMarkdown>
-              </div>
+              <ScaleLabel label={minLabel} className="max-w-24 text-start" />
             )}
             {maxLabel && (
-              <div
-                className={cx(
-                  controlLabelVariants({ size: 'sm' }),
-                  'max-w-24 text-right',
-                )}
-              >
-                <RenderMarkdown>{maxLabel}</RenderMarkdown>
-              </div>
+              <ScaleLabel label={maxLabel} className="max-w-24 text-end" />
             )}
           </div>
         )}

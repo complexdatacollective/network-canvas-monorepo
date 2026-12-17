@@ -5,6 +5,9 @@ import { useLocation } from 'wouter';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { exitTween, springs } from '@codaco/fresco-ui/motion';
+import { usePageActive } from '@codaco/fresco-ui/pageActivity';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import { updateSettings } from '~/lib/db/api';
 import type { StoredSessionLite } from '~/lib/db/types';
 
@@ -18,12 +21,14 @@ const messages = defineMessages({
   resumeLastInterview: {
     id: 'interviewer.resumePill.resumeLastInterview',
     defaultMessage: 'Resume last interview',
-    description: 'Visible copy in Interviewer Resume Pill.',
+    description:
+      'Small caption in the pill on the home screen; pressing the pill reopens the interview the researcher last worked on. Resume is a verb.',
   },
   untitled: {
     id: 'interviewer.resumePill.untitled',
     defaultMessage: 'Untitled',
-    description: 'User-facing message in Interviewer Resume Pill.',
+    description:
+      'Fallback shown in the resume pill in place of the case ID when the last interview has none.',
   },
 });
 
@@ -32,8 +37,8 @@ const messages = defineMessages({
 // lets the protocols screen settle first; the 1.4s delay on the width
 // adds a deliberate pause between the two phases.
 //
-// Springs use a damping ratio of ~0.64 — one gentle overshoot, then
-// settles. Lower stiffness keeps the motion soft rather than snappy.
+// Both entrance springs use the shared `pop` preset: one gentle overshoot,
+// then the pill settles.
 //
 // Exit: straight rise out the top. No content-panel exit variant, so
 // the panel stays at its current width and the whole pill leaves intact.
@@ -43,7 +48,7 @@ const pillVariants = {
     y: 0,
     opacity: 1,
     transition: {
-      y: { type: 'spring', stiffness: 200, damping: 18, delay: 0.7 },
+      y: { ...springs.pop, delay: 0.7 },
       opacity: { duration: 0.3, delay: 0.7 },
     },
   },
@@ -51,8 +56,8 @@ const pillVariants = {
     y: '-150%',
     opacity: 0,
     transition: {
-      y: { type: 'spring', stiffness: 380, damping: 30 },
-      opacity: { duration: 0.25 },
+      y: springs.snap,
+      opacity: exitTween,
     },
   },
 } as const;
@@ -61,7 +66,7 @@ const contentPanelVariants = {
   hidden: { width: 0 },
   visible: {
     width: 'auto',
-    transition: { type: 'spring', stiffness: 180, damping: 18, delay: 1.4 },
+    transition: { ...springs.pop, delay: 1.4 },
   },
 } as const;
 
@@ -74,10 +79,13 @@ export function ResumePillView({
   session,
   onResume,
 }: {
-  session: StoredSessionLite;
+  session: Pick<StoredSessionLite, 'protocolName' | 'caseId'>;
   onResume: () => void;
 }) {
   const intl = useAppIntl();
+  // The dot pulses only while the window is in front of the user; a browser
+  // keeps repainting the glow in a window that is on screen but not focused.
+  const pageActive = usePageActive();
   return (
     <motion.button
       key="resume-pill-button"
@@ -96,7 +104,10 @@ export function ResumePillView({
       <div className="flex size-20 shrink-0 items-center justify-center">
         <span
           aria-hidden
-          className="bg-sea-green animate-pulse-glow size-2 rounded-full shadow-[0_0_10px_oklch(var(--sea-green))]"
+          className={cx(
+            'bg-sea-green size-2 rounded-full shadow-[0_0_10px_oklch(var(--sea-green))]',
+            pageActive && 'animate-pulse-glow',
+          )}
         />
       </div>
 
@@ -108,7 +119,7 @@ export function ResumePillView({
         variants={contentPanelVariants}
         className="flex h-full shrink-0 items-center gap-4 overflow-hidden"
       >
-        <div className="ml-2 text-left whitespace-nowrap">
+        <div className="ms-2 text-start whitespace-nowrap">
           <div className="font-heading text-text/60 mb-0.5 text-xs font-black tracking-widest uppercase">
             {intl.formatMessage(messages.resumeLastInterview)}
           </div>
@@ -121,7 +132,7 @@ export function ResumePillView({
         </div>
         <div
           aria-hidden
-          className="bg-sea-green text-primary-contrast mr-3.5 inline-flex size-14 shrink-0 items-center justify-center rounded-full"
+          className="bg-sea-green text-primary-contrast me-3.5 inline-flex size-14 shrink-0 items-center justify-center rounded-full"
         >
           <Play size={14} />
         </div>
@@ -132,24 +143,49 @@ export function ResumePillView({
 
 type ResumePillProps = {
   sessions: StoredSessionLite[];
+  /** The protocols whose interviews this build can open: see `pickResumable`. */
+  runnableProtocolHashes: ReadonlySet<string>;
 };
 
-export function ResumePill({ sessions }: ResumePillProps) {
+/**
+ * The most recently updated unfinished interview whose protocol is in
+ * `runnableProtocolHashes`, or undefined. Every schema resumes through
+ * `/interview/<id>`, which opens a schema 8 interview in the bundled
+ * Interviewer 8; a build without it leaves those out, so the pill never leads
+ * to an interview that cannot be opened.
+ */
+export function pickResumable(
+  sessions: readonly StoredSessionLite[],
+  runnableProtocolHashes: ReadonlySet<string>,
+): StoredSessionLite | undefined {
+  return sessions
+    .filter(
+      (session) =>
+        session.finishedAt === null &&
+        runnableProtocolHashes.has(session.protocolHash),
+    )
+    .toSorted(
+      (a, b) =>
+        new Date(b.lastUpdatedAt).getTime() -
+        new Date(a.lastUpdatedAt).getTime(),
+    )[0];
+}
+
+export function ResumePill({
+  sessions,
+  runnableProtocolHashes,
+}: ResumePillProps) {
   const [, navigate] = useLocation();
 
-  const inProgress = useMemo(() => {
-    return sessions
-      .filter((s) => s.finishedAt === null)
-      .toSorted(
-        (a, b) =>
-          new Date(b.lastUpdatedAt).getTime() -
-          new Date(a.lastUpdatedAt).getTime(),
-      )[0];
-  }, [sessions]);
+  const inProgress = useMemo(
+    () => pickResumable(sessions, runnableProtocolHashes),
+    [sessions, runnableProtocolHashes],
+  );
 
   if (!inProgress) return null;
 
-  const handleResume = async (sessionId: string) => {
+  const handleResume = async () => {
+    const sessionId = inProgress.id;
     try {
       await updateSettings({ lastActiveSessionId: sessionId });
     } catch {
@@ -159,9 +195,6 @@ export function ResumePill({ sessions }: ResumePillProps) {
   };
 
   return (
-    <ResumePillView
-      session={inProgress}
-      onResume={() => void handleResume(inProgress.id)}
-    />
+    <ResumePillView session={inProgress} onResume={() => void handleResume()} />
   );
 }

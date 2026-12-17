@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import {
   entityForSubject,
@@ -10,16 +10,27 @@ import {
   variablesForSubject,
 } from '../protocol-context.ts';
 import { readMessage } from '../testing/i18n.ts';
+import { testId, testTypeId, testVariableId } from '../testing/testId.ts';
 
-const FIRST_STAGE = 'stage-first';
-const SECOND_STAGE = 'stage-second';
+const PERSON = testTypeId('person');
+const KNOWS = testTypeId('knows');
+const AGE = testVariableId('age');
+const NICKNAME = testVariableId('nickname');
+const STRENGTH = testVariableId('strength');
+const CONSENTED = testVariableId('consented');
+const NAME = testVariableId('name');
+
+const FIRST_STAGE = testId('stage-first');
+const SECOND_STAGE = testId('stage-second');
+const MISSING_STAGE = testId('missing-stage');
+
+const text = (value: string) => ({ 'en-US': value });
 
 const informationStage = (id: string, label: string): SectionDoc => ({
   id,
   type: 'Information',
-  label,
-  title: label,
-  items: [],
+  label: text(label),
+  content: text(label),
 });
 
 const protocolSections = (): Record<string, SectionDoc> => ({
@@ -32,28 +43,34 @@ const protocolSections = (): Record<string, SectionDoc> => ({
     SECOND_STAGE,
     'Second',
   ),
+  [sectionId({ kind: 'settings' })]: {
+    localization: { defaultLocale: 'en-US', locales: ['en-US'] },
+  },
   [sectionId({ kind: 'stageOrder' })]: {
     stages: [SECOND_STAGE, FIRST_STAGE],
   },
-  [sectionId({ kind: 'codebookNode', typeId: 'person' })]: {
+  [sectionId({ kind: 'codebookNode', typeId: PERSON })]: {
     name: 'Person',
     color: 'node-color-seq-1',
     shape: { default: 'circle' },
     variables: {
-      age: { name: 'Age', type: 'number' },
-      nickname: { name: 'Nickname', type: 'text' },
+      [AGE]: { name: 'Age', type: 'number' },
+      [NICKNAME]: { name: 'Nickname', type: 'text' },
     },
   },
-  [sectionId({ kind: 'codebookEdge', typeId: 'knows' })]: {
+  [sectionId({ kind: 'codebookEdge', typeId: KNOWS })]: {
     name: 'Knows',
     color: 'edge-color-seq-1',
     variables: {
-      strength: { name: 'Strength', type: 'number' },
+      [STRENGTH]: { name: 'Strength', type: 'number' },
     },
   },
   [sectionId({ kind: 'codebookEgo' })]: {
     variables: {
-      consented: { name: 'Consented', type: 'boolean' },
+      [CONSENTED]: {
+        name: 'Consented',
+        type: 'boolean',
+      },
     },
   },
 });
@@ -63,59 +80,82 @@ describe('protocolContextFromSections', () => {
     const context = protocolContextFromSections(protocolSections());
 
     expect(context.issues).toEqual([]);
+    expect(context.localization).toEqual({
+      defaultLocale: 'en-US',
+      locales: ['en-US'],
+    });
     expect(context.orderedStages.map(({ id }) => id)).toEqual([
       SECOND_STAGE,
       FIRST_STAGE,
     ]);
     expect(
-      entityForSubject(context, { entity: 'node', type: 'person' }),
+      entityForSubject(context, { entity: 'node', type: PERSON }),
     ).toMatchObject({ name: 'Person' });
     expect(
-      variablesForSubject(context, { entity: 'edge', type: 'knows' }),
-    ).toHaveProperty('strength.name', 'Strength');
+      variablesForSubject(context, { entity: 'edge', type: KNOWS }),
+    ).toHaveProperty([STRENGTH, 'name'], 'Strength');
     expect(
-      variableForSubject(context, { entity: 'ego' }, 'consented'),
+      variableForSubject(context, { entity: 'ego' }, CONSENTED),
     ).toMatchObject({ type: 'boolean' });
   });
 
   it('keeps the read model available when a referenced variable is deleted', () => {
     const sections = protocolSections();
-    const nodeId = sectionId({ kind: 'codebookNode', typeId: 'person' });
+    const nodeId = sectionId({ kind: 'codebookNode', typeId: PERSON });
     sections[nodeId] = {
       ...sections[nodeId],
       variables: {
-        nickname: { name: 'Nickname', type: 'text' },
+        [NICKNAME]: { name: 'Nickname', type: 'text' },
       },
     };
 
     const context = protocolContextFromSections(sections);
 
     expect(
-      variableForSubject(context, { entity: 'node', type: 'person' }, 'age'),
+      variableForSubject(context, { entity: 'node', type: PERSON }, AGE),
     ).toBeUndefined();
     expect(
-      variableForSubject(
-        context,
-        { entity: 'node', type: 'person' },
-        'nickname',
-      ),
+      variableForSubject(context, { entity: 'node', type: PERSON }, NICKNAME),
     ).toMatchObject({ name: 'Nickname' });
     expect(context.orderedStages).toHaveLength(2);
     expect(context.issues).toEqual([]);
   });
 
+  it('exposes the codebook layouts, and reports a layout section it cannot read', () => {
+    const sections = protocolSections();
+    const sociogram = testVariableId('sociogram layout');
+    const broken = testVariableId('broken layout');
+    sections[sectionId({ kind: 'codebookLayout', layoutId: sociogram })] = {
+      name: 'sociogram',
+    };
+    const brokenId = sectionId({ kind: 'codebookLayout', layoutId: broken });
+    sections[brokenId] = { name: '' };
+
+    const context = protocolContextFromSections(sections);
+
+    expect(context.codebook.layouts).toEqual({
+      [sociogram]: { name: 'sociogram' },
+    });
+    expect(context.issues).toEqual([
+      expect.objectContaining({ sectionId: brokenId, path: ['name'] }),
+    ]);
+    expect(
+      protocolContextFromSections(protocolSections()).codebook,
+    ).not.toHaveProperty('layouts');
+  });
+
   it('reports and omits one malformed section without hiding valid siblings', () => {
     const sections = protocolSections();
-    const nodeId = sectionId({ kind: 'codebookNode', typeId: 'person' });
+    const nodeId = sectionId({ kind: 'codebookNode', typeId: PERSON });
     sections[nodeId] = { name: 'Missing appearance' };
 
     const context = protocolContextFromSections(sections);
 
     expect(
-      entityForSubject(context, { entity: 'node', type: 'person' }),
+      entityForSubject(context, { entity: 'node', type: PERSON }),
     ).toBeUndefined();
     expect(
-      entityForSubject(context, { entity: 'edge', type: 'knows' }),
+      entityForSubject(context, { entity: 'edge', type: KNOWS }),
     ).toMatchObject({ name: 'Knows' });
     expect(context.orderedStages).toHaveLength(2);
     expect(context.issues).toEqual(
@@ -125,47 +165,50 @@ describe('protocolContextFromSections', () => {
 
   it('reports duplicate variable record ids without hiding either definition', () => {
     const sections = protocolSections();
-    const edgeId = sectionId({ kind: 'codebookEdge', typeId: 'knows' });
+    const edgeId = sectionId({ kind: 'codebookEdge', typeId: KNOWS });
     const egoId = sectionId({ kind: 'codebookEgo' });
     sections[edgeId] = {
       ...sections[edgeId],
       variables: {
-        age: { name: 'RelationshipAge', type: 'number' },
+        [AGE]: {
+          name: 'RelationshipAge',
+          type: 'number',
+        },
       },
     };
     sections[egoId] = {
       variables: {
-        age: { name: 'EgoAge', type: 'number' },
+        [AGE]: { name: 'EgoAge', type: 'number' },
       },
     };
 
     const context = protocolContextFromSections(sections);
 
     expect(
-      variableForSubject(context, { entity: 'node', type: 'person' }, 'age'),
+      variableForSubject(context, { entity: 'node', type: PERSON }, AGE),
     ).toMatchObject({ name: 'Age' });
     expect(
-      variableForSubject(context, { entity: 'edge', type: 'knows' }, 'age'),
+      variableForSubject(context, { entity: 'edge', type: KNOWS }, AGE),
     ).toMatchObject({ name: 'RelationshipAge' });
-    expect(variableForSubject(context, { entity: 'ego' }, 'age')).toMatchObject(
-      { name: 'EgoAge' },
-    );
+    expect(variableForSubject(context, { entity: 'ego' }, AGE)).toMatchObject({
+      name: 'EgoAge',
+    });
     expect(
       context.issues.filter(({ message }) =>
-        readMessage(message).includes('Attribute record key "age"'),
+        readMessage(message).includes(`Attribute record key "${AGE}"`),
       ),
     ).toEqual([
       expect.objectContaining({
         sectionId: edgeId,
-        path: ['variables', 'age'],
+        path: ['variables', AGE],
       }),
-      expect.objectContaining({ sectionId: egoId, path: ['variables', 'age'] }),
+      expect.objectContaining({ sectionId: egoId, path: ['variables', AGE] }),
     ]);
   });
 
   it('reports duplicate entity names without hiding either valid definition', () => {
     const sections = protocolSections();
-    const edgeId = sectionId({ kind: 'codebookEdge', typeId: 'knows' });
+    const edgeId = sectionId({ kind: 'codebookEdge', typeId: KNOWS });
     sections[edgeId] = {
       ...sections[edgeId],
       name: 'Person',
@@ -174,10 +217,10 @@ describe('protocolContextFromSections', () => {
     const context = protocolContextFromSections(sections);
 
     expect(
-      entityForSubject(context, { entity: 'node', type: 'person' }),
+      entityForSubject(context, { entity: 'node', type: PERSON }),
     ).toMatchObject({ name: 'Person' });
     expect(
-      entityForSubject(context, { entity: 'edge', type: 'knows' }),
+      entityForSubject(context, { entity: 'edge', type: KNOWS }),
     ).toMatchObject({ name: 'Person' });
     expect(
       context.issues.map((issue) => ({
@@ -206,21 +249,31 @@ describe('protocolContextFromSections', () => {
     sections[stageSectionId] = {
       id: FIRST_STAGE,
       type: 'NameGenerator',
-      label: 'First',
-      subject: { entity: 'node', type: 'person' },
-      form: { title: 'Add', fields: [{ variable: 'name', prompt: 'Name' }] },
-      prompts: [{ id: 'p1', text: 'Who?' }],
+      label: text('First'),
+      subject: { entity: 'node', types: [PERSON] },
+      form: {
+        title: text('Add'),
+        fields: [
+          {
+            id: testId('field-1'),
+            variable: NAME,
+            prompt: text('Name'),
+          },
+        ],
+      },
+      prompts: [{ id: testId('p1'), text: text('Who?') }],
+      // The only thing this stage gets wrong is the rule.
       panels: [
         {
-          id: 'panel-1',
-          title: 'From a file',
+          id: testId('panel-1'),
+          title: text('From a file'),
           dataSource: 'roster-asset',
           filter: {
             rules: [
               {
-                id: 'r1',
+                id: testId('r1'),
                 type: 'edge',
-                options: { type: 'knows', operator: 'EXISTS' },
+                options: { type: KNOWS, operator: 'EXISTS' },
               },
             ],
           },
@@ -249,7 +302,7 @@ describe('protocolContextFromSections', () => {
   it('reports stage-order inconsistencies instead of throwing', () => {
     const sections = protocolSections();
     sections[sectionId({ kind: 'stageOrder' })] = {
-      stages: [SECOND_STAGE, 'missing-stage'],
+      stages: [SECOND_STAGE, MISSING_STAGE],
     };
 
     const context = protocolContextFromSections(sections);
@@ -257,7 +310,7 @@ describe('protocolContextFromSections', () => {
     expect(context.orderedStages.map(({ id }) => id)).toEqual([SECOND_STAGE]);
     expect(context.issues.map(({ message }) => readMessage(message))).toEqual(
       expect.arrayContaining([
-        'Stage order names missing stage missing-stage.',
+        `Stage order names missing stage ${MISSING_STAGE}.`,
         `Stage ${FIRST_STAGE} is missing from the stage order.`,
       ]),
     );

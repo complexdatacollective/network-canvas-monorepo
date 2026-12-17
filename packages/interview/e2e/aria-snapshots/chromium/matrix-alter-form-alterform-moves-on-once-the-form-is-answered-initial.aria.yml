@@ -1,0 +1,23 @@
+- main:
+  - button "Ada"
+  - text: How close are you?
+  - radiogroup "How close are you?":
+    - radio "Not close"
+    - text: Not close
+    - radio "Very close"
+    - text: Very close
+  - text: How much do you trust them?
+  - radiogroup "How much do you trust them?":
+    - radio "Not close"
+    - text: Not close
+    - radio "Very close"
+    - text: Very close
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status: You can continue to the next step.
+  - region "Interview notifications"

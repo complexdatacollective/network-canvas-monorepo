@@ -25,9 +25,9 @@ export default defineConfig({
     rollupOptions: {
       external: [
         /^@codaco\/app-i18n(?:\/|$)/,
-        '@codaco/network-query',
-        '@codaco/protocol-validation',
-        '@codaco/shared-consts',
+        /^@codaco\/network-query(?:\/|$)/,
+        /^@codaco\/protocol-validation(?:\/|$)/,
+        /^@codaco\/shared-consts(?:\/|$)/,
         '@faker-js/faker',
         'es-toolkit',
         'uuid',
@@ -35,7 +35,7 @@ export default defineConfig({
     },
   },
   plugins: [
-    appI18n({ build: 'library' }),
+    appI18n(),
     dts({
       insertTypesEntry: true,
     }),

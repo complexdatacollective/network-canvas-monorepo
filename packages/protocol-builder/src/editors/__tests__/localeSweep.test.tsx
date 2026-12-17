@@ -1,12 +1,16 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import {
   expectNoLocaleLeaks,
   protocolStrings,
 } from '../../testing/localeSweep.ts';
+import {
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../testing/protocolFixture.ts';
 import {
   renderStageEditor,
   type StageEditorHarness,
@@ -45,18 +49,29 @@ import { nameGeneratorStageEditor } from '../name-generator/NameGeneratorStageEd
  * sections say. Seeded rather than switched on by clicking, so what is swept
  * is a configured stage at rest rather than a stage mid-edit.
  */
+const personVariable = (name: string) =>
+  fixtureVariableId({ entity: 'node', typeName: 'person' }, name);
+
 const PANELLED_NAME_GENERATOR: SectionDoc = {
   label: 'Name Generator',
-  subject: { entity: 'node', type: 'person' },
+  subject: { entity: 'node', types: [fixtureTypeId('node', 'person')] },
   form: {
     title: 'Add a person',
-    fields: [{ variable: 'name', prompt: "What is this person's name?" }],
+    fields: [
+      {
+        id: 'field-1',
+        variable: personVariable('name'),
+        prompt: "What is this person's name?",
+      },
+    ],
   },
   prompts: [
     {
       id: 'prompt-1',
       text: 'Who are the people you know?',
-      additionalAttributes: [{ variable: 'flagged', value: true }],
+      additionalAttributes: [
+        { variable: personVariable('flagged'), value: true },
+      ],
     },
   ],
   panels: [
@@ -83,7 +98,7 @@ const settled = async (harness: StageEditorHarness) => {
   await screen.findByRole('textbox', { name: 'Nombre de la etapa' });
   await waitFor(() =>
     expect(harness.outline().map((entry) => entry.title)).toContain(
-      'Guía para quien realiza la entrevista',
+      'Guía para la persona entrevistadora',
     ),
   );
 };

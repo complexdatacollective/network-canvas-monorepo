@@ -10,12 +10,12 @@ import {
   ArrowUpAZ,
   Filter,
 } from 'lucide-react';
-import React, { type ReactNode, useRef, useState } from 'react';
+import React, { type ReactNode, useId, useRef, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
-import Button, { buttonVariants } from '../Button';
+import { buttonVariants, Button } from '../Button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,7 +34,15 @@ import FacetedFilter from './filters/FacetedFilter';
 import OperatorFilter from './filters/OperatorFilter';
 import RangeFilter from './filters/RangeFilter';
 import TextFilter from './filters/TextFilter';
-import { type FilterConfig, type FilterValue } from './filters/types';
+import {
+  type FilterConfig,
+  type FilterValue,
+  isDateFilterValue,
+  isFacetedFilterValue,
+  isFilterValue,
+  isOperatorFilterValue,
+  isRangeFilterValue,
+} from './filters/types';
 
 const stringSortFns = new Set(['text', 'textCaseSensitive']);
 
@@ -100,6 +108,7 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
   const isSorted = column.getIsSorted();
 
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [stagedValue, setStagedValue] = useState<FilterValue | undefined>(
@@ -123,7 +132,8 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
   }
 
   const handleOpenFilter = () => {
-    setStagedValue(column.getFilterValue() as FilterValue | undefined);
+    const current = column.getFilterValue();
+    setStagedValue(isFilterValue(current) ? current : undefined);
     // Defer opening so the dropdown menu has time to fully close first.
     // Without this, the popover opens and immediately closes because the
     // dropdown's close handler fires after our open.
@@ -182,7 +192,6 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
               // `aria-expanded` already carries the open/closed half.
               selected={isActive}
               variant="text"
-              color="dynamic"
               iconPosition="right"
               icon={
                 icons.length > 0 ? (
@@ -193,14 +202,14 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
           }
           nativeButton
         >
-          {title}
+          <span id={titleId}>{title}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           {canSort && (
             <DropdownMenuRadioGroup
               value={isSorted || undefined}
               onValueChange={(value) => column.toggleSorting(value !== 'asc')}
-              className="flex flex-col gap-1"
+              className="flex flex-col"
             >
               <DropdownMenuRadioItem
                 value="asc"
@@ -241,21 +250,24 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
 
       {canFilter && filterConfig && (
         <Popover open={filterOpen} onOpenChange={setFilterOpen}>
-          <PopoverContent align="start" anchor={buttonRef}>
+          <PopoverContent
+            align="start"
+            anchor={buttonRef}
+            // Named for the action that opened it, as the menu item read it.
+            aria-label={intl.formatMessage(messages.filterAction, {
+              isFiltered: String(isFiltered),
+            })}
+          >
             <div className="flex flex-col gap-2">
               <FilterRenderer
+                labelledBy={titleId}
                 filterConfig={filterConfig}
                 value={stagedValue}
                 onChange={setStagedValue}
                 data={data}
               />
               <div className="flex justify-end gap-2">
-                <Button
-                  size="sm"
-                  variant="text"
-                  color="dynamic"
-                  onClick={handleClearFilter}
-                >
+                <Button size="sm" variant="text" onClick={handleClearFilter}>
                   {intl.formatMessage(messages.clearFilter)}
                 </Button>
                 <Button size="sm" color="primary" onClick={handleApplyFilter}>
@@ -270,12 +282,15 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
   );
 }
 
+// Each filter's controls are named by the column's title.
 function FilterRenderer({
+  labelledBy,
   filterConfig,
   value,
   onChange,
   data,
 }: {
+  labelledBy: string;
   filterConfig: FilterConfig;
   value: FilterValue | undefined;
   onChange: (value: FilterValue | undefined) => void;
@@ -285,7 +300,7 @@ function FilterRenderer({
     case 'range':
       return (
         <RangeFilter
-          value={value as Parameters<typeof RangeFilter>[0]['value']}
+          value={isRangeFilterValue(value) ? value : undefined}
           onChange={onChange}
           config={filterConfig}
         />
@@ -293,7 +308,8 @@ function FilterRenderer({
     case 'date':
       return (
         <DateFilter
-          value={value as Parameters<typeof DateFilter>[0]['value']}
+          aria-labelledby={labelledBy}
+          value={isDateFilterValue(value) ? value : undefined}
           onChange={onChange}
           config={filterConfig}
         />
@@ -301,7 +317,8 @@ function FilterRenderer({
     case 'text':
       return (
         <TextFilter
-          value={value as Parameters<typeof TextFilter>[0]['value']}
+          aria-labelledby={labelledBy}
+          value={typeof value === 'string' ? value : undefined}
           onChange={onChange}
           config={filterConfig}
         />
@@ -309,7 +326,8 @@ function FilterRenderer({
     case 'boolean':
       return (
         <BooleanFilter
-          value={value as Parameters<typeof BooleanFilter>[0]['value']}
+          aria-labelledby={labelledBy}
+          value={typeof value === 'boolean' ? value : undefined}
           onChange={onChange}
           config={filterConfig}
         />
@@ -317,7 +335,8 @@ function FilterRenderer({
     case 'faceted':
       return (
         <FacetedFilter
-          value={value as Parameters<typeof FacetedFilter>[0]['value']}
+          aria-labelledby={labelledBy}
+          value={isFacetedFilterValue(value) ? value : undefined}
           onChange={onChange}
           config={filterConfig}
           data={data}
@@ -326,7 +345,8 @@ function FilterRenderer({
     case 'operator':
       return (
         <OperatorFilter
-          value={value as Parameters<typeof OperatorFilter>[0]['value']}
+          aria-labelledby={labelledBy}
+          value={isOperatorFilterValue(value) ? value : undefined}
           onChange={onChange}
           config={filterConfig}
           data={data}

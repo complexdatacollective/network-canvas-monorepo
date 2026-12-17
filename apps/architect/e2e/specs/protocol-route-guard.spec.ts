@@ -1,5 +1,9 @@
 import type { BrowserContext, Page } from '@playwright/test';
 
+import {
+  PROTOCOL_DB_NAME,
+  SESSION_PREFIX,
+} from '../../src/utils/storageNames.js';
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { emptyProtocol } from '../fixtures/seed.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
@@ -12,27 +16,30 @@ const PROTOCOL_ROUTES = [
   '/protocol',
   '/protocol/codebook',
   '/protocol/assets',
+  '/protocol/localization',
   '/protocol/summary',
   '/protocol/stage/new?type=Information',
-  '/protocol/experiments',
 ];
 
 async function settle(page: Page) {
   await page
     .locator('#boot-loader')
-    .waitFor({ state: 'hidden', timeout: 15_000 })
-    .catch(() => {});
+    .waitFor({ state: 'hidden', timeout: 15_000 });
 }
+
+// The start screen itself, so a blank or crashed page cannot pass for it.
+const startScreen = (page: Page) =>
+  page.getByRole('button', { name: 'Create a new protocol' });
 
 // Keys of the app's IndexedDB `protocols` store, without going through
 // `readProtocolJson` (which requires a row to exist). A phantom protocol must
 // leave this empty.
 async function readProtocolIds(page: Page): Promise<string[]> {
-  const ids: unknown = await page.evaluate(async () => {
+  const ids: unknown = await page.evaluate(async (dbName) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open('ArchitectProtocolDB');
+      const req = indexedDB.open(dbName);
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.addEventListener('error', () => reject(req.error));
     });
     if (!db.objectStoreNames.contains('protocols')) {
       db.close();
@@ -44,11 +51,11 @@ async function readProtocolIds(page: Page): Promise<string[]> {
         .objectStore('protocols')
         .getAllKeys();
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.addEventListener('error', () => reject(req.error));
     });
     db.close();
     return keys.map(String);
-  });
+  }, PROTOCOL_DB_NAME);
   return Array.isArray(ids) ? ids.map(String) : [];
 }
 
@@ -60,6 +67,7 @@ for (const route of PROTOCOL_ROUTES) {
     await settle(architectPage);
 
     await expect(architectPage).toHaveURL(/\/$/);
+    await expect(startScreen(architectPage)).toBeVisible();
     await expect(architectPage.getByText('Untitled protocol')).toHaveCount(0);
     // Nothing was created to back the route, either.
     expect(await readProtocolIds(architectPage)).toEqual([]);
@@ -80,6 +88,7 @@ test('navigating in-app to a protocol route with no protocol open returns to the
   });
 
   await expect(architectPage).toHaveURL(/\/$/);
+  await expect(startScreen(architectPage)).toBeVisible();
   await expect(architectPage.getByText('Untitled protocol')).toHaveCount(0);
   expect(await readProtocolIds(architectPage)).toEqual([]);
 });
@@ -102,6 +111,12 @@ const VIEW_CONTROLS: readonly ViewControl[] = [
   { role: 'button', name: /^return to stages$/i },
   { role: 'button', name: /^open menu$/i },
   { role: 'combobox', name: /^interface language:/i },
+  // Feedback about the app goes to the team; it writes nothing here.
+  { role: 'button', name: /^feedback$/i },
+  // Its Download and Send to Interviewer items read the saved copy; neither
+  // writes anything here.
+  { role: 'button', name: /^export$/i },
+  // The Codebook's network resources each offer a Download button.
   { role: 'button', name: /^download$/i },
   { role: 'button', name: /^print$/i },
   // The browser's own storage warning, offering to install the app.
@@ -135,6 +150,8 @@ const VIEW_CONTROLS: readonly ViewControl[] = [
   },
   { role: 'button', name: /^cancel$/i },
   { role: 'button', name: /^preview settings$/i },
+  // Opens the stage's walkthrough, which explains the editor and changes nothing.
+  { role: 'button', name: /^walk me through this$/i },
 ];
 
 const ACTION_ROLES: readonly Role[] = [
@@ -223,12 +240,15 @@ async function openInSecondTab(
   // protocol id the library would have set had the user opened it there.
   const secondTab = await context.newPage();
   await secondTab.goto('/');
-  await secondTab.evaluate((storageId) => {
-    sessionStorage.setItem(
-      '@@remember-app',
-      JSON.stringify({ activeProtocolId: storageId }),
-    );
-  }, protocolId);
+  await secondTab.evaluate(
+    ({ storageId, sessionPrefix }) => {
+      sessionStorage.setItem(
+        `${sessionPrefix}app`,
+        JSON.stringify({ activeProtocolId: storageId }),
+      );
+    },
+    { storageId: protocolId, sessionPrefix: SESSION_PREFIX },
+  );
   await secondTab.goto(route);
   await settle(secondTab);
   return secondTab;
@@ -291,20 +311,6 @@ test('a second tab on the same protocol can look through every page, changes not
     expect(await editingControls(secondTab), tab).toEqual([]);
   }
 
-  // Experiments has no link; it is reached by address.
-  await secondTab.evaluate(() => {
-    history.pushState(null, '', '/protocol/experiments');
-  });
-  await expect(
-    secondTab.getByRole('button', { name: 'Go Back' }),
-  ).toBeVisible();
-  expect(await editingControls(secondTab)).toEqual([]);
-
-  // Experiments has no project navigation of its own; leave it the way it
-  // offers.
-  await secondTab.getByRole('button', { name: 'Go Back' }).click();
-  await expect(secondTab).toHaveURL(/\/protocol$/);
-
   await main.getByRole('link', { name: /^Codebook/ }).click();
   await expect(secondTab).toHaveURL(/\/protocol\/codebook$/);
   const createNodeType = secondTab.getByRole('button', {
@@ -355,9 +361,11 @@ test('a stage editor open read-only becomes editable in place when the other tab
   await secondTab.waitForURL(/\/protocol$/);
   const saved = await readProtocolJson(
     secondTab,
-    (row) => row.stages[0]?.label === 'Renamed after the reclaim',
+    (row) => row.stages[0]?.label['en-US'] === 'Renamed after the reclaim',
   );
-  expect(saved.stages[0]?.label).toBe('Renamed after the reclaim');
+  expect(saved.stages[0]?.label).toEqual({
+    'en-US': 'Renamed after the reclaim',
+  });
 
   // Back on the stage list, this tab holds the protocol: the same control that
   // read "View stage" while it could not edit now says "Edit stage".

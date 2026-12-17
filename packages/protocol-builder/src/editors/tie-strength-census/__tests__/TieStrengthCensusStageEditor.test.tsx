@@ -5,13 +5,27 @@ import {
   attributeField,
   chooseAttributeById,
 } from '../../../testing/attributePicker.ts';
-import { fixtureStageIds } from '../../../testing/protocolFixture.ts';
+import {
+  fixtureStageIds,
+  fixtureStageId,
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { writeInto } from '../../__tests__/writeInto.ts';
 import { tieStrengthCensusStageEditor } from '../TieStrengthCensusStageEditor.ts';
 
+const PERSON = fixtureTypeId('node', 'person');
+const KNOWS = fixtureTypeId('edge', 'knows');
+const CLOSENESS = fixtureVariableId(
+  { entity: 'edge', typeName: 'knows' },
+  'closeness',
+);
+
 /** Where a host would insert a new one: over the stage the fixture holds. */
-const TIE_STRENGTH_INDEX = fixtureStageIds().indexOf('tie-strength-census-1');
+const TIE_STRENGTH_INDEX = fixtureStageIds().indexOf(
+  fixtureStageId('tie-strength-census-1'),
+);
 
 const stageNameInput = (): HTMLInputElement =>
   screen.getByRole('textbox', { name: 'Stage name' });
@@ -30,8 +44,8 @@ const prompts = (stage: Record<string, unknown>): Record<string, unknown>[] =>
  *
  * The section order, the fixture round trip and the whole-schema round trip
  * are the family's, in `editors/__tests__/censusBinEditors.test.tsx`. What is
- * here is the sequence: what the participant reads, what they are asked, what
- * an answer connects, and the scale that answer is given on — each of which is
+ * here is the sequence: what the participant is asked, what an answer
+ * connects, and the scale that answer is given on — each of which is
  * chosen in a different section, and one of which (the scale) can only be
  * chosen once another one has been.
  */
@@ -51,18 +65,6 @@ describe('creating a tie-strength census stage', () => {
     await waitFor(() =>
       expect(stageNameInput()).toHaveValue('Tie-Strength Census #2'),
     );
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
-    await writeInto(
-      harness,
-      screen.getByRole('textbox', { name: 'Title' }),
-      'Pairs',
-    );
-    await writeInto(
-      harness,
-      screen.getByRole('textbox', { name: 'Introduction text' }),
-      'Two at a time, on a scale.',
-    );
-
     await harness.user.click(
       screen.getByRole('button', { name: 'Create new prompt' }),
     );
@@ -72,11 +74,12 @@ describe('creating a tie-strength census stage', () => {
       'How close are they?',
     );
     await harness.user.click(screen.getByRole('radio', { name: 'knows' }));
+    await harness.user.click(screen.getByRole('checkbox', { name: 'person' }));
     await screen.findByText('Ordinal attribute', { selector: 'label' });
     await chooseAttributeById(
       harness.user,
       attributeField('Ordinal attribute'),
-      'closeness',
+      CLOSENESS,
     );
     await writeInto(
       harness,
@@ -91,47 +94,17 @@ describe('creating a tie-strength census stage', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'TieStrengthCensus',
-      label: 'Person Tie-Strength Census',
-      subject: { entity: 'node', type: 'person' },
-      introductionPanel: { title: 'Pairs', text: 'Two at a time, on a scale.' },
+      label: { 'en-US': 'Tie-Strength Census #2' },
     });
     expect(prompts(request?.stageDocument ?? {})).toEqual([
       {
         id: expect.any(String) as unknown as string,
-        text: 'How close are they?',
-        createEdge: 'knows',
-        edgeVariable: 'closeness',
-        negativeLabel: 'They have never met',
+        text: { 'en-US': 'How close are they?' },
+        createEdge: KNOWS,
+        nodeTypes: [PERSON],
+        edgeVariable: CLOSENESS,
+        negativeLabel: { 'en-US': 'They have never met' },
       },
     ]);
-  });
-
-  /**
-   * And it refuses one that is otherwise complete, because the template does
-   * not carry the task introduction this interface's schema requires.
-   */
-  it('refuses a new stage that has no task introduction', async () => {
-    const harness = renderStageEditor({
-      create: {
-        type: 'TieStrengthCensus',
-        position: TIE_STRENGTH_INDEX,
-        fields: {
-          label: 'How close',
-          subject: { entity: 'node', type: 'person' },
-          prompts: [
-            {
-              id: 'prompt-a',
-              text: 'How close?',
-              createEdge: 'knows',
-              edgeVariable: 'closeness',
-              negativeLabel: 'Not at all',
-            },
-          ],
-        },
-      },
-      registry: tieStrengthCensusStageEditor,
-    });
-
-    expect(await harness.submit()).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { SlidersHorizontal } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   type CSSProperties,
   type ReactElement,
@@ -10,11 +10,13 @@ import {
 } from 'react';
 
 import { IconButton } from '@codaco/fresco-ui/Button';
+import { reduced, springs } from '@codaco/fresco-ui/motion';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@codaco/fresco-ui/Popover';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { elementBounds, type StageBox } from '~/state/documentGeometry';
 import { useEditorStore } from '~/state/editorStore';
 import { PropertiesPanel } from '~/toolbar/PropertiesPanel';
@@ -87,7 +89,7 @@ export function SelectionProperties({
     }
   }, [selectedId, stageRef]);
 
-  const reduce = useReducedMotion();
+  const reduce = usePrefersReducedMotion();
   const el =
     activeTool === 'select' && selection
       ? doc.elements.find((e) => e.id === selection.id)
@@ -124,11 +126,7 @@ export function SelectionProperties({
             initial={reduce ? false : { opacity: 0, scale: 0.6 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.6 }}
-            transition={
-              reduce
-                ? { duration: 0 }
-                : { type: 'spring', stiffness: 520, damping: 30, mass: 0.6 }
-            }
+            transition={reduced(springs.pop, reduce === true)}
           >
             <Popover open={open} onOpenChange={setOpen}>
               <PopoverTrigger

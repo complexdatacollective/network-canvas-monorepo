@@ -1,38 +1,39 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
-import type { DragMetadata } from '@codaco/fresco-ui/dnd/types';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
 import Node from '@codaco/fresco-ui/Node';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
+  type NcNode,
 } from '@codaco/shared-consts';
 
 import { elapsedMs } from '../../analytics/elapsed';
 import { useTrack } from '../../analytics/useTrack';
 import Canvas from '../../canvas/Canvas';
+import { isRuledOutForConnection } from '../../canvas/connectEndpoints';
 import StageBackground from '../../canvas/StageBackground';
 import { useAutoLayout } from '../../canvas/useAutoLayout';
 import { createCanvasStore, useCanvasStore } from '../../canvas/useCanvasStore';
 import NodeDrawer from '../../components/NodeDrawer';
+import PromptCard from '../../components/PromptCard';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
+import { writeSucceeded } from '../../forms/writeSubmissionResult';
 import { useNodeMeasurement } from '../../hooks/useNodeMeasurement';
-import useSortedNodeList from '../../hooks/useSortedNodeList';
+import useNodeTypeSortedList from '../../hooks/useNodeTypeSortedList';
 import { useStageSelector } from '../../hooks/useStageSelector';
-import { runtimeMessages } from '../../i18n/runtimeMessages';
 import {
   getEdges,
   getPlacedNodes,
   getUnplacedNodes,
 } from '../../selectors/canvas';
-import {
-  getNetworkNodesForType,
-  getPromptSortOrder,
-} from '../../selectors/session';
+import { getNetworkNodesForType } from '../../selectors/session';
+import { useLoopingInteractionSound } from '../../sounds/InteractionSounds';
 import type { AttributePatch } from '../../store/entityAttributePatch';
+import { getCodebook } from '../../store/modules/protocol';
 import {
   toggleEdge,
   toggleNodeAttributes,
@@ -42,8 +43,6 @@ import { useAppDispatch } from '../../store/store';
 import type { StageProps } from '../../types';
 import { useCachedOutcomes } from '../Anonymisation/useDecryptionScope';
 import { useNodeLabeller } from '../Anonymisation/useNodeLabel';
-import { interfaceMessages } from '../messages';
-import CollapsablePrompts from './CollapsablePrompts';
 import SimulationPanel from './SimulationPanel';
 
 type SociogramProps = StageProps<'Sociogram'>;
@@ -51,15 +50,14 @@ type SociogramProps = StageProps<'Sociogram'>;
 // DnD item type registered while dragging an already-placed node, so the
 // unplaced-node drawer can accept it back.
 const PLACED_NODE_ITEM_TYPE = 'PLACED_NODE';
+const PLACED_NODE_DRAG_SOURCE = { type: PLACED_NODE_ITEM_TYPE };
+const UNPLACED_NODE_DRAG_SOURCE = { type: 'UNPOSITIONED_NODE' };
 
-export function unplaceNodeAttributePatch(
-  layoutVariable: string,
-): AttributePatch {
-  return { set: {}, unset: [layoutVariable] };
+export function unplaceNodeAttributePatch(layoutId: string): AttributePatch {
+  return { set: {}, unset: [layoutId] };
 }
 
 const Sociogram = (stageProps: SociogramProps) => {
-  const intl = useAppIntl();
   const { stage } = stageProps;
   const { prompt } = usePrompts<(typeof stage.prompts)[number]>();
   const dispatch = useAppDispatch();
@@ -67,15 +65,26 @@ const Sociogram = (stageProps: SociogramProps) => {
 
   const interfaceRef = useRef<HTMLDivElement>(null);
 
-  // Behaviour Configuration
+  // Each prompt is one task, derived from its shape: a connect task creates
+  // edges of one type, a highlight task toggles the attribute named for each
+  // node's type, and any other prompt is a layout task. Nodes can be
+  // placed, moved and unplaced in every task unless a highlight or connect
+  // prompt turns positioning off.
+  const allowPositioning = prompt.allowPositioning !== false;
   const createEdge = prompt.edges?.create ?? null;
-  const allowHighlighting = prompt.highlight?.allowHighlighting ?? false;
+  const highlight = prompt.highlight;
+  const highlightAttributes = useMemo(
+    () =>
+      highlight === undefined
+        ? undefined
+        : Object.fromEntries(
+            highlight.map(({ type, variable }) => [type, variable]),
+          ),
+    [highlight],
+  );
 
   // Display Properties
-  const layoutVariable = prompt.layout.layoutVariable;
-  // `variable` alone drives highlight display — a display-only highlight sets
-  // it with allowHighlighting off, which only gates the tap-to-toggle branch.
-  const highlightAttribute = prompt.highlight?.variable;
+  const layoutId = stage.layout;
   const layoutMode: 'AUTOMATIC' | 'MANUAL' = stage.behaviours?.automaticLayout
     ? 'AUTOMATIC'
     : 'MANUAL';
@@ -88,15 +97,17 @@ const Sociogram = (stageProps: SociogramProps) => {
   const allNodes = useStageSelector(getNetworkNodesForType);
   const placedNodes = useStageSelector(getPlacedNodes);
   const unplacedNodes = useStageSelector(getUnplacedNodes);
-  const sortOrder = useStageSelector(getPromptSortOrder);
-  const sortedUnplacedNodes = useSortedNodeList(unplacedNodes, sortOrder);
+  const sortedUnplacedNodes = useNodeTypeSortedList(
+    unplacedNodes,
+    prompt.sortOrder,
+    stage.subject.types,
+  );
 
   const canvasNodes = layoutMode === 'AUTOMATIC' ? allNodes : placedNodes;
   const edges = useStageSelector(getEdges);
 
   // Zustand store for real-time positions
-  const storeRef = useRef(createCanvasStore());
-  const store = storeRef.current;
+  const [store] = useState(() => createCanvasStore());
 
   // Measure the rendered node size off-screen so the layout's collision radius
   // tracks the live `--theme-root-size` scaling. A size="sm" Node matches the
@@ -106,15 +117,15 @@ const Sociogram = (stageProps: SociogramProps) => {
     component: <Node size="sm" />,
   });
 
-  // Sync positions from Redux when nodes or layout variable change.
+  // Sync positions from Redux when the nodes or the stage's layout change.
   // In automatic mode, only initialize new nodes — the simulation owns positions.
   useEffect(() => {
     if (layoutMode === 'AUTOMATIC') {
-      store.getState().syncNewFromNodes(canvasNodes, layoutVariable);
+      store.getState().syncNewFromNodes(canvasNodes, layoutId);
     } else {
-      store.getState().syncFromNodes(canvasNodes, layoutVariable);
+      store.getState().syncFromNodes(canvasNodes, layoutId);
     }
-  }, [canvasNodes, layoutVariable, store, layoutMode]);
+  }, [canvasNodes, layoutId, store, layoutMode]);
 
   // Force simulation (only active in AUTOMATIC mode). Continuous, user-toggleable,
   // and persists settled positions back to Redux.
@@ -124,7 +135,7 @@ const Sociogram = (stageProps: SociogramProps) => {
     edges,
     store,
     nodeRadius: nodeWidth / 2,
-    layoutVariable,
+    layoutId,
     groupVariable: '',
     persist: true,
     dispatch,
@@ -160,6 +171,58 @@ const Sociogram = (stageProps: SociogramProps) => {
   }, [simulation.isRunning, canvasNodes.length, edges.length, track]);
 
   const selectedNodeId = useCanvasStore(store, (state) => state.selectedNodeId);
+  const codebook = useSelector(getCodebook);
+
+  // A source chosen for a connection belongs to the prompt it was chosen in.
+  const promptId = prompt.id;
+  const selectionPromptRef = useRef(promptId);
+  useEffect(() => {
+    if (selectionPromptRef.current === promptId) return;
+    selectionPromptRef.current = promptId;
+    store.getState().selectNode(null);
+  }, [promptId, store]);
+
+  // A node that this task cannot use is dimmed: in a highlight task one whose
+  // type the prompt does not highlight, and in a connect task one the edge
+  // type cannot join to the selected source (or, before a source is chosen,
+  // cannot start from). It can still be moved if the prompt allows
+  // positioning.
+  const isNodeDimmed = useCallback(
+    (node: NcNode) => {
+      if (highlightAttributes !== undefined) {
+        return !Object.hasOwn(highlightAttributes, node.type);
+      }
+      if (createEdge === null) return false;
+      return isRuledOutForConnection({
+        codebook,
+        edgeType: createEdge,
+        node,
+        source:
+          selectedNodeId === null
+            ? undefined
+            : allNodes.find(
+                (n) => n[entityPrimaryKeyProperty] === selectedNodeId,
+              ),
+        candidates: canvasNodes,
+      });
+    },
+    [
+      highlightAttributes,
+      createEdge,
+      selectedNodeId,
+      allNodes,
+      canvasNodes,
+      codebook,
+    ],
+  );
+
+  // While a node waits to be connected to the next one tapped, a sound loops.
+  // It stops with the selection, and with this prompt when the next one does
+  // not connect nodes.
+  useLoopingInteractionSound(
+    'node-linking-mode',
+    createEdge !== null && selectedNodeId !== null,
+  );
 
   // Handle node selection (for edge creation and highlighting).
   // Reads selectedNodeId directly from the store to avoid closure staleness —
@@ -184,17 +247,19 @@ const Sociogram = (stageProps: SociogramProps) => {
           );
           store.getState().selectNode(null);
         }
-      } else if (allowHighlighting && highlightAttribute) {
+      } else if (highlightAttributes !== undefined) {
         const node = canvasNodes.find(
           (n) => n[entityPrimaryKeyProperty] === nodeId,
         );
-        if (node) {
+        const highlightAttribute =
+          node === undefined ? undefined : highlightAttributes[node.type];
+        if (node && highlightAttribute !== undefined) {
           const currentValue =
             node[entityAttributesProperty][highlightAttribute];
           track(currentValue ? 'node_deselected' : 'node_selected', {
             node_id: nodeId,
           });
-          dispatch(
+          void dispatch(
             toggleNodeAttributes({
               nodeId,
               attributePatch: {
@@ -210,13 +275,19 @@ const Sociogram = (stageProps: SociogramProps) => {
       createEdge,
       store,
       dispatch,
-      allowHighlighting,
-      highlightAttribute,
+      highlightAttributes,
       canvasNodes,
       track,
       currentStep,
     ],
   );
+
+  // Picking a node up and putting it down on the canvas, or in the drawer, are
+  // heard through the drag and drop layer (see InteractionSoundsProvider),
+  // once each handler below resolves that its position was stored: a
+  // keyboard nudge moves the node a small step without a drag, and the
+  // layout's own moves are not the participant's, so neither is heard. The
+  // position itself is an ordinary update, which makes no sound of its own.
 
   // Handle drag end: sync single position to Redux
   const handleNodeDragEnd = useCallback(
@@ -224,20 +295,20 @@ const Sociogram = (stageProps: SociogramProps) => {
       if (layoutMode === 'MANUAL') {
         track('node_repositioned', { node_id: nodeId });
       }
-      void dispatch(
+      return dispatch(
         updateNode({
           nodeId,
           attributePatch: {
             set: {
-              [layoutVariable]: { x: position.x, y: position.y },
+              [layoutId]: { x: position.x, y: position.y },
             },
             unset: [],
           },
           currentStep,
         }),
-      );
+      ).then(writeSucceeded);
     },
-    [dispatch, layoutVariable, currentStep, layoutMode, track],
+    [dispatch, layoutId, currentStep, layoutMode, track],
   );
 
   // Handle drop from drawer to canvas (first placement of an unplaced node)
@@ -247,20 +318,20 @@ const Sociogram = (stageProps: SociogramProps) => {
         track('node_initial_positioned', { node_id: nodeId });
       }
       store.getState().setPosition(nodeId, position);
-      void dispatch(
+      return dispatch(
         updateNode({
           nodeId,
           attributePatch: {
             set: {
-              [layoutVariable]: { x: position.x, y: position.y },
+              [layoutId]: { x: position.x, y: position.y },
             },
             unset: [],
           },
           currentStep,
         }),
-      );
+      ).then(writeSucceeded);
     },
-    [store, dispatch, layoutVariable, currentStep, layoutMode, track],
+    [store, dispatch, layoutId, currentStep, layoutMode, track],
   );
 
   // Reads each label as its node shows it when the node is unplaced: the
@@ -268,54 +339,46 @@ const Sociogram = (stageProps: SociogramProps) => {
   // otherwise.
   const labelNode = useNodeLabeller(useCachedOutcomes());
 
-  // Unplace a node: clearing the layout variable returns it to the drawer.
+  // Unplace a node: clearing its position in the layout returns it to the drawer.
   // Reached by dragging a placed node onto the drawer, or by pressing
   // Delete/Backspace on a focused node.
   const handleUnplaceNode = useCallback(
     (nodeId: string) => {
       const node = allNodes.find((n) => n[entityPrimaryKeyProperty] === nodeId);
-      // Read before the node leaves the canvas, as the canvas showed it.
       const name = node ? labelNode(node) : null;
 
       track('node_unplaced', { node_id: nodeId });
-      void dispatch(
+      const stored = dispatch(
         updateNode({
           nodeId,
-          attributePatch: unplaceNodeAttributePatch(layoutVariable),
+          attributePatch: unplaceNodeAttributePatch(layoutId),
           currentStep,
         }),
-      );
+      ).then(writeSucceeded);
       announce(
-        intl.formatMessage(
-          name
-            ? interfaceMessages.namedReturnedToDrawer
-            : interfaceMessages.returnedToDrawer,
-          { name },
-        ),
+        name ? `${name} returned to the drawer.` : 'Returned to the drawer.',
       );
+      return stored;
     },
-    [
-      allNodes,
-      labelNode,
-      dispatch,
-      layoutVariable,
-      currentStep,
-      track,
-      announce,
-      intl,
-    ],
+    [allNodes, labelNode, dispatch, layoutId, currentStep, track, announce],
   );
 
   const drawerDropTarget = useMemo(
     () => ({
       accepts: [PLACED_NODE_ITEM_TYPE],
-      announcedName: intl.formatMessage(runtimeMessages.drawer),
-      onDrop: (metadata?: DragMetadata) => {
-        const nodeId = metadata?.nodeId;
-        if (typeof nodeId === 'string') handleUnplaceNode(nodeId);
+      announcedName: 'Drawer',
+      // Back in the drawer, the person is no longer placed.
+      dropSound: 'toggle-off' as const,
+      onDrop: async (nodes: readonly NcNode[]) => {
+        let stored = false;
+        for (const node of nodes) {
+          stored =
+            (await handleUnplaceNode(node[entityPrimaryKeyProperty])) || stored;
+        }
+        return stored;
       },
     }),
-    [handleUnplaceNode, intl],
+    [handleUnplaceNode],
   );
 
   const simulationHandlers =
@@ -355,41 +418,49 @@ const Sociogram = (stageProps: SociogramProps) => {
         nodes={canvasNodes}
         edges={edges}
         store={store}
-        selectedNodeId={selectedNodeId}
-        highlightAttribute={highlightAttribute}
+        selectedNodeId={createEdge === null ? null : selectedNodeId}
+        highlightAttributes={highlightAttributes}
+        isNodeDimmed={isNodeDimmed}
         onNodeSelect={handleNodeSelect}
         // Mirrors handleNodeSelect's own branching, so what is announced as a
         // toggle is exactly what activation operates on.
         nodeToggle={
           createEdge
             ? 'edge'
-            : allowHighlighting && highlightAttribute
+            : highlightAttributes !== undefined
               ? 'highlight'
               : null
         }
         onNodeDragEnd={handleNodeDragEnd}
         onDrop={handleDrop}
+        allowDrop={allowPositioning}
+        allowRepositioning={allowPositioning}
         simulation={simulationHandlers}
-        nodeDragItemType={
-          layoutMode === 'MANUAL' ? PLACED_NODE_ITEM_TYPE : undefined
+        nodeDragSource={
+          layoutMode === 'MANUAL' && allowPositioning
+            ? PLACED_NODE_DRAG_SOURCE
+            : undefined
         }
-        onNodeRemove={layoutMode === 'MANUAL' ? handleUnplaceNode : null}
+        onNodeRemove={
+          layoutMode === 'MANUAL' && allowPositioning ? handleUnplaceNode : null
+        }
       />
       {layoutMode === 'MANUAL' && (
         <NodeDrawer
           nodes={sortedUnplacedNodes}
-          floating
-          dropTarget={drawerDropTarget}
+          dragSource={UNPLACED_NODE_DRAG_SOURCE}
+          dropTarget={allowPositioning ? drawerDropTarget : undefined}
+          nodesDisabled={!allowPositioning}
         />
       )}
-      <CollapsablePrompts dragConstraints={interfaceRef}>
+      <PromptCard dragConstraints={interfaceRef}>
         {layoutMode === 'AUTOMATIC' && (
           <SimulationPanel
             simulationEnabled={simulation.simulationEnabled}
             onToggle={simulation.toggleSimulation}
           />
         )}
-      </CollapsablePrompts>
+      </PromptCard>
     </div>
   );
 };

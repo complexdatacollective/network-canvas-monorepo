@@ -22,12 +22,14 @@ const protocol: ProtocolWithInterviews = {
   id: 'protocol-1',
   hash: 'hash',
   name: 'My Protocol.netcanvas',
-  schemaVersion: 8,
+  schemaVersion: 9,
   description: null,
   importedAt: new Date(0),
   lastModified: new Date(0),
   stages: [],
   codebook: {},
+  localization: { defaultLocale: 'en', locales: ['en'] },
+  interfaceText: null,
   experiments: null,
   originalFileKey: null,
   originalFileUrl: null,
@@ -55,8 +57,7 @@ describe('useExportParticipants', () => {
 
     expect(unparse).toHaveBeenCalledTimes(1);
     const rows = unparse.mock.calls[0]?.[0];
-    expect(rows).toBeDefined();
-    if (!rows) return;
+    if (!rows) throw new Error('Expected unparse to receive rows');
 
     // The onboard route reads `participantIdentifier`, not the participant's
     // database id, and the identifier must be URL encoded.

@@ -1,0 +1,23 @@
+- main:
+  - button "Nikita Crist"
+  - status:
+    - heading "Search for this person’s neighbourhood." [level=4]
+  - button "Outside Selectable Areas"
+  - region "Map"
+  - link "Mapbox homepage":
+    - /url: https://www.mapbox.com/
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Map controls":
+      - button "Search location"
+      - separator
+      - button "Zoom in"
+      - button "Zoom out"
+      - button "Recenter Map"
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

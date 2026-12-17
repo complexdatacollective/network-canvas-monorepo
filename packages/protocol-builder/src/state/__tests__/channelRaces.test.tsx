@@ -7,11 +7,11 @@ import {
   ProtocolEventSchema,
   type Presence,
 } from '@codaco/protocol-builder-core/contract/schemas';
-import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import {
@@ -19,6 +19,8 @@ import {
   type InMemoryHost,
 } from '../../testing/host/createInMemoryHost.ts';
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';
+import { fixtureStageId } from '../../testing/protocolFixture.ts';
+import { testTypeId } from '../../testing/testId.ts';
 import {
   lockQueryKey,
   presenceQueryKey,
@@ -35,8 +37,12 @@ const nextRequestId = (): string => `write-${++writes}`;
 
 const FIXTURE: Record<string, unknown> = allInterfaces;
 
-const INFORMATION = sectionId({ kind: 'stage', stageId: 'information-1' });
-const PLACE = sectionId({ kind: 'codebookNode', typeId: 'place' });
+const PLACE_TYPE = testTypeId('place');
+const INFORMATION = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('information-1'),
+});
+const PLACE = sectionId({ kind: 'codebookNode', typeId: PLACE_TYPE });
 
 const COLLABORATOR = {
   sessionId: 'session-2',
@@ -72,7 +78,7 @@ type Race = Readonly<{
 function fixtureHost(): InMemoryHost {
   return createInMemoryHost({
     sections: sectionsFromProtocol(FIXTURE),
-    nextId: () => 'place',
+    nextId: () => PLACE_TYPE,
   });
 }
 
@@ -138,7 +144,10 @@ async function renameInformation(
     protocolId: host.protocolId,
     requestId: nextRequestId(),
     sectionId: INFORMATION,
-    document: Redacted.make({ ...Redacted.value(held.document), label }),
+    document: Redacted.make({
+      ...Redacted.value(held.document),
+      label: { 'en-US': label },
+    }),
     revision: held.revision,
   });
 }
@@ -150,7 +159,7 @@ const RACES: readonly Race[] = [
     cause: (host) => renameInformation(host, 'Renamed by Grace'),
     event: `revision:${INFORMATION}`,
     cached: (cache) => labelOf(cache, INFORMATION),
-    newer: 'Renamed by Grace',
+    newer: { 'en-US': 'Renamed by Grace' },
   },
   {
     name: 'the deletion of the section being read',
@@ -274,7 +283,9 @@ describe('an event arriving around an answer that is still in flight', () => {
     // Past the channel's first reconnect delay.
     await new Promise((resolve) => setTimeout(resolve, 300));
 
-    expect(labelOf(cache, INFORMATION)).toBe('While the stream was down');
+    expect(labelOf(cache, INFORMATION)).toEqual({
+      'en-US': 'While the stream was down',
+    });
     expect(revisions()).toBe(2);
   });
 });
@@ -312,7 +323,7 @@ function Capture({ onCache }: Readonly<{ onCache: (cache: Cache) => void }>) {
 /** Reads a section and the node types, so both queries have an observer. */
 function Reader() {
   const label = useSection(INFORMATION, (section) =>
-    String(section.document.label),
+    JSON.stringify(section.document.label),
   );
   const types = useEntityTypes('node');
   return (

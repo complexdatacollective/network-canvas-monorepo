@@ -1,0 +1,13 @@
+- main:
+  - heading "Ordered stage" [level=1]
+  - paragraph: Alpha block
+  - paragraph: Omega block
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

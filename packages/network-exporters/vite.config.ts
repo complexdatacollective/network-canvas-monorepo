@@ -39,6 +39,7 @@ export default defineConfig({
       external: [
         /^@codaco\/app-i18n(?:\/|$)/,
         '@codaco/protocol-validation',
+        '@codaco/protocol-validation/edge-type-rules',
         '@codaco/shared-consts',
         '@xmldom/xmldom',
         'effect',
@@ -54,7 +55,7 @@ export default defineConfig({
     },
   },
   plugins: [
-    ...appI18n({ build: 'library' }),
+    ...appI18n(),
     dts({
       insertTypesEntry: false,
       // Multi-entry build: strip `src/` so emitted .d.ts files sit alongside

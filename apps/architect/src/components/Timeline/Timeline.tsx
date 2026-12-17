@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { motion, Reorder, useReducedMotion, type Variants } from 'motion/react';
+import { motion, Reorder, type Variants } from 'motion/react';
 import { createElement, useCallback, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useLocation } from 'wouter';
@@ -13,6 +13,9 @@ import {
 } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
+import { springs, stagger } from '@codaco/fresco-ui/motion';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
+import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
 import { useAppDispatch } from '~/ducks/hooks';
 import {
   actionCreators as stageActions,
@@ -28,6 +31,10 @@ import {
   getStageDeletedAnnouncement,
   getStageMovedAnnouncement,
 } from './announcements';
+import {
+  getFinishStageDeleteBlockedReason,
+  getFinishStageReorderWarning,
+} from './finishStageGuards';
 import InsertButton from './InsertButton';
 import { timelineRowGrid } from './rowLayout';
 import {
@@ -39,46 +46,48 @@ const messages = defineMessages({
   oK: {
     id: 'architect.timeline.timeline.oK',
     defaultMessage: 'OK',
-    description: 'The label text in components / Timeline / Timeline.',
+    description:
+      'Button that dismisses the warning dialogs on the timeline, such as the ones for a stage that cannot be deleted.',
   },
   cannotDeleteStage: {
     id: 'architect.timeline.timeline.cannotDeleteStage',
     defaultMessage: 'Cannot delete stage',
-    description: 'The title text in components / Timeline / Timeline.',
+    description:
+      'Title of the dialog shown when the researcher tries to delete a Family Pedigree stage that a Narrative Pedigree stage still uses.',
   },
   thisFamilyPedigreeStageIsUsed: {
     id: 'architect.timeline.timeline.thisFamilyPedigreeStageIsUsed',
     defaultMessage:
       '{stageCount, plural, one {This Family Pedigree stage is used by the Narrative Pedigree stage {names}. Remove that stage or change its source before deleting this stage.} other {This Family Pedigree stage is used by the Narrative Pedigree stages {names}. Remove those stages or change their source before deleting this stage.}}',
-    description: 'The description text in components / Timeline / Timeline.',
+    description:
+      'Body of the Cannot delete stage dialog. stageCount is the number of Narrative Pedigree stages that use this Family Pedigree stage as their source; names is the list of those stages.',
   },
   deleteStage: {
     id: 'architect.timeline.timeline.deleteStage',
     defaultMessage: 'Delete stage',
-    description: 'The title text in components / Timeline / Timeline.',
+    description:
+      'Title of the dialog that asks the researcher to confirm deleting a stage from the timeline.',
   },
   areYouSureYouWantTo: {
     id: 'architect.timeline.timeline.areYouSureYouWantTo',
     defaultMessage:
       'Are you sure you want to delete this stage from your protocol? You can restore it with Undo while this protocol remains open.',
-    description: 'The description text in components / Timeline / Timeline.',
-  },
-  protocolStages: {
-    id: 'architect.timeline.timeline.protocolStages',
-    defaultMessage: 'Protocol stages',
-    description: 'The aria-label text in components / Timeline / Timeline.',
+    description:
+      "Body of the dialog that asks the researcher to confirm deleting a stage from the timeline. Undo is the protocol editor's undo command.",
   },
   addNewStage: {
     id: 'architect.timeline.timeline.addNewStage',
     defaultMessage: 'Add new stage',
-    description: 'Visible text in components / Timeline / Timeline.',
+    description:
+      'Button at the end of the timeline. Opens the dialog for choosing the interface type of a new stage, which is added after the last stage.',
   },
 });
 const finalMessages = defineMessages({
   untitledStage: {
     id: 'architect.final.components.Timeline.Timeline.untitledStage',
     defaultMessage: 'Untitled stage',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      'Name shown for a stage on the timeline that has no title yet.',
   },
 });
 
@@ -87,7 +96,7 @@ const finalMessages = defineMessages({
 // list now (see the render), so it has to work out for itself the step the
 // stagger would have handed it.
 const TIMELINE_ENTRANCE_DELAY = 0.6;
-const TIMELINE_ENTRANCE_STAGGER = 0.08;
+const TIMELINE_ENTRANCE_STAGGER = stagger.tight;
 
 const timelineContainerVariants: Variants = {
   hidden: {},
@@ -104,7 +113,7 @@ const timelineStageVariants: Variants = {
   visible: {
     scale: 1,
     opacity: 1,
-    transition: { type: 'spring' },
+    transition: springs.pop,
   },
 };
 
@@ -116,10 +125,22 @@ const timelineInsertVariants: Variants = {
   },
 };
 
+/**
+ * The guards hand back their wording as stored message errors, so it can be
+ * checked without a React tree. Decode it here, in the active locale, before it
+ * reaches the dialog: passed through as it is, the dialog shows the encoded
+ * descriptor instead of the sentence.
+ */
+const warningDialogText = (warning: {
+  title: string;
+  description: string;
+}) => ({
+  title: createElement(AppErrorMessage, { error: warning.title }),
+  description: createElement(AppErrorMessage, { error: warning.description }),
+});
+
 const Timeline = () => {
   const intl = useAppIntl();
-  const intlRef = useRef(intl);
-  intlRef.current = intl;
   const stages = useSelector(getStageList);
   // `getStageList` maps each stage down to `{id, type, label, hasFilter,
   // hasSkipLogic, skipLogic: {destination}}` for cheap render diffing — the
@@ -133,11 +154,16 @@ const Timeline = () => {
   const protocol = useSelector(getProtocol);
   const dispatch = useAppDispatch();
   const { confirm, openDialog } = useDialog();
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const isFirstMount = useRunOnce('timeline-entrance');
   const animate = !shouldReduceMotion && isFirstMount;
   const { announce } = useAccessibilityAnnouncements();
   const readOnly = useProtocolReadOnly();
+
+  const deleteBlockedReason = (stageId: string) => {
+    const reason = getFinishStageDeleteBlockedReason(stages, stageId);
+    return reason ? intl.formatMessage(reason) : undefined;
+  };
 
   // Local order the Reorder list renders from. motion's onReorder fires per
   // row-crossing during a drag; we track the visual order here and only commit a
@@ -224,6 +250,10 @@ const Timeline = () => {
         (candidate) => candidate.id === stageId,
       );
       const stage = stages[stageIndex];
+      // The row disables this stage's delete control and says why in its
+      // tooltip; the store refuses the delete as well.
+      if (getFinishStageDeleteBlockedReason(stages, stageId)) return;
+
       const skipDestinationWarning = getSkipDestinationDeleteWarning(
         stages,
         stageId,
@@ -232,7 +262,7 @@ const Timeline = () => {
         void openDialog({
           type: 'acknowledge',
           intent: 'warning',
-          ...skipDestinationWarning,
+          ...warningDialogText(skipDestinationWarning),
           actions: {
             primary: {
               label: createElement(AppMessage, { message: messages.oK }),
@@ -252,7 +282,10 @@ const Timeline = () => {
           const names = {
             list: dependents.map(
               (dependent) =>
-                dependent.label || {
+                declaredTranslationText(
+                  dependent.label,
+                  protocol?.localization,
+                ) || {
                   messageError: createMessageError(finalMessages.untitledStage),
                 },
             ),
@@ -304,13 +337,7 @@ const Timeline = () => {
         intent: 'destructive',
         onConfirm: () => {
           deleteStage(stageId);
-          announce(
-            getStageDeletedAnnouncement(
-              stageIndex + 1,
-              remaining,
-              intlRef.current,
-            ),
-          );
+          announce(getStageDeletedAnnouncement(stageIndex + 1, remaining));
         },
         // Cancel returns to the row's own Delete control, which survives.
         // Confirm destroys it, and without an answer here focus would land on
@@ -333,12 +360,18 @@ const Timeline = () => {
   // Visual-only during the drag: no dispatch, so the timeline isn't fragmented
   // into one undo entry per crossing. A drag that was already under way when
   // another tab took the protocol can still call this until its row stops it.
+  //
+  // An order that would take a finish stage above another kind of stage, or
+  // another kind below one, is never shown: the row stops moving there, so a
+  // finish stage can be dragged among the others but no higher than the
+  // first of them.
   const handleReorder = useCallback(
     (newOrder: typeof stages) => {
       if (readOnly) return;
+      if (getFinishStageReorderWarning(stages, newOrder)) return;
       setOrderedStages(newOrder);
     },
-    [readOnly],
+    [readOnly, stages],
   );
 
   // Returns whether the move was committed. The keyboard path passes that
@@ -365,13 +398,16 @@ const Timeline = () => {
         stages,
         proposedStages,
       );
+      const reorderWarning =
+        getFinishStageReorderWarning(stages, proposedStages) ??
+        (reorderGuard.allowed ? null : reorderGuard.warning);
 
-      if (!reorderGuard.allowed) {
-        setOrderedStages(reorderGuard.restoredStages);
+      if (reorderWarning) {
+        setOrderedStages(stages);
         void openDialog({
           type: 'acknowledge',
           intent: 'warning',
-          ...reorderGuard.warning,
+          ...warningDialogText(reorderWarning),
           actions: {
             primary: {
               label: createElement(AppMessage, { message: messages.oK }),
@@ -385,16 +421,11 @@ const Timeline = () => {
       setOrderedStages(proposedStages);
       dispatch(stageActions.moveStage(oldIndex, newIndex));
       announce(
-        getStageMovedAnnouncement(
-          oldIndex + 1,
-          newIndex + 1,
-          stages.length,
-          intl,
-        ),
+        getStageMovedAnnouncement(oldIndex + 1, newIndex + 1, stages.length),
       );
       return true;
     },
-    [announce, dispatch, openDialog, readOnly, stages, intl],
+    [announce, dispatch, openDialog, readOnly, stages],
   );
 
   // Commit the whole reorder as a single moveStage once the drag ends, using the
@@ -455,7 +486,7 @@ const Timeline = () => {
         <Reorder.Group
           axis="y"
           onReorder={handleReorder}
-          aria-label={intl.formatMessage(messages.protocolStages)}
+          aria-label="Protocol stages"
           // `role="list"` is redundant in the abstract, which is what the lint
           // rule objects to, but not on a Tailwind page: preflight sets
           // `list-style: none` on every `ul`, and Safari drops list semantics
@@ -464,7 +495,7 @@ const Timeline = () => {
           // have left the "wrong number of stages" defect fixed on one of the
           // two engines Architect ships to. Same reason, same fix as
           // fresco-ui's `ArrayField`.
-          // oxlint-disable-next-line jsx-a11y/no-redundant-roles
+          // oxlint-disable-next-line jsx-a11y/no-redundant-roles, jsx-a11y/prefer-tag-over-role
           role="list"
           className="relative grid w-full grid-cols-1 justify-items-center gap-1"
           values={orderedStages}
@@ -509,6 +540,7 @@ const Timeline = () => {
               />
               <TimelineStageRow
                 stage={stage}
+                deleteBlockedReason={deleteBlockedReason(stage.id)}
                 index={index}
                 stageCount={orderedStages.length}
                 onOpen={handleEditStage}
@@ -538,6 +570,9 @@ const Timeline = () => {
             'focusable relative z-1 mt-3 p-4',
             readOnly ? 'cursor-not-allowed' : 'group cursor-pointer',
           )}
+          // Asked for at the very end: a new finish stage goes there, after the
+          // other endings, and any other stage before the first of them
+          // (`creationIndex`).
           onClick={() => handleInsertStage(stages.length)}
           initial={animate ? 'hidden' : false}
           animate="visible"

@@ -1,5 +1,3 @@
-import { flatMap } from 'es-toolkit/compat';
-
 import type {
   Codebook,
   EdgeDefinition,
@@ -16,27 +14,8 @@ const getIdsFromEntity = (
  * @param codebook - The codebook to extract variable IDs from
  * @returns Array of variable IDs
  */
-export const getIdsFromCodebook = (codebook: Codebook): string[] => {
-  const result: string[] = [];
-
-  Object.entries(codebook).forEach(([type, entityOrEntities]) => {
-    if (
-      type === 'ego' &&
-      entityOrEntities &&
-      !Array.isArray(entityOrEntities)
-    ) {
-      result.push(...getIdsFromEntity(entityOrEntities as EgoDefinition));
-    } else if (
-      Array.isArray(entityOrEntities) ||
-      (entityOrEntities && typeof entityOrEntities === 'object')
-    ) {
-      const ids = flatMap(
-        entityOrEntities as Record<string, NodeDefinition | EdgeDefinition>,
-        getIdsFromEntity,
-      );
-      result.push(...ids);
-    }
-  });
-
-  return result;
-};
+export const getIdsFromCodebook = (codebook: Codebook): string[] => [
+  ...Object.values(codebook.node ?? {}).flatMap(getIdsFromEntity),
+  ...Object.values(codebook.edge ?? {}).flatMap(getIdsFromEntity),
+  ...(codebook.ego ? getIdsFromEntity(codebook.ego) : []),
+];

@@ -2,7 +2,7 @@
   "name": "@codaco/protocol-builder-core",
   "version": "0.1.0",
   "private": true,
-  "description": "Host-neutral half of the protocol builder: the Effect rpc group, schemas and typed errors every authoring host implements and every editing client speaks.",
+  "description": "Host-neutral half of the protocol builder: the Effect rpc group, schemas and typed errors every authoring host implements and every editing client speaks, the section model that hosts store and editors write (the apply engine, section IDs, validation and reference checks), and the protocol a host starts a researcher with.",
   "author": "Complex Data Collective <hello@complexdatacollective.org>",
   "repository": {
     "type": "git",
@@ -14,7 +14,15 @@
     "./contract": "./src/contract/group.ts",
     "./contract/errors": "./src/contract/errors.ts",
     "./contract/schemas": "./src/contract/schemas.ts",
-    "./contract/session": "./src/contract/session.ts"
+    "./contract/session": "./src/contract/session.ts",
+    "./empty-protocol": "./src/emptyProtocol.ts",
+    "./retired-assets": "./src/retiredAssets.ts",
+    "./sections/apply": "./src/sections/apply.ts",
+    "./sections/edge-type-direction": "./src/sections/edgeTypeDirection.ts",
+    "./sections/protocol-document": "./src/sections/protocolDocument.ts",
+    "./sections/references": "./src/sections/references.ts",
+    "./sections/taxonomy": "./src/sections/taxonomy.ts",
+    "./sections/validation": "./src/sections/validation.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -22,12 +30,16 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@codaco/interview": "workspace:^",
     "@codaco/protocol-validation": "workspace:^",
-    "@codaco/studio-sync": "workspace:^",
-    "effect": "catalog:"
+    "@codaco/shared-consts": "workspace:^",
+    "@noble/hashes": "^2.4.0",
+    "effect": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@codaco/tsconfig": "workspace:^",
+    "fast-check": "^4.10.2",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

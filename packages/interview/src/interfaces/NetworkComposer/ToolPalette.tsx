@@ -3,7 +3,6 @@
 import {
   Link as EdgeIcon,
   MousePointer2 as SelectIcon,
-  Plus as AddNodeIcon,
   Redo2 as RedoIcon,
   Shapes as GroupsIcon,
   Sparkles as AutoLayoutIcon,
@@ -11,13 +10,10 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
 import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from '@codaco/fresco-ui/DropdownMenu';
-import type { ValidationPropsCatalogue } from '@codaco/fresco-ui/form/Field/types';
-import type { ValidationContext } from '@codaco/fresco-ui/form/store/types';
 import {
   SegmentedToolbar,
   ToolbarGroup,
@@ -27,13 +23,11 @@ import {
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 
-import PassphraseNotice from '../Anonymisation/PassphraseNotice';
-import { interfaceMessages } from '../messages';
-import AddNodeInput from './AddNodeInput';
 import GroupPicker, {
   type ActiveGroup,
   type GroupVariable,
 } from './GroupPicker';
+import NodeEntryAddTool, { type NodeEntryTool } from './NodeEntryAddTool';
 import {
   type ComposerStoreApi,
   type ComposerTool,
@@ -47,29 +41,37 @@ type EdgeEntry = {
   color?: string;
 };
 
+/**
+ * The words of the tools, which every Network Composer shows alike. The
+ * connection and groups tools appear only when the stage has edge types and
+ * groups.
+ */
+export type ComposerToolWords = Readonly<{
+  addNamePlaceholder: string;
+  automaticLayout: string;
+  drawConnection: string;
+  groups: string;
+}>;
+
 type ToolPaletteProps = {
   composerStore: ComposerStoreApi;
   undoStore: UndoStoreApi;
   edges: EdgeEntry[];
-  /** Protocol label for the node entity, shown in the add-node field. */
-  nodeLabel: string;
-  /** Codebook variable the quick-add name is written to. */
-  quickAddTargetVariable: string;
-  onAddNode: (name: string) => Promise<boolean>;
-  /**
-   * The name would be stored encrypted and no working passphrase is in force,
-   * so the add-node field opens on an explanation instead.
-   */
-  addNodeLocked: boolean;
-  /** Validation props derived from quickAddTargetVariable's codebook definition. */
-  quickAddValidationProps?: Partial<ValidationPropsCatalogue>;
-  quickAddValidationContext?: ValidationContext;
+  words: ComposerToolWords;
+  /** The stage's node entries, one add-node button each, in entry order. */
+  nodeEntries: readonly NodeEntryTool[];
+  onAddNode: (entryId: string, name: string) => Promise<boolean>;
   /** Categorical variable configured for convex-hull groups (null = no tool). */
   groupVariable: GroupVariable | null;
   activeGroup: ActiveGroup | null;
   onSelectGroup: (variable: string, value: string) => void;
   automaticLayout: boolean;
-  onToggleAutomaticLayout: (next: boolean) => void;
+  /**
+   * Switches the layout from the mode it is in when the switch is made. The
+   * pressed state shown can trail a switch still waiting to be made, so it
+   * does not decide which way to switch.
+   */
+  onToggleAutomaticLayout: () => void;
 };
 
 // Codebook edge colour token → Tailwind background/foreground classes. Literal
@@ -107,19 +109,15 @@ export default function ToolPalette({
   composerStore,
   undoStore,
   edges,
-  nodeLabel,
-  quickAddTargetVariable,
+  words,
+  nodeEntries,
   onAddNode,
-  addNodeLocked,
-  quickAddValidationProps,
-  quickAddValidationContext,
   groupVariable,
   activeGroup,
   onSelectGroup,
   automaticLayout,
   onToggleAutomaticLayout,
 }: ToolPaletteProps) {
-  const intl = useAppIntl();
   const activeTool = useComposerStore(composerStore, (s) => s.activeTool);
   // A change still being made can be undone too: the undo waits for it.
   const canUndo = useUndoStore(
@@ -141,14 +139,8 @@ export default function ToolPalette({
     if (!addingName) setActiveTool(tool);
   };
 
-  // The lock decides what the add-node popover opens on. A field already
-  // shown is held until the popover next opens, so a name being typed when the
-  // passphrase stops working is kept; adding it is then refused, with the
-  // reason shown.
-  const addNodeOpen = activeTool.kind === 'addNode';
-  const [nameFieldHeld, setNameFieldHeld] = useState(false);
-  if (addNodeOpen && !addNodeLocked && !nameFieldHeld) setNameFieldHeld(true);
-  const showNameField = !addNodeLocked || nameFieldHeld;
+  const addingEntryId =
+    activeTool.kind === 'addNode' ? activeTool.entryId : undefined;
 
   const activeEdgeType =
     activeTool.kind === 'edge' ? activeTool.edgeType : undefined;
@@ -174,51 +166,42 @@ export default function ToolPalette({
 
   return (
     <SegmentedToolbar
-      aria-label={intl.formatMessage(interfaceMessages.composerTools)}
+      aria-label="Network composer tools"
       orientation="vertical"
       size="lg"
-      className="absolute top-1/2 left-4 z-10 -translate-y-1/2"
+      className="absolute inset-s-4 top-1/2 z-10 -translate-y-1/2"
     >
-      <ToolbarGroup
-        aria-label={intl.formatMessage(interfaceMessages.editingTools)}
-      >
+      <ToolbarGroup aria-label="Editing tools">
         <ToolbarIconButton
-          aria-label={intl.formatMessage(interfaceMessages.select)}
+          aria-label="Select"
+          lang="en"
+          tooltip={false}
           icon={<SelectIcon />}
           pressed={activeTool.kind === 'select'}
           onPressedChange={() => chooseTool({ kind: 'select' })}
         />
 
-        {/* Adding a node opens a name field next to this button. Closing the
-            popover returns to select mode. */}
-        <ToolbarPopover
-          open={addNodeOpen}
-          onOpenChange={(open) => {
-            if (addingName) return;
-            if (open) setNameFieldHeld(false);
-            setActiveTool(open ? { kind: 'addNode' } : { kind: 'select' });
-          }}
-          trigger={
-            <ToolbarIconButton
-              aria-label={intl.formatMessage(interfaceMessages.addNode)}
-              aria-pressed={activeTool.kind === 'addNode'}
-              icon={<AddNodeIcon />}
-            />
-          }
-        >
-          {showNameField ? (
-            <AddNodeInput
-              entityLabel={nodeLabel}
-              targetVariable={quickAddTargetVariable}
-              onCreate={onAddNode}
-              onAddingChange={setAddingName}
-              validationContext={quickAddValidationContext}
-              {...quickAddValidationProps}
-            />
-          ) : (
-            <PassphraseNotice status="locked" className="w-72" />
-          )}
-        </ToolbarPopover>
+        {/* Adding a node opens a name field next to its entry's button.
+            Closing the popover returns to select mode. */}
+        {nodeEntries.map((entry) => (
+          <NodeEntryAddTool
+            key={entry.id}
+            entry={entry}
+            showsNodeType={nodeEntries.length > 1}
+            placeholder={words.addNamePlaceholder}
+            open={addingEntryId === entry.id}
+            onOpenChange={(open) => {
+              if (addingName) return;
+              setActiveTool(
+                open
+                  ? { kind: 'addNode', entryId: entry.id }
+                  : { kind: 'select' },
+              );
+            }}
+            onCreate={(name) => onAddNode(entry.id, name)}
+            onAddingChange={setAddingName}
+          />
+        ))}
 
         {/* One edge button opens a menu instead of crowding the toolbar with
             identical link icons. */}
@@ -226,7 +209,7 @@ export default function ToolPalette({
           <ToolbarMenu
             trigger={
               <ToolbarIconButton
-                aria-label={intl.formatMessage(interfaceMessages.drawEdge)}
+                aria-label={words.drawConnection}
                 aria-pressed={activeTool.kind === 'edge'}
                 icon={<EdgeIcon />}
                 className={edgeButtonClass}
@@ -259,7 +242,7 @@ export default function ToolPalette({
             onOpenChange={setGroupsOpen}
             trigger={
               <ToolbarIconButton
-                aria-label={intl.formatMessage(interfaceMessages.groups)}
+                aria-label={words.groups}
                 aria-pressed={activeTool.kind === 'group'}
                 icon={<GroupsIcon />}
                 className={groupButtonClass}
@@ -281,30 +264,30 @@ export default function ToolPalette({
 
       <ToolbarSeparator />
 
-      <ToolbarGroup
-        aria-label={intl.formatMessage(interfaceMessages.layoutTools)}
-      >
+      <ToolbarGroup aria-label="Layout tools">
         <ToolbarIconButton
-          aria-label={intl.formatMessage(interfaceMessages.automaticLayout)}
+          aria-label={words.automaticLayout}
           icon={<AutoLayoutIcon />}
           pressed={automaticLayout}
-          onPressedChange={onToggleAutomaticLayout}
+          onPressedChange={() => onToggleAutomaticLayout()}
         />
       </ToolbarGroup>
 
       <ToolbarSeparator />
 
-      <ToolbarGroup
-        aria-label={intl.formatMessage(interfaceMessages.historyTools)}
-      >
+      <ToolbarGroup aria-label="History tools" lang="en">
         <ToolbarIconButton
-          aria-label={intl.formatMessage(interfaceMessages.undo)}
+          aria-label="Undo"
+          lang="en"
+          tooltip={false}
           icon={<UndoIcon />}
           disabled={!canUndo}
           onClick={() => void undoStore.getState().undo()}
         />
         <ToolbarIconButton
-          aria-label={intl.formatMessage(interfaceMessages.redo)}
+          aria-label="Redo"
+          lang="en"
+          tooltip={false}
           icon={<RedoIcon />}
           disabled={!canRedo}
           onClick={() => void undoStore.getState().redo()}

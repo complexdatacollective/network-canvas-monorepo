@@ -1,7 +1,7 @@
 import { createElement, useMemo } from 'react';
 
+import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { StageType } from '@codaco/protocol-validation';
-import type { ProtocolSectionId } from '@codaco/studio-sync/taxonomy';
 
 import { ResourceClientProvider } from './resources/client.tsx';
 import type {
@@ -10,6 +10,7 @@ import type {
   StageEditorRegistry,
 } from './stage-editor-contract.ts';
 import {
+  existingStageSectionId,
   StageEditSession,
   useStageEdit,
   type StageEditTarget,
@@ -41,8 +42,8 @@ export class UnregisteredStageTypeError extends Error {
 
 export type StageEditorProps = Readonly<{
   /**
-   * Which stage to open: the section id of one the protocol holds, or the
-   * interface and position of one it does not hold yet.
+   * Which stage to open: the section id or stage id of one the protocol
+   * holds, or the interface and position of one it does not hold yet.
    */
   target: StageEditTarget;
   /**
@@ -92,15 +93,15 @@ export default function StageEditor({
   onSaved,
 }: StageEditorProps) {
   return (
-    // Keyed by which stage this is, because a host changes `target` on the
-    // element it already has: Studio selects another screen in its outline
-    // and React keeps this provider, its edit id and everything staged under
-    // it. The files the researcher imported while writing the FIRST stage
-    // would then be promoted by the second stage's save — committed into the
-    // protocol's manifest with nothing referring to them — and the discard
-    // that ends an edit, which only runs on unmount, would never run for the
-    // stage they were imported for. Remounting is what ends that edit: its
-    // staging is discarded and the next stage opens with nothing staged.
+    // Keyed by which stage this is, because a host can change `target` on the
+    // element it already has: when it selects another screen in an outline,
+    // React keeps this provider, its edit id and everything staged under it.
+    // The files the researcher imported while writing the FIRST stage would
+    // then be promoted by the second stage's save — committed into the
+    // protocol's manifest with nothing referring to them — and the discard that
+    // ends an edit, which only runs on unmount, would never run for the stage
+    // they were imported for. Remounting is what ends that edit: its staging is
+    // discarded and the next stage opens with nothing staged.
     <ResourceClientProvider
       key={editKey(target)}
       {...(editId === undefined ? {} : { editId })}
@@ -130,7 +131,9 @@ export default function StageEditor({
  * composes it, and moving it is not opening a different edit.
  */
 function editKey(target: StageEditTarget): string {
-  return 'sectionId' in target ? target.sectionId : `new:${target.stageType}`;
+  return 'stageType' in target
+    ? `new:${target.stageType}`
+    : existingStageSectionId(target);
 }
 
 function OpenStageEditor({

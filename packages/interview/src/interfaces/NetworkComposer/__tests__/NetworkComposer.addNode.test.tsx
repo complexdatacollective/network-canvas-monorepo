@@ -10,15 +10,21 @@ import { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
+import { asEntityAttributeReference } from '@codaco/protocol-validation';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
+import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
+import { InterviewQueryClientProvider } from '../../../contexts/InterviewQueryClientProvider';
 import { StageMetadataContext } from '../../../contexts/StageMetadataContext';
 import { ContractProvider } from '../../../contract/context';
 import protocol from '../../../store/modules/protocol';
 import session from '../../../store/modules/session';
 import ui from '../../../store/modules/ui';
 import type { RegisterBeforeNext, StageProps } from '../../../types';
+import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import NetworkComposer from '../NetworkComposer';
 
 beforeAll(() => {
@@ -31,19 +37,31 @@ beforeAll(() => {
   }
 });
 
-const NODE_TYPE = 'person';
-const EDGE_TYPE = 'knows';
-const QUICK_ADD_VAR = 'var-quick-add';
-const LAYOUT_VAR = 'var-layout';
+const NODE_TYPE = testTypeId('person');
+const EDGE_TYPE = testTypeId('knows');
+const QUICK_ADD_VAR = testVariableId('var-quick-add');
+const LAYOUT_VAR = testVariableId('var-layout');
 
 const stage = {
-  id: 'nc1',
+  id: testId('nc1'),
   type: 'NetworkComposer' as const,
-  label: 'Network Composer',
-  subject: { entity: 'node' as const, type: NODE_TYPE },
-  layoutVariable: LAYOUT_VAR,
-  quickAdd: QUICK_ADD_VAR,
-  edges: [{ subject: { entity: 'edge' as const, type: EDGE_TYPE } }],
+  label: { en: 'Network Composer' },
+  layout: LAYOUT_VAR,
+  nodes: [
+    {
+      id: testId('node-entry'),
+      subject: { entity: 'node' as const, type: NODE_TYPE },
+      label: { en: 'Person' },
+      quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+    },
+  ],
+  edges: [
+    {
+      id: testId('edge-config'),
+      subject: { entity: 'edge' as const, type: EDGE_TYPE },
+      label: { en: 'Knows' },
+    },
+  ],
   background: {
     concentricCircles: 4,
     skewedTowardCenter: true,
@@ -58,7 +76,6 @@ const codebook = {
       shape: { default: 'circle' as const },
       variables: {
         [QUICK_ADD_VAR]: { name: 'name', type: 'text' },
-        [LAYOUT_VAR]: { name: 'position', type: 'layout' },
       },
     },
   },
@@ -69,10 +86,14 @@ const codebook = {
       variables: {},
     },
   },
+  layouts: { [LAYOUT_VAR]: { name: 'position' } },
   ego: { variables: {} },
 };
 
-function makeStore() {
+function makeStore(
+  stageConfig: typeof stage = stage,
+  codebookConfig: object = codebook,
+) {
   return configureStore({
     reducer: { session, protocol, ui },
     preloadedState: {
@@ -88,21 +109,25 @@ function makeStore() {
       protocol: {
         id: 'p',
         hash: 'h',
-        schemaVersion: 8,
-        codebook,
-        stages: [stage],
+        schemaVersion: 9,
+        localization: { defaultLocale: 'en', locales: ['en'] },
+        codebook: codebookConfig,
+        stages: [stageConfig],
       } as never,
     },
     middleware: (g) => g({ serializableCheck: false }),
   });
 }
 
-function renderInterface() {
-  const store = makeStore();
+function renderInterface(
+  stageConfig: typeof stage = stage,
+  codebookConfig: object = codebook,
+) {
+  const store = makeStore(stageConfig, codebookConfig);
   const registerBeforeNext: RegisterBeforeNext = vi.fn();
 
   const props: StageProps<'NetworkComposer'> = {
-    stage: stage as StageProps<'NetworkComposer'>['stage'],
+    stage: stageConfig as StageProps<'NetworkComposer'>['stage'],
     getNavigationHelpers: () => ({
       moveForward: vi.fn(),
       moveBackward: vi.fn(),
@@ -112,17 +137,28 @@ function renderInterface() {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <Provider store={store}>
-        <ContractProvider
-          onFinish={vi.fn()}
-          onRequestAsset={vi.fn()}
-          flags={{ isE2E: false, isDevelopment: false }}
-        >
-          <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-            <StageMetadataContext.Provider value={registerBeforeNext}>
-              {children}
-            </StageMetadataContext.Provider>
-          </CurrentStepProvider>
-        </ContractProvider>
+        <DndStoreProvider>
+          <InterviewQueryClientProvider protocolKey="test-protocol">
+            <ContractProvider
+              onFinish={vi.fn()}
+              onRequestAsset={vi.fn()}
+              flags={{ isE2E: false, isDevelopment: false }}
+            >
+              <CurrentStepProvider
+                currentStep={0}
+                onStepChange={() => undefined}
+              >
+                <StageMetadataContext.Provider value={registerBeforeNext}>
+                  <DialogProvider>
+                    <TestProtocolLocalization>
+                      {children}
+                    </TestProtocolLocalization>
+                  </DialogProvider>
+                </StageMetadataContext.Provider>
+              </CurrentStepProvider>
+            </ContractProvider>
+          </InterviewQueryClientProvider>
+        </DndStoreProvider>
       </Provider>
     );
   }
@@ -134,22 +170,12 @@ function renderInterface() {
 
 async function openAddInput() {
   act(() => {
-    fireEvent.click(screen.getByRole('button', { name: /add node/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Person' }));
   });
   return screen.findByRole('textbox', { name: /name/i });
 }
 
 describe('NetworkComposer tool palette', () => {
-  it('renders a Select button in the palette', () => {
-    renderInterface();
-    expect(screen.getByRole('button', { name: /select/i })).toBeTruthy();
-  });
-
-  it('renders an Add Node button in the palette', () => {
-    renderInterface();
-    expect(screen.getByRole('button', { name: /add node/i })).toBeTruthy();
-  });
-
   it('offers the configured edge types via the edge menu', async () => {
     renderInterface();
     // Edge types live behind a single "Draw edge" menu button.
@@ -165,17 +191,10 @@ describe('NetworkComposer tool palette', () => {
     expect(selectBtn.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('clicking Add Node opens the inline name input', async () => {
-    renderInterface();
-
-    const input = await openAddInput();
-    expect(input).toBeTruthy();
-  });
-
   it('Select button is no longer aria-pressed after Add Node is activated', async () => {
     renderInterface();
 
-    const addNodeBtn = screen.getByRole('button', { name: /add node/i });
+    const addNodeBtn = screen.getByRole('button', { name: 'Person' });
     act(() => {
       fireEvent.click(addNodeBtn);
     });
@@ -209,7 +228,7 @@ describe('NetworkComposer add-node flow', () => {
     });
   });
 
-  it('the new node has a layoutVariable position set', async () => {
+  it('places the first new node in the first cell of the placement grid', async () => {
     const { store } = renderInterface();
 
     const input = await openAddInput();
@@ -223,12 +242,11 @@ describe('NetworkComposer add-node flow', () => {
       const nodes = store.getState().session.network.nodes;
       expect(nodes).toHaveLength(1);
       const node = nodes[0];
-      const pos = node?.[entityAttributesProperty]?.[LAYOUT_VAR] as
-        | { x: number; y: number }
-        | undefined;
-      expect(pos).toBeDefined();
-      expect(typeof pos?.x).toBe('number');
-      expect(typeof pos?.y).toBe('number');
+      // The first free cell of the placement grid, clear of the tool palette.
+      expect(node?.[entityAttributesProperty]?.[LAYOUT_VAR]).toEqual({
+        x: 0.12,
+        y: 0.12,
+      });
     });
   });
 
@@ -263,5 +281,79 @@ describe('NetworkComposer add-node flow', () => {
         );
       expect(names).toEqual(['Alice', 'Bob']);
     });
+  });
+});
+
+describe('NetworkComposer with several node entries', () => {
+  const PLACE_TYPE = testTypeId('place');
+  const PLACE_NAME_VAR = testVariableId('var-place-name');
+  const twoEntryStage = {
+    ...stage,
+    nodes: [
+      ...stage.nodes,
+      {
+        id: testId('place-entry'),
+        subject: { entity: 'node' as const, type: PLACE_TYPE },
+        label: { en: 'Place' },
+        quickAdd: asEntityAttributeReference(PLACE_NAME_VAR),
+      },
+    ],
+  };
+  const twoTypeCodebook = {
+    ...codebook,
+    node: {
+      ...codebook.node,
+      [PLACE_TYPE]: {
+        name: 'Place',
+        color: 'node-color-seq-2',
+        shape: { default: 'square' as const },
+        variables: { [PLACE_NAME_VAR]: { name: 'place name', type: 'text' } },
+      },
+    },
+  };
+
+  async function addThrough(entryLabel: string, name: string) {
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: entryLabel }));
+    });
+    const input = await screen.findByRole('textbox', { name: /name/i });
+    await act(async () => {
+      fireEvent.change(input, { target: { value: name } });
+      fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    });
+  }
+
+  it('offers one add button per entry, in entry order', () => {
+    renderInterface(twoEntryStage, twoTypeCodebook);
+    const buttons = screen
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label'))
+      .filter((label) => label === 'Person' || label === 'Place');
+    expect(buttons).toEqual(['Person', 'Place']);
+  });
+
+  it('each entry adds a node of its own type', async () => {
+    const { store } = renderInterface(twoEntryStage, twoTypeCodebook);
+
+    await addThrough('Place', 'Harbour');
+    await waitFor(() => {
+      expect(store.getState().session.network.nodes).toHaveLength(1);
+    });
+    await addThrough('Person', 'Alice');
+
+    await waitFor(() => {
+      const nodes = store.getState().session.network.nodes;
+      expect(
+        nodes.map((node) => [node.type, node[entityAttributesProperty]]),
+      ).toEqual([
+        [PLACE_TYPE, expect.objectContaining({ [PLACE_NAME_VAR]: 'Harbour' })],
+        [NODE_TYPE, expect.objectContaining({ [QUICK_ADD_VAR]: 'Alice' })],
+      ]);
+    });
+    // Both people are drawn on the canvas.
+    expect(
+      await screen.findByRole('button', { name: /harbour/i }),
+    ).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /alice/i })).toBeTruthy();
   });
 });

@@ -6,6 +6,7 @@ import {
   VARIABLE_REFERENCE_VALIDATIONS,
 } from '@codaco/protocol-validation';
 
+import { testId } from '../../../__tests__/testId.ts';
 import { ValueGenerator } from '../../../ValueGenerator.ts';
 import { resolveGenerationConfig } from '../../config.ts';
 import {
@@ -967,12 +968,16 @@ describe('a date field whose floor is later than today, through feasibility', ()
   const config = resolveGenerationConfig({ today: TODAY });
 
   const nameGenerator: Stage = {
-    id: 'stage-1',
+    id: testId('stage-1'),
     type: 'NameGenerator',
-    label: 'Name generator',
-    subject: { entity: 'node', type: 'person' },
-    form: { title: 'About this person', fields: [] },
-    prompts: [{ id: 'p1', text: 'Name people' }],
+    maxNodesNotice: {
+      'en-US':
+        'You have completed this task. Click the next arrow to continue.',
+    },
+    label: { 'en-US': 'Name generator' },
+    subject: { entity: 'node', types: ['person'] },
+    form: { title: { 'en-US': 'About this person' }, fields: [] },
+    prompts: [{ id: testId('p1'), text: { 'en-US': 'Name people' } }],
     behaviours: { maxNodes: 4 },
   };
 
@@ -1019,8 +1024,16 @@ describe('buildEntityConstraints', () => {
   it('builds one entry per codebook variable, keyed by id', () => {
     const result = buildEntityConstraints(
       {
-        v1: { name: 'Name', type: 'text', validation: { required: true } },
-        v2: { name: 'Age', type: 'number', validation: { minValue: 18 } },
+        v1: {
+          name: 'Name',
+          type: 'text',
+          validation: { required: true },
+        },
+        v2: {
+          name: 'Age',
+          type: 'number',
+          validation: { minValue: 18 },
+        },
       },
       TODAY,
     );

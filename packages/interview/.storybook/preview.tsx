@@ -2,6 +2,7 @@ import addonA11y from '@storybook/addon-a11y';
 
 import '@codaco/tailwind-config/fonts/inclusive-sans.css';
 import '@codaco/tailwind-config/fonts/nunito.css';
+import '@codaco/tailwind-config/fonts/readex-pro.css';
 import addonDocs from '@storybook/addon-docs';
 import {
   DocsContainer,
@@ -22,6 +23,12 @@ import { type PropsWithChildren, StrictMode } from 'react';
 import { ThemedRegion } from '@codaco/fresco-ui/ThemedRegion';
 
 import './preview.css';
+import {
+  globalTypes as i18nGlobalTypes,
+  initialGlobals as i18nInitialGlobals,
+  mirrorAddon,
+  withAppI18n,
+} from './i18n';
 import Providers from './Providers';
 
 (mapboxgl as unknown as { workerUrl: string }).workerUrl = mapboxWorkerUrl;
@@ -57,8 +64,32 @@ const ThemedDocsContainer = ({
   </ThemedRegion>
 );
 
+/**
+ * The Motion toolbar control: follow the system's reduced-motion setting, or
+ * override it either way. It reaches everything animated through Motion or
+ * checked with `useShouldSkipAnimations`, but not CSS written for the
+ * `prefers-reduced-motion` media query, nor code that reads that query
+ * itself; only the system setting (or the browser's emulation of it) changes
+ * those.
+ */
+const REDUCED_MOTION = {
+  user: 'Motion: system',
+  always: 'Motion: reduced',
+  never: 'Motion: full',
+} as const;
+
+type ReducedMotion = keyof typeof REDUCED_MOTION;
+
+const isReducedMotion = (value: unknown): value is ReducedMotion =>
+  typeof value === 'string' && Object.hasOwn(REDUCED_MOTION, value);
+
 export default definePreview({
-  addons: [addonDocs(), addonA11y(), addonVitest()],
+  // Every story is checked right to left after its play function (see
+  // `mirrorAddon` in @codaco/storybook-config, first in `addons` so it runs
+  // after the accessibility audit); a story that is not a layout in the
+  // reading direction opts out with the `!mirror` tag and says why.
+  tags: ['mirror'],
+  addons: [mirrorAddon, addonDocs(), addonA11y(), addonVitest()],
   parameters: {
     controls: {
       matchers: {
@@ -76,7 +107,44 @@ export default definePreview({
       test: 'todo',
     },
   },
+  globalTypes: {
+    reducedMotion: {
+      name: 'Motion',
+      description: 'Reduced motion: follow the system setting, or override it',
+      toolbar: {
+        icon: 'accessibility',
+        items: Object.entries(REDUCED_MOTION).map(([value, title]) => ({
+          value,
+          title,
+        })),
+        dynamicTitle: true,
+      },
+    },
+    ...i18nGlobalTypes,
+  },
+  initialGlobals: {
+    reducedMotion: 'user' satisfies ReducedMotion,
+    ...i18nInitialGlobals,
+  },
   decorators: [
+    // Three decorators, innermost first. The language and direction sit
+    // between the other two: inside the root element, so that element is
+    // still the first thing in the canvas, as it was before the toolbar and
+    // as a play function that sizes the canvas's first child relies on; and
+    // around the providers, so a dialog or toast they render is in the
+    // toolbar's language and direction too.
+    (Story, { globals }) => (
+      <Providers
+        reducedMotion={
+          isReducedMotion(globals.reducedMotion)
+            ? globals.reducedMotion
+            : 'user'
+        }
+      >
+        <Story />
+      </Providers>
+    ),
+    withAppI18n,
     (Story) => (
       <StrictMode>
         {/*
@@ -84,9 +152,7 @@ export default definePreview({
          * https://base-ui.com/react/overview/quick-start#portals
          */}
         <ThemedRegion theme="interview" className="root h-full">
-          <Providers>
-            <Story />
-          </Providers>
+          <Story />
         </ThemedRegion>
       </StrictMode>
     ),

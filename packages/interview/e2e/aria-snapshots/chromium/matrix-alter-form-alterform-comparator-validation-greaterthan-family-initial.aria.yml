@@ -1,9 +1,35 @@
 - main:
-  - heading "About Each Person" [level=1]
-  - paragraph: Please continue.
-  - navigation:
-    - button "Settings"
-    - button "Previous Step" [disabled]
-    - progressbar "Progress indicator": x
-    - button "Next Step"
+  - button "Unnamed"
+  - text: Start
+  - button "Decrease value"
+  - spinbutton "Start"
+  - button "Increase value"
+  - text: End
+  - button "Decrease value"
+  - spinbutton "End"
+  - button "Increase value"
+  - text: Floor
+  - button "Decrease value"
+  - spinbutton "Floor"
+  - button "Increase value"
+  - text: Ceiling
+  - button "Decrease value"
+  - spinbutton "Ceiling"
+  - button "Increase value"
+  - text: Cap
+  - button "Decrease value"
+  - spinbutton "Cap"
+  - button "Increase value"
+  - text: Cap equal
+  - button "Decrease value"
+  - spinbutton "Cap equal"
+  - button "Increase value"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
   - region "Interview notifications"

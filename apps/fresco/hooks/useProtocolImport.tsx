@@ -1,7 +1,7 @@
 'use client';
 
-import { queue } from 'async';
-import { useCallback, useRef } from 'react';
+import { queue, type QueueObject } from 'async';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 
 import {
   createAppIntl,
@@ -12,15 +12,6 @@ import {
 import { AppErrorMessage, AppMessage } from '@codaco/app-i18n/react';
 import Spinner from '@codaco/fresco-ui/Spinner';
 import { useToast } from '@codaco/fresco-ui/Toast';
-import {
-  createNetcanvasReader,
-  getProtocolFileErrorKind,
-  hashProtocol,
-  isProtocolFileFault,
-  loadNetcanvasArchive,
-  missingAssetsError,
-} from '@codaco/protocol-validation';
-import { describeProtocolFileErrorMessage } from '@codaco/protocol-validation/messages';
 import { ensureError } from '@codaco/shared-consts';
 import {
   cleanupUploadedFiles,
@@ -39,10 +30,7 @@ import {
   captureClientEvent,
   captureClientException,
 } from '~/lib/posthog-client';
-import {
-  validateAndMigrateProtocol,
-  type ProtocolValidationError,
-} from '~/lib/protocol/validateAndMigrateProtocol';
+import { type ProtocolValidationError } from '~/lib/protocol/validateImportedProtocol';
 import { type AssetInsertType } from '~/schemas/protocol';
 import { DatabaseError } from '~/utils/databaseError';
 import {
@@ -64,27 +52,21 @@ const messages = defineMessages({
     defaultMessage:
       'The uploaded protocol file did not match the requested file.',
     description:
-      'Researcher-facing protocolImport: The uploaded protocol file did not match the requested file.',
+      'Error in the protocol import toast when the file reported back by storage after upload has a different name from the protocol file the researcher chose.',
   },
 
   checkAssets: {
     id: 'fresco.protocolImport.checkAssets',
     defaultMessage: 'Could not check for existing assets.',
     description:
-      'Researcher-facing protocolImport: Could not check for existing assets.',
+      "Error in the protocol import toast when asking the server which of the protocol's media files (assets) are already stored fails.",
   },
 
   importedName: {
     id: 'fresco.protocolImport.importedName',
     defaultMessage: '{name} has been imported.',
-    description: 'Researcher-facing protocolImport: name has been imported.',
-  },
-
-  missingDependencies: {
-    id: 'fresco.protocolImport.validation.missingDependencies',
-    defaultMessage: 'Migration failed: missing {dependencies}.',
     description:
-      'Researcher-facing protocolImport.validation: Migration failed: missing dependencies.',
+      'Body of the success toast after a protocol file has been imported. name is the protocol file name without the .netcanvas extension.',
   },
 
   validationFailed: {
@@ -92,7 +74,14 @@ const messages = defineMessages({
     defaultMessage:
       'The protocol is invalid. Please check the protocol structure.',
     description:
-      'Researcher-facing protocolImport.validation: The protocol is invalid. Please check the protocol structure.',
+      'Error in the protocol import toast when the protocol inside the imported file fails validation against the protocol format.',
+  },
+
+  missingDependencies: {
+    id: 'fresco.protocolImport.validation.missingDependencies',
+    defaultMessage: 'Migration failed: missing {dependencies}.',
+    description:
+      'Error in the protocol import toast when upgrading an older protocol to the supported format fails because required items are absent. dependencies is a list of the missing items.',
   },
 
   unsupportedVersion: {
@@ -100,40 +89,40 @@ const messages = defineMessages({
     defaultMessage:
       'Protocol version not supported. Fresco supports {count, plural, one {version} other {versions}} {versions}.',
     description:
-      'Researcher-facing protocolImport.validation: Protocol version not supported. Fresco supports count, plural, one version other versions versions.',
+      "Error in the protocol import toast when the protocol's schema version is not one this Fresco can import. count is how many versions are supported; versions is the list of supported schema version numbers.",
   },
 
   invalidProtocol: {
     id: 'fresco.protocolImport.validation.invalidProtocol',
     defaultMessage: 'The uploaded file does not contain a valid protocol.',
     description:
-      'Researcher-facing protocolImport.validation: The uploaded file does not contain a valid protocol.',
+      'Error in the protocol import toast when the chosen file does not contain a protocol at all, for example when it is not a Network Canvas protocol file.',
   },
 
   copyImportCompleted: {
     id: 'fresco.hooks.useProtocolImport.copyImportCompleted',
     defaultMessage: 'Import completed!',
     description:
-      'Researcher-facing hooks / useProtocolImport: Import completed!',
+      'Body of the success toast after a protocol import when no protocol name is available to show.',
   },
   copyAssetUploadFailed: {
     id: 'fresco.hooks.useProtocolImport.copyAssetUploadFailed',
     defaultMessage: 'Asset upload failed',
     description:
-      'Researcher-facing hooks / useProtocolImport: Asset upload failed',
+      "Error in the protocol import toast when one of the protocol's media files (assets) is missing from the results returned after uploading to storage.",
   },
   protocolImportedSuccessfully: {
     id: 'fresco.hooks.useProtocolImport.protocolImportedSuccessfully',
     defaultMessage: 'Protocol imported successfully',
     description:
-      'Researcher-facing hooks / useProtocolImport: Protocol imported successfully',
+      'Title of the success toast shown after a protocol file has been imported on the Protocols page.',
   },
   protocolAlreadyExistsDeleteTheExistingProtocol: {
     id: 'fresco.hooks.useProtocolImport.protocolAlreadyExistsDeleteTheExistingProtocol',
     defaultMessage:
       'Protocol already exists. Delete the existing protocol first before importing again.',
     description:
-      'Researcher-facing hooks / useProtocolImport: Protocol already exists. Delete the existing protocol first before importing again.',
+      'Error in the protocol import toast when an identical protocol is already installed, so the researcher must delete that one before importing the file again.',
   },
 });
 
@@ -148,14 +137,25 @@ function getValidationErrorMessage(
         count: APP_SUPPORTED_SCHEMA_VERSIONS.length,
         versions: { list: APP_SUPPORTED_SCHEMA_VERSIONS.map(String) },
       });
-    case 'validation-failed':
-      return createMessageError(messages.validationFailed);
     case 'missing-dependencies':
       return createMessageError(messages.missingDependencies, {
         dependencies: { list: validationError.missingDependencies },
       });
+    case 'validation-failed':
+      return createMessageError(messages.validationFailed);
+    default: {
+      const unhandled: never = validationError;
+      throw new Error('Unhandled protocol validation error', {
+        cause: unhandled,
+      });
+    }
   }
 }
+
+const loadImportPipeline = () =>
+  import('~/lib/protocol/protocolImportPipeline');
+
+type ImportJob = { file: File; toastId: string };
 
 function generateJobId(): string {
   return `import-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
@@ -168,7 +168,19 @@ export const useProtocolImport = () => {
   // Store refs to toast manager functions so the queue callback can access them
   // without being recreated when toast manager changes
   const toastRef = useRef({ add, update, close });
-  toastRef.current = { add, update, close };
+  useLayoutEffect(() => {
+    toastRef.current = { add, update, close };
+  });
+
+  const addImportToast = useCallback((toastId: string, fileName: string) => {
+    toastRef.current.add({
+      id: toastId,
+      title: fileName,
+      description: <ImportToastContent phase="parsing" progress={0} />,
+      icon: <Spinner size="xs" />,
+      timeout: 0,
+    });
+  }, []);
 
   const updateToastPhase = (
     toastId: string,
@@ -230,13 +242,58 @@ export const useProtocolImport = () => {
     });
   };
 
-  const processJob = async ({
-    file,
-    toastId,
-  }: {
-    file: File;
-    toastId: string;
-  }) => {
+  // The queue outlives renders, so its worker calls the latest `processJob`,
+  // which the layout effect below hands over before any import can start.
+  const processJobRef = useRef<((job: ImportJob) => Promise<void>) | null>(
+    null,
+  );
+
+  // Built on the first import rather than during render, which would build and
+  // discard a queue on every render to keep the first one.
+  const jobQueue = useRef<QueueObject<ImportJob> | null>(null);
+
+  const importProtocols = useCallback(
+    (files: File[]) => {
+      files.forEach((file) => {
+        const sizeError = getProtocolSizeError(file, createMessageError);
+        if (sizeError) {
+          toastRef.current.add({
+            id: generateJobId(),
+            variant: 'destructive',
+            title: file.name,
+            description: <AppErrorMessage error={sizeError} />,
+            timeout: 0,
+          });
+          return;
+        }
+
+        const jobAlreadyExists = activeJobs.current.has(file.name);
+
+        if (jobAlreadyExists) {
+          // eslint-disable-next-line no-console
+          console.warn(`Skipping duplicate job: ${file.name}`);
+          return;
+        }
+
+        activeJobs.current.add(file.name);
+
+        const toastId = generateJobId();
+        addImportToast(toastId, file.name);
+
+        jobQueue.current ??= queue(
+          async (job: ImportJob) => processJobRef.current?.(job),
+          2,
+        );
+        jobQueue.current.push({ file, toastId }).catch((error) => {
+          // eslint-disable-next-line no-console
+          console.log('jobQueue error', error);
+        });
+      });
+    },
+    [addImportToast],
+  );
+
+  const processJob = async ({ file, toastId }: ImportJob) => {
     const fileName = file.name;
     const protocolName = fileName.replace(/\.netcanvas$/i, '');
 
@@ -252,19 +309,15 @@ export const useProtocolImport = () => {
       // Phase: Parsing
       updateToastPhase(toastId, 'parsing');
       const fileArrayBuffer = await fileAsArrayBuffer(file, createMessageError);
+      const pipeline = await loadImportPipeline();
+      const { reader, protocolJson } =
+        await pipeline.readProtocolArchive(fileArrayBuffer);
 
-      // One reader for the whole archive: it holds a single inflation budget
-      // across both reads below, so a deflate bomb split between
-      // `protocol.json` and the media cannot spend the allowance twice.
-      const zip = await loadNetcanvasArchive(new Uint8Array(fileArrayBuffer));
-      const reader = createNetcanvasReader(zip);
-      const protocolJson = await reader.readProtocol();
-
-      // Phase: Validating
       updateToastPhase(toastId, 'validating');
-      const validationResult = await validateAndMigrateProtocol(protocolJson, {
-        name: protocolName,
-      });
+      const validationResult = await pipeline.validateProtocolForImport(
+        protocolJson,
+        protocolName,
+      );
 
       if (!validationResult.success) {
         const errorMessage = getValidationErrorMessage(validationResult);
@@ -279,7 +332,7 @@ export const useProtocolImport = () => {
 
       // Phase: Checking duplicates
       updateToastPhase(toastId, 'checking-duplicates');
-      const protocolHash = hashProtocol(validatedProtocol);
+      const protocolHash = pipeline.hashImportedProtocol(validatedProtocol);
       const exists = await getProtocolByHash(protocolHash);
       if (exists) {
         updateToastPhase(toastId, 'error', {
@@ -301,17 +354,7 @@ export const useProtocolImport = () => {
       // values are the only ones that describe entries in this zip; the
       // validated document supplies what gets stored against them.
       updateToastPhase(toastId, 'extracting-assets');
-      const { assets: extractedAssets, missingAssets } =
-        await reader.readAssets();
-
-      // Extraction reports a manifest entry with no file rather than refusing,
-      // leaving the policy to the host. Fresco serves these resources to
-      // participants, so an incomplete protocol must not be installed: a
-      // missing stimulus would surface mid-interview, to the one person who
-      // can do nothing about it.
-      if (missingAssets.length > 0) {
-        throw missingAssetsError(missingAssets);
-      }
+      const extractedAssets = await pipeline.readProtocolAssets(reader);
 
       const { fileAssets, apikeyAssets } = partitionProtocolAssets(
         validatedProtocol,
@@ -424,34 +467,26 @@ export const useProtocolImport = () => {
         throw new DatabaseError(result.error, result.errorDetails);
       }
 
-      captureClientEvent('ProtocolInstalled', {
-        protocol: fileName,
-      });
-
       // Phase: Complete
       updateToastPhase(toastId, 'complete', { displayName: protocolName });
 
       return;
     } catch (e) {
       const error = ensureError(e);
-      const protocolFileError = describeProtocolFileErrorMessage(error);
-      // A file the researcher chose being damaged, truncated, or too old to
-      // upgrade is an answer about that file, not a defect in Fresco. Sending
-      // it to exception tracking buries the failures that are defects, and the
-      // message carries researcher-authored resource names. Record the kind
-      // instead, which is a fixed vocabulary and holds nothing from the file.
-      //
-      // `isProtocolFileFault`, not merely "can this be described": a migration
-      // step that throws because of a bug in it is re-raised as
-      // `MigrationStepError` and describes itself as a protocol that cannot be
-      // upgraded, so treating every describable failure as the file's fault
-      // would hide our own migration defects.
-      if (isProtocolFileFault(error)) {
-        captureClientEvent('ProtocolImportFailed', {
-          reason: getProtocolFileErrorKind(error),
-        });
-      } else {
-        captureClientException(error);
+      const { refusalKind, protocolFileError, reportableError } =
+        await loadImportPipeline().then(
+          (pipeline) => pipeline.classifyImportError(error),
+          () => ({
+            refusalKind: null,
+            protocolFileError: null,
+            reportableError: error,
+          }),
+        );
+      if (refusalKind !== null) {
+        captureClientEvent('ProtocolImportFailed', { reason: refusalKind });
+      }
+      if (reportableError) {
+        captureClientException(reportableError);
       }
 
       // Best-effort cleanup of any blobs uploaded before the failure, so a
@@ -480,47 +515,9 @@ export const useProtocolImport = () => {
     }
   };
 
-  const jobQueue = useRef(queue(processJob, 2));
-
-  const importProtocols = useCallback((files: File[]) => {
-    files.forEach((file) => {
-      const sizeError = getProtocolSizeError(file, createMessageError);
-      if (sizeError) {
-        toastRef.current.add({
-          id: generateJobId(),
-          variant: 'destructive',
-          title: file.name,
-          description: <AppErrorMessage error={sizeError} />,
-          timeout: 0,
-        });
-        return;
-      }
-
-      const jobAlreadyExists = activeJobs.current.has(file.name);
-
-      if (jobAlreadyExists) {
-        // eslint-disable-next-line no-console
-        console.warn(`Skipping duplicate job: ${file.name}`);
-        return;
-      }
-
-      activeJobs.current.add(file.name);
-
-      const toastId = generateJobId();
-      toastRef.current.add({
-        id: toastId,
-        title: file.name,
-        description: <ImportToastContent phase="parsing" progress={0} />,
-        icon: <Spinner size="xs" />,
-        timeout: 0,
-      });
-
-      jobQueue.current.push({ file, toastId }).catch((error) => {
-        // eslint-disable-next-line no-console
-        console.log('jobQueue error', error);
-      });
-    });
-  }, []);
+  useLayoutEffect(() => {
+    processJobRef.current = processJob;
+  });
 
   return {
     importProtocols,

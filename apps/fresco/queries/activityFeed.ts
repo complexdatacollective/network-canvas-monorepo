@@ -1,7 +1,11 @@
 import { cacheLife } from 'next/cache';
 import 'server-only';
 
-import { createAppIntl, type IntlShape } from '@codaco/app-i18n/messages';
+import {
+  createAppIntl,
+  type IntlShape,
+  withoutIsolates,
+} from '@codaco/app-i18n/messages';
 import { formatActivityType } from '~/app/dashboard/_components/ActivityFeed/messages';
 import { type SearchParams } from '~/app/dashboard/_components/ActivityFeed/types';
 import { formatActivityDetails } from '~/i18n/activityDetails';
@@ -31,7 +35,7 @@ async function activityTypeGroups(
   const collator = new Intl.Collator(intl.locale);
   const ordered = types
     .map((type) => ({ ...type, label: formatActivityType(intl, type.type) }))
-    .sort(
+    .toSorted(
       (a, b) => collator.compare(a.label, b.label) * (sort === 'asc' ? 1 : -1),
     );
   const groups: { label: string; types: string[]; count: number }[] = [];
@@ -58,14 +62,12 @@ async function activityTypeGroups(
 }
 
 export async function fetchActivities(
-  rawSearchParams: unknown,
+  searchParams: SearchParams,
   locale: string,
 ) {
   'use cache';
   cacheLife('max');
   safeCacheTag('activityFeed');
-
-  const searchParams = rawSearchParams as SearchParams;
 
   const { page, perPage, sort, sortField, q, type } = searchParams;
 
@@ -127,7 +129,7 @@ export async function fetchActivities(
         for (const event of batch) {
           if (
             !event.message.includes(q) &&
-            !formatActivityDetails(intl, event).includes(q)
+            !withoutIsolates(formatActivityDetails(intl, event)).includes(q)
           )
             continue;
           if (count >= offset && events.length < perPage) events.push(event);

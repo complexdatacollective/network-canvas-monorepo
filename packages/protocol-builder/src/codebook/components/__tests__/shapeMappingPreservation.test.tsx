@@ -2,12 +2,18 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
+import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
+import { testTypeId, testVariableId, testId } from '../../../testing/testId.ts';
+import { CodebookEditorHost } from '../../__tests__/codebookEditorHost.tsx';
 import { documentWithEntityProperties } from '../../editing.ts';
 import type { CodebookWriteOutcome } from '../../writes.ts';
 import CodebookEntityEditor from '../CodebookEntityEditor.tsx';
+
+const PERSON_TYPE = testTypeId('person');
+const ETHNICITY = testVariableId('ethnicity');
 
 /**
  * A node type whose shape already follows one of its attributes keeps that
@@ -19,11 +25,11 @@ import CodebookEntityEditor from '../CodebookEntityEditor.tsx';
  * forward. That is one spread, in one function, and this is what says so.
  */
 
-const SUBJECT = { entity: 'node', type: 'person' } as const;
-const PERSON_SECTION = sectionId({ kind: 'codebookNode', typeId: 'person' });
+const SUBJECT = { entity: 'node', type: PERSON_TYPE } as const;
+const PERSON_SECTION = sectionId({ kind: 'codebookNode', typeId: PERSON_TYPE });
 
 const MAPPING = {
-  variable: 'ethnicity',
+  variable: ETHNICITY,
   type: 'discrete',
   map: [{ value: 'asian', shape: 'square' }],
 } as const;
@@ -34,13 +40,21 @@ const PERSON: SectionDoc = {
   icon: 'add-a-person',
   shape: { default: 'circle', dynamic: MAPPING },
   variables: {
-    ethnicity: {
+    [ETHNICITY]: {
       name: 'Ethnicity',
       type: 'categorical',
       component: 'CheckboxGroup',
       options: [
-        { label: 'Asian', value: 'asian' },
-        { label: 'White', value: 'white' },
+        {
+          id: testId('option/Ethnicity/asian'),
+          label: { en: 'Asian' },
+          value: 'asian',
+        },
+        {
+          id: testId('option/Ethnicity/white'),
+          label: { en: 'White' },
+          value: 'white',
+        },
       ],
     },
   },
@@ -55,15 +69,21 @@ type SubmitEntity = (document: SectionDoc) => Promise<CodebookWriteOutcome>;
 
 const renderEditor = (onSubmit: SubmitEntity) =>
   render(
-    <CodebookEntityEditor
-      mode="update"
-      sessionKey="preservation"
-      subject={SUBJECT}
-      initialDraft={PERSON}
-      authoritativeDocument={PERSON}
-      existingEntityNames={[]}
-      onSubmit={onSubmit}
-    />,
+    <CodebookEditorHost>
+      <ProtocolLocalizationProvider
+        localization={{ defaultLocale: 'en', locales: ['en'] }}
+      >
+        <CodebookEntityEditor
+          mode="update"
+          sessionKey="preservation"
+          subject={SUBJECT}
+          initialDraft={PERSON}
+          authoritativeDocument={PERSON}
+          existingEntityNames={[]}
+          onSubmit={onSubmit}
+        />
+      </ProtocolLocalizationProvider>
+    </CodebookEditorHost>,
   );
 
 describe('a stored shape mapping', () => {

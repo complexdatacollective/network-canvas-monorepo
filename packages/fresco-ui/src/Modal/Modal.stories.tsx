@@ -1,11 +1,19 @@
+import { Dialog } from '@base-ui/react/dialog';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { motion, MotionGlobalConfig } from 'motion/react';
-import { useState } from 'react';
-import { expect, fn, screen, userEvent, within } from 'storybook/test';
+import {
+  cancelFrame,
+  frame,
+  motion,
+  MotionGlobalConfig,
+  type MotionStyle,
+} from 'motion/react';
+import { useRef, useState } from 'react';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import Modal from '.';
 import { AnimationProvider } from '../AnimationProvider';
-import Button from '../Button';
+import { Button } from '../Button';
+import useTokenRadius from '../hooks/useTokenRadius';
 import { awaitPassiveEffects } from '../storybook-support/awaitPassiveEffects';
 import Heading from '../typography/Heading';
 import Paragraph from '../typography/Paragraph';
@@ -78,12 +86,17 @@ function SheetExample() {
         <ModalPopup
           key="sheet-popup"
           className={cx(
-            'fixed top-0 right-0 h-full w-96',
+            'fixed inset-e-0 top-0 h-full w-96',
+            // The sheet sits on the end edge, which is the left in a
+            // right-to-left language, and has to arrive from that side. A
+            // transform has no logical form, so the closed offset is a
+            // custom property the `rtl:` variant flips (as `NavDrawer` does).
+            '[--sheet-closed-offset:100%] rtl:[--sheet-closed-offset:-100%]',
             'bg-surface-1 text-surface-1-contrast shadow-xl',
           )}
-          initial={{ x: '100%', opacity: 0.99 }}
+          initial={{ x: 'var(--sheet-closed-offset)', opacity: 0.99 }}
           animate={{ x: 0, opacity: 1 }}
-          exit={{ x: '100%', opacity: 0.99 }}
+          exit={{ x: 'var(--sheet-closed-offset)', opacity: 0.99 }}
           transition={{ type: 'tween', duration: 0.3 }}
         >
           <div className="flex h-full flex-col p-6">
@@ -356,6 +369,70 @@ const items = [
   },
 ];
 
+type MorphItem = (typeof items)[number];
+
+// Each morphing element keeps its theme radius class and hands the resolved
+// value to Motion, which scale-corrects only a numeric radius.
+function MorphImage({
+  item,
+  className,
+  style,
+}: {
+  item: MorphItem;
+  className: string;
+  style?: MotionStyle;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const borderRadius = useTokenRadius(ref);
+
+  return (
+    <motion.div
+      ref={ref}
+      layoutId={`${item.id}-image`}
+      className={cx(
+        className,
+        item.color === 'blue' && 'bg-cerulean-blue',
+        item.color === 'green' && 'bg-kiwi',
+        item.color === 'purple' && 'bg-slate-blue',
+      )}
+      style={{ ...style, borderRadius }}
+    />
+  );
+}
+
+function MorphCard({ item, onOpen }: { item: MorphItem; onOpen: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const borderRadius = useTokenRadius(ref);
+
+  return (
+    <motion.button
+      ref={ref}
+      layoutId={item.id}
+      onClick={onOpen}
+      className="bg-surface-1 text-surface-1-contrast cursor-pointer rounded p-4 text-start"
+      style={{
+        borderRadius,
+        boxShadow: '0 5px 15px rgba(0,0,0,0.1)',
+      }}
+      whileHover={{
+        boxShadow: '0 8px 20px rgba(0,0,0,0.15)',
+        scale: 1.03,
+      }}
+    >
+      <MorphImage item={item} className="mb-3 h-24 w-full rounded-sm" />
+      <motion.h3 layoutId={`${item.id}-title`} className="font-semibold">
+        {item.title}
+      </motion.h3>
+      <motion.p
+        layoutId={`${item.id}-description`}
+        className="text-sm text-current/70"
+      >
+        {item.description}
+      </motion.p>
+    </motion.button>
+  );
+}
+
 function LayoutIdMorphExample() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selectedItem = items.find((item) => item.id === selectedId);
@@ -364,42 +441,11 @@ function LayoutIdMorphExample() {
     <div className="flex min-h-screen items-center justify-center p-8">
       <div className="grid grid-cols-3 gap-4">
         {items.map((item) => (
-          <motion.button
+          <MorphCard
             key={item.id}
-            layoutId={item.id}
-            onClick={() => setSelectedId(item.id)}
-            className={cx(
-              'bg-surface-1 text-surface-1-contrast cursor-pointer p-4 text-left',
-            )}
-            style={{
-              borderRadius: 28,
-              boxShadow: '0 5px 15px rgba(0,0,0,0.1)',
-            }}
-            whileHover={{
-              boxShadow: '0 8px 20px rgba(0,0,0,0.15)',
-              scale: 1.03,
-            }}
-          >
-            <motion.div
-              layoutId={`${item.id}-image`}
-              className={cx(
-                'mb-3 h-24 w-full',
-                item.color === 'blue' && 'bg-cerulean-blue',
-                item.color === 'green' && 'bg-kiwi',
-                item.color === 'purple' && 'bg-slate-blue',
-              )}
-              style={{ borderRadius: 14 }}
-            />
-            <motion.h3 layoutId={`${item.id}-title`} className="font-semibold">
-              {item.title}
-            </motion.h3>
-            <motion.p
-              layoutId={`${item.id}-description`}
-              className="text-sm text-current/70"
-            >
-              {item.description}
-            </motion.p>
-          </motion.button>
+            item={item}
+            onOpen={() => setSelectedId(item.id)}
+          />
         ))}
       </div>
 
@@ -408,34 +454,33 @@ function LayoutIdMorphExample() {
         onOpenChange={(open) => !open && setSelectedId(null)}
       >
         {selectedItem && (
+          // `ModalPopup` hands its own radius class to Motion for a morph.
           <ModalPopup
             key="dialog-popup"
             layoutId={selectedItem.id}
             className={cx(
               'fixed top-1/2 left-1/2 w-[500px] -translate-1/2',
-              'bg-surface-1 text-surface-1-contrast p-6',
+              'bg-surface-1 text-surface-1-contrast rounded-lg p-6',
             )}
-            style={{ borderRadius: 42 }}
           >
-            <motion.div
-              layoutId={`${selectedItem.id}-image`}
-              className={cx(
-                'mb-4 h-48 w-full',
-                selectedItem.color === 'blue' && 'bg-cerulean-blue',
-                selectedItem.color === 'green' && 'bg-kiwi',
-                selectedItem.color === 'purple' && 'bg-slate-blue',
-              )}
-              style={{
-                borderRadius: 28,
-                boxShadow: '0 10px 20px rgba(0,0,0,0.2)',
-              }}
+            <MorphImage
+              item={selectedItem}
+              className="mb-4 h-48 w-full rounded"
+              style={{ boxShadow: '0 10px 20px rgba(0,0,0,0.2)' }}
             />
-            <motion.h2
-              layoutId={`${selectedItem.id}-title`}
-              className="mb-2 text-xl font-semibold"
+            {/* `Dialog.Title` is what names the popup; `ModalPopup` is a
+                `role="dialog"`, and one without a name is announced as
+                nothing. */}
+            <Dialog.Title
+              render={
+                <motion.h2
+                  layoutId={`${selectedItem.id}-title`}
+                  className="mb-2 text-xl font-semibold"
+                />
+              }
             >
               {selectedItem.title}
-            </motion.h2>
+            </Dialog.Title>
             <motion.p
               layoutId={`${selectedItem.id}-description`}
               className="mb-4 text-current/70"
@@ -467,13 +512,6 @@ export const LayoutIdMorph: Story = {
     },
   },
 };
-
-const nextFrame = () =>
-  new Promise<void>((resolve) => {
-    requestAnimationFrame(() => {
-      resolve();
-    });
-  });
 
 /** The element's opacity as drawn: its own times every ancestor's. */
 const drawnOpacity = (element: Element) => {
@@ -528,18 +566,34 @@ export const LayoutIdMorphWithAnimationsDisabled: Story = {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
 
-    await userEvent.click(
-      canvas.getByRole('button', { name: /Project Alpha/ }),
-    );
-    const popup = await screen.findByRole('dialog');
-
+    // Sample the popup once a frame, from the first frame that shows it, at
+    // the end of Motion's own frame: after Motion has written that frame's
+    // styles and before the frame is drawn. A sample taken anywhere else can
+    // read a state no frame ever shows. In the microtasks after the commit
+    // Motion writes the morph's starting point (the popup at the card's place,
+    // fully transparent) and only finishes a skipped animation in its next
+    // frame; reading straight after `findByRole` sometimes landed in between.
     const frames: { opacity: number; rect: string }[] = [];
-    for (let frame = 0; frame < 12; frame++) {
-      frames.push({
-        opacity: drawnOpacity(popup),
-        rect: JSON.stringify(popup.getBoundingClientRect()),
-      });
-      await nextFrame();
+    const sample = () => {
+      const popup =
+        canvasElement.ownerDocument.querySelector('[role="dialog"]');
+      if (popup && frames.length < 12) {
+        frames.push({
+          opacity: drawnOpacity(popup),
+          rect: JSON.stringify(popup.getBoundingClientRect()),
+        });
+      }
+    };
+    frame.postRender(sample, true);
+
+    try {
+      await userEvent.click(
+        canvas.getByRole('button', { name: /Project Alpha/ }),
+      );
+      await screen.findByRole('dialog');
+      await waitFor(() => expect(frames).toHaveLength(12));
+    } finally {
+      cancelFrame(sample);
     }
 
     const settled = frames.at(-1);

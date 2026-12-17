@@ -1,0 +1,27 @@
+- main:
+  - application "Placement area":
+    - button "Alice"
+    - button "Bob"
+    - button "Park"
+    - button "Museum"
+  - button "Previous preset" [disabled]
+  - heading "bleakly custody" [level=4]
+  - button "Next preset" [disabled]
+  - button "Hide presets"
+  - heading "Attributes" [level=3]:
+    - button "Attributes" [expanded]
+  - region "Attributes":
+    - radiogroup:
+      - radio "Important"
+      - text: Important
+      - radio "Close people" [checked]
+      - text: Close people
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

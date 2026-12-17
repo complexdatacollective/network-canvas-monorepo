@@ -76,9 +76,11 @@ const PREFLIGHT = {
   workDir: '/tmp/x',
   repoRoot: '/tmp/r',
   version: '9.9.9',
+  commit: 'c'.repeat(40),
   failures: [],
   notes: '',
 };
+const PINS = { expectedVersion: '9.9.9', expectedCommit: 'c'.repeat(40) };
 
 const EXPECTED_CHECKS = {
   'protocol-management': 9,
@@ -86,8 +88,11 @@ const EXPECTED_CHECKS = {
   'session-management': 8,
   'data-export': 7,
   'security-vault': 10,
+  'schema8-interviewer8': 7,
   'pwa-offline': 10,
   'settings-and-chrome': 9,
+  'language-negotiation': 5,
+  'offline-readiness': 9,
 };
 
 const mkChecks = (n, { failAt = [], skipAt = [], skipCodes = {} } = {}) =>
@@ -116,6 +121,7 @@ function makeAgent(journeyResults, verifyResults = {}, evidenceResult) {
       if (evidenceResult !== undefined) return evidenceResult;
       return {
         fingerprint: PREFLIGHT.fingerprint,
+        commit: PREFLIGHT.commit,
         entries: [
           ...Object.keys(journeyResults).map((k) => ({
             journey: k,
@@ -390,11 +396,20 @@ test('invalid journeys args throw instead of narrowing coverage', async () => {
   );
 });
 
+const okButFailures = async (p, o) =>
+  o.label === 'preflight'
+    ? { ...PREFLIGHT, ok: true, failures: ['manifest invalid'] }
+    : null;
+
+const emptyWorkDir = async (p, o) =>
+  o.label === 'preflight' ? { ...PREFLIGHT, workDir: '' } : null;
+
+const dead = async (p, o) =>
+  o.label === 'preflight'
+    ? { ...PREFLIGHT, ok: false, failures: ['down'] }
+    : null;
+
 test('preflight invariants are enforced in code, not agent self-report', async () => {
-  const okButFailures = async (p, o) =>
-    o.label === 'preflight'
-      ? { ...PREFLIGHT, ok: true, failures: ['manifest invalid'] }
-      : null;
   const inconsistent = await run(okButFailures, undefined);
   assert.equal(inconsistent.verdict, 'BLOCKED');
   assert.ok(inconsistent.summaryMarkdown.includes('manifest invalid'));
@@ -406,17 +421,23 @@ test('preflight invariants are enforced in code, not agent self-report', async (
   assert.equal(staleDeploy.verdict, 'BLOCKED');
   assert.ok(staleDeploy.summaryMarkdown.includes('stale or wrong'));
 
-  const emptyWorkDir = async (p, o) =>
-    o.label === 'preflight' ? { ...PREFLIGHT, workDir: '' } : null;
+  const staleCommit = await run(makeAgent({}), {
+    journeys: ['pwa-offline'],
+    ...PINS,
+    expectedCommit: 'd'.repeat(40),
+  });
+  assert.equal(staleCommit.verdict, 'BLOCKED');
+  assert.ok(
+    staleCommit.summaryMarkdown.includes(
+      `serves commit ${'c'.repeat(40)}, but this run certifies ${'d'.repeat(40)}`,
+    ),
+  );
+
   assert.equal(
     (await run(emptyWorkDir, { journeys: ['pwa-offline'] })).verdict,
     'BLOCKED',
   );
 
-  const dead = async (p, o) =>
-    o.label === 'preflight'
-      ? { ...PREFLIGHT, ok: false, failures: ['down'] }
-      : null;
   assert.equal((await run(dead, undefined)).verdict, 'BLOCKED');
 });
 
@@ -501,6 +522,7 @@ test('evidence must exist on disk with per-check identity', async () => {
       {},
       {
         fingerprint: PREFLIGHT.fingerprint,
+        commit: PREFLIGHT.commit,
         entries: [
           {
             journey: 'protocol-management',
@@ -620,7 +642,7 @@ test('verifier-discovered defects surface; attribution cannot be hijacked', asyn
   );
 });
 
-test('only full pinned runs certify', async () => {
+test('only full runs pinned to version and commit certify', async () => {
   const jr = Object.fromEntries(
     Object.keys(EXPECTED_CHECKS).map((k) => [k, journey(k)]),
   );
@@ -631,32 +653,38 @@ test('only full pinned runs certify', async () => {
     unpinned.summaryMarkdown.includes('unpinned run — not release-certifying'),
   );
 
-  const pinnedDefaultTarget = await run(makeAgent(jr), {
-    expectedVersion: '9.9.9',
-  });
-  assert.equal(pinnedDefaultTarget.verdict, 'PASS');
-  assert.equal(pinnedDefaultTarget.certifying, false);
+  const versionOnly = await run(makeAgent(jr), { expectedVersion: '9.9.9' });
+  assert.equal(versionOnly.verdict, 'PASS');
+  assert.equal(versionOnly.certifying, false);
   assert.ok(
-    pinnedDefaultTarget.summaryMarkdown.includes('not a candidate deployment'),
+    versionOnly.summaryMarkdown.includes(
+      'unpinned run — not release-certifying',
+    ),
   );
+  const commitOnly = await run(makeAgent(jr), {
+    expectedCommit: PINS.expectedCommit,
+  });
+  assert.equal(commitOnly.certifying, false);
+
+  // The developer site is the certifying target, by default or named.
+  const pinnedDefaultTarget = await run(makeAgent(jr), PINS);
+  assert.equal(pinnedDefaultTarget.verdict, 'PASS');
+  assert.equal(pinnedDefaultTarget.certifying, true);
+  assert.equal(pinnedDefaultTarget.commit, PINS.expectedCommit);
   const pinnedDevOrigin = await run(makeAgent(jr), {
     url: 'https://interviewer.networkcanvas.dev',
-    expectedVersion: '9.9.9',
+    ...PINS,
   });
-  assert.equal(pinnedDevOrigin.certifying, false);
-  assert.ok(
-    pinnedDevOrigin.summaryMarkdown.includes('not a candidate deployment'),
-  );
-  const pinned = await run(makeAgent(jr), {
-    url: 'https://deploy-preview-9--interviewer-pwa-dev.netlify.app',
-    expectedVersion: '9.9.9',
+  assert.equal(pinnedDevOrigin.certifying, true);
+  // A hotfix branch's own deployment certifies on the same pins.
+  const pinnedOther = await run(makeAgent(jr), {
+    url: 'https://abc123--interviewer-pwa-dev.netlify.app',
+    ...PINS,
   });
-  assert.equal(pinned.verdict, 'PASS');
-  assert.equal(pinned.certifying, true);
+  assert.equal(pinnedOther.certifying, true);
 
   const subset = await run(makeAgent(jr), {
-    url: 'https://deploy-preview-9--interviewer-pwa-dev.netlify.app',
-    expectedVersion: '9.9.9',
+    ...PINS,
     journeys: ['pwa-offline'],
   });
   assert.equal(subset.certifying, false);
@@ -671,6 +699,7 @@ test('agent-controlled artifactsDir never reaches the verifier prompt', async ()
     if (o.label === 'verify:evidence')
       return {
         fingerprint: PREFLIGHT.fingerprint,
+        commit: PREFLIGHT.commit,
         entries: [
           {
             journey: 'pwa-offline',
@@ -730,10 +759,35 @@ test('a mid-run redeploy caps the run below certification', async () => {
   assert.ok(res.certificationGaps.some((a) => a.includes('changed mid-run')));
 });
 
+test('a pinned commit that stops being live caps the run below certification', async () => {
+  const jr = Object.fromEntries(
+    Object.keys(EXPECTED_CHECKS).map((k) => [k, journey(k)]),
+  );
+  const agentImpl = makeAgent(jr);
+  // Same assets (turbo cache), later commit: the fingerprint cannot see it.
+  const withNewCommit = async (prompt, opts) => {
+    const r = await agentImpl(prompt, opts);
+    if (opts.label === 'verify:evidence')
+      return { ...r, commit: 'e'.repeat(40) };
+    return r;
+  };
+  const res = await run(withNewCommit, PINS);
+  assert.equal(res.verdict, 'INCOMPLETE');
+  assert.ok(
+    res.certificationGaps.some((a) =>
+      a.includes('no longer serves the pinned commit'),
+    ),
+  );
+  // An unpinned run binds no commit, so a moved commit alone is no gap.
+  const unpinned = await run(withNewCommit, undefined);
+  assert.equal(unpinned.verdict, 'PASS');
+});
+
+const badFingerprintAgent = async (p, o) =>
+  o.label === 'preflight' ? { ...PREFLIGHT, fingerprint: 'not-hex!' } : null;
+
 test('preflight without a valid fingerprint is blocked', async () => {
-  const agent = async (p, o) =>
-    o.label === 'preflight' ? { ...PREFLIGHT, fingerprint: 'not-hex!' } : null;
-  const res = await run(agent, { journeys: ['pwa-offline'] });
+  const res = await run(badFingerprintAgent, { journeys: ['pwa-offline'] });
   assert.equal(res.verdict, 'BLOCKED');
 });
 
@@ -765,6 +819,10 @@ test('evidence schema matches what the audit prompt produces', () => {
       'scripts/release-test/interviewer-security-vault-walker.mjs',
     ),
     'security-vault must invoke the committed walker',
+  );
+  assert.ok(
+    source.includes('scripts/release-test/interviewer-schema8-walker.mjs'),
+    'schema8-interviewer8 must invoke the committed walker',
   );
 });
 
@@ -808,6 +866,13 @@ test('hostile url and version args are rejected before interpolation', async () 
     }),
     /semver version/,
   );
+  for (const expectedCommit of ['unknown', 'C'.repeat(40), 'abc1234']) {
+    await assert.rejects(
+      run(makeAgent({}), { expectedCommit, journeys: ['pwa-offline'] }),
+      /40-character lowercase commit SHA/,
+      expectedCommit,
+    );
+  }
   const ok = await run(makeAgent({ 'pwa-offline': journey('pwa-offline') }), {
     url: 'https://deploy-preview-9--interviewer-pwa-dev.netlify.app',
     journeys: ['pwa-offline'],
@@ -931,6 +996,7 @@ test('an evidence-free verifier cannot dismiss failures', async () => {
   const bare = await run(
     makeAgent(jr, vr, {
       fingerprint: PREFLIGHT.fingerprint,
+      commit: PREFLIGHT.commit,
       entries: [
         {
           journey: 'pwa-offline',
@@ -992,27 +1058,35 @@ test('every certification gap caps the verdict', async () => {
   );
 });
 
+const conductOfflineEvidence = (checkpointNumbers) => ({
+  fingerprint: PREFLIGHT.fingerprint,
+  commit: PREFLIGHT.commit,
+  entries: [
+    {
+      journey: 'conduct-offline',
+      exists: true,
+      screenshots: 13,
+      checkpointNumbers,
+    },
+  ],
+});
+
 test('conduct-offline validates like any journey via check captures', async () => {
   const jr = { 'conduct-offline': journey('conduct-offline') };
-  const evidence = (checkpointNumbers) => ({
-    fingerprint: PREFLIGHT.fingerprint,
-    entries: [
-      {
-        journey: 'conduct-offline',
-        exists: true,
-        screenshots: 13,
-        checkpointNumbers,
-      },
-    ],
-  });
-  const ok = await run(makeAgent(jr, {}, evidence([1, 2, 3, 4, 5, 6])), {
-    journeys: ['conduct-offline'],
-  });
+  const ok = await run(
+    makeAgent(jr, {}, conductOfflineEvidence([1, 2, 3, 4, 5, 6])),
+    {
+      journeys: ['conduct-offline'],
+    },
+  );
   assert.equal(ok.verdict, 'PASS');
   // A walker run whose evidence lacks a check capture stays incomplete.
-  const partial = await run(makeAgent(jr, {}, evidence([1, 2, 3, 4, 5])), {
-    journeys: ['conduct-offline'],
-  });
+  const partial = await run(
+    makeAgent(jr, {}, conductOfflineEvidence([1, 2, 3, 4, 5])),
+    {
+      journeys: ['conduct-offline'],
+    },
+  );
   assert.equal(partial.verdict, 'INCOMPLETE');
   assert.ok(partial.certificationGaps.some((a) => a.includes('check(s) #6')));
 });
@@ -1086,6 +1160,7 @@ test('dismissals bind to per-failure verifier captures', async () => {
   const res = await run(
     makeAgent(jr, vr, {
       fingerprint: PREFLIGHT.fingerprint,
+      commit: PREFLIGHT.commit,
       entries: [
         {
           journey: 'pwa-offline',
@@ -1154,17 +1229,19 @@ test('unbindable numbered verdicts are never promoted as discoveries', async () 
   assert.ok(res.certificationGaps.some((a) => a.includes('unbindable')));
 });
 
+const badWorkDir = async (p, o) =>
+  o.label === 'preflight'
+    ? { ...PREFLIGHT, workDir: '/tmp/x\n### INJECT' }
+    : null;
+
+const badRepoRoot = async (p, o) =>
+  o.label === 'preflight' ? { ...PREFLIGHT, repoRoot: 'not-a-path' } : null;
+
 test('malformed preflight paths are blocked', async () => {
-  const badWorkDir = async (p, o) =>
-    o.label === 'preflight'
-      ? { ...PREFLIGHT, workDir: '/tmp/x\n### INJECT' }
-      : null;
   assert.equal(
     (await run(badWorkDir, { journeys: ['pwa-offline'] })).verdict,
     'BLOCKED',
   );
-  const badRepoRoot = async (p, o) =>
-    o.label === 'preflight' ? { ...PREFLIGHT, repoRoot: 'not-a-path' } : null;
   assert.equal(
     (await run(badRepoRoot, { journeys: ['pwa-offline'] })).verdict,
     'BLOCKED',
@@ -1246,23 +1323,6 @@ test('a zero failure id is unbindable, never a discovery', async () => {
   assert.ok(res.certificationGaps.some((a) => a.includes('unbindable')));
 });
 
-test('cosmetic developer-origin variants never certify', async () => {
-  const jr = Object.fromEntries(
-    Object.keys(EXPECTED_CHECKS).map((k) => [k, journey(k)]),
-  );
-  for (const variant of [
-    'https://interviewer.networkcanvas.dev:443',
-    'https://interviewer.networkcanvas.dev:0443',
-    'https://INTERVIEWER.networkcanvas.dev',
-  ]) {
-    const res = await run(makeAgent(jr), {
-      url: variant,
-      expectedVersion: '9.9.9',
-    });
-    assert.equal(res.certifying, false, variant);
-  }
-});
-
 test('unevidenced severity downgrades keep the reported severity', async () => {
   const jr = {
     'pwa-offline': journey('pwa-offline', {
@@ -1295,6 +1355,7 @@ test('unevidenced severity downgrades keep the reported severity', async () => {
   const bare = await run(
     makeAgent(jr, vr, {
       fingerprint: PREFLIGHT.fingerprint,
+      commit: PREFLIGHT.commit,
       entries: [
         {
           journey: 'pwa-offline',
@@ -1345,6 +1406,7 @@ test('an internally inconsistent audit entry cannot evidence a dismissal', async
   const res = await run(
     makeAgent(jr, vr, {
       fingerprint: PREFLIGHT.fingerprint,
+      commit: PREFLIGHT.commit,
       entries: [
         {
           journey: 'pwa-offline',
@@ -1402,6 +1464,7 @@ test('an internally inconsistent audit entry cannot evidence a dismissal', async
   const impossible = await run(
     makeAgent(jr2, vr2, {
       fingerprint: PREFLIGHT.fingerprint,
+      commit: PREFLIGHT.commit,
       entries: [
         {
           journey: 'pwa-offline',
@@ -1423,9 +1486,16 @@ test('an internally inconsistent audit entry cannot evidence a dismissal', async
   assert.equal(impossible.unverifiedFailures.length, 2);
 });
 
+const pm = (opts) => ({
+  'protocol-management': journey('protocol-management', {
+    checks: mkChecks(9, { skipAt: [6, 7], ...opts }),
+  }),
+});
+
 test('structured skip codes gate schema-skew to hotfix runs', async () => {
   const evidence = {
     fingerprint: PREFLIGHT.fingerprint,
+    commit: PREFLIGHT.commit,
     entries: [
       {
         journey: 'protocol-management',
@@ -1436,11 +1506,6 @@ test('structured skip codes gate schema-skew to hotfix runs', async () => {
       },
     ],
   };
-  const pm = (opts) => ({
-    'protocol-management': journey('protocol-management', {
-      checks: mkChecks(9, { skipAt: [6, 7], ...opts }),
-    }),
-  });
   const skew = pm({ skipCodes: { 6: 'schema-skew', 7: 'schema-skew' } });
   // The declared class is what gates — even a paraphrase the old keyword
   // matcher missed ("format version 9 exceeds this build's supported
@@ -1601,4 +1666,192 @@ test('every journey prompt numbers its checks 1..N to match expectedChecks', asy
       `${key} prompt lists checks ${numbering.join(', ')}`,
     );
   }
+});
+
+test('conduct-offline maps every step the walker records onto a check', () => {
+  // The prompt binds the walker's result.json steps to checks by name; a
+  // step the walker records but the prompt never names is a result the
+  // journey cannot report against any check.
+  const walker = readFileSync(
+    path.join(
+      repoRoot,
+      'scripts',
+      'release-test',
+      'interviewer-release-smoke-walker.mjs',
+    ),
+    'utf8',
+  );
+  const recorded = new Set(
+    [...walker.matchAll(/record\(\s*'([a-z0-9-]+)'/g)].map((m) => m[1]),
+  );
+  // Harness outcomes, not checks: the prompt handles them generically.
+  for (const harness of ['setup', 'watchdog', 'walk'])
+    assert.ok(recorded.delete(harness), `walker no longer records ${harness}`);
+  assert.ok(recorded.size >= 20, `found only ${recorded.size} walker steps`);
+  const start = source.indexOf("key: 'conduct-offline'");
+  const end = source.indexOf("key: 'session-management'");
+  assert.ok(start !== -1 && end > start, 'conduct-offline prompt not found');
+  const prompt = source.slice(start, end);
+  const unmapped = [...recorded].filter(
+    (step) => !prompt.includes(`"${step}"`),
+  );
+  assert.deepEqual(unmapped, []);
+});
+
+test('schema8-interviewer8 maps every step the walker records onto a check', () => {
+  // As for conduct-offline: a step the walker records but the prompt never
+  // names is a result the journey cannot report against any check. The
+  // walker records its stage steps through one helper under a prefix, so
+  // those names are composed here the way the walk composes them.
+  const walker = readFileSync(
+    path.join(
+      repoRoot,
+      'scripts',
+      'release-test',
+      'interviewer-schema8-walker.mjs',
+    ),
+    'utf8',
+  );
+  const recorded = new Set(
+    [...walker.matchAll(/record\(\s*'([a-z0-9-]+)'/g)].map((m) => m[1]),
+  );
+  const prefixed = [...walker.matchAll(/record\(`\$\{prefix\}([a-z0-9-]+)`/g)];
+  assert.equal(prefixed.length, 3, 'the stage helper records three steps');
+  const prefixes = [...walker.matchAll(/conductStages\('([a-z0-9-]+)'/g)];
+  assert.equal(prefixes.length, 2, 'the walk conducts the stages twice');
+  for (const [, stage] of prefixed)
+    for (const [, prefix] of prefixes) recorded.add(`${prefix}${stage}`);
+  for (const harness of ['setup', 'watchdog', 'walk'])
+    assert.ok(recorded.delete(harness), `walker no longer records ${harness}`);
+  assert.ok(recorded.size >= 20, `found only ${recorded.size} walker steps`);
+  const start = source.indexOf("key: 'schema8-interviewer8'");
+  const end = source.indexOf("key: 'pwa-offline'");
+  assert.ok(
+    start !== -1 && end > start,
+    'schema8-interviewer8 prompt not found',
+  );
+  const prompt = source.slice(start, end);
+  const unmapped = [...recorded].filter(
+    (step) => !prompt.includes(`"${step}"`),
+  );
+  assert.deepEqual(unmapped, []);
+});
+
+const expected = (key) => EXPECTED_CHECKS[key];
+for (const [key, walkerName, nextKey] of [
+  [
+    'language-negotiation',
+    'interviewer-language-walker.mjs',
+    'offline-readiness',
+  ],
+  ['offline-readiness', 'interviewer-offline-readiness-walker.mjs', null],
+]) {
+  test(`${key} maps every step the walker records onto a check`, () => {
+    // As for conduct-offline: a step the walker records but the prompt never
+    // names is a result the journey cannot report against any check.
+    const walker = readFileSync(
+      path.join(repoRoot, 'scripts', 'release-test', walkerName),
+      'utf8',
+    );
+    const recorded = new Set(
+      [...walker.matchAll(/record\(\s*'([a-z0-9-]+)'/g)].map((m) => m[1]),
+    );
+    // interviewCase records its steps through a parameter.
+    for (const m of walker.matchAll(/interviewCase\(\s*'([a-z0-9-]+)'/g))
+      recorded.add(m[1]);
+    for (const harness of ['setup', 'watchdog', 'walk'])
+      assert.ok(
+        recorded.delete(harness),
+        `walker no longer records ${harness}`,
+      );
+    assert.ok(recorded.size >= 12, `found only ${recorded.size} walker steps`);
+    const start = source.indexOf(`key: '${key}'`);
+    const end = nextKey
+      ? source.indexOf(`key: '${nextKey}'`)
+      : source.indexOf('\n];\n', start);
+    assert.ok(start !== -1 && end > start, `${key} prompt not found`);
+    const prompt = source.slice(start, end);
+    const unmapped = [...recorded].filter(
+      (step) => !prompt.includes(`"${step}"`),
+    );
+    assert.deepEqual(unmapped, []);
+    // Every evidence copy names a capture the walker takes: a literal name,
+    // a templated one by its literal head, or an interviewCase step (which
+    // captures under its step name).
+    const shots = [...walker.matchAll(/shot\(\s*([`'])([a-z0-9-]+)(\$\{)?/g)];
+    const exact = new Set([
+      ...shots.filter((m) => !m[3]).map((m) => m[2]),
+      ...[...walker.matchAll(/interviewCase\(\s*'([a-z0-9-]+)'/g)].map(
+        (m) => m[1],
+      ),
+    ]);
+    const heads = shots.filter((m) => m[3]).map((m) => m[2]);
+    const copies = [...prompt.matchAll(/cp \?\?-([a-z0-9-]+)\.png/g)];
+    assert.ok(copies.length >= expected(key), `${key} copies too few captures`);
+    for (const [, name] of copies)
+      assert.ok(
+        exact.has(name) || heads.some((head) => name.startsWith(head)),
+        `${key} copies ${name}.png, which the walker never captures`,
+      );
+  });
+}
+
+test("the walkers read the app's own database and never create one", async () => {
+  // Interviewer keeps its data, and Interviewer 8's at /v8/, in one IndexedDB
+  // database. A walker that reads a literal name drifts onto the wrong
+  // database if the app's ever changes, and a bare open of a name that does not exist creates an
+  // empty one, so the read throws on missing stores and the stray database
+  // misleads the app's own existence checks.
+  const { DB_NAME } = await import(
+    path.join(repoRoot, 'apps/interviewer/src/lib/db/storageNames.ts')
+  );
+  for (const name of [
+    'interviewer-release-smoke-walker.mjs',
+    'interviewer-security-vault-walker.mjs',
+    'interviewer-schema8-walker.mjs',
+    'interviewer-language-walker.mjs',
+    'interviewer-offline-readiness-walker.mjs',
+  ]) {
+    const walker = readFileSync(
+      path.join(repoRoot, 'scripts', 'release-test', name),
+      'utf8',
+    );
+    assert.match(
+      walker,
+      /import \{[^}]*\bDB_NAME\b[^}]*\} from '\.\.\/\.\.\/apps\/interviewer\/src\/lib\/db\/storageNames\.ts';/,
+      `${name} must take the database name from storageNames`,
+    );
+    const opens = [...walker.matchAll(/indexedDB\.open\(([^)]*)\)/g)];
+    assert.ok(opens.length > 0, `${name} no longer reads IndexedDB`);
+    for (const open of opens) {
+      assert.equal(
+        open[1],
+        'dbName',
+        `${name} opens ${open[1]}; open only the name passed in from DB_NAME`,
+      );
+      // The listing must come before the open inside the same evaluate.
+      const before = walker.slice(0, open.index);
+      const evaluateAt = before.lastIndexOf('page.evaluate(');
+      assert.ok(
+        evaluateAt !== -1 &&
+          before.slice(evaluateAt).includes('indexedDB.databases()'),
+        `${name} opens a database without listing it first`,
+      );
+      assert.match(
+        before.slice(evaluateAt),
+        /^page\.evaluate\(\s*async \(\{? ?dbName\b/,
+        `${name} must take the database name as the evaluate's argument`,
+      );
+    }
+    // Each of those evaluates is handed DB_NAME.
+    const passed =
+      walker.match(/\},\s*(?:DB_NAME|\{ dbName: DB_NAME\b)/g) ?? [];
+    assert.equal(passed.length, opens.length, `${name} must pass DB_NAME`);
+  }
+  assert.equal(DB_NAME, 'interviewer');
+  assert.ok(source.includes(`database "${DB_NAME}"`));
+  assert.ok(
+    !source.includes('database "interviewer-v9"'),
+    'the release-test prompts must name the one shared database',
+  );
 });

@@ -2,6 +2,7 @@ import { render, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { getLocaleMetadata } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -9,6 +10,7 @@ import {
 
 import type { InterviewPayload } from '../contract/types';
 import Shell from '../Shell';
+import { testId } from './testIds';
 
 vi.mock('../hooks/useMediaQuery', () => ({ default: () => false }));
 
@@ -27,6 +29,7 @@ const payload = {
     finishTime: null,
     exportTime: null,
     lastUpdated: '2026-01-01T00:00:00.000Z',
+    localeOptions: [getLocaleMetadata('en')],
     network: {
       ego: {
         [entityPrimaryKeyProperty]: 'ego-1',
@@ -41,7 +44,8 @@ const payload = {
     hash: 'protocol-hash',
     importedAt: '2026-01-01T00:00:00.000Z',
     name: 'Render-gating protocol',
-    schemaVersion: 8,
+    schemaVersion: 9,
+    localization: { defaultLocale: 'en', locales: ['en'] },
     codebook: {
       ego: { variables: {} },
       node: {},
@@ -50,18 +54,16 @@ const payload = {
     assets: [],
     stages: [
       {
-        id: 'available-stage',
+        id: testId('available-stage'),
         type: 'Information',
-        label: 'Available stage',
-        title: 'Available stage',
-        items: [],
+        label: { en: 'Available stage' },
+        content: { en: '# Available stage' },
       },
       {
-        id: 'unavailable-stage',
+        id: testId('unavailable-stage'),
         type: 'Information',
-        label: 'Unavailable stage',
-        title: 'Unavailable stage',
-        items: [],
+        label: { en: 'Unavailable stage' },
+        content: { en: '# Unavailable stage' },
         skipLogic: {
           action: 'SKIP',
           filter: { join: 'AND', rules: [] },
@@ -77,11 +79,10 @@ const noActiveAuthoredStagePayload = {
     ...payload.protocol,
     stages: [
       {
-        id: 'route-controlling-stage',
+        id: testId('route-controlling-stage'),
         type: 'Information',
-        label: 'Route-controlling stage',
-        title: 'Route-controlling stage',
-        items: [],
+        label: { en: 'Route-controlling stage' },
+        content: { en: '# Route-controlling stage' },
         skipLogic: {
           action: 'SKIP',
           filter: { join: 'AND', rules: [] },
@@ -89,11 +90,10 @@ const noActiveAuthoredStagePayload = {
         },
       },
       {
-        id: 'bypassed-stage',
+        id: testId('bypassed-stage'),
         type: 'Information',
-        label: 'Bypassed stage',
-        title: 'Bypassed stage',
-        items: [],
+        label: { en: 'Bypassed stage' },
+        content: { en: '# Bypassed stage' },
       },
     ],
   },
@@ -108,6 +108,7 @@ function ControlledShell() {
       currentStep={currentStep}
       onStepChange={setCurrentStep}
       onSync={() => Promise.resolve()}
+      requestedLocales={[]}
       onFinish={() => Promise.resolve()}
       onRequestAsset={() => Promise.resolve('')}
       analytics={{ installationId: 'test', hostApp: 'test' }}
@@ -128,6 +129,7 @@ function ControlledReviewShell() {
       currentStep={currentStep}
       onStepChange={setCurrentStep}
       onSync={() => Promise.resolve()}
+      requestedLocales={[]}
       onFinish={() => Promise.resolve()}
       onRequestAsset={() => Promise.resolve('')}
       analytics={{ installationId: 'test', hostApp: 'test' }}
@@ -148,6 +150,7 @@ function ControlledNoActiveStageReviewShell() {
       currentStep={currentStep}
       onStepChange={setCurrentStep}
       onSync={() => Promise.resolve()}
+      requestedLocales={[]}
       onFinish={() => Promise.resolve()}
       onRequestAsset={() => Promise.resolve('')}
       analytics={{ installationId: 'test', hostApp: 'test' }}
@@ -192,15 +195,15 @@ describe('Shell render gating', () => {
       await waitFor(() => {
         expect(
           view.container.querySelector(
-            '[data-stage-interface="available-stage"]',
+            `[data-stage-interface="${testId('available-stage')}"]`,
           ),
         ).toBeInTheDocument();
       });
 
       collectMountedStageIds(observer.takeRecords(), mountedStageIds);
 
-      expect(mountedStageIds).toContain('available-stage');
-      expect(mountedStageIds).not.toContain('unavailable-stage');
+      expect(mountedStageIds).toContain(testId('available-stage'));
+      expect(mountedStageIds).not.toContain(testId('unavailable-stage'));
     } finally {
       observer.disconnect();
       view.unmount();
@@ -212,11 +215,13 @@ describe('Shell render gating', () => {
     const view = render(<ControlledReviewShell />);
 
     expect(
-      view.container.querySelector('[data-stage-interface="available-stage"]'),
+      view.container.querySelector(
+        `[data-stage-interface="${testId('available-stage')}"]`,
+      ),
     ).toBeInTheDocument();
     expect(
       view.container.querySelector(
-        '[data-stage-interface="unavailable-stage"]',
+        `[data-stage-interface="${testId('unavailable-stage')}"]`,
       ),
     ).not.toBeInTheDocument();
   });
@@ -226,7 +231,7 @@ describe('Shell render gating', () => {
 
     expect(
       view.container.querySelector(
-        '[data-stage-interface="route-controlling-stage"]',
+        `[data-stage-interface="${testId('route-controlling-stage')}"]`,
       ),
     ).toBeInTheDocument();
   });

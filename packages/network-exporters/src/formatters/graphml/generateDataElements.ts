@@ -1,6 +1,6 @@
 import { DOMImplementation, type DocumentFragment } from '@xmldom/xmldom';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   edgeExportIDProperty,
   edgeSourceProperty,
@@ -15,49 +15,52 @@ import {
   nodeExportIDProperty,
 } from '@codaco/shared-consts';
 
-import type { EdgeWithResequencedID, NodeWithResequencedID } from '../../input';
+import type {
+  EdgeWithResequencedID,
+  NodeWithResequencedID,
+  ExportCodebook,
+} from '../../input';
 import type { ExportOptions } from '../../options';
-import { hasEncryptedValue } from '../../utils/general';
+import { isEncryptedAttribute } from '../../utils/encryptedAttribute';
+import { getOwn } from '../../utils/general';
 import { getNodeLabelAttribute } from '../../utils/getNodeLabelAttribute';
 import { createDataElement, createDocumentFragment } from './helpers';
+import type { GraphMLKeyIds } from './keyIds';
 import processAttributes from './processAttributes';
 
 /**
  * Function that returns a function that generates <data> elements for a given entity
  */
 export default function getDataElementGenerator(
-  codebook: Codebook,
+  codebook: ExportCodebook,
   exportOptions: ExportOptions,
-  externalKeyIds: ReadonlyMap<string, string>,
+  keyIds: GraphMLKeyIds,
 ) {
-  return async (
+  return (
     entities: NodeWithResequencedID[] | EdgeWithResequencedID[] | NcEgo,
-  ): Promise<DocumentFragment> => {
+  ): DocumentFragment => {
     const fragment = createDocumentFragment();
 
     // If the entity is an object (not an array) it is an ego
     if (!Array.isArray(entities)) {
-      const entityDataElements = await generateDataElementsForEntity(
-        entities,
-        codebook,
-        exportOptions,
-        externalKeyIds,
+      fragment.appendChild(
+        generateDataElementsForEntity(
+          entities,
+          codebook,
+          exportOptions,
+          keyIds,
+        ),
       );
-      fragment.appendChild(entityDataElements);
     } else {
-      // Process entities in parallel; append results in original order to preserve output stability
-      const entityFragments = await Promise.all(
-        entities.map((entity) =>
+      for (const entity of entities) {
+        fragment.appendChild(
           generateDataElementsForEntity(
             entity,
             codebook,
             exportOptions,
-            externalKeyIds,
+            keyIds,
           ),
-        ),
-      );
-      for (const entityDataElements of entityFragments) {
-        fragment.appendChild(entityDataElements);
+        );
       }
     }
 
@@ -65,12 +68,12 @@ export default function getDataElementGenerator(
   };
 }
 
-async function generateDataElementsForEntity(
+function generateDataElementsForEntity(
   entity: NodeWithResequencedID | EdgeWithResequencedID | NcEgo,
-  codebook: Codebook,
+  codebook: ExportCodebook,
   exportOptions: ExportOptions,
-  externalKeyIds: ReadonlyMap<string, string>,
-): Promise<DocumentFragment> {
+  keyIds: GraphMLKeyIds,
+): DocumentFragment {
   const fragment = createDocumentFragment();
   const dom = new DOMImplementation().createDocument(null, 'root', null);
 
@@ -81,11 +84,11 @@ async function generateDataElementsForEntity(
       entity[entityPrimaryKeyProperty],
     );
     fragment.appendChild(keyDataElement);
-    const dataElements = await processAttributes(
+    const dataElements = processAttributes(
       entity,
       codebook,
       exportOptions,
-      externalKeyIds,
+      keyIds,
     );
     fragment.appendChild(dataElements);
     return fragment;
@@ -101,23 +104,27 @@ async function generateDataElementsForEntity(
         edge[entityPrimaryKeyProperty],
       ),
     );
-    const entityTypeName = codebook.edge?.[edge.type]?.name ?? edge.type;
+    const entityTypeName = getOwn(codebook.edge, edge.type)?.name ?? edge.type;
     domElement.appendChild(
       createDataElement({ key: ncTypeProperty }, entityTypeName),
     );
     domElement.setAttribute('source', edge[edgeSourceProperty]);
     domElement.setAttribute('target', edge[edgeTargetProperty]);
+    // The graph is declared undirected; each edge of a directed type says so.
+    if (isDirectedEdgeType(codebook, edge.type)) {
+      domElement.setAttribute('directed', 'true');
+    }
     domElement.appendChild(
       createDataElement({ key: ncSourceUUID }, edge[ncSourceUUID]),
     );
     domElement.appendChild(
       createDataElement({ key: ncTargetUUID }, edge[ncTargetUUID]),
     );
-    const dataElements = await processAttributes(
+    const dataElements = processAttributes(
       edge,
       codebook,
       exportOptions,
-      externalKeyIds,
+      keyIds,
     );
     domElement.appendChild(dataElements);
     fragment.appendChild(domElement);
@@ -130,19 +137,25 @@ async function generateDataElementsForEntity(
   domElement.appendChild(
     createDataElement({ key: ncUUIDProperty }, node[entityPrimaryKeyProperty]),
   );
-  const entityTypeName = codebook.node?.[node.type]?.name ?? node.type;
+  const entityTypeName = getOwn(codebook.node, node.type)?.name ?? node.type;
   domElement.appendChild(
     createDataElement({ key: ncTypeProperty }, entityTypeName),
   );
 
-  const codebookDefinition = codebook.node?.[node.type];
+  const codebookDefinition = getOwn(codebook.node, node.type);
   const labelAttribute = getNodeLabelAttribute(
     codebookDefinition?.variables,
     node,
   );
 
   if (labelAttribute) {
-    if (hasEncryptedValue(node, labelAttribute)) {
+    if (
+      isEncryptedAttribute(
+        node,
+        labelAttribute,
+        getOwn(codebookDefinition?.variables, labelAttribute),
+      )
+    ) {
       domElement.appendChild(createDataElement({ key: 'label' }, 'Encrypted'));
     } else {
       const labelValue = node[entityAttributesProperty][labelAttribute];
@@ -161,12 +174,7 @@ async function generateDataElementsForEntity(
     );
   }
 
-  const dataElements = await processAttributes(
-    node,
-    codebook,
-    exportOptions,
-    externalKeyIds,
-  );
+  const dataElements = processAttributes(node, codebook, exportOptions, keyIds);
   domElement.appendChild(dataElements);
   fragment.appendChild(domElement);
   return fragment;

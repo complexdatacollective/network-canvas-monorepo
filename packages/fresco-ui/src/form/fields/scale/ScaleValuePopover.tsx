@@ -1,11 +1,13 @@
 'use client';
 
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 import { surfaceVariants } from '../../../layout/Surface';
+import { reduced, springs } from '../../../motion';
 import { usePortalContainer } from '../../../PortalContainer';
+import { usePrefersReducedMotion } from '../../../reducedMotion';
 import { cx } from '../../../utils/cva';
 
 // A transient value bubble that rides the slider thumb while the control is
@@ -25,7 +27,7 @@ export default function ScaleValuePopover({
   children: ReactNode;
 }) {
   const container = usePortalContainer();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = usePrefersReducedMotion();
   const positionerRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -64,10 +66,12 @@ export default function ScaleValuePopover({
         <div
           ref={positionerRef}
           aria-hidden="true"
+          // oxlint-disable-next-line tailwindcss/enforce-logical -- the effect above moves this to the thumb's measured viewport position, which is a distance from the left
           className="pointer-events-none! fixed top-0 left-0 z-60"
         >
           {/* Centred on the thumb, floated above it; the outer wrapper owns the
               positioning transform so motion is free to animate the bubble. */}
+          {/* oxlint-disable-next-line tailwindcss/enforce-logical -- centred on the positioner's origin, a point placed by measurement */}
           <div className="absolute bottom-2 left-0 -translate-x-1/2">
             <motion.div
               data-testid="scale-value-popover"
@@ -85,11 +89,7 @@ export default function ScaleValuePopover({
                   ? { opacity: 0 }
                   : { opacity: 0, y: 4, scale: 0.92 }
               }
-              transition={
-                reduceMotion
-                  ? { duration: 0 }
-                  : { type: 'spring', duration: 0.25, bounce: 0.3 }
-              }
+              transition={reduced(springs.pop, reduceMotion)}
             >
               <div
                 className={cx(
@@ -108,6 +108,7 @@ export default function ScaleValuePopover({
                   so it sits in front. */}
               <span
                 aria-hidden="true"
+                // oxlint-disable-next-line tailwindcss/enforce-logical -- the right and bottom borders of a square turned 45° are what draw a point facing down
                 className="border-outline bg-surface-popover absolute top-full left-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border-r-2 border-b-2"
               />
             </motion.div>

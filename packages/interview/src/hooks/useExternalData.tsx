@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { skipToken, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 
-import type { Panel, StageSubject } from '@codaco/protocol-validation';
+import type { Panel, ResolvedSubject } from '@codaco/protocol-validation';
 import { ensureError } from '@codaco/shared-consts';
-import type { NcNode } from '@codaco/shared-consts';
 
 import { useCaptureException } from '../analytics/useTrack';
 import { useContractHandlers } from '../contract/context';
@@ -15,11 +15,12 @@ import { getAssetManifest, getCodebook } from '../store/modules/protocol';
 /**
  * Where the external roster/panel data has got to.
  *
- * `idle` is a real state, not a synonym for "loaded nothing": it covers both a
- * source that is not external at all and the render before the effect has
- * started reading one. A caller that cannot tell it apart from `ready` reports
- * an empty roster to the participant on the first frame of every roster stage —
- * which is a statement about their data, and it is false.
+ * `idle` is a real state, not a synonym for "loaded nothing": it means the
+ * source is not external at all. An external source reports `loading` from
+ * its first render until its read settles. A caller that cannot tell either
+ * apart from `ready` reports an empty roster to the participant on the first
+ * frame of every roster stage — which is a statement about their data, and it
+ * is false.
  */
 export type ExternalDataStatus =
   | { state: 'idle' }
@@ -28,87 +29,73 @@ export type ExternalDataStatus =
   | { state: 'error'; error: Error };
 
 const IDLE: ExternalDataStatus = { state: 'idle' };
+const LOADING: ExternalDataStatus = { state: 'loading' };
+const READY: ExternalDataStatus = { state: 'ready' };
 
 const useExternalData = (
   dataSource: Panel['dataSource'],
-  subject: StageSubject | null,
+  subject: ResolvedSubject | null,
 ) => {
   const assetManifest = useSelector(getAssetManifest);
   const codebook = useSelector(getCodebook);
   const { onRequestAsset } = useContractHandlers();
   const captureException = useCaptureException();
 
-  const [externalData, setExternalData] = useState<NcNode[] | null>(null);
-  const [status, setStatus] = useState<ExternalDataStatus>(IDLE);
+  // The asset to read, or null when the source is not external.
+  const externalSubject = subject && subject.entity !== 'ego' ? subject : null;
+  const source =
+    dataSource && dataSource !== 'existing' && externalSubject
+      ? dataSource
+      : null;
+  const asset = source ? assetManifest[source] : undefined;
 
-  useEffect(() => {
-    if (
-      !dataSource ||
-      dataSource === 'existing' ||
-      !subject ||
-      subject.entity === 'ego'
-    ) {
-      // Nothing external to read. Say so rather than leaving whatever the
-      // previous source left behind.
-      setExternalData(null);
-      setStatus((current) => (current.state === 'idle' ? current : IDLE));
-      return;
-    }
+  // The codebook and asset manifest belong to the protocol, which the query
+  // client is already scoped to, so the source and subject identify a read.
+  const { data, error, isPending } = useQuery({
+    queryKey: ['external-data', source, externalSubject],
+    queryFn:
+      asset && externalSubject
+        ? async () => {
+            try {
+              const url = await onRequestAsset(asset.assetId);
+              // Prefer the original source filename for the CSV-vs-JSON
+              // decision; the display `name` may lack an extension on
+              // hand-edited protocols.
+              return await parseExternalNetworkAsset({
+                sourceFileName: asset.source ?? asset.name,
+                url,
+                codebook,
+                subject: externalSubject,
+              });
+            } catch (e) {
+              const readError = ensureError(e);
+              captureException(readError, { feature: 'external-data' });
+              // eslint-disable-next-line no-console
+              console.error(readError);
+              throw readError;
+            }
+          }
+        : skipToken,
+  });
 
-    let cancelled = false;
-
-    setExternalData(null);
-    setStatus({ state: 'loading' });
-
-    const asset = assetManifest[dataSource];
-    if (!asset) {
-      setStatus({
+  const unknownAsset = source !== null && !asset ? source : null;
+  const status = useMemo<ExternalDataStatus>(() => {
+    if (source === null) return IDLE;
+    if (unknownAsset !== null) {
+      return {
         state: 'error',
-        error: new Error(`Unknown asset id: ${dataSource}`),
-      });
-      return () => {
-        cancelled = true;
+        error: new Error(`Unknown asset id: ${unknownAsset}`),
       };
     }
+    if (isPending) return LOADING;
+    if (error) return { state: 'error', error };
+    return READY;
+  }, [source, unknownAsset, isPending, error]);
 
-    void (async () => {
-      try {
-        const url = await onRequestAsset(asset.assetId);
-        // Prefer the original source filename for the CSV-vs-JSON decision; the
-        // display `name` may lack an extension on hand-edited protocols.
-        const sourceFileName = asset.source ?? asset.name;
-        const formatted = await parseExternalNetworkAsset({
-          sourceFileName,
-          url,
-          codebook,
-          subject,
-        });
-        if (!cancelled) {
-          setExternalData(formatted);
-          setStatus({ state: 'ready' });
-        }
-      } catch (e) {
-        const error = ensureError(e);
-        captureException(error, { feature: 'external-data' });
-        // eslint-disable-next-line no-console
-        console.error(error);
-        if (!cancelled) setStatus({ state: 'error', error });
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    dataSource,
-    assetManifest,
-    codebook,
-    subject,
-    onRequestAsset,
-    captureException,
-  ]);
-
-  return { externalData, status };
+  return {
+    externalData: status.state === 'ready' ? (data ?? null) : null,
+    status,
+  };
 };
 
 export default useExternalData;

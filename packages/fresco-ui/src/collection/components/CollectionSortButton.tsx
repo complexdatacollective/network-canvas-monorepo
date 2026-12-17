@@ -4,10 +4,8 @@ import { ArrowUpIcon } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useShallow } from 'zustand/shallow';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
-
 import { Button, type ButtonProps } from '../../Button';
+import { cx } from '../../utils/cva';
 import { useCollectionStore, useOptionalSortManager } from '../contexts';
 import type {
   SortDirection,
@@ -15,18 +13,6 @@ import type {
   SortProperty,
   SortType,
 } from '../sorting/types';
-
-const messages = defineMessages({
-  // One whole message selected over the combined active/direction state —
-  // never assembled from a base string plus a parenthetical fragment.
-  accessibleName: {
-    id: 'frescoUi.collectionSortButton.accessibleName',
-    defaultMessage:
-      '{state, select, ascending {Sort by {label} (ascending)} descending {Sort by {label} (descending)} other {Sort by {label}}}',
-    description:
-      'Accessible name of a sort button; {state} is "ascending" or "descending" while this sort is active, and "inactive" otherwise. {label} is the host-supplied field name.',
-  },
-});
 
 const MotionArrowIcon = motion.create(ArrowUpIcon);
 
@@ -74,7 +60,6 @@ export function CollectionSortButton({
   variant = 'default',
   size = 'md',
 }: CollectionSortButtonProps) {
-  const intl = useAppIntl();
   const sortManager = useOptionalSortManager();
 
   // Subscribe directly to the sort state we render. SortManager is stable,
@@ -114,21 +99,20 @@ export function CollectionSortButton({
       variant={variant}
       size={size}
       onClick={handleClick}
-      // `aria-pressed` is correct here — this IS a toggle — and it brings the
-      // selected colours with it. The `bg-accent`/`text-accent-contrast` pair
-      // that used to sit in `className` never rendered: the `aria-pressed:`
-      // variant outranks a bare utility, and was `!important` besides.
-      className={className}
+      // `aria-pressed` is correct here — this IS a toggle. The active sort
+      // takes the accent fill rather than the generic selected colours: the
+      // interview theme's `--selected` is white, which reads as no change
+      // beside the inactive buttons' light fill.
+      className={cx(
+        'aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-accent-contrast',
+        className,
+      )}
       aria-pressed={isActive}
-      aria-label={intl.formatMessage(messages.accessibleName, {
-        state:
-          direction === null
-            ? 'inactive'
-            : direction === 'asc'
-              ? 'ascending'
-              : 'descending',
-        label,
-      })}
+      aria-label={
+        direction === null
+          ? `Sort by ${label}`
+          : `Sort by ${label} (${direction === 'asc' ? 'ascending' : 'descending'})`
+      }
       icon={
         showDirectionIndicator && isActive ? (
           <MotionArrowIcon

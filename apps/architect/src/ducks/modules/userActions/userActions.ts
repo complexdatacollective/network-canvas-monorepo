@@ -1,17 +1,22 @@
 import { type Dispatch } from '@reduxjs/toolkit';
+import { navigate } from 'wouter/use-browser-location';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
+import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
 import {
   type CurrentProtocol,
   type ExtractedAsset,
   extractProtocolFromZip,
+  formatRefusedContent,
   getMigrationInfo,
+  MigrationContentRefusedError,
   type MigrationNote,
   migrateProtocol,
   NetcanvasInflationLimitError,
   type ProtocolValidationError,
   validateProtocol,
 } from '@codaco/protocol-validation';
+import { protocolFileErrorMessages } from '@codaco/protocol-validation/messages';
 import { ensureError } from '@codaco/shared-consts';
 import { posthog } from '~/analytics';
 import { APP_SCHEMA_VERSION } from '~/config';
@@ -19,7 +24,7 @@ import { createAppAsyncThunk } from '~/ducks/createAppAsyncThunk';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import { getArchitectIntl } from '~/i18n/imperative';
 import type { ProtocolSourceRef } from '~/templates';
-import { navigateApp } from '~/utils/appBase';
+import type { LegacyProtocolChoice, StoredAsset } from '~/utils/assetDB';
 import {
   saveProtocolAssets,
   saveProtocolAssetsToMemory,
@@ -30,13 +35,15 @@ import {
 } from '~/utils/beforeUnloadGuard';
 import {
   downloadProtocolAsNetcanvas,
+  DownloadRefusedError,
   UnresolvedAssetsError,
 } from '~/utils/bundleProtocol';
-import {
-  setExportInProgress,
-  setImportInProgress,
-} from '~/utils/criticalOperation';
+import { beginExport, setImportInProgress } from '~/utils/criticalOperation';
 import { describeMigrationFailure } from '~/utils/describeMigrationFailure';
+import {
+  getLegacyProtocol,
+  readLegacyProtocolSnapshot,
+} from '~/utils/legacyProtocolLibrary';
 import {
   assertCompressedSizeWithinLimit,
   loadGuardedNetcanvas,
@@ -51,8 +58,10 @@ import {
 } from '~/utils/protocolImportErrors';
 import {
   deleteStoredProtocol,
+  getLegacyProtocolChoice,
   getStoredProtocol,
   putStoredProtocol,
+  writeUpgradedLegacyCopy,
 } from '~/utils/protocolLibrary';
 import { reportError } from '~/utils/reportError';
 import { isStorageUnavailableError } from '~/utils/storageErrors';
@@ -68,41 +77,49 @@ const extraMessages = defineMessages({
   failed: {
     id: 'architect.protocolActions.failed',
     defaultMessage: 'Failed to Open Protocol',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      'Title of the error dialog shown when a protocol file could not be opened (wrong file type, too large, damaged, or failed the upgrade).',
   },
   unsupported: {
     id: 'architect.protocolActions.unsupported',
     defaultMessage: 'Unsupported file type. Please open a .netcanvas file.',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      'Body of the error dialog shown when the researcher tries to open a file whose name does not end in .netcanvas, the protocol file extension, which stays as written.',
   },
   migrationFailed: {
     id: 'architect.protocolActions.migrationFailed',
     defaultMessage: 'Protocol migration failed.',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      'Body of the error dialog shown when upgrading an older protocol to the current schema failed.',
   },
   importError: {
     id: 'architect.protocolActions.importError',
     defaultMessage: 'Protocol Import Error',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      'Title of the error dialog shown when importing a protocol that was already in memory (not from a file the researcher chose) failed.',
   },
   notFound: {
     id: 'architect.protocolActions.notFound',
     defaultMessage: 'Protocol Not Found',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      'Title of the error dialog shown when the protocol the researcher chose from the start screen library no longer exists.',
   },
   missing: {
     id: 'architect.protocolActions.missing',
     defaultMessage: 'This protocol could not be found in your library.',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      'Body of the error dialog shown when a protocol chosen from the start screen library cannot be found there.',
   },
   openError: {
     id: 'architect.protocolActions.openError',
     defaultMessage: 'Protocol Open Error',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      'Title of the error dialog shown when opening a protocol from the library (or copying one from the previous version of Architect) failed.',
   },
 });
 
-type ImportSource = 'local' | 'bundled' | 'sketch';
+// `legacy-library`: a protocol copied out of Architect 8's library.
+type ImportSource = 'local' | 'bundled' | 'legacy-library' | 'sketch';
 
 export type ProtocolOpenResult =
   | {
@@ -134,7 +151,16 @@ export type ProtocolOpenResult =
     }
   | {
       status: 'validation-error';
+      /** Each issue, in English, for the dialog's details. */
       message: string;
+      /** Replace the dialog's general title and sentence when present. */
+      localizedTitle?: LocalizedText;
+      localizedMessage?: LocalizedText;
+      /**
+       * Show the issues without the researcher opening the details: true when
+       * they are what the researcher has to correct, not a record for support.
+       */
+      showDetails?: boolean;
     }
   | {
       status: 'migration-required';
@@ -148,6 +174,39 @@ export type ProtocolOpenResult =
     };
 
 const openedResult: ProtocolOpenResult = { status: 'opened' };
+
+/**
+ * What the researcher is shown when `migrateProtocol` throws.
+ *
+ * A protocol the upgrade refused because of its own content (a prompt, an
+ * option value or a name left empty, which the upgrade will not invent) is
+ * presented the way a protocol that fails validation is: each problem listed
+ * with its place, to be corrected in the Architect that made it. Every other
+ * failure keeps `describeMigrationFailure`'s sentence, since it may be a fault
+ * in the upgrade itself.
+ */
+const describeThrownMigration = (
+  caught: unknown,
+  protocol: unknown,
+): Extract<ProtocolOpenResult, { status: 'error' | 'validation-error' }> => {
+  if (caught instanceof MigrationContentRefusedError) {
+    return {
+      status: 'validation-error',
+      message: formatRefusedContent(caught.problems),
+      localizedTitle: { message: extraMessages.failed },
+      localizedMessage: {
+        message: protocolFileErrorMessages.upgradeRefusedContent,
+      },
+      showDetails: true,
+    };
+  }
+  const { title, message, detail } = describeMigrationFailure(
+    ensureError(caught),
+    protocol,
+    getArchitectIntl(),
+  );
+  return { status: 'error', title, message, detail };
+};
 
 // A protocol failed schema validation during import. This is an expected
 // outcome for an old or malformed file, so we record an analytics event
@@ -263,7 +322,7 @@ const instantiateProtocol = async (
     // Nothing is persisted in this mode, so warn before the tab closes to avoid
     // silently losing the in-memory protocol.
     armInMemoryUnloadGuard();
-    navigateApp('/protocol', { replace: replaceHistory });
+    navigate('/protocol', { replace: replaceHistory });
     return;
   }
 
@@ -275,7 +334,7 @@ const instantiateProtocol = async (
   dispatch(setActiveProtocolId(protocolId));
   dispatch(setActiveProtocol(protocol));
 
-  navigateApp('/protocol', { replace: replaceHistory });
+  navigate('/protocol', { replace: replaceHistory });
 };
 
 type OpenLocalNetcanvasParams = {
@@ -382,6 +441,7 @@ export const openLocalNetcanvas = createAppAsyncThunk(
 
       // Handle migration if needed
       const migrationResult = handleProtocolMigration({
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- parsed from the file's protocol.json; handleProtocolMigration reads its schemaVersion and migrates an older one, then validateProtocol checks the result
         protocol: protocol as CurrentProtocol,
         name: protocolName,
         approved: migrationApproved,
@@ -395,8 +455,11 @@ export const openLocalNetcanvas = createAppAsyncThunk(
       const migratedProtocol = migrationResult.protocol;
 
       // Validate the protocol
+      // As a draft: Architect is where a protocol missing its closing text
+      // gets it written, so it opens like any other.
       const validationResult = await validateProtocol(
         migratedProtocol as CurrentProtocol,
+        { draft: true },
       );
 
       if (!validationResult.success) {
@@ -473,7 +536,13 @@ type ProtocolMigrationResult =
       status: 'needs-ui';
       result: Extract<
         ProtocolOpenResult,
-        { status: 'migration-required' | 'app-upgrade-required' | 'error' }
+        {
+          status:
+            | 'migration-required'
+            | 'app-upgrade-required'
+            | 'error'
+            | 'validation-error';
+        }
       >;
     };
 
@@ -528,15 +597,12 @@ const handleProtocolMigration = ({
         // because of a bug in it is re-raised as `MigrationStepError`, which
         // `getImportFailureKind` deliberately does not treat as the file's
         // fault, so this is what puts our own migration defects in front of us.
+        // A refusal of the protocol's own content is the file's, and is
+        // recorded by its kind alone.
         trackImportFailure(source, caught);
-        const { title, message, detail } = describeMigrationFailure(
-          ensureError(caught),
-          protocol,
-          getArchitectIntl(),
-        );
         return {
           status: 'needs-ui',
-          result: { status: 'error', title, message, detail },
+          result: describeThrownMigration(caught, protocol),
         };
       }
     }
@@ -567,28 +633,22 @@ const handleProtocolMigration = ({
 type CreateNetcanvasParams = {
   name: string;
   description?: string;
+  localization: CurrentProtocol['localization'];
 };
 
 // Create a new protocol
 export const createNetcanvas = createAppAsyncThunk(
   'webUserActions/createNetcanvas',
-  async ({ name, description }: CreateNetcanvasParams, { dispatch }) => {
-    // Create a new empty protocol
-    const newProtocol: CurrentProtocol = {
-      name,
-      description,
-      schemaVersion: APP_SCHEMA_VERSION,
-      stages: [],
-      codebook: {
-        node: {},
-        edge: {},
-        ego: {},
-      },
-      assetManifest: {},
-    } as CurrentProtocol;
-
+  async (
+    { name, description, localization }: CreateNetcanvasParams,
+    { dispatch },
+  ) => {
     await instantiateProtocol(
-      { protocol: newProtocol, name, description },
+      {
+        protocol: createEmptyProtocol({ name, description, localization }),
+        name,
+        description,
+      },
       dispatch,
     );
   },
@@ -628,7 +688,11 @@ const openInMemoryProtocol = async (
   setImportInProgress(true);
   try {
     const finalProtocol = name ? { ...protocol, name } : protocol;
-    const validationResult = await validateProtocol(finalProtocol);
+    // As a draft, like a protocol opened from a file: Architect is where a
+    // protocol missing its closing text gets it written.
+    const validationResult = await validateProtocol(finalProtocol, {
+      draft: true,
+    });
 
     if (!validationResult.success) {
       trackImportValidationFailure(source, validationResult.error);
@@ -780,7 +844,7 @@ export const exportNetcanvas = createAppAsyncThunk(
 
     // Signal an export is in flight so a service-worker update reload warns/defers
     // rather than interrupting the download.
-    setExportInProgress(true);
+    const finishExport = beginExport();
     try {
       await downloadProtocolAsNetcanvas(
         protocol as CurrentProtocol,
@@ -791,27 +855,45 @@ export const exportNetcanvas = createAppAsyncThunk(
     } catch (error) {
       // Returned rather than rethrown because `.unwrap()` gives the caller a
       // serialized copy of the error, not the instance — the class is gone by
-      // the time a dialog could ask about it. The resource names are what the
-      // researcher needs, so they travel as data.
+      // the time a dialog could ask about it. The resource names, and what
+      // the finish stage is missing, are what the researcher needs, so they
+      // travel as data.
       if (error instanceof UnresolvedAssetsError) {
-        return { status: 'unresolved-assets', assetNames: error.assetNames };
+        return {
+          status: 'unresolved-assets',
+          assetNames: error.assetNames,
+        } as const;
+      }
+      if (error instanceof DownloadRefusedError) {
+        return {
+          status: 'download-refused',
+          problem: error.problem,
+        } as const;
       }
       throw error;
     } finally {
-      setExportInProgress(false);
+      finishExport();
     }
   },
 );
+
+const notFoundResult = (): ProtocolOpenResult => ({
+  status: 'error',
+  title: getArchitectIntl().formatMessage(extraMessages.notFound),
+  localizedTitle: { message: extraMessages.notFound },
+  message: getArchitectIntl().formatMessage(extraMessages.missing),
+  localizedMessage: { message: extraMessages.missing },
+});
 
 // Load a protocol already saved in the library into the editing buffer. Its
 // assets are already namespaced under this id in IndexedDB.
 //
 // Schema compatibility is decided by `admitStoredProtocol`, shared with the
 // startup session restore, so a library protocol behaves the same however it is
-// reached. Note that this path has NO migration approval dialog and needs none:
-// unlike `openLocalNetcanvas`, which migrates a file into a new library entry
-// and leaves the researcher's own copy on disk untouched, there is no second
-// copy here to fall back to.
+// reached. This library only ever holds this schema's protocols; one written by
+// Architect 8 lives in Architect 8's library, is copied into this one by
+// `upgradeLegacyProtocol` or opened in Architect 8 itself, and never reaches
+// this thunk.
 export const openLibraryProtocol = createAppAsyncThunk(
   'webUserActions/openLibraryProtocol',
   async ({ id }: { id: string }, { dispatch }): Promise<ProtocolOpenResult> => {
@@ -837,19 +919,11 @@ export const openLibraryProtocol = createAppAsyncThunk(
         localizedMessage,
       };
     }
-    if (!row) {
-      return {
-        status: 'error',
-        title: getArchitectIntl().formatMessage(extraMessages.notFound),
-        localizedTitle: { message: extraMessages.notFound },
-        message: getArchitectIntl().formatMessage(extraMessages.missing),
-        localizedMessage: { message: extraMessages.missing },
-      };
-    }
+    if (!row) return notFoundResult();
 
     let admission: Awaited<ReturnType<typeof admitStoredProtocol>>;
     try {
-      admission = await admitStoredProtocol(row, undefined, getArchitectIntl());
+      admission = await admitStoredProtocol(row);
     } catch (error: unknown) {
       // Reported even when `getImportFailureKind` can classify it, unlike the
       // import paths. A library row is Architect's own output, written from a
@@ -884,11 +958,179 @@ export const openLibraryProtocol = createAppAsyncThunk(
     dispatch(setStorageUnavailable(false));
     disarmInMemoryUnloadGuard();
     dispatch(setActiveProtocolId(id));
-    // The admitted document, which is the upgraded one when the row was below
-    // this build's schema — `row.protocol` is stale by then.
     dispatch(setActiveProtocol(admission.protocol));
-    navigateApp('/protocol');
+    navigate('/protocol');
     return openedResult;
+  },
+);
+
+type LegacyProtocolOpenPlan =
+  | {
+      status: 'refused';
+      result: ProtocolOpenResult;
+    }
+  | {
+      status: 'ready';
+      /** What the researcher decided about it before, if anything. */
+      choice: LegacyProtocolChoice | undefined;
+      /** The offer to upgrade it, for the open dialog. */
+      result: Extract<ProtocolOpenResult, { status: 'migration-required' }>;
+    };
+
+/**
+ * Everything needed to offer a choice about a protocol in Architect 8's
+ * library: the offer to upgrade it (with the migration notes from its actual
+ * schema version, which may be older than 8), and the researcher's earlier
+ * decision. Reads only; the caller asks the researcher.
+ */
+export const planLegacyProtocolOpen = async (
+  legacyId: string,
+): Promise<LegacyProtocolOpenPlan> => {
+  try {
+    const row = await getLegacyProtocol(legacyId);
+    if (!row) return { status: 'refused', result: notFoundResult() };
+    const choice = await getLegacyProtocolChoice(legacyId);
+    // The document's own version, which is what migration starts from.
+    const { schemaVersion } = row.protocol;
+    return {
+      status: 'ready',
+      choice,
+      result: {
+        status: 'migration-required',
+        protocolSchemaVersion: schemaVersion,
+        targetSchemaVersion: APP_SCHEMA_VERSION,
+        migrationNotes: getMigrationInfo(schemaVersion, APP_SCHEMA_VERSION)
+          .notes,
+      },
+    };
+  } catch (error: unknown) {
+    reportError(error, { operation: 'legacy-protocol-open' });
+    const { message, detail, localizedMessage } = describeImportFailure(
+      error,
+      PROTOCOL_OPEN_FAILURE_MESSAGE,
+      getArchitectIntl(),
+    );
+    return {
+      status: 'refused',
+      result: {
+        status: 'error',
+        title: getArchitectIntl().formatMessage(extraMessages.openError),
+        localizedTitle: { message: extraMessages.openError },
+        message,
+        detail,
+        localizedMessage,
+      },
+    };
+  }
+};
+
+// The resources a protocol's manifest lists that are not among `assets`, by
+// the name the researcher gave them. Architect 8 opens an archive missing a
+// file the way this app does, so its library can hold a protocol with a gap
+// in it; the copy is made anyway, as a file import would open it, and says
+// what is missing. API keys are values in the manifest, not stored files.
+const unresolvedAssetNames = (
+  protocol: CurrentProtocol,
+  assets: ReadonlyArray<StoredAsset>,
+): string[] => {
+  const stored = new Set(assets.map((asset) => asset.assetId));
+  return Object.entries(protocol.assetManifest ?? {}).flatMap(
+    ([assetId, entry]) =>
+      entry.type === 'apikey' || stored.has(assetId) ? [] : [entry.name],
+  );
+};
+
+// Upgrade a protocol from Architect 8's library into a NEW protocol in this
+// one, then open it.
+//
+// Architect 8's row is read (with its assets, as one snapshot) and never
+// written: it stays exactly as it was, still listed and still openable in
+// Architect 8. The copy is migrated and validated before anything is written,
+// and then written in one transaction (see `writeUpgradedLegacyCopy`), so a
+// failure at any step leaves this library as it was. The caller has already
+// asked the researcher; this thunk does not.
+//
+// Never falls back to an in-memory copy the way the file imports do: the
+// researcher can only reach this protocol again through Architect 8, so an
+// unsaved copy that vanishes with the tab would look like an upgrade that
+// happened and then lost their work.
+export const upgradeLegacyProtocol = createAppAsyncThunk(
+  'webUserActions/upgradeLegacyProtocol',
+  async (
+    { legacyId }: { legacyId: string },
+    { dispatch },
+  ): Promise<ProtocolOpenResult> => {
+    // A fresh-load service-worker update must not reload between the copy's
+    // write and the editor opening it.
+    setImportInProgress(true);
+    try {
+      const snapshot = await readLegacyProtocolSnapshot(legacyId);
+      if (!snapshot) return notFoundResult();
+      // Read before the slow work below, so the write can tell a copy another
+      // tab made meanwhile from one the researcher already had.
+      const upgradedIdBefore = (await getLegacyProtocolChoice(legacyId))
+        ?.upgradedId;
+
+      let protocol: CurrentProtocol;
+      try {
+        protocol = migrateProtocol(snapshot.row.protocol, APP_SCHEMA_VERSION, {
+          name: snapshot.row.name,
+        });
+      } catch (caught) {
+        // As for a file: see `handleProtocolMigration`.
+        trackImportFailure('legacy-library', caught);
+        return describeThrownMigration(caught, snapshot.row.protocol);
+      }
+
+      const validation = await validateProtocol(protocol, { draft: true });
+      if (!validation.success) {
+        trackImportValidationFailure('legacy-library', validation.error);
+        return {
+          status: 'validation-error',
+          message: ensureError(validation.error).message,
+        };
+      }
+
+      const copy = await writeUpgradedLegacyCopy({
+        snapshot,
+        protocol,
+        upgradedIdBefore,
+      });
+      if (!copy.created) {
+        // Another tab upgraded it first. Open that copy, through the same
+        // admission any library protocol gets.
+        return await dispatch(
+          openLibraryProtocol({ id: copy.protocolId }),
+        ).unwrap();
+      }
+
+      dispatch(setStorageUnavailable(false));
+      disarmInMemoryUnloadGuard();
+      dispatch(setActiveProtocolId(copy.protocolId));
+      dispatch(setActiveProtocol(protocol));
+      navigate('/protocol');
+      const missing = unresolvedAssetNames(protocol, snapshot.assets);
+      return missing.length > 0
+        ? { status: 'opened', unresolvedAssetNames: missing }
+        : openedResult;
+    } catch (error) {
+      trackImportFailure('legacy-library', error);
+      const { message, detail, localizedMessage } = describeImportFailure(
+        error,
+        PROTOCOL_OPEN_FAILURE_MESSAGE,
+        getArchitectIntl(),
+      );
+      return {
+        status: 'error',
+        title: getArchitectIntl().formatMessage(extraMessages.openError),
+        localizedTitle: { message: extraMessages.openError },
+        message,
+        detail,
+        localizedMessage,
+      };
+    } finally {
+      setImportInProgress(false);
+    }
   },
 );
 

@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { Route } from 'next';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -14,24 +14,27 @@ import {
 } from 'react';
 
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import type {
-  Locale,
-  Section,
-  SidebarPage,
-  TSideBar,
-  SidebarFolder as TSidebarFolder,
+import {
+  type Section,
+  type SidebarPage,
+  toSection,
+  type TSideBar,
+  type SidebarFolder as TSidebarFolder,
 } from '~/app/types';
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '~/components/ui/collapsible';
+import { type Locale, toLocale } from '~/lib/i18n/locales';
+import { routing } from '~/lib/i18n/routing';
 
 const PATH_SEPARATOR_REGEX = /[\\/]/;
 
 import DocSearchComponent from './DocSearchComponent';
 
 const MotionCollapsibleContent = motion.create(CollapsibleContent);
+// oxlint-disable-next-line direction/inline-arrow-turns -- turned where it is drawn, in FolderChevron below
 const MotionChevron = motion.create(ChevronRight);
 
 /**
@@ -42,7 +45,7 @@ const MotionChevron = motion.create(ChevronRight);
  * @returns {(TSidebarFolder | SidebarPage)[]}
  */
 const sortSidebarItems = (sidebarItems: (TSidebarFolder | SidebarPage)[]) =>
-  sidebarItems.sort((a, b) => {
+  sidebarItems.toSorted((a, b) => {
     // If both items have navOrder, sort by that
     if (a.navOrder !== null && b.navOrder !== null) {
       return a.navOrder - b.navOrder;
@@ -76,7 +79,7 @@ function processSourceFile(
   locale: Locale,
   sourceFile?: string,
 ) {
-  if (!sourceFile) return;
+  if (!sourceFile) return undefined;
   // We can't use path.sep because the webpack node shim always returns '/'.
   // Because this might be running on Windows, we need to use a regex to split
   // by either / or \.
@@ -111,7 +114,10 @@ const FolderChevron = ({
   if (alwaysOpen) return null;
   return (
     <MotionChevron
-      className="h-4 w-4"
+      // Motion's rotate is a `transform`; the mirror is the separate `scale`
+      // property, so a closed folder points to the line's end in both
+      // directions and turns down when open.
+      className="h-4 w-4 rtl:-scale-x-100"
       initial={{ rotate: isOpen ? 90 : 0 }}
       animate={{ rotate: isOpen ? 90 : 0 }}
       aria-hidden
@@ -149,12 +155,16 @@ const FolderTriggerContent = ({
 const SidebarFolder = ({
   label,
   href,
+  childHrefs,
   defaultOpen,
   alwaysOpen,
   children,
 }: {
   label: string;
   href?: Route | URL;
+  // The links the folder's direct children render, so the folder opens when
+  // one of them is the current page.
+  childHrefs: readonly (Route | undefined)[];
   defaultOpen?: boolean;
   alwaysOpen?: boolean;
   children?: React.ReactNode;
@@ -164,10 +174,8 @@ const SidebarFolder = ({
   const memoizedIsOpen = useMemo(() => {
     if (alwaysOpen) return true;
     if (defaultOpen) return true;
-    return (children as (React.ReactElement<{ href?: string }> | null)[]).some(
-      (child) => child?.props.href === pathname,
-    );
-  }, [alwaysOpen, defaultOpen, children, pathname]);
+    return childHrefs.some((childHref) => childHref === pathname);
+  }, [alwaysOpen, defaultOpen, childHrefs, pathname]);
 
   const [isOpen, setIsOpen] = useState(memoizedIsOpen);
 
@@ -209,7 +217,7 @@ const SidebarFolder = ({
         </div>
       </CollapsibleTrigger>
       <MotionCollapsibleContent
-        className="ml-2 flex flex-col overflow-y-hidden"
+        className="ms-2 flex flex-col overflow-y-hidden"
         forceMount
         initial={{ height: isOpen ? 'auto' : 0 }}
         animate={{ height: isOpen ? 'auto' : 0 }}
@@ -248,7 +256,7 @@ const SidebarLink = ({
       ref={ref}
       href={href}
       className={cx(
-        'focusable border-text/5 flex flex-1 border-l-2 py-2 pl-4 text-sm transition-colors',
+        'focusable border-text/5 flex flex-1 border-s-2 py-2 ps-4 text-sm transition-colors',
         'hover:border-accent/100 hover:text-accent',
         isActive && 'border-accent/100 text-accent font-semibold',
       )}
@@ -258,52 +266,69 @@ const SidebarLink = ({
   );
 };
 
-const renderSidebarItem = (
+type SidebarItemContext = {
+  locale: Locale;
+  section: Section;
+  sectionSourceFile: string | undefined;
+};
+
+// The link an item renders: a folder's own page, or a page's route. A hidden
+// page renders nothing, so it has none.
+function sidebarItemHref(
   item: TSidebarFolder | SidebarPage,
-  locale: Locale,
-  sidebarContainerRef: RefObject<HTMLDivElement | null>,
-  section: Section,
-  sectionSourceFile: string | undefined,
-) => {
+  { locale, section, sectionSourceFile }: SidebarItemContext,
+): Route | undefined {
   if (item.type === 'folder') {
-    const sourceFile = processSourceFile(item.type, locale, item.sourceFile);
+    return processSourceFile(item.type, locale, item.sourceFile);
+  }
+  if (item.hidden) return undefined;
+  // The section's index page is served at the section root, so link there
+  // instead of the file-derived URL. Otherwise the sidebar entry is never
+  // marked active when a reader lands on /{locale}/{section}.
+  return item.sourceFile === sectionSourceFile
+    ? (`/${locale}/${section}` as Route)
+    : processSourceFile(item.type, locale, item.sourceFile);
+}
+
+const SidebarItem = ({
+  item,
+  sidebarContainerRef,
+  ...context
+}: SidebarItemContext & {
+  item: TSidebarFolder | SidebarPage;
+  sidebarContainerRef: RefObject<HTMLDivElement | null>;
+}) => {
+  const href = sidebarItemHref(item, context);
+
+  if (item.type === 'folder') {
     const sortedChildren = sortSidebarItems(Object.values(item.children));
     return (
       <SidebarFolder
-        key={item.label}
         label={item.label}
         alwaysOpen={item.expanded}
-        href={sourceFile}
-      >
-        {sortedChildren.map((child) =>
-          renderSidebarItem(
-            child,
-            locale,
-            sidebarContainerRef,
-            section,
-            sectionSourceFile,
-          ),
+        href={href}
+        childHrefs={sortedChildren.map((child) =>
+          sidebarItemHref(child, context),
         )}
+      >
+        {sortedChildren.map((child) => (
+          <SidebarItem
+            key={child.label}
+            item={child}
+            sidebarContainerRef={sidebarContainerRef}
+            {...context}
+          />
+        ))}
       </SidebarFolder>
     );
   }
 
   // Skip pages that are hidden from sidebar
-  if (item.hidden) {
-    return null;
-  }
+  if (href === undefined) return null;
 
-  // The section's index page is served at the section root, so link there
-  // instead of the file-derived URL. Otherwise the sidebar entry is never
-  // marked active when a reader lands on /{locale}/{section}.
-  const href =
-    item.sourceFile === sectionSourceFile
-      ? (`/${locale}/${section}` as Route)
-      : processSourceFile(item.type, locale, item.sourceFile);
   return (
     <SidebarLink
       sidebarContainerRef={sidebarContainerRef}
-      key={item.label}
       href={href}
       label={item.label}
     />
@@ -312,9 +337,10 @@ const renderSidebarItem = (
 
 export function Sidebar({ className }: { className?: string }) {
   const pathname = usePathname();
-  const locale = useLocale() as Locale;
+  const locale = toLocale(useLocale()) ?? routing.defaultLocale;
+  const t = useTranslations('Sidebar');
   const segments = pathname.split('/');
-  const section = segments[2] as Section | undefined;
+  const section = toSection(segments[2]);
   const sidebarContainerRef = useRef<HTMLDivElement>(null);
   const [sidebarData, setSidebarData] = useState<TSideBar | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -322,6 +348,7 @@ export function Sidebar({ className }: { className?: string }) {
   useEffect(() => {
     fetch('/sidebar.json')
       .then((res) => res.json())
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- sidebar.json is written by writeSidebarJson.ts in the TSideBar shape; a strict parse here would reject the partial trees this component deliberately tolerates (see Sidebar.test.tsx)
       .then((data) => setSidebarData(data as TSideBar))
       .catch((error) => {
         // A truncated or missing sidebar.json leaves nothing to navigate with.
@@ -347,7 +374,7 @@ export function Sidebar({ className }: { className?: string }) {
 
   if (!sidebarData) {
     return shell(
-      loadFailed ? null : <div className="flex-1 p-2">Loading...</div>,
+      loadFailed ? null : <div className="flex-1 p-2">{t('loading')}</div>,
     );
   }
 
@@ -367,15 +394,16 @@ export function Sidebar({ className }: { className?: string }) {
 
   return shell(
     <div ref={sidebarContainerRef} className="flex-1 overflow-y-auto p-2">
-      {sortedSidebarItems.map((item) =>
-        renderSidebarItem(
-          item,
-          locale,
-          sidebarContainerRef,
-          section,
-          sectionData.sourceFile,
-        ),
-      )}
+      {sortedSidebarItems.map((item) => (
+        <SidebarItem
+          key={item.label}
+          item={item}
+          locale={locale}
+          sidebarContainerRef={sidebarContainerRef}
+          section={section}
+          sectionSourceFile={sectionData.sourceFile}
+        />
+      ))}
     </div>,
   );
 }

@@ -11,6 +11,7 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import Hint from '@codaco/fresco-ui/form/Hint';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import { MULTI_SELECT_RULE_CLASSES } from '../../form/arrayFields/MultiSelect.tsx';
 import {
@@ -19,18 +20,6 @@ import {
 } from '../variableValidation.ts';
 
 const messages = defineMessages({
-  increase: {
-    id: 'protocolBuilder.variableValidation.increaseRuleValue',
-    defaultMessage: 'Increase {label}',
-    description:
-      'Accessible name of the button raising one validation rule’s number by one. label is that rule’s own name — "Minimum length", "Maximum value" — which is translated beside it.',
-  },
-  decrease: {
-    id: 'protocolBuilder.variableValidation.decreaseRuleValue',
-    defaultMessage: 'Decrease {label}',
-    description:
-      'Accessible name of the button lowering one validation rule’s number by one. label is that rule’s own name — "Minimum length", "Maximum value" — which is translated beside it.',
-  },
   selectTarget: {
     id: 'protocolBuilder.variableValidation.selectTarget',
     defaultMessage: 'Select an attribute',
@@ -146,8 +135,8 @@ export default function ValidationRule({
             // carries the value from BEFORE the step.
             onStep={(value: string) => onCommit(ruleKey, value)}
             stepperLabels={{
-              increase: intl.formatMessage(messages.increase, { label }),
-              decrease: intl.formatMessage(messages.decrease, { label }),
+              increase: `Increase ${label}`,
+              decrease: `Decrease ${label}`,
             }}
             onKeyDown={handleValueKeyDown}
             type="number"
@@ -177,7 +166,15 @@ export default function ValidationRule({
       )}
 
       {hint !== undefined && (
-        <div className="w-full max-w-full min-w-0 basis-full wrap-break-word whitespace-normal">
+        <div
+          className={cx(
+            'w-full max-w-full min-w-0 basis-full wrap-break-word whitespace-normal',
+            // A hint is set at 70% of the text colour, which on the filled row
+            // of a rule that is on is 3.4:1 against the fill. Full strength
+            // is 5.2:1.
+            isOn && '[&>div]:text-current',
+          )}
+        >
           <Hint id={ids.hint}>{hint}</Hint>
         </div>
       )}

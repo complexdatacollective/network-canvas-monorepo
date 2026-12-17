@@ -9,10 +9,13 @@ import {
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 
+import { useFormFeedback } from '../FormFeedbackListener';
 import type { FlattenedErrors, FormConfig } from '../store/types';
 import useFormStore from './useFormStore';
 
-const messages = defineMessages({
+// Exported so the interview runtime reuses the same participant-facing text
+// for a form whose submit handler fails, rather than repeating it.
+export const formMessages = defineMessages({
   submitFailed: {
     id: 'frescoUi.form.submitFailed',
     defaultMessage: 'An error occurred while submitting the form.',
@@ -23,8 +26,12 @@ const messages = defineMessages({
 
 export function useForm(config: FormConfig) {
   const registeredRef = useRef(false);
-  const configRef = useRef(config); // Config is static, so this avoids needing to specify it in effect deps
-  configRef.current = config;
+  // Config is static, so this avoids needing to specify it in effect deps.
+  // Updated in a layout effect declared before every effect that reads it.
+  const configRef = useRef(config);
+  useLayoutEffect(() => {
+    configRef.current = config;
+  });
   // Store errors are always an object (never null)
   const errorsRef = useRef<FlattenedErrors>({
     formErrors: [],
@@ -62,6 +69,7 @@ export function useForm(config: FormConfig) {
     (state) => state.submitInvalidHandler,
   );
   const isSubmitting = useFormStore((state) => state.isSubmitting);
+  const { onInvalidSubmit } = useFormFeedback();
 
   // Keep errors ref in sync with store using useEffect
   useLayoutEffect(() => {
@@ -95,7 +103,8 @@ export function useForm(config: FormConfig) {
    *
    * The handler comes from the STORE rather than from this hook's own config,
    * so a host that registers one directly reaches it too — and so the store's
-   * registered handler stays the single place the behaviour lives.
+   * registered handler stays the single place the behaviour lives. An
+   * enclosing `FormFeedbackListener` is told about the refusal here too.
    */
   const handledFocusRequestRef = useRef(errorFocusRequest);
   useLayoutEffect(() => {
@@ -107,14 +116,20 @@ export function useForm(config: FormConfig) {
     const requestedErrors = requestedErrorsRef.current ?? errorsRef.current;
     requestedErrorsRef.current = null;
     submitInvalidHandler?.(requestedErrors);
-  }, [errorFocusRequest, submitInvalidHandler]);
+    onInvalidSubmit();
+  }, [errorFocusRequest, submitInvalidHandler, onInvalidSubmit]);
 
   // Register form once on mount. layout effect used to ensure it runs before fields register.
+  // The handlers registered call the latest `onSubmit` and `onSubmitInvalid`,
+  // so a host that submits through the store (rather than the form's own
+  // submit event) never runs a handler left over from the render the form
+  // mounted in.
   useLayoutEffect(() => {
     if (!registeredRef.current) {
       registerForm({
-        onSubmit: configRef.current.onSubmit,
-        onSubmitInvalid: configRef.current.onSubmitInvalid,
+        onSubmit: (values) => configRef.current.onSubmit(values),
+        onSubmitInvalid: (invalidErrors) =>
+          configRef.current.onSubmitInvalid?.(invalidErrors),
       });
       registeredRef.current = true;
     }
@@ -171,7 +186,7 @@ export function useForm(config: FormConfig) {
         requestErrorFocus();
       } catch {
         setErrors({
-          formErrors: [createMessageError(messages.submitFailed)],
+          formErrors: [createMessageError(formMessages.submitFailed)],
           fieldErrors: {},
         });
       } finally {

@@ -1,14 +1,32 @@
 import { describe, expect, it } from 'vitest';
 
+import { testTypeId } from '../../testing/testId.ts';
 import {
-  buildListQualifier,
   resolveStageQualifier,
   resolveStageSubjectName,
 } from '../resolveStageNameParts.ts';
+import { stageNameLanguageOf } from '../stageNameLanguage.ts';
+
+const PERSON = testTypeId('person');
+const FRIENDSHIP = testTypeId('friendship');
+const PET = testTypeId('pet');
+const GHOST = testTypeId('ghost');
+
+const languageOf = (defaultLocale: string) => {
+  const language = stageNameLanguageOf({
+    defaultLocale,
+    locales: [defaultLocale],
+  });
+  if (language === undefined) throw new Error(`no wording in ${defaultLocale}`);
+  return language;
+};
+
+const english = languageOf('en');
 
 const nameByType: Record<string, string> = {
-  person: 'Person',
-  friendship: 'Friendship',
+  [PERSON]: 'Person',
+  [PET]: 'Pet',
+  [FRIENDSHIP]: 'Friendship',
 };
 const resolveEntityName = (_entity: 'node' | 'edge', type: string) =>
   nameByType[type] ?? null;
@@ -17,7 +35,7 @@ describe('resolveStageSubjectName', () => {
   it('resolves a node subject', () => {
     expect(
       resolveStageSubjectName(
-        { entity: 'node', type: 'person' },
+        { entity: 'node', types: [PERSON] },
         resolveEntityName,
       ),
     ).toBe('Person');
@@ -25,10 +43,18 @@ describe('resolveStageSubjectName', () => {
   it('resolves an edge subject', () => {
     expect(
       resolveStageSubjectName(
-        { entity: 'edge', type: 'friendship' },
+        { entity: 'edge', type: FRIENDSHIP },
         resolveEntityName,
       ),
     ).toBe('Friendship');
+  });
+  it('returns null for a node subject that lists several known types', () => {
+    expect(
+      resolveStageSubjectName(
+        { entity: 'node', types: [PERSON, PET] },
+        resolveEntityName,
+      ),
+    ).toBeNull();
   });
   it('returns null for ego and for missing/unknown subjects', () => {
     expect(
@@ -37,58 +63,16 @@ describe('resolveStageSubjectName', () => {
     expect(resolveStageSubjectName(undefined, resolveEntityName)).toBeNull();
     expect(
       resolveStageSubjectName(
-        { entity: 'node', type: 'ghost' },
+        { entity: 'node', types: [GHOST] },
         resolveEntityName,
       ),
     ).toBeNull();
   });
 });
 
-describe('buildListQualifier', () => {
-  it('returns null for no values', () => {
-    expect(buildListQualifier([], { summaryNoun: 'Media' })).toBeNull();
-  });
-  it('lists up to three values with an ampersand', () => {
-    expect(
-      buildListQualifier(['Image', 'Video'], { summaryNoun: 'Media' }),
-    ).toStrictEqual({
-      full: 'with Image & Video',
-      summary: 'with Media',
-    });
-    expect(
-      buildListQualifier(['A', 'B', 'C'], { summaryNoun: 'Media' })?.full,
-    ).toBe('with A, B & C');
-  });
-  it('summarizes four or more values', () => {
-    expect(
-      buildListQualifier(['A', 'B', 'C', 'D'], { summaryNoun: 'Media' }),
-    ).toStrictEqual({
-      full: 'with Media',
-      summary: 'with Media',
-    });
-  });
-  it('applies singular/plural nouns and de-duplicates', () => {
-    expect(
-      buildListQualifier(['Diabetes'], {
-        singularNoun: 'Nomination',
-        pluralNoun: 'Nominations',
-        summaryNoun: 'Nominations',
-      })?.full,
-    ).toBe('with Diabetes Nomination');
-    expect(
-      buildListQualifier(['Diabetes', 'Diabetes', 'Asthma'], {
-        singularNoun: 'Nomination',
-        pluralNoun: 'Nominations',
-        summaryNoun: 'Nominations',
-      })?.full,
-    ).toBe('with Diabetes & Asthma Nominations');
-  });
-});
-
 describe('resolveStageQualifier', () => {
   const resolvers = {
     resolveAssetType: () => null,
-    resolveVariableName: () => null,
   };
 
   it('classifies name-generator panels by data source', () => {
@@ -99,6 +83,7 @@ describe('resolveStageQualifier', () => {
           panels: [{ dataSource: 'existing' }],
         },
         resolvers,
+        english,
       )?.full,
     ).toBe('with Network Panels');
     expect(
@@ -108,6 +93,7 @@ describe('resolveStageQualifier', () => {
           panels: [{ dataSource: 'roster-1' }],
         },
         resolvers,
+        english,
       )?.full,
     ).toBe('with Roster Panels');
     expect(
@@ -117,10 +103,15 @@ describe('resolveStageQualifier', () => {
           panels: [{ dataSource: 'existing' }, { dataSource: 'roster-1' }],
         },
         resolvers,
+        english,
       )?.full,
     ).toBe('with Panels');
     expect(
-      resolveStageQualifier({ type: 'NameGenerator', panels: [] }, resolvers),
+      resolveStageQualifier(
+        { type: 'NameGenerator', panels: [] },
+        resolvers,
+        english,
+      ),
     ).toBeNull();
   });
 
@@ -133,72 +124,136 @@ describe('resolveStageQualifier', () => {
       resolveStageQualifier(
         {
           type: 'Information',
-          items: [{ id: 'i1', type: 'asset', content: 'a1' }],
+          shownAssets: ['a1'],
         },
         r,
+        english,
       )?.full,
     ).toBe('with Video');
     // Media types are emitted in a canonical order (Image, Video, Audio), so
-    // the same assets produce the same name regardless of item order.
+    // the same assets produce the same name regardless of the order the page shows them in.
     expect(
       resolveStageQualifier(
         {
           type: 'Information',
-          items: [
-            { id: 'i1', type: 'asset', content: 'a1' },
-            { id: 'i2', type: 'asset', content: 'a2' },
-          ],
+          shownAssets: ['a1', 'a2'],
         },
         r,
+        english,
       )?.full,
     ).toBe('with Image & Video');
     expect(
       resolveStageQualifier(
         {
           type: 'Information',
-          items: [
-            { id: 'i2', type: 'asset', content: 'a2' },
-            { id: 'i1', type: 'asset', content: 'a1' },
-          ],
+          shownAssets: ['a2', 'a1'],
         },
         r,
+        english,
       )?.full,
     ).toBe('with Image & Video');
     expect(
       resolveStageQualifier(
         {
           type: 'Information',
-          items: [{ id: 'i1', type: 'text', content: 'hello' }],
+          shownAssets: [],
         },
         r,
+        english,
       ),
     ).toBeNull();
   });
 
-  it('lists Family Pedigree nominated attribute names via the codebook', () => {
-    const r = {
-      ...resolvers,
-      resolveVariableName: (id: string) =>
-        id === 'v1' ? 'Diabetes' : 'Asthma',
-    };
+  it('qualifies a finish stage by its outcome, and says when it ends unasked', () => {
     expect(
       resolveStageQualifier(
-        { type: 'FamilyPedigree', nominationPrompts: [{ variable: 'v1' }] },
-        r,
-      )?.full,
-    ).toBe('with Diabetes Nomination');
+        { type: 'FinishSession', mode: 'confirmation', outcome: 'completed' },
+        resolvers,
+        english,
+      ),
+    ).toEqual({ full: '(Completed)', summary: '(Completed)' });
     expect(
       resolveStageQualifier(
-        {
-          type: 'FamilyPedigree',
-          nominationPrompts: [{ variable: 'v1' }, { variable: 'v2' }],
-        },
-        r,
-      )?.full,
-    ).toBe('with Diabetes & Asthma Nominations');
+        { type: 'FinishSession', mode: 'automatic', outcome: 'terminated' },
+        resolvers,
+        english,
+      ),
+    ).toEqual({ full: '(Ended Early, Automatic)', summary: '(Ended Early)' });
+    expect(
+      resolveStageQualifier({ type: 'FinishSession' }, resolvers, english),
+    ).toBeNull();
   });
 
   it('returns null for stage types without qualifiers', () => {
-    expect(resolveStageQualifier({ type: 'Sociogram' }, resolvers)).toBeNull();
+    expect(
+      resolveStageQualifier({ type: 'Sociogram' }, resolvers, english),
+    ).toBeNull();
+  });
+});
+
+describe('a qualifier follows the language it is in', () => {
+  const resolvers = { resolveAssetType: () => null };
+  const media = (locale: string) => {
+    const types: Record<string, string> = {
+      a1: 'video',
+      a2: 'image',
+      a3: 'audio',
+    };
+    return resolveStageQualifier(
+      {
+        type: 'Information',
+        shownAssets: ['a1', 'a2', 'a3'],
+      },
+      { resolveAssetType: (id: string) => types[id] ?? null },
+      languageOf(locale),
+    );
+  };
+
+  it('words panels in the default language', () => {
+    expect(
+      resolveStageQualifier(
+        { type: 'NameGenerator', panels: [{ dataSource: 'roster-1' }] },
+        resolvers,
+        languageOf('es'),
+      )?.full,
+    ).toBe('con paneles de la lista');
+  });
+
+  it('lists every medium in the language, with its own conjunction', () => {
+    expect(media('en')).toEqual({
+      full: 'with Image, Video & Audio',
+      summary: 'with Media',
+    });
+    expect(media('de')).toEqual({
+      full: 'mit Bild, Video und Audio',
+      summary: 'mit Medien',
+    });
+    expect(media('zh-Hans')).toEqual({
+      full: '含图像、视频和音频',
+      summary: '含多媒体',
+    });
+  });
+
+  it('words how a finish stage ends in the language', () => {
+    expect(
+      resolveStageQualifier(
+        { type: 'FinishSession', mode: 'automatic', outcome: 'completed' },
+        resolvers,
+        languageOf('fr'),
+      ),
+    ).toEqual({
+      full: 'entretien terminé, sans demande de confirmation',
+      summary: 'entretien terminé',
+    });
+    expect(
+      resolveStageQualifier(
+        { type: 'FinishSession', mode: 'automatic' },
+        resolvers,
+        languageOf('es'),
+      ),
+    ).toEqual({
+      full: 'sin pedir confirmación',
+      summary: 'sin pedir confirmación',
+    });
   });
 });

@@ -1,13 +1,14 @@
-import { Redacted, Stream } from 'effect';
+import { Redacted, Schema, Stream } from 'effect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
 import { HostUnauthorized } from '@codaco/protocol-builder-core/contract/session';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { createInMemoryHost } from '../../testing/host/createInMemoryHost.ts';
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';
+import { fixtureStageId } from '../../testing/protocolFixture.ts';
 import { streamProtocolEvents } from '../channel.ts';
 import type { ProtocolBuilderAdapter } from '../context.ts';
 
@@ -85,7 +86,12 @@ describe('the protocol channel reconnecting', () => {
   });
 });
 
-const INFORMATION = sectionId({ kind: 'stage', stageId: 'information-1' });
+const INFORMATION = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('information-1'),
+});
+
+const isEnglishLabel = Schema.is(Schema.Struct({ 'en-US': Schema.String }));
 
 const WRITER = {
   sessionId: 'writer-session',
@@ -113,13 +119,11 @@ describe('the protocol channel resuming', () => {
       host.protocolId,
       (event) => {
         if (event.type === 'revision' && event.sectionId === INFORMATION) {
-          labels.push(
-            String(
-              event.document === undefined
-                ? undefined
-                : Redacted.value(event.document).label,
-            ),
-          );
+          const label =
+            event.document === undefined
+              ? undefined
+              : Redacted.value(event.document).label;
+          if (isEnglishLabel(label)) labels.push(label['en-US']);
         }
       },
       controller.signal,
@@ -136,7 +140,10 @@ describe('the protocol channel resuming', () => {
         protocolId: host.protocolId,
         requestId: `resume-${++writes}`,
         sectionId: INFORMATION,
-        document: Redacted.make({ ...Redacted.value(held.document), label }),
+        document: Redacted.make({
+          ...Redacted.value(held.document),
+          label: { 'en-US': label },
+        }),
         revision: held.revision,
       });
 

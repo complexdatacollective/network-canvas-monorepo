@@ -1,9 +1,17 @@
 - main:
-  - heading "About Each Person" [level=1]
-  - paragraph: Please continue.
-  - navigation:
-    - button "Settings"
-    - button "Previous Step" [disabled]
-    - progressbar "Progress indicator": x
-    - button "Next Step"
+  - button "Unnamed"
+  - text: Full name Required
+  - textbox "Full name"
+  - text: Nickname What friends call them
+  - list:
+    - listitem: Enter at least 5 characters.
+  - textbox "Nickname"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
   - region "Interview notifications"

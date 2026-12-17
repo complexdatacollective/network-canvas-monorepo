@@ -4,7 +4,7 @@ import { existsSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { defineConfig } from 'vite';
+import { defaultClientConditions, defineConfig } from 'vite';
 import dts from 'vite-plugin-dts';
 
 import { appI18n } from '@codaco/app-i18n/vite';
@@ -74,6 +74,17 @@ const addJsExtensionsToDeclarationSpecifiers = (
     );
 
 export default defineConfig({
+  // No `browser` condition: the bundle also runs in the CLI and in workers,
+  // and a dependency's browser build may reach for `document` (the Markdown
+  // parser's character-reference decoder does). This covers the bundle only:
+  // a consumer of the source resolves that dependency with its own
+  // conditions, so a web worker that runs the message checks would need the
+  // same exclusion.
+  resolve: {
+    conditions: defaultClientConditions.filter(
+      (condition) => condition !== 'browser',
+    ),
+  },
   build: {
     // The optional UI subpaths externalize app-i18n; the root has no such imports.
     rollupOptions: { external: [/^@codaco\/app-i18n(?:\/|$)/] },
@@ -91,9 +102,15 @@ export default defineConfig({
     // is for build and test tooling alone.
     lib: {
       entry: {
-        index: resolve(__dirname, 'src/index.ts'),
-        messages: resolve(__dirname, 'src/messages.ts'),
-        locales: resolve(__dirname, 'src/locales/catalogs.ts'),
+        'index': resolve(__dirname, 'src/index.ts'),
+        'messages': resolve(__dirname, 'src/messages.ts'),
+        'locales': resolve(__dirname, 'src/locales/catalogs.ts'),
+        'schema-version': resolve(__dirname, 'src/schemaVersion.ts'),
+        'edge-type-rules': resolve(__dirname, 'src/utils/edgeTypeRules.ts'),
+        'testing/information-pages': resolve(
+          __dirname,
+          'src/testing/informationPages.ts',
+        ),
       },
       name: 'ProtocolValidation',
       // the proper extensions will be added
@@ -102,7 +119,7 @@ export default defineConfig({
     },
   },
   plugins: [
-    appI18n({ build: 'library' }),
+    appI18n(),
     dts({
       insertTypesEntry: true,
       beforeWriteFile: (filePath, content) => ({

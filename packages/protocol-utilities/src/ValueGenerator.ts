@@ -120,7 +120,7 @@ export class ValueGenerator {
    * Type-appropriate "unanswered" value for a variable. Used for manually
    * seeded nodes, where unset attributes must stay neutral rather than being
    * filled with random data that would corrupt a deliberately-constructed
-   * scenario (e.g. a random ego or random disease flags in a pedigree).
+   * scenario.
    */
   neutralForVariable(variable: VariableEntry): VariableValue | undefined {
     switch (variable.type) {
@@ -130,9 +130,22 @@ export class ValueGenerator {
         return '';
       case 'categorical':
         return [];
+      case 'number':
+      case 'scalar':
+      case 'ordinal':
+      case 'datetime':
+      case 'location':
       default:
         return undefined;
     }
+  }
+
+  /** A spread-out position on a canvas for the node at `index`. */
+  layoutPosition(index: number): { x: number; y: number } {
+    return {
+      x: 0.1 + ((index * 0.17) % 0.8),
+      y: 0.1 + ((index * 0.23) % 0.8),
+    };
   }
 
   generateName(): string {
@@ -437,12 +450,6 @@ export class ValueGenerator {
           seq !== undefined ? seq % (span + 1) : this.randomInt(0, span);
         return addSteps(min, offset, window.resolution);
       }
-
-      case 'layout':
-        return {
-          x: 0.1 + ((index * 0.17) % 0.8),
-          y: 0.1 + ((index * 0.23) % 0.8),
-        };
 
       case 'location':
         return {

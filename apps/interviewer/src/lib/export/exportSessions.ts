@@ -4,15 +4,17 @@ import type {
   ProtocolExportInput,
 } from '@codaco/network-exporters/input';
 import type { ExportOptions } from '@codaco/network-exporters/options';
+import { getLayoutUsage } from '@codaco/protocol-validation';
 
 import { APP_VERSION } from '../appVersion';
-import { getProtocolsByHashes, getSessionsByIds } from '../db/api';
+import { getProtocolsByHashes, getSessionsForExport } from '../db/api';
 import {
   type ExportPipelineData,
   type ExportRun,
   runPipelineWithData,
 } from './exportPipelineRunner';
 import type { ExportWorkerMessage, ExportWorkerStart } from './exportWorker';
+import { schema8ExportInput } from './schema8ExportInput';
 
 export type ExportInvocation = {
   options: ExportOptions;
@@ -34,7 +36,7 @@ async function fetchExportInputs(
   sessionIds: string[],
   signal?: AbortSignal,
 ): Promise<ExportPipelineData> {
-  const records = await getSessionsByIds(sessionIds);
+  const records = await getSessionsForExport(sessionIds);
   if (signal?.aborted) throw new Error(CANCELLED_MESSAGE);
   const sessions: InterviewExportInput[] = records.map((record) => ({
     id: record.id,
@@ -43,16 +45,30 @@ async function fetchExportInputs(
     finishTime: record.finishedAt ? new Date(record.finishedAt) : null,
     network: record.network,
     protocolHash: record.protocolHash,
+    // Null when the session is unfinished, or was finished before outcomes
+    // were recorded, which every schema 8 interview was; never inferred.
+    finishOutcome: record.finishedAt ? (record.finishOutcome ?? null) : null,
   }));
   const hashes = [...new Set(records.map((record) => record.protocolHash))];
   const stored = await getProtocolsByHashes(hashes);
   const protocols: Record<string, ProtocolExportInput> = {};
   for (const protocol of stored) {
-    protocols[protocol.hash] = {
-      hash: protocol.hash,
-      name: protocol.name,
-      codebook: protocol.codebook,
-    };
+    protocols[protocol.hash] =
+      protocol.schemaVersion === 8
+        ? schema8ExportInput(protocol)
+        : {
+            hash: protocol.hash,
+            name: protocol.name,
+            codebook: protocol.codebook,
+            layoutNodeTypes: Object.fromEntries(
+              Object.entries(
+                getLayoutUsage({
+                  codebook: protocol.codebook,
+                  stages: protocol.protocol.stages,
+                }),
+              ).map(([layoutId, usage]) => [layoutId, usage.nodeTypes]),
+            ),
+          };
   }
   return { sessions, protocols };
 }
@@ -82,33 +98,36 @@ function runOnWorker({
       signal?.removeEventListener('abort', onAbort);
       worker.terminate();
     };
-    worker.onmessage = (message: MessageEvent<ExportWorkerMessage>) => {
-      const payload = message.data;
-      if (payload.type === 'event') {
-        onEvent?.(payload.event);
-        return;
-      }
-      settle();
-      if (payload.type === 'done') {
-        resolve({
-          result: payload.result,
-          blob: payload.blob,
-          fileName: payload.fileName,
-        });
-        return;
-      }
-      const error = new Error(payload.message);
-      error.stack = payload.stack;
-      reject(error);
-    };
-    worker.onerror = (event) => {
+    worker.addEventListener(
+      'message',
+      (message: MessageEvent<ExportWorkerMessage>) => {
+        const payload = message.data;
+        if (payload.type === 'event') {
+          onEvent?.(payload.event);
+          return;
+        }
+        settle();
+        if (payload.type === 'done') {
+          resolve({
+            result: payload.result,
+            blob: payload.blob,
+            fileName: payload.fileName,
+          });
+          return;
+        }
+        const error = new Error(payload.message);
+        error.stack = payload.stack;
+        reject(error);
+      },
+    );
+    worker.addEventListener('error', (event) => {
       settle();
       reject(
         new Error(
           event.message.length > 0 ? event.message : 'Export worker failed',
         ),
       );
-    };
+    });
     const start: ExportWorkerStart = { type: 'start', data, options };
     worker.postMessage(start);
   });

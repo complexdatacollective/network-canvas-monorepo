@@ -585,6 +585,7 @@ export function valueSpaceSize(
     case 'text':
       return cap(TEXT_ALPHABET_SIZE ** textDrawLength(constraints));
 
+    case 'location':
     default:
       return 'unbounded';
   }

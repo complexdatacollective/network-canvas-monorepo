@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import type { RuleDraft } from '../rule.ts';
 import {
   describeRule,
@@ -10,11 +11,23 @@ import {
 import {
   asRuleSetValue,
   ruleSetIssues,
+  ruleSetAllowsEncryptedAttributes,
   ruleSetProblem,
   ruleSetTargets,
   ruleSetValidationMessage,
+  type RuleSetVariant,
 } from '../ruleSet.ts';
 import { testCodebook } from './fixtures.ts';
+
+const PERSON = testTypeId('person');
+const GHOST = testTypeId('ghost');
+const AGE = testVariableId('age');
+const BORN = testVariableId('born');
+const EGO_NAME = testVariableId('egoName');
+const FAVOURITE_COLOUR = testVariableId('favouriteColour');
+const MOOD = testVariableId('mood');
+const NOTE = testVariableId('note');
+const SECRET = testVariableId('secret');
 
 const codebook = testCodebook;
 
@@ -31,15 +44,15 @@ const filterTargets = ruleSetTargets('filter');
 const presenceRule = (id: string) => ({
   id,
   type: 'node',
-  options: { type: 'person', operator: 'EXISTS' },
+  options: { type: PERSON, operator: 'EXISTS' },
 });
 
 const danglingAttributeRule = (id: string) => ({
   id,
   type: 'node',
   options: {
-    type: 'person',
-    attribute: 'favouriteColour',
+    type: PERSON,
+    attribute: FAVOURITE_COLOUR,
     operator: 'EXACTLY',
     value: 'blue',
   },
@@ -172,7 +185,7 @@ describe('ruleSetIssues', () => {
     // unintended presence test.
     expect(
       ruleSetIssues(
-        { rules: [{ id: 'a', type: 'node', options: { type: 'person' } }] },
+        { rules: [{ id: 'a', type: 'node', options: { type: PERSON } }] },
         codebook,
         targets,
       ),
@@ -201,14 +214,27 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
     missingEntityType: {
       id: 'a',
       type: 'node',
-      options: { type: 'ghost', operator: 'EXISTS' },
+      options: { type: GHOST, operator: 'EXISTS' },
     },
     missingAttribute: {
       id: 'a',
       type: 'node',
       options: {
-        type: 'person',
-        attribute: 'favouriteColour',
+        type: PERSON,
+        attribute: FAVOURITE_COLOUR,
+        operator: 'EXACTLY',
+        value: 'blue',
+      },
+    },
+    // A finished rule on an attribute the participant's passphrase protects:
+    // the codebook still has it, and a filter over interview answers cannot
+    // read it.
+    encryptedAttribute: {
+      id: 'a',
+      type: 'node',
+      options: {
+        type: PERSON,
+        attribute: SECRET,
         operator: 'EXACTLY',
         value: 'blue',
       },
@@ -217,8 +243,8 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
       id: 'a',
       type: 'node',
       options: {
-        type: 'person',
-        attribute: 'note',
+        type: PERSON,
+        attribute: NOTE,
         operator: 'GREATER_THAN',
         value: 1,
       },
@@ -227,8 +253,8 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
       id: 'a',
       type: 'node',
       options: {
-        type: 'person',
-        attribute: 'mood',
+        type: PERSON,
+        attribute: MOOD,
         operator: 'EXACTLY',
         value: 5,
       },
@@ -237,8 +263,8 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
       id: 'a',
       type: 'node',
       options: {
-        type: 'person',
-        attribute: 'mood',
+        type: PERSON,
+        attribute: MOOD,
         operator: 'INCLUDES',
         value: ['retired'],
       },
@@ -247,8 +273,8 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
       id: 'a',
       type: 'node',
       options: {
-        type: 'person',
-        attribute: 'mood',
+        type: PERSON,
+        attribute: MOOD,
         operator: 'INCLUDES',
         value: [true],
       },
@@ -256,7 +282,7 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
     incomplete: {
       id: 'a',
       type: 'node',
-      options: { type: 'person', attribute: 'age', operator: 'EXACTLY' },
+      options: { type: PERSON, attribute: AGE, operator: 'EXACTLY' },
     },
     // Nothing about this rule is wrong; where it is sitting is. A stage's
     // node/edge filter cannot ask about the ego, and the protocol schema
@@ -264,7 +290,7 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
     targetNotOffered: {
       id: 'a',
       type: 'ego',
-      options: { attribute: 'egoName', operator: 'EXACTLY', value: 'Ada' },
+      options: { attribute: EGO_NAME, operator: 'EXACTLY', value: 'Ada' },
     },
     // A comparison pattern the interview cannot compile. The schema accepts
     // it — an uncompilable pattern is still a string — and the interview
@@ -273,8 +299,8 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
       id: 'a',
       type: 'node',
       options: {
-        type: 'person',
-        attribute: 'note',
+        type: PERSON,
+        attribute: NOTE,
         operator: 'CONTAINS',
         value: '(unclosed',
       },
@@ -284,8 +310,8 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
       id: 'a',
       type: 'node',
       options: {
-        type: 'person',
-        attribute: 'born',
+        type: PERSON,
+        attribute: BORN,
         operator: 'EXACTLY',
         value: '2020-05-14',
       },
@@ -296,8 +322,8 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
       id: 'a',
       type: 'node',
       options: {
-        type: 'person',
-        attribute: 'mood',
+        type: PERSON,
+        attribute: MOOD,
         operator: 'OPTIONS_EQUALS',
         value: 3,
       },
@@ -306,7 +332,7 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
     // for, and the protocol schema requires, is not there.
     missingId: {
       type: 'node',
-      options: { type: 'person', operator: 'EXISTS' },
+      options: { type: PERSON, operator: 'EXISTS' },
     },
     // Nothing is wrong with this rule on its own — it is the rule BESIDE it,
     // filed under the same id, that the protocol schema refuses the set for.
@@ -314,7 +340,7 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
     duplicateId: {
       id: 'a',
       type: 'node',
-      options: { type: 'person', operator: 'EXISTS' },
+      options: { type: PERSON, operator: 'EXISTS' },
     },
   });
 
@@ -377,6 +403,101 @@ describe('every problem a rule can have', () => {
   });
 });
 
+/**
+ * The protocol schema refuses a rule comparing an encrypted attribute wherever
+ * the rule reads interview answers, which are checked without the
+ * participant's passphrase — and accepts one in a panel over an imported file,
+ * whose rows the researcher wrote and nothing encrypts. Whether one was
+ * answered survives encryption, so a rule asking only that is accepted
+ * everywhere.
+ */
+describe('a rule on an encrypted attribute', () => {
+  const encryptedRule = {
+    id: 'a',
+    type: 'node',
+    options: {
+      type: PERSON,
+      attribute: SECRET,
+      operator: 'EXACTLY',
+      value: 'Ada',
+    },
+  };
+
+  const readAs = (variant: RuleSetVariant) =>
+    ruleSetIssues(
+      { rules: [encryptedRule] },
+      codebook,
+      ruleSetTargets(variant),
+      {
+        allowEncryptedAttributes: ruleSetAllowsEncryptedAttributes(variant),
+      },
+    );
+
+  it.each<RuleSetVariant>(['query', 'filter', 'interviewNetworkPanel'])(
+    'is reported where the rule reads interview answers: %s',
+    (variant) => {
+      expect(readAs(variant)).toEqual([
+        {
+          position: 1,
+          summary: 'unusable',
+          message:
+            'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
+        },
+      ]);
+    },
+  );
+
+  it('is accepted in a panel over an imported file', () => {
+    expect(readAs('externalDataPanel')).toEqual([]);
+  });
+
+  it.each<RuleSetVariant>([
+    'query',
+    'filter',
+    'interviewNetworkPanel',
+    'externalDataPanel',
+  ])(
+    'is accepted everywhere when it only asks whether it is answered: %s',
+    (variant) => {
+      expect(
+        ruleSetIssues(
+          {
+            rules: [
+              {
+                id: 'a',
+                type: 'node',
+                options: {
+                  type: PERSON,
+                  attribute: SECRET,
+                  operator: 'EXISTS',
+                },
+              },
+            ],
+          },
+          codebook,
+          ruleSetTargets(variant),
+          {
+            allowEncryptedAttributes: ruleSetAllowsEncryptedAttributes(variant),
+          },
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it('is reported by a caller that does not say where the rule sits', () => {
+    expect(
+      describeRule({ rule: encryptedRule, codebook }).problems.map(
+        (problem) => problem.code,
+      ),
+    ).toEqual(['encryptedAttribute']);
+    expect(
+      ruleSetValidationMessage({ rules: [encryptedRule] }, codebook, targets),
+    ).toBe(
+      'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
+    );
+  });
+});
+
 describe('ruleSetValidationMessage', () => {
   it('reports the shape problem before looking at the codebook', () => {
     expect(ruleSetValidationMessage({ rules: [] }, codebook, targets)).toBe(
@@ -418,8 +539,8 @@ describe('ruleSetValidationMessage', () => {
       id: 'a',
       type: 'node',
       options: {
-        type: 'ghost',
-        attribute: 'age',
+        type: GHOST,
+        attribute: AGE,
         operator: 'EXACTLY',
         value: 30,
       },
@@ -450,8 +571,8 @@ describe('ruleSetValidationMessage', () => {
               id: 'a',
               type: 'node',
               options: {
-                type: 'person',
-                attribute: 'mood',
+                type: PERSON,
+                attribute: MOOD,
                 operator: 'EXACTLY',
                 value: 5,
               },
@@ -478,8 +599,8 @@ describe('ruleSetValidationMessage', () => {
               id: 'a',
               type: 'node',
               options: {
-                type: 'person',
-                attribute: 'mood',
+                type: PERSON,
+                attribute: MOOD,
                 operator: 'INCLUDES',
                 value: ['retired'],
               },
@@ -506,8 +627,8 @@ describe('ruleSetValidationMessage', () => {
               id: 'a',
               type: 'node',
               options: {
-                type: 'person',
-                attribute: 'age',
+                type: PERSON,
+                attribute: AGE,
                 operator: 'EXACTLY',
               },
             },
@@ -525,7 +646,7 @@ describe('ruleSetValidationMessage', () => {
     const unfinished = (id: string) => ({
       id,
       type: 'node',
-      options: { type: 'person', attribute: 'age', operator: 'EXACTLY' },
+      options: { type: PERSON, attribute: AGE, operator: 'EXACTLY' },
     });
     expect(
       ruleSetValidationMessage(
@@ -550,8 +671,8 @@ describe('ruleSetValidationMessage', () => {
               id: 'a',
               type: 'node',
               options: {
-                type: 'person',
-                attribute: 'age',
+                type: PERSON,
+                attribute: AGE,
                 operator: 'EXACTLY',
               },
             },

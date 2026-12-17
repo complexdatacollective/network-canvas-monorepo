@@ -12,11 +12,13 @@ import {
   type VariableValue,
 } from '@codaco/shared-consts';
 
+import { testId } from '../../../__tests__/testId.ts';
 import { generateNetwork } from '../../../generateNetwork.ts';
 import { ValueGenerator } from '../../../ValueGenerator.ts';
 import { resolveGenerationConfig } from '../../config.ts';
 import type { GenerationContext } from '../../context.ts';
 import { buildEntityConstraints } from '../buildConstraints.ts';
+import { describeValue } from '../describeValue.ts';
 import { SyntheticDataConstraintError } from '../error.ts';
 import {
   completionCheckFor,
@@ -91,7 +93,7 @@ function allWithin(
 ): boolean {
   return Object.values(attributes).every((value) =>
     typeof min === 'string' && typeof max === 'string'
-      ? String(value) >= min && String(value) <= max
+      ? describeValue(value) >= min && describeValue(value) <= max
       : Number(value) >= Number(min) && Number(value) <= Number(max),
   );
 }
@@ -123,8 +125,8 @@ describe('generateEntityAttributes', () => {
       1,
     );
 
-    expect(String(first.name)).toMatch(/^\p{Lu}/u);
-    expect(String(second.name)).toMatch(/^\p{Lu}/u);
+    expect(describeValue(first.name)).toMatch(/^\p{Lu}/u);
+    expect(describeValue(second.name)).toMatch(/^\p{Lu}/u);
     expect(first.name).not.toBe(second.name);
   });
 
@@ -153,8 +155,8 @@ describe('generateEntityAttributes', () => {
       0,
     );
 
-    expect(String(attributes.preferredName)).toMatch(/^\p{Lu}/u);
-    expect(String(attributes.legalName)).toMatch(/^\p{Lu}/u);
+    expect(describeValue(attributes.preferredName)).toMatch(/^\p{Lu}/u);
+    expect(describeValue(attributes.legalName)).toMatch(/^\p{Lu}/u);
     expect(attributes.preferredName).not.toBe(attributes.legalName);
   });
 
@@ -197,7 +199,11 @@ describe('generateEntityAttributes', () => {
     // and `b` sets the floor. Only their intersection does.
     const entity = buildEntityConstraints(
       {
-        a: { name: 'A', type: 'text', validation: { maxLength: 24 } },
+        a: {
+          name: 'A',
+          type: 'text',
+          validation: { maxLength: 24 },
+        },
         b: {
           name: 'B',
           type: 'text',
@@ -279,8 +285,16 @@ describe('generateEntityAttributes', () => {
           name: 'A',
           type: 'categorical',
           options: [
-            { label: 'X', value: 'x' },
-            { label: 'Y', value: 'y' },
+            {
+              id: testId('generateEntityAttributes/option-1'),
+              label: { 'en-US': 'X' },
+              value: 'x',
+            },
+            {
+              id: testId('generateEntityAttributes/option-2'),
+              label: { 'en-US': 'Y' },
+              value: 'y',
+            },
           ],
           validation: { minSelected: 2, maxSelected: 2 },
         },
@@ -288,8 +302,16 @@ describe('generateEntityAttributes', () => {
           name: 'B',
           type: 'categorical',
           options: [
-            { label: 'X', value: 'x' },
-            { label: 'Y', value: 'y' },
+            {
+              id: testId('generateEntityAttributes/option-3'),
+              label: { 'en-US': 'X' },
+              value: 'x',
+            },
+            {
+              id: testId('generateEntityAttributes/option-4'),
+              label: { 'en-US': 'Y' },
+              value: 'y',
+            },
           ],
           validation: {
             minSelected: 2,
@@ -322,8 +344,16 @@ describe('generateEntityAttributes', () => {
           name: 'A',
           type: 'categorical',
           options: [
-            { label: 'X', value: 'x' },
-            { label: 'Y', value: 'y' },
+            {
+              id: testId('generateEntityAttributes/option-5'),
+              label: { 'en-US': 'X' },
+              value: 'x',
+            },
+            {
+              id: testId('generateEntityAttributes/option-6'),
+              label: { 'en-US': 'Y' },
+              value: 'y',
+            },
           ],
           validation: { minSelected: 2, maxSelected: 2 },
         },
@@ -331,8 +361,16 @@ describe('generateEntityAttributes', () => {
           name: 'Second Choice',
           type: 'categorical',
           options: [
-            { label: 'X', value: 'x' },
-            { label: 'Y', value: 'y' },
+            {
+              id: testId('generateEntityAttributes/option-7'),
+              label: { 'en-US': 'X' },
+              value: 'x',
+            },
+            {
+              id: testId('generateEntityAttributes/option-8'),
+              label: { 'en-US': 'Y' },
+              value: 'y',
+            },
           ],
           validation: {
             minSelected: 2,
@@ -525,9 +563,21 @@ describe('generateEntityAttributes', () => {
           name: 'Band',
           type: 'ordinal',
           options: [
-            { label: 'A', value: 1 },
-            { label: 'B', value: 2 },
-            { label: 'C', value: 3 },
+            {
+              id: testId('generateEntityAttributes/option-9'),
+              label: { 'en-US': 'A' },
+              value: 1,
+            },
+            {
+              id: testId('generateEntityAttributes/option-10'),
+              label: { 'en-US': 'B' },
+              value: 2,
+            },
+            {
+              id: testId('generateEntityAttributes/option-11'),
+              label: { 'en-US': 'C' },
+              value: 3,
+            },
           ],
           validation: { unique: true },
         },
@@ -556,8 +606,16 @@ describe('generateEntityAttributes', () => {
           name: 'Band',
           type: 'ordinal',
           options: [
-            { label: 'A', value: 1 },
-            { label: 'B', value: 2 },
+            {
+              id: testId('generateEntityAttributes/option-12'),
+              label: { 'en-US': 'A' },
+              value: 1,
+            },
+            {
+              id: testId('generateEntityAttributes/option-13'),
+              label: { 'en-US': 'B' },
+              value: 2,
+            },
           ],
           validation: { unique: true },
         },
@@ -1006,8 +1064,16 @@ describe('generateEntityAttributes', () => {
     // `a`: with `d` first, what `b` is left is known only from the propagated
     // bounds, since `a` has not been drawn yet.
     const bounds = { minValue: 0, maxValue: 1 };
-    const a = { name: 'A', type: 'number', validation: bounds } as const;
-    const d = { name: 'D', type: 'number', validation: bounds } as const;
+    const a = {
+      name: 'A',
+      type: 'number',
+      validation: bounds,
+    } as const;
+    const d = {
+      name: 'D',
+      type: 'number',
+      validation: bounds,
+    } as const;
     const b = {
       name: 'B',
       type: 'number',
@@ -1205,7 +1271,11 @@ describe('generateEntityAttributes', () => {
 
     const entity = buildEntityConstraints(
       {
-        born: { name: 'Born', type: 'datetime', ...window },
+        born: {
+          name: 'Born',
+          type: 'datetime',
+          ...window,
+        },
         diagnosed: {
           name: 'Diagnosed',
           type: 'datetime',
@@ -1231,8 +1301,8 @@ describe('generateEntityAttributes', () => {
         entity,
         500,
         (attrs) =>
-          String(attrs.diagnosed) > String(attrs.born) &&
-          String(attrs.died) > String(attrs.diagnosed) &&
+          describeValue(attrs.diagnosed) > describeValue(attrs.born) &&
+          describeValue(attrs.died) > describeValue(attrs.diagnosed) &&
           allWithin(attrs, '2020-01-01', '2020-01-05'),
       ),
     ).toEqual([]);
@@ -1246,7 +1316,11 @@ describe('generateEntityAttributes', () => {
 
     const entity = buildEntityConstraints(
       {
-        start: { name: 'Start', type: 'datetime', ...window },
+        start: {
+          name: 'Start',
+          type: 'datetime',
+          ...window,
+        },
         finish: {
           name: 'Finish',
           type: 'datetime',
@@ -1264,7 +1338,7 @@ describe('generateEntityAttributes', () => {
         entity,
         500,
         (attrs) =>
-          String(attrs.finish) > String(attrs.start) &&
+          describeValue(attrs.finish) > describeValue(attrs.start) &&
           allWithin(attrs, '2026-01', '2026-06'),
       ),
     ).toEqual([]);
@@ -1294,8 +1368,8 @@ describe('generateEntityAttributes', () => {
 
     expect(
       breaches(entity, 500, (attrs) => {
-        const start = String(attrs.start);
-        const finish = String(attrs.finish);
+        const start = describeValue(attrs.start);
+        const finish = describeValue(attrs.finish);
         return (
           // Each value written in its own picker's units. The comparison was
           // once folded at the wrong resolution, which left `finish` holding a
@@ -1526,9 +1600,21 @@ describe('generateEntityAttributes', () => {
 
   it('claims a pinned value, so a later entity is not issued it again', () => {
     const options = [
-      { label: 'A', value: 1 },
-      { label: 'B', value: 2 },
-      { label: 'C', value: 3 },
+      {
+        id: testId('generateEntityAttributes/option-14'),
+        label: { 'en-US': 'A' },
+        value: 1,
+      },
+      {
+        id: testId('generateEntityAttributes/option-15'),
+        label: { 'en-US': 'B' },
+        value: 2,
+      },
+      {
+        id: testId('generateEntityAttributes/option-16'),
+        label: { 'en-US': 'C' },
+        value: 3,
+      },
     ];
     const entity = buildEntityConstraints(
       {
@@ -1586,7 +1672,13 @@ describe('generateEntityAttributes', () => {
         band: {
           name: 'Band',
           type: 'ordinal',
-          options: [{ label: 'A', value: 1 }],
+          options: [
+            {
+              id: testId('generateEntityAttributes/option-17'),
+              label: { 'en-US': 'A' },
+              value: 1,
+            },
+          ],
           validation: { unique: true },
         },
       },
@@ -1637,8 +1729,16 @@ describe('generateEntityAttributes', () => {
           name: 'Band',
           type: 'ordinal',
           options: [
-            { label: 'A', value: 1 },
-            { label: 'B', value: 2 },
+            {
+              id: testId('generateEntityAttributes/option-18'),
+              label: { 'en-US': 'A' },
+              value: 1,
+            },
+            {
+              id: testId('generateEntityAttributes/option-19'),
+              label: { 'en-US': 'B' },
+              value: 2,
+            },
           ],
           validation: { unique: true },
         },
@@ -1694,7 +1794,10 @@ describe('generateEntityAttributes', () => {
 
   it('is deterministic for a given seed', () => {
     const entity = buildEntityConstraints(
-      { a: { name: 'A', type: 'text' }, b: { name: 'B', type: 'number' } },
+      {
+        a: { name: 'A', type: 'text' },
+        b: { name: 'B', type: 'number' },
+      },
       TODAY,
     );
 
@@ -1800,7 +1903,7 @@ describe('generateEntityAttributes', () => {
         index,
       );
       expect(Number(attrs.b)).toBeGreaterThan(Number(attrs.a));
-      const key = `${String(attrs.a)}|${String(attrs.b)}`;
+      const key = `${describeValue(attrs.a)}|${describeValue(attrs.b)}`;
       seen.set(key, (seen.get(key) ?? 0) + 1);
     }
 
@@ -2107,8 +2210,10 @@ describe('a fixed value the greedy draw can only complete by breaking a rule', (
     return {
       id: 'stage-roster',
       type: 'NameGeneratorRoster',
+      allAddedNotice: { en: 'There is nothing left to add from this list.' },
+      unnamedLabel: { en: 'Unnamed {count}' },
       label: 'People',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [{ id: 'p1', text: 'Pick people' }],
       behaviours: { minNodes: nodes, maxNodes: nodes },
     } as unknown as Stage;

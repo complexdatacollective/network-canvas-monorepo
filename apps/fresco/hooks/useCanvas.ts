@@ -11,7 +11,7 @@ const resizeCanvas = (
   const currentCanvas = canvasRef.current;
 
   const { width, height } = currentCanvas.getBoundingClientRect();
-  const { devicePixelRatio: ratio = 1 } = window;
+  const { devicePixelRatio: ratio } = window;
 
   if (
     currentCanvas.width !== width * ratio ||
@@ -53,13 +53,13 @@ const useCanvas = (
     const canvas = canvasRef.current;
 
     if (!canvas) {
-      return;
+      return undefined;
     }
 
     const context = canvas.getContext('2d');
 
     if (!context) {
-      return;
+      return undefined;
     }
 
     let requestAnimationId: number | null = null;

@@ -1,5 +1,4 @@
-import { composeStories } from '@storybook/react-vite';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { useState, type ReactNode } from 'react';
@@ -7,32 +6,27 @@ import { describe, expect, it } from 'vitest';
 
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
-import * as entityEditorStories from '../codebook/components/CodebookEntityEditor.stories.tsx';
+import { CodebookEditorHost } from '../codebook/__tests__/codebookEditorHost.tsx';
 import CodebookEntityEditor from '../codebook/components/CodebookEntityEditor.tsx';
-import * as variableEditorStories from '../codebook/components/VariableEditor.stories.tsx';
 import VariableEditor from '../codebook/components/VariableEditor.tsx';
 import type { CodebookWriteOutcome } from '../codebook/writes.ts';
-import * as alterEdgeFormStories from '../editors/alter-edge-form/AlterEdgeFormStageEditor.stories.tsx';
-import * as alterFormStories from '../editors/alter-form/AlterFormStageEditor.stories.tsx';
 import { dyadCensusStageEditor } from '../editors/dyad-census/DyadCensusStageEditor.ts';
-import * as egoFormStories from '../editors/ego-form/EgoFormStageEditor.stories.tsx';
-import * as familyPedigreeEditorStories from '../editors/family-pedigree/FamilyPedigreeStageEditor.stories.tsx';
-import * as informationStories from '../editors/information/InformationStageEditor.stories.tsx';
-import * as nameGeneratorStories from '../editors/name-generator/NameGeneratorStageEditor.stories.tsx';
 import { nameGeneratorStageEditor } from '../editors/name-generator/NameGeneratorStageEditor.ts';
-import * as shellStories from '../form/StageEditorShell.stories.tsx';
 import StageEditorShell from '../form/StageEditorShell.tsx';
 import type { ProtocolBuilderProtocolContext } from '../protocol-context.ts';
 import { ResourceClientProvider } from '../resources/client.tsx';
-import { contentBlocks } from '../sections/content-blocks/contentBlocks.tsx';
+import { pageContent } from '../sections/page-content/pageContent.tsx';
 import { StageEditSession } from '../stageEdit.tsx';
+import { fixtureStageId } from '../testing/protocolFixture.ts';
 import { renderStageEditor } from '../testing/renderStageEditor.tsx';
-import * as storyHostStories from '../testing/StageEditorStoryHost.stories.tsx';
 import { StageEditorStoryHost } from '../testing/StageEditorStoryHost.tsx';
+import { testTypeId } from '../testing/testId.ts';
 
-const SUBJECT = { entity: 'node', type: 'person' } as const;
+const PERSON = testTypeId('person');
+
+const SUBJECT = { entity: 'node', type: PERSON } as const;
 const EMPTY_CONTEXT: ProtocolBuilderProtocolContext = {
   codebook: { node: {}, edge: {} },
   assets: {},
@@ -82,30 +76,34 @@ const headingLadder = (root: ParentNode = document): string[] =>
  *
  * The rule exempts the first heading it meets and then refuses any jump of
  * more than one level, which is exactly the failure a component that writes a
- * heading without saying so produces. Run here rather than left to the story
- * a11y configuration because nothing in this package's test lane replays the
- * stories.
+ * heading without saying so produces. Every story gets the same rule from the
+ * a11y addon when `test:storybook` replays it. What these tests add is the
+ * ladder itself, heading by heading, for editors opened in dialogs and under a
+ * heading level their host states.
  *
  * The count is asserted as well as the violations: axe reports a document with
  * no headings in it as inapplicable, with no violations to show, so a rendered
  * surface that quietly stopped writing headings would otherwise pass this.
  * `incomplete` nodes are asserted empty and excluded from that count: they are
  * headings axe could not judge either way, so counting them toward the total
- * would let an inconclusive verdict through as a pass.
+ * would let an inconclusive verdict through as a pass. A heading that mounts
+ * while axe is running is one it cannot place, so the run is repeated until
+ * the page holds still long enough for a verdict.
  */
 async function expectHeadingOrder(judgedAtLeast: number): Promise<void> {
-  const results = await axe.run(document.body, {
-    runOnly: { type: 'rule', values: ['heading-order'] },
+  const results = await waitFor(async () => {
+    const run = await axe.run(document.body, {
+      runOnly: { type: 'rule', values: ['heading-order'] },
+    });
+    expect(
+      run.incomplete.flatMap((result) => result.nodes.map((node) => node.html)),
+    ).toEqual([]);
+    return run;
   });
 
   expect(
     results.violations.flatMap((violation) =>
       violation.nodes.map((node) => node.html),
-    ),
-  ).toEqual([]);
-  expect(
-    results.incomplete.flatMap((result) =>
-      result.nodes.map((node) => node.html),
     ),
   ).toEqual([]);
   expect(
@@ -223,28 +221,30 @@ describe('an editor opened in a dialog', () => {
 
   /**
    * The entity editor writes no heading of its own: the dialog's title already
-   * names it, so its four topic sections — Architect's — start one below that
+   * names it, so its topic sections — Architect's — start one below that
    * title, and the alert it raises is their peer rather than their child.
    */
   it('puts the entity editor’s sections and alert under the dialog title', async () => {
     const user = userEvent.setup();
 
     render(
-      <CodebookEntityEditor
-        mode="create"
-        sessionKey="open-1"
-        dialog={{ title: 'Create node type', open: true }}
-        subject={SUBJECT}
-        initialDraft={{
-          name: 'Person',
-          color: 'node-color-seq-1',
-          icon: 'add-a-person',
-          shape: { default: 'circle' },
-        }}
-        existingEntityNames={[]}
-        onSubmit={REFUSED}
-        onApplied={() => undefined}
-      />,
+      <CodebookEditorHost>
+        <CodebookEntityEditor
+          mode="create"
+          sessionKey="open-1"
+          dialog={{ title: 'Create node type', open: true }}
+          subject={SUBJECT}
+          initialDraft={{
+            name: 'Person',
+            color: 'node-color-seq-1',
+            icon: 'add-a-person',
+            shape: { default: 'circle' },
+          }}
+          existingEntityNames={[]}
+          onSubmit={REFUSED}
+          onApplied={() => undefined}
+        />
+      </CodebookEditorHost>,
     );
 
     await user.click(screen.getByRole('button', { name: 'Save entity' }));
@@ -254,25 +254,24 @@ describe('an editor opened in a dialog', () => {
       'h2: Create node type',
       'h3: Could not save this entity',
       'h3: Type identity',
-      'h3: Type color',
       'h3: Node appearance',
-      'h3: Interface icon',
+      'h4: Map attribute to shape',
     ]);
-    await expectHeadingOrder(6);
+    await expectHeadingOrder(5);
   });
 });
 
 describe('the stage editor shell', () => {
   const editor = (
     <StageEditorStoryHost
-      stageId="information-1"
+      stageId={fixtureStageId('information-1')}
       renderEditor={({ target, formId, onSaved, actions }) => (
         <ResourceClientProvider>
           <StageEditSession target={target} formId={formId} onSaved={onSaved}>
             <StageEditorShell actions={actions}>
               {/* The production pairing, not a hand-mount of its parts: what a
-                  block editor is paired with is `contentBlocks`' business. */}
-              {contentBlocks()()}
+                  page's section is `pageContent`'s business. */}
+              {pageContent()()}
             </StageEditorShell>
           </StageEditSession>
         </ResourceClientProvider>
@@ -304,14 +303,22 @@ describe('the stage editor shell', () => {
     );
     // The host answers the acquire over a promise, so the form is drawn a turn
     // after the story mounts.
-    await screen.findByRole('heading', { name: 'Page content' });
+    await screen.findByRole('heading', { name: 'Content' });
 
     expect(headingLadder()).toEqual([
       'h1: Who you turn to',
       'h2: Stage name',
-      'h3: Page content',
+      'h3: Content',
+      // The page's own heading, written in the text the section edits. It is
+      // an `h1` element, which is how it looks, and says its place below the
+      // section as `aria-level`.
+      'h1: Welcome',
     ]);
-    await expectHeadingOrder(3);
+    expect(screen.getByRole('heading', { name: 'Welcome' })).toHaveAttribute(
+      'aria-level',
+      '4',
+    );
+    await expectHeadingOrder(4);
   });
 
   /**
@@ -328,15 +335,20 @@ describe('the stage editor shell', () => {
         <EnclosingHeadingLevel level="h3">{editor}</EnclosingHeadingLevel>
       </div>,
     );
-    await screen.findByRole('heading', { name: 'Page content' });
+    await screen.findByRole('heading', { name: 'Content' });
 
     expect(headingLadder()).toEqual([
       'h1: Interview',
       'h2: Who you turn to',
       'h3: Prompt configuration',
-      'h4: Page content',
+      'h4: Content',
+      'h1: Welcome',
     ]);
-    await expectHeadingOrder(4);
+    expect(screen.getByRole('heading', { name: 'Welcome' })).toHaveAttribute(
+      'aria-level',
+      '5',
+    );
+    await expectHeadingOrder(5);
   });
 });
 
@@ -344,7 +356,7 @@ describe('a row of a stage editor list, opened in its dialog', () => {
   /** The one editor that offers both of the lists asked about here. */
   const openNameGenerator = () =>
     renderStageEditor({
-      stageId: 'name-generator-1',
+      stageId: fixtureStageId('name-generator-1'),
       registry: nameGeneratorStageEditor,
     });
 
@@ -394,15 +406,13 @@ describe('a row of a stage editor list, opened in its dialog', () => {
   });
 
   /**
-   * A row whose fields are ONE topic writes no heading below the dialog title
-   * at all: the title names the row and the dialog's description says what the
-   * fields decide, so a group around the whole body would only restate the
-   * title it was opened under (Josh, follow-up 2). Dyad Census is that shape —
-   * a question and the connection an affirmative answer records.
+   * A Dyad Census prompt is two topics: the question itself, and the edge
+   * type that a yes creates, with the pairs of nodes that it decides. Each is
+   * a group of its own under the dialog title.
    */
-  it('leaves a single-topic row dialog with only its title', async () => {
+  it('heads the two groups of a Dyad Census prompt under its title', async () => {
     const harness = renderStageEditor({
-      stageId: 'dyad-census-1',
+      stageId: fixtureStageId('dyad-census-1'),
       registry: dyadCensusStageEditor,
     });
 
@@ -411,67 +421,11 @@ describe('a row of a stage editor list, opened in its dialog', () => {
     );
 
     const dialog = await screen.findByRole('dialog');
-    expect(headingLadder(dialog)).toEqual(['h2: Edit prompt']);
-    expect(dialog).toHaveAccessibleDescription(
-      'Write the participant prompt and select the edge type created by an affirmative response.',
-    );
-    await expectHeadingOrder(1);
-  });
-});
-
-/**
- * The stories are the surfaces a reviewer looks at and the ones Chromatic and
- * the Storybook a11y addon replay, so the rule is run over them here too —
- * this package's test lane does not mount them otherwise.
- */
-describe('every story of a surface that writes its own heading', () => {
-  /**
-   * Named by the surface as well as the story, because two of these modules
-   * both export an `Editing` and a `Spectating`: gathered into one object by
-   * story name alone, the last module read silently replaced them and two
-   * stories were swept by nothing.
-   */
-  const from = (
-    surface: string,
-    composed: Record<string, () => ReactNode>,
-  ): [string, () => ReactNode][] =>
-    Object.entries(composed).map(([name, Story]) => [
-      `${surface}/${name}`,
-      Story,
+    expect(headingLadder(dialog)).toEqual([
+      'h2: Edit prompt',
+      'h3: Participant prompt',
+      'h3: Edges created by this prompt',
     ]);
-
-  const stories = [
-    ...from('VariableEditor', composeStories(variableEditorStories)),
-    ...from('CodebookEntityEditor', composeStories(entityEditorStories)),
-    ...from('StageEditorShell', composeStories(shellStories)),
-    ...from('StageEditorStoryHost', composeStories(storyHostStories)),
-    // Every stage editor that has landed. An editor writes no heading of its
-    // own — it composes the shared name heading and shared sections — so what
-    // is asked of each is that the sections IT chose, and the alerts they
-    // raise, land where the composition says they do. A whole editor is also
-    // the only surface that puts both depths on screen at once, which is where
-    // a section actually sits inside another one: a heading written at a fixed
-    // level is right at the depth its author happened to be looking at and
-    // wrong one rung down.
-    ...from('AlterEdgeFormStageEditor', composeStories(alterEdgeFormStories)),
-    ...from('AlterFormStageEditor', composeStories(alterFormStories)),
-    ...from('EgoFormStageEditor', composeStories(egoFormStories)),
-    ...from(
-      'FamilyPedigreeStageEditor',
-      composeStories(familyPedigreeEditorStories),
-    ),
-    ...from('InformationStageEditor', composeStories(informationStories)),
-    ...from('NameGeneratorStageEditor', composeStories(nameGeneratorStories)),
-  ];
-
-  it.each(stories)('has no heading skip in %s', async (_name, Story) => {
-    render(<Story />);
-    // A stage editor's story mounts over a host that answers the acquire over
-    // a promise, so it writes no heading at all on its first pass. Judged then,
-    // axe would report a document it found nothing to judge in — which
-    // `expectHeadingOrder` refuses, but only after the wait it needs anyway.
-    await screen.findAllByRole('heading');
-
-    await expectHeadingOrder(1);
+    await expectHeadingOrder(3);
   });
 });

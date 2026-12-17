@@ -1,7 +1,7 @@
 'use server';
 
 import { Effect } from 'effect';
-import { type z } from 'zod';
+import { hashProtocol as hashLegacyProtocol } from 'fresco-schema-8/protocol-validation';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { hashProtocol } from '@codaco/protocol-validation';
@@ -11,36 +11,37 @@ import { safeUpdateTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import { selectUnreferencedKeys } from '~/lib/protocol/selectUnreferencedKeys';
+import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 import { getStorageLayer } from '~/lib/storage/layers/StorageLayer';
 import { AssetStorage } from '~/lib/storage/services/AssetStorage';
-import { type protocolInsertSchema } from '~/schemas/protocol';
+import { type ProtocolInsert } from '~/schemas/protocol';
 
 const messages = defineMessages({
   copyFailedToDeleteProtocols: {
     id: 'fresco.actions.protocols.copyFailedToDeleteProtocols',
     defaultMessage: 'Failed to delete protocols',
     description:
-      'Researcher-facing actions / protocols: Failed to delete protocols',
+      'Error message returned by the server action that deletes protocols from the Protocols page, when deleting the selected protocols failed.',
   },
   copyFailedToCleanUpUploadedFiles: {
     id: 'fresco.actions.protocols.copyFailedToCleanUpUploadedFiles',
     defaultMessage: 'Failed to clean up uploaded files',
     description:
-      'Researcher-facing actions / protocols: Failed to clean up uploaded files',
+      'Error message returned when removing the files already uploaded to storage failed, after a protocol import was abandoned. The import has already failed; this concerns the leftover files.',
   },
   copyTheProtocolYouAttemptedToAddAlready: {
     id: 'fresco.actions.protocols.copyTheProtocolYouAttemptedToAddAlready',
     defaultMessage:
       'The protocol you attempted to add already exists in the database. Please remove it and try again.',
     description:
-      'Researcher-facing actions / protocols: The protocol you attempted to add already exists in the database. Please remove it and try again.',
+      'Error shown in the protocol import progress toast when the researcher imports a protocol file whose protocol is already installed. Tells them to delete the existing protocol first.',
   },
   copyThereWasAnErrorAddingYourProtocol: {
     id: 'fresco.actions.protocols.copyThereWasAnErrorAddingYourProtocol',
     defaultMessage:
       'There was an error adding your protocol to the database. See the error details for more information.',
     description:
-      'Researcher-facing actions / protocols: There was an error adding your protocol to the database. See the error details for more information.',
+      'Error shown in the protocol import progress toast when saving the imported protocol to the database failed for a reason other than it already existing.',
   },
 });
 
@@ -243,16 +244,19 @@ async function deleteFilesFromStorage(fileKey: string | string[]) {
   }).pipe(Effect.provide(storageLayer), Effect.runPromise);
 }
 
-export async function insertProtocol(
-  input: z.infer<typeof protocolInsertSchema>,
-) {
+export async function insertProtocol(input: ProtocolInsert) {
   const session = await requireApiAuth();
 
   const { protocol, protocolName, newAssets, existingAssetIds, originalFile } =
     input;
 
   try {
-    const protocolHash = hashProtocol(protocol);
+    // A schema 8 protocol is hashed as Fresco 4 hashed it, and stores no
+    // languages or shared wording: the column defaults are what it reads as.
+    const legacy = protocol.schemaVersion === LEGACY_SCHEMA_VERSION;
+    const protocolHash = legacy
+      ? hashLegacyProtocol(protocol)
+      : hashProtocol(protocol);
 
     await prisma.protocol.create({
       data: {
@@ -263,8 +267,15 @@ export async function insertProtocol(
         // protocol-validation v11.7 brands variable-reference fields
         // (EntityAttributeReference); the brand is compile-time-only, so erase
         // it at the Prisma JSON boundary.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated stages are plain JSON; only the compile-time brand differs
         stages: protocol.stages as Prisma.InputJsonValue,
         codebook: protocol.codebook,
+        ...(legacy
+          ? {}
+          : {
+              localization: protocol.localization,
+              interfaceText: protocol.interfaceText ?? Prisma.JsonNull,
+            }),
         description: protocol.description,
         originalFileKey: originalFile.key,
         originalFileUrl: originalFile.url,
@@ -283,6 +294,9 @@ export async function insertProtocol(
         kind: 'protocolInstalled',
         values: { username: session.user.username, protocol: protocolName },
       },
+      // The analytics copy carries the schema version only. The protocol's
+      // name is the researcher's own, so it stays in the feed.
+      { schemaVersion: protocol.schemaVersion },
     );
 
     safeUpdateTag('getProtocols');

@@ -4,15 +4,79 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
-import { useEffect } from 'react';
+import { type ReactElement, type ReactNode, useEffect, useState } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoreApi } from 'zustand';
 
 import { type DndStore, DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import { useDndStoreApi } from '@codaco/fresco-ui/dnd/DndStoreProvider';
+import {
+  entityAttributesProperty,
+  entityPrimaryKeyProperty,
+  type NcNode,
+} from '@codaco/shared-consts';
 
+import { testTypeId } from '../../__tests__/testIds';
+import { StandaloneStageChrome } from '../../storybook-support/StandaloneStageChrome';
 import NodeDrawer from '../NodeDrawer';
+
+const PERSON = testTypeId('person');
+
+/** A person placed on the canvas, dragged back to the drawer. */
+const placed: NcNode = {
+  [entityPrimaryKeyProperty]: 'n1',
+  type: PERSON,
+  [entityAttributesProperty]: {},
+};
+
+// The open drawer's close button and the closed drawer's button replace each
+// other, so whichever is on screen names whether the drawer is open.
+function expectExpanded(expanded: boolean) {
+  expect(
+    screen.getByRole('button', {
+      name: expanded ? /collapse drawer/i : /expand drawer/i,
+    }),
+  ).toHaveAttribute('aria-expanded', String(expanded));
+}
+
+// The drawer sits inside a stage, whose node type its drop hint may name.
+vi.mock('../../hooks/useStageSubjectName', () => ({
+  useStageSubjectName: () => 'Person',
+}));
+
+// A drawn person reads the session store; what these tests own is the drawer
+// around them.
+const layoutSettled = vi.hoisted(() => ({ current: () => {} }));
+vi.mock('../../interfaces/Sociogram/DrawerNode', () => ({
+  default: ({
+    node,
+    selected,
+    disabled,
+    onLayoutAnimationComplete,
+  }: {
+    node: NcNode;
+    selected?: boolean;
+    disabled?: boolean;
+    onLayoutAnimationComplete?: () => void;
+  }) => {
+    if (onLayoutAnimationComplete) {
+      layoutSettled.current = onLayoutAnimationComplete;
+    }
+    return (
+      <span
+        data-testid={`drawer-node-${node[entityPrimaryKeyProperty]}`}
+        data-node-selected={selected || undefined}
+        data-node-disabled={disabled || undefined}
+      />
+    );
+  },
+}));
+
+vi.mock('../../interfaces/Sociogram/DrawerSwatches', () => ({
+  default: () => null,
+}));
 
 const elementsFromPoint = vi.fn<(x: number, y: number) => Element[]>();
 
@@ -60,139 +124,332 @@ function CaptureDndStore({
   return null;
 }
 
+function InChrome({ children }: { children: ReactNode }) {
+  return (
+    <DndStoreProvider>
+      <StandaloneStageChrome>{children}</StandaloneStageChrome>
+    </DndStoreProvider>
+  );
+}
+
+const renderInChrome = (ui: ReactElement) => render(ui, { wrapper: InChrome });
+
 function renderDrawer(props: Partial<React.ComponentProps<typeof NodeDrawer>>) {
   let dndStore: StoreApi<DndStore> | null = null;
-  render(
-    <DndStoreProvider>
+  renderInChrome(
+    <>
       <CaptureDndStore
         onStore={(store) => {
           dndStore = store;
         }}
       />
       <NodeDrawer nodes={[]} {...props} />
-    </DndStoreProvider>,
+    </>,
   );
   return { getDndStore: () => dndStore! };
 }
 
+const startDragOf = (store: StoreApi<DndStore>, type: string) =>
+  act(() => {
+    store.getState().startDrag(
+      {
+        id: 'n1',
+        type,
+        items: [placed],
+        sourceIds: ['n1'],
+        mode: 'pointer',
+        _sourceZone: null,
+      },
+      { x: 0, y: 0, width: 10, height: 10 },
+    );
+  });
+
+const dropTarget = (onDrop = vi.fn()) => ({
+  accepts: ['PLACED_NODE'],
+  announcedName: 'Drawer',
+  dropSound: 'toggle-off' as const,
+  onDrop,
+});
+
+const drawerButton = () =>
+  screen.queryByRole('button', { name: /drawer/i, hidden: true });
+
 describe('NodeDrawer', () => {
-  it('disables the toggle while empty when it is not a drop target', () => {
-    renderDrawer({});
-    const tab = screen.getByRole('button', { name: /expand drawer/i });
-    expect(tab).toBeDisabled();
-  });
-
-  it('expands while empty when it is a drop target, revealing the drop hint', async () => {
+  it('disables every person when nodesDisabled is set', () => {
     renderDrawer({
-      dropTarget: {
-        accepts: ['PLACED_NODE'],
-        announcedName: 'Drawer',
-        onDrop: vi.fn(),
-      },
+      nodes: ['a', 'b'].map((id) => ({
+        [entityPrimaryKeyProperty]: id,
+        [entityAttributesProperty]: {},
+        type: PERSON,
+      })),
+      nodesDisabled: true,
     });
-    const tab = screen.getByRole('button', { name: /expand drawer/i });
-    expect(tab).toBeEnabled();
-    expect(tab.textContent).toContain('0 unplaced');
 
-    fireEvent.click(tab);
-    await waitFor(() => {
-      expect(tab).toHaveAttribute('aria-expanded', 'true');
-    });
-    expect(screen.getByText('Drop here to remove')).toBeInTheDocument();
+    expect(screen.getByTestId('drawer-node-a')).toHaveAttribute(
+      'data-node-disabled',
+    );
+    expect(screen.getByTestId('drawer-node-b')).toHaveAttribute(
+      'data-node-disabled',
+    );
   });
 
-  it('illuminates for a compatible drag and expands only while the drag is over it', async () => {
-    const { getDndStore } = renderDrawer({
-      dropTarget: {
-        accepts: ['PLACED_NODE'],
-        announcedName: 'Drawer',
-        onDrop: vi.fn(),
-      },
+  it('disables no one by default', () => {
+    renderDrawer({
+      nodes: [
+        {
+          [entityPrimaryKeyProperty]: 'a',
+          [entityAttributesProperty]: {},
+          type: PERSON,
+        },
+      ],
     });
-    const tab = screen.getByRole('button', { name: /expand drawer/i });
-    const drawer = screen.getByLabelText('Drawer');
-    expect(tab).toHaveAttribute('aria-expanded', 'false');
-    expect(tab).toHaveAttribute('data-zone-id', 'node-drawer');
-    expect(drawer).not.toHaveAttribute('data-zone-id');
 
-    act(() => {
-      getDndStore()
-        .getState()
-        .startDrag(
-          { id: 'n1', type: 'PLACED_NODE', metadata: {}, _sourceZone: null },
-          { x: 0, y: 0, width: 10, height: 10 },
-        );
+    expect(screen.getByTestId('drawer-node-a')).not.toHaveAttribute(
+      'data-node-disabled',
+    );
+  });
+
+  it('closes into a button that names and shows how many people are waiting', async () => {
+    renderDrawer({
+      nodes: ['a', 'b', 'c'].map((id) => ({
+        [entityPrimaryKeyProperty]: id,
+        [entityAttributesProperty]: {},
+        type: PERSON,
+      })),
     });
-    await waitFor(() => {
-      expect(tab).toHaveAttribute('data-drop-target-valid', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: /collapse drawer/i }));
+    const button = await screen.findByRole('button', {
+      name: /3 unplaced expand drawer/i,
     });
-    const drawerSurfaces = drawer.querySelectorAll('.publish-colors');
-    expect(drawerSurfaces).toHaveLength(2);
-    drawerSurfaces.forEach((surface) => {
-      expect(surface).toHaveClass(
-        'bg-[color-mix(in_oklab,var(--surface)_70%,var(--accent)_30%)]',
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    const visible = button.cloneNode(true) as HTMLElement;
+    visible.querySelectorAll('.sr-only').forEach((el) => el.remove());
+    expect(visible.textContent?.trim()).toBe('3');
+    // Focus follows the toggle to the control that replaced it.
+    expect(button).toHaveFocus();
+
+    fireEvent.click(button);
+    const close = await screen.findByRole('button', {
+      name: /collapse drawer/i,
+    });
+    expect(close).toHaveAttribute('aria-expanded', 'true');
+    expect(close).toHaveFocus();
+  });
+
+  it('cannot be collapsed when it is not collapsible, and still names how many people are left', () => {
+    renderDrawer({
+      collapsible: false,
+      selectedNodeId: 'a',
+      nodes: ['a', 'b'].map((id) => ({
+        [entityPrimaryKeyProperty]: id,
+        [entityAttributesProperty]: {},
+        type: PERSON,
+      })),
+    });
+    expect(screen.queryByRole('button', { name: /drawer/i })).toBeNull();
+    expect(screen.getByText(/2 unplaced/i)).toBeInTheDocument();
+  });
+
+  it('reopens when a newly selected person is in it, so the person being placed stays visible', async () => {
+    const nodes = ['a', 'b'].map((id) => ({
+      [entityPrimaryKeyProperty]: id,
+      [entityAttributesProperty]: {},
+      type: PERSON,
+    }));
+    const { rerender } = renderInChrome(
+      <NodeDrawer nodes={nodes} selectedNodeId="a" />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /collapse drawer/i }));
+    await waitFor(() => expectExpanded(false));
+
+    rerender(<NodeDrawer nodes={nodes} selectedNodeId="b" />);
+
+    await waitFor(() => expectExpanded(true));
+  });
+
+  it('reopens on a new prompt even when the same person is still selected', async () => {
+    const nodes = ['a', 'b'].map((id) => ({
+      [entityPrimaryKeyProperty]: id,
+      [entityAttributesProperty]: {},
+      type: PERSON,
+    }));
+    const { rerender } = renderInChrome(
+      <NodeDrawer nodes={nodes} selectedNodeId="a" selectionKey="prompt-1" />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /collapse drawer/i }));
+    await waitFor(() => expectExpanded(false));
+
+    rerender(
+      <NodeDrawer nodes={nodes} selectedNodeId="a" selectionKey="prompt-2" />,
+    );
+
+    await waitFor(() => expectExpanded(true));
+  });
+
+  it('stays collapsed when a host re-renders it with a new expansion handler', async () => {
+    const nodes = ['a', 'b'].map((id) => ({
+      [entityPrimaryKeyProperty]: id,
+      [entityAttributesProperty]: {},
+      type: PERSON,
+    }));
+    function ControlledHost() {
+      const [expanded, setExpanded] = useState(true);
+      // A fresh handler every render, as an inline arrow in a host is.
+      return (
+        <NodeDrawer
+          nodes={nodes}
+          selectedNodeId="a"
+          expanded={expanded}
+          onExpandedChange={(next) => setExpanded(next)}
+        />
       );
-    });
-    expect(tab).toHaveAttribute('aria-expanded', 'false');
+    }
+    renderInChrome(<ControlledHost />);
 
-    elementsFromPoint.mockReturnValue([tab]);
+    // Collapsing re-renders the host, handing the drawer a new handler. The
+    // selection has not changed, so nothing reopens the drawer.
+    fireEvent.click(screen.getByRole('button', { name: /collapse drawer/i }));
+    await waitFor(() => expectExpanded(false));
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    expectExpanded(false);
+  });
+
+  it('collapses when emptied and expands again when people arrive', async () => {
+    const people = ['a', 'b'].map((id) => ({
+      [entityPrimaryKeyProperty]: id,
+      [entityAttributesProperty]: {},
+      type: PERSON,
+    }));
+    const onExpandedChange = vi.fn();
+    const drawer = (nodes: NcNode[]) => (
+      <NodeDrawer nodes={nodes} expanded onExpandedChange={onExpandedChange} />
+    );
+    const { rerender } = renderInChrome(drawer(people));
+    expect(onExpandedChange).not.toHaveBeenCalled();
+
+    rerender(drawer([]));
+    expect(onExpandedChange).toHaveBeenCalledExactlyOnceWith(false);
+
+    rerender(drawer(people));
+    expect(onExpandedChange).toHaveBeenCalledTimes(2);
+    expect(onExpandedChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it('scrolls a newly selected person into view along the row', async () => {
+    const nodes = ['a', 'b', 'c'].map((id) => ({
+      [entityPrimaryKeyProperty]: id,
+      [entityAttributesProperty]: {},
+      type: PERSON,
+    }));
+    const { rerender } = renderInChrome(
+      <NodeDrawer nodes={nodes} selectedNodeId="a" />,
+    );
+    const person = screen.getByTestId('drawer-node-c');
+    // The row the people sit in is the scroll area's viewport.
+    const viewport = person.parentElement!;
+    vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 300, height: 100 }),
+    );
+    // The person sits past the right edge until the row scrolls.
+    vi.spyOn(person, 'getBoundingClientRect').mockImplementation(() =>
+      DOMRect.fromRect({
+        x: 400 - viewport.scrollLeft,
+        y: 0,
+        width: 80,
+        height: 80,
+      }),
+    );
+
+    rerender(<NodeDrawer nodes={nodes} selectedNodeId="c" />);
+
+    await waitFor(() => expect(viewport.scrollLeft).toBe(180));
+  });
+
+  it('brings the selected person back into view when the drawer reorders', () => {
+    const nodes = ['a', 'b', 'c'].map((id) => ({
+      [entityPrimaryKeyProperty]: id,
+      [entityAttributesProperty]: {},
+      type: PERSON,
+    }));
+    renderInChrome(<NodeDrawer nodes={nodes} selectedNodeId="c" />);
+    const person = screen.getByTestId('drawer-node-c');
+    const viewport = person.parentElement!;
+    vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 300, height: 100 }),
+    );
+    // A reorder has moved the selected person past the right edge.
+    vi.spyOn(person, 'getBoundingClientRect').mockImplementation(() =>
+      DOMRect.fromRect({
+        x: 400 - viewport.scrollLeft,
+        y: 0,
+        width: 80,
+        height: 80,
+      }),
+    );
+
+    act(() => layoutSettled.current());
+
+    expect(viewport.scrollLeft).toBe(180);
+  });
+
+  it('is not shown while empty when it is not a drop target', () => {
+    renderDrawer({});
+    expect(drawerButton()).toBeNull();
+    expect(screen.getByText('0 unplaced')).toBeInTheDocument();
+  });
+
+  it('joins the navigation for a compatible drag while empty, and takes the drop without opening', async () => {
+    const { getDndStore } = renderDrawer({ dropTarget: dropTarget() });
+    expect(drawerButton()).toBeNull();
+
+    startDragOf(getDndStore(), 'PLACED_NODE');
+    const segment = await screen.findByRole('button', {
+      name: /0 unplaced expand drawer/i,
+    });
+    expect(
+      within(
+        screen.getByRole('toolbar', { name: 'Interview controls' }),
+      ).getByRole('button', { name: /expand drawer/i }),
+    ).toBe(segment);
+    expect(segment).toHaveAttribute('data-zone-id', 'node-drawer');
+    expect(segment).toHaveAttribute('data-drop-target-valid', 'true');
+    expect(segment).not.toHaveAttribute('data-drop-target-over');
+    expectExpanded(false);
+
+    elementsFromPoint.mockReturnValue([segment]);
     act(() => {
       getDndStore().getState().updateDragPosition(5, 5);
     });
-    await waitFor(() => {
-      expect(tab).toHaveAttribute('aria-expanded', 'true');
-      expect(tab).toHaveAttribute('data-drop-target-over', 'true');
-    });
-    drawerSurfaces.forEach((surface) => {
-      expect(surface).toHaveClass(
-        'bg-[color-mix(in_oklab,var(--surface)_20%,var(--accent)_80%)]',
-      );
-    });
-    expect(tab).not.toHaveAttribute('data-zone-id');
-    expect(drawer).toHaveAttribute('data-zone-id', 'node-drawer');
-    expect(screen.getByText('Drop here to remove')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(segment).toHaveAttribute('data-drop-target-over', 'true'),
+    );
+    // The drop lands where the participant is pointing, so the drawer does
+    // not open somewhere else under them.
+    expectExpanded(false);
+    expect(screen.queryByTestId('node-drop-animation')).toBeNull();
 
     elementsFromPoint.mockReturnValue([]);
     act(() => {
       getDndStore().getState().updateDragPosition(50, 50);
     });
-    await waitFor(() => {
-      expect(tab).toHaveAttribute('aria-expanded', 'false');
-    });
-    expect(tab).toHaveAttribute('data-zone-id', 'node-drawer');
-    expect(drawer).not.toHaveAttribute('data-zone-id');
+    await waitFor(() =>
+      expect(segment).not.toHaveAttribute('data-drop-target-over'),
+    );
 
     act(() => {
-      getDndStore().getState().endDrag();
+      getDndStore().getState().endDrag(true);
     });
-    await waitFor(() => {
-      expect(tab).not.toHaveAttribute('data-drop-target-valid');
-    });
+    await waitFor(() => expect(drawerButton()).toBeNull());
   });
 
-  it('calls onDrop with the drag metadata when a compatible item is dropped on it', async () => {
+  it('calls onDrop with the people dragged when a compatible drag is dropped on it', async () => {
     const onDrop = vi.fn();
-    const { getDndStore } = renderDrawer({
-      dropTarget: {
-        accepts: ['PLACED_NODE'],
-        announcedName: 'Drawer',
-        onDrop,
-      },
-    });
+    const { getDndStore } = renderDrawer({ dropTarget: dropTarget(onDrop) });
 
-    act(() => {
-      getDndStore()
-        .getState()
-        .startDrag(
-          {
-            id: 'n1',
-            type: 'PLACED_NODE',
-            metadata: { nodeId: 'n1' },
-            _sourceZone: null,
-          },
-          { x: 0, y: 0, width: 10, height: 10 },
-        );
-    });
+    startDragOf(getDndStore(), 'PLACED_NODE');
     // Wait for the drop target's canDrop state to propagate before dropping
     await waitFor(() => {
       expect(
@@ -202,40 +459,25 @@ describe('NodeDrawer', () => {
 
     act(() => {
       getDndStore().getState().setActiveDropTarget('node-drawer');
-      getDndStore().getState().endDrag();
+      getDndStore().getState().endDrag(true);
     });
 
     await waitFor(() => {
-      expect(onDrop).toHaveBeenCalledWith({ nodeId: 'n1' });
+      expect(onDrop).toHaveBeenCalledWith([placed]);
     });
   });
 
   it('ignores drags whose type it does not accept', async () => {
     const onDrop = vi.fn();
-    const { getDndStore } = renderDrawer({
-      dropTarget: {
-        accepts: ['PLACED_NODE'],
-        announcedName: 'Drawer',
-        onDrop,
-      },
-    });
-    const tab = screen.getByRole('button', { name: /expand drawer/i });
+    const { getDndStore } = renderDrawer({ dropTarget: dropTarget(onDrop) });
 
-    act(() => {
-      getDndStore()
-        .getState()
-        .startDrag(
-          { id: 'x', type: 'OTHER_TYPE', metadata: {}, _sourceZone: null },
-          { x: 0, y: 0, width: 10, height: 10 },
-        );
-    });
+    startDragOf(getDndStore(), 'OTHER_TYPE');
 
-    // No illumination or expansion, and a drop does not fire the handler
-    expect(tab).not.toHaveAttribute('data-drop-target-valid');
-    expect(tab).toHaveAttribute('aria-expanded', 'false');
+    // The drawer stays away, and a drop does not fire the handler
+    expect(drawerButton()).toBeNull();
     act(() => {
       getDndStore().getState().setActiveDropTarget('node-drawer');
-      getDndStore().getState().endDrag();
+      getDndStore().getState().endDrag(true);
     });
     await waitFor(() => {
       expect(getDndStore().getState().isDragging).toBe(false);

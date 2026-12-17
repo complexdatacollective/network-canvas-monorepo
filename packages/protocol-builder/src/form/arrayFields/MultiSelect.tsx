@@ -1,11 +1,5 @@
 import { Trash2 } from 'lucide-react';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  type ComponentType,
-} from 'react';
+import { createContext, useContext, useMemo, type ComponentType } from 'react';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -21,6 +15,9 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 
+import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
+import { asLocalizedString } from '../../localization/localizedText.ts';
+import { rowId, rowTemplate } from '../rowDialog.tsx';
 import { DEFAULT_ITEM_LABEL } from './arrayMessages.ts';
 import { cellIssues, requiredCell } from './cellRules.ts';
 import { useEditedCells } from './useEditedCells.ts';
@@ -31,18 +28,6 @@ const messages = defineMessages({
     defaultMessage: 'Every row needs a value in each column.',
     description:
       'Shown above a list of rows in a stage editor when the researcher tries to save with a row that has an empty cell in it. Each row here is a set of dropdowns filled in together — a sort rule, a display property.',
-  },
-  removeItem: {
-    id: 'protocolBuilder.multiSelect.removeItem',
-    defaultMessage: 'Remove item',
-    description:
-      'Accessible name of the button that deletes one row of a list.',
-  },
-  reorderItem: {
-    id: 'protocolBuilder.multiSelect.reorderItem',
-    defaultMessage: 'Reorder item {position} of {count, number}',
-    description:
-      'Accessible name of the handle that drags one row of a list into a different position. position is the row’s own place in the list, counting from one; count is how many rows the list holds.',
   },
   emptyState: {
     id: 'protocolBuilder.multiSelect.emptyState',
@@ -57,7 +42,7 @@ const messages = defineMessages({
 //
 // White text rather than Architect's `text-sortable-contrast`: that utility is
 // built from `--color-sortable-contrast`, which only Architect's own theme
-// declares, so in every other host — Storybook, Studio — Tailwind emitted no
+// declares, so in every other host, such as Storybook, Tailwind emitted no
 // rule at all and the row's labels inherited the page's dark text over a
 // slate-blue row: 2.67:1. Architect's token IS white, so this renders what
 // Architect already renders, and the package stops depending on an app theme.
@@ -65,8 +50,12 @@ export const MULTI_SELECT_RULE_CLASSES =
   'flex items-center py-5 bg-(--rule-bg) publish-colors text-white rounded z-1 transition-colors duration-300 ease-in-out';
 const MULTI_SELECT_CONTROL_CLASSES = 'flex grow-0 items-center gap-2 px-5';
 const MULTI_SELECT_OPTIONS_CLASSES = 'flex-1 flex items-center px-5';
-const MULTI_SELECT_OPTION_CLASSES = 'flex flex-1 items-start ml-5 first:ml-0';
+const MULTI_SELECT_OPTION_CLASSES = 'flex flex-1 items-start ms-5 first:ms-0';
 
+// The input and the select are swapped in one `UnconnectedField` call, and a
+// union of the two cannot satisfy both prop shapes (the select requires
+// `options`), so both are erased to an open prop bag.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the one call site passes `options` exactly when it picks the select, which is the only prop shape the select needs
 const FrescoNativeSelectField = NativeSelectField as ComponentType<
   Record<string, unknown>
 >;
@@ -74,7 +63,11 @@ const FrescoInputField = InputField as ComponentType<Record<string, unknown>>;
 
 export type PropertyField = {
   fieldName: string;
-  control?: 'input' | 'select';
+  /**
+   * `localizedInput` is participant-facing text, written in each of the
+   * protocol's languages; `input` is plain text.
+   */
+  control?: 'input' | 'localizedInput' | 'select';
   /**
    * Visible text and accessible name of this column's control — REQUIRED, for
    * the reason `addButtonLabel` below is. It used to default to
@@ -104,12 +97,13 @@ const readRows = (value: unknown): ItemValue[] =>
 /**
  * Judged the way the cells' own `required` judges emptiness (fresco-ui trims
  * strings), so the array and its rows never disagree about which cell is
- * unanswered.
+ * unanswered. A localized cell is empty when it holds no translation at all.
  */
-const isCellEmpty = (cell: unknown) =>
-  cell === undefined ||
-  cell === null ||
-  (typeof cell === 'string' && cell.trim() === '');
+const isCellEmpty = (cell: unknown) => {
+  if (cell === undefined || cell === null) return true;
+  if (typeof cell === 'string') return cell.trim() === '';
+  return typeof cell === 'object' && asLocalizedString(cell) === undefined;
+};
 
 /**
  * A column whose cells can hold an id that no longer names anything.
@@ -173,7 +167,7 @@ const completeRows =
 
 /**
  * Every array-level rule a MultiSelect owner needs, as one object to SPREAD
- * onto the owning `<Field>` — the `Options.tsx` `optionsValidation`
+ * onto the owning `<Field>` — the `Options.tsx` `optionsValidationFor`
  * idiom, so a call site cannot keep some and drop others.
  *
  * A factory because the rule has to know the columns, and — where a column
@@ -233,7 +227,6 @@ function MultiSelectRow({
   readOnly,
   deleteTriggerRef,
 }: ArrayFieldItemProps<ItemValue>) {
-  const intl = useAppIntl();
   const { arrayName, properties, options, allValues } = useMultiSelectContext();
   const { hasEdited, markEdited } = useEditedCells();
   const interactionDisabled = disabled || readOnly;
@@ -267,13 +260,7 @@ function MultiSelectRow({
             itemCount={itemCount}
             onMove={onMove}
             disabled={interactionDisabled}
-            label={intl.formatMessage(messages.reorderItem, {
-              // The row's own place in the list, which the researcher reads as
-              // this row's number rather than as a quantity — so it is passed
-              // as they would say it, ungrouped.
-              position: String(index + 1),
-              count: itemCount,
-            })}
+            label={`Reorder item ${index + 1} of ${itemCount}`}
             className="text-white"
           />
         </div>
@@ -297,6 +284,31 @@ function MultiSelectRow({
             const errors = cellIssues(requiredCell(cellValue));
             const showErrors =
               hasEdited(propertyFieldName) && errors.length > 0;
+
+            if (control === 'localizedInput') {
+              return (
+                <div
+                  className={MULTI_SELECT_OPTION_CLASSES}
+                  key={propertyFieldName}
+                >
+                  <UnconnectedField
+                    {...rest}
+                    name={`${rowFieldName}.${propertyFieldName}`}
+                    label={label}
+                    component={LocalizedInputField}
+                    value={asLocalizedString(cellValue)}
+                    onChange={(value) => {
+                      markEdited(propertyFieldName, value, cellValue);
+                      handleChange(propertyIndex, value);
+                    }}
+                    errors={errors}
+                    showErrors={showErrors}
+                    aria-invalid={showErrors}
+                    disabled={interactionDisabled}
+                  />
+                </div>
+              );
+            }
 
             return (
               <div
@@ -340,7 +352,8 @@ function MultiSelectRow({
         <IconButton
           ref={deleteTriggerRef}
           icon={<Trash2 />}
-          aria-label={intl.formatMessage(messages.removeItem)}
+          aria-label="Remove item"
+          lang="en"
           color="destructive"
           disabled={interactionDisabled}
           className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
@@ -353,11 +366,19 @@ function MultiSelectRow({
 
 const EMPTY_ITEMS: ItemValue[] = [];
 
+/**
+ * Every list this renders holds protocol objects with ids of their own (sort
+ * rules, a roster's card and sortable properties), so a row is keyed by its
+ * id and a new row has one before it reaches the list.
+ */
+const newRow = rowTemplate<ItemValue>();
+
 export type MultiSelectProps = Omit<
   ArrayFieldProps<ItemValue>,
   | 'addButtonLabel'
   | 'confirmDelete'
   | 'editorComponent'
+  | 'getId'
   | 'immediateAdd'
   | 'itemClasses'
   | 'itemComponent'
@@ -416,8 +437,6 @@ export default function MultiSelect({
     [name, options, properties, value],
   );
 
-  const itemTemplate = useCallback(() => ({}), []);
-
   return (
     <MultiSelectContext value={context}>
       <div className="flex w-full flex-col gap-5 [--rule-bg:oklch(var(--slate-blue))] [&_button]:m-0">
@@ -427,7 +446,8 @@ export default function MultiSelect({
           value={value}
           onChange={onChange}
           itemComponent={MultiSelectRow}
-          itemTemplate={itemTemplate}
+          itemTemplate={newRow}
+          getId={rowId}
           itemClasses="p-0! shadow-none"
           addButtonLabel={addButtonLabel}
           emptyStateMessage={

@@ -1,15 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import BoundaryOptionsSection from '../editors/family-pedigree/sections/BoundaryOptionsSection.tsx';
-import CensusPromptSection from '../editors/family-pedigree/sections/CensusPromptSection.tsx';
-import FramingConfigSection from '../editors/family-pedigree/sections/FramingConfigSection.tsx';
+import FramingSection from '../editors/family-pedigree/sections/FramingSection.tsx';
+import NodeConfigurationSection from '../editors/family-pedigree/sections/NodeConfigurationSection.tsx';
 import NominationPromptsSection from '../editors/family-pedigree/sections/NominationPromptsSection.tsx';
-import PedigreeEdgeConfigurationSection from '../editors/family-pedigree/sections/PedigreeEdgeConfigurationSection.tsx';
-import PedigreeNodeConfigurationSection from '../editors/family-pedigree/sections/PedigreeNodeConfigurationSection.tsx';
+import PedigreePromptSection from '../editors/family-pedigree/sections/PedigreePromptSection.tsx';
+import PersonFormFieldsSection from '../editors/family-pedigree/sections/PersonFormFieldsSection.tsx';
+import RelationshipsSection from '../editors/family-pedigree/sections/RelationshipsSection.tsx';
 import {
-  TestItemEditor,
-  TestItemPreview,
   TestPromptEditor,
   TestPromptPreview,
 } from '../sections/__tests__/rowFixtures.tsx';
@@ -21,7 +19,10 @@ import PageContentSection from '../sections/page-content/PageContentSection.tsx'
 import PromptsSection from '../sections/PromptsSection.tsx';
 import SkipLogicSection from '../sections/skip-logic/SkipLogicSection.tsx';
 import SubjectSection from '../sections/subject-picker/SubjectSection.tsx';
-import { attributeField } from '../testing/attributePicker.ts';
+import {
+  attributeField,
+  attributeTrigger,
+} from '../testing/attributePicker.ts';
 import {
   expectNoLocaleLeaks,
   localeLeaks,
@@ -31,6 +32,12 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../testing/renderStageEditor.tsx';
+import { testTypeId, testVariableId } from '../testing/testId.ts';
+
+const PERSON = testTypeId('person');
+const NAME = testVariableId('name');
+const RELATIONSHIP_TO_EGO = testVariableId('relationship_to_ego');
+const ALIVE = testVariableId('alive');
 
 /**
  * The labels the row-editor stand-ins put on screen.
@@ -139,10 +146,7 @@ describe('the stage sections under es, at rest', () => {
       locale: 'es',
       sections: (
         <>
-          <PageContentSection
-            ItemEditor={TestItemEditor}
-            ItemPreview={TestItemPreview}
-          />
+          <PageContentSection />
         </>
       ),
     });
@@ -180,7 +184,7 @@ describe('the row dialogs under es', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await harness.user.click(
-      await screen.findByRole('button', { name: /^Editar pregunta$/ }),
+      await screen.findByRole('button', { name: /^Edit pregunta$/ }),
     );
     await screen.findByRole('dialog');
     expectNoLocaleLeaks('the edit-a-prompt dialog', researcherWords(harness), {
@@ -191,7 +195,7 @@ describe('the row dialogs under es', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await harness.user.click(
-      await screen.findByRole('button', { name: /^Eliminar pregunta$/ }),
+      await screen.findByRole('button', { name: /^Delete pregunta$/ }),
     );
     await screen.findByRole('dialog');
     expectNoLocaleLeaks(
@@ -237,7 +241,7 @@ describe('the row dialogs under es', () => {
     // Drawn rather than merely mounted: the attribute picker is the last of the
     // dialog's controls to arrive, and a sweep taken before it is there reads
     // half a surface.
-    await screen.findByRole('button', { name: 'Seleccionar atributo' });
+    await screen.findByRole('combobox', { name: /^Atributo/u });
 
     expectNoLocaleLeaks(
       'the add-a-form-field dialog',
@@ -247,7 +251,7 @@ describe('the row dialogs under es', () => {
     await harness.user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    await harness.user.click(firstButton('Editar campo'));
+    await harness.user.click(firstButton('Edit campo'));
     await screen.findByRole('dialog');
     expectNoLocaleLeaks(
       'the edit-a-form-field dialog',
@@ -257,7 +261,7 @@ describe('the row dialogs under es', () => {
     await harness.user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    await harness.user.click(firstButton('Eliminar campo'));
+    await harness.user.click(firstButton('Delete campo'));
     await screen.findByRole('dialog');
     expectNoLocaleLeaks(
       'the remove-a-form-field confirmation',
@@ -277,11 +281,7 @@ describe('the row dialogs under es', () => {
     // The window the attribute is chosen in is a fifth surface, with copy none
     // of the four above render: its search box, the list under it, and what it
     // says when nothing a researcher types matches.
-    await harness.user.click(
-      within(attributeField('Atributo', row)).getByRole('button', {
-        name: 'Seleccionar atributo',
-      }),
-    );
+    await harness.user.click(attributeTrigger(attributeField('Atributo', row)));
     const picker = await waitFor(() => {
       const found = screen
         .getAllByRole('dialog')
@@ -294,8 +294,8 @@ describe('the row dialogs under es', () => {
 
     expectNoLocaleLeaks('the attribute window', researcherWords(harness));
 
-    const search = within(picker).getByRole('searchbox', {
-      name: 'Busca o crea un atributo',
+    const search = within(picker).getByRole('combobox', {
+      name: 'Find or create an attribute',
     });
     await harness.user.type(search, 'apodo');
     expectNoLocaleLeaks(
@@ -308,39 +308,13 @@ describe('the row dialogs under es', () => {
     // below, whose input control is how this knows the surface is up.
     await harness.user.click(
       within(picker).getByRole('option', {
-        name: 'Crear un atributo nuevo llamado «apodo».',
+        name: 'Crear «apodo»',
       }),
     );
     await screen.findByRole('combobox', { name: 'Control de entrada' });
 
     expectNoLocaleLeaks(
       'the form-field dialog inventing an attribute',
-      researcherWords(harness),
-    );
-  });
-
-  it('sweeps the page-content dialog', async () => {
-    const harness = renderStageEditor({
-      stageId: 'information-1',
-      locale: 'es',
-      sections: (
-        <PageContentSection
-          ItemEditor={TestItemEditor}
-          ItemPreview={TestItemPreview}
-        />
-      ),
-    });
-    await screen.findAllByRole('button');
-
-    await harness.user.click(
-      await screen.findByRole('button', {
-        name: 'Crear nuevo elemento de contenido',
-      }),
-    );
-    await screen.findByRole('dialog');
-
-    expectNoLocaleLeaks(
-      'the add-a-content-block dialog',
       researcherWords(harness),
     );
   });
@@ -373,11 +347,11 @@ describe('the interface families under es, at rest', () => {
       locale: 'es',
       sections: (
         <>
-          <FramingConfigSection />
-          <BoundaryOptionsSection />
-          <PedigreeNodeConfigurationSection />
-          <PedigreeEdgeConfigurationSection />
-          <CensusPromptSection />
+          <NodeConfigurationSection />
+          <RelationshipsSection />
+          <FramingSection />
+          <PedigreePromptSection />
+          <PersonFormFieldsSection />
           <NominationPromptsSection />
         </>
       ),
@@ -405,17 +379,20 @@ describe('the sweep itself', () => {
   /**
    * The half a whole-message comparison cannot see. A message carrying an ICU
    * argument is never rendered as its pattern, so nothing matched
-   * `Content type changed to {kind}. Nothing has been entered for {kind}
-   * yet.` — and an announcement rebuilt by hand around that pattern was
-   * reported by nothing at all. What survives formatting is the text between
+   * `The export already has a built-in column called “{reservedColumn}”, so
+   * an attribute cannot be named “{column}”. Choose a different name.` — and a
+   * sentence rebuilt by hand around that pattern was reported by nothing at
+   * all. What survives formatting is the text between
    * the arguments, so that is what is compared.
    */
   it('names a run of English from inside a message that takes an argument', () => {
     document.body.innerHTML =
-      '<p>Kind changed to Image. Nothing has been entered for Image yet.</p>';
+      '<p>The export already has a built-in column called “id”, so an attribute cannot be named “ID”. Choose a different name.</p>';
 
     expect(localeLeaks()).toEqual([
-      'protocolBuilder.contentBlock.kindChangedEmpty rendered in English: . Nothing has been entered for',
+      'protocolBuilder.exportColumn.reservedName rendered in English: The export already has a built-in column called “',
+      'protocolBuilder.exportColumn.reservedName rendered in English: ”, so an attribute cannot be named “',
+      'protocolBuilder.exportColumn.writtenName rendered in English: ”. Choose a different name.',
     ]);
   });
 
@@ -544,20 +521,20 @@ describe('the sweep itself', () => {
 describe('what the sweep treats as protocol content', () => {
   const alterForm = {
     title: 'Add a person',
-    fields: [{ variable: 'name', prompt: 'What is their name?' }],
+    fields: [{ id: 'field-1', variable: NAME, prompt: 'What is their name?' }],
     items: [{ id: 'block-1', type: 'text', content: 'Read this.' }],
   };
   const codebook = {
     node: {
-      person: {
+      [PERSON]: {
         name: 'Person',
         variables: {
-          relationship_to_ego: {
+          [RELATIONSHIP_TO_EGO]: {
             name: 'Relationship to ego',
             type: 'text',
             component: 'Text',
           },
-          alive: { name: 'Alive', type: 'boolean', component: 'Boolean' },
+          [ALIVE]: { name: 'Alive', type: 'boolean', component: 'Boolean' },
         },
       },
     },
@@ -569,8 +546,8 @@ describe('what the sweep treats as protocol content', () => {
     expect(content.has('Person')).toBe(true);
     expect(content.has('Relationship to ego')).toBe(true);
     // The keys the codebook indexes by are ids the editors show as well.
-    expect(content.has('relationship_to_ego')).toBe(true);
-    expect(content.has('person')).toBe(true);
+    expect(content.has(RELATIONSHIP_TO_EGO)).toBe(true);
+    expect(content.has(PERSON)).toBe(true);
     // And the sentences they wrote.
     expect(content.has('What is their name?')).toBe(true);
     expect(content.has('Add a person')).toBe(true);

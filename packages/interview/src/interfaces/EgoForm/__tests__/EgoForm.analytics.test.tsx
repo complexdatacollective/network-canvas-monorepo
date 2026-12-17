@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
+import { testVariableId } from '../../../__tests__/testIds';
 import { AnalyticsContext } from '../../../analytics/AnalyticsContext';
 import type { Tracker } from '../../../analytics/tracker';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
@@ -15,6 +16,7 @@ import protocol from '../../../store/modules/protocol';
 import session from '../../../store/modules/session';
 import ui from '../../../store/modules/ui';
 import type { StageProps } from '../../../types';
+import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import EgoForm from '../EgoForm';
 
 class StubResizeObserver {
@@ -55,15 +57,26 @@ beforeAll(() => {
   Element.prototype.scrollTo = () => {};
 });
 
+const NICKNAME_VARIABLE = testVariableId('nickname');
+const BORN_ON_VARIABLE = testVariableId('born_on');
+
 const stage = {
   id: 'ego-form',
   type: 'EgoForm',
-  label: 'About you',
-  introductionPanel: { title: 'About you', text: '' },
+  label: { en: 'About you' },
+  introductionPanel: { title: { en: 'About you' } },
   form: {
     fields: [
-      { variable: 'nickname', prompt: 'Your nickname' },
-      { variable: 'born_on', prompt: 'Your date of birth' },
+      {
+        id: 'field-1',
+        variable: NICKNAME_VARIABLE,
+        prompt: { en: 'Your nickname' },
+      },
+      {
+        id: 'field-2',
+        variable: BORN_ON_VARIABLE,
+        prompt: { en: 'Your date of birth' },
+      },
     ],
   },
 } as unknown as StageProps<'EgoForm'>['stage'];
@@ -73,8 +86,12 @@ const codebook = {
   edge: {},
   ego: {
     variables: {
-      nickname: { name: 'Nickname', type: 'text', component: 'Text' },
-      born_on: {
+      [NICKNAME_VARIABLE]: {
+        name: 'Nickname',
+        type: 'text',
+        component: 'Text',
+      },
+      [BORN_ON_VARIABLE]: {
         name: 'Born on',
         type: 'datetime',
         component: 'DatePicker',
@@ -89,7 +106,7 @@ const requiredNicknameCodebook = {
   ego: {
     variables: {
       ...codebook.ego.variables,
-      nickname: {
+      [NICKNAME_VARIABLE]: {
         name: 'Nickname',
         type: 'text',
         component: 'Text',
@@ -117,16 +134,16 @@ const renderEgoForm = (
       protocol: {
         id: 'protocol',
         hash: 'hash',
-        schemaVersion: 8,
+        schemaVersion: 9,
+        localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: bookOfCodes,
         stages: [
           stage,
           {
             id: 'next-screen',
             type: 'Information',
-            label: 'Next screen',
-            title: 'Next screen',
-            items: [],
+            label: { en: 'Next screen' },
+            content: { en: '# Next screen' },
           },
         ],
       } as never,
@@ -156,15 +173,17 @@ const renderEgoForm = (
   }
 
   render(
-    <Provider store={store}>
-      <AnalyticsContext.Provider value={tracker}>
-        <CurrentStepProvider currentStep={0} onStepChange={vi.fn()}>
-          <DialogProvider>
-            <Harness />
-          </DialogProvider>
-        </CurrentStepProvider>
-      </AnalyticsContext.Provider>
-    </Provider>,
+    <TestProtocolLocalization>
+      <Provider store={store}>
+        <AnalyticsContext.Provider value={tracker}>
+          <CurrentStepProvider currentStep={0} onStepChange={vi.fn()}>
+            <DialogProvider>
+              <Harness />
+            </DialogProvider>
+          </CurrentStepProvider>
+        </AnalyticsContext.Provider>
+      </Provider>
+    </TestProtocolLocalization>,
   );
 
   return track;

@@ -44,6 +44,7 @@ export function isNodeSelected(
       return state.linking;
     case 'select':
       return state.selected;
+    case 'addNode':
     default:
       // Adding nodes doesn't make an existing node a toggle at all.
       return false;
@@ -71,7 +72,10 @@ type ComposerCanvasProps = {
     modifiers: NodeTapModifiers,
     source: ActivationSource,
   ) => void;
-  onEdgeTap: (edgeId: string) => void;
+  /** The edges of the tapped line: one, or both of a reciprocal pair. */
+  onEdgeTap: (edgeIds: readonly string[]) => void;
+  /** A disabled node is dimmed and can be neither moved nor activated. */
+  isNodeDisabled?: (node: NcNode) => boolean;
   onNodeDragEnd: (nodeId: string, position: Position) => void;
 };
 
@@ -107,6 +111,7 @@ export default function ComposerCanvas({
   onBackgroundTap,
   onNodeTap,
   onEdgeTap,
+  isNodeDisabled,
   onNodeDragEnd,
 }: ComposerCanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -131,7 +136,7 @@ export default function ComposerCanvas({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return undefined;
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return;
       const { width, height } = entry.contentRect;
@@ -244,6 +249,10 @@ export default function ComposerCanvas({
   return (
     <div
       ref={canvasRef}
+      // Nodes sit where the participant put them, by stored coordinates, in
+      // either reading direction: the right-to-left mirror check leaves the
+      // canvas out.
+      data-direction-exempt
       className="relative size-full overflow-hidden"
       role="application"
       onPointerDown={handleContainerPointerDown}
@@ -254,11 +263,19 @@ export default function ComposerCanvas({
           full-canvas layer becomes the pointerdown target and the background-tap
           handler (which requires e.target === the canvas) never fires — breaking
           add-node, tap-to-deselect, and lasso selection. */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+      <div
+        className="pointer-events-none absolute inset-0 flex items-center justify-center"
+        data-testid="composer-background"
+      >
         {background}
       </div>
       {hulls}
-      <EdgeLayer edges={edges} store={canvasStore} onEdgeSelect={onEdgeTap} />
+      <EdgeLayer
+        edges={edges}
+        nodes={nodes}
+        store={canvasStore}
+        onEdgeSelect={onEdgeTap}
+      />
       {nodes.map((node) => {
         const nodeId = node[entityPrimaryKeyProperty];
         return (
@@ -289,6 +306,8 @@ export default function ComposerCanvas({
             })}
             linking={pendingEdgeSource === nodeId}
             allowRepositioning={allowRepositioning}
+            disabled={isNodeDisabled?.(node) ?? false}
+
             simulation={simulation}
           />
         );

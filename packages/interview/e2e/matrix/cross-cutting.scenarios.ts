@@ -1,5 +1,8 @@
 import { SyntheticInterview } from '@codaco/protocol-utilities';
-import type { FilterOperator } from '@codaco/protocol-validation';
+import {
+  createProtocolObjectId,
+  type FilterOperator,
+} from '@codaco/protocol-validation';
 
 import { expect } from '../fixtures/matrix-test.js';
 import type { InterfaceScenarios, ScenarioDefinition } from './types.js';
@@ -9,11 +12,11 @@ import type { InterfaceScenarios, ScenarioDefinition } from './types.js';
 // Skip logic and stage filters are engine-level: the Shell decides whether to
 // render a stage from its `skipLogic`, and shared selectors apply a stage
 // `filter` to the network before the interface renders. These scenarios prove
-// the mechanism against Information stages (trivial to skip/show) and every
-// Filter operator, then the per-interface wiring block proves each interface
-// stage honours the same machinery — backing the `<Interface>:skipLogic` /
-// `<Interface>:filter` shared claims with real coverage rather than blanket
-// declarations.
+// the mechanism against Information stages (trivial to skip/show) and one
+// Filter operator per attribute type, then the per-interface wiring block
+// proves each interface stage honours the same machinery — backing the
+// `<Interface>:skipLogic` / `<Interface>:filter` shared claims with real
+// coverage rather than blanket declarations.
 //
 // `skipLogic` is set through `addInformationStage({ skipLogic })` and, for the
 // wiring block, through the stage handle's mutable `stageEntry.skipLogic` /
@@ -39,51 +42,28 @@ type OperatorCase = {
   filterValue?: string | number;
 };
 
-// One case per Filter operator, each chosen so the operator evaluates TRUE
-// against the seeded node — action SKIP then skips the target stage.
+// One case per attribute type — type-level (no attribute), number, categorical
+// and text — each with the operator most particular to that type, and each
+// chosen so the operator evaluates TRUE against the seeded node (action SKIP
+// then skips the target stage). They prove that a rule of each kind reaches the
+// Shell's skip decision with its seeded value. What each operator means is not
+// proved here: `isStageSkipped` hands the filter to @codaco/network-query, whose
+// predicate.test.js unit-tests every operator, and the Shell reads
+// `stage.skipLogic` without regard to the stage's type (see shared-claims.ts).
+//
+// - NOT_EXISTS: the type-level presence check, with no attribute and no node
+//   seeded (an empty network matches). Its EXISTS twin is
+//   `skip-logic-skip-when-match` below, so it is not repeated.
+// - GREATER_THAN: a numeric comparison.
+// - INCLUDES: membership in a categorical attribute's array of options.
+// - CONTAINS: a match against text.
 const OPERATOR_CASES: readonly OperatorCase[] = [
-  { op: 'EXISTS', seedNode: true },
   { op: 'NOT_EXISTS', seedNode: false },
-  {
-    op: 'EXACTLY',
-    varType: 'number',
-    seedNode: true,
-    seedValue: 5,
-    filterValue: 5,
-  },
-  {
-    op: 'NOT',
-    varType: 'number',
-    seedNode: true,
-    seedValue: 3,
-    filterValue: 5,
-  },
   {
     op: 'GREATER_THAN',
     varType: 'number',
     seedNode: true,
     seedValue: 10,
-    filterValue: 5,
-  },
-  {
-    op: 'GREATER_THAN_OR_EQUAL',
-    varType: 'number',
-    seedNode: true,
-    seedValue: 5,
-    filterValue: 5,
-  },
-  {
-    op: 'LESS_THAN',
-    varType: 'number',
-    seedNode: true,
-    seedValue: 3,
-    filterValue: 5,
-  },
-  {
-    op: 'LESS_THAN_OR_EQUAL',
-    varType: 'number',
-    seedNode: true,
-    seedValue: 5,
     filterValue: 5,
   },
   {
@@ -94,53 +74,11 @@ const OPERATOR_CASES: readonly OperatorCase[] = [
     filterValue: 'a',
   },
   {
-    op: 'EXCLUDES',
-    varType: 'categorical',
-    seedNode: true,
-    seedValue: ['a'],
-    filterValue: 'b',
-  },
-  {
-    op: 'OPTIONS_GREATER_THAN',
-    varType: 'categorical',
-    seedNode: true,
-    seedValue: ['a', 'b', 'c'],
-    filterValue: 2,
-  },
-  {
-    op: 'OPTIONS_LESS_THAN',
-    varType: 'categorical',
-    seedNode: true,
-    seedValue: ['a'],
-    filterValue: 2,
-  },
-  {
-    op: 'OPTIONS_EQUALS',
-    varType: 'categorical',
-    seedNode: true,
-    seedValue: ['a', 'b'],
-    filterValue: 2,
-  },
-  {
-    op: 'OPTIONS_NOT_EQUALS',
-    varType: 'categorical',
-    seedNode: true,
-    seedValue: ['a'],
-    filterValue: 2,
-  },
-  {
     op: 'CONTAINS',
     varType: 'text',
     seedNode: true,
     seedValue: 'hello world',
     filterValue: 'world',
-  },
-  {
-    op: 'DOES_NOT_CONTAIN',
-    varType: 'text',
-    seedNode: true,
-    seedValue: 'hello',
-    filterValue: 'xyz',
   },
 ];
 
@@ -177,7 +115,7 @@ function buildOperatorInterview(tc: OperatorCase): SyntheticInterview {
         join: 'OR',
         rules: [
           {
-            id: 'probe-rule',
+            id: createProtocolObjectId(),
             type: 'node',
             options: {
               type: nodeType.id,
@@ -259,7 +197,7 @@ const behaviourScenarios: ScenarioDefinition[] = [
             join: 'OR',
             rules: [
               {
-                id: 'show-rule',
+                id: createProtocolObjectId(),
                 type: 'node',
                 options: { type: nodeType.id, operator: 'EXISTS' },
               },
@@ -285,8 +223,8 @@ const behaviourScenarios: ScenarioDefinition[] = [
 //
 // A skipLogic `destination` turns a local skip into a targeted jump: stages
 // between the hidden stage and its destination are bypassed WITHOUT evaluating
-// their own rules, `{ type: 'finish' }` routes to the engine-appended
-// FinishSession stage, and a destination that is itself hidden chains onward
+// their own rules, `{ type: 'finish' }` routes to the protocol's finish stage,
+// and a destination that is itself hidden chains onward
 // (its own skipLogic is evaluated normally, so its own destination applies).
 // Destinations must point at a later stage, so the source stage's skipLogic is
 // set through its handle's mutable `stageEntry.skipLogic` once the target
@@ -390,8 +328,8 @@ const destinationScenarios: ScenarioDefinition[] = [
       return synth;
     },
     run: async ({ page, interview }) => {
-      // A finish destination resolves to the engine-appended FinishSession
-      // stage (index === protocolStages.length === 3), bypassing 'After'.
+      // A finish destination resolves to the finish stage SyntheticInterview
+      // appends (index 3), bypassing 'After'.
       await interview.next();
       await expect(page).toHaveURL(/step=3/);
       await expect(
@@ -475,18 +413,16 @@ const filterScenarios: ScenarioDefinition[] = [
         name: 'group',
         options: CAT_OPTIONS,
       });
-      const layoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
       const stage = synth.addStage('Sociogram', {
+        layout: layoutVar.id,
         label: 'Filtered map',
         // Only group-A people reach this stage's view.
         filter: {
           join: 'OR',
           rules: [
             {
-              id: 'group-a',
+              id: createProtocolObjectId(),
               type: 'node',
               options: {
                 type: personType.id,
@@ -500,7 +436,6 @@ const filterScenarios: ScenarioDefinition[] = [
       });
       stage.addPrompt({
         text: 'Position each person.',
-        layout: { layoutVariable: layoutVar.id },
       });
       const seed = (uid: string, name: string, group: string, x: number) => {
         synth.addManualNode(stage.id, personType.id, uid, {

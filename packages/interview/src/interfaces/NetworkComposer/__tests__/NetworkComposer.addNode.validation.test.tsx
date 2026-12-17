@@ -11,19 +11,28 @@ import { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
-import type { Codebook, Validation } from '@codaco/protocol-validation';
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
+import {
+  asEntityAttributeReference,
+  type Codebook,
+  type Validation,
+} from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
+import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
+import { InterviewQueryClientProvider } from '../../../contexts/InterviewQueryClientProvider';
 import { StageMetadataContext } from '../../../contexts/StageMetadataContext';
 import { ContractProvider } from '../../../contract/context';
 import protocol from '../../../store/modules/protocol';
 import session from '../../../store/modules/session';
 import ui from '../../../store/modules/ui';
 import type { RegisterBeforeNext, StageProps } from '../../../types';
+import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import AddNodeInput from '../AddNodeInput';
 import NetworkComposer from '../NetworkComposer';
 
@@ -37,18 +46,24 @@ beforeAll(() => {
   }
 });
 
-const NODE_TYPE = 'person';
-const QUICK_ADD_VAR = 'var-quick-add';
-const LAYOUT_VAR = 'var-layout';
+const NODE_TYPE = testTypeId('person');
+const QUICK_ADD_VAR = testVariableId('var-quick-add');
+const LAYOUT_VAR = testVariableId('var-layout');
 
 function buildStage() {
   return {
-    id: 'nc1',
+    id: testId('nc1'),
     type: 'NetworkComposer' as const,
-    label: 'Network Composer',
-    subject: { entity: 'node' as const, type: NODE_TYPE },
-    layoutVariable: LAYOUT_VAR,
-    quickAdd: QUICK_ADD_VAR,
+    label: { en: 'Network Composer' },
+    layout: LAYOUT_VAR,
+    nodes: [
+      {
+        id: testId('node-entry'),
+        subject: { entity: 'node' as const, type: NODE_TYPE },
+        label: { en: 'Person' },
+        quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+      },
+    ],
     background: {
       concentricCircles: 4,
       skewedTowardCenter: true,
@@ -77,11 +92,11 @@ function buildCodebook(
             ...(omitComponent ? {} : { component: 'Text' }),
             ...(validation ? { validation } : {}),
           },
-          [LAYOUT_VAR]: { name: 'position', type: 'layout' },
         },
       },
     },
     edge: {},
+    layouts: { [LAYOUT_VAR]: { name: 'position' } },
     ego: { variables: {} },
   };
 }
@@ -118,7 +133,8 @@ function renderInterface({
       protocol: {
         id: 'p',
         hash: 'h',
-        schemaVersion: 8,
+        schemaVersion: 9,
+        localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: buildCodebook(validation, omitComponent),
         stages: [stage],
       } as never,
@@ -139,17 +155,28 @@ function renderInterface({
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <Provider store={store}>
-        <ContractProvider
-          onFinish={vi.fn()}
-          onRequestAsset={vi.fn()}
-          flags={{ isE2E: false, isDevelopment: false }}
-        >
-          <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-            <StageMetadataContext.Provider value={registerBeforeNext}>
-              {children}
-            </StageMetadataContext.Provider>
-          </CurrentStepProvider>
-        </ContractProvider>
+        <DndStoreProvider>
+          <InterviewQueryClientProvider protocolKey="test-protocol">
+            <ContractProvider
+              onFinish={vi.fn()}
+              onRequestAsset={vi.fn()}
+              flags={{ isE2E: false, isDevelopment: false }}
+            >
+              <CurrentStepProvider
+                currentStep={0}
+                onStepChange={() => undefined}
+              >
+                <StageMetadataContext.Provider value={registerBeforeNext}>
+                  <DialogProvider>
+                    <TestProtocolLocalization>
+                      {children}
+                    </TestProtocolLocalization>
+                  </DialogProvider>
+                </StageMetadataContext.Provider>
+              </CurrentStepProvider>
+            </ContractProvider>
+          </InterviewQueryClientProvider>
+        </DndStoreProvider>
       </Provider>
     );
   }
@@ -161,7 +188,7 @@ function renderInterface({
 
 async function openAddInput() {
   act(() => {
-    fireEvent.click(screen.getByRole('button', { name: /add node/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Person' }));
   });
   return screen.findByRole('textbox', { name: /name/i });
 }
@@ -291,6 +318,7 @@ describe('NetworkComposer quick-add honours codebook validation', () => {
       expect(store.getState().session.network.nodes).toHaveLength(1);
       expect(input).toHaveValue('');
     });
+    // Long enough for a stale validation of the emptied field to land.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
@@ -308,13 +336,15 @@ describe('NetworkComposer quick-add submission lifecycle', () => {
 
     render(
       <AddNodeInput
-        entityLabel="Person"
+        placeholder="Type a name, then press Enter"
         targetVariable="safe.__proto__.polluted"
         onCreate={onCreate}
       />,
     );
 
-    const input = screen.getByRole('textbox', { name: /person name/i });
+    const input = screen.getByRole('textbox', {
+      name: 'Type a name, then press Enter',
+    });
     await userEvent.type(input, 'Alice');
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
 
@@ -336,13 +366,15 @@ describe('NetworkComposer quick-add submission lifecycle', () => {
 
     render(
       <AddNodeInput
-        entityLabel="Person"
+        placeholder="Type a name, then press Enter"
         targetVariable={QUICK_ADD_VAR}
         onCreate={onCreate}
       />,
     );
 
-    const input = screen.getByRole('textbox', { name: /person name/i });
+    const input = screen.getByRole('textbox', {
+      name: 'Type a name, then press Enter',
+    });
     await userEvent.type(input, 'Alice');
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
 
@@ -369,13 +401,15 @@ describe('NetworkComposer quick-add submission lifecycle', () => {
 
     render(
       <AddNodeInput
-        entityLabel="Person"
+        placeholder="Type a name, then press Enter"
         targetVariable={QUICK_ADD_VAR}
         onCreate={onCreate}
       />,
     );
 
-    const input = screen.getByRole('textbox', { name: /person name/i });
+    const input = screen.getByRole('textbox', {
+      name: 'Type a name, then press Enter',
+    });
     await userEvent.type(input, 'Alice');
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
 

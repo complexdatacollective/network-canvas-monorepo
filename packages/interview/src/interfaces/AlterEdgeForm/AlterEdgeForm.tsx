@@ -1,10 +1,12 @@
 'use client';
 
 import { find } from 'es-toolkit/compat';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSelector } from 'react-redux';
 
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityPrimaryKeyProperty,
   type NcEdge,
@@ -12,8 +14,10 @@ import {
 } from '@codaco/shared-consts';
 
 import Node from '../../components/ConnectedNode';
+import PairArrowhead, {
+  pairDirectionLabel,
+} from '../../components/PairArrowhead';
 import { writeSubmissionResult } from '../../forms/writeSubmissionResult';
-import useBeforeNext from '../../hooks/useBeforeNext';
 import useReadyForNextStage from '../../hooks/useReadyForNextStage';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import {
@@ -22,49 +26,81 @@ import {
   makeGetEdgeColor,
 } from '../../selectors/session';
 import type { AttributePatch } from '../../store/entityAttributePatch';
+import { getCodebook } from '../../store/modules/protocol';
 import { updateEdge } from '../../store/modules/session';
 import { useAppDispatch } from '../../store/store';
 import type { StageProps } from '../../types';
 import { edgeColorMap } from '../../utils/edgeColorMap';
-import IntroPanel from '../SlidesForm/IntroPanel';
+import { useNodeLabel } from '../Anonymisation/useNodeLabel';
+import JoinedPair from '../SlidesForm/JoinedPair';
 import SlidesForm from '../SlidesForm/SlidesForm';
+import { withReciprocalPairsTogether } from './reciprocalOrder';
 
+const person = (node: NcNode | undefined) =>
+  node
+    ? {
+        id: node[entityPrimaryKeyProperty],
+        content: (
+          <Node nodeId={node[entityPrimaryKeyProperty]} type={node.type} />
+        ),
+      }
+    : null;
+
+/**
+ * The two people an edge joins, source first and target second, each in
+ * their own type's style. An edge of a directed type ends in an arrowhead at
+ * the target.
+ */
 function EdgeHeader({ item }: { item: NcEdge }) {
   const getEdgeColor = useMemo(() => makeGetEdgeColor(), []);
   const edgeColor = useStageSelector(getEdgeColor);
   const nodes = useStageSelector(getNetworkNodes);
+  const codebook = useSelector(getCodebook);
+  const directed = isDirectedEdgeType(codebook, item.type);
 
   const fromNode = find(nodes, [entityPrimaryKeyProperty, item.from]);
   const toNode = find(nodes, [entityPrimaryKeyProperty, item.to]);
+  const fromLabel = useNodeLabel(fromNode);
+  const toLabel = useNodeLabel(toNode);
 
   return (
-    <div className="flex shrink-0 items-center">
-      {fromNode && (
-        <Node
-          nodeId={fromNode[entityPrimaryKeyProperty]}
-          type={fromNode.type}
-        />
-      )}
-      <div
-        className={cx(
-          edgeColorMap[edgeColor],
-          'mx-[-1.5rem] h-2 w-32 bg-(--edge-color)',
-        )}
-      />
-      {toNode && (
-        <Node nodeId={toNode[entityPrimaryKeyProperty]} type={toNode.type} />
-      )}
-    </div>
+    <JoinedPair
+      from={person(fromNode)}
+      to={person(toNode)}
+      connection={{
+        id: item[entityPrimaryKeyProperty],
+        content: (
+          <div
+            className={cx(
+              edgeColorMap[edgeColor],
+              'ms-[-1.5rem] flex h-2 items-center justify-end bg-(--edge-color)',
+              // The nodes stay 5rem apart. A directed line ends 2px inside
+              // the base of its 2rem arrowhead, which ends at the second node.
+              directed
+                ? 'me-[calc(2rem-2px)] w-[calc(4.5rem+2px)]'
+                : 'me-[-1.5rem] w-32',
+            )}
+          >
+            {directed && (
+              <>
+                <span className="sr-only" lang="en">
+                  {pairDirectionLabel(fromLabel, toLabel)}
+                </span>
+                <PairArrowhead />
+              </>
+            )}
+          </div>
+        ),
+      }}
+    />
   );
 }
 
-type Mode = 'intro' | 'form';
-
 const AlterEdgeForm = (props: StageProps<'AlterEdgeForm'>) => {
   const { stage } = props;
-  const items = useStageSelector(getNetworkEdgesForType);
+  const edges = useStageSelector(getNetworkEdgesForType);
+  const items = useMemo(() => withReciprocalPairsTogether(edges), [edges]);
   const dispatch = useAppDispatch();
-  const [mode, setMode] = useState<Mode>('intro');
   const [isFormReady, setIsFormReady] = useState(false);
 
   const handleUpdateItem = useCallback(
@@ -87,70 +123,43 @@ const AlterEdgeForm = (props: StageProps<'AlterEdgeForm'>) => {
 
   const { moveForward } = props.getNavigationHelpers();
 
-  useBeforeNext((direction, intent) => {
-    if (mode === 'intro' && direction === 'forwards' && intent === 'step') {
-      setMode('form');
-      return false;
-    }
-    return true;
-  });
-
+  // Navigation passes this stage while it has nothing to ask about (see
+  // buildStageAvailabilityMap). A participant can still open it from the
+  // stages menu, and then it shows nothing and next leaves it: SlidesForm lets
+  // an empty list through, and with no form mounted there is nothing to check.
+  const isEmpty = items.length === 0;
   const { updateReady } = useReadyForNextStage();
   useEffect(() => {
-    if (mode === 'intro') updateReady(true);
-  }, [mode, updateReady]);
+    if (isEmpty) updateReady(true);
+  }, [isEmpty, updateReady]);
 
-  const shouldSkipEmpty = mode === 'form' && items.length === 0;
-  useEffect(() => {
-    if (shouldSkipEmpty) moveForward();
-  }, [shouldSkipEmpty, moveForward]);
+  if (isEmpty) return <div className="interface" />;
 
-  if (shouldSkipEmpty) return null;
-
-  // See AlterForm for the per-mode layout-class rationale.
+  // SlidesForm's root `flex-auto` needs a `flex flex-col` parent with real
+  // height to propagate a height down to its ScrollArea; otherwise the scroll
+  // viewport collapses to zero. `data-stage-ready` marks the end of the
+  // entrance fade, so the first field is settled before it is interacted with.
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      {mode === 'intro' ? (
-        <motion.div
-          key="intro"
-          className="interface"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          data-stage-section="intro"
-          data-stage-ready="true"
-        >
-          <IntroPanel
-            title={stage.introductionPanel.title}
-            text={stage.introductionPanel.text}
-          />
-        </motion.div>
-      ) : (
-        <motion.div
-          key="form"
-          className="flex w-full flex-auto flex-col overflow-hidden"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          onAnimationComplete={() => setIsFormReady(true)}
-          data-stage-section="form"
-          data-stage-ready={isFormReady ? 'true' : undefined}
-        >
-          <SlidesForm
-            updateItem={handleUpdateItem}
-            items={items}
-            subject={stage.subject}
-            form={stage.form}
-            onNavigateBack={() => setMode('intro')}
-            moveForward={moveForward}
-            renderHeader={renderHeader}
-            form_kind="alter_edge"
-          />
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <motion.div
+      className="flex w-full flex-auto flex-col overflow-hidden"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.2 }}
+      onAnimationComplete={() => setIsFormReady(true)}
+      data-stage-section="form"
+      data-stage-ready={isFormReady ? 'true' : undefined}
+    >
+      <SlidesForm
+        updateItem={handleUpdateItem}
+        items={items}
+        subject={stage.subject}
+        form={stage.form}
+        moveForward={moveForward}
+        renderHeader={renderHeader}
+        header="pair"
+        form_kind="alter_edge"
+      />
+    </motion.div>
   );
 };
 

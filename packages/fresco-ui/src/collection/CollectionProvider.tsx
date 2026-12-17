@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useState } from 'react';
 
 import { CollectionStoreContext } from './contexts';
 import {
@@ -45,34 +45,34 @@ export function CollectionProvider<T>({
   seed,
   children,
 }: CollectionProviderProps<T>) {
-  const storeRef = useRef<CollectionStoreApi<T> | null>(null);
-  const keyExtractorRef = useRef(keyExtractor);
-  const textValueExtractorRef = useRef(textValueExtractor);
-
-  // Update refs when functions change
-  keyExtractorRef.current = keyExtractor;
-  textValueExtractorRef.current = textValueExtractor;
-
   // Create the store once, seeded so the first render — including server and
   // static output — already contains the items, in their initial sort order,
   // instead of the empty state.
-  storeRef.current ??= createSeededCollectionStore(
-    items,
-    keyExtractor,
-    textValueExtractor,
-    seed,
+  const [store] = useState(() =>
+    createSeededCollectionStore(items, keyExtractor, textValueExtractor, seed),
   );
 
-  // Update items when they change
+  // Reads the latest key extractor without making it an effect dependency: a
+  // key identifies its item, so it changes only with the items.
+  const syncItems = useEffectEvent(
+    (nextItems: T[], nextTextValueExtractor: TextValueExtractor<T>) => {
+      store
+        .getState()
+        .setItems(nextItems, keyExtractor, nextTextValueExtractor);
+    },
+  );
+
+  // The text an item is typed ahead by can change while the item does not
+  // (a name decrypting), so a new text extractor is read again. Pass a stable
+  // one: a new function on every render rebuilds the collection every time.
   useEffect(() => {
-    storeRef.current
-      ?.getState()
-      .setItems(items, keyExtractorRef.current, textValueExtractorRef.current);
-  }, [items]);
+    syncItems(items, textValueExtractor);
+  }, [items, textValueExtractor]);
 
   return (
     <CollectionStoreContext.Provider
-      value={storeRef.current as CollectionStoreApi<unknown>}
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the context type erases the item type so one context serves every Provider<T>
+      value={store as CollectionStoreApi<unknown>}
     >
       {children}
     </CollectionStoreContext.Provider>

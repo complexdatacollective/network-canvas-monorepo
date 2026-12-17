@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  entityAttributesProperty,
+  entityPrimaryKeyProperty,
+  type NcNode,
+  type VariableValue,
+} from '@codaco/shared-consts';
+
+import { testTypeId, testVariableId } from '../../__tests__/testIds';
 import { edgeInsetForNode, FALLBACK_NODE_RADIUS } from '../layoutGeometry';
 import { createCanvasStore } from '../useCanvasStore';
+
+const LAYOUT = testVariableId('layout');
 
 const DIMS = { width: 1000, height: 500 };
 
@@ -63,5 +73,70 @@ describe('useCanvasStore boundary clamp', () => {
     const before = store.getState().positions;
     store.getState().setNodeRadius(FALLBACK_NODE_RADIUS);
     expect(store.getState().positions).toBe(before);
+  });
+});
+
+describe('useCanvasStore syncFromNodes', () => {
+  const nodeWith = (id: string, layout: VariableValue | undefined): NcNode => ({
+    [entityPrimaryKeyProperty]: id,
+    [entityAttributesProperty]:
+      layout === undefined ? {} : { [LAYOUT]: layout },
+    type: testTypeId('person'),
+    promptIDs: [],
+    stageId: '',
+  });
+
+  it('places only the nodes whose layout value is a position', () => {
+    const store = createCanvasStore();
+    store.getState().setCanvasDimensions(DIMS);
+    store.getState().syncFromNodes(
+      [
+        nodeWith('placed', { x: 0.5, y: 0.5 }),
+        nodeWith('text', 'x'),
+        nodeWith('list', [0.5, 0.5]),
+        nodeWith('number', 0.5),
+        nodeWith('half', { x: 0.5 } as unknown as VariableValue),
+        nodeWith('wrong-type', {
+          x: '0.5',
+          y: 0.5,
+        } as unknown as VariableValue),
+        nodeWith('none', undefined),
+      ],
+      LAYOUT,
+    );
+
+    expect([...store.getState().positions.keys()]).toEqual(['placed']);
+  });
+
+  it('adds a position for a new node only when its layout value is a position', () => {
+    const store = createCanvasStore();
+    store.getState().setCanvasDimensions(DIMS);
+    store
+      .getState()
+      .syncNewFromNodes(
+        [
+          nodeWith('placed', { x: 0.5, y: 0.5 }),
+          nodeWith('text', 'x'),
+          nodeWith('half', { x: 0.5 } as unknown as VariableValue),
+        ],
+        LAYOUT,
+      );
+
+    expect([...store.getState().positions.keys()]).toEqual(['placed']);
+  });
+
+  it('keeps a selected node while it is in the list, and deselects it once removed', () => {
+    const store = createCanvasStore();
+    store.getState().setCanvasDimensions(DIMS);
+    const first = nodeWith('first', { x: 0.25, y: 0.5 });
+    const second = nodeWith('second', { x: 0.75, y: 0.5 });
+    store.getState().syncNewFromNodes([first, second], LAYOUT);
+    store.getState().selectNode('first');
+
+    store.getState().syncNewFromNodes([first, second], LAYOUT);
+    expect(store.getState().selectedNodeId).toBe('first');
+
+    store.getState().syncNewFromNodes([second], LAYOUT);
+    expect(store.getState().selectedNodeId).toBeNull();
   });
 });

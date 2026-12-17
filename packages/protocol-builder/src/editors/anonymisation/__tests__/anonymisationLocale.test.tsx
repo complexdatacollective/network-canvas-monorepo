@@ -1,13 +1,24 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import {
+  fixtureStageId,
+  fixtureVariableId,
+} from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { testId } from '../../../testing/testId.ts';
 import { anonymisationStageEditor } from '../AnonymisationStageEditor.ts';
-import { alreadyProtecting } from './anonymisationFixtures.tsx';
+import {
+  alreadyProtecting,
+  personRule,
+  withStageFields,
+} from './anonymisationFixtures.tsx';
+
+const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
 
 const openEditor = () =>
   renderStageEditor({
-    stageId: 'anonymisation-1',
+    stageId: fixtureStageId('anonymisation-1'),
     locale: 'es',
     registry: anonymisationStageEditor,
   });
@@ -29,7 +40,7 @@ const openEditor = () =>
  * whatever the catalog said, including nothing at all.
  */
 describe('the anonymisation sections, read in Spanish', () => {
-  it('names the explanation section and both of its fields', async () => {
+  it('names the explanation section and describes what it asks for', async () => {
     openEditor();
 
     expect(
@@ -37,12 +48,13 @@ describe('the anonymisation sections, read in Spanish', () => {
         name: 'Explicación de la tarea',
       }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Título' })).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Cuerpo' })).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Explica el proceso de anonimización a los participantes antes de que introduzcan su frase de contraseña.',
+        'Explica el proceso de anonimización a quienes participan antes de que introduzcan su frase de contraseña.',
       ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('textbox', { name: 'Explicación' }),
     ).toBeInTheDocument();
   });
 
@@ -59,7 +71,7 @@ describe('the anonymisation sections, read in Spanish', () => {
 
     expect(
       await screen.findByRole('group', {
-        name: 'Atributos cifrados de person',
+        name: 'Encrypted attributes for person',
       }),
     ).toBeInTheDocument();
     expect(
@@ -105,15 +117,17 @@ describe('the anonymisation sections, read in Spanish', () => {
    */
   it('asks in Spanish before it un-encrypts a whole type', async () => {
     const harness = renderStageEditor({
-      stageId: 'anonymisation-1',
+      stageId: fixtureStageId('anonymisation-1'),
       locale: 'es',
       registry: anonymisationStageEditor,
-      adapter: alreadyProtecting('name'),
+      adapter: alreadyProtecting(NAME),
     });
     await waitFor(() =>
       expect(
         within(
-          screen.getByRole('group', { name: 'Atributos cifrados de person' }),
+          screen.getByRole('group', {
+            name: 'Encrypted attributes for person',
+          }),
         ).getByRole('checkbox', { name: 'name' }),
       ).toBeChecked(),
     );
@@ -138,6 +152,46 @@ describe('the anonymisation sections, read in Spanish', () => {
    * component — `BuilderSection` renders it — so it is where a string handed
    * over instead of a descriptor would still be English here.
    */
+  /**
+   * The stages named in the refusal are the researcher's own, and the
+   * quotation marks around each are the reader's: Spanish quotes a name with
+   * «», not with the English marks.
+   */
+  it('refuses in Spanish, quoting the stages whose rules compare the attribute', async () => {
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('anonymisation-1'),
+      locale: 'es',
+      registry: anonymisationStageEditor,
+      adapter: withStageFields({
+        [fixtureStageId('name-generator-1')]: {
+          skipLogic: {
+            action: 'SKIP',
+            filter: { rules: [personRule(testId('skip-a'), NAME)] },
+          },
+        },
+        [fixtureStageId('sociogram-1')]: {
+          filter: { rules: [personRule(testId('filter-a'), NAME)] },
+        },
+      }),
+    });
+    await harness.user.click(
+      await screen.findByRole('switch', { name: 'person' }),
+    );
+    const group = await screen.findByRole('group', {
+      name: 'Encrypted attributes for person',
+    });
+
+    await harness.user.click(
+      within(group).getByRole('checkbox', { name: 'name' }),
+    );
+
+    expect(
+      await screen.findByText(
+        '«name» no se puede cifrar mientras 2 reglas en «Name Generator» y «Sociogram» comparen las respuestas de este atributo. Las reglas se evalúan sin la frase de contraseña de la persona participante, así que esas reglas no podrían leer las respuestas cifradas. Elimina esas reglas o edítalas para que solo comprueben si el atributo tiene respuesta.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('warns in Spanish before the passphrase rules are discarded', async () => {
     const harness = openEditor();
 
@@ -149,12 +203,27 @@ describe('the anonymisation sections, read in Spanish', () => {
 
     expect(
       await screen.findByText(
-        'Se descartarán las longitudes que has definido y los participantes podrán elegir cualquier frase de contraseña.',
+        'Se descartarán las longitudes que has definido y quienes participan podrán elegir cualquier frase de contraseña.',
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Quitar las reglas' }),
     ).toBeInTheDocument();
+  });
+
+  /**
+   * The default the minimum row names is a sentence with a number spliced into
+   * it, so it is read in Spanish as a literal: a catalog entry that lost its
+   * `{count}` would still be a plausible sentence.
+   */
+  it('says in Spanish what minimum applies when none is set', async () => {
+    openEditor();
+
+    expect(
+      await screen.findByRole('switch', { name: 'Longitud mínima del texto' }),
+    ).toHaveAccessibleDescription(
+      'Si no defines un mínimo, el valor predeterminado es de 8 caracteres.',
+    );
   });
 
   /**

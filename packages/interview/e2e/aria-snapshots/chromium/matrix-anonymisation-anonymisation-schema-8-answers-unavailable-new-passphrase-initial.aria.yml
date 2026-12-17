@@ -1,0 +1,16 @@
+- main:
+  - status:
+    - heading "People named before the update" [level=2]
+  - listbox "Added Nodes":
+    - option "Answer unavailable"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Add a person"
+    - toolbar "Interview controls":
+      - separator
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status: You can continue to the next step.
+  - region "Interview notifications"

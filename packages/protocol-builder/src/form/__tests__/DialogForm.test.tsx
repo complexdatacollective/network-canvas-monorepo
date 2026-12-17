@@ -11,6 +11,8 @@ import Form from '@codaco/fresco-ui/form/Form';
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 
+import { testVariableId } from '../../testing/testId.ts';
+import { DialogDraftRegistrarContext } from '../dialogDraftRegistrar.ts';
 import DialogForm, {
   type DialogFormErrors,
   type DialogFormProps,
@@ -79,6 +81,8 @@ function renderEditor(options: EditorOptions = {}) {
   );
 }
 
+const AGE = testVariableId('age');
+
 const ruleLabel = () => screen.getByRole('textbox', { name: 'Rule label' });
 
 describe('DialogForm', () => {
@@ -90,7 +94,7 @@ describe('DialogForm', () => {
 
   it("prefers a field's own initial value to the dialog's", async () => {
     renderEditor({
-      document: { label: 'From the dialog', variable: 'age' },
+      document: { label: 'From the dialog', variable: AGE },
       children: (
         <>
           <Field
@@ -108,9 +112,7 @@ describe('DialogForm', () => {
     // The sibling that states nothing of its own still opens on the dialog's
     // value, so the field above is winning a contest rather than the dialog's
     // values going unread.
-    expect(screen.getByRole('textbox', { name: 'Attribute' })).toHaveValue(
-      'age',
-    );
+    expect(screen.getByRole('textbox', { name: 'Attribute' })).toHaveValue(AGE);
   });
 
   it('hands the dialog the shared-element identity it was opened with', async () => {
@@ -135,15 +137,14 @@ describe('DialogForm', () => {
 
   /**
    * A dialog carrying a preview beside its fields needs the width to put the
-   * two side by side; `Dialog`'s own default is `readable`, half that. `size`
-   * is a preset name rather than a DOM attribute, so the max-width class the
-   * preset resolves to is the visible consequence, read alongside the dialog's
-   * own record of what it was handed.
+   * two side by side; `Dialog`'s own default is `readable`, half that. What
+   * each preset draws is Fresco's to test; this asserts which preset the
+   * dialog was handed.
    */
   it('widens itself to the workspace preset when it has an aside', async () => {
     renderEditor({ aside: <p>Preview</p> });
 
-    expect(await screen.findByRole('dialog')).toHaveClass('max-w-7xl');
+    await screen.findByRole('dialog');
     expect(dialogRenders).toHaveBeenCalledWith(
       expect.objectContaining({ size: 'workspace' }),
     );
@@ -152,7 +153,7 @@ describe('DialogForm', () => {
   it("takes the caller's size over the aside default", async () => {
     renderEditor({ aside: <p>Preview</p>, size: 'editor' });
 
-    expect(await screen.findByRole('dialog')).toHaveClass('max-w-4xl');
+    await screen.findByRole('dialog');
     expect(dialogRenders).toHaveBeenCalledWith(
       expect.objectContaining({ size: 'editor' }),
     );
@@ -161,10 +162,10 @@ describe('DialogForm', () => {
   it('leaves the width to Dialog when it has neither', async () => {
     renderEditor();
 
+    await screen.findByRole('dialog');
     // Nothing of its own — not a preset repeated here — so a dialog of fields
     // alone stays whatever width Fresco calls readable, and follows it if that
     // ever changes.
-    expect(await screen.findByRole('dialog')).toHaveClass('max-w-2xl');
     expect(dialogRenders).toHaveBeenCalledWith(
       expect.objectContaining({ size: undefined }),
     );
@@ -476,6 +477,42 @@ describe('DialogForm', () => {
     expect(
       screen.queryByRole('button', { name: 'Keep editing' }),
     ).not.toBeInTheDocument();
+  });
+
+  /**
+   * Leaving the page is not a dismissal, so the host is told about the draft
+   * and asks on its own way out.
+   */
+  it('tells the host about its draft while it is open', async () => {
+    const user = userEvent.setup();
+    const drafts = new Set<() => boolean>();
+    const register = (hasDraft: () => boolean) => {
+      drafts.add(hasDraft);
+      return () => {
+        drafts.delete(hasDraft);
+      };
+    };
+    const anyDraft = () => [...drafts].some((hasDraft) => hasDraft());
+
+    render(
+      <DialogDraftRegistrarContext.Provider value={register}>
+        <DialogProvider>
+          <Editor />
+        </DialogProvider>
+      </DialogDraftRegistrarContext.Provider>,
+    );
+
+    expect(drafts.size).toBe(1);
+    expect(anyDraft()).toBe(false);
+
+    await user.type(ruleLabel(), 'Half typed');
+    expect(anyDraft()).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+
+    // Closed, though still mounted: nothing is left to ask about.
+    await waitFor(() => expect(drafts.size).toBe(0));
   });
 
   it('ignores a second submit while the first is still saving', async () => {

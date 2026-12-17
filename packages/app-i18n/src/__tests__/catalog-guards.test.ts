@@ -10,6 +10,7 @@ import {
   checkCatalogLoaders,
   checkFullLocale,
   checkOverrideLocale,
+  checkScreenReaderText,
   collectSourceFiles,
   extractMessages,
   formatStampReport,
@@ -50,6 +51,27 @@ const sources: TranslationSources = Object.fromEntries(
  */
 const pick = (ids: readonly string[]): TranslationSources =>
   Object.fromEntries(ids.map((id) => [id, sources[id] ?? '']));
+
+describe('extractMessages', () => {
+  // As the build transform keeps them: a markdown message's blank lines are
+  // its paragraphs, and translators must see them to keep them.
+  it('keeps the blank lines in a markdown message', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'app-i18n-extract-'));
+    const file = join(dir, 'messages.ts');
+    writeFileSync(
+      file,
+      `import { defineMessages } from '@codaco/app-i18n/messages';
+      export const messages = defineMessages({ help: {
+        id: 'example.help', defaultMessage: '# Heading\\n\\nParagraph.',
+        description: 'Markdown help text.'
+      }});`,
+    );
+    const catalog = await extractMessages([file]);
+    expect(catalog['example.help']?.defaultMessage).toBe(
+      '# Heading\n\nParagraph.',
+    );
+  });
+});
 
 describe('messageTokens', () => {
   it('collects argument, tag, and plural tokens, including nested ones', () => {
@@ -709,5 +731,61 @@ describe('checkCatalogLoaders', () => {
       'no loader for the committed de catalog',
       'loader for fr has no committed catalog',
     ]);
+  });
+});
+
+describe('checkScreenReaderText', () => {
+  const sourceDir = (code: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'app-i18n-sr-'));
+    writeFileSync(join(dir, 'Thing.tsx'), code);
+    return dir;
+  };
+
+  it('reports an accessible name, description or value text given a message', () => {
+    const dir = sourceDir(
+      [
+        '<button aria-label={intl.formatMessage(messages.close)} />',
+        '<div aria-description={intl.formatMessage(',
+        '  messages.hint,',
+        ')} />',
+        '<input aria-valuetext={intl.formatMessage({ id: "a.b" })} />',
+        '<Node ariaLabel={intl.formatMessage(messages.node, { n })} />',
+      ].join('\n'),
+    );
+    expect(checkScreenReaderText(collectSourceFiles(dir), dir, {})).toEqual([
+      'screen-reader text is a message: Thing.tsx: messages.close',
+      'screen-reader text is a message: Thing.tsx: messages.hint',
+      'screen-reader text is a message: Thing.tsx: { id: "a.b" }',
+      'screen-reader text is a message: Thing.tsx: messages.node',
+    ]);
+  });
+
+  it('accepts English written in the component, and translated visible copy', () => {
+    const dir = sourceDir(
+      [
+        '<button aria-label="Close" lang="en" />',
+        '<input placeholder={intl.formatMessage(messages.search)} />',
+        '<p title={intl.formatMessage(messages.tip)} />',
+      ].join('\n'),
+    );
+    expect(checkScreenReaderText(collectSourceFiles(dir), dir, {})).toEqual([]);
+  });
+
+  it('excuses text also shown, and reports an excuse with nothing to excuse', () => {
+    const dir = sourceDir(
+      '<ToolbarIconButton aria-label={intl.formatMessage(messages.undo)} />',
+    );
+    const files = collectSourceFiles(dir);
+    expect(
+      checkScreenReaderText(files, dir, {
+        'Thing.tsx: messages.undo': 'shown as a tooltip',
+      }),
+    ).toEqual([]);
+    expect(
+      checkScreenReaderText(files, dir, {
+        'Thing.tsx: messages.undo': 'shown as a tooltip',
+        'Thing.tsx: messages.redo': 'shown as a tooltip',
+      }),
+    ).toEqual(['no longer found: Thing.tsx: messages.redo']);
   });
 });

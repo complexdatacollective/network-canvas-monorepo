@@ -1,11 +1,13 @@
 import { configureStore } from '@reduxjs/toolkit';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import type { ByRoleMatcher } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
+import { loadProtocolRoutes } from '~/components/protocolRoutesLoader';
 import Routes from '~/components/Routes';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import {
@@ -48,7 +50,11 @@ const ALLOWED: readonly AllowedControl[] = [
   { role: 'button', name: /^return to start screen$/i },
   { role: 'button', name: /^open menu$/i },
   { role: 'combobox', name: /^interface language:/i },
-  { role: 'button', name: /^download$/i },
+  // Feedback about the app goes to the team; it writes nothing here.
+  { role: 'button', name: /^feedback$/i },
+  // Its Download and Send to Interviewer items read the saved copy; neither
+  // writes anything here.
+  { role: 'button', name: /^export$/i },
   { role: 'button', name: /^print$/i },
   { role: 'button', name: /^return to stages$/i },
   {
@@ -59,11 +65,16 @@ const ALLOWED: readonly AllowedControl[] = [
   // Stages: opening a stage opens its editor, which is read-only too.
   { role: 'button', name: /^view stage \d+:/i },
   { role: 'button', name: /^how to get a mapbox token$/i },
-  // Codebook: search, filter and sort, and a look at a network resource.
+  // Dismissing the note about missing translations is remembered by the app,
+  // not written to the protocol.
+  { role: 'button', name: /^dismiss the note about missing translations$/i },
+  // Codebook: search, filter and sort, and a look at or a copy of a network
+  // resource.
   { role: 'searchbox', name: /^search the codebook/i },
   { role: 'checkbox', name: /^show unused only$/i },
   { role: 'button', name: /^(name|used in)$/i },
   { role: 'button', name: /^preview$/i },
+  { role: 'button', name: /^download$/i },
   // Resources: filter by type, preview, download.
   {
     role: 'button',
@@ -71,8 +82,6 @@ const ALLOWED: readonly AllowedControl[] = [
   },
   { role: 'button', name: /^preview ./i },
   { role: 'button', name: /^download ./i },
-  // Experiments.
-  { role: 'button', name: /^go back$/i },
   // Stage editor: move between sections, close it, preview the stage.
   {
     role: 'button',
@@ -81,6 +90,8 @@ const ALLOWED: readonly AllowedControl[] = [
   },
   { role: 'button', name: /^cancel$/i },
   { role: 'button', name: /^preview settings$/i },
+  // Which of the protocol's languages the editor shows: a view, not an edit.
+  { role: 'button', name: /^editing language/i },
 ];
 
 const ACTION_ROLES: readonly ByRoleMatcher[] = [
@@ -183,9 +194,11 @@ const renderRoute = async (path: string, lockState: ProtocolLockState) => {
   const { hook } = memoryLocation({ path, static: true });
   render(
     <Provider store={createStore(lockState)}>
-      <Router hook={hook}>
-        <Routes />
-      </Router>
+      <QueryClientProvider client={new QueryClient()}>
+        <Router hook={hook}>
+          <Routes />
+        </Router>
+      </QueryClientProvider>
     </Provider>,
   );
   // Every route draws a heading for RouteFocus to land on: the page, not the
@@ -210,7 +223,6 @@ const PAGE_ROUTES: readonly NamedRoute[] = [
   ['Codebook', '/protocol/codebook'],
   ['Resources', '/protocol/assets'],
   ['Summary', '/protocol/summary'],
-  ['Experiments', '/protocol/experiments'],
 ];
 
 const EDITABLE_ROUTES: readonly NamedRoute[] = [
@@ -219,6 +231,13 @@ const EDITABLE_ROUTES: readonly NamedRoute[] = [
 ];
 
 describe('browsing a protocol another tab holds', () => {
+  // Routes loads the editor routes on demand. Load them up front, as the app
+  // does once its start screen is up, so no test's wait includes compiling the
+  // whole editor.
+  beforeAll(async () => {
+    await loadProtocolRoutes();
+  }, 60_000);
+
   it.each(PAGE_ROUTES)(
     'offers nothing that edits on the %s page',
     async (_page, path) => {
@@ -229,6 +248,11 @@ describe('browsing a protocol another tab holds', () => {
       });
     },
   );
+
+  // A fixture that lost its stages would leave the sweep below with no cases.
+  it('has stage editors to sweep', () => {
+    expect(STAGE_ROUTES.length).toBeGreaterThan(0);
+  });
 
   it.each(STAGE_ROUTES)(
     'opens a %s stage read-only, with nothing that edits it',

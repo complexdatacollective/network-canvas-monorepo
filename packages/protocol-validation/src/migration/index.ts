@@ -2,47 +2,10 @@
  * The migration chain: the registered steps that carry a protocol document
  * forward one schema version at a time, and the machinery that walks them.
  *
- * TWO INVARIANTS BIND EVERY RULE A MIGRATION STEP MAY APPLY. Neither can be
- * checked by the schema the output is validated against, because both are
- * about the relationship between the document that went IN and the one that
- * comes out — and both exist because a protocol is migrated underneath
- * interviews that have already collected data against it.
- *
- * 1. A migration never adds, removes, or reorders stages. Fresco migrates its
- *    stored protocols IN PLACE (`prisma.protocol.update` keyed by the existing
- *    row id — apps/fresco/scripts/migrate-protocols.ts), so every
- *    in-progress interview goes on pointing at the same protocol row
- *    afterwards, and a session's resume position is a stage INDEX
- *    (`Interview.currentStep`) into that protocol's `stages`. A step that
- *    inserted, dropped, or moved a stage would silently resume a part-finished
- *    interview somewhere other than where its participant left it. Any host
- *    that migrates a stored protocol is held to the same contract: it points
- *    the sessions it already has at the migrated protocol rather than starting
- *    them over.
- *
- * 2. A migration never changes the shape of a collected answer value. That
- *    same in-place update rewrites the codebook while leaving every interview's
- *    already-collected network exactly as it was — no host rewrites the data a
- *    session holds when the protocol behind it moves forward. So a value
- *    recorded under the old codebook has to still read correctly under the new
- *    one: re-spelling how an answer is stored — a scalar becoming a
- *    single-element array, an option's `value` being rewritten — reinterprets
- *    data that has already been gathered. Rules ABOUT a value (validation,
- *    input control, option labels, prompt text) are fair game; the recorded
- *    value itself is not.
- *
- * A repair that cannot be made without breaking one of these is not a
- * migration. It belongs in the schema, as a rejection the researcher is told
- * about and resolves themselves — and a rule that MUST break one forces the
- * host-side handling to be redesigned in the same change.
- *
- * The exceptions that do exist are all the same forced choice, where the
- * target schema cannot express the old shape AT ALL and the alternative is
- * refusing to migrate the protocol: `migrationV7toV8` drops EgoForm /
- * AlterForm / AlterEdgeForm stages left with no fields (v8 requires at least
- * one) and coerces boolean and fractional ordinal/categorical option values to
- * their string form (v8 admits neither). Neither is licence to touch a stage or
- * a value the target schema could have represented.
+ * A migration changes a protocol document only. No Network Canvas host
+ * rewrites a stored interview when a protocol's schema changes, and no host
+ * upgrades a stored protocol: Interviewer and Fresco migrate a protocol only
+ * as it is imported.
  */
 
 // Import the actual protocol types for each version
@@ -57,7 +20,10 @@ import {
   VersionMismatchError,
 } from './errors.ts';
 
-// Map schema versions to their inferred types
+// Map schema versions to their inferred types. Versions 7 and 8 have loose
+// stub schemas. A complete schema is left out: a step builds its output
+// without parsing it, so that output is typed by its version number alone and
+// `migrateProtocol` validates it against the full schema.
 type ProtocolTypeMap = {
   7: z.infer<typeof ProtocolSchemaV7>;
   8: z.infer<typeof ProtocolSchemaV8>;
@@ -80,7 +46,16 @@ export type ProtocolMigration<
   to: To;
   notes?: string;
   dependencies: Deps;
-  migrate: (doc: ProtocolDocument<From>, deps: Deps) => ProtocolDocument<To>;
+  /**
+   * `targetVersion` is the version the whole chain is migrating to. A step
+   * whose output depends on it reads it; it is absent when a step is run on
+   * its own.
+   */
+  migrate: (
+    doc: ProtocolDocument<From>,
+    deps: Deps,
+    targetVersion?: SchemaVersion,
+  ) => ProtocolDocument<To>;
 };
 
 /**
@@ -97,7 +72,11 @@ export function createMigration<
   to: To;
   notes?: string;
   dependencies: Deps;
-  migrate: (doc: ProtocolDocument<From>, deps: Deps) => ProtocolDocument<To>;
+  migrate: (
+    doc: ProtocolDocument<From>,
+    deps: Deps,
+    targetVersion?: SchemaVersion,
+  ) => ProtocolDocument<To>;
 }): ProtocolMigration<From, To, Deps> {
   return config;
 }
@@ -121,6 +100,7 @@ export class MigrationChain {
         `Migration from version ${migration.from} already registered`,
       );
     }
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the registry erases each step's version and dependency types so one map holds them all; steps are looked up by their `from`
     this.migrations.set(migration.from, migration as unknown as AnyMigration);
     return this;
   }
@@ -164,9 +144,10 @@ export class MigrationChain {
     document: ProtocolDocument<From>,
     migration: ProtocolMigration<From, To, Record<string, unknown>>,
     dependencies: Record<string, unknown>,
+    targetVersion: SchemaVersion,
   ): ProtocolDocument<To> {
     try {
-      const result = migration.migrate(document, dependencies);
+      const result = migration.migrate(document, dependencies, targetVersion);
       return result;
     } catch (cause) {
       // Kept on `cause`: this wrapper is indistinguishable from a protocol
@@ -184,6 +165,7 @@ export class MigrationChain {
     const fromVersion = document.schemaVersion;
 
     if ((fromVersion as SchemaVersion) === targetVersion) {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the document is already at the target version (checked just above), but the types cannot relate From to To
       return document as unknown as ProtocolDocument<To>;
     }
 
@@ -210,11 +192,16 @@ export class MigrationChain {
       if (!migration) {
         throw new MigrationNotPossibleError(currentVersion, targetVersion);
       }
-
-      current = this.executeStep(current, migration, dependencies);
+      current = this.executeStep(
+        current,
+        migration,
+        dependencies,
+        targetVersion,
+      );
       currentVersion = migration.to;
     }
 
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the loop runs until the version reaches To; the version is a runtime value the types cannot follow
     return current as ProtocolDocument<To>;
   }
 
@@ -256,5 +243,3 @@ export class MigrationChain {
     return notes;
   }
 }
-
-export const protocolMigrations = new MigrationChain();

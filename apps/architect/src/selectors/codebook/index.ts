@@ -77,6 +77,7 @@ const getVariablesForSubjectSelector = createSelector(
     const path = subject.type
       ? [subject.entity, subject.type, 'variables']
       : [subject.entity, 'variables'];
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- get() with a computed path is untyped; the path names an entity's `variables` record, or falls back to EMPTY_VARIABLES
     return get(codebook, path, EMPTY_VARIABLES) as Variables;
   },
 );
@@ -251,14 +252,6 @@ export const makeGetVariableWithEntity = (uuid: string) =>
   createSelector([getAllVariablesByEntitySelector], (variables) =>
     find(variables, { uuid }),
   );
-
-// Legacy function for backward compatibility
-export const makeGetVariable = (uuid: string) => (state: RootState) => {
-  const codebook = getCodebook(state);
-  if (!codebook) return null;
-  const variables = getAllVariablesByUUID(codebook);
-  return get(variables, uuid, null);
-};
 
 // Main selector for getting variable options. Its inputs are chosen for
 // identity stability: `getIsUsed` keeps its map reference across live-value

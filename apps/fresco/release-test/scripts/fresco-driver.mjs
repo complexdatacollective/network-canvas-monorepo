@@ -60,7 +60,7 @@ export const ADMIN_PASSWORD = 'Fresco-Release-Test-1!';
 export async function launch({
   relayTo = null,
   locale = 'en-US',
-  lane: laneName = null,
+  lane: laneName = '',
 } = {}) {
   // A browser pointed at a lane with analytics ENABLED and no mapping would
   // send that lane's events to the real relay. Refused rather than warned:
@@ -152,6 +152,8 @@ export async function newPage(context) {
   return page;
 }
 
+// The documentation's sample protocol, which is schema 7: Fresco upgrades it
+// to schema 8 as it imports it, without asking, and stores it at schema 8.
 const sampleProtocol = join(
   repoRoot,
   'packages/protocols/documentation/protocols/Sample Protocol v4.netcanvas',
@@ -212,7 +214,12 @@ export async function completeSetup(
       [page.getByRole('textbox', { name: 'Password', exact: true }), password],
       [page.getByRole('textbox', { name: 'Confirm password' }), password],
     ]);
-    await page.getByRole('button', { name: 'Create account' }).click();
+    // Scoped to the form: the setup sidebar's current step is a button
+    // named "Create Account" too.
+    await page
+      .locator('form')
+      .getByRole('button', { name: 'Create account' })
+      .click();
   });
 
   // Storage: the bundled-Garage configuration this lane's compose file gives

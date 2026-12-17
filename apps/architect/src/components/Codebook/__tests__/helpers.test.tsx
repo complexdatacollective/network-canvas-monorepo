@@ -63,9 +63,9 @@ const state = {
         },
       },
       stages: [
-        { label: 'foo', id: 'abcd', other: 'ignored' },
-        { label: 'bar', id: 'efgh', other: 'ignored' },
-        { label: 'bazz', id: 'ijkl', other: 'ignored' },
+        { label: { en: 'foo' }, id: 'abcd', other: 'ignored' },
+        { label: { en: 'bar' }, id: 'efgh', other: 'ignored' },
+        { label: { en: 'bazz' }, id: 'ijkl', other: 'ignored' },
       ],
     },
   },
@@ -158,6 +158,19 @@ describe('getUsageAsStageMeta() with codebook validation references', () => {
         at('codebook', 'ego', 'variables', '1', 'validation', 'sameAs'),
       ]),
     ).toEqual([{ label: 'Used as validation for "name"' }]);
+  });
+});
+
+describe('getUsageAsStageMeta() with endpoint rule references', () => {
+  it('names the edge type whose allowed connections name a node type', () => {
+    expect(
+      getUsageAsStageMeta(
+        [],
+        {},
+        [at('codebook', 'edge', 'worksAt', 'endpointRules', 0, 'targetType')],
+        { worksAt: 'Works at' },
+      ),
+    ).toEqual([{ label: 'Used in the allowed connections of "Works at"' }]);
   });
 });
 
@@ -266,19 +279,21 @@ describe('Codebook in-use status and Used In content agree', () => {
   });
 });
 
-// A codebook record key is constrained only by `/^[a-zA-Z0-9._:-]+$/`
-// (`VariableNameSchema`, which keys the node/edge and variable records alike),
-// so a dot inside one is legal protocol content. Joining a reference path into
-// a dotted string and splitting it apart again cannot round-trip that: the
-// display used to read the first fragment of the id and, finding no codebook
-// entry for it, name the reference site "unknown". Reading the collector's own
-// path array names it.
+// A schema 9 codebook record key is a UUID (`EntityTypeIdSchema` for node and
+// edge types, `VariableIdSchema` for variables), so a valid protocol has no
+// dot inside one. These keys have one anyway, to show that the display does
+// not depend on that: joining a reference path into a dotted string and
+// splitting it apart again cannot round-trip a dotted key, and the display
+// used to read the first fragment of the id and, finding no codebook entry
+// for it, name the reference site "unknown". Reading the collector's own path
+// array names it.
 describe('Codebook usage labels survive a dot inside a codebook record key', () => {
   it('names the owning variable of a validation reference whose id contains a dot', () => {
     const testState = getMockState({
       activeProtocol: {
         present: {
-          schemaVersion: 8,
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
           name: 'test',
           codebook: {
             node: {
@@ -292,7 +307,10 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
                     type: 'number',
                     validation: { sameAs: 'target.id' },
                   },
-                  'target.id': { name: 'Target', type: 'number' },
+                  'target.id': {
+                    name: 'Target',
+                    type: 'number',
+                  },
                 },
               },
             },
@@ -317,7 +335,8 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
     const testState = getMockState({
       activeProtocol: {
         present: {
-          schemaVersion: 8,
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
           name: 'test',
           codebook: {
             node: {
@@ -336,7 +355,7 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
                   category: {
                     name: 'Category',
                     type: 'categorical',
-                    options: [{ label: 'A', value: 'a' }],
+                    options: [{ label: { en: 'A' }, value: 'a' }],
                   },
                 },
               },

@@ -1,123 +1,236 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { useMemo, type ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { configureStore } from '@reduxjs/toolkit';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { ToolbarButton } from '@codaco/fresco-ui/SegmentedToolbar';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {
-  ActionToolbarProvider,
-  useActionToolbar,
-} from '~/components/ProjectNav/ActionToolbar';
-import { ProtocolReadOnlyContext } from '~/hooks/useProtocolReadOnly';
-
-const mocks = vi.hoisted(() => ({ dispatch: vi.fn(), setLocation: vi.fn() }));
-
-vi.mock('wouter', () => ({
-  useLocation: () => ['/protocol/experiments', mocks.setLocation],
-}));
-vi.mock('react-redux', () => ({
-  useSelector: (selector: (state: unknown) => unknown) => selector({}),
-}));
-vi.mock('~/selectors/protocol', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/selectors/protocol')>()),
-  getExperiments: () => ({}),
-}));
-vi.mock('~/ducks/hooks', () => ({ useAppDispatch: () => mocks.dispatch }));
+  enableProtocolReview,
+  setActiveProtocol,
+  setProtocolReviewStudyContext,
+} from '~/ducks/modules/activeProtocol';
+import { setProtocolLockState } from '~/ducks/modules/app';
+import { rootReducer } from '~/ducks/modules/root';
+import { ArchitectI18nProvider } from '~/i18n/ArchitectI18nProvider';
+import {
+  getIsProtocolReviewEnabled,
+  getProtocolReviewStudyContext,
+} from '~/selectors/protocol';
+import { documentationLinks } from '~/utils/documentationLinks';
 
 import ExperimentsPage from '../ExperimentsPage';
 
-// Another route's controls, published the same way this page's are.
-const OtherRouteToolbar = () => {
-  const props = useMemo(
-    () => ({
-      'aria-label': 'Codebook actions',
-      'children': [<ToolbarButton key="download">Download</ToolbarButton>],
-    }),
-    [],
-  );
-  useActionToolbar(props);
-  return null;
+const protocol: CurrentProtocol = {
+  name: 'Study',
+  schemaVersion: 9,
+  localization: { defaultLocale: 'en', locales: ['en'] },
+  assetManifest: {},
+  codebook: { node: {}, edge: {}, ego: {} },
+  stages: [],
 };
 
-const renderInWorkspace = (children: ReactNode) =>
-  render(<ActionToolbarProvider>{children}</ActionToolbarProvider>);
+const makeStore = () => {
+  const store = configureStore({
+    reducer: rootReducer,
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware({ serializableCheck: false }),
+  });
+  store.dispatch(setActiveProtocol(protocol));
+  store.dispatch(setProtocolLockState('owned'));
+  return store;
+};
 
-/**
- * `ToggleField` renders a bare `<button role="switch">`. A button takes its
- * accessible name from `aria-labelledby`, then `aria-label`, then its own
- * contents, then `title` — and this switch had none of them, so assistive
- * technology met a switch with no name at all.
- */
+const renderPage = (store = makeStore()) => {
+  render(
+    <Provider store={store}>
+      <ArchitectI18nProvider>
+        <ExperimentsPage />
+      </ArchitectI18nProvider>
+    </Provider>,
+  );
+  return store;
+};
+
+const reviewSwitch = () =>
+  screen.getByRole('switch', { name: 'Automated Protocol Review' });
+
+const { openDialog } = globalThis.__architectDialogMocks;
+
 describe('<ExperimentsPage />', () => {
-  it('names its switch after the feature it turns on', () => {
-    renderInWorkspace(<ExperimentsPage />);
+  beforeEach(() => {
+    openDialog.mockResolvedValue(true);
+  });
+
+  it('explains the page and links to the forum and the schema documentation', () => {
+    renderPage();
 
     expect(
-      screen.getByRole('switch', { name: 'Encrypted Attributes' }),
+      screen.getByRole('heading', { level: 1, name: 'Experimental features' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'community forum' }),
+    ).toHaveAttribute('href', documentationLinks.communityForum);
+    expect(
+      screen.getByRole('link', { name: 'protocol schema versioning' }),
+    ).toHaveAttribute('href', documentationLinks.protocolSchema);
+    expect(
+      screen.getByText(
+        'There are no other experimental features at the moment.',
+      ),
     ).toBeVisible();
   });
 
-  it('leaves no switch unnamed', () => {
-    renderInWorkspace(<ExperimentsPage />);
+  it('puts the version notice in an information alert', () => {
+    renderPage();
 
-    for (const toggle of screen.getAllByRole('switch')) {
-      expect(toggle).toHaveAccessibleName();
-    }
-  });
-
-  // The toolbar is `fixed`, so a route that renders its own puts a second one
-  // over the workspace's — and the registry that exists to prevent that only
-  // works if every route publishes through it.
-  it('publishes its controls to the one workspace toolbar', () => {
-    renderInWorkspace(<ExperimentsPage />);
-
-    // The one toolbar on screen is the workspace's, and it is carrying this
-    // page's control. (No `toBeVisible`: the host enters from its `hidden`
-    // variant, so it is mid-animation at opacity 0 on the first frame.)
-    const toolbars = screen.getAllByRole('toolbar');
-    expect(toolbars).toHaveLength(1);
-    expect(toolbars[0]).toHaveAccessibleName('Experiments actions');
-    expect(screen.getByRole('button', { name: 'Go Back' })).toBeInTheDocument();
-  });
-
-  it('turns the switch on and off outside the guard', () => {
-    mocks.dispatch.mockClear();
-    renderInWorkspace(<ExperimentsPage />);
-
-    const toggle = screen.getByRole('switch', { name: 'Encrypted Attributes' });
-    expect(toggle).toBeEnabled();
-    fireEvent.click(toggle);
-
-    expect(mocks.dispatch).toHaveBeenCalledTimes(1);
-  });
-
-  // The page stays readable while another tab owns the protocol; only the
-  // switch that edits it is withdrawn, and "Go Back" is navigation.
-  it('disables the switch while another tab owns the protocol', () => {
-    mocks.dispatch.mockClear();
-    renderInWorkspace(
-      <ProtocolReadOnlyContext value>
-        <ExperimentsPage />
-      </ProtocolReadOnlyContext>,
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent(
+      'is not subject to protocol schema versioning',
     );
-
-    const toggle = screen.getByRole('switch', { name: 'Encrypted Attributes' });
-    expect(toggle).toBeDisabled();
-    fireEvent.click(toggle);
-
-    expect(mocks.dispatch).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Go Back' })).toBeEnabled();
   });
 
-  it("does not put a second toolbar on screen beside another route's", () => {
-    renderInWorkspace(
-      <>
-        <ExperimentsPage />
-        <OtherRouteToolbar />
-      </>,
-    );
+  it('shows the switch off for a protocol that has not turned the review on', () => {
+    renderPage();
 
-    // The registry holds one registration at a time; a page rendering its own
-    // surface as well would show up here as a second toolbar.
-    expect(screen.getAllByRole('toolbar')).toHaveLength(1);
+    expect(reviewSwitch()).not.toBeChecked();
+  });
+
+  it('turns the review on without asking', async () => {
+    const store = renderPage();
+
+    await userEvent.click(reviewSwitch());
+
+    expect(getIsProtocolReviewEnabled(store.getState())).toBe(true);
+    expect(reviewSwitch()).toBeChecked();
+    expect(openDialog).not.toHaveBeenCalled();
+  });
+
+  it('turns the review off without asking when no study details are saved', async () => {
+    const store = makeStore();
+    store.dispatch(enableProtocolReview());
+    renderPage(store);
+    expect(reviewSwitch()).toBeChecked();
+
+    await userEvent.click(reviewSwitch());
+
+    expect(openDialog).not.toHaveBeenCalled();
+    expect(getIsProtocolReviewEnabled(store.getState())).toBe(false);
+  });
+
+  describe('with study details saved', () => {
+    const studyContext = {
+      synopsis: 'A survey of first-year students.',
+      population: 'First-year students',
+      administration: 'face_to_face' as const,
+      researchQuestions: ['How do students find support?'],
+    };
+
+    const storeWithDetails = () => {
+      const store = makeStore();
+      store.dispatch(enableProtocolReview());
+      store.dispatch(setProtocolReviewStudyContext(studyContext));
+      return store;
+    };
+
+    it('asks first, saying the details will be removed, and removes them when confirmed', async () => {
+      const store = storeWithDetails();
+      renderPage(store);
+
+      await userEvent.click(reviewSwitch());
+
+      expect(openDialog).toHaveBeenCalledTimes(1);
+      const request = openDialog.mock.calls[0]?.[0];
+      render(<>{request.description}</>, {
+        wrapper: ({ children }) => (
+          <ArchitectI18nProvider>{children}</ArchitectI18nProvider>
+        ),
+      });
+      expect(
+        screen.getByText(/study details saved in this protocol/),
+      ).toBeVisible();
+      await waitFor(() =>
+        expect(getIsProtocolReviewEnabled(store.getState())).toBe(false),
+      );
+      expect(getProtocolReviewStudyContext(store.getState())).toBeUndefined();
+    });
+
+    it('also asks when the saved details are unfinished', async () => {
+      const store = makeStore();
+      store.dispatch(
+        setActiveProtocol({
+          ...protocol,
+          experiments: {
+            protocolReview: { studyContext: { population: 'Adults' } },
+          },
+        }),
+      );
+      renderPage(store);
+
+      await userEvent.click(reviewSwitch());
+
+      expect(openDialog).toHaveBeenCalledTimes(1);
+    });
+
+    it('changes nothing when another tab takes the protocol while the question is open', async () => {
+      const store = storeWithDetails();
+      const { promise: answer, resolve: answerWith } =
+        Promise.withResolvers<boolean>();
+      openDialog.mockReturnValue(answer);
+      renderPage(store);
+
+      await userEvent.click(reviewSwitch());
+      expect(openDialog).toHaveBeenCalledTimes(1);
+      store.dispatch(setProtocolLockState('open-elsewhere'));
+      answerWith(true);
+      // The switch is disabled once the page has caught up with the answer.
+      await waitFor(() => expect(reviewSwitch()).toBeDisabled());
+      await answer;
+
+      expect(getIsProtocolReviewEnabled(store.getState())).toBe(true);
+      expect(getProtocolReviewStudyContext(store.getState())).toEqual(
+        studyContext,
+      );
+    });
+
+    it('changes nothing when the researcher cancels', async () => {
+      openDialog.mockResolvedValue(false);
+      const store = storeWithDetails();
+      renderPage(store);
+
+      await userEvent.click(reviewSwitch());
+
+      expect(openDialog).toHaveBeenCalledTimes(1);
+      expect(getIsProtocolReviewEnabled(store.getState())).toBe(true);
+      expect(getProtocolReviewStudyContext(store.getState())).toEqual(
+        studyContext,
+      );
+    });
+  });
+
+  it('turns off without asking when the stored content holds no study details', async () => {
+    const store = makeStore();
+    store.dispatch(
+      setActiveProtocol({
+        ...protocol,
+        experiments: { protocolReview: { studyContext: { questions: 'x' } } },
+      }),
+    );
+    renderPage(store);
+
+    await userEvent.click(reviewSwitch());
+
+    expect(openDialog).not.toHaveBeenCalled();
+    expect(getIsProtocolReviewEnabled(store.getState())).toBe(false);
+  });
+
+  it('disables the switch while the protocol is read only', async () => {
+    const store = makeStore();
+    store.dispatch(setProtocolLockState('open-elsewhere'));
+    renderPage(store);
+
+    expect(reviewSwitch()).toBeDisabled();
+    await userEvent.click(reviewSwitch());
+    expect(getIsProtocolReviewEnabled(store.getState())).toBe(false);
   });
 });

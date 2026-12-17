@@ -1,0 +1,100 @@
+{
+  "name": "Network Canvas interview (prototype)",
+  "namespace": "NetworkCanvas\\NetworkCanvasModule",
+  "framework-version": 17,
+  "description": "Feasibility prototype: runs the Network Canvas interview inside a REDCap survey or data entry form and saves the network into the record. Not for production.",
+  "authors": [
+    {
+      "name": "Network Canvas prototype",
+      "email": "nc@redcap.test",
+      "institution": "local"
+    }
+  ],
+  "enable-ajax-logging": false,
+  "auth-ajax-actions": [
+    "load",
+    "get-protocol",
+    "previous-wave",
+    "save-progress",
+    "finish",
+    "architect-load",
+    "architect-save",
+    "architect-status",
+    "architect-apply",
+    "architect-publish",
+    "architect-fields",
+    "architect-compare",
+    "architect-names",
+    "export-protocol",
+    "export-versions",
+    "export-version",
+    "export-records",
+    "architect-have"
+  ],
+  "no-auth-ajax-actions": [
+    "load",
+    "get-protocol",
+    "previous-wave",
+    "save-progress",
+    "finish"
+  ],
+  "project-settings": [
+    {
+      "key": "protocol-file",
+      "name": "Interview protocol (.netcanvas file)",
+      "type": "file"
+    },
+    {
+      "key": "interview-instrument",
+      "name": "Instrument that hosts the interview<br><small>Do not choose the first instrument. A public survey link opens the first instrument before REDCap has saved the record, and the interview cannot start without a saved record. Architect creates its own instrument (\"network_canvas\") after your instruments.</small>",
+      "type": "form-list"
+    }
+  ],
+  "api-actions": {
+    "upload-protocol": {
+      "description": "Store a .netcanvas protocol (file in <code>protocol</code>) as this project's interview protocol.",
+      "access": ["auth"]
+    },
+    "unmark-partial": {
+      "description": "Clear the partial-response mark that the module set on interview survey responses (\"Network Canvas interview started\") while the survey let respondents return without a code. Run it when the survey changes to require a return code.",
+      "access": ["auth"]
+    }
+  },
+  "enable-no-auth-logging": true,
+  "links": {
+    "project": [
+      {
+        "name": "Network Canvas Architect",
+        "key": "architect",
+        "icon": "fas fa-pencil-ruler",
+        "url": "pages/architect.php",
+        "show-header-and-footer": true
+      },
+      {
+        "name": "Network Canvas export",
+        "key": "export",
+        "icon": "fas fa-file-export",
+        "url": "pages/export.php",
+        "show-header-and-footer": true
+      }
+    ]
+  },
+  "system-settings": [
+    {
+      "key": "architect-draft-writes",
+      "name": "Allow Architect to write into Draft Mode drafts<br><small>When a project is in production, Architect writes the changes to its fields into the project's draft, as REDCap's Data Dictionary page does. If you choose \"No\", Architect offers the data dictionary as a file instead, and the researcher uploads it on REDCap's Data Dictionary page.</small>",
+      "type": "radio",
+      "choices": [
+        {
+          "value": "yes",
+          "name": "Yes (default)"
+        },
+        {
+          "value": "no",
+          "name": "No"
+        }
+      ]
+    }
+  ],
+  "no-auth-pages": ["pages/resource"]
+}

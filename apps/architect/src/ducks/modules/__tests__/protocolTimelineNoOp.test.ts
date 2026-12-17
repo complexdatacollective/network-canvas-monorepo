@@ -1,6 +1,7 @@
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { createProtocolObjectId } from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import createTimeline, { timelineActions } from '~/ducks/middleware/timeline';
 import activeProtocol, {
@@ -37,27 +38,27 @@ const makeStore = () =>
 const VARIABLE_ID = 'variable-1';
 const NODE_TYPE_ID = 'node-type-1';
 
-const protocol = (name = 'Kinship Study'): CurrentProtocol =>
-  ({
-    name,
-    schemaVersion: 8,
-    stages: [],
-    assetManifest: {},
-    codebook: {
-      node: {
-        [NODE_TYPE_ID]: {
-          name: 'Person',
-          color: 'node-color-seq-1',
-          shape: { default: 'circle' },
-          variables: {
-            [VARIABLE_ID]: { name: 'Age', type: 'number' },
-          },
+const protocol = (name = 'Kinship Study'): CurrentProtocol => ({
+  name,
+  schemaVersion: 9,
+  localization: { defaultLocale: 'en', locales: ['en'] },
+  stages: [],
+  assetManifest: {},
+  codebook: {
+    node: {
+      [NODE_TYPE_ID]: {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [VARIABLE_ID]: { name: 'Age', type: 'number' },
         },
       },
-      edge: {},
-      ego: {},
     },
-  }) as CurrentProtocol;
+    edge: {},
+    ego: {},
+  },
+});
 
 const history = (store: ReturnType<typeof makeStore>) => {
   const { past, future, timeline, futureTimeline } = store.getState()
@@ -146,7 +147,10 @@ describe('operations that change nothing and the protocol timeline', () => {
     store.dispatch(
       codebookActions.updateVariable({
         variable: VARIABLE_ID,
-        configuration: { name: 'Age in years', type: 'number' },
+        configuration: {
+          name: 'Age in years',
+          type: 'number',
+        },
       }),
     );
 
@@ -195,12 +199,20 @@ describe('operations that change nothing and the protocol timeline', () => {
  * `protocolValidationListener` do.
  */
 describe('clearing the active protocol and undo history', () => {
-  const seed = (): CurrentProtocol =>
-    ({
-      name: 'Pilot study',
-      stages: [{ id: 's1', label: 'Sensitive prompt text' }],
-      codebook: {},
-    }) as unknown as CurrentProtocol;
+  const seed = (): CurrentProtocol => ({
+    name: 'Pilot study',
+    schemaVersion: 9,
+    localization: { defaultLocale: 'en', locales: ['en'] },
+    stages: [
+      {
+        id: createProtocolObjectId(),
+        type: 'Information',
+        label: { en: 'Sensitive prompt text' },
+        content: { en: '# Sensitive prompt text' },
+      },
+    ],
+    codebook: {},
+  });
 
   it('retains the cleared protocol in past when the timeline is not reset', () => {
     const store = makeStore();

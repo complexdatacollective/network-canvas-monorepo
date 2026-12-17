@@ -12,10 +12,15 @@ import {
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
-import Button from '../../../Button';
+import { Button } from '../../../Button';
 import { useComboboxTriggerEscape } from '../../../hooks/useComboboxTriggerEscape';
 import Surface from '../../../layout/Surface';
 import { usePortalContainer } from '../../../PortalContainer';
+import {
+  isPresentationalText,
+  presentationalTextProps,
+  presentationalTextValue,
+} from '../../../PresentationalText';
 import { ScrollArea } from '../../../ScrollArea';
 import {
   dropdownItemVariants,
@@ -23,6 +28,7 @@ import {
 } from '../../../styles/controlVariants';
 import { cx, type VariantProps } from '../../../utils/cva';
 import type { FieldValueProps, InjectedFieldProps } from '../../Field/types';
+import { useFormFeedback } from '../../FormFeedbackListener';
 import { getInputState } from '../../utils/getInputState';
 import InputField from '../InputField';
 import { type ComboboxOption, comboboxTriggerVariants } from './shared';
@@ -85,6 +91,29 @@ const messages = defineMessages({
 type ComboboxFieldProps = FieldValueProps<(string | number)[]> &
   InjectedFieldProps & {
     options: ComboboxOption[];
+    /**
+     * An option that depends on what has been typed into the search box, such
+     * as a value that can be entered but is too many to list. Called with the
+     * trimmed search text whenever it is not empty; return `undefined` when the
+     * text offers nothing. A returned option whose value is already in
+     * `options` is ignored, so it never appears twice.
+     *
+     * The option is listed after the matches for the text, and is listed
+     * whatever its `label` is: it does not have to contain the search text.
+     * Once chosen it stays in the list for as long as it is selected. "Select
+     * All" chooses every enabled option in `options` and keeps the options
+     * already chosen from the search text; it does not choose one that is only
+     * being offered. For a list too long to select as a whole, such as one the
+     * search text extends, set `showSelectAll={false}`.
+     */
+    optionFromSearch?: (search: string) => ComboboxOption | undefined;
+    /**
+     * Choose one option instead of several. Choosing an option replaces the
+     * choice and closes the list; choosing the chosen option again keeps it.
+     * The value is still a list, holding at most one value, and "Select All" and
+     * "Deselect All" are not shown unless asked for.
+     */
+    single?: boolean;
     placeholder?: string;
     searchPlaceholder?: string;
     emptyMessage?: string;
@@ -118,7 +147,7 @@ function isComboboxOption(value: unknown): value is ComboboxOption {
     'value' in value &&
     (typeof value.value === 'string' || typeof value.value === 'number') &&
     'label' in value &&
-    typeof value.label === 'string'
+    isPresentationalText(value.label)
   );
 }
 
@@ -126,12 +155,14 @@ function ComboboxField(props: ComboboxFieldProps) {
   const intl = useAppIntl();
   const {
     options,
+    optionFromSearch,
+    single = false,
     placeholder = intl.formatMessage(messages.placeholder),
     searchPlaceholder = intl.formatMessage(messages.searchPlaceholder),
     emptyMessage = intl.formatMessage(messages.noItems),
     showSearch = true,
-    showSelectAll = true,
-    showDeselectAll = true,
+    showSelectAll = !single,
+    showDeselectAll = !single,
     singular = intl.formatMessage(messages.defaultSingular),
     plural = intl.formatMessage(messages.defaultPlural),
     renderOption,
@@ -152,7 +183,7 @@ function ComboboxField(props: ComboboxFieldProps) {
     'aria-required': ariaRequired,
     'aria-disabled': ariaDisabled,
     'aria-readonly': ariaReadOnly,
-    open: openProp,
+    'open': openProp,
     defaultOpen,
     ...rest
   } = props;
@@ -173,6 +204,26 @@ function ComboboxField(props: ComboboxFieldProps) {
     },
   });
 
+  // Rendering only: for one render the store can still hold the previous
+  // field's value (see the render-tolerance contract on `useField`), and
+  // anything but a list of chosen values renders as nothing selected.
+  const selectedValues = useMemo(
+    () => (Array.isArray(value) ? value : EMPTY_SELECTION),
+    [value],
+  );
+
+  const { onOptionToggle } = useFormFeedback();
+  // Reports a change from the chosen values to `next`: choosing any option is
+  // heard as a choice, and otherwise clearing one as clearing.
+  const reportChange = (next: typeof selectedValues) => {
+    if (next.some((chosen) => !selectedValues.includes(chosen))) {
+      onOptionToggle(true);
+    } else if (selectedValues.some((chosen) => !next.includes(chosen))) {
+      onOptionToggle(false);
+    }
+  };
+
+  // Base UI calls this only for the person's own choice.
   const handleValueChange = (
     newValue: unknown[] | null,
     _event: Combobox.Root.ChangeEventDetails,
@@ -180,8 +231,31 @@ function ComboboxField(props: ComboboxFieldProps) {
     if (readOnly) return;
     if (newValue === null) {
       onChange?.([]);
+      reportChange([]);
     } else if (newValue.every(isComboboxOption)) {
-      onChange?.(newValue.map((opt) => opt.value));
+      if (single) {
+        const [chosen] = newValue.filter(
+          (opt) => !selectedValues.includes(opt.value),
+        );
+        // Choosing the chosen option again leaves it chosen.
+        if (chosen === undefined) return;
+        setChosenFromSearch(
+          options.some((option) => option.value === chosen.value)
+            ? []
+            : [chosen],
+        );
+        onChange?.([chosen.value]);
+        onOptionToggle(true);
+        onOpenChange(false);
+        return;
+      }
+      const fromSearch = newValue.filter(
+        (opt) => !options.some((option) => option.value === opt.value),
+      );
+      if (fromSearch.length > 0) setChosenFromSearch(fromSearch);
+      const nextValues = newValue.map((opt) => opt.value);
+      onChange?.(nextValues);
+      reportChange(nextValues);
     }
   };
 
@@ -202,34 +276,91 @@ function ComboboxField(props: ComboboxFieldProps) {
   const handleSelectAll = () => {
     if (readOnly) return;
     const enabledOptions = options.filter((opt) => !opt.disabled);
-    onChange?.(enabledOptions.map((opt) => opt.value));
+    // The options chosen from the search text stay chosen; one that is only
+    // being offered is not chosen by this.
+    const keptFromSearch = selectedValues.filter(
+      (selected) => !options.some((opt) => opt.value === selected),
+    );
+    const nextValues = [
+      ...enabledOptions.map((opt) => opt.value),
+      ...keptFromSearch,
+    ];
+    onChange?.(nextValues);
+    reportChange(nextValues);
   };
 
   const handleDeselectAll = () => {
     if (readOnly) return;
     onChange?.([]);
+    reportChange([]);
   };
 
-  // Rendering only: for one render the store can still hold the previous
-  // field's value (see the render-tolerance contract on `useField`), and
-  // anything but a list of chosen values renders as nothing selected.
-  const selectedValues = useMemo(
-    () => (Array.isArray(value) ? value : EMPTY_SELECTION),
-    [value],
+  // The options that came from the search text and have been chosen. Kept
+  // while they are selected, because the text that offered them is gone once
+  // the search is cleared.
+  const [chosenFromSearch, setChosenFromSearch] = useState<ComboboxOption[]>(
+    [],
   );
+
+  const optionFromCurrentSearch = useMemo(() => {
+    const search = inputValue.trim();
+    if (!optionFromSearch || search === '') return undefined;
+    const offered = optionFromSearch(search);
+    return offered !== undefined &&
+      !options.some((option) => option.value === offered.value)
+      ? offered
+      : undefined;
+  }, [inputValue, optionFromSearch, options]);
+
+  // Every option that can be shown or selected: the matches, then the ones
+  // chosen from earlier searches, then the one the current text offers.
+  const allOptions = useMemo(() => {
+    const kept = chosenFromSearch.filter(
+      (option) =>
+        selectedValues.includes(option.value) &&
+        !options.some((other) => other.value === option.value),
+    );
+    const offered =
+      optionFromCurrentSearch !== undefined &&
+      !kept.some((option) => option.value === optionFromCurrentSearch.value)
+        ? [optionFromCurrentSearch]
+        : [];
+    return [...options, ...kept, ...offered];
+  }, [chosenFromSearch, optionFromCurrentSearch, options, selectedValues]);
 
   // Convert value array to selected options
   const selectedOptions = useMemo(() => {
-    return options.filter((opt) => selectedValues.includes(opt.value));
-  }, [options, selectedValues]);
+    return allOptions.filter((opt) => selectedValues.includes(opt.value));
+  }, [allOptions, selectedValues]);
+
+  // Base UI's own multiple-selection match, with the offered option always
+  // matching: it is offered because of the text, not because it contains it.
+  const { contains } = Combobox.useFilter({ multiple: true });
+  const filter = useMemo(
+    () =>
+      optionFromCurrentSearch === undefined
+        ? undefined
+        : (
+            item: unknown,
+            query: string,
+            itemToString?: (item: unknown) => string,
+          ) =>
+            (isComboboxOption(item) &&
+              item.value === optionFromCurrentSearch.value) ||
+            contains(item, query, itemToString),
+    [contains, optionFromCurrentSearch],
+  );
 
   // Generate trigger label text
   const triggerLabel = useMemo(() => {
     if (selectedValues.length === 0) return null;
-    if (selectedValues.length === options.length) {
+    if (
+      allOptions.length > 0 &&
+      allOptions.every((option) => selectedValues.includes(option.value))
+    ) {
       return intl.formatMessage(messages.allSelected, {
         plural,
-        count: options.length,
+        count: allOptions.length,
       });
     }
     return intl.formatMessage(messages.someSelected, {
@@ -237,15 +368,21 @@ function ComboboxField(props: ComboboxFieldProps) {
       singular,
       plural,
     });
-  }, [selectedValues, options.length, singular, plural, intl]);
+  }, [selectedValues, allOptions, singular, plural, intl]);
 
   const state = getInputState(props);
 
   return (
     <Combobox.Root
+      // Base UI filters and announces items by `String(item.label)`, which
+      // would read an object label as "[object Object]".
+      itemToStringLabel={(option: ComboboxOption) =>
+        presentationalTextValue(option.label)
+      }
+      filter={filter}
       {...rest}
       multiple
-      items={options}
+      items={allOptions}
       value={selectedOptions}
       onValueChange={handleValueChange}
       inputValue={inputValue}
@@ -272,7 +409,7 @@ function ComboboxField(props: ComboboxFieldProps) {
           state,
         })}
       >
-        <span className="flex-1 truncate text-start">
+        <span className="min-w-0 flex-1 truncate text-start">
           <Combobox.Value
             placeholder={
               <span className="text-input-contrast/50 italic">
@@ -291,6 +428,11 @@ function ComboboxField(props: ComboboxFieldProps) {
         {/* The popup layer, as `Popover`'s: this can open from inside one. */}
         <Combobox.Positioner align="start" sideOffset={10} className="z-3000">
           <Combobox.Popup
+            // The popup is a dialog when it holds the search input, and a
+            // dialog needs a name of its own; the field's name is the one a
+            // participant already knows it by.
+            aria-label={ariaLabel}
+            aria-labelledby={ariaLabelledBy}
             render={
               <Surface
                 floating
@@ -313,6 +455,7 @@ function ComboboxField(props: ComboboxFieldProps) {
                   // incompatible with InputField's types (e.g. value, onBlur,
                   // aria-required differ) but semantically correct at runtime.
                   const inputFieldProps =
+                    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Base UI's input render props are native input props that InputField accepts at runtime; only the declared types differ
                     renderProps as unknown as React.ComponentPropsWithRef<
                       typeof InputField
                     >;
@@ -333,9 +476,7 @@ function ComboboxField(props: ComboboxFieldProps) {
             </Combobox.Empty>
             <Combobox.List
               className="max-h-64 overflow-hidden has-data-empty:hidden"
-              render={
-                <ScrollArea viewportClassName="px-2 flex flex-col gap-1 " />
-              }
+              render={<ScrollArea viewportClassName="flex flex-col px-2" />}
             >
               {(option: ComboboxOption) => (
                 <Combobox.Item
@@ -343,6 +484,7 @@ function ComboboxField(props: ComboboxFieldProps) {
                   value={option}
                   disabled={option.disabled}
                   className={dropdownItemVariants()}
+                  {...presentationalTextProps(option.label)}
                 >
                   <Combobox.ItemIndicator
                     className={cx(
@@ -352,7 +494,9 @@ function ComboboxField(props: ComboboxFieldProps) {
                   >
                     <Check />
                   </Combobox.ItemIndicator>
-                  {renderOption ? renderOption(option) : option.label}
+                  {renderOption
+                    ? renderOption(option)
+                    : presentationalTextValue(option.label)}
                 </Combobox.Item>
               )}
             </Combobox.List>

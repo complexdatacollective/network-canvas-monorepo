@@ -1,6 +1,7 @@
 'use server';
 
 import { createId } from '@paralleldrive/cuid2';
+import { createInitialNetwork as createLegacyInitialNetwork } from 'fresco-schema-8/interview/contract';
 import { after } from 'next/server';
 
 import {
@@ -19,6 +20,8 @@ import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import { parseStoredProtocol } from '~/lib/db/storedProtocol';
 import { captureException, flushPostHog } from '~/lib/posthog-server';
+import { parseLegacyStoredProtocol } from '~/lib/schema-8/storedProtocol';
+import { isLegacySchemaVersion } from '~/lib/schema-8/version';
 import { getAppSetting } from '~/queries/appSettings';
 import { getInterviewIdsMatching } from '~/queries/interviews';
 import type {
@@ -33,68 +36,69 @@ const messages = defineMessages({
     id: 'fresco.actions.interviews.copyFailedToDeleteInterviews',
     defaultMessage: 'Failed to delete interviews',
     description:
-      'Researcher-facing actions / interviews: Failed to delete interviews',
+      'Error returned when deleting the selected interviews from the database fails. The delete confirmation dialog on the Interviews page does not currently display it.',
   },
   copyFailedToCommitExport: {
     id: 'fresco.actions.interviews.copyFailedToCommitExport',
     defaultMessage: 'Failed to commit export',
     description:
-      'Researcher-facing actions / interviews: Failed to commit export',
+      'Error returned when marking interviews as exported fails after their data export has been downloaded. The researcher is not shown this wording; it is only the internal error text.',
   },
   copyFailedToResolveInterviews: {
     id: 'fresco.actions.interviews.copyFailedToResolveInterviews',
     defaultMessage: 'Failed to resolve interviews',
     description:
-      'Researcher-facing actions / interviews: Failed to resolve interviews',
+      'Error shown in a toast on the Interviews page when the list of interviews matching the current filter, or the details of the selected interviews, could not be loaded before an export, selection or deletion.',
   },
   copyFailedToLoadIncompleteInterviews: {
     id: 'fresco.actions.interviews.copyFailedToLoadIncompleteInterviews',
     defaultMessage: 'Failed to load incomplete interviews',
     description:
-      'Researcher-facing actions / interviews: Failed to load incomplete interviews',
+      'Error shown in a toast when the unfinished interviews of a protocol could not be loaded while generating their interview links for export.',
   },
   copyProtocolNotFound: {
     id: 'fresco.actions.interviews.copyProtocolNotFound',
     defaultMessage: 'Protocol not found',
-    description: 'Researcher-facing actions / interviews: Protocol not found',
+    description:
+      'Error returned when an interview cannot be started because the protocol no longer exists. Triggered by a participant opening an interview link; used internally, the participant sees a separate invalid-link page.',
   },
   copyProtocolIsStoredUnderASchemaVersion: {
     id: 'fresco.actions.interviews.copyProtocolIsStoredUnderASchemaVersion',
     defaultMessage:
       'Protocol is stored under a schema version this deployment cannot run. Repair it in Architect and upload it again.',
     description:
-      'Researcher-facing actions / interviews: Protocol is stored under a schema version this deployment cannot run. Repair it in Architect and upload it again.',
+      'Error returned when an interview cannot be started because the stored protocol uses a schema version this installation cannot run. Architect is the protocol design app. Recorded internally; the participant sees a generic error page.',
   },
   copyProtocolCouldNotBeRead: {
     id: 'fresco.actions.interviews.copyProtocolCouldNotBeRead',
     defaultMessage:
       'This protocol could not be read, so interviews cannot be started with it.',
     description:
-      "Researcher-facing actions / interviews: the protocol's stored stages, codebook or experiments do not parse, so no interview was created.",
+      'Error returned when an interview cannot be started because the stored protocol (its stages, codebook or experiments) is damaged and cannot be read. Recorded internally; the participant sees a generic error page.',
   },
   copyInvalidParticipantIdentifier: {
     id: 'fresco.actions.interviews.copyInvalidParticipantIdentifier',
     defaultMessage: 'Invalid participant identifier',
     description:
-      'Researcher-facing actions / interviews: Invalid participant identifier',
+      'Error returned when an interview cannot be started because the participant identifier in the interview link is not valid (for example too long or only whitespace). Recorded internally; the participant sees a generic error page.',
   },
   copyAnonymousRecruitmentIsNotEnabled: {
     id: 'fresco.actions.interviews.copyAnonymousRecruitmentIsNotEnabled',
     defaultMessage: 'Anonymous recruitment is not enabled',
     description:
-      'Researcher-facing actions / interviews: Anonymous recruitment is not enabled',
+      'Error returned when an interview link carries no participant identifier but the installation does not allow anonymous recruitment. Recorded internally; the participant sees a separate page explaining this.',
   },
   copyAnonymousParticipant: {
     id: 'fresco.actions.interviews.copyAnonymousParticipant',
     defaultMessage: 'Anonymous Participant',
     description:
-      'Researcher-facing actions / interviews: Anonymous Participant',
+      'Label stored on the participant record created automatically when someone starts an interview without a participant identifier. The researcher sees it in the participants list and interview table.',
   },
   copyFailedToCreateInterview: {
     id: 'fresco.actions.interviews.copyFailedToCreateInterview',
     defaultMessage: 'Failed to create interview',
     description:
-      'Researcher-facing actions / interviews: Failed to create interview',
+      'Error returned when an interview could not be created because of an unexpected failure. Recorded internally; the participant who opened the link sees a generic error page.',
   },
 });
 
@@ -285,6 +289,8 @@ export async function createInterview(
         schemaVersion: true,
         stages: true,
         codebook: true,
+        localization: true,
+        interfaceText: true,
         experiments: true,
       },
     });
@@ -297,11 +303,16 @@ export async function createInterview(
       };
     }
 
-    // A protocol the deploy-time migration left below the runtime's schema
-    // version cannot run an interview — the payload builder refuses it. Refuse
+    // A schema 8 protocol is kept as it was imported and runs in the bundled
+    // schema 8 interview; any other version than that or the runtime's cannot
+    // run an interview at all, and the payload builders refuse it. Refuse
     // here, before anything is persisted, so a recruitment link to such a
     // protocol does not record a started-but-unusable interview per attempt.
-    if (protocol.schemaVersion !== COMPATIBLE_PROTOCOL_SCHEMA_VERSION) {
+    const legacy = isLegacySchemaVersion(protocol.schemaVersion);
+    if (
+      !legacy &&
+      protocol.schemaVersion !== COMPATIBLE_PROTOCOL_SCHEMA_VERSION
+    ) {
       return {
         errorType: 'incompatible-protocol',
         error: intl.formatMessage(
@@ -313,7 +324,10 @@ export async function createInterview(
 
     // Likewise a protocol whose stored design does not parse: the interview
     // page would refuse to start every interview created for it.
-    if (!parseStoredProtocol(protocol).success) {
+    const readable = legacy
+      ? parseLegacyStoredProtocol(protocol).success
+      : parseStoredProtocol(protocol).success;
+    if (!readable) {
       return {
         errorType: 'incompatible-protocol',
         error: intl.formatMessage(messages.copyProtocolCouldNotBeRead),
@@ -383,7 +397,7 @@ export async function createInterview(
         id: true,
       },
       data: {
-        network: createInitialNetwork(),
+        network: legacy ? createLegacyInitialNetwork() : createInitialNetwork(),
         participant: participantStatement,
         protocol: {
           connect: {
@@ -396,10 +410,12 @@ export async function createInterview(
     const { label, identifier } = createdInterview.participant;
     const participantDisplay = label ? `${label} (${identifier})` : identifier;
 
+    // The deployment's one analytics event for a new interview.
     void addEvent(
       'Interview Started',
       `Participant "${participantDisplay}" started an interview`,
       { kind: 'interviewStarted', values: { participant: participantDisplay } },
+      { usingAnonymousParticipant: !participantIdentifier },
     );
 
     /**
@@ -415,6 +431,7 @@ export async function createInterview(
       error: null,
       createdInterviewId: createdInterview.id,
       errorType: null,
+      schemaVersion: protocol.schemaVersion,
     };
   } catch (error) {
     // A participant following a link to a protocol that no longer exists is an

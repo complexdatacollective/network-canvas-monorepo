@@ -3,9 +3,14 @@ import { describe, expect, it } from 'vitest';
 import type { CustomFieldValidation } from '@codaco/fresco-ui/form/store/types';
 
 import { readMessage } from '../../../testing/i18n.ts';
+import { testVariableId } from '../../../testing/testId.ts';
 import { makeAssignAttributesValidation } from '../AssignAttributes.tsx';
 import { makeMultiSelectValidation } from '../MultiSelect.tsx';
-import { optionsValidation } from '../Options.tsx';
+import { optionsValidationFor } from '../Options.tsx';
+
+const WORRIED = testVariableId('worried');
+const NAME = testVariableId('name');
+const NICKNAME = testVariableId('nickname');
 
 /**
  * What the field would report for this whole array, as the researcher reads
@@ -37,27 +42,28 @@ async function arrayIssue(
   return message === undefined ? undefined : readMessage(message);
 }
 
-describe('optionsValidation', () => {
-  const issue = (value: unknown) => arrayIssue(optionsValidation.custom, value);
+describe('optionsValidationFor', () => {
+  const issue = (value: unknown) =>
+    arrayIssue(optionsValidationFor().custom, value);
 
   it('accepts a complete, unambiguous list', async () => {
     await expect(
       issue([
-        { label: 'Yes', value: 'yes' },
-        { label: 'No', value: 'no' },
+        { label: { en: 'Yes' }, value: 'yes' },
+        { label: { en: 'No' }, value: 'no' },
       ]),
     ).resolves.toBeUndefined();
   });
 
   it('refuses a single option', async () => {
-    await expect(issue([{ label: 'Yes', value: 'yes' }])).resolves.toMatch(
-      /minimum of two options/,
-    );
+    await expect(
+      issue([{ label: { en: 'Yes' }, value: 'yes' }]),
+    ).resolves.toMatch(/minimum of two options/);
   });
 
   it('refuses a half-finished option', async () => {
     await expect(
-      issue([{ label: 'Yes', value: 'yes' }, { label: 'No' }]),
+      issue([{ label: { en: 'Yes' }, value: 'yes' }, { label: { en: 'No' } }]),
     ).resolves.toBe('Every option needs both a label and a value.');
   });
 
@@ -67,8 +73,8 @@ describe('optionsValidation', () => {
     // array — the only layer that can refuse the save — has to trim too.
     await expect(
       issue([
-        { label: '   ', value: 'yes' },
-        { label: 'No', value: 'no' },
+        { label: { en: '   ' }, value: 'yes' },
+        { label: { en: 'No' }, value: 'no' },
       ]),
     ).resolves.toBe('Every option needs both a label and a value.');
   });
@@ -79,8 +85,19 @@ describe('optionsValidation', () => {
     // about characters in a value they have not typed yet.
     await expect(
       issue([
-        { label: 'Yes', value: '' },
-        { label: 'No', value: 'no' },
+        { label: { en: 'Yes' }, value: '' },
+        { label: { en: 'No' }, value: 'no' },
+      ]),
+    ).resolves.toBe('Every option needs both a label and a value.');
+  });
+
+  it('treats a value of nothing but spaces as missing', async () => {
+    // The value is saved trimmed, so the codebook write would refuse it as
+    // incomplete; the array has to say so before the save is attempted.
+    await expect(
+      issue([
+        { label: { en: 'Yes' }, value: '   ' },
+        { label: { en: 'No' }, value: 'no' },
       ]),
     ).resolves.toBe('Every option needs both a label and a value.');
   });
@@ -88,36 +105,96 @@ describe('optionsValidation', () => {
   it('refuses two options that export as the same answer', async () => {
     await expect(
       issue([
-        { label: 'Yes', value: 'yes' },
-        { label: 'Affirmative', value: 'yes' },
+        { label: { en: 'Yes' }, value: 'yes' },
+        { label: { en: 'Affirmative' }, value: 'yes' },
       ]),
     ).resolves.toBe('Every option needs a unique value.');
   });
 
+  it.each([
+    ['a number and the same number as text', 1, '1'],
+    ['a value and the same value with a trailing space', 'yes', 'yes '],
+  ])(
+    'refuses two options whose values are %s',
+    async (_case, first, second) => {
+      // Each pair is stored, and exported, as one value: the codebook write
+      // compares them that way, so the array has to as well.
+      await expect(
+        issue([
+          { label: { en: 'Yes' }, value: first },
+          { label: { en: 'Affirmative' }, value: second },
+        ]),
+      ).resolves.toBe('Every option needs a unique value.');
+    },
+  );
+
   it('refuses two options that read as the same choice', async () => {
     await expect(
       issue([
-        { label: 'Yes', value: 'yes' },
+        { label: { en: 'Yes' }, value: 'yes' },
         // Case and Unicode composition are not what tells two choices apart.
-        { label: 'yes', value: 'no' },
+        { label: { en: 'yes' }, value: 'no' },
       ]),
     ).resolves.toBe('Every option needs a unique label.');
   });
 
-  it('refuses a value that cannot become an export column', async () => {
+  it('refuses a value holding a control character', async () => {
     await expect(
       issue([
-        { label: 'Yes', value: 'yes please' },
-        { label: 'No', value: 'no' },
+        { label: { en: 'Yes' }, value: 'yes\tplease' },
+        { label: { en: 'No' }, value: 'no' },
       ]),
-    ).resolves.toMatch(/Not a valid option value/);
+    ).resolves.toBe(
+      'Cannot contain line breaks, tabs or other control characters',
+    );
+  });
+
+  // The characters a value may hold are `invalidOptionValue`'s, tabled in
+  // cellRules.test.ts; this proves the list's validation asks it. The one row
+  // carries another script, a space and punctuation, so a rule of the list's
+  // own that refused any of them would fail here.
+  it.each(['友人 a.b [1]'])(
+    'accepts the value %j, in whatever script or punctuation it is written',
+    async (value) => {
+      await expect(
+        issue([
+          { label: { en: 'Yes' }, value },
+          { label: { en: 'No' }, value: 'no' },
+        ]),
+      ).resolves.toBeUndefined();
+    },
+  );
+
+  it('refuses a value that would export to a column the export already writes', async () => {
+    const withSibling = optionsValidationFor({
+      entity: 'node',
+      name: 'foo',
+      type: 'categorical',
+      siblings: [{ name: 'foo_bar', type: 'text' }],
+      layouts: [],
+    });
+    await expect(
+      arrayIssue(withSibling.custom, [
+        { label: { en: 'Bar' }, value: 'bar' },
+        { label: { en: 'Baz' }, value: 'baz' },
+      ]),
+    ).resolves.toMatch(/foo_bar/);
+    await expect(
+      arrayIssue(withSibling.custom, [
+        { label: { en: 'Qux' }, value: 'qux' },
+        { label: { en: 'Baz' }, value: 'baz' },
+      ]),
+    ).resolves.toBeUndefined();
   });
 
   it('says what is missing before it says the missing part is malformed', async () => {
     // Both rules fail here. A blank row should be told what it needs, not
     // lectured about the characters in the value it does not have.
     await expect(
-      issue([{ label: 'Yes' }, { label: 'No', value: 'no thanks' }]),
+      issue([
+        { label: { en: 'Yes' } },
+        { label: { en: 'No' }, value: 'no\tthanks' },
+      ]),
     ).resolves.toBe('Every option needs both a label and a value.');
   });
 });
@@ -135,7 +212,7 @@ describe('makeMultiSelectValidation', () => {
   });
 
   it('refuses a row missing one of its columns', async () => {
-    await expect(arrayIssue(custom, [{ property: 'name' }])).resolves.toBe(
+    await expect(arrayIssue(custom, [{ property: NAME }])).resolves.toBe(
       'Every row needs a value in each column.',
     );
   });
@@ -145,7 +222,7 @@ describe('makeMultiSelectValidation', () => {
     // column already shows "Required" on the row. Without the same trim here
     // the researcher reads that error and is still allowed to save.
     await expect(
-      arrayIssue(custom, [{ property: 'name', direction: '   ' }]),
+      arrayIssue(custom, [{ property: NAME, direction: '   ' }]),
     ).resolves.toBe('Every row needs a value in each column.');
   });
 
@@ -165,18 +242,18 @@ describe('makeMultiSelectValidation', () => {
         { fieldName: 'property', label: 'Property' },
         { fieldName: 'direction', label: 'Direction' },
       ],
-      [{ fieldName: 'property', values: ['nickname'], message: MISSING }],
+      [{ fieldName: 'property', values: [NICKNAME], message: MISSING }],
     );
 
     it('refuses a complete row whose column names one', async () => {
       await expect(
-        arrayIssue(withDangling, [{ property: 'nickname', direction: 'asc' }]),
+        arrayIssue(withDangling, [{ property: NICKNAME, direction: 'asc' }]),
       ).resolves.toBe(MISSING);
     });
 
     it('passes a row naming something that still exists', async () => {
       await expect(
-        arrayIssue(withDangling, [{ property: 'name', direction: 'asc' }]),
+        arrayIssue(withDangling, [{ property: NAME, direction: 'asc' }]),
       ).resolves.toBeUndefined();
     });
 
@@ -185,7 +262,7 @@ describe('makeMultiSelectValidation', () => {
       // different attribute, while the column beside it is still empty, sends
       // them to fix the half of the row that is not the one blocking them.
       await expect(
-        arrayIssue(withDangling, [{ property: 'nickname' }]),
+        arrayIssue(withDangling, [{ property: NICKNAME }]),
       ).resolves.toBe('Every row needs a value in each column.');
     });
 
@@ -193,7 +270,7 @@ describe('makeMultiSelectValidation', () => {
       // The values are ids of one kind of thing. A direction that happens to
       // spell the same string is not a reference to it.
       await expect(
-        arrayIssue(withDangling, [{ property: 'name', direction: 'nickname' }]),
+        arrayIssue(withDangling, [{ property: NAME, direction: NICKNAME }]),
       ).resolves.toBeUndefined();
     });
   });
@@ -201,9 +278,11 @@ describe('makeMultiSelectValidation', () => {
 
 describe('makeAssignAttributesValidation', () => {
   const { custom } = makeAssignAttributesValidation({
-    allVariables: { worried: { name: 'Worried', type: 'boolean' } },
-    committedVariableIds: new Set(['worried']),
-    draftValidatedVariables: new Set(['worried']),
+    allVariables: {
+      [WORRIED]: { name: 'Worried', type: 'boolean' },
+    },
+    committedVariableIds: new Set([WORRIED]),
+    draftValidatedVariables: new Set([WORRIED]),
     hasValidatedUseElsewhere: () => false,
   });
 
@@ -212,7 +291,7 @@ describe('makeAssignAttributesValidation', () => {
   });
 
   it('refuses a half-finished stamp', async () => {
-    await expect(arrayIssue(custom, [{ variable: 'worried' }])).resolves.toBe(
+    await expect(arrayIssue(custom, [{ variable: WORRIED }])).resolves.toBe(
       'Every additional attribute needs both an attribute and a value.',
     );
   });
@@ -231,7 +310,7 @@ describe('makeAssignAttributesValidation', () => {
 
   it('accepts `false` as an assigned value', async () => {
     await expect(
-      arrayIssue(custom, [{ variable: 'worried', value: false }]),
+      arrayIssue(custom, [{ variable: WORRIED, value: false }]),
     ).resolves.toBeUndefined();
   });
 
@@ -240,7 +319,7 @@ describe('makeAssignAttributesValidation', () => {
     // refused — but it is also what this prompt already had, and re-saving an
     // unchanged pick introduces nothing new.
     await expect(
-      arrayIssue(custom, [{ variable: 'worried', value: true }]),
+      arrayIssue(custom, [{ variable: WORRIED, value: true }]),
     ).resolves.toBeUndefined();
   });
 
@@ -251,25 +330,29 @@ describe('makeAssignAttributesValidation', () => {
     // arrive already holding this contradiction, and re-saving the prompt
     // unchanged introduces nothing new to refuse.
     const { custom: settled } = makeAssignAttributesValidation({
-      allVariables: { worried: { name: 'Worried', type: 'boolean' } },
-      committedVariableIds: new Set(['worried']),
+      allVariables: {
+        [WORRIED]: { name: 'Worried', type: 'boolean' },
+      },
+      committedVariableIds: new Set([WORRIED]),
       draftValidatedVariables: new Set(),
       hasValidatedUseElsewhere: () => true,
     });
     await expect(
-      arrayIssue(settled, [{ variable: 'worried', value: true }]),
+      arrayIssue(settled, [{ variable: WORRIED, value: true }]),
     ).resolves.toBeUndefined();
   });
 
   it('refuses a NEW pick of a variable this stage validates', async () => {
     const { custom: strict } = makeAssignAttributesValidation({
-      allVariables: { worried: { name: 'Worried', type: 'boolean' } },
+      allVariables: {
+        [WORRIED]: { name: 'Worried', type: 'boolean' },
+      },
       committedVariableIds: new Set(),
-      draftValidatedVariables: new Set(['worried']),
+      draftValidatedVariables: new Set([WORRIED]),
       hasValidatedUseElsewhere: () => false,
     });
     await expect(
-      arrayIssue(strict, [{ variable: 'worried', value: true }]),
+      arrayIssue(strict, [{ variable: WORRIED, value: true }]),
     ).resolves.toMatch(/"Worried" is collected by this stage's form/);
   });
 });

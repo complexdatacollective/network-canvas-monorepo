@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from 'react';
 
 import type { StageType } from '@codaco/protocol-validation';
 
+import type { SectionKey } from './sections/sectionKeys.ts';
 import { STAGE_TYPES } from './stage-types.ts';
 
 /**
@@ -30,6 +31,14 @@ export type StageSectionStatus =
 export type StageSection = Readonly<{
   /** The DOM id of the section's own element, for `focusStageSection`. */
   id: string;
+  /**
+   * The section's stable name, such as `filter-network`. Unlike `title` it is
+   * not translated and does not change when the wording does, so a host that
+   * must recognise a particular section recognises it by this. It is also
+   * carried on the section's element as `data-section-key`. Unique within one
+   * stage editor.
+   */
+  sectionKey: SectionKey;
   title: string;
   status: StageSectionStatus;
   /**
@@ -75,6 +84,9 @@ export type StageProblemsStore = Readonly<{
   getServerSnapshot: () => readonly string[];
 }>;
 
+/** Whether the editor may write to the stage yet: see `StageEditorActionContext`. */
+export type StageEditorAccess = 'pending' | 'editing' | 'readOnly';
+
 /**
  * What a host needs to render its own action chrome for the editor.
  *
@@ -89,6 +101,16 @@ export type StageProblemsStore = Readonly<{
 export type StageEditorActionContext = Readonly<{
   formId: string;
   readOnly: boolean;
+  /**
+   * Why `readOnly` is what it is, for a host that has to say it aloud.
+   *
+   * `readOnly` is true both while the stage is still being opened (the editing
+   * lock has not been answered yet) and when somebody else holds it, or has
+   * taken it from this editor: a host that announced every transition to
+   * `readOnly` would announce each stage it opened. `pending` is the first of
+   * those, `readOnly` the second.
+   */
+  access: StageEditorAccess;
   /**
    * The sections of the stage on screen, resolved against the form.
    *

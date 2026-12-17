@@ -13,6 +13,7 @@ export default defineConfig({
     lib: {
       entry: {
         'messages': resolve(currentDir, 'src/messages.ts'),
+        'message-errors': resolve(currentDir, 'src/message-errors.ts'),
         'react': resolve(currentDir, 'src/react.tsx'),
         'negotiate': resolve(currentDir, 'src/negotiate.ts'),
         'locales': resolve(currentDir, 'src/locales.ts'),
@@ -32,7 +33,6 @@ export default defineConfig({
         'react-intl/server',
         '@formatjs/cli-lib',
         '@formatjs/icu-messageformat-parser',
-        '@formatjs/intl-localematcher',
         '@formatjs/unplugin/vite',
         '@formatjs/unplugin/transform',
         'vite',
@@ -43,10 +43,8 @@ export default defineConfig({
   plugins: [
     // This package ships `common.*` descriptors and their catalogs, so it
     // compiles its own messages on the way out for the same reason its hosts
-    // do. `build: 'library'` is what keeps the ICU parser resolvable here:
-    // aliasing it away belongs to the application bundle, not to a package
-    // that has no idea what its consumers do.
-    ...appI18n({ build: 'library' }),
+    // do.
+    ...appI18n(),
     // No `bundleTypes`: that route runs declarations through API Extractor,
     // which ships its own TypeScript and cannot resolve globals against the
     // workspace's TS 7 lib. Per-module `.d.ts` needs no second type system

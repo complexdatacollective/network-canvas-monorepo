@@ -5,6 +5,7 @@ import { coverageDesign } from '../__fixtures__/cases.ts';
 import { buildProtocol, preflight } from '../build.ts';
 import { GEOJSON_ASSET_ID, MAPBOX_ASSET_ID } from '../compile.ts';
 import { buildWordingRequest } from '../feedback.ts';
+import { sketchStageId } from '../objectIds.ts';
 import { worldCountriesGeojson } from '../world-countries.ts';
 import {
   NOW,
@@ -21,6 +22,7 @@ const EMITTED_TYPES = [
   'CategoricalBin',
   'DyadCensus',
   'EgoForm',
+  'FinishSession',
   'Geospatial',
   'Information',
   'NameGenerator',
@@ -44,7 +46,7 @@ describe('the coverage design', () => {
       JSON.stringify(result.validation.error?.issues),
     ).toBe(true);
     expect(result.retry).toBe(false);
-    expect([...new Set(stageTypes(result.protocol))].sort()).toEqual(
+    expect([...new Set(stageTypes(result.protocol))].toSorted()).toEqual(
       EMITTED_TYPES,
     );
     expect(result.protocol).toEqual(readJsonFixture('coverage.protocol.json'));
@@ -54,7 +56,7 @@ describe('the coverage design', () => {
     const { protocol, stageMap } = await preflight(design, { now: NOW });
     expect(stageMap[0]).toEqual({ added: 'researcher notes' });
     expect(stageMap[1]).toEqual({ added: 'consent' });
-    expect(protocol.stages[1]?.id).toBe('consent');
+    expect(protocol.stages[1]?.id).toBe(sketchStageId('consent'));
   });
 
   it('returns the roster, map token and GeoJSON assets', async () => {
@@ -69,8 +71,8 @@ describe('the coverage design', () => {
       readFixture('coverage.classmates_roster.csv'),
     );
     expect(assets[1]?.content).toBe(worldCountriesGeojson());
-    expect(Object.keys(protocol.assetManifest ?? {}).sort()).toEqual(
-      ['classmates_roster', GEOJSON_ASSET_ID, MAPBOX_ASSET_ID].sort(),
+    expect(Object.keys(protocol.assetManifest ?? {}).toSorted()).toEqual(
+      ['classmates_roster', GEOJSON_ASSET_ID, MAPBOX_ASSET_ID].toSorted(),
     );
     expect(summary.rosterCount).toBe(1);
     expect(summary.nodeTypes).toEqual(['Classmate', 'Place', 'Mentor']);

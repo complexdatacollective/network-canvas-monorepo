@@ -1,7 +1,11 @@
 # CEGRM-derived template proposals for Architect
 
 > **Status:** Proposal A **implemented** as the `eco-genetic-relationship-maps` template; B and C
-> remain open for discussion. Three candidate Architect templates built on the
+> remain open for discussion. The proposals predate the redesigned Family Pedigree, and the
+> configurations below use its old schema. The implemented template differs where the interface
+> changed: there is no `relationship_to_ego` attribute (nothing writes one), and the people added
+> on the quick-add stage are marked with a `non_kin` boolean, which the later stages filter on to
+> tell family from non-kin. Three candidate Architect templates built on the
 > `FamilyPedigree` + `NarrativePedigree` interfaces and loosely based on the **Colored
 > Eco-Genetic Relationship Map (CEGRM)** (Kenen & Peters, _J Genet Couns_ 2001).
 >
@@ -357,9 +361,11 @@ how they found out.
 11. `NarrativePedigree` — at-risk overlay, read against stage 10.
 12. `Information` — debrief.
 
-**Worked configuration for stage 8.** `behaviours.removeAfterConsideration` is a required key on
-this interface; leaving it `true` drops each focal person from the target list once considered,
-which halves the work on a large pedigree:
+**Worked configuration for stage 8.** `told` is directed and every focal person is its source, so
+each turn asks about the edges from that person, and nobody needs to leave the list after their
+turn. The prompt therefore has no `removeAfterConsideration` key. That per-prompt key removes each
+focal person from later lists, and it changes something only when a later turn could ask about an
+edge that an earlier turn asked about, such as on an undirected edge type:
 
 ```json
 {
@@ -367,7 +373,6 @@ which halves the work on a large pedigree:
   "type": "OneToManyDyadCensus",
   "label": "Who has talked to whom",
   "subject": { "entity": "node", "type": "person" },
-  "behaviours": { "removeAfterConsideration": true },
   "filter": {
     "rules": [
       { "id": "11111111-1111-4111-8111-111111111111", "type": "node",
@@ -385,8 +390,8 @@ which halves the work on a large pedigree:
 > pedigree can run to 25+ focal people. The filter above is the minimum mitigation — it drops
 > people nominated as deceased on the pedigree. A stricter variant would run the census only over
 > people flagged `knows_about_risk`. Ship with a filter in place and a researcher note explaining
-> how to widen it; `removeAfterConsideration: true` (a required key on this interface) roughly
-> halves the remaining work by dropping each focal person from later target lists.
+> how to widen it. `removeAfterConsideration` cannot reduce this work: because `told` is directed,
+> each person's turn asks about a different direction of every pair.
 
 ---
 

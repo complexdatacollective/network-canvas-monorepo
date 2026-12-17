@@ -2,11 +2,33 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { type Redacted } from 'effect';
 import { describe, expect, it } from 'vitest';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
+import {
+  alreadyProtecting,
+  answeredRule,
+  personRule,
+} from '../../../editors/anonymisation/__tests__/anonymisationFixtures.tsx';
+import {
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { testId, testTypeId } from '../../../testing/testId.ts';
 import NodePanelsSection from '../NodePanelsSection.tsx';
+
+const PLACE = testTypeId('place');
+const PERSON = fixtureTypeId('node', 'person');
+const KNOWS = fixtureTypeId('edge', 'knows');
+const RELATIONSHIP_TO_EGO = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'relationship_to_ego',
+);
+const EGO_NAME = fixtureVariableId('ego', 'ego_name');
+const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
+
+const en = (text: string) => ({ 'en-US': text });
 
 const panels = <NodePanelsSection />;
 
@@ -43,16 +65,27 @@ const stagedInTheHost = async (
 
 /** A name generator carrying the panels a test needs it to start with. */
 const nameGeneratorWith = (configured: SectionDoc[]) => ({
-  id: 'name-generator-with-panels',
+  id: testId('name-generator-with-panels'),
   type: 'NameGenerator' as const,
   fields: {
-    label: 'Name Generator',
-    subject: { entity: 'node', type: 'person' },
+    label: en('Name Generator'),
+    subject: { entity: 'node', types: [PERSON] },
     form: {
-      title: 'Add a person',
-      fields: [{ variable: 'name', prompt: "What is this person's name?" }],
+      title: en('Add a person'),
+      fields: [
+        {
+          id: testId('field-1'),
+          variable: NAME,
+          prompt: en("What is this person's name?"),
+        },
+      ],
     },
-    prompts: [{ id: 'prompt-1', text: 'Who are the people you know?' }],
+    prompts: [
+      {
+        id: testId('prompt-1'),
+        text: en('Who are the people you know?'),
+      },
+    ],
     panels: configured,
   },
 });
@@ -66,16 +99,16 @@ const openPanel = async (harness: Harness, name: string, index = 0) => {
 
 /** A panel narrowed by a rule only the interview's own network can answer. */
 const panelWithAnEdgeRule = {
-  id: 'panel-1',
-  title: 'People you named earlier',
+  id: testId('panel-1'),
+  title: en('People you named earlier'),
   dataSource: 'existing',
   filter: {
     join: 'AND',
     rules: [
       {
-        id: 'rule-1',
+        id: testId('rule-1'),
         type: 'edge',
-        options: { type: 'knows', operator: 'EXISTS' },
+        options: { type: KNOWS, operator: 'EXISTS' },
       },
     ],
   },
@@ -88,16 +121,16 @@ const panelWithAnEdgeRule = {
  * stage carrying one is a stage this section has to be able to open and save.
  */
 const panelWithAnEgoRule = {
-  id: 'panel-1',
-  title: 'People you named earlier',
+  id: testId('panel-1'),
+  title: en('People you named earlier'),
   dataSource: 'existing',
   filter: {
     rules: [
       {
-        id: 'rule-1',
+        id: testId('rule-1'),
         type: 'ego',
         options: {
-          attribute: 'ego_name',
+          attribute: EGO_NAME,
           operator: 'EXACTLY',
           value: 'Ada',
         },
@@ -158,14 +191,19 @@ const SCHEMA_REFUSAL = 'This stage is not finished, so it was not saved.';
 
 describe('the side panels a name generator shows', () => {
   it('shows the panels a stage arrives with, and saves them unchanged', async () => {
+    const { fields } = nameGeneratorWith([
+      {
+        id: testId('panel-1'),
+        title: en('People you named earlier'),
+        dataSource: 'existing',
+      },
+    ]);
     const harness = renderStageEditor({
-      stage: nameGeneratorWith([
-        {
-          id: 'panel-1',
-          title: 'People you named earlier',
-          dataSource: 'existing',
-        },
-      ]),
+      stage: {
+        id: testId('name-generator-with-panels'),
+        type: 'NameGenerator',
+        fields,
+      },
       sections: panels,
     });
 
@@ -217,7 +255,7 @@ describe('the side panels a name generator shows', () => {
     expect(panelsOf(await harness.submit())).toEqual([
       {
         id: expect.any(String) as unknown as string,
-        title: 'People you named earlier',
+        title: en('People you named earlier'),
         dataSource: 'existing',
       },
     ]);
@@ -230,7 +268,11 @@ describe('the side panels a name generator shows', () => {
   it('numbers the source control after the panel being added', async () => {
     const harness = renderStageEditor({
       stage: nameGeneratorWith([
-        { id: 'panel-1', title: 'First panel', dataSource: 'existing' },
+        {
+          id: testId('panel-1'),
+          title: en('First panel'),
+          dataSource: 'existing',
+        },
       ]),
       sections: panels,
     });
@@ -253,13 +295,13 @@ describe('the side panels a name generator shows', () => {
     const harness = renderStageEditor({
       stage: nameGeneratorWith([
         {
-          id: 'panel-1',
-          title: 'People you named earlier',
+          id: testId('panel-1'),
+          title: en('People you named earlier'),
           dataSource: 'existing',
         },
         {
-          id: 'panel-2',
-          title: 'People from the roster',
+          id: testId('panel-2'),
+          title: en('People from the roster'),
           dataSource: 'existing',
         },
       ]),
@@ -291,7 +333,9 @@ describe('the side panels a name generator shows', () => {
    */
   it('refuses to save a panel with no title', async () => {
     const harness = renderStageEditor({
-      stage: nameGeneratorWith([{ id: 'panel-1', dataSource: 'existing' }]),
+      stage: nameGeneratorWith([
+        { id: testId('panel-1'), dataSource: 'existing' },
+      ]),
       sections: panels,
     });
 
@@ -317,7 +361,11 @@ describe('the side panels a name generator shows', () => {
   it('refuses a panel whose stored source is not network data', async () => {
     const harness = renderStageEditor({
       stage: nameGeneratorWith([
-        { id: 'panel-1', title: 'People nearby', dataSource: 'geo_data' },
+        {
+          id: testId('panel-1'),
+          title: en('People nearby'),
+          dataSource: 'geo_data',
+        },
       ]),
       sections: panels,
     });
@@ -362,8 +410,8 @@ describe('the side panels a name generator shows', () => {
 
     const saved = panelsOf(await harness.submit())[0];
     expect(saved).toEqual({
-      id: 'panel-1',
-      title: 'People you named earlier',
+      id: testId('panel-1'),
+      title: en('People you named earlier'),
       dataSource: 'roster_data',
     });
   });
@@ -410,8 +458,16 @@ describe('the side panels a name generator shows', () => {
   it('offers no third panel once there are two', async () => {
     const harness = renderStageEditor({
       stage: nameGeneratorWith([
-        { id: 'panel-1', title: 'First panel', dataSource: 'existing' },
-        { id: 'panel-2', title: 'Second panel', dataSource: 'existing' },
+        {
+          id: testId('panel-1'),
+          title: en('First panel'),
+          dataSource: 'existing',
+        },
+        {
+          id: testId('panel-2'),
+          title: en('Second panel'),
+          dataSource: 'existing',
+        },
       ]),
       sections: panels,
     });
@@ -425,7 +481,11 @@ describe('the side panels a name generator shows', () => {
     harness.unmount();
     renderStageEditor({
       stage: nameGeneratorWith([
-        { id: 'panel-1', title: 'First panel', dataSource: 'existing' },
+        {
+          id: testId('panel-1'),
+          title: en('First panel'),
+          dataSource: 'existing',
+        },
       ]),
       sections: panels,
     });
@@ -450,9 +510,21 @@ describe('the side panels a name generator shows', () => {
   it('refuses a stage carrying more panels than it can show', async () => {
     const harness = renderStageEditor({
       stage: nameGeneratorWith([
-        { id: 'panel-1', title: 'First panel', dataSource: 'existing' },
-        { id: 'panel-2', title: 'Second panel', dataSource: 'existing' },
-        { id: 'panel-3', title: 'Third panel', dataSource: 'existing' },
+        {
+          id: testId('panel-1'),
+          title: en('First panel'),
+          dataSource: 'existing',
+        },
+        {
+          id: testId('panel-2'),
+          title: en('Second panel'),
+          dataSource: 'existing',
+        },
+        {
+          id: testId('panel-3'),
+          title: en('Third panel'),
+          dataSource: 'existing',
+        },
       ]),
       sections: panels,
     });
@@ -493,15 +565,26 @@ describe('the side panels a name generator shows', () => {
   it('waits for a node type before offering panels', async () => {
     renderStageEditor({
       stage: {
-        id: 'name-generator-without-a-type',
+        id: testId('name-generator-without-a-type'),
         type: 'NameGenerator',
         fields: {
-          label: 'Name Generator',
+          label: en('Name Generator'),
           form: {
-            title: 'Add a person',
-            fields: [{ variable: 'name', prompt: 'What is their name?' }],
+            title: en('Add a person'),
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: NAME,
+                prompt: en('What is their name?'),
+              },
+            ],
           },
-          prompts: [{ id: 'prompt-1', text: 'Who are the people you know?' }],
+          prompts: [
+            {
+              id: testId('prompt-1'),
+              text: en('Who are the people you know?'),
+            },
+          ],
         },
       },
       sections: panels,
@@ -523,8 +606,8 @@ describe('the side panels a name generator shows', () => {
     const harness = renderStageEditor({
       stage: nameGeneratorWith([
         {
-          id: 'panel-1',
-          title: 'People you named earlier',
+          id: testId('panel-1'),
+          title: en('People you named earlier'),
           dataSource: 'existing',
         },
       ]),
@@ -572,8 +655,8 @@ describe('the side panels a name generator shows', () => {
     );
 
     expect(panelsOf(await harness.submit())[0]).toEqual({
-      id: 'panel-1',
-      title: 'People you named earlier',
+      id: testId('panel-1'),
+      title: en('People you named earlier'),
       dataSource: 'existing',
     });
   });
@@ -605,7 +688,7 @@ describe('the side panels a name generator shows', () => {
 
     expect(panelsOf(await harness.submit())[0]).toEqual({
       ...panelWithAnEgoRule,
-      title: 'People you already know',
+      title: en('People you already know'),
     });
   });
 
@@ -617,18 +700,22 @@ describe('the side panels a name generator shows', () => {
   it('keeps both panels whole when they are reordered', async () => {
     const harness = renderStageEditor({
       stage: nameGeneratorWith([
-        { id: 'panel-1', title: 'First panel', dataSource: 'existing' },
         {
-          id: 'panel-2',
-          title: 'Second panel',
+          id: testId('panel-1'),
+          title: en('First panel'),
+          dataSource: 'existing',
+        },
+        {
+          id: testId('panel-2'),
+          title: en('Second panel'),
           dataSource: 'existing',
           filter: {
             join: 'AND',
             rules: [
               {
-                id: 'rule-1',
+                id: testId('rule-1'),
                 type: 'edge',
-                options: { type: 'knows', operator: 'EXISTS' },
+                options: { type: KNOWS, operator: 'EXISTS' },
               },
             ],
           },
@@ -644,9 +731,12 @@ describe('the side panels a name generator shows', () => {
     await harness.user.keyboard('{ArrowDown}');
 
     const saved = panelsOf(await harness.submit());
-    expect(saved.map((panel) => panel.id)).toEqual(['panel-2', 'panel-1']);
+    expect(saved.map((panel) => panel.id)).toEqual([
+      testId('panel-2'),
+      testId('panel-1'),
+    ]);
     expect(saved[0]).toMatchObject({
-      title: 'Second panel',
+      title: en('Second panel'),
       filter: { join: 'AND' },
     });
   });
@@ -696,7 +786,11 @@ describe('the side panels a name generator shows', () => {
   it('names a network imported in this edit in the panel summary', async () => {
     const harness = renderStageEditor({
       stage: nameGeneratorWith([
-        { id: 'panel-1', title: 'First panel', dataSource: 'existing' },
+        {
+          id: testId('panel-1'),
+          title: en('First panel'),
+          dataSource: 'existing',
+        },
       ]),
       sections: panels,
     });
@@ -724,7 +818,11 @@ describe('the side panels a name generator shows', () => {
   it('follows a codebook change made elsewhere', async () => {
     const harness = renderStageEditor({
       stage: nameGeneratorWith([
-        { id: 'panel-1', title: 'First panel', dataSource: 'existing' },
+        {
+          id: testId('panel-1'),
+          title: en('First panel'),
+          dataSource: 'existing',
+        },
       ]),
       sections: panels,
     });
@@ -746,7 +844,7 @@ describe('the side panels a name generator shows', () => {
 
     harness.receiveCodebookUpdate({
       node: {
-        place: {
+        [PLACE]: {
           name: 'place',
           color: 'node-color-seq-2',
           icon: 'add-a-place',
@@ -791,8 +889,8 @@ describe('a panel filter emptied down to nothing', () => {
     await saveTheRow(harness, dialog);
 
     expect(panelsOf(await harness.submit())[0]).toEqual({
-      id: 'panel-1',
-      title: 'People you named earlier',
+      id: testId('panel-1'),
+      title: en('People you named earlier'),
       dataSource: 'existing',
     });
   });
@@ -845,6 +943,90 @@ describe('a panel filter emptied down to nothing', () => {
   });
 });
 
+/**
+ * Rules that read the interview are checked without the participant's
+ * passphrase, so the schema refuses one comparing an encrypted attribute
+ * there; whether it was answered survives encryption, so a rule asking only
+ * that is accepted. A panel over an imported file reads the file's own plain
+ * values instead, and the schema accepts the same comparison — refusing it
+ * would hold the panel's dialog shut over an edit nothing is wrong with.
+ */
+describe('a panel filter on an encrypted attribute', () => {
+  const panelReading = (dataSource: string) => ({
+    id: testId('panel-1'),
+    title: en('People you named earlier'),
+    dataSource,
+    filter: {
+      join: 'AND',
+      rules: [personRule(testId('rule-1'), RELATIONSHIP_TO_EGO)],
+    },
+  });
+
+  it('saves a panel over an imported file that holds one', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([panelReading('roster_data')]),
+      sections: panels,
+      adapter: alreadyProtecting(RELATIONSHIP_TO_EGO),
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    expect(dialog.queryByText(/encrypted/)).toBeNull();
+    const title = dialog.getByRole('textbox', { name: 'Panel title' });
+    await harness.user.clear(title);
+    await harness.user.type(title, 'People on the roster');
+    await saveTheRow(harness, dialog);
+
+    expect(panelsOf(await harness.submit())[0]).toEqual({
+      ...panelReading('roster_data'),
+      title: en('People on the roster'),
+    });
+  });
+
+  it('refuses the same panel over the interview’s own network', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([panelReading('existing')]),
+      sections: panels,
+      adapter: alreadyProtecting(RELATIONSHIP_TO_EGO),
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    expect(
+      dialog.getByText(
+        'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
+      ),
+    ).toBeInTheDocument();
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await dialog.findByText(
+        'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('saves a panel over the interview’s own network that only asks whether it is answered', async () => {
+    const panel = {
+      ...panelReading('existing'),
+      filter: {
+        join: 'AND',
+        rules: [answeredRule(testId('rule-1'), RELATIONSHIP_TO_EGO)],
+      },
+    };
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([panel]),
+      sections: panels,
+      adapter: alreadyProtecting(RELATIONSHIP_TO_EGO),
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    expect(dialog.queryByText(/encrypted/)).toBeNull();
+    await saveTheRow(harness, dialog);
+
+    expect(panelsOf(await harness.submit())[0]).toEqual(panel);
+  });
+});
+
 /** Saves the row the dialog has open and waits for it to close. */
 const saveTheRow = async (
   harness: Harness,
@@ -872,11 +1054,19 @@ const STILL_IN_USE =
   'This resource is still used elsewhere on this stage, so it was not discarded.';
 
 const ONE_PANEL = [
-  { id: 'panel-1', title: 'First panel', dataSource: 'existing' },
+  {
+    id: testId('panel-1'),
+    title: en('First panel'),
+    dataSource: 'existing',
+  },
 ];
 const TWO_PANELS = [
   ...ONE_PANEL,
-  { id: 'panel-2', title: 'Second panel', dataSource: 'existing' },
+  {
+    id: testId('panel-2'),
+    title: en('Second panel'),
+    dataSource: 'existing',
+  },
 ];
 
 /**

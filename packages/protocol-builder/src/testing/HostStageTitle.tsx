@@ -1,5 +1,4 @@
 import StageNameField from '../fields/StageNameField.tsx';
-import { useAutoStageName } from '../naming/useAutoStageName.ts';
 
 /**
  * The stage's name, as the least a host can draw and still be a host: no
@@ -11,7 +10,5 @@ import { useAutoStageName } from '../naming/useAutoStageName.ts';
  * `header` instead.
  */
 export default function HostStageTitle() {
-  const { onBlur } = useAutoStageName();
-
-  return <StageNameField onBlur={onBlur} />;
+  return <StageNameField proposeName />;
 }

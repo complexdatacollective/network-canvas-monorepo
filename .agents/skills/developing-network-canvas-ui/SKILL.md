@@ -66,6 +66,8 @@ When adding a new public `@codaco/fresco-ui` component or subpath, read [the sha
 
 ## Accessibility
 
+The standard is WCAG 2.2 AA. `docs/accessibility.md` states which apps it covers, the rules every researcher-facing screen follows (keyboard parity, reorderable lists, data tables, validation problems, lock state, chart equivalents), and what the automated checks do and do not prove.
+
 Every interactive component must be fully keyboard operable and expose state changes to assistive technology.
 
 - **Use Base UI primitives.** Existing wrappers such as `Modal`, `Popover`, `Tooltip`, `DropdownMenu`, and `DatePicker` provide focus management, Escape handling, roving focus, and ARIA semantics.
@@ -79,6 +81,7 @@ Useful exemplars include `packages/fresco-ui/src/dnd/useAccessibilityAnnouncemen
 
 ## Internationalisation and participant-facing copy
 
+- Write every piece of copy as standard, complete English. The grammar and wording rules are in the `writing-user-facing-text` skill (Claude Code: invoke `writing-user-facing-text`); follow them for participant-facing and researcher-facing text alike.
 - Keep whole, externalisable strings. Do not concatenate sentence fragments or rely on English grammar interpolation.
 - Leave room for text expansion and right-to-left layouts.
 - Write participant copy in a plain, calm, respectful voice. Use second-person imperatives for actions and explain consequences without threats.
@@ -87,6 +90,23 @@ Useful exemplars include `packages/fresco-ui/src/dnd/useAccessibilityAnnouncemen
 - Render participant markdown through `RenderMarkdown`; never use `dangerouslySetInnerHTML`.
 
 Tone rules apply to participant-facing surfaces. Accessibility and internationalisation apply to all UI.
+
+### Right-to-left layouts
+
+Arabic is a supported language, so every layout is read in both directions. Write it against the reading direction, not against a side of the screen.
+
+- **Use logical utilities.** `ms-*`/`me-*`, `ps-*`/`pe-*`, `start-*`/`end-*`, `border-s`/`border-e`, `rounded-s`/`rounded-e`, `text-start`/`text-end`, `float-start`. In every app and package shown right to left the `tailwindcss/enforce-logical` lint rule rewrites the physical spellings on save.
+- **Keep a physical side only when a physical side is meant**: an element placed from measured or pointer coordinates, one of a mirrored pair, or a value Base UI reports from the left. Say which in an `oxlint-disable-next-line tailwindcss/enforce-logical -- reason` comment (or the `direction/*` rule's name). The `direction/*` rules live in `tooling/oxlint/plugins/direction.mjs`; a workspace shown right to left extends `tooling/oxlint/direction.json`. `left-1/2` with `-translate-x-1/2` centres in either direction and is allowed as it stands.
+- **Transforms and `background-position` have no logical form.** Flip them with the `rtl:` variant, or with a custom property the `rtl:` variant changes when Motion animates the value (see `NavDrawer`).
+- **Icons that point along the reading order turn round** (`rtl:-scale-x-100` on a "next" chevron, or fresco-ui's `inlineIconClass` for an icon a component was handed). Icons that depict a thing do not. `direction/inline-arrow-turns` reports a lucide arrow or chevron drawn without the turn, or passed on as a component, unless it is handed to a component prop listed in fresco-ui's `navigation/inlineIconProps.json`. A component that draws a handed icon with `inlineIconClass` goes on that list, with a way to draw it in `inlineIconProps.test.tsx`.
+- **Text someone typed takes its own direction and stays on the interface's side**: names of people, protocols, studies, stages and teams, emails, identifiers get `dir="auto"` and `text-match-parent`. `direction/typed-text-matches-parent` reports `dir="auto"` without the class; nothing can report a typed value with no `dir` at all.
+- **Popups open at the start or end of the line**: `side="inline-start"`/`"inline-end"` on Tooltip, Popover and DropdownMenu content (`direction/logical-popup-side`).
+- **Base UI number formatting takes the app's language**: `Progress`, `Meter`, `NumberField` and a `Slider` with `format` get `locale={intl.locale}`, or a server render and the browser disagree (`direction/base-ui-number-locale`).
+- **Arrow keys follow the layout.** Base UI components do this from the direction context. A hand-written key handler reads the element's own direction (`isRightToLeft` in `utils/horizontalOverflow`) or, inside an interview, Base UI's `useDirection()`: the key pointing towards the end of a row moves forward. Where the items are placed on physical sides (the family tree's add buttons), wrap the Base UI component in `<DirectionProvider direction="ltr">` so its keys match where they are drawn.
+- **Pointer geometry is measured from the start edge**, which is the right in a right-to-left language.
+- **Content that is left-to-right in every language stays so**: codes, numbers in boxes, coordinates on a canvas. Set `dir="ltr"` on it.
+- **A panel leaves by the edge it sits against.** A drawer on the end edge takes `swipeDirection` from the direction and flips its entry and exit transforms with `rtl:` (see `ComposerDrawer`).
+- **Check it.** Storybook's Direction toolbar mirrors any story, and the "Pseudo right-to-left" language does the same in the development build of Architect and Interviewer. A story that pins `globals: { appDirection: 'rtl' }` can assert the behaviour in its `play` function. Every story in every Storybook is also drawn afresh in both directions after its play function and fails unless each box sits as far from the right edge as it sat from the left, and each arrow that points along the line turns (`mirrorCheck` in `tooling/storybook/src/i18n.tsx`). Content whose `dir` is fixed (a code) is left alone; a drawing placed by coordinates carries `data-direction-exempt`; a story that is not a layout in the reading direction takes the `!mirror` tag with a comment saying why.
 
 ## Visual style
 
@@ -98,8 +118,8 @@ Tone rules apply to participant-facing surfaces. Accessibility and international
 
 ## Interaction and motion
 
-- Animate with `motion/react` and the shared `MotionSpring` presets instead of ad hoc durations and easing.
-- Respect reduced motion. Use `useSafeAnimate` for JavaScript-driven animation and gate optional flourishes with `useReducedMotion()`.
+- Animate with `motion/react` and the shared presets in `@codaco/fresco-ui/motion` (`springs`, `exitTween`, `stagger`, `reduced()`) instead of ad hoc springs, durations and easing. Do not animate with CSS transitions that use a spring easing.
+- Respect reduced motion. Use `useSafeAnimate` for JavaScript-driven animation and gate optional flourishes with `usePrefersReducedMotion()` from `@codaco/fresco-ui/reducedMotion` (never Motion's `useReducedMotion`, which ignores `AnimationProvider`'s `reducedMotion` setting). The `motion-reduce:` / `motion-safe:` variants follow the same setting.
 - Give drag interactions an approximately 5px threshold, set `touchAction: 'none'` where appropriate, and provide generous hit targets.
 - Base orientation-dependent layout on aspect ratio rather than assuming a square viewport.
 
@@ -119,5 +139,5 @@ Tone rules apply to participant-facing surfaces. Accessibility and international
 ## Quick reference
 
 - **Components:** `packages/fresco-ui/package.json` exports and co-located stories.
-- **Tokens:** `Colors.stories.tsx`, `Elevation.stories.tsx`, `MotionSpring.stories.tsx`, and `tooling/tailwind/fresco/`.
-- **Participant copy and accessibility:** `packages/interview/src/interfaces/FinishSession.tsx`, `components/Navigation.tsx`, `components/Prompts/Prompts.tsx`, and `canvas/useCanvasDrag.ts`.
+- **Tokens:** `Colors.stories.tsx`, `Elevation.stories.tsx`, `packages/fresco-ui/src/motion.ts`, and `tooling/tailwind/fresco/`.
+- **Participant copy and accessibility:** `packages/interview/src/interfaces/FinishSession/FinishSession.tsx`, `components/Navigation.tsx`, `components/Prompts/Prompts.tsx`, and `canvas/useCanvasDrag.ts`.

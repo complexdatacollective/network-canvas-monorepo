@@ -1,158 +1,203 @@
-import { ArrowLeft, FlaskConical } from 'lucide-react';
-import { useCallback, useId, useMemo } from 'react';
-import { useSelector } from 'react-redux';
-import { useLocation } from 'wouter';
+import { createElement, type ReactNode, useCallback, useId } from 'react';
 
+import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
-import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
-import { ToolbarButton } from '@codaco/fresco-ui/SegmentedToolbar';
+import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
+import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
+import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import Surface from '@codaco/fresco-ui/layout/Surface';
+import Toggle from '@codaco/fresco-ui/Toggle';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { useActionToolbar } from '~/components/ProjectNav/ActionToolbar';
+import ExternalLink from '~/components/ExternalLink';
+import PageHeading from '~/components/ProjectNav/PageHeading';
 import { pageInsetClasses } from '~/components/ProjectNav/pageInset';
-import { routeFocusTargetProps } from '~/components/RouteFocus';
-import { useAppDispatch } from '~/ducks/hooks';
-import { actionCreators } from '~/ducks/modules/activeProtocol';
-import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
-import { getExperiments } from '~/selectors/protocol';
-import { cx } from '~/utils/cva';
+import ReviewSparklesIcon from '~/components/ProtocolReview/ReviewSparklesIcon';
+import { useAppDispatch, useAppSelector, useAppStore } from '~/ducks/hooks';
+import {
+  disableProtocolReview,
+  enableProtocolReview,
+} from '~/ducks/modules/activeProtocol';
+import { getProtocolOwnedHere } from '~/ducks/modules/app';
+import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
+import {
+  getIsProtocolReviewEnabled,
+  getProtocolReviewStudyDetailsDraft,
+} from '~/selectors/protocol';
+import { documentationLinks } from '~/utils/documentationLinks';
+
 const messages = defineMessages({
-  experimentsActions: {
-    id: 'architect.pages.experimentsPage.experimentsActions',
-    defaultMessage: 'Experiments actions',
+  title: {
+    id: 'architect.pages.experimentsPage.title',
+    defaultMessage: 'Experimental features',
     description:
-      "The 'aria-label' text in components / pages / ExperimentsPage.",
+      'Title of the page where a researcher turns on experimental features for their protocol.',
   },
-  goBack: {
-    id: 'architect.pages.experimentsPage.goBack',
-    defaultMessage: 'Go Back',
-    description: 'Visible text in components / pages / ExperimentsPage.',
-  },
-  experimentalFeatures: {
-    id: 'architect.pages.experimentsPage.experimentalFeatures',
-    defaultMessage: 'Experimental Features',
-    description: 'Visible text in components / pages / ExperimentsPage.',
-  },
-  theseFeaturesAreExperimentalAndMay: {
-    id: 'architect.pages.experimentsPage.theseFeaturesAreExperimentalAndMay',
+  description: {
+    id: 'architect.pages.experimentsPage.description',
     defaultMessage:
-      'These features are experimental and may not be fully supported.',
-    description: 'Visible text in components / pages / ExperimentsPage.',
+      'These are features that we are still evaluating and that we don’t think are ready for everyday use yet. They may change or be removed at short notice. If you use one of these experimental features, please give us feedback on the <forum>community forum</forum>.',
+    description:
+      'Introduction under the title of the experimental features page. The tag around "community forum" makes it a link to the Network Canvas community forum; keep the tag around the words that name the forum.',
   },
-  encryptedAttributes: {
-    id: 'architect.pages.experimentsPage.encryptedAttributes',
-    defaultMessage: 'Encrypted Attributes',
-    description: 'Visible text in components / pages / ExperimentsPage.',
-  },
-  enableSupportForEncryptedAttributesIn: {
-    id: 'architect.pages.experimentsPage.enableSupportForEncryptedAttributesIn',
+  notice: {
+    id: 'architect.pages.experimentsPage.notice',
     defaultMessage:
-      'Enable support for encrypted attributes in the codebook. This allows sensitive data to be collected securely.',
-    description: 'Visible text in components / pages / ExperimentsPage.',
+      'The implementation of an experimental feature may change between versions of Architect, Interviewer, or Fresco, and is not subject to <versioning>protocol schema versioning</versioning>.',
+    description:
+      'Information notice on the experimental features page. The tag around "protocol schema versioning" makes it a link to the documentation about protocol schema versions; keep the tag around those words.',
+  },
+  reviewTitle: {
+    id: 'architect.pages.experimentsPage.reviewTitle',
+    defaultMessage: 'Automated Protocol Review',
+    description:
+      'Name of an experimental feature, shown as the heading of its card on the experimental features page and as the accessible name of the switch that turns it on or off.',
+  },
+  reviewDescription: {
+    id: 'architect.pages.experimentsPage.reviewDescription',
+    defaultMessage:
+      'Provides automatically generated review feedback for your protocol, using an LLM. Looks for problems with structure, wording, and burden, and suggests fixes that you can choose to apply. Requires an internet connection.',
+    description:
+      'Description of the Automated Protocol Review experimental feature, under its heading on the experimental features page. "LLM" means a large language model, an AI text generator.',
+  },
+  noOthers: {
+    id: 'architect.pages.experimentsPage.noOthers',
+    defaultMessage: 'There are no other experimental features at the moment.',
+    description:
+      'Closing line at the bottom of the experimental features page, shown because the Automated Protocol Review card is the only experimental feature.',
+  },
+  turnOffTitle: {
+    id: 'architect.pages.experimentsPage.turnOffTitle',
+    defaultMessage: 'Turn off Automated Protocol Review?',
+    description:
+      'Title of the confirmation dialog shown when a researcher turns off Automated Protocol Review while study details are saved in their protocol.',
+  },
+  turnOffDescription: {
+    id: 'architect.pages.experimentsPage.turnOffDescription',
+    defaultMessage:
+      'The study details saved in this protocol for Automated Protocol Review will be removed.',
+    description:
+      'Explanation in the confirmation dialog shown when a researcher turns off Automated Protocol Review. The study details are the research questions, population and other facts about the study that they gave the review.',
+  },
+  turnOffConfirm: {
+    id: 'architect.pages.experimentsPage.turnOffConfirm',
+    defaultMessage: 'Turn off and remove details',
+    description:
+      'Label of the button that confirms turning off Automated Protocol Review and removing the study details saved in the protocol.',
   },
 });
 
+const renderForum = (chunks: ReactNode[]) => (
+  <ExternalLink href={documentationLinks.communityForum}>{chunks}</ExternalLink>
+);
+
+const renderVersioning = (chunks: ReactNode[]) => (
+  <ExternalLink href={documentationLinks.protocolSchema}>{chunks}</ExternalLink>
+);
+
 const ExperimentsPage = () => {
   const intl = useAppIntl();
-  const encryptedVariablesLabelId = useId();
-  const [, setLocation] = useLocation();
   const dispatch = useAppDispatch();
-  const readOnly = useProtocolReadOnly();
-  const experiments = useSelector(getExperiments) ?? {};
-  const handleGoBack = useCallback(() => {
-    setLocation('/protocol');
-  }, [setLocation]);
-  // Published to the one toolbar surface the workspace owns rather than
-  // rendered here, so leaving this page animates these controls out as the next
-  // route's animate in — and so two fixed toolbars can never share a screen.
-  // Memoised because `useActionToolbar` re-registers on every new props
-  // identity.
-  const toolbarProps = useMemo(
-    () => ({
-      'aria-label': intl.formatMessage(messages.experimentsActions),
-      'children': [
-        <ToolbarButton
-          key="go-back"
-          icon={<ArrowLeft />}
-          onClick={handleGoBack}
-        >
-          {intl.formatMessage(messages.goBack)}
-        </ToolbarButton>,
-      ],
-    }),
-    [handleGoBack, intl],
-  );
-  useActionToolbar(toolbarProps);
-  const handleToggleExperiment = (key: string, checked: boolean) => {
-    dispatch(
-      actionCreators.updateProtocol({
-        experiments: { ...experiments, [key]: checked },
-      }),
-    );
-  };
-  // No "no protocol loaded" branch: ProtocolRouteGuard sends a /protocol route
-  // with no protocol home before this page renders, so a second, weaker guard
-  // here would only be another place for the two to disagree.
-  const isEncryptedEnabled = experiments.encryptedVariables ?? false;
-  return (
-    <div className="relative h-full overflow-y-auto pb-32 print:h-auto print:overflow-visible print:pb-0">
-      <div
-        className={cx(
-          pageInsetClasses,
-          'mx-auto my-10 flex max-w-7xl flex-col gap-6',
-        )}
-      >
-        <div className="flex flex-col">
-          <div className="flex items-center gap-3">
-            <div className="bg-mustard/20 rounded-lg p-2">
-              <FlaskConical className="text-mustard h-6 w-6" />
-            </div>
-            <Heading level="h1" {...routeFocusTargetProps}>
-              {intl.formatMessage(messages.experimentalFeatures)}
-            </Heading>
-          </div>
-          <Paragraph>
-            {intl.formatMessage(messages.theseFeaturesAreExperimentalAndMay)}
-          </Paragraph>
-        </div>
+  const store = useAppStore();
+  const { openDialog } = useDialog();
+  const headingId = useId();
+  const readOnly = useProtocolAccessMode() === 'read-only';
+  const reviewEnabled = useAppSelector(getIsProtocolReviewEnabled);
+  const draft = useAppSelector(getProtocolReviewStudyDetailsDraft);
+  // Any study details at all, finished or not, are lost when it is turned off.
+  const hasStudyContext =
+    draft.researchQuestions.length > 0 ||
+    draft.population !== '' ||
+    draft.administration !== null ||
+    draft.synopsis !== '';
 
-        <div className="flex flex-col gap-4">
-          <div
-            className={cx(
-              'flex items-center gap-4 rounded border border-transparent p-4 transition-colors',
-              isEncryptedEnabled
-                ? 'border-sea-green/50 bg-sea-green/10'
-                : 'bg-surface-1',
-            )}
-          >
-            <div className="min-w-0 flex-1">
-              <Heading level="h4" id={encryptedVariablesLabelId}>
-                {intl.formatMessage(messages.encryptedAttributes)}
-              </Heading>
-              <Paragraph intent="smallText" emphasis="muted">
-                {intl.formatMessage(
-                  messages.enableSupportForEncryptedAttributesIn,
-                )}
-              </Paragraph>
-            </div>
-            <ToggleField
-              // A bare `<button role="switch">` takes its name from
-              // aria-labelledby, aria-label, its own contents or `title` —
-              // and this one has none of those, so it reached assistive
-              // technology as an unnamed switch. The feature's heading is
-              // its name.
-              aria-labelledby={encryptedVariablesLabelId}
-              disabled={readOnly}
-              value={isEncryptedEnabled}
-              onChange={(checked) =>
-                handleToggleExperiment('encryptedVariables', !!checked)
-              }
-            />
+  const handleReviewChange = useCallback(
+    async (checked: boolean) => {
+      if (checked) {
+        dispatch(enableProtocolReview());
+        return;
+      }
+
+      // Turning it off removes the study details with it, so say so first.
+      if (hasStudyContext) {
+        const confirmed = await openDialog({
+          type: 'choice',
+          intent: 'warning',
+          title: createElement(AppMessage, { message: messages.turnOffTitle }),
+          description: createElement(AppMessage, {
+            message: messages.turnOffDescription,
+          }),
+          actions: {
+            primary: {
+              label: createElement(AppMessage, {
+                message: messages.turnOffConfirm,
+              }),
+              value: true,
+            },
+            cancel: {
+              label: createElement(AppMessage, {
+                message: commonMessages.cancel,
+              }),
+              value: false,
+            },
+          },
+        });
+        if (confirmed !== true) return;
+        // Another tab can take the protocol while the question is open. This
+        // tab's change could then not be saved, and would come back once the
+        // saved copy is read again, so nothing is changed; the page is
+        // read-only by now, and says why.
+        if (!getProtocolOwnedHere(store.getState())) return;
+      }
+
+      dispatch(disableProtocolReview());
+    },
+    [dispatch, hasStudyContext, openDialog, store],
+  );
+
+  return (
+    <div className={pageInsetClasses}>
+      <PageHeading
+        title={intl.formatMessage(messages.title)}
+        description={intl.formatMessage(messages.description, {
+          forum: renderForum,
+        })}
+      />
+      <div className="mx-auto my-10 flex w-full max-w-4xl flex-col gap-6">
+        <Alert variant="info">
+          <AlertDescription>
+            {intl.formatMessage(messages.notice, {
+              versioning: renderVersioning,
+            })}
+          </AlertDescription>
+        </Alert>
+        <Surface spacing="lg" className="flex items-start gap-6">
+          <ReviewSparklesIcon
+            className="mt-1 size-8 shrink-0"
+            aria-hidden="true"
+          />
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <Heading level="h2" id={headingId}>
+              {intl.formatMessage(messages.reviewTitle)}
+            </Heading>
+            <Paragraph margin="none">
+              {intl.formatMessage(messages.reviewDescription)}
+            </Paragraph>
           </div>
-        </div>
+          <Toggle
+            aria-labelledby={headingId}
+            checked={reviewEnabled}
+            disabled={readOnly}
+            onCheckedChange={handleReviewChange}
+            className="mt-1 shrink-0"
+          />
+        </Surface>
+        <Paragraph margin="none" emphasis="muted">
+          {intl.formatMessage(messages.noOthers)}
+        </Paragraph>
       </div>
     </div>
   );
 };
+
 export default ExperimentsPage;

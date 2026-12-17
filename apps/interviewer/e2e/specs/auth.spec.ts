@@ -32,10 +32,14 @@ test.describe('vault lifecycle', () => {
     await vault.enrolPin(PIN);
     await page.reload();
     await vault.unlockPin('87654321');
-    // Still locked (unlock failed) — the unlock dialog stays.
+    // The rejection is the settle point: the PIN was checked and refused.
+    await expect(page.getByText(/^Incorrect PIN\.?$/)).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Welcome back' }),
     ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Sample Protocol' }),
+    ).toBeHidden();
   });
 
   test('passphrase enrolment and unlock', async ({ vault, page }) => {
@@ -123,11 +127,10 @@ test.describe('vault lifecycle', () => {
     await expect(page).toHaveURL(/\/interview\//, { timeout: 15_000 });
     await interviewNav.waitForStage();
 
-    // Exit through the in-interview settings menu.
-    await page.getByTestId('settings-button').click();
+    // Exit through the interview navigation.
     await page.getByTestId('exit-button').click();
     const exitDialog = page.getByRole('dialog', {
-      name: 'Exit this interview?',
+      name: 'Exit interview',
     });
     await expect(exitDialog).toBeVisible();
     await exitDialog.getByRole('button', { name: 'Exit interview' }).click();

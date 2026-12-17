@@ -6,9 +6,16 @@ import {
   entitySecureAttributesMeta,
 } from '@codaco/shared-consts';
 
+import { AnonymisationFixture } from '../fixtures/anonymisation-fixture.js';
 import { expect } from '../fixtures/matrix-test.js';
 import { DEV_PROTOCOL_ASSETS_DIR } from '../helpers/protocol-paths.js';
 import type { InterfaceScenarios, ScenarioDefinition } from './types.js';
+
+// A researcher's own words for the hint and the load error, each distinct from
+// the text Network Canvas supplies, so an assertion on one proves the stage's
+// own setting is what the participant sees.
+const QUICK_ADD_HINT = 'Type a name, then press Enter - matrix check';
+const EXTERNAL_DATA_ERROR = 'That list could not load - matrix check';
 
 export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
   interfaceType: 'NameGeneratorQuickAdd',
@@ -36,7 +43,7 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
           nameVarId = nameVar.id;
           const stage = synth.addStage('NameGeneratorQuickAdd', {
             label: 'Add contacts',
-            subject: { entity: 'node', type: person.id },
+            subject: { entity: 'node', types: [person.id] },
             quickAdd: nameVar.id,
           });
           stage.addPrompt({ text: 'Who do you know?' });
@@ -86,7 +93,7 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
       let nameVarId = '';
       return {
         id: 'quick-add-optional-empty-value',
-        covers: [],
+        covers: ['interfaceText.quickAdd', 'addNamePlaceholder'],
         build: () => {
           const synth = new SyntheticInterview();
           const person = synth.addNodeType({ name: 'Person' });
@@ -97,16 +104,39 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
           nameVarId = nameVar.id;
           const stage = synth.addStage('NameGeneratorQuickAdd', {
             label: 'Add contacts',
-            subject: { entity: 'node', type: person.id },
+            subject: { entity: 'node', types: [person.id] },
             quickAdd: nameVar.id,
+            // The stage's own placeholder, naming the node type.
+            wording: {
+              addNamePlaceholder: {
+                'en-US': 'A {subject} you know - matrix check',
+              },
+            },
           });
           stage.addPrompt({ text: 'Who do you know?' });
+          synth.setInterfaceText('quickAdd', 'quickAddHint', QUICK_ADD_HINT);
           return synth;
         },
         run: async ({ page, protocol, interview }) => {
           const toggle = page.getByTestId('quick-add-toggle');
           const input = page.getByTestId('quick-add-input');
+          await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
           await toggle.click();
+
+          // Left alone with nothing submitted, the input shows the protocol's
+          // own hint (after the five seconds the interface waits), not Network
+          // Canvas's.
+          await expect(input).toBeVisible();
+          await expect(input).toHaveAttribute(
+            'placeholder',
+            'A Person you know - matrix check',
+          );
+          await page.clock.fastForward('00:06');
+          await expect(page.getByText(QUICK_ADD_HINT)).toBeVisible();
+          await expect(
+            page.getByText('Press Enter when you are finished.'),
+          ).toHaveCount(0);
+
           await input.fill('');
           await input.press('Enter');
 
@@ -146,7 +176,7 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
         });
         const stage = synth.addStage('NameGeneratorQuickAdd', {
           label: 'Add contacts',
-          subject: { entity: 'node', type: person.id },
+          subject: { entity: 'node', types: [person.id] },
           quickAdd: nameVar.id,
         });
         stage.addPrompt({ text: 'Who do you know?' });
@@ -194,7 +224,7 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
         const stage = synth.addStage('NameGeneratorQuickAdd', {
           label: 'My QuickAdd',
           interviewScript: 'SECRET-SCRIPT',
-          subject: { entity: 'node', type: person.id },
+          subject: { entity: 'node', types: [person.id] },
           quickAdd: nameVar.id,
         });
         stage.addPrompt({ text: 'Who do you *trust*?' });
@@ -251,7 +281,7 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
         });
         const stage = synth.addStage('NameGeneratorQuickAdd', {
           label: 'Alters',
-          subject: { entity: 'node', type: person.id },
+          subject: { entity: 'node', types: [person.id] },
           quickAdd: nameVar.id,
         });
         stage.addPrompt({
@@ -322,6 +352,8 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
         'behaviours.minNodes',
         'behaviours.maxNodes',
         'behaviours.maxNodes-panel-drag',
+        'minNodesNotice',
+        'maxNodesNotice',
       ],
       currentStep: 1,
       seedNetwork: true,
@@ -335,14 +367,14 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
         });
         const setup = synth.addStage('NameGeneratorQuickAdd', {
           label: 'Setup',
-          subject: { entity: 'node', type: person.id },
+          subject: { entity: 'node', types: [person.id] },
           quickAdd: nameVar.id,
           initialNodes: { count: 1, promptIndex: 0 },
         });
         setup.addPrompt({ text: 'Setup prompt' });
         const stage = synth.addStage('NameGeneratorQuickAdd', {
           label: 'Limited',
-          subject: { entity: 'node', type: person.id },
+          subject: { entity: 'node', types: [person.id] },
           quickAdd: nameVar.id,
           behaviours: { minNodes: 1, maxNodes: 1 },
         });
@@ -360,7 +392,7 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
 
         await stage.quickAdd.addNode('Alice');
         await expect(page.getByText(/completed this task/i)).toBeVisible();
-        expect(await interview.nextButtonHasPulse()).toBe(true);
+        await interview.expectReadyToContinue();
         expect(await stage.quickAdd.isDisabled()).toBe(true);
 
         const panelOption = stage.nodePanel
@@ -386,7 +418,11 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
 
     {
       id: 'external-panels-load-error-titles',
-      covers: ['panels[].dataSource=assetId', 'panels[].title'],
+      covers: [
+        'panels[].dataSource=assetId',
+        'panels[].title',
+        'externalDataError',
+      ],
       visual: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -404,9 +440,14 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
         });
         const stage = synth.addStage('NameGeneratorQuickAdd', {
           label: 'Import contacts',
-          subject: { entity: 'node', type: person.id },
+          subject: { entity: 'node', types: [person.id] },
           quickAdd: nameVar.id,
         });
+        synth.setInterfaceText(
+          'messages',
+          'externalDataError',
+          EXTERNAL_DATA_ERROR,
+        );
         stage.addPrompt({ text: 'Add people from previous rounds' });
         stage.addPanel({
           title: 'Previous interview',
@@ -447,9 +488,10 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
         // the error copy is rendered inside the collapsed body.
         await expect(errorPanel).toBeAttached();
         await expect(errorPanel).toBeHidden();
+        await expect(errorPanel.getByText(EXTERNAL_DATA_ERROR)).toBeAttached();
         await expect(
           errorPanel.getByText('External data could not be loaded.'),
-        ).toBeAttached();
+        ).toHaveCount(0);
 
         // Keyboard-drag Barry into the main list: creates a real node.
         const barry = loadedPanel.getByRole('option', { name: 'Barry' });
@@ -474,7 +516,7 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
 
     {
       id: 'subject-type-scoping',
-      covers: ['subject.type'],
+      covers: ['subject.types'],
       currentStep: 1,
       seedNetwork: true,
       build: () => {
@@ -494,7 +536,7 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
 
         const setup = synth.addStage('NameGeneratorQuickAdd', {
           label: 'Setup places',
-          subject: { entity: 'node', type: place.id },
+          subject: { entity: 'node', types: [place.id] },
           quickAdd: placeName.id,
           initialNodes: { count: 2 }, // not tied to any prompt
         });
@@ -502,7 +544,7 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
 
         const stage = synth.addStage('NameGeneratorQuickAdd', {
           label: 'People',
-          subject: { entity: 'node', type: person.id },
+          subject: { entity: 'node', types: [person.id] },
           quickAdd: personName.id,
           behaviours: { minNodes: 1 },
         });
@@ -529,7 +571,7 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
         expect(
           network!.nodes.filter((n) => n.type === priya!.type),
         ).toHaveLength(1);
-        expect(await interview.nextButtonHasPulse()).toBe(true);
+        await interview.expectReadyToContinue();
       },
     },
 
@@ -567,7 +609,7 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
         });
         const stage = synth.addStage('NameGeneratorQuickAdd', {
           label: 'Styled contacts',
-          subject: { entity: 'node', type: person.id },
+          subject: { entity: 'node', types: [person.id] },
           quickAdd: nameVar.id,
         });
         stage.addPrompt({
@@ -623,27 +665,26 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
           component: 'Text',
           encrypted: true,
         });
-        synth.setExperiments({ encryptedVariables: true });
         const stage = synth.addStage('NameGeneratorQuickAdd', {
           label: 'Confidential contacts',
-          subject: { entity: 'node', type: person.id },
+          subject: { entity: 'node', types: [person.id] },
           quickAdd: nameVar.id,
         });
         stage.addPrompt({ text: 'Add a person (this will be encrypted)' });
         return synth;
       },
       run: async ({ page, stage, protocol, interview }) => {
+        const anon = new AnonymisationFixture(page);
         // Before a passphrase is set, quick-add is disabled.
         expect(await stage.quickAdd.isDisabled()).toBe(true);
 
-        const lockButton = page.getByRole('button').filter({ hasText: '🔑' });
-        await expect(lockButton).toBeVisible();
-        await lockButton.click();
-
-        await page
-          .getByRole('textbox', { name: 'Passphrase' })
-          .fill('correct horse battery');
-        await page.getByRole('button', { name: 'Submit passphrase' }).click();
+        // No Anonymisation stage came first, so nothing has been chosen yet:
+        // the key prompter asks for a passphrase to be chosen and confirmed.
+        await expect(anon.prompterBanner()).toBeVisible();
+        await anon.openPrompter();
+        await expect(anon.prompterDialog()).toBeVisible();
+        await anon.choosePrompterPassphrase('correct horse battery');
+        await expect(anon.prompterDialog()).toHaveCount(0);
 
         await expect.poll(async () => stage.quickAdd.isDisabled()).toBe(false);
         await stage.quickAdd.addNode('Alice');
@@ -651,12 +692,18 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
 
         const network = await protocol.getNetworkState(interview.interviewId);
         expect(network?.nodes).toHaveLength(1);
-        const node = network!.nodes[0]!;
-        const attrValues = Object.values(node[entityAttributesProperty]);
+        // Nothing about the key is stored with the network.
+        expect(network).not.toHaveProperty('encryption');
+        const node = network?.nodes[0];
+        const attrValues = Object.values(
+          node?.[entityAttributesProperty] ?? {},
+        );
         // Ciphertext is a number[], never the plaintext string.
         expect(attrValues.some((v) => Array.isArray(v))).toBe(true);
         expect(attrValues).not.toContain('Alice');
-        expect(node[entitySecureAttributesMeta]).toBeTruthy();
+        expect(Object.values(node?.[entitySecureAttributesMeta] ?? {})).toEqual(
+          [{ iv: expect.any(Array) }],
+        );
       },
     },
   ],

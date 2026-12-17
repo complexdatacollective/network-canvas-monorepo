@@ -4,17 +4,17 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 
 import {
   stageNameMessages,
-  useLiveStageLabel,
+  useEditingStageLabel,
   useProposedStageLabel,
   useStageNameRegistration,
   useStageNameWriter,
 } from './stageNameInternals.ts';
 
 export type StageName = Readonly<{
-  /** The name as the form holds it right now. */
+  /** The name as the form holds it right now, in the editing language. */
   value: string;
   /**
-   * Write it, exactly as typing into the control would. Refused out loud while
+   * Write it in the editing language, exactly as typing into the control would. Refused out loud while
    * somebody else holds the stage: a write that vanished would look to the
    * researcher like one that worked.
    */
@@ -24,10 +24,15 @@ export type StageName = Readonly<{
   /**
    * What this stage would be called if nobody had named it, recomputed as the
    * stage is configured. Offered for every stage, named or not; whether it is
-   * ever written unasked is `useAutoStageName`.
+   * ever written unasked is `useAutoStageName`. Undefined when the protocol's
+   * default language is one Network Canvas supplies no wording for: there is
+   * nothing to propose, and the researcher names the stage.
    */
-  proposal: string;
-  /** Write the proposal as the name, and count it as this editor's doing. */
+  proposal: string | undefined;
+  /**
+   * Write the proposal as the name's default-language translation, and count
+   * it as this editor's doing. Does nothing where there is no proposal.
+   */
   acceptProposal: () => void;
 }>;
 
@@ -50,7 +55,7 @@ export type StageName = Readonly<{
 export function useStageName(): StageName {
   const intl = useAppIntl();
   useStageNameRegistration();
-  const value = useLiveStageLabel();
+  const value = useEditingStageLabel();
   const proposal = useProposedStageLabel();
   const write = useStageNameWriter();
 
@@ -62,7 +67,7 @@ export function useStageName(): StageName {
   );
 
   const acceptProposal = useCallback(() => {
-    write(proposal, 'proposed');
+    if (proposal !== undefined) write(proposal, 'proposed');
   }, [proposal, write]);
 
   return {

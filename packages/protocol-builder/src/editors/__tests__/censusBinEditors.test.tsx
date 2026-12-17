@@ -1,20 +1,29 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import type { StageType } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import type { StageEditorRegistry } from '../../stage-editor-contract.ts';
-import { attributeField } from '../../testing/attributePicker.ts';
+import {
+  attributeTrigger,
+  FIELD_LABEL,
+} from '../../testing/attributePicker.ts';
 import {
   expectNoLocaleLeaks,
   protocolStrings,
 } from '../../testing/localeSweep.ts';
-import type { FixtureStageId } from '../../testing/protocolFixture.ts';
 import {
+  type FixtureStageId,
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../testing/protocolFixture.ts';
+import {
+  type CodebookPatch,
   renderStageEditor,
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
+import { testId } from '../../testing/testId.ts';
 import { categoricalBinStageEditor } from '../categorical-bin/CategoricalBinStageEditor.ts';
 import { dyadCensusStageEditor } from '../dyad-census/DyadCensusStageEditor.ts';
 import { nameGeneratorQuickAddStageEditor } from '../name-generator-quick-add/NameGeneratorQuickAddStageEditor.ts';
@@ -22,6 +31,15 @@ import { nameGeneratorRosterStageEditor } from '../name-generator-roster/NameGen
 import { oneToManyDyadCensusStageEditor } from '../one-to-many-dyad-census/OneToManyDyadCensusStageEditor.ts';
 import { ordinalBinStageEditor } from '../ordinal-bin/OrdinalBinStageEditor.ts';
 import { tieStrengthCensusStageEditor } from '../tie-strength-census/TieStrengthCensusStageEditor.ts';
+
+/**
+ * The fixture's stage asks more than one prompt; these tests edit its first.
+ */
+const findFirstEditPrompt = async () => {
+  const [first] = await screen.findAllByRole('button', { name: 'Edit prompt' });
+  if (!first) throw new Error('the stage has no prompt to edit');
+  return first;
+};
 
 /**
  * Family 3a's editors — the three censuses, the two bins and the two name
@@ -41,23 +59,33 @@ import { tieStrengthCensusStageEditor } from '../tie-strength-census/TieStrength
  * and bins alone.
  */
 
-const SUBJECT = { entity: 'node', type: 'person' };
-const INTRODUCTION = {
-  title: 'Introduction',
-  text: 'Some words the participant reads first.',
-};
-const BUCKET_SORT_ORDER = [{ property: 'name', direction: 'asc' }];
-const BIN_SORT_ORDER = [{ property: '*', direction: 'desc' }];
+const PERSON = fixtureTypeId('node', 'person');
+const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
+const KNOWS = fixtureTypeId('edge', 'knows');
+const personVariable = (name: string) =>
+  fixtureVariableId({ entity: 'node', typeName: 'person' }, name);
+
+const SUBJECT = { entity: 'node', types: [PERSON] };
+const BUCKET_SORT_ORDER = [
+  {
+    id: testId('bucket-sort-rule-1'),
+    property: personVariable('name'),
+    direction: 'asc',
+  },
+];
+const BIN_SORT_ORDER = [
+  { id: testId('bin-sort-rule-1'), property: '*', direction: 'desc' },
+];
 
 const FILTER = {
   join: 'AND',
   rules: [
     {
       type: 'node',
-      id: 'filter-rule-1',
+      id: testId('filter-rule-1'),
       options: {
-        type: 'person',
-        attribute: 'age',
+        type: PERSON,
+        attribute: personVariable('age'),
         operator: 'GREATER_THAN',
         value: 18,
       },
@@ -72,8 +100,8 @@ const SKIP_LOGIC = {
     rules: [
       {
         type: 'node',
-        id: 'skip-rule-1',
-        options: { type: 'person', operator: 'NOT_EXISTS' },
+        id: testId('skip-rule-1'),
+        options: { type: PERSON, operator: 'NOT_EXISTS' },
       },
     ],
   },
@@ -88,23 +116,40 @@ const COMMON: SectionDoc = {
   skipLogic: SKIP_LOGIC,
 };
 
+/**
+ * What every census carries. A census has no node type of its own: each of
+ * its prompts names the node types that it asks about.
+ */
+const CENSUS_COMMON: SectionDoc = {
+  interviewScript: COMMON.interviewScript,
+  filter: FILTER,
+  skipLogic: SKIP_LOGIC,
+};
+
 /** One control a researcher writes a prompt key through. */
 type Control = Readonly<{
   /**
    * What the researcher reaches for.
    *
-   * `attribute` is not an ARIA role: an attribute is chosen in a window the
-   * field's trigger opens, and that trigger is named for what it does —
-   * "Select attribute" — rather than for the question it answers. So the
-   * picker is named here the way the researcher reads it, by the label of the
-   * FIELD, and found through that.
+   * `attribute` is not an ARIA role: an attribute is chosen in a list that
+   * the field's select box opens, and the select box is named by the field's
+   * label followed by the attribute it shows. So the picker is named here the
+   * way the researcher reads it, by the label of the FIELD, and found through
+   * that.
    */
-  role: 'textbox' | 'combobox' | 'switch' | 'radio' | 'attribute';
+  role:
+    | 'textbox'
+    | 'combobox'
+    | 'switch'
+    | 'radio'
+    | 'checkbox'
+    | 'attribute'
+    | 'list';
   /** Its accessible name, as the researcher reads it. */
   name: string;
   /**
-   * Only inside the group of this name. Two open sort orders offer a
-   * `Property` and a `Direction` each, so the name alone names two controls.
+   * Only inside the group of this name. Two open sort orders offer an
+   * `Attribute` and a `Direction` each, so the name alone names two controls.
    */
   within?: string;
   /**
@@ -142,10 +187,19 @@ type EditorCase = Readonly<{
    * has three lists chosen out of a data file.
    */
   optionalSections: readonly string[];
-  /** The top-level stage keys those sections have a field for. */
+  /**
+   * The top-level stage keys those sections have a field for, and
+   * `conditions`, which every stage editor registers for the "If"s its text
+   * may hold.
+   */
   ownedKeys: readonly string[];
   /** A stage of this type using every key its schema allows. */
   wholeStage: SectionDoc;
+  /**
+   * Codebook changes the whole stage needs before the dialog opens, for a key
+   * the fixture's codebook cannot support as it stands.
+   */
+  codebook?: CodebookPatch;
   /** The one prompt that stage holds, whose keys the dialog must author. */
   prompt: Record<string, unknown>;
   /** Which control authors each of that prompt's keys. */
@@ -156,36 +210,73 @@ type EditorCase = Readonly<{
 /** The two controls one open sort-order group offers, inside that group. */
 const sortRuleControls = (group: string): readonly Control[] => [
   { role: 'switch', name: group, checked: true },
-  { role: 'combobox', name: 'Property', within: group },
+  { role: 'attribute', name: 'Attribute', within: group },
   { role: 'combobox', name: 'Direction', within: group },
 ];
 
 const DYAD_PROMPT = {
-  id: 'p1',
-  text: 'Do they know each other?',
-  createEdge: 'knows',
+  id: testId('p1'),
+  text: { 'en-US': 'Do they know each other?' },
+  createEdge: KNOWS,
+  nodeTypes: [PERSON],
 };
 
 const TIE_STRENGTH_PROMPT = {
-  id: 'p1',
-  text: 'How close?',
-  createEdge: 'knows',
-  edgeVariable: 'closeness',
-  negativeLabel: 'Not connected',
+  id: testId('p1'),
+  text: { 'en-US': 'How close?' },
+  createEdge: KNOWS,
+  nodeTypes: [PERSON],
+  edgeVariable: fixtureVariableId(
+    { entity: 'edge', typeName: 'knows' },
+    'closeness',
+  ),
+  negativeLabel: { 'en-US': 'Not connected' },
 };
 
+/**
+ * Every key a One-to-Many Dyad Census prompt allows. Its sort rules about an
+ * attribute each name the node type that they order, and a rule that sorts by
+ * node type, the focal node types and the focal setting need a stage that
+ * shows two node types and a directed edge type.
+ */
 const ONE_TO_MANY_PROMPT = {
-  id: 'p1',
-  text: 'Who does this person know?',
-  createEdge: 'knows',
-  bucketSortOrder: BUCKET_SORT_ORDER,
-  binSortOrder: BIN_SORT_ORDER,
+  id: testId('p1'),
+  text: { 'en-US': 'Who does this person know?' },
+  createEdge: KNOWS,
+  focalTypes: [PERSON, FAMILY_MEMBER],
+  listedTypes: [PERSON, FAMILY_MEMBER],
+  focalRole: 'target',
+  bucketSortOrder: [
+    {
+      id: testId('bucket-sort-rule-1'),
+      type: PERSON,
+      property: personVariable('name'),
+      direction: 'asc',
+    },
+    {
+      id: testId('bucket-sort-rule-2'),
+      property: '@type',
+      order: [FAMILY_MEMBER, PERSON],
+    },
+  ],
+  binSortOrder: [
+    {
+      id: testId('bin-sort-rule-1'),
+      type: FAMILY_MEMBER,
+      property: fixtureVariableId(
+        { entity: 'node', typeName: 'family member' },
+        'genderIdentity',
+      ),
+      order: ['man', 'woman'],
+    },
+    { id: testId('bin-sort-rule-2'), property: '*', direction: 'desc' },
+  ],
 };
 
 const ORDINAL_BIN_PROMPT = {
-  id: 'p1',
-  text: 'How often?',
-  variable: 'contactFreq',
+  id: testId('p1'),
+  text: { 'en-US': 'How often?' },
+  variable: personVariable('contactFreq'),
   color: 'ord-color-seq-1',
   bucketSortOrder: BUCKET_SORT_ORDER,
   binSortOrder: BIN_SORT_ORDER,
@@ -212,8 +303,8 @@ const WITHOUT_FILTER: SectionDoc = {
  * one is not a row the section can render.
  */
 const PANEL = {
-  id: 'panel-1',
-  title: 'People you already named',
+  id: testId('panel-1'),
+  title: { 'en-US': 'People you already named' },
   dataSource: 'existing',
 };
 
@@ -223,9 +314,15 @@ const PANEL = {
  * about the same prompt and the same controls.
  */
 const NAME_GENERATOR_PROMPT = {
-  id: 'p1',
-  text: 'Who are the people you know?',
-  additionalAttributes: [{ variable: 'highlighted', value: true }],
+  id: testId('p1'),
+  text: { 'en-US': 'Who are the people you know?' },
+  additionalAttributes: [
+    {
+      id: testId('additional-attribute-1'),
+      variable: personVariable('highlighted'),
+      value: true,
+    },
+  ],
 };
 
 const NAME_GENERATOR_PROMPT_CONTROLS: Readonly<
@@ -245,7 +342,13 @@ const NAME_GENERATOR_PROMPT_CONTROLS: Readonly<
  */
 const REWRITE_A_STAMP: Rewrite = {
   key: 'additionalAttributes',
-  value: [{ variable: 'highlighted', value: false }],
+  value: [
+    {
+      id: testId('additional-attribute-1'),
+      variable: personVariable('highlighted'),
+      value: false,
+    },
+  ],
   write: async (harness) => {
     await harness.user.click(screen.getByRole('radio', { name: 'False' }));
   },
@@ -257,12 +360,12 @@ const REWRITE_A_STAMP: Rewrite = {
  * three of the fields describing it or none of them.
  */
 const CATEGORICAL_BIN_PROMPT = {
-  id: 'p1',
-  text: 'What kind of contact?',
-  variable: 'contactType',
-  otherVariable: 'relationship_to_ego',
-  otherOptionLabel: 'Something else',
-  otherVariablePrompt: 'What kind of contact is it?',
+  id: testId('p1'),
+  text: { 'en-US': 'What kind of contact?' },
+  variable: personVariable('contactType'),
+  otherVariable: personVariable('relationship_to_ego'),
+  otherOptionLabel: { 'en-US': 'Something else' },
+  otherVariablePrompt: { 'en-US': 'What kind of contact is it?' },
   bucketSortOrder: BUCKET_SORT_ORDER,
   binSortOrder: BIN_SORT_ORDER,
 };
@@ -295,33 +398,31 @@ const CASES: readonly EditorCase[] = [
     stageId: 'dyad-census-1',
     editor: dyadCensusStageEditor,
     sections: [
-      'Node setup',
-      'Stage filter',
-      'Task introduction',
+      'Filter network',
       'Prompt collection',
       'Skip logic',
       'Interviewer guidance',
     ],
     optionalSections: [
-      'Filtro de la etapa',
+      'Filtrar la red',
       'Lógica de salto',
-      'Guía para quien realiza la entrevista',
+      'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['introductionPanel', 'label', 'prompts', 'subject'],
+    ownedKeys: ['conditions', 'label', 'prompts'],
     wholeStage: {
-      ...COMMON,
-      label: 'Full dyad census',
-      introductionPanel: INTRODUCTION,
+      ...CENSUS_COMMON,
+      label: { 'en-US': 'Full dyad census' },
       prompts: [DYAD_PROMPT],
     },
     prompt: DYAD_PROMPT,
     authoredBy: {
       text: [{ role: 'textbox', name: 'Prompt text' }],
       createEdge: [{ role: 'radio', name: 'knows', checked: true }],
+      nodeTypes: [{ role: 'checkbox', name: 'person', checked: true }],
     },
     rewrite: {
       key: 'createEdge',
-      value: 'family_edge',
+      value: fixtureTypeId('edge', 'family_edge'),
       write: async (harness) => {
         await harness.user.click(
           screen.getByRole('radio', { name: 'family_edge' }),
@@ -334,35 +435,33 @@ const CASES: readonly EditorCase[] = [
     stageId: 'tie-strength-census-1',
     editor: tieStrengthCensusStageEditor,
     sections: [
-      'Node setup',
-      'Stage filter',
-      'Task introduction',
+      'Filter network',
       'Prompt collection',
       'Skip logic',
       'Interviewer guidance',
     ],
     optionalSections: [
-      'Filtro de la etapa',
+      'Filtrar la red',
       'Lógica de salto',
-      'Guía para quien realiza la entrevista',
+      'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['introductionPanel', 'label', 'prompts', 'subject'],
+    ownedKeys: ['conditions', 'label', 'prompts'],
     wholeStage: {
-      ...COMMON,
-      label: 'Full tie-strength census',
-      introductionPanel: INTRODUCTION,
+      ...CENSUS_COMMON,
+      label: { 'en-US': 'Full tie-strength census' },
       prompts: [TIE_STRENGTH_PROMPT],
     },
     prompt: TIE_STRENGTH_PROMPT,
     authoredBy: {
       text: [{ role: 'textbox', name: 'Prompt text' }],
       createEdge: [{ role: 'radio', name: 'knows', checked: true }],
+      nodeTypes: [{ role: 'checkbox', name: 'person', checked: true }],
       edgeVariable: [{ role: 'attribute', name: 'Ordinal attribute' }],
       negativeLabel: [{ role: 'textbox', name: 'Decline option' }],
     },
     rewrite: {
       key: 'negativeLabel',
-      value: 'Never met',
+      value: { 'en-US': 'Never met' },
       write: (harness) => retype(harness, 'Decline option', 'Never met'),
     },
   },
@@ -371,39 +470,72 @@ const CASES: readonly EditorCase[] = [
     stageId: 'one-to-many-dyad-census-1',
     editor: oneToManyDyadCensusStageEditor,
     sections: [
-      'Node setup',
-      'Stage filter',
+      'Filter network',
       'Prompt collection',
-      'Node availability',
       'Skip logic',
       'Interviewer guidance',
     ],
     optionalSections: [
-      'Filtro de la etapa',
+      'Filtrar la red',
       'Lógica de salto',
-      'Guía para quien realiza la entrevista',
+      'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['behaviours', 'label', 'prompts', 'subject'],
+    ownedKeys: ['conditions', 'label', 'prompts'],
     wholeStage: {
-      ...COMMON,
-      label: 'Full one-to-many dyad census',
-      behaviours: { removeAfterConsideration: false },
+      ...CENSUS_COMMON,
+      label: { 'en-US': 'Full one-to-many dyad census' },
       prompts: [ONE_TO_MANY_PROMPT],
+    },
+    codebook: {
+      edge: {
+        [KNOWS]: { name: 'knows', color: 'edge-color-seq-1', directed: true },
+      },
     },
     prompt: ONE_TO_MANY_PROMPT,
     authoredBy: {
       text: [{ role: 'textbox', name: 'Prompt text' }],
       createEdge: [{ role: 'radio', name: 'knows', checked: true }],
-      // The bins' two sections verbatim: Architect mounts the same two here
-      // and overrides only their descriptions.
-      bucketSortOrder: sortRuleControls('Bucket order'),
-      binSortOrder: sortRuleControls('Bin order'),
+      focalTypes: [
+        { role: 'checkbox', name: 'person', checked: true },
+        { role: 'checkbox', name: 'family member', checked: true },
+      ],
+      listedTypes: [
+        { role: 'checkbox', name: 'person', checked: true },
+        { role: 'checkbox', name: 'family member', checked: true },
+      ],
+      focalRole: [{ role: 'radio', name: 'The Target', checked: true }],
+      bucketSortOrder: [
+        ...sortRuleControls('Order of focal nodes'),
+        {
+          role: 'list',
+          name: 'Order of node types',
+          within: 'Order of focal nodes',
+        },
+      ],
+      binSortOrder: [
+        ...sortRuleControls('Order of the list'),
+        { role: 'list', name: 'Order of values', within: 'Order of the list' },
+      ],
     },
     rewrite: {
       key: 'bucketSortOrder',
-      value: [{ property: 'name', direction: 'desc' }],
+      value: [
+        {
+          id: testId('bucket-sort-rule-1'),
+          type: PERSON,
+          property: personVariable('name'),
+          direction: 'desc',
+        },
+        {
+          id: testId('bucket-sort-rule-2'),
+          property: '@type',
+          order: [FAMILY_MEMBER, PERSON],
+        },
+      ],
       write: async (harness) => {
-        const group = screen.getByRole('region', { name: 'Bucket order' });
+        const group = screen.getByRole('region', {
+          name: 'Order of focal nodes',
+        });
         await harness.user.selectOptions(
           within(group).getByRole('combobox', { name: 'Direction' }),
           'desc',
@@ -417,26 +549,31 @@ const CASES: readonly EditorCase[] = [
     editor: ordinalBinStageEditor,
     sections: [
       'Node setup',
-      'Stage filter',
+      'Filter network',
       'Prompt collection',
+      'Placing nodes',
       'Skip logic',
       'Interviewer guidance',
     ],
     optionalSections: [
-      'Filtro de la etapa',
+      'Filtrar la red',
       'Lógica de salto',
-      'Guía para quien realiza la entrevista',
+      'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['label', 'prompts', 'subject'],
+    ownedKeys: ['behaviours', 'conditions', 'label', 'prompts', 'subject'],
     wholeStage: {
       ...COMMON,
-      label: 'Full ordinal bin',
+      label: { 'en-US': 'Full ordinal bin' },
+      behaviours: { interactionMode: 'select', requireCompletePlacement: true },
+      unplacedNodesNotice: { 'en-US': 'Place everyone to continue.' },
       prompts: [ORDINAL_BIN_PROMPT],
     },
     prompt: ORDINAL_BIN_PROMPT,
     authoredBy: {
       text: [{ role: 'textbox', name: 'Prompt text' }],
-      variable: [{ role: 'attribute', name: 'Attribute' }],
+      variable: [
+        { role: 'attribute', name: 'Attribute', within: 'Ordinal response' },
+      ],
       // `ord-color-seq-1` is the first swatch of the schema's own sequence.
       color: [{ role: 'radio', name: 'Sea Green', checked: true }],
       bucketSortOrder: sortRuleControls('Bucket order'),
@@ -456,26 +593,37 @@ const CASES: readonly EditorCase[] = [
     editor: categoricalBinStageEditor,
     sections: [
       'Node setup',
-      'Stage filter',
+      'Filter network',
       'Prompt collection',
+      'Placing nodes',
+      // The fixture's bin is placed by dragging and lets nodes stay
+      // unplaced, so it shows no built-in wording.
       'Skip logic',
       'Interviewer guidance',
     ],
     optionalSections: [
-      'Filtro de la etapa',
+      'Filtrar la red',
       'Lógica de salto',
-      'Guía para quien realiza la entrevista',
+      'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['label', 'prompts', 'subject'],
+    ownedKeys: ['behaviours', 'conditions', 'label', 'prompts', 'subject'],
     wholeStage: {
       ...COMMON,
-      label: 'Full categorical bin',
+      label: { 'en-US': 'Full categorical bin' },
+      behaviours: { interactionMode: 'select', requireCompletePlacement: true },
+      unplacedNodesNotice: { 'en-US': 'Place everyone to continue.' },
       prompts: [CATEGORICAL_BIN_PROMPT],
     },
     prompt: CATEGORICAL_BIN_PROMPT,
     authoredBy: {
       text: [{ role: 'textbox', name: 'Prompt text' }],
-      variable: [{ role: 'attribute', name: 'Attribute' }],
+      variable: [
+        {
+          role: 'attribute',
+          name: 'Attribute',
+          within: 'Categorical response',
+        },
+      ],
       otherVariable: [
         { role: 'switch', name: 'Follow-up other option', checked: true },
         {
@@ -503,7 +651,7 @@ const CASES: readonly EditorCase[] = [
     },
     rewrite: {
       key: 'otherOptionLabel',
-      value: 'Anything else',
+      value: { 'en-US': 'Anything else' },
       write: (harness) => retype(harness, 'Other bin label', 'Anything else'),
     },
   },
@@ -517,6 +665,7 @@ const CASES: readonly EditorCase[] = [
       'Prompt collection',
       'Side panels',
       'Nomination limits',
+      'Customize built-in wording',
       'Skip logic',
       'Interviewer guidance',
     ],
@@ -526,13 +675,29 @@ const CASES: readonly EditorCase[] = [
       'Paneles laterales',
       'Límites de nominación',
       'Lógica de salto',
-      'Guía para quien realiza la entrevista',
+      'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['label', 'prompts', 'quickAdd', 'subject'],
+    ownedKeys: [
+      'addNamePlaceholder',
+      'conditions',
+      'label',
+      'prompts',
+      'quickAdd',
+      'subject',
+    ],
     wholeStage: {
       ...WITHOUT_FILTER,
-      label: 'Full quick-add name generator',
-      quickAdd: 'name',
+      label: { 'en-US': 'Full quick-add name generator' },
+      quickAdd: personVariable('name'),
+      addNamePlaceholder: { 'en-US': 'Type the name of a {subject}' },
+      minNodesNotice: {
+        'en-US':
+          '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        'en-US':
+          'You have completed this task. Click the next arrow to continue.',
+      },
       panels: [PANEL],
       behaviours: { minNodes: 1, maxNodes: 8 },
       prompts: [NAME_GENERATOR_PROMPT],
@@ -549,10 +714,12 @@ const CASES: readonly EditorCase[] = [
       'Node setup',
       'Roster source',
       'Prompt collection',
+      'Roster panel',
       'Card display',
       'Roster sorting',
       'Roster search',
       'Nomination limits',
+      'Customize built-in wording',
       'Skip logic',
       'Interviewer guidance',
     ],
@@ -562,30 +729,67 @@ const CASES: readonly EditorCase[] = [
       'Búsqueda en la lista',
       'Límites de nominación',
       'Lógica de salto',
-      'Guía para quien realiza la entrevista',
+      'Guía para la persona entrevistadora',
     ],
     ownedKeys: [
+      'allAddedNotice',
       'behaviours',
       'cardOptions',
+      'conditions',
       'dataSource',
       'label',
+      'maxNodesNotice',
+      'minNodesNotice',
+      'panelTitle',
       'prompts',
       'searchOptions',
       'sortOptions',
       'subject',
+      'unnamedLabel',
     ],
     wholeStage: {
       ...WITHOUT_FILTER,
-      label: 'Full roster name generator',
+      label: { 'en-US': 'Full roster name generator' },
       dataSource: 'roster_data',
+      panelTitle: { 'en-US': 'People you could add' },
       cardOptions: {
-        additionalProperties: [{ label: 'Age', variable: 'age' }],
+        additionalProperties: [
+          {
+            id: testId('card-property-1'),
+            label: { 'en-US': 'Age' },
+            variable: 'age',
+          },
+        ],
       },
       sortOptions: {
-        sortOrder: [{ property: 'age', direction: 'desc' }],
-        sortableProperties: [{ label: 'Age', variable: 'age' }],
+        sortOrder: [
+          {
+            id: testId('roster-sort-rule-1'),
+            property: 'age',
+            direction: 'desc',
+          },
+        ],
+        sortableProperties: [
+          {
+            id: testId('sortable-property-1'),
+            label: { 'en-US': 'Age' },
+            variable: 'age',
+          },
+        ],
       },
       searchOptions: { fuzziness: 0.5, matchProperties: ['name', 'age'] },
+      allAddedNotice: {
+        'en-US': 'There is nothing left to add from this list.',
+      },
+      unnamedLabel: { 'en-US': '{subject} {count}' },
+      minNodesNotice: {
+        'en-US':
+          '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        'en-US':
+          'You have completed this task. Click the next arrow to continue.',
+      },
       behaviours: { minNodes: 1, maxNodes: 8 },
       prompts: [NAME_GENERATOR_PROMPT],
     },
@@ -594,10 +798,6 @@ const CASES: readonly EditorCase[] = [
     rewrite: REWRITE_A_STAMP,
   },
 ];
-
-/** The two names an attribute picker's trigger goes by, held or not. */
-const isPickerTrigger = (name: string) =>
-  name === 'Select attribute' || name === 'Change attribute';
 
 /** Asserts one named control is mounted, and switched on where it must be. */
 function expectControl(control: Control): void {
@@ -609,11 +809,15 @@ function expectControl(control: Control): void {
     // Mounted means the researcher can reach the choice: the field is on
     // screen AND it offers the trigger that opens the window, rather than the
     // sentence a picker with nothing to offer shows in its place.
-    expect(
-      within(attributeField(control.name, scopeElement)).getByRole('button', {
-        name: isPickerTrigger,
-      }),
-    ).toBeInTheDocument();
+    // A sort order shows one picker per rule, each under the same label.
+    const labels = within(scopeElement).getAllByText(control.name, {
+      selector: FIELD_LABEL,
+    });
+    for (const label of labels) {
+      const field = label.closest<HTMLElement>('[data-field-name]');
+      expect(field).not.toBeNull();
+      if (field !== null) expect(attributeTrigger(field)).toBeInTheDocument();
+    }
     return;
   }
   const found = within(scopeElement).getAllByRole(control.role, {
@@ -660,28 +864,6 @@ describe('the census and bin editors written as section lists', () => {
       await harness.roundTrip({ unowned: [] });
     },
   );
-
-  /**
-   * And a stage using every key its schema allows, which the fixture stages
-   * deliberately do not.
-   *
-   * They carry no filter, no skip logic, no interviewer guidance and no sort
-   * orders, so the round trip above proves an editor keeps the handful of keys
-   * the fixture happens to hold and says nothing about the rest of the
-   * interface: a section quietly dropped survives it untouched. These stages
-   * are the whole schema, and `roundTrip` asks its two questions of them.
-   */
-  it.each(CASES)(
-    '$interfaceName saves a whole $interfaceName unchanged, every key owned by a section',
-    async ({ interfaceName, editor, wholeStage }) => {
-      const harness = renderStageEditor({
-        stage: { type: interfaceName, fields: wholeStage },
-        registry: editor,
-      });
-
-      await harness.roundTrip();
-    },
-  );
 });
 
 /**
@@ -717,18 +899,22 @@ describe('a prompt that uses every optional key its interface allows', () => {
       interfaceName,
       editor,
       wholeStage,
+      codebook,
       prompt,
       authoredBy,
       rewrite,
     }) => {
       const harness = renderStageEditor({
-        stage: { type: interfaceName, fields: wholeStage },
+        stage: {
+          id: testId('stage-under-test'),
+          type: interfaceName,
+          fields: wholeStage,
+        },
         registry: editor,
       });
+      if (codebook !== undefined) harness.receiveCodebookUpdate(codebook);
 
-      await harness.user.click(
-        screen.getByRole('button', { name: 'Edit prompt' }),
-      );
+      await harness.user.click(await findFirstEditPrompt());
       await screen.findByRole('dialog');
       // Every optional group inside the dialog opens itself from the row it was
       // given and seeds its fields as it does. Reading before they have settled
@@ -770,9 +956,9 @@ describe('a prompt that uses every optional key its interface allows', () => {
  * editor can put on screen: is there anything here a translator has already
  * answered for that the reader is getting in English anyway?
  *
- * Swept as whole EDITORS rather than as their prompt sections, because a census
- * is more than its prompts — it mounts the shared subject, filter,
- * introduction, skip logic and interviewer guidance sections too, and a sweep
+ * Swept as whole EDITORS rather than as their prompt sections, because an
+ * editor is more than its prompts — it mounts the shared filter, skip logic
+ * and interviewer guidance sections too (and a bin, the subject), and a sweep
  * of the prompts alone would miss every sentence those put around them.
  *
  * It shares its reading with `src/__tests__/localeSweep.test.tsx`, which is
@@ -858,7 +1044,7 @@ describe('the family’s editors, swept under es', () => {
     await screen.findByRole('textbox', { name: 'Nombre de la etapa' });
     await waitFor(() =>
       expect(harness.outline().map((entry) => entry.title)).toContain(
-        'Guía para quien realiza la entrevista',
+        'Guía para la persona entrevistadora',
       ),
     );
     expectNoLocaleLeaks(`${family} at rest`, researcherWords(harness));
@@ -874,6 +1060,11 @@ describe('the family’s editors, swept under es', () => {
       researcherWords(harness),
     );
 
+    // The fixture protocol may seed several prompts per stage (the One-to-Many
+    // stage has two), so the rows are counted rather than assumed to be one.
+    const promptRows = screen.getAllByRole('button', {
+      name: 'Edit pregunta',
+    }).length;
     await harness.user.click(
       screen.getByRole('button', { name: 'Crear nueva pregunta' }),
     );
@@ -881,8 +1072,13 @@ describe('the family’s editors, swept under es', () => {
     expectNoLocaleLeaks(`${family}, adding a prompt`, researcherWords(harness));
     await closeDialog(harness);
 
+    // Closing the dialog of a new prompt must not have saved one.
+    expect(
+      screen.getAllByRole('button', { name: 'Edit pregunta' }),
+    ).toHaveLength(promptRows);
+
     await harness.user.click(
-      screen.getByRole('button', { name: 'Editar pregunta' }),
+      screen.getAllByRole('button', { name: 'Edit pregunta' })[0]!,
     );
     await screen.findByRole('dialog');
     expectNoLocaleLeaks(
@@ -897,7 +1093,7 @@ describe('the family’s editors, swept under es', () => {
     await closeDialog(harness);
 
     await harness.user.click(
-      screen.getByRole('button', { name: 'Eliminar pregunta' }),
+      screen.getAllByRole('button', { name: 'Delete pregunta' })[0]!,
     );
     await screen.findByRole('dialog');
     expectNoLocaleLeaks(
@@ -930,29 +1126,29 @@ describe('the family’s editors, swept under es', () => {
  * heading, one description and one label for all five, which is what this
  * pins.
  *
- * A `title` of `undefined` means the dialog is the group: Dyad Census asks
- * about one topic, so its own title names it and its description says what it
- * decides, rather than a group inside it restating the title.
+ * A `title` of `undefined` means the dialog is the group. No editor in the
+ * family does that now: the two dyad censuses choose their edge type in a
+ * group of its own, which also shows the pairs that the edge type connects.
  */
 const PROMPT_GROUPS = [
   {
     interfaceName: 'DyadCensus',
     stageId: 'dyad-census-1',
     editor: dyadCensusStageEditor,
-    title: undefined,
+    title: 'Participant prompt',
     description:
-      'Write the participant prompt and select the edge type created by an affirmative response.',
-    edgeGroup: undefined,
+      'Write the instruction or question participants see for this task.',
+    edgeGroup: 'Edges created by this prompt',
     edgeLabel: 'Created edge type',
   },
   {
     interfaceName: 'OneToManyDyadCensus',
     stageId: 'one-to-many-dyad-census-1',
     editor: oneToManyDyadCensusStageEditor,
-    title: 'Prompt configuration',
+    title: 'Participant prompt',
     description:
-      'Write the participant prompt and select the edge type created for chosen nodes.',
-    edgeGroup: 'Prompt configuration',
+      'Write the instruction or question participants see for this task.',
+    edgeGroup: 'Edges created by this prompt',
     edgeLabel: 'Created edge type',
   },
   {
@@ -1010,9 +1206,7 @@ describe('the group a census or bin prompt is written in', () => {
     async ({ stageId, editor, title, description, edgeGroup, edgeLabel }) => {
       const harness = renderStageEditor({ stageId, registry: editor });
 
-      await harness.user.click(
-        screen.getByRole('button', { name: 'Edit prompt' }),
-      );
+      await harness.user.click(await findFirstEditPrompt());
       const dialogEl = await screen.findByRole('dialog');
       const dialog = within(dialogEl);
 

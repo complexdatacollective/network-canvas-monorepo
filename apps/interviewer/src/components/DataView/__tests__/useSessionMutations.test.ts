@@ -1,12 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import type { ComponentType, PropsWithChildren } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
+import type * as SaveBlobModule from '@codaco/fresco-ui/utils/saveBlob';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { interviewerProductionLocales } from '~/i18n/locales';
-import type * as Download from '~/lib/files/download';
 import { interviewerCatalogSource } from '~/locales/catalogs';
 import { renderedMessage } from '~/testUtils/renderedMessage';
 
@@ -48,7 +48,7 @@ vi.mock('~/lib/export/exportSessions', () => ({
   buildExportOptions: (args: unknown) => args,
 }));
 
-vi.mock('~/lib/files/download', () => ({
+vi.mock('@codaco/fresco-ui/utils/saveBlob', () => ({
   saveBlob: (...args: unknown[]) => saveBlob(...args),
 }));
 
@@ -89,6 +89,7 @@ async function buildReadyArchive(
     result: {
       successfulExports: [{ sessionId: 's1' }],
       failedExports: [],
+      warnings: [],
     },
     blob: new Blob(['x']),
     fileName: 'export.zip',
@@ -152,16 +153,25 @@ describe('useSessionMutations — export flow marks exported from the save outco
   });
 
   it('opens the native picker in the current language after cancelling and switching, without rebuilding the archive', async () => {
-    const actualDownload = await vi.importActual<typeof Download>(
-      '~/lib/files/download',
+    const actualSaveBlob = await vi.importActual<typeof SaveBlobModule>(
+      '@codaco/fresco-ui/utils/saveBlob',
     );
-    saveBlob.mockImplementation(actualDownload.saveBlob);
+    saveBlob.mockImplementation(actualSaveBlob.saveBlob);
     const write = vi.fn().mockResolvedValue(undefined);
     const close = vi.fn().mockResolvedValue(undefined);
     const createWritable = vi.fn().mockResolvedValue({ write, close });
+    // The researcher spends 1.5 s in the picker before cancelling: saveBlob
+    // reads an AbortError sooner than 200 ms as a picker that never appeared,
+    // and downloads instead. The clock moves only while the picker is open.
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    onTestFinished(() => clock.mockRestore());
     const showSaveFilePicker = vi
       .fn()
-      .mockRejectedValueOnce(new DOMException('Cancelled', 'AbortError'))
+      .mockImplementationOnce(() => {
+        now += 1500;
+        return Promise.reject(new DOMException('Cancelled', 'AbortError'));
+      })
       .mockResolvedValue({ createWritable });
     vi.stubGlobal('showSaveFilePicker', showSaveFilePicker);
     let locale = 'en';
@@ -285,6 +295,7 @@ describe('useSessionMutations — export flow lifecycle', () => {
       result: {
         successfulExports: [{ sessionId: 's1' }],
         failedExports: [],
+        warnings: [],
       },
       blob: new Blob(['x']),
       fileName: 'export.zip',
@@ -312,6 +323,7 @@ describe('useSessionMutations — export flow lifecycle', () => {
       result: {
         successfulExports: [{ sessionId: 's1' }],
         failedExports: [],
+        warnings: [],
       },
       blob: new Blob(['x']),
       fileName: 'export.zip',
@@ -386,8 +398,8 @@ describe('useSessionMutations — export flow lifecycle', () => {
 
     await act(async () => {
       await result.current.handleMarkUnfinished(
-        { id: 's1', caseId: 'case-1' },
-        [],
+        { id: 's1', caseId: 'case-1', protocolHash: 'h1' },
+        { stages: [], codebook: {} },
       );
     });
 
@@ -573,6 +585,150 @@ describe('useSessionMutations — export flow lifecycle', () => {
     expect(toastAdd).not.toHaveBeenCalled();
   });
 
+  it('carries the export warnings onto the ready state and keeps them while saving', async () => {
+    const warning = {
+      kind: 'xml-illegal-characters',
+      sessionId: 's1',
+      caseId: 'P-7',
+      variables: ['Nickname'],
+      caseIdChanged: false,
+    };
+    runExport.mockResolvedValue({
+      result: {
+        successfulExports: [{ sessionId: 's1' }],
+        failedExports: [],
+        warnings: [warning],
+      },
+      blob: new Blob(['x']),
+      fileName: 'export.zip',
+    });
+    let finishSave: (outcome: { saved: boolean }) => void = () => undefined;
+    saveBlob.mockReturnValue(
+      new Promise((resolve) => {
+        finishSave = resolve;
+      }),
+    );
+    const { result } = makeHook();
+
+    await act(async () => {
+      await result.current.handleExport();
+    });
+    expect(result.current.exportFlow).toMatchObject({
+      phase: 'ready',
+      warnings: [warning],
+    });
+
+    let saving: Promise<void> | undefined;
+    act(() => {
+      saving = result.current.handleShareReady();
+    });
+    expect(result.current.exportFlow).toMatchObject({
+      phase: 'saving',
+      warnings: [warning],
+    });
+
+    await act(async () => {
+      finishSave({ saved: false });
+      await saving;
+    });
+    expect(result.current.exportFlow).toMatchObject({
+      phase: 'ready',
+      warnings: [warning],
+    });
+  });
+
+  it('raises a toast for each kind of warning after a successful save, kept until dismissed', async () => {
+    const warnings = [
+      {
+        kind: 'xml-illegal-characters',
+        sessionId: 's1',
+        caseId: 'P-7',
+        variables: ['Nickname'],
+        caseIdChanged: false,
+      },
+      {
+        kind: 'column-renamed',
+        protocolName: 'Friendship study',
+        format: 'csv',
+        entity: 'node',
+        entityTypeName: 'Person',
+        variable: 'nodeID',
+        column: 'nodeID',
+        renamedTo: 'nodeID_2',
+      },
+    ];
+    runExport.mockResolvedValue({
+      result: {
+        successfulExports: [{ sessionId: 's1' }],
+        failedExports: [],
+        warnings,
+      },
+      blob: new Blob(['x']),
+      fileName: 'export.zip',
+    });
+    saveBlob.mockResolvedValue({ saved: true });
+    const { result } = makeHook();
+
+    await act(async () => {
+      await result.current.handleExport();
+    });
+    await act(async () => {
+      await result.current.handleShareReady();
+    });
+
+    expect(result.current.exportFlow.phase).toBe('idle');
+    expect(toastAdd).toHaveBeenCalledWith(
+      expect.objectContaining({ title: renderedMessage('Export complete') }),
+    );
+    expect(toastAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Some characters were removed from the GraphML files',
+        timeout: 0,
+      }),
+    );
+    expect(toastAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Some columns were given new names',
+        timeout: 0,
+      }),
+    );
+    expect(toastAdd).toHaveBeenCalledTimes(3);
+  });
+
+  it('raises no warning toast when a save is cancelled', async () => {
+    runExport.mockResolvedValue({
+      result: {
+        successfulExports: [{ sessionId: 's1' }],
+        failedExports: [],
+        warnings: [
+          {
+            kind: 'column-renamed',
+            protocolName: 'Friendship study',
+            format: 'csv',
+            entity: 'ego',
+            variable: 'caseId',
+            column: 'caseId',
+            renamedTo: 'caseId_2',
+          },
+        ],
+      },
+      blob: new Blob(['x']),
+      fileName: 'export.zip',
+    });
+    saveBlob.mockResolvedValue({ saved: false });
+    const { result } = makeHook();
+
+    await act(async () => {
+      await result.current.handleExport();
+    });
+    await act(async () => {
+      await result.current.handleShareReady();
+    });
+
+    expect(result.current.exportFlow.phase).toBe('ready');
+    expect(toastAdd).not.toHaveBeenCalled();
+  });
+
   it('a refresh failure after a successful save does not resurrect the save flow', async () => {
     saveBlob.mockResolvedValue({ saved: true });
     const failingReload = vi.fn().mockRejectedValue(new Error('reload failed'));
@@ -606,7 +762,10 @@ describe('useSessionMutations — export flow lifecycle', () => {
 });
 
 describe('useSessionMutations — mark unfinished', () => {
-  const stages: CurrentProtocol['stages'] = [];
+  const protocol: Pick<CurrentProtocol, 'stages' | 'codebook'> = {
+    stages: [],
+    codebook: {},
+  };
 
   afterEach(() => {
     vi.clearAllMocks();
@@ -621,8 +780,9 @@ describe('useSessionMutations — mark unfinished', () => {
         {
           id: 's1',
           caseId: 'case-1',
+          protocolHash: 'h1',
         },
-        stages,
+        protocol,
       );
     });
 
@@ -631,7 +791,7 @@ describe('useSessionMutations — mark unfinished', () => {
         title: renderedMessage('Mark unfinished?'),
       }),
     );
-    expect(markSessionUnfinished).toHaveBeenCalledWith('s1', stages);
+    expect(markSessionUnfinished).toHaveBeenCalledWith('s1', protocol);
     expect(toastAdd).toHaveBeenCalledWith(
       expect.objectContaining({
         title: renderedMessage('Interview marked unfinished'),
@@ -648,8 +808,9 @@ describe('useSessionMutations — mark unfinished', () => {
         {
           id: 's1',
           caseId: 'case-1',
+          protocolHash: 'h1',
         },
-        stages,
+        protocol,
       );
     });
 

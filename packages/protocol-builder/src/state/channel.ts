@@ -2,7 +2,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
-import type { ProtocolSectionId } from '@codaco/studio-sync/taxonomy';
+import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { isRefusalOf } from './attempt.ts';
 import {
@@ -129,6 +129,73 @@ function applyEvent(deps: ChannelDeps, event: ProtocolEvent): void {
       return;
     }
   }
+}
+
+/**
+ * Reads a section this client has just created into the cache, rather than
+ * waiting for the channel to deliver it.
+ *
+ * The create's answer and the revision it published travel separately, and
+ * the answer usually wins: a caller that points the stage at the new section
+ * as soon as it is answered would otherwise render a reference to a section
+ * the cache has never heard of — a picker shows a type created a moment ago as
+ * "no longer in the codebook" until the event catches up.
+ *
+ * `ensureQueryData` does not ask again when the event has already arrived.
+ * Best effort: a read that fails leaves the channel to deliver the section, and
+ * a section deleted while it was being read is not put back into the list.
+ */
+export async function readCreatedSection(
+  deps: ChannelDeps,
+  sectionId: ProtocolSectionId,
+): Promise<void> {
+  // Asked whatever the browser says about the network: a host in the tab
+  // answers offline, and a read paused until the network returns would hold
+  // the create that awaits it open for as long.
+  const options = {
+    ...deps.adapter.rpcQuery('GetSection', {
+      protocolId: deps.protocolId,
+      sectionId,
+    }),
+    networkMode: 'always',
+  } as const;
+  try {
+    await deps.queryClient.ensureQueryData(options);
+  } catch {
+    return;
+  }
+  if (deps.queryClient.getQueryData(options.queryKey) === undefined) return;
+  updateSectionList(deps, sectionId, 'present');
+}
+
+/**
+ * Reads a section this client has just written back from the host, and lists
+ * it, so everything reading the protocol sees the write before the channel's
+ * event for it arrives.
+ *
+ * Read again even when the cache holds the section: what the cache holds is
+ * from before the write, and only the host can say which revision the write
+ * left the section at. A read that fails leaves the cache to the event.
+ */
+export async function readWrittenSection(
+  deps: ChannelDeps,
+  sectionId: ProtocolSectionId,
+): Promise<void> {
+  try {
+    await deps.queryClient.fetchQuery({
+      ...deps.adapter.rpcQuery('GetSection', {
+        protocolId: deps.protocolId,
+        sectionId,
+      }),
+      // Asked whatever the browser says about the network, as a create's read
+      // is (see `readCreatedSection`).
+      networkMode: 'always',
+      staleTime: 0,
+    });
+  } catch {
+    return;
+  }
+  updateSectionList(deps, sectionId, 'present');
 }
 
 function updateSectionList(

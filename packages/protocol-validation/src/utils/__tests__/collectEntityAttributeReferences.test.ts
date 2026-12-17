@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { entityAttributeReference } from '../../schemas/8/entity-attribute-reference.ts';
+import { entityAttributeReference } from '../../schemas/9/entity-attribute-reference.ts';
 import { collectEntityAttributeReferencesFromSchema } from '../collectEntityAttributeReferences.ts';
 
 const stageSchema = z.discriminatedUnion('type', [
@@ -58,7 +58,7 @@ describe('collectEntityAttributeReferencesFromSchema', () => {
       stages: [
         {
           type: 'OrdinalBin',
-          subject: { entity: 'node', type: 'person' },
+          subject: { entity: 'node', types: ['person'] },
           prompts: [{ variable: 'age' }],
         },
       ],
@@ -79,8 +79,13 @@ describe('collectEntityAttributeReferencesFromSchema', () => {
       stages: [
         {
           type: 'TieStrengthCensus',
-          subject: { entity: 'node', type: 'person' },
-          prompts: [{ createEdge: 'friend', edgeVariable: 'weight' }],
+          prompts: [
+            {
+              createEdge: 'friend',
+              nodeTypes: ['person'],
+              edgeVariable: 'weight',
+            },
+          ],
         },
       ],
       codebook: { node: {} },

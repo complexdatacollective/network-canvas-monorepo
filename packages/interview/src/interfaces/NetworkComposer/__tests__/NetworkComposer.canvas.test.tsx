@@ -4,16 +4,23 @@ import { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+
+import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
+
 vi.mock('../../../hooks/useAssetUrl', () => ({
   useAssetUrl: vi.fn(),
 }));
 
+import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
+import { asEntityAttributeReference } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
+import { InterviewQueryClientProvider } from '../../../contexts/InterviewQueryClientProvider';
 import { StageMetadataContext } from '../../../contexts/StageMetadataContext';
 import { ContractProvider } from '../../../contract/context';
 import { useAssetUrl } from '../../../hooks/useAssetUrl';
@@ -21,6 +28,7 @@ import protocol from '../../../store/modules/protocol';
 import session from '../../../store/modules/session';
 import ui from '../../../store/modules/ui';
 import type { RegisterBeforeNext, StageProps } from '../../../types';
+import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import NetworkComposer from '../NetworkComposer';
 
 // jsdom does not implement ResizeObserver; provide a no-op stub.
@@ -51,10 +59,10 @@ beforeEach(() => {
   });
 });
 
-const NODE_TYPE = 'person';
-const EDGE_TYPE = 'knows';
-const LAYOUT_VAR = 'xy_position';
-const QUICK_ADD_VAR = 'var-quick-add';
+const NODE_TYPE = testTypeId('person');
+const EDGE_TYPE = testTypeId('knows');
+const LAYOUT_VAR = testVariableId('xy_position');
+const QUICK_ADD_VAR = testVariableId('var-quick-add');
 
 // Typed independently of the (currently narrower) protocol-validation schema
 // so tests can exercise background.image ahead of the schema restoring it.
@@ -70,13 +78,25 @@ const defaultBackground: TestBackground = {
 };
 
 const stage = {
-  id: 'nc1',
+  id: testId('nc1'),
   type: 'NetworkComposer' as const,
-  label: 'Network Composer',
-  subject: { entity: 'node' as const, type: NODE_TYPE },
-  layoutVariable: LAYOUT_VAR,
-  quickAdd: QUICK_ADD_VAR,
-  edges: [{ subject: { entity: 'edge' as const, type: EDGE_TYPE } }],
+  label: { en: 'Network Composer' },
+  layout: LAYOUT_VAR,
+  nodes: [
+    {
+      id: testId('node-entry'),
+      subject: { entity: 'node' as const, type: NODE_TYPE },
+      label: { en: 'Person' },
+      quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+    },
+  ],
+  edges: [
+    {
+      id: testId('edge-config'),
+      subject: { entity: 'edge' as const, type: EDGE_TYPE },
+      label: { en: 'Knows' },
+    },
+  ],
   background: defaultBackground,
 };
 
@@ -87,8 +107,10 @@ const codebook = {
       color: 'node-color-seq-1',
       shape: { default: 'circle' as const },
       variables: {
-        [QUICK_ADD_VAR]: { name: 'name', type: 'text' as const },
-        [LAYOUT_VAR]: { name: 'position', type: 'layout' as const },
+        [QUICK_ADD_VAR]: {
+          name: 'name',
+          type: 'text' as const,
+        },
       },
     },
   },
@@ -99,6 +121,7 @@ const codebook = {
       variables: {},
     },
   },
+  layouts: { [LAYOUT_VAR]: { name: 'position' } },
   ego: { variables: {} },
 };
 
@@ -135,7 +158,8 @@ function renderInterface(stageOverride: typeof stage = stage) {
       protocol: {
         id: 'p',
         hash: 'h',
-        schemaVersion: 8,
+        schemaVersion: 9,
+        localization: { defaultLocale: 'en', locales: ['en'] },
         codebook,
         stages: [stageOverride],
       } as never,
@@ -154,17 +178,28 @@ function renderInterface(stageOverride: typeof stage = stage) {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <Provider store={store}>
-        <ContractProvider
-          onFinish={vi.fn()}
-          onRequestAsset={vi.fn()}
-          flags={{ isE2E: false, isDevelopment: false }}
-        >
-          <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-            <StageMetadataContext.Provider value={registerBeforeNext}>
-              {children}
-            </StageMetadataContext.Provider>
-          </CurrentStepProvider>
-        </ContractProvider>
+        <DndStoreProvider>
+          <InterviewQueryClientProvider protocolKey="test-protocol">
+            <ContractProvider
+              onFinish={vi.fn()}
+              onRequestAsset={vi.fn()}
+              flags={{ isE2E: false, isDevelopment: false }}
+            >
+              <CurrentStepProvider
+                currentStep={0}
+                onStepChange={() => undefined}
+              >
+                <StageMetadataContext.Provider value={registerBeforeNext}>
+                  <DialogProvider>
+                    <TestProtocolLocalization>
+                      {children}
+                    </TestProtocolLocalization>
+                  </DialogProvider>
+                </StageMetadataContext.Provider>
+              </CurrentStepProvider>
+            </ContractProvider>
+          </InterviewQueryClientProvider>
+        </DndStoreProvider>
       </Provider>
     );
   }
@@ -175,17 +210,12 @@ function renderInterface(stageOverride: typeof stage = stage) {
 }
 
 describe('NetworkComposer canvas', () => {
-  it('renders the interface root with the correct test id', () => {
+  it('renders both placed nodes as unnamed', async () => {
     renderInterface();
-    expect(screen.getByTestId('network-composer')).toBeTruthy();
-  });
-
-  it('renders both placed nodes by their label (codebook type name)', async () => {
-    renderInterface();
-    // ConnectedNode falls back to codebook.node[type].name when no label
-    // attribute is set, so both nodes render as "Person".
+    // Neither node has a name, and participants never see a codebook type's
+    // name, so both render as "Unnamed".
     await waitFor(() => {
-      const nodes = screen.getAllByRole('button', { name: 'Person' });
+      const nodes = screen.getAllByRole('button', { name: 'Unnamed' });
       expect(nodes).toHaveLength(2);
     });
   });
@@ -196,7 +226,7 @@ describe('NetworkComposer canvas', () => {
     // Activation and dragging are declared to Node, which derives the tab
     // stop itself: focusable exactly when focusing does something.
     await waitFor(() => {
-      const nodes = screen.getAllByRole('button', { name: 'Person' });
+      const nodes = screen.getAllByRole('button', { name: 'Unnamed' });
       expect(nodes).toHaveLength(2);
       for (const node of nodes) {
         expect(node.tabIndex).toBe(0);
@@ -208,7 +238,7 @@ describe('NetworkComposer canvas', () => {
     renderInterface();
 
     await waitFor(() => {
-      const nodes = screen.getAllByRole('button', { name: 'Person' });
+      const nodes = screen.getAllByRole('button', { name: 'Unnamed' });
       for (const node of nodes) {
         expect(node).toHaveAttribute('aria-pressed', 'false');
       }
@@ -218,7 +248,7 @@ describe('NetworkComposer canvas', () => {
   it('keeps focus on a node selected from the keyboard', async () => {
     renderInterface();
 
-    const nodes = await screen.findAllByRole('button', { name: 'Person' });
+    const nodes = await screen.findAllByRole('button', { name: 'Unnamed' });
     const node = nodes[0]!;
     node.focus();
     expect(node).toHaveFocus();
@@ -234,7 +264,7 @@ describe('NetworkComposer canvas', () => {
   it('does not apply stale pointer modifiers to a keyboard selection', async () => {
     renderInterface();
 
-    const nodes = await screen.findAllByRole('button', { name: 'Person' });
+    const nodes = await screen.findAllByRole('button', { name: 'Unnamed' });
     const [first, second] = [nodes[0]!, nodes[1]!];
 
     // A shift-modified pointer tap arrives as a click still carrying the
@@ -261,9 +291,13 @@ describe('NetworkComposer canvas', () => {
 
   it('renders the concentric circles background svg when background.concentricCircles is set', () => {
     renderInterface();
-    // ConcentricCircles renders an <svg aria-hidden> element
-    const svgs = document.querySelectorAll('svg[aria-hidden="true"]');
-    expect(svgs.length).toBeGreaterThan(0);
+    // Other chrome (e.g. tool palette icons) also renders aria-hidden svgs, so
+    // only the decorative background layer is a reliable place to look.
+    expect(
+      screen
+        .getByTestId('composer-background')
+        .querySelectorAll('svg[aria-hidden="true"]').length,
+    ).toBeGreaterThan(0);
   });
 
   it('renders the resolved background image instead of concentric circles when background.image is set', () => {
@@ -278,23 +312,16 @@ describe('NetworkComposer canvas', () => {
       background: { image: 'asset-1' },
     });
 
-    const img = document.querySelector('img[src="blob:mock-background-image"]');
+    const backgroundWrapper = screen.getByTestId('composer-background');
+    const img = backgroundWrapper.querySelector(
+      'img[src="blob:mock-background-image"]',
+    );
     expect(img).toHaveAttribute('src', 'blob:mock-background-image');
     expect(img).toHaveAttribute('alt', '');
     expect(img).toHaveAttribute('aria-hidden', 'true');
 
-    // Scope to the decorative background wrapper — other chrome (e.g. tool
-    // palette icons) also renders aria-hidden svgs, so a page-wide query
-    // isn't a reliable signal that ConcentricCircles specifically is absent.
-    const canvas = screen.getByRole('application');
-    const backgroundWrapper = Array.from(canvas.children).find(
-      (el) =>
-        el.tagName === 'DIV' &&
-        el.className.includes('inset-0') &&
-        el.className.includes('items-center'),
-    );
     expect(
-      backgroundWrapper?.querySelectorAll('svg[aria-hidden="true"]'),
+      backgroundWrapper.querySelectorAll('svg[aria-hidden="true"]'),
     ).toHaveLength(0);
   });
 
@@ -306,14 +333,8 @@ describe('NetworkComposer canvas', () => {
     // tap-to-deselect and lasso. jsdom can't reproduce the hit-test (it dispatches
     // straight at the canvas), so assert the layer is pointer-events-none instead.
     renderInterface();
-    const canvas = screen.getByRole('application');
-    const backgroundWrapper = Array.from(canvas.children).find(
-      (el) =>
-        el.tagName === 'DIV' &&
-        el.className.includes('inset-0') &&
-        el.className.includes('items-center'),
+    expect(screen.getByTestId('composer-background')).toHaveClass(
+      'pointer-events-none',
     );
-    expect(backgroundWrapper).toBeTruthy();
-    expect(backgroundWrapper?.className).toContain('pointer-events-none');
   });
 });

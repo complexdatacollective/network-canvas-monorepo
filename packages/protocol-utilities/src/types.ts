@@ -1,20 +1,54 @@
 import type {
+  AssetBlockAlignment,
+  AssetBlockSize,
   ColorReference,
   ComponentType,
-  FamilyPedigreeBoundaries,
-  FamilyPedigreeEdgeConfigInput,
-  FamilyPedigreeFraming,
-  FamilyPedigreeIntroItem,
-  FamilyPedigreeNodeConfigInput,
-  FamilyPedigreeNominationPromptInput,
+  ConditionRole,
   EdgeColorReference,
+  EdgeCountComparison,
+  EndpointRule,
   FilterOperator,
-  Item,
+  FinishMode,
+  FinishOutcome,
+  LocaleTag,
+  LocalizedString,
+  NODE_TYPE_SORT_KEY,
+  NOMINATION_ORDER_SORT_KEY,
   NodeColorReference,
+  FramingSetting,
   OrdinalColorReference,
+  PedigreeCompletenessScope,
+  PedigreeGenderWords,
+  ProtocolObjectId,
   StageType,
   VariableType,
 } from '@codaco/protocol-validation';
+
+/** A stage's subject: the node types it runs, or one edge type. */
+export type StageSubjectInput =
+  | { entity: 'node'; types: string[] }
+  | { entity: 'edge'; type: string };
+
+/**
+ * Participant-facing text. A plain string is plain text in the protocol's
+ * default locale and is escaped into an ICU literal message on output; a
+ * locale map is emitted as written, so its values must already be ICU literal
+ * messages.
+ */
+export type TextInput = string | LocalizedString;
+
+export type LocalizationInput = {
+  defaultLocale: LocaleTag;
+  locales: readonly LocaleTag[];
+  /**
+   * The protocol's fallback language, which a protocol names when Network
+   * Canvas has no wording in its default language (`needsFallbackLanguage`
+   * in `@codaco/protocol-validation`). The built protocol names it as given:
+   * a fixture in such a language without one is a protocol still being
+   * written.
+   */
+  fallbackLocale?: LocaleTag;
+};
 
 /**
  * Structural (unbranded) filter input. The real `Filter` type brands
@@ -39,6 +73,32 @@ export type FilterInput = {
   rules: FilterRuleInput[];
 };
 
+/**
+ * A stage's conditions as a test writes them: the schema's `Conditions` with
+ * attribute references unbranded, as `FilterInput` is. Each is keyed by its
+ * id, a UUID, which the stage's text names as `condition_<id>` (with `-`
+ * written as `_`).
+ */
+export type ConditionsInput = Record<
+  string,
+  {
+    about?: ConditionRole;
+    join?: 'AND' | 'OR';
+    rules: (
+      | FilterRuleInput
+      | {
+          type: 'edge';
+          id: string;
+          options: {
+            type?: string;
+            count: EdgeCountComparison;
+            value?: number;
+          };
+        }
+    )[];
+  }
+>;
+
 type SkipLogicDestinationInput =
   | { type: 'stage'; stageId: string }
   | { type: 'finish' };
@@ -55,7 +115,14 @@ export type SkipLogicInput = {
  * union does not admit.
  */
 export type VariableOptionInput = {
-  label: string;
+  /**
+   * The option's id, for an option of a categorical or ordinal variable.
+   * Absent, the built protocol gives it one named by its variable and value,
+   * so the same calls give the same ids. A boolean variable's options have
+   * none.
+   */
+  id?: string;
+  label: TextInput;
   value: string | number | boolean;
   negative?: boolean;
 };
@@ -91,6 +158,8 @@ export type NodeTypeEntry = {
   color: NodeColorReference;
   icon: string;
   shape: { default: string; dynamic?: ShapeMapping };
+  /** The type's custom shapes, by shape id: each names an SVG asset. */
+  customShapes?: Record<string, { name: string; asset: string }>;
   variables: Map<string, VariableEntry>;
 };
 
@@ -98,54 +167,74 @@ export type EdgeTypeEntry = {
   id: string;
   name: string;
   color: EdgeColorReference;
+  directed?: true;
+  endpointRules?: EndpointRule[];
   variables: Map<string, VariableEntry>;
 };
 
 export type NameGeneratorPromptEntry = {
   id: string;
-  text: string;
+  text: TextInput;
   additionalAttributes?: { variable: string; value: boolean }[];
 };
 
 export type SociogramPromptEntry = {
   id: string;
-  text: string;
-  layout: {
-    layoutVariable: string;
-  };
-  sortOrder?: { property: string; direction: 'asc' | 'desc' }[];
+  text: TextInput;
+  sortOrder?: NodeTypeSortRuleEntry[];
   edges?: {
     create?: string;
     display?: string[];
   };
-  highlight?: {
-    allowHighlighting?: boolean;
-    variable?: string;
-  };
+  highlight?: { id: string; type: string; variable: string }[];
+  allowPositioning?: false;
 };
 
-type SortRule = {
+// A Name Generator Roster's sort rule, by a column of its data source.
+type DirectionSortRule = {
   property: string;
   direction: 'asc' | 'desc';
 };
 
+// A sort rule by an attribute: in a direction, or by an order of its values.
+type SortRule =
+  | DirectionSortRule
+  | { property: string; order: (string | number)[] };
+
+// A sort rule on a stage that shows several node types: by an attribute of
+// one node type, by nomination order, or by an order of node types.
+export type NodeTypeSortRuleEntry =
+  | (SortRule & { type: string })
+  | { property: typeof NOMINATION_ORDER_SORT_KEY; direction: 'asc' | 'desc' }
+  | { property: typeof NODE_TYPE_SORT_KEY; order: string[] };
+
+// A rule that names no node type sorts the stage's first node type, unless it
+// sorts by nomination order or by node type (`NOMINATION_ORDER_SORT_KEY`,
+// `NODE_TYPE_SORT_KEY`), which apply to every node.
+export type NodeTypeSortRuleInput = SortRule & { type?: string };
+
 export type DyadCensusPromptEntry = {
   id: string;
-  text: string;
+  text: TextInput;
   createEdge: string;
+  nodeTypes: string[];
 };
 
 export type OneToManyDyadCensusPromptEntry = {
   id: string;
-  text: string;
+  text: TextInput;
   createEdge: string;
-  bucketSortOrder?: SortRule[];
-  binSortOrder?: SortRule[];
+  focalTypes: string[];
+  listedTypes: string[];
+  focalRole?: 'target';
+  removeAfterConsideration?: boolean;
+  bucketSortOrder?: NodeTypeSortRuleEntry[];
+  binSortOrder?: NodeTypeSortRuleEntry[];
 };
 
 export type OrdinalBinPromptEntry = {
   id: string;
-  text: string;
+  text: TextInput;
   variable: string;
   bucketSortOrder?: SortRule[];
   binSortOrder?: SortRule[];
@@ -154,32 +243,27 @@ export type OrdinalBinPromptEntry = {
 
 export type CategoricalBinPromptEntry = {
   id: string;
-  text: string;
+  text: TextInput;
   variable: string;
   otherVariable?: string;
-  otherVariablePrompt?: string;
-  otherOptionLabel?: string;
+  otherVariablePrompt?: TextInput;
+  otherOptionLabel?: TextInput;
   bucketSortOrder?: SortRule[];
   binSortOrder?: SortRule[];
 };
 
 export type TieStrengthCensusPromptEntry = {
   id: string;
-  text: string;
+  text: TextInput;
   createEdge: string;
+  nodeTypes: string[];
   edgeVariable: string;
-  negativeLabel: string;
-};
-
-export type DiseaseNominationStepEntry = {
-  id: string;
-  text: string;
-  variable: string;
+  negativeLabel: TextInput;
 };
 
 export type GeospatialPromptEntry = {
   id: string;
-  text: string;
+  text: TextInput;
   variable: string;
 };
 
@@ -195,7 +279,7 @@ type MapOptionsEntry = {
   allowSearch?: boolean;
 };
 
-type PromptEntry =
+export type PromptEntry =
   | NameGeneratorPromptEntry
   | SociogramPromptEntry
   | DyadCensusPromptEntry
@@ -207,61 +291,97 @@ type PromptEntry =
 
 export type PresetEntry = {
   id: string;
-  label: string;
-  layoutVariable: string;
+  label: TextInput;
+  layout: string;
   edges?: {
-    display: string[];
+    display: { type: string; label: TextInput }[];
   };
   groupVariable?: string;
-  highlight?: string[];
+  highlight?: {
+    label: TextInput;
+    attributes: { type: string; variable: string }[];
+  }[];
+  filter?: FilterInput;
 };
 
 type FormFieldEntry = {
+  id: string;
   variable: string;
-  component?: ComponentType;
-  prompt?: string;
+  prompt: TextInput;
+  hint?: TextInput;
+  showValidationHints?: boolean;
 };
 
 // Unlike the shared form fields' `prompt`, composer attribute fields caption
 // with an optional `label` (the runtime falls back to the variable's name).
 // Mirrors the schema's ComposerFormFieldSchema: `component` is required.
 export type NetworkComposerFormFieldEntry = {
+  id: string;
   variable: string;
   component: ComponentType;
   parameters?: Record<string, unknown>;
-  label?: string;
-  hint?: string;
+  label: TextInput;
+  hint?: TextInput;
   showValidationHints?: boolean;
 };
 
+// A node type a NetworkComposer stage adds. Mirrors the schema's `nodes[]`
+// entries.
+export type NetworkComposerNodeEntry = {
+  id: string;
+  type: string;
+  label: TextInput;
+  quickAdd: string;
+  form?: { fields: NetworkComposerFormFieldEntry[] };
+};
+
 // A drawable edge type within a NetworkComposer stage. Mirrors the schema's
-// `edges[]` entries: an id, an edge subject, and an optional attribute form.
+// `edges[]` entries: an id, an edge subject, its label, and an optional
+// attribute form.
 export type NetworkComposerEdgeEntry = {
   id: string;
   subject: { entity: 'edge'; type: string };
+  label: TextInput;
   form?: { fields: NetworkComposerFormFieldEntry[] };
 };
 
 type FormEntry = {
-  title: string;
+  title: TextInput;
   fields: FormFieldEntry[];
 };
 
 type PanelEntry = {
   id: string;
-  title: string;
+  title: TextInput;
   dataSource: string;
   filter?: FilterInput;
 };
 
+/**
+ * A file shown among an Information page's text: an image, an audio recording
+ * or a video, named by its id in the protocol's assets. The settings are those
+ * of `AssetBlock` in `@codaco/protocol-validation`.
+ */
+export type AssetBlockInput = {
+  assetId: string;
+  /** What the file shows or says; the image's alt text and the player's name. */
+  description?: TextInput;
+  size?: AssetBlockSize;
+  align?: AssetBlockAlignment;
+  autoplay?: boolean;
+  loop?: boolean;
+};
+
 export type StageEntry = {
-  id: string;
+  id: ProtocolObjectId;
   type: StageType;
-  label: string;
+  label: TextInput;
   interviewScript?: string;
   skipLogic?: SkipLogicInput;
   filter?: FilterInput;
-  subject?: { entity: 'node'; type: string } | { entity: 'edge'; type: string };
+  /** What the stage's text tests to choose its wording, by condition id. */
+  conditions?: ConditionsInput;
+  subject?: StageSubjectInput;
   form?: FormEntry;
   prompts: PromptEntry[];
   presets: PresetEntry[];
@@ -275,62 +395,143 @@ export type StageEntry = {
     automaticLayout?: boolean;
     freeDraw?: boolean;
     allowRepositioning?: boolean;
-    removeAfterConsideration?: boolean;
+    requireCompletePlacement?: boolean;
     minNodes?: number;
     maxNodes?: number;
+    interactionMode?: 'drag' | 'select';
   };
+  // EgoForm: the heading and text shown above its questions
   introductionPanel?: {
-    title: string;
-    text: string;
+    title: TextInput;
+    text?: TextInput;
   };
-  title?: string;
-  items?: Item[];
   initialEdges: [number, number][];
   // NameGeneratorQuickAdd
   quickAdd?: string;
   // NameGeneratorRoster
   dataSource?: string;
+  panelTitle?: TextInput;
   cardOptions?: {
-    additionalProperties?: { label: string; variable: string }[];
+    additionalProperties?: { label: TextInput; variable: string }[];
   };
   sortOptions?: {
-    sortOrder: SortRule[];
-    sortableProperties: { variable: string; label: string }[];
+    sortOrder: DirectionSortRule[];
+    sortableProperties: { variable: string; label: TextInput }[];
   };
   searchOptions?: {
     fuzziness: number;
     matchProperties: string[];
   };
   // Anonymisation
-  explanationText?: {
-    title: string;
-    body: string;
-  };
+  explanationText?: TextInput;
   validation?: { minLength?: number; maxLength?: number };
   // TieStrengthCensus (edge type reference on stage)
   edgeType?: { entity: 'edge'; type: string };
-  // FamilyPedigree-specific fields, derived from the protocol-validation schema
-  // so they cannot drift from it.
-  nodeConfig?: FamilyPedigreeNodeConfigInput;
-  edgeConfig?: FamilyPedigreeEdgeConfigInput;
-  framing?: FamilyPedigreeFraming;
+  // FamilyPedigree
+  prompt?: TextInput;
+  nodeConfiguration?: FamilyPedigreeNodeConfigurationEntry;
+  edgeConfiguration?: FamilyPedigreeEdgeConfigurationEntry;
+  completeness?: FamilyPedigreeCompletenessEntry;
+  framing?: FramingSetting;
+  nominationPrompts?: FamilyPedigreeNominationPromptEntry[];
   // NarrativePedigree-specific fields
   narrativePedigreeSourceStageId?: string;
   narrativePedigreeDiseases?: NarrativeDiseaseEntry[];
   narrativePedigreeShowAtRiskStatuses?: boolean;
-  boundaries?: FamilyPedigreeBoundaries;
-  introScreen?: {
-    items: FamilyPedigreeIntroItem[];
-  };
-  censusPrompt?: string;
-  nominationPrompts?: FamilyPedigreeNominationPromptInput[];
+  /** Stage settings holding participant-visible wording the researcher has
+   * written, by setting name (`conditionText.selectCondition` for one inside a group; a
+   * Family Pedigree's may be named with or without its `wording.` group); a
+   * setting not named here takes the text Network Canvas supplies. */
+  wording?: Record<string, TextInput>;
   // Geospatial
   mapOptions?: MapOptionsEntry;
+  // Sociogram and NetworkComposer: the layout the stage sets.
+  layout?: string;
   // NetworkComposer
-  layoutVariable?: string;
-  nodeForm?: { fields: NetworkComposerFormFieldEntry[] };
+  networkComposerNodes?: NetworkComposerNodeEntry[];
   networkComposerEdges?: NetworkComposerEdgeEntry[];
   convexHullVariable?: string;
+  // FinishSession
+  mode?: FinishMode;
+  // FinishSession's closing text
+  content?: TextInput;
+  /** Information's parts, written as one markdown text when the protocol is
+   * built, in the languages it has then. */
+  information?: {
+    title: TextInput;
+    text?: TextInput;
+    blocks: readonly AssetBlockInput[];
+  };
+  finishedContent?: TextInput;
+  outcome?: FinishOutcome;
+};
+
+/** The person-node attribute ids a FamilyPedigree stage binds. */
+export type FamilyPedigreeNodeConfigurationEntry = {
+  nameAttribute: string;
+  /** Absent when the stage does not ask about gender identity. */
+  genderIdentity?: {
+    attribute: string;
+    terms: { value: string | number; words: PedigreeGenderWords }[];
+  };
+  sexAssignedAtBirthAttribute: string;
+  egoAttribute: string;
+  /** Present when the stage records each person's relationship to the
+   * participant. */
+  relationshipToParticipantAttribute?: string;
+  nameField?: FamilyPedigreeNameFieldEntry;
+};
+
+/** The question a FamilyPedigree stage asks each person's name with. Absent,
+ * the stage gets the wording Network Canvas supplies. */
+export type FamilyPedigreeNameFieldEntry = {
+  prompt: TextInput;
+  hint?: TextInput;
+};
+
+/** What a FamilyPedigree stage's tracker says about each kind of item. Each
+ * is a message (see `localizedMessage` in protocol-validation): a string is
+ * the default language's message as written, arguments and all. Any left out
+ * get the wording Network Canvas supplies. */
+export type FamilyPedigreeItemTextEntry = {
+  parents?: { listItem?: TextInput };
+  siblings?: {
+    listItem?: TextInput;
+    noneButton?: TextInput;
+    question?: TextInput;
+  };
+  children?: {
+    listItem?: TextInput;
+    noneButton?: TextInput;
+    question?: TextInput;
+  };
+  details?: { listItem?: TextInput };
+};
+
+/** A FamilyPedigree stage's completeness requirement. */
+export type FamilyPedigreeCompletenessEntry = {
+  scope: PedigreeCompletenessScope;
+  enforcement: 'required' | 'recommended';
+  relativesNotRecordedAttribute: string;
+  itemText?: FamilyPedigreeItemTextEntry;
+  recommendedNote?: TextInput;
+};
+
+/** A question asked of the drawn family, and the boolean person attribute
+ * recording who it applies to. */
+export type FamilyPedigreeNominationPromptEntry = {
+  id: string;
+  text: TextInput;
+  attribute: string;
+  onlyForSexAssignedAtBirth?: 'female' | 'male';
+};
+
+/** The family edge type and edge attribute ids a FamilyPedigree stage binds. */
+export type FamilyPedigreeEdgeConfigurationEntry = {
+  type: string;
+  kindAttribute: string;
+  gestationalCarrierAttribute: string;
+  currentPartnerAttribute: string;
 };
 
 export type NodeEntry = {
@@ -361,7 +562,11 @@ export type EdgeEntry = {
 // --- Input types for builder methods ---
 
 export type InitialNodesSpec = {
-  count: number;
+  // How many nodes to create: one number for a stage that lists one node
+  // type, or a count for each listed type, keyed by its id. A census stage
+  // lists no node types: one number counts nodes of the first node type, and
+  // a count for each type creates nodes of the types it names.
+  count: number | Readonly<Record<string, number>>;
   // Index of the prompt these nodes should be assigned to (0-based) within
   // the owning stage. Resolved at getNetwork() time. Omit for nodes that
   // should sit in the network without belonging to any prompt.
@@ -378,9 +583,17 @@ export type AddNodeTypeInput = {
 export type AddEdgeTypeInput = {
   name?: string;
   color?: EdgeColorReference;
+  directed?: true;
+  /** Node type ids, as `addNodeType` returns them. */
+  endpointRules?: EndpointRule[];
 };
 
 export type AddVariableInput = {
+  /**
+   * A label the variable's id is derived from, so that it stays the same
+   * however many variables were added before it. The id is a UUID (one given
+   * here is kept); read it from what the add call returns.
+   */
   id?: string;
   name?: string;
   type?: VariableType;
@@ -393,8 +606,8 @@ export type AddVariableInput = {
 
 export type FormFieldInput = {
   variable?: string;
-  prompt?: string;
-  hint?: string;
+  prompt?: TextInput;
+  hint?: TextInput;
   showValidationHints?: boolean;
   component: ComponentType;
   parameters?: Record<string, unknown>;
@@ -402,12 +615,12 @@ export type FormFieldInput = {
 };
 
 // Input for NetworkComposer attribute fields, which caption with `label`
-// (optional; the runtime falls back to the variable's name) instead of the
-// shared fields' `prompt`.
+// instead of the shared fields' `prompt`. Without one, the field is captioned
+// with its variable's name.
 export type NetworkComposerFormFieldInput = {
   variable?: string;
-  label?: string;
-  hint?: string;
+  label?: TextInput;
+  hint?: TextInput;
   showValidationHints?: boolean;
   component: ComponentType;
   parameters?: Record<string, unknown>;
@@ -415,11 +628,11 @@ export type NetworkComposerFormFieldInput = {
 };
 
 export type AddStageInput = {
-  label?: string;
+  label?: TextInput;
   interviewScript?: string;
   skipLogic?: SkipLogicInput;
   filter?: FilterInput;
-  subject?: { entity: 'node'; type: string } | { entity: 'edge'; type: string };
+  subject?: StageSubjectInput;
   initialNodes?: InitialNodesSpec;
   initialEdges?: [number, number][];
   background?: {
@@ -431,105 +644,185 @@ export type AddStageInput = {
     automaticLayout?: boolean;
     freeDraw?: boolean;
     allowRepositioning?: boolean;
-    removeAfterConsideration?: boolean;
+    requireCompletePlacement?: boolean;
     minNodes?: number;
     maxNodes?: number;
+    interactionMode?: 'drag' | 'select';
   };
   form?: {
-    title?: string;
+    title?: TextInput;
     fields: FormFieldInput[];
   };
+  // EgoForm: the heading and text shown above its questions
   introductionPanel?: {
-    title?: string;
-    text?: string;
+    title?: TextInput;
+    text?: TextInput;
   };
   // NameGeneratorQuickAdd
   quickAdd?: string;
   // NameGeneratorRoster
   dataSource?: string;
+  panelTitle?: TextInput;
   cardOptions?: {
-    additionalProperties?: { label: string; variable: string }[];
+    additionalProperties?: { label: TextInput; variable: string }[];
   };
   sortOptions?: {
-    sortOrder?: SortRule[];
-    sortableProperties?: { variable: string; label: string }[];
+    sortOrder?: DirectionSortRule[];
+    sortableProperties?: { variable: string; label: TextInput }[];
   };
   searchOptions?: {
     fuzziness?: number;
     matchProperties?: string[];
   };
   // Anonymisation
-  explanationText?: {
-    title?: string;
-    body?: string;
-  };
+  explanationText?: TextInput;
   validation?: { minLength?: number; maxLength?: number };
-  // FamilyPedigree
-  nodeConfig?: FamilyPedigreeNodeConfigInput;
-  // Derived from the schema's edge config, but the builder fills the non-core
-  // variables when omitted, so they are optional here.
-  edgeConfig?: Pick<
-    FamilyPedigreeEdgeConfigInput,
-    'type' | 'relationshipTypeVariable'
-  > &
-    Partial<
-      Omit<FamilyPedigreeEdgeConfigInput, 'type' | 'relationshipTypeVariable'>
-    >;
-  framing?: FamilyPedigreeFraming;
-  boundaries?: FamilyPedigreeBoundaries;
-  introScreen?: {
-    items: FamilyPedigreeIntroItem[];
-  };
-  censusPrompt?: string;
-  nominationPrompts?: FamilyPedigreeNominationPromptInput[];
+  // FamilyPedigree. The person node type is the stage `subject`; the family
+  // edge type is created when omitted. Every attribute the interface owns is
+  // created on those types.
+  prompt?: TextInput;
+  relationshipType?: string;
+  framing?: FramingSetting;
+  /** Whether the stage asks about gender identity. Defaults to true; when
+   * false, no gender identity variable is created, `genderIdentities` is
+   * ignored, and the gendered framing's words follow sex assigned at birth. */
+  askGenderIdentity?: boolean;
+  /** The validation of the name attribute in the codebook, such as
+   * `{ required: true, unique: true }`. Defaults to none. */
+  nameValidation?: Record<string, unknown>;
+  /** The options of the gender identity variable and the words each takes;
+   * an option with no `words` is left out of the stage's terms, so it takes
+   * neutral words. Defaults to the six options Architect seeds a new
+   * attribute with. */
+  genderIdentities?: {
+    value: string | number;
+    label: TextInput;
+    words?: PedigreeGenderWords;
+  }[];
+  /** Each creates a boolean person attribute, named `variableName` or
+   * `condition<n>`, recording who the prompt applies to. */
+  nominationPrompts?: {
+    text: TextInput;
+    variableName?: string;
+    onlyForSexAssignedAtBirth?: 'female' | 'male';
+  }[];
+  /** Creates a categorical person attribute holding each person's
+   * relationship to the participant, and binds it, when true. Its options
+   * are the interface's values, each labelled with its own value. */
+  recordRelationshipToParticipant?: boolean;
+  /** The name question's wording, when not what Network Canvas supplies. */
+  nameField?: FamilyPedigreeNameFieldEntry;
+  /** Creates the relatives-not-recorded attribute when set. */
+  completeness?: Omit<
+    FamilyPedigreeCompletenessEntry,
+    'relativesNotRecordedAttribute'
+  >;
+  /** Stage settings holding participant-visible wording the researcher has
+   * written, by setting name (for example `panelTitle`, or a dotted name
+   * such as `conditionText.selectCondition` for a setting inside a group); a setting not
+   * named here takes the text Network Canvas supplies. */
+  wording?: Record<string, TextInput>;
   // Geospatial
   mapOptions?: MapOptionsEntry;
   // NarrativePedigree
   sourceStageId?: string;
   diseases?: NarrativeDiseaseEntry[];
   showAtRiskStatuses?: boolean;
-  // NetworkComposer (quickAdd above is shared with NameGeneratorQuickAdd)
-  layoutVariable?: string;
-  nodeForm?: { fields: NetworkComposerFormFieldInput[] };
+  // Sociogram and NetworkComposer: an existing layout id, or omit to add one.
+  layout?: string;
+  // NetworkComposer: the node types participants add, each from its own
+  // toolbar button. Omitted, the stage adds nodes of the first node type.
+  nodes?: AddNetworkComposerNodeEntryInput[];
   convexHullVariable?: string;
+};
+
+type CensusStageType =
+  | 'DyadCensus'
+  | 'TieStrengthCensus'
+  | 'OneToManyDyadCensus';
+
+/**
+ * The input `addStage` takes for a stage of type `T`. A census stage has no
+ * subject: each of its prompts names the node types it asks about.
+ */
+export type AddStageInputFor<T extends StageType> = T extends CensusStageType
+  ? Omit<AddStageInput, 'subject'> & { subject?: never }
+  : AddStageInput;
+
+export type AddNetworkComposerNodeEntryInput = {
+  // An existing node type id; the first node type when omitted.
+  type?: string;
+  // The words on the entry's toolbar button; its type's name when omitted.
+  label?: TextInput;
+  // A text attribute of the type; its "name" attribute when omitted.
+  quickAdd?: string;
+  form?: { fields: NetworkComposerFormFieldInput[] };
 };
 
 export type AddNetworkComposerEdgeInput = {
   // Accept an existing edge type id, or omit to auto-create one.
   type?: string;
+  // The words participants choose the edge type by; its name when omitted.
+  label?: TextInput;
   form?: { fields: NetworkComposerFormFieldInput[] };
 };
 
 export type AddPromptInput = {
-  text?: string;
+  text?: TextInput;
   additionalAttributes?: { variable: string; value: boolean }[];
-  sortOrder?: SortRule[];
-  layout?: {
-    layoutVariable?: string;
-  };
+  sortOrder?: NodeTypeSortRuleInput[];
+  // A Sociogram prompt may create edges or highlight nodes, but not both.
   edges?: {
     create?: boolean | string;
     display?: string[];
   };
-  highlight?: {
-    variable?: string | boolean;
-  };
+  // One entry per node type; `type` is the stage's node type when omitted,
+  // and a missing or `true` variable is a new boolean attribute.
+  highlight?: { type?: string; variable?: string | boolean }[];
+  // A Sociogram prompt that highlights or connects nodes lets participants
+  // position nodes unless this is false. Only false is written.
+  allowPositioning?: boolean;
 };
 
 export type AddDyadCensusPromptInput = {
-  text?: string;
+  text?: TextInput;
   createEdge?: boolean | string;
+  /**
+   * The node types whose nodes the prompt pairs up. Absent, the first node
+   * type in the codebook, which is created when the codebook has none.
+   */
+  nodeTypes?: string[];
 };
 
 export type AddOneToManyDyadCensusPromptInput = {
-  text?: string;
+  text?: TextInput;
   createEdge?: boolean | string;
-  bucketSortOrder?: SortRule[];
-  binSortOrder?: SortRule[];
+  /**
+   * The node types whose nodes take turns as the focal node. Absent, the
+   * first node type in the codebook that the edge type connects, in the focal
+   * role, to one of the listed node types; when it connects none, the first
+   * node type in the codebook, which is created when the codebook has none.
+   */
+  focalTypes?: string[];
+  /**
+   * The node types the participant selects from. Absent, the first node type
+   * in the codebook that the edge type connects, in the focal role, to one of
+   * the focal node types; when it connects none, the first node type in the
+   * codebook, which is created when the codebook has none.
+   */
+  listedTypes?: string[];
+  // With a directed edge type, 'target' makes every focal node the target of
+  // the edges the prompt creates. Ignored on an undirected edge type.
+  focalRole?: 'target';
+  // Removes a node from the list once it has taken its turn as the focal
+  // node, where the later turn would ask about the same edge again.
+  removeAfterConsideration?: boolean;
+  bucketSortOrder?: NodeTypeSortRuleInput[];
+  binSortOrder?: NodeTypeSortRuleInput[];
 };
 
 export type AddOrdinalBinPromptInput = {
-  text?: string;
+  text?: TextInput;
   variable?: string;
   bucketSortOrder?: SortRule[];
   binSortOrder?: SortRule[];
@@ -537,47 +830,71 @@ export type AddOrdinalBinPromptInput = {
 };
 
 export type AddCategoricalBinPromptInput = {
-  text?: string;
+  text?: TextInput;
   variable?: string;
   otherVariable?: string;
-  otherVariablePrompt?: string;
-  otherOptionLabel?: string;
+  otherVariablePrompt?: TextInput;
+  otherOptionLabel?: TextInput;
   bucketSortOrder?: SortRule[];
   binSortOrder?: SortRule[];
 };
 
 export type AddTieStrengthCensusPromptInput = {
-  text?: string;
+  text?: TextInput;
   createEdge?: boolean | string;
+  /**
+   * The node types whose nodes the prompt pairs up. Absent, the first node
+   * type in the codebook, which is created when the codebook has none.
+   */
+  nodeTypes?: string[];
   edgeVariable?: string;
-  negativeLabel?: string;
-};
-
-export type AddDiseaseNominationStepInput = {
-  text?: string;
-  variable?: string;
+  negativeLabel?: TextInput;
 };
 
 export type AddGeospatialPromptInput = {
-  text?: string;
+  text?: TextInput;
   variable?: string;
 };
 
+export type AddLayoutInput = {
+  /** The layout's name; a layout of this name already added is reused. */
+  name?: string;
+  /** A layout id, or omit to derive one from the name. */
+  id?: string;
+};
+
+export type LayoutHandle = { id: string; name: string };
+
 export type AddPresetInput = {
-  label?: string;
-  layoutVariable?: string;
+  label?: TextInput;
+  layout?: string;
   edges?: {
     display?: string[];
   };
   groupVariable?: string | boolean;
-  highlight?: string[] | boolean;
+  /**
+   * `true` gives one entry. An entry without `attributes` has one attribute
+   * for each of the stage's node types; an attribute without `type` is about
+   * the stage's node type in the same position, and one without `variable`
+   * gets a new boolean variable. An entry's label defaults to the name of its
+   * first attribute.
+   */
+  highlight?:
+    | boolean
+    | {
+        label?: TextInput;
+        attributes?: { type?: string; variable?: string }[];
+      }[];
+  /** Which part of the network this preset shows; all of it when omitted. */
+  filter?: FilterInput;
 };
 
 export type NarrativeDiseaseEntry = {
   id: string;
-  label: string;
+  label: TextInput;
   color: NodeColorReference;
-  variable: string;
+  /** The boolean person attribute marking who is affected. */
+  attribute: string;
   inheritancePattern: string;
 };
 

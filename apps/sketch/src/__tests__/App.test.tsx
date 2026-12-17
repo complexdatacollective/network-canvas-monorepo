@@ -15,6 +15,7 @@ import {
   describeCall,
   jobStatus,
   jsonResponse,
+  requestBodyText,
   succeededJob,
 } from './fixtures.ts';
 
@@ -27,7 +28,7 @@ const mockApi = (finalStatus: JobStatus, { openaiAvailable = false } = {}) => {
     if (url === '/api/config')
       return jsonResponse(configResponse(openaiAvailable));
     if (url === '/api/jobs' && method === 'POST') {
-      posts.push(JSON.parse(String(init?.body)));
+      posts.push(JSON.parse(requestBodyText(init)));
       return jsonResponse({ jobId: 'job-1' });
     }
     if (url === '/api/jobs/job-1') return jsonResponse(finalStatus);
@@ -109,7 +110,7 @@ describe('Sketch flow', () => {
     expect(api.posts).toEqual([
       {
         description:
-          'Research questions\n1. Which nurses are central in the ward advice network?\n2. Do advice ties cross shift boundaries?\n\nResearch population\nAll nurses on one acute ward.\n\nStudy synopsis\nA sociocentric study.',
+          'Research questions\n1. Which nurses are central in the ward advice network?\n2. Do advice ties cross shift boundaries?\n\nResearch population\nAll nurses on one acute ward.\n\nMode of administration\nSelf-administered: participants complete the interview on their own, on a computer or tablet.\n\nStudy synopsis\nA sociocentric study.',
         provider: 'anthropic',
         jobId: expect.any(String),
       },
@@ -323,7 +324,7 @@ describe('Sketch flow', () => {
         if (url === '/api/config') return jsonResponse(configResponse(true));
         if (url === '/api/jobs' && method === 'POST') {
           // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double reading its own request
-          const body = JSON.parse(String(init?.body)) as Record<
+          const body = JSON.parse(requestBodyText(init)) as Record<
             string,
             unknown
           >;

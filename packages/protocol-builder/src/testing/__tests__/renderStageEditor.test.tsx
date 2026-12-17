@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import RichTextField from '../../fields/RichTextField.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
+import { resolveTranslation } from '../../localization/localizedText.ts';
 import { useResourceClient } from '../../resources/client.tsx';
 import type { ResourceDescriptor } from '../../resources/types.ts';
 import BuilderSection from '../../sections/BuilderSection.tsx';
@@ -20,12 +21,19 @@ import type {
   StageEditorProps,
 } from '../../stage-editor-contract.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
-import { fixtureStageIds, loadFixtureStage } from '../protocolFixture.ts';
+import {
+  fixtureStageIds,
+  fixtureTypeId,
+  fixtureVariableId,
+  loadFixtureStage,
+  fixtureStageId,
+} from '../protocolFixture.ts';
 import {
   renderStageEditor,
   type RenderStageEditorOptions,
   type StageEditorHarness,
 } from '../renderStageEditor.tsx';
+import { testId, testVariableId } from '../testId.ts';
 
 const commonSections = (
   <>
@@ -102,7 +110,7 @@ function RosterColumnsSection({
   }, [resources, resourceId]);
 
   return (
-    <BuilderSection title="Card display">
+    <BuilderSection sectionKey="card-display" title="Card display">
       <p>
         {unreadable || columns.length === 0
           ? 'That roster could not be read.'
@@ -133,7 +141,7 @@ function ResourceListSection() {
   }, [resources]);
 
   return (
-    <BuilderSection title="Files">
+    <BuilderSection sectionKey="form-fields" title="Files">
       {refused && <p>The host refused to list its files.</p>}
       <ul>
         {listed.map((resource) => (
@@ -157,7 +165,7 @@ describe('the stage-editor test harness', () => {
     // The fixture's own name, written out rather than read back off the seed:
     // a control showing whatever the seed happens to hold would pass over a
     // form that was never given the document at all.
-    expect(harness.seeded.fields.label).toBe('Information');
+    expect(harness.seeded.fields.label).toEqual({ 'en-US': 'Information' });
     expect(screen.getByRole('textbox', { name: 'Stage name' })).toHaveValue(
       'Information',
     );
@@ -168,7 +176,7 @@ describe('the stage-editor test harness', () => {
     expect(() => loadFixtureStage('not-a-stage')).toThrow(
       /has no stage "not-a-stage"/,
     );
-    expect(fixtureStageIds()).toContain('information-1');
+    expect(fixtureStageIds()).toContain(fixtureStageId('information-1'));
   });
 
   it('lists the mounted sections, in order, with their states', async () => {
@@ -209,7 +217,7 @@ describe('the stage-editor test harness', () => {
     const harness = renderStageEditor({
       stage: {
         type: 'Information',
-        fields: { label: '', title: '', items: [] },
+        fields: { label: {}, content: {} },
       },
       sections: commonSections,
     });
@@ -230,8 +238,9 @@ describe('the stage-editor test harness', () => {
 
     // `label` is owned without a section owning it: the stage's name is drawn
     // by the harness's own host chrome, as a host draws it, so it is a field of
-    // the form wherever it sits on the page.
-    expect(harness.ownedKeys()).toEqual(['label', 'subject']);
+    // the form wherever it sits on the page. `conditions` likewise: the
+    // shell registers the stage's conditions whichever sections it holds.
+    expect(harness.ownedKeys()).toEqual(['conditions', 'label', 'subject']);
     await expect(harness.roundTrip()).rejects.toThrow(/keys: form, prompts/);
 
     // Declared, the same mount round-trips: the list is a statement an editor
@@ -265,7 +274,7 @@ describe('the stage-editor test harness', () => {
       stageId: 'information-1',
       sections: commonSections,
     });
-    const unowned = ['title', 'items'];
+    const unowned = ['content'];
 
     await harness.roundTrip({ unowned });
     // Nothing tells the editor the lock has gone; the next save is refused by
@@ -287,7 +296,7 @@ describe('the stage-editor test harness', () => {
  */
 function SingleLineQuestion() {
   return (
-    <BuilderSection title="Question">
+    <BuilderSection sectionKey="form-fields" title="Question">
       <Field<typeof RichTextField>
         name="interviewScript"
         component={RichTextField}
@@ -525,9 +534,9 @@ describe('what a round trip refuses', () => {
       ),
     });
 
-    await expect(
-      harness.roundTrip({ unowned: ['title', 'items'] }),
-    ).rejects.toThrow(/Added: interviewScript\./);
+    await expect(harness.roundTrip({ unowned: ['content'] })).rejects.toThrow(
+      /Added: interviewScript\./,
+    );
   });
 
   it('refuses a stage that came back missing a key nested inside one', async () => {
@@ -544,7 +553,16 @@ describe('what a round trip refuses', () => {
     // Named by its own path, not as "mapOptions changed": which of the map's
     // eight settings went is the whole of what a reader needs.
     await expect(
-      harness.roundTrip({ unowned: ['subject', 'mapOptions', 'prompts'] }),
+      harness.roundTrip({
+        unowned: [
+          'subject',
+          'mapOptions',
+          'prompts',
+          'mapUnavailable',
+          'offlineNotice',
+          'outsideAreasLabel',
+        ],
+      }),
     ).rejects.toThrow(/Dropped: mapOptions\.showTransit\./);
   });
 
@@ -561,7 +579,14 @@ describe('what a round trip refuses', () => {
     });
 
     const request = await harness.roundTrip({
-      unowned: ['subject', 'mapOptions', 'prompts'],
+      unowned: [
+        'subject',
+        'mapOptions',
+        'prompts',
+        'mapUnavailable',
+        'offlineNotice',
+        'outsideAreasLabel',
+      ],
     });
 
     expect(request.stageDocument.mapOptions).toMatchObject({
@@ -629,13 +654,19 @@ describe('the resources a harnessed stage can reach', () => {
 
 /** The interview the fixture describes, in order, as the researcher sees it. */
 const fixtureStageLabels = (): string[] =>
-  fixtureStageIds().map((id) => {
-    const label = loadFixtureStage(id).fields.label;
-    return typeof label === 'string' ? label : '';
-  });
+  fixtureStageIds().map(
+    (id) =>
+      resolveTranslation(
+        loadFixtureStage(id).fields.label,
+        undefined,
+        undefined,
+      ).text,
+  );
 
 /** Where `information-1` sits in that interview. */
-const INFORMATION_INDEX = fixtureStageIds().indexOf('information-1');
+const INFORMATION_INDEX = fixtureStageIds().indexOf(
+  fixtureStageId('information-1'),
+);
 
 const stageNameInput = (): HTMLInputElement =>
   screen.getByRole('textbox', { name: 'Stage name' });
@@ -656,9 +687,11 @@ const destinationOptions = (): string[] => {
 };
 
 /** The stages the interview may continue at, as the researcher will see them. */
+// The fixture ends at its finish stage, which is offered as ending the
+// interview rather than as a stage.
 const stagesFrom = (index: number, displaced: number): string[] =>
   fixtureStageLabels()
-    .slice(index)
+    .slice(index, -1)
     .map(
       (label, offset) => `Stage ${index + offset + 1 + displaced} — ${label}`,
     );
@@ -710,9 +743,8 @@ describe('a stage being created', () => {
         type: 'Information',
         position: INFORMATION_INDEX,
         fields: {
-          label: 'A new page',
-          title: 'A new page',
-          items: [],
+          label: { 'en-US': 'A new page' },
+          content: { 'en-US': 'A new page' },
           // A destination its insertion position allows, so the schema's rule
           // about skipping forwards is judged against the interview it joins.
           skipLogic: {
@@ -720,9 +752,12 @@ describe('a stage being created', () => {
             filter: {
               rules: [
                 {
-                  id: 'rule-a',
+                  id: testId('rule-a'),
                   type: 'ego',
-                  options: { attribute: 'ego_name', operator: 'EXISTS' },
+                  options: {
+                    attribute: fixtureVariableId('ego', 'ego_name'),
+                    operator: 'EXISTS',
+                  },
                 },
               ],
             },
@@ -736,7 +771,7 @@ describe('a stage being created', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'Information',
-      label: 'A new page',
+      label: { 'en-US': 'A new page' },
     });
     // Under an id the edit minted, in the section the host answered with: the
     // stage is in the protocol now, which is what saving a new one means.
@@ -775,9 +810,9 @@ describe('a stage the interview already contains', () => {
   it('leaves an empty name empty', async () => {
     renderStageEditor({
       stage: {
-        id: 'information-1',
+        id: fixtureStageId('information-1'),
         type: 'Information',
-        fields: { label: '', title: 'A page', items: [] },
+        fields: { label: {}, content: { 'en-US': 'A page' } },
       },
       sections: <></>,
     });
@@ -835,7 +870,7 @@ describe('the harness editor slot', () => {
    */
   it('does not accept an editor written for a different interface', () => {
     const mismatched: RenderStageEditorOptions<'Information'> = {
-      stage: { type: 'Information', fields: { label: '' } },
+      stage: { type: 'Information', fields: { label: {} } },
       // @ts-expect-error an EgoForm editor cannot edit an Information stage
       editor: EgoFormEditor,
     };
@@ -855,7 +890,9 @@ describe('the harness editor slot', () => {
  * something no host would ever have sent.
  */
 describe('a codebook change the harness seeds', () => {
-  const PERSON_SECTION = sectionId({ kind: 'codebookNode', typeId: 'person' });
+  const PERSON = fixtureTypeId('node', 'person');
+  const PERSON_SECTION = sectionId({ kind: 'codebookNode', typeId: PERSON });
+  const NICKNAME_ID = testVariableId('nickname');
   const NICKNAME = Object.freeze({
     name: 'nickname',
     type: 'text',
@@ -878,20 +915,22 @@ describe('a codebook change the harness seeds', () => {
       throw new Error('the fixture has no "person" node type');
     }
     const variables = isRecord(person.variables) ? person.variables : {};
-    if (Object.hasOwn(variables, 'nickname')) {
+    if (Object.hasOwn(variables, NICKNAME_ID)) {
       throw new Error(
         'the fixture already gives "person" a "nickname" attribute, so seeding one proves nothing',
       );
     }
-    return { ...person, variables: { ...variables, nickname: NICKNAME } };
+    return { ...person, variables: { ...variables, [NICKNAME_ID]: NICKNAME } };
   };
 
   /** A section reading the codebook, the way every attribute picker does. */
-  function PersonAttributesSection() {
+  function NodeConfigurationSection() {
     const { codebook } = useProtocolContext();
-    const names = Object.keys(codebook.node?.person?.variables ?? {});
+    const names = Object.values(codebook.node?.[PERSON]?.variables ?? {}).map(
+      ({ name }) => name,
+    );
     return (
-      <BuilderSection title="Person attributes">
+      <BuilderSection sectionKey="person-attributes" title="Person attributes">
         <p>{`Attributes: ${names.toSorted().join(', ')}`}</p>
       </BuilderSection>
     );
@@ -903,7 +942,7 @@ describe('a codebook change the harness seeds', () => {
       sections: (
         <>
           {commonSections}
-          <PersonAttributesSection />
+          <NodeConfigurationSection />
         </>
       ),
     });
@@ -911,7 +950,7 @@ describe('a codebook change the harness seeds', () => {
     expect(before).not.toHaveTextContent('nickname');
 
     harness.receiveCodebookUpdate({
-      node: { person: personWithNickname(harness) },
+      node: { [PERSON]: personWithNickname(harness) },
     });
 
     // The revision reaches the section over the channel, which is a microtask.
@@ -919,7 +958,7 @@ describe('a codebook change the harness seeds', () => {
       await screen.findByText(/^Attributes: .*\bnickname\b/),
     ).toBeInTheDocument();
     expect(
-      harness.hostCodebook().node?.person?.variables?.nickname,
+      harness.hostCodebook().node?.[PERSON]?.variables?.[NICKNAME_ID],
     ).toMatchObject({ name: 'nickname' });
   });
 });

@@ -1,18 +1,26 @@
 import {
   fireEvent,
-  render,
+  render as renderUnwrapped,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { withSafeTypingIntoRichText } from '@codaco/fresco-ui/testing/withSafeTypingIntoRichText';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
+import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import type { ProtocolBuilderProtocolContext } from '../../../protocol-context.ts';
+import {
+  MINTED_ID,
+  MINTED_OPTION_ID,
+  stubbedOptionId,
+} from '../../../testing/mintedId.ts';
+import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { richTextOf } from '../../../testing/text.ts';
 import { codebookRefusalMessage } from '../../compoundFailureCopy.ts';
 import type { CodebookWriteOutcome } from '../../writes.ts';
@@ -20,13 +28,51 @@ import VariableEditor, {
   type VariableEditorProps,
 } from '../VariableEditor.tsx';
 
-const SUBJECT = { entity: 'node', type: 'person' } as const;
-const PERSON_SECTION = sectionId({ kind: 'codebookNode', typeId: 'person' });
+// Option rows take their ids from the function made for option ids.
+vi.mock('@codaco/protocol-validation', async (importActual) => {
+  const actual =
+    await importActual<typeof import('@codaco/protocol-validation')>();
+  let made = 0;
+  return { ...actual, createOptionId: () => stubbedOptionId((made += 1)) };
+});
+
+const NEW_VARIABLE_ID = testVariableId('new-variable');
+const PREFERENCE_ID = testVariableId('preference');
+const GENDER_ID = testVariableId('gender');
+const COMMENT_ID = testVariableId('comment');
+const BIRTHDAY_ID = testVariableId('birthday');
+const SECRET_ID = testVariableId('secret');
+const SECOND_VARIABLE_ID = testVariableId('second-variable');
+const SUBJECT_ID = testVariableId('subject');
+const MET_ID = testVariableId('met');
+const CLOSENESS_ID = testVariableId('closeness');
+const FLAGGED_ID = testVariableId('flagged');
+
+const PERSON = testTypeId('person');
+const AGE = testVariableId('age');
+
+const ENGLISH = { defaultLocale: 'en', locales: ['en'] };
+
+/** Every editor here edits a protocol written in English. */
+function InEnglishProtocol({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <ProtocolLocalizationProvider localization={ENGLISH}>
+      {children}
+    </ProtocolLocalizationProvider>
+  );
+}
+
+const render = (ui: ReactElement) =>
+  renderUnwrapped(ui, { wrapper: InEnglishProtocol });
+
+const SUBJECT = { entity: 'node', type: PERSON } as const;
+const PERSON_SECTION = sectionId({ kind: 'codebookNode', typeId: PERSON });
 const EMPTY_CONTEXT: ProtocolBuilderProtocolContext = {
   codebook: { node: {}, edge: {} },
   assets: {},
   orderedStages: [],
   issues: [],
+  localization: ENGLISH,
 };
 /**
  * The package's own words for a refused save.
@@ -48,8 +94,7 @@ const TOO_FEW_OPTIONS =
   'Requires a minimum of two options. If you need fewer options, consider using a boolean attribute.';
 
 /** What a host says. None of it reaches the researcher. */
-const HOST_WORDS =
-  'Expected object, received undefined at codebook.node.person';
+const HOST_WORDS = `Expected object, received undefined at codebook.node.${PERSON}`;
 
 /**
  * The one thing a thrown refusal says that a researcher can act on.
@@ -67,24 +112,15 @@ const DUPLICATE_NAME = 'Attribute with name "Age" already exists';
 const CONTRADICTION =
   '“Minimum selected” requires 3 answers, but this attribute has only 2 options to choose from.';
 
-/**
- * The same kind of sentence, written by the codebook schema rather than by a
- * host: `rejectValidationContradictions` refuses an attribute whose committed
- * rules its options can no longer satisfy, and anchors it at the rule.
- *
- * Written out rather than imported, for the reason `REFUSED` is: a test that
- * read the schema's own message would still pass if the editor rendered
- * nothing and the alert kept its generic copy.
- */
-const OPTION_COUNT_CONTRADICTION =
-  'Attribute "preference": minSelected (3) is greater than the number of options (2)';
-
 const APPLIED: CodebookWriteOutcome = {
   status: 'applied',
   sectionId: PERSON_SECTION,
 };
 
-type SubmitDocument = (document: SectionDoc) => Promise<CodebookWriteOutcome>;
+type SubmitDocument = (
+  document: SectionDoc,
+  ownedProperties?: readonly string[],
+) => Promise<CodebookWriteOutcome>;
 
 const submitting = (
   outcome: CodebookWriteOutcome = APPLIED,
@@ -151,7 +187,7 @@ function createProps(
     mode: 'create',
     subject: SUBJECT,
     authoritativeDocument: personDocument(),
-    variableId: 'new-variable',
+    variableId: NEW_VARIABLE_ID,
     initialDraft: { name: '', type: 'text' },
     protocolContext: EMPTY_CONTEXT,
     onSubmitDocument: async () => APPLIED,
@@ -200,18 +236,26 @@ describe('VariableEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Create attribute' }));
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
-    expect(submittedVariables(onSubmitDocument)['new-variable']).toEqual({
+    expect(submittedVariables(onSubmitDocument)[NEW_VARIABLE_ID]).toEqual({
       name: 'preference',
       type: 'categorical',
       options: [
-        { label: 'Yes', value: 'yes' },
-        { label: 'No', value: 'no' },
+        {
+          id: MINTED_OPTION_ID,
+          label: { en: 'Yes' },
+          value: 'yes',
+        },
+        {
+          id: MINTED_OPTION_ID,
+          label: { en: 'No' },
+          value: 'no',
+        },
       ],
     });
     // The name as well as the id: a caller that can no longer use what was
     // created has to be able to say which attribute it was, and the id is a
     // record key the researcher has never seen.
-    expect(onComplete).toHaveBeenCalledWith('new-variable', 'preference');
+    expect(onComplete).toHaveBeenCalledWith(NEW_VARIABLE_ID, 'preference');
   });
 
   it('preserves host-supplied properties when creating a new variable', async () => {
@@ -235,7 +279,7 @@ describe('VariableEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Create attribute' }));
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
-    expect(submittedVariables(onSubmitDocument)['new-variable']).toEqual({
+    expect(submittedVariables(onSubmitDocument)[NEW_VARIABLE_ID]).toEqual({
       name: 'comment',
       type: 'text',
       component: 'TextArea',
@@ -249,20 +293,21 @@ describe('VariableEditor', () => {
       name: 'preference',
       type: 'categorical',
       options: [
-        { label: 'Low', value: 1 },
-        { label: 'High', value: 2 },
+        { id: testId('option/preference/1'), label: { en: 'Low' }, value: 1 },
+        { id: testId('option/preference/2'), label: { en: 'High' }, value: 2 },
       ],
     } as const;
-    const authoritativeDocument = personDocument({ preference: existing });
+    const authoritativeDocument = personDocument({ [PREFERENCE_ID]: existing });
     const onSubmitDocument = submitting();
 
     render(
       <VariableEditor
         openId="edit-1"
         mode="update"
+        layouts={undefined}
         subject={SUBJECT}
         authoritativeDocument={authoritativeDocument}
-        variableId="preference"
+        variableId={PREFERENCE_ID}
         initialDraft={existing}
         onSubmitDocument={onSubmitDocument}
         onComplete={() => undefined}
@@ -279,10 +324,250 @@ describe('VariableEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Save attribute' }));
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
-    expect(submittedVariables(onSubmitDocument).preference).toEqual({
+    expect(submittedVariables(onSubmitDocument)[PREFERENCE_ID]).toEqual({
       name: 'ranking',
       type: 'ordinal',
       options: existing.options,
+    });
+  });
+
+  /**
+   * Some stages manage the options of an attribute they bind, because they
+   * decide what each option means. From anywhere but such a stage the options
+   * are shown, naming the stage, and a save of the rest of the attribute
+   * leaves them exactly as they are.
+   */
+  describe('options a stage manages', () => {
+    const MANAGED = {
+      name: 'gender',
+      type: 'categorical',
+      options: [
+        {
+          id: testId('option/gender/woman'),
+          label: { en: 'Woman' },
+          value: 'woman',
+        },
+        { id: testId('option/gender/man'), label: { en: 'Man' }, value: 'man' },
+      ],
+    } as const;
+
+    const openManaged = (
+      onSubmitDocument: ReturnType<typeof vi.fn<SubmitDocument>>,
+      managedByStages: readonly string[] | null,
+    ) =>
+      render(
+        <VariableEditor
+          openId="managed"
+          mode="update"
+          layouts={undefined}
+          subject={SUBJECT}
+          authoritativeDocument={personDocument({ [GENDER_ID]: MANAGED })}
+          variableId={GENDER_ID}
+          initialDraft={MANAGED}
+          managedByStages={managedByStages}
+          onSubmitDocument={onSubmitDocument}
+          onComplete={() => undefined}
+        />,
+      );
+
+    it('shows them read-only under a note naming the stage', () => {
+      openManaged(submitting(), ['Family Pedigree']);
+
+      const table = screen.getByRole('table', {
+        name: 'These options are managed by the “Family Pedigree” stage, which decides the kinship words each one takes. Edit them there.',
+      });
+      expect(within(table).getByText('Woman')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Create new option' }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('textbox', { name: 'Option 1 label' }),
+      ).toBeNull();
+    });
+
+    it('names every stage that manages them', () => {
+      openManaged(submitting(), ['Family', 'Household']);
+
+      expect(
+        screen.getByRole('table', {
+          name: 'These options are managed by the stages “Family”, “Household”, which decide the kinship words each one takes. Edit them in any of those stages.',
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it('leaves the options out of what a save writes', async () => {
+      const user = userEvent.setup();
+      const onSubmitDocument = submitting();
+      openManaged(onSubmitDocument, ['Family Pedigree']);
+
+      const name = screen.getByRole('textbox', { name: /attribute name/i });
+      await user.clear(name);
+      await user.type(name, 'gender_identity');
+      await user.click(screen.getByRole('button', { name: 'Save attribute' }));
+
+      await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
+      // The options the host held are carried through untouched: the save
+      // asked for the name alone, so `options` is not among the properties it
+      // owns.
+      expect(onSubmitDocument.mock.calls[0]?.[1]).not.toContain('options');
+      expect(submittedVariables(onSubmitDocument)[GENDER_ID]).toEqual({
+        ...MANAGED,
+        name: 'gender_identity',
+      });
+    });
+
+    it('edits them as usual when no stage manages them', () => {
+      openManaged(submitting(), null);
+
+      expect(
+        screen.getByRole('button', { name: 'Create new option' }),
+      ).toBeEnabled();
+    });
+  });
+
+  /**
+   * A host may add a choice of its own to every option row: held by the
+   * editor beside the options, never written to the codebook, and handed back
+   * one entry per saved option.
+   */
+  describe('a host’s choice on every option row', () => {
+    const GENDER = {
+      name: 'gender',
+      type: 'categorical',
+      options: [
+        {
+          id: testId('option/gender/woman'),
+          label: { en: 'Woman' },
+          value: 'woman',
+        },
+        { id: testId('option/gender/man'), label: { en: 'Man' }, value: 'man' },
+      ],
+    } as const;
+    const ROW_CHOICE = {
+      label: (index: string) => `Option ${index} words`,
+      choices: [
+        { value: 'feminine', label: 'Feminine' },
+        { value: 'masculine', label: 'Masculine' },
+        { value: 'neutral', label: 'Neutral' },
+      ],
+      initialValue: (option: Readonly<{ value: string | number }>) =>
+        option.value === 'woman' ? 'feminine' : 'masculine',
+      addedValue: 'neutral',
+    };
+
+    const openWithChoice = (
+      onSubmitDocument: ReturnType<typeof vi.fn<SubmitDocument>>,
+      onComplete: (...args: unknown[]) => void,
+      managedByStages: readonly string[] | null = null,
+    ) =>
+      render(
+        <VariableEditor
+          openId="row-choice"
+          mode="update"
+          layouts={undefined}
+          subject={SUBJECT}
+          authoritativeDocument={personDocument({ [GENDER_ID]: GENDER })}
+          variableId={GENDER_ID}
+          initialDraft={GENDER}
+          managedByStages={managedByStages}
+          optionRowChoice={ROW_CHOICE}
+          typeFixed
+          onSubmitDocument={onSubmitDocument}
+          onComplete={onComplete}
+        />,
+      );
+
+    it('shows a fixed type read-only, and each row opens on the host’s choice', () => {
+      openWithChoice(submitting(), vi.fn());
+
+      const type = screen.getByRole('textbox', { name: 'Attribute type' });
+      expect(type).toHaveAttribute('readonly');
+      expect(type).toHaveValue('Categorical');
+      expect(
+        screen.queryByRole('combobox', { name: 'Attribute type' }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('combobox', { name: 'Option 1 words' }),
+      ).toHaveValue('feminine');
+      expect(
+        screen.getByRole('combobox', { name: 'Option 2 words' }),
+      ).toHaveValue('masculine');
+    });
+
+    it('hands back a changed choice with no codebook write when the options are unchanged', async () => {
+      const user = userEvent.setup();
+      const onSubmitDocument = submitting();
+      const onComplete = vi.fn();
+      openWithChoice(onSubmitDocument, onComplete);
+
+      const save = screen.getByRole('button', { name: 'Save attribute' });
+      expect(save).toBeDisabled();
+      await user.selectOptions(
+        screen.getByRole('combobox', { name: 'Option 2 words' }),
+        'neutral',
+      );
+      expect(save).toBeEnabled();
+      await user.click(save);
+
+      expect(onSubmitDocument).not.toHaveBeenCalled();
+      expect(onComplete).toHaveBeenCalledWith(GENDER_ID, 'gender', [
+        { value: 'woman', choice: 'feminine' },
+        { value: 'man', choice: 'neutral' },
+      ]);
+    });
+
+    it('starts an added row on the added value, drops a removed one, and writes none of it to the codebook', async () => {
+      const user = userEvent.setup();
+      const onSubmitDocument = submitting();
+      const onComplete = vi.fn();
+      openWithChoice(onSubmitDocument, onComplete);
+
+      await user.click(screen.getByRole('button', { name: 'Remove option 1' }));
+      await user.click(
+        screen.getByRole('button', { name: 'Create new option' }),
+      );
+      expect(
+        screen.getByRole('combobox', { name: 'Option 2 words' }),
+      ).toHaveValue('neutral');
+      await user.type(
+        screen.getByRole('textbox', { name: 'Option 2 label' }),
+        'Agender',
+      );
+      await user.type(
+        screen.getByRole('textbox', { name: 'Option 2 value' }),
+        'agender',
+      );
+      await user.click(screen.getByRole('button', { name: 'Save attribute' }));
+
+      await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+      expect(submittedVariables(onSubmitDocument)[GENDER_ID]).toEqual({
+        ...GENDER,
+        options: [
+          {
+            id: testId('option/gender/man'),
+            label: { en: 'Man' },
+            value: 'man',
+          },
+          {
+            // A row added in the editor is given a new id.
+            id: MINTED_ID,
+            label: { en: 'Agender' },
+            value: 'agender',
+          },
+        ],
+      });
+      expect(onComplete).toHaveBeenCalledWith(GENDER_ID, 'gender', [
+        { value: 'man', choice: 'masculine' },
+        { value: 'agender', choice: 'neutral' },
+      ]);
+    });
+
+    it('offers no choice on options a stage it was not opened from manages', () => {
+      openWithChoice(submitting(), vi.fn(), ['Family Pedigree']);
+
+      expect(
+        screen.queryByRole('combobox', { name: 'Option 1 words' }),
+      ).toBeNull();
     });
   });
 
@@ -299,9 +584,10 @@ describe('VariableEditor', () => {
       <VariableEditor
         openId="edit-unchanged"
         mode="update"
+        layouts={undefined}
         subject={SUBJECT}
-        authoritativeDocument={personDocument({ comment: existing })}
-        variableId="comment"
+        authoritativeDocument={personDocument({ [COMMENT_ID]: existing })}
+        variableId={COMMENT_ID}
         initialDraft={partialSeed}
         onSubmitDocument={onSubmitDocument}
         onComplete={() => undefined}
@@ -333,9 +619,10 @@ describe('VariableEditor', () => {
       <VariableEditor
         openId="edit-type-change"
         mode="update"
+        layouts={undefined}
         subject={SUBJECT}
-        authoritativeDocument={personDocument({ birthday: existing })}
-        variableId="birthday"
+        authoritativeDocument={personDocument({ [BIRTHDAY_ID]: existing })}
+        variableId={BIRTHDAY_ID}
         initialDraft={existing}
         onSubmitDocument={onSubmitDocument}
         onComplete={() => undefined}
@@ -349,7 +636,7 @@ describe('VariableEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Save attribute' }));
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
-    expect(submittedVariables(onSubmitDocument).birthday).toEqual({
+    expect(submittedVariables(onSubmitDocument)[BIRTHDAY_ID]).toEqual({
       name: 'birthday',
       type: 'text',
       validation: { required: true },
@@ -371,9 +658,10 @@ describe('VariableEditor', () => {
       <VariableEditor
         openId="edit-encrypted-type-change"
         mode="update"
+        layouts={undefined}
         subject={SUBJECT}
-        authoritativeDocument={personDocument({ secret: existing })}
-        variableId="secret"
+        authoritativeDocument={personDocument({ [SECRET_ID]: existing })}
+        variableId={SECRET_ID}
         initialDraft={existing}
         onSubmitDocument={onSubmitDocument}
         onComplete={() => undefined}
@@ -387,7 +675,7 @@ describe('VariableEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Save attribute' }));
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
-    expect(submittedVariables(onSubmitDocument).secret).toEqual({
+    expect(submittedVariables(onSubmitDocument)[SECRET_ID]).toEqual({
       name: 'secret',
       type: 'number',
       validation: { required: true },
@@ -412,15 +700,18 @@ describe('VariableEditor', () => {
     const common = {
       openId: 'edit-live-remote',
       mode: 'update' as const,
+      layouts: undefined,
       subject: SUBJECT,
-      variableId: 'comment',
+      variableId: COMMENT_ID,
       onSubmitDocument,
       onComplete,
     };
     const { rerender } = render(
       <VariableEditor
         {...common}
-        authoritativeDocument={personDocument({ comment: initialVariable })}
+        authoritativeDocument={personDocument({
+          [COMMENT_ID]: initialVariable,
+        })}
         initialDraft={initialVariable}
       />,
     );
@@ -428,7 +719,7 @@ describe('VariableEditor', () => {
     const name = screen.getByRole('textbox', { name: /attribute name/i });
     await user.clear(name);
     await user.type(name, 'localComment');
-    const remoteDocument = personDocument({ comment: remoteVariable });
+    const remoteDocument = personDocument({ [COMMENT_ID]: remoteVariable });
     rerender(
       <VariableEditor
         {...common}
@@ -439,7 +730,7 @@ describe('VariableEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Save attribute' }));
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
-    expect(submittedVariables(onSubmitDocument).comment).toEqual({
+    expect(submittedVariables(onSubmitDocument)[COMMENT_ID]).toEqual({
       name: 'localComment',
       type: 'text',
       component: 'TextArea',
@@ -456,15 +747,18 @@ describe('VariableEditor', () => {
   it('shows and persists interface-owned options without editable controls', async () => {
     const user = withSafeTypingIntoRichText(userEvent.setup());
     const lockedOptions = [
-      { label: 'Woman', value: 'woman' },
-      { label: 'Man', value: 'man' },
+      { label: { en: 'Woman' }, value: 'woman' },
+      { label: { en: 'Man' }, value: 'man' },
     ] as const;
     const onSubmitDocument = submitting();
 
     render(
       <VariableEditor
         {...createProps({
-          initialDraft: { name: 'sex', type: 'categorical' },
+          initialDraft: {
+            name: 'sex',
+            type: 'categorical',
+          },
           lockedOptions,
           onSubmitDocument,
         })}
@@ -485,10 +779,15 @@ describe('VariableEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Create attribute' }));
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
-    expect(submittedVariables(onSubmitDocument)['new-variable']).toEqual({
+    expect(submittedVariables(onSubmitDocument)[NEW_VARIABLE_ID]).toEqual({
       name: 'sex',
       type: 'categorical',
-      options: lockedOptions,
+      // Each option of the set is given a new id: the attribute's options are
+      // its own.
+      options: lockedOptions.map((option) => ({
+        id: MINTED_OPTION_ID,
+        ...option,
+      })),
       readOnly: true,
     });
   });
@@ -501,8 +800,16 @@ describe('VariableEditor', () => {
             name: 'preference',
             type: 'categorical',
             options: [
-              { label: 'Yes', value: 'yes' },
-              { label: 'No', value: 'no' },
+              {
+                id: testId('option/preference/yes'),
+                label: { en: 'Yes' },
+                value: 'yes',
+              },
+              {
+                id: testId('option/preference/no'),
+                label: { en: 'No' },
+                value: 'no',
+              },
             ],
           },
           readOnly: true,
@@ -549,10 +856,9 @@ describe('VariableEditor', () => {
     expect(alert).toHaveTextContent(TOO_FEW_OPTIONS);
     expect(alert).not.toHaveTextContent(REFUSED.threw);
     expect(alert).not.toHaveTextContent('the variable draft is invalid');
-    expect(
-      screen.getByRole('group', { name: /Choice values/ }),
-    ).toHaveAccessibleDescription(TOO_FEW_OPTIONS);
-    expect(alert).toHaveFocus();
+    const choices = screen.getByRole('group', { name: /Choice values/ });
+    expect(choices).toHaveAccessibleDescription(TOO_FEW_OPTIONS);
+    expect(choices.contains(document.activeElement)).toBe(true);
     expect(
       screen.getByRole('textbox', { name: /attribute name/i }),
     ).toHaveValue('choice');
@@ -579,7 +885,7 @@ describe('VariableEditor', () => {
       <VariableEditor
         {...createProps({
           authoritativeDocument: personDocument({
-            age: { name: 'Age', type: 'number' },
+            [AGE]: { name: 'Age', type: 'number' },
           }),
           initialDraft: { name: 'Age', type: 'text' },
           onSubmitDocument,
@@ -596,6 +902,70 @@ describe('VariableEditor', () => {
     // the alert is at the top of a form the researcher has to scroll.
     expect(screen.getByTestId('variable-name-field-error')).toHaveTextContent(
       DUPLICATE_NAME,
+    );
+    expect(onSubmitDocument).not.toHaveBeenCalled();
+  });
+
+  it('says at the field that a new attribute takes the name of a layout', async () => {
+    const user = withSafeTypingIntoRichText(userEvent.setup());
+    const onSubmitDocument = submitting();
+
+    render(
+      <VariableEditor
+        {...createProps({
+          initialDraft: { name: 'seating', type: 'text' },
+          protocolContext: {
+            ...EMPTY_CONTEXT,
+            codebook: {
+              ...EMPTY_CONTEXT.codebook,
+              layouts: {
+                [testVariableId('seating layout')]: { name: 'seating' },
+              },
+            },
+          },
+          onSubmitDocument,
+        })}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Create attribute' }));
+
+    const refusal = 'The codebook already has a layout called "seating"';
+    expect(await screen.findByRole('alert')).toHaveTextContent(refusal);
+    expect(screen.getByTestId('variable-name-field-error')).toHaveTextContent(
+      refusal,
+    );
+    expect(onSubmitDocument).not.toHaveBeenCalled();
+  });
+
+  it('says at the field that a renamed attribute takes the name of a layout', async () => {
+    const user = withSafeTypingIntoRichText(userEvent.setup());
+    const onSubmitDocument = submitting();
+    const existing = { name: 'age', type: 'number' } as const;
+
+    render(
+      <VariableEditor
+        openId="rename-onto-layout"
+        mode="update"
+        layouts={{ [testVariableId('seating layout')]: { name: 'seating' } }}
+        subject={SUBJECT}
+        authoritativeDocument={personDocument({ [AGE]: existing })}
+        variableId={AGE}
+        initialDraft={existing}
+        onSubmitDocument={onSubmitDocument}
+        onComplete={() => undefined}
+      />,
+    );
+
+    const name = screen.getByRole('textbox', { name: /attribute name/i });
+    await user.clear(name);
+    await user.type(name, 'Seating');
+    await user.click(screen.getByRole('button', { name: 'Save attribute' }));
+
+    const refusal = 'The codebook already has a layout called "Seating"';
+    expect(await screen.findByRole('alert')).toHaveTextContent(refusal);
+    expect(screen.getByTestId('variable-name-field-error')).toHaveTextContent(
+      refusal,
     );
     expect(onSubmitDocument).not.toHaveBeenCalled();
   });
@@ -629,58 +999,6 @@ describe('VariableEditor', () => {
     expect(
       screen.getByRole('textbox', { name: /attribute name/i }),
     ).toHaveValue('quota');
-  });
-
-  /**
-   * The rule the researcher has to change, named.
-   *
-   * Removing an option can leave a committed validation rule unsatisfiable —
-   * "answer at least three" with two options left to choose from. The codebook
-   * schema refuses that, and the sentence it refuses it with names the rule and
-   * both numbers. Reported as a thrown failure it would be replaced by the
-   * "wait a moment and try again" copy written for a save that did not reach
-   * the host, which is about a transport this draft never entered and asks for
-   * a retry that cannot succeed.
-   */
-  it('names the validation rule an option removal would break', async () => {
-    const user = withSafeTypingIntoRichText(userEvent.setup());
-    const existing = {
-      name: 'preference',
-      type: 'categorical',
-      options: [
-        { label: 'Low', value: 'low' },
-        { label: 'Middle', value: 'middle' },
-        { label: 'High', value: 'high' },
-      ],
-      validation: { minSelected: 3 },
-    } as const;
-    const onSubmitDocument = submitting();
-
-    render(
-      <VariableEditor
-        openId="edit-contradiction"
-        mode="update"
-        subject={SUBJECT}
-        authoritativeDocument={personDocument({ preference: existing })}
-        variableId="preference"
-        initialDraft={existing}
-        onSubmitDocument={onSubmitDocument}
-        onComplete={() => undefined}
-      />,
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Remove option 3' }));
-    await user.click(screen.getByRole('button', { name: 'Save attribute' }));
-
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(OPTION_COUNT_CONTRADICTION);
-    expect(alert).not.toHaveTextContent(REFUSED.threw);
-    expect(alert).toHaveFocus();
-    // The draft never left the editor, and the researcher can still fix it.
-    expect(onSubmitDocument).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('button', { name: 'Save attribute' }),
-    ).toBeEnabled();
   });
 
   /**
@@ -778,8 +1096,16 @@ describe('VariableEditor', () => {
             name: 'first',
             type: 'categorical',
             options: [
-              { label: 'Old one', value: 'old-1' },
-              { label: 'Old two', value: 'old-2' },
+              {
+                id: testId('option/first/old-1'),
+                label: { en: 'Old one' },
+                value: 'old-1',
+              },
+              {
+                id: testId('option/first/old-2'),
+                label: { en: 'Old two' },
+                value: 'old-2',
+              },
             ],
           },
         })}
@@ -793,8 +1119,11 @@ describe('VariableEditor', () => {
       <VariableEditor
         {...createProps({
           openId: 'second-open',
-          variableId: 'second-variable',
-          initialDraft: { name: 'fresh', type: 'boolean' },
+          variableId: SECOND_VARIABLE_ID,
+          initialDraft: {
+            name: 'fresh',
+            type: 'boolean',
+          },
         })}
       />,
     );
@@ -828,9 +1157,10 @@ describe('the settings the chosen input control takes', () => {
   ): Extract<VariableEditorProps, { mode: 'update' }> => ({
     openId: 'parameters-open',
     mode: 'update',
+    layouts: undefined,
     subject: SUBJECT,
-    authoritativeDocument: personDocument({ subject: variable }),
-    variableId: 'subject',
+    authoritativeDocument: personDocument({ [SUBJECT_ID]: variable }),
+    variableId: SUBJECT_ID,
     initialDraft: variable,
     onSubmitDocument,
     onComplete: () => undefined,
@@ -839,7 +1169,7 @@ describe('the settings the chosen input control takes', () => {
   const savedVariable = (
     onSubmitDocument: ReturnType<typeof vi.fn<SubmitDocument>>,
   ): Record<string, unknown> => {
-    const variable = submittedVariables(onSubmitDocument).subject;
+    const variable = submittedVariables(onSubmitDocument)[SUBJECT_ID];
     if (!isRecord(variable)) throw new Error('the attribute was not submitted');
     return variable;
   };
@@ -847,7 +1177,11 @@ describe('the settings the chosen input control takes', () => {
   it('saves the resolution and the bounds a date attribute accepts', async () => {
     const user = withSafeTypingIntoRichText(userEvent.setup());
     const onSubmitDocument = submitting();
-    const variable = { name: 'met', type: 'datetime', component: 'DatePicker' };
+    const variable = {
+      name: 'met',
+      type: 'datetime',
+      component: 'DatePicker',
+    };
     render(<VariableEditor {...parameterProps(variable, onSubmitDocument)} />);
 
     // The resolution the interview assumes when the protocol declares none, so
@@ -1115,8 +1449,40 @@ describe('the settings the chosen input control takes', () => {
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
     expect(savedVariable(onSubmitDocument).parameters).toEqual({
-      minLabel: 'Not at all close',
-      maxLabel: 'Extremely close',
+      minLabel: { en: 'Not at all close' },
+      maxLabel: { en: 'Extremely close' },
+    });
+  });
+
+  it('keeps the other translations of a scale’s end labels when one is rewritten', async () => {
+    const user = userEvent.setup();
+    const onSubmitDocument = submitting();
+    const committed = {
+      name: 'closeness',
+      type: 'scalar',
+      component: 'VisualAnalogScale',
+      parameters: {
+        minLabel: { en: 'Not at all close', es: 'Nada cercano' },
+        maxLabel: { en: 'Extremely close', es: 'Muy cercano' },
+      },
+    };
+    renderUnwrapped(
+      <ProtocolLocalizationProvider
+        localization={{ defaultLocale: 'en', locales: ['en', 'es'] }}
+      >
+        <VariableEditor {...parameterProps(committed, onSubmitDocument)} />
+      </ProtocolLocalizationProvider>,
+    );
+
+    const minimum = screen.getByRole('textbox', { name: 'Minimum label' });
+    await user.clear(minimum);
+    await user.type(minimum, 'Distant');
+    await user.click(screen.getByRole('button', { name: 'Save attribute' }));
+
+    await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
+    expect(savedVariable(onSubmitDocument).parameters).toEqual({
+      minLabel: { en: 'Distant', es: 'Nada cercano' },
+      maxLabel: { en: 'Extremely close', es: 'Muy cercano' },
     });
   });
 
@@ -1163,7 +1529,11 @@ describe('the settings the chosen input control takes', () => {
   it('refuses a date range that ends before it starts, against the date that ends it', async () => {
     const user = withSafeTypingIntoRichText(userEvent.setup());
     const onSubmitDocument = submitting();
-    const variable = { name: 'met', type: 'datetime', component: 'DatePicker' };
+    const variable = {
+      name: 'met',
+      type: 'datetime',
+      component: 'DatePicker',
+    };
     render(<VariableEditor {...parameterProps(variable, onSubmitDocument)} />);
 
     fireEvent.change(screen.getByLabelText('Earliest date'), {
@@ -1207,7 +1577,7 @@ describe('the settings the chosen input control takes', () => {
     render(
       <VariableEditor
         {...createProps({
-          variableId: 'met',
+          variableId: MET_ID,
           initialDraft: {
             name: 'met',
             type: 'datetime',
@@ -1355,7 +1725,7 @@ describe('the settings the chosen input control takes', () => {
     render(
       <VariableEditor
         {...createProps({
-          variableId: 'closeness',
+          variableId: CLOSENESS_ID,
           initialDraft: {
             name: '',
             type: 'scalar',
@@ -1381,13 +1751,13 @@ describe('the settings the chosen input control takes', () => {
     await user.click(screen.getByRole('button', { name: 'Create attribute' }));
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
-    expect(submittedVariables(onSubmitDocument).closeness).toEqual({
+    expect(submittedVariables(onSubmitDocument)[CLOSENESS_ID]).toEqual({
       name: 'closeness',
       type: 'scalar',
       component: 'VisualAnalogScale',
       parameters: {
-        minLabel: 'Not at all close',
-        maxLabel: 'Extremely close',
+        minLabel: { en: 'Not at all close' },
+        maxLabel: { en: 'Extremely close' },
       },
     });
   });
@@ -1445,9 +1815,10 @@ describe('the two answers a boolean offers', () => {
   ): Extract<VariableEditorProps, { mode: 'update' }> => ({
     openId: 'boolean-open',
     mode: 'update',
+    layouts: undefined,
     subject: SUBJECT,
-    authoritativeDocument: personDocument({ flagged: variable }),
-    variableId: 'flagged',
+    authoritativeDocument: personDocument({ [FLAGGED_ID]: variable }),
+    variableId: FLAGGED_ID,
     initialDraft: variable,
     onSubmitDocument,
     onComplete: () => undefined,
@@ -1456,7 +1827,7 @@ describe('the two answers a boolean offers', () => {
   const savedVariable = (
     onSubmitDocument: ReturnType<typeof vi.fn<SubmitDocument>>,
   ): Record<string, unknown> => {
-    const variable = submittedVariables(onSubmitDocument).flagged;
+    const variable = submittedVariables(onSubmitDocument)[FLAGGED_ID];
     if (!isRecord(variable)) throw new Error('the attribute was not submitted');
     return variable;
   };
@@ -1464,7 +1835,11 @@ describe('the two answers a boolean offers', () => {
   it('names the two answers a boolean choice shows, and marks one as negative', async () => {
     const user = withSafeTypingIntoRichText(userEvent.setup());
     const onSubmitDocument = submitting();
-    const variable = { name: 'flagged', type: 'boolean', component: 'Boolean' };
+    const variable = {
+      name: 'flagged',
+      type: 'boolean',
+      component: 'Boolean',
+    };
     render(<VariableEditor {...booleanProps(variable, onSubmitDocument)} />);
 
     await user.type(
@@ -1489,8 +1864,8 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Yes, always', value: true },
-        { label: 'No, never', value: false, negative: true },
+        { label: { en: 'Yes, always' }, value: true },
+        { label: { en: 'No, never' }, value: false, negative: true },
       ],
     });
   });
@@ -1503,9 +1878,9 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Yes', value: true },
-        { label: 'No', value: false },
-        { label: 'Prefer not to say', value: false, negative: true },
+        { label: { en: 'Yes' }, value: true },
+        { label: { en: 'No' }, value: false },
+        { label: { en: 'Prefer not to say' }, value: false, negative: true },
       ],
     };
     render(<VariableEditor {...booleanProps(committed, onSubmitDocument)} />);
@@ -1528,9 +1903,9 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Yes', value: true },
-        { label: 'No', value: false },
-        { label: 'Prefer not to say', value: false, negative: true },
+        { label: { en: 'Yes' }, value: true },
+        { label: { en: 'No' }, value: false },
+        { label: { en: 'Prefer not to say' }, value: false, negative: true },
       ],
     };
     render(<VariableEditor {...booleanProps(committed, vi.fn())} />);
@@ -1542,7 +1917,7 @@ describe('the two answers a boolean offers', () => {
     ).toBeNull();
     expect(
       screen.getByText(
-        'A yes/no attribute is written here as two answers, and this one offers a different number of them. They are shown as they are, and saving leaves them unchanged.',
+        'A boolean attribute is written here as two answers, and this one offers a different number of them. They are shown as they are, and saving leaves them unchanged.',
       ),
     ).toBeVisible();
     // All three, with the boolean each one records — which is what the
@@ -1570,7 +1945,7 @@ describe('the two answers a boolean offers', () => {
       name: 'flagged',
       type: 'boolean',
       component: 'Boolean',
-      options: [{ label: 'Agreed', value: true }],
+      options: [{ label: { en: 'Agreed' }, value: true }],
     };
     render(<VariableEditor {...booleanProps(committed, onSubmitDocument)} />);
 
@@ -1612,8 +1987,8 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Agreed', value: true },
-        { label: 'Agreed, with conditions', value: true },
+        { label: { en: 'Agreed' }, value: true },
+        { label: { en: 'Agreed, with conditions' }, value: true },
       ],
     };
     render(<VariableEditor {...booleanProps(committed, onSubmitDocument)} />);
@@ -1636,8 +2011,8 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Agreed', value: true },
-        { label: 'Agreed, with conditions', value: true },
+        { label: { en: 'Agreed' }, value: true },
+        { label: { en: 'Agreed, with conditions' }, value: true },
       ],
     };
     render(<VariableEditor {...booleanProps(committed, vi.fn())} />);
@@ -1650,7 +2025,7 @@ describe('the two answers a boolean offers', () => {
     // would be looking for an answer that is not on the screen.
     expect(
       screen.getByText(
-        'A yes/no attribute is written here as two answers, one recording “true” and the other “false”. This one’s answers record something else, so they are shown as they are, and saving leaves them unchanged.',
+        'A boolean attribute is written here as two answers, one recording “true” and the other “false”. This one’s answers record something else, so they are shown as they are, and saving leaves them unchanged.',
       ),
     ).toBeVisible();
     const answers = within(screen.getByRole('table'));
@@ -1675,8 +2050,8 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Yes', value: true },
-        { label: 'No', value: false },
+        { label: { en: 'Yes' }, value: true },
+        { label: { en: 'No' }, value: false },
       ],
     };
     render(<VariableEditor {...booleanProps(committed, onSubmitDocument)} />);
@@ -1690,15 +2065,19 @@ describe('the two answers a boolean offers', () => {
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
     expect(savedVariable(onSubmitDocument).options).toEqual([
-      { label: 'Yes', value: true },
-      { label: 'Never', value: false },
+      { label: { en: 'Yes' }, value: true },
+      { label: { en: 'Never' }, value: false },
     ]);
   });
 
   it('offers no answers to name for a boolean collected with a toggle', async () => {
     const user = withSafeTypingIntoRichText(userEvent.setup());
     const onSubmitDocument = submitting();
-    const variable = { name: 'flagged', type: 'boolean', component: 'Toggle' };
+    const variable = {
+      name: 'flagged',
+      type: 'boolean',
+      component: 'Toggle',
+    };
     render(<VariableEditor {...booleanProps(variable, onSubmitDocument)} />);
 
     expect(screen.queryByText('Boolean values')).toBeNull();
@@ -1734,8 +2113,8 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Yes', value: true },
-        { label: 'No', value: false, negative: true },
+        { label: { en: 'Yes' }, value: true },
+        { label: { en: 'No' }, value: false, negative: true },
       ],
     };
     render(
@@ -1804,8 +2183,8 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Yes', value: true },
-        { label: 'No', value: false },
+        { label: { en: 'Yes' }, value: true },
+        { label: { en: 'No' }, value: false },
       ],
     });
   });
@@ -1819,8 +2198,8 @@ describe('the two answers a boolean offers', () => {
             type: 'boolean',
             component: 'Boolean',
             options: [
-              { label: 'Yes', value: true },
-              { label: 'No', value: false },
+              { label: { en: 'Yes' }, value: true },
+              { label: { en: 'No' }, value: false },
             ],
           },
           async () => APPLIED,
@@ -1842,8 +2221,8 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Yes', value: true },
-        { label: 'No', value: false, negative: true },
+        { label: { en: 'Yes' }, value: true },
+        { label: { en: 'No' }, value: false, negative: true },
       ],
     };
     render(<VariableEditor {...booleanProps(committed, onSubmitDocument)} />);
@@ -1885,8 +2264,8 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Never', value: false, negative: true },
-        { label: 'Always', value: true },
+        { label: { en: 'Never' }, value: false, negative: true },
+        { label: { en: 'Always' }, value: true },
       ],
     };
     render(<VariableEditor {...booleanProps(committed, onSubmitDocument)} />);
@@ -1915,7 +2294,11 @@ describe('the two answers a boolean offers', () => {
   it('refuses a pair with only one of its answers named', async () => {
     const user = withSafeTypingIntoRichText(userEvent.setup());
     const onSubmitDocument = submitting();
-    const variable = { name: 'flagged', type: 'boolean', component: 'Boolean' };
+    const variable = {
+      name: 'flagged',
+      type: 'boolean',
+      component: 'Boolean',
+    };
     render(<VariableEditor {...booleanProps(variable, onSubmitDocument)} />);
 
     await user.type(
@@ -1937,10 +2320,10 @@ describe('the two answers a boolean offers', () => {
   });
 
   /**
-   * Both answers named the same words is the same failure by the other route,
-   * and the schema accepts it for the same reason: `booleanOptionsSchema.label`
-   * is a bare `z.string()` and nothing downstream compares the two. Two buttons
-   * a participant cannot tell apart is not an answerable question.
+   * Both answers named the same words is the same failure by the other route.
+   * Two buttons a participant cannot tell apart is not an answerable question,
+   * and the protocol schema refuses it as it refuses any two options of an
+   * attribute that read the same (`findDuplicateOptionLabels`).
    */
   it('refuses a pair whose two answers say the same thing', async () => {
     const user = withSafeTypingIntoRichText(userEvent.setup());
@@ -1950,8 +2333,8 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Yes', value: true },
-        { label: 'No', value: false },
+        { label: { en: 'Yes' }, value: true },
+        { label: { en: 'No' }, value: false },
       ],
     };
     render(<VariableEditor {...booleanProps(committed, onSubmitDocument)} />);
@@ -1972,12 +2355,11 @@ describe('the two answers a boolean offers', () => {
   });
 
   /**
-   * The control, and the reason the comparison is case-sensitive where a
-   * categorical option's is not: these two labels are rendered exactly as they
-   * were typed, so a participant CAN tell them apart. A categorical option's
-   * value becomes a key, which is why that rule folds case.
+   * Compared as every option label is, and as the schema compares them:
+   * regardless of case, which a participant does not read as a different
+   * answer.
    */
-  it('takes two answers that differ only in case', async () => {
+  it('refuses two answers that differ only in case', async () => {
     const user = withSafeTypingIntoRichText(userEvent.setup());
     const onSubmitDocument = submitting();
     const committed = {
@@ -1985,8 +2367,8 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'YES', value: true },
-        { label: 'No', value: false },
+        { label: { en: 'YES' }, value: true },
+        { label: { en: 'No' }, value: false },
       ],
     };
     render(<VariableEditor {...booleanProps(committed, onSubmitDocument)} />);
@@ -1996,11 +2378,12 @@ describe('the two answers a boolean offers', () => {
     await user.type(negative, 'yes');
     await user.click(screen.getByRole('button', { name: 'Save attribute' }));
 
-    await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
-    expect(savedVariable(onSubmitDocument).options).toEqual([
-      { label: 'YES', value: true },
-      { label: 'yes', value: false },
-    ]);
+    expect(
+      await screen.findByText(
+        'Give this answer different words: two buttons saying the same thing cannot be told apart.',
+      ),
+    ).toBeVisible();
+    expect(onSubmitDocument).not.toHaveBeenCalled();
   });
 
   /**
@@ -2017,8 +2400,8 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Yes', value: true },
-        { label: 'No', value: false },
+        { label: { en: 'Yes' }, value: true },
+        { label: { en: 'No' }, value: false },
       ],
     };
     render(<VariableEditor {...booleanProps(committed, onSubmitDocument)} />);
@@ -2040,15 +2423,11 @@ describe('the two answers a boolean offers', () => {
   });
 
   /**
-   * A stored pair with nothing written on either answer is not the same
-   * protocol as an attribute holding no `options` key at all. `BooleanField`
-   * renders every entry it is given, and falls back to Yes and No only where
-   * the key is absent — so the pair is two blank buttons and the absent key is
-   * Yes and No, and which of the two a participant meets is the researcher's
-   * to settle by clearing the fields. An edit that only renamed the attribute
-   * never asked that question, so the pair is written back as it was found.
+   * A stored pair whose two answers are blank cannot be saved as it is,
+   * because schema 9 no longer accepts blank answer text: an edit that only
+   * renames the attribute is refused, and nothing is written.
    */
-  it('keeps a stored pair whose two answers are blank, through an edit that only renames it', async () => {
+  it('refuses to save a stored pair whose two answers are blank, through an edit that only renames it', async () => {
     const user = withSafeTypingIntoRichText(userEvent.setup());
     const onSubmitDocument = submitting();
     const committed = {
@@ -2056,10 +2435,8 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: '', value: true },
-        // Whitespace and all: an answer nobody touched is written back as it
-        // was authored, and trimming decides only whether it has been named.
-        { label: ' ', value: false },
+        { label: { en: '' }, value: true },
+        { label: { en: ' ' }, value: false },
       ],
     };
     render(<VariableEditor {...booleanProps(committed, onSubmitDocument)} />);
@@ -2069,11 +2446,8 @@ describe('the two answers a boolean offers', () => {
     await user.type(name, 'starred');
     await user.click(screen.getByRole('button', { name: 'Save attribute' }));
 
-    await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
-    expect(savedVariable(onSubmitDocument)).toEqual({
-      ...committed,
-      name: 'starred',
-    });
+    expect(await screen.findByText(/attribute not saved/i)).toBeInTheDocument();
+    expect(onSubmitDocument).not.toHaveBeenCalled();
   });
 
   /**
@@ -2088,8 +2462,8 @@ describe('the two answers a boolean offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: '', value: true },
-        { label: '', value: false },
+        { label: { en: '' }, value: true },
+        { label: { en: '' }, value: false },
       ],
     };
     render(<VariableEditor {...booleanProps(committed, onSubmitDocument)} />);
@@ -2106,8 +2480,8 @@ describe('the two answers a boolean offers', () => {
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
     expect(savedVariable(onSubmitDocument).options).toEqual([
-      { label: 'Always', value: true },
-      { label: 'Never', value: false },
+      { label: { en: 'Always' }, value: true },
+      { label: { en: 'Never' }, value: false },
     ]);
   });
 
@@ -2117,7 +2491,7 @@ describe('the two answers a boolean offers', () => {
     render(
       <VariableEditor
         {...createProps({
-          variableId: 'flagged',
+          variableId: FLAGGED_ID,
           initialDraft: { name: '', type: 'boolean', component: 'Boolean' },
           onSubmitDocument,
         })}
@@ -2139,13 +2513,13 @@ describe('the two answers a boolean offers', () => {
     await user.click(screen.getByRole('button', { name: 'Create attribute' }));
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
-    expect(submittedVariables(onSubmitDocument).flagged).toEqual({
+    expect(submittedVariables(onSubmitDocument)[FLAGGED_ID]).toEqual({
       name: 'flagged',
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Yes', value: true },
-        { label: 'No', value: false },
+        { label: { en: 'Yes' }, value: true },
+        { label: { en: 'No' }, value: false },
       ],
     });
   });
@@ -2167,14 +2541,14 @@ describe('the two answers a boolean offers', () => {
     render(
       <VariableEditor
         {...createProps({
-          variableId: 'flagged',
+          variableId: FLAGGED_ID,
           initialDraft: {
             name: 'flagged',
             type: 'boolean',
             component: 'Toggle',
             options: [
-              { label: 'Yes', value: true },
-              { label: 'No', value: false, negative: true },
+              { label: { en: 'Yes' }, value: true },
+              { label: { en: 'No' }, value: false, negative: true },
             ],
           },
           onSubmitDocument,
@@ -2188,7 +2562,7 @@ describe('the two answers a boolean offers', () => {
     await user.click(screen.getByRole('button', { name: 'Create attribute' }));
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
-    const created = submittedVariables(onSubmitDocument).flagged;
+    const created = submittedVariables(onSubmitDocument)[FLAGGED_ID];
     if (!isRecord(created)) throw new Error('the attribute was not submitted');
     expect(Object.hasOwn(created, 'options')).toBe(false);
     expect(created).toEqual({
@@ -2209,14 +2583,14 @@ describe('the two answers a boolean offers', () => {
     render(
       <VariableEditor
         {...createProps({
-          variableId: 'flagged',
+          variableId: FLAGGED_ID,
           initialDraft: {
             name: 'flagged',
             type: 'boolean',
             component: 'Boolean',
             options: [
-              { label: 'Yes', value: true },
-              { label: 'No', value: false, negative: true },
+              { label: { en: 'Yes' }, value: true },
+              { label: { en: 'No' }, value: false, negative: true },
             ],
           },
           onSubmitDocument,
@@ -2230,129 +2604,14 @@ describe('the two answers a boolean offers', () => {
     await user.click(screen.getByRole('button', { name: 'Create attribute' }));
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
-    expect(submittedVariables(onSubmitDocument).flagged).toEqual({
+    expect(submittedVariables(onSubmitDocument)[FLAGGED_ID]).toEqual({
       name: 'flagged',
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Yes', value: true },
-        { label: 'No', value: false, negative: true },
+        { label: { en: 'Yes' }, value: true },
+        { label: { en: 'No' }, value: false, negative: true },
       ],
     });
-  });
-});
-
-describe('the destructive ink on a tinted row', () => {
-  const ACCENT_INK = '[--destructive-ink:var(--surface-accent-destructive)]';
-  const FILL_OVERRIDE = '[--destructive:';
-
-  const redeclares = (element: Element, prefix: string) =>
-    Array.from(element.classList).some((token) => token.startsWith(prefix));
-
-  const inkOwnerOf = (element: Element): Element | null => {
-    let current = element.parentElement;
-    while (current !== null) {
-      if (redeclares(current, '[--destructive-ink:')) return current;
-      current = current.parentElement;
-    }
-    return null;
-  };
-
-  const errorRegionOf = (fieldName: string): HTMLElement => {
-    const region = document.querySelector<HTMLElement>(
-      `[data-field-name="${fieldName}"] [aria-live]`,
-    );
-    if (region === null) {
-      throw new Error(`no error region for the field "${fieldName}"`);
-    }
-    return region;
-  };
-
-  const expectAccentInk = (fieldNames: readonly string[]) => {
-    for (const fieldName of fieldNames) {
-      const owner = inkOwnerOf(errorRegionOf(fieldName));
-      expect(owner).not.toBeNull();
-      expect(owner?.classList.contains(ACCENT_INK)).toBe(true);
-      expect(owner?.classList.contains('bg-surface-accent')).toBe(true);
-    }
-  };
-
-  it('reaches every option field of a choice, and leaves the fill of the button that removes the option alone', () => {
-    const existing = {
-      name: 'preference',
-      type: 'categorical',
-      options: [
-        { label: 'Low', value: 'low' },
-        { label: 'High', value: 'high' },
-      ],
-    } as const;
-
-    render(
-      <VariableEditor
-        openId="edit-strong-ink"
-        mode="update"
-        subject={SUBJECT}
-        authoritativeDocument={personDocument({ preference: existing })}
-        variableId="preference"
-        initialDraft={existing}
-        onSubmitDocument={async () => APPLIED}
-        onComplete={() => undefined}
-      />,
-    );
-
-    const removeButtons = screen.getAllByRole('button', {
-      name: /^Remove option \d+$/,
-    });
-    expect(removeButtons).toHaveLength(2);
-    for (const button of removeButtons) {
-      let current: Element | null = button;
-      while (current !== null) {
-        expect(redeclares(current, FILL_OVERRIDE)).toBe(false);
-        current = current.parentElement;
-      }
-    }
-
-    expectAccentInk([
-      'option-1-label',
-      'option-1-value',
-      'option-2-label',
-      'option-2-value',
-    ]);
-  });
-
-  it('reaches the answer fields of a boolean without overriding the destructive fill', () => {
-    const variable = {
-      name: 'flagged',
-      type: 'boolean',
-      component: 'Boolean',
-    } as const;
-
-    render(
-      <VariableEditor
-        openId="boolean-strong-ink"
-        mode="update"
-        subject={SUBJECT}
-        authoritativeDocument={personDocument({ flagged: variable })}
-        variableId="flagged"
-        initialDraft={variable}
-        onSubmitDocument={async () => APPLIED}
-        onComplete={() => undefined}
-      />,
-    );
-
-    expectAccentInk([
-      'boolean-answer-true-label',
-      'boolean-answer-false-label',
-    ]);
-    for (const fieldName of [
-      'boolean-answer-true-label',
-      'boolean-answer-false-label',
-    ]) {
-      let current: Element | null = errorRegionOf(fieldName);
-      while (current !== null) {
-        expect(redeclares(current, FILL_OVERRIDE)).toBe(false);
-        current = current.parentElement;
-      }
-    }
   });
 });

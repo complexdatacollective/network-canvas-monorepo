@@ -1,6 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import {
+  createProtocolObjectId,
+  ProtocolObjectIdSchema,
+} from '@codaco/protocol-validation';
 import type {
   CurrentProtocol,
   SkipLogicDestination,
@@ -9,34 +13,44 @@ import type {
 import SummaryContext from '../../SummaryContext';
 import SkipLogic from '../SkipLogic';
 
+const DEBRIEF_STAGE_ID = ProtocolObjectIdSchema.parse(
+  '6627d054-db08-47c3-83fb-eb8234b60e9e',
+);
+
 const protocol = {
-  schemaVersion: 8,
+  schemaVersion: 9,
   name: 'Skip destination protocol',
+  localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
   codebook: { node: {}, edge: {}, ego: {} },
   assetManifest: {},
   stages: [
     {
-      id: 'source',
+      id: createProtocolObjectId(),
       type: 'Information',
-      label: 'Source',
-      title: 'Source',
-      items: [],
+      label: { en: 'Source', fr: 'Source' },
+      content: { en: '# Source', fr: '# Source' },
     },
     {
-      id: 'debrief',
+      id: DEBRIEF_STAGE_ID,
       type: 'Information',
-      label: 'Debrief',
-      title: 'Debrief',
-      items: [],
+      label: { en: 'Debrief', fr: 'Bilan' },
+      content: { en: '# Debrief', fr: '# Bilan' },
     },
   ],
 } satisfies CurrentProtocol;
 
 describe('Protocol Summary skip logic', () => {
-  const renderSkipLogic = (destination?: SkipLogicDestination) =>
+  const renderSkipLogic = (
+    destination?: SkipLogicDestination,
+    localization: CurrentProtocol['localization'] = protocol.localization,
+  ) =>
     render(
       <SummaryContext.Provider
-        value={{ protocol, protocolName: protocol.name, index: [] }}
+        value={{
+          protocol: { ...protocol, localization },
+          protocolName: protocol.name,
+          index: [],
+        }}
       >
         <SkipLogic
           skipLogic={{
@@ -48,11 +62,23 @@ describe('Protocol Summary skip logic', () => {
       </SummaryContext.Provider>,
     );
 
-  it('includes the resolved destination stage', () => {
-    renderSkipLogic({ type: 'stage', stageId: 'debrief' });
+  const destinationRow = () => screen.getByText('Destination').closest('tr');
 
-    expect(screen.getByText('Destination')).toBeInTheDocument();
-    expect(screen.getByText('Stage 2 — Debrief')).toBeInTheDocument();
+  it('includes the resolved destination stage', () => {
+    renderSkipLogic({ type: 'stage', stageId: DEBRIEF_STAGE_ID });
+
+    expect(destinationRow()).toHaveTextContent('Stage 2 — Debrief');
+    expect(screen.getByText('Debrief')).toHaveAttribute('lang', 'en');
+  });
+
+  it('names the destination stage in the default language', () => {
+    renderSkipLogic(
+      { type: 'stage', stageId: DEBRIEF_STAGE_ID },
+      { defaultLocale: 'fr', locales: ['en', 'fr'] },
+    );
+
+    expect(destinationRow()).toHaveTextContent('Stage 2 — Bilan');
+    expect(screen.getByText('Bilan')).toHaveAttribute('lang', 'fr');
   });
 
   it('shows the next available stage for legacy skip logic', () => {

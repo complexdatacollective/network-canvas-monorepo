@@ -1,37 +1,28 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
-import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 
 import EdgeTypeSection from '../editors/dyad-census/sections/EdgeTypeSection.tsx';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
+import { fixtureStageId } from '../testing/protocolFixture.ts';
 import { PromptTextField, PromptTextPreview } from './PromptTextField.tsx';
 
-/** The question the fixture's Dyad Census asks, as the protocol holds it. */
-const WRITTEN = 'Do these **two people** know each other?';
+/**
+ * The question the fixture's Dyad Census asks, as the protocol holds it: one
+ * translation, in the fixture's only language.
+ */
+const WRITTEN = { 'en-US': 'Do these **two people** know each other?' };
 
 /** What this prompt shows the participant is refused when it is nothing. */
 const REFUSAL =
   'Write the question or instruction this prompt shows the participant.';
 
 /**
- * What the participant is looking at while they answer, in a Dyad Census's own
- * words — the guidance each family passes, because it is the thing that
- * decides how the question has to be phrased.
+ * What the question has to do, in a Dyad Census's own words, under the box.
  */
-function DyadCensusGuidance() {
-  return (
-    <Alert variant="info" className="mb-6">
-      <AlertDescription>
-        The participant sees two people side by side and answers yes or no, so
-        write the question about the pair in front of them — “these two people”
-        rather than a name — and phrase it so that yes and no are both sensible
-        answers.
-      </AlertDescription>
-    </Alert>
-  );
-}
+const DYAD_CENSUS_GUIDANCE =
+  'Write a question about the two nodes that can be answered with yes or no. To show the labels of the two nodes in the question, insert “First node: label” and “Second node: label” with the syringe button in the toolbar.';
 
 /**
  * One question, as a Dyad Census's row dialog mounts it.
@@ -47,7 +38,7 @@ function TheQuestion({ item }: Readonly<{ item: Record<string, unknown> }>) {
   return (
     <PromptTextField
       item={item}
-      guidance={<DyadCensusGuidance />}
+      hint={DYAD_CENSUS_GUIDANCE}
       placeholder="Do these two people know each other?"
       title="Prompt configuration"
       description="Write the participant prompt and select the edge type created by an affirmative response."
@@ -73,7 +64,7 @@ const meta = {
     },
   },
   args: {
-    stageId: 'dyad-census-1',
+    stageId: fixtureStageId('dyad-census-1'),
     // What the host stands in for is the row dialog that edits one question.
     sectionTitle: 'One question this stage asks',
     children: <TheQuestion item={{}} />,

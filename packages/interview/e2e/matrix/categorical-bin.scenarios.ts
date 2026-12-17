@@ -4,6 +4,7 @@ import { SyntheticInterview } from '@codaco/protocol-utilities';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { expect } from '../fixtures/matrix-test.js';
+import { titledDialog } from '../helpers/dialogs.js';
 import type { InterfaceScenarios, ScenarioDefinition } from './types.js';
 
 const LONG_CATEGORY_LABEL =
@@ -123,7 +124,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise People',
             interviewScript: 'Author note, never shown',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 3 },
           });
           stage.addPrompt({ variable: categoryVar.id });
@@ -147,7 +148,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           return synth;
         },
         run: async ({ page, interview, stage, protocol }) => {
-          await expect(stage.categoricalBin.drawerToggle).toContainText(
+          await expect(stage.categoricalBin.unplacedLabel).toHaveText(
             '3 unplaced',
           );
 
@@ -186,10 +187,10 @@ export const categoricalBinScenarios: InterfaceScenarios = {
             expect(p[entityAttributesProperty][categoryVarId]).toBeUndefined();
           }
 
-          await expect(stage.categoricalBin.drawerToggle).toContainText(
+          await expect(stage.categoricalBin.unplacedLabel).toHaveText(
             '0 unplaced',
           );
-          expect(await interview.nextButtonHasPulse()).toBe(true);
+          await interview.expectReadyToContinue();
         },
       };
     })(),
@@ -227,7 +228,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
         const stage = synth.addStage('CategoricalBin', {
           label: 'Categorise People',
-          subject: { entity: 'node', type: personType.id },
+          subject: { entity: 'node', types: [personType.id] },
           initialNodes: { count: 3 },
         });
         stage.addPrompt({ variable: categoryVar.id });
@@ -262,7 +263,8 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           familyBin.getByRole('heading', { name: 'Family' }),
         ).toBeVisible();
         await expect(familyBin.getByText(LONG_NODE_LABEL)).toBeVisible();
-        await expect(familyBin.getByText('and 2 others')).toBeVisible();
+        // The summary names the first node and shows the rest as a count badge.
+        await expect(familyBin.getByText('+2', { exact: true })).toBeVisible();
       },
     },
 
@@ -308,7 +310,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Sort people',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 2 },
           });
           stage.addPrompt({ variable: varA.id, text: 'Sort **these** people' });
@@ -335,13 +337,13 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           await stage.categoricalBin.dragNodeToBin('Alice', 'Work');
           await stage.categoricalBin.dragNodeToBin('Bob', 'Work');
-          expect(await interview.nextButtonHasPulse()).toBe(true);
+          await interview.expectReadyToContinue();
 
           await interview.nextButton.click();
 
           // Prompt 2 re-uncategorises the set (fresh variable) and resets
           // expansion.
-          await expect(stage.categoricalBin.drawerToggle).toContainText(
+          await expect(stage.categoricalBin.unplacedLabel).toHaveText(
             '2 unplaced',
           );
           await expect(page.locator('.catbin-expanded')).toHaveCount(0);
@@ -390,7 +392,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 1 },
           });
           stage.addPrompt({ variable: categoryVar.id });
@@ -468,7 +470,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 3 },
           });
           stage.addPrompt({
@@ -502,7 +504,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           };
 
           // Initially Alice + Bob in the drawer; Carol already in Other.
-          await expect(stage.categoricalBin.drawerToggle).toContainText(
+          await expect(stage.categoricalBin.unplacedLabel).toHaveText(
             '2 unplaced',
           );
           expect(await stage.categoricalBin.getNodeCountInBin('Other')).toBe(1);
@@ -513,7 +515,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
             stage.categoricalBin.getNodeInDrawer('Alice'),
             isOtherBin,
           );
-          const dialog = page.getByRole('dialog');
+          const dialog = titledDialog(page);
           await expect(dialog.getByText('Please specify:')).toBeVisible();
           await dialog.getByRole('textbox').fill('Gym buddy');
           await page.getByTestId('dialog-submit').click();
@@ -538,7 +540,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
             stage.categoricalBin.getNodeInDrawer('Bob'),
             isOtherBin,
           );
-          const cancelDialog = page.getByRole('dialog');
+          const cancelDialog = titledDialog(page);
           await expect(cancelDialog).toBeVisible();
           await page.getByTestId('dialog-cancel').click();
           await expect(cancelDialog).not.toBeVisible();
@@ -608,7 +610,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 1 },
           });
           stage.addPrompt({
@@ -630,7 +632,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
             stage.categoricalBin.getNodeInDrawer('Alice'),
             (a) => a.includes('Category: Other'),
           );
-          const dialog = page.getByRole('dialog');
+          const dialog = titledDialog(page);
           await expect(dialog.getByText('Please specify:')).toBeVisible();
 
           // Submit with nothing typed: accepted because the codebook variable
@@ -647,7 +649,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           ).toBeNull();
           expect(alice[entityAttributesProperty][otherVarId]).toBe('');
           expect(await stage.categoricalBin.getNodeCountInBin('Other')).toBe(1);
-          await expect(stage.categoricalBin.drawerToggle).toContainText(
+          await expect(stage.categoricalBin.unplacedLabel).toHaveText(
             '0 unplaced',
           );
           await expect(
@@ -692,7 +694,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 1 },
           });
           stage.addPrompt({
@@ -714,7 +716,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
             stage.categoricalBin.getNodeInDrawer('Alice'),
             (a) => a.includes('Category: Other'),
           );
-          const dialog = page.getByRole('dialog');
+          const dialog = titledDialog(page);
           await expect(dialog.getByText('Please specify:')).toBeVisible();
 
           // A codebook `required` rule on otherVariable is still honoured:
@@ -769,7 +771,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
         const stage = synth.addStage('CategoricalBin', {
           label: 'Categorise',
-          subject: { entity: 'node', type: personType.id },
+          subject: { entity: 'node', types: [personType.id] },
           initialNodes: { count: 3 },
         });
         // Two prompts on the SAME variable: prompt 1 sorts the drawer by name
@@ -840,7 +842,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
         const stage = synth.addStage('CategoricalBin', {
           label: 'Categorise',
-          subject: { entity: 'node', type: personType.id },
+          subject: { entity: 'node', types: [personType.id] },
           initialNodes: { count: 3 },
         });
         stage.addPrompt({
@@ -859,11 +861,9 @@ export const categoricalBinScenarios: InterfaceScenarios = {
         return synth;
       },
       run: async ({ page, stage }) => {
-        // The collapsed summary names the first sorted node (Amy), not the
-        // first-created (Zed).
-        await expect(page.locator('.catbin-summary')).toContainText(
-          'Amy and 2 others',
-        );
+        // The collapsed summary names the first sorted node (Amy) and counts
+        // the others (+2), not the first-created (Zed).
+        await expect(page.locator('.catbin-summary')).toContainText('Amy +2');
 
         await stage.categoricalBin.expandBin('Family');
 
@@ -901,7 +901,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 3 },
           });
           stage.addPrompt({ variable: categoryVar.id });
@@ -925,7 +925,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           );
           expect(await stage.categoricalBin.getNodeCountInBin('Work')).toBe(1);
           // Both unset representations sit in the drawer.
-          await expect(stage.categoricalBin.drawerToggle).toContainText(
+          await expect(stage.categoricalBin.unplacedLabel).toHaveText(
             '2 unplaced',
           );
           await expect(
@@ -990,7 +990,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 2 },
           });
           // Second prompt so "next" changes the prompt, not the stage.
@@ -1048,7 +1048,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           // Advancing the prompt resets the expanded bin.
           await interview.nextButton.click();
-          await expect(stage.categoricalBin.drawerToggle).toContainText(
+          await expect(stage.categoricalBin.unplacedLabel).toHaveText(
             '2 unplaced',
           );
           await expect(panel).toHaveCount(0);
@@ -1059,11 +1059,8 @@ export const categoricalBinScenarios: InterfaceScenarios = {
     ((): ScenarioDefinition => {
       let friendVarId = '';
       return {
-        id: 'duplicate-labels-and-color-cycling',
-        covers: [
-          'duplicate-option-labels-index-keyed',
-          'category-color-cycling',
-        ],
+        id: 'similar-labels-and-ten-bins',
+        covers: ['similar-option-labels-value-keyed'],
         visual: true,
         seedNetwork: true,
         build: () => {
@@ -1073,20 +1070,20 @@ export const categoricalBinScenarios: InterfaceScenarios = {
             name: 'name',
             type: 'text',
           });
-          // Two options share the label 'Friend' but differ in value.
+          // Two options whose labels both start with 'Friend' (an attribute's
+          // labels must differ, so they cannot be identical) and differ in value.
           const friendVar = personType.addVariable({
             name: 'FriendCat',
             type: 'categorical',
             options: [
               { label: 'Friend', value: 10 },
-              { label: 'Friend', value: 20 },
+              { label: 'Friend (school)', value: 20 },
             ],
           });
-          // 12 distinct options drive colour cycling (10 colours in the cycle).
           const manyVar = personType.addVariable({
             name: 'ManyCat',
             type: 'categorical',
-            options: Array.from({ length: 12 }, (_, i) => ({
+            options: Array.from({ length: 10 }, (_, i) => ({
               label: `Option ${i + 1}`,
               value: i + 1,
             })),
@@ -1095,7 +1092,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 1 },
           });
           stage.addPrompt({ variable: friendVar.id });
@@ -1108,13 +1105,13 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           return synth;
         },
         run: async ({ page, interview, stage, protocol }) => {
-          // Both same-label bins render.
+          // Both 'Friend' bins render.
           await expect(
             page.getByRole('button', { name: /Category Friend/ }),
           ).toHaveCount(2);
 
           // Drop onto the SECOND 'Friend' bin (drop target 2). Bins are keyed
-          // by index/value, not label, so this must write value 20 not 10.
+          // by value, not by label, so this must write value 20 not 10.
           await keyboardDropNode(
             page,
             stage.categoricalBin.getNodeInDrawer('Alex'),
@@ -1126,20 +1123,154 @@ export const categoricalBinScenarios: InterfaceScenarios = {
             state!.nodes[0]![entityAttributesProperty][friendVarId],
           ).toEqual([20]);
 
-          // Prompt 2: 12 bins, colours cycle (10-colour cycle => index 10 wraps
-          // to index 0's colour; adjacent bins differ).
           await interview.nextButton.click();
-          await expect(page.locator('.catbin-item')).toHaveCount(12);
+          await expect(page.locator('.catbin-item')).toHaveCount(10);
+        },
+      };
+    })(),
+    {
+      id: 'require-complete-placement',
+      covers: [
+        'behaviours',
+        'behaviours.requireCompletePlacement',
+        'unplacedNodesNotice',
+      ],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const personType = synth.addNodeType({ name: 'Person' });
+        const personName = personType.addVariable({
+          name: 'name',
+          type: 'text',
+        });
+        const categoryVar = personType.addVariable({
+          name: 'Category',
+          type: 'categorical',
+          options: [
+            { label: 'Family', value: 1 },
+            { label: 'Work', value: 2 },
+          ],
+        });
+        const stage = synth.addStage('CategoricalBin', {
+          subject: { entity: 'node', types: [personType.id] },
+          initialNodes: { count: 2 },
+          behaviours: { requireCompletePlacement: true },
+        });
+        stage.addPrompt({ variable: categoryVar.id });
+        synth.setNodeAttribute(0, personName.id, 'Ivy');
+        synth.setNodeAttribute(0, categoryVar.id, []);
+        synth.setNodeAttribute(1, personName.id, 'Jon');
+        synth.setNodeAttribute(1, categoryVar.id, []);
+        // A trailing stage so a successful advance is observable.
+        synth.addInformationStage({
+          label: 'Done',
+          title: 'All done',
+          text: 'Thanks.',
+        });
+        return synth;
+      },
+      run: async ({ page, interview, stage }) => {
+        await interview.expectNotReadyToContinue();
+        // Uncategorised nodes: forward navigation is blocked with the notice.
+        await interview.nextButton.click();
+        await expect(page.getByText(/must place every item/i)).toBeVisible();
+        expect(page.url()).toContain('step=0');
 
-          const catColorAt = (i: number) =>
-            page
-              .locator('.catbin-item')
-              .nth(i)
-              .evaluate((el) =>
-                getComputedStyle(el).getPropertyValue('--cat-color').trim(),
-              );
-          expect(await catColorAt(10)).toBe(await catColorAt(0));
-          expect(await catColorAt(0)).not.toBe(await catColorAt(1));
+        // One node still waiting: still blocked.
+        await stage.categoricalBin.dragNodeToBin('Ivy', 'Family');
+        await interview.nextButton.click();
+        expect(page.url()).toContain('step=0');
+
+        // Every node placed: advancing succeeds.
+        await stage.categoricalBin.dragNodeToBin('Jon', 'Work');
+        // Ready for the next stage once every node is placed.
+        await interview.expectReadyToContinue();
+        await interview.next();
+        await expect(
+          page.getByRole('heading', { name: 'All done' }),
+        ).toBeVisible();
+      },
+    },
+    (() => {
+      // Tap to place (#1652): one person at a time, placed by tapping a bin.
+      let nameVarId = '';
+      let categoryVarId = '';
+      return {
+        id: 'select-mode-tap-to-place',
+        covers: ['behaviours', 'behaviours.interactionMode'],
+        visual: true,
+        seedNetwork: true,
+        build: () => {
+          const synth = new SyntheticInterview();
+          const personType = synth.addNodeType({ name: 'Person' });
+          const personName = personType.addVariable({
+            name: 'name',
+            type: 'text',
+          });
+          const categoryVar = personType.addVariable({
+            name: 'Category',
+            type: 'categorical',
+            options: [
+              { label: 'Family', value: 1 },
+              { label: 'Work', value: 2 },
+            ],
+          });
+          nameVarId = personName.id;
+          categoryVarId = categoryVar.id;
+
+          const stage = synth.addStage('CategoricalBin', {
+            subject: { entity: 'node', types: [personType.id] },
+            initialNodes: { count: 2 },
+            behaviours: { interactionMode: 'select' },
+          });
+          stage.addPrompt({ variable: categoryVar.id });
+
+          synth.setNodeAttribute(0, personName.id, 'Alice');
+          synth.setNodeAttribute(0, categoryVar.id, []);
+          synth.setNodeAttribute(1, personName.id, 'Bob');
+          synth.setNodeAttribute(1, categoryVar.id, []);
+          return synth;
+        },
+        run: async ({ page, interview, protocol }) => {
+          // The node being placed is the one shown selected in the drawer.
+          const drawerNode = (name: string) =>
+            page.getByRole('button', { name, exact: true });
+          const announcer = page.getByTestId('bin-select-announcer');
+          await expect(drawerNode('Alice')).toHaveAttribute(
+            'aria-pressed',
+            'true',
+          );
+          await expect(announcer).toHaveText('Choose where Alice belongs.');
+
+          // Tapping a person in the drawer makes them the one being placed.
+          await drawerNode('Bob').click();
+          await expect(drawerNode('Bob')).toHaveAttribute(
+            'aria-pressed',
+            'true',
+          );
+          await expect(drawerNode('Alice')).not.toHaveAttribute(
+            'aria-pressed',
+            'true',
+          );
+          await page.getByRole('button', { name: 'Place Bob in Work' }).click();
+
+          // The next unplaced person follows.
+          await expect(drawerNode('Alice')).toHaveAttribute(
+            'aria-pressed',
+            'true',
+          );
+          await page
+            .getByRole('button', { name: 'Place Alice in Family' })
+            .click();
+          await expect(announcer).toHaveText('Nothing left to place.');
+
+          const state = await protocol.getNetworkState(interview.interviewId);
+          const answerOf = (name: string) =>
+            state!.nodes.find(
+              (n) => n[entityAttributesProperty][nameVarId] === name,
+            )![entityAttributesProperty][categoryVarId];
+          expect(answerOf('Alice')).toEqual([1]);
+          expect(answerOf('Bob')).toEqual([2]);
         },
       };
     })(),
