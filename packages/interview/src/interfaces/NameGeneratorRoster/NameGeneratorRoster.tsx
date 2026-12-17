@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useStore } from 'react-redux';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { useAppIntl, AppMessage } from '@codaco/app-i18n/react';
@@ -78,7 +79,7 @@ import {
 } from '../../selectors/session';
 import type { DropSound } from '../../sounds/InteractionSounds';
 import { addNode, deleteNode } from '../../store/modules/session';
-import { useAppDispatch } from '../../store/store';
+import { type RootState, useAppDispatch } from '../../store/store';
 import getParentKeyByNameValue from '../../utils/getParentKeyByNameValue';
 import { requireSingleStageNodeType } from '../../utils/stageNodeType';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
@@ -158,7 +159,8 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   const isPortrait = useMediaQuery('(max-aspect-ratio: 3/4)');
 
   const dispatch = useAppDispatch();
-  const { currentStep } = useCurrentStep();
+  const store = useStore<RootState>();
+  const { currentStep, displayedStep } = useCurrentStep();
 
   const newNodeAttributes = useStageSelector(getPromptAdditionalAttributes);
   const codebookForNodeType = useStageSelector(
@@ -295,7 +297,7 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   // passphrase has been entered.
   const encryptionLocked = useEncryption && !unlocked;
 
-  const { maxNodesReached } = useNodeLimits({
+  useNodeLimits({
     stageNodeCount,
     minNodes,
     maxNodes,
@@ -350,8 +352,19 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
       requirePassphrase({ remind: true });
       return false;
     }
+    // People whose add is under way count toward the stage's maximum, so
+    // drops made while an add awaits encryption cannot take it past the limit.
+    // The count is read from the store rather than the render, so it includes
+    // adds that finished since this handler was rendered.
     let added = false;
     for (const node of nodes) {
+      if (
+        getStageNodeCount(store.getState(), displayedStep) +
+          addingRef.current.size >=
+        maxNodes
+      ) {
+        break;
+      }
       added = (await addRosterNode(node)) || added;
     }
     return added;
@@ -378,12 +391,14 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
       return true;
     }
 
-    if (maxNodesReached) {
+    // Adds under way count toward the maximum, so no one else can be dragged
+    // in while they finish.
+    if (stageNodeCount + adding.size >= maxNodes) {
       return true;
     }
 
     return false;
-  }, [maxNodesReached, itemsStatus, encryptionLocked]);
+  }, [stageNodeCount, adding, maxNodes, itemsStatus, encryptionLocked]);
 
   // --- Exclude added items, and those being added, from source panel ---
   const filteredItems = useMemo(() => {

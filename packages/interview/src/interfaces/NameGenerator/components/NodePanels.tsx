@@ -27,7 +27,8 @@ import NodePanel from './NodePanel';
  */
 
 type NodePanelsProps = {
-  disableAddNew: boolean;
+  /** Whether a person in a panel may not be dragged onto the prompt. */
+  isNodeDisabled: (node: NcNode) => boolean;
   onOpenChange?: (isOpen: boolean) => void;
   animationKey?: string | number;
 };
@@ -40,7 +41,7 @@ function NodePanels(props: NodePanelsProps) {
     }[]
   >([]);
 
-  const { disableAddNew, onOpenChange, animationKey } = props;
+  const { isNodeDisabled, onOpenChange, animationKey } = props;
   const isDragging = useDndStore((state: DndStore) => state.isDragging);
   const dragItem = useDndStore((state: DndStore) => state.dragItem);
 
@@ -155,7 +156,7 @@ function NodePanels(props: NodePanelsProps) {
       <NodePanel
         key={panel.id}
         panelConfig={panel}
-        disableDragging={disableAddNew}
+        isNodeDisabled={isNodeDisabled}
         panelNumber={index} // Used to calculate highlight
         minimize={!isPanelOpen(index)}
         onDrop={createDropHandler(panel.dataSource)}

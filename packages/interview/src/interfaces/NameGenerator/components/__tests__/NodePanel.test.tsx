@@ -117,12 +117,12 @@ const makeNode = (id: string): NcNode => ({
   type: PERSON_TYPE,
 });
 
-const renderPanel = (disableDragging = false) =>
+const renderPanel = (isNodeDisabled: (node: NcNode) => boolean = () => false) =>
   render(
     <TestProtocolLocalization>
       <NodePanel
         panelConfig={externalPanelConfig}
-        disableDragging={disableDragging}
+        isNodeDisabled={isNodeDisabled}
         panelNumber={0}
         minimize={false}
         onDrop={vi.fn()}
@@ -225,12 +225,20 @@ describe('NodePanel node limit enforcement', () => {
     ).toBeNull();
   });
 
-  it('disables every panel node once the node limit has been reached', () => {
-    renderPanel(true);
+  it('disables every panel node the stage says may not be added', () => {
+    renderPanel(() => true);
 
     expect(
       screen.getByTestId('node-list').getAttribute('data-disabled-keys'),
     ).toBe('a,b');
+  });
+
+  it('disables only the panel nodes the stage says may not be added', () => {
+    renderPanel((node) => node[entityPrimaryKeyProperty] === 'b');
+
+    expect(
+      screen.getByTestId('node-list').getAttribute('data-disabled-keys'),
+    ).toBe('b');
   });
 });
 
@@ -324,7 +332,7 @@ describe('NodePanel title with a dynamic value', () => {
                   en: `{${name}, select, missing {People} other {People {${name}} knows}}`,
                 },
               }}
-              disableDragging={false}
+              isNodeDisabled={() => false}
               panelNumber={0}
               minimize={false}
               onDrop={vi.fn()}

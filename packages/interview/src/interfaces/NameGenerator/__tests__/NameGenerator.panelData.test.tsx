@@ -16,6 +16,8 @@ import {
 import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
 import type { DropTargetProp } from '../../../components/dragAndDropProps';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
+import { getStageNodeCount } from '../../../selectors/session';
+import { updatePrompt } from '../../../store/modules/session';
 import type { StageProps } from '../../../types';
 import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import {
@@ -41,8 +43,27 @@ vi.mock('../../../components/NodeList', () => ({
 }));
 vi.mock('../../../components/NodeBin', () => ({ default: () => null }));
 vi.mock('../../../components/Prompts', () => ({ default: () => null }));
-vi.mock('../components/NodePanels', () => ({ default: () => null }));
-vi.mock('../components/NodeForm', () => ({ default: () => null }));
+// Whether the stage still lets people be added from a panel or the form. A
+// panel is asked about someone new to the stage.
+const addingAllowed = { fromPanels: true, fromForm: true };
+let isPanelNodeDisabled: ((node: NcNode) => boolean) | undefined;
+vi.mock('../components/NodePanels', () => ({
+  default: (props: { isNodeDisabled: (node: NcNode) => boolean }) => {
+    isPanelNodeDisabled = props.isNodeDisabled;
+    addingAllowed.fromPanels = !props.isNodeDisabled({
+      [entityPrimaryKeyProperty]: 'someone-new',
+      type: NODE_TYPE,
+      [entityAttributesProperty]: {},
+    });
+    return null;
+  },
+}));
+vi.mock('../components/NodeForm', () => ({
+  default: (props: { disabled: boolean }) => {
+    addingAllowed.fromForm = !props.disabled;
+    return null;
+  },
+}));
 vi.mock('../components/QuickNodeForm', () => ({ default: () => null }));
 vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
 
@@ -100,13 +121,24 @@ const externalNode: NcNode = {
   [entityAttributesProperty]: { [NAME_VAR]: 'Alice' },
 };
 
-async function makeStore({ unlocked }: { unlocked: boolean }) {
-  const store = createEncryptionStore([], [stage], variables);
+async function makeStore({
+  unlocked,
+  stageToRender = stage,
+  nodes = [],
+}: {
+  unlocked: boolean;
+  stageToRender?: StageProps<'NameGenerator'>['stage'];
+  nodes?: NcNode[];
+}) {
+  const store = createEncryptionStore(nodes, [stageToRender], variables);
   if (unlocked) await unlockWith(store, PASSPHRASE);
   return store;
 }
 
-function renderStage(store: Awaited<ReturnType<typeof makeStore>>) {
+function renderStage(
+  store: Awaited<ReturnType<typeof makeStore>>,
+  stageToRender: StageProps<'NameGenerator'>['stage'] = stage,
+) {
   mainListDrops.length = 0;
   function Wrapper({ children }: { children: ReactNode }) {
     return (
@@ -121,7 +153,7 @@ function renderStage(store: Awaited<ReturnType<typeof makeStore>>) {
   }
   render(
     <NameGenerator
-      stage={stage}
+      stage={stageToRender}
       getNavigationHelpers={() => ({
         moveForward: vi.fn(),
         moveBackward: vi.fn(),
@@ -224,5 +256,180 @@ describe('NameGenerator with an encrypted variable in panel data', () => {
     expect(taken).toBe(false);
     expect(store.getState().ui.showPassphrasePrompter).toBe(true);
     expect(store.getState().session.network).toBe(before);
+  });
+});
+
+describe('NameGenerator with a maximum, while an add is under way', () => {
+  const stageOfOne = { ...stage, behaviours: { maxNodes: 1 } };
+  const secondNode: NcNode = {
+    [entityPrimaryKeyProperty]: 'roster-row-2',
+    type: NODE_TYPE,
+    [entityAttributesProperty]: { [NAME_VAR]: 'Bea' },
+  };
+
+  const addedIds = (store: Awaited<ReturnType<typeof makeStore>>) =>
+    store
+      .getState()
+      .session.network.nodes.map((node) => node[entityPrimaryKeyProperty]);
+
+  it('lets no one else be added, or dropped, until the add finishes', async () => {
+    const store = await makeStore({
+      unlocked: true,
+      stageToRender: stageOfOne,
+    });
+    renderStage(store, stageOfOne);
+    expect(addingAllowed).toEqual({ fromPanels: true, fromForm: true });
+
+    act(() => {
+      void mainListDrops.at(-1)?.([externalNode]);
+    });
+
+    expect(store.getState().session.network.nodes).toEqual([]);
+    expect(addingAllowed).toEqual({ fromPanels: false, fromForm: false });
+
+    // A drag of a second person that began before the first was dropped.
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await mainListDrops.at(-1)?.([secondNode]);
+    });
+
+    expect(taken).toBe(false);
+    await store.writesSettled();
+    expect(addedIds(store)).toEqual(['roster-row-1']);
+  });
+
+  it('adds only as many of the people dropped together as the maximum allows', async () => {
+    const store = await makeStore({
+      unlocked: true,
+      stageToRender: stageOfOne,
+    });
+    const drop = renderStage(store, stageOfOne);
+
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await drop([externalNode, secondNode]);
+    });
+
+    expect(taken).toBe(true);
+    await store.writesSettled();
+    expect(addedIds(store)).toEqual(['roster-row-1']);
+  });
+});
+
+describe('NameGenerator with a maximum, on a stage with several prompts', () => {
+  const promptA = testId('p1');
+  const promptB = testId('p2');
+  const stageOfTwo: StageProps<'NameGenerator'>['stage'] = {
+    ...stage,
+    behaviours: { maxNodes: 2 },
+    prompts: [
+      { id: promptA, text: { en: 'Name the people you know' } },
+      { id: promptB, text: { en: 'Name the people you trust' } },
+    ],
+  };
+  const namedOnPromptA: NcNode = {
+    [entityPrimaryKeyProperty]: 'already-named',
+    type: NODE_TYPE,
+    promptIDs: [promptA],
+    [entityAttributesProperty]: { [NICKNAME_VAR]: 'Cy' },
+  };
+
+  it('still takes someone already named on this stage once the maximum is reached, refusing only the new people past it', async () => {
+    const store = await makeStore({
+      unlocked: true,
+      stageToRender: stageOfTwo,
+      nodes: [namedOnPromptA],
+    });
+    store.dispatch(updatePrompt(1));
+    const drop = renderStage(store, stageOfTwo);
+
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await drop([
+        externalNode,
+        { ...externalNode, [entityPrimaryKeyProperty]: 'roster-row-2' },
+        namedOnPromptA,
+      ]);
+    });
+    await store.writesSettled();
+
+    expect(taken).toBe(true);
+    const nodes = store.getState().session.network.nodes;
+    expect(nodes.map((node) => node[entityPrimaryKeyProperty])).toEqual([
+      'already-named',
+      'roster-row-1',
+    ]);
+    expect(
+      nodes.find((node) => node[entityPrimaryKeyProperty] === 'already-named')
+        ?.promptIDs,
+    ).toEqual([promptA, promptB]);
+    expect(getStageNodeCount(store.getState(), 0)).toBe(2);
+  });
+});
+
+describe('NameGenerator panels at the maximum, on a stage with several prompts', () => {
+  const promptA = testId('p1');
+  const promptB = testId('p2');
+  const stageOfTwo: StageProps<'NameGenerator'>['stage'] = {
+    ...stage,
+    behaviours: { maxNodes: 2 },
+    prompts: [
+      { id: promptA, text: { en: 'Name the people you know' } },
+      { id: promptB, text: { en: 'Name the people you trust' } },
+    ],
+  };
+  const onPromptA = (id: string, nickname: string): NcNode => ({
+    [entityPrimaryKeyProperty]: id,
+    type: NODE_TYPE,
+    promptIDs: [promptA],
+    [entityAttributesProperty]: { [NICKNAME_VAR]: nickname },
+  });
+
+  it('lets someone already named on the stage be dragged in, and holds back someone new', async () => {
+    const alice = onPromptA('alice', 'Alice');
+    const store = await makeStore({
+      unlocked: true,
+      stageToRender: stageOfTwo,
+      nodes: [alice, onPromptA('bob', 'Bob')],
+    });
+    store.dispatch(updatePrompt(1));
+    renderStage(store, stageOfTwo);
+
+    expect(isPanelNodeDisabled).toBeInstanceOf(Function);
+    expect(isPanelNodeDisabled?.(alice)).toBe(false);
+    expect(isPanelNodeDisabled?.(externalNode)).toBe(true);
+    // From a panel of the existing network: in it, but on another stage.
+    expect(
+      isPanelNodeDisabled?.({
+        ...externalNode,
+        promptIDs: [testId('another-stage-prompt')],
+      }),
+    ).toBe(true);
+  });
+
+  it('holds back everyone while the passphrase its answers need is missing', async () => {
+    // The stage's own form asks for the encrypted name.
+    const askingForName: StageProps<'NameGenerator'>['stage'] = {
+      ...stageOfTwo,
+      form: {
+        title: { en: 'Add a person' },
+        fields: [
+          {
+            id: testId('field-name'),
+            variable: asEntityAttributeReference(NAME_VAR),
+            prompt: { en: 'Name' },
+          },
+        ],
+      },
+    };
+    const alice = onPromptA('alice', 'Alice');
+    const store = await makeStore({
+      unlocked: false,
+      stageToRender: askingForName,
+      nodes: [alice],
+    });
+    renderStage(store, askingForName);
+
+    expect(isPanelNodeDisabled?.(alice)).toBe(true);
   });
 });

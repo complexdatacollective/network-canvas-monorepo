@@ -51,6 +51,7 @@ vi.mock('../../../hooks/useStageSelector', () => ({
     typeof selector === 'function' ? [] : {},
 }));
 vi.mock('../../../store/store', () => ({ useAppDispatch: () => vi.fn() }));
+vi.mock('react-redux', () => ({ useStore: () => ({ getState: () => ({}) }) }));
 vi.mock('../../Anonymisation/usePassphrase', async () => {
   const { runtimeMessages } = await import('../../../i18n/runtimeMessages');
   return {
