@@ -7,6 +7,40 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 afterEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
+  vi.resetModules();
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
+});
+
+it.each([
+  { requested: ['es-ES'], lang: 'es', dir: 'ltr' },
+  { requested: ['ar-EG'], lang: 'ar', dir: 'rtl' },
+])(
+  'declares the $lang device language on <html> before its catalog loads',
+  async ({ requested, lang, dir }) => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(requested);
+    document.documentElement.lang = 'en';
+    const { getArchitectIntl } = await import('../imperative');
+    const { declareStartupDocumentLanguage } =
+      await import('../documentMetadata');
+
+    declareStartupDocumentLanguage();
+
+    expect(getArchitectIntl().locale).toBe('en');
+    expect(document.documentElement).toHaveAttribute('lang', lang);
+    expect(document.documentElement).toHaveAttribute('dir', dir);
+  },
+);
+
+it('declares the persisted researcher language over the device one', async () => {
+  localStorage.setItem('architect.locale', 'de');
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['es-ES']);
+  const { declareStartupDocumentLanguage } =
+    await import('../documentMetadata');
+
+  declareStartupDocumentLanguage();
+
+  expect(document.documentElement).toHaveAttribute('lang', 'de');
 });
 
 it('uses the persisted researcher locale for startup restoration before React mounts', async () => {

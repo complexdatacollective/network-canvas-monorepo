@@ -4,7 +4,7 @@ import { architectCatalogSource } from '../locales/catalogs';
 import { architectDefaultLocale } from './locales';
 import { readLocalePreference, resolveDeviceLocale } from './preference';
 
-const startupLocale = resolveDeviceLocale(readLocalePreference());
+export const startupLocale = resolveDeviceLocale(readLocalePreference());
 
 let currentIntl: IntlShape | undefined;
 let sourceLanguageIntl: IntlShape | undefined;

@@ -23,7 +23,10 @@ import AppView from './components/ViewManager/views/App';
 import { restoreActiveProtocolAfterStoreRehydration } from './ducks/restoreActiveProtocol';
 import { store, storeRehydrated } from './ducks/store';
 import { ArchitectI18nRoot } from './i18n/ArchitectI18nRoot';
-import { initializeArchitectDocument } from './i18n/documentMetadata';
+import {
+  declareStartupDocumentLanguage,
+  initializeArchitectDocument,
+} from './i18n/documentMetadata';
 import { loadStartupLocale } from './i18n/imperative';
 import { preloadTimelineImages } from './images/timeline';
 import { bundledProtocols } from './templates/bundled-protocols';
@@ -51,6 +54,12 @@ import { takeUrlImportRequest } from './utils/urlLaunchRequest';
 // failed load leaves startup in English instead of stopping it: the provider
 // tries again, and if that fails too Architect runs in English and a notice
 // says so.
+//
+// <html lang> is set now, though, before the page finishes loading: Chrome
+// decides a page's language at load, and on the English index.html it offers
+// (or, with "always translate English", runs) a translation of the researcher's
+// own language. Translation rewrites text React owns, and React then crashes.
+declareStartupDocumentLanguage();
 const startupLocaleReady = loadStartupLocale()
   .catch(() => undefined)
   .then(() => initializeArchitectDocument());
