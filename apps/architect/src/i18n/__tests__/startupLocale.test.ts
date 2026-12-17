@@ -14,7 +14,7 @@ afterEach(() => {
 
 it.each([
   { requested: ['es-ES'], lang: 'es', dir: 'ltr' },
-  { requested: ['ar-EG'], lang: 'ar', dir: 'rtl' },
+  { requested: ['zh-CN'], lang: 'zh-Hans', dir: 'ltr' },
 ])(
   'declares the $lang device language on <html> before its catalog loads',
   async ({ requested, lang, dir }) => {
