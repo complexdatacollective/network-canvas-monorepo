@@ -1,5 +1,12 @@
 # @codaco/architect
 
+## 8.5.3
+
+### Bug fixes
+
+- Architect no longer stops with an "insertBefore" error for people whose Chrome is set to always translate English. Architect is already shown in your own language, but while it loaded it told the browser the page was English, so Chrome translated it anyway. Architect now gives your language to the browser before the page finishes loading.
+- When you preview a Name Generator or Name Generator Roster stage that has a maximum number of people, adding people quickly can no longer go past the maximum while the last additions are still being saved.
+
 ## 8.5.2
 
 ### Bug fixes
