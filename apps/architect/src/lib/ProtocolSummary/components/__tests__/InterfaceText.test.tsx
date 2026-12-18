@@ -69,6 +69,22 @@ describe('Protocol Summary interview wording', () => {
     expect(headings).toEqual(['Interview navigation', 'Validation messages']);
   });
 
+  // Safari before 17.4 has no Map.groupBy, and Architect supports Safari 16.4.
+  it('groups the wording without Map.groupBy', () => {
+    const groupBy = Object.getOwnPropertyDescriptor(Map, 'groupBy');
+    Reflect.deleteProperty(Map, 'groupBy');
+    try {
+      renderWith(withText, <InterfaceText />);
+      expect(
+        screen
+          .getAllByRole('heading', { level: 2 })
+          .map((heading) => heading.textContent),
+      ).toEqual(['Interview navigation', 'Validation messages']);
+    } finally {
+      if (groupBy) Object.defineProperty(Map, 'groupBy', groupBy);
+    }
+  });
+
   it('prints a plain entry as it is written', () => {
     renderWith(withText, <InterfaceText />);
 

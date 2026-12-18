@@ -20,7 +20,7 @@ Interview performance depends on the device on which you run Interviewer. For ad
 
 ### Supported browsers
 
-Interviewer is supported on the latest versions of Chrome, Safari, and Firefox. Because Interviewer is built on the same platform as Fresco, browser support is the same for both apps. We specifically do not support Internet Explorer or Edge Legacy.
+Interviewer is supported in Chrome 119 or later, Edge 119 or later, Firefox 128 or later, and Safari 16.4 or later. On an iPhone or iPad, every browser uses Safari's engine, so the device needs iOS or iPadOS 16.4 or later. In an older browser, Interviewer shows a message saying that the browser needs to be updated. Because Interviewer is built on the same platform as Fresco, browser support is the same for both apps. We specifically do not support Internet Explorer or Edge Legacy.
 
 ## Installing Interviewer Classic
 
