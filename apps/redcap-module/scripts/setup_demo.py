@@ -2,6 +2,7 @@
 
     python3 -I scripts/setup_demo.py <protocol.netcanvas> <state-dir> [--title T]
         [--no-dictionary] [--no-save-return | --return-without-code] [--asi] [--no-autostart]
+        [--host-first]
 
 Save & Return Later with a return code is on by default for the interview survey.
 
@@ -132,6 +133,8 @@ def main():
     ap.add_argument('--asi', action='store_true',
                     help='Automated Survey Invitation: invite to the interview when the consent survey is completed')
     ap.add_argument('--no-autostart', action='store_true', help='the survey queue does not auto-start the interview')
+    ap.add_argument('--host-first', action='store_true',
+                    help='the interview is the first instrument (its public survey link opens the interview)')
     a = ap.parse_args()
     protocol, state = a.protocol, a.state
     os.makedirs(state, exist_ok=True)
@@ -147,7 +150,7 @@ def main():
     # 2. The researcher's own instruments first, then the module's parts merged
     #    into the dictionary exactly as Architect does it.
     study = [
-        F('record_id', 'consent', 'text', 'Record ID'),
+        F('record_id', HOST if a.host_first else 'consent', 'text', 'Record ID'),
         F('consent_name', 'consent', 'text', 'Your first name', identifier='y'),
         F('consent_email', 'consent', 'text', 'Your email address', identifier='y',
           text_validation_type_or_show_slider_number='email'),
@@ -156,6 +159,8 @@ def main():
         F('followup_q', 'followup', 'radio', 'How easy was the interview?', select_choices_or_calculations='1, Easy | 2, OK | 3, Hard'),
         F('followup_comment', 'followup', 'notes', 'Anything else you want to tell us?'),
     ]
+    if a.host_first:
+        study = [study[0], study[4]] + study[1:4] + study[5:]
     status, body = call(token, content='metadata', format='json', data=study)
     print('study instruments', status, body[:200])
     labels = {}
@@ -184,10 +189,16 @@ def main():
     if a.save_return and a.return_without_code:
         sql(f"update redcap_surveys set save_and_return_code_bypass = 1 where survey_id = {survey_ids[HOST]}")
     autostart = 0 if a.no_autostart else 1
-    sql(f"insert into redcap_surveys_queue (survey_id, event_id, active, auto_start, condition_surveycomplete_survey_id, condition_surveycomplete_event_id, condition_andor) values "
-        f"({survey_ids['consent']}, {event_id}, 1, 0, null, null, 'AND'), "
-        f"({survey_ids[HOST]}, {event_id}, 1, {autostart}, {survey_ids['consent']}, {event_id}, 'AND'), "
-        f"({survey_ids['followup']}, {event_id}, 1, 1, {survey_ids[HOST]}, {event_id}, 'AND')")
+    first = HOST if a.host_first else 'consent'
+    if a.host_first:
+        sql(f"insert into redcap_surveys_queue (survey_id, event_id, active, auto_start, condition_surveycomplete_survey_id, condition_surveycomplete_event_id, condition_andor) values "
+            f"({survey_ids[HOST]}, {event_id}, 1, 0, null, null, 'AND'), "
+            f"({survey_ids['followup']}, {event_id}, 1, 1, {survey_ids[HOST]}, {event_id}, 'AND')")
+    else:
+        sql(f"insert into redcap_surveys_queue (survey_id, event_id, active, auto_start, condition_surveycomplete_survey_id, condition_surveycomplete_event_id, condition_andor) values "
+            f"({survey_ids['consent']}, {event_id}, 1, 0, null, null, 'AND'), "
+            f"({survey_ids[HOST]}, {event_id}, 1, {autostart}, {survey_ids['consent']}, {event_id}, 'AND'), "
+            f"({survey_ids['followup']}, {event_id}, 1, 1, {survey_ids[HOST]}, {event_id}, 'AND')")
     # The participant's email address for invitations comes from the consent survey.
     sql(f"update redcap_projects set surveys_enabled = 1, survey_email_participant_field = 'consent_email' where project_id = {pid}")
     if a.asi:
@@ -199,10 +210,10 @@ def main():
             f"({survey_ids[HOST]}, {event_id}, 1, 'Your Network Canvas interview', {q(body)}, 'study@redcap.test', "
             f"{survey_ids['consent']}, {event_id}, 'AND', 'IMMEDIATELY', 'EMAIL')")
     # The public survey link for the first instrument.
-    if not sql(f"select hash from redcap_surveys_participants where survey_id = {survey_ids['consent']} and participant_email is null"):
+    if not sql(f"select hash from redcap_surveys_participants where survey_id = {survey_ids[first]} and participant_email is null"):
         h = uuid.uuid4().hex[:10].upper()
-        sql(f"insert into redcap_surveys_participants (survey_id, event_id, hash, legacy_hash) values ({survey_ids['consent']}, {event_id}, {q(h)}, null)")
-    public_hash = sql(f"select hash from redcap_surveys_participants where survey_id = {survey_ids['consent']} and participant_email is null limit 1")
+        sql(f"insert into redcap_surveys_participants (survey_id, event_id, hash, legacy_hash) values ({survey_ids[first]}, {event_id}, {q(h)}, null)")
+    public_hash = sql(f"select hash from redcap_surveys_participants where survey_id = {survey_ids[first]} and participant_email is null limit 1")
 
     # 4. Module: system-enabled once, then enabled for this project.
     mid = sql("select external_module_id from redcap_external_modules where directory_prefix = 'network_canvas'")

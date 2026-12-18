@@ -44,8 +44,12 @@ export function hostFieldRows(hostInstrument: string): DictionaryRow[] {
       ...extra,
     });
 
+  // @CREATE-RECORD-ON-OPEN: REDCap (where it supports the tag) saves the
+  // record when the survey opens, so the interview can run on the project's
+  // first instrument from a public survey link. Other REDCaps ignore it.
   hostRow(HOST_FIELDS.status, 'radio', 'Network Canvas interview status', {
     select_choices_or_calculations: `${STATUS.notStarted}, Not started | ${STATUS.inProgress}, In progress | ${STATUS.finished}, Finished`,
+    field_annotation: `${annotate} @CREATE-RECORD-ON-OPEN`,
   });
   hostRow(HOST_FIELDS.sessionId, 'text', 'Interview session ID');
   hostRow(HOST_FIELDS.mode, 'radio', 'How the interview was conducted', {
