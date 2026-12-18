@@ -1,16 +1,36 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+
+import { NodeLabelFieldProvider } from './codebook/nodeLabelFieldSlot.ts';
+import NodeLabelField from './fields/NodeLabelField.tsx';
+import {
+  DialogDraftRegistrarContext,
+  type DialogDraftRegistrar,
+} from './form/dialogDraftRegistrar.ts';
+import { protocolLocalizationOf } from './localization/localizedText.ts';
+import { ProtocolLocalizationProvider } from './localization/ProtocolLocalization.tsx';
 import { useProtocolChannel } from './state/channel.ts';
 import {
   ProtocolBuilderProvider,
   type ProtocolBuilderAdapter,
 } from './state/context.ts';
+import { useSection } from './state/hooks.ts';
 import { createProtocolQueryClient } from './state/queryClient.ts';
+
+const SETTINGS = sectionId({ kind: 'settings' });
 
 export type ProtocolBuilderProps = Readonly<{
   adapter: ProtocolBuilderAdapter;
   protocolId: string;
+  /**
+   * Told about each of this package's dialogs while it holds unsaved work, so
+   * the host's own ways out can ask before throwing it away (see
+   * `DialogDraftRegistrar`). Without it, a dialog guards only its own
+   * dismissal.
+   */
+  dialogDraftRegistrar?: DialogDraftRegistrar;
   children?: ReactNode;
 }>;
 
@@ -22,6 +42,7 @@ export type ProtocolBuilderProps = Readonly<{
 export function ProtocolBuilder({
   adapter,
   protocolId,
+  dialogDraftRegistrar,
   children,
 }: ProtocolBuilderProps) {
   const queryClient = useMemo(() => createProtocolQueryClient(), []);
@@ -31,7 +52,12 @@ export function ProtocolBuilder({
     <QueryClientProvider client={queryClient}>
       <ProtocolBuilderProvider value={value}>
         <ProtocolChannel protocolId={protocolId} />
-        {children}
+        {/* Supplied here, above every editor: see `nodeLabelFieldSlot`. */}
+        <NodeLabelFieldProvider value={NodeLabelField}>
+          <DialogDraftRegistrarContext value={dialogDraftRegistrar}>
+            <ProtocolLanguages>{children}</ProtocolLanguages>
+          </DialogDraftRegistrarContext>
+        </NodeLabelFieldProvider>
       </ProtocolBuilderProvider>
     </QueryClientProvider>
   );
@@ -40,4 +66,20 @@ export function ProtocolBuilder({
 function ProtocolChannel({ protocolId }: Readonly<{ protocolId: string }>) {
   useProtocolChannel(protocolId);
   return null;
+}
+
+/**
+ * The protocol's languages, for every localized field and preview beneath.
+ * Read from the settings section alone, so an edit anywhere else in the
+ * protocol does not re-render every field that shows protocol copy.
+ */
+function ProtocolLanguages({ children }: Readonly<{ children?: ReactNode }>) {
+  const localization = useSection(SETTINGS, (section) =>
+    protocolLocalizationOf(section.document),
+  );
+  return (
+    <ProtocolLocalizationProvider localization={localization}>
+      {children}
+    </ProtocolLocalizationProvider>
+  );
 }

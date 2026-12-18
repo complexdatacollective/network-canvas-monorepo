@@ -2,11 +2,14 @@
 
 import React, { Component, type ReactNode } from 'react';
 
-import { AppMessage } from '@codaco/app-i18n/react';
+import { useAppIntl } from '@codaco/app-i18n/react';
 import Icon from '@codaco/fresco-ui/Icon';
 import Surface from '@codaco/fresco-ui/layout/Surface';
-import Heading from '@codaco/fresco-ui/typography/Heading';
-import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import {
+  ALLOWED_MARKDOWN_SECTION_TAGS,
+  applicationTextUrlTransform,
+  RenderMarkdown,
+} from '@codaco/fresco-ui/RenderMarkdown';
 
 import type { CaptureException } from '../analytics/tracker';
 import { useCaptureException } from '../analytics/useTrack';
@@ -24,6 +27,23 @@ function formatDebugInfo(error: Error): string {
     ? `${error.name}: ${error.message}`
     : error.name;
   return error.stack ? `${heading}\n\n${error.stack}` : heading;
+}
+
+// The message is markdown, a heading and paragraphs. The protocol may word it
+// itself, so a researcher can format it and link to where participants can
+// get help (see `InterfaceTextOverlay`).
+function TaskErrorDescription() {
+  const intl = useAppIntl();
+  return (
+    <div>
+      <RenderMarkdown
+        allowedElements={ALLOWED_MARKDOWN_SECTION_TAGS}
+        urlTransform={applicationTextUrlTransform}
+      >
+        {intl.formatMessage(messages.taskErrorDescription)}
+      </RenderMarkdown>
+    </div>
+  );
 }
 
 type StageErrorBoundaryInnerProps = {
@@ -55,35 +75,17 @@ class StageErrorBoundaryInner extends Component<
   }
 
   render() {
-    const { children, isOffline } = this.props;
+    const { children } = this.props;
     const { error } = this.state;
 
     if (error) {
       return (
         <Surface noContainer className="mx-auto h-fit max-w-2xl grow-0">
-          <div className="flex items-center gap-6">
+          <div className="flex items-start gap-6">
             <div className="flex items-center justify-center">
-              <Icon name="error" />
+              <Icon name="error" aria-hidden />
             </div>
-            {isOffline ? (
-              <div data-testid="offline-error-message">
-                <Heading>
-                  <AppMessage message={messages.offlineTaskTitle} />
-                </Heading>
-                <Paragraph>
-                  <AppMessage message={messages.offlineTaskDescription} />
-                </Paragraph>
-              </div>
-            ) : (
-              <div>
-                <Heading>
-                  <AppMessage message={messages.taskErrorTitle} />
-                </Heading>
-                <Paragraph>
-                  <AppMessage message={messages.taskErrorDescription} />
-                </Paragraph>
-              </div>
-            )}
+            <TaskErrorDescription />
           </div>
           <div className="mt-4 flex justify-end">
             <CopyDebugInfoButton debugInfo={formatDebugInfo(error)} />

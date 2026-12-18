@@ -1,10 +1,16 @@
-import { type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import {
+  createProtocolObjectId,
+  type CurrentProtocol,
+} from '@codaco/protocol-validation';
 
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { emptyProtocol } from '../fixtures/seed.js';
-import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
+import {
+  loadAllInterfacesFixture,
+  stageIdOfType,
+} from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
 import { Timeline } from '../pageobjects/timeline.js';
 
@@ -248,6 +254,148 @@ test('the stage editor’s section list stays below the navigation bar once the 
 });
 
 /**
+ * And it ends where the researcher can still see it. Stuck under the bar, a
+ * list as tall as the window would run its last rows off the bottom of the
+ * screen, out of reach for as long as the form is scrolled; it is bounded to
+ * the room below the bar and scrolls itself instead. That room is what the
+ * route is given, so a notice drawn above the route (the install prompt in a
+ * browser tab) takes its height off the list's.
+ */
+async function openStuckSectionList(
+  page: Page,
+  stageId: string,
+  viewportHeight: number,
+) {
+  await page.setViewportSize({ width: 1280, height: viewportHeight });
+  await gotoProtocol(page);
+  await page.goto(`/protocol/stage/${stageId}`);
+
+  const outline = page.getByRole('navigation', { name: 'Stage sections' });
+  await expect(outline.getByRole('listitem').first()).toBeVisible();
+  const bar = page.getByRole('banner');
+  await expect(bar).toHaveCount(1);
+
+  // Part way down the form: past the column's top padding, so the list has
+  // come to rest under the bar, and short of the column's end, which would
+  // carry it back up the page.
+  const scrolled = await page.evaluate(() => {
+    const ports = Array.from(document.querySelectorAll('*')).filter(
+      (element): element is HTMLElement => {
+        if (!(element instanceof HTMLElement)) return false;
+        const { overflowY } = getComputedStyle(element);
+        if (overflowY !== 'auto' && overflowY !== 'scroll') return false;
+        return element.clientHeight >= window.innerHeight * 0.3;
+      },
+    );
+    const [port] = ports.filter(
+      (element) =>
+        !ports.some((other) => other !== element && other.contains(element)),
+    );
+    if (!port) throw new Error('the app has no scroll port to scroll');
+    port.scrollTop = Math.min(300, port.scrollHeight - port.clientHeight - 1);
+    return port.scrollTop;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+
+  const measure = async () => {
+    const banner = await bar.boundingBox();
+    const card = await outline.evaluate((nav) => {
+      const box = nav.firstElementChild;
+      if (!(box instanceof HTMLElement)) return null;
+      const { top, bottom } = box.getBoundingClientRect();
+      return {
+        top,
+        bottom,
+        scrollHeight: box.scrollHeight,
+        clientHeight: box.clientHeight,
+      };
+    });
+    if (!banner || !card) throw new Error('nothing to measure');
+    return { barBottom: banner.y + banner.height, ...card };
+  };
+
+  // Stuck under the bar, which is the position this bound is for.
+  await expect
+    .poll(async () => {
+      const { top, barBottom } = await measure();
+      return Math.abs(Math.round(top - barBottom));
+    })
+    .toBeLessThanOrEqual(1);
+
+  return { outline, measure };
+}
+
+async function expectEveryRowReachable(page: Page, outline: Locator) {
+  const viewportHeight = page.viewportSize()?.height ?? 0;
+  const last = outline.getByRole('listitem').last();
+  await last.scrollIntoViewIfNeeded();
+  const box = await last.boundingBox();
+  if (!box) throw new Error('the last section is not drawn');
+  expect(box.y + box.height).toBeLessThanOrEqual(viewportHeight + 1);
+}
+
+const installNotice = (page: Page) =>
+  page.getByRole('status', { name: 'Install Architect' });
+
+for (const { viewportHeight, stageType } of [
+  { viewportHeight: 280, stageType: 'NameGenerator' },
+  { viewportHeight: 720, stageType: 'FamilyPedigree' },
+]) {
+  test(`the stage editor’s section list ends inside a ${viewportHeight}px viewport under the install notice`, async ({
+    architectPage,
+    seed,
+  }) => {
+    const { protocol, assets } = loadAllInterfacesFixture();
+    await seed(protocol, { name: 'All Interfaces', assets });
+    const { outline, measure } = await openStuckSectionList(
+      architectPage,
+      stageIdOfType(protocol, stageType),
+      viewportHeight,
+    );
+    await expect(installNotice(architectPage)).toBeVisible();
+
+    const { bottom, scrollHeight, clientHeight } = await measure();
+    expect(bottom).toBeLessThanOrEqual(viewportHeight + 1);
+    // The list holds more than the room it is given, so the bound above is
+    // the one doing the work rather than a list that happens to be short.
+    expect(scrollHeight).toBeGreaterThan(clientHeight);
+    await expectEveryRowReachable(architectPage, outline);
+  });
+}
+
+test('the stage editor’s section list takes back the install notice’s room once it is dismissed', async ({
+  architectPage,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  await seed(protocol, { name: 'All Interfaces', assets });
+  const [stage] = protocol.stages;
+  if (!stage) throw new Error('fixture has no stages');
+  const viewportHeight = 280;
+  const { measure } = await openStuckSectionList(
+    architectPage,
+    stage.id,
+    viewportHeight,
+  );
+
+  const notice = installNotice(architectPage);
+  await notice.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(notice).toHaveCount(0);
+
+  // Still stuck under the bar, and now running to the foot of the window:
+  // bounded by the bar alone.
+  await expect
+    .poll(async () => {
+      const { top, barBottom, bottom } = await measure();
+      return [
+        Math.abs(Math.round(top - barBottom)) <= 1,
+        Math.abs(Math.round(bottom - viewportHeight)) <= 1,
+      ];
+    })
+    .toEqual([true, true]);
+});
+
+/**
  * The band no other case in this file covers.
  *
  * The grid asks its container for 60rem before it splits, and the container
@@ -298,6 +446,7 @@ test('the stage editor splits into two columns on the room the researcher can se
 for (const page of [
   { path: '/protocol/assets', heading: 'Resource Library' },
   { path: '/protocol/codebook', heading: 'Codebook' },
+  { path: '/protocol/localization', heading: 'Languages' },
   { path: '/protocol/summary', heading: 'Protocol Summary' },
 ] as const) {
   test(`${page.heading} content keeps a horizontal inset at phone width`, async ({
@@ -361,8 +510,9 @@ for (const page of [
  * which no `min-w-0` can restrain because a variable name renders `nowrap` and
  * so has no min-content smaller than itself.
  *
- * The other eight were never reported overflowing, and measuring them bore that
- * out — every one sits exactly at 390/390 and 768/768, with the app scroll
+ * The other nine (the Language Chooser joined them with schema 9) were never
+ * reported overflowing, and measuring them bore that out — every one sits
+ * exactly at 390/390 and 768/768, with the app scroll
  * container's width identical from the first frame after the stage-name field
  * appears to thirty frames later. They are asserted anyway, because they are
  * where the next regression in a shared control would surface: they exercise
@@ -371,8 +521,8 @@ for (const page of [
  * "measured clean" from "not measured".
  *
  * This is now the fixture's whole set, in its stage order, and the test below
- * asserts that it still is — a twentieth interface added to all-interfaces
- * fails here until it is named, rather than quietly going uncovered.
+ * asserts that it still is — an interface added to all-interfaces fails here
+ * until it is named, rather than quietly going uncovered.
  */
 const EDITOR_TYPES_UNDER_TEST = [
   'Anonymisation',
@@ -394,6 +544,8 @@ const EDITOR_TYPES_UNDER_TEST = [
   'NarrativePedigree',
   'NetworkComposer',
   'Geospatial',
+  'LanguageChooser',
+  'FinishSession',
 ] as const;
 
 for (const viewport of VIEWPORTS) {
@@ -478,12 +630,9 @@ for (const viewport of VIEWPORTS) {
     await gotoProtocol(architectPage);
 
     for (const type of EDITOR_TYPES_UNDER_TEST) {
-      const stage = protocol.stages.find(
-        (candidate) => candidate.type === type,
+      await architectPage.goto(
+        `/protocol/stage/${stageIdOfType(protocol, type)}`,
       );
-      if (!stage) throw new Error(`fixture has no ${type} stage`);
-
-      await architectPage.goto(`/protocol/stage/${stage.id}`);
       await expect(
         architectPage.getByRole('textbox', { name: 'Stage name' }),
       ).toBeVisible();
@@ -536,7 +685,7 @@ for (const viewport of VIEWPORTS) {
     const toolbar = architectPage.getByRole('toolbar', {
       name: 'Page actions',
     });
-    const trailing = toolbar.getByRole('button', { name: 'Download' });
+    const trailing = toolbar.getByRole('button', { name: 'Export' });
     await expect(trailing).toBeVisible();
 
     const pill = await toolbar.boundingBox();
@@ -586,13 +735,15 @@ const MAXIMAL_DESCRIPTION =
 function protocolWithStages(): CurrentProtocol {
   return {
     ...emptyProtocol(),
-    stages: [1, 2, 3].map((index) => ({
-      id: `info-${index}`,
-      label: `Information ${index}`,
-      type: 'Information',
-      title: `Information ${index}`,
-      items: [],
-    })),
+    stages: [
+      ...[1, 2, 3].map((index) => ({
+        id: createProtocolObjectId(),
+        label: { en: `Information ${index}` },
+        type: 'Information' as const,
+        content: { en: `# Information ${index}` },
+      })),
+      ...emptyProtocol().stages,
+    ],
   };
 }
 
@@ -613,7 +764,7 @@ async function readNameControlMetrics(page: Page) {
       clientWidth: el.clientWidth,
       scrollWidth: el.scrollWidth,
       lineHeight: parseFloat(style.lineHeight),
-      direction: style.direction,
+      unicodeBidi: style.unicodeBidi,
       overflowY: style.overflowY,
     };
   });
@@ -658,9 +809,12 @@ for (const viewport of NAME_VIEWPORTS) {
     expectNameWithinBound(metrics);
     expect(metrics.overflowY).toBe('hidden');
 
-    // AC3: `dir="auto"` gives an RTL name an RTL base direction, so it reads
-    // and truncates from the correct end.
-    expect(metrics.direction).toBe('rtl');
+    // AC3: each line of the name takes the direction of its own first letter
+    // (`text-own-direction`), so an RTL name reads and truncates from the
+    // correct end. The element's own `direction` stays the interface's; the
+    // fresco-ui "Typed text direction" story measures where such a line's
+    // characters land.
+    expect(metrics.unicodeBidi).toBe('plaintext');
 
     // AC3 again: wrapping was never the defect. A ~400-grapheme mixed RTL and
     // emoji name wraps with no horizontal overflow at any width.
@@ -689,6 +843,36 @@ for (const viewport of NAME_VIEWPORTS) {
     expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
     expectNameWithinBound(metrics);
     await expect(new Timeline(architectPage).rows().first()).toBeInViewport();
+    expectNoHorizontalOverflow(await readScrollMetrics(architectPage));
+  });
+
+  // #1397: on the start screen's library the row name was already cut to two
+  // lines. Measured here so that cannot quietly stop.
+  test(`a long protocol name is cut to two lines in the library at ${viewport.name} width`, async ({
+    architectPage,
+    seed,
+  }) => {
+    // One unbroken word, the hardest name to keep inside the row.
+    const longRtlName = 'م'.repeat(400);
+    await seed(protocolWithStages(), { name: longRtlName });
+    await architectPage.setViewportSize({
+      width: viewport.width,
+      height: viewport.height,
+    });
+    await architectPage.goto('/');
+
+    const label = architectPage.getByTitle(longRtlName);
+    await expect(label).toBeVisible();
+    const metrics = await label.evaluate((element) => ({
+      lineClamp: getComputedStyle(element).webkitLineClamp,
+      scrollHeight: element.scrollHeight,
+      clientHeight: element.clientHeight,
+      right: element.getBoundingClientRect().right,
+    }));
+
+    expect(metrics.lineClamp).toBe('2');
+    expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+    expect(metrics.right).toBeLessThanOrEqual(viewport.width);
     expectNoHorizontalOverflow(await readScrollMetrics(architectPage));
   });
 

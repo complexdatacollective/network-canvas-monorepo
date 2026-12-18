@@ -1,30 +1,27 @@
 'use client';
 'use no memo';
 
+import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { Toast } from '@base-ui/react/toast';
 import type { Store } from '@reduxjs/toolkit';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   type CSSProperties,
   type ReactNode,
-  Suspense,
   useCallback,
   useEffect,
+  useEffectEvent,
+  useLayoutEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
-import { Provider } from 'react-redux';
+import { Provider, useSelector } from 'react-redux';
 
-import { useAppLocale, useLocaleLoadFailure } from '@codaco/app-i18n/react';
+import { AppMessage } from '@codaco/app-i18n/react';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
-import LocaleLoadFailureToast from '@codaco/fresco-ui/LocaleLoadFailureToast';
-import Spinner from '@codaco/fresco-ui/Spinner';
 import { ThemedRegion } from '@codaco/fresco-ui/ThemedRegion';
-import { Toaster } from '@codaco/fresco-ui/Toast';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import { ensureError } from '@codaco/shared-consts';
 
 import { AnalyticsProvider } from './analytics/AnalyticsProvider';
 import {
@@ -33,29 +30,64 @@ import {
   type Tracker,
 } from './analytics/tracker';
 import { useStageNavigationAnalytics } from './analytics/useStageNavigationAnalytics';
-import { useCaptureException } from './analytics/useTrack';
 import { GeospatialOfflineIndicator } from './components/GeospatialOfflineIndicator';
 import Navigation, { TEXT_SCALE_OPTIONS } from './components/Navigation';
+import RefusedWriteDialog from './components/RefusedWriteDialog';
+import {
+  StageChromeBottomRow,
+  StageChromeProvider,
+} from './components/StageChrome';
 import StageErrorBoundary from './components/StageErrorBoundary';
 import { CurrentStepProvider } from './contexts/CurrentStepContext';
+import {
+  type InterviewCompletion,
+  InterviewCompletionProvider,
+  useInterviewCompletion,
+} from './contexts/InterviewCompletionContext';
+import { InterviewQueryClientProvider } from './contexts/InterviewQueryClientProvider';
 import { StageMetadataProvider } from './contexts/StageMetadataContext';
 import { ContractProvider } from './contract/context';
 import type {
   AssetRequestHandler,
+  CompletedAction,
   FinishHandler,
   InterviewAnalyticsMetadata,
   InterviewerFlags,
   InterviewPayload,
   StepChangeHandler,
+  StepChangeMeta,
   SyncHandler,
 } from './contract/types';
+import { StageDynamicValues } from './dynamicValues/DynamicValueScope';
 import useInterviewNavigation from './hooks/useInterviewNavigation';
-import useMediaQuery from './hooks/useMediaQuery';
-import type { InterviewCatalog } from './i18n/catalog';
 import { InterviewI18nProvider } from './i18n/InterviewI18nProvider';
-import { interviewLocales, type RequestedLocale } from './i18n/locales';
+import { navigationMessages } from './i18n/navigationMessages';
+import { CompletedInterview } from './interfaces/FinishSession/FinishSession';
+import { InterfaceTextOverlay } from './localization/InterfaceTextOverlay';
+import {
+  readStoredLocalePreference,
+  storeLocalePreference,
+} from './localization/localePreferenceStorage';
+import {
+  ProtocolLocalizationProvider,
+  useProtocolLocale,
+} from './localization/ProtocolLocalizationProvider';
+import { getInterviewId, getPromptIndex } from './selectors/session';
 import { getLastAvailableAuthoredStageIndex } from './selectors/skip-logic';
-import { store, type RootState } from './store/store';
+import { getInterviewProgress } from './selectors/utils';
+import { InteractionSoundsProvider } from './sounds/InteractionSounds';
+import { createSoundEngine } from './sounds/soundEngine';
+import {
+  getInterfaceText,
+  getProtocolLocalization,
+  getStages,
+} from './store/modules/protocol';
+import {
+  getLocalePreference,
+  localePreferenceRestored,
+  setLocalePreference,
+} from './store/modules/ui';
+import { store, useAppDispatch, type RootState } from './store/store';
 import { SyncFlushProvider } from './store/SyncFlushContext';
 import { WritesInFlightProvider } from './store/WritesInFlightContext';
 import {
@@ -80,17 +112,6 @@ const variants = {
 };
 
 /**
- * Orientation of the interview Navigation. `horizontal` renders the nav as a
- * bar along the bottom (with the stage above it); `vertical` renders it as a
- * rail down the side (with the stage beside it).
- */
-export type NavigationOrientation = 'horizontal' | 'vertical';
-
-type NavigationClassnames = {
-  [Orientation in NavigationOrientation]?: string;
-};
-
-/**
  * Snap an arbitrary multiplier to the nearest selectable option so a
  * host-restored value always matches a menu radio item (and stray values
  * can't push the scale outside the supported range).
@@ -102,32 +123,177 @@ function snapTextScale(scale: number | undefined): number {
   );
 }
 
-function Interview({
-  onExit,
-  hideNavigation = false,
-  navigationOrientation: orientationProp,
-  navigationClassnames,
-  allowStageNavigation,
-  allowUserScaling,
-  allowLanguageSelection,
-  initialTextScale,
-  onTextScaleChange,
-  initialStageOverrideIndex,
-  reviewMode,
-}: {
+type InterviewProps = {
   onExit?: () => void;
   hideNavigation?: boolean;
-  navigationOrientation?: NavigationOrientation;
-  navigationClassnames?: NavigationClassnames;
   allowStageNavigation?: boolean;
   allowUserScaling?: boolean;
-  allowLanguageSelection?: boolean;
   initialTextScale?: number;
   onTextScaleChange?: (scale: number) => void;
   initialStageOverrideIndex?: number;
   reviewMode?: boolean;
+};
+
+type TextScaleStyle = CSSProperties & { '--interview-text-scale': number };
+type ChromeStyle = TextScaleStyle & {
+  '--interview-top-row': string;
+  '--interview-top-start': string;
+  '--interview-bottom-row': string;
+  '--interview-bottom-row-full': string;
+};
+
+/**
+ * A finished interview shows its completed state; a review of one shows its
+ * stages, because reading them is what a review is for. A review of a
+ * protocol with no stage before its finish stage has nothing to show, so it
+ * shows the finish stage's closing text, read-only, without the Finish button.
+ *
+ * The participant's text size is held here, above both, so it carries from
+ * the interview into its completed state.
+ */
+function Interview(props: InterviewProps) {
+  const { initialTextScale, onTextScaleChange } = props;
+  const { completion } = useInterviewCompletion();
+  const stages = useSelector(getStages);
+  const [textScale, setTextScale] = useState(() =>
+    snapTextScale(initialTextScale),
+  );
+  const handleTextScaleChange = useCallback(
+    (scale: number) => {
+      setTextScale(scale);
+      onTextScaleChange?.(scale);
+    },
+    [onTextScaleChange],
+  );
+  const textScaleStyle: TextScaleStyle = {
+    '--interview-text-scale': textScale,
+  };
+
+  if (props.reviewMode === true) {
+    const hasReviewableStage =
+      stages.length > 0 && stages[0]?.type !== 'FinishSession';
+    if (!hasReviewableStage) {
+      // Nothing to review and no navigation: the host's exit is the only way
+      // out, so it is offered here in place of the completed-state actions.
+      const { onExit } = props;
+      return (
+        <CompletedShell
+          // The first finish stage, the only one an interview with nothing
+          // before its endings can reach.
+          stageId={stages[0]?.id}
+          focusOnMount={false}
+          finished={false}
+          textScaleStyle={textScaleStyle}
+          actions={
+            onExit
+              ? [
+                  {
+                    label: (
+                      <AppMessage message={navigationMessages.exitReview} />
+                    ),
+                    onAction: onExit,
+                  },
+                ]
+              : undefined
+          }
+        />
+      );
+    }
+  } else if (completion) {
+    return (
+      <CompletedShell
+        stageId={completion.stageId}
+        focusOnMount={completion.finishedHere}
+        finished
+        textScaleStyle={textScaleStyle}
+      />
+    );
+  }
+  return (
+    <ActiveInterview
+      {...props}
+      textScale={textScale}
+      onTextScaleChange={handleTextScaleChange}
+    />
+  );
+}
+
+/**
+ * A finished interview, opened again or just finished: the finish stage it
+ * ended at, in its completed state. There is no navigation, so there is no
+ * way back into the interview.
+ */
+function CompletedShell({
+  stageId,
+  focusOnMount,
+  finished,
+  textScaleStyle,
+  actions,
+}: {
+  stageId: string | null | undefined;
+  focusOnMount: boolean;
+  finished: boolean;
+  textScaleStyle: TextScaleStyle;
+  actions?: readonly CompletedAction[];
 }) {
-  const { locale, direction } = useAppLocale();
+  const { metadata: interviewLocale } = useProtocolLocale();
+  const stages = useSelector(getStages);
+  const finishStages = stages.filter(
+    (candidate) => candidate.type === 'FinishSession',
+  );
+  // The stage the host recorded, or, for an interview finished before finish
+  // stages were recorded, the last one: where a linear interview ends.
+  const stage =
+    finishStages.find((candidate) => candidate.id === stageId) ??
+    finishStages.at(-1);
+
+  return (
+    <ThemedRegion
+      theme="interview"
+      lang={interviewLocale.locale}
+      dir={interviewLocale.direction}
+      render={
+        <main
+          style={textScaleStyle}
+          className="shell-type-ramp relative flex size-full flex-1 overflow-hidden"
+        />
+      }
+    >
+      <DirectionProvider direction={interviewLocale.direction}>
+        <div
+          className="relative flex size-full flex-col items-center justify-center pt-[env(safe-area-inset-top)]"
+          id="stage"
+          data-interview-completed=""
+        >
+          <StageDynamicValues stage={stage}>
+            <CompletedInterview
+              stage={stage}
+              focusOnMount={focusOnMount}
+              finished={finished}
+              actions={actions}
+            />
+          </StageDynamicValues>
+        </div>
+      </DirectionProvider>
+    </ThemedRegion>
+  );
+}
+
+function ActiveInterview({
+  onExit,
+  hideNavigation = false,
+  allowStageNavigation,
+  allowUserScaling,
+  textScale,
+  onTextScaleChange,
+  initialStageOverrideIndex,
+  reviewMode,
+}: InterviewProps & {
+  textScale: number;
+  onTextScaleChange: (scale: number) => void;
+}) {
+  const { metadata: interviewLocale, options: localeOptions } =
+    useProtocolLocale();
   const {
     stage,
     displayedStep,
@@ -145,6 +311,7 @@ function Interview({
     pulseNext,
     progress,
   } = useInterviewNavigation(initialStageOverrideIndex, reviewMode);
+  const promptIndex = useSelector(getPromptIndex);
 
   useStageNavigationAnalytics({
     stage_index: displayedStep,
@@ -152,50 +319,56 @@ function Interview({
     enabled: canRenderStage,
   });
 
-  const forwardButtonRef = useRef<HTMLButtonElement>(null);
-  const backButtonRef = useRef<HTMLButtonElement>(null);
   const [toastManager] = useState(() => Toast.createToastManager());
 
-  // When the host doesn't force an orientation, derive it from the viewport
-  // aspect ratio: tall viewports get a horizontal (bottom) nav bar, wide ones
-  // get a vertical (side) rail.
+  // The participant-chosen multiplier, applied on top of the viewport ramp
+  // below, is owned by `Interview` so it survives stage navigation and carries
+  // into the completed state; hosts opt in via `allowUserScaling` and may
+  // persist it across remounts (e.g. the Interviewer's lock screen) with
+  // `initialTextScale`/`onTextScaleChange`.
+  // The heights of the rows of controls that float over the stage, so a stage
+  // can keep its content clear of them (`pb-(--interview-bottom-row)`).
   //
-  // The threshold is intentionally generous (5/4 rather than the square 1/1, or
-  // the previous 3/4) so a software keyboard opening on a portrait tablet — which
-  // shrinks the viewport height and can push the aspect ratio just past square —
-  // doesn't flip the nav from bottom to side mid-interview. Hosts with a known
-  // device context can pass `navigationOrientation` to bypass this detection.
-  const prefersHorizontalNav = useMediaQuery('(max-aspect-ratio: 5/4)');
-  const navigationOrientation: NavigationOrientation =
-    orientationProp ?? (prefersHorizontalNav ? 'horizontal' : 'vertical');
-  const isHorizontalNav = navigationOrientation === 'horizontal';
-
-  // Participant-chosen multiplier applied on top of the viewport ramp below.
-  // Owned here so it survives stage navigation; hosts opt in via
-  // `allowUserScaling` and may persist it across remounts (e.g. the
-  // Interviewer's lock screen) with `initialTextScale`/`onTextScaleChange`.
-  const [textScale, setTextScale] = useState(() =>
-    snapTextScale(initialTextScale),
-  );
-  const handleTextScaleChange = useCallback(
-    (scale: number) => {
-      setTextScale(scale);
-      onTextScaleChange?.(scale);
-    },
-    [onTextScaleChange],
-  );
-  const textScaleStyle: CSSProperties & { '--interview-text-scale': number } = {
+  // - `--interview-top-row`: the row with Exit.
+  // - `--interview-top-start`: how far the session controls at the top start
+  //   reach from the edge, with a gap after them, for a heading at the top
+  //   that must clear them on both sides to stay centred.
+  // - `--interview-bottom-row`: the row with the navigation cluster, the same
+  //   on every screen, for content that must not move when a drawer opens.
+  // - `--interview-bottom-row-full`: the whole bottom row, which grows with an
+  //   open drawer or a tall bottom-start control, for content that moves
+  //   up out of their way.
+  const [topRowHeight, setTopRowHeight] = useState(0);
+  const [sessionControlsWidth, setSessionControlsWidth] = useState(0);
+  const [clusterHeight, setClusterHeight] = useState(0);
+  const [bottomRowHeight, setBottomRowHeight] = useState(0);
+  const chromeStyle: ChromeStyle = {
     '--interview-text-scale': textScale,
+    '--interview-top-row': hideNavigation ? '0px' : `${topRowHeight}px`,
+    '--interview-top-start':
+      hideNavigation || sessionControlsWidth === 0
+        ? '0px'
+        : `calc(${sessionControlsWidth}px + var(--spacing) * 8)`,
+    '--interview-bottom-row': hideNavigation
+      ? '0px'
+      : `calc(${clusterHeight}px + var(--spacing) * 8 + env(safe-area-inset-bottom))`,
+    '--interview-bottom-row-full': hideNavigation
+      ? '0px'
+      : `${bottomRowHeight}px`,
   };
 
+  // The interview's language boundary. Everything the Shell renders (stage,
+  // navigation, dialogs and toasts alike) takes the interview language and
+  // lays out in its direction from here; no text inside marks its own, apart
+  // from the Language Chooser's language names, each written in itself.
   return (
     <ThemedRegion
       theme="interview"
-      lang={locale}
-      dir={direction}
+      lang={interviewLocale.locale}
+      dir={interviewLocale.direction}
       render={
         <main
-          style={textScaleStyle}
+          style={chromeStyle}
           className={cx(
             'relative flex size-full flex-1 overflow-hidden',
             // Fluid viewport ramp for the --theme-root-size type-scale
@@ -210,149 +383,201 @@ function Interview({
             // prop above), so one factor scales type, spacing, and touch
             // targets coherently.
             'shell-type-ramp',
-            isHorizontalNav ? 'flex-col' : 'flex-row-reverse',
           )}
         />
       }
     >
-      <DialogProvider>
-        <DndStoreProvider>
-          <StageMetadataProvider value={registerBeforeNext}>
-            <InterviewToastProvider
-              toastManager={toastManager}
-              forwardButtonRef={forwardButtonRef}
-              backButtonRef={backButtonRef}
-              orientation={navigationOrientation}
-            >
-              <AnimatePresence mode="wait" onExitComplete={handleExitComplete}>
-                {showStage && stage && (
-                  <motion.div
-                    key={displayedStep}
-                    data-stage-step={displayedStep}
-                    // pt insets the stage below the device's top safe area
-                    // (status bar/notch) so stage content never slides under
-                    // it in an installed PWA; env() is 0 everywhere else. The
-                    // navigation owns its own inset (via navigationClassnames)
-                    // so its background can still meet the screen edge.
-                    className="flex min-h-0 min-w-0 flex-1 pt-[env(safe-area-inset-top)]"
-                    initial="initial"
-                    animate="animate"
-                    exit="exit"
-                    variants={variants}
-                    transition={{ duration: 0.5 }}
+      <DirectionProvider direction={interviewLocale.direction}>
+        <DialogProvider>
+          <RefusedWriteDialog />
+          <DndStoreProvider>
+            {/* The stage and the navigation share the Shell's toasts and
+                its hints on Back and Next. */}
+            <InterviewToastProvider toastManager={toastManager}>
+              <StageChromeProvider>
+                <StageMetadataProvider value={registerBeforeNext}>
+                  <AnimatePresence
+                    mode="wait"
+                    onExitComplete={handleExitComplete}
                   >
-                    <div
-                      className="relative flex size-full flex-col items-center justify-center"
-                      id="stage"
-                      key={stage.id}
-                    >
-                      {canRenderStage && (
-                        <GeospatialOfflineIndicator
-                          active={stage.type === 'Geospatial'}
-                        />
-                      )}
-                      <StageErrorBoundary>
-                        {canRenderStage && CurrentInterface && (
-                          <CurrentInterface
-                            key={stage.id}
-                            stage={stage}
-                            getNavigationHelpers={getNavigationHelpers}
-                          />
+                    {showStage && stage && (
+                      <motion.div
+                        key={displayedStep}
+                        data-stage-step={displayedStep}
+                        // The stage fills the screen and the controls float over
+                        // it. pt insets it below the device's top safe area
+                        // (status bar/notch) so stage content never slides under
+                        // it in an installed PWA; env() is 0 everywhere else.
+                        // Below that sits the navigation's progress strip.
+                        className={cx(
+                          'flex min-h-0 min-w-0 flex-1',
+                          hideNavigation
+                            ? 'pt-[env(safe-area-inset-top)]'
+                            : 'pt-[calc(env(safe-area-inset-top)+--spacing(1.5))]',
                         )}
-                      </StageErrorBoundary>
-                    </div>
-                  </motion.div>
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                        variants={variants}
+                        transition={{ duration: 0.5 }}
+                      >
+                        <div
+                          className="relative flex size-full flex-col items-center justify-center"
+                          id="stage"
+                          key={stage.id}
+                        >
+                          {canRenderStage && (
+                            <GeospatialOfflineIndicator
+                              onMapStage={stage.type === 'Geospatial'}
+                            />
+                          )}
+                          <StageErrorBoundary>
+                            {canRenderStage && CurrentInterface && (
+                              <StageDynamicValues key={stage.id} stage={stage}>
+                                <CurrentInterface
+                                  stage={stage}
+                                  getNavigationHelpers={getNavigationHelpers}
+                                />
+                              </StageDynamicValues>
+                            )}
+                          </StageErrorBoundary>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </StageMetadataProvider>
+                {hideNavigation ? (
+                  // Without the navigation, the stage's own controls still
+                  // float in their places.
+                  // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+                  <StageChromeBottomRow aria-label="Screen controls" />
+                ) : (
+                  <Navigation
+                    moveBackward={moveBackward}
+                    moveForward={moveForward}
+                    goToStage={goToStage}
+                    allowStageNavigation={allowStageNavigation}
+                    disableMoveForward={disableMoveForward}
+                    disableMoveBackward={disableMoveBackward}
+                    pulseNext={pulseNext}
+                    screenId={`${displayedStep}:${promptIndex}`}
+                    progress={progress}
+                    onExit={onExit}
+                    reviewMode={reviewMode}
+                    allowUserScaling={allowUserScaling}
+                    // The Language Chooser offers the same choice on screen.
+                    showLanguageSwitcher={
+                      localeOptions.length > 1 &&
+                      stage?.type !== 'LanguageChooser'
+                    }
+                    textScale={textScale}
+                    onTextScaleChange={onTextScaleChange}
+                    onTopRowHeightChange={setTopRowHeight}
+                    onSessionControlsWidthChange={setSessionControlsWidth}
+                    onClusterHeightChange={setClusterHeight}
+                    onBottomRowHeightChange={setBottomRowHeight}
+                  />
                 )}
-              </AnimatePresence>
+              </StageChromeProvider>
             </InterviewToastProvider>
-          </StageMetadataProvider>
-          {!hideNavigation && (
-            <Navigation
-              moveBackward={moveBackward}
-              moveForward={moveForward}
-              goToStage={goToStage}
-              allowStageNavigation={allowStageNavigation}
-              disableMoveForward={disableMoveForward}
-              disableMoveBackward={disableMoveBackward}
-              pulseNext={pulseNext}
-              progress={progress}
-              orientation={navigationOrientation}
-              className={navigationClassnames?.[navigationOrientation]}
-              forwardButtonRef={forwardButtonRef}
-              backButtonRef={backButtonRef}
-              onExit={onExit}
-              reviewMode={reviewMode}
-              allowUserScaling={allowUserScaling}
-              allowLanguageSelection={allowLanguageSelection}
-              textScale={textScale}
-              onTextScaleChange={handleTextScaleChange}
-            />
-          )}
-          {/*
-           * A stable manager belongs to this Shell alone. The
-           * viewport's portal lands inside ThemedRegion (themed
-           * surface + portal-container context) regardless of what the
-           * host sets up. Hosts may still mount their own app-level
-           * Toast.Provider for non-interview toasts; the two are
-           * independent channels, as are other Shells on the same page.
-           */}
-          <Toast.Provider toastManager={toastManager}>
-            <InterviewToastViewport />
-          </Toast.Provider>
-          <LanguageUnavailableNotice />
-        </DndStoreProvider>
-      </DialogProvider>
+            {/*
+             * A stable manager belongs to this Shell alone. The
+             * viewport's portal lands inside ThemedRegion (themed
+             * surface + portal-container context) regardless of what the
+             * host sets up. Hosts may still mount their own app-level
+             * Toast.Provider for non-interview toasts; the two are
+             * independent channels, as are other Shells on the same page.
+             */}
+            <Toast.Provider toastManager={toastManager}>
+              <InterviewToastViewport />
+            </Toast.Provider>
+          </DndStoreProvider>
+        </DialogProvider>
+      </DirectionProvider>
     </ThemedRegion>
   );
 }
 
 /**
- * A third toast channel, mounted only while the interview's language cannot be
- * loaded, so an interview that has its language carries no extra notification
- * region. Interview toasts anchor to the navigation and take focus, and a
- * host's toasts may be in another language. It offers no reload, which would
- * cost the participant more than the language.
+ * Connects the interview's language to it: negotiated once, from the
+ * protocol's languages, and changed through the store when the participant
+ * (or the host) states another. The interview's built-in messages are
+ * English, and the protocol's interface text stands in for each one the
+ * interview shows. The choice is not interview data, so it never reaches the
+ * host's session.
  */
-function LanguageUnavailableNotice() {
-  const failure = useLocaleLoadFailure();
-  const captureException = useCaptureException();
-  if (failure === undefined) return null;
-  return (
-    <Toast.Provider>
-      <LocaleLoadFailureToast
-        onFailure={(error, locale) => {
-          const failed = interviewLocales.find(
-            (entry) => entry.locale === locale,
-          );
-          captureException(ensureError(error), {
-            feature: 'locale-load',
-            ...(failed && { locale: failed.locale }),
-          });
-        }}
-      />
-      <Toaster />
-    </Toast.Provider>
-  );
-}
+function InterviewLocalization({
+  requestedLocales,
+  statedLocale,
+  onLocalePreferenceChange,
+  localeOptions,
+  children,
+}: {
+  requestedLocales: readonly string[];
+  statedLocale: string | undefined;
+  onLocalePreferenceChange: ((locale: string) => void) | undefined;
+  localeOptions: InterviewPayload['session']['localeOptions'];
+  children: ReactNode;
+}) {
+  const dispatch = useAppDispatch();
+  const localization = useSelector(getProtocolLocalization);
+  const interfaceText = useSelector(getInterfaceText);
+  const interviewId = useSelector(getInterviewId);
+  const localePreference = useSelector(getLocalePreference);
 
-/**
- * What the Shell shows while the catalog for the language it mounts in loads:
- * the interview's own surface, so the region does not flash the host's
- * background, and a spinner, which has no words to show in the wrong
- * language. It matches the interview frame's box so nothing shifts when the
- * interview replaces it.
- */
-function LoadingInterview() {
+  // The participant's choice is not interview data, and no host stores it.
+  // A choice made earlier in this tab (before a reload, or before leaving and
+  // resuming) comes back from the tab's sessionStorage, if the protocol still
+  // declares it. Read after mount, so a server render and its hydration
+  // agree, but before the browser paints, so the language does not visibly
+  // change once the interview is on screen.
+  useLayoutEffect(() => {
+    dispatch(
+      localePreferenceRestored(
+        readStoredLocalePreference(interviewId, localization.locales),
+      ),
+    );
+  }, [dispatch, interviewId, localization.locales]);
+
+  const reportLocalePreference = useEffectEvent((locale: string) => {
+    onLocalePreferenceChange?.(locale);
+  });
+  useEffect(() => {
+    if (localePreference === null) return;
+    storeLocalePreference(interviewId, localePreference);
+    reportLocalePreference(localePreference);
+  }, [interviewId, localePreference]);
+
+  // A language the host states replaces the held preference in the store, as
+  // a language chooser stage does, so nothing remounts and unsaved input
+  // stays. Only a change of the host's statement applies: the participant can
+  // still state another in between. A language the protocol does not declare
+  // is not a preference it can hold.
+  useEffect(() => {
+    if (statedLocale === undefined) return;
+    if (!localization.locales.includes(statedLocale)) return;
+    dispatch(setLocalePreference(statedLocale));
+  }, [dispatch, statedLocale, localization.locales]);
+
+  const handleLocalePreferenceChange = useCallback(
+    (locale: string) => dispatch(setLocalePreference(locale)),
+    [dispatch],
+  );
+
   return (
-    <ThemedRegion
-      theme="interview"
-      aria-busy
-      render={
-        <main className="relative flex size-full flex-1 items-center justify-center overflow-hidden" />
-      }
-    >
-      <Spinner size="lg" />
-    </ThemedRegion>
+    <InterviewI18nProvider>
+      <ProtocolLocalizationProvider
+        localization={localization}
+        localeOptions={localeOptions}
+        requestedLocales={requestedLocales}
+        localePreference={localePreference}
+        onLocalePreferenceChange={handleLocalePreferenceChange}
+      >
+        <InterfaceTextOverlay interfaceText={interfaceText}>
+          {children}
+        </InterfaceTextOverlay>
+      </ProtocolLocalizationProvider>
+    </InterviewI18nProvider>
   );
 }
 
@@ -365,36 +590,36 @@ function LoadingInterview() {
  */
 type ShellProps = {
   /**
-   * Requested language for the package's built-in controls and messages. A
-   * host may pass a device preference, its negotiated locale, or an ordered
-   * preference list. The package best-fits this against its own supported
-   * languages and falls back to English. It does not read browser/storage
-   * globals, inherit the host registry, or translate protocol-authored text.
+   * The browser's languages, most preferred first: `navigator.languages` in a
+   * browser host, the parsed `Accept-Language` header in a server-rendered one
+   * (serialised to the client so both choose alike). Until the participant
+   * states a preference, the first of them the protocol declares is the
+   * interview's language, for everything it shows; with none, the protocol's
+   * default. The package reads no browser language globals itself; the only
+   * storage it touches is the tab's sessionStorage, where it keeps the
+   * participant's language choice.
    */
-  requestedLocale?: RequestedLocale;
+  requestedLocales: readonly string[];
   /**
-   * Optional controlled menu preference. Undefined uses package-local state;
-   * null follows requestedLocale; a string is matched against package locales.
-   * Pair with onLocaleChange to mirror a host's persisted explicit/automatic choice.
+   * A language the host states on the participant's behalf, as a language
+   * chooser stage would. Each time it changes it replaces the preference the
+   * interview holds, in place: the step, the prompt and unsaved input stay. A
+   * held preference outranks `requestedLocales`, so this is how a host changes the
+   * language once one is held without re-creating the interview. Architect's
+   * preview passes its toolbar's choice. Omit it to leave the preference to
+   * the participant.
    */
-  localePreference?: string | null;
+  statedLocale?: string;
   /**
-   * Called when the menu selects an interface language. Hosts may persist
-   * the canonical tag; null clears the menu override and follows requestedLocale.
-   * Choosing a language never changes the payload or collected answers.
+   * Told the language the interview now holds as the participant's
+   * preference, whenever it changes: chosen on a language chooser stage,
+   * stated through `statedLocale`, or restored from the tab's sessionStorage.
+   * For a host whose own controls follow the interview's language, as
+   * Architect's preview toolbar does. The choice is not interview data: the
+   * interview keeps it itself, so a host must not store it with the session
+   * or export it.
    */
-  onLocaleChange?: (locale: string | null) => void;
-  /**
-   * The interface language's messages, from `loadInterviewCatalog` given the
-   * same `requestedLocale` and `localePreference`. Without it, a Shell opening
-   * in a language this page has not loaded shows its loading screen while that
-   * language downloads; a server host passes it so the interview renders, and
-   * hydrates, without waiting. Used only while it matches the negotiated
-   * language, so a later switch loads normally.
-   */
-  catalog?: InterviewCatalog;
-  /** Show the interface-language chooser in the settings menu. Default true. */
-  allowLanguageSelection?: boolean;
+  onLocalePreferenceChange?: (locale: string) => void;
   payload: InterviewPayload;
   onSync: SyncHandler;
   onFinish: FinishHandler;
@@ -411,34 +636,39 @@ type ShellProps = {
   finishConfirmationDescription?: ReactNode;
   onExit?: () => void;
   /**
-   * Adapt the Shell for reviewing an existing interview: stop at the final
-   * authored stage, use review-specific exit messaging, and suppress interview
-   * analytics. The host remains responsible for supplying non-persisting sync
+   * The actions offered on the completed state of a finished interview, such
+   * as Interviewer's "Exit", in order; the first is the primary one. The
+   * completed state is shown when the payload's session is finished, and as
+   * soon as the participant finishes.
+   */
+  completedActions?: readonly CompletedAction[];
+  /**
+   * Open a finished interview as an unfinished one, at its stages and open to
+   * changes, instead of in its completed state, and keep recording a change of
+   * its language. For a host that lets a finished interview be edited: Fresco
+   * passes it when completed interviews are not frozen. The payload then has
+   * to carry the interview's answers, which the completed state never needs.
+   */
+  openFinishedAsActive?: boolean;
+  /**
+   * Adapt the Shell for reviewing an existing interview: show its stages even
+   * when it is finished, stop before its finish stage, use review-specific
+   * exit messaging, and suppress interview analytics. The host remains responsible for supplying non-persisting sync
    * and finish handlers.
    */
   reviewMode?: boolean;
   /**
-   * Render the interview without the Navigation rail/bar so the stage fills
+   * Render the interview without the navigation so the stage fills
    * the viewport. Used by screenshot-capture stories; not intended for
    * production interviews.
    */
   hideNavigation?: boolean;
-  /**
-   * Force the Navigation orientation (`horizontal` = bottom bar, `vertical` =
-   * side rail) instead of deriving it from the viewport aspect ratio. Useful
-   * on devices where the viewport resizes dynamically — e.g. a portrait tablet
-   * whose software keyboard would otherwise flip the nav mid-interview. When
-   * omitted, the orientation responds to the aspect ratio automatically.
-   */
-  navigationOrientation?: NavigationOrientation;
-  navigationClassnames?: NavigationClassnames;
   allowStageNavigation?: boolean;
   /**
    * Let the participant adjust the interview's text size from a settings menu
    * in the Navigation. The chosen size multiplies the whole interview scale
    * (type, spacing, and touch targets together) and lasts for the current
-   * session. A settings menu is shown when language selection, scaling, or
-   * exiting is available.
+   * session. A settings menu is shown when scaling or exiting is available.
    */
   allowUserScaling?: boolean;
   /**
@@ -454,6 +684,23 @@ type ShellProps = {
    */
   onTextScaleChange?: (scale: number) => void;
   /**
+   * Play short sounds when the participant changes the network (adding,
+   * removing or connecting nodes, selecting them, placing them in bins), when
+   * they pick a node up to drag it and when they drop it (the sound of a drop
+   * depends on where it lands: deleting a node in the bin sounds different
+   * from placing it; a drop that nothing accepts is silent), while a node is
+   * waiting to be connected to another, when they choose or clear an answer
+   * option, when Back, Next or the list of screens moves the interview (not
+   * when the move is refused), when a form cannot be submitted, and when the
+   * interview reaches its end. One action makes one sound. Off by default. The sound files (nine MP3 files, about
+   * 150 KB in total) are downloaded the first time this is turned on, and
+   * never while it is off; turning it off stops any sound that is playing.
+   * A browser lets a page play sound only once the participant has
+   * interacted with it, so no sound plays before their first tap, click or
+   * key press. Can be changed at any time.
+   */
+  interactionSounds?: boolean;
+  /**
    * Allow this unavailable stage to render on the initial visit only. The
    * override is cleared as soon as stage navigation occurs. Architect preview
    * uses this to show the stage being edited without removing its skip logic.
@@ -462,11 +709,9 @@ type ShellProps = {
 };
 
 const Shell = ({
-  requestedLocale,
-  localePreference,
-  onLocaleChange,
-  catalog,
-  allowLanguageSelection = true,
+  requestedLocales,
+  statedLocale,
+  onLocalePreferenceChange,
   payload,
   onSync,
   onFinish,
@@ -479,41 +724,68 @@ const Shell = ({
   disableAnalytics = false,
   finishConfirmationDescription,
   onExit,
+  completedActions,
+  openFinishedAsActive = false,
   reviewMode,
   hideNavigation,
-  navigationOrientation,
-  navigationClassnames,
   allowStageNavigation,
   allowUserScaling,
   initialTextScale,
   onTextScaleChange,
+  interactionSounds = false,
   initialStageOverrideIndex,
 }: ShellProps) => {
-  // Anchor onSync in a ref so the store factory receives a stable callback
+  // The store factory receives a stable forwarder rather than onSync itself
   // (the sync middleware closes over it once at store creation). Hosts
   // commonly pass an inline arrow, which would otherwise force the store to
-  // be recreated on every host re-render.
-  const onSyncRef = useRef(onSync);
-  onSyncRef.current = onSync;
-  const stableOnSync = useCallback<SyncHandler>(
-    (...args) => onSyncRef.current(...args),
-    [],
-  );
+  // be recreated on every host re-render. The forwarder owns the host's
+  // current handler and is told each new one after render.
+  const [syncForwarder] = useState(() => {
+    let current = onSync;
+    const forward: SyncHandler = (...args) => current(...args);
+    return {
+      forward,
+      setCurrent: (next: SyncHandler) => {
+        current = next;
+      },
+    };
+  });
+  useLayoutEffect(() => {
+    syncForwarder.setCurrent(onSync);
+  });
+  const stableOnSync = syncForwarder.forward;
 
   // Tracker holder. The AnalyticsProvider mounts asynchronously (dynamic
   // import of posthog-js) so we cannot pass the tracker directly into the
   // store factory. Instead we hand the listener middleware a stable forwarder
   // that delegates to whatever tracker is currently resolved. The middleware
-  // keeps a static reference; AnalyticsProvider mutates trackerRef as the
-  // resolution completes.
-  const trackerRef = useRef<Tracker>(NULL_TRACKER);
-  const trackerHolder: Tracker = useMemo(
-    () => ({
-      track: (e, ...p) => trackerRef.current.track(e, ...p),
-      captureException: (err, p) => trackerRef.current.captureException(err, p),
-    }),
-    [],
-  );
+  // keeps a static reference; AnalyticsProvider reports each tracker it
+  // resolves through onTrackerChange, which retargets the forwarder.
+  const [trackerForwarder] = useState(() => {
+    let current: Tracker = NULL_TRACKER;
+    const tracker: Tracker = {
+      track: (e, ...p) => current.track(e, ...p),
+      captureException: (err, p) => current.captureException(err, p),
+    };
+    return {
+      tracker,
+      setCurrent: (next: Tracker) => {
+        current = next;
+      },
+    };
+  });
+  const trackerHolder = trackerForwarder.tracker;
+  const onTrackerChange = trackerForwarder.setCurrent;
+
+  // One sound engine for the life of the Shell. The store, created once per
+  // payload, is handed the engine, and the engine decides at each change
+  // whether sounds are on, so turning them on or off never recreates the
+  // store.
+  const [soundEngine] = useState(() => createSoundEngine());
+  useEffect(() => {
+    soundEngine.setEnabled(interactionSounds);
+  }, [soundEngine, interactionSounds]);
+  useEffect(() => () => soundEngine.dispose(), [soundEngine]);
 
   const reduxStore = useMemo(
     () =>
@@ -521,8 +793,9 @@ const Shell = ({
         onSync: stableOnSync,
         isDevelopment: flags?.isDevelopment,
         tracker: trackerHolder,
+        interactionSounds: soundEngine,
       }),
-    [payload, stableOnSync, flags?.isDevelopment, trackerHolder],
+    [payload, stableOnSync, flags?.isDevelopment, trackerHolder, soundEngine],
   );
 
   // A host that batches writes (see createDebouncedSyncHandler) may be holding
@@ -571,7 +844,7 @@ const Shell = ({
   // inspect the network/session state directly instead of waiting for a sync
   // round-trip. Mirrors the pattern used by `__e2eMap` in Geospatial.
   useEffect(() => {
-    if (!flags?.isE2E || typeof window === 'undefined') return;
+    if (!flags?.isE2E || typeof window === 'undefined') return undefined;
     window.__interviewStore = reduxStore;
     return () => {
       if (window.__interviewStore === reduxStore) {
@@ -580,15 +853,83 @@ const Shell = ({
     };
   }, [reduxStore, flags?.isE2E]);
 
-  const onTrackerChange = useCallback((next: Tracker) => {
-    trackerRef.current = next;
-  }, []);
+  // A finished interview reopened to be changed would finish again at once
+  // on an automatic finish stage, which also cannot be left backwards, so it
+  // enters at the last stage before the interview ended instead. With no such
+  // stage it has nothing to change, and stays finished.
+  const automaticReentryStep = useMemo(() => {
+    const stageAtStep =
+      currentStep === undefined
+        ? undefined
+        : payload.protocol.stages[currentStep];
+    if (
+      !openFinishedAsActive ||
+      stageAtStep?.type !== 'FinishSession' ||
+      stageAtStep.mode !== 'automatic'
+    ) {
+      return undefined;
+    }
+    return (
+      getLastAvailableAuthoredStageIndex(
+        payload.protocol,
+        payload.session.network,
+      ) ?? null
+    );
+  }, [
+    currentStep,
+    openFinishedAsActive,
+    payload.protocol,
+    payload.session.network,
+  ]);
+  const opensAsActive = openFinishedAsActive && automaticReentryStep !== null;
+
+  // A host that controls the step still holds the automatic finish stage, so
+  // moving on from the stage entered instead would ask it for the step it
+  // already has, and nothing would change. It is told where the interview
+  // re-entered, once.
+  const reportReentryStep = useEffectEvent(
+    (step: number, meta: StepChangeMeta) => {
+      onStepChange?.(step, meta);
+    },
+  );
+  useEffect(() => {
+    if (automaticReentryStep === undefined || automaticReentryStep === null) {
+      return;
+    }
+    reportReentryStep(
+      automaticReentryStep,
+      getInterviewProgress(payload.protocol.stages, automaticReentryStep),
+    );
+  }, [automaticReentryStep, payload.protocol.stages]);
+
+  // A finished session opens in its completed state, at the finish stage the
+  // host recorded, unless the host opens it as an unfinished one.
+  const initialCompletion = useMemo<InterviewCompletion | null>(
+    () =>
+      payload.session.finishTime === null || opensAsActive
+        ? null
+        : {
+            stageId: payload.session.finishStageId ?? null,
+            finishedHere: false,
+          },
+    [payload.session.finishTime, payload.session.finishStageId, opensAsActive],
+  );
 
   const reviewEntry = useMemo(() => {
+    // A review stops before the finish stage, so a step at or past it enters
+    // at the last stage the review can show.
+    const finishIndex = payload.protocol.stages.findIndex(
+      (stage) => stage.type === 'FinishSession',
+    );
+    const reviewEnd =
+      finishIndex === -1 ? payload.protocol.stages.length : finishIndex;
+    if (automaticReentryStep !== undefined && automaticReentryStep !== null) {
+      return { currentStep: automaticReentryStep, initialStageOverrideIndex };
+    }
     if (
       reviewMode !== true ||
       currentStep === undefined ||
-      currentStep < payload.protocol.stages.length
+      currentStep < reviewEnd
     ) {
       return {
         currentStep,
@@ -597,10 +938,10 @@ const Shell = ({
     }
 
     const lastAvailableStage = getLastAvailableAuthoredStageIndex(
-      payload.protocol.stages,
+      payload.protocol,
       payload.session.network,
     );
-    const hasAuthoredStage = payload.protocol.stages.length > 0;
+    const hasAuthoredStage = reviewEnd > 0;
 
     return {
       currentStep: lastAvailableStage ?? 0,
@@ -610,42 +951,35 @@ const Shell = ({
           : initialStageOverrideIndex,
     };
   }, [
+    automaticReentryStep,
     currentStep,
     initialStageOverrideIndex,
-    payload.protocol.stages,
+    payload.protocol,
     payload.session.network,
     reviewMode,
   ]);
 
-  // The provider suspends the first render in a language this page has not
-  // loaded yet, so the interview never appears in English only to switch a
-  // moment later. The boundary sits below everything this component owns: the
-  // store, its flush listeners and the tracker holder are created and
-  // committed while the fallback shows, so nothing is lost or created twice
-  // when the interview mounts. A server render suspends here too and streams
-  // the interview once the catalog is in, and hydration waits for the same
-  // catalog rather than mismatch. A host that passes `catalog` skips both. A
-  // catalog that cannot be loaded ends the wait in English, with a notice.
   return (
-    <Suspense fallback={<LoadingInterview />}>
-      <InterviewI18nProvider
-        requestedLocale={requestedLocale}
-        localePreference={localePreference}
-        onLocaleChange={onLocaleChange}
-        catalog={catalog}
-      >
-        <AnalyticsProvider
-          analytics={analytics}
-          posthogClient={posthogClient}
-          disableAnalytics={disableAnalytics || reviewMode === true}
-          payload={payload}
-          onTrackerChange={onTrackerChange}
-        >
-          <Provider store={reduxStore}>
+    <AnalyticsProvider
+      analytics={analytics}
+      posthogClient={posthogClient}
+      disableAnalytics={disableAnalytics || reviewMode === true}
+      payload={payload}
+      onTrackerChange={onTrackerChange}
+    >
+      <Provider store={reduxStore}>
+        <InteractionSoundsProvider engine={soundEngine}>
+          <InterviewLocalization
+            requestedLocales={requestedLocales}
+            statedLocale={statedLocale}
+            onLocalePreferenceChange={onLocalePreferenceChange}
+            localeOptions={payload.session.localeOptions}
+          >
             <SyncFlushProvider flush={reduxStore.flushSync}>
               <WritesInFlightProvider
                 writesSettled={reduxStore.writesSettled}
                 trackWrite={reduxStore.trackWrite}
+                onWriteRefused={reduxStore.onWriteRefused}
               >
                 <ContractProvider
                   onFinish={onFinish}
@@ -653,37 +987,45 @@ const Shell = ({
                   flags={flags}
                   finishConfirmationDescription={finishConfirmationDescription}
                 >
-                  <CurrentStepProvider
-                    currentStep={reviewEntry.currentStep}
-                    onStepChange={onStepChange}
+                  <InterviewQueryClientProvider
+                    protocolKey={`${payload.protocol.id}\n${payload.protocol.hash}\n${payload.protocol.importedAt}`}
                   >
-                    <Interview
-                      onExit={onExit}
-                      hideNavigation={hideNavigation}
-                      navigationOrientation={navigationOrientation}
-                      navigationClassnames={navigationClassnames}
-                      allowStageNavigation={
-                        allowStageNavigation &&
-                        (currentStep === undefined ||
-                          onStepChange !== undefined)
-                      }
-                      allowUserScaling={allowUserScaling}
-                      allowLanguageSelection={allowLanguageSelection}
-                      initialTextScale={initialTextScale}
-                      onTextScaleChange={onTextScaleChange}
-                      initialStageOverrideIndex={
-                        reviewEntry.initialStageOverrideIndex
-                      }
-                      reviewMode={reviewMode}
-                    />
-                  </CurrentStepProvider>
+                    <InterviewCompletionProvider
+                      // A new payload is a new interview.
+                      key={payload.session.id}
+                      initialCompletion={initialCompletion}
+                      completedActions={completedActions}
+                    >
+                      <CurrentStepProvider
+                        currentStep={reviewEntry.currentStep}
+                        onStepChange={onStepChange}
+                      >
+                        <Interview
+                          onExit={onExit}
+                          hideNavigation={hideNavigation}
+                          allowStageNavigation={
+                            allowStageNavigation &&
+                            (currentStep === undefined ||
+                              onStepChange !== undefined)
+                          }
+                          allowUserScaling={allowUserScaling}
+                          initialTextScale={initialTextScale}
+                          onTextScaleChange={onTextScaleChange}
+                          initialStageOverrideIndex={
+                            reviewEntry.initialStageOverrideIndex
+                          }
+                          reviewMode={reviewMode}
+                        />
+                      </CurrentStepProvider>
+                    </InterviewCompletionProvider>
+                  </InterviewQueryClientProvider>
                 </ContractProvider>
               </WritesInFlightProvider>
             </SyncFlushProvider>
-          </Provider>
-        </AnalyticsProvider>
-      </InterviewI18nProvider>
-    </Suspense>
+          </InterviewLocalization>
+        </InteractionSoundsProvider>
+      </Provider>
+    </AnalyticsProvider>
   );
 };
 

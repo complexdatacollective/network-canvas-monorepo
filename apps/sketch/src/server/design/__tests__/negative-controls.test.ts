@@ -5,10 +5,12 @@ import { describe, expect, it } from 'vitest';
 // The golden tests only prove something if the validator is live: each of
 // these single edits to the valid example protocol must make it fail.
 import {
+  createProtocolObjectId,
   type VersionedProtocol,
   validateProtocol,
 } from '@codaco/protocol-validation';
 
+import { sketchStageId } from '../objectIds.ts';
 import { readJsonFixture } from './helpers.ts';
 
 type Stage = {
@@ -17,7 +19,7 @@ type Stage = {
   form?: { title?: string };
   prompts?: {
     color?: string;
-    highlight?: { variable: string };
+    highlight?: { variable: string }[];
   }[];
   filter?: { join?: string; rules: { id: string }[] };
 };
@@ -47,15 +49,20 @@ const controls: [string, (p: Protocol) => void][] = [
     'a highlight pointing at an ordinal variable',
     (p) => {
       const prompt = stage(p, (s) => s.type === 'Sociogram').prompts?.[2];
-      if (prompt?.highlight) prompt.highlight.variable = 'person_closeness';
+      const [entry] = prompt?.highlight ?? [];
+      if (entry) entry.variable = 'person_closeness';
     },
   ],
   [
     'a two-rule filter without a join',
     (p) => {
-      const { filter } = stage(p, (s) => s.id === 'drinking_together');
+      const { filter } = stage(
+        p,
+        (s) => s.id === sketchStageId('drinking_together'),
+      );
       const first = filter?.rules[0];
-      if (filter && first) filter.rules.push({ ...first, id: 'r_x' });
+      if (filter && first)
+        filter.rules.push({ ...first, id: createProtocolObjectId() });
     },
   ],
 ];

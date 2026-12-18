@@ -5,13 +5,18 @@
     - heading "Family" [level=4]
   - button "Category Work, 0 items":
     - heading "Work" [level=4]
-  - button "Collapse drawer" [expanded]: 3 unplaced
-  - button "Alice"
-  - button "Bob"
-  - button "Carol"
-  - navigation:
-    - button "Settings"
-    - button "Previous Step" [disabled]
-    - progressbar "Progress indicator": x
-    - button "Next Step"
+  - text: 3 unplaced
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Alice"
+    - button "Bob"
+    - button "Carol"
+    - button "3 unplaced Collapse drawer" [expanded]
+    - text: Collapse drawer
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
   - region "Interview notifications"

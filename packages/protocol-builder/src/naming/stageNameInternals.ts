@@ -2,7 +2,15 @@ import { useCallback, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useField } from '@codaco/fresco-ui/form/hooks/useField';
-import type { Item, StageSubject } from '@codaco/protocol-validation';
+import {
+  type FinishMode,
+  FinishModeSchema,
+  type FinishOutcome,
+  FinishOutcomeSchema,
+  assetBlocksInMessage,
+  type LocaleTag,
+  type StageSubject,
+} from '@codaco/protocol-validation';
 
 import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
 import { REQUIRED } from '../form/requiredField.ts';
@@ -11,6 +19,17 @@ import {
   useStageEditorForm,
 } from '../form/stageEditorContext.ts';
 import { useStageValue } from '../form/stageFormHooks.ts';
+import {
+  asLocalizedString,
+  resolveTranslation,
+  translationText,
+  withTranslation,
+} from '../localization/localizedText.ts';
+import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
+import {
+  draftComposerNodeTypes,
+  draftSubjectNodeTypes,
+} from '../sections/useStageSubject.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import {
   proposeStageLabel,
@@ -37,20 +56,36 @@ export const stageNameMessages = defineMessages({
     defaultMessage: 'Enter stage name...',
     description: 'Placeholder for the researcher-authored stage name field.',
   },
+  quotedName: {
+    id: 'protocolBuilder.stageName.quoted',
+    defaultMessage: '"{stageName}"',
+    description:
+      'One stage’s name in quotation marks, as it appears inside a sentence that names several stages, such as the stages holding a rule. Use the quotation marks your language puts around a quoted name. stageName is the researcher’s own name for the stage and is not translated. A stage is one step of an interview.',
+  },
 });
 
 /**
  * This edit's memory of who last wrote the name — the one thing the document
  * cannot say. A non-empty name this editor did not generate reads as the
  * researcher's, which is the safe direction. Keyed on the FORM STORE because
- * the hooks that read it may be mounted apart, and the store's lifetime is
- * exactly this edit's.
+ * the hooks that read it may be mounted apart, and the store is this edit's.
+ * It is forgotten when the editor is torn down, because the form empties its
+ * values then and the store lives on.
  */
 export type StageNameOwnership = {
   /** The name on the stage now is the researcher's, not this editor's. */
   isCustom: boolean;
-  /** The last value this editor wrote as a proposal, if any. */
+  /**
+   * The last value this editor wrote as a proposal, if any: default-language
+   * text, the only translation a proposal writes.
+   */
   lastGenerated: string | undefined;
+  /**
+   * The default language `lastGenerated` was written in. A proposal is in the
+   * protocol's default language, so one written before that language changed
+   * is no longer the proposal for this stage (see `generatedProposal`).
+   */
+  lastGeneratedIn: LocaleTag | undefined;
 };
 
 const ownershipByForm = new WeakMap<StageFormStoreApi, StageNameOwnership>();
@@ -63,9 +98,70 @@ export function stageNameOwnership(
   const fresh: StageNameOwnership = {
     isCustom: false,
     lastGenerated: undefined,
+    lastGeneratedIn: undefined,
   };
   ownershipByForm.set(storeApi, fresh);
   return fresh;
+}
+
+/**
+ * What this editor last proposed, if that was in `defaultLocale`: the only
+ * language a name it proposed is compared in. After the protocol's default
+ * language changes mid-edit there is nothing it has proposed in the new one,
+ * so the name still waiting to be saved is proposed afresh instead of being
+ * mistaken for the researcher's.
+ */
+export function generatedProposal(
+  ownership: StageNameOwnership,
+  defaultLocale: LocaleTag | undefined,
+): string | undefined {
+  return ownership.lastGeneratedIn === defaultLocale
+    ? ownership.lastGenerated
+    : undefined;
+}
+
+/**
+ * Takes back a proposal made in a language that has since stopped being the
+ * protocol's default, while the stage is still being created. The old
+ * proposal is this editor's own text, not the researcher's, so it goes and
+ * the stage is named afresh: in the new default language, or not at all when
+ * Network Canvas has no wording in it.
+ *
+ * Only when the old text is still exactly the proposal and the researcher has
+ * written nothing in the new default language. Anything else in the name,
+ * in any language, is theirs and stays, and a name they have taken over is
+ * never touched. Returns whether it removed one.
+ */
+export function releaseSupersededProposal(
+  storeApi: StageFormStoreApi,
+  defaultLocale: LocaleTag,
+): boolean {
+  const ownership = stageNameOwnership(storeApi);
+  const { lastGenerated, lastGeneratedIn } = ownership;
+  if (
+    ownership.isCustom ||
+    lastGenerated === undefined ||
+    lastGeneratedIn === undefined ||
+    lastGeneratedIn === defaultLocale
+  ) {
+    return false;
+  }
+  const state = storeApi.getState();
+  const label = state.getValue(LABEL);
+  if (
+    translationText(label, lastGeneratedIn) !== lastGenerated ||
+    translationText(label, defaultLocale) !== ''
+  ) {
+    return false;
+  }
+  state.setFieldValue(LABEL, withTranslation(label, lastGeneratedIn, ''));
+  ownership.lastGenerated = undefined;
+  ownership.lastGeneratedIn = undefined;
+  return true;
+}
+
+export function forgetStageNameOwnership(storeApi: StageFormStoreApi): void {
+  ownershipByForm.delete(storeApi);
 }
 
 /**
@@ -76,11 +172,19 @@ export function stageNameOwnership(
  *
  * `as` says whose the resulting name is: a `proposed` write may be replaced by
  * the next recomputation, a `chosen` one never is.
+ *
+ * Either way `next` is plain text and only one translation is written, so the
+ * name's other translations survive. A chosen name is written in the editing
+ * language. A proposal is written in the default language, the one every
+ * other language falls back to, and is in that language
+ * (`stageNameLanguageOf`). Once the researcher keeps it, it is theirs like a
+ * name they typed.
  */
 export type StageNameWriter = (next: string, as: 'proposed' | 'chosen') => void;
 
 export function useStageNameWriter(): StageNameWriter {
   const { storeApi, readOnly, reportRefusedWrite } = useStageEditorForm();
+  const { localization, locale } = useEditingLanguage();
 
   return useCallback(
     (next, as) => {
@@ -88,14 +192,26 @@ export function useStageNameWriter(): StageNameWriter {
         reportRefusedWrite(READ_ONLY_MESSAGE);
         return;
       }
+      // No translation can be addressed before the protocol's languages are
+      // known; the control is read-only until then and nothing is proposed.
+      if (localization === undefined || locale === undefined) return;
       const ownership = stageNameOwnership(storeApi);
       if (as === 'proposed') {
         ownership.lastGenerated = next;
+        ownership.lastGeneratedIn = localization.defaultLocale;
         ownership.isCustom = false;
       }
-      storeApi.getState().setFieldValue(LABEL, next);
+      const state = storeApi.getState();
+      state.setFieldValue(
+        LABEL,
+        withTranslation(
+          state.getValue(LABEL),
+          as === 'proposed' ? localization.defaultLocale : locale,
+          next,
+        ),
+      );
     },
-    [readOnly, reportRefusedWrite, storeApi],
+    [locale, localization, readOnly, reportRefusedWrite, storeApi],
   );
 }
 
@@ -122,8 +238,12 @@ export function useStageNameRegistration(): ReturnType<typeof useField> {
   });
 }
 
-/** What this stage would be called if nobody had named it, right now. */
-export function useProposedStageLabel(): string {
+/**
+ * What this stage would be called if nobody had named it, right now; undefined
+ * when the protocol's default language is one Network Canvas supplies no
+ * wording for, in which case the researcher names the stage.
+ */
+export function useProposedStageLabel(): string | undefined {
   const { identity } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const draft = useStageNameSources();
@@ -135,9 +255,10 @@ export function useProposedStageLabel(): string {
           id: identity.id,
           type: identity.type,
           subject: draft.subject,
-          items: draft.items,
-          nominationPrompts: draft.nominationPrompts,
+          shownAssets: draft.shownAssets,
           panels: draft.panels,
+          mode: draft.mode,
+          outcome: draft.outcome,
         },
         protocolContext,
       ),
@@ -145,22 +266,39 @@ export function useProposedStageLabel(): string {
   );
 }
 
-/** The name as the form holds it right now. */
+/**
+ * The name as the form holds it right now, in the default language: the
+ * translation a proposal is written into and compared with.
+ */
 export function useLiveStageLabel(): string {
-  return readLabel(useStageValue(LABEL));
+  const { localization } = useEditingLanguage();
+  return resolveTranslation(
+    useStageValue(LABEL),
+    localization,
+    localization?.defaultLocale,
+  ).text;
+}
+
+/** The name's translation in the editing language, as plain text. */
+export function useEditingStageLabel(): string {
+  const { localization, locale } = useEditingLanguage();
+  const value = useStageValue(LABEL);
+  return locale === undefined
+    ? resolveTranslation(value, localization, locale).text
+    : translationText(value, locale);
 }
 
 /** Everything about the stage being edited that its proposed name reads. */
 type StageNameSources = Readonly<{
-  label: string;
   subject: StageSubject | undefined;
-  items: Item[] | undefined;
-  nominationPrompts: { variable: string }[] | undefined;
+  shownAssets: readonly string[] | undefined;
   panels: StageLabelPanel[] | undefined;
+  mode: FinishMode | undefined;
+  outcome: FinishOutcome | undefined;
 }>;
 
 /**
- * The draft as it stands right now, for the five values a name is built from.
+ * The draft as it stands right now, for the values a name is built from.
  *
  * Read through the package's one draft-value hook, so a proposed name sees
  * what every section sees — including a subject only the committed draft holds
@@ -170,26 +308,34 @@ type StageNameSources = Readonly<{
  * object, so parsing per render would re-derive the name per render.
  */
 function useStageNameSources(): StageNameSources {
-  const rawLabel = useStageValue(LABEL);
   const rawSubject = useStageValue('subject');
-  const rawItems = useStageValue('items');
-  const rawNominationPrompts = useStageValue('nominationPrompts');
+  const rawNodes = useStageValue('nodes');
+  const rawContent = useStageValue('content');
   const rawPanels = useStageValue('panels');
+  const rawMode = useStageValue('mode');
+  const rawOutcome = useStageValue('outcome');
 
   return useMemo(
     () => ({
-      label: readLabel(rawLabel),
-      subject: readSubject(rawSubject),
-      items: readItems(rawItems),
-      nominationPrompts: readNominationPrompts(rawNominationPrompts),
+      subject: readSubject(rawSubject) ?? readComposerSubject(rawNodes),
+      shownAssets: readShownAssets(rawContent),
       panels: readPanels(rawPanels),
+      mode: FinishModeSchema.safeParse(rawMode).data,
+      outcome: FinishOutcomeSchema.safeParse(rawOutcome).data,
     }),
-    [rawItems, rawLabel, rawNominationPrompts, rawPanels, rawSubject],
+    [rawContent, rawMode, rawNodes, rawOutcome, rawPanels, rawSubject],
   );
 }
 
-function readLabel(value: unknown): string {
-  return typeof value === 'string' ? value : '';
+/**
+ * A Network Composer has no subject: the node types its node entries name
+ * stand in for one, so a stage that adds one node type is named for it.
+ */
+function readComposerSubject(nodes: unknown): StageSubject | undefined {
+  const types = draftComposerNodeTypes(nodes);
+  return types === undefined
+    ? undefined
+    : { entity: 'node', types: [...types] };
 }
 
 function readSubject(value: unknown): StageSubject | undefined {
@@ -198,40 +344,26 @@ function readSubject(value: unknown): StageSubject | undefined {
   }
   const { entity } = value;
   if (entity === 'ego') return { entity: 'ego' };
-  if (entity !== 'node' && entity !== 'edge') return undefined;
+  if (entity === 'node') {
+    const types = draftSubjectNodeTypes(value);
+    return types === undefined ? undefined : { entity, types: [...types] };
+  }
+  if (entity !== 'edge') return undefined;
   if (!('type' in value) || typeof value.type !== 'string') return undefined;
   return { entity, type: value.type };
 }
 
-function readItems(value: unknown): Item[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  const items: Item[] = [];
-  for (const entry of value) {
-    if (typeof entry !== 'object' || entry === null) continue;
-    if (!('id' in entry) || typeof entry.id !== 'string') continue;
-    if (!('content' in entry) || typeof entry.content !== 'string') continue;
-    if (!('type' in entry)) continue;
-    // A text item is counted as well as an asset one: only assets qualify a
-    // name, but a dropped text item would be indistinguishable from a
-    // malformed entry if the rules widen.
-    if (entry.type === 'asset' || entry.type === 'text') {
-      items.push({ id: entry.id, type: entry.type, content: entry.content });
-    }
-  }
-  return items;
-}
-
-function readNominationPrompts(
-  value: unknown,
-): { variable: string }[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  const prompts: { variable: string }[] = [];
-  for (const entry of value) {
-    if (typeof entry !== 'object' || entry === null) continue;
-    if (!('variable' in entry) || typeof entry.variable !== 'string') continue;
-    prompts.push({ variable: entry.variable });
-  }
-  return prompts;
+/**
+ * The files an Information page shows: each one its text names as a block,
+ * in any of its languages, since a file only one language shows is still a
+ * file the page shows. `undefined` for a stage with no such text.
+ */
+function readShownAssets(value: unknown): readonly string[] | undefined {
+  const content = asLocalizedString(value);
+  if (!content) return undefined;
+  return Object.values(content).flatMap((message) =>
+    assetBlocksInMessage(message).map(({ block }) => block.assetId),
+  );
 }
 
 /**

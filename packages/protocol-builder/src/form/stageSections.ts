@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
+
 import type {
   StageProblemsStore,
   StageSection,
@@ -44,6 +46,7 @@ export function createStageSectionsStore(
       const status = sectionOutlineStatus(section, reader);
       return Object.freeze({
         id: section.id,
+        sectionKey: section.sectionKey,
         title: section.title,
         status,
         problems:
@@ -61,7 +64,7 @@ export function createStageSectionsStore(
     subscribe: (listener) => {
       listeners.add(listener);
       // Watched only while somebody is looking. A host that renders no section
-      // list — Studio today, and every editor test — leaves this store idle
+      // list, as every editor test does, leaves this store idle
       // rather than resolving every section on every keystroke for nobody.
       stopWatching ??= watch(outline, storeApi, notify);
       return () => {
@@ -142,6 +145,7 @@ function same(a: readonly StageSection[], b: readonly StageSection[]): boolean {
       return (
         other !== undefined &&
         section.id === other.id &&
+        section.sectionKey === other.sectionKey &&
         section.title === other.title &&
         section.status === other.status &&
         section.problems.length === other.problems.length &&
@@ -165,14 +169,7 @@ export function focusStageSection(sectionId: string): void {
   // Focus alone would scroll abruptly, so the smooth journey is the
   // enhancement and arriving is the guarantee.
   section.scrollIntoView({
-    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    behavior: prefersReducedMotion(section) ? 'auto' : 'smooth',
     block: 'start',
   });
-}
-
-export function prefersReducedMotion(): boolean {
-  return (
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
 }

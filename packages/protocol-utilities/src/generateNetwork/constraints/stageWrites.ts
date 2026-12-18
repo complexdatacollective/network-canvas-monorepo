@@ -9,6 +9,12 @@
 
 import type { Stage } from '@codaco/protocol-validation';
 
+import {
+  getComposerNodeEntries,
+  getSingleStageNodeType,
+  getStageNodeTypes,
+} from '../subject.ts';
+
 const CROSS_VARIABLE_RULES = [
   'sameAs',
   'differentFrom',
@@ -53,94 +59,12 @@ function promptFixedVariables(stage: Stage, prompt?: CreationPrompt): string[] {
   );
 }
 
-/** Variables rendered as ordinary fields or labels by FamilyPedigree. */
-export function pedigreeDrawnNodeVariables(stage: Stage): Set<string> {
-  if (stage.type !== 'FamilyPedigree') return new Set();
-  const nodeLabelVariable = stage.nodeConfig?.nodeLabelVariable;
-  return setOf([
-    nodeLabelVariable,
-    ...(stage.nodeConfig?.form ?? [])
-      .map((field) => field.variable)
-      // PersonNameField owns the wizard's internal `name` path. A second form
-      // field with that id is suppressed by the live interface, as is a form
-      // field duplicating the configured label variable.
-      .filter(
-        (variable) => variable !== nodeLabelVariable && variable !== 'name',
-      ),
-  ]);
-}
-
-/** Disease and nomination variables the pedigree materializer fixes. */
-function pedigreeDiseaseVariables(
-  stage: Stage,
-  stages: readonly Stage[],
-): Set<string> {
-  if (stage.type !== 'FamilyPedigree') return new Set();
-
-  const variables = new Set(
-    (stage.nominationPrompts ?? []).map((prompt) => prompt.variable),
-  );
-  for (const candidate of stages) {
-    if (
-      candidate.type !== 'NarrativePedigree' ||
-      candidate.sourceStageId !== stage.id
-    ) {
-      continue;
-    }
-    for (const disease of candidate.diseases) variables.add(disease.variable);
-  }
-  return variables;
-}
-
-/** Every node variable FamilyPedigree can write while creating its people. */
-export function pedigreeNodeVariables(
-  stage: Stage,
-  stages: readonly Stage[] = [stage],
-): Set<string> {
-  if (stage.type !== 'FamilyPedigree') return new Set();
-  return setOf([
-    ...pedigreeDrawnNodeVariables(stage),
-    stage.nodeConfig?.egoVariable,
-    stage.nodeConfig?.relationshipVariable,
-    stage.nodeConfig?.biologicalSexVariable,
-    ...pedigreeDiseaseVariables(stage, stages),
-  ]);
-}
-
-/** Variables written on FamilyPedigree's one iconic ego node. */
-export function pedigreeEgoNodeVariables(
-  stage: Stage,
-  stages: readonly Stage[] = [stage],
-  variables?: Record<string, VariableLike>,
-): Set<string> {
-  if (stage.type !== 'FamilyPedigree') return new Set();
-
-  const directlyWritten = setOf([
-    stage.nodeConfig?.egoVariable,
-    stage.nodeConfig?.biologicalSexVariable,
-    ...pedigreeDiseaseVariables(stage, stages),
-  ]);
-  const connected = withRuleTiedVariables(variables, directlyWritten);
-
-  // Name and additional node-form controls are rendered only for relatives.
-  // Do not let a cross-variable rule turn an unrendered ego control into a
-  // synthetic write. A variable that is also written semantically (for
-  // example, an imported conflicting biological-sex form field) remains fixed.
-  for (const variable of pedigreeDrawnNodeVariables(stage)) {
-    if (!directlyWritten.has(variable)) connected.delete(variable);
-  }
-
-  return connected;
-}
-
 /**
  * `seeds` plus every variable tied to one of them by a cross-variable rule,
  * transitively and in both directions.
  *
- * FamilyPedigree fixes structural values directly. If a rule connects another
- * variable to one of those values, the materializer must settle that connected
- * variable too. The materializer and feasibility counter share this closure so
- * they cannot disagree about which values are written.
+ * Used to settle every variable a rule ties to one a stage writes, so the
+ * generator and the feasibility counter agree about which values are written.
  */
 export function withRuleTiedVariables(
   variables: Record<string, VariableLike> | undefined,
@@ -186,11 +110,15 @@ export function withRuleTiedVariables(
   return tied;
 }
 
-/** The node variables a creating stage fills on the nodes it creates. */
+/**
+ * The node variables a creating stage fills on the nodes it creates, of
+ * `nodeType` when given (a Network Composer's node entries each fill their
+ * own).
+ */
 export function nodeVariablesWrittenOnCreation(
   stage: Stage,
-  stages: readonly Stage[] = [stage],
   prompt?: CreationPrompt,
+  nodeType?: string,
 ): Set<string> {
   switch (stage.type) {
     case 'NameGenerator':
@@ -202,14 +130,17 @@ export function nodeVariablesWrittenOnCreation(
       return setOf([stage.quickAdd, ...promptFixedVariables(stage, prompt)]);
     case 'NameGeneratorRoster':
       return new Set();
-    case 'FamilyPedigree':
-      return pedigreeNodeVariables(stage, stages);
     case 'NetworkComposer':
       return setOf([
-        stage.quickAdd,
-        stage.layoutVariable,
         stage.convexHullVariable,
-        ...(stage.nodeForm?.fields ?? []).map((field) => field.variable),
+        ...getComposerNodeEntries(stage)
+          .filter(
+            (node) => nodeType === undefined || node.subject.type === nodeType,
+          )
+          .flatMap((node) => [
+            node.quickAdd,
+            ...(node.form?.fields ?? []).map((field) => field.variable),
+          ]),
       ]);
     case 'AlterEdgeForm':
     case 'AlterForm':
@@ -217,8 +148,11 @@ export function nodeVariablesWrittenOnCreation(
     case 'CategoricalBin':
     case 'DyadCensus':
     case 'EgoForm':
+    case 'FamilyPedigree':
+    case 'FinishSession':
     case 'Geospatial':
     case 'Information':
+    case 'LanguageChooser':
     case 'Narrative':
     case 'NarrativePedigree':
     case 'OneToManyDyadCensus':
@@ -226,6 +160,10 @@ export function nodeVariablesWrittenOnCreation(
     case 'Sociogram':
     case 'TieStrengthCensus':
       return new Set();
+    default: {
+      const unhandled: never = stage;
+      throw new Error('Unhandled stage type', { cause: unhandled });
+    }
   }
 }
 
@@ -243,46 +181,54 @@ export function declaresNodeCollection(
   prompt?: CreationPrompt,
 ): boolean {
   if (stage.type === 'NameGeneratorRoster') return false;
-  return nodeVariablesWrittenOnCreation(stage, [stage], prompt).size > 0;
+  return nodeVariablesWrittenOnCreation(stage, prompt).size > 0;
 }
 
-/** Variables a stage writes onto nodes that existed before it ran. */
-function nodeVariablesWrittenOnExisting(
+type ExistingNodeWrite = { type: string; variable: string };
+
+/** The same variables written on every node of the stage's single node type. */
+function writesOnSingleType(
   stage: Stage,
-  stages: readonly Stage[],
-  variablesFor?: NodeVariablesFor,
-): Set<string> {
+  variables: readonly (string | undefined)[],
+): ExistingNodeWrite[] {
+  const type = getSingleStageNodeType(stage);
+  if (type === undefined) return [];
+  return [...setOf(variables)].map((variable) => ({ type, variable }));
+}
+
+/**
+ * Variables a stage writes onto nodes that existed before it ran, each with
+ * the node type it is written on. A Sociogram highlight entry names its own
+ * type, so a stage showing several types writes each variable on one of them.
+ */
+function nodeWritesOnExisting(stage: Stage): ExistingNodeWrite[] {
   switch (stage.type) {
     case 'Sociogram':
-      return setOf(
-        stage.prompts.flatMap((prompt) => [
-          prompt.layout?.layoutVariable,
-          prompt.highlight?.allowHighlighting === true && !prompt.edges?.create
-            ? prompt.highlight.variable
-            : undefined,
-        ]),
+      return stage.prompts.flatMap((prompt) =>
+        (prompt.highlight ?? [])
+          .filter(({ type, variable }) => Boolean(type) && Boolean(variable))
+          .map(({ type, variable }) => ({ type, variable })),
       );
     case 'OrdinalBin':
     case 'CategoricalBin':
     case 'Geospatial':
-      return setOf(stage.prompts.map((prompt) => prompt.variable));
+      return writesOnSingleType(
+        stage,
+        stage.prompts.map((prompt) => prompt.variable),
+      );
     case 'AlterForm':
-      return setOf((stage.form?.fields ?? []).map((field) => field.variable));
-    case 'FamilyPedigree': {
-      const type = stage.nodeConfig?.type;
-      const directlyWritten = setOf([
-        stage.nodeConfig?.egoVariable,
-        ...pedigreeDiseaseVariables(stage, stages),
-      ]);
-      return type === undefined
-        ? directlyWritten
-        : withRuleTiedVariables(variablesFor?.(type), directlyWritten);
-    }
+      return writesOnSingleType(
+        stage,
+        (stage.form?.fields ?? []).map((field) => field.variable),
+      );
     case 'AlterEdgeForm':
     case 'Anonymisation':
     case 'DyadCensus':
     case 'EgoForm':
+    case 'FamilyPedigree':
+    case 'FinishSession':
     case 'Information':
+    case 'LanguageChooser':
     case 'NameGenerator':
     case 'NameGeneratorQuickAdd':
     case 'NameGeneratorRoster':
@@ -291,36 +237,17 @@ function nodeVariablesWrittenOnExisting(
     case 'NetworkComposer':
     case 'OneToManyDyadCensus':
     case 'TieStrengthCensus':
-      return new Set();
+      return [];
+    default: {
+      const unhandled: never = stage;
+      throw new Error('Unhandled stage type', { cause: unhandled });
+    }
   }
-}
-
-function nodeTypeOf(stage: Stage): string | undefined {
-  if ('subject' in stage && stage.subject?.entity === 'node') {
-    return stage.subject.type;
-  }
-  if (stage.type === 'FamilyPedigree') return stage.nodeConfig?.type;
-  return undefined;
-}
-
-/** Whether this stage can rewrite one variable on an existing node. */
-export function stageWritesExistingNodeVariable(
-  stage: Stage,
-  stages: readonly Stage[],
-  nodeType: string,
-  variableId: string,
-  variablesFor?: NodeVariablesFor,
-): boolean {
-  return (
-    nodeTypeOf(stage) === nodeType &&
-    nodeVariablesWrittenOnExisting(stage, stages, variablesFor).has(variableId)
-  );
 }
 
 /** Last stage index writing each variable onto existing nodes, per node type. */
 export function lastExistingWriterByType(
   stages: readonly Stage[],
-  variablesFor?: NodeVariablesFor,
   respectSkipLogicAndFiltering = false,
 ): Map<string, Map<string, number>> {
   const byType = new Map<string, Map<string, number>>();
@@ -339,16 +266,12 @@ export function lastExistingWriterByType(
     ) {
       continue;
     }
-    const type = nodeTypeOf(stage);
-    if (type === undefined) continue;
-    const written = nodeVariablesWrittenOnExisting(stage, stages, variablesFor);
-    if (written.size === 0) continue;
-
-    const forType = byType.get(type) ?? new Map<string, number>();
-    for (const variable of written) {
+    if (getStageNodeTypes(stage) === undefined) continue;
+    for (const { type, variable } of nodeWritesOnExisting(stage)) {
+      const forType = byType.get(type) ?? new Map<string, number>();
       forType.set(variable, Math.max(forType.get(variable) ?? -1, stageIndex));
+      byType.set(type, forType);
     }
-    byType.set(type, forType);
   }
 
   return byType;

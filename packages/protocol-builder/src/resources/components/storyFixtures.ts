@@ -1,14 +1,15 @@
 import { Effect, Redacted } from 'effect';
 
-import type { StageType } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import type { StageType } from '@codaco/protocol-validation';
 
 import type { ProtocolBuilderAdapter } from '../../state/context.ts';
 import { createInMemoryHost } from '../../testing/host/createInMemoryHost.ts';
+import { testTypeId } from '../../testing/testId.ts';
 import type { ResourceKind } from '../types.ts';
 
 /**
@@ -133,10 +134,27 @@ export function skylineImageFile(): File {
   });
 }
 
+/** A roster file an import story drops on a data file control. */
+export function communityRosterFile(): File {
+  return new File([COMMUNITY_ROSTER], 'community.json', {
+    type: 'application/json',
+  });
+}
+
 /** A file no picker in these stories will accept. */
 export function fieldNotesFile(): File {
   return new File(['Ada lives by the river.'], 'field-notes.txt', {
     type: 'text/plain',
+  });
+}
+
+/**
+ * A roster whose two headings look the same but are not: the accented letter
+ * is typed as one character in the first and as two in the second.
+ */
+export function collidingHeadingsRosterFile(): File {
+  return new File(['caf\u00e9,cafe\u0301\nAda,36\n'], 'roster.csv', {
+    type: 'text/csv',
   });
 }
 
@@ -174,7 +192,7 @@ export type StoryHost = Readonly<{
 const DEFAULT_STAGE: StoryStage = {
   stageId: 'welcome-screen',
   type: 'Information',
-  fields: { label: 'Welcome', title: 'Welcome to the study', items: [] },
+  fields: { label: 'Welcome', content: 'Welcome to the study' },
 };
 
 const REFUSAL = {
@@ -223,12 +241,13 @@ export function createStoryHost(options: StoryHostOptions = {}): StoryHost {
     sections: {
       [sectionId({ kind: 'settings' })]: {
         name: 'Resource picker proof host',
-        schemaVersion: 8,
+        schemaVersion: 9,
+        localization: { defaultLocale: 'en-US', locales: ['en-US'] },
       },
       [sectionId({ kind: 'stageOrder' })]: { stages: [stage.stageId] },
       [stageSection]: { id: stage.stageId, type: stage.type, ...stage.fields },
       [sectionId({ kind: 'assets' })]: assets,
-      [sectionId({ kind: 'codebookNode', typeId: 'person' })]: {
+      [sectionId({ kind: 'codebookNode', typeId: testTypeId('person') })]: {
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },

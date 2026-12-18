@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { assertType, describe, expect, it } from 'vitest';
 
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
+import { fixtureStageId } from '../protocolFixture.ts';
 import {
   renderStageEditor,
   type RenderStageEditorOptions,
 } from '../renderStageEditor.tsx';
+import { testId } from '../testId.ts';
 
 /**
  * Options as they reach the harness from somewhere the compiler cannot check:
@@ -18,9 +20,9 @@ const asOptions = (
 ): RenderStageEditorOptions => options as unknown as RenderStageEditorOptions;
 
 const BUILT_STAGE = {
-  id: 'built-stage',
+  id: testId('built-stage'),
   type: 'Information',
-  fields: { label: 'Built beside the fixture' },
+  fields: { label: { 'en-US': 'Built beside the fixture' } },
 } as const;
 
 /**
@@ -83,14 +85,17 @@ describe('the stage a harness call opens', () => {
    * independent optionals and stopped saying anything.
    */
   it('does not compile a call giving two of them', () => {
-    // Written out first and assigned second, so each refusal is reported
+    // Written out first and asserted second, so each refusal is reported
     // against the whole value rather than against whichever property inside it
     // the compiler happened to reach for. An object literal written straight
     // into the annotation is checked member by member against the union, and
     // the diagnostic lands on a line the directive below is not on.
-    const idAndStage = { stageId: 'ego-form-1', stage: BUILT_STAGE };
+    // Each id is one the Information editor may open, so the only thing
+    // wrong with the call is that it names two stages.
+    const idAndStage: { stageId: 'information-1'; stage: typeof BUILT_STAGE } =
+      { stageId: 'information-1', stage: BUILT_STAGE };
     const idAndCreate = {
-      stageId: 'ego-form-1',
+      stageId: 'information-1',
       create: { type: 'Information', position: 0 },
     } as const;
     const stageAndCreate = {
@@ -99,16 +104,11 @@ describe('the stage a harness call opens', () => {
     } as const;
 
     // @ts-expect-error `stageId` and `stage` are alternatives
-    const asIdAndStage: RenderStageEditorOptions<'Information'> = idAndStage;
+    assertType<RenderStageEditorOptions<'Information'>>(idAndStage);
     // @ts-expect-error `stageId` and `create` are alternatives
-    const asIdAndCreate: RenderStageEditorOptions<'Information'> = idAndCreate;
+    assertType<RenderStageEditorOptions<'Information'>>(idAndCreate);
     // @ts-expect-error `stage` and `create` are alternatives
-    const asStageAndCreate: RenderStageEditorOptions<'Information'> =
-      stageAndCreate;
-
-    expect(asIdAndStage.stageId).toBe('ego-form-1');
-    expect(asIdAndCreate.stageId).toBe('ego-form-1');
-    expect(asStageAndCreate.stage).toBe(BUILT_STAGE);
+    assertType<RenderStageEditorOptions<'Information'>>(stageAndCreate);
   });
 
   /**
@@ -122,7 +122,7 @@ describe('the stage a harness call opens', () => {
       sections: <></>,
     });
 
-    expect(harness.seeded.id).toBe('ego-form-1');
+    expect(harness.seeded.id).toBe(fixtureStageId('ego-form-1'));
     expect(harness.seeded.type).toBe('EgoForm');
   });
 
@@ -132,8 +132,10 @@ describe('the stage a harness call opens', () => {
       sections: <></>,
     });
 
-    expect(harness.seeded.id).toBe('built-stage');
-    expect(harness.seeded.fields.label).toBe('Built beside the fixture');
+    expect(harness.seeded.id).toBe(testId('built-stage'));
+    expect(harness.seeded.fields.label).toEqual({
+      'en-US': 'Built beside the fixture',
+    });
   });
 
   it('opens the stage `create` is opening for the first time', () => {

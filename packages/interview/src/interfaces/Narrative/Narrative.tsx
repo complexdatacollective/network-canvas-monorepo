@@ -3,10 +3,15 @@
 import { get } from 'es-toolkit/compat';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useAppIntl } from '@codaco/app-i18n/react';
 import Node from '@codaco/fresco-ui/Node';
+import { filter as networkFilter } from '@codaco/network-query';
+import { getStageNodeTypes } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
+  type NcEdge,
+  type NcNode,
 } from '@codaco/shared-consts';
 
 import { useTrack } from '../../analytics/useTrack';
@@ -17,21 +22,49 @@ import { useAutoLayout } from '../../canvas/useAutoLayout';
 import { createCanvasStore } from '../../canvas/useCanvasStore';
 import { useNodeMeasurement } from '../../hooks/useNodeMeasurement';
 import { useStageSelector } from '../../hooks/useStageSelector';
-import {
-  getCategoricalOptions,
-  getNetworkEdges,
-  getNetworkNodes,
-} from '../../selectors/session';
+import { useOptionalLocalizedText } from '../../localization/ProtocolLocalizationProvider';
+import { useStageWording } from '../../localization/useStageWording';
+import { getCategoricalOptions, getNetwork } from '../../selectors/session';
 import type { StageProps } from '../../types';
+import { compareCodeUnits } from '../../utils/compareCodeUnits';
+import { interfaceMessages } from '../messages';
 import Annotations, { type AnnotationsHandle } from './Annotations';
-import BehavioursPanel from './BehavioursPanel';
+import BehavioursPanel, { type DrawingWords } from './BehavioursPanel';
 import PresetSwitcher from './PresetSwitcher';
 
 type NarrativeProps = StageProps<'Narrative'>;
 
+// Held as one value so a network with nobody in it does not look like a new
+// network on every render.
+const NO_NODES: NcNode[] = [];
+const NO_EDGES: NcEdge[] = [];
+
 const Narrative = ({ stage }: NarrativeProps) => {
-  const nodes = useStageSelector(getNetworkNodes);
-  const edges = useStageSelector(getNetworkEdges);
+  const intl = useAppIntl();
+  // The whole network: a Narrative has no filter of its own, and each preset
+  // narrows the network for itself (below).
+  const network = useStageSelector(getNetwork);
+
+  // The stage's own words (`stage-wording/narrative.ts`), and Network
+  // Canvas's where the stage holds none. A heading is shown only while a
+  // preset has something to list under it.
+  const wording = useStageWording(stage);
+  const headings = {
+    attributes: useOptionalLocalizedText(wording.shown('attributesHeading')),
+    links: useOptionalLocalizedText(wording.shown('linksHeading')),
+    groups: useOptionalLocalizedText(wording.shown('groupsHeading')),
+  };
+  // The drawing tools, shown while the stage's drawing is on, are worded
+  // alike on every Narrative (the protocol's interface text).
+  const drawingWords: DrawingWords | undefined = stage.behaviours?.freeDraw
+    ? {
+        toggleDrawing: intl.formatMessage(interfaceMessages.toggleDrawing),
+        toggleFreezing: intl.formatMessage(interfaceMessages.toggleFreezing),
+        resetAnnotations: intl.formatMessage(
+          interfaceMessages.resetAnnotations,
+        ),
+      }
+    : undefined;
   const interfaceRef = useRef<HTMLDivElement>(null);
 
   const [presetIndex, setPresetIndex] = useState(0);
@@ -147,6 +180,15 @@ const Narrative = ({ stage }: NarrativeProps) => {
   const { presets } = stage;
   const currentPreset = presets[presetIndex];
 
+  // The people and connections this preset shows: the whole network, or what
+  // the preset's own filter leaves of it.
+  const presetFilter = currentPreset?.filter;
+  const { nodes, edges } = useMemo(() => {
+    if (!network) return { nodes: NO_NODES, edges: NO_EDGES };
+    const shown = presetFilter ? networkFilter(presetFilter)(network) : network;
+    return { nodes: shown.nodes, edges: shown.edges };
+  }, [network, presetFilter]);
+
   // Behaviour Configuration
   const allowRepositioning = get(stage, 'behaviours.allowRepositioning', false);
   const freeDraw = get(stage, 'behaviours.freeDraw', false);
@@ -160,7 +202,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
   );
 
   // Display Properties
-  const layoutVariable = currentPreset?.layoutVariable ?? '';
+  const layoutId = currentPreset?.layout ?? '';
   const highlight = currentPreset?.highlight ?? [];
   const convexHullVariable = showConvexHulls
     ? (currentPreset?.groupVariable ?? '')
@@ -169,17 +211,26 @@ const Narrative = ({ stage }: NarrativeProps) => {
   // Background Configuration
   const stageBackground = stage.background;
 
-  // Only include nodes that have the layout variable set
+  // Only nodes of the stage's subject types that hold a position in the
+  // preset's layout are shown. Another stage may have placed nodes of other
+  // types in the same layout.
+  const subjectTypes = useMemo(() => getStageNodeTypes(stage), [stage]);
   const nodesWithLayout = useMemo(
     () =>
-      layoutVariable
-        ? nodes.filter((node) => node[entityAttributesProperty][layoutVariable])
+      layoutId
+        ? nodes.filter(
+            (node) =>
+              subjectTypes.includes(node.type) &&
+              node[entityAttributesProperty][layoutId],
+          )
         : [],
-    [nodes, layoutVariable],
+    [nodes, layoutId, subjectTypes],
   );
 
   // Filter edges by display types
-  const displayEdgeTypes = currentPreset?.edges?.display;
+  const displayEdgeTypes = currentPreset?.edges?.display?.map(
+    ({ type }) => type,
+  );
   const filteredEdges = useMemo(
     () =>
       showEdges && displayEdgeTypes
@@ -196,22 +247,22 @@ const Narrative = ({ stage }: NarrativeProps) => {
     () =>
       nodesWithLayout
         .map((node) => node[entityPrimaryKeyProperty])
-        .toSorted((a, b) => a.localeCompare(b))
+        .toSorted(compareCodeUnits)
         .join(','),
     [nodesWithLayout],
   );
   const nodesWithLayoutRef = useRef(nodesWithLayout);
   nodesWithLayoutRef.current = nodesWithLayout;
 
-  // Sync positions from nodes when layout variable or the node set changes. This
+  // Sync positions from nodes when the preset's layout or the node set changes. This
   // runs before useAutoLayout reads store.positions to seed the simulation.
   useEffect(() => {
-    store.getState().syncFromNodes(nodesWithLayoutRef.current, layoutVariable);
+    store.getState().syncFromNodes(nodesWithLayoutRef.current, layoutId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodeIdsKey, layoutVariable, store]);
+  }, [nodeIdsKey, layoutId, store]);
 
   // Read-only but fully interactive layout. persist:false makes syncToRedux
-  // unreachable, so a node's layoutVariable is never written — but the layout is
+  // unreachable, so a node's position in the layout is never written — but it is
   // otherwise as interactive as the Sociogram's: it runs continuously (settling
   // then idling), dragging a node reheats it (via the simulation handlers wired
   // into the Canvas below), and the participant can pause/resume it from the
@@ -226,7 +277,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
     edges: filteredEdges,
     store,
     nodeRadius: nodeWidth / 2,
-    layoutVariable,
+    layoutId,
     groupVariable: convexHullVariable,
     persist: false,
     runMode: 'continuous',
@@ -243,10 +294,23 @@ const Narrative = ({ stage }: NarrativeProps) => {
     }),
   );
 
-  // Highlight attribute
-  const highlightAttribute = showHighlightedNodes
-    ? (highlight[highlightIndex] ?? undefined)
+  // The selected highlight entry names one boolean attribute per node type;
+  // a node lights when its type's attribute is set.
+  const highlightEntry = showHighlightedNodes
+    ? highlight[highlightIndex]
     : undefined;
+  const highlightAttributes = useMemo(
+    () =>
+      highlightEntry === undefined
+        ? undefined
+        : Object.fromEntries(
+            highlightEntry.attributes.map(({ type, variable }) => [
+              type,
+              variable,
+            ]),
+          ),
+    [highlightEntry],
+  );
 
   const underlays = convexHullVariable ? (
     <ConvexHullLayer
@@ -264,9 +328,8 @@ const Narrative = ({ stage }: NarrativeProps) => {
 
   return (
     <div
-      className={`interface relative h-full overflow-hidden${
-        stageBackground.image === undefined ? '' : ' p-0'
-      }`}
+      // oxlint-disable-next-line tailwindcss/no-conflicting-classes -- p-0 deliberately overrides the interface utility's padding: the canvas fills the screen
+      className="interface h-full overflow-hidden p-0"
       ref={interfaceRef}
       data-testid="narrative"
       data-simulation-running={layout.isRunning}
@@ -280,7 +343,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
         edges={filteredEdges}
         store={store}
         selectedNodeId={null}
-        highlightAttribute={highlightAttribute}
+        highlightAttributes={highlightAttributes}
         onNodeDragEnd={undefined}
         allowRepositioning={allowRepositioning}
         simulation={
@@ -289,31 +352,39 @@ const Narrative = ({ stage }: NarrativeProps) => {
             : null
         }
       />
-      <PresetSwitcher
-        presets={presets}
-        activePreset={presetIndex}
-        highlightIndex={highlightIndex}
-        showHighlighting={showHighlightedNodes}
-        showEdges={showEdges}
-        showHulls={showConvexHulls}
-        onChangePreset={handleChangePreset}
-        onToggleHulls={handleToggleHulls}
-        onToggleEdges={handleToggleEdges}
-        onChangeHighlightIndex={handleChangeHighlightIndex}
-        onToggleHighlighting={handleToggleHighlighting}
-        dragConstraints={interfaceRef}
-      />
-      <BehavioursPanel
-        showLayoutToggle={automaticLayoutEnabled && nodesWithLayout.length > 0}
-        simulationEnabled={layout.simulationEnabled}
-        onToggleSimulation={layout.toggleSimulation}
-        showDrawingControls={freeDraw}
-        isDrawingEnabled={isDrawingEnabled}
-        isFrozen={isFrozen}
-        onToggleDrawing={handleToggleDrawing}
-        onToggleFreeze={handleToggleFreeze}
-        onReset={handleResetInteractions}
-      />
+      {/* The tools are centred on the start edge, between the rows of
+          interview controls, and the preset panel starts at the top beside
+          them. */}
+      <div className="pointer-events-none absolute inset-s-4 top-(--interview-top-row) bottom-(--interview-bottom-row) z-10 flex gap-4">
+        <BehavioursPanel
+          showLayoutToggle={
+            automaticLayoutEnabled && nodesWithLayout.length > 0
+          }
+          simulationEnabled={layout.simulationEnabled}
+          onToggleSimulation={layout.toggleSimulation}
+          drawingWords={freeDraw ? drawingWords : undefined}
+          isDrawingEnabled={isDrawingEnabled}
+          isFrozen={isFrozen}
+          onToggleDrawing={handleToggleDrawing}
+          onToggleFreeze={handleToggleFreeze}
+          onReset={handleResetInteractions}
+        />
+        <PresetSwitcher
+          presets={presets}
+          activePreset={presetIndex}
+          highlightIndex={highlightIndex}
+          showHighlighting={showHighlightedNodes}
+          showEdges={showEdges}
+          showHulls={showConvexHulls}
+          headings={headings}
+          onChangePreset={handleChangePreset}
+          onToggleHulls={handleToggleHulls}
+          onToggleEdges={handleToggleEdges}
+          onChangeHighlightIndex={handleChangeHighlightIndex}
+          onToggleHighlighting={handleToggleHighlighting}
+          dragConstraints={interfaceRef}
+        />
+      </div>
     </div>
   );
 };

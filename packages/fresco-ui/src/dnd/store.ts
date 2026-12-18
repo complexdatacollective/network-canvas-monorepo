@@ -1,8 +1,18 @@
 import { subscribeWithSelector } from 'zustand/middleware';
 import { createStore } from 'zustand/vanilla';
 
-import type { DragItem, DropTarget, DropTargetState } from './types';
+import type { DragItem, DragMode, DropTarget, DropTargetState } from './types';
 import { domHitDetector } from './utils';
+
+/**
+ * How long the sources of a drag dropped on a target stay hidden afterwards.
+ * The drop usually takes them out of their list, and a source shown again
+ * for the length of its exit animation would flash back in where it was. If
+ * the drop left them where they were, they reappear after this.
+ */
+const LANDING_DURATION = 500;
+
+const NO_SOURCES: ReadonlySet<string> = new Set();
 
 // State types
 type DndState = {
@@ -12,9 +22,8 @@ type DndState = {
   dropTargets: Map<string, DropTargetState>;
   activeDropTargetId: string | null;
   isDragging: boolean;
-  // Focus coordination after drop
-  pendingFocusZoneId: string | null;
-  pendingFocusItemId: string | null;
+  /** The sources of a pointer drag just dropped on a target. */
+  landingSourceIds: ReadonlySet<string>;
 };
 
 // Action types
@@ -25,7 +34,12 @@ type DndActions = {
     preview?: React.ReactNode,
   ) => void;
   updateDragPosition: (x: number, y: number) => void;
-  endDrag: () => void;
+  /**
+   * Ends the drag. When `drop` is true, the drag is dropped on the active drop
+   * target, if there is one; otherwise it is cancelled. Returns the id of the
+   * target it was dropped on, or null.
+   */
+  endDrag: (drop: boolean) => string | null;
   registerDropTarget: (target: DropTarget) => void;
   unregisterDropTarget: (id: string) => void;
   updateDropTarget: (
@@ -37,9 +51,6 @@ type DndActions = {
   getDropTargetState: (
     id: string,
   ) => { canDrop: boolean; isOver: boolean } | null;
-  // Focus coordination after drop
-  requestFocus: (zoneId: string, itemId: string | null) => void;
-  clearPendingFocus: (zoneId: string) => void;
 };
 
 // Combined store type
@@ -53,8 +64,21 @@ export const defaultInitState: DndState = {
   dropTargets: new Map(),
   activeDropTargetId: null,
   isDragging: false,
-  pendingFocusZoneId: null,
-  pendingFocusItemId: null,
+  landingSourceIds: NO_SOURCES,
+};
+
+/**
+ * Whether a drag source shows as dragged: carried by a drag in flight (by
+ * pointer or by keyboard), or `'landing'` just after a pointer drag carrying
+ * it was dropped on a target. Null otherwise.
+ */
+export const getSourceDragState = (
+  state: DndState,
+  sourceId: string,
+): DragMode | 'landing' | null => {
+  if (state.dragItem?.sourceIds.includes(sourceId)) return state.dragItem.mode;
+  if (state.landingSourceIds.has(sourceId)) return 'landing';
+  return null;
 };
 
 // Helper function to check if target accepts drag item
@@ -71,8 +95,9 @@ function doesTargetAccept(target: DropTarget, dragItem: DragItem): boolean {
     return false;
   }
 
-  // Apply custom filter if provided
-  if (target.acceptsFilter && !target.acceptsFilter(dragItem.metadata)) {
+  // A drag is taken only when every thing it carries is.
+  const { acceptsFilter } = target;
+  if (acceptsFilter && !dragItem.items.every((item) => acceptsFilter(item))) {
     return false;
   }
 
@@ -114,6 +139,7 @@ export const createDndStore = (
           isDragging: true,
           activeDropTargetId: null,
           dropTargets: updatedTargets,
+          landingSourceIds: NO_SOURCES,
         });
       },
 
@@ -170,8 +196,19 @@ export const createDndStore = (
         }
       },
 
-      endDrag: () => {
-        const currentTargets = get().dropTargets;
+      endDrag: (drop) => {
+        const {
+          dragItem,
+          activeDropTargetId,
+          dropTargets: currentTargets,
+        } = get();
+        const droppedOn = drop ? activeDropTargetId : null;
+        // A cancelled drag must not reach the target it happened to be over.
+        if (!drop) set({ activeDropTargetId: null });
+        const landing =
+          droppedOn !== null && dragItem?.mode === 'pointer'
+            ? new Set(dragItem.sourceIds)
+            : NO_SOURCES;
 
         // Clear all canDrop and isOver states
         const clearedTargets = new Map<string, DropTargetState>();
@@ -186,6 +223,7 @@ export const createDndStore = (
           dragPreview: null,
           isDragging: false,
           dropTargets: clearedTargets,
+          landingSourceIds: landing,
           // Keep activeDropTargetId for a moment so drop targets can read it
         });
 
@@ -193,6 +231,14 @@ export const createDndStore = (
         setTimeout(() => {
           set({ activeDropTargetId: null });
         }, 0);
+        if (landing.size > 0) {
+          setTimeout(() => {
+            if (get().landingSourceIds === landing) {
+              set({ landingSourceIds: NO_SOURCES });
+            }
+          }, LANDING_DURATION);
+        }
+        return droppedOn;
       },
 
       registerDropTarget: (target) => {
@@ -259,26 +305,6 @@ export const createDndStore = (
         const target = get().dropTargets.get(id);
         if (!target) return null;
         return { canDrop: target.canDrop, isOver: target.isOver };
-      },
-
-      // Focus coordination after drop
-      requestFocus: (zoneId, itemId) => {
-        set({
-          pendingFocusZoneId: zoneId,
-          pendingFocusItemId: itemId,
-        });
-      },
-
-      clearPendingFocus: (zoneId) => {
-        set((state) => {
-          if (state.pendingFocusZoneId === zoneId) {
-            return {
-              pendingFocusZoneId: null,
-              pendingFocusItemId: null,
-            };
-          }
-          return state;
-        });
       },
     })),
   );

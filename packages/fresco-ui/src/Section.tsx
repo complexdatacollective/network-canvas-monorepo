@@ -28,6 +28,11 @@ import Paragraph from './typography/Paragraph';
 
 type SectionBaseProps = {
   title: ReactNode;
+  /**
+   * Text shown beneath the title, which also describes the section. A string
+   * is one paragraph; elements, such as paragraphs and a list, are laid out as
+   * given.
+   */
   description?: ReactNode;
   disabled?: boolean;
   /**
@@ -37,6 +42,8 @@ type SectionBaseProps = {
    * region named by its own heading, arriving announces the section's title.
    */
   id?: string;
+  /** A small control shown beside the title, such as a link to help. */
+  headerAction?: ReactNode;
   children?: ReactNode;
 };
 
@@ -92,6 +99,7 @@ export default function Section({
   onOpenChange,
   disabled = false,
   id,
+  headerAction,
   children,
 }: SectionProps) {
   const titleId = useId();
@@ -103,7 +111,7 @@ export default function Section({
   const [open, setOpen] = useState(toggleable ? defaultOpen : true);
   const [isChangePending, setIsChangePending] = useState(false);
   const changePending = useRef(false);
-  const discardOnUnmount = useRef(false);
+  const discardOnUnmountRef = useRef(false);
   const formStore = useContext(FormStoreContext);
   const formRestoreVersion = useSyncExternalStore(
     formStore?.subscribe ?? subscribeToNothing,
@@ -123,7 +131,7 @@ export default function Section({
     )
       return;
     previousFormRestoreVersion.current = formRestoreVersion;
-    discardOnUnmount.current = false;
+    discardOnUnmountRef.current = false;
     setOpen(defaultOpen);
   }, [defaultOpen, formRestoreVersion, toggleable]);
 
@@ -141,14 +149,29 @@ export default function Section({
             : await requestedChange;
         if (!permitted) return;
 
-        discardOnUnmount.current = !nextOpen;
+        discardOnUnmountRef.current = !nextOpen;
         setOpen(nextOpen);
       } finally {
         changePending.current = false;
         setIsChangePending(false);
       }
     },
+    // oxlint-disable-next-line react/memo-dependencies -- all three are read above; the rule cannot follow a try/finally and reports every dependency of one as unused
     [disabled, onOpenChange, toggleable],
+  );
+
+  const heading = (
+    <Heading
+      id={titleId}
+      level={headingLevel}
+      margin="none"
+      // The element only — `level` still carries the type treatment.
+      {...(headingTag === headingLevel
+        ? {}
+        : { render: createElement(headingTag) })}
+    >
+      {title}
+    </Heading>
   );
 
   return (
@@ -174,22 +197,22 @@ export default function Section({
       >
         <header className="flex items-start justify-between gap-6 px-8 py-6">
           <div className="min-w-0 group-aria-disabled:opacity-50">
-            <Heading
-              id={titleId}
-              level={headingLevel}
-              margin="none"
-              // The element only — `level` still carries the type treatment.
-              {...(headingTag === headingLevel
-                ? {}
-                : { render: createElement(headingTag) })}
-            >
-              {title}
-            </Heading>
+            {headerAction === undefined ? (
+              heading
+            ) : (
+              <div className="flex items-center gap-2">
+                {heading}
+                {headerAction}
+              </div>
+            )}
             {description && (
               <Paragraph
                 id={descriptionId}
                 emphasis="muted"
                 className="mt-2 mb-0!"
+                // A description made of elements can hold paragraphs and
+                // lists, which a <p> cannot contain.
+                render={typeof description === 'string' ? undefined : <div />}
               >
                 {description}
               </Paragraph>
@@ -217,7 +240,9 @@ export default function Section({
 
         <Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden border-t border-current/10 opacity-100 transition-[height,opacity] duration-200 data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0">
           {open && (
-            <FieldUnmountPolicyProvider discardOnUnmount={discardOnUnmount}>
+            <FieldUnmountPolicyProvider
+              discardOnUnmountRef={discardOnUnmountRef}
+            >
               <fieldset
                 disabled={disabled}
                 className="m-0 min-w-0 border-0 px-8 py-6 disabled:opacity-60"

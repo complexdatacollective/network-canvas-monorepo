@@ -183,6 +183,31 @@ export const MarkdownLabels: Story = {
   render: (args) => <ControlledVAS {...args} initialValue={args.value} />,
 };
 
+/**
+ * Protocol copy arrives as `PresentationalText`: each endpoint label renders
+ * as Markdown on an element carrying the text's own `lang` and `dir`, so an
+ * Arabic label lays out right-to-left inside a left-to-right page.
+ */
+export const LocalizedLabels: Story = {
+  args: {
+    value: 0.5,
+    minLabel: { text: '**ليس على الإطلاق**', lang: 'ar', dir: 'rtl' },
+    maxLabel: { text: '**Muchísimo**', lang: 'es', dir: 'ltr' },
+  },
+  render: (args) => <ControlledVAS {...args} initialValue={args.value} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    const min = canvas.getByText('ليس على الإطلاق');
+    await expect(min.tagName).toBe('STRONG');
+    await expect(min.closest('[lang]')).toHaveAttribute('lang', 'ar');
+    await expect(getComputedStyle(min).direction).toBe('rtl');
+    await expect(
+      canvas.getByText('Muchísimo').closest('[lang]'),
+    ).toHaveAttribute('lang', 'es');
+  },
+};
+
 function UnsetVASWithValueDisplay({
   ...args
 }: Omit<
@@ -465,4 +490,44 @@ export const AllStates: Story = {
       </div>
     </div>
   ),
+};
+
+/**
+ * End labels written in another direction than the scale. Each label's words
+ * run its own way, but the edge its lines align to is the track's: the label
+ * at the left end is flush with the left, whatever it is written in.
+ */
+export const EndLabelsWrittenInAnotherDirection: Story = {
+  args: {
+    value: 0.5,
+    // Words of very different lengths, so the wrapped lines differ in width
+    // and the edge they align to can be seen.
+    minLabel: { text: 'الاستقلالية الاستقلالية لا', lang: 'ar', dir: 'rtl' },
+    maxLabel: { text: 'الاستقلالية الاستقلالية لا', lang: 'ar', dir: 'rtl' },
+  },
+  render: (args) => <ControlledVAS {...args} initialValue={args.value} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(document.documentElement.dir).toBe('ltr');
+
+    const [minText, maxText] = canvas.getAllByText('الاستقلالية الاستقلالية لا');
+    const lineBoxes = (text: HTMLElement) => {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      return [...range.getClientRects()];
+    };
+    const widths = lineBoxes(minText!).map((line) => line.width);
+    // Fail if the label stops wrapping into uneven lines: aligned to either
+    // edge, lines of one width look the same.
+    await expect(Math.max(...widths) - Math.min(...widths)).toBeGreaterThan(8);
+
+    const minBox = minText!.parentElement!.getBoundingClientRect();
+    for (const line of lineBoxes(minText!)) {
+      await expect(Math.abs(line.left - minBox.left)).toBeLessThan(1);
+    }
+    const maxBox = maxText!.parentElement!.getBoundingClientRect();
+    for (const line of lineBoxes(maxText!)) {
+      await expect(Math.abs(line.right - maxBox.right)).toBeLessThan(1);
+    }
+  },
 };

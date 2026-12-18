@@ -7,7 +7,7 @@ import {
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import { stageTypeDocumentationUrl } from '../documentation.ts';
-import { interfaceDisplayName } from '../interfaceNames.ts';
+import { INTERFACE_NAMES } from '../interfaceNames.ts';
 import { useStageTypeInfo } from '../useStageTypeInfo.ts';
 
 /** What the hook answers, written out where a test can read it. */
@@ -29,7 +29,7 @@ function TypeInfo() {
 /**
  * What kind of stage is open, read from the open EDIT. Asked of every
  * interface the fixture holds, because a hook that had settled on one would
- * agree on that stage and disagree on the other eighteen.
+ * agree on that stage and disagree on the other nineteen.
  */
 describe('what kind of stage is open', () => {
   it.each(fixtureStageIds())('answers for %s', (stageId) => {
@@ -47,10 +47,8 @@ describe('what kind of stage is open', () => {
     const { type } = loadFixtureStage(stageId);
     renderStageEditor({ stageId, sections: <TypeInfo /> });
 
-    const expected = interfaceDisplayName(type);
-    expect(typeof expected, `${type} has no display name`).toBe('string');
     expect(screen.getByTestId('interface-name'), stageId).toHaveTextContent(
-      expected as string,
+      INTERFACE_NAMES[type],
     );
   });
 });

@@ -1,10 +1,9 @@
 'use client';
 
 import { motion } from 'motion/react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
 import { Collection } from '@codaco/fresco-ui/collection/components/Collection';
 import { useDragAndDrop } from '@codaco/fresco-ui/collection/dnd/useDragAndDrop';
 import { InlineGridLayout } from '@codaco/fresco-ui/collection/layout/InlineGridLayout';
@@ -13,18 +12,20 @@ import type {
   ItemProps,
   Key,
 } from '@codaco/fresco-ui/collection/types';
-import type { DragMetadata, DropCallback } from '@codaco/fresco-ui/dnd/types';
 import { useSafeAnimate } from '@codaco/fresco-ui/hooks/useSafeAnimate';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
-import { runtimeMessages as messages } from '../i18n/runtimeMessages';
 import { readNodeLabelSource } from '../interfaces/Anonymisation/nodeLabel';
 import { useDecryptedOutcomes } from '../interfaces/Anonymisation/useDecryptionScope';
 import { useNodeLabeller } from '../interfaces/Anonymisation/useNodeLabel';
 import { makeGetCodebookVariablesForNodeType } from '../selectors/protocol';
-import { getShouldEncryptNames } from '../store/modules/protocol';
 import Node from './ConnectedNode';
+import {
+  type DragSourceProp,
+  type DropTargetProp,
+  toDropTargetOptions,
+} from './dragAndDropProps';
 
 // Props that NodeList always provides internally — consumers can't override these
 type InternalCollectionProps =
@@ -38,43 +39,49 @@ type InternalCollectionProps =
 
 type NodeListProps = Omit<CollectionProps<NcNode>, InternalCollectionProps> & {
   items?: NcNode[];
-  itemType?: string;
-  accepts?: string[];
-  acceptsFilter?: (metadata: DragMetadata | undefined) => boolean;
-  onDrop?: DropCallback;
+  /**
+   * Makes the list's people drag sources. Dragging a selected person while
+   * others are selected drags all of them.
+   */
+  dragSource?: DragSourceProp;
+  /** Makes the list a drop target. */
+  dropTarget?: DropTargetProp;
   onItemClick?: (node: NcNode) => void;
+  /** A person shown as selected, such as the one a bin stage is placing. */
+  selectedItemId?: string;
   nodeSize?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
-  announcedName: string; // For accessibility announcements related to drag and drop
   testId?: string;
   renderItem?: CollectionProps<NcNode>['renderItem'];
 };
 
 const EXIT_DURATION = 0.2;
 
+// The default for a list given no items: one array for every render, so the
+// items passed through while rendering stay equal to those shown.
+const NO_ITEMS: NcNode[] = [];
+
 const NodeList = memo(
   ({
     // NodeList-specific props
-    itemType = 'NODE',
-    accepts,
-    acceptsFilter,
-    onDrop,
+    dragSource,
+    dropTarget,
     onItemClick,
+    selectedItemId,
     nodeSize = 'md',
     testId,
     // Collection props with NodeList defaults
-    items = [],
+    items = NO_ITEMS,
     id,
     className,
     animate = true,
     animationKey,
     emptyState = null,
-    announcedName,
     'aria-label': ariaLabel,
-    renderItem: renderItemOverride,
+    'renderItem': renderItemOverride,
+    viewportClassName,
     // All other Collection props passed through
     ...collectionProps
   }: NodeListProps) => {
-    const intl = useAppIntl();
     const layout = useMemo(() => new InlineGridLayout<NcNode>({ gap: 4 }), []);
     // Safe animate so the exit fade skips (instant swap) under reduced
     // motion / MotionConfig skipAnimations; the scope doubles as the
@@ -82,74 +89,65 @@ const NodeList = memo(
     const [containerRef, safeAnimate] = useSafeAnimate();
 
     // --- Item buffering for prompt transitions ---
+    // While the list fades its people out for a new animationKey (a prompt
+    // change) it keeps showing the items it had; otherwise it shows `items`.
     const [displayItems, setDisplayItems] = useState(items);
     const [displayAnimationKey, setDisplayAnimationKey] =
       useState(animationKey);
-    const latestItemsRef = useRef(items);
-    const isTransitioningRef = useRef(false);
-    const prevAnimationKeyRef = useRef(animationKey);
-    const needsExitRef = useRef(false);
+    const [seenAnimationKey, setSeenAnimationKey] = useState(animationKey);
+    // The exit under way: a new object for each animationKey change, so a
+    // change made while one exit runs starts the exit again.
+    const [pendingExit, setPendingExit] = useState<{
+      key: typeof animationKey;
+    } | null>(null);
 
-    // Always keep latest items ref up to date
-    latestItemsRef.current = items;
-
-    // Detect animationKey change synchronously during render so
-    // isTransitioningRef is set BEFORE effects run. This prevents the
-    // items-passthrough effect from flashing the new items in.
-    if (
-      animationKey !== prevAnimationKeyRef.current &&
-      prevAnimationKeyRef.current !== undefined
-    ) {
-      isTransitioningRef.current = true;
-      needsExitRef.current = true;
-      prevAnimationKeyRef.current = animationKey;
+    // Detect an animationKey change synchronously during render, so the list
+    // is already transitioning when it commits and never flashes the new
+    // items in. A list that mounted without a key never transitions.
+    let exit = pendingExit;
+    if (seenAnimationKey !== undefined && animationKey !== seenAnimationKey) {
+      exit = { key: animationKey };
+      setSeenAnimationKey(animationKey);
+      setPendingExit(exit);
     }
 
     // When not transitioning, pass items through immediately
+    if (exit === null && displayItems !== items) {
+      setDisplayItems(items);
+    }
+
+    // Run the exit animation for an animationKey change, then show the new
+    // key with the latest items (passed through once the exit is cleared).
     useEffect(() => {
-      if (!isTransitioningRef.current) {
-        setDisplayItems(items);
+      if (pendingExit === null) {
+        return undefined;
       }
-    }, [items]);
+      let cancelled = false;
+      const finish = () => {
+        if (cancelled) return;
+        setDisplayAnimationKey(pendingExit.key);
+        setPendingExit(null);
+      };
 
-    // Run exit animation when animationKey changed (flagged during render)
-    useEffect(() => {
-      if (!needsExitRef.current) {
-        return;
-      }
-      needsExitRef.current = false;
-
-      const container = containerRef.current;
-      if (!container) {
-        setDisplayItems(latestItemsRef.current);
-        setDisplayAnimationKey(animationKey);
-        isTransitioningRef.current = false;
-        return;
-      }
-
-      const staggerItems = container.querySelectorAll<HTMLElement>(
+      const staggerItems = containerRef.current?.querySelectorAll<HTMLElement>(
         '[data-stagger-item]',
       );
 
-      if (staggerItems.length === 0) {
-        setDisplayItems(latestItemsRef.current);
-        setDisplayAnimationKey(animationKey);
-        isTransitioningRef.current = false;
-        return;
+      if (!staggerItems || staggerItems.length === 0) {
+        finish();
+        return undefined;
       }
-
-      const nextKey = animationKey;
 
       void safeAnimate(
         staggerItems,
         { opacity: 0, scale: 0.6 },
         { duration: EXIT_DURATION },
-      ).then(() => {
-        setDisplayItems(latestItemsRef.current);
-        setDisplayAnimationKey(nextKey);
-        isTransitioningRef.current = false;
-      });
-    }, [animationKey, containerRef, safeAnimate]);
+      ).then(finish);
+
+      return () => {
+        cancelled = true;
+      };
+    }, [pendingExit, containerRef, safeAnimate]);
 
     const keyExtractor = useCallback(
       (node: NcNode) => node[entityPrimaryKeyProperty],
@@ -159,12 +157,11 @@ const NodeList = memo(
     const getCodebookVariablesForNodeType = useSelector(
       makeGetCodebookVariablesForNodeType,
     );
-    const encryptionEnabled = useSelector(getShouldEncryptNames);
 
-    // Typeahead and drag announcements use the label each node shows, read
-    // by the same function: the plaintext of an encrypted name once it is
-    // decrypted, and only the locked or failed label otherwise, so neither
-    // names a node by an answer it hides.
+    // Typeahead matches the label each node shows, read by the same function:
+    // the plaintext of an encrypted name once it is decrypted, and only the
+    // locked or unavailable label otherwise, so typing never finds a node by
+    // an answer it hides.
     const labelSources = useMemo(
       () =>
         new Map(
@@ -173,11 +170,10 @@ const NodeList = memo(
             readNodeLabelSource(
               node,
               getCodebookVariablesForNodeType(node.type),
-              encryptionEnabled,
             ),
           ]),
         ),
-      [displayItems, getCodebookVariablesForNodeType, encryptionEnabled],
+      [displayItems, getCodebookVariablesForNodeType],
     );
     const encryptedLabels = useMemo(
       () =>
@@ -188,10 +184,10 @@ const NodeList = memo(
     );
     const labelNode = useNodeLabeller(useDecryptedOutcomes(encryptedLabels));
 
-    // The collection reads each node's typeahead text only when its items
-    // change, so they are handed over anew whenever a label changes: as each
-    // name decrypts, and when the passphrase stops being in force.
-    const labels = useMemo(() => {
+    // A new `textOf` whenever a label changes (as each name decrypts, and when
+    // the key stops being in force) has the collection read every node's
+    // typeahead text again.
+    const typeahead = useMemo(() => {
       const texts = new Map(
         displayItems.map((node) => [
           node[entityPrimaryKeyProperty],
@@ -199,32 +195,34 @@ const NodeList = memo(
         ]),
       );
       return {
-        items: [...displayItems],
         textOf: (node: NcNode) =>
           texts.get(node[entityPrimaryKeyProperty]) ?? labelNode(node),
-        ofKey: (key: Key) => texts.get(String(key)),
+        // A drag names one person by the label their card shows, and
+        // several people by their number.
+        nameOfKeys: (keys: readonly Key[]) =>
+          keys.length === 1
+            ? texts.get(String(keys[0]))
+            : `${keys.length} people`,
       };
     }, [displayItems, labelSources, labelNode]);
 
-    // Build drag and drop hooks if accepts or onDrop is provided
-    const { dragAndDropHooks } = useDragAndDrop<NcNode>({
-      announcedName,
-      getItems: (keys) => [{ type: itemType, keys }],
-      acceptTypes: accepts,
-      acceptsFilter,
-      onDrop: onDrop
-        ? (e) => {
-            // Map Collection's DropEvent to the old metadata format
-            onDrop(e.metadata);
-          }
-        : undefined,
-      getItemMetadata: (key) => {
-        const node = items.find(
-          (n) => n[entityPrimaryKeyProperty] === String(key),
-        );
-        return node ? { ...node, itemType } : { itemType };
+    const nodesByKey = useMemo(
+      () =>
+        new Map(
+          displayItems.map((node) => [node[entityPrimaryKeyProperty], node]),
+        ),
+      [displayItems],
+    );
+
+    // The list's people can be dragged only when it has a `dragSource`, and
+    // the list takes drops only when it has a `dropTarget`.
+    const { dragAndDropHooks } = useDragAndDrop({
+      drag: dragSource && {
+        type: dragSource.type,
+        getItem: (key) => nodesByKey.get(String(key)),
+        getAnnouncedName: typeahead.nameOfKeys,
       },
-      getItemAnnouncedName: labels.ofKey,
+      drop: dropTarget && toDropTargetOptions(dropTarget),
     });
 
     // Styling classes including drop state styling via data attributes
@@ -240,20 +238,42 @@ const NodeList = memo(
     );
 
     const defaultRenderItem = useCallback(
-      (node: NcNode, itemProps: ItemProps) => (
-        <Node
-          {...itemProps}
-          nodeId={node[entityPrimaryKeyProperty]}
-          type={node.type}
-          size={nodeSize}
-          // Wrapping an absent handler would still hand the node a function,
-          // which it reads as "this can be tapped" and answers with a pointer
-          // cursor and press feedback. A list whose nodes are only draggable
-          // must offer no click at all.
-          onClick={onItemClick ? () => onItemClick(node) : undefined}
-        />
-      ),
-      [nodeSize, onItemClick],
+      (node: NcNode, itemProps: ItemProps) => {
+        const selected =
+          selectedItemId !== undefined &&
+          node[entityPrimaryKeyProperty] === selectedItemId;
+        return (
+          <Node
+            {...itemProps}
+            // The list does no selecting of its own, so it says which item the
+            // host has picked out: an option cannot announce `aria-pressed`.
+            aria-selected={
+              selectedItemId === undefined
+                ? itemProps['aria-selected']
+                : selected
+            }
+            nodeId={node[entityPrimaryKeyProperty]}
+            type={node.type}
+            size={nodeSize}
+            selected={selected}
+            // A tap selects the person in a list that selects (whose items
+            // say whether they are selected), and is handed to
+            // `onItemClick`. Wrapping an absent handler would still hand the
+            // node a function, which it reads as "this can be tapped" and
+            // answers with a pointer cursor and press feedback, so a list
+            // whose people are only draggable offers no click at all.
+            onClick={
+              onItemClick || itemProps.onClick
+                ? (event) => {
+                    itemProps.onClick?.(event);
+                    onItemClick?.(node);
+                  }
+                : undefined
+            }
+          />
+        );
+      },
+      [nodeSize, onItemClick, selectedItemId],
     );
 
     const [animationComplete, setAnimationComplete] = useState(false);
@@ -275,18 +295,23 @@ const NodeList = memo(
             {...collectionProps}
             key={displayAnimationKey}
             id={id ?? 'node-list'}
-            items={labels.items}
+            items={displayItems}
             keyExtractor={keyExtractor}
-            textValueExtractor={labels.textOf}
+            textValueExtractor={typeahead.textOf}
             layout={layout}
             renderItem={renderItemOverride ?? defaultRenderItem}
             dragAndDropHooks={dragAndDropHooks}
             className={containerClasses}
             animate={animate}
             animationKey={displayAnimationKey}
-            aria-label={ariaLabel ?? intl.formatMessage(messages.nodeList)}
+            aria-label={
+              ariaLabel ??
+              (collectionProps['aria-labelledby'] === undefined
+                ? 'Item list'
+                : undefined)
+            }
             emptyState={emptyState}
-            viewportClassName="p-4"
+            viewportClassName={cx('p-4', viewportClassName)}
           >
             {(CollectionElements) => CollectionElements}
           </Collection>

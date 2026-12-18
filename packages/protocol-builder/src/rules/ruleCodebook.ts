@@ -3,16 +3,19 @@ import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import {
   type Codebook,
   type ColorReference,
+  type LocalizedString,
   DATE_FORMATS_KEYS,
   DATE_RESOLUTION,
   type DateFormat,
   DEFAULT_TYPE as DEFAULT_DATE_FORMAT,
+  getNodeTypesWithLayout,
   isValidDateAtResolution,
-  type NodeShape,
-  OperatorsByVariableType,
   type Variable,
   type Variables,
   type VariableType,
+  resolveNodeShapeReference,
+  type ResolvedNodeShape,
+  type Stage,
 } from '@codaco/protocol-validation';
 import {
   datePickerWindows,
@@ -32,7 +35,10 @@ import {
   operatorsAsOptions,
   operatorsForSubject,
   rangeSatisfiesComparison,
+  schemaOperatorsFor,
+  type RuleAttributeType,
   type RuleOperatorOption,
+  type RuleOperatorSubject,
 } from './operators.ts';
 
 /**
@@ -51,21 +57,38 @@ export const isRuleTargetType = (value: unknown): value is RuleTargetType =>
 export type RuleVariableOption = Readonly<{
   value: string;
   label: string;
-  type: VariableType;
+  /** The variable's type, or `'layout'` for a layout of the codebook. */
+  type?: RuleAttributeType;
   /**
-   * Whether a rule can be built against an attribute of this type at all.
+   * Why a rule cannot be built against this attribute, or absent when it
+   * can. The sentence the attribute picker shows for it.
    *
-   * False for a layout attribute, whose answer is a point and which the
-   * operand table therefore has no comparison to offer. Said here rather than
-   * settled by leaving the attribute out, because "not something a rule can
-   * ask about" and "not in the codebook" are different things to tell a
-   * researcher — and a picker handed only the usable ones cannot tell them
-   * apart. It read a stored layout reference, still described by the codebook
-   * and still on screen in the codebook editor, as an attribute that had been
-   * deleted.
+   * Present for a layout, whose answer is a point and which the operand table
+   * therefore has no comparison to offer. Said here rather than settled by
+   * leaving the layout out, because "not something a rule can ask about" and
+   * "not in the codebook" are different things to tell a researcher — and a
+   * picker handed only the usable ones cannot tell them apart. It read a
+   * stored layout reference, still in the codebook, as an attribute that had
+   * been deleted.
+   *
+   * An encrypted attribute is usable everywhere. Where a rule set reads
+   * interview answers it is offered only the presence operators — see
+   * `ruleOperatorSubject` — rather than being kept out of the picker.
    */
-  usable: boolean;
+  unavailableReason?: string;
+  /** Set with `unavailableReason`: the reason is the attribute's type. */
+  unavailableForType?: boolean;
 }>;
+
+const ruleVariableMessages = defineMessages({
+  notForRules: {
+    id: 'protocolBuilder.ruleCodebook.attributeNotForRules',
+    defaultMessage:
+      'This attribute cannot be used in a rule. Choose another one.',
+    description:
+      'Shown beside an attribute that is still in the protocol’s codebook but cannot carry a rule, such as a layout, which stores node positions on a canvas: in the list of attributes a rule can be about, and under the control when a stored rule names it.',
+  },
+});
 
 /** One authored option of a categorical or ordinal attribute. */
 export type RuleChoiceOption = Readonly<{
@@ -78,7 +101,7 @@ export type RuleEntityTypeOption = Readonly<{
   value: string;
   label: string;
   color: ColorReference;
-  shape?: NodeShape;
+  shape?: ResolvedNodeShape;
 }>;
 
 const EMPTY_VARIABLES: Readonly<Variables> = Object.freeze({});
@@ -145,8 +168,8 @@ export const ruleEntityTypeExists = (
 };
 
 /**
- * Every attribute of an entity, each saying whether a rule can be built
- * against it.
+ * Every attribute of an entity, each saying why a rule cannot be built
+ * against it where one cannot.
  *
  * Marked rather than filtered: which of these a picker OFFERS is the picker's
  * decision, and it needs the rest to tell an attribute a rule cannot ask about
@@ -158,6 +181,7 @@ export const ruleEntityTypeExists = (
  */
 export const ruleVariableOptions = (
   variables: Readonly<Variables>,
+  intl: IntlShape = englishIntl,
 ): RuleVariableOption[] =>
   Object.entries(variables).flatMap<RuleVariableOption>(
     ([variableId, definition]) => {
@@ -168,11 +192,100 @@ export const ruleVariableOptions = (
           value: variableId,
           label: codebookLabel(definition.name, variableId),
           type,
-          usable: canAuthorRuleForType(type),
+          ...(canAuthorRuleForType(type)
+            ? {}
+            : {
+                unavailableReason: intl.formatMessage(
+                  ruleVariableMessages.notForRules,
+                ),
+                unavailableForType: true,
+              }),
         },
       ];
     },
   );
+
+/**
+ * The layout a node rule's attribute names, when it names a layout of the
+ * codebook rather than a variable of the node type. A layout is shared by
+ * every node type, so a stored rule resolves it whether or not a stage gives
+ * its node type a position there.
+ */
+export const ruleLayout = (
+  codebook: Readonly<Codebook>,
+  target: RuleTargetType | undefined,
+  entityTypeId: string | undefined,
+  attributeId: string | undefined,
+): Readonly<{ name: string }> | undefined => {
+  if (target !== 'node' || attributeId === undefined || attributeId === '') {
+    return undefined;
+  }
+  if (
+    ruleVariables(codebook, target, entityTypeId)[attributeId] !== undefined
+  ) {
+    return undefined;
+  }
+  return codebook.layouts?.[attributeId];
+};
+
+/**
+ * The layouts a node rule's attribute picker lists after the node type's
+ * variables: the ones a stage gives the type positions in, and the one the
+ * rule already holds, which is resolved from `codebook.layouts` even where no
+ * stages are known. Each is listed as unavailable, because a position has no
+ * value a rule can compare against.
+ */
+export const ruleLayoutOptions = (
+  codebook: Readonly<Codebook>,
+  stages: readonly Readonly<Stage>[] | undefined,
+  nodeTypeId: string | undefined,
+  heldId: string | undefined,
+  intl: IntlShape = englishIntl,
+): RuleVariableOption[] => {
+  const layouts = codebook.layouts ?? {};
+  const nodeVariables = ruleVariables(codebook, 'node', nodeTypeId);
+  const typeLayouts =
+    stages === undefined || nodeTypeId === undefined
+      ? []
+      : Object.keys(layouts).filter((layoutId) =>
+          getNodeTypesWithLayout({ codebook, stages }, layoutId).includes(
+            nodeTypeId,
+          ),
+        );
+  const listed = Object.keys(layouts).filter(
+    (layoutId) =>
+      nodeVariables[layoutId] === undefined &&
+      (typeLayouts.includes(layoutId) || layoutId === heldId),
+  );
+  return listed.map((layoutId) => ({
+    value: layoutId,
+    label: codebookLabel(layouts[layoutId]?.name, layoutId),
+    type: 'layout',
+    unavailableReason: intl.formatMessage(ruleVariableMessages.notForRules),
+    unavailableForType: true,
+  }));
+};
+
+/**
+ * What kind of attribute a rule names: `'layout'` for a layout of the
+ * codebook, otherwise the type of the node, edge or ego variable.
+ */
+export const ruleAttributeType = (
+  codebook: Readonly<Codebook>,
+  target: RuleTargetType | undefined,
+  entityTypeId: string | undefined,
+  attributeId: string | undefined,
+): RuleAttributeType | undefined => {
+  if (ruleLayout(codebook, target, entityTypeId, attributeId) !== undefined) {
+    return 'layout';
+  }
+  return target === undefined
+    ? undefined
+    : ruleVariableType(
+        ruleVariables(codebook, target, entityTypeId),
+        attributeId,
+      );
+};
 
 export const ruleVariable = (
   variables: Readonly<Variables>,
@@ -187,7 +300,7 @@ export const ruleVariable = (
  * BUILT against one.
  *
  * Every type the schema has answers here, including one the editor offers no
- * operator for: a protocol may already hold a rule against a layout attribute,
+ * operator for: a protocol may already hold a rule against such an attribute,
  * and reading its type as unknown would report it as an attribute the codebook
  * has lost rather than as the operand problem it is.
  */
@@ -323,17 +436,10 @@ const DATE_FORMAT_NAMES: ReadonlySet<string> = new Set(DATE_FORMATS_KEYS);
 const isDateFormat = (value: unknown): value is DateFormat =>
   typeof value === 'string' && DATE_FORMAT_NAMES.has(value);
 
-/**
- * The authored option set of a categorical/ordinal attribute, if it has one.
- *
- * The stored operand is compared against these values, so they keep the type
- * the codebook authored them with — coercing a numeric option to a string
- * here would save a rule that no longer matches anything.
- */
-export const ruleVariableChoices = (
+const authoredOptions = (
   variables: Readonly<Variables>,
   variableId: string | undefined,
-): RuleChoiceOption[] | undefined => {
+) => {
   const variable = ruleVariable(variables, variableId);
   // Only these two kinds of attribute have a set of choices a rule's operand
   // is picked FROM. A boolean variable also carries `options`, but they are
@@ -343,17 +449,63 @@ export const ruleVariableChoices = (
   if (variable?.type !== 'categorical' && variable?.type !== 'ordinal') {
     return undefined;
   }
-  const choices = variable.options.map(({ value, label }) => ({
-    value,
-    label: label === '' ? String(value) : label,
-  }));
-  return choices.length > 0 ? choices : undefined;
+  return variable.options.length > 0 ? variable.options : undefined;
 };
 
 /**
- * The operators offered for an attribute of this type. A rule with no
- * attribute yet — a presence rule, or a variable rule mid-authoring — gets the
- * existence operators, which is what the `exists` subject holds.
+ * The authored option set of a categorical/ordinal attribute, if it has one.
+ *
+ * The stored operand is compared against these values, so they keep the type
+ * the codebook authored them with — coercing a numeric option to a string
+ * here would save a rule that no longer matches anything.
+ *
+ * An option's label is written in each of the protocol's languages, and which
+ * one a rule is read in is the caller's to say: `labelText` turns a label into
+ * the words shown. An option with no words in that language is named by its
+ * value.
+ */
+export const ruleVariableChoices = (
+  variables: Readonly<Variables>,
+  variableId: string | undefined,
+  labelText: (label: LocalizedString) => string,
+): RuleChoiceOption[] | undefined =>
+  authoredOptions(variables, variableId)?.map(({ value, label }) => {
+    const text = labelText(label);
+    return { value, label: text === '' ? String(value) : text };
+  });
+
+/**
+ * What a rule's operator list is chosen for, once its attribute is known.
+ *
+ * An encrypted attribute in a rule set that reads interview answers is its
+ * own subject: rules there are checked without the participant's passphrase,
+ * so its answers are ciphertext to them and only whether it was answered can
+ * be asked. A rule with no attribute, or one the codebook no longer types, is
+ * offered the presence operators, as before an attribute is chosen.
+ */
+export const ruleOperatorSubject = (
+  variables: Readonly<Variables>,
+  variableId: string | undefined,
+  {
+    allowEncryptedAttributes = false,
+  }: Readonly<{
+    /** Whether the rule set may compare an encrypted attribute; see `describeRule`. */
+    allowEncryptedAttributes?: boolean;
+  }> = {},
+): RuleOperatorSubject => {
+  const variableType = ruleVariableType(variables, variableId);
+  if (variableType === undefined) return 'exists';
+  return ruleVariable(variables, variableId)?.encrypted === true &&
+    !allowEncryptedAttributes
+    ? 'encrypted'
+    : variableType;
+};
+
+/**
+ * The operators offered for a rule's subject: an attribute of a given type,
+ * an encrypted one, or — for a rule with no attribute yet, a presence rule or
+ * a variable rule mid-authoring — the existence operators the `exists`
+ * subject holds.
  *
  * The operator the rule ALREADY holds is added to the list when the list does
  * not contain it, in the same way `stageDestinationOptions` keeps an
@@ -369,23 +521,26 @@ export const ruleVariableChoices = (
  * Whether the extra option can be CHOSEN again is the difference between the
  * two cases. One the schema still accepts is the researcher's own rule, so it
  * stays selectable; one the attribute's type does not allow has to be replaced,
- * so it is shown and disabled.
+ * so it is shown and disabled. An encrypted attribute's list already holds
+ * every operator the schema accepts for it, so anything else is disabled.
  */
 export const ruleOperatorOptions = (
-  variableType: VariableType | undefined,
+  subject: RuleOperatorSubject,
   operator?: unknown,
   intl: IntlShape = englishIntl,
 ): RuleOperatorOption[] => {
-  const allowed =
-    variableType === undefined
-      ? operatorsForSubject('exists')
-      : operatorsForSubject(variableType);
+  const allowed = operatorsForSubject(subject);
   const offered = operatorsAsOptions(intl).filter((option) =>
     allowed.has(option.value),
   );
   if (!isFilterOperator(operator) || allowed.has(operator)) return offered;
 
-  const stillValid = isOperatorValidForAttributeType(operator, variableType);
+  const stillValid =
+    subject !== 'encrypted' &&
+    isOperatorValidForAttributeType(
+      operator,
+      subject === 'exists' ? undefined : subject,
+    );
   return [
     ...offered,
     {
@@ -438,10 +593,10 @@ const keptOperatorMessages = defineMessages({
  */
 export const isOperatorValidForAttributeType = (
   operator: string,
-  variableType: VariableType | undefined,
+  variableType: RuleAttributeType | undefined,
 ): boolean => {
   if (variableType === undefined) return true;
-  const allowed = OperatorsByVariableType[variableType];
+  const allowed = schemaOperatorsFor(variableType);
   return allowed === undefined || allowed.includes(operator);
 };
 
@@ -460,8 +615,8 @@ export const isOperatorValidForAttributeType = (
  *
  * Read off the same operand table the editor's controls are, so a value this
  * accepts is exactly a value the editor could have committed — and a rule the
- * schema has no operand for at all (a comparison against a layout attribute,
- * whose answer is a point) is reported rather than passed as text.
+ * schema has no operand for at all (a comparison against a layout, whose
+ * answer is a point) is reported rather than passed as text.
  *
  * Answers `true` wherever nothing is known or nothing is compared: an
  * attribute the codebook has lost, an operator outside the schema's set, an
@@ -470,7 +625,7 @@ export const isOperatorValidForAttributeType = (
  */
 export const isOperandValidForAttributeType = (
   operator: string,
-  variableType: VariableType | undefined,
+  variableType: RuleAttributeType | undefined,
   value: unknown,
 ): boolean => {
   if (variableType === undefined) return true;
@@ -584,7 +739,7 @@ const isUnenteredOperand = (value: unknown): boolean =>
  *
  * Membership is by identity, which is how the interview compares them: the
  * option whose value is the number `1` is not matched by the string `"1"`, and
- * `ruleVariableChoices` keeps the authored type for exactly this reason.
+ * `authoredOptions` keeps the authored type for exactly this reason.
  *
  * Returns the offending values rather than a verdict, so a caller can say
  * which option went missing. Empty for every comparison whose operand is not
@@ -602,8 +757,8 @@ export const operandOptionProblems = (
   if (isUnenteredOperand(value)) return [];
 
   const authored = new Set<string | number>(
-    (ruleVariableChoices(variables, variableId) ?? []).map(
-      (choice) => choice.value,
+    (authoredOptions(variables, variableId) ?? []).map(
+      (option) => option.value,
     ),
   );
   const items: unknown[] = Array.isArray(value) ? value : [value];
@@ -800,7 +955,7 @@ export const operandNumberProblems = (
   const range = operandNumberRange(
     variableType,
     operator,
-    ruleVariableChoices(variables, variableId)?.length,
+    authoredOptions(variables, variableId)?.length,
   );
   if (range === undefined) return [];
   if (rangeSatisfiesComparison(operator, range, value)) return [];
@@ -822,6 +977,7 @@ export const operandNumberProblems = (
 export const ruleEntityTypeOptions = (
   codebook: Readonly<Codebook>,
   target: RuleEntityTarget,
+  shapeSvgs: Readonly<Record<string, string>>,
 ): RuleEntityTypeOption[] => {
   if (target === 'edge') {
     return Object.entries(codebook.edge ?? {}).map(([value, definition]) => ({
@@ -835,6 +991,10 @@ export const ruleEntityTypeOptions = (
     value,
     label: codebookLabel(definition.name, value),
     color: definition.color,
-    shape: definition.shape.default,
+    shape: resolveNodeShapeReference(
+      definition.shape.default,
+      definition.customShapes,
+      shapeSvgs,
+    ),
   }));
 };

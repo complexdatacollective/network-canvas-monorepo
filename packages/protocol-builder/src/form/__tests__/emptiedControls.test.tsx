@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
+import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
+import { testId } from '../../testing/testId.ts';
 import { createStageDraftProbe } from './stageDraftProbe.tsx';
 
 /**
@@ -18,21 +20,26 @@ import { createStageDraftProbe } from './stageDraftProbe.tsx';
  * Neither is a value the protocol schema accepts where it accepts a value at
  * all, and neither is something the researcher wrote.
  */
+const en = (text: string) => ({ 'en-US': text });
+
 describe('a control the researcher emptied', () => {
   it('leaves nothing in the stage', async () => {
     const harness = renderStageEditor({
       stage: {
+        id: testId('emptied-controls-stage'),
         type: 'Information',
         fields: {
-          label: 'Information',
-          title: 'Welcome',
-          items: [{ id: 'info-item-1', type: 'text', content: 'Hello.' }],
+          label: en('Information'),
+          content: en('Welcome'),
           interviewScript: 'Read this aloud',
         },
       },
       sections: (
         <>
-          <BuilderSection title="Interviewer guidance">
+          <BuilderSection
+            sectionKey="interviewer-guidance"
+            title="Interviewer guidance"
+          >
             <Field
               name="interviewScript"
               label="Interviewer script text"
@@ -60,61 +67,77 @@ describe('a control the researcher emptied', () => {
 
   it('takes the container it emptied with it', async () => {
     const { probe, draft } = createStageDraftProbe();
+    const names = [
+      ['conditionText.selectCondition', 'Select condition'],
+      ['conditionText.snapshotCondition', 'Snapshot condition'],
+      // The form opens on Network Canvas's wording for what the stage lacks,
+      // so the object holds all three.
+      ['conditionText.snapshotInheritance', 'Snapshot inheritance'],
+    ] as const;
     const harness = renderStageEditor({
-      stageId: 'ego-form-1',
+      stage: {
+        id: testId('emptied-controls-stage'),
+        type: 'NarrativePedigree',
+        fields: {
+          conditionText: {
+            selectCondition: { 'en-US': 'Pick a condition' },
+            snapshotCondition: { 'en-US': 'Snapshot' },
+            snapshotInheritance: { 'en-US': 'Inheritance' },
+          },
+        },
+      },
       sections: (
         <>
-          <BuilderSection title="Introduction panel">
+          <BuilderSection sectionKey="form-fields" title="Condition text">
             {probe}
-            <Field
-              name="introductionPanel.title"
-              label="Panel heading"
-              component={InputField}
-            />
-            <Field
-              name="introductionPanel.text"
-              label="Panel text"
-              component={InputField}
-            />
+            {names.map(([name, label]) => (
+              <Field
+                key={name}
+                name={name}
+                label={label}
+                component={LocalizedInputField}
+              />
+            ))}
           </BuilderSection>
         </>
       ),
     });
 
-    await harness.user.clear(
-      await harness.findByRole('textbox', { name: 'Panel heading' }),
-    );
-    await harness.user.clear(
-      await harness.findByRole('textbox', { name: 'Panel text' }),
-    );
+    await harness.findByRole('textbox', { name: 'Select condition' });
+    // The stage holds both, so the object is there to be taken.
+    expect(Object.hasOwn(draft(), 'conditionText')).toBe(true);
 
-    // The panel is required, so this save is refused either way. What is under
-    // test is what the draft holds after it: an `introductionPanel` of two
-    // empty strings is a panel the researcher did not write, and the schema
-    // reports it as two values that are too short rather than as the panel
-    // simply not being there.
-    expect(await harness.submit()).toBeNull();
+    for (const [, label] of names) {
+      await harness.user.clear(
+        await harness.findByRole('textbox', { name: label }),
+      );
+    }
 
-    expect(Object.hasOwn(draft(), 'introductionPanel')).toBe(false);
+    // Read off the draft rather than out of a save: a save leaves out
+    // whatever reads as Network Canvas's own wording, so what it stores says
+    // nothing about what the form assembled. A `conditionText`
+    // with no translation map left in it is an object the researcher did not
+    // write, holding nothing.
+    expect(Object.hasOwn(draft(), 'conditionText')).toBe(false);
   });
 
   it('is refused rather than dropped when the field is required', async () => {
     const harness = renderStageEditor({
       stage: {
+        id: testId('emptied-controls-stage'),
         type: 'Information',
         fields: {
-          label: 'Information',
-          title: 'Welcome',
-          items: [{ id: 'info-item-1', type: 'text', content: 'Hello.' }],
+          label: en('Information'),
+          content: en('Welcome'),
         },
       },
       sections: (
         <>
-          <BuilderSection title="Page content">
+          <BuilderSection sectionKey="page-content" title="Page content">
             <Field
-              name="title"
+              name="content"
               label="Page heading"
-              component={InputField}
+              component={LocalizedInputField}
               required
             />
           </BuilderSection>
@@ -143,17 +166,21 @@ describe('a control the researcher emptied', () => {
   it('is reported missing by the schema when nothing on screen requires it', async () => {
     const harness = renderStageEditor({
       stage: {
+        id: testId('emptied-controls-stage'),
         type: 'Information',
         fields: {
-          label: 'Information',
-          title: 'Welcome',
-          items: [{ id: 'info-item-1', type: 'text', content: 'Hello.' }],
+          label: en('Information'),
+          content: en('Welcome'),
         },
       },
       sections: (
         <>
-          <BuilderSection title="Page content">
-            <Field name="title" label="Page heading" component={InputField} />
+          <BuilderSection sectionKey="page-content" title="Page content">
+            <Field
+              name="content"
+              label="Page heading"
+              component={LocalizedInputField}
+            />
           </BuilderSection>
         </>
       ),

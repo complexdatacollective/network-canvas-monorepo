@@ -1,5 +1,31 @@
 # @codaco/architect
 
+## 8.5.3
+
+### Bug fixes
+
+- Architect no longer stops with an "insertBefore" error for people whose Chrome is set to always translate English. Architect is already shown in your own language, but while it loaded it told the browser the page was English, so Chrome translated it anyway. Architect now gives your language to the browser before the page finishes loading.
+- When you preview a Name Generator or Name Generator Roster stage that has a maximum number of people, adding people quickly can no longer go past the maximum while the last additions are still being saved.
+
+## 8.5.2
+
+### Bug fixes
+
+- Older protocols that would not open with an "Unrecognized key: parameters" error now open. This happened when an attribute's type or input control had been changed in Architect Classic, which left behind settings the new attribute type cannot use. Opening the protocol now removes those settings and lists the change in the upgrade notes.
+
+## 8.5.1
+
+### Bug fixes
+
+- Option labels show their formatting again. The option rows of a variable's choices, the read-only options table, and the shape picked for each value showed a label's markdown and escape codes (`**Regularly**`, `&lt;3`, `Don&#39;t know`) instead of the formatted label, and a screen reader read the shape picker's name the same way.
+
+### Interview changes (seen in Preview)
+
+These fixes to the interview are shared with Interviewer and Fresco.
+
+- Network Composer's group names, in the Groups list and on the group buttons for selected people, show their formatting instead of their markdown.
+- A screen reader now reads a toggle button option, and the chosen point on a Likert scale, by its label as shown rather than by its markdown.
+
 ## 8.5.0
 
 ### New features

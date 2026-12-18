@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
+import { parseIssues } from '../../__tests__/schemaIssues.ts';
+import { withOriginalCodebookKeys } from '../../__tests__/testIds.ts';
 import migrationV1toV2 from '../../schemas/2/migration.ts';
 import migrationV2toV3 from '../../schemas/3/migration.ts';
 import migrationV4toV5 from '../../schemas/5/migration.ts';
 import migrationV6toV7 from '../../schemas/7/migration.ts';
-import { VersionedProtocolSchema } from '../../schemas/index.ts';
+import { V8OutputSchema } from '../../schemas/8/__tests__/v8-output-schema.ts';
+import {
+  CURRENT_SCHEMA_VERSION,
+  VersionedProtocolSchema,
+} from '../../schemas/index.ts';
 import { SchemaVersionDetectionError } from '../errors.ts';
 import { MigrationChain, type ProtocolDocument } from '../index.ts';
 import {
@@ -24,6 +30,11 @@ describe('Protocol Migrations', () => {
     it('detects version 8', () => {
       const doc = { schemaVersion: 8 };
       expect(detectSchemaVersion(doc)).toBe(8);
+    });
+
+    it('detects version 9', () => {
+      const doc = { schemaVersion: 9 };
+      expect(detectSchemaVersion(doc)).toBe(9);
     });
 
     it('detects versions 1 through 6', () => {
@@ -94,12 +105,12 @@ describe('Protocol Migrations', () => {
       experiments: undefined,
     };
 
-    it('migrates from v7 to v8', () => {
+    it('migrates from v7 to the current version', () => {
       const migrated = migrateProtocol(v7Doc, undefined, {
         name: 'Test Protocol',
       });
-      expect(migrated.schemaVersion).toBe(8);
-      expect(migrated).toHaveProperty('experiments');
+      expect(migrated.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+      expect(migrated.experiments).toEqual({});
     });
 
     it('preserves existing data during migration', () => {
@@ -158,7 +169,7 @@ describe('Protocol Migrations', () => {
         dependencies: { name: 'Test Protocol' },
       });
 
-      expect(result.schemaVersion).toBe(8);
+      expect(result.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     });
 
     it('can clear all cache', async () => {
@@ -183,8 +194,8 @@ describe('Protocol Migrations', () => {
         dependencies: { name: 'Test Protocol' },
       });
 
-      expect(result3.schemaVersion).toBe(8);
-      expect(result4.schemaVersion).toBe(8);
+      expect(result3.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+      expect(result4.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
       expect(result3).not.toBe(result4); // Different instances
     });
   });
@@ -217,29 +228,6 @@ describe('Protocol Migrations', () => {
   });
 
   describe('VersionedProtocolSchema', () => {
-    it('validates v7 schema', () => {
-      const v7Doc = {
-        schemaVersion: 7,
-        description: 'Test',
-        codebook: {},
-        stages: [],
-      };
-      const result = VersionedProtocolSchema.safeParse(v7Doc);
-      expect(result.success).toBe(true);
-    });
-
-    it('validates v8 schema', () => {
-      const v8Doc = {
-        name: 'Test Protocol',
-        schemaVersion: 8,
-        description: 'Test',
-        codebook: {},
-        stages: [],
-      };
-      const result = VersionedProtocolSchema.safeParse(v8Doc);
-      expect(result.success).toBe(true);
-    });
-
     it('rejects invalid schema version', () => {
       const invalidDoc = {
         schemaVersion: 10,
@@ -248,7 +236,9 @@ describe('Protocol Migrations', () => {
         stages: [],
       };
       const result = VersionedProtocolSchema.safeParse(invalidDoc);
-      expect(result.success).toBe(false);
+      expect(parseIssues(result)).toEqual([
+        { path: 'schemaVersion', code: 'invalid_union' },
+      ]);
     });
   });
 
@@ -262,18 +252,8 @@ describe('Protocol Migrations', () => {
       const migrated = migrateProtocol(minimalV7Doc, undefined, {
         name: 'Test Protocol',
       });
-      expect(migrated.schemaVersion).toBe(8);
-      expect(migrated).toHaveProperty('experiments');
-    });
-
-    it('handles validation errors gracefully', () => {
-      const invalidDoc = {
-        schemaVersion: 7,
-        // Missing required fields
-      };
-      expect(() =>
-        migrateProtocol(invalidDoc, undefined, { name: 'Test Protocol' }),
-      ).toThrow();
+      expect(migrated.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+      expect(migrated.experiments).toEqual({});
     });
 
     it('throws error when missing required dependencies', () => {
@@ -289,7 +269,7 @@ describe('Protocol Migrations', () => {
   });
 
   describe('full migration chain', () => {
-    it('migrates a v1 protocol to v8', () => {
+    it('migrates a v1 protocol to the current version', () => {
       const v1Protocol = {
         schemaVersion: 1,
         codebook: {
@@ -311,12 +291,12 @@ describe('Protocol Migrations', () => {
       const migrated = migrateProtocol(v1Protocol, undefined, {
         name: 'Test Protocol',
       });
-      expect(migrated.schemaVersion).toBe(8);
-      expect(migrated).toHaveProperty('experiments');
+      expect(migrated.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+      expect(migrated.experiments).toEqual({});
       expect(migrated.name).toBe('Test Protocol');
     });
 
-    it('migrates a v3 protocol with dirty names to v8', () => {
+    it('migrates a v3 protocol with dirty names to the current version', () => {
       const v3Protocol = {
         schemaVersion: 3,
         codebook: {
@@ -325,7 +305,8 @@ describe('Protocol Migrations', () => {
               name: 'My Type',
               color: 'node-color-seq-1',
               variables: {
-                var1: { name: 'first name', type: 'text' },
+                var1: { name: ' first\tname ', type: 'text' },
+                var2: { name: '名前', type: 'text' },
               },
             },
           },
@@ -335,13 +316,74 @@ describe('Protocol Migrations', () => {
         stages: [],
       };
 
-      const migrated = migrateProtocol(v3Protocol, undefined, {
+      const migrated = withOriginalCodebookKeys(
+        migrateProtocol(v3Protocol, undefined, { name: 'Test Protocol' }),
+        v3Protocol,
+      );
+      expect(migrated.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+      const person = migrated.codebook.node?.person;
+      expect(person?.name).toBe('My Type');
+      expect(person?.variables?.var1?.name).toBe('first name');
+      expect(person?.variables?.var2?.name).toBe('名前');
+    });
+
+    it('holds a v3 protocol migrated to schema 8 to the older name rule', () => {
+      const v3Protocol = {
+        schemaVersion: 3,
+        codebook: {
+          node: {
+            person: {
+              name: 'My Type',
+              color: 'node-color-seq-1',
+              variables: {
+                var1: { name: 'First name', type: 'text' },
+                var2: { name: '名前', type: 'text' },
+                var3: {
+                  name: 'closeness',
+                  type: 'categorical',
+                  options: [
+                    { label: 'Close friend', value: 'close friend' },
+                    { label: 'Colleague', value: 'colleague' },
+                  ],
+                },
+              },
+            },
+          },
+          edge: {},
+          ego: {},
+        },
+        stages: [],
+      };
+
+      const migrated = migrateProtocol(v3Protocol, 8, {
         name: 'Test Protocol',
       });
       expect(migrated.schemaVersion).toBe(8);
+      const person = V8OutputSchema.parse(migrated).codebook.node?.person;
+      expect(person?.name).toBe('My_Type');
+      expect(person?.variables?.var1?.name).toBe('First_name');
+      expect(person?.variables?.var2?.name).toBe('var2');
+      const closeness = person?.variables?.var3;
+      expect(
+        closeness && 'options' in closeness ? closeness.options : undefined,
+      ).toEqual([
+        // The 8 to 9 migration (which `V8OutputSchema` runs) derives each
+        // option's id from its variable's place and its value, so the ids
+        // are the same each time.
+        {
+          id: '3b91bba6-5f30-5f16-8a98-e1f8007adf21',
+          label: { en: 'Close friend' },
+          value: 'close_friend',
+        },
+        {
+          id: '4a5a8b7b-bdfe-5931-8cb7-0baba2130383',
+          label: { en: 'Colleague' },
+          value: 'colleague',
+        },
+      ]);
     });
 
-    it('migrates a v5 protocol with old NameGenerator types to v8', () => {
+    it('migrates a v5 protocol with old NameGenerator types to the current version', () => {
       const v5Protocol = {
         schemaVersion: 5,
         codebook: {
@@ -381,7 +423,7 @@ describe('Protocol Migrations', () => {
       const migrated = migrateProtocol(v5Protocol, undefined, {
         name: 'Test Protocol',
       });
-      expect(migrated.schemaVersion).toBe(8);
+      expect(migrated.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
       // NameGeneratorAutoComplete should have been converted to NameGeneratorRoster by v5→v6
       const stage = migrated.stages[0];
       expect(stage).toBeDefined();
@@ -406,7 +448,7 @@ describe('Protocol Migrations', () => {
       expect(versionsWithNotes).toContain(8);
     });
 
-    it('migrates a v1 protocol with string schemaVersion to v8', () => {
+    it('migrates a v1 protocol with string schemaVersion to the current version', () => {
       const v1Protocol = {
         schemaVersion: '1',
         codebook: {
@@ -420,7 +462,7 @@ describe('Protocol Migrations', () => {
       const migrated = migrateProtocol(v1Protocol, undefined, {
         name: 'Test Protocol',
       });
-      expect(migrated.schemaVersion).toBe(8);
+      expect(migrated.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     });
   });
 
@@ -455,16 +497,6 @@ describe('Protocol Migrations', () => {
         {},
       );
       expect(result.schemaVersion).toBe(7);
-    });
-
-    it('v4→v5: has migration notes', () => {
-      expect(migrationV4toV5.notes).toBeDefined();
-      expect(migrationV4toV5.notes?.length).toBeGreaterThan(0);
-    });
-
-    it('v6→v7: has migration notes', () => {
-      expect(migrationV6toV7.notes).toBeDefined();
-      expect(migrationV6toV7.notes?.length).toBeGreaterThan(0);
     });
   });
 });

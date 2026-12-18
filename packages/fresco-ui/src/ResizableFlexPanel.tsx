@@ -3,26 +3,12 @@
 import { Children, forwardRef, type ReactNode, useId } from 'react';
 import { useMergeRefs } from 'react-best-merge-refs';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
-
 import useResizablePanel from './hooks/useResizablePanel';
 import { cx } from './utils/cva';
-
-const messages = defineMessages({
-  resizeHandle: {
-    id: 'frescoUi.resizableFlexPanel.handleLabel',
-    defaultMessage: 'Resize panels',
-    description:
-      'Accessible name of the separator between two resizable panels, when the caller supplied none.',
-  },
-});
 
 type Breakpoint = {
   /** Position of the breakpoint as a percentage (0–100) of the container's main axis. */
   value: number;
-  /** Human-readable label for the breakpoint, used by assistive tech and tooling. */
-  label: string;
 };
 
 type ResizableFlexPanelProps = {
@@ -164,7 +150,6 @@ const ResizableFlexPanel = forwardRef<HTMLDivElement, ResizableFlexPanelProps>(
     },
     forwardedRef,
   ) => {
-    const intl = useAppIntl();
     const { basis, isDragging, containerRef, handleProps } = useResizablePanel({
       storageKey,
       defaultBasis,
@@ -241,13 +226,15 @@ const ResizableFlexPanel = forwardRef<HTMLDivElement, ResizableFlexPanelProps>(
 				    pattern and exposes the same aria-value* properties to AT. */}
         <button
           type="button"
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the handle is dragged between the panels; an <input type="range"> cannot take that pointer drag or be styled as the divider.
           role="slider"
           aria-orientation={orientation}
           aria-valuenow={Math.round(activeBasis)}
           aria-valuemin={min}
           aria-valuemax={max}
           aria-controls={`${firstPanelId} ${secondPanelId}`}
-          aria-label={ariaLabel ?? intl.formatMessage(messages.resizeHandle)}
+          aria-label={ariaLabel ?? 'Resize panels'}
+          lang="en"
           className={cx(
             'group',
             'focusable z-10 flex shrink-0 items-center justify-center',
@@ -267,7 +254,6 @@ const ResizableFlexPanel = forwardRef<HTMLDivElement, ResizableFlexPanelProps>(
           <span
             className={cx(
               'block rounded-full bg-white/30',
-              'spring-[0.5,0.6]',
               'ease-in-out',
               'transition-[background-color,transform] duration-150',
               isHorizontal ? 'h-8 w-1' : 'h-1 w-8',

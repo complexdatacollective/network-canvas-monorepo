@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { familyPedigreeWordingIn } from '../../__tests__/suppliedWording.ts';
+import { testId } from '../../__tests__/testIds.ts';
 import { collectEntityTypeReferences } from '../collectEntityAttributeReferences.ts';
+import { localized } from '../test-utils.ts';
 
 // Walks the REAL protocol schema, so this covers both the walker and the
 // entityTypeReference tagging of each schema spot. Stage fixtures are minimal:
@@ -12,18 +15,30 @@ const protocol = {
     {
       id: 'nc',
       type: 'NetworkComposer',
-      subject: { entity: 'node', type: 'person' },
-      edges: [{ id: 'nc-e1', subject: { entity: 'edge', type: 'friendship' } }],
+      nodes: [
+        {
+          id: testId('personEntry'),
+          subject: { entity: 'node' as const, type: 'person' },
+          label: localized('Person'),
+        },
+      ],
+      edges: [
+        {
+          id: 'nc-e1',
+          subject: { entity: 'edge', type: 'friendship' },
+          label: localized('Connection'),
+        },
+      ],
     },
     {
       id: 'soc',
       type: 'Sociogram',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
+      layout: 'layout-id',
       prompts: [
         {
           id: 'p1',
-          text: 'Who knows whom?',
-          layout: { layoutVariable: 'layout-var' },
+          text: localized('Who knows whom?'),
           edges: { create: 'friendship', display: ['friendship', 'conflict'] },
         },
       ],
@@ -31,50 +46,57 @@ const protocol = {
     {
       id: 'dyad',
       type: 'DyadCensus',
-      subject: { entity: 'node', type: 'person' },
       prompts: [
-        { id: 'p2', text: 'Do they know each other?', createEdge: 'conflict' },
+        {
+          id: 'p2',
+          text: localized('Do they know each other?'),
+          createEdge: 'conflict',
+          nodeTypes: ['person'],
+        },
       ],
     },
     {
       id: 'nar',
       type: 'Narrative',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       presets: [
         {
           id: 'preset-1',
-          label: 'Preset',
-          layoutVariable: 'layout-var',
-          edges: { display: ['friendship'] },
+          label: localized('Preset'),
+          layout: 'layout-id',
+          edges: {
+            display: [{ type: 'friendship', label: localized('Friendship') }],
+          },
+          filter: {
+            join: 'AND',
+            rules: [
+              {
+                type: 'node',
+                id: 'r1',
+                options: { type: 'clinic', operator: 'EXISTS' },
+              },
+              {
+                type: 'edge',
+                id: 'r2',
+                options: { type: 'referral', operator: 'NOT_EXISTS' },
+              },
+              // An ego rule references no codebook type, even with options.type set.
+              {
+                type: 'ego',
+                id: 'r3',
+                options: { type: 'ignored', operator: 'EXISTS' },
+              },
+            ],
+          },
         },
       ],
-      filter: {
-        join: 'AND',
-        rules: [
-          {
-            type: 'node',
-            id: 'r1',
-            options: { type: 'clinic', operator: 'EXISTS' },
-          },
-          {
-            type: 'edge',
-            id: 'r2',
-            options: { type: 'referral', operator: 'NOT_EXISTS' },
-          },
-          // An ego rule references no codebook type, even with options.type set.
-          {
-            type: 'ego',
-            id: 'r3',
-            options: { type: 'ignored', operator: 'EXISTS' },
-          },
-        ],
-      },
     },
     {
       id: 'ped',
       type: 'FamilyPedigree',
-      nodeConfig: { type: 'family-member' },
-      edgeConfig: { type: 'partnership' },
+      wording: familyPedigreeWordingIn(),
+      subject: { entity: 'node', types: ['family-member'] },
+      edgeConfiguration: { type: 'partnership' },
     },
   ],
 };
@@ -117,7 +139,7 @@ describe('collectEntityTypeReferences', () => {
     expect(hit?.entity).toBe('edge');
   });
 
-  it('collects the FamilyPedigree node and edge config types', () => {
+  it('collects the FamilyPedigree person and relationship types', () => {
     expect(pairs).toContain('node:family-member');
     expect(pairs).toContain('edge:partnership');
   });
@@ -126,5 +148,59 @@ describe('collectEntityTypeReferences', () => {
     expect(pairs).toContain('node:clinic');
     expect(pairs).toContain('edge:referral');
     expect(pairs.some((pair) => pair.endsWith(':ignored'))).toBe(false);
+  });
+});
+
+describe('a node type’s own label', () => {
+  const labelled = {
+    schemaVersion: 9,
+    stages: [],
+    codebook: {
+      node: {
+        person: {
+          name: 'Person',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: { name: { name: 'name', type: 'text' } },
+          dynamicLabel: {
+            text: localized(
+              `{condition_${testId('known').replaceAll('-', '_')}, select, true {Named} other {Unnamed}}`,
+            ),
+            conditions: {
+              [testId('known')]: {
+                rules: [
+                  {
+                    id: testId('own'),
+                    type: 'node',
+                    options: {
+                      type: 'person',
+                      attribute: 'name',
+                      operator: 'EXISTS',
+                    },
+                  },
+                  {
+                    id: testId('tie'),
+                    type: 'edge',
+                    options: { type: 'friendship', operator: 'EXISTS' },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+      edge: { friendship: { name: 'Friendship', color: 'edge-color-seq-1' } },
+    },
+  };
+
+  // A rule in a type's label names the type it belongs to. That is not a use
+  // of the type by anything else, and counting it would keep a type that no
+  // stage uses from ever being deleted.
+  it('is not a use of that type, though the edge types its rules name are', () => {
+    const hits = collectEntityTypeReferences(labelled);
+    expect(hits.filter((hit) => hit.typeId === 'person')).toEqual([]);
+    expect(hits.map((hit) => [hit.entity, hit.typeId])).toEqual([
+      ['edge', 'friendship'],
+    ]);
   });
 });

@@ -1,13 +1,10 @@
 'use client';
 
-import { has } from 'es-toolkit/compat';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useStore } from 'react-redux';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
 import { ResizableFlexPanel } from '@codaco/fresco-ui/ResizableFlexPanel';
-import type { Form } from '@codaco/protocol-validation';
+import type { Form, LocalizedString } from '@codaco/protocol-validation';
 import {
   type EntityAttributesProperty,
   type EntityPrimaryKey,
@@ -20,18 +17,20 @@ import NodeBin from '../../components/NodeBin';
 import NodeList from '../../components/NodeList';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
+import { StageChrome } from '../../components/StageChrome';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import {
-  writeFailureMessage,
   writeSubmissionResult,
+  writeSucceeded,
 } from '../../forms/writeSubmissionResult';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import useNodeLimits from '../../hooks/useNodeLimits';
-import usePortalTarget from '../../hooks/usePortalTarget';
 import { useStageSelector } from '../../hooks/useStageSelector';
+import { useStageWording } from '../../localization/useStageWording';
 import { getCodebookVariablesForSubjectType } from '../../selectors/protocol';
 import {
   getNetworkNodesForPrompt,
+  getNetworkNodesForType,
   getPromptAdditionalAttributes,
   getStageNodeCount,
 } from '../../selectors/session';
@@ -41,41 +40,41 @@ import {
   deleteNode as deleteNodeAction,
 } from '../../store/modules/session';
 import { type RootState, useAppDispatch } from '../../store/store';
-import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { StageProps } from '../../types';
-import { isAttributeEncrypted } from '../Anonymisation/isAttributeEncrypted';
+import { requireSingleStageNodeType } from '../../utils/stageNodeType';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { writesEncryptedValue } from '../Anonymisation/utils';
-import { interfaceMessages } from '../messages';
+import { isNetworkNode, promptListDropSound } from '../promptListDrop';
 import NodeForm from './components/NodeForm';
 import NodePanels from './components/NodePanels';
 import QuickNodeForm from './components/QuickNodeForm';
+import { PANEL_NODE, PROMPT_LIST_NODE } from './panelAcceptsNode';
 
 type NameGeneratorProps = StageProps<'NameGeneratorQuickAdd' | 'NameGenerator'>;
 
 const NameGenerator = (props: NameGeneratorProps) => {
-  const intl = useAppIntl();
   const { stage } = props;
+  const nodeType = requireSingleStageNodeType(stage);
 
   const { behaviours, type, panels } = stage;
+  // The stage's own words, and Network Canvas's where the stage holds none.
+  const wording = useStageWording(stage);
 
   let quickAdd: string | null = null;
+  let addNamePlaceholder: LocalizedString | null = null;
   let form: Form | null = null;
 
   if (type === 'NameGeneratorQuickAdd') {
     quickAdd = stage.quickAdd;
+    addNamePlaceholder = wording.text('addNamePlaceholder');
   }
 
   if (type === 'NameGenerator') {
     form = stage.form;
   }
 
-  const interfaceRef = useRef<HTMLDivElement>(null);
-
   const { isLastPrompt, promptIndex } = usePrompts();
-  const { requirePassphrase, passphrase, passphraseInvalid, isEnabled } =
-    usePassphrase();
-  const { showToast } = useInterviewToast();
+  const { requirePassphrase, unlocked } = usePassphrase();
 
   const [selectedNode, setSelectedNode] = useState<NcNode | null>(null);
   const [isPanelsOpen, setIsPanelsOpen] = useState(false);
@@ -94,7 +93,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
   const store = useStore<RootState>();
   const { currentStep, displayedStep } = useCurrentStep();
 
-  // How many people are being added. Protecting their answers can take a
+  // How many new people are being added. Protecting their answers can take a
   // while, and until they are in the network they still count toward the
   // stage's maximum. The ref answers a drop straight away; the state
   // re-renders.
@@ -102,25 +101,29 @@ const NameGenerator = (props: NameGeneratorProps) => {
   const [addingCount, setAddingCount] = useState(0);
 
   const useEncryption = useMemo(() => {
-    const isEncrypted = (variableId: string) =>
-      isAttributeEncrypted(isEnabled, codebookForNodeType, variableId);
-
-    if (Object.keys(newNodeAttributes).some(isEncrypted)) {
+    if (
+      Object.keys(newNodeAttributes).some(
+        (variableId) => codebookForNodeType[variableId]?.encrypted,
+      )
+    ) {
       return true;
     }
 
     // Check if the quickAdd variable or form has an encrypted variable
     if (stage.type === 'NameGeneratorQuickAdd') {
-      return isEncrypted(stage.quickAdd);
+      return !!codebookForNodeType[stage.quickAdd]?.encrypted;
     }
 
     // Check if the form has any variables that are encrypted
     if (stage.type === 'NameGenerator') {
-      return stage.form.fields.some((field) => isEncrypted(field.variable));
+      const formVariables = stage.form.fields.map((field) => field.variable);
+      return formVariables.some(
+        (variable) => codebookForNodeType[variable]?.encrypted,
+      );
     }
 
     return false;
-  }, [stage, codebookForNodeType, newNodeAttributes, isEnabled]);
+  }, [stage, codebookForNodeType, newNodeAttributes]);
 
   useEffect(() => {
     if (useEncryption) {
@@ -128,9 +131,9 @@ const NameGenerator = (props: NameGeneratorProps) => {
     }
   }, [useEncryption, requirePassphrase]);
 
-  // Answers this stage would encrypt can only be taken once a passphrase that
-  // works is in force.
-  const encryptionLocked = useEncryption && (!passphrase || passphraseInvalid);
+  // Answers this stage would encrypt can only be taken once the interview's
+  // passphrase has been entered.
+  const encryptionLocked = useEncryption && !unlocked;
 
   const addNodeToPrompt = useCallback(
     (
@@ -166,15 +169,11 @@ const NameGenerator = (props: NameGeneratorProps) => {
       setAddingCount(addingRef.current);
       return dispatch(
         addNodeAction({
-          type: stage.subject.type,
+          type: nodeType,
           attributeData: attributes,
           // Decided per node rather than by the stage's own fields: a node
           // from a panel's external data can carry encrypted values too.
-          useEncryption: writesEncryptedValue(
-            attributes,
-            codebookForNodeType,
-            isEnabled,
-          ),
+          useEncryption: writesEncryptedValue(attributes, codebookForNodeType),
           allowUnknownAttributes: options?.allowUnknownAttributes,
           modelData: options?.modelData,
           currentStep,
@@ -184,7 +183,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
         setAddingCount(addingRef.current);
       });
     },
-    [dispatch, stage.subject.type, codebookForNodeType, isEnabled, currentStep],
+    [dispatch, nodeType, codebookForNodeType, currentStep],
   );
 
   const addNode = useCallback(
@@ -197,6 +196,8 @@ const NameGenerator = (props: NameGeneratorProps) => {
     stageNodeCount,
     minNodes,
     maxNodes,
+    minNodesNotice: wording.shown('minNodesNotice'),
+    maxNodesNotice: wording.shown('maxNodesNotice'),
     isLastPrompt,
   });
 
@@ -204,71 +205,119 @@ const NameGenerator = (props: NameGeneratorProps) => {
   // added while they finish.
   const maxNodesReached = stageNodeCount + addingCount >= maxNodes;
 
+  // Whether a person already counts toward the stage, as `getStageNodeCount`
+  // counts: on any of its prompts. Adding them to this prompt does not raise
+  // the count, so the maximum never holds them back.
+  const stagePromptIds = useMemo(
+    () => new Set<string>(stage.prompts.map((prompt) => prompt.id)),
+    [stage.prompts],
+  );
+  const countsTowardStage = useCallback(
+    (node: NcNode) =>
+      (node.promptIDs ?? []).some((promptId) => stagePromptIds.has(promptId)),
+    [stagePromptIds],
+  );
+
+  // Read from the store rather than the render, so a drop sees the people it
+  // has already added.
+  const alreadyCounted = (id: NcNode[EntityPrimaryKey]) =>
+    getNetworkNodesForType(store.getState(), displayedStep).some(
+      (networkNode) =>
+        networkNode[entityPrimaryKeyProperty] === id &&
+        countsTowardStage(networkNode),
+    );
+
+  // At the maximum only people new to the stage are held back in the panels.
+  const isPanelNodeDisabled = useCallback(
+    (node: NcNode) =>
+      encryptionLocked || (maxNodesReached && !countsTowardStage(node)),
+    [encryptionLocked, maxNodesReached, countsTowardStage],
+  );
+
+  // The attributes of a person dropped from a panel, whose external data may
+  // have attributes that are not in the codebook.
+  const attributesOf = (node: NcNode) => ({
+    ...node[entityAttributesProperty],
+    ...newNodeAttributes,
+  });
+
   /**
-   * Drop node handler
-   * Adds prompt attributes to existing nodes, or adds new nodes to the network.
+   * Adds the people dropped on the prompt's list: a person already in the
+   * network is added to the prompt, and anyone else (from a panel's external
+   * data) is added to the network. Resolves whether anyone was added. A drop
+   * that needs the passphrase first adds nobody, and a person whose write is
+   * refused is not added.
    */
-  const handleDropNode = async (metadata?: Record<string, unknown>) => {
-    const node = metadata as NcNode | undefined;
-    if (!node) return;
-
-    // Read from the store rather than the render, so adds that finished since
-    // this handler was rendered, and those still under way, count.
+  const handleDropNodes = async (nodes: readonly NcNode[]) => {
+    // The passphrase is asked for once, before anyone is added, rather than
+    // after some of the people have been.
+    const newNodes = nodes.filter((node) => !isNetworkNode(node));
     if (
-      getStageNodeCount(store.getState(), displayedStep) + addingRef.current >=
-      maxNodes
+      newNodes.length > 0 &&
+      (encryptionLocked ||
+        (!unlocked &&
+          newNodes.some((node) =>
+            writesEncryptedValue(attributesOf(node), codebookForNodeType),
+          )))
     ) {
-      return;
+      requirePassphrase({ remind: true });
+      return false;
     }
 
-    // Test if we are updating an existing network node, or adding it to the network
-    if (has(node, 'promptIDs')) {
-      void addNodeToPrompt(node[entityPrimaryKeyProperty], newNodeAttributes);
-      return;
-    }
+    let added = false;
+    for (const node of nodes) {
+      // Only someone the stage does not count yet can take it past its
+      // maximum. Read from the store rather than the render, so the people
+      // this drop has already added, and those still being added, count.
+      if (
+        !alreadyCounted(node[entityPrimaryKeyProperty]) &&
+        getStageNodeCount(store.getState(), displayedStep) +
+          addingRef.current >=
+          maxNodes
+      ) {
+        continue;
+      }
+      if (isNetworkNode(node)) {
+        added =
+          writeSucceeded(
+            await addNodeToPrompt(
+              node[entityPrimaryKeyProperty],
+              newNodeAttributes,
+            ),
+          ) || added;
+        continue;
+      }
 
-    // Panel nodes may come from external data with attributes not in the codebook
-    const attributes = {
-      ...node[entityAttributesProperty],
-      ...newNodeAttributes,
-    };
-    if (
-      encryptionLocked ||
-      (writesEncryptedValue(attributes, codebookForNodeType, isEnabled) &&
-        (!passphrase || passphraseInvalid))
-    ) {
-      requirePassphrase();
-      return;
-    }
-
-    const result = await dispatchAddNode(attributes, {
-      allowUnknownAttributes: true,
-      modelData: {
-        [entityPrimaryKeyProperty]: node[entityPrimaryKeyProperty],
-      },
-    });
-    const failure = writeFailureMessage(result);
-    if (failure) {
-      showToast({
-        description: intl.formatMessage(failure),
-        variant: 'destructive',
-        anchor: 'forward',
+      const result = await dispatchAddNode(attributesOf(node), {
+        allowUnknownAttributes: true,
+        modelData: {
+          [entityPrimaryKeyProperty]: node[entityPrimaryKeyProperty],
+        },
       });
+      // A refused write stops the drop: the people after it would be
+      // refused for the same reason.
+      if (!writeSucceeded(result)) return added;
+      added = true;
     }
+    return added;
   };
 
-  // When a node is tapped, trigger editing. The form decrypts what it shows,
-  // and is not opened at all while answers it would encrypt could not be saved.
+  const promptListDropTarget = {
+    accepts: [PANEL_NODE],
+    announcedName: 'Added Nodes',
+    onDrop: handleDropNodes,
+    dropSound: promptListDropSound,
+  };
+
+  // When a node is tapped, trigger editing. The form decrypts what it shows;
+  // until the passphrase is entered, the answers it would encrypt are shown
+  // locked and the others can still be changed.
   const handleSelectNode = useCallback(
     (node: NcNode) => {
       if (!form) return;
-      if (encryptionLocked) {
-        requirePassphrase();
-        return;
-      }
       setSelectedNode(node);
     },
-    [form, encryptionLocked, requirePassphrase],
+    [form],
   );
 
   const clearSelectedNode = useCallback(() => setSelectedNode(null), []);
@@ -279,7 +328,6 @@ const NameGenerator = (props: NameGeneratorProps) => {
   // toggle role — for something that does nothing.
   const onNodeTapped = form ? handleSelectNode : undefined;
 
-  const stageElement = usePortalTarget('stage', interfaceRef);
   const isSmallScreen = useMediaQuery('(max-aspect-ratio: 3/4)');
   const isWideScreen = useMediaQuery('(min-aspect-ratio: 3/2)');
 
@@ -295,7 +343,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
 
   return (
     <>
-      <div className="interface min-h-0" ref={interfaceRef}>
+      <div className="interface pb-0 portrait:pt-(--interview-top-row)">
         <Prompts />
         {panels ? (
           <ResizableFlexPanel
@@ -305,40 +353,28 @@ const NameGenerator = (props: NameGeneratorProps) => {
                 : 'name-generator-panels-horizontal'
             }
             defaultBasis={defaultBasis()}
-            breakpoints={[
-              {
-                value: 25,
-                label: intl.formatMessage(interfaceMessages.quarterPanels),
-              },
-              {
-                value: 33,
-                label: intl.formatMessage(interfaceMessages.oneThirdPanels),
-              },
-              {
-                value: 50,
-                label: intl.formatMessage(interfaceMessages.equalSplit),
-              },
-            ]}
+            breakpoints={[{ value: 25 }, { value: 33 }, { value: 50 }]}
             overrideBasis={isPanelsOpen ? undefined : 0}
             className="min-h-0 w-full flex-1 basis-full"
-            aria-label={intl.formatMessage(interfaceMessages.resizePanels)}
+            aria-label="Resize panel and node list areas"
             orientation={isSmallScreen ? 'vertical' : 'horizontal'}
           >
+            {/* The bottom start corner is empty, so the panels run to the
+                bottom of the screen. */}
             <NodePanels
-              disableAddNew={maxNodesReached || encryptionLocked}
+              isNodeDisabled={isPanelNodeDisabled}
               onOpenChange={setIsPanelsOpen}
               animationKey={promptIndex}
             />
             <NodeList
               items={nodesForPrompt}
               id="MAIN_NODE_LIST"
-              accepts={['NEW_NODE']}
-              itemType="EXISTING_NODE"
-              onDrop={handleDropNode}
+              dragSource={{ type: PROMPT_LIST_NODE }}
+              dropTarget={promptListDropTarget}
               onItemClick={onNodeTapped}
               animationKey={promptIndex}
               className="flex flex-1 rounded"
-              announcedName={intl.formatMessage(interfaceMessages.addedNodes)}
+              viewportClassName="pb-(--interview-bottom-row-full)"
               testId="node-list"
             />
           </ResizableFlexPanel>
@@ -347,13 +383,12 @@ const NameGenerator = (props: NameGeneratorProps) => {
             <NodeList
               items={nodesForPrompt}
               id="MAIN_NODE_LIST"
-              accepts={['NEW_NODE']}
-              itemType="EXISTING_NODE"
-              onDrop={handleDropNode}
+              dragSource={{ type: PROMPT_LIST_NODE }}
+              dropTarget={promptListDropTarget}
               onItemClick={onNodeTapped}
               animationKey={promptIndex}
               className="flex flex-1 rounded"
-              announcedName={intl.formatMessage(interfaceMessages.addedNodes)}
+              viewportClassName="pb-(--interview-bottom-row-full)"
               testId="node-list"
             />
           </div>
@@ -370,22 +405,22 @@ const NameGenerator = (props: NameGeneratorProps) => {
           <QuickNodeForm
             disabled={maxNodesReached || encryptionLocked}
             targetVariable={quickAdd!}
+            placeholder={addNamePlaceholder!}
             addNode={addNode}
           />
         )}
       </div>
-      {stageElement &&
-        createPortal(
-          <NodeBin
-            accepts={(node: NcNode & { itemType?: string }) =>
-              node.itemType === 'EXISTING_NODE'
+      <StageChrome zone="bottomCentre">
+        <NodeBin
+          key="node-bin"
+          accepts={[PROMPT_LIST_NODE]}
+          onDrop={(nodes) => {
+            for (const node of nodes) {
+              deleteNode(node[entityPrimaryKeyProperty]);
             }
-            dropHandler={(meta: NcNode) =>
-              deleteNode(meta[entityPrimaryKeyProperty])
-            }
-          />,
-          stageElement,
-        )}
+          }}
+        />
+      </StageChrome>
     </>
   );
 };

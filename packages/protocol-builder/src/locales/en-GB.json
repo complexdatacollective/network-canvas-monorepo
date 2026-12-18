@@ -1,4 +1,5 @@
 {
+  "protocolBuilder.addCustomShape.centredLabel": "This image has no label area, so the label will be placed in the centre of the shape.",
   "protocolBuilder.cardDisplay.fieldHint": "Choose any additional roster attributes that will help participants recognise an alter.",
   "protocolBuilder.censusPrompts.ordinalBinColorHint": "Interviewer will render each option in your ordinal attribute using a colour gradient.",
   "protocolBuilder.censusPrompts.ordinalBinColorLabel": "Colour",
@@ -9,6 +10,7 @@
   "protocolBuilder.codebookEntity.colorRequired": "Choose a colour.",
   "protocolBuilder.codebookEntity.colorSectionTitle": "Type colour",
   "protocolBuilder.codebookEntity.nameHint": "{entity, select, node {This name identifies the node type in the codebook and exported data. Some examples might be \"Person\", \"Place\", or \"Organisation\".} edge {This name identifies the edge type in the codebook and exported data. Some examples might be \"Friends\" or \"Colleagues\".} other {This name identifies the ego definition in the codebook and exported data.}}",
+  "protocolBuilder.customShapes.removedKind": "{kind, select, scripts {scripts} images {embedded images} styles {unsupported styles} filters {filters} animations {animations} links {links and references to other files} tokens {unrecognized colour variables} labelArea {an unusable label area} other {other unsupported content}}",
   "protocolBuilder.formFields.controlVisualAnalogScale": "Visual Analogue Scale",
   "protocolBuilder.geospatial.appearanceDescription": "Customise the colours, style, and features of the map.",
   "protocolBuilder.geospatial.colorHint": "Choose the colour used to outline selectable GeoJSON areas and highlight the area a participant selects. Use a colour that remains easy to distinguish from the chosen Mapbox style.",
@@ -30,11 +32,10 @@
   "protocolBuilder.networkCanvas.backgroundSkewHint": "When enabled, the inner circles will be proportionally larger than the outer circles, which can help reduce overlap of nodes in the centre of the canvas.",
   "protocolBuilder.networkCanvas.canvasInteractionTitle": "Narrative behaviours",
   "protocolBuilder.networkCanvas.composerEdgeTypeHint": "The kind of connection the participant draws. Its name and colour come from the codebook.",
-  "protocolBuilder.networkCanvas.composerNodeDescription": "Configure attribute mappings, layout behaviour, group hulls, and editable node attributes.",
   "protocolBuilder.networkCanvas.presetConnectionsDescription": "Select the edge types shown in this visualisation preset.",
   "protocolBuilder.networkCanvas.presetsDescription": "Create visualisations that researchers can switch between during the interview.",
   "protocolBuilder.networkCanvas.presetsFieldHint": "Add one or more \"presets\" below, to create different visualisations that you can switch between within the interview.",
   "protocolBuilder.networkCanvas.presetsTitle": "Visualisation presets",
   "protocolBuilder.pedigree.dependentStagesDescription": "These stages visualise this pedigree's network and map their own attributes onto its node type: {stageNames}. Changing the node type here will leave them pointing at attributes the new type does not have.",
-  "protocolBuilder.removeAfterConsideration.fieldLabel": "Removal behaviour"
+  "protocolBuilder.stageWording.title": "Customise built-in wording"
 }

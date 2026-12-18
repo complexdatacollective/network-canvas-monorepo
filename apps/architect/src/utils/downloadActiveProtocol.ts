@@ -4,6 +4,10 @@ import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { AppErrorMessage, AppMessage } from '@codaco/app-i18n/react';
 import type { DialogContextType } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import {
+  DownloadRefusalMessage,
+  DownloadRefusalTitle,
+} from '~/components/DefaultLanguageTextAlert';
 import { exportNetcanvas } from '~/ducks/modules/userActions/userActions';
 import type { AppDispatch } from '~/ducks/store';
 
@@ -13,31 +17,40 @@ const utilityMessages = defineMessages({
   someAssetsCouldNotBeExported: {
     id: 'architect.utility.utils.downloadActiveProtocol.someAssetsCouldNotBeExported',
     defaultMessage: 'Some resources could not be read',
-    description: 'The title text in utils / downloadActiveProtocol.',
+    description:
+      'Title of the dialog shown when downloading the protocol is refused because some uploaded resources could not be read.',
   },
   oK: {
     id: 'architect.utility.utils.downloadActiveProtocol.oK',
     defaultMessage: 'OK',
-    description: 'The label text in utils / downloadActiveProtocol.',
+    description:
+      'Label of the button that closes the dialog explaining why a protocol download failed or was refused.',
   },
   yourProtocolCouldNotBeDownloaded: {
     id: 'architect.utility.utils.downloadActiveProtocol.yourProtocolCouldNotBeDownloaded',
     defaultMessage: 'Your protocol could not be downloaded',
-    description: 'The title text in utils / downloadActiveProtocol.',
+    description:
+      'Title of the dialog shown when downloading the protocol fails unexpectedly.',
   },
   somethingWentWrongWhilePreparingThe: {
     id: 'architect.utility.utils.downloadActiveProtocol.somethingWentWrongWhilePreparingThe',
     defaultMessage:
       'Something went wrong while preparing the file. Please try again.',
-    description: 'The description text in utils / downloadActiveProtocol.',
+    description:
+      'Body of the dialog shown when downloading the protocol fails unexpectedly while the file is being built. The researcher can try again.',
   },
 });
+/** Why a protocol could not be bundled, when it was none of the known reasons. */
+export const preparingTheFileFailedMessage =
+  utilityMessages.somethingWentWrongWhilePreparingThe;
+
 const finalMessages = defineMessages({
   unresolvedAssets: {
     id: 'architect.final.utils.downloadActiveProtocol.unresolvedAssets',
     defaultMessage:
       'These resources could not be read, so your protocol was not downloaded: {assetList}. Add the files again in Resources, then download it.',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      "Body of the dialog shown when downloading the protocol is refused because some uploaded resources cannot be read. assetList is the list of those resources' names.",
   },
 });
 
@@ -53,6 +66,23 @@ const runDownload = async (
     const result = await dispatch(
       exportNetcanvas(await readProtocol()),
     ).unwrap();
+    if (result.status === 'download-refused') {
+      void openDialog({
+        type: 'acknowledge',
+        intent: 'destructive',
+        title: createElement(DownloadRefusalTitle),
+        description: createElement(DownloadRefusalMessage, {
+          problem: result.problem,
+        }),
+        actions: {
+          primary: {
+            label: createElement(AppMessage, { message: utilityMessages.oK }),
+            value: true,
+          },
+        },
+      });
+      return false;
+    }
     if (result.status === 'unresolved-assets') {
       void openDialog({
         type: 'acknowledge',
@@ -113,6 +143,10 @@ const runDownload = async (
  * `protocol` overrides what is written into the file. Pass it only where the
  * canonical protocol is not what the researcher is being offered — rescuing an
  * uncommitted stage draft, which lives outside `activeProtocol`.
+ *
+ * Nor is one no host would import (`DownloadRefusedError`): its finish
+ * stage has no heading or text in its default language, or two labels
+ * participants choose between read the same.
  */
 export const downloadActiveProtocol = (
   dispatch: AppDispatch,

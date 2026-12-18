@@ -11,9 +11,11 @@ import { usePathname } from 'next/navigation';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
+import { springs, stagger } from '@codaco/fresco-ui/motion';
 import Spinner from '@codaco/fresco-ui/Spinner';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import FrescoFeedback from '~/components/FrescoFeedback';
 import FrescoLocaleSwitcher from '~/i18n/FrescoLocaleSwitcher';
 
 import { MobileNavDrawer } from './MobileNavDrawer';
@@ -29,27 +31,32 @@ const messages = defineMessages({
   dashboard: {
     id: 'fresco.NavigationBar.dashboard',
     defaultMessage: 'Dashboard',
-    description: 'Researcher-facing NavigationBar: Dashboard',
+    description:
+      'Link in the main navigation bar of the researcher dashboard that opens the dashboard home page with summary statistics and the activity feed.',
   },
   protocols: {
     id: 'fresco.NavigationBar.protocols',
     defaultMessage: 'Protocols',
-    description: 'Researcher-facing NavigationBar: Protocols',
+    description:
+      'Link in the main navigation bar of the researcher dashboard that opens the page listing the uploaded interview protocols.',
   },
   participants: {
     id: 'fresco.NavigationBar.participants',
     defaultMessage: 'Participants',
-    description: 'Researcher-facing NavigationBar: Participants',
+    description:
+      'Link in the main navigation bar of the researcher dashboard that opens the page listing study participants.',
   },
   interviews: {
     id: 'fresco.NavigationBar.interviews',
     defaultMessage: 'Interviews',
-    description: 'Researcher-facing NavigationBar: Interviews',
+    description:
+      'Link in the main navigation bar of the researcher dashboard that opens the page listing interviews, including those in progress and finished.',
   },
   settings: {
     id: 'fresco.NavigationBar.settings',
     defaultMessage: 'Settings',
-    description: 'Researcher-facing NavigationBar: Settings',
+    description:
+      'Link in the main navigation bar of the researcher dashboard that opens the installation settings page. Noun, not the verb.',
   },
 });
 
@@ -60,9 +67,9 @@ const containerVariants: Variants = {
   visible: {
     y: 0,
     transition: {
-      type: 'spring',
+      ...springs.pop,
       delayChildren: 0.5,
-      staggerChildren: 0.1,
+      staggerChildren: stagger.loose,
     },
   },
 };
@@ -72,14 +79,12 @@ const itemVariants: Variants = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: {
-      type: 'spring',
-    },
+    transition: springs.pop,
   },
 };
 
 const navItemClassName =
-  'focusable relative rounded-full font-semibold whitespace-nowrap outline-offset-10!';
+  'focusable relative rounded-full font-semibold whitespace-nowrap focus-visible:outline-offset-10';
 
 const NavButton = ({
   label,
@@ -128,7 +133,7 @@ export function NavigationBar() {
         variants={containerVariants}
         // Preference-independent on purpose. motion resolves `initial` into an
         // inline style in the server markup, and the server cannot know this
-        // visitor's preference (`useReducedMotion()` answers `null` there and
+        // visitor's preference (`usePrefersReducedMotion()` answers `null` there and
         // `true`/`false` on the client), so choosing any of these props by the
         // preference would make the bar a hydration mismatch for a researcher
         // who prefers reduced motion.
@@ -202,6 +207,26 @@ export function NavigationBar() {
                   className={cx(
                     navItemClassName,
                     'hover:text-sea-green data-popup-open:text-sea-green flex cursor-pointer items-center',
+                  )}
+                />
+              }
+            />
+          </motion.div>
+
+          <motion.div
+            variants={itemVariants}
+            className="tablet-landscape:flex hidden"
+          >
+            <FrescoFeedback
+              display="icon"
+              renderTrigger={
+                // Named by the dialog, which gives it an aria-label.
+                // oxlint-disable-next-line jsx-a11y/control-has-associated-label
+                <button
+                  type="button"
+                  className={cx(
+                    navItemClassName,
+                    'hover:text-sea-green flex cursor-pointer items-center',
                   )}
                 />
               }

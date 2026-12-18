@@ -3,31 +3,46 @@ import { expect, userEvent, within } from 'storybook/test';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  anonymisationStage,
+  familyPedigreeStage,
+} from '@codaco/protocol-validation';
 
 import { REQUIRED } from '../form/requiredField.ts';
+import { markdownTextShapeAt } from '../localization/textShape.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../testing/host/createInMemoryHost.ts';
-import RichTextField from './RichTextField.tsx';
+import { fixtureStageId } from '../testing/protocolFixture.ts';
+import { LocalizedRichTextField } from './LocalizedStringField.tsx';
 
-/** The prose an anonymisation stage shows before asking for a passphrase. */
-const EXPLANATION_FIELD = 'explanationText.body';
+/** What an anonymisation stage tells the participant before asking for a passphrase. */
+const EXPLANATION_FIELD = 'explanationText';
 const EXPLANATION_LABEL = 'Explanation';
 
-/** The one question a family pedigree asks while the family is being built. */
-const CENSUS_FIELD = 'censusPrompt';
-const CENSUS_LABEL = 'Census prompt';
+/** The instruction a family pedigree shows while the family is being drawn. */
+const CENSUS_FIELD = 'prompt';
+const CENSUS_LABEL = 'Prompt text';
 
-const ANONYMISATION = sectionId({ kind: 'stage', stageId: 'anonymisation-1' });
+const EXPLANATION_SHAPE = markdownTextShapeAt(anonymisationStage, [
+  EXPLANATION_FIELD,
+]);
+const CENSUS_SHAPE = markdownTextShapeAt(familyPedigreeStage, [CENSUS_FIELD]);
+
+const ANONYMISATION = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('anonymisation-1'),
+});
 
 /**
- * A passage, which is what the multi-line shape is for: headings, lists and
+ * A passage, which the stage declares several lines: headings, lists and
  * links are all available, and Enter starts a new paragraph.
  */
 const explanation = (
-  <Field<typeof RichTextField>
+  <Field<typeof LocalizedRichTextField>
     name={EXPLANATION_FIELD}
-    component={RichTextField}
+    component={LocalizedRichTextField}
+    shape={EXPLANATION_SHAPE}
     label={EXPLANATION_LABEL}
     hint="Say which answers the passphrase protects, who can read them, and that the answers cannot be recovered without it."
     placeholder="Some of your answers are stored so that only you can unlock them."
@@ -36,7 +51,7 @@ const explanation = (
 );
 
 /**
- * One line, which is what `singleLine` is for.
+ * One line, which is what the stage declares its prompt to be.
  *
  * The restriction is told to the editor as well as to the markdown conversion:
  * a document the editor was free to split left the conversion joining two
@@ -44,33 +59,22 @@ const explanation = (
  * reads was saved with a space in front of it.
  */
 const censusPrompt = (
-  <Field<typeof RichTextField>
+  <Field<typeof LocalizedRichTextField>
     name={CENSUS_FIELD}
-    component={RichTextField}
+    component={LocalizedRichTextField}
     label={CENSUS_LABEL}
-    hint="Shown throughout the family-building phase, so it should describe the whole task rather than one step of it."
+    hint="Shown to the participant above the canvas for the whole stage."
     placeholder="Enter your prompt..."
-    singleLine
+    shape={CENSUS_SHAPE}
     required={REQUIRED}
   />
 );
 
 /** A stage whose participant-facing prose has not been written yet. */
 const nothingWritten = (host: InMemoryHost) => {
-  const { document } = host.store.read(ANONYMISATION);
-  const explanationText = document.explanationText;
-  // Read defensively rather than trusted: the host holds whatever the protocol
-  // last sent, which is a document a collaborator can leave half-written.
-  const title: unknown =
-    typeof explanationText === 'object' && explanationText !== null
-      ? Reflect.get(explanationText, 'title')
-      : undefined;
-  host.store.applyAsCollaborator(ANONYMISATION, {
-    ...document,
-    // The heading beside it is kept: this story is about the box that is
-    // empty, and a stage missing both halves is a different state.
-    explanationText: { title },
-  });
+  const { explanationText: _written, ...rest } =
+    host.store.read(ANONYMISATION).document;
+  host.store.applyAsCollaborator(ANONYMISATION, rest);
 };
 
 const meta = {
@@ -86,7 +90,7 @@ const meta = {
     },
   },
   args: {
-    stageId: 'anonymisation-1',
+    stageId: fixtureStageId('anonymisation-1'),
     sectionTitle: 'What the participant is told',
     children: explanation,
   },
@@ -164,7 +168,7 @@ export const APassage: Story = {
       await canvas.findByRole('textbox', { name: EXPLANATION_LABEL }),
     ).toHaveAttribute('aria-multiline', 'true');
     await expect(
-      canvas.getByRole('button', { name: 'Heading 1' }),
+      canvas.getByRole('button', { name: /^Text style:/ }),
     ).toBeInTheDocument();
     await expect(
       canvas.getByRole('button', { name: 'Bullet list' }),
@@ -180,7 +184,7 @@ export const APassage: Story = {
  */
 export const OneLineOnly: Story = {
   args: {
-    stageId: 'family-pedigree-1',
+    stageId: fixtureStageId('family-pedigree-1'),
     sectionTitle: 'What the participant is asked',
     children: censusPrompt,
   },
@@ -188,11 +192,20 @@ export const OneLineOnly: Story = {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
 
+    const box = await canvas.findByRole('textbox', { name: CENSUS_LABEL });
+    await expect(box).toHaveAttribute('aria-multiline', 'false');
+    // Enter cannot add a line, so the box is one line tall too: as tall as
+    // the toolbar above it, not the tall area a multi-line field opens at.
+    const editableHeight = box.parentElement?.getBoundingClientRect().height;
+    const toolbarHeight = canvas
+      .getByRole('toolbar')
+      .getBoundingClientRect().height;
+    await expect(editableHeight).toBeLessThan(120);
     await expect(
-      await canvas.findByRole('textbox', { name: CENSUS_LABEL }),
-    ).toHaveAttribute('aria-multiline', 'false');
+      Math.abs((editableHeight ?? 0) - toolbarHeight),
+    ).toBeLessThanOrEqual(1);
     await expect(
-      canvas.queryByRole('button', { name: 'Heading 1' }),
+      canvas.queryByRole('button', { name: /^Text style:/ }),
     ).toBeNull();
     await expect(
       canvas.queryByRole('button', { name: 'Bullet list' }),

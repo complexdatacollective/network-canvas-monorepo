@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { withAnimationsEnabled } from '@codaco/vitest-config/modern/with-animations-enabled';
 
 import BuilderSection from '../../../sections/BuilderSection.tsx';
@@ -24,7 +24,7 @@ import MultiSelect, {
   makeMultiSelectValidation,
   type PropertyField,
 } from '../MultiSelect.tsx';
-import Options, { optionsValidation } from '../Options.tsx';
+import Options, { optionsValidationFor } from '../Options.tsx';
 import { promptItemLabel } from './itemLabel.ts';
 
 /**
@@ -131,7 +131,7 @@ function renderInShell(
     stage: { type: 'Information', fields },
     sections: (
       <MotionConfig transition={transition}>
-        <BuilderSection title="List">
+        <BuilderSection sectionKey="form-fields" title="List">
           {probe}
           {children}
         </BuilderSection>
@@ -181,7 +181,7 @@ describe('a row removal confirm', () => {
         label="Answer options"
         component={Options}
         addButtonLabel="Create new option"
-        {...optionsValidation}
+        {...optionsValidationFor()}
       />,
     );
 
@@ -210,7 +210,7 @@ describe('a row removal confirm', () => {
         label="Answer options"
         component={Options}
         addButtonLabel="Create new option"
-        {...optionsValidation}
+        {...optionsValidationFor()}
       />,
     );
 
@@ -323,7 +323,7 @@ describe('a row removal confirm', () => {
           label="Answer options"
           component={Options}
           addButtonLabel="Create new option"
-          {...optionsValidation}
+          {...optionsValidationFor()}
         />,
         { duration: 10 },
       );

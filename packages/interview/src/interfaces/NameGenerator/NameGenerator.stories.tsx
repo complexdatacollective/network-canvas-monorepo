@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
-import SuperJSON from 'superjson';
+import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
+import EncryptedStoryInterviewShell from '../../storybook-support/EncryptedStoryInterviewShell';
 import StoryInterviewShell from '../../storybook-support/StoryInterviewShell';
 
 type StageType = 'NameGenerator' | 'NameGeneratorQuickAdd';
@@ -28,6 +29,8 @@ type StoryArgs = {
   panel2NodeCount: number;
   /** Per-panel title overrides (index-aligned); falls back to `Panel N`. */
   panelTitles?: string[];
+  /** The node type's icon, shown on the add button. */
+  nodeIcon?: string;
 };
 
 type PanelHost = {
@@ -87,7 +90,10 @@ function buildInterview(args: StoryArgs): {
 } {
   const interview = new SyntheticInterview();
 
-  const nodeType = interview.addNodeType({ name: 'Person' });
+  const nodeType = interview.addNodeType({
+    name: 'Person',
+    ...(args.nodeIcon ? { icon: args.nodeIcon } : {}),
+  });
   const nameVar = nodeType.addVariable({ type: 'text', name: 'Name' });
 
   interview.addInformationStage({
@@ -100,7 +106,7 @@ function buildInterview(args: StoryArgs): {
     const setup = interview.addStage('NameGeneratorQuickAdd', {
       label: 'Prior contacts',
       initialNodes: { count: args.initialNodeCount, promptIndex: 0 },
-      subject: { entity: 'node', type: nodeType.id },
+      subject: { entity: 'node', types: [nodeType.id] },
       quickAdd: nameVar.id,
     });
     setup.addPrompt({ text: 'People named in earlier interview activity.' });
@@ -117,7 +123,7 @@ function buildInterview(args: StoryArgs): {
   if (args.stageType === 'NameGenerator') {
     const stage = interview.addStage('NameGenerator', {
       label: 'Name Generator',
-      subject: { entity: 'node', type: nodeType.id },
+      subject: { entity: 'node', types: [nodeType.id] },
       behaviours,
     });
 
@@ -138,7 +144,7 @@ function buildInterview(args: StoryArgs): {
   } else {
     const stage = interview.addStage('NameGeneratorQuickAdd', {
       label: 'Name Generator',
-      subject: { entity: 'node', type: nodeType.id },
+      subject: { entity: 'node', types: [nodeType.id] },
       quickAdd: nameVar.id,
       behaviours,
     });
@@ -162,11 +168,11 @@ function buildInterview(args: StoryArgs): {
 }
 
 const NameGeneratorStoryWrapper = (args: StoryArgs) => {
+  // Keyed on what the args say rather than on the props object, which is new
+  // on every render, so the interview is rebuilt only when a control changes.
   const configKey = JSON.stringify(args);
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const { interview, demoStageStep } = useMemo(
-    () => buildInterview(args),
+    () => buildInterview(JSON.parse(configKey) as StoryArgs),
     [configKey],
   );
   const rawPayload = useMemo(
@@ -226,6 +232,20 @@ const meta: Meta<StoryArgs> = {
       control: 'number',
       description: 'Max node constraint (0 = no limit)',
     },
+    nodeIcon: {
+      control: 'select',
+      options: [
+        'add-a-person',
+        'add-a-place',
+        'add-a-context',
+        'add-a-relationship',
+        'Car',
+        'Building',
+        'PawPrint',
+      ],
+      description:
+        'Icon of the node type, shown on the add button: a Network Canvas illustration or a Lucide icon',
+    },
   },
   args: {
     stageType: 'NameGeneratorQuickAdd',
@@ -244,6 +264,38 @@ type Story = StoryObj<StoryArgs>;
 
 export const Default: Story = {
   render: (args) => <NameGeneratorStoryWrapper {...args} />,
+};
+
+/**
+ * The button that adds a person is set into the start of the navigation. The
+ * navigation is in the bottom corner at the end of the line: the left in a
+ * right-to-left interview, so the button is at its right.
+ */
+export const AddButtonInARightToLeftInterview: Story = {
+  globals: { appDirection: 'rtl' },
+  render: (args) => <NameGeneratorStoryWrapper {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const add = await canvas.findByRole(
+      'button',
+      { name: 'Add a person' },
+      { timeout: 10_000 },
+    );
+    await expect(getComputedStyle(add).direction).toBe('rtl');
+
+    const stage = canvasElement.getBoundingClientRect();
+    const button = add.getBoundingClientRect();
+    const next = canvas.getByTestId('next-button').getBoundingClientRect();
+    const back = canvas.getByTestId('previous-button').getBoundingClientRect();
+    await expect(button.top + button.height / 2).toBeGreaterThan(
+      stage.top + (stage.height * 3) / 4,
+    );
+    // The navigation is at the end of the line, the left, and the button is
+    // at its start, to the right of its other controls.
+    await expect(next.right).toBeLessThan(stage.left + stage.width / 2);
+    await expect(Math.max(next.right, back.right)).toBeLessThan(button.left);
+    await expect(button.left).toBeLessThan(stage.left + stage.width / 2);
+  },
 };
 
 /**
@@ -350,7 +402,10 @@ export const MinNodesValidation: Story = {
       ).toBeInTheDocument();
     });
 
-    await expect(screen.getByText('3')).toBeInTheDocument();
+    // The notice is the stage's plain text, so the count sits inside it.
+    await expect(screen.getByText(/must create at least/i)).toHaveTextContent(
+      /\b3\b/,
+    );
   },
 };
 
@@ -370,7 +425,9 @@ export const MaxNodesReached: Story = {
     const forwardButton = canvas.getByRole('button', { name: 'Next Step' });
     await waitFor(
       async () => {
-        await expect(forwardButton.className).toMatch(/animate-pulse-glow/);
+        await expect(getComputedStyle(forwardButton).animationName).toBe(
+          'animate-pulse-glow',
+        );
       },
       { timeout: 3000 },
     );
@@ -564,7 +621,7 @@ function buildExternalDataInterview() {
 
   const stage = interview.addStage('NameGeneratorQuickAdd', {
     label: 'Name Generator',
-    subject: { entity: 'node', type: nodeType.id },
+    subject: { entity: 'node', types: [nodeType.id] },
     quickAdd: nameVar.id,
   });
 
@@ -679,6 +736,118 @@ export const DragFromExternalDataPanel: Story = {
         );
       },
       { timeout: 5000 },
+    );
+  },
+};
+
+const PASSPHRASE = 'correct horse battery staple';
+
+function buildComparedWithProtectedInterview() {
+  const interview = new SyntheticInterview();
+  const person = interview.addNodeType({ name: 'Person' });
+  const name = person.addVariable({
+    name: 'name',
+    type: 'text',
+    encrypted: true,
+  });
+  const nickname = person.addVariable({
+    name: 'nickname',
+    type: 'text',
+    component: 'Text',
+    validation: { differentFrom: name.id },
+  });
+
+  const stage = interview.addStage('NameGenerator', {
+    label: 'Name Generator (Compared with protected)',
+    subject: { entity: 'node', types: [person.id] },
+  });
+  stage.addFormField({
+    variable: nickname.id,
+    component: 'Text',
+    prompt: 'What nickname do you use for this person?',
+  });
+  stage.addPrompt({ text: 'Please name the people you know.' });
+  interview.addManualNode(
+    stage.id,
+    person.id,
+    'alice',
+    { [name.id]: 'Alice' },
+    { promptIndices: [0] },
+  );
+
+  return { interview, encryptedVariableIds: [name.id] };
+}
+
+export const PassphraseInsideTheForm: Story = {
+  render: () => (
+    <EncryptedStoryInterviewShell
+      build={buildComparedWithProtectedInterview}
+      passphrase={PASSPHRASE}
+      currentStep={0}
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "The form asks for a nickname that must differ from the person's name, which is protected and has not been unlocked. The form covers the navigation's passphrase prompt, so it offers the passphrase itself; once entered, focus returns to Done and the nickname is checked against the name as the participant gave it.",
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    // Shown locked, as the name is not yet readable.
+    await userEvent.click(
+      await within(
+        await canvas.findByRole(
+          'listbox',
+          { name: 'Added Nodes' },
+          { timeout: 10_000 },
+        ),
+      ).findByRole('option'),
+    );
+    // The toast that asks for the passphrase is a dialog too.
+    const form = within(
+      await waitFor(() => {
+        const found = screen
+          .getAllByRole('dialog')
+          .find((element) =>
+            within(element).queryByRole('button', { name: 'Passphrase' }),
+          );
+        if (!found) throw new Error('The dialog has not opened.');
+        return found;
+      }),
+    );
+    await userEvent.click(form.getByRole('button', { name: 'Passphrase' }));
+    const prompt = await screen.findByRole('dialog', {
+      name: 'Passphrase',
+    });
+    await userEvent.type(
+      within(prompt).getByLabelText(/^Passphrase/, { selector: 'input' }),
+      PASSPHRASE,
+    );
+    await userEvent.click(
+      within(prompt).getByRole('button', { name: 'Continue' }),
+    );
+    await waitFor(() => expect(prompt).not.toBeInTheDocument(), {
+      timeout: 10_000,
+    });
+    await expect(
+      form.queryByRole('button', { name: 'Passphrase' }),
+    ).not.toBeInTheDocument();
+    const done = screen.getByRole('button', { name: 'Done' });
+    await expect(done).toHaveFocus();
+
+    const nickname = form.getByRole('textbox', {
+      name: /What nickname do you use/,
+    });
+    await userEvent.type(nickname, 'Alice');
+    await userEvent.click(done);
+    await waitFor(() =>
+      expect(nickname).toHaveAccessibleDescription(
+        /Your answer must be different/,
+      ),
     );
   },
 };

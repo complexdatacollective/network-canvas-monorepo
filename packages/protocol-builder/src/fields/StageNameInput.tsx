@@ -1,7 +1,10 @@
 import type { ChangeEvent, FocusEvent, KeyboardEvent } from 'react';
 
+import { textEntryDirection } from '@codaco/fresco-ui/form/textEntryDirection';
+import useSelectOnFocus from '@codaco/fresco-ui/hooks/useSelectOnFocus';
 import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import { lineBreaksAsSpaces } from '@codaco/shared-consts';
 
 /**
  * Type and box metrics the control and its sizing replica below MUST share:
@@ -39,10 +42,19 @@ type HeadingInputProps = {
    * submission below finds nothing to click.
    */
   'form'?: string;
+  /** The language the name is written in, for spelling and voice. */
+  'lang'?: string;
+  'dir'?: 'ltr' | 'rtl';
   'value'?: string;
   'onChange'?: (value: string) => void;
   /** Blur hook for auto-naming; the form's own blur handling is on the container. */
   'onFieldBlur'?: () => void;
+  /**
+   * Asked as the control gains focus: whether to select the whole name, so
+   * that typing replaces it rather than landing inside it. For a name nobody
+   * chose — `useStandingStageNameProposal().isStanding`.
+   */
+  'selectOnFocus'?: () => boolean;
   'placeholder'?: string;
   /**
    * Hard cap on typed characters. Not `maxLength`: that name belongs to
@@ -56,6 +68,25 @@ type HeadingInputProps = {
   'aria-invalid'?: boolean;
   'aria-labelledby'?: string;
   'aria-describedby'?: string;
+};
+
+const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  // An IME sends Enter to commit the candidate the researcher is choosing.
+  // Intercepting it would submit a name that is still being composed.
+  if (event.nativeEvent.isComposing || event.key !== 'Enter') {
+    return;
+  }
+
+  event.preventDefault();
+
+  // CLICKED rather than `requestSubmit()`ed: "Finished Editing" carries an
+  // `onClick` that reopens the Issues panel on a repeat failed attempt, when
+  // neither `submitFailed` nor the error set changes and the auto-open
+  // effect does not re-fire.
+  const owner = event.currentTarget.form;
+  if (owner) {
+    findDefaultSubmitButton(owner)?.click();
+  }
 };
 
 /**
@@ -73,9 +104,12 @@ const StageNameInput = ({
   id,
   name,
   form,
+  lang,
+  dir,
   value = '',
   onChange,
   onFieldBlur,
+  selectOnFocus,
   placeholder,
   characterLimit,
   disabled = false,
@@ -90,31 +124,20 @@ const StageNameInput = ({
     // `maxLength` is the browser's, applied before this runs, so shortening
     // the string here spends cap characters the finished name had room for —
     // an indented 51-character paste normalising to 45 came back cut at 44.
-    onChange?.(event.target.value.replace(/[\r\n]/g, ' '));
-  };
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    // An IME sends Enter to commit the candidate the researcher is choosing.
-    // Intercepting it would submit a name that is still being composed.
-    if (event.nativeEvent.isComposing || event.key !== 'Enter') {
-      return;
-    }
-
-    event.preventDefault();
-
-    // CLICKED rather than `requestSubmit()`ed: "Finished Editing" carries an
-    // `onClick` that reopens the Issues panel on a repeat failed attempt, when
-    // neither `submitFailed` nor the error set changes and the auto-open
-    // effect does not re-fire.
-    const owner = event.currentTarget.form;
-    if (owner) {
-      findDefaultSubmitButton(owner)?.click();
-    }
+    onChange?.(lineBreaksAsSpaces(event.target.value));
   };
 
   const handleBlur = (_event: FocusEvent<HTMLTextAreaElement>) => {
     onFieldBlur?.();
   };
+
+  // Typing replaces a proposed name rather than landing inside it.
+  const selectOnFocusHandlers =
+    useSelectOnFocus<HTMLTextAreaElement>(selectOnFocus);
+
+  // The editing language's direction when there is one; otherwise the name
+  // is read by its own first letter.
+  const direction = textEntryDirection({ dir });
 
   return (
     /*
@@ -125,8 +148,20 @@ const StageNameInput = ({
      * `minmax(0,1fr)` stops the column widening to the replica's min-content
      * width, which one long unbroken word would push past the container.
      */
-    <div className="grid w-full grid-cols-[minmax(0,1fr)]">
-      <div aria-hidden="true" className={cx(sharedTextLayout, 'invisible')}>
+    <div
+      lang={lang}
+      dir={dir}
+      className="grid w-full grid-cols-[minmax(0,1fr)]"
+    >
+      {/*
+       * Both the copy that sizes the box and the box itself take the same
+       * direction (`textEntryDirection`), so they wrap alike.
+       */}
+      <div
+        aria-hidden="true"
+        dir={direction.dir}
+        className={cx(sharedTextLayout, direction.className, 'invisible')}
+      >
         {/*
          * The trailing space holds the height of a line ending in whitespace,
          * which a block collapses away and the textarea shows a caret on.
@@ -141,6 +176,7 @@ const StageNameInput = ({
         onChange={handleChange}
         onKeyDown={handleKeyDown}
         onBlur={handleBlur}
+        {...selectOnFocusHandlers}
         rows={1}
         // The value is one line and Enter never adds another; without this a
         // screen reader describes an Enter that does not exist.
@@ -153,8 +189,10 @@ const StageNameInput = ({
         aria-invalid={ariaInvalid}
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
+        dir={direction.dir}
         className={cx(
           sharedTextLayout,
+          direction.className,
           'focusable h-full resize-none overflow-hidden bg-transparent outline-none placeholder:opacity-40',
           ariaInvalid && 'text-destructive-ink',
         )}

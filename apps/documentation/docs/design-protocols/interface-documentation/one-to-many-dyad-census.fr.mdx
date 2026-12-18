@@ -1,0 +1,74 @@
+---
+title: Recensement des dyades (un à plusieurs)
+navOrder: 18
+translatedFrom: 6e9b371452f6c295ebf8eebea40d31ee4f7b0d9b
+---
+
+<InterfaceSummary type="OneToManyDyadCensus">
+
+<InterfaceMeta type="Interpréteur de noms" creates="Liens d’un ou de plusieurs types" usesprompts="true">
+
+</InterfaceMeta>
+
+</InterfaceSummary>
+
+Cette interface est une variante de l’interface « Recensement des dyades » qui permet aux personnes participantes de créer des liens entre un alter (chaque personne que la personne participante cite pendant l’entretien) et plusieurs autres alters. Elle est particulièrement utile pour recueillir des liens lorsqu’un alter entretient des relations avec beaucoup d’autres, comme une figure centrale d’un réseau.
+
+L’interface permet de choisir si le « nœud focal » revient dans la liste principale des nœuds après avoir été examiné, ou s’il est retiré de la liste (le comportement par défaut).
+
+<AppOnly app="current">
+
+### Types de nœuds focaux et types de nœuds de la liste {#focal-node-types-and-listed-node-types}
+
+Dans un protocole de schéma 9, chaque consigne indique quels nœuds y participent. Le réglage **Types de nœuds focaux** indique les types de nœuds dont les nœuds deviennent tour à tour le nœud focal, c’est-à-dire le nœud sur lequel la personne participante est interrogée. Le réglage **Types de nœuds de la liste** indique les types des nœuds que la personne participante peut sélectionner à chaque tour. Chaque réglage nécessite au moins un type de nœud. L’étape n’a pas de type de nœud propre : pour ces deux réglages, vous choisissez parmi les types de nœuds du livre de codes, et chaque consigne peut utiliser des types de nœuds différents. Un type de nœud peut être à la fois un type de nœud focal et un type de nœud de la liste.
+
+Dans Architect, la boîte de dialogue d’une consigne demande ces réglages dans l’ordre suivant : vous choisissez d’abord le type de lien puis, pour un type de lien orienté, si le nœud focal est la source ou la cible des liens. Vous choisissez ensuite les types de nœuds focaux et les types de nœuds de la liste, puis vous rédigez la consigne. Les réglages d’ordre viennent en dernier. Une nouvelle consigne reprend au départ les types de nœuds de la consigne précédente. Si le livre de codes ne comporte qu’un seul type de nœud, la première consigne a au départ ce type, à la fois comme type de nœud focal et comme type de nœud de la liste.
+
+Si le type de lien de la consigne a des [connexions autorisées](/fr/design-protocols/key-concepts/codebook#allowed-connections), la liste affichée à chaque tour ne montre que les nœuds des types de nœuds de la liste que le type de lien peut relier au nœud focal. Un nœud focal que le type de lien ne peut relier à aucun nœud de la liste n’a pas de tour. Architect affiche une erreur si le type de lien ne peut relier un type de nœud focal à aucun type de nœud de la liste, ou un type de nœud de la liste à aucun type de nœud focal, et vous ne pouvez pas enregistrer la consigne tant que vous n’avez pas corrigé l’erreur.
+
+Si vous modifiez l’orientation ou les connexions autorisées d’un type de lien de sorte qu’un type de nœud focal ou un type de nœud de la liste d’une consigne ne pourrait plus être relié à rien, Architect n’enregistre pas la modification et indique le nom de l’étape concernée.
+
+Lorsqu’une consigne a plusieurs types de nœuds, **Ordre des nœuds focaux** et **Ordre de la liste** contiennent chacun une seule liste de règles de tri, qui couvre tous les types de nœuds qu’ils trient. **Ordre des nœuds focaux** trie les nœuds focaux : ses règles portent donc sur les types de nœuds focaux. **Ordre de la liste** trie les nœuds de la liste : ses règles portent donc sur les types de nœuds de la liste. Le sélecteur **Attribut** regroupe les attributs par type de nœud, et une règle qui porte sur un attribut ne s’applique qu’aux nœuds de ce type. Pour ordonner les types de nœuds eux-mêmes, choisissez **Type de nœud** dans le sélecteur **Attribut** : tous les nœuds du premier type viennent alors avant les nœuds du type suivant. Les règles s’appliquent dans l’ordre dans lequel elles sont listées, et une règle qui porte sur un attribut place les nœuds de son type de nœud avant les nœuds de tous les autres types : placez donc la règle **Type de nœud** en premier.
+
+Lorsqu’une consigne a plusieurs types de nœuds focaux, le [texte dynamique](/fr/design-protocols/key-concepts/piped-text) de cette consigne ne peut afficher que le libellé du nœud focal, car le nœud focal peut être de n’importe lequel de ces types. Lorsque les consignes de l’étape ont, à elles toutes, plusieurs types de nœuds, les conditions du texte d’une consigne ne peuvent porter que sur les liens et sur l’ego. Cette limite est suivie dans le [ticket n° 2727](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2727).
+
+### Types de liens orientés {#directed-edge-types}
+
+Lorsque le type de lien d’une consigne est [orienté](/fr/design-protocols/key-concepts/codebook#directed-edge-types), la consigne indique si le nœud focal est la source ou la cible des liens. Ce choix s’applique à tous les types de nœuds focaux de la consigne. Par défaut, le nœud focal est la source : chaque lien va donc du nœud focal vers un nœud de la liste. Si vous choisissez la cible, chaque lien va d’un nœud de la liste vers le nœud focal. Un lien qui existe déjà dans ce sens s’affiche comme sélectionné, et désélectionner un nœud supprime uniquement le lien dans ce sens.
+
+Par exemple, supposons qu’une personne puisse visiter un lieu, mais qu’un lieu ne puisse pas visiter une personne. Une consigne qui demande quels lieux chaque personne visite a les personnes comme type de nœud focal, les lieux comme type de nœud de la liste, et le nœud focal comme source. Une consigne qui demande quelles personnes visitent chaque lieu a les lieux comme type de nœud focal, les personnes comme type de nœud de la liste, et le nœud focal comme cible. Dans les deux consignes, le lien va de la personne vers le lieu.
+
+Un type de lien non orienté n’a ni source ni cible : la consigne ne demande donc pas à quelle extrémité du lien se trouve le nœud focal.
+
+### Nœuds qui ont déjà été le nœud focal {#nodes-that-have-already-been-the-focal-node}
+
+Une consigne peut demander s’il faut retirer un nœud de la liste après qu’il a été le nœud focal. Architect n’affiche cette question que lorsque la même paire de nœuds pourrait apparaître lors de deux tours, une fois à partir de chaque nœud. C’est le cas lorsque le type de lien est non orienté et qu’un type de nœud focal est aussi un type de nœud de la liste qui peut être relié à un type de nœud focal. Avec un type de lien orienté, tous les nœuds focaux se trouvent à la même extrémité : les deux tours d’une paire portent donc sur des liens de sens opposés, et la consigne n’affiche pas ce réglage.
+
+- Lorsque les nœuds sont retirés de la liste, chaque paire n’est proposée qu’une fois. Chaque tour a une liste plus courte, et un nœud dont la liste serait vide n’a pas son tour.
+- Lorsque les nœuds restent dans la liste, chaque nœud figure dans la liste à chaque tour : chaque paire apparaît donc deux fois, une fois à partir de chaque nœud. Les liens qui existent déjà s’affichent comme sélectionnés.
+
+Les nouvelles consignes retirent les nœuds de la liste. Lorsque Architect met à niveau un protocole depuis une version antérieure du schéma, chaque consigne d’une étape « Recensement des dyades (un à plusieurs) » reprend le réglage qu’avait son étape, et le type de nœud de l’étape devient à la fois le type de nœud focal et le type de nœud de la liste.
+
+</AppOnly>
+
+### Bonnes pratiques {#best-practices}
+
+<GoodPractice>
+
+Utilisez cette interface pour inciter les personnes participantes à ajouter des liens auxquels elles n’auraient peut-être pas pensé, en particulier lorsqu’un alter entretient des relations avec plusieurs autres.
+
+</GoodPractice>
+
+<GoodPractice>
+
+Préférez cette interface à l’interface « Recensement des dyades » standard lorsque vous vous attendez à ce qu’un alter ait de nombreuses relations avec d’autres, car elle simplifie la tâche des personnes participantes.
+
+</GoodPractice>
+
+### À éviter {#try-to-avoid}
+
+<BadPractice>
+
+Utiliser cette interface avec un grand nombre d’alters produit tout de même de nombreux écrans : il y a un écran par nœud focal, donc le nombre d’écrans augmente proportionnellement au nombre d’alters. Si vous avez beaucoup d’alters, envisagez d’autres méthodes pour recueillir les liens, comme l’interface [« Sociogramme »](/fr/design-protocols/interface-documentation/sociogram).
+
+</BadPractice>

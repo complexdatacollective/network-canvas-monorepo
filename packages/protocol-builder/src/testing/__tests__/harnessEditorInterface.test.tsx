@@ -1,14 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { assertType, describe, expect, it } from 'vitest';
 
 import type {
   StageEditorComponent,
   StageEditorProps,
 } from '../../stage-editor-contract.ts';
-import {
-  assertDeclaredStageType,
-  fixtureStageIds,
-  loadFixtureStage,
-} from '../protocolFixture.ts';
+import { fixtureStageIds, loadFixtureStage } from '../protocolFixture.ts';
 import {
   renderStageEditor,
   type RenderStageEditorOptions,
@@ -30,8 +26,10 @@ const InformationEditor: StageEditorComponent<'Information'> = ({
  * `FixtureStageId`), so the pair has to agree before the call compiles.
  */
 describe('the interface a named editor is opened over', () => {
+  // The assertion is the compile: these files are typechecked, and nothing
+  // here runs anything worth asserting at runtime.
   it('does not compile an editor over another interface’s stage', () => {
-    // Written out first and assigned second, so the refusal is reported
+    // Written out first and asserted second, so the refusal is reported
     // against the whole value rather than against a property inside it — the
     // line the directive is on.
     const overAnotherInterface = {
@@ -40,10 +38,7 @@ describe('the interface a named editor is opened over', () => {
     } as const;
 
     // @ts-expect-error `ego-form-1` is the fixture's EgoForm stage, and this editor is written for Information
-    const mismatched: RenderStageEditorOptions<'Information'> =
-      overAnotherInterface;
-
-    expect(mismatched.stageId).toBe('ego-form-1');
+    assertType<RenderStageEditorOptions<'Information'>>(overAnotherInterface);
   });
 
   /**
@@ -57,10 +52,7 @@ describe('the interface a named editor is opened over', () => {
       editor: InformationEditor,
     } as const;
 
-    const matched: RenderStageEditorOptions<'Information'> =
-      overItsOwnInterface;
-
-    expect(matched.stageId).toBe('information-1');
+    assertType<RenderStageEditorOptions<'Information'>>(overItsOwnInterface);
   });
 
   /**
@@ -73,7 +65,8 @@ describe('the interface a named editor is opened over', () => {
   it('opens any fixture stage for a call that names no interface', () => {
     // An id as a family's own helper hands one over: worked out from
     // something, and a `string` by the time it reaches the harness.
-    const computed = fixtureStageIds().find((id) => id === 'geospatial-1');
+    const geospatialId = loadFixtureStage('geospatial-1').id;
+    const computed = fixtureStageIds().find((id) => id === geospatialId);
     if (computed === undefined) {
       throw new Error('the fixture has no geospatial stage to open');
     }
@@ -85,15 +78,6 @@ describe('the interface a named editor is opened over', () => {
 
     expect(harness.seeded.type).toBe('Geospatial');
   });
-
-  it('mounts the editor over the stage it is written for', () => {
-    const harness = renderStageEditor({
-      stageId: 'information-1',
-      editor: InformationEditor,
-    });
-
-    expect(harness.getByText('the Information editor')).toBeInTheDocument();
-  });
 });
 
 /**
@@ -102,28 +86,19 @@ describe('the interface a named editor is opened over', () => {
  * fixture that has moved on is worse than no claim at all.
  */
 describe('what the fixture says each of its stages is', () => {
-  it('refuses a stage whose protocol document says something else', () => {
-    expect(() => assertDeclaredStageType('ego-form-1', 'Information')).toThrow(
-      /"ego-form-1" is a "EgoForm".*is a "Information"/s,
-    );
+  it('opens a handle over the stage of the interface it names', () => {
+    expect(loadFixtureStage('ego-form-1').type).toBe('EgoForm');
+    expect(loadFixtureStage('information-1').type).toBe('Information');
   });
 
   it('refuses a stage nothing has written down', () => {
-    expect(() => assertDeclaredStageType('nowhere-1', 'Information')).toThrow(
-      /does not name/,
-    );
+    expect(() => loadFixtureStage('nowhere-1')).toThrow(/has no stage/);
   });
 
-  it('accepts every stage the protocol holds', () => {
-    // Asked of the protocol rather than of a list here, so a stage added to
-    // the fixture — or one whose interface is changed — fails until the map
-    // says what it is. `loadFixtureStage` runs the same check at open time;
-    // this asks it of all of them at once, before any test has to.
+  it('opens every stage the protocol holds by its own id', () => {
     const ids = fixtureStageIds();
 
     expect(ids.length).toBeGreaterThan(0);
-    expect(() => {
-      for (const id of ids) loadFixtureStage(id);
-    }).not.toThrow();
+    expect(ids.map((id) => loadFixtureStage(id).id)).toEqual(ids);
   });
 });

@@ -2,7 +2,8 @@
 
 import { type ReactNode, useId } from 'react';
 
-import { RenderMarkdown } from '../../RenderMarkdown';
+import OptionLabel from '../../OptionLabel';
+import { type PresentationalText } from '../../PresentationalText';
 import {
   controlLabelVariants,
   controlVariants,
@@ -38,7 +39,7 @@ const checkboxGroupComposedVariants = cva({
 
 type CheckboxOption = {
   value: string | number;
-  label: string;
+  label: PresentationalText;
   disabled?: boolean;
 };
 
@@ -100,7 +101,11 @@ export default function CheckboxGroupField(props: CheckboxGroupProps) {
   const optionIdPrefix = useId();
 
   return (
-    <div className="@container w-full">
+    // Only the columns layout queries this container. A size container
+    // adds nothing to its parent's intrinsic width, so one made without
+    // columns would let a popup sized to its content shrink past the
+    // options.
+    <div className={cx(useColumns && '@container', 'w-full')}>
       <fieldset
         id={id}
         // A `<fieldset>` is `role="group"`, which allows neither
@@ -119,11 +124,13 @@ export default function CheckboxGroupField(props: CheckboxGroupProps) {
         disabled={disabled}
       >
         {options.length === 0 && emptyState}
-        {options.map((option) => {
+        {options.map((option, index) => {
           const isOptionDisabled =
             Boolean(disabled) || Boolean(option.disabled);
           const isChecked = currentValues.includes(option.value);
-          const optionId = `${optionIdPrefix}-${option.value}`;
+          // Positional, not the option's value: an option value is whatever
+          // the researcher typed, and an element id may not contain whitespace.
+          const optionId = `${optionIdPrefix}-${index}`;
 
           return (
             <label
@@ -151,15 +158,18 @@ export default function CheckboxGroupField(props: CheckboxGroupProps) {
                 }}
                 size={size}
               />
-              <span
-                className={cx(
-                  controlLabelVariants({ size }),
-                  'cursor-[inherit] transition-colors duration-200',
-                  isOptionDisabled && 'opacity-50',
-                )}
-              >
-                <RenderMarkdown>{option.label}</RenderMarkdown>
-              </span>
+              <OptionLabel
+                label={option.label}
+                render={
+                  <span
+                    className={cx(
+                      controlLabelVariants({ size }),
+                      'cursor-[inherit] transition-colors duration-200',
+                      isOptionDisabled && 'opacity-50',
+                    )}
+                  />
+                }
+              />
             </label>
           );
         })}

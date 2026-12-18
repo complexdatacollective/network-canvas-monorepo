@@ -7,9 +7,13 @@ import { useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
-import Button from '../../Button';
+import { Button } from '../../Button';
 import { type ComboboxOption } from '../../form/fields/Combobox/shared';
 import InputField from '../../form/fields/InputField';
+import {
+  presentationalTextProps,
+  presentationalTextValue,
+} from '../../PresentationalText';
 import { ScrollArea } from '../../ScrollArea';
 import { dropdownItemVariants } from '../../styles/controlVariants';
 import { cx } from '../../utils/cva';
@@ -40,10 +44,12 @@ const messages = defineMessages({
 });
 
 type FacetedFilterProps = {
-  value: string[] | undefined;
-  onChange: (value: string[] | undefined) => void;
-  config: FacetedFilterConfig;
-  data: unknown[];
+  'value': string[] | undefined;
+  'onChange': (value: string[] | undefined) => void;
+  'config': FacetedFilterConfig;
+  'data': unknown[];
+  /** The id of the visible label naming what is filtered. */
+  'aria-labelledby'?: string;
 };
 
 export default function FacetedFilter({
@@ -51,6 +57,7 @@ export default function FacetedFilter({
   onChange,
   config,
   data,
+  'aria-labelledby': ariaLabelledBy,
 }: FacetedFilterProps) {
   const intl = useAppIntl();
   const resolvedOptions =
@@ -78,14 +85,13 @@ export default function FacetedFilter({
   );
 
   const handleValueChange = (
-    newValue: unknown[] | null,
+    newValue: ComboboxOption[] | null,
     _event: Combobox.Root.ChangeEventDetails,
   ) => {
     if (newValue === null || newValue.length === 0) {
       onChange(undefined);
     } else {
-      const typedValue = newValue as ComboboxOption[];
-      onChange(typedValue.map((opt) => String(opt.value)));
+      onChange(newValue.map((opt) => String(opt.value)));
     }
   };
 
@@ -107,9 +113,11 @@ export default function FacetedFilter({
     >
       <div className="flex flex-col gap-3">
         <Combobox.Input
+          aria-labelledby={ariaLabelledBy}
           placeholder={intl.formatMessage(messages.searchPlaceholder)}
           render={({ onChange: renderOnChange, ...rest }) => {
             const inputFieldProps =
+              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Base UI's input render props are native input props, which InputField accepts; only the declared types differ
               rest as unknown as React.ComponentPropsWithRef<typeof InputField>;
             return (
               <InputField
@@ -144,8 +152,9 @@ export default function FacetedFilter({
                   'flex-1',
                   !selectedValues.includes(String(option.value)) && 'ms-4',
                 )}
+                {...presentationalTextProps(option.label)}
               >
-                {option.label}
+                {presentationalTextValue(option.label)}
               </span>
             </Combobox.Item>
           )}

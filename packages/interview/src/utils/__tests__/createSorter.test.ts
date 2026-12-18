@@ -7,10 +7,30 @@ import {
 } from '@codaco/protocol-validation';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
+import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import createSorter, {
   type LegacyOrProtocolSortRule,
   processProtocolSortRule,
 } from '../createSorter';
+
+const PERSON_NODE_TYPE = testTypeId('person_node_type');
+const VENUE_NODE_TYPE = testTypeId('venue_node_type');
+const NAME = testVariableId('name');
+const AGE = testVariableId('age');
+const DATE = testVariableId('date');
+const IS_ALIVE = testVariableId('isAlive');
+const CATEGORY = testVariableId('category');
+const ORDER = testVariableId('order');
+const SCALE = testVariableId('scale');
+const LAYOUT = testVariableId('layout');
+const NAME_VARIABLE = testVariableId('name_variable');
+const VENUE_VISIT_FREQ = testVariableId('venueVisitFreqVariable');
+const LAYOUT_VARIABLE = testVariableId('layout_variable');
+const LAYOUT_VARIABLE_MANUAL = testVariableId('layout_variable_manual');
+const VENUE_LAYOUT_VARIABLE = testVariableId('venue_layout_variable');
+const VENUE_LAYOUT_VARIABLE_MANUAL = testVariableId(
+  'venue_layout_variable_manual',
+);
 
 it('it does not change order when rules are empty', () => {
   const mockItems = [
@@ -138,6 +158,31 @@ describe('Types', () => {
       '1990-01-01',
       '1980-01-01',
       '1970-01-01',
+    ]);
+  });
+
+  it('puts missing and non-date values after the dates', () => {
+    const mockItems = [
+      { id: 'missing' },
+      { id: 'text', birthdate: 'not a date' },
+      { id: 'late', birthdate: '1990-01-01' },
+      { id: 'early', birthdate: '1970-01-01' },
+    ];
+
+    const ascending = createSorter([
+      { property: 'birthdate', type: 'date', direction: 'asc' },
+    ])(mockItems);
+    expect(ascending.slice(0, 2).map((item) => item.id)).toEqual([
+      'early',
+      'late',
+    ]);
+
+    const descending = createSorter([
+      { property: 'birthdate', type: 'date', direction: 'desc' },
+    ])(mockItems);
+    expect(descending.slice(0, 2).map((item) => item.id)).toEqual([
+      'late',
+      'early',
     ]);
   });
 
@@ -1027,9 +1072,6 @@ describe('Special cases', () => {
     expect(sorted).toEqual(['a', 'A', 'á', 'â', 'ä']);
   });
 
-  it.todo('Handles paths with array notation');
-  it.todo('Handles paths with array indexes');
-
   describe('Node type rules', () => {
     it('combines node type rules with other rules', () => {
       const mockItems = [
@@ -1217,7 +1259,8 @@ describe('Special cases', () => {
 describe('processProtocolSortRule', () => {
   it('ignores rules that already have a type', () => {
     const rule = {
-      property: asEntityAttributeReference('name'),
+      id: testId('sort-name'),
+      property: asEntityAttributeReference(NAME),
       type: 'string',
       direction: 'asc',
     } as SortRule;
@@ -1226,7 +1269,7 @@ describe('processProtocolSortRule', () => {
 
   it('ignores rules where the property is not in the codebook', () => {
     const rule = {
-      property: 'name',
+      property: NAME,
       direction: 'asc',
     } as SortRule;
     expect(processProtocolSortRule({})(rule)).toEqual({
@@ -1237,18 +1280,18 @@ describe('processProtocolSortRule', () => {
 
   it('is idempotent: re-processing an already-processed rule does not clobber its type', () => {
     const codebookVariables: EntityDefinition['variables'] = {
-      age: { type: 'number', name: 'age' },
+      [AGE]: { type: 'number', name: 'age' },
     };
     const process = processProtocolSortRule(codebookVariables);
 
     const rule = {
-      property: 'age',
+      property: AGE,
       direction: 'asc',
     } as SortRule;
 
     const once = process(rule);
     expect(once).toEqual({
-      property: [entityAttributesProperty, 'age'],
+      property: [entityAttributesProperty, AGE],
       type: 'number',
       direction: 'asc',
     });
@@ -1260,18 +1303,36 @@ describe('processProtocolSortRule', () => {
     expect(twice).toEqual(once);
   });
 
+  describe('looks the property up as a variable key, not as a path', () => {
+    const codebookVariables: EntityDefinition['variables'] = {
+      [NAME]: { type: 'text', name: 'name' },
+    };
+
+    it.each([`${NAME}.type`, 'constructor', 'toString', '__proto__'])(
+      'does not find a variable for %s',
+      (property) => {
+        const result = processProtocolSortRule(codebookVariables)({
+          property,
+          direction: 'asc',
+        });
+
+        expect(result).toEqual({ property, direction: 'asc', type: 'string' });
+      },
+    );
+  });
+
   describe('manages property path', () => {
     it('adds entityAttributes property to the property path', () => {
       const rule = {
-        property: 'name',
+        property: NAME,
         direction: 'asc',
       } as SortRule;
 
       const codebookVariables: EntityDefinition['variables'] = {
-        name: { type: 'text', name: 'name' },
+        [NAME]: { type: 'text', name: 'name' },
       };
       const result = processProtocolSortRule(codebookVariables)(rule);
-      expect(result.property).toEqual([entityAttributesProperty, 'name']);
+      expect(result.property).toEqual([entityAttributesProperty, NAME]);
     });
 
     it('does not modify rules where property equals type', () => {
@@ -1281,7 +1342,7 @@ describe('processProtocolSortRule', () => {
       } as SortRule;
 
       const codebookVariables: EntityDefinition['variables'] = {
-        type: { type: 'text', name: 'type' },
+        [NAME]: { type: 'text', name: 'name' },
       };
       const result = processProtocolSortRule(codebookVariables)(rule);
       expect(result.property).toEqual('type');
@@ -1290,40 +1351,43 @@ describe('processProtocolSortRule', () => {
 
   describe('adds a type property to the rule based on the codebook variable type', () => {
     const codebookVariables: EntityDefinition['variables'] = {
-      name: { type: 'text', name: 'name' },
-      age: { type: 'number', name: 'age' },
-      date: { type: 'datetime', name: 'date' },
-      isAlive: { type: 'boolean', name: 'isAlive' },
-      category: {
+      [NAME]: { type: 'text', name: 'name' },
+      [AGE]: { type: 'number', name: 'age' },
+      [DATE]: { type: 'datetime', name: 'date' },
+      [IS_ALIVE]: { type: 'boolean', name: 'isAlive' },
+      [CATEGORY]: {
         type: 'categorical',
         name: 'category',
         options: [
           {
-            label: 'One',
+            id: testId('createSorter option 1'),
+            label: { en: 'One' },
             value: 'one',
           },
           {
-            label: 'Two',
+            id: testId('createSorter option 2'),
+            label: { en: 'Two' },
             value: 'two',
           },
         ],
       },
-      order: {
+      [ORDER]: {
         name: 'order',
         type: 'ordinal',
         options: [
           {
-            label: 'One',
+            id: testId('createSorter option 3'),
+            label: { en: 'One' },
             value: 'one',
           },
           {
-            label: 'Two',
+            id: testId('createSorter option 4'),
+            label: { en: 'Two' },
             value: 'two',
           },
         ],
       },
-      scale: { type: 'scalar', name: 'scale' },
-      layout: { type: 'layout', name: 'layout' },
+      [SCALE]: { type: 'scalar', name: 'scale' },
     };
 
     it('ignores fifo (*) rules', () => {
@@ -1339,7 +1403,7 @@ describe('processProtocolSortRule', () => {
 
     it('string', () => {
       const rule = {
-        property: 'name',
+        property: NAME,
         direction: 'asc',
       } as SortRule;
       expect(processProtocolSortRule(codebookVariables)(rule).type).toEqual(
@@ -1349,7 +1413,7 @@ describe('processProtocolSortRule', () => {
 
     it('number', () => {
       const rule = {
-        property: 'age',
+        property: AGE,
         direction: 'asc',
       } as SortRule;
       expect(processProtocolSortRule(codebookVariables)(rule).type).toEqual(
@@ -1359,7 +1423,7 @@ describe('processProtocolSortRule', () => {
 
     it('datetime', () => {
       const rule = {
-        property: 'date',
+        property: DATE,
         direction: 'asc',
       } as SortRule;
       expect(processProtocolSortRule(codebookVariables)(rule).type).toEqual(
@@ -1369,7 +1433,7 @@ describe('processProtocolSortRule', () => {
 
     it('boolean', () => {
       const rule = {
-        property: 'isAlive',
+        property: IS_ALIVE,
         direction: 'asc',
       } as SortRule;
       expect(processProtocolSortRule(codebookVariables)(rule).type).toEqual(
@@ -1379,7 +1443,7 @@ describe('processProtocolSortRule', () => {
 
     it('categorical', () => {
       const rule = {
-        property: 'category',
+        property: CATEGORY,
         direction: 'asc',
       } as SortRule;
       expect(processProtocolSortRule(codebookVariables)(rule).type).toEqual(
@@ -1389,7 +1453,7 @@ describe('processProtocolSortRule', () => {
 
     it('ordinal', () => {
       const rule = {
-        property: 'order',
+        property: ORDER,
         direction: 'asc',
       } as SortRule;
       expect(processProtocolSortRule(codebookVariables)(rule).type).toEqual(
@@ -1399,7 +1463,7 @@ describe('processProtocolSortRule', () => {
 
     it('scalar', () => {
       const rule = {
-        property: 'scale',
+        property: SCALE,
         direction: 'asc',
       } as SortRule;
       expect(processProtocolSortRule(codebookVariables)(rule).type).toEqual(
@@ -1409,7 +1473,7 @@ describe('processProtocolSortRule', () => {
 
     it('layout', () => {
       const rule = {
-        property: 'layout',
+        property: LAYOUT,
         direction: 'asc',
       } as SortRule;
       expect(processProtocolSortRule(codebookVariables)(rule).type).toEqual(
@@ -1421,12 +1485,12 @@ describe('processProtocolSortRule', () => {
   it('processProtocolSortRule provides compatibility with existing rules', () => {
     const mockItems = [
       {
-        type: 'person_node_type',
+        type: PERSON_NODE_TYPE,
         stageId: 'namegen1a',
         _uid: '0e09311ce13248772645155bd78705e2636f8f15',
         itemType: 'NEW_NODE',
         [entityAttributesProperty]: {
-          'name_variable': 'Albert',
+          [NAME_VARIABLE]: 'Albert',
           '0ff25001-a2b8-46de-82a9-53143aa00d10': null,
           'c5fee926-855d-4419-b5bb-54e89010cea6': 49,
           '0e75ec18-2cb1-4606-9f18-034d28b07c19': 'Albert',
@@ -1441,8 +1505,8 @@ describe('processProtocolSortRule', () => {
           'e343a91f-628d-4175-870c-957beffa0154': null,
           'e343a91f-628d-4175-870c-957beffa0151': null,
           '4ccba4e2-a246-46ee-a3ff-1c70fb4c449c': null,
-          'layout_variable': null,
-          'layout_variable_manual': null,
+          [LAYOUT_VARIABLE]: null,
+          [LAYOUT_VARIABLE_MANUAL]: null,
           'e13ca72d-aefe-4f48-841d-09f020e0e987': null,
           'd2d8091e-8170-42c1-9dc0-c0d54553b3e6': null,
           '04298634-eb5f-450a-84dd-95d2708e10c1': null,
@@ -1455,12 +1519,12 @@ describe('processProtocolSortRule', () => {
         promptIDs: ['2wedwee'],
       },
       {
-        type: 'person_node_type',
+        type: PERSON_NODE_TYPE,
         stageId: 'namegen1a',
         _uid: '5b909d77cee1b8d8bcb44562f4c736aaf9bb3868',
         itemType: 'NEW_NODE',
         [entityAttributesProperty]: {
-          'name_variable': 'Benjamin',
+          [NAME_VARIABLE]: 'Benjamin',
           '0ff25001-a2b8-46de-82a9-53143aa00d10': null,
           'c5fee926-855d-4419-b5bb-54e89010cea6': 67,
           '0e75ec18-2cb1-4606-9f18-034d28b07c19': 'Benjamin',
@@ -1475,8 +1539,8 @@ describe('processProtocolSortRule', () => {
           'e343a91f-628d-4175-870c-957beffa0154': null,
           'e343a91f-628d-4175-870c-957beffa0151': null,
           '4ccba4e2-a246-46ee-a3ff-1c70fb4c449c': null,
-          'layout_variable': null,
-          'layout_variable_manual': null,
+          [LAYOUT_VARIABLE]: null,
+          [LAYOUT_VARIABLE_MANUAL]: null,
           'e13ca72d-aefe-4f48-841d-09f020e0e987': null,
           'd2d8091e-8170-42c1-9dc0-c0d54553b3e6': null,
           '04298634-eb5f-450a-84dd-95d2708e10c1': null,
@@ -1489,12 +1553,12 @@ describe('processProtocolSortRule', () => {
         promptIDs: ['2wedwee'],
       },
       {
-        type: 'person_node_type',
+        type: PERSON_NODE_TYPE,
         stageId: 'namegen1a',
         _uid: '41ecadb17067e2eecc58ce735d9036705db15900',
         itemType: 'NEW_NODE',
         [entityAttributesProperty]: {
-          'name_variable': 'Charlie',
+          [NAME_VARIABLE]: 'Charlie',
           '0ff25001-a2b8-46de-82a9-53143aa00d10': null,
           'c5fee926-855d-4419-b5bb-54e89010cea6': 32,
           '0e75ec18-2cb1-4606-9f18-034d28b07c19': 'Charlie',
@@ -1509,8 +1573,8 @@ describe('processProtocolSortRule', () => {
           'e343a91f-628d-4175-870c-957beffa0154': null,
           'e343a91f-628d-4175-870c-957beffa0151': null,
           '4ccba4e2-a246-46ee-a3ff-1c70fb4c449c': null,
-          'layout_variable': null,
-          'layout_variable_manual': null,
+          [LAYOUT_VARIABLE]: null,
+          [LAYOUT_VARIABLE_MANUAL]: null,
           'e13ca72d-aefe-4f48-841d-09f020e0e987': null,
           'd2d8091e-8170-42c1-9dc0-c0d54553b3e6': null,
           '04298634-eb5f-450a-84dd-95d2708e10c1': null,
@@ -1523,13 +1587,13 @@ describe('processProtocolSortRule', () => {
         promptIDs: ['2wedwee'],
       },
       {
-        type: 'venue_node_type',
+        type: VENUE_NODE_TYPE,
         stageId: 'namegen2',
         _uid: 'ea3bebf8-4c3b-419b-a998-05db3e2a936a',
         [entityAttributesProperty]: {
-          'name_variable': 'One',
+          [NAME_VARIABLE]: 'One',
           '7316d500-6c1e-4188-a531-b2ef587721e0': null,
-          'venueVisitFreqVariable': 1,
+          [VENUE_VISIT_FREQ]: 1,
           '55f1fbbe-2fe5-42a7-88fb-9a8e5e659d2f': true,
           '8a35cd77-7bc4-4c7e-b98a-673b6a21321f': null,
           '8ee3a187-d4be-458e-8abb-71efcc071949': null,
@@ -1539,19 +1603,19 @@ describe('processProtocolSortRule', () => {
           'bdc60147-fe7a-4c3c-a164-e5b370f6a281': null,
           '931a7b23-e433-4e7e-8e13-48b72e5f0549': null,
           '0a5f7952-a9a7-4e87-9353-2d17a59284ee': null,
-          'venue_layout_variable': null,
-          'venue_layout_variable_manual': null,
+          [VENUE_LAYOUT_VARIABLE]: null,
+          [VENUE_LAYOUT_VARIABLE_MANUAL]: null,
         },
         promptIDs: ['6cl'],
       },
       {
-        type: 'venue_node_type',
+        type: VENUE_NODE_TYPE,
         stageId: 'namegen2',
         _uid: '3e7ee30a-9b6d-4e35-a721-9d8bec70b6e4',
         [entityAttributesProperty]: {
-          'name_variable': 'Two',
+          [NAME_VARIABLE]: 'Two',
           '7316d500-6c1e-4188-a531-b2ef587721e0': null,
-          'venueVisitFreqVariable': 3,
+          [VENUE_VISIT_FREQ]: 3,
           '55f1fbbe-2fe5-42a7-88fb-9a8e5e659d2f': true,
           '8a35cd77-7bc4-4c7e-b98a-673b6a21321f': null,
           '8ee3a187-d4be-458e-8abb-71efcc071949': null,
@@ -1561,19 +1625,19 @@ describe('processProtocolSortRule', () => {
           'bdc60147-fe7a-4c3c-a164-e5b370f6a281': null,
           '931a7b23-e433-4e7e-8e13-48b72e5f0549': null,
           '0a5f7952-a9a7-4e87-9353-2d17a59284ee': null,
-          'venue_layout_variable': null,
-          'venue_layout_variable_manual': null,
+          [VENUE_LAYOUT_VARIABLE]: null,
+          [VENUE_LAYOUT_VARIABLE_MANUAL]: null,
         },
         promptIDs: ['6cl'],
       },
       {
-        type: 'venue_node_type',
+        type: VENUE_NODE_TYPE,
         stageId: 'namegen2',
         _uid: '5fd6cb24-281c-46d0-af18-033c0fe85879',
         [entityAttributesProperty]: {
-          'name_variable': 'Three',
+          [NAME_VARIABLE]: 'Three',
           '7316d500-6c1e-4188-a531-b2ef587721e0': null,
-          'venueVisitFreqVariable': 4,
+          [VENUE_VISIT_FREQ]: 4,
           '55f1fbbe-2fe5-42a7-88fb-9a8e5e659d2f': true,
           '8a35cd77-7bc4-4c7e-b98a-673b6a21321f': null,
           '8ee3a187-d4be-458e-8abb-71efcc071949': null,
@@ -1583,8 +1647,8 @@ describe('processProtocolSortRule', () => {
           'bdc60147-fe7a-4c3c-a164-e5b370f6a281': null,
           '931a7b23-e433-4e7e-8e13-48b72e5f0549': null,
           '0a5f7952-a9a7-4e87-9353-2d17a59284ee': null,
-          'venue_layout_variable': null,
-          'venue_layout_variable_manual': null,
+          [VENUE_LAYOUT_VARIABLE]: null,
+          [VENUE_LAYOUT_VARIABLE_MANUAL]: null,
         },
         promptIDs: ['6cl'],
       },
@@ -1596,45 +1660,50 @@ describe('processProtocolSortRule', () => {
       {
         property: 'type',
         type: 'hierarchy',
-        hierarchy: ['venue_node_type', 'person_node_type'],
+        hierarchy: [VENUE_NODE_TYPE, PERSON_NODE_TYPE],
       },
       {
-        property: 'venueVisitFreqVariable',
+        property: VENUE_VISIT_FREQ,
         direction: 'desc',
       },
       {
-        property: 'name_variable',
+        property: NAME_VARIABLE,
         direction: 'asc',
       },
     ];
 
     const codebookVariables: EntityDefinition['variables'] = {
-      name_variable: {
+      [NAME_VARIABLE]: {
         type: 'text',
         name: 'name_variable',
       },
-      venueVisitFreqVariable: {
+      [VENUE_VISIT_FREQ]: {
         name: 'visitfreq',
         type: 'ordinal',
         options: [
           {
-            label: 'Every day',
+            id: testId('createSorter option 5'),
+            label: { en: 'Every day' },
             value: 4,
           },
           {
-            label: 'Every other day',
+            id: testId('createSorter option 6'),
+            label: { en: 'Every other day' },
             value: 3,
           },
           {
-            label: 'Every week',
+            id: testId('createSorter option 7'),
+            label: { en: 'Every week' },
             value: 2,
           },
           {
-            label: 'Sometimes',
+            id: testId('createSorter option 8'),
+            label: { en: 'Sometimes' },
             value: 1,
           },
           {
-            label: 'Never',
+            id: testId('createSorter option 9'),
+            label: { en: 'Never' },
             value: -1,
           },
         ],
@@ -1647,7 +1716,7 @@ describe('processProtocolSortRule', () => {
     const sorter = createSorter<MockItem>(processedRules);
 
     const sorted = sorter(mockItems).map(
-      (item) => item[entityAttributesProperty].name_variable,
+      (item) => item[entityAttributesProperty][NAME_VARIABLE],
     );
     expect(sorted).toEqual([
       'Three',
@@ -1657,5 +1726,145 @@ describe('processProtocolSortRule', () => {
       'Benjamin',
       'Charlie',
     ]);
+  });
+});
+
+describe('alphabetical order follows the locale it is given', () => {
+  const items = [{ name: 'z' }, { name: 'ö' }, { name: 'a' }];
+  const rules = [
+    { property: 'name', direction: 'asc' as const, type: 'string' as const },
+  ];
+  const order = (locale: string) =>
+    createSorter<{ name: string }>(rules, locale)(items).map((i) => i.name);
+
+  it('puts ö after z in Swedish and between a and z in German', () => {
+    expect(order('sv')).toEqual(['a', 'z', 'ö']);
+    expect(order('de')).toEqual(['a', 'ö', 'z']);
+  });
+});
+
+describe('Order rules', () => {
+  const sortByOrder = (
+    items: Record<string, unknown>[],
+    hierarchy: (string | number)[],
+  ) =>
+    createSorter([{ property: 'value', type: 'order', hierarchy }])(items).map(
+      (item) => item.id,
+    );
+
+  it('puts scalar values in the order listed, then unlisted and missing values', () => {
+    const items = [
+      { id: 'two', value: 2 },
+      { id: 'missing' },
+      { id: 'one', value: 1 },
+      { id: 'null', value: null },
+      { id: 'three', value: 3 },
+    ];
+    expect(sortByOrder(items, [3, 1])).toEqual([
+      'three',
+      'one',
+      'two',
+      'missing',
+      'null',
+    ]);
+  });
+
+  it('compares values as text', () => {
+    const items = [
+      { id: 'number', value: 1 },
+      { id: 'text', value: '2' },
+    ];
+    expect(sortByOrder(items, ['2', '1'])).toEqual(['text', 'number']);
+    expect(sortByOrder(items, [1, 2])).toEqual(['number', 'text']);
+  });
+
+  it('ranks a selection of values by its best-ranked listed value', () => {
+    const items = [
+      { id: 'unlisted', value: ['green'] },
+      { id: 'red', value: ['red'] },
+      { id: 'empty', value: [] },
+      { id: 'red-and-blue', value: ['red', 'green', 'blue'] },
+      { id: 'blue', value: ['blue'] },
+    ];
+    expect(sortByOrder(items, ['blue', 'red'])).toEqual([
+      'red-and-blue',
+      'blue',
+      'red',
+      'unlisted',
+      'empty',
+    ]);
+  });
+});
+
+describe('Rules limited to a node type', () => {
+  const items = [
+    { id: 'zoe', type: 'person', name: 'Zoe' },
+    { id: 'park', type: 'place', name: 'Park' },
+    { id: 'amir', type: 'person', name: 'Amir' },
+    { id: 'cafe', type: 'place', name: 'Cafe' },
+  ];
+
+  it('sorts only the nodes of its type, before every other node, in either direction', () => {
+    const sortedIds = (direction: 'asc' | 'desc') =>
+      createSorter([
+        { property: 'name', type: 'string', direction, nodeType: 'place' },
+      ])(items).map((item) => item.id);
+    expect(sortedIds('asc')).toEqual(['cafe', 'park', 'zoe', 'amir']);
+    expect(sortedIds('desc')).toEqual(['park', 'cafe', 'zoe', 'amir']);
+  });
+
+  it('leaves the other nodes to the later rules', () => {
+    expect(
+      createSorter([
+        {
+          property: 'name',
+          type: 'string',
+          direction: 'asc',
+          nodeType: 'place',
+        },
+        {
+          property: 'name',
+          type: 'string',
+          direction: 'asc',
+          nodeType: 'person',
+        },
+      ])(items).map((item) => item.id),
+    ).toEqual(['cafe', 'park', 'amir', 'zoe']);
+  });
+});
+
+describe('processProtocolSortRule with an order of values', () => {
+  const codebookVariables: EntityDefinition['variables'] = {
+    [CATEGORY]: {
+      type: 'categorical',
+      name: 'category',
+      component: 'CheckboxGroup',
+      options: [
+        { id: testId('order option a'), label: { en: 'A' }, value: 'a' },
+        { id: testId('order option b'), label: { en: 'B' }, value: 'b' },
+      ],
+    },
+  };
+
+  it('sorts by the order the rule gives, not the order of the options', () => {
+    expect(
+      processProtocolSortRule(codebookVariables)({
+        property: CATEGORY,
+        order: ['b', 'a'],
+      }),
+    ).toEqual({
+      property: [entityAttributesProperty, CATEGORY],
+      type: 'order',
+      hierarchy: ['b', 'a'],
+    });
+  });
+
+  it('leaves the property as it is when it is not in the codebook', () => {
+    expect(
+      processProtocolSortRule(codebookVariables)({
+        property: NAME,
+        order: ['b'],
+      }),
+    ).toEqual({ property: NAME, type: 'order', hierarchy: ['b'] });
   });
 });

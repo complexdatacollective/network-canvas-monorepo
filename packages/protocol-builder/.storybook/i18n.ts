@@ -24,10 +24,10 @@ import { protocolBuilderCatalogLoaders } from '../src/locales/catalogs.ts';
  * globals (`appLocale`, `appDirection`), their storage keys and their
  * stand-down under automation are therefore shared, so a reviewer moving
  * between the two Storybooks operates one control, and the direction axis
- * — which no locale here exercises yet — arrives for free.
+ * — which Arabic exercises — arrives for free.
  *
  * Catalogs merge in host order — `common.*`, then `frescoUi.*`, then this
- * package's own — which is the order Architect and Studio use, so a shared
+ * package's own — which is the order Architect uses, so a shared
  * verb this package renders through a fresco-ui control resolves here the way
  * it will in the app. `en` has no catalog in any of the three (it is the
  * source locale), so it merges to `{}` and every descriptor renders its
@@ -40,21 +40,22 @@ import { protocolBuilderCatalogLoaders } from '../src/locales/catalogs.ts';
  * reads its catalogs synchronously, so a Storybook — a development tool with
  * nothing to save on download size — awaits them all before it renders.
  */
-export const { globalTypes, initialGlobals, withAppI18n } = storybookI18n({
-  locales: ecosystemLocales,
-  catalogs: Object.fromEntries(
-    await Promise.all(
-      ecosystemLocales.map(
-        async ({ locale }): Promise<[string, CatalogMessages]> => [
-          locale,
-          await loadCatalog(
+export const { globalTypes, initialGlobals, withAppI18n, mirrorAddon } =
+  storybookI18n({
+    locales: ecosystemLocales,
+    catalogs: Object.fromEntries(
+      await Promise.all(
+        ecosystemLocales.map(
+          async ({ locale }): Promise<[string, CatalogMessages]> => [
             locale,
-            commonCatalogLoaders,
-            frescoUiCatalogLoaders,
-            protocolBuilderCatalogLoaders,
-          ),
-        ],
+            await loadCatalog(
+              locale,
+              commonCatalogLoaders,
+              frescoUiCatalogLoaders,
+              protocolBuilderCatalogLoaders,
+            ),
+          ],
+        ),
       ),
     ),
-  ),
-});
+  });

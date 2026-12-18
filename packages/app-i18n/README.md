@@ -45,8 +45,10 @@ build-time compilation.
 
 An app declares the subset it actually supports; adding a locale to the
 ecosystem does not require another app to advertise it. `defineAppLocales`
-adds the diagnostic pseudo-locale only when explicitly enabled. Do not persist
-that diagnostic choice as a production preference.
+adds no diagnostic pseudo-locale: a development build appends
+`pseudoAppLocales` to its own registry. There are two, `en-XA` (accented and
+expanded) and `ar-XB` (right to left). Do not persist either choice as a
+production preference; `isPseudoLocale` is the test for one.
 
 Use `AppMessage` from `@codaco/app-i18n/react` for queued dialogs or toasts:
 
@@ -75,6 +77,37 @@ When a whole message contains a separately owned translated label, pass
 also accept this explicit wrapper. Ordinary strings are always literal data,
 even if they happen to resemble an encoded error. This keeps shared rule names
 and unnamed-attribute labels reactive without duplicating their translations.
+
+A server that refuses with these messages but renders nothing takes
+`@codaco/app-i18n/message-errors` instead: `defineMessages`, `createMessageError`
+and `formatMessageError` with no react-intl or React at run time. Extraction finds
+its `defineMessages` calls by name, so the app whose client formats them collects
+the server module into its own catalog.
+
+### Text only a screen reader reads is not a message
+
+Text that only a screen reader reads stays English in every language. This
+covers visually hidden text, the `aria-label` of an icon-only control or a
+region, `aria-valuetext`, and live-region announcements, including
+drag-and-drop names. Write it as a plain string in the component that uses
+it, never as a message, so that nobody mistakes it for text to translate.
+Mark it `lang="en"` on the element that holds it, so a screen reader reads it
+in an English voice: a visually hidden span, a live region, or a control or
+group whose own content has no translated text. Leave `lang` off an element
+that also holds translated or entered text, such as a list of names or a
+button with a visible label. Marking it would mark that text as English too.
+A sentence that inserts a name or a protocol's words, such as "Sam and Ana"
+or "Showing Diabetes", stays an English sentence; leave `lang` off it for the
+same reason.
+
+A text that is also seen, whether as visible text, a placeholder, a tooltip
+or a `title`, is not screen-reader-only. It stays a translated message.
+
+`checkScreenReaderText` (`@codaco/app-i18n/catalog-guards`) reads a package's
+source for an `aria-label`, `aria-description`, `aria-valuetext` or `ariaLabel`
+handed `intl.formatMessage(…)`, and reports each one. The caller lists the
+attributes whose text is also shown, such as a toolbar button whose name is
+its tooltip. A package adopts it with a test that passes its own source files.
 
 ## Loading catalogs
 
@@ -230,8 +263,11 @@ It resolves to a list of problems, empty when the loaders are sound.
 
 Mount `AppI18nProvider` with the active locale, supported registry, and that
 locale's messages from a catalog source. Its `onLocaleChange` callback delegates
-persistence to the host; `null` means automatic negotiation. `resolveAppLocale` handles canonicalization,
-best-fit browser matching, and the explicit English fallback. Chinese requests
+persistence to the host; `null` means automatic negotiation. `resolveAppLocale`
+handles canonicalization, best-fit browser matching, and the explicit English
+fallback. Browser preferences are matched one at a time, in order, so the first
+preference with an acceptable fit wins: `es-MX, en` selects Spanish when `es` is
+declared. Chinese requests
 are matched by script, so `zh-TW`, `zh-HK` and `zh-MO` select `zh-Hant` and
 `zh`, `zh-CN` and `zh-SG` select `zh-Hans`, even when a generic `zh` follows a
 regional tag in the browser list. HTTP hosts can obtain ordered requested tags
@@ -252,10 +288,11 @@ server formatter and client provider for deterministic date/time hydration.
 ## Vite builds
 
 Place `appI18n()` from `@codaco/app-i18n/vite` before the framework plugin. It
-compiles source defaults and imported locale catalogs to ICU AST and removes
-the runtime parser in production application builds. A published package that
-owns descriptors/catalogs uses `appI18n({ build: 'library' })` to compile them
-while leaving parser selection to its consumers.
+compiles source defaults and imported locale catalogs to ICU AST. The ICU
+parser stays in every bundle, because protocol strings are ICU messages that
+`@codaco/protocol-validation` and the interview runtime parse at run time. A
+published package that owns descriptors/catalogs uses the same `appI18n()` in
+its library build so its messages reach consumers already compiled.
 
 ## Next.js with Turbopack
 
@@ -280,14 +317,6 @@ const nextConfig: NextConfig = {
         as: '*.js',
       },
     },
-    resolveAlias: {
-      ...(process.env.NODE_ENV === 'production'
-        ? {
-            '@formatjs/icu-messageformat-parser':
-              '@formatjs/icu-messageformat-parser/no-parser.js',
-          }
-        : {}),
-    },
   },
 };
 
@@ -297,8 +326,8 @@ export default nextConfig;
 Workspace packages export source, so the rules also compile their descriptors
 and catalogs. Published packages export precompiled `dist` artifacts and must
 compile their own messages during their library build. A non-catalog JSON file
-remains ordinary data. Do not alias away the runtime parser unless every source
-default and runtime catalog is compiled.
+remains ordinary data. Do not alias away the runtime parser: protocol strings
+are parsed at run time.
 
 ## Validation and generation guidance
 
@@ -324,6 +353,21 @@ message and locale entries in validation/utilities/exporters have an optional
 React dependency. Hosts choosing localized presentation install the peer and
 add the package's catalog loaders (listed under
 [Loading catalogs](#loading-catalogs)) to their catalog source.
+
+## Terminology glossaries
+
+`glossary/<tag>.md` records, for each language, how Network Canvas concepts
+(protocol, stage, node, edge, codebook, …) and interface names are translated.
+Every surface that carries translated text uses it: these catalogs, the apps'
+and packages' catalogs, networkcanvas.com, the documentation and protocol
+text. A translator works from it, and a reviewer checks translations against
+it, so that a concept has one name wherever a reader meets it.
+
+A glossary entry is translation work like any other: a new or changed entry
+goes through the reverse-translation check in the `verifying-translations`
+skill, with the reviewer shown every existing use of the term in the catalogs.
+When an entry changes, the catalog strings that use the old term change with
+it.
 
 ## Translation provenance
 

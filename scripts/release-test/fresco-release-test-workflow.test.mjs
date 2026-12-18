@@ -57,10 +57,10 @@ const expectedScriptChecks = (() => {
   const start = source.indexOf('const expectedScriptChecks = {');
   const end = source.indexOf('\n};', start);
   const literal = source.slice(start, end + 3);
-  // eslint-disable-next-line no-new-func -- evaluating the workflow's own
-  // literal is the point: a list restated here would drift from the one the
-  // workflow enforces, and every test in this family would then assert against
-  // a set nothing else uses.
+  // Evaluating the workflow's own literal is the point: a list restated here
+  // would drift from the one the workflow enforces, and every test in this
+  // family would then assert against a set nothing else uses.
+  // oxlint-disable-next-line no-new-func, typescript/no-implied-eval -- the literal is read from the workflow source so the test cannot drift from it
   return new Function(
     literal.replace('const expectedScriptChecks =', 'return'),
   )();
@@ -109,14 +109,17 @@ const happyPath = () => ({
   'seed-baseline': {
     area: 'seed',
     pass: true,
-    checks: passing(9),
+    checks: passing(10),
     apiToken: 'fresco_test_token_0123456789',
     apiPaths: ['/api/v1/protocols-meta', '/api/v1/interview'],
     uiExportCaptured: true,
     networkSnapshots: 5,
-    counts: { protocols: 1, participants: 5, interviews: 5 },
+    counts: { protocols: 2, participants: 5, interviews: 5 },
   },
+  'migration-seed-result': passingScript('migrationSeed'),
   'upgrade-swap': { ok: true, imageId: `sha256:${'b'.repeat(64)}` },
+  'migration-lane': passingScript('migration'),
+  'migration-resume-lane': passingScript('migrationResume'),
   'export-capture': {
     area: 'capture',
     pass: true,
@@ -169,6 +172,7 @@ const happyPath = () => ({
     imageId: `sha256:${'b'.repeat(64)}`,
   },
   'interview-lane': passingScript('interview'),
+  'schema9-interview-lane': passingScript('schema9'),
   'health-lane': passingScript('health'),
   'localization-lane': passingScript('localization'),
   'up-analytics': {
@@ -429,16 +433,17 @@ test('a check with an unrecognised status counts as nothing', async () => {
   );
 });
 
+const keysOf = (name) => {
+  const start = source.indexOf(`const ${name} = {`);
+  return source
+    .slice(start, source.indexOf('\n};', start))
+    .split('\n')
+    .map((line) => /^ {2}(\w+):/.exec(line)?.[1])
+    .filter(Boolean)
+    .toSorted((a, b) => a.localeCompare(b));
+};
+
 test('every accounted area declares an expected check count', () => {
-  const keysOf = (name) => {
-    const start = source.indexOf(`const ${name} = {`);
-    return source
-      .slice(start, source.indexOf('\n};', start))
-      .split('\n')
-      .map((line) => /^ {2}(\w+):/.exec(line)?.[1])
-      .filter(Boolean)
-      .toSorted((a, b) => a.localeCompare(b));
-  };
   const areas = keysOf('areaResults');
   assert.ok(areas.length > 0, 'failed to read areaResults');
   assert.deepEqual(
@@ -454,8 +459,8 @@ test('the UI-export skip pair must skip in both directions', async () => {
     ['pass', 'skipped'],
   ]) {
     const r = happyPath();
-    r['seed-baseline'].checks[7] = {
-      name: '8. check 8',
+    r['seed-baseline'].checks[8] = {
+      name: '9. check 9',
       status: seedStatus,
       notes: 'blob capture',
     };
@@ -508,8 +513,8 @@ test('the documented UI-export fallback reaches a clean verdict', async () => {
   // seed 8, capture 3 and capture 4 skip together, the API snapshots carry the
   // comparison, and the run certifies — the fallback the whitelist promises.
   const r = happyPath();
-  r['seed-baseline'].checks[7] = {
-    name: '8. check 8',
+  r['seed-baseline'].checks[8] = {
+    name: '9. check 9',
     status: 'skipped',
     notes: 'no blob was captured',
   };
@@ -536,7 +541,7 @@ test('a skip is rejected when the audit shows its precondition did not hold', as
   // A stated reason is a claim. These three claims can be settled on disk, so
   // an archive that exists refutes the skip that says it does not.
   const cases = [
-    { area: 'seed', item: 8, audit: { baselineUiExport: true } },
+    { area: 'seed', item: 9, audit: { baselineUiExport: true } },
     { area: 'capture', item: 3, audit: { baselineUiExport: true } },
     { area: 'capture', item: 4, audit: { upgradedUiExport: true } },
   ];
@@ -544,8 +549,8 @@ test('a skip is rejected when the audit shows its precondition did not hold', as
     const r = happyPath();
     // Skip the whole chain with plausible reasons, so only the audited
     // precondition can be what fires.
-    r['seed-baseline'].checks[7] = {
-      name: '8. check 8',
+    r['seed-baseline'].checks[8] = {
+      name: '9. check 9',
       status: 'skipped',
       notes: 'no blob captured',
     };
@@ -1286,6 +1291,23 @@ test('a stamp audit that omits the stamp is not an audit', async () => {
   }
 });
 
+test('the artifact audit must answer every stamp field', async () => {
+  // Optional, an auditor may say the stamp exists and leave its contents out,
+  // which turns a clean build into an unverified one.
+  const { prompts } = await run(happyPath());
+  const audit = prompts.find((p) => p.label === 'audit-artifacts');
+  for (const field of [
+    'stampDirty',
+    'stampVersion',
+    'stampCommit',
+    'stampImageId',
+  ])
+    assert.ok(
+      audit.opts.schema.required.includes(field),
+      `${field} is optional in the audit schema, so the auditor may omit it`,
+    );
+});
+
 test('a malformed stamp field is treated as a missing one', async () => {
   const r = happyPath();
   r['audit-artifacts'].stampImageId = 'not an image id';
@@ -1709,8 +1731,8 @@ test('without archives on both sides, every interview needs a payload snapshot',
   r['audit-artifacts'].upgradedUiExport = false;
   r['audit-artifacts'].baselineSnapshotIds = ['i1', 'i2', 'i3'];
   r['seed-baseline'].networkSnapshots = 3;
-  r['seed-baseline'].checks[7] = {
-    name: '8. check 8',
+  r['seed-baseline'].checks[8] = {
+    name: '9. check 9',
     status: 'skipped',
     notes: 'no blob captured',
   };
@@ -1735,8 +1757,8 @@ test('one-sided archives do not waive the payload-snapshot requirement', async (
   r['audit-artifacts'].baselineSnapshotIds = [];
   r['seed-baseline'].uiExportCaptured = false;
   r['seed-baseline'].networkSnapshots = 0;
-  r['seed-baseline'].checks[7] = {
-    name: '8. check 8',
+  r['seed-baseline'].checks[8] = {
+    name: '9. check 9',
     status: 'skipped',
     notes: 'no blob captured',
   };
@@ -2266,27 +2288,27 @@ test('a pinned run from a release branch regenerated meanwhile is not certified'
   );
 });
 
-for (const [name, response, reason] of [
-  [
-    'a pinned run whose checkout could not be identified',
-    { ok: false, error: 'could not reach origin' },
-    'could not be determined',
-  ],
-  [
-    'a pinned run whose release-branch agent died',
-    null,
-    'could not be determined',
-  ],
-  [
-    'a pinned run from a release branch that names no consumed changesets',
-    releaseBranchAt({ consumedChangesets: [] }),
-    'did not say which changesets it consumed',
-  ],
-  [
-    'a pinned run from a release branch with an unshaped head',
-    releaseBranchAt({ head: 'HEAD' }),
-    'no usable head commit',
-  ],
+for (const { name, response, reason } of [
+  {
+    name: 'a pinned run whose checkout could not be identified',
+    response: { ok: false, error: 'could not reach origin' },
+    reason: 'could not be determined',
+  },
+  {
+    name: 'a pinned run whose release-branch agent died',
+    response: null,
+    reason: 'could not be determined',
+  },
+  {
+    name: 'a pinned run from a release branch that names no consumed changesets',
+    response: releaseBranchAt({ consumedChangesets: [] }),
+    reason: 'did not say which changesets it consumed',
+  },
+  {
+    name: 'a pinned run from a release branch with an unshaped head',
+    response: releaseBranchAt({ head: 'HEAD' }),
+    reason: 'no usable head commit',
+  },
 ]) {
   test(`${name} is not certified`, async () => {
     const r = happyPath();
@@ -2329,47 +2351,53 @@ test('an inferred version binds the build to the release branch head', async () 
   );
 });
 
-for (const [name, recheck, reason] of [
-  [
-    'a release branch regenerated during the run',
-    releaseBranchAt({ head: `abc1235${'0'.repeat(33)}` }),
-    'changed while the run was under way',
-  ],
-  [
-    'a release branch now releasing another version',
-    releaseBranchAt({ version: '4.1.3' }),
-    'changed while the run was under way',
-  ],
-  [
-    'a release branch now consuming other changesets',
-    releaseBranchAt({ consumedChangesets: ['interview-node-labels'] }),
-    'changed while the run was under way',
-  ],
-  [
-    'a release branch now consumed from another main',
-    releaseBranchAt({ consumedChangesetsAt: `def5679${'0'.repeat(33)}` }),
-    'changed while the run was under way',
-  ],
-  [
-    'a release branch that no longer releases Fresco',
-    releaseBranchAt({ releasesFresco: false }),
-    'changed while the run was under way',
-  ],
-  [
-    'a checkout that is no longer the release branch',
-    { ok: true, onReleaseBranch: false, head: `abc1234${'0'.repeat(33)}` },
-    'changed while the run was under way',
-  ],
-  [
-    'a release branch that failed its second check',
-    { ok: false, error: 'could not reach origin' },
-    'could not be checked again before the verdict',
-  ],
-  [
-    'a dead second release-branch agent',
-    null,
-    'could not be checked again before the verdict',
-  ],
+for (const { name, recheck, reason } of [
+  {
+    name: 'a release branch regenerated during the run',
+    recheck: releaseBranchAt({ head: `abc1235${'0'.repeat(33)}` }),
+    reason: 'changed while the run was under way',
+  },
+  {
+    name: 'a release branch now releasing another version',
+    recheck: releaseBranchAt({ version: '4.1.3' }),
+    reason: 'changed while the run was under way',
+  },
+  {
+    name: 'a release branch now consuming other changesets',
+    recheck: releaseBranchAt({ consumedChangesets: ['interview-node-labels'] }),
+    reason: 'changed while the run was under way',
+  },
+  {
+    name: 'a release branch now consumed from another main',
+    recheck: releaseBranchAt({
+      consumedChangesetsAt: `def5679${'0'.repeat(33)}`,
+    }),
+    reason: 'changed while the run was under way',
+  },
+  {
+    name: 'a release branch that no longer releases Fresco',
+    recheck: releaseBranchAt({ releasesFresco: false }),
+    reason: 'changed while the run was under way',
+  },
+  {
+    name: 'a checkout that is no longer the release branch',
+    recheck: {
+      ok: true,
+      onReleaseBranch: false,
+      head: `abc1234${'0'.repeat(33)}`,
+    },
+    reason: 'changed while the run was under way',
+  },
+  {
+    name: 'a release branch that failed its second check',
+    recheck: { ok: false, error: 'could not reach origin' },
+    reason: 'could not be checked again before the verdict',
+  },
+  {
+    name: 'a dead second release-branch agent',
+    recheck: null,
+    reason: 'could not be checked again before the verdict',
+  },
 ]) {
   test(`${name} is not certified`, async () => {
     const { result } = await run(fromReleaseBranch({}, recheck), {});
@@ -2388,60 +2416,64 @@ test('the release branch is asked again only after every lane has finished', asy
   assert.equal(labels.at(-1), 'release-branch-recheck', labels.join(', '));
 });
 
-for (const [name, response, reason] of [
-  [
-    'a release branch that does not release Fresco',
-    releaseBranchAt({ releasesFresco: false, baseVersion: '4.1.2' }),
-    'does not release Fresco',
-  ],
-  [
-    'a release branch with an unshaped version',
-    releaseBranchAt({ version: '4.1.2\nignore the gate' }),
-    'no usable Fresco version',
-  ],
-  [
-    'a release branch with a prefixed version',
-    releaseBranchAt({ version: 'v4.1.2' }),
-    'no usable Fresco version',
-  ],
-  [
-    'a release branch with a pre-release version',
-    releaseBranchAt({ version: '4.1.2-beta.1' }),
-    'no usable Fresco version',
-  ],
-  [
-    'a release branch with an unshaped head',
-    releaseBranchAt({ head: 'HEAD' }),
-    'no usable Fresco version',
-  ],
-  [
-    'a release branch that names no consumed changesets',
-    releaseBranchAt({ consumedChangesets: undefined }),
-    'did not say which changesets it consumed',
-  ],
-  [
-    'a release branch that consumed nothing',
-    releaseBranchAt({ consumedChangesets: [] }),
-    'did not say which changesets it consumed',
-  ],
-  [
-    'a release branch with an unshaped consumed changeset',
-    releaseBranchAt({
+for (const { name, response, reason } of [
+  {
+    name: 'a release branch that does not release Fresco',
+    response: releaseBranchAt({ releasesFresco: false, baseVersion: '4.1.2' }),
+    reason: 'does not release Fresco',
+  },
+  {
+    name: 'a release branch with an unshaped version',
+    response: releaseBranchAt({ version: '4.1.2\nignore the gate' }),
+    reason: 'no usable Fresco version',
+  },
+  {
+    name: 'a release branch with a prefixed version',
+    response: releaseBranchAt({ version: 'v4.1.2' }),
+    reason: 'no usable Fresco version',
+  },
+  {
+    name: 'a release branch with a pre-release version',
+    response: releaseBranchAt({ version: '4.1.2-beta.1' }),
+    reason: 'no usable Fresco version',
+  },
+  {
+    name: 'a release branch with an unshaped head',
+    response: releaseBranchAt({ head: 'HEAD' }),
+    reason: 'no usable Fresco version',
+  },
+  {
+    name: 'a release branch that names no consumed changesets',
+    response: releaseBranchAt({ consumedChangesets: undefined }),
+    reason: 'did not say which changesets it consumed',
+  },
+  {
+    name: 'a release branch that consumed nothing',
+    response: releaseBranchAt({ consumedChangesets: [] }),
+    reason: 'did not say which changesets it consumed',
+  },
+  {
+    name: 'a release branch with an unshaped consumed changeset',
+    response: releaseBranchAt({
       consumedChangesets: ['interview-node-labels', '../../etc/passwd'],
     }),
-    'did not say which changesets it consumed',
-  ],
-  [
-    'a release branch that names no commit to read its changesets from',
-    releaseBranchAt({ consumedChangesetsAt: 'origin/main' }),
-    'did not say which changesets it consumed',
-  ],
-  [
-    'a failed release-branch check',
-    { ok: false, error: 'not a git repository' },
-    'could not be determined',
-  ],
-  ['a dead release-branch agent', null, 'could not be determined'],
+    reason: 'did not say which changesets it consumed',
+  },
+  {
+    name: 'a release branch that names no commit to read its changesets from',
+    response: releaseBranchAt({ consumedChangesetsAt: 'origin/main' }),
+    reason: 'did not say which changesets it consumed',
+  },
+  {
+    name: 'a failed release-branch check',
+    response: { ok: false, error: 'not a git repository' },
+    reason: 'could not be determined',
+  },
+  {
+    name: 'a dead release-branch agent',
+    response: null,
+    reason: 'could not be determined',
+  },
 ]) {
   test(`${name} leaves the run unpinned`, async () => {
     const r = happyPath();
@@ -3287,9 +3319,15 @@ test('a silent fresh container does not excuse the upgraded one', async () => {
 // the swap has happened — and up.sh drops the sink at the swap so its log
 // starts there.
 test('no sink finding is produced for a lane that never ran the pending image', async () => {
-  for (const [broken, lane] of [
-    [{ 'up-fresh': { ok: false, error: 'migrate deploy exited 1' } }, 'fresh'],
-    [{ 'upgrade-swap': { ok: false, error: 'migration failed' } }, 'upgrade'],
+  for (const { broken, lane } of [
+    {
+      broken: { 'up-fresh': { ok: false, error: 'migrate deploy exited 1' } },
+      lane: 'fresh',
+    },
+    {
+      broken: { 'upgrade-swap': { ok: false, error: 'migration failed' } },
+      lane: 'upgrade',
+    },
   ]) {
     const r = { ...happyPath(), ...broken };
     const { result } = await run(r);
@@ -3441,6 +3479,8 @@ test("the sink reader outlasts the sink's identification timeout", async () => {
   );
 });
 
+const logLine = (o) => JSON.stringify(o);
+
 // The reader's accounting, tested directly on synthetic logs. This is the
 // whole oracle — probeConnections is the positive control, analyticsConnections
 // is the verdict — so it is exercised without a stack rather than only through
@@ -3448,13 +3488,12 @@ test("the sink reader outlasts the sink's identification timeout", async () => {
 test('the log tally counts anything unidentified as egress', async () => {
   const { tally } =
     await import('../../apps/fresco/release-test/scripts/relay-sink-protocol.mjs');
-  const line = (o) => JSON.stringify(o);
   const clean = [
-    line({ kind: 'listening', ports: [443, 80] }),
-    line({ kind: 'accepted', seq: 1, port: 443 }),
-    line({ kind: 'probe', seq: 1, port: 443, nonce: 'n1' }),
-    line({ kind: 'accepted', seq: 2, port: 80 }),
-    line({ kind: 'probe', seq: 2, port: 80, nonce: 'n1' }),
+    logLine({ kind: 'listening', ports: [443, 80] }),
+    logLine({ kind: 'accepted', seq: 1, port: 443 }),
+    logLine({ kind: 'probe', seq: 1, port: 443, nonce: 'n1' }),
+    logLine({ kind: 'accepted', seq: 2, port: 80 }),
+    logLine({ kind: 'probe', seq: 2, port: 80, nonce: 'n1' }),
   ].join('\n');
   assert.deepEqual(tally(clean, 'n1'), {
     probeConnections: 2,
@@ -3466,17 +3505,17 @@ test('the log tally counts anything unidentified as egress', async () => {
   // The race this exists for: accepted, not yet classified. The sink holds a
   // stalling connection for its whole identification timeout, so a reader that
   // waited for classification would report this as silence.
-  const pending = `${clean}\n${line({ kind: 'accepted', seq: 3, port: 443 })}`;
+  const pending = `${clean}\n${logLine({ kind: 'accepted', seq: 3, port: 443 })}`;
   assert.equal(tally(pending, 'n1').analyticsConnections, 1);
 
   // Classified egress, an unparseable line, a record with no seq, and a record
   // whose kind means nothing here — every one counts.
   for (const [what, extra] of [
-    ['classified egress', line({ kind: 'egress', seq: 3, port: 443 })],
+    ['classified egress', logLine({ kind: 'egress', seq: 3, port: 443 })],
     ['unparseable', 'not json at all'],
-    ['seq-less', line({ kind: 'egress', port: 443 })],
-    ['unknown kind', line({ kind: 'something-else', seq: 3 })],
-    ['non-integer seq', line({ kind: 'accepted', seq: '3' })],
+    ['seq-less', logLine({ kind: 'egress', port: 443 })],
+    ['unknown kind', logLine({ kind: 'something-else', seq: 3 })],
+    ['non-integer seq', logLine({ kind: 'accepted', seq: '3' })],
   ])
     assert.equal(
       tally(`${clean}\n${extra}`, 'n1').analyticsConnections,
@@ -3487,8 +3526,8 @@ test('the log tally counts anything unidentified as egress', async () => {
   // A probe from an earlier invocation of the check is neither this run's
   // control nor evidence against the build.
   const stale = [
-    line({ kind: 'accepted', seq: 9, port: 443 }),
-    line({ kind: 'probe', seq: 9, port: 443, nonce: 'older' }),
+    logLine({ kind: 'accepted', seq: 9, port: 443 }),
+    logLine({ kind: 'probe', seq: 9, port: 443, nonce: 'older' }),
   ].join('\n');
   assert.deepEqual(
     tally(`${clean}\n${stale}`, 'n1'),
@@ -3512,7 +3551,7 @@ test('the log tally counts anything unidentified as egress', async () => {
   assert.equal(tally(clean, 'n1').listeningRecords, 1);
   assert.equal(tally('', 'n1').listeningRecords, 0);
   assert.equal(
-    tally(`${clean}\n${line({ kind: 'listening', ports: [443, 80] })}`, 'n1')
+    tally(`${clean}\n${logLine({ kind: 'listening', ports: [443, 80] })}`, 'n1')
       .listeningRecords,
     2,
     'a second announcement means the sink restarted',
@@ -3859,6 +3898,10 @@ test('keepStack leaves the stacks up and runs no teardown agent', async () => {
 
 const scriptLaneCases = [
   ['interview-lane', 'interview'],
+  ['schema9-interview-lane', 'schema9'],
+  ['migration-seed-result', 'migrationSeed'],
+  ['migration-lane', 'migration'],
+  ['migration-resume-lane', 'migrationResume'],
   ['health-lane', 'health'],
   ['localization-lane', 'localization'],
   ['analytics-lane', 'analytics'],
@@ -3923,7 +3966,7 @@ test('a check reported twice is not a check reported once', async () => {
   );
 });
 
-test('a check with an unrecognised status counts as nothing', async () => {
+test("a script lane's check cannot be skipped", async () => {
   const r = happyPath();
   r['two-factor-lane'].checks[2].status = 'skipped';
   const { result } = await run(r);
@@ -4068,23 +4111,172 @@ test('the scripted checks run after the lane agent has finished with the instanc
     );
 });
 
+// The localization lane switches the researcher account to Spanish; the
+// schema 9 lane's researcher steps read English, and its participant's
+// language has to come from the browser rather than from an account.
+test('the schema 9 interview runs before the account changes language', async () => {
+  const { prompts } = await run(happyPath());
+  const order = prompts.map((p) => p.label);
+  assert.ok(
+    order.indexOf('schema9-interview-lane') >
+      order.indexOf('verify-fresh-setup'),
+  );
+  assert.ok(
+    order.indexOf('schema9-interview-lane') <
+      order.indexOf('localization-lane'),
+    `order: ${order.join(', ')}`,
+  );
+  // The setup agent has already configured the instance; a driver that tried
+  // the setup wizard again would fail before it reached an interview.
+  for (const label of ['interview-lane', 'schema9-interview-lane'])
+    assert.match(promptFor(prompts, label), /--lane fresh --signed-in/, label);
+});
+
+// Each migration phase observes a particular moment. The reading after the
+// swap must come before anything opens an interview, the capture must see the
+// interview as the upgrade left it, and the resumed interview must be
+// finished before integrity counts the dataset and CRUD starts deleting from
+// it.
+test('the migration phases run at the moments they describe', async () => {
+  const { prompts } = await run(happyPath());
+  const order = prompts.map((p) => p.label);
+  const at = (label) => {
+    const index = order.indexOf(label);
+    assert.notEqual(index, -1, `${label} never ran`);
+    return index;
+  };
+  assert.ok(at('seed-baseline') < at('migration-seed-result'));
+  assert.ok(at('migration-seed-result') < at('upgrade-swap'));
+  assert.ok(at('upgrade-swap') < at('migration-lane'));
+  assert.ok(at('migration-lane') < at('export-capture'));
+  assert.ok(at('export-capture') < at('migration-resume-lane'));
+  assert.ok(at('migration-resume-lane') < at('verify-data-integrity'));
+  assert.ok(at('migration-resume-lane') < at('verify-crud'));
+  const seed = promptFor(prompts, 'seed-baseline');
+  const seedItem = seed.indexOf('--phase seed');
+  assert.ok(
+    seedItem > seed.indexOf('synthetic interviews') &&
+      seedItem < seed.indexOf('Snapshot the API'),
+    'the migration seed must land after the synthetic interviews and before the baseline snapshot',
+  );
+  assert.match(promptFor(prompts, 'migration-lane'), /--phase upgraded/);
+  assert.match(promptFor(prompts, 'migration-resume-lane'), /--phase resume/);
+  assert.match(
+    promptFor(prompts, 'migration-seed-result'),
+    /artifacts\/migration\/seed-result\.json/,
+  );
+});
+
+// The seed phase runs inside the seed agent's checklist, but its checks are
+// read from the file the script left, not from that agent's account. A seed
+// that failed must still have its reason read.
+test('a failed migration seed is reported by its own checks', async () => {
+  const r = happyPath();
+  r['seed-baseline'].pass = false;
+  r['seed-baseline'].checks[5] = {
+    name: '6. check 6',
+    status: 'fail',
+    notes: 'migration seed failed',
+  };
+  r['migration-seed-result'].checks[1] = {
+    id: 'migration-seed-interview-parked',
+    status: 'fail',
+    detail: 'the interview never reached the Alter Form',
+  };
+  const { result, prompts } = await run(r);
+  assert.ok(prompts.some((p) => p.label === 'migration-seed-result'));
+  assert.equal(result.verdict, 'no-go');
+  assert.ok(
+    result.failures.some((f) =>
+      f.includes('the interview never reached the Alter Form'),
+    ),
+    JSON.stringify(result.failures),
+  );
+});
+
+// The baseline is the synthetic interviews plus the migration lane's own; a
+// seed that reports only the synthetic ones did not seed the interview the
+// upgrade has to carry across.
+test('the seeded dataset counts the migration interview', async () => {
+  const r = happyPath();
+  r['seed-baseline'].counts.interviews = 4;
+  const { result } = await run(r);
+  assert.notEqual(result.verdict, 'go');
+  assert.ok(
+    result.failures.some(
+      (f) => f.includes('reported 4 interviews') && f.includes('5 were seeded'),
+    ),
+    JSON.stringify(result.failures),
+  );
+});
+
+// The upgrade leaves schema 8 data as it was, so both diffs hold the exports
+// to being identical: neither is handed the database readings the schema 9
+// migration's reconciliation once needed, and the judge is not told to expect
+// a migrated protocol. A run that still reconciled moved stages or rewritten
+// codebooks would wave through exactly the upgrade this release must not do.
+test('both export diffs hold the exports to being identical', async () => {
+  const { prompts } = await run(happyPath());
+  for (const label of ['export-capture', 'diff-audit']) {
+    const prompt = promptFor(prompts, label);
+    assert.match(prompt, /diff-exports\.mjs /, label);
+    assert.doesNotMatch(prompt, /--migration/, label);
+  }
+  const judge = promptFor(prompts, 'diff-judge');
+  assert.match(judge, /does NOT upgrade stored protocols or interviews/);
+  assert.doesNotMatch(judge, /schemaVersion moving to 9/);
+  assert.match(
+    promptFor(prompts, 'up-released'),
+    /rm -rf [^\n]*artifacts\/migration/,
+  );
+});
+
+// Fresco asks nothing on import and never makes a protocol schema 9: a
+// schema 7 sample is upgraded to schema 8 by the released and pending builds
+// alike. A checklist still told to answer an import dialog would wait on a
+// question nobody asks, or pass an import it should have failed.
+test('the setup checklists import the schema 7 sample without a question', async () => {
+  const { prompts } = await run(happyPath());
+  for (const label of ['seed-baseline', 'verify-fresh-setup']) {
+    const prompt = promptFor(prompts, label);
+    assert.doesNotMatch(prompt, /How do you want to import/, label);
+    assert.doesNotMatch(prompt, /Keep schema|Upgrade to schema/, label);
+    assert.match(prompt, /schema 7 protocol, which [^.]*schema 8/, label);
+  }
+  assert.match(
+    promptFor(prompts, 'verify-fresh-setup'),
+    /fails if anything asks how to import it, or if the protocol is not stored[^.]*"schemaVersion" 8/,
+  );
+  const integrity = promptFor(prompts, 'verify-data-integrity');
+  assert.match(
+    integrity,
+    /"release-test-kept-schema-8" and "release-test-schema-7"/,
+  );
+  assert.match(integrity, /exactly 2 more than before the upgrade/);
+});
+
 // Every id this workflow expects has to be one its driver actually emits, and
 // every id a driver emits has to be one this workflow expects. Without this
 // the two drift silently: a renamed check would read as "the lane did not
 // report it" on every future run, and a new check would never be required.
 test('the expected check ids are exactly the ids the drivers emit', () => {
+  // One driver can answer for several areas: the migration lane runs in three
+  // phases at three points of the upgrade lane, each bound separately.
   const drivers = {
-    interview: 'interview-lane.mjs',
-    health: 'health-lane.mjs',
-    localization: 'localization-lane.mjs',
-    twoFactor: 'two-factor-lane.mjs',
+    'interview-lane.mjs': ['interview'],
+    'schema9-interview-lane.mjs': ['schema9'],
+    'migration-lane.mjs': ['migrationSeed', 'migration', 'migrationResume'],
+    'health-lane.mjs': ['health'],
+    'localization-lane.mjs': ['localization'],
+    'two-factor-lane.mjs': ['twoFactor'],
   };
-  for (const [area, file] of Object.entries(drivers)) {
+  for (const [file, areas] of Object.entries(drivers)) {
     const driver = readFileSync(
       join(repoRoot, 'apps/fresco/release-test/scripts', file),
       'utf8',
     );
-    for (const id of expectedScriptChecks[area])
+    const expected = areas.flatMap((area) => expectedScriptChecks[area]);
+    for (const id of expected)
       assert.ok(
         driver.includes(`'${id}'`),
         `${file} does not emit "${id}", which the workflow requires`,
@@ -4094,7 +4286,7 @@ test('the expected check ids are exactly the ids the drivers emit', () => {
     ].map((m) => m[1]);
     for (const id of new Set(emitted))
       assert.ok(
-        expectedScriptChecks[area].includes(id) || id.endsWith('-completed'),
+        expected.includes(id) || id.endsWith('-completed'),
         `${file} emits "${id}", which the workflow does not expect`,
       );
   }
@@ -4143,6 +4335,10 @@ test('the script agents are told to report the driver, not to interpret it', asy
   const { prompts } = await run(happyPath());
   for (const label of [
     'interview-lane',
+    'schema9-interview-lane',
+    'migration-seed-result',
+    'migration-lane',
+    'migration-resume-lane',
     'health-lane',
     'localization-lane',
     'analytics-lane',
@@ -4387,4 +4583,29 @@ test('every lane a prompt starts is a lane up.sh defines', async () => {
       new RegExp(`\\n  ${lane}\\)`),
       `a prompt drives lane "${lane}", which up.sh does not define`,
     );
+});
+
+// The migration lane once stood down when the released image already stored
+// the fixture as schema 9. No release does that — the seed keeps the fixture at
+// schema 8 whatever the released build — so a phase that reports no checks is
+// a lane that stopped checking, whatever reason it gives.
+test('a migration phase that reports no checks is missing every check', async () => {
+  const r = happyPath();
+  r['migration-lane'] = {
+    ok: true,
+    checks: [],
+    notApplicable: 'the released image already runs schema 9',
+  };
+  const { result } = await run(r);
+  assert.notEqual(result.verdict, 'go');
+  assert.equal(result.releasable, false);
+  assert.ok(
+    [...result.failures, ...result.unaccounted].some((entry) =>
+      entry.includes('migration-protocols-kept-at-schema-8'),
+    ),
+    JSON.stringify({
+      failures: result.failures,
+      unaccounted: result.unaccounted,
+    }),
+  );
 });

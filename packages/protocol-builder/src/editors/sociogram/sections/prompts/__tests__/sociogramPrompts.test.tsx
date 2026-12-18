@@ -1,92 +1,115 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import {
-  MISSING_SORT_PROPERTY_MESSAGE,
-  missingSortPropertyLabel,
-} from '../../../../../fields/sortOrderOptions.ts';
 import { validatedElsewhereMessage } from '../../../../../form/arrayFields/crossClassPick.ts';
 import {
   attributeField,
+  chooseAttribute,
   chooseAttributeById,
+  closeAttributePicker,
   inventAttribute,
+  openAttributePicker,
+  offeredAttributes,
+  unavailableAttributes,
 } from '../../../../../testing/attributePicker.ts';
 import { enIntl, readMessage } from '../../../../../testing/i18n.ts';
+import {
+  fixtureLayoutId,
+  fixtureTypeId,
+  fixtureVariableId,
+  loadFixtureStage,
+} from '../../../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../../../testing/renderStageEditor.tsx';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '../../../../../testing/testId.ts';
+import { writeInto } from '../../../../__tests__/writeInto.ts';
 import { sociogramPromptMessages } from '../sociogramPromptMessages.ts';
 import {
   collectInAForm,
   openPrompt,
   promptAttributeField,
-  personVariables,
   promptsOf,
   sociogramHolding,
   sociogramSections,
 } from './canvasFixtures.tsx';
 
-/**
- * The attribute ids a sort rule is currently offering to order by.
- *
- * The placeholder is dropped: it is the cell's "nothing chosen yet" rather
- * than a property on offer, and counting it would let an empty list pass.
- */
-const sortPropertyOptions = (prompt: ReturnType<typeof within>): string[] =>
-  [
-    ...prompt
-      .getByRole('combobox', { name: 'Property' })
-      .querySelectorAll('option'),
-  ]
-    .map((option) => option.value)
-    .filter((value) => value !== '');
+const PERSON = fixtureTypeId('node', 'person');
+const KNOWS = fixtureTypeId('edge', 'knows');
+const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
+const personVariable = (name: string) =>
+  fixtureVariableId({ entity: 'node', typeName: 'person' }, name);
+const HIGHLIGHTED = personVariable('highlighted');
 
-/**
- * Switches the tap section on, if it is not already, and chooses a behaviour.
- *
- * "Tapping does nothing" is the section being OFF — released Architect's own
- * shape — so reaching either card means switching it on first, and every test
- * that chooses one goes through here.
- */
-const chooseTapBehaviour = async (
+/** Each sort rule's attribute picker, named by its label and its choice. */
+const sortAttributePickers = (prompt: ReturnType<typeof within>) =>
+  prompt.getAllByRole('combobox', { name: /^Attribute/u });
+
+/** Chooses the task that a prompt sets. */
+const chooseTask = async (
   harness: ReturnType<typeof renderStageEditor>,
   prompt: ReturnType<typeof within>,
   name: RegExp,
 ): Promise<void> => {
-  await switchTapping(harness, prompt, true);
   await harness.user.click(await prompt.findByRole('option', { name }));
 };
 
-/** The section's own switch, which is where "tapping does nothing" lives. */
-const switchTapping = async (
+const POSITIONING_SWITCH = 'Allow nodes to be repositioned';
+
+/** What a nomination prompt with a switched-on type and no attribute is told. */
+const NOMINATION_ATTRIBUTE_REQUIRED =
+  'Choose a Boolean attribute for each node type that has nomination turned on.';
+
+/** Turns nomination on for one node type of a nomination prompt. */
+const nominate = async (
   harness: ReturnType<typeof renderStageEditor>,
   prompt: ReturnType<typeof within>,
-  on: boolean,
+  nodeType: string,
 ): Promise<void> => {
-  const toggle = prompt.getByRole('switch', { name: 'Node interaction' });
-  if (toggle.getAttribute('aria-checked') === String(on)) return;
-  await harness.user.click(toggle);
+  await harness.user.click(
+    await prompt.findByRole('switch', {
+      name: `Nominate nodes of type ${nodeType}`,
+    }),
+  );
 };
+
+const saveDialog = async (
+  harness: ReturnType<typeof renderStageEditor>,
+  prompt: ReturnType<typeof within>,
+): Promise<void> => {
+  await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+};
+
+/** The fixture's prompts, read from the fixture itself. */
+const fixturePrompts = (): Record<string, unknown>[] =>
+  promptsOf({ prompts: loadFixtureStage('sociogram-1').fields.prompts });
 
 const openEditor = () => ({
   stageId: 'sociogram-1' as const,
   sections: sociogramSections,
 });
 
+/** The id the fixture gives its first prompt, read from the fixture itself. */
+const fixturePromptId = (): unknown => {
+  const [first] = [loadFixtureStage('sociogram-1').fields.prompts].flat();
+  return typeof first === 'object' && first !== null && 'id' in first
+    ? first.id
+    : undefined;
+};
+
 describe('the tasks a sociogram sets', () => {
-  it('saves the stage it opened, unchanged', async () => {
-    const harness = renderStageEditor(openEditor());
-
-    // The stage's name and the type it arranges belong to sections this mount
-    // does not include.
-    await harness.roundTrip({ unowned: ['subject'] });
-  });
-
   it('lists what the stage already holds', async () => {
     const harness = renderStageEditor(openEditor());
 
     await waitFor(() => expect(harness.outline()).toHaveLength(3));
     expect(harness.outline().map((section) => section.title)).toEqual([
+      'Layout',
       'Prompt collection',
-      'Node layout',
       'Background',
     ]);
     expect(
@@ -94,141 +117,189 @@ describe('the tasks a sociogram sets', () => {
     ).toBeInTheDocument();
   });
 
-  /**
-   * Tapping a node either draws a connection or marks the node; the schema
-   * refuses a prompt that does both, and the interview would silently let edge
-   * creation win. So choosing one has to take the other away.
-   */
-  it('stops creating connections when tapping is asked to do nothing', async () => {
+  it('offers the three tasks', async () => {
     const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness);
-    await switchTapping(harness, prompt, false);
-    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
-
-    const saved = await harness.submit();
-    expect(promptsOf(saved?.stageDocument ?? {})[0]).toEqual({
-      id: 'sociogram-prompt-1',
-      text: 'Place the people who know each other close together',
-      layout: { layoutVariable: 'layout' },
-      edges: { display: ['knows'] },
-      highlight: { allowHighlighting: false },
-    });
+    const options = within(
+      prompt.getByRole('listbox', { name: 'Task type' }),
+    ).getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual([
+      expect.stringContaining('Position nodes'),
+      expect.stringContaining('Nominate nodes'),
+      expect.stringContaining('Connect nodes'),
+    ]);
+    // The fixture's first prompt is a connect task.
+    expect(
+      prompt.getByRole('option', { name: /Connect nodes/ }),
+    ).toHaveAttribute('aria-selected', 'true');
   });
 
-  /**
-   * Tapping a node does one of TWO things, as released Architect offered it
-   * (`sections/SociogramPrompts/PromptFieldsTapBehaviour.tsx:114-130`).
-   * "Tapping does nothing" was never a third setting: it is the section
-   * switched off, which is the truthful shape — the prompt then holds neither
-   * `edges.create` nor `highlight`, and an unanswered question saved as an
-   * answer is content the researcher did not write.
-   */
-  it('offers two tap behaviours, inside a section that can be switched off', async () => {
-    const harness = renderStageEditor(openEditor());
-
-    const prompt = await openPrompt(harness);
-    await switchTapping(harness, prompt, true);
-    // The whole list, so a third card reappearing fails here.
-    expect(
-      prompt
-        .getByRole('listbox', { name: 'Interaction type' })
-        .querySelectorAll('[role="option"]').length,
-    ).toBe(2);
-    expect(prompt.queryByRole('option', { name: /Nothing/ })).toBeNull();
-    expect(
-      prompt.getByRole('option', { name: /Edge creation/ }),
-    ).toBeInTheDocument();
-    expect(
-      prompt.getByRole('option', { name: /Attribute toggling/ }),
-    ).toBeInTheDocument();
-  });
-
-  /** A prompt that says nothing about tapping opens with the section off. */
-  it('opens a prompt that taps do nothing on with the section off, and saves it unchanged', async () => {
-    const SILENT_PROMPT = {
-      id: 'sociogram-prompt-1',
-      text: 'Place the people who know each other close together',
-      layout: { layoutVariable: 'layout' },
-    };
-    const harness = renderStageEditor(sociogramHolding(SILENT_PROMPT));
-
-    const prompt = await openPrompt(harness);
-    expect(
-      prompt.getByRole('switch', { name: 'Node interaction' }),
-    ).toHaveAttribute('aria-checked', 'false');
-    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
-
-    const saved = await harness.submit();
-    expect(promptsOf(saved?.stageDocument ?? {})[0]).toEqual(SILENT_PROMPT);
-  });
-
-  /**
-   * And switching it off after choosing marking does not leave the flag on: a
-   * prompt saying `allowHighlighting: true` is one whose participants can
-   * toggle the attribute, which is exactly what switching the section off
-   * withdraws.
-   */
-  it('does not leave the marking flag on when the section is switched off', async () => {
-    // A prompt that has never said anything about tapping, so what the save
-    // holds is this edit alone.
+  it('opens a saved prompt that neither highlights nor connects nodes as a positioning task', async () => {
     const harness = renderStageEditor(
       sociogramHolding({
-        id: 'sociogram-prompt-1',
-        text: 'Place the people who know each other close together',
-        layout: { layoutVariable: 'layout' },
+        id: testId('sociogram-prompt-1'),
+        text: { 'en-US': 'Place the people you know' },
       }),
     );
 
     const prompt = await openPrompt(harness);
-    await chooseTapBehaviour(harness, prompt, /Attribute toggling/);
-    await chooseAttributeById(
-      harness.user,
-      await promptAttributeField('Boolean attribute'),
-      'highlighted',
+    expect(
+      prompt.getByRole('option', { name: /Position nodes/ }),
+    ).toHaveAttribute('aria-selected', 'true');
+    // A positioning task always lets the participant position nodes.
+    expect(
+      prompt.queryByRole('switch', { name: POSITIONING_SWITCH }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('starts a new prompt as a positioning task, and saves no task', async () => {
+    const harness = renderStageEditor(openEditor());
+
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
     );
-    await switchTapping(harness, prompt, false);
-    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
+    const prompt = within(await screen.findByRole('dialog'));
+    expect(
+      await prompt.findByRole('option', { name: /Position nodes/ }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await writeInto(
+      harness,
+      prompt.getByRole('textbox', { name: 'Prompt text' }),
+      'Place everyone you know',
+    );
+    await harness.user.click(prompt.getByRole('button', { name: 'Add' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
 
-    const saved = promptsOf((await harness.submit())?.stageDocument ?? {})[0];
-    // Absent, not `{ allowHighlighting: false }`: a prompt that never answered
-    // the question still has not. The prompt itself is asserted first, so a
-    // stage that did not save at all says so rather than throwing.
-    expect(saved).toMatchObject({ id: 'sociogram-prompt-1' });
-    expect(saved).not.toHaveProperty('highlight');
+    const added = promptsOf((await harness.submit())?.stageDocument ?? {}).at(
+      -1,
+    );
+    expect(added).toEqual({
+      id: expect.any(String),
+      text: expect.anything(),
+    });
   });
 
-  it('marks nodes with the attribute the researcher chose', async () => {
+  it("switching task drops the other task's fields", async () => {
+    const harness = renderStageEditor(openEditor());
+
+    // The connect task becomes a highlight task: its created edge type goes.
+    let prompt = await openPrompt(harness);
+    await chooseTask(harness, prompt, /Nominate nodes/);
+    await chooseAttributeById(
+      harness.user,
+      await promptAttributeField('Boolean attribute for person'),
+      HIGHLIGHTED,
+    );
+    await saveDialog(harness, prompt);
+
+    // The highlight task becomes a positioning task: its highlight entry
+    // goes.
+    prompt = await openPrompt(harness, 1);
+    await chooseTask(harness, prompt, /Position nodes/);
+    await saveDialog(harness, prompt);
+
+    const [first, second] = promptsOf(
+      (await harness.submit())?.stageDocument ?? {},
+    );
+    expect(first).toEqual({
+      id: fixturePromptId(),
+      text: { 'en-US': 'Place the people who know each other close together' },
+      edges: { display: [KNOWS] },
+      highlight: [
+        { id: expect.any(String), type: PERSON, variable: HIGHLIGHTED },
+      ],
+    });
+    expect(second).not.toHaveProperty('task');
+    expect(second).not.toHaveProperty('highlight');
+    expect(second?.edges).toEqual({ display: [KNOWS] });
+  });
+
+  it.each([
+    [
+      'a connect task without a kind of connection',
+      1,
+      /Connect nodes/,
+      enIntl.formatMessage(sociogramPromptMessages.promptCreateEdgeRequired),
+    ],
+    [
+      'a nomination task without an attribute',
+      0,
+      /Nominate nodes/,
+      NOMINATION_ATTRIBUTE_REQUIRED,
+    ],
+  ] as const)(
+    'refuses %s and keeps the prompt it had',
+    async (_name, index, task, refusal) => {
+      const harness = renderStageEditor(openEditor());
+
+      const prompt = await openPrompt(harness, index);
+      await chooseTask(harness, prompt, task);
+      await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
+
+      expect(await prompt.findByText(refusal)).toBeInTheDocument();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+      await harness.user.click(prompt.getByRole('button', { name: 'Cancel' }));
+      await harness.user.click(
+        await screen.findByRole('button', { name: /Discard/ }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+
+      const saved = promptsOf((await harness.submit())?.stageDocument ?? {});
+      expect(saved[index]).toEqual(fixturePrompts()[index]);
+    },
+  );
+
+  it('starts a nomination task on a one-type stage with that type switched on', async () => {
     const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness);
-    await chooseTapBehaviour(harness, prompt, /Attribute toggling/);
+    await chooseTask(harness, prompt, /Nominate nodes/);
+    expect(
+      await prompt.findByRole('switch', {
+        name: 'Nominate nodes of type person',
+      }),
+    ).toBeChecked();
     await chooseAttributeById(
       harness.user,
-      await promptAttributeField('Boolean attribute'),
-      'highlighted',
+      await promptAttributeField('Boolean attribute for person'),
+      HIGHLIGHTED,
     );
-    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    await saveDialog(harness, prompt);
 
-    const saved = await harness.submit();
-    const first = promptsOf(saved?.stageDocument ?? {})[0];
-    expect(first?.highlight).toEqual({
-      allowHighlighting: true,
-      variable: 'highlighted',
-    });
-    expect(first?.edges).toEqual({ display: ['knows'] });
+    const saved = promptsOf((await harness.submit())?.stageDocument ?? {})[0];
+    expect(saved?.highlight).toEqual([
+      { id: expect.any(String), type: PERSON, variable: HIGHLIGHTED },
+    ]);
+  });
+
+  it('refuses a nomination task with its only node type switched off', async () => {
+    const harness = renderStageEditor(openEditor());
+
+    const prompt = await openPrompt(harness, 1);
+    await nominate(harness, prompt, 'person');
+    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await prompt.findByText(
+        enIntl.formatMessage(sociogramPromptMessages.promptNominationRequired),
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the id of a highlight entry it saves again', async () => {
+    const harness = renderStageEditor(openEditor());
+
+    const prompt = await openPrompt(harness, 1);
+    await saveDialog(harness, prompt);
+
+    const saved = promptsOf((await harness.submit())?.stageDocument ?? {})[1];
+    expect(saved?.highlight).toEqual(fixturePrompts()[1]?.highlight);
   });
 
   /**
@@ -239,61 +310,52 @@ describe('the tasks a sociogram sets', () => {
     const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness, 1);
-    await chooseTapBehaviour(harness, prompt, /Edge creation/);
+    await chooseTask(harness, prompt, /Connect nodes/);
     await harness.user.click(
       await prompt.findByRole('radio', { name: /family_edge/ }),
     );
-    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    await saveDialog(harness, prompt);
 
-    const saved = await harness.submit();
-    expect(promptsOf(saved?.stageDocument ?? {})[1]?.edges).toEqual({
-      display: ['knows', 'family_edge'],
-      create: 'family_edge',
+    const saved = promptsOf((await harness.submit())?.stageDocument ?? {})[1];
+    expect(saved?.edges).toEqual({
+      display: [KNOWS, FAMILY_EDGE],
+      create: FAMILY_EDGE,
     });
+    expect(saved).not.toHaveProperty('highlight');
   });
 });
 
 /**
- * Tapping a node WRITES the attribute it marks, without the codebook's
- * validation rules running — so a prompt may not mark one a form collects.
+ * Tapping a node in a highlight task WRITES the attribute it marks, without
+ * the codebook's validation rules running, so a prompt may not mark one that a
+ * form collects.
  *
- * The picker enforces that by never offering such an attribute, and the
- * codebook is read live: a collaborator adding the form field while the dialog
- * is open drops the attribute from the option list and leaves the pick sitting
- * in the form. Nothing then refused the row, so Save committed a prompt the
- * protocol reports as a writer conflict.
+ * The picker never offers such an attribute, and the codebook is read live: a
+ * collaborator adding the form field while the dialog is open marks the
+ * attribute unavailable and leaves the pick in the form. The row's own gate
+ * refuses it.
  */
 describe('a highlight attribute a form starts collecting mid-edit', () => {
   it('refuses the row rather than closing on the conflict', async () => {
     const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness);
-    await chooseTapBehaviour(harness, prompt, /Attribute toggling/);
+    await chooseTask(harness, prompt, /Nominate nodes/);
     await chooseAttributeById(
       harness.user,
-      await promptAttributeField('Boolean attribute'),
-      'highlighted',
+      await promptAttributeField('Boolean attribute for person'),
+      HIGHLIGHTED,
     );
 
-    collectInAForm(harness, 'highlighted');
-    // The picker is built from the live codebook, so the attribute leaving its
-    // options IS the collaborator's change arriving — and that is the state
-    // the row's own gate has to refuse from. Waited for rather than assumed:
-    // a save clicked before the change lands is refused by nothing, which is
-    // the defect this test exists for.
-    await within(await promptAttributeField('Boolean attribute')).findByText(
-      'highlighted — this attribute is not available here',
+    collectInAForm(harness, HIGHLIGHTED);
+    await within(
+      await promptAttributeField('Boolean attribute for person'),
+    ).findByText(
+      'The “Alter Form” stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
     );
 
     await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
 
-    // The dialog staying open IS the refusal, and the reason is the one the
-    // codebook editor gives for the same conflict — read back through the same
-    // decode the render site uses, because it travels encoded on a
-    // plain-string contract.
     await prompt.findByText(
       readMessage(validatedElsewhereMessage('highlighted')),
     );
@@ -301,23 +363,16 @@ describe('a highlight attribute a form starts collecting mid-edit', () => {
   });
 
   /**
-   * And the other half: a conflict the protocol ALREADY holds does not make
-   * the prompt that holds it unsaveable. The researcher cannot be asked to fix
-   * a stage by editing a form in another one they may not even be able to
-   * reach.
+   * A conflict that the protocol ALREADY contains does not make the prompt
+   * unsaveable. The researcher cannot be asked to fix a stage by editing a
+   * form in another stage.
    */
   it('still saves a prompt whose attribute the protocol already collects', async () => {
     const harness = renderStageEditor(openEditor());
-    // The prompt that already marks `highlighted`, and the form field that
-    // conflicts with it, arriving before anything is edited.
-    collectInAForm(harness, 'highlighted');
+    collectInAForm(harness, HIGHLIGHTED);
 
     const prompt = await openPrompt(harness, 1);
-    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
-
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    await saveDialog(harness, prompt);
   });
 });
 
@@ -333,13 +388,12 @@ describe('a highlight attribute a form starts collecting mid-edit', () => {
  * existence check — so nothing else was going to report it either.
  */
 describe('a connection type this protocol does not define', () => {
-  const LOST_EDGE = 'former_edge';
+  const LOST_EDGE = testTypeId('former_edge');
 
   const DISPLAYING_A_LOST_TYPE = {
-    id: 'sociogram-prompt-1',
-    text: 'Place the people who know each other close together',
-    layout: { layoutVariable: 'layout' },
-    edges: { display: ['knows', LOST_EDGE] },
+    id: testId('sociogram-prompt-1'),
+    text: { 'en-US': 'Place the people who know each other close together' },
+    edges: { display: [KNOWS, LOST_EDGE] },
   };
 
   const LOST_EDGE_CHOICE = `${LOST_EDGE} — this edge type is no longer in the codebook`;
@@ -373,7 +427,7 @@ describe('a connection type this protocol does not define', () => {
     );
     const saved = await harness.submit();
     expect(promptsOf(saved?.stageDocument ?? {})[0]?.edges).toEqual({
-      display: ['knows', LOST_EDGE],
+      display: [KNOWS, LOST_EDGE],
     });
   });
 
@@ -395,7 +449,12 @@ describe('a connection type this protocol does not define', () => {
     });
 
     const prompt = await openPrompt(harness);
-    await harness.user.click(prompt.getByRole('checkbox', { name: 'Former' }));
+    await harness.user.click(
+      prompt.getByRole('checkbox', {
+        name: 'Former',
+        label: { 'en-US': 'Former' },
+      }),
+    );
 
     harness.receiveCodebookUpdate({ edge: { [LOST_EDGE]: null } });
 
@@ -417,8 +476,8 @@ describe('a connection type this protocol does not define', () => {
 
     const saved = await harness.submit();
     expect(promptsOf(saved?.stageDocument ?? {})[0]?.edges).toEqual({
-      display: ['knows'],
-      create: 'knows',
+      display: [KNOWS],
+      create: KNOWS,
     });
   });
 
@@ -435,412 +494,378 @@ describe('a connection type this protocol does not define', () => {
 
     const saved = await harness.submit();
     expect(promptsOf(saved?.stageDocument ?? {})[0]?.edges).toEqual({
-      display: ['knows'],
+      display: [KNOWS],
     });
   });
 });
 
 /**
- * A prompt that HIGHLIGHTS its nodes by an attribute without letting the
- * participant change it.
+ * The edge type that a connect task creates is always shown.
  *
- * `highlight.variable` alone is display-only by the schema's own reading —
- * `entity-attribute-reference` tags the site `usageRequiresSibling:
- * 'allowHighlighting'`, and the interview gates its tap-to-toggle branch on
- * the flag while reading `variable` for the highlight regardless. So the
- * attribute is one this stage READS, and nothing the participant does here
- * writes it.
+ * The interview shows the edges of the type that a prompt creates whether or
+ * not `edges.display` lists it, so the editor ticks that type and locks it,
+ * and the saved prompt lists it too.
  */
-describe('a prompt that only highlights its nodes', () => {
-  const DISPLAY_ONLY_PROMPT = {
-    id: 'sociogram-prompt-1',
-    text: 'Place the people who know each other close together',
-    layout: { layoutVariable: 'layout' },
-    highlight: { variable: 'highlighted', allowHighlighting: false },
+describe('the edge type that a connect task creates', () => {
+  const COLLECTS_WITHOUT_LISTING = {
+    id: testId('sociogram-prompt-1'),
+    text: { 'en-US': 'Place the people who know each other close together' },
+    edges: { create: KNOWS, display: [] },
   };
 
-  /**
-   * Opening the dialog and saving it is not a decision about anything, and the
-   * one it must not make is this one: classified by `highlight.variable` alone,
-   * the prompt opened on "mark the node" and an effect wrote
-   * `allowHighlighting: true` behind it — so merely looking at a display-only
-   * prompt handed the participant a switch that writes to an attribute the
-   * researcher had reserved for reading, and the data collected changed.
-   */
-  it('does not start writing the attribute it only reads', async () => {
-    const harness = renderStageEditor(sociogramHolding(DISPLAY_ONLY_PROMPT));
-
-    const prompt = await openPrompt(harness);
-    // Tapping does nothing, which is exactly what this prompt says: the
-    // highlighting is drawn from an attribute the participant cannot toggle.
-    // Said by the section being switched off, as released Architect said it.
-    expect(
-      prompt.getByRole('switch', { name: 'Node interaction' }),
-    ).toHaveAttribute('aria-checked', 'false');
-    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
-
-    const saved = await harness.submit();
-    expect(promptsOf(saved?.stageDocument ?? {})[0]).toEqual(
-      DISPLAY_ONLY_PROMPT,
-    );
-  });
-
-  /**
-   * And choosing what tapping does leaves the highlighting alone.
-   *
-   * The chooser owns the two things a TAP can do, so it clears the side it is
-   * leaving and nothing else. Clearing both of the other two on every change
-   * threw away a `highlight.variable` that had never been on screen — the
-   * researcher was answering a question about tapping, and the answer took the
-   * prompt's highlighting with it.
-   */
-  it('keeps the highlighting when the researcher says what tapping does', async () => {
-    const harness = renderStageEditor(sociogramHolding(DISPLAY_ONLY_PROMPT));
-
-    const prompt = await openPrompt(harness);
-    await chooseTapBehaviour(harness, prompt, /Edge creation/);
-    await harness.user.click(
-      await prompt.findByRole('radio', { name: /family_edge/ }),
-    );
-    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
-
-    const saved = promptsOf((await harness.submit())?.stageDocument ?? {})[0];
-    expect(saved?.highlight).toEqual({
-      variable: 'highlighted',
-      allowHighlighting: false,
-    });
-    expect(saved?.edges).toEqual({
-      create: 'family_edge',
-      display: ['family_edge'],
-    });
-  });
-});
-
-/**
- * A prompt that collects a connection without drawing it.
- *
- * `edges.create` and `edges.display` are independent: the interview's canvas
- * selector filters the ties it renders strictly by `edges.display`, so a
- * prompt naming a type to create and showing none collects that tie invisibly.
- * It is a configuration researchers use — `edges-full-matrix`, the end-to-end
- * scenario covering these two keys, has a prompt of exactly this shape and
- * asserts the tie does not appear — so an editor that repaired it on sight
- * changed what a participant experiences, silently, on a stage nobody meant to
- * alter.
- */
-describe('a prompt that draws a connection it does not show', () => {
-  const COLLECTS_WITHOUT_SHOWING = {
-    id: 'sociogram-prompt-1',
-    text: 'Place the people who know each other close together',
-    layout: { layoutVariable: 'layout' },
-    edges: { create: 'knows', display: [] },
-  };
-
-  it('saves it exactly as it arrived', async () => {
+  it('is ticked and locked in a stored prompt that does not list it', async () => {
     const harness = renderStageEditor(
-      sociogramHolding(COLLECTS_WITHOUT_SHOWING),
+      sociogramHolding(COLLECTS_WITHOUT_LISTING),
     );
 
     const prompt = await openPrompt(harness);
     expect(
-      prompt.getByRole('option', { name: /Edge creation/ }),
+      prompt.getByRole('option', { name: /Connect nodes/ }),
     ).toHaveAttribute('aria-selected', 'true');
-    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
-
-    const saved = await harness.submit();
-    expect(promptsOf(saved?.stageDocument ?? {})[0]).toEqual(
-      COLLECTS_WITHOUT_SHOWING,
-    );
-  });
-
-  /**
-   * And the tick box for it is neither locked nor spoken for. The notice
-   * saying the created type is always shown belongs to the type the researcher
-   * has just chosen, which the editor does put in the list; said over a stored
-   * create-only prompt it was a false claim beside a box that was unticked and
-   * could not be ticked.
-   */
-  it('lets the researcher show that connection after all', async () => {
-    const harness = renderStageEditor(
-      sociogramHolding(COLLECTS_WITHOUT_SHOWING),
-    );
-
-    const prompt = await openPrompt(harness);
-    expect(
-      prompt.queryByText(
-        enIntl.formatMessage(
-          sociogramPromptMessages.promptCreatedEdgeAlwaysShown,
-        ),
-      ),
-    ).not.toBeInTheDocument();
     const box = prompt.getByRole('checkbox', { name: /knows/ });
-    expect(box).not.toBeChecked();
-    expect(box).toBeEnabled();
-
-    await harness.user.click(box);
-    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    expect(box).toBeChecked();
+    expect(box).toHaveAttribute('aria-disabled', 'true');
+    await saveDialog(harness, prompt);
 
     const saved = await harness.submit();
     expect(promptsOf(saved?.stageDocument ?? {})[0]?.edges).toEqual({
-      create: 'knows',
-      display: ['knows'],
+      create: KNOWS,
+      display: [KNOWS],
     });
   });
-});
 
-/**
- * What tapping a node does, and what the prompt saves for it.
- *
- * `highlight.allowHighlighting` is the flag the interview gates tap-to-mark
- * on, and `highlight.variable` is what shows a node HIGHLIGHTED whatever the
- * flag holds. So the two are different configurations, and one rule decides both
- * halves of this family: the FLAG says whether the prompt writes the
- * attribute, and the attribute alone never does.
- *
- * Enumerated rather than asserted case by case, because each of the three tap
- * choices has to be right against each of the three committed prompts — no
- * highlight at all, one that only highlights, one that already marks — and the
- * two failures this replaces were each one cell of that table. A prompt sent
- * to "mark the node" and back kept the `true` written on the way in beside an
- * attribute the chooser had just cleared; and a highlighting prompt switched to
- * marking escaped the writer-conflict check as an unchanged pick, because the
- * check read the attribute and not the flag.
- */
-describe('what tapping a node does, against what the prompt already said', () => {
-  const HIGHLIGHT_ATTRIBUTE = 'highlighted';
+  it('is ticked and locked as soon as it is chosen', async () => {
+    const harness = renderStageEditor(openEditor());
 
-  const promptSaying = (
-    highlight?: Record<string, unknown>,
-  ): Record<string, unknown> => ({
-    id: 'sociogram-prompt-1',
-    text: 'Place the people who know each other close together',
-    layout: { layoutVariable: 'layout' },
-    ...(highlight === undefined ? {} : { highlight }),
+    const prompt = await openPrompt(harness, 1);
+    await chooseTask(harness, prompt, /Connect nodes/);
+    await harness.user.click(
+      await prompt.findByRole('radio', { name: /family_edge/ }),
+    );
+    const box = await prompt.findByRole('checkbox', { name: /family_edge/ });
+    await waitFor(() => expect(box).toBeChecked());
+    expect(box).toHaveAttribute('aria-disabled', 'true');
+    // The type that the prompt already showed stays a free choice.
+    expect(prompt.getByRole('checkbox', { name: /knows/ })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
-  /** The section switched off, which is how a prompt says tapping does nothing. */
-  const NOTHING = 'off';
-  const CREATE_EDGE = /Edge creation/;
-  const MARK = /Attribute toggling/;
-
-  type Case = Readonly<{
-    /** What the protocol holds for this prompt's `highlight`. */
-    committed?: Record<string, unknown>;
-    /** Whether a form elsewhere collects the attribute, making it validated. */
-    collected?: boolean;
-    /** The tap choices the researcher makes, in order. */
-    taps: readonly (RegExp | typeof NOTHING)[];
-    /** An attribute chosen while "mark the node" is the current choice. */
-    marks?: string;
-    /** An edge type chosen while "create a connection" is the current choice. */
-    draws?: string;
-    /** The prompt's `highlight` after the save, or a refusal instead. */
-    expected: Record<string, unknown> | undefined | 'refused';
-  }>;
-
-  const cases: Readonly<Record<string, Case>> = {
-    'a prompt with no highlight, marked': {
-      taps: [MARK],
-      marks: HIGHLIGHT_ATTRIBUTE,
-      expected: { allowHighlighting: true, variable: HIGHLIGHT_ATTRIBUTE },
-    },
-    'a prompt with no highlight, marked and then left alone again': {
-      taps: [MARK, NOTHING],
-      expected: undefined,
-    },
-    'a prompt with no highlight, marked and then set to draw instead': {
-      taps: [MARK, CREATE_EDGE],
-      draws: 'family_edge',
-      expected: undefined,
-    },
-    'a highlighting prompt, opened and saved': {
-      committed: { variable: HIGHLIGHT_ATTRIBUTE, allowHighlighting: false },
-      taps: [],
-      expected: { variable: HIGHLIGHT_ATTRIBUTE, allowHighlighting: false },
-    },
-    /**
-     * Visiting the marking option and changing your mind is not a decision
-     * about the attribute this prompt highlights by.
-     *
-     * The picker mounts already showing that attribute, so there is nothing
-     * on screen to say the prompt is about to lose it — and leaving the
-     * marking side cleared it, taking the highlighting with it. Leaving puts
-     * back exactly what the row opened with, the pick and the flag beside it,
-     * and both destinations that keep an attribute meaningful say the same
-     * thing.
-     */
-    'a highlighting prompt visited on marking and left alone again': {
-      committed: { variable: HIGHLIGHT_ATTRIBUTE, allowHighlighting: false },
-      taps: [MARK, NOTHING],
-      expected: { variable: HIGHLIGHT_ATTRIBUTE, allowHighlighting: false },
-    },
-    /**
-     * And a prompt that never wrote the flag at all goes on not writing it.
-     *
-     * The row above arrived saying `false`, so putting back what it opened
-     * with and writing `false` are the same edit, and every other cell of this
-     * table says `false` too — which leaves the difference between the flag a
-     * prompt HOLDS and the flag it is treated as holding untested. This prompt
-     * holds no `allowHighlighting` key, and visiting the marking option and
-     * leaving again must not add one: `false` is the interview's answer to
-     * "does tapping mark this node", and a protocol that never answered it
-     * still has not.
-     */
-    'a highlighting prompt with no flag at all, visited on marking and left alone again':
-      {
-        committed: { variable: HIGHLIGHT_ATTRIBUTE },
-        taps: [MARK, NOTHING],
-        expected: { variable: HIGHLIGHT_ATTRIBUTE },
-      },
-    'a highlighting prompt visited on marking and set to draw instead': {
-      committed: { variable: HIGHLIGHT_ATTRIBUTE, allowHighlighting: false },
-      taps: [MARK, CREATE_EDGE],
-      draws: 'family_edge',
-      expected: { variable: HIGHLIGHT_ATTRIBUTE, allowHighlighting: false },
-    },
-    /**
-     * The prompt READS the attribute, so a form collecting it is not a
-     * conflict at all — and there is no marking picker on screen for a
-     * refusal to land on. Refused anyway, this row could not be saved and
-     * could not say why: the dialog simply stayed open.
-     */
-    'a highlighting prompt whose attribute a form collects, opened and saved': {
-      committed: { variable: HIGHLIGHT_ATTRIBUTE, allowHighlighting: false },
-      collected: true,
-      taps: [],
-      expected: { variable: HIGHLIGHT_ATTRIBUTE, allowHighlighting: false },
-    },
-    'a highlighting prompt whose attribute a form collects, switched to marking':
-      {
-        committed: { variable: HIGHLIGHT_ATTRIBUTE, allowHighlighting: false },
-        collected: true,
-        taps: [MARK],
-        expected: 'refused',
-      },
-    'a marking prompt whose attribute a form already collects, opened and saved':
-      {
-        committed: { variable: HIGHLIGHT_ATTRIBUTE, allowHighlighting: true },
-        collected: true,
-        taps: [],
-        expected: { variable: HIGHLIGHT_ATTRIBUTE, allowHighlighting: true },
-      },
-    'a marking prompt, told to do nothing': {
-      committed: { variable: HIGHLIGHT_ATTRIBUTE, allowHighlighting: true },
-      taps: [NOTHING],
-      expected: { allowHighlighting: false },
-    },
-  };
-
-  it.each(Object.entries(cases))('%s', async (_name, scenario) => {
+  it('is unlocked again when the task stops creating edges', async () => {
     const harness = renderStageEditor(
-      sociogramHolding(promptSaying(scenario.committed)),
+      sociogramHolding(COLLECTS_WITHOUT_LISTING),
     );
-    if (scenario.collected === true) {
-      collectInAForm(harness, HIGHLIGHT_ATTRIBUTE);
-    }
 
     const prompt = await openPrompt(harness);
-    for (const tap of scenario.taps) {
-      if (tap === NOTHING) {
-        await switchTapping(harness, prompt, false);
-        continue;
-      }
-      await chooseTapBehaviour(harness, prompt, tap);
-      if (tap === MARK && scenario.marks !== undefined) {
-        await chooseAttributeById(
-          harness.user,
-          await promptAttributeField('Boolean attribute'),
-          scenario.marks,
-        );
-      }
-      if (tap === CREATE_EDGE && scenario.draws !== undefined) {
-        await harness.user.click(
-          await prompt.findByRole('radio', { name: scenario.draws }),
-        );
-      }
-    }
-    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
-
-    if (scenario.expected === 'refused') {
-      // The dialog staying open IS the refusal, and the reason is the one the
-      // codebook editor gives for the same conflict.
-      await prompt.findByText(
-        readMessage(validatedElsewhereMessage(HIGHLIGHT_ATTRIBUTE)),
-      );
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-      return;
-    }
-
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
-    const saved = promptsOf((await harness.submit())?.stageDocument ?? {})[0];
-    if (scenario.expected === undefined) {
-      // Absent, not empty: an unanswered question saved as an answer is
-      // content in the researcher's protocol that the researcher did not
-      // write.
-      expect(saved).not.toHaveProperty('highlight');
-      return;
-    }
-    expect(saved?.highlight).toEqual(scenario.expected);
-    // `toEqual` reads a key holding `undefined` as one that is not there, and
-    // the rows above turn on which keys a saved prompt HAS: a flag written as
-    // `false` and a flag never written are different protocols.
-    expect(Object.keys(saved?.highlight ?? {}).sort()).toEqual(
-      Object.keys(scenario.expected).sort(),
-    );
+    await chooseTask(harness, prompt, /Position nodes/);
+    const box = prompt.getByRole('checkbox', { name: /knows/ });
+    expect(box).toBeChecked();
+    expect(box).not.toHaveAttribute('aria-disabled', 'true');
   });
 });
 
 /**
- * Opening a prompt to look at it is not an edit.
- *
- * Every saved shape of tap behaviour, cancelled untouched, closes without the
- * discard confirmation. A prompt that marks nodes once opened already dirty:
- * the dialog restates `allowHighlighting: true` on opening, and that write
- * was measured against nothing rather than against the `true` the prompt
- * already held.
+ * A positioning or nomination task's edges setting only displays edges, and the
+ * schema refuses one that displays none. A connect task that creates edges
+ * without showing any keeps its empty display, so changing its task must not
+ * carry that empty display over.
  */
+describe('a connect task that shows no connection, changed to another task', () => {
+  it('saves the prompt without an edges setting', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding({
+        id: testId('sociogram-prompt-1'),
+        text: {
+          'en-US': 'Place the people who know each other close together',
+        },
+        edges: { create: KNOWS, display: [] },
+      }),
+    );
+
+    const prompt = await openPrompt(harness);
+    await chooseTask(harness, prompt, /Position nodes/);
+    // The created type was ticked while the prompt connected nodes.
+    await harness.user.click(prompt.getByRole('checkbox', { name: /knows/ }));
+    await saveDialog(harness, prompt);
+
+    const [first] = promptsOf((await harness.submit())?.stageDocument ?? {});
+    expect(first).not.toHaveProperty('task');
+    expect(first).not.toHaveProperty('edges');
+  });
+});
+
+/**
+ * A nomination or connect task also lets the participant position nodes unless
+ * the researcher turns that off. The saved prompt says so only when it is
+ * off, and a positioning task never says so.
+ */
+describe('letting participants position nodes during a nomination or connect task', () => {
+  const CONNECT_PROMPT = {
+    id: testId('sociogram-prompt-1'),
+    text: { 'en-US': 'Link the people who know each other' },
+    edges: { create: KNOWS, display: [KNOWS] },
+  };
+
+  it.each([
+    ['nomination', /Nominate nodes/],
+    ['connect', /Connect nodes/],
+  ] as const)(
+    'offers the switch, turned on, for a %s task',
+    async (_name, task) => {
+      const harness = renderStageEditor(
+        sociogramHolding({
+          id: testId('sociogram-prompt-1'),
+          text: { 'en-US': 'Place the people you know' },
+        }),
+      );
+
+      const prompt = await openPrompt(harness);
+      expect(
+        prompt.queryByRole('switch', { name: POSITIONING_SWITCH }),
+      ).not.toBeInTheDocument();
+      await chooseTask(harness, prompt, task);
+      expect(
+        await prompt.findByRole('switch', { name: POSITIONING_SWITCH }),
+      ).toBeChecked();
+    },
+  );
+
+  it('saves nothing about positioning while the switch is on', async () => {
+    const harness = renderStageEditor(sociogramHolding(CONNECT_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    expect(
+      prompt.getByRole('switch', { name: POSITIONING_SWITCH }),
+    ).toBeChecked();
+    await saveDialog(harness, prompt);
+
+    const [first] = promptsOf((await harness.submit())?.stageDocument ?? {});
+    expect(first).toEqual(CONNECT_PROMPT);
+  });
+
+  it('saves allowPositioning: false when the switch is turned off', async () => {
+    const harness = renderStageEditor(sociogramHolding(CONNECT_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    await harness.user.click(
+      prompt.getByRole('switch', { name: POSITIONING_SWITCH }),
+    );
+    await saveDialog(harness, prompt);
+
+    const [first] = promptsOf((await harness.submit())?.stageDocument ?? {});
+    expect(first).toEqual({ ...CONNECT_PROMPT, allowPositioning: false });
+  });
+
+  it('opens a prompt that does not let participants position nodes with the switch off', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding({ ...CONNECT_PROMPT, allowPositioning: false }),
+    );
+
+    const prompt = await openPrompt(harness);
+    expect(
+      prompt.getByRole('switch', { name: POSITIONING_SWITCH }),
+    ).not.toBeChecked();
+    await harness.user.click(
+      prompt.getByRole('switch', { name: POSITIONING_SWITCH }),
+    );
+    await saveDialog(harness, prompt);
+
+    const [first] = promptsOf((await harness.submit())?.stageDocument ?? {});
+    expect(first).toEqual(CONNECT_PROMPT);
+  });
+
+  it('drops the setting when the task becomes a positioning task', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding({ ...CONNECT_PROMPT, allowPositioning: false }),
+    );
+
+    const prompt = await openPrompt(harness);
+    await chooseTask(harness, prompt, /Position nodes/);
+    await waitFor(() =>
+      expect(
+        prompt.queryByRole('switch', { name: POSITIONING_SWITCH }),
+      ).not.toBeInTheDocument(),
+    );
+    await saveDialog(harness, prompt);
+
+    const [first] = promptsOf((await harness.submit())?.stageDocument ?? {});
+    expect(first).not.toHaveProperty('allowPositioning');
+    expect(first).not.toHaveProperty('task');
+    expect(first?.edges).toEqual({ display: [KNOWS] });
+  });
+});
+
+/**
+ * No stage before this one places nodes in its layout, so a first prompt that
+ * does not let participants position nodes meets only unplaced nodes, which
+ * it cannot use.
+ */
+describe('the warning about a first prompt that places no nodes', () => {
+  const FRESH_LAYOUT = testId('fresh-layout');
+  const WARNING_TITLE = enIntl.formatMessage(
+    sociogramPromptMessages.firstUseTitle,
+  );
+  const CONNECT_PROMPT = {
+    id: testId('sociogram-prompt-1'),
+    text: { 'en-US': 'Link the people who know each other' },
+    edges: { create: KNOWS, display: [KNOWS] },
+  };
+  const FIXED_CONNECT_PROMPT = { ...CONNECT_PROMPT, allowPositioning: false };
+
+  it('appears when the first prompt does not let participants position nodes', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding(FIXED_CONNECT_PROMPT, {
+        layout: FRESH_LAYOUT,
+        behaviours: {},
+      }),
+    );
+
+    expect(await screen.findByText(WARNING_TITLE)).toBeInTheDocument();
+    expect(harness.outline()).toHaveLength(3);
+  });
+
+  it('does not appear when automatic layout is on', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding(FIXED_CONNECT_PROMPT, {
+        layout: FRESH_LAYOUT,
+        behaviours: { automaticLayout: true },
+      }),
+    );
+
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
+    expect(
+      screen.getByText('Link the people who know each other'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
+  });
+
+  it('does not appear when the first prompt connects nodes and lets participants position them', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding(CONNECT_PROMPT, {
+        layout: FRESH_LAYOUT,
+        behaviours: {},
+      }),
+    );
+
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
+    expect(
+      screen.getByText('Link the people who know each other'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
+  });
+
+  it('does not appear when an earlier stage places nodes in the layout', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding(FIXED_CONNECT_PROMPT, {
+        layout: fixtureLayoutId('layout'),
+        behaviours: {},
+      }),
+    );
+
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
+    expect(
+      screen.getByText('Link the people who know each other'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
+  });
+
+  it('appears as soon as a saved stage is given a layout no earlier stage uses', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding(FIXED_CONNECT_PROMPT, {
+        layout: fixtureLayoutId('layout'),
+        behaviours: {},
+      }),
+    );
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
+    expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
+
+    await inventAttribute(
+      harness.user,
+      await waitFor(() => attributeField('Layout')),
+      'unused_canvas',
+    );
+
+    // Judged on the unsaved layout, not on the one the stage was saved with.
+    expect(await screen.findByText(WARNING_TITLE)).toBeInTheDocument();
+  });
+
+  it('judges a new stage at the position it is being created at', async () => {
+    renderStageEditor({
+      create: {
+        type: 'Sociogram',
+        position: 0,
+        fields: {
+          subject: { entity: 'node', types: [PERSON] },
+          background: { concentricCircles: 4 },
+          behaviours: {},
+          layout: fixtureLayoutId('layout'),
+          prompts: [FIXED_CONNECT_PROMPT],
+        },
+      },
+      sections: sociogramSections,
+    });
+
+    expect(await screen.findByText(WARNING_TITLE)).toBeInTheDocument();
+  });
+
+  it('appears as soon as the first prompt stops letting participants position nodes', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding(CONNECT_PROMPT, {
+        layout: FRESH_LAYOUT,
+        behaviours: {},
+      }),
+    );
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
+    expect(screen.queryByText(WARNING_TITLE)).not.toBeInTheDocument();
+
+    const prompt = await openPrompt(harness);
+    await harness.user.click(
+      prompt.getByRole('switch', { name: POSITIONING_SWITCH }),
+    );
+    await saveDialog(harness, prompt);
+
+    expect(await screen.findByText(WARNING_TITLE)).toBeInTheDocument();
+  });
+});
+
+/** Opening a prompt and cancelling it without a change asks nothing. */
 describe('a prompt opened and cancelled untouched', () => {
   const DISCARD_TITLE = 'Discard your changes?';
+  const FRIEND = testTypeId('friend');
 
-  const promptSaying = (
-    tap: Record<string, unknown>,
+  const promptSetting = (
+    shape: Record<string, unknown>,
   ): Record<string, unknown> => ({
-    id: 'sociogram-prompt-1',
+    id: testId('sociogram-prompt-1'),
     text: 'Place the people who know each other close together',
-    layout: { layoutVariable: 'layout' },
-    ...tap,
+    ...shape,
   });
 
   it.each([
-    ['taps do nothing', {}],
+    ['a positioning task', {}],
     [
-      'only highlights',
-      { highlight: { variable: 'highlighted', allowHighlighting: false } },
+      'a nomination task',
+      {
+        highlight: [
+          {
+            id: testId('highlight-entry'),
+            type: PERSON,
+            variable: HIGHLIGHTED,
+          },
+        ],
+      },
     ],
+    ['a connect task', { edges: { create: FRIEND, display: [FRIEND] } }],
     [
-      'marks nodes',
-      { highlight: { variable: 'highlighted', allowHighlighting: true } },
+      'a connect task that does not let participants position nodes',
+      {
+        allowPositioning: false,
+        edges: { create: FRIEND, display: [FRIEND] },
+      },
     ],
-    [
-      'draws a connection',
-      { edges: { create: 'friend', display: ['friend'] } },
-    ],
-  ])('closes without asking, for a prompt that %s', async (_name, tap) => {
-    const harness = renderStageEditor(sociogramHolding(promptSaying(tap)));
+  ])('closes without asking, for %s', async (_name, shape) => {
+    const harness = renderStageEditor(sociogramHolding(promptSetting(shape)));
 
     const prompt = await openPrompt(harness);
     await harness.user.click(prompt.getByRole('button', { name: 'Cancel' }));
@@ -851,19 +876,13 @@ describe('a prompt opened and cancelled untouched', () => {
     expect(screen.queryByText(DISCARD_TITLE)).not.toBeInTheDocument();
   });
 
-  // The guard the cases above expect silence from does speak: without this, a
-  // Cancel that never consulted it would pass them all.
+  // The guard that the cases above expect silence from does speak: without
+  // this, a Cancel that never consulted it would pass them all.
   it('asks once the researcher has changed something', async () => {
-    const harness = renderStageEditor(
-      sociogramHolding(
-        promptSaying({
-          highlight: { variable: 'highlighted', allowHighlighting: true },
-        }),
-      ),
-    );
+    const harness = renderStageEditor(sociogramHolding(promptSetting({})));
 
     const prompt = await openPrompt(harness);
-    await switchTapping(harness, prompt, false);
+    await chooseTask(harness, prompt, /Connect nodes/);
     await harness.user.click(prompt.getByRole('button', { name: 'Cancel' }));
 
     expect(await screen.findByText(DISCARD_TITLE)).toBeInTheDocument();
@@ -875,60 +894,59 @@ describe('a prompt opened and cancelled untouched', () => {
  *
  * A position attribute is finished the moment it is named — there is no list
  * of values and no control a participant answers it through — so the create
- * row writes it and the window closes on the new pill. No second dialog, and
+ * row holds it and the window closes on the new pill. No second dialog, and
  * no sibling button: looking for the attribute and finding it does not exist
  * are one act, in one control.
  */
 describe('creating an attribute a prompt needs without leaving the stage', () => {
-  it('binds the prompt to the attribute the codebook now holds', async () => {
+  it('stores positions in a layout created from the stage’s own picker', async () => {
     const harness = renderStageEditor(openEditor());
 
-    const prompt = await openPrompt(harness);
     await inventAttribute(
       harness.user,
-      await promptAttributeField('Layout attribute'),
+      await waitFor(() => attributeField('Layout')),
       'second_canvas',
     );
 
-    await waitFor(() => {
-      const person = harness.hostCodebook().node?.person;
-      expect(
-        Object.values(person?.variables ?? {}).some(
-          (variable) => variable.name === 'second_canvas',
-        ),
-      ).toBe(true);
-    });
-
-    // Created and BOUND: the picker holds the new attribute, so the prompt the
-    // researcher was writing is the one the attribute was created for. The
-    // picker shows the researcher's NAME for it, and the prompt stores the id,
-    // so both are read — the field for what is on screen, and the saved stage
-    // for the reference that survives the dialog.
-    const created = Object.entries(
-      harness.hostCodebook().node?.person?.variables ?? {},
-    ).find(([, variable]) => variable.name === 'second_canvas')?.[0];
     await waitFor(() =>
       expect(
-        within(attributeField('Layout attribute')).getByText('second_canvas'),
+        within(attributeField('Layout')).getByText('second_canvas'),
       ).toBeInTheDocument(),
     );
 
-    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    // The editor has the layout, and the protocol does not until the stage
+    // is saved.
+    const created = Object.entries(harness.editorCodebook().layouts ?? {}).find(
+      ([, layout]) => layout.name === 'second_canvas',
+    )?.[0];
+    expect(created).toBeDefined();
+    expect(
+      Object.values(harness.hostCodebook().layouts ?? {}).some(
+        (layout) => layout.name === 'second_canvas',
+      ),
+    ).toBe(false);
+
     const saved = await harness.submit();
-    expect(promptsOf(saved?.stageDocument ?? {})[0]?.layout).toEqual({
-      layoutVariable: created,
-    });
+    expect(
+      Object.values(harness.hostCodebook().layouts ?? {}).some(
+        (layout) => layout.name === 'second_canvas',
+      ),
+    ).toBe(true);
+    expect(saved?.stageDocument.layout).toBe(created);
+    // A layout belongs to the codebook, not to a node type.
+    expect(
+      Object.values(
+        harness.hostCodebook().node?.[PERSON]?.variables ?? {},
+      ).some((variable) => variable.name === 'second_canvas'),
+    ).toBe(false);
   });
 
   /**
    * The other slot a sociogram prompt fills, and the same act: deciding to
    * mark these people and inventing the flag to mark them with is one thought.
    *
-   * A boolean is finished by a name too, so this one is written straight to the
-   * codebook as well — and it is written as the flag the tap will set rather
+   * A boolean is finished by a name too, so this one is held with the stage as
+   * well — and it is made as the flag the tap will set rather
    * than as whatever kind of answer happened to be handy, which is the only
    * thing the slot decides on the researcher's behalf.
    */
@@ -936,26 +954,16 @@ describe('creating an attribute a prompt needs without leaving the stage', () =>
     const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness);
-    await harness.user.click(
-      prompt.getByRole('option', { name: /Attribute toggling/ }),
-    );
+    await chooseTask(harness, prompt, /Nominate nodes/);
     await inventAttribute(
       harness.user,
-      await promptAttributeField('Boolean attribute'),
+      await promptAttributeField('Boolean attribute for person'),
       'spoke_to_recently',
     );
 
-    const created = await waitFor(() => {
-      const entry = Object.entries(
-        harness.hostCodebook().node?.person?.variables ?? {},
-      ).find(([, variable]) => variable.name === 'spoke_to_recently');
-      if (entry === undefined) throw new Error('the flag was not created');
-      return entry;
-    });
-    expect(created[1].type).toBe('boolean');
     await waitFor(() =>
       expect(
-        within(attributeField('Boolean attribute')).getByText(
+        within(attributeField('Boolean attribute for person')).getByText(
           'spoke_to_recently',
         ),
       ).toBeInTheDocument(),
@@ -965,11 +973,21 @@ describe('creating an attribute a prompt needs without leaving the stage', () =>
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
+    const created = Object.entries(
+      harness.editorCodebook().node?.[PERSON]?.variables ?? {},
+    ).find(([, variable]) => variable.name === 'spoke_to_recently');
+    if (created === undefined) throw new Error('the flag was not created');
+    expect(created[1].type).toBe('boolean');
+    expect(harness.hostCodebook().node?.[PERSON]?.variables).not.toHaveProperty(
+      created[0],
+    );
     const saved = await harness.submit();
-    expect(promptsOf(saved?.stageDocument ?? {})[0]?.highlight).toEqual({
-      allowHighlighting: true,
-      variable: created[0],
-    });
+    expect(harness.hostCodebook().node?.[PERSON]?.variables).toHaveProperty(
+      created[0],
+    );
+    expect(promptsOf(saved?.stageDocument ?? {})[0]?.highlight).toEqual([
+      { id: expect.any(String), type: PERSON, variable: created[0] },
+    ]);
   });
 });
 
@@ -990,15 +1008,20 @@ describe('a connections list with nothing in it', () => {
   it('says why, rather than rendering an empty fieldset', async () => {
     const harness = renderStageEditor(
       sociogramHolding({
-        id: 'sociogram-prompt-1',
-        text: 'Place the people who know each other close together',
-        layout: { layoutVariable: 'layout' },
+        id: testId('sociogram-prompt-1'),
+        text: {
+          'en-US': 'Place the people who know each other close together',
+        },
       }),
     );
 
     // Every edge type gone, so the prompt's own list has nothing to offer and
     // holds no reference of its own to report as lost.
-    harness.receiveCodebookUpdate({ edge: { knows: null, family_edge: null } });
+    harness.receiveCodebookUpdate({
+      edge: Object.fromEntries(
+        Object.keys(harness.hostCodebook().edge ?? {}).map((id) => [id, null]),
+      ),
+    });
 
     const prompt = await openPrompt(harness);
 
@@ -1014,7 +1037,7 @@ describe('a connections list with nothing in it', () => {
     // no accessible name at all — the `<label for>` above it can name a
     // fieldset through `aria-labelledby`, and names nothing at all when what
     // is there is a paragraph.
-    const list = prompt.getByRole('group', { name: 'Edge types' });
+    const list = prompt.getByRole('group', { name: 'Edges to display' });
     expect(
       within(list).getByText(
         'Nothing to choose from yet. Create what this list offers in the codebook first.',
@@ -1024,40 +1047,44 @@ describe('a connections list with nothing in it', () => {
 });
 
 describe('the order a sociogram hands unplaced nodes over in', () => {
+  const NICKNAME = testVariableId('nickname');
   const SORTED_PROMPT = {
-    id: 'sociogram-prompt-1',
-    text: 'Place the people who know each other close together',
-    layout: { layoutVariable: 'layout' },
-    sortOrder: [{ property: 'name', direction: 'asc' }],
+    id: testId('sociogram-prompt-1'),
+    text: { 'en-US': 'Place the people who know each other close together' },
+    sortOrder: [
+      {
+        id: testId('sort-name'),
+        type: PERSON,
+        property: personVariable('name'),
+        direction: 'asc',
+      },
+    ],
   };
 
   const openWithSortOrder = () => sociogramHolding(SORTED_PROMPT);
 
-  /**
-   * An order the prompt already has opens switched ON, holding its rules.
-   * Switched off it would look exactly like a prompt that never had one — and
-   * closing a `Section` clears the fields inside it, so saving the prompt from
-   * there would drop the rules without saying so.
-   */
-  it('opens a prompt’s sort order switched on, holding the rule it was saved with', async () => {
-    const harness = renderStageEditor(openWithSortOrder());
+  it('does not mention Node type rules on a stage with one node type', async () => {
+    const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness);
-    expect(
+    await harness.user.click(
       prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
-    ).toBeChecked();
-    expect(prompt.getByRole('combobox', { name: 'Property' })).toHaveValue(
-      'name',
     );
-    expect(prompt.getByRole('combobox', { name: 'Direction' })).toHaveValue(
-      'asc',
-    );
+    await prompt.findByRole('button', { name: 'Add new sort rule' });
+    expect(
+      prompt.queryByText(
+        /A rule about an attribute puts nodes of its node type before nodes of every other type/,
+      ),
+    ).not.toBeInTheDocument();
   });
 
   it('saves a rule the researcher added to a prompt that had none', async () => {
     const harness = renderStageEditor(openEditor());
 
     const prompt = await openPrompt(harness);
+    expect(
+      prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
+    ).not.toBeChecked();
     await harness.user.click(
       prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
     );
@@ -1066,10 +1093,7 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
         name: 'Add new sort rule',
       }),
     );
-    await harness.user.selectOptions(
-      await prompt.findByRole('combobox', { name: 'Property' }),
-      'age',
-    );
+    await chooseAttribute(harness.user, attributeField('Attribute'), 'age');
     await harness.user.selectOptions(
       prompt.getByRole('combobox', { name: 'Direction' }),
       'desc',
@@ -1081,7 +1105,12 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
 
     const saved = await harness.submit();
     expect(promptsOf(saved?.stageDocument ?? {})[0]?.sortOrder).toEqual([
-      { property: 'age', direction: 'desc' },
+      {
+        id: expect.any(String),
+        type: PERSON,
+        property: personVariable('age'),
+        direction: 'desc',
+      },
     ]);
   });
 
@@ -1109,98 +1138,34 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
   });
 
   /**
-   * A rule READS an attribute rather than writing one, so nothing this stage
-   * collects is off limits to it — with one exception. A `layout` attribute
-   * holds where a node sits on the canvas, which is a pair of coordinates
-   * rather than a value one node can be ordered before another by; offering it
-   * would let a researcher build a rule the interview cannot apply.
-   *
-   * Asserted as the whole list rather than as the absence of `layout` alone,
-   * because the exclusion is a filter on the attribute's TYPE: one written
-   * against the wrong key would take every attribute out with it, and an
-   * absence-only claim would call that a pass.
-   */
-  it('offers every attribute of the type it collects as a sort key, except the one holding positions', async () => {
-    const harness = renderStageEditor(openWithSortOrder());
-
-    const prompt = await openPrompt(harness);
-
-    const sortable = personVariables(harness)
-      .filter(([, variable]) => variable.type !== 'layout')
-      .map(([id]) => id);
-    expect(sortable).toContain('name');
-    expect(sortPropertyOptions(prompt)).toEqual(['*', ...sortable]);
-  });
-
-  /**
-   * A rule whose attribute has been deleted still has to be readable, and
-   * still has to be impossible to save as it stands.
-   *
-   * The cell renders from the option list, so an id no option carries leaves
-   * the control blank — while the value behind it is still there and still
-   * saved. The researcher then sees an empty required cell with no way to find
-   * out what it points at, and the dangling reference outlives every attempt
-   * to fix it.
-   *
-   * Both halves belong to `SortOrderRows`, not to this family: the sociogram
-   * hands it the attributes and the words and nothing else. So this asserts
-   * the wording the shared module owns rather than restating it — a literal
-   * copy here would keep passing if the sociogram grew its own orphan
-   * handling again. What such a copy could NOT do is refuse the save, which is
-   * why the refusal is what this test ends on.
-   */
-  it('shows a sort rule the attribute has been deleted out from under', async () => {
-    const ORPHANED_PROPERTY = 'nickname';
-    const harness = renderStageEditor(
-      sociogramHolding({
-        ...SORTED_PROMPT,
-        sortOrder: [{ property: ORPHANED_PROPERTY, direction: 'asc' }],
-      }),
-    );
-
-    const prompt = await openPrompt(harness);
-
-    const property = prompt.getByRole('combobox', { name: 'Property' });
-    expect(property).toHaveValue(ORPHANED_PROPERTY);
-    expect(
-      within(property).getByRole('option', {
-        name: missingSortPropertyLabel(ORPHANED_PROPERTY, enIntl),
-      }),
-    ).toBeDisabled();
-
-    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
-    // Not "every row needs a value in each column": the row HAS a value in
-    // each column, and the id it holds is the whole problem. Read back through
-    // the same decode the render site uses, because the refusal travels as an
-    // encoded descriptor on a plain-string contract.
-    await prompt.findByText(readMessage(MISSING_SORT_PROPERTY_MESSAGE));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-  });
-
-  /**
    * And the other side of the same rule: a stage that has not been told what
    * it collects reports NO rule as dangling.
    *
-   * `SortOrderRows` judges "no longer in the codebook" against the properties
-   * the family hands it, and it tells two answers apart — an empty list is a
-   * subject with nothing to sort by, where a rule certainly is dangling, and
-   * `undefined` is a family that does not know yet. A sociogram whose subject
-   * names no type is the second: answering `[]` would mark every rule the
-   * prompt holds as pointing at a deleted attribute and refuse a save the
-   * researcher cannot fix — the type they need to choose is in another
-   * section, and choosing it is what makes the question answerable at all.
+   * `SortRulesSection` judges "no longer in the codebook" against the
+   * attributes of the stage's node types. A sociogram whose subject names no
+   * type has none to judge against: marking every rule the prompt has as
+   * pointing at a deleted attribute would refuse a save that the researcher
+   * cannot fix, because the type they need to choose is in another section.
    */
   it('judges no sort rule while the stage has not been told what it collects', async () => {
     const harness = renderStageEditor({
       stage: {
+        id: testId('Sociogram-stage'),
         type: 'Sociogram' as const,
         fields: {
-          label: 'Sociogram',
-          subject: { entity: 'node', type: '' },
+          label: { 'en-US': 'Sociogram' },
+          subject: { entity: 'node', types: [''] },
           prompts: [
             {
               ...SORTED_PROMPT,
-              sortOrder: [{ property: 'nickname', direction: 'asc' }],
+              sortOrder: [
+                {
+                  id: testId('sort-nickname'),
+                  type: PERSON,
+                  property: NICKNAME,
+                  direction: 'asc',
+                },
+              ],
             },
           ],
         },
@@ -1210,15 +1175,11 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
 
     const prompt = await openPrompt(harness);
 
-    // The fixed "keep the source order" choice and nothing else: no codebook
-    // to draw from, and — the point — no orphan option manufactured out of the
-    // rule's own id.
-    expect(sortPropertyOptions(prompt)).toEqual(['*']);
-    expect(
-      prompt.queryByRole('option', {
-        name: missingSortPropertyLabel('nickname', enIntl),
-      }),
-    ).not.toBeInTheDocument();
+    // The order of nomination and nothing else: no codebook to draw from, and
+    // no orphan option manufactured out of the rule's own id.
+    const field = attributeField('Attribute');
+    expect(await offeredAttributes(harness.user, field)).toEqual(['*']);
+    expect(await unavailableAttributes(harness.user, field)).toEqual([]);
 
     // And the save is not refused for it. This is what a list of `[]` would
     // cost: the same prompt, unopenable-to-fix, over an attribute that may
@@ -1228,27 +1189,425 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
   });
+});
 
-  /**
-   * Switching the group off is how a researcher says the stack has no order
-   * they care about, and the schema spells that as no key at all rather than
-   * an empty list.
-   */
-  it('drops the sort order when the researcher switches it off', async () => {
-    const harness = renderStageEditor(openWithSortOrder());
+describe('a sociogram that shows several node types', () => {
+  const FAMILY = fixtureTypeId('node', 'family member');
+  const familyVariable = (name: string) =>
+    fixtureVariableId({ entity: 'node', typeName: 'family member' }, name);
+  const HAS_CONDITION = familyVariable('hasConditionX');
+
+  const severalTypes = (prompt: Record<string, unknown>) =>
+    sociogramHolding(prompt, {
+      subject: { entity: 'node', types: [PERSON, FAMILY] },
+    });
+
+  const HIGHLIGHT_PROMPT = {
+    id: testId('several-highlight'),
+    text: { 'en-US': 'Tap the people you trust' },
+    highlight: [
+      { id: testId('highlight-person'), type: PERSON, variable: HIGHLIGHTED },
+    ],
+  };
+
+  const SORTED_PROMPT = {
+    id: testId('several-sorted'),
+    text: { 'en-US': 'Place everyone' },
+    sortOrder: [
+      {
+        id: testId('sort-person'),
+        type: PERSON,
+        property: personVariable('name'),
+        direction: 'asc',
+      },
+      {
+        id: testId('sort-family'),
+        type: FAMILY,
+        property: familyVariable('fm_name'),
+        direction: 'desc',
+      },
+      {
+        id: testId('sort-by-type'),
+        property: '@type',
+        order: [FAMILY, PERSON],
+      },
+    ],
+  };
+
+  it('saves a highlight entry for each node type the prompt nominates', async () => {
+    const harness = renderStageEditor(severalTypes(HIGHLIGHT_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    expect(
+      prompt.getByRole('switch', { name: 'Nominate nodes of type person' }),
+    ).toBeChecked();
+    expect(
+      prompt.getByRole('switch', {
+        name: 'Nominate nodes of type family member',
+      }),
+    ).not.toBeChecked();
+    await nominate(harness, prompt, 'family member');
+    await chooseAttributeById(
+      harness.user,
+      await promptAttributeField('Boolean attribute for family member'),
+      HAS_CONDITION,
+    );
+    await saveDialog(harness, within(screen.getByRole('dialog')));
+
+    const saved = await harness.submit();
+    // The whole prompt, so an order nobody chose cannot creep in.
+    expect(promptsOf(saved?.stageDocument ?? {})[0]).toEqual({
+      ...HIGHLIGHT_PROMPT,
+      highlight: [
+        { id: testId('highlight-person'), type: PERSON, variable: HIGHLIGHTED },
+        { id: expect.any(String), type: FAMILY, variable: HAS_CONDITION },
+      ],
+    });
+  });
+
+  it('saves a highlight prompt with no sort rules exactly as it arrived', async () => {
+    const harness = renderStageEditor(severalTypes(HIGHLIGHT_PROMPT));
+
+    await openPrompt(harness);
+    await saveDialog(harness, within(screen.getByRole('dialog')));
+
+    const saved = await harness.submit();
+    const [first] = promptsOf(saved?.stageDocument ?? {});
+    expect(first).toEqual(HIGHLIGHT_PROMPT);
+    expect(first).not.toHaveProperty('sortOrder');
+  });
+
+  it('lets the researcher stop nominating one node type', async () => {
+    const harness = renderStageEditor(severalTypes(HIGHLIGHT_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    await nominate(harness, prompt, 'family member');
+    const family = await promptAttributeField(
+      'Boolean attribute for family member',
+    );
+    await chooseAttributeById(harness.user, family, HAS_CONDITION);
+    await nominate(harness, prompt, 'family member');
+    await waitFor(() =>
+      expect(() =>
+        attributeField('Boolean attribute for family member'),
+      ).toThrow(),
+    );
+    await saveDialog(harness, prompt);
+
+    const saved = await harness.submit();
+    expect(promptsOf(saved?.stageDocument ?? {})[0]).toEqual(HIGHLIGHT_PROMPT);
+  });
+
+  it('refuses a nomination pick for a later node type that a form collects', async () => {
+    const harness = renderStageEditor(severalTypes(HIGHLIGHT_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    await nominate(harness, prompt, 'family member');
+    await chooseAttributeById(
+      harness.user,
+      await promptAttributeField('Boolean attribute for family member'),
+      HAS_CONDITION,
+    );
+    collectInAForm(harness, HAS_CONDITION, FAMILY);
+    await within(
+      await promptAttributeField('Boolean attribute for family member'),
+    ).findByText(
+      'The “Alter Form” stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
+    );
+    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
+
+    await prompt.findByText(
+      readMessage(validatedElsewhereMessage('hasConditionX')),
+    );
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('still saves a later node type pick that the protocol already collects', async () => {
+    const prompt = {
+      ...HIGHLIGHT_PROMPT,
+      highlight: [
+        ...HIGHLIGHT_PROMPT.highlight,
+        {
+          id: testId('highlight-family'),
+          type: FAMILY,
+          variable: HAS_CONDITION,
+        },
+      ],
+    };
+    const harness = renderStageEditor(severalTypes(prompt));
+    collectInAForm(harness, HAS_CONDITION, FAMILY);
+
+    await openPrompt(harness);
+    await saveDialog(harness, within(screen.getByRole('dialog')));
+
+    const saved = await harness.submit();
+    expect(promptsOf(saved?.stageDocument ?? {})[0]).toEqual(prompt);
+  });
+
+  it('refuses a nomination prompt that nominates no node type', async () => {
+    const harness = renderStageEditor(severalTypes(SORTED_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    await chooseTask(harness, prompt, /Nominate nodes/u);
+    // On a stage that shows several node types, every type starts switched
+    // off.
+    expect(
+      await prompt.findByRole('switch', {
+        name: 'Nominate nodes of type family member',
+      }),
+    ).not.toBeChecked();
+    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await prompt.findByText(
+        enIntl.formatMessage(sociogramPromptMessages.promptNominationRequired),
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('saves a prompt it opened and left alone exactly as it arrived', async () => {
+    const harness = renderStageEditor(severalTypes(SORTED_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    // One list for every type, opened on the prompt's rules in their order.
+    expect(
+      prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
+    ).toBeChecked();
+    expect(sortAttributePickers(prompt)).toHaveLength(3);
+    const [byName, byFamilyName, byType] = sortAttributePickers(prompt);
+    expect(byName).toHaveAccessibleName('Attribute name');
+    expect(byFamilyName).toHaveAccessibleName('Attribute fm_name');
+    expect(byType).toHaveAccessibleName('Attribute Node type');
+    await saveDialog(harness, prompt);
+
+    const saved = await harness.submit();
+    expect(promptsOf(saved?.stageDocument ?? {})[0]).toEqual(SORTED_PROMPT);
+  });
+
+  it('groups the attributes of each node type, and offers the node type once', async () => {
+    const harness = renderStageEditor(severalTypes(SORTED_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    const field = sortAttributePickers(prompt)[0]?.closest('[data-field-name]');
+    if (!(field instanceof HTMLElement)) {
+      throw new Error('No sort rule is shown.');
+    }
+    const popup = await openAttributePicker(harness.user, field);
+    expect(
+      within(popup).getByRole('group', { name: 'person' }),
+    ).toBeInTheDocument();
+    expect(
+      within(popup).getByRole('group', { name: 'family member' }),
+    ).toBeInTheDocument();
+    await closeAttributePicker(harness.user);
+    // The other two rules already sort by these.
+    expect(await unavailableAttributes(harness.user, field)).toEqual([
+      JSON.stringify([FAMILY, familyVariable('fm_name')]),
+      '@type',
+    ]);
+  });
+
+  it('saves the order the researcher moves the node types into', async () => {
+    const harness = renderStageEditor(severalTypes(SORTED_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    const order = prompt.getByRole('list', { name: 'Order of node types' });
+    within(order)
+      .getByRole('button', { name: 'Reorder “family member” (1 of 2)' })
+      .focus();
+    await harness.user.keyboard('{ArrowDown}');
+    await saveDialog(harness, prompt);
+
+    const saved = await harness.submit();
+    expect(promptsOf(saved?.stageDocument ?? {})[0]?.sortOrder).toEqual([
+      SORTED_PROMPT.sortOrder[0],
+      SORTED_PROMPT.sortOrder[1],
+      {
+        id: testId('sort-by-type'),
+        property: '@type',
+        order: [PERSON, FAMILY],
+      },
+    ]);
+  });
+
+  it('saves a rule that sorts by a categorical attribute in the order of its options', async () => {
+    const harness = renderStageEditor(severalTypes(HIGHLIGHT_PROMPT));
 
     const prompt = await openPrompt(harness);
     await harness.user.click(
       prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
     );
-    await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    await harness.user.click(
+      await prompt.findByRole('button', { name: 'Add new sort rule' }),
     );
+    await chooseAttribute(
+      harness.user,
+      await waitFor(() => attributeField('Attribute')),
+      'genderIdentity',
+    );
+    expect(
+      prompt.queryByRole('combobox', { name: 'Direction' }),
+    ).not.toBeInTheDocument();
+    const order = await prompt.findByRole('list', { name: 'Order of values' });
+    within(order)
+      .getByRole('button', { name: 'Reorder “Man” (2 of 6)' })
+      .focus();
+    await harness.user.keyboard('{ArrowUp}');
+    await saveDialog(harness, prompt);
 
     const saved = await harness.submit();
-    expect(promptsOf(saved?.stageDocument ?? {})[0]).not.toHaveProperty(
-      'sortOrder',
+    expect(promptsOf(saved?.stageDocument ?? {})[0]?.sortOrder).toEqual([
+      {
+        id: expect.any(String),
+        type: FAMILY,
+        property: familyVariable('genderIdentity'),
+        order: [
+          'man',
+          'woman',
+          'nonBinary',
+          'differentIdentity',
+          'unknown',
+          'preferNotToSay',
+        ],
+      },
+    ]);
+  });
+
+  it('keeps a saved node type order that misses a type the stage shows', async () => {
+    const PLACE = testTypeId('place');
+    const harness = renderStageEditor(
+      sociogramHolding(SORTED_PROMPT, {
+        subject: { entity: 'node', types: [PERSON, FAMILY, PLACE] },
+      }),
     );
+    harness.receiveCodebookUpdate({
+      node: {
+        [PLACE]: {
+          name: 'place',
+          color: 'node-color-seq-3',
+          shape: { default: 'square' },
+          variables: {},
+        },
+      },
+    });
+
+    const prompt = await openPrompt(harness);
+    // The type that the rule does not list is shown last.
+    expect(
+      within(prompt.getByRole('list', { name: 'Order of node types' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['family member', 'person', 'place']);
+    await saveDialog(harness, prompt);
+
+    const saved = await harness.submit();
+    expect(promptsOf(saved?.stageDocument ?? {})[0]).toEqual(SORTED_PROMPT);
+  });
+
+  it('explains that a Node type rule only decides the order of the types when it comes first', async () => {
+    const harness = renderStageEditor(severalTypes(HIGHLIGHT_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    await harness.user.click(
+      prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
+    );
+    expect(
+      await prompt.findByText(
+        /A rule about an attribute puts nodes of its node type before nodes of every other type/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('saves a rule added for one type as a rule about that type', async () => {
+    const harness = renderStageEditor(severalTypes(HIGHLIGHT_PROMPT));
+
+    const prompt = await openPrompt(harness);
+    await harness.user.click(
+      prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
+    );
+    await harness.user.click(
+      await prompt.findByRole('button', { name: 'Add new sort rule' }),
+    );
+    await chooseAttribute(
+      harness.user,
+      await waitFor(() => attributeField('Attribute')),
+      'fm_name',
+    );
+    await harness.user.selectOptions(
+      prompt.getByRole('combobox', { name: 'Direction' }),
+      'asc',
+    );
+    await saveDialog(harness, prompt);
+
+    const saved = await harness.submit();
+    expect(promptsOf(saved?.stageDocument ?? {})[0]?.sortOrder).toEqual([
+      {
+        id: expect.any(String),
+        type: FAMILY,
+        property: familyVariable('fm_name'),
+        direction: 'asc',
+      },
+    ]);
+  });
+
+  it('keeps showing the edge type a prompt holds after its rules stop fitting the stage', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding({
+        id: testId('connect'),
+        text: { 'en-US': 'Who knows whom?' },
+        edges: { create: KNOWS, display: [KNOWS] },
+      }),
+    );
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: {
+          name: 'knows',
+          color: 'edge-color-seq-1',
+          endpointRules: [{ sourceType: FAMILY, targetType: FAMILY }],
+        },
+      },
+    });
+
+    const prompt = await openPrompt(harness);
+    const created = within(
+      prompt.getByRole('radiogroup', { name: 'Edge type to create' }),
+    );
+    await waitFor(() =>
+      expect(created.getByRole('radio', { name: 'knows' })).toBeChecked(),
+    );
+  });
+
+  it('shows an edge type that no pair of the stage’s node types may have as one that cannot be chosen', async () => {
+    const harness = renderStageEditor(
+      sociogramHolding({
+        id: testId('connect'),
+        text: { 'en-US': 'Who knows whom?' },
+        edges: { create: FAMILY_EDGE, display: [FAMILY_EDGE] },
+      }),
+    );
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: {
+          name: 'knows',
+          color: 'edge-color-seq-1',
+          endpointRules: [{ sourceType: FAMILY, targetType: FAMILY }],
+        },
+      },
+    });
+
+    const prompt = await openPrompt(harness);
+    const created = within(
+      prompt.getByRole('radiogroup', { name: 'Edge type to create' }),
+    );
+    expect(created.getByRole('radio', { name: 'family_edge' })).toBeChecked();
+    const knows = created.getByRole('radio', { name: 'knows' });
+    await waitFor(() => expect(knows).toHaveAttribute('aria-disabled', 'true'));
+    expect(knows).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between family member and family member. Its allowed connections do not include an edge between two nodes of type person. Press Tab to edit this edge type.',
+    );
+
+    await harness.user.click(knows);
+    expect(knows).not.toBeChecked();
+    expect(created.getByRole('radio', { name: 'family_edge' })).toBeChecked();
   });
 });

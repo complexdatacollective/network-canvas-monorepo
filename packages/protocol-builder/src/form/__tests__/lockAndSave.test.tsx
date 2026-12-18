@@ -9,10 +9,14 @@ import {
 import { Effect, Redacted } from 'effect';
 import { describe, expect, it } from 'vitest';
 
+import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { isProtocolObjectId } from '@codaco/protocol-validation';
 
+import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
+import { translationText } from '../../localization/localizedText.ts';
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import {
   ResourceClientProvider,
@@ -30,20 +34,25 @@ import {
   fixtureProtocolSections,
   fixtureStageIds,
   loadFixtureStage,
+  fixtureStageId,
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
+import { testId } from '../../testing/testId.ts';
+import { useStageEditorForm } from '../stageEditorContext.ts';
 import StageEditorShell from '../StageEditorShell.tsx';
 
-const STAGE_ID = 'information-1';
+const STAGE_ID = fixtureStageId('information-1');
 const STAGE_SECTION = sectionId({ kind: 'stage', stageId: STAGE_ID });
+
+const en = (text: string) => ({ 'en-US': text });
 const STAGE_ORDER = sectionId({ kind: 'stageOrder' });
 
 /**
  * Whether the stage form holds unsaved work, read from inside it.
  *
- * The same selector Studio's navigation blocker reads
- * (`Editor.tsx`: `useFormStore(selectIsFormDirty)`), so what this reports is
- * what decides whether a researcher is asked before leaving.
+ * The same selector a host's navigation blocker reads
+ * (`useFormStore(selectIsFormDirty)`), so what this reports is what decides
+ * whether a researcher is asked before leaving.
  */
 function DirtyFlag() {
   const dirty = useFormStore(selectIsFormDirty);
@@ -103,6 +112,44 @@ describe('a stage the protocol has not answered for yet', () => {
   });
 });
 
+describe('what the host’s action slot is told about the lock', () => {
+  const showAccess = ({ access }: { access: string }) => (
+    <p data-testid="access">{access}</p>
+  );
+
+  it('says pending until the protocol answers, then editing', async () => {
+    const gate = gatedAcquire();
+    renderStageEditor({
+      stageId: STAGE_ID,
+      sections: nameSection,
+      adapter: gate.adapter,
+      actions: showAccess,
+    });
+
+    expect(await screen.findByTestId('access')).toHaveTextContent('pending');
+
+    await act(async () => {
+      gate.release();
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('access')).toHaveTextContent('editing');
+    });
+  });
+
+  it('says readOnly for a stage somebody else holds, which pending is not', async () => {
+    renderStageEditor({
+      stageId: STAGE_ID,
+      sections: nameSection,
+      readOnly: true,
+      actions: showAccess,
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('access')).toHaveTextContent('readOnly');
+    });
+  });
+});
+
 describe('what a save writes', () => {
   it('hands back the whole section, changed only where the researcher changed it', async () => {
     const seeded = loadFixtureStage(STAGE_ID);
@@ -124,7 +171,7 @@ describe('what a save writes', () => {
       ...seeded.fields,
       id: STAGE_ID,
       type: seeded.type,
-      label: 'A renamed page',
+      label: en('A renamed page'),
     });
     // And nothing the form invented on the way through.
     expect(Object.keys(written?.stageDocument ?? {}).toSorted()).toEqual(
@@ -194,7 +241,7 @@ describe('a save whose answer is lost on the way back', () => {
       before + 1n,
     );
     expect(harness.protocolSections()[STAGE_SECTION]).toMatchObject({
-      label: 'Saved through a dropped socket',
+      label: en('Saved through a dropped socket'),
     });
   });
 
@@ -222,7 +269,7 @@ describe('a save whose answer is lost on the way back', () => {
       before + 2n,
     );
     expect(harness.protocolSections()[STAGE_SECTION]).toMatchObject({
-      label: 'Saved again',
+      label: en('Saved again'),
     });
   });
 
@@ -314,11 +361,11 @@ describe('a save the protocol refuses because the lock has gone', () => {
       ),
     ).toBeInTheDocument();
     // The draft is gone: the control is back to what the protocol holds.
-    const savedLabel = seeded.fields.label;
-    expect(typeof savedLabel).toBe('string');
+    const savedLabel = translationText(seeded.fields.label, 'en-US');
+    expect(savedLabel).not.toBe('');
     await waitFor(() => {
       expect(screen.getByRole('textbox', { name: 'Stage name' })).toHaveValue(
-        String(savedLabel),
+        savedLabel,
       );
     });
     expect(harness.protocolSections()[STAGE_SECTION]).toEqual({
@@ -401,8 +448,8 @@ describe('a save the protocol did not take', () => {
   /**
    * The draft on screen is still unsaved work, and the form has to say so.
    *
-   * Dirtiness is what a host asks before letting a researcher leave: Studio
-   * blocks navigation on it and asks whether to discard. A form rebased onto a
+   * Dirtiness is what a host asks before letting a researcher leave: a host
+   * can block navigation on it and ask whether to discard. A form rebased onto a
    * draft the protocol refused reports itself clean, so the researcher walks
    * away from work that was never written and is never asked about it.
    */
@@ -476,7 +523,10 @@ describe('a stage the protocol will not open', () => {
         <ResourceClientProvider>
           <StageEditSession
             target={{
-              sectionId: sectionId({ kind: 'stage', stageId: 'deleted-stage' }),
+              sectionId: sectionId({
+                kind: 'stage',
+                stageId: testId('deleted-stage'),
+              }),
             }}
           >
             <StageEditorShell>{nameSection}</StageEditorShell>
@@ -522,35 +572,40 @@ describe('a stage the protocol does not hold yet', () => {
     expect(written).not.toBeNull();
     const order = orderOf(harness.protocolSections());
     const created = written?.stageDocument.id;
-    expect(typeof created).toBe('string');
+    expect(isProtocolObjectId(created)).toBe(true);
     expect(order[1]).toBe(created);
     expect(order.length).toBe(before.length + 1);
   });
 });
 
 /**
- * Imports a file and lists what the edit is holding, so a test can watch the
- * staging land without driving a picker.
+ * Imports a file, shows it on the page, and lists what the edit is holding, so
+ * a test can watch the staging land without driving a picker. The page names
+ * the file because a stage's save commits only the files the stage names.
  */
 function StagedFileProbe() {
   const resources = useResourceClient();
   const { staged } = useStagedResources();
+  const { storeApi } = useStageEditorForm();
+  const importAndShow = async () => {
+    const result = await resources.stageUpload({
+      requestId: 'probe-request',
+      kind: 'network',
+      name: 'A roster',
+      source: 'roster.csv',
+      contentType: 'text/csv',
+      // jsdom's `TextEncoder` answers with another realm's `Uint8Array`.
+      bytes: new Uint8Array(new TextEncoder().encode('{}')),
+    });
+    if (result.status !== 'ok') return;
+    storeApi
+      ?.getState()
+      .setFieldValue('content', en(`![](asset:${result.data.id})`));
+  };
   return (
-    <BuilderSection title="Import">
-      <button
-        type="button"
-        onClick={() => {
-          void resources.stageUpload({
-            requestId: 'probe-request',
-            kind: 'network',
-            name: 'A roster',
-            source: 'roster.csv',
-            contentType: 'text/csv',
-            // jsdom's `TextEncoder` answers with another realm's `Uint8Array`.
-            bytes: new Uint8Array(new TextEncoder().encode('{}')),
-          });
-        }}
-      >
+    <BuilderSection sectionKey="form-fields" title="Import">
+      <Field name="content" label="Content" component={LocalizedInputField} />
+      <button type="button" onClick={() => void importAndShow()}>
         Import a file
       </button>
       <ul>

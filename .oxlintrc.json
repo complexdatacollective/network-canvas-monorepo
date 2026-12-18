@@ -7,21 +7,27 @@
   "jsPlugins": ["eslint-plugin-formatjs"],
   "categories": {
     "correctness": "error",
-    "suspicious": "warn"
+    "suspicious": "error"
   },
   "options": { "typeAware": true },
   "env": { "browser": true, "node": true, "es2024": true },
   "rules": {
-    "no-console": "warn",
+    "no-console": "error",
     "no-process-env": "error",
     "no-unreachable": "error",
     "no-shadow": "error",
     "no-underscore-dangle": "off",
 
     "typescript/consistent-type-definitions": ["error", "type"],
+    // `typeof import('x')` stays allowed: it is how vitest types a mock's
+    // `importOriginal`, and a separate `import type * as` buys nothing there.
     "typescript/consistent-type-imports": [
-      "warn",
-      { "prefer": "type-imports", "fixStyle": "inline-type-imports" }
+      "error",
+      {
+        "prefer": "type-imports",
+        "fixStyle": "inline-type-imports",
+        "disallowTypeAnnotations": false
+      }
     ],
     "no-unused-vars": [
       "error",
@@ -43,34 +49,73 @@
         "ignoreRestSiblings": true
       }
     ],
-    "typescript/no-explicit-any": "warn",
+    "typescript/consistent-return": "error",
+    "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "off",
     "typescript/no-unnecessary-type-assertion": "off",
-    "typescript/no-unsafe-type-assertion": "warn",
+    "typescript/no-unsafe-type-assertion": "error",
     "typescript/no-useless-empty-export": "off",
-    "typescript/switch-exhaustiveness-check": "warn",
+    "typescript/switch-exhaustiveness-check": "error",
     "typescript/no-misused-promises": ["error", { "checksVoidReturn": false }],
     "typescript/no-inferrable-types": "error",
     "typescript/no-unnecessary-type-conversion": "error",
-    "typescript/no-floating-promises": "warn",
-    "typescript/no-redundant-type-constituents": "warn",
-    "typescript/await-thenable": "warn",
-    "typescript/unbound-method": "warn",
-    "typescript/no-useless-default-assignment": "warn",
-    "typescript/no-misused-spread": "warn",
-    "typescript/restrict-template-expressions": "warn",
-    "typescript/no-implied-eval": "warn",
-    "typescript/no-base-to-string": "warn",
-    "unicorn/no-thenable": "warn",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-redundant-type-constituents": "error",
+    "typescript/await-thenable": "error",
+    "typescript/unbound-method": "error",
+    "typescript/no-useless-default-assignment": "error",
+    "typescript/no-misused-spread": "error",
+    "typescript/restrict-template-expressions": "error",
+    "typescript/no-implied-eval": "error",
+    "typescript/no-base-to-string": "error",
+    "typescript/no-generated-empty-object-type": "error",
+    "typescript/no-unnecessary-type-parameters": "error",
+    "typescript/no-unsafe-enum-comparison": "error",
+    "unicorn/consistent-function-scoping": "error",
+    "unicorn/no-thenable": "error",
+    "unicorn/prefer-add-event-listener": "error",
+    "unicorn/no-array-fill-with-reference-type": "error",
     "unicorn/require-post-message-target-origin": "off",
+    "no-unmodified-loop-condition": "error",
+    "no-extend-native": "error",
+    "no-new": "error",
+    "no-unexpected-multiline": "error",
+    "oxc/no-async-endpoint-handlers": "error",
 
-    "import/no-cycle": "warn",
-    "import/no-duplicates": "warn",
+    "import/no-cycle": "error",
+    "import/no-named-as-default": "error",
+    "import/no-duplicates": "error",
     "import/no-anonymous-default-export": "off",
     "import/no-unassigned-import": "off",
     "import/default": "off",
 
-    "promise/no-callback-in-promise": "warn"
+    "promise/no-callback-in-promise": "error",
+    "promise/always-return": "error",
+    "promise/no-promise-in-callback": "error",
+
+    // Reduced motion is decided once, by AnimationProvider (fresco-ui), which
+    // follows the operating system unless a host overrides it. Motion's own
+    // hook bypasses that decision. `scripts/buildtime/check-reduced-motion.mjs`
+    // covers what an import rule cannot see: `matchMedia` and CSS media
+    // queries. A config that sets `no-restricted-imports` for its own files
+    // replaces this list, so it repeats these entries.
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "motion/react",
+            "importNames": ["useReducedMotion"],
+            "message": "Use usePrefersReducedMotion from @codaco/fresco-ui/reducedMotion. Motion's hook reads only the operating system and ignores AnimationProvider's reducedMotion setting."
+          },
+          {
+            "name": "framer-motion",
+            "importNames": ["useReducedMotion"],
+            "message": "Use usePrefersReducedMotion from @codaco/fresco-ui/reducedMotion. Motion's hook reads only the operating system and ignores AnimationProvider's reducedMotion setting."
+          }
+        ]
+      }
+    ]
   },
   "overrides": [
     {
@@ -154,12 +199,9 @@
       // config rather than appearing in this list, where they would silently
       // do nothing.
       "files": [
-        "packages/app-i18n/src/**",
         "packages/network-exporters/src/**",
         "packages/protocol-validation/src/**",
-        "packages/protocol-utilities/src/**",
-        "packages/protocol-builder/src/**",
-        "apps/studio/web/src/**"
+        "packages/protocol-utilities/src/**"
       ],
       "rules": {
         "formatjs/enforce-description": "error",
@@ -167,16 +209,6 @@
         "formatjs/no-invalid-icu": "error",
         "formatjs/enforce-placeholders": "error",
         "formatjs/no-multiple-whitespaces": "error"
-      }
-    },
-    {
-      // Untranslated copy, caught where it is a defect rather than
-      // unfinished work: the Studio client is converted end to end, so a
-      // bare literal in its JSX is a string somebody forgot. The other apps
-      // turn this on as their own conversions complete.
-      "files": ["apps/studio/web/src/**"],
-      "rules": {
-        "formatjs/no-literal-string-in-jsx": "error"
       }
     },
     {
@@ -192,49 +224,6 @@
       ],
       "rules": {
         "formatjs/no-literal-string-in-jsx": "off"
-      }
-    },
-    {
-      // The Studio server's environment boundary, made enforceable.
-      // `no-process-env` belongs to oxlint's `node` plugin, which is not in
-      // the repo-wide `plugins` list — so the entry under `rules` above is
-      // inert everywhere, and turning the plugin on repo-wide would light up
-      // every other package at once. Here it is scoped to the one tree that
-      // has a validated environment to use instead: `src/env.ts` decodes
-      // `process.env` through an Effect Schema, and everything else takes the
-      // resolved `StudioEnv`. Three escapes remain, each saying so on the
-      // line: `src/env.ts`, the boundary itself; the test harness's
-      // `src/__tests__/support/env.ts`, which reads the one flag the server
-      // has no business knowing about (whether this run is CI); and
-      // `src/__tests__/support/entrypoint.ts`, which forwards this process's
-      // whole environment to a child so the child is a deployment-shaped run
-      // of an entrypoint. `apps/studio/api/scripts/**` is deliberately
-      // outside the rule: a script that hands its environment to a child
-      // process has nothing to validate.
-      //
-      // The import ban is what makes the rule total rather than decorative:
-      // oxlint only sees `process.env` reached through the global, so a file
-      // that did `import process from 'node:process'` would read the
-      // environment with the rule none the wiser.
-      "files": ["apps/studio/api/src/**"],
-      "plugins": ["node"],
-      "rules": {
-        "node/no-process-env": "error",
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "node:process",
-                "message": "Use the `process` global here. Importing it hides `process.env` from the no-process-env rule that keeps src/env.ts the only environment boundary."
-              },
-              {
-                "name": "process",
-                "message": "Use the `process` global here. Importing it hides `process.env` from the no-process-env rule that keeps src/env.ts the only environment boundary."
-              }
-            ]
-          }
-        ]
       }
     }
   ],

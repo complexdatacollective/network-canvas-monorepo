@@ -6,16 +6,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
 } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
-import {
-  createMessageError,
-  defineMessage,
-  defineMessages,
-} from '@codaco/app-i18n/messages';
+import { createMessageError, defineMessage } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog, { type DialogProps } from '@codaco/fresco-ui/dialogs/Dialog';
@@ -40,21 +37,7 @@ import {
   dormantFieldsOf,
   mountedPathsOf,
 } from './documentFromSubmission.ts';
-
-const dialogMessages = defineMessages({
-  resizeHandle: {
-    id: 'protocolBuilder.dialogForm.resizeHandle',
-    defaultMessage: 'Resize form and preview panes',
-    description:
-      'Accessible name of the divider a researcher drags to give more room either to the fields of an editing dialog or to the live preview beside them.',
-  },
-  configurationPane: {
-    id: 'protocolBuilder.dialogForm.configurationPane',
-    defaultMessage: 'Configuration',
-    description:
-      'Accessible name of the half of a two-pane editing dialog that holds the controls, as opposed to the live preview of what they are describing.',
-  },
-});
+import { useStagedCodebookCheckpoint } from './useStagedCodebookCheckpoint.ts';
 
 /**
  * What a form-level check — or a save the host could not take — reports.
@@ -327,6 +310,7 @@ function DialogFormBody({
 }: DialogFormProps) {
   const intl = useAppIntl();
   const storeApi = useContext(FormStoreContext);
+  const keepCodebookChanges = useStagedCodebookCheckpoint(open);
   const { isSubmitting } = useFormMeta();
 
   /**
@@ -386,17 +370,13 @@ function DialogFormBody({
   const requestClose = useDiscardDraftGuard({
     hasDraft: isDirty,
     onClose,
+    open,
     blocked: isSubmitting,
   });
 
-  useEffect(() => {
-    const published = requestCloseRef;
-    if (published === undefined) return undefined;
-    published.current = requestClose;
-    return () => {
-      published.current = null;
-    };
-  }, [requestClose, requestCloseRef]);
+  // Hands the owner's ref the current close route, and `null` as the dialog
+  // unmounts.
+  useImperativeHandle(requestCloseRef, () => requestClose, [requestClose]);
 
   /**
    * Fresco runs every field's own validation before this is reached, so the
@@ -438,10 +418,18 @@ function DialogFormBody({
         })
       : { ...document, ...values };
 
+    // Inside a stage editor, the codebook changes made in this dialog stay
+    // with the stage if the dialog is saved, and are taken back if it is
+    // closed any other way (see `useStagedCodebookCheckpoint`). They are kept
+    // from the moment the save is asked for, because the caller's save may
+    // close the dialog itself before this resumes, and are handed back to the
+    // dialog only if the save is refused.
+    keepCodebookChanges(true);
     let refused: void | DialogFormErrors;
     try {
       refused = await onSubmit(values, edited);
     } catch (failure) {
+      keepCodebookChanges(false);
       const reason = failureMessage(failure);
       // Nothing to report of its own: hand it back to Fresco's own catch,
       // which renders the generic message. The dialog stays open either way,
@@ -450,7 +438,10 @@ function DialogFormBody({
       return { success: false, formErrors: [reason], fieldErrors: {} };
     }
 
-    if (hasErrors(refused)) return refusal(refused);
+    if (hasErrors(refused)) {
+      keepCodebookChanges(false);
+      return refusal(refused);
+    }
 
     onClose();
     return { success: true };
@@ -518,7 +509,7 @@ function DialogFormBody({
               min={30}
               max={70}
               stickyHandle
-              aria-label={intl.formatMessage(dialogMessages.resizeHandle)}
+              aria-label="Resize form and preview panes"
               className="[&>button>span]:bg-text/30 @min-[60rem]:[&>button:hover>span]:bg-text/50 @min-[60rem]:[&>button:focus-visible>span]:bg-text/50 w-full min-w-0 flex-col items-start gap-8 @min-[60rem]:flex-row @min-[60rem]:gap-0 [&>button]:hidden @min-[60rem]:[&>button]:flex"
             >
               {/* Named only here. A dialog with an aside has two regions a
@@ -529,10 +520,8 @@ function DialogFormBody({
               <FormWithoutProvider
                 id={domFormId}
                 onSubmit={handleSubmit}
-                aria-label={intl.formatMessage(
-                  dialogMessages.configurationPane,
-                )}
-                className="min-w-0 @min-[60rem]:pr-4"
+                aria-label="Configuration"
+                className="min-w-0 @min-[60rem]:pe-4"
               >
                 {fields}
               </FormWithoutProvider>
@@ -541,7 +530,7 @@ function DialogFormBody({
                   inside the dialog's. What the aside contains names itself —
                   the preview is its own labelled region — so the wrapper has
                   nothing left to announce. */}
-              <div className="z-10 min-w-0 @min-[60rem]:sticky @min-[60rem]:top-0 @min-[60rem]:pl-4">
+              <div className="z-10 min-w-0 @min-[60rem]:sticky @min-[60rem]:top-0 @min-[60rem]:ps-4">
                 {aside}
               </div>
             </ResizableFlexPanel>

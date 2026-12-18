@@ -4,8 +4,9 @@ This document records the research-gated modelling decisions baked into the
 NarrativePedigree genetics engine (`genetics/`). Each entry states **what the
 engine does**, the **rationale**, any **citations**, and the **decision reached**.
 
-The engine takes the shared interview network (nodes + genetic edges) plus a
-disease's `InheritancePattern` and computes a per-person `Status` for one selected
+The engine takes the participant's family as the source Family Pedigree
+recorded it (people, their sex assigned at birth, and the relationships
+between them; see `familyGenetics.ts`) plus a disease's `InheritancePattern` and computes a per-person `Status` for one selected
 condition. Statuses drive the (decorative) pedigree markers and the screen-reader
 status summary. The engine is **display-only**: it never writes back to the
 network, and every inference is derived from the recorded pedigree structure.
@@ -127,23 +128,42 @@ old marker did:
 `buildGeneticGraph` maintains two parallel adjacencies per child: the **nuclear**
 relation (`parentsOf` / `childrenOf`, autosomal / X / Y) and a **mitochondrial**
 relation (`mitochondrialParentsOf` / `mitochondrialChildrenOf`, the egg-cytoplasm
-line). `splitParents` (`geneticGraph.ts`) partitions each child's genetic parent
-edges by counting how many carry `gameteRole === 'egg'`:
+line). `splitParents` (`geneticGraph.ts`) partitions each child's genetic
+parents (`biological` and `donor` relationships) by how many are known to have
+given an egg:
 
-- **0 eggs recorded** → fall back to the sex rule: every genetic parent is nuclear,
-  and the mtDNA source is the female-resolved parent(s). This is byte-identical to
-  the pre-inference behaviour, so pedigrees without gamete tagging are unaffected.
+- **No egg known** → fall back to the sex rule: every genetic parent is nuclear,
+  and the mtDNA source is the female-resolved parent(s).
 - **1 egg** → that single egg is _both_ the nucleus and the mtDNA source. Normal
   birth and **standard egg donation** are unchanged (the donor egg carries both the
   nuclear contribution and the cytoplasm).
 - **≥2 eggs (mitochondrial replacement therapy, MRT)** → the mtDNA source is the
-  **`donor`-tagged** egg (`eggEdges.find(relType === 'donor')`, else the first
-  egg); the nuclear parents are everyone _except_ that donor egg.
+  egg from the **`donor`** relationship (else the first egg); the nuclear parents
+  are everyone _except_ that donor egg.
 
 The mtDNA line is a **separate adjacency** — mtDNA does not follow the female
 nuclear parent under MRT; it follows the egg cytoplasm. Maternal-lineage inference
 (mitochondrial inheritance, X-linked maternal transmission) reads the mitochondrial
 adjacency, not the nuclear one.
+
+**Where the gametes come from.** The Family Pedigree records no gametes. It
+records each person's sex assigned at birth, and it allows a child at most one
+genetic parent recorded female at birth and one recorded male, since one gave
+the egg and the other the sperm. `inferGametes`
+(`FamilyPedigree/gametes.ts`, the one rule the Family Pedigree's kinship words
+also use; see `FamilyPedigree/REPRODUCTIVE_ROLE_AND_SEX.md`) reads the gametes
+back from that:
+
+- a genetic parent recorded female at birth gave the egg, one recorded male the
+  sperm;
+- a genetic parent recorded otherwise (intersex, not known, preferred not to
+  say, or not answered) gave the other gamete when the child's one other
+  genetic parent is recorded female or male. This is how the Family Pedigree
+  itself fills in an unnamed parent added to complete a pair;
+- otherwise the gamete is not known, and the sex rule applies.
+
+So an intersex parent whose co-parent is recorded male gave the egg, and
+their children inherit their mtDNA; the egg follows the gamete, not the sex.
 
 ### Rationale
 
@@ -169,23 +189,14 @@ line correctly.
 
 ### Reachability boundary (important)
 
-**MRT is not authorable through the FamilyPedigree participant interface.** A
-reachability analysis of the onboarding wizard and every participant building flow
-found two independent structural caps, either alone sufficient:
-
-1. **Only one egg edge can ever be minted.** Both parentage transforms
-   (`buildChildParentage`, `egoCellTransform`) are hardwired to a fixed
-   egg-source / sperm-source / carrier-source triad; there is exactly one egg-source
-   per child and no "add another egg parent" control anywhere.
-2. **Genetic parents are hard-capped at two.** The add-parent flow strips the
-   `biological` and `donor` options once two genetic slots are filled, and never
-   writes `gameteRole` on that path anyway.
-
-Standard egg donation, sperm donation, and surrogacy **are** participant-reachable
-(the `donor` + `gameteRole='egg'` primitives already coexist); only "more than one
-egg contributor" is missing. Consequently the `eggEdges.length >= 2` branch is fed
-**only** by Architect-authored protocols, hand-authored fixtures, or imported data
-— never by participant input.
+**MRT is not authorable through the Family Pedigree participant interface.**
+It allows a child at most one genetic parent recorded female at birth, so the
+gametes it records can never include two eggs. Standard egg donation, sperm
+donation, and surrogacy **are** participant-reachable (a `donor` relationship
+from a parent recorded female, or a `surrogate` relationship, which is not
+genetic). Two eggs arise only from data the Family Pedigree did not write:
+two genetic parents recorded female at birth, in hand-authored fixtures or
+imported network data.
 
 ### Decision
 
@@ -202,46 +213,39 @@ built.
 
 ### What the engine does
 
-`splitParents` **assumes** coherent gamete tagging and does not validate it. A
-coherent MRT birth tags **both** eggs `gameteRole='egg'` with the **donor** egg
-additionally `relationshipType='donor'`. Given that, the engine routes the donor
-egg to the mtDNA-only adjacency and the remaining egg(s) to the nucleus.
-Malformed input — two eggs with _no_ `donor` tag, or _only_ the donor egg tagged —
-would route mtDNA/nuclear parentage by **edge order** (the first-egg fallback)
-rather than by intent. The engine's own docstring records this explicitly: _"It
-does not validate the tagging … Garbage in, garbage out; upstream (the schema +
-Architect UI) is responsible for coherent tags."_
+`splitParents` **assumes** coherent input and does not validate it. A coherent
+MRT birth, in data the Family Pedigree did not write, records two genetic
+parents female at birth — so both gave an egg — one of them through a `donor`
+relationship. Given that, the engine routes the donor egg to the mtDNA-only
+adjacency and the other egg to the nucleus. Malformed input — two eggs with
+_no_ `donor` relationship — routes mtDNA/nuclear parentage by **link order**
+(the first-egg fallback) rather than by intent.
 
 ### Rationale
 
-Coherence is enforced **at creation**, not by defensive guessing in the display
-engine — but the practical target turned out narrower than "add a schema rule":
+Coherence holds **at creation**, not by defensive guessing in the display
+engine:
 
-- **The participant path is already safe by construction** — it cannot produce ≥2
-  eggs at all (see §2), so no guard is needed for participant data.
-- **A `@codaco/protocol-validation` schema invariant is not feasible.** That package
-  validates the _protocol document_ (codebook + stages + assets); it never sees
-  participant **network data** (nodes/edges carrying attribute values), which is
-  where a "child with ≥2 egg edges" would exist. And `gameteRole` /
-  `relationshipType` are **configurable, reference-by-name variables**
-  (`EdgeConfigSchema` binds _which_ variable holds the value, not the value), so
-  there is nothing fixed in the schema to key a rule on. Architect only binds those
-  variable slots; it never mints edges carrying `gameteRole='egg'`, so there is no
-  Architect "save" moment where such a rule could fire either.
+- **The participant path is safe by construction** — the Family Pedigree
+  cannot record two genetic parents female at birth for one child (see §2).
+- **A `@codaco/protocol-validation` schema invariant is not feasible.** That
+  package validates the _protocol document_ (codebook + stages + assets); it
+  never sees participant **network data** (nodes/edges carrying attribute
+  values), which is where such a child would exist. Architect authors protocol
+  structure, never network data.
 - **The residual risk is confined to hand-authored fixtures / raw imported network
   data** — data that never passes through `@codaco/protocol-validation` at all.
 
 ### Decision
 
-**Coherence holds by construction at every supported authoring surface, so no schema
-guard is built — and none is cleanly feasible.** The participant UI cannot create
-≥2 eggs, and Architect authors protocol _structure_, not network data. The only way
-to obtain incoherent ≥2-egg data is to hand-edit or import a raw network; for that
-the engine keeps its simple order-based fallback and documents its
-garbage-in/garbage-out trust boundary rather than silently guessing. If fail-loud
-behaviour on such malformed input is ever wanted, the appropriate home is a
-**dev-only assertion in `buildGeneticGraph`** (throw/warn when ≥2 eggs lack exactly
-one `donor` tag) — not a schema rule, and not silent guessing in the display path.
+**Coherence holds by construction at every supported authoring surface, so no
+schema guard is built — and none is cleanly feasible.** For hand-edited or
+imported data the engine keeps its simple order-based fallback and documents its
+garbage-in/garbage-out trust boundary rather than silently guessing. If
+fail-loud behaviour on such input is ever wanted, the appropriate home is a
+**dev-only assertion in `buildGeneticGraph`** (throw/warn when ≥2 eggs lack
+exactly one `donor` relationship) — not a schema rule, and not silent guessing
+in the display path.
 
 ---
 
@@ -328,33 +332,332 @@ data-collection concern, not an inference the engine should manufacture.
 **Decision.** **Accept as-is; document the data-completeness dependence. No new
 runtime signal.**
 
-### 5b. `resolveSex` sex-blocked → `unknown`, with an inclusive gamete-role fallback
+### 5b. Sex for the sex-linked rules: intersex and unknown resolve to `unknown`, with a gamete fallback
 
-**What the engine does.** `resolveSex` (`resolveSex.ts`) resolves biological sex for
-sex-linked inheritance in this order:
+**What the engine does.** `geneticSexResolver` (`familyGenetics.ts`) resolves
+the sex the sex-linked rules read, from the source Family Pedigree's sex
+assigned at birth attribute:
 
-1. The node's `biologicalSex` attribute, but **only** if it is exactly `'female'`
-   or `'male'`. Every other stored value — `'intersex'`, `'unknown'`,
-   `'preferNotToSay'`, or absent — **falls through** rather than being coerced.
-2. Otherwise, a **gamete-role fallback**: scan the person's outgoing _genetic_
-   parent edges; `gameteRole === 'egg'` → `'female'`, `gameteRole === 'sperm'` →
-   `'male'`, **regardless of any recorded sex**. This resolves the sex of a person
-   who contributed a gamete without asking them to state a sex.
-3. Otherwise `'unknown'`.
+1. Recorded `'female'` or `'male'`: that.
+2. Recorded `'intersex'`: `'unknown'`, always. Intersex variations include
+   chromosome patterns other than XX and XY, so neither one X nor two can be
+   assumed, whichever gamete the person gave.
+3. Recorded `'unknown'`, `'preferNotToSay'`, or not answered: the sex of the
+   gamete they gave a child (egg → `'female'`, sperm → `'male'`), as
+   `inferGametes` reads it (§2), when that is known and consistent.
+4. Otherwise `'unknown'`.
+
+Gender identity has no bearing on it.
 
 **Rationale.** Sex-linked patterns need a _biological_ sex signal, but the engine
-must neither guess nor mis-gender. Step 1 refuses to invent a binary sex from a
-non-binary or withheld answer — it treats that as **uncertainty** and lets the
-sex-linked rules handle it conservatively, rather than guessing. Step 2 is
-**inclusive**: a person's gamete contribution (egg → female-role, sperm →
-male-role) is a factual biological signal that lets the engine resolve sex-linked
-inheritance for gamete providers _without_ requiring them to have stated a sex, and
-without contradicting a recorded non-binary identity for their own sake. So
-`'unknown'` is returned **only** for leaf nodes that are non-binary /
-prefer-not-to-say / absent-sex **and** contribute no gamete — precisely the cases
-where the engine genuinely lacks the biological signal a sex-linked rule needs.
-`'unknown'` there means _"insufficient data to place this person on a sex-linked
-lineage,"_ not "no risk."
+must neither guess nor mis-gender. Step 2 refuses to invent a chromosome count
+from an intersex answer, and step 1 never coerces a non-binary or withheld
+answer into a binary one — both are treated as **uncertainty**, which the
+sex-linked rules handle conservatively. Step 3 is **inclusive**: a gamete
+contribution is a factual biological signal that places a person who did not
+state their sex on a sex-linked lineage without asking them to. (The
+mitochondrial line does not need step 3: it follows the egg itself, §2, so it
+reaches an intersex person's children too.) `'unknown'` is returned only where
+the engine genuinely lacks the biological signal a sex-linked rule needs, and
+means _"insufficient data to place this person on a sex-linked lineage,"_ not
+"no risk."
 
 **Decision.** **Accept as-is; document the data-completeness dependence and the
-inclusive gamete-role fallback. No new runtime signal.**
+inclusive gamete fallback. No new runtime signal.**
+
+---
+
+## 6. X-linked recessive: a female recorded as affected passes risk to her children
+
+### What the engine does
+
+In `computeXLinkedRecessive` (`patterns/xLinked.ts`), every female recorded as
+affected is a starting point for the same downward walk that a carrier female
+starts (step 3): her daughters get `atRiskCarrier`, her sons get
+`atRiskAffected`, and the walk continues down through her daughters exactly as
+it does from a carrier. Her own status stays `affected`. On its own, her being
+affected adds nothing about her parents; it can count as one side of her mother
+in the rule of §7. An affected
+person of uncertain sex is not a starting point, because neither the male nor
+the female rule can be applied to them. Every write goes through the precedence lattice
+(§4), so a stronger status reached by another rule is kept: a daughter who also
+has an affected father stays `obligateCarrier`, and a child recorded as affected
+stays `affected`. A child of uncertain sex is left `unknown` and the walk does
+not continue through them (§5b).
+
+### Rationale
+
+**Her children are at risk, never certain.** A woman recorded as affected by an
+X-linked recessive condition may be homozygous, or she may be a manifesting
+heterozygote (for example through skewed X-inactivation). A homozygous mother
+passes a disease X to every child; a manifesting heterozygote passes it to about
+half. The recorded pedigree cannot tell these apart, so the engine assumes
+neither and gives her children the at-risk statuses a carrier mother's children
+get. This under-states the homozygous case rather than over-claiming certainty
+for the heterozygous one, in line with the conservative stance of §5.
+
+**On its own, she adds nothing about her parents.** A homozygous daughter implies a carrier mother
+and an affected father, but a manifesting heterozygote implies only that one
+parent passed a disease X, and a de novo variant implies neither. Because the
+engine does not decide which of these applies, it adds no inference upward from
+her alone. Her parents still receive any status the other rules give them, and
+§7 counts her for her mother when her father is recorded and the condition also
+shows elsewhere.
+
+**The earlier behaviour was an oversight.** The carrier-female helpers return
+early for anyone in the affected set, so an affected woman was never a seed for
+step 3. Her children were marked only when her own mother happened to be a
+derived carrier, because the walk then reached her as a daughter and continued
+through her. The same woman's children therefore got statuses in one family (an
+affected woman whose mother has two affected sons) and none in another (an
+affected woman whose only recorded affected relative is her father), and a lone
+affected woman's children got none at all.
+
+### Decision
+
+**Seed the step-3 walk from every affected female, with at-risk statuses for
+her children and no upward inference from her own status alone.** The status of her
+children no longer depends on whether her mother happened to be marked a
+carrier.
+
+---
+
+## 7. X-linked recessive: a woman with the condition on two sides of her is an obligate carrier
+
+### What the engine does
+
+Step 2b of `computeXLinkedRecessive` marks a woman who is not recorded affected
+`obligateCarrier` when the condition shows on two sides of her and no one man
+could explain all of it through his daughters. A side is one of these:
+
+- the line of one of her genetic children;
+- her genetic mother's family.
+
+A son's line is the son, if he is affected. A daughter's line is the daughter,
+if she is affected, together with the lines of the daughter's own children. Her
+mother's family is her mother, if affected; her mother's affected father; the
+lines of her mother's other genetic children, counted the same way; and her
+mother's own mother's family, recursively.
+
+Two conditions apply to every female a route passes down through: the woman's
+daughter, but equally her sister, aunt, niece or cousin.
+
+- Nothing passes through her when another genetic parent of hers is affected,
+  because that parent's X would explain everything below her. The same holds
+  when her father is not recorded and an affected man is recorded as the father
+  of another of her mother's children, since he may be her father too.
+- If she is recorded affected and has no recorded male genetic parent other
+  than her mother, nothing passes through her and she is not evidence herself.
+  A female who only links to affected people further down needs no recorded
+  father.
+
+Both sides must rest on at least two different affected people, so one person
+reached along two routes in a consanguineous family is not enough.
+
+For every affected person on a side the engine also collects the men who could
+explain them: the fathers of each female on the route down to that person, the
+person included when she is female. The route starts at the woman's child, or,
+on her mother's side, at the mother's other child (the woman's sister, aunt and
+so on). An affected son of hers and her mother's affected father have no such
+men. Her affected mother has her own father, counted the same way. A female
+with no recorded father stands for a man unrecorded as the father of her
+mother's children and for every recorded father of her mother's other children,
+because her father may be any of them. When one man appears for every affected
+person, he alone could explain all of the sides, and she is not marked. So her daughters by one father give her nothing without a
+further side, and neither do her daughters with no recorded father when they
+could be his. Where an affected person is reached along more than one route,
+any man on any of those routes counts for them.
+
+A set of people already on the current route stops the walk, so loops terminate
+and the woman's own line is never counted as part of her mother's family. Only
+biological and donor links count, on every link of a route: an adoptive, social
+or gestational link breaks it, and a son conceived with a donor egg belongs to
+the egg donor's lines. A person whose sex is uncertain gives no evidence and the
+walk does not pass through them. The existing rule for daughters of an affected
+father, the step-3 walk and the precedence lattice (§4) are unchanged. The
+at-risk markings above a carrier are set out in §9. A woman marked here passes the statuses an obligate
+carrier's children get through step 3.
+
+The rule judges each woman separately. The women between her and the affected
+relatives on her two sides are usually marked by the same rule, but not always.
+The mother of two sisters by one father, or of a sister by a recorded father and
+one with none, is not marked on their lines alone, and neither are those sisters
+when their affected children have one father. Nor is a woman marked through a
+daughter whose father, or a man who may be her father, is affected.
+
+### Rationale
+
+For a woman with one affected son, the only alternatives are that she carries
+the disease X or that it arose as a new variant in him. The two-affected-sons
+rule already accepts that two independent findings make the new-variant
+alternative negligible. Any finding in her mother's family raises her prior of
+carrying from near zero to a substantial fraction, and the affected son then
+leaves only a coincident new variant as the alternative, so the same reasoning
+applies. On `main` an affected son was corroborated only by a second affected
+son or by an affected brother who shares her mother. This rule is the general
+form of those two and adds the cases they left out: an affected mother, an
+affected maternal uncle, an affected sister sharing her mother, a carrier
+mother, an affected grandson through a daughter.
+
+This reverses an earlier refusal to count an affected maternal grandfather.
+That refusal treated his transmission to the woman as at most one half, and
+ignored that her affected son makes the alternative a coincidence. Affected men
+reached only through an unbroken male line (the woman's father's relatives, or
+a male-line great-grandfather) still give nothing, because no X passes from
+father to son.
+
+One event in a man explains everything that reaches the affected people through
+his daughters without the woman carrying anything: he may be a germline mosaic
+(new X-linked variants arise mostly in the male germline), or he may be affected
+and not recorded as such. That is the kind of single event the rule sets aside
+only when a second, separate one would also be needed. So a man who appears on
+the route to every affected person cancels the rule. This covers the woman's
+daughters by one father, and also her own daughter and her sister's daughter
+when one man fathered both. Daughters with no recorded father may share one
+father, and that father may be one of the recorded men; in practice he is
+usually the same partner, not entered a second time. The engine assumes that a father left
+out of the record of one mother's children is not the same man as a father left
+out of another mother's, so those two never cancel each other.
+
+An affected daughter counts for her mother only inside this rule. On its own she
+adds nothing (§6), and a single line with any number of affected people in it is
+still one side. An affected female whose father is not recorded is not counted
+and stops everything below her, because her father is too likely to be the
+source: an affected man passes his X to every daughter. A female who only links
+to affected people further down is different. An unrecorded father who is
+affected would explain her line, but requiring a recorded father there would
+withhold the status from common families (an affected cousin through a maternal
+aunt, an affected nephew through a sister) where the father is simply missing
+from the pedigree.
+
+### Recorded limits
+
+The relaxation for a female who only links further down can mark a woman whose
+evidence an unrecorded affected man would explain. An affected man recorded as
+the father of another child of that female's mother blocks her line, so this
+applies only to a man who is missing from the pedigree. In a family of a
+grandmother, a grandfather, their affected son, their daughter (the woman), her
+daughter with no recorded father and that daughter's affected son, the woman is
+marked, although her daughter's unrecorded father could explain the grandson.
+This is accepted because the father of a woman whose son is affected is usually
+known to the family and recorded when he is affected himself, and requiring him
+would withhold the status from the much commoner families where he is simply
+missing.
+
+A man's affected daughters by another woman are not on any of her sides, so they
+cannot show that he is the likely source of her own affected daughter. In a
+family of a woman, her partner, their affected son and affected daughter, and
+the partner's affected daughter by another woman, she is marked, although his
+other daughter makes him the likely source of their daughter. The rule still
+holds as stated: no one event explains every affected person, and two separate
+events are needed whether or not she carries it.
+
+With related couples, one man can still account for everything in a few shapes,
+because the engine collects the men below the woman's mother and the possible
+fathers of an affected mother, but not the men above them. In a family of a
+grandmother; her daughter, the woman's mother, with no recorded father; a man
+who fathered another child of the grandmother; the woman and her affected
+brother, both children of the mother; and the woman's affected daughter by that
+man, the woman is marked, although one event in him, who may be her mother's
+father, explains both affected people. The same holds with an affected sister
+whose father is recorded in place of the brother, with the man recorded as the
+mother's father, and with an affected mother whose own mother he fathered. This
+arises only when one man has children with related women, here a woman and her
+granddaughter or great-granddaughter.
+
+One conservative case remains. An affected female with no recorded father gives
+nothing, so an affected sister with an unrecorded father does not corroborate an
+affected son.
+
+### Decision
+
+**Mark a woman an obligate carrier when the condition shows on two sides of her,
+through genetic links only, on two different affected people, unless one man on
+the route to every affected person could explain them all.**
+
+---
+
+## 8. Focus highlighting: a carrier daughter of an affected father
+
+### What the code does
+
+When a person is focused, `transmittingParents` in `highlight.ts` decides which
+parents the highlighted path climbs through. Under X-linked recessive, for a
+female who carries the condition and whose father is affected (or inferred
+affected), the path runs only through her father, whatever her mother's status.
+If she is herself recorded affected, the path runs through both parents.
+
+### Rationale
+
+Her carrier status is fully explained by the X her affected father gave her.
+Earlier code also kept the maternal line when the mother was affected, on the
+assumption that an affected woman has two copies and passes a disease X to
+every child. Section 6 does not make that assumption, so the exception was
+removed. A daughter recorded affected may have received a copy from each
+parent, so her mother's line is kept as a possible source.
+
+### Decision
+
+**For a carrier daughter of an affected father, highlight only the paternal
+path unless she is herself affected.** A woman made an obligate carrier by §7
+through her mother's family has her path run through her mother. If her father
+is also affected, her path runs only through him, as for any carrier daughter of
+an affected father.
+
+---
+
+## 9. X-linked recessive: possible-carrier status climbs the whole maternal line
+
+### What the code does
+
+Step 2c of `computeXLinkedRecessive` starts from every mother of an affected
+male and every obligate carrier. For each such woman it marks her genetic
+mother and the sisters who share her mother `atRiskCarrier`, and the brothers
+who share her mother `atRiskAffected`. It then does the same from her mother,
+and so on up the maternal line for as many generations as are recorded. A
+visited set ends the climb in a loop. The step-3 walk then gives the children of
+every woman marked here their at-risk statuses.
+
+The climb ends above a woman who is not affected and whose recorded father is
+affected. A woman recorded affected is climbed through whoever her father is.
+An affected man who only may be her father does not end the climb.
+
+### Rationale
+
+A carrier's disease X came from her mother, from her father, or arose new in
+her. When her father is unaffected, her mother is the only inherited source, so
+her mother's chance of carrying is about one half for a condition in which
+affected males do not have children and higher for milder ones. Applied again
+at each generation the chance shrinks but never reaches zero. For an isolated
+case of a lethal condition the usual figures are two thirds for the mother, one
+third for her mother and one sixth for the great-grandmother. The statuses
+carry no probability (§1), so "at risk" holds at every depth, for every
+condition, without any extra inheritance setting.
+
+Before this decision the at-risk markings reached only the mother, maternal
+grandmother, maternal aunts and maternal uncles of an affected male, and nothing
+was marked above an obligate carrier. That matched the list of first- and
+second-degree relatives used to offer carrier testing, which is a practical
+boundary and not a genetic one. The original design asked for a recursion up
+the maternal line and the first implementation did not carry it out. The gap
+showed most clearly in a woman three or more generations above the affected
+males whose two daughters by one father were both obligate carriers: she is the
+most likely common source after their father and had no status.
+
+A woman whose recorded father is affected has his X for certain, and it accounts
+for her carrying the condition, so nothing points to her mother. This matches
+the autosomal recessive rule, which does not spread a prior from a carrier who
+is the child of a certain transmitter. Before this decision her mother was
+marked as the maternal grandmother of the woman's affected son; she no longer
+is. A woman recorded affected may have a copy from each parent (§8), so her
+mother stays a possible source. A man who only may be her father is enough to
+withhold an obligate status (§7) but not an at-risk one, because withholding
+"at risk" on a possibility would understate the mother's risk in the families
+where he is not the father.
+
+### Decision
+
+**From every mother of an affected male and every obligate carrier, mark her
+mother and maternal sisters at-risk carriers and her maternal brothers at risk
+of being affected, repeating up the maternal line without limit and stopping
+above an unaffected woman whose recorded father is affected.**

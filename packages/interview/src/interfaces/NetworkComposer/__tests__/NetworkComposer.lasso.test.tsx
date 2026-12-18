@@ -11,6 +11,9 @@ import { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
+import { asEntityAttributeReference } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -18,13 +21,16 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
+import { InterviewQueryClientProvider } from '../../../contexts/InterviewQueryClientProvider';
 import { StageMetadataContext } from '../../../contexts/StageMetadataContext';
 import { ContractProvider } from '../../../contract/context';
 import protocol from '../../../store/modules/protocol';
 import session from '../../../store/modules/session';
 import ui from '../../../store/modules/ui';
 import type { RegisterBeforeNext, StageProps } from '../../../types';
+import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import NetworkComposer from '../NetworkComposer';
 
 beforeAll(() => {
@@ -44,21 +50,33 @@ beforeAll(() => {
   }
 });
 
-const NODE_TYPE = 'person';
-const EDGE_TYPE = 'knows';
-const QUICK_ADD_VAR = 'var-quick-add';
-const LAYOUT_VAR = 'var-layout';
-const GROUP_VAR = 'var-group';
+const NODE_TYPE = testTypeId('person');
+const EDGE_TYPE = testTypeId('knows');
+const QUICK_ADD_VAR = testVariableId('var-quick-add');
+const LAYOUT_VAR = testVariableId('var-layout');
+const GROUP_VAR = testVariableId('var-group');
 
 const stage = {
-  id: 'nc1',
+  id: testId('nc1'),
   type: 'NetworkComposer' as const,
-  label: 'Network Composer',
-  subject: { entity: 'node' as const, type: NODE_TYPE },
-  layoutVariable: LAYOUT_VAR,
-  quickAdd: QUICK_ADD_VAR,
-  edges: [{ subject: { entity: 'edge' as const, type: EDGE_TYPE } }],
-  convexHullVariable: GROUP_VAR,
+  label: { en: 'Network Composer' },
+  layout: LAYOUT_VAR,
+  nodes: [
+    {
+      id: testId('node-entry'),
+      subject: { entity: 'node' as const, type: NODE_TYPE },
+      label: { en: 'Person' },
+      quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+    },
+  ],
+  edges: [
+    {
+      id: testId('edge-config'),
+      subject: { entity: 'edge' as const, type: EDGE_TYPE },
+      label: { en: 'Knows' },
+    },
+  ],
+  convexHullVariable: asEntityAttributeReference(GROUP_VAR),
   background: {
     concentricCircles: 4,
     skewedTowardCenter: true,
@@ -78,13 +96,12 @@ const codebook = {
       shape: { default: 'circle' as const },
       variables: {
         [QUICK_ADD_VAR]: { name: 'name', type: 'text' },
-        [LAYOUT_VAR]: { name: 'position', type: 'layout' },
         [GROUP_VAR]: {
           name: 'Team',
           type: 'categorical',
           options: [
-            { value: 'red', label: 'Team Red' },
-            { value: 'blue', label: 'Team Blue' },
+            { value: 'red', label: { en: '**Team Red**' } },
+            { value: 'blue', label: { en: '_Team Blue_' } },
           ],
         },
       },
@@ -97,6 +114,7 @@ const codebook = {
       variables: {},
     },
   },
+  layouts: { [LAYOUT_VAR]: { name: 'position' } },
   ego: { variables: {} },
 };
 
@@ -158,7 +176,8 @@ function makeStore(
       protocol: {
         id: 'p',
         hash: 'h',
-        schemaVersion: 8,
+        schemaVersion: 9,
+        localization: { defaultLocale: 'en', locales: ['en'] },
         codebook,
         stages: [stageDef],
       } as never,
@@ -184,17 +203,28 @@ function renderInterface(
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <Provider store={store}>
-        <ContractProvider
-          onFinish={vi.fn()}
-          onRequestAsset={vi.fn()}
-          flags={{ isE2E: false, isDevelopment: false }}
-        >
-          <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-            <StageMetadataContext.Provider value={registerBeforeNext}>
-              {children}
-            </StageMetadataContext.Provider>
-          </CurrentStepProvider>
-        </ContractProvider>
+        <DndStoreProvider>
+          <InterviewQueryClientProvider protocolKey="test-protocol">
+            <ContractProvider
+              onFinish={vi.fn()}
+              onRequestAsset={vi.fn()}
+              flags={{ isE2E: false, isDevelopment: false }}
+            >
+              <CurrentStepProvider
+                currentStep={0}
+                onStepChange={() => undefined}
+              >
+                <StageMetadataContext.Provider value={registerBeforeNext}>
+                  <DialogProvider>
+                    <TestProtocolLocalization>
+                      {children}
+                    </TestProtocolLocalization>
+                  </DialogProvider>
+                </StageMetadataContext.Provider>
+              </CurrentStepProvider>
+            </ContractProvider>
+          </InterviewQueryClientProvider>
+        </DndStoreProvider>
       </Provider>
     );
   }
@@ -358,6 +388,28 @@ describe('NetworkComposer — select-mode lasso', () => {
       name: /group membership for selected people/i,
     });
     expect(within(membershipGroup).getAllByRole('button')).toHaveLength(2);
+    expect(
+      within(membershipGroup).getByRole('button', { name: 'Team Red' }),
+    ).toBeInTheDocument();
+    expect(
+      within(membershipGroup).getByRole('button', { name: 'Team Blue' }),
+    ).toBeInTheDocument();
+  }, 15_000);
+
+  it('names each group in the Groups picker by its label as read', async () => {
+    const store = makeStore();
+    renderInterface(store);
+
+    await screen.findByRole('button', { name: /alice/i });
+    fireEvent.click(screen.getByRole('button', { name: /groups/i }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Team Red' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Team Blue' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Team Red').tagName).toBe('STRONG');
   }, 15_000);
 
   it('pressing a group toggle writes the value to every selected node', async () => {

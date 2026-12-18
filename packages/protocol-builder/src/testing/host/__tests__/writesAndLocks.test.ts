@@ -5,12 +5,18 @@ import {
   NotLockHolder,
   SectionsLocked,
 } from '@codaco/protocol-builder-core/contract/errors';
-import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
+import {
+  fixtureStageId,
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../protocolFixture.ts';
+import { testId, testTypeId, testVariableId } from '../../testId.ts';
 import {
   createInMemoryHost,
   type InMemoryHost,
@@ -18,6 +24,13 @@ import {
 import type { HostPrincipal } from '../protocolStore.ts';
 import { sectionsFromProtocol } from '../sectionsFromProtocol.ts';
 import { procedureTags } from './contractProcedures.ts';
+
+const EGO_AGE = testVariableId('ego_age');
+const PERSON_TYPE = fixtureTypeId('node', 'person');
+const RELATIONSHIP_TO_EGO = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'relationship_to_ego',
+);
 
 /** The edit these calls are made from: one editor, open throughout. */
 const EDIT = 'edit-1';
@@ -28,10 +41,20 @@ const nextRequestId = (): string => `write-${++writes}`;
 
 const FIXTURE: Record<string, unknown> = allInterfaces;
 
-const INFORMATION = sectionId({ kind: 'stage', stageId: 'information-1' });
-const PERSON = sectionId({ kind: 'codebookNode', typeId: 'person' });
-const SPARE = sectionId({ kind: 'codebookNode', typeId: 'spare' });
+const INFORMATION = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('information-1'),
+});
+const PERSON = sectionId({ kind: 'codebookNode', typeId: PERSON_TYPE });
+const SPARE_TYPE = testTypeId('spare');
+const SPARE = sectionId({ kind: 'codebookNode', typeId: SPARE_TYPE });
 const EGO = sectionId({ kind: 'codebookEgo' });
+const KNOWS_TYPE = fixtureTypeId('edge', 'knows');
+const KNOWS = sectionId({ kind: 'codebookEdge', typeId: KNOWS_TYPE });
+const SEATING = sectionId({
+  kind: 'codebookLayout',
+  layoutId: testVariableId('seating layout'),
+});
 
 const ADA: HostPrincipal = {
   sessionId: 'session-1',
@@ -61,6 +84,13 @@ type Call = Readonly<{
   mayHold?: readonly ProtocolSectionId[];
   /** The section the caller has to hold for the call to be taken at all. */
   requires?: ProtocolSectionId;
+  /**
+   * The call reads, creates a section or changes only what is not a section,
+   * so no lock on an existing section can refuse it. Without this, a call that
+   * writes no existing section fails the enumeration rather than passing it
+   * with no rows.
+   */
+  touchesNoExistingSection?: true;
   prepare?: (host: InMemoryHost) => Promise<void>;
   run: (host: InMemoryHost) => Promise<unknown>;
 }>;
@@ -84,7 +114,7 @@ function fixtureHost(): InMemoryHost {
   let minted = 0;
   return createInMemoryHost({
     sections: sectionsFromProtocol(FIXTURE),
-    nextId: () => `minted-${++minted}`,
+    nextId: () => testId(`minted-${++minted}`),
     principal: ADA,
   });
 }
@@ -104,6 +134,16 @@ function hostWithSpareType(): InMemoryHost {
         shape: { default: 'circle' },
         variables: {},
       },
+    },
+    principal: ADA,
+  });
+}
+
+function hostWithLayout(): InMemoryHost {
+  return createInMemoryHost({
+    sections: {
+      ...sectionsFromProtocol(FIXTURE),
+      [SEATING]: { name: 'seating' },
     },
     principal: ADA,
   });
@@ -138,6 +178,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'AcquireLock',
     name: 'taking a lock',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('AcquireLock', {
         protocolId: host.protocolId,
@@ -145,8 +186,19 @@ const CALLS: readonly Call[] = [
       }),
   },
   {
+    procedure: 'Delete',
+    name: 'deleting a layout',
+    host: hostWithLayout,
+    run: (host) =>
+      host.adapter.rpcCall('Delete', {
+        protocolId: host.protocolId,
+        sectionId: SEATING,
+      }),
+  },
+  {
     procedure: 'ReleaseLock',
     name: 'giving a lock back',
+    touchesNoExistingSection: true,
     prepare: async (host) => {
       await host.adapter.rpcCall('AcquireLock', {
         protocolId: host.protocolId,
@@ -162,6 +214,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'GetSection',
     name: 'reading a section',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('GetSection', {
         protocolId: host.protocolId,
@@ -171,12 +224,14 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'ListSections',
     name: 'listing the sections',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('ListSections', { protocolId: host.protocolId }),
   },
   {
     procedure: 'WatchProtocol',
     name: 'watching the protocol',
+    touchesNoExistingSection: true,
     run: async (host) => {
       const controller = new AbortController();
       await host.adapter
@@ -203,7 +258,7 @@ const CALLS: readonly Call[] = [
         sectionId: INFORMATION,
         document: Redacted.make({
           ...host.store.read(INFORMATION).document,
-          label: 'Renamed by the enumeration',
+          label: { 'en-US': 'Renamed by the enumeration' },
         }),
         revision: host.store.read(INFORMATION).revision,
       }),
@@ -250,7 +305,7 @@ const CALLS: readonly Call[] = [
         kind: 'stage',
         document: Redacted.make({
           ...template,
-          items: [{ id: 'item-1', type: 'asset', content: resourceId }],
+          content: { 'en-US': `![](asset:${resourceId})` },
         }),
         promote: { editId: EDIT, resourceIds: [resourceId] },
       });
@@ -259,6 +314,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'Create',
     name: 'creating a node type',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('Create', {
         protocolId: host.protocolId,
@@ -275,17 +331,34 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'Create',
     name: 'creating an edge type',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('Create', {
         protocolId: host.protocolId,
         requestId: nextRequestId(),
         kind: 'codebookEdge',
-        document: Redacted.make({ name: 'Knows', color: 'edge-color-seq-1' }),
+        document: Redacted.make({
+          name: 'Knows',
+          color: 'edge-color-seq-1',
+        }),
+      }),
+  },
+  {
+    procedure: 'Create',
+    name: 'creating a layout',
+    touchesNoExistingSection: true,
+    run: (host) =>
+      host.adapter.rpcCall('Create', {
+        protocolId: host.protocolId,
+        requestId: nextRequestId(),
+        kind: 'codebookLayout',
+        document: Redacted.make({ name: 'positions' }),
       }),
   },
   {
     procedure: 'Create',
     name: 'creating the ego codebook',
+    touchesNoExistingSection: true,
     host: hostWithoutEgo,
     run: (host) =>
       host.adapter.rpcCall('Create', {
@@ -294,7 +367,11 @@ const CALLS: readonly Call[] = [
         kind: 'codebookEgo',
         document: Redacted.make({
           variables: {
-            ego_age: { name: 'ego_age', type: 'number', component: 'Number' },
+            [EGO_AGE]: {
+              name: 'ego_age',
+              type: 'number',
+              component: 'Number',
+            },
           },
         }),
       }),
@@ -315,8 +392,8 @@ const CALLS: readonly Call[] = [
     run: (host) =>
       host.adapter.rpcCall('RefactorDeleteVariable', {
         protocolId: host.protocolId,
-        subject: { entity: 'node', type: 'person' },
-        variableId: 'relationship_to_ego',
+        subject: { entity: 'node', type: PERSON_TYPE },
+        variableId: RELATIONSHIP_TO_EGO,
       }),
   },
   {
@@ -328,18 +405,31 @@ const CALLS: readonly Call[] = [
       host.adapter.rpcCall('RefactorDeleteEntityType', {
         protocolId: host.protocolId,
         entity: 'node',
-        typeId: 'spare',
+        typeId: SPARE_TYPE,
+      }),
+  },
+  {
+    procedure: 'RefactorSetEdgeTypeDirection',
+    name: 'making an edge type directed',
+    mayHold: [KNOWS],
+    run: (host) =>
+      host.adapter.rpcCall('RefactorSetEdgeTypeDirection', {
+        protocolId: host.protocolId,
+        edgeTypeId: KNOWS_TYPE,
+        directed: true,
       }),
   },
   {
     procedure: 'ResourcesList',
     name: 'listing resources',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('ResourcesList', { protocolId: host.protocolId }),
   },
   {
     procedure: 'ResourcesStage',
     name: 'staging a resource',
+    touchesNoExistingSection: true,
     run: async (host) => {
       await stagePortrait(host);
     },
@@ -347,6 +437,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'ResourcesDiscard',
     name: 'discarding a staged resource',
+    touchesNoExistingSection: true,
     prepare: async (host) => {
       await stagePortrait(host);
     },
@@ -359,6 +450,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'ResourcesInspect',
     name: 'inspecting a resource',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('ResourcesInspect', {
         protocolId: host.protocolId,
@@ -369,6 +461,7 @@ const CALLS: readonly Call[] = [
   {
     procedure: 'ResourcesPreview',
     name: 'previewing a resource',
+    touchesNoExistingSection: true,
     run: (host) =>
       host.adapter.rpcCall('ResourcesPreview', {
         protocolId: host.protocolId,
@@ -382,9 +475,9 @@ describe('every write, against every lock on every section it touches', () => {
   it('enumerates a call for every procedure the contract has', () => {
     // A procedure nobody exercises escapes the enumeration below entirely, so
     // the contract itself says what the list has to contain.
-    expect([...new Set(CALLS.map((call) => call.procedure))].sort()).toEqual(
-      procedureTags().sort(),
-    );
+    expect(
+      [...new Set(CALLS.map((call) => call.procedure))].toSorted(),
+    ).toEqual(procedureTags().toSorted());
   });
 
   for (const call of CALLS) {
@@ -401,6 +494,37 @@ describe('every write, against every lock on every section it touches', () => {
       expect(rows).toEqual(expected);
     });
   }
+});
+
+describe('the sections a call touches', () => {
+  const callNamed = (name: string): Call => {
+    const call = CALLS.find((candidate) => candidate.name === name);
+    if (!call) throw new Error(`No call named ${name}`);
+    return call;
+  };
+
+  it('refuses a call that writes no existing section without saying so', async () => {
+    const { touchesNoExistingSection: _declared, ...creating } =
+      callNamed('creating a layout');
+    await expect(touchedSections(creating)).rejects.toThrow(
+      'creating a layout wrote no existing section',
+    );
+  });
+
+  it('refuses a call that says it writes no existing section and writes one', async () => {
+    await expect(
+      touchedSections({
+        ...callNamed('deleting a layout'),
+        touchesNoExistingSection: true,
+      }),
+    ).rejects.toThrow(`deleting a layout wrote ${SEATING}`);
+  });
+
+  it('reads the section a write changes', async () => {
+    expect(await touchedSections(callNamed('deleting a layout'))).toEqual([
+      SEATING,
+    ]);
+  });
 });
 
 /**
@@ -421,7 +545,16 @@ async function touchedSections(call: Call): Promise<ProtocolSectionId[]> {
     });
   }
   const after = snapshot(host);
-  return [...before.keys()].filter((id) => before.get(id) !== after.get(id));
+  const touched = [...before.keys()].filter(
+    (id) => before.get(id) !== after.get(id),
+  );
+  if (touched.length === 0 && call.touchesNoExistingSection !== true) {
+    throw new Error(`${call.name} wrote no existing section`);
+  }
+  if (touched.length > 0 && call.touchesNoExistingSection === true) {
+    throw new Error(`${call.name} wrote ${touched.join(', ')}`);
+  }
+  return touched;
 }
 
 /** One row: the call made with `section` in `held`, and what came of it. */

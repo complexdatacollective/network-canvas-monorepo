@@ -10,8 +10,6 @@ import {
 import { isEqual } from 'es-toolkit';
 import { v4 as uuid } from 'uuid';
 
-import { currentAppPath } from '~/utils/appBase';
-
 // Types
 export type Locus = {
   id: string;
@@ -31,6 +29,17 @@ type TimelineState<T = unknown> = {
   future: T[];
   futureTimeline: Locus[];
 };
+
+/**
+ * What the undo/redo cases may find: state persisted before undo/redo existed
+ * lacks `future` and `futureTimeline`, so those cases default them on read.
+ * Everything that reads the slice otherwise sees the strict `TimelineState`.
+ */
+type PersistedTimelineState<T = unknown> = Omit<
+  TimelineState<T>,
+  'future' | 'futureTimeline'
+> &
+  Partial<Pick<TimelineState<T>, 'future' | 'futureTimeline'>>;
 
 /**
  * The fields the undo/redo guards read, widened to `unknown` so both the
@@ -75,10 +84,10 @@ type TimelineOptions = {
 const defaultOptions: Required<TimelineOptions> = {
   limit: 1000,
   exclude: () => false,
-  // App-relative, so a recorded page matches the routes it is compared with
-  // under a sub-path build too.
   getPath: () =>
-    typeof window !== 'undefined' && window.location ? currentAppPath() : '',
+    typeof window !== 'undefined' && window.location
+      ? window.location.pathname
+      : '',
 };
 
 export const timelineActions = {
@@ -113,13 +122,14 @@ const createTimelineReducer = <T>(
     extraReducers: (builder) => {
       builder
         .addCase(timelineActions.undo, (state) => {
+          const stored: Draft<PersistedTimelineState<T>> = state;
           const {
             past,
             present,
             timeline,
             future = [],
             futureTimeline = [],
-          } = state;
+          } = stored;
 
           if (!canUndo(state)) {
             return;
@@ -127,6 +137,7 @@ const createTimelineReducer = <T>(
 
           const newPresent = past[past.length - 1];
           const newFuture = [
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the persisted slice stores plain T values; Immer's Draft<T> of a generic T cannot be proven assignable to T, and current() detaches the draft into one
             current<T>(present as Draft<T>),
             ...current<T[]>(future || []),
           ];
@@ -162,17 +173,17 @@ const createTimelineReducer = <T>(
 
             // If point in timeline cannot be found do nothing
             if (locusIndex === -1) {
-              return;
+              return undefined;
             }
 
             // no events in timeline yet
             if (timeline.length === 1) {
-              return;
+              return undefined;
             }
 
             // the last point in the timeline is the present
             if (locusIndex === timeline.length - 1) {
-              return;
+              return undefined;
             }
 
             const newPresent = past[locusIndex];
@@ -182,16 +193,18 @@ const createTimelineReducer = <T>(
               present: newPresent,
               timeline: timeline.slice(0, locusIndex + 1),
             });
+            return undefined;
           },
         )
         .addCase(timelineActions.redo, (state) => {
+          const stored: Draft<PersistedTimelineState<T>> = state;
           const {
             future = [],
             futureTimeline = [],
             present,
             past,
             timeline,
-          } = state;
+          } = stored;
 
           if (!canRedo(state)) {
             return;
@@ -203,7 +216,8 @@ const createTimelineReducer = <T>(
 
           // Move current present to past
           const newPast = present
-            ? [...past, current<T>(present as Draft<T>)]
+            ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Draft<T> of a generic T cannot be proven assignable to T; current() detaches the draft into a plain T
+              [...past, current<T>(present as Draft<T>)]
             : past;
           const newTimeline = newLocus ? [...timeline, newLocus] : timeline;
 
@@ -222,10 +236,13 @@ const createTimelineReducer = <T>(
           // otherwise recompute via the wrapped reducer (existing behavior).
           const newPresent =
             action.payload !== undefined
-              ? (action.payload as T)
+              ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- reset's payload is the whole state slice, typed unknown by the shared action creator; T is the slice this reducer wraps
+                (action.payload as T)
               : reducer(
+                  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Draft<T> of a generic T cannot be proven assignable to T; current() detaches the draft into a plain T
                   (state.present
-                    ? current<T>(state.present as Draft<T>)
+                    ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Draft<T> of a generic T cannot be proven assignable to T; current() detaches the draft into a plain T
+                      current<T>(state.present as Draft<T>)
                     : state.present) as T,
                   {
                     type: '@@RESET',
@@ -289,8 +306,10 @@ const createTimelineReducer = <T>(
           // actually committed (see below), so excluded/no-op actions don't pay
           // for a full-protocol structuredClone.
           const presentSnapshot = present
-            ? current<T>(present as Draft<T>)
+            ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Draft<T> of a generic T cannot be proven assignable to T; current() detaches the draft into a plain T
+              current<T>(present as Draft<T>)
             : null;
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- presentSnapshot is the detached present (a plain T) or null before the first run, which the wrapped reducer treats as its initial state
           const newPresent = reducer(presentSnapshot as T, action);
 
           // This is the first run
@@ -303,7 +322,7 @@ const createTimelineReducer = <T>(
               future: [],
               futureTimeline: [],
             });
-            return;
+            return undefined;
           }
 
           // If this is setActiveProtocol, reset the timeline (loading a new
@@ -346,7 +365,7 @@ const createTimelineReducer = <T>(
               future: [],
               futureTimeline: [],
             });
-            return;
+            return undefined;
           }
 
           // If newPresent matches the old one, don't treat as a new point in
@@ -396,7 +415,7 @@ const createTimelineReducer = <T>(
               present: newPresent ?? null,
               timeline,
             });
-            return;
+            return undefined;
           }
 
           // clear future when making a new change
@@ -415,6 +434,7 @@ const createTimelineReducer = <T>(
             present: newPresent ?? null,
             timeline: newTimeline,
           });
+          return undefined;
         });
     },
   });

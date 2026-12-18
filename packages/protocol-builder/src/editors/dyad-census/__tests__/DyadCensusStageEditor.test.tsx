@@ -1,16 +1,23 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { getInterfaceTemplate } from '../../../interfaces/templates.ts';
-import { fixtureStageIds } from '../../../testing/protocolFixture.ts';
+import {
+  fixtureStageIds,
+  fixtureStageId,
+  fixtureTypeId,
+} from '../../../testing/protocolFixture.ts';
 import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
 import { writeInto } from '../../__tests__/writeInto.ts';
 import { dyadCensusStageEditor } from '../DyadCensusStageEditor.ts';
+
+const PERSON = fixtureTypeId('node', 'person');
+const KNOWS = fixtureTypeId('edge', 'knows');
 
 /**
  * The editor as a host reaches it: through its own registry entry, so every
@@ -23,7 +30,9 @@ const mountFixture = () =>
   });
 
 /** Where a host would insert a new one: over the stage the fixture holds. */
-const DYAD_CENSUS_INDEX = fixtureStageIds().indexOf('dyad-census-1');
+const DYAD_CENSUS_INDEX = fixtureStageIds().indexOf(
+  fixtureStageId('dyad-census-1'),
+);
 
 const createFixture = () => ({
   create: { type: 'DyadCensus' as const, position: DYAD_CENSUS_INDEX },
@@ -61,67 +70,6 @@ const expectStageUntouched = (harness: StageEditorHarness): void => {
 
 describe('the dyad census editor', () => {
   /**
-   * The refusal has to say which part of the stage is unfinished. An
-   * introduction with no heading reaches the schema as
-   * `stages.N.introductionPanel.title`, which is a path rather than a place on
-   * the page.
-   */
-  it('refuses a stage whose introduction has no heading, and says which section', async () => {
-    const harness = renderStageEditor({
-      stage: {
-        type: 'DyadCensus',
-        fields: {
-          label: 'Dyad Census',
-          subject: { entity: 'node', type: 'person' },
-          introductionPanel: { title: '', text: 'Something to read.' },
-          prompts: [
-            { id: 'prompt-a', text: 'First question', createEdge: 'knows' },
-          ],
-        },
-      },
-      registry: dyadCensusStageEditor,
-    });
-
-    expect(await harness.submit()).toBeNull();
-    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
-    await waitFor(() =>
-      expect(
-        harness
-          .outline()
-          .find((section) => section.title === 'Task introduction')?.state,
-      ).toBe('Has a problem'),
-    );
-  });
-
-  it('leaves nothing behind when the editor is closed without saving', async () => {
-    const harness = mountFixture();
-
-    await harness.user.type(stageNameInput(), ' (revised)');
-    await harness.cancel();
-
-    expectStageUntouched(harness);
-  });
-
-  it('refuses to save while someone else holds the stage', async () => {
-    const harness = renderStageEditor({
-      stageId: 'dyad-census-1',
-      registry: dyadCensusStageEditor,
-      readOnly: true,
-    });
-    await screen.findByRole('textbox', { name: 'Title' });
-
-    expect(await harness.submit()).toBeNull();
-    expect(
-      screen.getByText(
-        'This stage is read-only, so your change was not made. Somebody else is editing it.',
-      ),
-    ).toBeInTheDocument();
-  });
-
-  /**
    * A connection type a collaborator adds appears here, and the editor writes
    * nothing back: their change is not this researcher's edit, and echoing it
    * would save their work as ours.
@@ -134,7 +82,12 @@ describe('the dyad census editor', () => {
     await screen.findByRole('radio', { name: 'knows' });
 
     harness.receiveCodebookUpdate({
-      edge: { worksWith: { name: 'worksWith', color: 'edge-color-seq-2' } },
+      edge: {
+        worksWith: {
+          name: 'worksWith',
+          color: 'edge-color-seq-2',
+        },
+      },
     });
 
     expect(
@@ -146,8 +99,8 @@ describe('the dyad census editor', () => {
 
   /**
    * The connection an affirmative answer creates lives in the codebook rather
-   * than in the stage, so creating one from inside a prompt writes the
-   * codebook and the prompt is then pointed at it.
+   * than in the stage, so creating one from inside a prompt holds it with the
+   * stage's draft, the prompt is pointed at it, and the one save writes both.
    *
    * Only the second half is asked here — that the pick reaches the STAGE save.
    * What the codebook is asked, and what it refuses, is
@@ -182,10 +135,20 @@ describe('the dyad census editor', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
 
+    // Saving the prompt made the type the stage's: the editor has it, and the
+    // protocol does not until the stage is saved.
+    const worksWith = () =>
+      Object.entries(harness.hostCodebook().edge ?? {}).find(
+        ([, definition]) => definition.name === 'worksWith',
+      );
+    expect(worksWith()).toBeUndefined();
+
     const request = await harness.submit();
     const saved = prompts(request?.stageDocument ?? {})[0];
     expect(saved?.createEdge).toEqual(expect.any(String));
-    expect(saved?.createEdge).not.toBe('knows');
+    expect(saved?.createEdge).not.toBe(KNOWS);
+    // The edge type the prompt names is the one the save created.
+    expect(worksWith()?.[0]).toBe(saved?.createEdge);
   });
 });
 
@@ -215,23 +178,12 @@ describe('creating a dyad census stage', () => {
   /**
    * The other half of the same journey: the researcher writes what the template
    * does not carry, and the new stage saves. The name is the one the editor
-   * PROPOSED, never typed, and it follows the type they pick on the way.
+   * PROPOSED, never typed.
    */
-  it('saves the new stage once its introduction and prompt are written', async () => {
+  it('saves the new stage once its prompt is written', async () => {
     const harness = renderStageEditor(createFixture());
 
     await waitFor(() => expect(stageNameInput()).toHaveValue('Dyad Census #2'));
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
-    await writeInto(
-      harness,
-      screen.getByRole('textbox', { name: 'Title' }),
-      'Pairs',
-    );
-    await writeInto(
-      harness,
-      screen.getByRole('textbox', { name: 'Introduction text' }),
-      'Two at a time.',
-    );
     await harness.user.click(
       screen.getByRole('button', { name: 'Create new prompt' }),
     );
@@ -241,6 +193,7 @@ describe('creating a dyad census stage', () => {
       'Do they know?',
     );
     await harness.user.click(screen.getByRole('radio', { name: 'knows' }));
+    await harness.user.click(screen.getByRole('checkbox', { name: 'person' }));
     await harness.user.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
@@ -249,45 +202,15 @@ describe('creating a dyad census stage', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'DyadCensus',
-      label: 'Person Dyad Census',
-      subject: { entity: 'node', type: 'person' },
-      introductionPanel: { title: 'Pairs', text: 'Two at a time.' },
+      label: { 'en-US': 'Dyad Census #2' },
     });
     expect(prompts(request?.stageDocument ?? {})).toEqual([
       {
         id: expect.any(String) as unknown as string,
-        text: 'Do they know?',
-        createEdge: 'knows',
+        text: { 'en-US': 'Do they know?' },
+        createEdge: KNOWS,
+        nodeTypes: [PERSON],
       },
     ]);
-  });
-
-  /**
-   * And it refuses one that is otherwise complete, because the template does
-   * not carry the task introduction this interface's schema requires — so a
-   * researcher who wrote everything else would otherwise be sending a stage a
-   * host rejects. The case above refuses an introduction whose heading was
-   * emptied; this is the introduction that was never there at all.
-   */
-  it('refuses a new stage that has no task introduction', async () => {
-    const harness = renderStageEditor({
-      create: {
-        type: 'DyadCensus',
-        position: DYAD_CENSUS_INDEX,
-        fields: {
-          label: 'Who knows who',
-          subject: { entity: 'node', type: 'person' },
-          prompts: [
-            { id: 'prompt-a', text: 'Do they know?', createEdge: 'knows' },
-          ],
-        },
-      },
-      registry: dyadCensusStageEditor,
-    });
-
-    expect(
-      getInterfaceTemplate('DyadCensus').introductionPanel,
-    ).toBeUndefined();
-    expect(await harness.submit()).toBeNull();
   });
 });

@@ -5,20 +5,32 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { RenderMarkdown } from '@codaco/fresco-ui/RenderMarkdown';
 import Section from '@codaco/fresco-ui/Section';
+import { geospatialStage } from '@codaco/protocol-validation';
 import type { VariableType } from '@codaco/protocol-validation';
 
+import { markListed } from '../../../codebook/attributeAvailability.ts';
+import { DynamicTextPreview } from '../../../fields/DynamicTextPreview.tsx';
 import { geospatialMessages } from '../../../fields/geospatial/geospatialMessages.ts';
-import RichTextField from '../../../fields/RichTextField.tsx';
+import { LocalizedRichTextField } from '../../../fields/LocalizedStringField.tsx';
 import VariablePickerField from '../../../fields/VariablePickerField.tsx';
 import type {
   RowEditorProps,
   RowPreviewProps,
 } from '../../../form/rowDialog.tsx';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
+import { asLocalizedString } from '../../../localization/localizedText.ts';
+import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
+import { markdownTextShapeAt } from '../../../localization/textShape.ts';
 import { useVariableChoices } from '../../../sections/canvas/codebookChoices.ts';
 import { asText } from '../../../sections/canvas/rowValues.ts';
 import { useCreateAttributeForSlot } from '../../../sections/create-variable/useCreateAttributeForSlot.ts';
 import { useStageSubject } from '../../../sections/useStageSubject.ts';
+
+const PROMPT_TEXT_SHAPE = markdownTextShapeAt(geospatialStage, [
+  'prompts',
+  0,
+  'text',
+]);
 
 const TEXT_FIELD = 'text';
 export const VARIABLE_FIELD = 'variable';
@@ -61,16 +73,16 @@ const VariablePicker = VariablePickerField as ComponentType<
  *
  * The interview writes what the participant taps straight into that attribute,
  * around whatever validation the codebook holds for it, so the picker is an
- * UNVALIDATED writer: an attribute a form field collects is not offered here,
+ * UNVALIDATED writer: an attribute a form field collects cannot be chosen here,
  * or an export would mix checked and unchecked answers under one name.
  *
- * An attribute another prompt on THIS stage already records is not offered
- * either. The interview stores each answer under the prompt's own attribute,
+ * An attribute another prompt on THIS stage already records cannot be chosen
+ * either, and says which prompt records it. The interview stores each answer under the prompt's own attribute,
  * so two prompts sharing one would have the second answer overwrite the first
  * and the stage would keep only the last place the participant chose. The
  * stage's own uses are invisible to `useVariableChoices` — it takes this stage
  * out of the role map so a stage can re-save itself — which is why the
- * exclusion is applied here, as a network composer's form fields apply it to
+ * rule is applied here, as a network composer's form fields apply it to
  * their own siblings.
  */
 export function GeospatialPromptFields({ item }: RowEditorProps) {
@@ -91,27 +103,33 @@ export function GeospatialPromptFields({ item }: RowEditorProps) {
       : { currentValue: committedVariable }),
   });
 
-  // ANOTHER prompt's: this row's own pick is skipped as the set is built, so
-  // the picker keeps offering it. One that dropped its own value would blank
-  // the control and write the blank over the reference the researcher has to
-  // resolve.
-  const recordedByAnotherPrompt = useMemo(
-    () =>
-      new Set(
-        promptsOf(prompts).flatMap((prompt) => {
-          const variable = promptVariableOf(prompt);
-          return variable === undefined || variable === committedVariable
-            ? []
-            : [variable];
-        }),
-      ),
-    [committedVariable, prompts],
-  );
+  // ANOTHER prompt's, by the number the researcher sees it under: this row's
+  // own pick is skipped as the map is built, so the picker keeps offering it.
+  // One that ruled out its own value would refuse the reference the
+  // researcher has to resolve.
+  const recordedByAnotherPrompt = useMemo(() => {
+    const recorded = new Map<string, number>();
+    promptsOf(prompts).forEach((prompt, index) => {
+      const variable = promptVariableOf(prompt);
+      if (
+        variable !== undefined &&
+        variable !== committedVariable &&
+        !recorded.has(variable)
+      ) {
+        recorded.set(variable, index + 1);
+      }
+    });
+    return recorded;
+  }, [committedVariable, prompts]);
 
   const options = useMemo(
     () =>
-      offered.filter((option) => !recordedByAnotherPrompt.has(option.value)),
-    [offered, recordedByAnotherPrompt],
+      markListed(offered, recordedByAnotherPrompt.keys(), (variableId) =>
+        intl.formatMessage(geospatialMessages.promptVariableRecordedElsewhere, {
+          promptNumber: recordedByAnotherPrompt.get(variableId) ?? 0,
+        }),
+      ),
+    [intl, offered, recordedByAnotherPrompt],
   );
 
   const { createProps, editor } = useCreateAttributeForSlot({
@@ -123,13 +141,14 @@ export function GeospatialPromptFields({ item }: RowEditorProps) {
 
   return (
     <>
-      <Field<typeof RichTextField>
+      <Field<typeof LocalizedRichTextField>
         name={TEXT_FIELD}
         label={intl.formatMessage(geospatialMessages.promptTextLabel)}
         hint={intl.formatMessage(geospatialMessages.promptTextHint)}
-        component={RichTextField}
-        singleLine
-        initialValue={asText(item[TEXT_FIELD]) ?? ''}
+        component={LocalizedRichTextField}
+        shape={PROMPT_TEXT_SHAPE}
+        dynamicValues="prompt"
+        initialValue={asLocalizedString(item[TEXT_FIELD])}
         required={intl.formatMessage(geospatialMessages.promptTextRequired)}
       />
       <Section
@@ -169,10 +188,14 @@ export function GeospatialPromptFields({ item }: RowEditorProps) {
  */
 export function GeospatialPromptPreview({ item }: RowPreviewProps) {
   const intl = useAppIntl();
-  const text = asText(item[TEXT_FIELD]);
-  return (
-    <RenderMarkdown render={<div />}>
-      {text ?? intl.formatMessage(geospatialMessages.promptPreviewEmpty)}
-    </RenderMarkdown>
-  );
+  const localize = useLocalizedText();
+  const text = localize(item[TEXT_FIELD]);
+  if (text.text === '') {
+    return (
+      <RenderMarkdown render={<div />}>
+        {intl.formatMessage(geospatialMessages.promptPreviewEmpty)}
+      </RenderMarkdown>
+    );
+  }
+  return <DynamicTextPreview value={item[TEXT_FIELD]} />;
 }

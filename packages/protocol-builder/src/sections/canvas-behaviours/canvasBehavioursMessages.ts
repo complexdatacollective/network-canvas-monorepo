@@ -9,18 +9,6 @@ import { defineMessages } from '@codaco/app-i18n/messages';
  * "Manual mode" needs the sentence under it in front of them.
  */
 export const canvasBehavioursMessages = defineMessages({
-  nodeLayoutTitle: {
-    id: 'protocolBuilder.networkCanvas.nodeLayoutTitle',
-    defaultMessage: 'Node layout',
-    description:
-      'Heading of the section deciding how a canvas arranges its nodes when the stage opens. Also names the section in the editor outline and to assistive technology.',
-  },
-  nodeLayoutDescription: {
-    id: 'protocolBuilder.networkCanvas.nodeLayoutDescription',
-    defaultMessage: 'Choose how nodes are arranged when this stage opens.',
-    description:
-      'Description of the node-layout section. A stage is one step of an interview.',
-  },
   layoutModeLabel: {
     id: 'protocolBuilder.networkCanvas.layoutModeLabel',
     defaultMessage: 'Layout mode',
@@ -30,8 +18,9 @@ export const canvasBehavioursMessages = defineMessages({
   layoutModeHint: {
     id: 'protocolBuilder.networkCanvas.layoutModeHint',
     defaultMessage:
-      'How the stage arranges nodes before the participant moves any of them.',
-    description: 'Guidance under the layout-mode control.',
+      'Choose between a participant-driven layout ("manual mode") or an automatic layout based on physical forces ("automatic mode") depending on the needs of your study.',
+    description:
+      'Guidance under the layout-mode control of a sociogram stage, read by the researcher designing the stage. The control has two options, Manual mode and Automatic mode. In manual mode the participant drags nodes into place; in automatic mode the stage arranges nodes with a simulation of physical forces that pull connected nodes together and push the others apart.',
   },
   layoutModeManualLabel: {
     id: 'protocolBuilder.networkCanvas.layoutModeManualLabel',
@@ -55,8 +44,8 @@ export const canvasBehavioursMessages = defineMessages({
   layoutModeAutomaticDescription: {
     id: 'protocolBuilder.networkCanvas.layoutModeAutomaticDescription',
     defaultMessage:
-      'Positions nodes when the stage first opens by simulating physical forces such as attraction and repulsion. The participant can pause and resume the simulation, and reposition nodes by hand while it is paused.',
+      'Positions nodes when the stage first opens by simulating physical forces such as attraction and repulsion. The participant can pause and resume the simulation. While it is paused, they can also move nodes during any prompt that lets them position nodes.',
     description:
-      'Says what the participant sees in automatic layout mode. A stage is one step of an interview; the simulation runs on the canvas while the participant watches.',
+      "Says what the participant sees in automatic layout mode. A stage is one step of an interview; the simulation runs on the canvas while the participant watches. A prompt lets the participant position nodes in the Position nodes task, and in the other tasks unless the researcher turns that off. It appears under the Automatic mode card in the Layout section of a Sociogram stage in Architect's stage editor, and the researcher reads it.",
   },
 });

@@ -4,12 +4,17 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
+import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
+import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import CodebookEntityEditor from '../components/CodebookEntityEditor.tsx';
 import VariableEditor from '../components/VariableEditor.tsx';
 import type { CodebookWriteOutcome } from '../writes.ts';
+import { CodebookEditorHost } from './codebookEditorHost.tsx';
+
+const PERSON_TYPE = testTypeId('person');
 
 /**
  * A codebook editor is opened from inside something the researcher is already
@@ -31,11 +36,11 @@ import type { CodebookWriteOutcome } from '../writes.ts';
  * of these editors' bare `<form onSubmit>` calls too.
  */
 
-const SUBJECT = { entity: 'node', type: 'person' } as const;
-const PERSON_SECTION = sectionId({ kind: 'codebookNode', typeId: 'person' });
+const SUBJECT = { entity: 'node', type: PERSON_TYPE } as const;
+const PERSON_SECTION = sectionId({ kind: 'codebookNode', typeId: PERSON_TYPE });
 
 /** The attribute of the fixture's people that the editors below work on. */
-const ATTRIBUTE = 'relationship_to_ego';
+const ATTRIBUTE = testVariableId('relationship_to_ego');
 
 /** What the researcher has typed into the enclosing form and not finished. */
 const HALF_TYPED = 'Who else have you spoken to';
@@ -72,20 +77,26 @@ function StageFormAround({
   children: ReactNode;
 }>) {
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        onStageSubmit(event);
-      }}
-    >
-      <label>
-        Prompt text
-        <input name="text" defaultValue={HALF_TYPED} />
-      </label>
-      <Dialog open title="Edit the codebook" closeDialog={() => undefined}>
-        {children}
-      </Dialog>
-    </form>
+    <CodebookEditorHost>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onStageSubmit(event);
+        }}
+      >
+        <label>
+          Prompt text
+          <input name="text" defaultValue={HALF_TYPED} />
+        </label>
+        <Dialog open title="Edit the codebook" closeDialog={() => undefined}>
+          <ProtocolLocalizationProvider
+            localization={{ defaultLocale: 'en', locales: ['en'] }}
+          >
+            {children}
+          </ProtocolLocalizationProvider>
+        </Dialog>
+      </form>
+    </CodebookEditorHost>
   );
 }
 
@@ -97,6 +108,7 @@ const editors = [
       <VariableEditor
         openId="nested-variable"
         mode="update"
+        layouts={undefined}
         subject={SUBJECT}
         authoritativeDocument={PERSON}
         variableId={ATTRIBUTE}

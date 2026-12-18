@@ -3,12 +3,12 @@ import { Exit, Redacted, Schema } from 'effect';
 import * as RpcSchema from 'effect/rpc/RpcSchema';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import { assetSourceSchema } from '@codaco/protocol-validation';
 import {
-  sectionId,
-  type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+  assetSourceSchema,
+  createProtocolObjectId,
+} from '@codaco/protocol-validation';
 
+import { sectionId, type ProtocolSectionId } from '../../sections/taxonomy.ts';
 import {
   InvalidShape,
   NotLockHolder,
@@ -24,7 +24,7 @@ import {
   ProtocolEventSchema,
   SectionIdSchema,
   StageResourceInputSchema,
-  StageSectionIdSchema,
+  DeletableSectionIdSchema,
   SubmitResultSchema,
 } from '../schemas.ts';
 import { HostSession } from '../session.ts';
@@ -42,7 +42,7 @@ const overJson = <S extends Contract>(schema: S, value: S['Type']) => {
   return { wire, decoded };
 };
 
-const accepts = <S extends Contract>(schema: S, value: unknown) =>
+const accepts = (schema: Contract, value: unknown) =>
   Exit.isSuccess(Schema.decodeUnknownExit(schema)(value));
 
 const stage = sectionId({ kind: 'stage', stageId: 'information-1' });
@@ -105,6 +105,34 @@ describe('a revision sequence on the wire', () => {
   });
 });
 
+describe('a section issue on the wire', () => {
+  const objectId = createProtocolObjectId();
+  const issue = {
+    path: ['prompts', 0, 'sortOrder', 0, 'direction'],
+    message: 'Invalid option',
+    objectId,
+  };
+
+  it('keeps the id of the object it is about', () => {
+    const { wire, decoded } = overJson(
+      InvalidShape,
+      new InvalidShape({ sectionId: stage, issues: [issue] }),
+    );
+    expect(wire).toMatchObject({ issues: [issue] });
+    expect(decoded.issues).toEqual([issue]);
+  });
+
+  it('refuses an object id that is not a UUID', () => {
+    expect(
+      accepts(InvalidShape, {
+        _tag: 'InvalidShape',
+        sectionId: stage,
+        issues: [{ ...issue, objectId: 'sort-rule-1' }],
+      }),
+    ).toBe(false);
+  });
+});
+
 describe("a staged file's bytes on the wire", () => {
   it('survive JSON as base64', () => {
     const input = stagedContent('photo.png');
@@ -147,15 +175,16 @@ describe('a section id', () => {
     >().toEqualTypeOf<ProtocolSectionId>();
     expectTypeOf<typeof SectionIdSchema.Encoded>().toEqualTypeOf<string>();
     expectTypeOf<
-      typeof StageSectionIdSchema.Type
+      typeof DeletableSectionIdSchema.Type
     >().toEqualTypeOf<ProtocolSectionId>();
   });
 
-  it('is only a stage where a stage is asked for', () => {
-    expect(accepts(StageSectionIdSchema, 'stage:abc')).toBe(true);
+  it('is only a stage or a layout where a deletable section is asked for', () => {
+    expect(accepts(DeletableSectionIdSchema, 'stage:abc')).toBe(true);
+    expect(accepts(DeletableSectionIdSchema, 'codebook:layout:abc')).toBe(true);
     for (const id of ['codebook:node:person', 'codebook:ego', 'settings']) {
       expect(accepts(SectionIdSchema, id)).toBe(true);
-      expect(accepts(StageSectionIdSchema, id)).toBe(false);
+      expect(accepts(DeletableSectionIdSchema, id)).toBe(false);
     }
   });
 });
@@ -187,6 +216,7 @@ const TAGS = [
   'ListSections',
   'RefactorDeleteEntityType',
   'RefactorDeleteVariable',
+  'RefactorSetEdgeTypeDirection',
   'ReleaseLock',
   'ResourcesDiscard',
   'ResourcesInspect',
@@ -240,6 +270,7 @@ const DECLARED: Record<(typeof TAGS)[number], ReadonlyArray<string>> = {
   Delete: REFACTOR,
   RefactorDeleteVariable: REFACTOR,
   RefactorDeleteEntityType: REFACTOR,
+  RefactorSetEdgeTypeDirection: [...REFACTOR, 'InvalidShape'],
   ResourcesList: BASE,
   ResourcesStage: BASE,
   ResourcesDiscard: BASE,
@@ -250,10 +281,10 @@ const DECLARED: Record<(typeof TAGS)[number], ReadonlyArray<string>> = {
 describe('the protocol-builder group', () => {
   const rpcs = [...ProtocolBuilderGroup.requests.values()];
 
-  it('declares exactly the fifteen procedures, once each', () => {
+  it('declares exactly the sixteen procedures, once each', () => {
     const tags = rpcs.map((rpc) => rpc._tag);
     expect(tags.length).toBe(TAGS.length);
-    expect([...tags].sort()).toEqual([...TAGS]);
+    expect(tags.toSorted()).toEqual([...TAGS]);
   });
 
   it.each(TAGS)('%s refuses exactly what it refused before', (tag) => {
@@ -264,8 +295,8 @@ describe('the protocol-builder group', () => {
       : rpc.errorSchema;
     const declared = REFUSALS.filter((refusal) => Schema.is(error)(refusal))
       .map((refusal) => refusal._tag)
-      .sort();
-    expect(declared).toEqual([...DECLARED[tag]].sort());
+      .toSorted();
+    expect(declared).toEqual(DECLARED[tag].toSorted());
   });
 
   it.each(TAGS)('%s runs behind the host session', (tag) => {

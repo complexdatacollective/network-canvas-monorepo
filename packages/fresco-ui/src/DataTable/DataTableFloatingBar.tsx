@@ -9,23 +9,18 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 
 import CloseButton from '../CloseButton';
 import { MotionSurface } from '../layout/Surface';
+import { floatingBarPresence } from '../motion';
 import Paragraph from '../typography/Paragraph';
 import { cx } from '../utils/cva';
 import { type DataTableFeatures } from './features';
 
-const messages = defineMessages({
+export const messages = defineMessages({
   rowsSelected: {
     id: 'frescoUi.dataTableFloatingBar.rowsSelected',
     defaultMessage:
       '{count, plural, one {# row selected} other {# rows selected}}',
     description:
       'Selection summary shown in the floating action bar above a table.',
-  },
-  closeSelectionBar: {
-    id: 'frescoUi.dataTableFloatingBar.close',
-    defaultMessage: 'Close selection bar',
-    description:
-      'Accessible name of the button that clears the selection and dismisses the floating action bar.',
   },
 });
 
@@ -53,10 +48,10 @@ export function DataTableFloatingBar<TData extends RowData>({
           floating
           spacing="sm"
           shadow="md"
-          initial={{ y: 100, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 100, opacity: 0 }}
-          transition={{ type: 'spring', bounce: 0.25, duration: 0.5 }}
+          variants={floatingBarPresence}
+          initial="initial"
+          animate="animate"
+          exit="exit"
           className={cx(
             'fixed inset-x-4 bottom-4 z-50 mx-auto flex w-fit flex-wrap items-center justify-center gap-4 rounded',
             className,
@@ -73,7 +68,6 @@ export function DataTableFloatingBar<TData extends RowData>({
           <CloseButton
             className="grow"
             onClick={() => table.toggleAllRowsSelected(false)}
-            aria-label={intl.formatMessage(messages.closeSelectionBar)}
           />
         </MotionSurface>
       )}

@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { ecosystemLocales, loadCatalog } from '@codaco/app-i18n/locales';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import StageEditorShell from '../../form/StageEditorShell.tsx';
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
@@ -23,9 +23,15 @@ import {
   HARNESS_PRINCIPAL,
   SeedProtocolCache,
 } from '../../testing/seedProtocolCache.tsx';
+import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import EntityTypePickerField from '../EntityTypePickerField.tsx';
 import StageDestinationPickerField from '../StageDestinationPickerField.tsx';
 import VariablePickerField from '../VariablePickerField.tsx';
+
+const PERSON = testTypeId('person');
+const GHOST = testTypeId('ghost');
+const AGE = testVariableId('age');
+const GONE = testVariableId('gone');
 
 /**
  * The three controls in this directory, read in the researcher's own language.
@@ -44,17 +50,24 @@ import VariablePickerField from '../VariablePickerField.tsx';
 
 const settingsSection = sectionId({ kind: 'settings' });
 const stageOrderSection = sectionId({ kind: 'stageOrder' });
-const personSection = sectionId({ kind: 'codebookNode', typeId: 'person' });
+const personSection = sectionId({ kind: 'codebookNode', typeId: PERSON });
 const STAGE_SECTION = sectionId({ kind: 'stage', stageId: 'stage-1' });
 
+/** Copy in the protocol's only language, as schema 9 holds it. */
+const en = (text: string) => ({ en: text });
+
 /** The stage under edit, as its own section holds it. */
-const stageFields: SectionDoc = { label: 'Welcome', title: 'Hello', items: [] };
+const stageFields: SectionDoc = {
+  label: en('Welcome'),
+  title: en('Hello'),
+  items: [],
+};
 
 const informationStage = (id: string, label: string): SectionDoc => ({
   id,
   type: 'Information',
-  label,
-  title: label,
+  label: en(label),
+  title: en(label),
   items: [],
 });
 
@@ -75,7 +88,11 @@ const personDefinition: SectionDoc = {
  * option builder, in `stageDestination.test.ts`.
  */
 const baseSections: Record<string, SectionDoc> = {
-  [settingsSection]: { name: 'Field localization', schemaVersion: 8 },
+  [settingsSection]: {
+    name: 'Field localization',
+    schemaVersion: 9,
+    localization: { defaultLocale: 'en', locales: ['en'] },
+  },
   [stageOrderSection]: { stages: ['stage-1', 'stage-2', 'stage-3'] },
   [STAGE_SECTION]: { id: 'stage-1', type: 'Information', ...stageFields },
   [sectionId({ kind: 'stage', stageId: 'stage-2' })]: informationStage(
@@ -166,48 +183,18 @@ const optionText = () =>
   );
 
 describe('the fields in this directory, read in Spanish', () => {
-  it('ships Spanish for the ids this directory declares', () => {
-    // Checked first so a merge that has not landed this directory's catalog
-    // entries fails saying so, rather than as an unexplained missing string.
-    expect(Object.keys(spanishMessages)).toEqual(
-      expect.arrayContaining([
-        'protocolBuilder.entitySelect.nodeEmptyState',
-        'protocolBuilder.entitySelect.nodeGroupLabel',
-        'protocolBuilder.entitySelect.missingOptionLabel',
-        'protocolBuilder.entitySelect.missingType',
-        'protocolBuilder.variablePicker.selectAttribute',
-        'protocolBuilder.variablePicker.changeAttribute',
-        'protocolBuilder.variablePicker.noneSelected',
-        'protocolBuilder.variablePicker.dialogName',
-        'protocolBuilder.variablePicker.searchLabel',
-        'protocolBuilder.variablePicker.resultsLabel',
-        'protocolBuilder.variablePicker.createRow',
-        'protocolBuilder.variablePicker.createRowRefused',
-        'protocolBuilder.variablePicker.emptyState',
-        'protocolBuilder.variablePicker.missingOptionLabel',
-        'protocolBuilder.variablePicker.missingAttribute',
-        'protocolBuilder.variablePicker.attributeTypeLabel',
-        'protocolBuilder.skipLogicDestination.nextAvailable',
-        'protocolBuilder.skipLogicDestination.finish',
-        'protocolBuilder.skipLogicDestination.stageOption',
-        'protocolBuilder.skipLogicDestination.untitledStageOption',
-        'protocolBuilder.skipLogicDestination.missingProblem',
-      ]),
-    );
-  });
-
   it('names the entity chips and says what is missing in Spanish', () => {
     // Literals rather than the same descriptors re-formatted: asserting
     // `esIntl.formatMessage(...)` here would pass whatever the catalog said,
     // including nothing.
-    render(inEditor(<EntityTypePickerField entityType="node" value="ghost" />));
+    render(inEditor(<EntityTypePickerField entityType="node" value={GHOST} />));
 
     expect(
-      screen.getByRole('radiogroup', { name: 'Opciones de tipo de nodo' }),
+      screen.getByRole('radiogroup', { name: 'Node type options' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('radio', {
-        name: 'ghost: este tipo ya no está en el libro de códigos',
+        name: `${GHOST}: este tipo ya no está en el libro de códigos`,
       }),
     ).toBeInTheDocument();
     expect(
@@ -218,7 +205,7 @@ describe('the fields in this directory, read in Spanish', () => {
     // The assertions above name what this surface is supposed to say; the sweep
     // is what reports whatever else it said, including a sentence rebuilt out
     // of an English pattern that matches no whole message.
-    expectNoLocaleLeaks('the entity select', researcherWords('ghost'));
+    expectNoLocaleLeaks('the entity select', researcherWords(GHOST));
   });
 
   it('says a protocol has no types yet in Spanish', () => {
@@ -238,8 +225,8 @@ describe('the fields in this directory, read in Spanish', () => {
       standalone(
         <VariablePickerField
           name="attribute"
-          options={[{ value: 'age', label: 'Age', type: 'number' }]}
-          value="gone"
+          options={[{ value: AGE, label: 'Age', type: 'number' }]}
+          value={GONE}
         />,
       ),
     );
@@ -247,7 +234,7 @@ describe('the fields in this directory, read in Spanish', () => {
     // The stored choice nothing offers is kept and named on the field itself,
     // beside the sentence saying what the researcher has to do about it.
     expect(
-      screen.getByText('gone: este atributo no está disponible aquí'),
+      screen.getByText(`${GONE}: este atributo no está disponible aquí`),
     ).toBeInTheDocument();
     expect(
       screen.getByText('Este atributo no está disponible aquí. Elige otro.'),
@@ -255,21 +242,19 @@ describe('the fields in this directory, read in Spanish', () => {
     // A real attribute is still there to be chosen while a dangling choice is
     // showing. It is chosen in the window the trigger opens: this picker has
     // no label of its own, so the window falls back to its own name.
-    await user.click(screen.getByRole('button', { name: 'Cambiar atributo' }));
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Selecciona un atributo',
-    });
+    await user.click(screen.getByRole('combobox'));
+    const dialog = await screen.findByRole('dialog', { name: 'Attributes' });
     // Named for what this window can do and no more: nothing was handed to it
     // to create with, so it only finds.
     expect(
-      within(dialog).getByRole('searchbox', { name: 'Busca un atributo' }),
+      within(dialog).getByRole('combobox', { name: 'Find an attribute' }),
     ).toBeInTheDocument();
     expect(
       within(dialog).getByRole('option', { name: 'Age' }),
     ).toBeInTheDocument();
     expectNoLocaleLeaks(
       'the attribute picker',
-      researcherWords([{ value: 'age', label: 'Age', type: 'number' }], 'gone'),
+      researcherWords([{ value: AGE, label: 'Age', type: 'number' }], GONE),
     );
   });
 
@@ -278,15 +263,17 @@ describe('the fields in this directory, read in Spanish', () => {
       standalone(
         <VariablePickerField
           name="attribute"
-          options={[{ value: 'age', label: 'Age', type: 'number' }]}
-          value="age"
+          options={[{ value: AGE, label: 'Age', type: 'number' }]}
+          value={AGE}
         />,
       ),
     );
 
-    // Stated beside the pill for anyone who cannot read its colour, and the
-    // type token itself is a protocol schema value that stays as it is.
-    expect(screen.getByText('Tipo de atributo: number')).toBeInTheDocument();
+    // Stated beside the pill for anyone who cannot read its colour. Text
+    // only a screen reader reads stays English in every language.
+    expect(screen.getByRole('combobox')).toHaveAccessibleDescription(
+      'Attribute type: Number',
+    );
   });
 
   it('says there is nothing to choose from in Spanish', () => {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import { useWizard } from '@codaco/fresco-ui/dialogs/useWizard';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { WizardSelectedMethod } from '~/components/SetupWizardDialog';
@@ -16,17 +16,20 @@ const messages = defineMessages({
   biometricConfigured: {
     id: 'interviewer.step3Configure.biometricConfigured',
     defaultMessage: 'Biometric configured.',
-    description: 'User-facing message in Interviewer Step3Configure.',
+    description:
+      'Status line in the setup wizard confirming biometric unlock has been set up; a state, not an instruction.',
   },
   pINConfigured: {
     id: 'interviewer.step3Configure.pINConfigured',
     defaultMessage: 'PIN configured.',
-    description: 'User-facing message in Interviewer Step3Configure.',
+    description:
+      'Status line in the setup wizard confirming a PIN has been set up; a state, not an instruction.',
   },
   passphraseConfigured: {
     id: 'interviewer.step3Configure.passphraseConfigured',
     defaultMessage: 'Passphrase configured.',
-    description: 'User-facing message in Interviewer Step3Configure.',
+    description:
+      'Status line in the setup wizard confirming a passphrase has been set up; a state, not an instruction.',
   },
   change: {
     id: 'interviewer.step3Configure.change',
@@ -36,17 +39,12 @@ const messages = defineMessages({
   },
 });
 
-const WIZARD_METHODS: WizardSelectedMethod[] = [
-  'biometric',
-  'pin',
-  'passphrase',
-];
+type ConfigurableMethod = Exclude<WizardSelectedMethod, 'none'>;
 
-function asSelectedMethod(v: unknown): WizardSelectedMethod | null {
-  if (typeof v === 'string' && WIZARD_METHODS.some((m) => m === v)) {
-    return v as WizardSelectedMethod;
-  }
-  return null;
+const WIZARD_METHODS: ConfigurableMethod[] = ['biometric', 'pin', 'passphrase'];
+
+function asSelectedMethod(v: unknown): ConfigurableMethod | null {
+  return WIZARD_METHODS.find((m) => m === v) ?? null;
 }
 
 export default function Step3Configure({
@@ -78,6 +76,10 @@ export default function Step3Configure({
       return <Step3PinConfigure />;
     case 'passphrase':
       return <Step3PassphraseConfigure />;
+    default: {
+      const unhandled: never = method;
+      throw new Error('Unhandled wizard method', { cause: unhandled });
+    }
   }
 }
 
@@ -110,22 +112,23 @@ function ReadOnlySummary({
       wizard.setStepData({ enrolmentCommitted: false });
       onChange();
     };
-    void authApi
-      .status()
-      .then((status) => {
+    const reconcile = async () => {
+      try {
+        const status = await authApi.status();
         if (cancelled) return;
         if (status.configured && status.mode === method) {
           setReconciled(true);
           return;
         }
         forceReEnrolment();
-      })
-      .catch(() => {
+      } catch {
         // Fail safe: a rejected status() must not strand the wizard with Next
         // permanently disabled — treat it like a mismatch and re-enrol.
         if (cancelled) return;
         forceReEnrolment();
-      });
+      }
+    };
+    void reconcile();
     return () => {
       cancelled = true;
     };

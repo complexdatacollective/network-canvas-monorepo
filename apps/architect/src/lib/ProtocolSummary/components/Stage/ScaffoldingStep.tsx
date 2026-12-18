@@ -1,22 +1,23 @@
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import Markdown from '~/components/Markdown';
+import type { LocalizedString } from '@codaco/protocol-validation';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import MiniTable from '../MiniTable';
+import { SummaryMarkdown } from '../SummaryText';
 const messages = defineMessages({
   scaffoldingStepInstructions: {
     id: 'architect.protocolSummary.stage.scaffoldingStep.scaffoldingStepInstructions',
     defaultMessage: 'Scaffolding Step Instructions',
     description:
-      'Visible text in lib / ProtocolSummary / components / Stage / ScaffoldingStep.',
+      'Sub-heading in the printable protocol summary of a family tree census stage, above the instructions shown to participants for its scaffolding step.',
   },
 });
 
 type ScaffoldingStepProps = {
   scaffoldingStep?: {
-    text: string;
+    text: LocalizedString;
     showQuickStartModal: boolean;
   } | null;
 };
@@ -30,7 +31,7 @@ const ScaffoldingStep = ({ scaffoldingStep = null }: ScaffoldingStepProps) => {
       <Heading level="h4">
         {intl.formatMessage(messages.scaffoldingStepInstructions)}
       </Heading>
-      <Markdown label={scaffoldingStep.text} />
+      <SummaryMarkdown value={scaffoldingStep.text} />
       <MiniTable
         rotated
         rows={[
@@ -51,6 +52,7 @@ const extraMessages = defineMessages({
   enabled: {
     id: 'architect.summary.scaffolding.enabled',
     defaultMessage: '{enabled, select, true {Yes} other {No}}',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      'Yes or no value in the printable protocol summary of a family tree census stage, saying whether the quick start dialog is shown. enabled is true or false.',
   },
 });

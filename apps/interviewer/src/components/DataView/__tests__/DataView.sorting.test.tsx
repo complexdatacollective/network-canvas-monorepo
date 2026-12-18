@@ -10,6 +10,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
+import { type ComboboxOption } from '@codaco/fresco-ui/form/fields/Combobox/shared';
+import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import { interviewerProductionLocales } from '~/i18n/locales';
 import { db } from '~/lib/db/db';
 import type { StoredSessionRow } from '~/lib/db/recordCrypto';
@@ -28,12 +30,12 @@ vi.mock('../DataViewToolbar', () => ({
   DataViewToolbar: ({
     protocolOptions,
   }: {
-    protocolOptions: { label: string; value: string }[];
+    protocolOptions: ComboboxOption[];
   }) => (
     <select aria-label="Protocol filter">
       {protocolOptions.map((option) => (
         <option key={option.value} value={option.value}>
-          {option.label}
+          {presentationalTextValue(option.label)}
         </option>
       ))}
     </select>
@@ -61,14 +63,15 @@ const protocols: ProtocolWithCounts[] = ['Ñandú', 'Nube'].map((name) => ({
   id: name,
   hash: name,
   name,
-  schemaVersion: 8,
+  schemaVersion: 9,
   importedAt: '2026-09-05T00:00:00.000Z',
   codebook: {},
   sessionCount: 1,
   protocol: {
     name,
     description: '',
-    schemaVersion: 8,
+    schemaVersion: 9,
+    localization: { defaultLocale: 'en', locales: ['en'] },
     codebook: {},
     stages: [],
   },
@@ -172,5 +175,30 @@ describe('DataView active-locale sorting', () => {
     expect(
       await db.sessions.bulkGet(sessions.map((session) => session.id)),
     ).toEqual(sessions);
+  });
+});
+
+describe('DataView selection announcement', () => {
+  it('announces how many sessions are selected, though the selection is not in the table state', async () => {
+    const user = userEvent.setup();
+    render(<Harness locale="en" />);
+    await waitFor(() =>
+      expect(caseCells().map((cell) => cell.textContent)).toEqual([
+        'Ñandú',
+        'Nube',
+      ]),
+    );
+    const announcement = () =>
+      screen
+        .getAllByRole('status')
+        .map((region) => region.textContent)
+        .filter(Boolean);
+    expect(announcement()).not.toContain('1 row selected');
+
+    await user.click(screen.getByRole('checkbox', { name: 'Select Ñandú' }));
+    expect(announcement()).toContain('1 row selected');
+
+    await user.click(screen.getByRole('checkbox', { name: 'Select Nube' }));
+    expect(announcement()).toContain('2 rows selected');
   });
 });

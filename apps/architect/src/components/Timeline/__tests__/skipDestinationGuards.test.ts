@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Stage } from '@codaco/protocol-validation';
+import { ProtocolObjectIdSchema } from '@codaco/protocol-validation';
 import { messageFields } from '~/test/messageText';
 
 import {
@@ -8,26 +8,42 @@ import {
   getSkipDestinationReorderGuard,
 } from '../skipDestinationGuards';
 
-const committedStages = [
-  {
-    id: 'source',
-    type: 'Information',
-    label: 'Repeated label',
-    skipLogic: {
-      action: 'SKIP',
-      filter: { join: 'AND', rules: [] },
-      destination: { type: 'stage', stageId: 'destination' },
-    },
-  },
-  { id: 'middle', type: 'Information', label: 'Middle' },
-  { id: 'destination', type: 'Information', label: 'Repeated label' },
-] as Stage[];
+const SOURCE_STAGE_ID = ProtocolObjectIdSchema.parse(
+  'df65ca51-a398-43b7-8c23-aaed0b93a32a',
+);
+const MIDDLE_STAGE_ID = ProtocolObjectIdSchema.parse(
+  'f7f4a418-bbc8-45f6-8e81-0ffd41258cc8',
+);
+const DESTINATION_STAGE_ID = ProtocolObjectIdSchema.parse(
+  'c9e4f8cb-0764-4dcb-8136-f36d895a2a3f',
+);
+
+// The Timeline passes each stage with its label already resolved to text.
+type GuardStage = Parameters<typeof getSkipDestinationDeleteWarning>[0][number];
+
+const source: GuardStage = {
+  id: SOURCE_STAGE_ID,
+  type: 'Information',
+  label: 'Repeated label',
+  skipLogic: { destination: { type: 'stage', stageId: DESTINATION_STAGE_ID } },
+};
+const middle: GuardStage = {
+  id: MIDDLE_STAGE_ID,
+  type: 'Information',
+  label: 'Middle',
+};
+const destination: GuardStage = {
+  id: DESTINATION_STAGE_ID,
+  type: 'Information',
+  label: 'Repeated label',
+};
+const committedStages = [source, middle, destination];
 
 describe('Timeline skip destination guards', () => {
   it('builds a dependent-delete dialog with absolute stage numbers', () => {
     expect(
       messageFields(
-        getSkipDestinationDeleteWarning(committedStages, 'destination'),
+        getSkipDestinationDeleteWarning(committedStages, DESTINATION_STAGE_ID),
       ),
     ).toEqual({
       title: 'Cannot delete stage',
@@ -37,11 +53,7 @@ describe('Timeline skip destination guards', () => {
   });
 
   it('builds an invalid-reorder dialog with unambiguous stage references', () => {
-    const proposedStages = [
-      committedStages[2],
-      committedStages[0],
-      committedStages[1],
-    ] as Stage[];
+    const proposedStages = [destination, source, middle];
     const guard = getSkipDestinationReorderGuard(
       committedStages,
       proposedStages,
@@ -61,11 +73,7 @@ describe('Timeline skip destination guards', () => {
   });
 
   it('returns the committed order for local Timeline restoration', () => {
-    const proposedStages = [
-      committedStages[2],
-      committedStages[0],
-      committedStages[1],
-    ] as Stage[];
+    const proposedStages = [destination, source, middle];
     const guard = getSkipDestinationReorderGuard(
       committedStages,
       proposedStages,
@@ -78,9 +86,9 @@ describe('Timeline skip destination guards', () => {
 
     expect(guard.restoredStages).toBe(committedStages);
     expect(guard.restoredStages.map((stage) => stage.id)).toEqual([
-      'source',
-      'middle',
-      'destination',
+      SOURCE_STAGE_ID,
+      MIDDLE_STAGE_ID,
+      DESTINATION_STAGE_ID,
     ]);
   });
 });

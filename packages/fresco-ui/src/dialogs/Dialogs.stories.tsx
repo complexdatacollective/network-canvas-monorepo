@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { action } from 'storybook/actions';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 
-import Button from '../Button';
+import { Button } from '../Button';
 import Heading from '../typography/Heading';
 import Paragraph from '../typography/Paragraph';
 import Dialog from './Dialog';
@@ -540,10 +540,16 @@ export const AsyncConfirm: StoryObj<Meta<AsyncConfirmArgs>> = {
 
     const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
     await waitFor(() => expect(cancel).toBeDisabled());
+    // The primary keeps its label while it runs, and cannot be pressed again.
+    await expect(
+      within(dialog).getByRole('button', { name: 'Finish Interview' }),
+    ).toBeDisabled();
     await expect(
       within(dialog).queryByRole('button', { name: 'Close' }),
     ).not.toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
+    await expect(dialog).toBeInTheDocument();
+    await userEvent.click(document.body);
     await expect(dialog).toBeInTheDocument();
     await expect(args.onResult).not.toHaveBeenCalled();
 
@@ -618,7 +624,16 @@ export const AsyncConfirmWithAbort: StoryObj<Meta<AsyncConfirmArgs>> = {
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Process' }),
     );
-    await within(dialog).findByRole('button', { name: 'Please wait...' });
+    // The button keeps its words and shows a spinner; screen readers hear
+    // that the action is running.
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Process' }),
+      ).toHaveAttribute('aria-busy', 'true'),
+    );
+    await expect(within(dialog).getByRole('status')).toHaveTextContent(
+      'Please wait...',
+    );
 
     const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
     await expect(cancel).toBeEnabled();

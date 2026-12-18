@@ -4,9 +4,7 @@ import {
   type ComponentType,
   type ReactNode,
   useContext,
-  useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 
@@ -16,6 +14,7 @@ import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import type { DialogProps } from '@codaco/fresco-ui/dialogs/Dialog';
+import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { resolveFieldPath } from '@codaco/fresco-ui/form/FieldNamespace';
 import {
   ArrayFieldDragHandle,
@@ -24,7 +23,9 @@ import {
   type ArrayFieldItemProps,
 } from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider';
+import { createProtocolObjectId } from '@codaco/protocol-validation';
 
+import { useReleaseRowConditions } from '../localization/useDynamicValueSite.ts';
 import { DEFAULT_ITEM_LABEL } from './arrayFields/arrayMessages.ts';
 import DialogForm, {
   type DialogFormErrors,
@@ -41,24 +42,6 @@ import { EditedRowContext, type EditedRowScope } from './editedRow.ts';
 export type RowValues = Record<string, unknown>;
 
 const messages = defineMessages({
-  deleteRow: {
-    id: 'protocolBuilder.arrayField.deleteRow',
-    defaultMessage: 'Delete {itemLabel}',
-    description:
-      'Action that deletes one row of a list — the accessible name of the button on the row. itemLabel is the list’s own noun for one of its rows, already in the reader’s language.',
-  },
-  editRow: {
-    id: 'protocolBuilder.arrayField.editRow',
-    defaultMessage: 'Edit {itemLabel}',
-    description:
-      'Accessible name of the button that opens one row of a list in its editing dialog. itemLabel is the list’s own noun for one of its rows, already in the reader’s language.',
-  },
-  reorderRow: {
-    id: 'protocolBuilder.arrayField.reorderRow',
-    defaultMessage: 'Reorder {itemLabel} {position} of {count, number}',
-    description:
-      'Accessible name of the handle that drags one row of a list into a different position. itemLabel is the list’s own noun for one of its rows, already in the reader’s language; position is the row’s own place in the list, counting from one; count is how many rows the list holds.',
-  },
   addSubmit: {
     id: 'protocolBuilder.arrayField.addSubmit',
     defaultMessage: 'Add',
@@ -92,20 +75,22 @@ export const rowsOf = (value: unknown): RowValues[] =>
  * moved. `ArrayField` keys its rows on it, so `editingId` survives a reorder
  * and an edit lands on the row it was made from.
  */
-export const rowId = (row: RowValues): string | undefined =>
+export const rowId = (row: Readonly<{ id?: unknown }>): string | undefined =>
   typeof row.id === 'string' && row.id.length > 0 ? row.id : undefined;
 
 /**
  * What a row being ADDED starts out holding.
  *
  * The id is the list's own business and is filled in whether the section's
- * template supplies one or not; everything else is what the section says a new
- * row of its list begins as.
+ * template supplies one or not, before the row reaches the dialog's form, so
+ * the draft is the object the protocol will hold from its first moment;
+ * everything else is what the section says a new row of its list begins as.
  */
 export const rowTemplate =
-  (template?: () => Partial<RowValues>) => (): Partial<RowValues> => {
-    const row = template?.() ?? {};
-    return { ...row, id: rowId(row) ?? crypto.randomUUID() };
+  <T extends RowValues = RowValues>(template?: () => Partial<T>) =>
+  (): Partial<T> => {
+    const row: Partial<T> = template?.() ?? {};
+    return { ...row, id: rowId(row) ?? createProtocolObjectId() };
   };
 
 /** What the fields a section renders inside a row dialog are told. */
@@ -247,7 +232,16 @@ export type RowListConfig = Readonly<{
   ) => RowSaveOutcome | Promise<RowSaveOutcome>;
   /** Last transform before the row reaches the list. */
   normalize?: (row: RowValues) => RowValues;
+  /**
+   * Why a row may not be deleted, or `undefined` while it may. Asked before
+   * the list's own delete confirmation; a refusal is shown and nothing is
+   * deleted.
+   */
+  refuseRemoval?: (row: RowValues) => RowRemovalRefusal | undefined;
 }>;
+
+/** What a researcher is told when a row may not be deleted. */
+type RowRemovalRefusal = Readonly<{ title: string; description: string }>;
 
 const RowListContext = createContext<RowListConfig | null>(null);
 
@@ -299,9 +293,34 @@ export function RowListItem({
   deleteTriggerRef,
 }: ArrayFieldItemProps<RowValues>) {
   const intl = useAppIntl();
-  const { Preview } = useRowListConfig();
+  const { Preview, refuseRemoval } = useRowListConfig();
+  const { openDialog } = useDialog();
   const noun = intl.formatMessage(itemLabel ?? DEFAULT_ITEM_LABEL);
   const interactionDisabled = disabled || readOnly;
+  const requestDelete =
+    onDelete === undefined
+      ? undefined
+      : () => {
+          const refusal = refuseRemoval?.(
+            stripManagedProperties<RowValues>(item),
+          );
+          if (refusal === undefined) {
+            onDelete();
+            return;
+          }
+          void openDialog({
+            type: 'acknowledge',
+            intent: 'warning',
+            title: refusal.title,
+            description: refusal.description,
+            actions: {
+              primary: {
+                label: intl.formatMessage(commonMessages.continue),
+                value: true,
+              },
+            },
+          });
+        };
 
   // A row hides its own controls while its editor is open: the dialog IS this
   // row for as long as it is on screen, and the Edit button that opened it has
@@ -319,14 +338,7 @@ export function RowListItem({
           itemCount={itemCount}
           onMove={onMove}
           disabled={interactionDisabled}
-          label={intl.formatMessage(messages.reorderRow, {
-            itemLabel: noun,
-            // The row's own place in the list, which the researcher reads as
-            // this row's number rather than as a quantity — so it is passed as
-            // they would say it, ungrouped.
-            position: String(index + 1),
-            count: itemCount,
-          })}
+          label={`Reorder ${noun} ${index + 1} of ${itemCount}`}
         />
       )}
       <div className="min-w-0 flex-1">
@@ -335,18 +347,19 @@ export function RowListItem({
       <IconButton
         ref={editTriggerRef}
         icon={<Pencil />}
-        aria-label={intl.formatMessage(messages.editRow, { itemLabel: noun })}
-        color="dynamic"
+        aria-label={`Edit ${noun}`}
+        lang="en"
         disabled={interactionDisabled}
         onClick={onEdit}
       />
       <IconButton
         ref={deleteTriggerRef}
         icon={<Trash2 />}
-        aria-label={intl.formatMessage(messages.deleteRow, { itemLabel: noun })}
+        aria-label={`Delete ${noun}`}
+        lang="en"
         color="destructive"
         disabled={interactionDisabled}
-        onClick={onDelete}
+        onClick={requestDelete}
       />
     </div>
   );
@@ -381,20 +394,42 @@ function useRowEditorSession(
   expand: RowListConfig['expand'],
 ): RowEditorSession | null {
   const [session, setSession] = useState<RowEditorSession | null>(null);
-  // Read through a ref rather than depended on: a section binds its expansion
-  // to whatever it reads the row against, and rebuilding the session when that
-  // moves would reopen the dialog on a fresh store over the researcher's draft.
-  const expandRef = useRef(expand);
-  expandRef.current = expand;
-  const row = useMemo(() => {
-    if (!item) return undefined;
-    const values = stripManagedProperties<RowValues>(item);
-    return expandRef.current ? expandRef.current(values) : values;
-  }, [item]);
-  const layoutId =
-    typeof item?._internalId === 'string' ? item._internalId : undefined;
 
-  useEffect(() => {
+  // The session follows the list's editing state, and is adjusted during the
+  // render that sees it change rather than in an effect, so the dialog never
+  // draws a frame holding the previous session's row.
+  //
+  // It is compared on the row object the list hands over, never on a value
+  // worked out from it here. A derived value is a new object on every render
+  // unless memoized, and memoizing is only a hint: the React Compiler drops it
+  // when nothing this hook returns reads the value, and a new object every
+  // render would set state every render.
+  //
+  // `expand` is read when the session is built, not depended on: a section
+  // binds its expansion to whatever it reads the row against, and rebuilding
+  // the session when that moves would reopen the dialog on a fresh store over
+  // the researcher's draft.
+  const [seen, setSeen] = useState<
+    | Readonly<{
+        item: ArrayFieldEditorProps<RowValues>['item'];
+        index: number | null;
+        isNewItem: boolean;
+      }>
+    | undefined
+  >(undefined);
+  if (
+    seen === undefined ||
+    seen.item !== item ||
+    seen.index !== index ||
+    seen.isNewItem !== isNewItem
+  ) {
+    setSeen({ item, index, isNewItem });
+    const stored = item ? stripManagedProperties<RowValues>(item) : undefined;
+    // The row's own id is also the key its list item is laid out under
+    // (`getId={rowId}`), so the dialog morphs out of the row it was opened on.
+    const layoutId = stored === undefined ? undefined : rowId(stored);
+    const row =
+      stored === undefined ? undefined : expand ? expand(stored) : stored;
     setSession((previous) => {
       if (row === undefined) {
         return previous?.open ? { ...previous, open: false } : previous;
@@ -411,7 +446,7 @@ function useRowEditorSession(
         ...(isNewItem || layoutId === undefined ? {} : { layoutId }),
       };
     });
-  }, [index, isNewItem, layoutId, row]);
+  }
 
   return session;
 }
@@ -453,6 +488,7 @@ export function RowDialog({
     dialogSize,
   } = useRowListConfig();
   const session = useRowEditorSession(item, index, isNewItem, expand);
+  const rowSaved = useReleaseRowConditions(session?.open === true);
 
   // `ArrayField` withdraws its save handler while the list is not accepting
   // changes, and there is no editor to render then: a disabled or read-only
@@ -497,7 +533,11 @@ export function RowDialog({
           : { row: edited };
         if ('refused' in outcome) return outcome.refused;
 
+        // Said before the row is handed over, which is what closes the
+        // dialog: rules edited here stay with the row that now tests them.
+        rowSaved();
         onSave(normalize ? normalize(outcome.row) : outcome.row);
+        return undefined;
       }}
       /**
        * A row hides its own controls while it is being edited, so the Edit
@@ -510,7 +550,6 @@ export function RowDialog({
       {...(session.layoutId === undefined
         ? {}
         : { layoutId: session.layoutId })}
-      style={{ borderRadius: 'var(--radius)' }}
       {...(Aside === undefined
         ? {}
         : {

@@ -4,24 +4,32 @@ import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { describe, expect, it } from 'vitest';
 
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder/testing/testId';
+
 import VariableRoleConflictsAlert from '../VariableRoleConflictsAlert';
 
 // `category` is written by both a form field (validated) and a bin prompt
 // (unvalidated) on the same node type — the conflict shape
 // `findVariableRoleConflicts` flags. Mirrors the fixture stages in
 // `packages/protocol-validation/src/utils/__tests__/findVariableRoleConflicts.test.ts`.
+const PERSON = testTypeId('person');
+const CATEGORY = testVariableId('category');
+
 const codebook = {
   node: {
-    person: {
+    [PERSON]: {
       name: 'Person',
       color: 'node-color-seq-1',
       variables: {
-        category: {
+        [CATEGORY]: {
           name: 'Category',
           type: 'categorical',
           options: [
-            { label: 'Friend', value: 'friend' },
-            { label: 'Family', value: 'family' },
+            { label: { en: 'Friend' }, value: 'friend' },
+            { label: { en: 'Family' }, value: 'family' },
           ],
         },
       },
@@ -32,28 +40,33 @@ const codebook = {
 const alterFormStage = {
   id: 'af1',
   type: 'AlterForm',
-  label: 'Alter form',
-  subject: { entity: 'node', type: 'person' },
-  introductionPanel: { title: 'T', text: 'X' },
-  form: { fields: [{ variable: 'category', prompt: 'Answer' }] },
+  label: { en: 'Alter form' },
+  subject: { entity: 'node', types: [PERSON] },
+  form: {
+    fields: [{ id: 'field-1', variable: CATEGORY, prompt: { en: 'Answer' } }],
+  },
 };
 
 const categoricalBinStage = {
   id: 'cb1',
   type: 'CategoricalBin',
-  label: 'Sort into bins',
-  subject: { entity: 'node', type: 'person' },
-  prompts: [{ id: 'p1', text: 'Sort', variable: 'category' }],
+  label: { en: 'Sort into bins' },
+  subject: { entity: 'node', types: [PERSON] },
+  prompts: [{ id: 'p1', text: { en: 'Sort' }, variable: CATEGORY }],
 };
+
+const localization = { defaultLocale: 'en', locales: ['en'] };
 
 const conflictProtocol = {
   name: 'Test protocol',
+  localization,
   codebook,
   stages: [alterFormStage, categoricalBinStage],
 };
 
 const cleanProtocol = {
   name: 'Test protocol',
+  localization,
   codebook,
   stages: [alterFormStage],
 };
@@ -98,8 +111,8 @@ describe('<VariableRoleConflictsAlert />', () => {
     const twoPromptBinStage = {
       ...categoricalBinStage,
       prompts: [
-        { id: 'p1', text: 'Sort', variable: 'category' },
-        { id: 'p2', text: 'Sort again', variable: 'category' },
+        { id: 'p1', text: { en: 'Sort' }, variable: CATEGORY },
+        { id: 'p2', text: { en: 'Sort again' }, variable: CATEGORY },
       ],
     };
     const store = createTestStore({

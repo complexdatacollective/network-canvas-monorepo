@@ -9,13 +9,15 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   build: {
     lib: {
-      entry: resolve(__dirname, 'src/index.ts'),
+      entry: {
+        'index': resolve(__dirname, 'src/index.ts'),
+        'edge-identity': resolve(__dirname, 'src/edge-identity.ts'),
+      },
       name: 'SharedConsts',
-      fileName: 'index',
       formats: ['es', 'cjs'],
     },
     rolldownOptions: {
-      external: ['zod'],
+      external: ['@formatjs/intl-localematcher', 'zod'],
       output: {
         globals: {
           zod: 'zod',

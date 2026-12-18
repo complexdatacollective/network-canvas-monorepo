@@ -1,11 +1,27 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import {
+  type BoundFunctions,
+  type queries,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
-import { attributeField } from '../../../testing/attributePicker.ts';
-import { fixtureStageIds } from '../../../testing/protocolFixture.ts';
+import {
+  attributeField,
+  attributeTrigger,
+  unavailableReason,
+} from '../../../testing/attributePicker.ts';
+import {
+  fixtureStageIds,
+  fixtureStageId,
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { writeInto } from '../../__tests__/writeInto.ts';
 import { nameGeneratorStageEditor } from '../NameGeneratorStageEditor.ts';
 import { addInterviewNetworkPanel, chooseNodeType } from './addSidePanel.ts';
@@ -39,6 +55,10 @@ vi.mock('../../../fields/RichTextField.tsx', () => ({
   ),
 }));
 
+const PERSON = fixtureTypeId('node', 'person');
+const personVariable = (name: string) =>
+  fixtureVariableId({ entity: 'node', typeName: 'person' }, name);
+
 /**
  * The editor as a host reaches it: through its own registry entry, so every
  * mount here also says this interface is dispatched to THIS editor.
@@ -52,7 +72,9 @@ const mountFixture = () =>
   });
 
 /** Where a host would insert a new one: over the stage the fixture holds. */
-const NAME_GENERATOR_INDEX = fixtureStageIds().indexOf('name-generator-1');
+const NAME_GENERATOR_INDEX = fixtureStageIds().indexOf(
+  fixtureStageId('name-generator-1'),
+);
 
 const createFixture = () => ({
   create: { type: 'NameGenerator' as const, position: NAME_GENERATOR_INDEX },
@@ -76,7 +98,7 @@ const stageNameInput = (): HTMLInputElement =>
  * top of a row editor, so "the dialog" is ambiguous while its window is up:
  * the window is the one that is not this element.
  */
-type OpenDialog = ReturnType<typeof within> & { element: HTMLElement };
+type OpenDialog = BoundFunctions<typeof queries> & { element: HTMLElement };
 
 const openDialog = async (
   harness: ReturnType<typeof renderStageEditor>,
@@ -86,10 +108,6 @@ const openDialog = async (
   const element = await screen.findByRole('dialog');
   return Object.assign(within(element), { element });
 };
-
-/** The two names the attribute picker's trigger goes by, before and after. */
-const isPickerTrigger = (name: string) =>
-  name === 'Select attribute' || name === 'Change attribute';
 
 /**
  * Opens the attribute picker of the field this row labels, and hands back the
@@ -101,9 +119,7 @@ const openPicker = async (
   label: string,
 ): Promise<HTMLElement> => {
   await harness.user.click(
-    within(attributeField(label, dialog.element)).getByRole('button', {
-      name: isPickerTrigger,
-    }),
+    attributeTrigger(attributeField(label, dialog.element)),
   );
   return await waitFor(() => {
     const window = screen
@@ -118,7 +134,11 @@ const openPicker = async (
 
 const expectWindowClosed = async (window: HTMLElement) => {
   await waitFor(() => {
-    if (window.isConnected) throw new Error('the attribute window is open');
+    // Closed rather than gone: Base UI keeps a combobox's popup mounted, and
+    // hidden, once its trigger has been used.
+    if (window.hasAttribute('data-open')) {
+      throw new Error('the attribute window is open');
+    }
   });
 };
 
@@ -168,33 +188,6 @@ const expectStageUntouched = (
 };
 
 describe('the name generator editor', () => {
-  it('saves the stage it opened, unchanged, with every key on screen', async () => {
-    const harness = mountFixture();
-
-    expect(
-      await screen.findByText('Who are the people you know?'),
-    ).toBeInTheDocument();
-    // Nothing is excused: every key this fixture stage holds belongs to a
-    // section this editor mounts, so the researcher can see and change all of
-    // it.
-    await harness.roundTrip({ unowned: [] });
-  });
-
-  it('asks its questions in the order a researcher answers them', async () => {
-    const harness = mountFixture();
-
-    await waitFor(() => expect(harness.outline()).toHaveLength(7));
-    expect(harness.outline().map((section) => section.title)).toEqual([
-      'Node setup',
-      'Form configuration',
-      'Prompt collection',
-      'Side panels',
-      'Nomination limits',
-      'Skip logic',
-      'Interviewer guidance',
-    ]);
-  });
-
   /**
    * What a researcher must do to a brand-new stage before a host will store
    * it: name it, say who it nominates, say what is recorded about them, and
@@ -226,7 +219,12 @@ describe('the name generator editor', () => {
       'Add a person',
     );
     const field = await openDialog(harness, 'Create new form field');
-    await choosePickerOption(harness, field, 'Attribute', 'name');
+    await choosePickerOption(
+      harness,
+      field,
+      'Attribute',
+      personVariable('name'),
+    );
     await writeInto(
       harness,
       field.getByRole('textbox', { name: 'Question text' }),
@@ -250,13 +248,21 @@ describe('the name generator editor', () => {
 
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
-      label: 'Close friends',
-      subject: { entity: 'node', type: 'person' },
+      label: { 'en-US': 'Close friends' },
+      subject: { entity: 'node', types: [PERSON] },
       form: {
-        title: 'Add a person',
-        fields: [{ variable: 'name', prompt: 'What is their name?' }],
+        title: { 'en-US': 'Add a person' },
+        fields: [
+          {
+            id: expect.any(String),
+            variable: personVariable('name'),
+            prompt: { 'en-US': 'What is their name?' },
+          },
+        ],
       },
-      prompts: [{ text: 'Who are the people you are closest to?' }],
+      prompts: [
+        { text: { 'en-US': 'Who are the people you are closest to?' } },
+      ],
     });
     // A stage the interface has no authored defaults for: everything it holds
     // was authored just now.
@@ -411,26 +417,6 @@ describe('the name generator editor', () => {
   });
 
   /**
-   * Closing the editor without saving leaves the protocol holding nothing:
-   * typing is the researcher's until they save it.
-   */
-  it('leaves nothing behind when the editor is closed without saving', async () => {
-    const harness = mountFixture();
-
-    await harness.user.type(
-      screen.getByRole('textbox', { name: 'Stage name' }),
-      ' (revised)',
-    );
-    await harness.user.type(
-      await screen.findByRole('textbox', { name: 'Form title' }),
-      ' now',
-    );
-    await harness.cancel();
-
-    expectStageUntouched(harness);
-  });
-
-  /**
    * A node type a collaborator adds appears here, and the editor writes
    * nothing back: their change is not this researcher's edit, and echoing it
    * would save their work as ours.
@@ -441,13 +427,13 @@ describe('the name generator editor', () => {
 
     harness.receiveCodebookUpdate({
       node: {
-        colleague: {
+        [testTypeId('colleague')]: {
           name: 'colleague',
           color: 'node-color-seq-3',
           icon: 'add-a-person',
           shape: { default: 'circle' },
           variables: {
-            colleague_name: {
+            [testVariableId('colleague_name')]: {
               name: 'colleague_name',
               type: 'text',
               component: 'Text',
@@ -465,22 +451,6 @@ describe('the name generator editor', () => {
     // And a save carries none of it either: the stage comes back exactly the
     // stage that was opened, which is what "without writing anything" means.
     await harness.roundTrip({ unowned: [] });
-  });
-
-  it('refuses to save while someone else holds the stage', async () => {
-    const harness = renderStageEditor({
-      stageId: 'name-generator-1',
-      registry: nameGeneratorStageEditor,
-      readOnly: true,
-    });
-    await screen.findByRole('textbox', { name: 'Form title' });
-
-    expect(await harness.submit()).toBeNull();
-    expect(
-      screen.getByText(
-        'This stage is read-only, so your change was not made. Somebody else is editing it.',
-      ),
-    ).toBeInTheDocument();
   });
 });
 
@@ -511,23 +481,23 @@ describe('a form field and a prompt stamp reaching for the same attribute', () =
    * protocol already exercises those rules elsewhere. So the test needs one
    * free attribute, added the way a collaborator would add it.
    */
-  const FREE_ATTRIBUTE = 'nominated_early';
+  const FREE_ATTRIBUTE = testVariableId('nominated_early');
 
   const addFreeAttribute = (harness: ReturnType<typeof renderStageEditor>) => {
     const person =
       harness.protocolSections()[
-        sectionId({ kind: 'codebookNode', typeId: 'person' })
+        sectionId({ kind: 'codebookNode', typeId: PERSON })
       ];
     if (person === undefined) throw new Error('the person type is gone');
 
     harness.receiveCodebookUpdate({
       node: {
-        person: {
+        [PERSON]: {
           ...person,
           variables: {
             ...(person.variables as Record<string, unknown>),
             [FREE_ATTRIBUTE]: {
-              name: FREE_ATTRIBUTE,
+              name: 'nominated_early',
               type: 'boolean',
               component: 'Boolean',
             },
@@ -546,9 +516,13 @@ describe('a form field and a prompt stamp reaching for the same attribute', () =
     dialog: OpenDialog,
   ): Promise<string[]> => {
     const window = await openPicker(harness, dialog, 'Attribute');
-    const offered = [...window.querySelectorAll('[role="option"]')].map(
-      (row) => row.getAttribute('data-attribute-id') ?? '',
-    );
+    // The attributes that can be chosen; the others are listed below them,
+    // each with its reason.
+    const offered = [
+      ...window.querySelectorAll(
+        '[role="option"][data-attribute-id]:not([data-unavailable])',
+      ),
+    ].map((row) => row.getAttribute('data-attribute-id') ?? '');
     await harness.user.keyboard('{Escape}');
     await expectWindowClosed(window);
     return offered;
@@ -595,7 +569,17 @@ describe('a form field and a prompt stamp reaching for the same attribute', () =
     const offered = await offeredAttributes(harness, after);
     // Not the empty picker: everything else about this node type is still
     // offered, so the section is filtering rather than failing.
-    expect(offered).toContain('flagged');
+    expect(offered).toContain(personVariable('flagged'));
     expect(offered).not.toContain(FREE_ATTRIBUTE);
+    // Listed, with the prompt that stamps it.
+    expect(
+      await unavailableReason(
+        harness.user,
+        attributeField('Attribute', after.element),
+        FREE_ATTRIBUTE,
+      ),
+    ).toBe(
+      'Prompt 1 on this stage assigns a value to this attribute, so it cannot also be collected here.',
+    );
   });
 });

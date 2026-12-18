@@ -7,7 +7,7 @@
  * participant pages that host an interview — plus the studio theme.
  *
  * The studio theme scopes its overrides to `[data-theme-studio]`, so the
- * attribute belongs on Studio's `<html>` (see `index.html`). Keeping the
+ * attribute belongs on the app's `<html>`. Keeping the
  * scoping rather than re-declaring the theme at `:root` is deliberate: it is
  * one theme definition, used the same way here as it is by a studio-themed
  * region inside another app, so the two cannot drift.
@@ -26,6 +26,10 @@
 /* Tailwind v4 @theme block defining the Fresco design system token surface. */
 @import './theme.css';
 
+/* `motion-reduce:` / `motion-safe:` and the global reduced-motion rule, keyed
+   off the preference `AnimationProvider` resolves. */
+@import './reduced-motion.css';
+
 /* Foundational @utility / @custom-variant definitions used across packages. */
 @import './utilities.css';
 
@@ -37,10 +41,12 @@
 @import './themes/interview.css';
 @import './themes/studio.css';
 
+/* Sets text marked as Arabic in the themes' Arabic stacks (Readex Pro). */
+@import './arabic-text.css';
+
 /* Custom Tailwind plugins, loaded from TypeScript source. Tailwind compiles
    `@plugin` modules through jiti, which handles TS directly and registers the
    files for watching — so plugin edits hot-reload in consumers without a
    precompile step. Paths are relative to this file. */
 @plugin '../shared/plugins/elevation/index.ts';
 @plugin '../shared/plugins/inset-surface/index.ts';
-@plugin '../shared/plugins/motion-spring.ts';

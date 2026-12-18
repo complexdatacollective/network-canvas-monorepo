@@ -5,7 +5,12 @@ import { RadioGroup, type RadioGroupProps } from '@base-ui/react/radio-group';
 import { motion } from 'motion/react';
 import { type ReactNode, useId } from 'react';
 
-import { RenderMarkdown } from '../../RenderMarkdown';
+import { springs } from '../../motion';
+import OptionLabel from '../../OptionLabel';
+import {
+  isPresentationalText,
+  type PresentationalText,
+} from '../../PresentationalText';
 import {
   controlLabelVariants,
   controlVariants,
@@ -19,6 +24,7 @@ import {
 } from '../../styles/controlVariants';
 import { cva, cx, type VariantProps } from '../../utils/cva';
 import type { CreateFormFieldProps } from '../Field/types';
+import { useFormFeedback } from '../FormFeedbackListener';
 import { getInputState } from '../utils/getInputState';
 
 const radioGroupWrapperOwnVariants = cva({
@@ -57,7 +63,8 @@ const radioIndicatorVariants = cva({
 
 type RadioItemProps = {
   value: string | number;
-  label: ReactNode;
+  /** Strings and `PresentationalText` render as Markdown; other nodes as-is. */
+  label: ReactNode | PresentationalText;
   disabled?: boolean;
   readOnly?: boolean;
   size?: VariantProps<typeof radioIndicatorVariants>['size'];
@@ -66,6 +73,12 @@ type RadioItemProps = {
   className?: string;
   /** Extra classes for the label text span (e.g. `@md:sr-only` to hide it). */
   labelClassName?: string;
+  /**
+   * Said about this option alone, such as why it is unavailable: the
+   * option's accessible description. It is not shown, so a reason that
+   * applies to several options can be shown once for the group (its hint).
+   */
+  description?: string;
 };
 
 export function RadioItem({
@@ -77,28 +90,32 @@ export function RadioItem({
   id,
   className,
   labelClassName,
+  description,
 }: RadioItemProps) {
   const generatedId = useId();
   const optionId = id ?? generatedId;
+  const descriptionId = `${optionId}-description`;
   const optionValue = String(value);
   const indicatorState = disabled
     ? 'disabled'
     : readOnly
       ? 'readOnly'
       : 'normal';
+  const labelClasses = cx(
+    controlLabelVariants({ size }),
+    'cursor-[inherit] transition-colors duration-200',
+    disabled && 'opacity-50',
+    labelClassName,
+  );
 
-  return (
+  const item = (
     <label
       htmlFor={optionId}
       className={cx(groupOptionVariants({ size, disabled }), className)}
     >
       <motion.div
         whileTap={disabled ? undefined : { scale: 0.85 }}
-        transition={{
-          type: 'spring',
-          duration: 0.3,
-          bounce: 0.3,
-        }}
+        transition={springs.press}
         tabIndex={-1}
       >
         <Radio.Root
@@ -110,6 +127,7 @@ export function RadioItem({
               {...renderProps}
               id={optionId}
               type="button"
+              aria-describedby={description ? descriptionId : undefined}
               data-value={optionValue}
               className={radioIndicatorVariants({
                 size,
@@ -128,39 +146,41 @@ export function RadioItem({
                   r="10"
                   initial={false}
                   animate={{ scale: state.checked ? 1 : 0 }}
-                  transition={{
-                    type: 'spring',
-                    bounce: 0.3,
-                    duration: state.checked ? 0.3 : 0.15,
-                  }}
+                  transition={springs.press}
                 />
               </svg>
             </button>
           )}
         />
       </motion.div>
-      <span
-        className={cx(
-          controlLabelVariants({ size }),
-          'cursor-[inherit] transition-colors duration-200',
-          disabled && 'opacity-50',
-          labelClassName,
-        )}
-      >
-        {typeof label === 'string' ? (
-          <RenderMarkdown>{label}</RenderMarkdown>
-        ) : (
-          label
-        )}
-      </span>
+      {isPresentationalText(label) ? (
+        <OptionLabel label={label} render={<span className={labelClasses} />} />
+      ) : (
+        <span className={labelClasses}>{label}</span>
+      )}
     </label>
+  );
+  // Outside the label, which names the option, so the description is not
+  // read as part of its name.
+  return description ? (
+    <>
+      {item}
+      <span id={descriptionId} className="sr-only">
+        {description}
+      </span>
+    </>
+  ) : (
+    item
   );
 }
 
 type RadioOption = {
   value: string | number;
-  label: ReactNode;
+  label: ReactNode | PresentationalText;
   disabled?: boolean;
+  /** Said about this option alone, such as why it is unavailable (see
+   * `RadioItem`). */
+  description?: string;
 };
 
 type RadioGroupFieldProps = CreateFormFieldProps<
@@ -199,12 +219,17 @@ export default function RadioGroupField(props: RadioGroupFieldProps) {
   // base-ui compares and emits option values in their `String()` form, so map
   // the selection back to the original typed `option.value` to preserve number
   // (or string) type, matching LikertScale/CheckboxGroup/ToggleButtonGroup.
+  const { onOptionToggle } = useFormFeedback();
+
+  // Base UI calls this only for the person's own choice, never for a value
+  // the program sets.
   const handleValueChange = (newValue: unknown) => {
     if (readOnly) return;
     const selectedOption = options.find(
       (option) => String(option.value) === String(newValue),
     );
     onChange?.(selectedOption ? selectedOption.value : undefined);
+    if (selectedOption) onOptionToggle(true);
   };
 
   // Determine if controlled or uncontrolled mode
@@ -226,7 +251,11 @@ export default function RadioGroupField(props: RadioGroupFieldProps) {
   const optionIdPrefix = useId();
 
   return (
-    <div className="@container w-full">
+    // Only the columns layout queries this container. A size container
+    // adds nothing to its parent's intrinsic width, so one made without
+    // columns would let a popup sized to its content shrink past the
+    // options.
+    <div className={cx(useColumns && '@container', 'w-full')}>
       <RadioGroup
         {...rest}
         id={id}
@@ -252,7 +281,7 @@ export default function RadioGroupField(props: RadioGroupFieldProps) {
         aria-required={rest['aria-required']}
         aria-readonly={readOnly || undefined}
       >
-        {options.map((option) => (
+        {options.map((option, index) => (
           <RadioItem
             key={String(option.value)}
             value={option.value}
@@ -263,7 +292,11 @@ export default function RadioGroupField(props: RadioGroupFieldProps) {
             disabled={Boolean(disabled) || Boolean(option.disabled)}
             readOnly={readOnly}
             size={size}
-            id={`${optionIdPrefix}-${String(option.value)}`}
+            // Positional, not the option's value: an option value is whatever
+            // the researcher typed, and an element id may not contain
+            // whitespace.
+            id={`${optionIdPrefix}-${index}`}
+            description={option.description}
           />
         ))}
       </RadioGroup>

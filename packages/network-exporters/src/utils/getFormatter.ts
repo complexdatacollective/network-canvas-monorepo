@@ -1,17 +1,18 @@
-import type { Codebook } from '@codaco/protocol-validation';
-
 import { adjacencyMatrixBytes } from '../formatters/csv/adjacencyMatrix';
 import { attributeListBytes } from '../formatters/csv/attributeList';
 import { edgeListBytes } from '../formatters/csv/edgeList';
 import { egoListBytes } from '../formatters/csv/egoList';
 import { graphmlBytes } from '../formatters/graphml/graphmlReadable';
+import type { ExportCodebook } from '../input';
 import type { ExportFormat, ExportOptions } from '../options';
+import type { ExportWarning } from '../output';
 import type { ExportFileNetwork } from '../session/exportFile';
 
 type FormatterBytes = (
   network: ExportFileNetwork,
-  codebook: Codebook,
+  codebook: ExportCodebook,
   options: ExportOptions,
+  reportWarning: (warning: ExportWarning) => void,
 ) => AsyncIterable<Uint8Array>;
 
 export function getFormatter(format: ExportFormat): FormatterBytes {
@@ -26,5 +27,9 @@ export function getFormatter(format: ExportFormat): FormatterBytes {
       return egoListBytes;
     case 'adjacencyMatrix':
       return adjacencyMatrixBytes;
+    default: {
+      const unhandled: never = format;
+      throw new Error('Unhandled export format', { cause: unhandled });
+    }
   }
 }

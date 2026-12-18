@@ -30,7 +30,7 @@ describe('a section that is not available yet', () => {
         fields: { label: 'New stage' },
       },
       sections: (
-        <BuilderSection title="Data source" disabled>
+        <BuilderSection sectionKey="roster-source" title="Data source" disabled>
           <Field name="dataSource" label="Data source" component={InputField} />
         </BuilderSection>
       ),
@@ -54,9 +54,12 @@ describe('a required value the stage no longer holds', () => {
     const harness = renderStageEditor({
       stageId: 'family-pedigree-1',
       sections: (
-        <BuilderSection title="Family member data">
+        <BuilderSection
+          sectionKey="person-attributes"
+          title="Person attributes"
+        >
           <Field
-            name="nodeConfig.egoVariable"
+            name="nodeConfiguration.egoAttribute"
             label="Ego variable"
             component={InputField}
             required={REQUIRED}
@@ -65,7 +68,7 @@ describe('a required value the stage no longer holds', () => {
       ),
     });
     await waitFor(() =>
-      expect(stateOf(harness, 'Family member data')).toBe('Finished'),
+      expect(stateOf(harness, 'Person attributes')).toBe('Finished'),
     );
 
     await harness.user.clear(
@@ -78,7 +81,7 @@ describe('a required value the stage no longer holds', () => {
     expect(screen.getAllByText('This field is required.')).toHaveLength(1);
     // And the section says the researcher has something to do in it, without
     // the validator's own account of a missing string underneath.
-    expect(stateOf(harness, 'Family member data')).toBe('Has a problem');
+    expect(stateOf(harness, 'Person attributes')).toBe('Has a problem');
   });
 });
 
@@ -99,7 +102,7 @@ const SetZoom = (({
 describe('a value the schema refuses', () => {
   const zoomSections = (
     <>
-      <BuilderSection title="Map">
+      <BuilderSection sectionKey="map-view" title="Map">
         <Field
           name="mapOptions.initialZoom"
           label="Starting zoom"
@@ -107,7 +110,7 @@ describe('a value the schema refuses', () => {
         />
       </BuilderSection>
       {/* A second section, owning a value the problem is not about. */}
-      <BuilderSection title="Stage name">
+      <BuilderSection sectionKey="form-fields" title="Stage name">
         <Field name="label" label="Stage name" component={InputField} />
       </BuilderSection>
     </>
@@ -133,7 +136,7 @@ describe('a value the schema refuses', () => {
 
   /**
    * The list a host draws beside the form is a host's to draw — Architect
-   * does, Studio does not — so the sentence cannot live only there. This
+   * does, another host need not — so the sentence cannot live only there. This
    * harness draws none, which is the case that matters: the refusal has to be
    * readable from the form itself.
    */

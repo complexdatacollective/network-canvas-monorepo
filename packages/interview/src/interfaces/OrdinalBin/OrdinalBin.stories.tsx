@@ -1,10 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, waitFor } from 'storybook/test';
-import SuperJSON from 'superjson';
+import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
-import type { VariableOption } from '@codaco/protocol-validation';
 
 import StoryInterviewShell from '../../storybook-support/StoryInterviewShell';
 
@@ -80,7 +79,9 @@ function buildOptions(
   hasMissingValue: boolean,
   labelSet: LabelSet,
 ) {
-  const options: VariableOption[] = [];
+  // Plain-string labels: SyntheticInterview writes them in the protocol's
+  // declared default language.
+  const options: { label: string; value: number }[] = [];
 
   // These sets are fixed instruments; their own length decides the bin count,
   // so `binCount` does not apply.
@@ -141,7 +142,7 @@ function buildInterview(args: StoryArgs) {
   const stage = interview.addStage('OrdinalBin', {
     label: 'Rate People',
     initialNodes: { count: args.initialNodeCount },
-    subject: { entity: 'node', type: nodeType.id },
+    subject: { entity: 'node', types: [nodeType.id] },
   });
 
   for (let i = 0; i < args.promptCount; i++) {

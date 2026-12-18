@@ -2,17 +2,22 @@
 import { invariant } from 'es-toolkit';
 import { useCallback, useMemo } from 'react';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
+import type { LocalizedString } from '@codaco/protocol-validation';
 import {
   type EntityPrimaryKey,
   entityPrimaryKeyProperty,
   type NcEntity,
   type NcNode,
-  type VariableValue,
 } from '@codaco/shared-consts';
 
 import useExternalData from '../../hooks/useExternalData';
 import { useStageSelector } from '../../hooks/useStageSelector';
+import { useStageSubjectName } from '../../hooks/useStageSubjectName';
+import {
+  useResolveLocalizedMessage,
+  useResolveLocalizedString,
+} from '../../localization/ProtocolLocalizationProvider';
+import { useStageWording } from '../../localization/useStageWording';
 import { getStageCardOptions } from '../../selectors/name-generator';
 import {
   getNetworkNodes,
@@ -21,23 +26,24 @@ import {
 import getParentKeyByNameValue from '../../utils/getParentKeyByNameValue';
 import { getEntityAttributes } from '../../utils/networkEntities';
 import { resolveRosterNodeLabel } from '../../utils/resolveRosterNodeLabel';
-import { interfaceMessages } from '../messages';
+import { requireSingleStageNodeType } from '../../utils/stageNodeType';
+import type { DataCardDetail } from './DataCard';
 import type { NameGeneratorRosterProps } from './helpers';
 
 /**
  * Format details needed for list cards
  */
 const detailsWithVariableUUIDs =
-  (
-    props: NameGeneratorRosterProps & {
-      nodeTypeDefinition: ReturnType<typeof getNodeTypeDefinition>;
-      visibleSupplementaryFields: ReturnType<
-        typeof getStageCardOptions
-      >['additionalProperties'];
-    },
-  ) =>
-  (node: NcNode) => {
-    const { nodeTypeDefinition, visibleSupplementaryFields } = props;
+  (props: {
+    nodeTypeDefinition: ReturnType<typeof getNodeTypeDefinition>;
+    visibleSupplementaryFields: ReturnType<
+      typeof getStageCardOptions
+    >['additionalProperties'];
+    resolveText: (value: LocalizedString) => string;
+  }) =>
+  (node: NcNode): DataCardDetail[] | undefined => {
+    const { nodeTypeDefinition, visibleSupplementaryFields, resolveText } =
+      props;
 
     invariant(
       nodeTypeDefinition,
@@ -53,19 +59,19 @@ const detailsWithVariableUUIDs =
         field.variable,
     }));
 
-    return withUUIDReplacement?.reduce(
-      (acc, field) => ({
-        ...acc,
-        [field.label]: attrs[field.variable],
-      }),
-      {} as Record<string, VariableValue | undefined>,
-    );
+    return withUUIDReplacement?.map((field) => ({
+      id: field.id,
+      label: resolveText(field.label),
+      value: Object.hasOwn(attrs, field.variable)
+        ? attrs[field.variable]
+        : undefined,
+    }));
   };
 
 export type UseItemElement = {
   id: NcEntity[EntityPrimaryKey];
   data: NcNode;
-  props: NameGeneratorRosterProps & {
+  props: {
     label: string;
     data: ReturnType<ReturnType<typeof detailsWithVariableUUIDs>>; // used for card display only
   };
@@ -73,11 +79,19 @@ export type UseItemElement = {
 
 // Returns all nodes associated with external data
 const useItems = (props: NameGeneratorRosterProps) => {
-  const intl = useAppIntl();
+  const resolve = useResolveLocalizedString();
+  const resolveMessage = useResolveLocalizedMessage();
+  const subject = useStageSubjectName();
+  const unnamedLabel = useStageWording(props.stage).text('unnamedLabel');
   const nodeTypeDefinition = useStageSelector(getNodeTypeDefinition);
+  const nodeType = requireSingleStageNodeType(props.stage);
+  const stageSubject = useMemo(
+    () => ({ entity: 'node' as const, type: nodeType }),
+    [nodeType],
+  );
   const { externalData, status } = useExternalData(
     props.stage.dataSource,
-    props.stage.subject,
+    stageSubject,
   );
   const networkNodes = useStageSelector(getNetworkNodes);
   const cardOptions = useStageSelector(getStageCardOptions);
@@ -90,19 +104,16 @@ const useItems = (props: NameGeneratorRosterProps) => {
   // data, meaning we do not expect it to be encrypted.
   // TODO: this must be updated if we want rosters to support encrypted data.
   const codebookVariables = nodeTypeDefinition?.variables;
-  const subjectLabel =
-    nodeTypeDefinition?.name ??
-    intl.formatMessage(interfaceMessages.nodeSubject);
   const getNodeLabel = useCallback(
     (node: NcNode, sequentialNumber: number) =>
       resolveRosterNodeLabel({
         codebookVariables,
-        intl,
         node,
-        subjectLabel,
         sequentialNumber,
+        placeholder: (number) =>
+          resolveMessage(unnamedLabel, { count: String(number), subject }).text,
       }),
-    [codebookVariables, subjectLabel, intl],
+    [codebookVariables, resolveMessage, unnamedLabel, subject],
   );
 
   const items = useMemo(() => {
@@ -116,18 +127,18 @@ const useItems = (props: NameGeneratorRosterProps) => {
       props: {
         label: getNodeLabel(item, index + 1),
         data: detailsWithVariableUUIDs({
-          ...props,
           nodeTypeDefinition,
           visibleSupplementaryFields: cardOptions.additionalProperties,
+          resolveText: (value) => resolve(value).text,
         })(item),
       },
-    })) as UseItemElement[];
+    }));
   }, [
     externalData,
     getNodeLabel,
     nodeTypeDefinition,
     cardOptions.additionalProperties,
-    props,
+    resolve,
   ]);
 
   return { status, items, excludeItems };

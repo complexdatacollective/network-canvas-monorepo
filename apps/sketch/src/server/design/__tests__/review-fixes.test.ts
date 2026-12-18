@@ -9,14 +9,23 @@ import { findVariableRoleConflicts } from '@codaco/protocol-validation';
 
 import { analyse } from '../analyse.ts';
 import { buildProtocol } from '../build.ts';
+import { buildWordingRequest } from '../feedback.ts';
+import {
+  sketchLayoutId,
+  sketchStageId,
+  sketchTypeId,
+  sketchVariableId,
+} from '../objectIds.ts';
 import { NOW, parseDesign } from './helpers.ts';
 
 type Json = Record<string, unknown>;
+/** Participant-facing text, in Sketch's one language. */
+type LocalizedText = { en: string };
 type Stage = Json & {
   id: string;
   type: string;
   panels?: { dataSource: string }[];
-  prompts?: { text: string }[];
+  prompts?: { text: LocalizedText; edges?: { create?: string } }[];
   filter?: { rules: { options: Json }[] };
   skipLogic?: {
     action: string;
@@ -69,6 +78,8 @@ const design = (over: Json) => ({
     itemsPerPerson: 4,
     minutes: 20,
   },
+  language: 'en',
+  endings: [],
   includeConsent: false,
   consentText: '',
   egoAttributes: [],
@@ -98,17 +109,22 @@ const build = async (d: Json) => {
   };
 };
 const stageById = (stages: Stage[], id: string) => {
-  const s = stages.find((x) => x.id === id);
+  const s = stages.find((x) => x.id === sketchStageId(id));
   if (!s) throw new Error(`stage ${id} missing`);
   return s;
 };
+// Copied filters and skip logic get an id for each place they appear.
+const withoutIds = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value), (key, v: unknown) =>
+    key === 'id' ? undefined : v,
+  );
 const varNames = (protocol: unknown, type: string) =>
   Object.values(
     (
       protocol as {
         codebook: { node: Record<string, { variables: Json }> };
       }
-    ).codebook.node[type]!.variables,
+    ).codebook.node[sketchTypeId(type)]!.variables,
   ).map((v) => (v as { name: string }).name);
 
 describe('compiler review fixes', () => {
@@ -327,7 +343,13 @@ describe('compiler review fixes', () => {
     expect(r.retry).toBe(true);
     expect(r.validation.success).toBe(true);
     const ids = r.stages.map((s) => s.id);
-    expect(ids.indexOf('later_details')).toBe(ids.indexOf('later') + 1);
+    // the form is a new kind of task, so its introduction screen comes first
+    expect(
+      ids.slice(
+        ids.indexOf(sketchStageId('later')) + 1,
+        ids.indexOf(sketchStageId('later')) + 3,
+      ),
+    ).toEqual(['later_details_intro', 'later_details'].map(sketchStageId));
     expect(stageById(r.stages, 'later').type).toBe('NameGeneratorQuickAdd');
     const details = stageById(r.stages, 'later_details') as Stage & {
       form: { fields: unknown[] };
@@ -474,7 +496,7 @@ describe('compiler review fixes', () => {
     const types = stageById(r.stages, 'i').skipLogic?.filter.rules.map(
       (x) => x.options.type,
     );
-    expect(types).toEqual(['a']);
+    expect(types).toEqual([sketchTypeId('a')]);
   });
 
   it.each([
@@ -621,16 +643,22 @@ describe('compiler review fixes', () => {
 
     const skipped = await withMap(conditional);
     expect(skipped.codes).toContain('NARRATIVE_WITHOUT_MAP');
-    expect(skipped.stages.some((s) => s.id === 'story')).toBe(false);
+    expect(skipped.stages.some((s) => s.id === sketchStageId('story'))).toBe(
+      false,
+    );
 
     const filtered = await withMap(always, adults);
     expect(filtered.codes).not.toContain('BAD_FILTER');
     expect(filtered.codes).toContain('NARRATIVE_WITHOUT_MAP');
-    expect(filtered.stages.some((s) => s.id === 'story')).toBe(false);
+    expect(filtered.stages.some((s) => s.id === sketchStageId('story'))).toBe(
+      false,
+    );
 
     const shown = await withMap(always);
     expect(shown.codes).not.toContain('NARRATIVE_WITHOUT_MAP');
-    expect(shown.stages.some((s) => s.id === 'story')).toBe(true);
+    expect(shown.stages.some((s) => s.id === sketchStageId('story'))).toBe(
+      true,
+    );
   });
 
   it('reports a strengthless prompt removed from a mixed with_strength census', async () => {
@@ -695,7 +723,7 @@ describe('compiler review fixes', () => {
       }),
     );
     expect(stageById(r.stages, 'rc').prompts?.map((p) => p.text)).toEqual([
-      'How strong?',
+      { en: 'How strong?' },
     ]);
     const removed = r.issues.find((i) => i.code === 'NO_STRENGTH_REMOVED');
     expect(removed?.message).toContain('"Dating?" was removed');
@@ -750,6 +778,8 @@ describe('compiler review fixes', () => {
           itemsPerPerson: 4,
           minutes: 20,
         },
+        language: 'en',
+        endings: [],
         includeConsent: true,
         consentText: 'Do you agree?',
         stages: [
@@ -760,8 +790,8 @@ describe('compiler review fixes', () => {
     const order = async (role: string) => {
       const { stages } = await build(opening(role));
       const ids = stages.map((s) => s.id);
-      return ids.findIndex((id) => id.includes('consent')) <
-        ids.indexOf('intro')
+      return ids.indexOf(sketchStageId('consent')) <
+        ids.indexOf(sketchStageId('intro'))
         ? 'consent first'
         : 'consent after';
     };
@@ -791,14 +821,19 @@ describe('compiler review fixes', () => {
     );
     expect(r.validation.success).toBe(true);
     const ids = r.stages.map((s) => s.id);
-    expect(ids.indexOf('roster_overlap')).toBe(ids.indexOf('roster') + 1);
+    expect(
+      ids.slice(
+        ids.indexOf(sketchStageId('roster')) + 1,
+        ids.indexOf(sketchStageId('roster')) + 3,
+      ),
+    ).toEqual(['roster_overlap_intro', 'roster_overlap'].map(sketchStageId));
     const form = stageById(r.stages, 'roster_overlap') as Stage & {
-      form: { fields: { prompt: string }[] };
+      form: { fields: { prompt: LocalizedText }[] };
     };
     expect(form.type).toBe('AlterForm');
     expect(form.form.fields.map((f) => f.prompt)).toEqual([
-      'Who are you **close** to?',
-      'Who do you ask for **advice**?',
+      { en: 'Who are you **close** to?' },
+      { en: 'Who do you ask for **advice**?' },
     ]);
     // the form is the only writer, so its validation is never bypassed
     expect(findVariableRoleConflicts(r.protocol)).toEqual([]);
@@ -881,8 +916,8 @@ describe('compiler review fixes', () => {
     expect(r.validation.success).toBe(true);
     expect(findVariableRoleConflicts(r.protocol)).toEqual([]);
     const ids = r.stages.map((x) => x.id);
-    expect(ids).toContain('early');
-    expect(ids).not.toContain('late');
+    expect(ids).toContain(sketchStageId('early'));
+    expect(ids).not.toContain(sketchStageId('late'));
     expect(r.codes).toContain('WRITTEN_BY_FORM');
   });
 
@@ -991,10 +1026,10 @@ describe('compiler review fixes', () => {
     expect(r.validation.success).toBe(true);
     const fields = (
       stageById(r.stages, 'e') as Stage & {
-        form: { fields: { prompt: string }[] };
+        form: { fields: { prompt: LocalizedText }[] };
       }
     ).form.fields.map((f) => f.prompt);
-    expect(fields).toEqual(['Nickname?', 'Full name?']);
+    expect(fields).toEqual([{ en: 'Nickname?' }, { en: 'Full name?' }]);
   });
 
   it('gives a second map question on the same location its own answer', async () => {
@@ -1098,7 +1133,9 @@ describe('compiler review fixes', () => {
     expect(r.validation.success).toBe(true);
     expect(findVariableRoleConflicts(r.protocol)).toEqual([]);
     const ids = r.stages.map((x) => x.id);
-    expect(ids).toEqual(expect.arrayContaining(['map', 'story']));
+    expect(ids).toEqual(
+      expect.arrayContaining(['map', 'story'].map(sketchStageId)),
+    );
   });
 
   it('caps a roster minimum before generating its rows', async () => {
@@ -1175,8 +1212,11 @@ describe('instrument attributes', () => {
       edges: { create: string; display: string[] };
     }[];
     expect(prompts.map((p) => p.edges)).toEqual([
-      { create: 'knows', display: ['knows'] },
-      { create: 'conflict', display: ['conflict'] },
+      { create: sketchTypeId('knows'), display: [sketchTypeId('knows')] },
+      {
+        create: sketchTypeId('conflict'),
+        display: [sketchTypeId('conflict')],
+      },
     ]);
   });
 
@@ -1226,20 +1266,81 @@ describe('instrument attributes', () => {
     const canvas = stageById(r.stages, 'canvas');
     expect(canvas).toMatchObject({
       type: 'NetworkComposer',
-      quickAdd: 'person_name',
-      layoutVariable: 'person_layout',
-      convexHullVariable: 'person_circles',
-      nodeForm: { fields: [{ variable: 'person_role', component: 'Text' }] },
-      edges: [{ subject: { entity: 'edge', type: 'knows' } }],
+      layout: sketchLayoutId('layout_person'),
+      convexHullVariable: sketchVariableId('person_circles'),
+      nodes: [
+        {
+          subject: { entity: 'node', type: sketchTypeId('person') },
+          quickAdd: sketchVariableId('person_name'),
+          form: {
+            fields: [
+              { variable: sketchVariableId('person_role'), component: 'Text' },
+            ],
+          },
+        },
+      ],
+      edges: [{ subject: { entity: 'edge', type: sketchTypeId('knows') } }],
     });
     // it creates the people, so it is never skipped for want of them
     expect(canvas.skipLogic).toBeUndefined();
     expect(stageById(r.stages, 'story').type).toBe('Narrative');
+    // the narrative reads the positions the composer set
+    expect(stageById(r.stages, 'story').presets).toEqual([
+      expect.objectContaining({ layout: sketchLayoutId('layout_person') }),
+    ]);
     // the participant may have arranged the composer by hand
     expect(stageById(r.stages, 'story').behaviours).toMatchObject({
       automaticLayout: false,
     });
   });
+
+  it('names the layout so it clashes with no attribute of the node type', async () => {
+    const r = await build(
+      composerDesign({
+        nodeTypes: [
+          person([
+            A('role', 'text', 'What is their role?'),
+            A('circles', 'multi_choice', '', { options: ['Work', 'Family'] }),
+            A('layout_person', 'text', 'Where do they live?'),
+          ]),
+        ],
+      }),
+    );
+    expect(
+      r.validation.success,
+      JSON.stringify(r.validation.error?.issues),
+    ).toBe(true);
+    expect(stageById(r.stages, 'canvas').layout).toBe(
+      sketchLayoutId('layout_person'),
+    );
+    expect(r.protocol.codebook.layouts).toEqual({
+      [sketchLayoutId('layout_person')]: { name: 'layout_person_2' },
+    });
+  });
+
+  it.each(['layout_person_x', 'layout_person_y'])(
+    'names the layout so its position columns clash with no attribute: %s',
+    async (attribute) => {
+      const r = await build(
+        composerDesign({
+          nodeTypes: [
+            person([
+              A('role', 'text', 'What is their role?'),
+              A('circles', 'multi_choice', '', { options: ['Work', 'Family'] }),
+              A(attribute, 'number', 'How far away do they live?'),
+            ]),
+          ],
+        }),
+      );
+      expect(
+        r.validation.success,
+        JSON.stringify(r.validation.error?.issues),
+      ).toBe(true);
+      expect(r.protocol.codebook.layouts).toEqual({
+        [sketchLayoutId('layout_person')]: { name: 'layout_person_2' },
+      });
+    },
+  );
 
   it.each([
     ['self_administered', true],
@@ -1292,7 +1393,7 @@ describe('instrument attributes', () => {
     expect(r.validation.success).toBe(true);
     expect(findVariableRoleConflicts(r.protocol as never)).toEqual([]);
     expect(stageById(r.stages, 'canvas').convexHullVariable).toBe(
-      'person_circles',
+      sketchVariableId('person_circles'),
     );
   });
 
@@ -1358,8 +1459,10 @@ describe('instrument attributes', () => {
     );
     expect(r.validation.success).toBe(true);
     expect(findVariableRoleConflicts(r.protocol as never)).toEqual([]);
-    expect(r.stages.map((s) => s.id)).toContain('tie_form');
-    expect(r.stages.map((s) => s.id)).not.toContain('strength_census');
+    expect(r.stages.map((s) => s.id)).toContain(sketchStageId('tie_form'));
+    expect(r.stages.map((s) => s.id)).not.toContain(
+      sketchStageId('strength_census'),
+    );
   });
 
   it('drops a second bins question that would overwrite the same attribute', async () => {
@@ -1387,8 +1490,8 @@ describe('instrument attributes', () => {
       }),
     );
     expect(r.codes).toContain('DUPLICATE_BINS_WRITER');
-    expect(r.stages.map((s) => s.id)).toContain('b1');
-    expect(r.stages.map((s) => s.id)).not.toContain('b2');
+    expect(r.stages.map((s) => s.id)).toContain(sketchStageId('b1'));
+    expect(r.stages.map((s) => s.id)).not.toContain(sketchStageId('b2'));
   });
 
   it('drops a census question on a relationship an earlier question creates', async () => {
@@ -1420,8 +1523,8 @@ describe('instrument attributes', () => {
       }),
     );
     expect(r.codes).toContain('DUPLICATE_RELATIONSHIP_CREATOR');
-    expect(r.stages.map((s) => s.id)).toContain('rc1');
-    expect(r.stages.map((s) => s.id)).not.toContain('rc2');
+    expect(r.stages.map((s) => s.id)).toContain(sketchStageId('rc1'));
+    expect(r.stages.map((s) => s.id)).not.toContain(sketchStageId('rc2'));
   });
 
   it.each([
@@ -1554,6 +1657,74 @@ describe('instrument attributes', () => {
     expect(r.codes).not.toContain('UNFILTERED_CENSUS');
   });
 
+  it('gives a narrative’s filter to each of its views, and the stage none', async () => {
+    const view = (label: string) => ({
+      label,
+      groupByAttributeId: '',
+      relationshipIds: [],
+      highlightAttributeIds: [],
+    });
+    const r = await build(
+      design({
+        nodeTypes: [person([A('age', 'number', 'Age?')])],
+        stages: [
+          ng(),
+          // The filter may only ask about an answer collected before it.
+          {
+            kind: 'alterForm',
+            ...c('af'),
+            nodeTypeId: 'person',
+            filter: noFilter,
+            attributeIds: ['age'],
+          },
+          {
+            kind: 'sociogram',
+            ...c('map'),
+            nodeTypeId: 'person',
+            filter: noFilter,
+            prompts: [
+              {
+                task: 'position',
+                text: 'Place them.',
+                relationshipId: '',
+                attributeId: '',
+              },
+            ],
+          },
+          {
+            kind: 'narrative',
+            ...c('story'),
+            nodeTypeId: 'person',
+            filter: {
+              match: 'all',
+              conditions: [
+                { attributeId: 'age', operator: 'answered', value: '' },
+              ],
+            },
+            views: [view('First'), view('Second')],
+          },
+        ],
+      }),
+    );
+    expect(
+      r.validation.success,
+      JSON.stringify(r.validation.error?.issues),
+    ).toBe(true);
+    const story = stageById(r.stages, 'story') as Stage & {
+      presets: { filter?: { rules: unknown[] } }[];
+    };
+    expect(story).not.toHaveProperty('filter');
+    expect(story.presets).toHaveLength(2);
+    for (const preset of story.presets) {
+      expect(preset.filter?.rules).toHaveLength(1);
+    }
+    // Each view holds a copy of its own.
+    expect(withoutIds(story.presets[0]?.filter)).toEqual(
+      withoutIds(story.presets[1]?.filter),
+    );
+    expect(story.presets[0]?.filter).not.toBe(story.presets[1]?.filter);
+  });
+
   it('shows a map only the ties drawn between its own people', async () => {
     const census = {
       kind: 'relationshipCensus',
@@ -1677,7 +1848,7 @@ describe('instrument attributes', () => {
       }),
     );
     expect(r.codes).not.toContain('FORM_FIELD_REPEATED');
-    expect(r.stages.map((s) => s.id)).toContain('af2');
+    expect(r.stages.map((s) => s.id)).toContain(sketchStageId('af2'));
   });
 
   it('gives a generated follow-up form a free id', async () => {
@@ -1824,7 +1995,7 @@ describe('instrument attributes', () => {
       }),
     );
     expect(r.codes).not.toContain('WRITTEN_BY_FORM');
-    expect(r.stages.map((s) => s.id)).toContain('b');
+    expect(r.stages.map((s) => s.id)).toContain(sketchStageId('b'));
   });
 
   it('asks a form question once when two forms reach the same people', async () => {
@@ -1895,7 +2066,7 @@ describe('instrument attributes', () => {
       }),
     );
     expect(r.codes).not.toContain('FORM_FIELD_REPEATED');
-    expect(r.stages.map((s) => s.id)).toContain('af2');
+    expect(r.stages.map((s) => s.id)).toContain(sketchStageId('af2'));
   });
 
   it('keeps the roster overlap form when its id needed a suffix', async () => {
@@ -1932,7 +2103,7 @@ describe('instrument attributes', () => {
     );
     expect(r.validation.success).toBe(true);
     const form = stageById(r.stages, 'roster_overlap_2') as Stage & {
-      form: { fields: { prompt: string }[] };
+      form: { fields: { prompt: LocalizedText }[] };
     };
     expect(form.form.fields).toHaveLength(2);
     expect(findVariableRoleConflicts(r.protocol)).toEqual([]);
@@ -1990,8 +2161,75 @@ describe('instrument attributes', () => {
     );
     expect(r.codes).toContain('WRITTEN_BY_FORM');
     expect(r.codes).not.toContain('FORM_FIELD_WRITTEN_ELSEWHERE');
-    expect(r.stages.map((s) => s.id)).toContain('af2');
+    expect(r.stages.map((s) => s.id)).toContain(sketchStageId('af2'));
     expect(findVariableRoleConflicts(r.protocol)).toEqual([]);
+  });
+
+  it('keeps a map with a position prompt manual, positioning first, and lays out any other automatically', async () => {
+    const connectPrompt = {
+      task: 'connect',
+      text: 'Link the people who know each other.',
+      relationshipId: 'knows',
+      attributeId: '',
+    };
+    const positionPrompt = {
+      task: 'position',
+      text: 'Place the people you are close to near the centre.',
+      relationshipId: '',
+      attributeId: '',
+    };
+    const map = (id: string, prompts: Json[]) => ({
+      kind: 'sociogram',
+      ...c(id),
+      nodeTypeId: 'person',
+      filter: noFilter,
+      prompts,
+    });
+    const r = await build(
+      design({
+        relationships: [
+          { id: 'knows', name: 'Know each other', attributes: [] },
+        ],
+        stages: [ng(), map('m1', [connectPrompt, positionPrompt])],
+      }),
+    );
+    expect(
+      r.validation.success,
+      JSON.stringify(r.validation.error?.issues),
+    ).toBe(true);
+    // Positions are a measure, so the map stays manual, and the position
+    // prompt is moved first so that people are on the map for the connect one.
+    const reordered = stageById(r.stages, 'm1');
+    if (reordered.type !== 'Sociogram') throw new Error('m1 is not a map');
+    expect(reordered.behaviours).toEqual({ automaticLayout: false });
+    expect(
+      (reordered.prompts ?? []).map((p) => p.edges?.create !== undefined),
+    ).toEqual([false, true]);
+
+    const placedFirst = await build(
+      design({
+        relationships: [
+          { id: 'knows', name: 'Know each other', attributes: [] },
+        ],
+        stages: [ng(), map('m1', [positionPrompt, connectPrompt])],
+      }),
+    );
+    expect(stageById(placedFirst.stages, 'm1').behaviours).toEqual({
+      automaticLayout: false,
+    });
+
+    const connectOnly = await build(
+      design({
+        relationships: [
+          { id: 'knows', name: 'Know each other', attributes: [] },
+        ],
+        stages: [ng(), map('m1', [connectPrompt])],
+      }),
+    );
+    // without a position prompt, the map is laid out automatically
+    expect(stageById(connectOnly.stages, 'm1').behaviours).toEqual({
+      automaticLayout: true,
+    });
   });
 
   it('drops a second highlight question on the same attribute', async () => {
@@ -2148,7 +2386,7 @@ describe('instrument attributes', () => {
       }),
     );
     expect(JSON.stringify(stageById(r.stages, 'b'))).toContain('Role?');
-    expect(r.stages.map((s) => s.id)).toContain('friends');
+    expect(r.stages.map((s) => s.id)).toContain(sketchStageId('friends'));
     expect(findVariableRoleConflicts(r.protocol)).toEqual([]);
   });
 
@@ -2271,7 +2509,7 @@ describe('instrument attributes', () => {
       }),
     );
     expect(JSON.stringify(stageById(r.stages, 'b'))).toContain('Role?');
-    expect(r.stages.map((s) => s.id)).toContain('friends');
+    expect(r.stages.map((s) => s.id)).toContain(sketchStageId('friends'));
   });
 
   it('drops a repeated highlight when two map filters name the same answer differently', async () => {
@@ -2390,7 +2628,7 @@ describe('instrument attributes', () => {
       }),
     );
     expect(JSON.stringify(stageById(r.stages, 'b'))).toContain('Role?');
-    expect(r.stages.map((s) => s.id)).toContain('friends');
+    expect(r.stages.map((s) => s.id)).toContain(sketchStageId('friends'));
   });
 
   it('keeps an earlier writer when a narrative before the form groups by it', async () => {
@@ -2472,5 +2710,358 @@ describe('instrument attributes', () => {
       }),
     );
     expect(JSON.stringify(stageById(r.stages, 'b'))).toContain('Role?');
+  });
+
+  describe('schema 9', () => {
+    const egoForm = {
+      kind: 'egoForm',
+      ...c('about'),
+      attributeIds: ['age'],
+    };
+    const alterForm = {
+      kind: 'alterForm',
+      ...c('af'),
+      nodeTypeId: 'person',
+      filter: noFilter,
+      attributeIds: ['age'],
+    };
+
+    it('gives only the Ego Form an introduction panel, and ends at a finish stage', async () => {
+      const r = await build(
+        design({
+          egoAttributes: [A('age', 'number', 'Your age?')],
+          nodeTypes: [person([A('age', 'number', 'Their age?')])],
+          stages: [egoForm, ng(), alterForm],
+        }),
+      );
+      expect(r.validation.success).toBe(true);
+      expect(stageById(r.stages, 'about').introductionPanel).toBeDefined();
+      expect(stageById(r.stages, 'af').introductionPanel).toBeUndefined();
+      expect(r.stages.at(-1)?.type).toBe('FinishSession');
+      expect(r.protocol.schemaVersion).toBe(9);
+      expect(r.protocol.localization).toEqual({
+        defaultLocale: 'en',
+        locales: ['en'],
+      });
+    });
+
+    it('shows braces the models wrote as written', async () => {
+      const r = await build(
+        design({
+          stages: [
+            ng('ng', {
+              prompts: [{ text: 'Who {else}?', tagAttributeId: '' }],
+            }),
+          ],
+        }),
+      );
+      expect(r.validation.success).toBe(true);
+      expect(stageById(r.stages, 'ng').prompts?.[0]?.text).toEqual({
+        en: "Who '{'else'}'?",
+      });
+    });
+
+    it('writes a type name as one unpadded NFC line', async () => {
+      const r = await build(
+        design({
+          nodeTypes: [{ ...person(), singular: ' Cafe\u0301\nregular ' }],
+          stages: [ng()],
+        }),
+      );
+      expect(r.validation.success).toBe(true);
+      const codebook = r.protocol.codebook as {
+        node: Record<string, { name: string }>;
+      };
+      expect(codebook.node[sketchTypeId('person')]?.name).toBe('Café regular');
+    });
+  });
+
+  describe('task introductions', () => {
+    const drinks = A('drinks', 'yes_no', 'Do you drink?');
+    const skipNonDrinkers = {
+      mode: 'skip_if',
+      whenSkipped: 'next_stage',
+      match: 'all',
+      conditions: [
+        {
+          about: 'participant',
+          typeId: '',
+          attributeId: 'drinks',
+          operator: 'is',
+          value: 'no',
+        },
+      ],
+    };
+    const af = (id: string, extra: Json = {}) => ({
+      kind: 'alterForm',
+      ...c(id),
+      nodeTypeId: 'person',
+      filter: noFilter,
+      attributeIds: ['age'],
+      ...extra,
+    });
+    const people = person([
+      A('age', 'number', 'Their age?'),
+      A('job', 'text', 'Their job?'),
+      A('town', 'text', 'Their town?'),
+    ]);
+    const ids = (stages: Stage[]) => stages.map((s) => s.id);
+
+    it('puts an Information screen before the first stage of each kind of task', async () => {
+      const r = await build(
+        design({
+          nodeTypes: [people],
+          stages: [
+            ng('ng', { minNodes: 1 }),
+            ng('ng2', { prompts: [{ text: 'Who else?', tagAttributeId: '' }] }),
+            af('af'),
+            af('af2', { attributeIds: ['job'] }),
+          ],
+        }),
+      );
+      expect(r.validation.success).toBe(true);
+      expect(ids(r.stages)).toEqual(
+        [
+          'researcher_notes',
+          'ng_intro',
+          'ng',
+          'ng2',
+          'af_intro',
+          'af',
+          'af2',
+          'finish',
+        ].map(sketchStageId),
+      );
+      const intro = stageById(r.stages, 'ng_intro') as Stage & {
+        content: LocalizedText;
+      };
+      expect(intro.type).toBe('Information');
+      // The title is the heading that opens the page, then the words.
+      expect(intro.content.en).toMatch(/^# Naming people\n\n/);
+      expect(intro.content.en).toContain('type the name');
+    });
+
+    it('shows the screen exactly when its stage shows', async () => {
+      const r = await build(
+        design({
+          nodeTypes: [people],
+          stages: [ng(), af('af')],
+        }),
+      );
+      expect(r.validation.success).toBe(true);
+      expect(withoutIds(stageById(r.stages, 'af_intro').skipLogic)).toEqual(
+        withoutIds(stageById(r.stages, 'af').skipLogic),
+      );
+      expect(stageById(r.stages, 'af').skipLogic).toBeDefined();
+    });
+
+    it('introduces a task again after a stage that may not show', async () => {
+      const r = await build(
+        design({
+          egoAttributes: [drinks],
+          nodeTypes: [people],
+          stages: [
+            { kind: 'egoForm', ...c('e'), attributeIds: ['drinks'] },
+            ng('ng', { minNodes: 1 }),
+            af('af', { skipLogic: skipNonDrinkers }),
+            af('af2', { attributeIds: ['job'] }),
+            af('af3', { attributeIds: ['town'] }),
+          ],
+        }),
+      );
+      expect(r.validation.success).toBe(true);
+      const all = ids(r.stages);
+      expect(all).toContain(sketchStageId('af3'));
+      expect(all).toContain(sketchStageId('af_intro'));
+      expect(all).toContain(sketchStageId('af2_intro'));
+      expect(all).not.toContain(sketchStageId('af3_intro'));
+    });
+
+    it('introduces a task again after a stage skipped when no one was named', async () => {
+      const colleague = {
+        ...people,
+        id: 'colleague',
+        singular: 'Colleague',
+        plural: 'Colleagues',
+      };
+      const stages = (minNodes: number) => [
+        ng('ng', { minNodes }),
+        ng('ng_c', {
+          nodeTypeId: 'colleague',
+          minNodes,
+          prompts: [{ text: 'Who do you work with?', tagAttributeId: '' }],
+        }),
+        af('af'),
+        af('af_c', { nodeTypeId: 'colleague' }),
+      ];
+      const maybe = await build(
+        design({ nodeTypes: [people, colleague], stages: stages(0) }),
+      );
+      expect(maybe.validation.success).toBe(true);
+      expect(ids(maybe.stages)).toContain(sketchStageId('af_c_intro'));
+      const sure = await build(
+        design({ nodeTypes: [people, colleague], stages: stages(1) }),
+      );
+      expect(sure.validation.success).toBe(true);
+      expect(ids(sure.stages)).toContain(sketchStageId('af_intro'));
+      expect(ids(sure.stages)).not.toContain(sketchStageId('af_c_intro'));
+    });
+
+    it('describes only the composer tools the stage has', async () => {
+      const r = await build(
+        design({
+          nodeTypes: [people],
+          stages: [
+            {
+              kind: 'networkComposer',
+              ...c('nc'),
+              nodeTypeId: 'person',
+              attributeIds: [],
+              groupAttributeId: '',
+              relationships: [],
+            },
+          ],
+        }),
+      );
+      expect(r.validation.success).toBe(true);
+      const text = (
+        stageById(r.stages, 'nc_intro') as Stage & {
+          content: LocalizedText;
+        }
+      ).content.en;
+      expect(text).toContain('Add people and move them around.');
+      expect(text).not.toContain('groups');
+      expect(text).not.toContain('draw lines');
+    });
+
+    it("keeps the design's own instructions screen as the introduction", async () => {
+      const r = await build(
+        design({
+          stages: [
+            {
+              kind: 'information',
+              ...c('how_to'),
+              role: 'instructions',
+              content: 'Type each name.',
+            },
+            ng(),
+          ],
+        }),
+      );
+      expect(r.validation.success).toBe(true);
+      expect(ids(r.stages)).not.toContain(sketchStageId('ng_intro'));
+    });
+
+    it('adds its own introduction after instructions that may not show', async () => {
+      const r = await build(
+        design({
+          egoAttributes: [drinks],
+          stages: [
+            { kind: 'egoForm', ...c('e'), attributeIds: ['drinks'] },
+            {
+              kind: 'information',
+              ...c('how_to'),
+              skipLogic: skipNonDrinkers,
+              role: 'instructions',
+              content: 'Type each name.',
+            },
+            ng(),
+          ],
+        }),
+      );
+      expect(r.validation.success).toBe(true);
+      expect(ids(r.stages)).toContain(sketchStageId('ng_intro'));
+    });
+
+    it('explains only the map tasks that are new', async () => {
+      const r = await build(
+        design({
+          relationships: [
+            {
+              id: 'knows',
+              name: 'Know each other',
+              attributes: [],
+            },
+          ],
+          stages: [
+            ng(),
+            {
+              kind: 'sociogram',
+              ...c('map1'),
+              nodeTypeId: 'person',
+              filter: noFilter,
+              prompts: [
+                {
+                  task: 'position',
+                  text: 'Place them.',
+                  relationshipId: '',
+                  attributeId: '',
+                },
+              ],
+            },
+            {
+              kind: 'sociogram',
+              ...c('map2'),
+              nodeTypeId: 'person',
+              filter: noFilter,
+              prompts: [
+                {
+                  task: 'connect',
+                  text: 'Who knows whom?',
+                  relationshipId: 'knows',
+                  attributeId: '',
+                },
+              ],
+            },
+          ],
+        }),
+      );
+      expect(r.validation.success).toBe(true);
+      const text = (id: string) =>
+        (
+          stageById(r.stages, id) as Stage & {
+            content: LocalizedText;
+          }
+        ).content.en;
+      expect(text('map1_intro')).toContain('onto the circles');
+      expect(text('map2_intro')).toContain('tap one and then the other');
+      expect(text('map2_intro')).not.toContain('onto the circles');
+    });
+
+    it('asks the writer to word each introduction, and uses its wording', async () => {
+      const d = parseDesign(design({ stages: [ng()] }));
+      const { design: normalized } = analyse(d);
+      expect(
+        buildWordingRequest(normalized).stages.find(
+          (x) => x.stageKey === 'ng/intro',
+        )?.draft,
+      ).toContain('type the name');
+      const r = await buildProtocol(
+        d,
+        {
+          protocolName: '',
+          protocolDescription: '',
+          stages: [
+            {
+              stageKey: 'ng/intro',
+              label: '',
+              title: 'Who you know',
+              text: 'Add everyone you can think of.',
+            },
+          ],
+          prompts: [],
+          questions: [],
+        },
+        { now: NOW },
+      );
+      const intro = (r.protocol.stages as unknown as Stage[]).find(
+        (x) => x.id === sketchStageId('ng_intro'),
+      ) as Stage & {
+        content: LocalizedText;
+      };
+      expect(intro.content).toEqual({
+        en: '# Who you know\n\nAdd everyone you can think of.',
+      });
+    });
   });
 });

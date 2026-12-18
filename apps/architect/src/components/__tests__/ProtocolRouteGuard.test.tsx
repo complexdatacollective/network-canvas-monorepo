@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ProtocolObjectIdSchema } from '@codaco/protocol-validation';
 import type { CurrentProtocol, Stage } from '@codaco/protocol-validation';
 import { useNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
@@ -25,6 +26,10 @@ import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 
 import ProtocolRouteGuard from '../ProtocolRouteGuard';
 
+const STAGE_ID = ProtocolObjectIdSchema.parse(
+  'f1eee6c2-71ec-4db8-8dff-c4fd33182091',
+);
+
 const { mockLocation, mockBrowserNavigate } = vi.hoisted(() => ({
   mockLocation: vi.fn<() => string>(),
   mockBrowserNavigate: vi.fn(),
@@ -40,17 +45,23 @@ vi.mock('wouter/use-browser-location', () => ({
 
 const protocol: CurrentProtocol = {
   name: 'Test Protocol',
-  schemaVersion: 8,
+  schemaVersion: 9,
+  localization: { defaultLocale: 'en', locales: ['en'] },
   stages: [],
   codebook: {},
 };
 
-const stage = { id: 'stage-1', type: 'Information', label: 'A' } as Stage;
+const stage: Stage = {
+  id: STAGE_ID,
+  type: 'Information',
+  label: { en: 'A' },
+  content: { en: '# A' },
+};
 
 // What the form holds after the researcher has typed into it. Genuinely
 // different from the document the editor opened on, so the beacon reports
 // dirty.
-const editedStage = { ...stage, label: 'A, edited' } as Stage;
+const editedStage: Stage = { ...stage, label: { en: 'A, edited' } };
 
 const createTestStore = () =>
   configureStore({
@@ -66,13 +77,13 @@ type TestStore = ReturnType<typeof createTestStore>;
 
 // A stage editor holding a real edit, exactly as its own chrome publishes one.
 const openDirtyStageDraft = () => {
-  publishStageDraft(editedStage, { label: 'A' }, { label: 'A, edited' }, true);
+  publishStageDraft({ stage: editedStage, unsaved: true, editing: true });
 };
 
 // A stage editor opened while another tab held the protocol: never granted its
 // stage, so it holds nothing of the researcher's.
 const openReadOnlyStageEditor = () => {
-  publishStageDraft(stage, { label: 'A' }, { label: 'A' }, false);
+  publishStageDraft({ stage, unsaved: false, editing: false });
 };
 
 // A page as the routes render one: it asks the guard whether to offer editing.
@@ -187,9 +198,9 @@ describe('ProtocolRouteGuard', () => {
   it.each([
     '/protocol/codebook',
     '/protocol/assets',
+    '/protocol/localization',
     '/protocol/summary',
     '/protocol/stage/new',
-    '/protocol/experiments',
   ])('blocks %s when no protocol is open', (path) => {
     mockLocation.mockReturnValue(path);
 
@@ -250,7 +261,7 @@ describe('ProtocolRouteGuard', () => {
   it('keeps a stage editor that was editing operable when the tab is demoted', () => {
     store.dispatch(setActiveProtocol(protocol));
     openDirtyStageDraft();
-    mockLocation.mockReturnValue('/protocol/stage/stage-1');
+    mockLocation.mockReturnValue(`/protocol/stage/${STAGE_ID}`);
     store.dispatch(setProtocolLockState('open-elsewhere'));
 
     // The precondition this test exists to cover: there really is unsaved work
@@ -272,7 +283,7 @@ describe('ProtocolRouteGuard', () => {
   it('keeps that stage editor operable after the draft is undone back to clean', () => {
     store.dispatch(setActiveProtocol(protocol));
     openDirtyStageDraft();
-    mockLocation.mockReturnValue('/protocol/stage/stage-1');
+    mockLocation.mockReturnValue(`/protocol/stage/${STAGE_ID}`);
     store.dispatch(setProtocolLockState('open-elsewhere'));
 
     renderGuard(store);
@@ -283,7 +294,7 @@ describe('ProtocolRouteGuard', () => {
       // editor publishes those. Deliberately against the SAME baseline — a
       // published pair whose baseline had moved too would report clean even if
       // the form still held the edit.
-      publishStageDraft(stage, { label: 'A' }, { label: 'A' }, true);
+      publishStageDraft({ stage, unsaved: false, editing: true });
     });
 
     expect(readStageDraft().dirty).toBe(false);
@@ -294,7 +305,7 @@ describe('ProtocolRouteGuard', () => {
     store.dispatch(setActiveProtocol(protocol));
     store.dispatch(setProtocolLockState('open-elsewhere'));
     openReadOnlyStageEditor();
-    mockLocation.mockReturnValue('/protocol/stage/stage-1');
+    mockLocation.mockReturnValue(`/protocol/stage/${STAGE_ID}`);
 
     renderGuard(store);
 

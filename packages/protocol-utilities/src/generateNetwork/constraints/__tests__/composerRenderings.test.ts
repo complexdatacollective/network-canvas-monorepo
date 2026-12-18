@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   asEntityAttributeReference,
   type ComponentType,
+  type LocalizedString,
   type Stage,
   type StructuralCodebook,
 } from '@codaco/protocol-validation';
@@ -11,7 +12,9 @@ import {
   type VariableValue,
 } from '@codaco/shared-consts';
 
+import { testId } from '../../../__tests__/testId.ts';
 import { generateNetwork } from '../../../generateNetwork.ts';
+import { describeValue } from '../describeValue.ts';
 import { SyntheticDataConstraintError } from '../error.ts';
 
 const TODAY = '2026-07-27';
@@ -32,7 +35,7 @@ function codebookWith(options: {
   nodeParameters?: DatePickerParameters;
   nodeValidation?: { unique?: boolean };
   booleanComponent?: 'Boolean' | 'Toggle';
-  booleanOptions?: { label: string; value: boolean }[];
+  booleanOptions?: { label: LocalizedString; value: boolean }[];
   booleanValidation?: { unique?: boolean };
 }): StructuralCodebook {
   return {
@@ -41,8 +44,11 @@ function codebookWith(options: {
         name: 'Person',
         color: 'node-color-seq-1',
         variables: {
-          name: { name: 'Name', type: 'text', component: 'Text' },
-          layout: { name: 'Layout', type: 'layout' },
+          name: {
+            name: 'Name',
+            type: 'text',
+            component: 'Text',
+          },
           born: {
             name: 'Born',
             type: 'datetime',
@@ -73,57 +79,88 @@ function codebookWith(options: {
         name: 'Knows',
         color: 'edge-color-seq-1',
         variables: {
-          since: { name: 'Since', type: 'datetime', component: 'DatePicker' },
+          since: {
+            name: 'Since',
+            type: 'datetime',
+            component: 'DatePicker',
+          },
         },
       },
     },
   };
 }
 
-function referencedField(field: ComposerField) {
-  return { ...field, variable: asEntityAttributeReference(field.variable) };
+function referencedField(field: ComposerField, scope: string) {
+  return {
+    ...field,
+    id: testId(`${scope}/field-${field.variable}`),
+    variable: asEntityAttributeReference(field.variable),
+    label: { 'en-US': field.variable },
+  };
 }
 
 function composerStage(options: {
   id?: string;
   nodeFields?: ComposerField[];
   edgeFields?: ComposerField[];
-}): Stage {
+}): Extract<Stage, { type: 'NetworkComposer' }> {
+  const stageId = options.id ?? 'composer-1';
   return {
-    id: options.id ?? 'composer-1',
+    id: testId(stageId),
     type: 'NetworkComposer',
-    label: 'Compose',
-    subject: { entity: 'node', type: 'person' },
-    quickAdd: asEntityAttributeReference('name'),
-    layoutVariable: asEntityAttributeReference('layout'),
+    label: { 'en-US': 'Compose' },
+    nodes: [
+      {
+        id: testId(`${stageId}/node-entry-1`),
+        subject: { entity: 'node', type: 'person' },
+        label: { 'en-US': 'Person' },
+        quickAdd: asEntityAttributeReference('name'),
+        ...(options.nodeFields !== undefined
+          ? {
+              form: {
+                fields: options.nodeFields.map((field) =>
+                  referencedField(field, stageId),
+                ),
+              },
+            }
+          : {}),
+      },
+    ],
+    layout: 'layout',
     background: { concentricCircles: 1 },
-    ...(options.nodeFields !== undefined
-      ? { nodeForm: { fields: options.nodeFields.map(referencedField) } }
-      : {}),
     edges: [
       {
-        id: 'edge-def-1',
+        id: testId(`${stageId}/edge-def-1`),
         subject: { entity: 'edge', type: 'knows' },
+        label: { en: 'Connection' },
         ...(options.edgeFields !== undefined
-          ? { form: { fields: options.edgeFields.map(referencedField) } }
+          ? {
+              form: {
+                fields: options.edgeFields.map((field) =>
+                  referencedField(field, `${stageId}/edge-def-1`),
+                ),
+              },
+            }
           : {}),
       },
     ],
   };
 }
 
-function alterFormStage(variable: string): Stage {
+function alterFormStage(
+  variable: string,
+): Extract<Stage, { type: 'AlterForm' }> {
   return {
-    id: 'ordinary-form',
+    id: testId('ordinary-form'),
     type: 'AlterForm',
-    label: 'Edit person',
-    subject: { entity: 'node', type: 'person' },
-    introductionPanel: { title: 'Introduction', text: 'Continue' },
+    label: { 'en-US': 'Edit person' },
+    subject: { entity: 'node', types: ['person'] },
     form: {
       fields: [
         {
+          id: testId('ordinary-form/field-1'),
           variable: asEntityAttributeReference(variable),
-          prompt: 'Enter a value',
+          prompt: { 'en-US': 'Enter a value' },
         },
       ],
     },
@@ -199,7 +236,7 @@ describe('NetworkComposer field renderings', () => {
         filter: {
           rules: [
             {
-              id: 'missing-consent',
+              id: testId('missing-consent'),
               type: 'ego',
               options: {
                 attribute: asEntityAttributeReference('consent'),
@@ -313,8 +350,8 @@ describe('NetworkComposer field renderings', () => {
       expect(typeof value).toBe('string');
       // The RelativeDatePicker default span: 180 days back from today, none
       // forward.
-      expect(String(value) >= '2026-01-28').toBe(true);
-      expect(String(value) <= TODAY).toBe(true);
+      expect(describeValue(value) >= '2026-01-28').toBe(true);
+      expect(describeValue(value) <= TODAY).toBe(true);
     }
   });
 
@@ -382,7 +419,7 @@ describe('NetworkComposer field renderings', () => {
         filter: {
           rules: [
             {
-              id: 'missing-consent',
+              id: testId('missing-consent'),
               type: 'ego',
               options: {
                 attribute: asEntityAttributeReference('consent'),
@@ -433,7 +470,7 @@ describe('NetworkComposer field renderings', () => {
     for (let seed = 0; seed < 20; seed++) {
       const { network } = generateNetwork({
         codebook: codebookWith({
-          booleanOptions: [{ label: 'Yes', value: true }],
+          booleanOptions: [{ label: { 'en-US': 'Yes' }, value: true }],
         }),
         stages: [
           alterFormStage('flag'),
@@ -561,15 +598,15 @@ describe('NetworkComposer field renderings', () => {
     });
 
     for (const value of valuesOf(network.nodes, 'born')) {
-      expect(String(value) >= '2010-01-01').toBe(true);
-      expect(String(value) <= '2020-12-31').toBe(true);
+      expect(describeValue(value) >= '2010-01-01').toBe(true);
+      expect(describeValue(value) <= '2020-12-31').toBe(true);
     }
   });
 
   it('draws only the values offered by a Boolean choice control', () => {
     const { network } = generateNetwork({
       codebook: codebookWith({
-        booleanOptions: [{ label: 'Yes', value: true }],
+        booleanOptions: [{ label: { 'en-US': 'Yes' }, value: true }],
       }),
       stages: [
         composerStage({
@@ -589,7 +626,7 @@ describe('NetworkComposer field renderings', () => {
     for (let seed = 0; seed < 20; seed++) {
       const { network } = generateNetwork({
         codebook: codebookWith({
-          booleanOptions: [{ label: 'Yes', value: true }],
+          booleanOptions: [{ label: { 'en-US': 'Yes' }, value: true }],
         }),
         stages: [
           composerStage({
@@ -609,7 +646,7 @@ describe('NetworkComposer field renderings', () => {
     const generate = () =>
       generateNetwork({
         codebook: codebookWith({
-          booleanOptions: [{ label: 'Yes', value: true }],
+          booleanOptions: [{ label: { 'en-US': 'Yes' }, value: true }],
           booleanValidation: { unique: true },
         }),
         stages: [

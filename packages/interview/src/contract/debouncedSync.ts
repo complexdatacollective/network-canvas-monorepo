@@ -1,4 +1,4 @@
-import type { SessionPayload, SyncHandler, SyncOptions } from './types';
+import type { SessionSnapshot, SyncHandler, SyncOptions } from './types';
 
 /**
  * Wrap a `SyncHandler` so ordinary changes are batched instead of written one
@@ -48,7 +48,7 @@ export function createDebouncedSyncHandler(
   type Waiter = { resolve: () => void; reject: (error: unknown) => void };
   type Pending = {
     id: string;
-    session: SessionPayload;
+    session: SessionSnapshot;
     options: SyncOptions;
   };
 
@@ -124,15 +124,17 @@ export function createDebouncedSyncHandler(
     }
   };
 
+  const runQueuedWrite = async () => {
+    try {
+      await runWrite();
+    } finally {
+      queuedWrites -= 1;
+    }
+  };
+
   const enqueueWrite = () => {
     queuedWrites += 1;
-    queue = queue.then(async () => {
-      try {
-        await runWrite();
-      } finally {
-        queuedWrites -= 1;
-      }
-    });
+    queue = queue.then(runQueuedWrite);
   };
 
   return (id, session, options) => {

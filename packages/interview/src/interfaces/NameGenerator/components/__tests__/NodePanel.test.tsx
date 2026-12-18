@@ -1,12 +1,27 @@
+import { configureStore } from '@reduxjs/toolkit';
 import { cleanup, render, screen } from '@testing-library/react';
+import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Panel as PanelType } from '@codaco/protocol-validation';
+import {
+  dynamicValueNameFor,
+  type Panel as PanelType,
+  type Stage,
+} from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcNode,
 } from '@codaco/shared-consts';
+
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '../../../../__tests__/testIds';
+import type { usePassphrase } from '../../../Anonymisation/usePassphrase';
+
+type Passphrase = ReturnType<typeof usePassphrase>;
 
 const externalDataMock = vi.fn();
 
@@ -17,7 +32,9 @@ vi.mock('../../../../hooks/useExternalData', () => ({
 // getStageSubject returns the stage subject; getPanelNodes returns a selector.
 // The component calls useStageSelector several times, so dispatch by the
 // selector ref.
-const stageSubject = { entity: 'node', type: 'person' };
+const PERSON_TYPE = testTypeId('person');
+const NAME_VAR = testVariableId('name');
+const stageSubject = { entity: 'node', type: PERSON_TYPE };
 const panelNodesSelector = vi.fn();
 const stageVariables: Record<string, unknown> = {};
 
@@ -39,21 +56,23 @@ vi.mock('../../../../selectors/protocol', () => ({
   getCodebookVariablesForSubjectType: 'getCodebookVariablesForSubjectType',
 }));
 
-const passphraseState: {
-  passphrase: string | null;
-  passphraseInvalid: boolean;
-  isEnabled: boolean;
-} = { passphrase: null, passphraseInvalid: false, isEnabled: true };
+const passphraseState = { unlocked: false };
 const requirePassphrase = vi.fn();
 
-vi.mock('../../../Anonymisation/usePassphrase', () => ({
-  usePassphrase: () => ({
-    passphrase: passphraseState.passphrase,
-    passphraseInvalid: passphraseState.passphraseInvalid,
-    isEnabled: passphraseState.isEnabled,
-    requirePassphrase,
-  }),
-}));
+vi.mock('../../../Anonymisation/usePassphrase', async () => {
+  const { runtimeMessages } = await import('../../../../i18n/runtimeMessages');
+  return {
+    usePassphrase: (): Passphrase => ({
+      unlocked: passphraseState.unlocked,
+      passphraseChosen: true,
+      lockedNotice: runtimeMessages.protectedAnswersLocked,
+      unlock: vi.fn<Passphrase['unlock']>(),
+      submitPassphrase: vi.fn<Passphrase['submitPassphrase']>(),
+      requirePassphrase,
+      showPassphrasePrompter: false,
+    }),
+  };
+});
 
 vi.mock('../../../../selectors/name-generator', () => ({
   getPanelNodes: () => panelNodesSelector,
@@ -82,32 +101,35 @@ vi.mock('../ExternalNodeItem', () => ({
   default: () => <div data-testid="external-node-item" />,
 }));
 
+import { StageDynamicValues } from '../../../../dynamicValues/DynamicValueScope';
+import { TestProtocolLocalization } from '../../../__tests__/TestProtocolLocalization';
 import NodePanel from '../NodePanel';
 
 const externalPanelConfig: PanelType = {
-  id: 'panel-1',
-  title: 'External Panel',
+  id: testId('panel-1'),
+  title: { en: 'External Panel' },
   dataSource: 'asset-1',
 };
 
 const makeNode = (id: string): NcNode => ({
   [entityPrimaryKeyProperty]: id,
   [entityAttributesProperty]: {},
-  type: 'person',
+  type: PERSON_TYPE,
 });
 
-const renderPanel = (disableDragging = false) =>
+const renderPanel = (isNodeDisabled: (node: NcNode) => boolean = () => false) =>
   render(
-    <NodePanel
-      panelConfig={externalPanelConfig}
-      disableDragging={disableDragging}
-      accepts={[]}
-      panelNumber={0}
-      minimize={false}
-      onDrop={vi.fn()}
-      onUpdate={vi.fn()}
-      id="panel-1"
-    />,
+    <TestProtocolLocalization>
+      <NodePanel
+        panelConfig={externalPanelConfig}
+        isNodeDisabled={isNodeDisabled}
+        panelNumber={0}
+        minimize={false}
+        onDrop={vi.fn()}
+        onUpdate={vi.fn()}
+        id="panel-1"
+      />
+    </TestProtocolLocalization>,
   );
 
 describe('NodePanel external-data status handling', () => {
@@ -132,7 +154,7 @@ describe('NodePanel external-data status handling', () => {
 
     renderPanel();
 
-    expect(screen.getByText('Loading...')).toBeTruthy();
+    expect(screen.getByText('Loading…')).toBeTruthy();
     expect(screen.queryByTestId('node-list')).toBeNull();
   });
 
@@ -144,7 +166,7 @@ describe('NodePanel external-data status handling', () => {
 
     renderPanel();
 
-    expect(screen.getByText('Loading...')).toBeTruthy();
+    expect(screen.getByText('Loading…')).toBeTruthy();
     expect(screen.queryByTestId('node-list')).toBeNull();
   });
 
@@ -159,7 +181,7 @@ describe('NodePanel external-data status handling', () => {
     expect(screen.getByText(/External data could not be loaded/i)).toBeTruthy();
     expect(screen.queryByTestId('node-list')).toBeNull();
     // Error UI must be visibly distinct from a successfully-loaded empty panel.
-    expect(screen.queryByText('Loading...')).toBeNull();
+    expect(screen.queryByText('Loading…')).toBeNull();
   });
 
   it('renders the node list once external data has loaded successfully', () => {
@@ -174,7 +196,7 @@ describe('NodePanel external-data status handling', () => {
 
     const list = screen.getByTestId('node-list');
     expect(list.textContent).toBe('2');
-    expect(screen.queryByText('Loading...')).toBeNull();
+    expect(screen.queryByText('Loading…')).toBeNull();
     expect(screen.queryByText(/External data could not be loaded/i)).toBeNull();
   });
 });
@@ -203,12 +225,20 @@ describe('NodePanel node limit enforcement', () => {
     ).toBeNull();
   });
 
-  it('disables every panel node once the node limit has been reached', () => {
-    renderPanel(true);
+  it('disables every panel node the stage says may not be added', () => {
+    renderPanel(() => true);
 
     expect(
       screen.getByTestId('node-list').getAttribute('data-disabled-keys'),
     ).toBe('a,b');
+  });
+
+  it('disables only the panel nodes the stage says may not be added', () => {
+    renderPanel((node) => node[entityPrimaryKeyProperty] === 'b');
+
+    expect(
+      screen.getByTestId('node-list').getAttribute('data-disabled-keys'),
+    ).toBe('b');
   });
 });
 
@@ -216,13 +246,13 @@ describe('NodePanel external data with encrypted values', () => {
   const rows: NcNode[] = [
     {
       [entityPrimaryKeyProperty]: 'a',
-      [entityAttributesProperty]: { name: 'Alice' },
-      type: 'person',
+      [entityAttributesProperty]: { [NAME_VAR]: 'Alice' },
+      type: PERSON_TYPE,
     },
   ];
 
   beforeEach(() => {
-    stageVariables.name = { name: 'name', type: 'text', encrypted: true };
+    stageVariables[NAME_VAR] = { name: 'name', type: 'text', encrypted: true };
     externalDataMock.mockReturnValue({
       externalData: rows,
       status: { state: 'ready' },
@@ -233,10 +263,8 @@ describe('NodePanel external data with encrypted values', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
-    delete stageVariables.name;
-    passphraseState.passphrase = null;
-    passphraseState.passphraseInvalid = false;
-    passphraseState.isEnabled = true;
+    delete stageVariables[NAME_VAR];
+    passphraseState.unlocked = false;
   });
 
   it('asks for the passphrase and holds the rows back until one is entered', () => {
@@ -247,32 +275,78 @@ describe('NodePanel external data with encrypted values', () => {
     expect(screen.getByText(/enter your passphrase/i)).toBeTruthy();
   });
 
-  it('holds the rows back while the passphrase is not working', () => {
-    passphraseState.passphrase = 'secret';
-    passphraseState.passphraseInvalid = true;
-
-    renderPanel();
-
-    expect(requirePassphrase).toHaveBeenCalled();
-    expect(screen.queryByTestId('node-list')).toBeNull();
-    expect(screen.getByText(/enter your passphrase/i)).toBeTruthy();
-  });
-
   it('offers the rows once the passphrase has been entered', () => {
-    passphraseState.passphrase = 'secret';
+    passphraseState.unlocked = true;
 
     renderPanel();
 
     expect(requirePassphrase).not.toHaveBeenCalled();
     expect(screen.getByTestId('node-list').textContent).toBe('1');
   });
+});
 
-  it('offers the rows without a passphrase while the experiment is off', () => {
-    passphraseState.isEnabled = false;
+describe('NodePanel title with a dynamic value', () => {
+  beforeEach(() => {
+    externalDataMock.mockReturnValue({
+      externalData: [],
+      status: { state: 'ready' },
+    });
+    panelNodesSelector.mockReturnValue([]);
+  });
 
-    renderPanel();
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
 
-    expect(requirePassphrase).not.toHaveBeenCalled();
-    expect(screen.getByTestId('node-list').textContent).toBe('1');
+  it('marks the value out, isolates it and announces it', () => {
+    const store = configureStore({
+      reducer: {
+        protocol: () => ({
+          codebook: {
+            ego: { variables: { [NAME_VAR]: { name: 'name', type: 'text' } } },
+          },
+        }),
+        session: () => ({
+          network: {
+            ego: { [entityAttributesProperty]: { [NAME_VAR]: 'Ada' } },
+          },
+        }),
+      },
+    });
+    const stage = { id: 'stage', type: 'NameGenerator' } as unknown as Stage;
+    const name = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'ego',
+      variableId: NAME_VAR,
+    });
+
+    render(
+      <Provider store={store}>
+        <TestProtocolLocalization>
+          <StageDynamicValues stage={stage}>
+            <NodePanel
+              panelConfig={{
+                ...externalPanelConfig,
+                title: {
+                  en: `{${name}, select, missing {People} other {People {${name}} knows}}`,
+                },
+              }}
+              isNodeDisabled={() => false}
+              panelNumber={0}
+              minimize={false}
+              onDrop={vi.fn()}
+              onUpdate={vi.fn()}
+              id="panel-1"
+            />
+          </StageDynamicValues>
+        </TestProtocolLocalization>
+      </Provider>,
+    );
+
+    const heading = screen.getByRole('heading', { level: 3 });
+    expect(heading).toHaveAccessibleName('People Ada knows');
+    const value = heading.querySelector('[data-dynamic-value] bdi');
+    expect(value?.textContent).toBe('Ada');
   });
 });

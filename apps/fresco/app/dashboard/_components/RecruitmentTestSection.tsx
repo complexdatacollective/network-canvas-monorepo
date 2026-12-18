@@ -8,7 +8,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
-import type { Participant, Protocol } from '~/lib/db/generated/client';
+import type { Participant } from '~/lib/db/generated/client';
 import {
   type GetParticipantsForSelectQuery,
   type GetParticipantsForSelectReturnType,
@@ -23,25 +23,25 @@ const messages = defineMessages({
     id: 'fresco.RecruitmentTestSection.selectAProtocol',
     defaultMessage: 'Select a Protocol...',
     description:
-      'Researcher-facing RecruitmentTestSection: Select a Protocol...',
+      'Placeholder and accessible name of the dropdown, in the recruitment test of the Developer Tools settings, for choosing which protocol to start a test interview with.',
   },
   selectAParticipant: {
     id: 'fresco.RecruitmentTestSection.selectAParticipant',
     defaultMessage: 'Select a Participant...',
     description:
-      'Researcher-facing RecruitmentTestSection: Select a Participant...',
+      'Placeholder and accessible name of the dropdown, in the recruitment test of the Developer Tools settings, for choosing which participant the test interview is started for.',
   },
   startInterviewWithGET: {
     id: 'fresco.RecruitmentTestSection.startInterviewWithGET',
     defaultMessage: 'Start Interview with GET',
     description:
-      'Researcher-facing RecruitmentTestSection: Start Interview with GET',
+      'Button in the recruitment test of the Developer Tools settings that starts an interview by opening the interview link as a web page request. GET is the technical name of that request type; keep it untranslated.',
   },
   startInterviewWithPOST: {
     id: 'fresco.RecruitmentTestSection.startInterviewWithPOST',
     defaultMessage: 'Start Interview with POST',
     description:
-      'Researcher-facing RecruitmentTestSection: Start Interview with POST',
+      'Button in the recruitment test of the Developer Tools settings that starts an interview by sending the participant identifier in a request body. POST is the technical name of that request type; keep it untranslated.',
   },
 });
 
@@ -63,7 +63,8 @@ export default function RecruitmentTestSection({
     SuperJSON.parse<GetParticipantsForSelectQuery>(rawParticipants);
   const allowAnonymousRecruitment = use(allowAnonymousRecruitmentPromise);
 
-  const [selectedProtocol, setSelectedProtocol] = useState<Partial<Protocol>>();
+  const [selectedProtocol, setSelectedProtocol] =
+    useState<GetProtocolsQuery[number]>();
   const [selectedParticipant, setSelectedParticipant] = useState<Participant>();
 
   const router = useRouter();
@@ -84,10 +85,14 @@ export default function RecruitmentTestSection({
     !selectedProtocol || (!allowAnonymousRecruitment && !selectedParticipant);
 
   const getInterviewURL = (): Route => {
+    // Typed routes can't check a template literal; /onboard/[protocolId] is a
+    // route handler that takes the identifier as a query parameter.
     if (!selectedParticipant) {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- /onboard/[protocolId] is a route; see above
       return `/onboard/${selectedProtocol?.id}` as Route;
     }
 
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- /onboard/[protocolId] is a route; see above
     return `/onboard/${selectedProtocol?.id}/?participantIdentifier=${encodeURIComponent(
       selectedParticipant.identifier,
     )}` as Route;
@@ -103,7 +108,7 @@ export default function RecruitmentTestSection({
           onChange={(value) => {
             const protocol = protocols.find(
               (candidate) => candidate.id === value,
-            ) as Protocol;
+            );
 
             setSelectedProtocol(protocol);
           }}
@@ -139,21 +144,23 @@ export default function RecruitmentTestSection({
         </Button>
         <Button
           disabled={buttonDisabled}
-          onClick={async () =>
-            await fetch(window.location.origin + getInterviewURL(), {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
+          onClick={async () => {
+            const response = await fetch(
+              window.location.origin + getInterviewURL(),
+              {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  participantIdentifier: selectedParticipant?.identifier,
+                }),
               },
-              body: JSON.stringify({
-                participantIdentifier: selectedParticipant?.identifier,
-              }),
-            }).then((response) => {
-              if (response.redirected) {
-                window.location.href = response.url;
-              }
-            })
-          }
+            );
+            if (response.redirected) {
+              window.location.href = response.url;
+            }
+          }}
         >
           {intl.formatMessage(messages.startInterviewWithPOST)}
         </Button>

@@ -3,12 +3,47 @@ import { invariant } from 'es-toolkit';
 import {
   type ComponentType,
   CURRENT_SCHEMA_VERSION,
-  type Item,
+  defaultFinishSessionFields,
+  deterministicEntityTypeId,
+  deterministicProtocolObjectId,
+  deterministicVariableId,
+  DEFAULT_FINISH_SESSION_TEXT,
+  PEDIGREE_DEFAULT_GENDER_IDENTITIES,
+  type PedigreeDefaultGenderIdentityValue,
+  PEDIGREE_RELATIONSHIP_KIND_OPTIONS,
+  PEDIGREE_RELATIONSHIPS_TO_PARTICIPANT,
+  PEDIGREE_RELATIVES_NOT_RECORDED_OPTIONS,
+  PEDIGREE_SEX_ASSIGNED_AT_BIRTH_OPTIONS,
+  escapeMarkdownText,
+  escapeMessageText,
+  informationPageContent,
+  type FinishMode,
+  type FinishOutcome,
+  type Experiments,
+  type LocalizedString,
+  collectLocalizedStrings,
+  findBuiltInWordingProblems,
+  hasSuppliedWording,
+  isVariableId,
+  type MessageArguments,
+  messageText,
+  NODE_TYPE_SORT_KEY,
+  NOMINATION_ORDER_SORT_KEY,
+  type ProtocolObjectId,
+  stageWithoutUnshownWording,
+  suppliedStageSettingPaths,
   type Stage,
   type StageType,
   type StructuralCodebook,
   type VariableType,
+  withoutUnshownInterfaceText,
 } from '@codaco/protocol-validation';
+import {
+  edgeTypeAllowsFocalPair,
+  type FocalRole,
+  getListedNodeTypes,
+  isDirectedEdgeType,
+} from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -65,7 +100,6 @@ import {
 } from './generateNetwork/nodes.ts';
 import type {
   AddCategoricalBinPromptInput,
-  AddDiseaseNominationStepInput,
   AddDyadCensusPromptInput,
   AddEdgeTypeInput,
   AddGeospatialPromptInput,
@@ -73,13 +107,15 @@ import type {
   AddNodeTypeInput,
   AddOneToManyDyadCensusPromptInput,
   AddOrdinalBinPromptInput,
+  AddLayoutInput,
   AddPresetInput,
   AddPromptInput,
   AddStageInput,
+  AddStageInputFor,
   AddTieStrengthCensusPromptInput,
   AddVariableInput,
+  AssetBlockInput,
   CategoricalBinPromptEntry,
-  DiseaseNominationStepEntry,
   DyadCensusPromptEntry,
   EdgeEntry,
   EdgeTypeEntry,
@@ -87,21 +123,55 @@ import type {
   FormFieldInput,
   GeospatialPromptEntry,
   GetSessionInput,
+  InitialNodesSpec,
+  LayoutHandle,
+  LocalizationInput,
   NameGeneratorPromptEntry,
   NetworkComposerEdgeEntry,
   NetworkComposerFormFieldEntry,
   NetworkComposerFormFieldInput,
   NodeEntry,
   NodeTypeEntry,
+  NodeTypeSortRuleEntry,
+  NodeTypeSortRuleInput,
   OneToManyDyadCensusPromptEntry,
   OrdinalBinPromptEntry,
   PresetEntry,
+  PromptEntry,
   SkipLogicInput,
   SociogramPromptEntry,
   StageEntry,
+  StageSubjectInput,
+  TextInput,
   TieStrengthCensusPromptEntry,
   VariableEntry,
+  VariableOptionInput,
 } from './types.ts';
+
+// Annotated so the published declaration names `Experiments` instead of
+// inlining its zod-inferred shape, which would import `zod` from a package
+// that does not depend on it.
+type SyntheticInterviewPayload = {
+  id: string;
+  startTime: Date;
+  finishTime: null;
+  exportTime: null;
+  lastUpdated: Date;
+  currentStep: number;
+  stageMetadata: Record<number, unknown> | null;
+  network: NcNetwork;
+  protocol: Omit<
+    ReturnType<SyntheticInterview['getProtocol']>,
+    'name' | 'description'
+  > & {
+    name: string;
+    description: null;
+    importedAt: Date;
+    isPreview: boolean;
+    isPending: boolean;
+    experiments?: Experiments;
+  };
+};
 
 const omittedAttributeValue = Symbol('omittedAttributeValue');
 import { ValueGenerator } from './ValueGenerator.ts';
@@ -166,6 +236,8 @@ type NodeTypeHandle = {
   id: string;
   addVariable: (opts?: AddVariableInput) => VariableRef;
   setShape: (shape: NodeTypeEntry['shape']) => void;
+  /** The custom shapes a shape may name as `custom:<shape id>`. */
+  setCustomShapes: (customShapes: NodeTypeEntry['customShapes']) => void;
 };
 
 type EdgeTypeHandle = {
@@ -174,22 +246,24 @@ type EdgeTypeHandle = {
 };
 
 type StageHandleBase = {
-  id: string;
+  id: ProtocolObjectId;
   stageEntry: StageEntry;
 };
+
+const EGO_FORM_DEFAULT_TITLE = 'About you';
 
 type AddFormFieldOpts = {
   component: ComponentType;
   variable?: string;
-  prompt?: string;
-  hint?: string;
+  prompt?: TextInput;
+  hint?: TextInput;
   showValidationHints?: boolean;
   parameters?: Record<string, unknown>;
   validation?: Record<string, unknown>;
 };
 
 type AddPanelOpts = {
-  title?: string;
+  title?: TextInput;
   dataSource?: string;
   filter?: FilterInput;
 };
@@ -253,8 +327,46 @@ type AlterEdgeFormHandle = StageHandleBase & {
 
 type AnonymisationHandle = StageHandleBase;
 
+/** English labels for the default gender identity options; a synthetic
+ * protocol has no translation to draw on. */
+const DEFAULT_GENDER_IDENTITY_LABELS: Record<
+  PedigreeDefaultGenderIdentityValue,
+  string
+> = {
+  woman: 'Woman',
+  man: 'Man',
+  nonBinary: 'Non-binary',
+  differentIdentity: 'A different identity',
+  unknown: 'Don’t know',
+  preferNotToSay: 'Prefer not to say',
+};
+
 type FamilyPedigreeHandle = StageHandleBase & {
-  addDiseaseNominationStep: (opts?: AddDiseaseNominationStepInput) => void;
+  /** The person node type id (the one type in the stage's `subject.types`). */
+  personType: string;
+  /** The family edge type id (`edgeConfiguration.type`). */
+  edgeType: string;
+  /** Person attribute ids, bound by `nodeConfiguration`. */
+  name: string;
+  /** Undefined when the stage was added with `askGenderIdentity: false`. */
+  genderIdentity: string | undefined;
+  sexAssignedAtBirth: string;
+  ego: string;
+  /** Edge attribute ids, bound by `edgeConfiguration`. */
+  kind: string;
+  gestationalCarrier: string;
+  currentPartner: string;
+  /** The relatives-not-recorded attribute id, when the stage has a
+   * completeness requirement. */
+  relativesNotRecorded: string | undefined;
+  /** The relationship-to-participant attribute id, when the stage was added
+   * with `recordRelationshipToParticipant`. */
+  relationshipToParticipant: string | undefined;
+  /** The boolean person attribute id each nomination prompt sets, in the
+   * order the prompts were given. */
+  nominations: string[];
+  /** Appends a researcher-defined person field to the stage's `form`. */
+  addFormField: (opts: AddFormFieldOpts) => void;
 };
 
 type GeospatialHandle = StageHandleBase & {
@@ -262,6 +374,8 @@ type GeospatialHandle = StageHandleBase & {
 };
 
 type NarrativePedigreeHandle = StageHandleBase;
+type LanguageChooserHandle = StageHandleBase;
+type FinishSessionHandle = StageHandleBase;
 type NetworkComposerHandle = StageHandleBase & {
   // Each call appends an entry to the stage's `edges[]`, returning the edge
   // type id so callers can seed edges of that type via `addEdges`.
@@ -287,9 +401,55 @@ type StageHandleMap = {
   Anonymisation: AnonymisationHandle;
   FamilyPedigree: FamilyPedigreeHandle;
   Geospatial: GeospatialHandle;
-  NarrativePedigree: NarrativePedigreeHandle;
   NetworkComposer: NetworkComposerHandle;
+  NarrativePedigree: NarrativePedigreeHandle;
+  LanguageChooser: LanguageChooserHandle;
+  FinishSession: FinishSessionHandle;
 };
+
+/**
+ * The one type a stage builder works with: an edge subject's type, or the
+ * node type of a subject that lists exactly one.
+ */
+function subjectTypeOf(subject: StageSubjectInput | undefined): string {
+  if (subject === undefined) throw new Error('This stage has no subject');
+  if (subject.entity === 'edge') return subject.type;
+  const [only, ...rest] = subject.types;
+  if (only === undefined || rest.length > 0) {
+    throw new Error('This stage builder works with exactly one node type');
+  }
+  return only;
+}
+
+/** The node types a node subject lists, in order; none for an edge subject. */
+function nodeTypesOf(subject: StageSubjectInput | undefined): string[] {
+  return subject?.entity === 'node' ? subject.types : [];
+}
+
+/**
+ * How many initial nodes of each type a node stage starts with, in the order
+ * its subject lists them. A single number counts nodes of the stage's one
+ * type.
+ */
+function initialNodeCounts(
+  subject: Extract<StageSubjectInput, { entity: 'node' }>,
+  count: InitialNodesSpec['count'],
+): [string, number][] {
+  if (typeof count === 'number') return [[subjectTypeOf(subject), count]];
+  for (const type of Object.keys(count)) {
+    if (!subject.types.includes(type)) {
+      throw new Error(`The stage does not list node type "${type}"`);
+    }
+  }
+  return subject.types.map((type) => [type, count[type] ?? 0]);
+}
+
+// Census stages name their node types on each prompt.
+const CENSUS_STAGES = new Set<StageType>([
+  'DyadCensus',
+  'TieStrengthCensus',
+  'OneToManyDyadCensus',
+]);
 
 // Stage types that have no subject (node/edge)
 const SUBJECTLESS_STAGES = new Set<StageType>([
@@ -297,6 +457,9 @@ const SUBJECTLESS_STAGES = new Set<StageType>([
   'Information',
   'Anonymisation',
   'NarrativePedigree',
+  'LanguageChooser',
+  'FinishSession',
+  ...CENSUS_STAGES,
 ]);
 
 // Stage types where the subject is an edge, not a node
@@ -304,6 +467,163 @@ const EDGE_SUBJECT_STAGES = new Set<StageType>(['AlterEdgeForm']);
 
 /** Shared default for deterministic synthetic interview fixtures. */
 export const DEFAULT_SYNTHETIC_SEED = 42;
+
+const DEFAULT_LOCALIZATION: LocalizationInput = {
+  defaultLocale: 'en-US',
+  locales: ['en-US'],
+};
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+/** The value at `path` inside `root`, through its groups and lists. */
+const getAtPath = (
+  root: unknown,
+  path: readonly (string | number)[],
+): unknown =>
+  path.reduce<unknown>(
+    (current, key) => (isObject(current) ? current[String(key)] : undefined),
+    root,
+  );
+
+/** Set `value` at `path` inside `root`, which the caller owns, making each
+ * group that is missing on the way. */
+function setDeep(
+  root: Record<string, unknown>,
+  path: readonly (string | number)[],
+  value: unknown,
+): void {
+  let container = root;
+  for (const key of path.slice(0, -1)) {
+    const child = container[String(key)];
+    if (isObject(child)) {
+      container = child;
+      continue;
+    }
+    const made: Record<string, unknown> = {};
+    container[String(key)] = made;
+    container = made;
+  }
+  const last = path.at(-1);
+  if (last !== undefined) container[String(last)] = value;
+}
+
+/**
+ * A stand-in for a text Network Canvas words, as a fixture's author writes it
+ * in a language Network Canvas has no wording in: the text's name, and each
+ * value its message must show.
+ */
+const standInText = (
+  name: string,
+  declared: MessageArguments | undefined,
+): string =>
+  [
+    name,
+    ...Object.entries(declared ?? {}).flatMap(
+      ([argument, { kind, ...rest }]) =>
+        kind !== 'select' && 'required' in rest && rest.required !== undefined
+          ? [`{${argument}}`]
+          : [],
+    ),
+  ].join(' ');
+
+/** Set `value` at `path` inside `config`, copying each group on the way so a
+ * group shared with another stage is never changed. */
+function setAtPath(
+  config: Record<string, unknown>,
+  path: readonly string[],
+  value: unknown,
+): void {
+  let container = config;
+  for (const key of path.slice(0, -1)) {
+    const child = container[key];
+    const copy: Record<string, unknown> = isObject(child) ? { ...child } : {};
+    container[key] = copy;
+    container = copy;
+  }
+  const last = path.at(-1);
+  if (last !== undefined) container[last] = value;
+}
+
+// A form field's label within its form. The variable is unique within one
+// form, so the label is too, and stays the same however many fields came
+// before. `getProtocol` turns it into the field's id.
+const formFieldId = (variableId: string): string => `field-${variableId}`;
+
+// The namespace of the UUID v5 ids a SyntheticInterview gives the objects of
+// its protocol. Each id is derived from the seed and the object's place in
+// the build, so the same seed and the same calls give the same ids.
+const SYNTHETIC_OBJECT_ID_NAMESPACE = '2093416d-2251-4bf9-8c45-6771fe7c1b65';
+
+const syntheticObjectId = deterministicProtocolObjectId(
+  SYNTHETIC_OBJECT_ID_NAMESPACE,
+);
+
+// The codebook's node type, edge type and variable ids are derived the same
+// way, each kind in a namespace of its own.
+const syntheticTypeId = deterministicEntityTypeId(
+  '05b7a547-4e20-4359-9edd-dbd1712e6b8a',
+);
+const syntheticVariableId = deterministicVariableId(
+  '94703800-9d7e-430f-b8ea-342ff910e40b',
+);
+
+/**
+ * The id of a row. Any id a caller gave the row is a label, combined with the
+ * row's place (`scope`) in the protocol, so a filter or a row list reused in
+ * several places still gives each object its own id. An unlabelled row is
+ * named by its position.
+ */
+const rowObjectId = (
+  scope: string,
+  label: string | undefined,
+  index: number,
+): ProtocolObjectId => syntheticObjectId(`${scope}/${label ?? `#${index}`}`);
+
+/**
+ * The id of an option of a categorical or ordinal variable that was given
+ * none: named by its variable and its value, which is unique within the
+ * variable, so each option has its own id and a rebuild gives the same one.
+ */
+const optionObjectId = (
+  variableId: string,
+  value: VariableOptionInput['value'],
+): ProtocolObjectId =>
+  syntheticObjectId(`${variableId}/option/${JSON.stringify(value)}`);
+
+const withRowIds = <Row extends object>(
+  rows: readonly Row[],
+  scope: string,
+): (Row & { id: ProtocolObjectId })[] =>
+  rows.map((row, index) => ({
+    ...row,
+    id: rowObjectId(
+      scope,
+      'id' in row && typeof row.id === 'string' ? row.id : undefined,
+      index,
+    ),
+  }));
+
+// A sort rule that names no node type sorts the stage's first node type,
+// unless it sorts by nomination order or by node type.
+const typedSortRules = (
+  rules: readonly NodeTypeSortRuleInput[],
+  nodeType: string,
+): NodeTypeSortRuleEntry[] =>
+  rules.map((rule): NodeTypeSortRuleEntry => {
+    if (rule.property === NOMINATION_ORDER_SORT_KEY && 'direction' in rule) {
+      return { property: NOMINATION_ORDER_SORT_KEY, direction: rule.direction };
+    }
+    if (rule.property === NODE_TYPE_SORT_KEY && 'order' in rule) {
+      return { property: NODE_TYPE_SORT_KEY, order: rule.order.map(String) };
+    }
+    return { ...rule, type: rule.type ?? nodeType };
+  });
+
+const withFilterRuleIds = <F extends { rules: readonly object[] }>(
+  filter: F,
+  scope: string,
+) => ({ ...filter, rules: withRowIds(filter.rules, `${scope}/rules`) });
 
 export class SyntheticInterview {
   private seed: number;
@@ -316,10 +636,13 @@ export class SyntheticInterview {
   private edges: EdgeEntry[] = [];
   private assets: Record<string, unknown>[] = [];
   private egoVariables = new Map<string, VariableEntry>();
+  private layouts = new Map<string, { name: string }>();
   private nodeTypeCounter = 0;
   private edgeTypeCounter = 0;
   private ordinalPromptCounter = 0;
-  private experiments: { encryptedVariables?: boolean } | null = null;
+  private experiments: Experiments | undefined;
+  private localization: LocalizationInput = DEFAULT_LOCALIZATION;
+  private interfaceText = new Map<string, Map<string, TextInput>>();
 
   constructor(seed = DEFAULT_SYNTHETIC_SEED) {
     this.seed = seed;
@@ -331,10 +654,26 @@ export class SyntheticInterview {
     return `${prefix}-${this.seed}-${this.idCounter}`;
   }
 
+  private nextObjectId(prefix: string): ProtocolObjectId {
+    return syntheticObjectId(this.nextId(prefix));
+  }
+
+  /**
+   * The id of a variable `owner` (a type id, or `ego`) is given. A label the
+   * caller gave it is combined with the owner, so one label on two entities
+   * still gives two ids; a UUID the caller gave is kept.
+   */
+  private variableIdFor(owner: string, label: string | undefined): string {
+    if (label === undefined) return syntheticVariableId(this.nextId('var'));
+    return isVariableId(label)
+      ? label
+      : syntheticVariableId(`${owner}/${label}`);
+  }
+
   // --- Manual codebook API ---
 
   addNodeType(opts?: AddNodeTypeInput): NodeTypeHandle {
-    const id = this.nextId('node-type');
+    const id = syntheticTypeId(this.nextId('node-type'));
     const colorIndex = this.nodeTypeCounter % NODE_COLORS.length;
     this.nodeTypeCounter++;
 
@@ -350,7 +689,7 @@ export class SyntheticInterview {
     // Seed a "name" text variable so generated initial nodes receive a
     // realistic full name via ValueGenerator. Without this, nodes render with
     // the type's display name (e.g. "Person") as their fallback label.
-    const nameVarId = this.nextId('var');
+    const nameVarId = this.variableIdFor(id, undefined);
     entry.variables.set(nameVarId, {
       id: nameVarId,
       name: 'name',
@@ -366,13 +705,16 @@ export class SyntheticInterview {
       setShape: (shape: NodeTypeEntry['shape']) => {
         entry.shape = shape;
       },
+      setCustomShapes: (customShapes: NodeTypeEntry['customShapes']) => {
+        entry.customShapes = customShapes;
+      },
     };
 
     return handle;
   }
 
   addEdgeType(opts?: AddEdgeTypeInput): EdgeTypeHandle {
-    const id = this.nextId('edge-type');
+    const id = syntheticTypeId(this.nextId('edge-type'));
     const colorIndex = this.edgeTypeCounter % EDGE_COLORS.length;
     this.edgeTypeCounter++;
 
@@ -380,6 +722,8 @@ export class SyntheticInterview {
       id,
       name: opts?.name ?? `Edge ${this.edgeTypeCounter}`,
       color: opts?.color ?? EDGE_COLORS[colorIndex]!,
+      ...(opts?.directed ? { directed: opts.directed } : {}),
+      ...(opts?.endpointRules ? { endpointRules: opts.endpointRules } : {}),
       variables: new Map(),
     };
 
@@ -419,10 +763,14 @@ export class SyntheticInterview {
       if (opts?.encrypted) {
         existing.encrypted = true;
       }
+      // Likewise validation: redeclaring "name" with a rule must keep the rule.
+      if (opts?.validation) {
+        existing.validation = opts.validation;
+      }
       return { id: existing.id };
     }
 
-    const varId = opts?.id ?? this.nextId('var');
+    const varId = this.variableIdFor(nodeTypeId, opts?.id);
     const options = this.resolveOptions(type, opts?.options);
 
     const entry: VariableEntry = {
@@ -462,7 +810,7 @@ export class SyntheticInterview {
       return { id: existing.id };
     }
 
-    const varId = opts?.id ?? this.nextId('var');
+    const varId = this.variableIdFor(edgeTypeId, opts?.id);
     const options = this.resolveOptions(type, opts?.options);
 
     const entry: VariableEntry = {
@@ -490,7 +838,7 @@ export class SyntheticInterview {
   }
 
   addEgoVariable(opts?: AddVariableInput): VariableRef {
-    const varId = this.nextId('ego-var');
+    const varId = this.variableIdFor('ego', opts?.id);
     const type = this.resolveVariableType(opts);
     const options = this.resolveOptions(type, opts?.options);
 
@@ -508,16 +856,78 @@ export class SyntheticInterview {
     return { id: varId };
   }
 
+  /**
+   * Adds a layout to `codebook.layouts`, or returns the layout already added
+   * under the same name, so stages that each ask for a default layout share
+   * one.
+   */
+  addLayout(opts?: AddLayoutInput): LayoutHandle {
+    const name = opts?.name ?? `layout_${String(this.layouts.size + 1)}`;
+    for (const [id, layout] of this.layouts) {
+      if (layout.name === name) return { id, name };
+    }
+    const id = opts?.id ?? this.variableIdFor('layout', name);
+    this.layouts.set(id, { name });
+    return { id, name };
+  }
+
+  /**
+   * The layouts a node of `nodeType` is given a position in: those a
+   * Sociogram or Network Composer names for the type, and those a Narrative
+   * preset shows it in. A synthetic network stands for an interview whose
+   * earlier stages all ran, so a Narrative shows its nodes placed. A
+   * Sociogram that only reads its layout (prompts that do not allow
+   * positioning, under a manual layout) also gets its nodes placed, so that a
+   * fixture for those prompts has nodes the participant can tap;
+   * `generateNetwork`, which simulates the interview itself, leaves such
+   * nodes unplaced.
+   */
+  private layoutsOfNodeType(nodeType: string): string[] {
+    return [
+      ...new Set(
+        this.stages.flatMap((stage) => {
+          if (
+            stage.subject?.entity !== 'node' ||
+            !stage.subject.types.includes(nodeType)
+          ) {
+            return [];
+          }
+          if (stage.type === 'Narrative') {
+            return stage.presets.map((preset) => preset.layout);
+          }
+          return (stage.type === 'Sociogram' ||
+            stage.type === 'NetworkComposer') &&
+            stage.layout !== undefined
+            ? [stage.layout]
+            : [];
+        }),
+      ),
+    ];
+  }
+
   // --- Stage API ---
 
   addStage<T extends StageType>(
     type: T,
-    opts?: AddStageInput,
+    stageOpts?: AddStageInputFor<T>,
   ): StageHandleMap[T] {
-    const stageId = this.nextId('stage');
+    const opts: AddStageInput | undefined = stageOpts;
+    const stageId = this.nextObjectId('stage');
 
     // Resolve subject based on stage type
     let subject = opts?.subject;
+    if (type === 'NetworkComposer') {
+      if (subject !== undefined) {
+        throw new Error(
+          'A NetworkComposer names its node types in `nodes`, not `subject`',
+        );
+      }
+      const entries = opts?.nodes ?? [{}];
+      subject = {
+        entity: 'node',
+        types: entries.map((node) => node.type ?? this.firstNodeTypeId()),
+      };
+    }
     if (!subject && !SUBJECTLESS_STAGES.has(type)) {
       if (EDGE_SUBJECT_STAGES.has(type)) {
         // Edge-based stages need an edge type subject
@@ -529,25 +939,9 @@ export class SyntheticInterview {
         }
         subject = { entity: 'edge', type: edgeTypeId };
       } else {
-        let nodeTypeId: string;
-        if (this.nodeTypes.size > 0) {
-          nodeTypeId = this.nodeTypes.keys().next().value!;
-        } else {
-          nodeTypeId = this.addNodeType().id;
-        }
-        subject = { entity: 'node', type: nodeTypeId };
+        subject = { entity: 'node', types: [this.firstNodeTypeId()] };
       }
     }
-
-    // OneToManyDyadCensus requires behaviours.removeAfterConsideration
-    const behaviours =
-      type === 'OneToManyDyadCensus'
-        ? {
-            removeAfterConsideration:
-              opts?.behaviours?.removeAfterConsideration ?? false,
-            ...opts?.behaviours,
-          }
-        : opts?.behaviours;
 
     const entry: StageEntry = {
       id: stageId,
@@ -566,22 +960,23 @@ export class SyntheticInterview {
         type === 'NetworkComposer'
           ? (opts?.background ?? { concentricCircles: 4 })
           : opts?.background,
-      behaviours,
-      introductionPanel: opts?.introductionPanel
-        ? {
-            title: opts.introductionPanel.title || 'Introduction',
-            text: opts.introductionPanel.text || 'Please continue.',
-          }
-        : type === 'DyadCensus' || type === 'TieStrengthCensus'
-          ? { title: 'Introduction', text: 'Please continue.' }
-          : type === 'AlterForm' || type === 'AlterEdgeForm'
-            ? {
-                title: opts?.introductionPanel?.title || 'Introduction',
-                text: opts?.introductionPanel?.text || 'Please continue.',
-              }
-            : undefined,
+      behaviours: opts?.behaviours,
       initialEdges: opts?.initialEdges ?? [],
+      ...(opts?.wording && { wording: opts.wording }),
+      ...(type === 'EgoForm' && {
+        introductionPanel: {
+          title: opts?.introductionPanel?.title ?? EGO_FORM_DEFAULT_TITLE,
+          ...(opts?.introductionPanel?.text !== undefined && {
+            text: opts.introductionPanel.text,
+          }),
+        },
+      }),
     };
+
+    if (type === 'Sociogram') {
+      entry.layout =
+        opts?.layout ?? this.addLayout({ name: 'sociogramLayout' }).id;
+    }
 
     // Handle form fields for NameGenerator (node-based)
     if (
@@ -592,11 +987,20 @@ export class SyntheticInterview {
         type === 'FamilyPedigree')
     ) {
       const fields = opts.form.fields.map((f) =>
-        this.resolveFormField(f, subject.type),
+        this.resolveFormField(f, subjectTypeOf(subject)),
       );
       entry.form = {
         title: opts.form.title ?? 'Add a person',
         fields,
+      };
+    }
+
+    // EgoForm's introduction panel is the heading shown above its questions,
+    // so its form has no title of its own.
+    if (opts?.form && type === 'EgoForm') {
+      entry.form = {
+        title: EGO_FORM_DEFAULT_TITLE,
+        fields: opts.form.fields.map((f) => this.resolveEgoFormField(f)),
       };
     }
 
@@ -618,7 +1022,7 @@ export class SyntheticInterview {
       } else {
         // The schema requires a variable ID reference, not a display name —
         // dedupe-resolve to the "name" text variable addNodeType seeds.
-        const ref = this.addVariableToNodeType(subject!.type, {
+        const ref = this.addVariableToNodeType(subjectTypeOf(subject), {
           type: 'text',
           name: 'name',
         });
@@ -629,6 +1033,7 @@ export class SyntheticInterview {
     // NameGeneratorRoster
     if (type === 'NameGeneratorRoster') {
       entry.dataSource = opts?.dataSource ?? 'externalData';
+      entry.panelTitle = opts?.panelTitle ?? 'Available to add';
       if (opts?.cardOptions) {
         entry.cardOptions = {
           additionalProperties: opts.cardOptions.additionalProperties,
@@ -652,87 +1057,125 @@ export class SyntheticInterview {
 
     // Anonymisation
     if (type === 'Anonymisation') {
-      entry.explanationText = {
-        title: opts?.explanationText?.title ?? 'Data Anonymisation',
-        body:
-          opts?.explanationText?.body ??
-          'Please enter a passphrase to protect your data.',
-      };
+      entry.explanationText =
+        opts?.explanationText ??
+        '# Data Anonymisation\n\nPlease enter a passphrase to protect your data.';
       if (opts?.validation) {
         entry.validation = opts.validation;
       }
     }
 
-    // FamilyPedigree
+    // FamilyPedigree: the person type is the subject, and the interface owns
+    // one variable per slot on it and on the family edge type.
     if (type === 'FamilyPedigree') {
-      if (opts?.nodeConfig) {
-        entry.nodeConfig = {
-          ...opts.nodeConfig,
-          form: opts.nodeConfig.form ?? [],
+      if (subject?.entity !== 'node') {
+        throw new Error('FamilyPedigree stages require a node subject');
+      }
+      const personType = subjectTypeOf(subject);
+      const personVariable = (
+        name: string,
+        varOpts: Omit<AddVariableInput, 'name'>,
+      ) => this.addVariableToNodeType(personType, { name, ...varOpts }).id;
+
+      const genderIdentities =
+        opts?.genderIdentities ??
+        PEDIGREE_DEFAULT_GENDER_IDENTITIES.map(({ value, words }) => ({
+          value,
+          label: DEFAULT_GENDER_IDENTITY_LABELS[value],
+          words,
+        }));
+
+      entry.nodeConfiguration = {
+        nameAttribute: personVariable('name', {
+          type: 'text',
+          ...(opts?.nameValidation ? { validation: opts.nameValidation } : {}),
+        }),
+        ...(opts?.askGenderIdentity === false
+          ? {}
+          : {
+              genderIdentity: {
+                attribute: personVariable('genderIdentity', {
+                  type: 'categorical',
+                  options: genderIdentities.map(({ value, label }) => ({
+                    value,
+                    label,
+                  })),
+                }),
+                terms: genderIdentities.flatMap(({ value, words }) =>
+                  words === undefined ? [] : [{ value, words }],
+                ),
+              },
+            }),
+        sexAssignedAtBirthAttribute: personVariable('sexAssignedAtBirth', {
+          type: 'categorical',
+          options: PEDIGREE_SEX_ASSIGNED_AT_BIRTH_OPTIONS,
+        }),
+        egoAttribute: personVariable('isEgo', { type: 'boolean' }),
+        ...(opts?.nameField ? { nameField: opts.nameField } : {}),
+        ...(opts?.recordRelationshipToParticipant
+          ? {
+              relationshipToParticipantAttribute: personVariable(
+                'relationshipToParticipant',
+                {
+                  type: 'categorical',
+                  options: PEDIGREE_RELATIONSHIPS_TO_PARTICIPANT.map(
+                    (value) => ({ value, label: value }),
+                  ),
+                },
+              ),
+            }
+          : {}),
+      };
+
+      const edgeTypeId =
+        opts?.relationshipType ?? this.addEdgeType({ name: 'Family' }).id;
+      const edgeVariable = (
+        name: string,
+        varOpts: Omit<AddVariableInput, 'name'>,
+      ) => this.addVariableToEdgeType(edgeTypeId, { name, ...varOpts }).id;
+
+      entry.edgeConfiguration = {
+        type: edgeTypeId,
+        kindAttribute: edgeVariable('kind', {
+          type: 'categorical',
+          options: PEDIGREE_RELATIONSHIP_KIND_OPTIONS,
+        }),
+        gestationalCarrierAttribute: edgeVariable('gestationalCarrier', {
+          type: 'boolean',
+        }),
+        currentPartnerAttribute: edgeVariable('currentPartner', {
+          type: 'boolean',
+        }),
+      };
+
+      if (opts?.framing) entry.framing = opts.framing;
+      if (opts?.nominationPrompts) {
+        entry.nominationPrompts = opts.nominationPrompts.map(
+          ({ text, variableName, onlyForSexAssignedAtBirth }, index) => ({
+            id: `nomination-${index + 1}`,
+            text,
+            attribute: personVariable(variableName ?? `condition${index + 1}`, {
+              type: 'boolean',
+            }),
+            ...(onlyForSexAssignedAtBirth && { onlyForSexAssignedAtBirth }),
+          }),
+        );
+      }
+      if (opts?.completeness) {
+        entry.completeness = {
+          ...opts.completeness,
+          relativesNotRecordedAttribute: personVariable(
+            'relativesNotRecorded',
+            {
+              type: 'categorical',
+              options: PEDIGREE_RELATIVES_NOT_RECORDED_OPTIONS,
+            },
+          ),
         };
-      } else if (subject) {
-        const nodeLabelVar = this.nextId('label-var');
-        const egoVar = this.nextId('ego-var');
-        const relToEgoVar = this.nextId('rel-to-ego-var');
-        const bioSexVar = this.nextId('biological-sex-var');
-        entry.nodeConfig = {
-          type: subject.type,
-          nodeLabelVariable: nodeLabelVar,
-          egoVariable: egoVar,
-          relationshipVariable: relToEgoVar,
-          biologicalSexVariable: bioSexVar,
-          form: [],
-        };
       }
 
-      if (opts?.edgeConfig) {
-        const isActiveVar =
-          opts.edgeConfig.isActiveVariable ?? this.nextId('is-active-var');
-        const isGestCarrierVar =
-          opts.edgeConfig.isGestationalCarrierVariable ??
-          this.nextId('is-gest-carrier-var');
-        const gameteRoleVar =
-          opts.edgeConfig.gameteRoleVariable ?? this.nextId('gamete-role-var');
-        entry.edgeConfig = {
-          type: opts.edgeConfig.type,
-          relationshipTypeVariable: opts.edgeConfig.relationshipTypeVariable,
-          isActiveVariable: isActiveVar,
-          isGestationalCarrierVariable: isGestCarrierVar,
-          gameteRoleVariable: gameteRoleVar,
-        };
-      } else {
-        let edgeTypeId: string;
-        if (this.edgeTypes.size > 0) {
-          edgeTypeId = this.edgeTypes.keys().next().value!;
-        } else {
-          edgeTypeId = this.addEdgeType({ name: 'Family' }).id;
-        }
-        entry.edgeConfig = {
-          type: edgeTypeId,
-          relationshipTypeVariable: this.nextId('rel-type-var'),
-          isActiveVariable: this.nextId('is-active-var'),
-          isGestationalCarrierVariable: this.nextId('is-gest-carrier-var'),
-          gameteRoleVariable: this.nextId('gamete-role-var'),
-        };
-      }
-
-      entry.censusPrompt =
-        opts?.censusPrompt ??
-        this.valueGen.generatePromptText('FamilyPedigree');
-
-      entry.nominationPrompts = opts?.nominationPrompts ?? [];
-
-      if (opts?.framing) {
-        entry.framing = opts.framing;
-      }
-
-      if (opts?.boundaries) {
-        entry.boundaries = opts.boundaries;
-      }
-
-      if (opts?.introScreen) {
-        entry.introScreen = opts.introScreen;
-      }
+      entry.prompt =
+        opts?.prompt ?? this.valueGen.generatePromptText('FamilyPedigree');
     }
 
     // Geospatial
@@ -773,39 +1216,36 @@ export class SyntheticInterview {
         throw new Error('NetworkComposer stages require a node subject');
       }
 
-      const nodeTypeId = subject.type;
-
-      // quickAdd is a text variable populated by the inline add field. Mirror
-      // NameGeneratorQuickAdd's default of 'name' (the variable addNodeType
-      // seeds), but accept an explicit ref.
-      if (opts?.quickAdd) {
-        entry.quickAdd = opts.quickAdd;
-      } else {
-        const ref = this.addVariableToNodeType(nodeTypeId, {
-          type: 'text',
-          name: 'name',
-        });
-        entry.quickAdd = ref.id;
-      }
-
-      // layoutVariable stores each node's { x, y } position.
-      if (opts?.layoutVariable) {
-        entry.layoutVariable = opts.layoutVariable;
-      } else {
-        const ref = this.addVariableToNodeType(nodeTypeId, {
-          type: 'layout',
-          name: 'composerLayout',
-        });
-        entry.layoutVariable = ref.id;
-      }
-
-      if (opts?.nodeForm) {
-        entry.nodeForm = {
-          fields: opts.nodeForm.fields.map((f) =>
-            this.resolveNetworkComposerFormField(f, nodeTypeId),
-          ),
+      const inputs = opts?.nodes ?? [{}];
+      entry.networkComposerNodes = subject.types.map((nodeTypeId, index) => {
+        const input = inputs[index] ?? {};
+        // quickAdd is a text variable populated by the inline add field.
+        // Mirror NameGeneratorQuickAdd's default of 'name' (the variable
+        // addNodeType seeds), but accept an explicit ref.
+        const quickAdd =
+          input.quickAdd ??
+          this.addVariableToNodeType(nodeTypeId, {
+            type: 'text',
+            name: 'name',
+          }).id;
+        return {
+          id: this.nextObjectId('composer-node'),
+          type: nodeTypeId,
+          label:
+            input.label ?? this.nodeTypes.get(nodeTypeId)?.name ?? nodeTypeId,
+          quickAdd,
+          ...(input.form && {
+            form: {
+              fields: input.form.fields.map((f) =>
+                this.resolveNetworkComposerFormField(f, nodeTypeId),
+              ),
+            },
+          }),
         };
-      }
+      });
+
+      entry.layout =
+        opts?.layout ?? this.addLayout({ name: 'composerLayout' }).id;
 
       if (opts?.convexHullVariable) {
         entry.convexHullVariable = opts.convexHullVariable;
@@ -815,13 +1255,20 @@ export class SyntheticInterview {
     }
 
     // Generate initial nodes (only for node-based stages)
-    const initialNodeCount = opts?.initialNodes?.count ?? 0;
     const initialNodePromptIndex = opts?.initialNodes?.promptIndex;
-    if (initialNodeCount > 0 && subject?.entity === 'node') {
-      for (let i = 0; i < initialNodeCount; i++) {
+    const initialNodeTypeCounts =
+      opts?.initialNodes === undefined
+        ? []
+        : CENSUS_STAGES.has(type)
+          ? this.censusInitialNodeCounts(opts.initialNodes.count)
+          : subject?.entity === 'node'
+            ? initialNodeCounts(subject, opts.initialNodes.count)
+            : [];
+    for (const [nodeType, count] of initialNodeTypeCounts) {
+      for (let i = 0; i < count; i++) {
         this.nodes.push({
           uid: this.nextId('node'),
-          type: subject.type,
+          type: nodeType,
           stageId,
           promptIDs: [],
           promptIndices:
@@ -863,17 +1310,21 @@ export class SyntheticInterview {
     return this.createStageHandle(type, entry);
   }
 
+  /**
+   * A page of text. Its heading is `title` and its words are `text`, both
+   * written into the one markdown text a page holds; `blocks` follow, each an
+   * image, audio recording or video among the paragraphs.
+   */
   addInformationStage(opts?: {
-    title?: string;
-    text?: string;
-    label?: string;
+    title?: TextInput;
+    text?: TextInput;
+    blocks?: AssetBlockInput[];
+    label?: TextInput;
     interviewScript?: string;
     skipLogic?: SkipLogicInput;
-    items?: Item[];
   }): InformationHandle {
-    const stageId = this.nextId('stage');
+    const stageId = this.nextObjectId('stage');
     const title = opts?.title ?? 'Information';
-    const text = opts?.text ?? '';
 
     const entry: StageEntry = {
       id: stageId,
@@ -881,18 +1332,46 @@ export class SyntheticInterview {
       label: opts?.label ?? title,
       interviewScript: opts?.interviewScript,
       skipLogic: opts?.skipLogic,
-      title,
-      items:
-        opts?.items ??
-        (text
-          ? [{ id: this.nextId('item'), type: 'text', content: text }]
-          : []),
+      information: { title, text: opts?.text, blocks: opts?.blocks ?? [] },
       prompts: [],
       presets: [],
       panels: [],
       initialEdges: [],
     };
 
+    this.stages.push(entry);
+    return { id: stageId, stageEntry: entry };
+  }
+
+  /**
+   * End the interview with a finish stage carrying this text. A protocol
+   * whose last stage is not a finish stage gets one from `getProtocol`, with
+   * the supplied default text, so most fixtures never need to call this.
+   */
+  addFinishSessionStage(opts?: {
+    mode?: FinishMode;
+    content?: TextInput;
+    finishedContent?: TextInput;
+    label?: TextInput;
+    outcome?: FinishOutcome;
+    interviewScript?: string;
+  }): FinishSessionHandle {
+    const stageId = this.nextObjectId('stage');
+    const entry: StageEntry = {
+      id: stageId,
+      type: 'FinishSession',
+      label: opts?.label ?? DEFAULT_FINISH_SESSION_TEXT.en.label,
+      interviewScript: opts?.interviewScript,
+      mode: opts?.mode ?? 'confirmation',
+      content: opts?.content ?? DEFAULT_FINISH_SESSION_TEXT.en.content,
+      finishedContent:
+        opts?.finishedContent ?? DEFAULT_FINISH_SESSION_TEXT.en.finishedContent,
+      outcome: opts?.outcome ?? 'completed',
+      prompts: [],
+      presets: [],
+      panels: [],
+      initialEdges: [],
+    };
     this.stages.push(entry);
     return { id: stageId, stageEntry: entry };
   }
@@ -906,10 +1385,189 @@ export class SyntheticInterview {
       stageEntry: entry,
     };
 
-    switch (type) {
-      case 'NameGenerator':
+    const handles: { [K in StageType]: () => StageHandleMap[K] } = {
+      NameGenerator: () => ({
+        ...base,
+        addFormField: (opts: AddFormFieldOpts) => {
+          const field = this.resolveFormField(
+            {
+              component: opts.component,
+              variable: opts.variable,
+              prompt: opts.prompt,
+              hint: opts.hint,
+              showValidationHints: opts.showValidationHints,
+              parameters: opts.parameters,
+              validation: opts.validation,
+            },
+            subjectTypeOf(entry.subject),
+          );
+          entry.form ??= { title: 'Add a person', fields: [] };
+          entry.form.fields.push(field);
+        },
+        addPrompt: (opts?: AddPromptInput) => {
+          entry.prompts.push(this.resolvePrompt(opts, entry));
+        },
+        addPanel: (opts?: AddPanelOpts) => {
+          entry.panels.push({
+            id: this.nextObjectId('panel'),
+            title: opts?.title ?? 'Panel',
+            dataSource: opts?.dataSource ?? 'existing',
+            ...(opts?.filter ? { filter: opts.filter } : {}),
+          });
+        },
+      }),
+
+      NameGeneratorQuickAdd: () => ({
+        ...base,
+        addPrompt: (opts?: AddPromptInput) => {
+          entry.prompts.push(this.resolvePrompt(opts, entry));
+        },
+        addPanel: (opts?: AddPanelOpts) => {
+          entry.panels.push({
+            id: this.nextObjectId('panel'),
+            title: opts?.title ?? 'Panel',
+            dataSource: opts?.dataSource ?? 'existing',
+            ...(opts?.filter ? { filter: opts.filter } : {}),
+          });
+        },
+      }),
+
+      NameGeneratorRoster: () => ({
+        ...base,
+        addPrompt: (opts?: AddPromptInput) => {
+          entry.prompts.push(this.resolvePrompt(opts, entry));
+        },
+      }),
+
+      Sociogram: () => ({
+        ...base,
+        addPrompt: (opts?: AddPromptInput) => {
+          entry.prompts.push(this.resolveSociogramPrompt(opts, entry));
+        },
+      }),
+
+      Narrative: () => ({
+        ...base,
+        addPreset: (opts?: AddPresetInput) => {
+          entry.presets.push(this.resolveNarrativePreset(opts, entry));
+        },
+      }),
+
+      DyadCensus: () => ({
+        ...base,
+        addPrompt: (opts?: AddDyadCensusPromptInput) => {
+          entry.prompts.push(this.resolveDyadCensusPrompt(opts));
+        },
+      }),
+
+      OneToManyDyadCensus: () => ({
+        ...base,
+        addPrompt: (opts?: AddOneToManyDyadCensusPromptInput) => {
+          entry.prompts.push(this.resolveOneToManyDyadCensusPrompt(opts));
+        },
+      }),
+
+      OrdinalBin: () => ({
+        ...base,
+        addPrompt: (opts?: AddOrdinalBinPromptInput) => {
+          entry.prompts.push(this.resolveOrdinalBinPrompt(opts, entry));
+        },
+      }),
+
+      CategoricalBin: () => ({
+        ...base,
+        addPrompt: (opts?: AddCategoricalBinPromptInput) => {
+          entry.prompts.push(this.resolveCategoricalBinPrompt(opts, entry));
+        },
+      }),
+
+      EgoForm: () => ({
+        ...base,
+        addFormField: (opts: AddFormFieldOpts) => {
+          const field = this.resolveEgoFormField(opts);
+          entry.form ??= { title: EGO_FORM_DEFAULT_TITLE, fields: [] };
+          entry.form.fields.push(field);
+        },
+      }),
+
+      Information: () => base,
+
+      TieStrengthCensus: () => ({
+        ...base,
+        addPrompt: (opts?: AddTieStrengthCensusPromptInput) => {
+          entry.prompts.push(this.resolveTieStrengthCensusPrompt(opts));
+        },
+      }),
+
+      AlterForm: () => ({
+        ...base,
+        addFormField: (opts: AddFormFieldOpts) => {
+          const field = this.resolveFormField(
+            {
+              component: opts.component,
+              variable: opts.variable,
+              prompt: opts.prompt,
+              hint: opts.hint,
+              showValidationHints: opts.showValidationHints,
+              parameters: opts.parameters,
+              validation: opts.validation,
+            },
+            subjectTypeOf(entry.subject),
+          );
+          entry.form ??= { title: 'About this person', fields: [] };
+          entry.form.fields.push(field);
+        },
+      }),
+
+      AlterEdgeForm: () => ({
+        ...base,
+        addFormField: (opts: AddFormFieldOpts) => {
+          const field = this.resolveEdgeFormField(
+            {
+              component: opts.component,
+              variable: opts.variable,
+              prompt: opts.prompt,
+              hint: opts.hint,
+              showValidationHints: opts.showValidationHints,
+              parameters: opts.parameters,
+              validation: opts.validation,
+            },
+            subjectTypeOf(entry.subject),
+          );
+          entry.form ??= {
+            title: 'Describe this relationship',
+            fields: [],
+          };
+          entry.form.fields.push(field);
+        },
+      }),
+
+      Anonymisation: () => base,
+
+      FamilyPedigree: () => {
+        const person = entry.nodeConfiguration;
+        const relationship = entry.edgeConfiguration;
+        invariant(
+          person !== undefined && relationship !== undefined,
+          'FamilyPedigree stage is missing its bound attributes',
+        );
         return {
           ...base,
+          personType: subjectTypeOf(entry.subject),
+          edgeType: relationship.type,
+          name: person.nameAttribute,
+          genderIdentity: person.genderIdentity?.attribute,
+          sexAssignedAtBirth: person.sexAssignedAtBirthAttribute,
+          ego: person.egoAttribute,
+          kind: relationship.kindAttribute,
+          gestationalCarrier: relationship.gestationalCarrierAttribute,
+          currentPartner: relationship.currentPartnerAttribute,
+          relativesNotRecorded:
+            entry.completeness?.relativesNotRecordedAttribute,
+          relationshipToParticipant: person.relationshipToParticipantAttribute,
+          nominations: (entry.nominationPrompts ?? []).map(
+            (prompt) => prompt.attribute,
+          ),
           addFormField: (opts: AddFormFieldOpts) => {
             const field = this.resolveFormField(
               {
@@ -921,224 +1579,61 @@ export class SyntheticInterview {
                 parameters: opts.parameters,
                 validation: opts.validation,
               },
-              entry.subject!.type,
+              subjectTypeOf(entry.subject),
             );
             entry.form ??= { title: 'Add a person', fields: [] };
             entry.form.fields.push(field);
           },
-          addPrompt: (opts?: AddPromptInput) => {
-            entry.prompts.push(this.resolvePrompt(opts, entry));
-          },
-          addPanel: (opts?: AddPanelOpts) => {
-            entry.panels.push({
-              id: this.nextId('panel'),
-              title: opts?.title ?? 'Panel',
-              dataSource: opts?.dataSource ?? 'existing',
-              ...(opts?.filter ? { filter: opts.filter } : {}),
-            });
-          },
-        } as StageHandleMap[T];
+        };
+      },
 
-      case 'NameGeneratorQuickAdd':
-        return {
-          ...base,
-          addPrompt: (opts?: AddPromptInput) => {
-            entry.prompts.push(this.resolvePrompt(opts, entry));
-          },
-          addPanel: (opts?: AddPanelOpts) => {
-            entry.panels.push({
-              id: this.nextId('panel'),
-              title: opts?.title ?? 'Panel',
-              dataSource: opts?.dataSource ?? 'existing',
-              ...(opts?.filter ? { filter: opts.filter } : {}),
-            });
-          },
-        } as StageHandleMap[T];
+      Geospatial: () => ({
+        ...base,
+        addPrompt: (opts?: AddGeospatialPromptInput) => {
+          const prompt = this.resolveGeospatialPrompt(opts, entry);
+          entry.prompts.push(prompt);
+        },
+      }),
 
-      case 'NameGeneratorRoster':
-        return {
-          ...base,
-          addPrompt: (opts?: AddPromptInput) => {
-            entry.prompts.push(this.resolvePrompt(opts, entry));
-          },
-        } as StageHandleMap[T];
-
-      case 'Sociogram':
-        return {
-          ...base,
-          addPrompt: (opts?: AddPromptInput) => {
-            entry.prompts.push(this.resolveSociogramPrompt(opts, entry));
-          },
-        } as StageHandleMap[T];
-
-      case 'Narrative':
-        return {
-          ...base,
-          addPreset: (opts?: AddPresetInput) => {
-            entry.presets.push(this.resolveNarrativePreset(opts, entry));
-          },
-        } as StageHandleMap[T];
-
-      case 'DyadCensus':
-        return {
-          ...base,
-          addPrompt: (opts?: AddDyadCensusPromptInput) => {
-            entry.prompts.push(this.resolveDyadCensusPrompt(opts));
-          },
-        } as StageHandleMap[T];
-
-      case 'OneToManyDyadCensus':
-        return {
-          ...base,
-          addPrompt: (opts?: AddOneToManyDyadCensusPromptInput) => {
-            entry.prompts.push(
-              this.resolveOneToManyDyadCensusPrompt(opts, entry),
-            );
-          },
-        } as StageHandleMap[T];
-
-      case 'OrdinalBin':
-        return {
-          ...base,
-          addPrompt: (opts?: AddOrdinalBinPromptInput) => {
-            entry.prompts.push(this.resolveOrdinalBinPrompt(opts, entry));
-          },
-        } as StageHandleMap[T];
-
-      case 'CategoricalBin':
-        return {
-          ...base,
-          addPrompt: (opts?: AddCategoricalBinPromptInput) => {
-            entry.prompts.push(this.resolveCategoricalBinPrompt(opts, entry));
-          },
-        } as StageHandleMap[T];
-
-      case 'EgoForm':
-        return {
-          ...base,
-          addFormField: (opts: AddFormFieldOpts) => {
-            const field = this.resolveEgoFormField(opts);
-            entry.form ??= { title: 'About you', fields: [] };
-            entry.form.fields.push(field);
-          },
-        } as StageHandleMap[T];
-
-      case 'Information':
-        return base as StageHandleMap[T];
-
-      case 'TieStrengthCensus':
-        return {
-          ...base,
-          addPrompt: (opts?: AddTieStrengthCensusPromptInput) => {
-            entry.prompts.push(
-              this.resolveTieStrengthCensusPrompt(opts, entry),
-            );
-          },
-        } as StageHandleMap[T];
-
-      case 'AlterForm':
-        return {
-          ...base,
-          addFormField: (opts: AddFormFieldOpts) => {
-            const field = this.resolveFormField(
-              {
-                component: opts.component,
-                variable: opts.variable,
-                prompt: opts.prompt,
-                hint: opts.hint,
-                showValidationHints: opts.showValidationHints,
-                parameters: opts.parameters,
-                validation: opts.validation,
-              },
-              entry.subject!.type,
-            );
-            entry.form ??= { title: 'About this person', fields: [] };
-            entry.form.fields.push(field);
-          },
-        } as StageHandleMap[T];
-
-      case 'AlterEdgeForm':
-        return {
-          ...base,
-          addFormField: (opts: AddFormFieldOpts) => {
-            const field = this.resolveEdgeFormField(
-              {
-                component: opts.component,
-                variable: opts.variable,
-                prompt: opts.prompt,
-                hint: opts.hint,
-                showValidationHints: opts.showValidationHints,
-                parameters: opts.parameters,
-                validation: opts.validation,
-              },
-              entry.subject!.type,
-            );
-            entry.form ??= {
-              title: 'Describe this relationship',
-              fields: [],
+      NarrativePedigree: () => base,
+      LanguageChooser: () => base,
+      FinishSession: () => base,
+      NetworkComposer: () => ({
+        ...base,
+        addEdgeType: (opts?: AddNetworkComposerEdgeInput) => {
+          const edgeTypeId = opts?.type ?? this.addEdgeType().id;
+          const edgeEntry: NetworkComposerEdgeEntry = {
+            id: this.nextObjectId('composer-edge'),
+            subject: { entity: 'edge', type: edgeTypeId },
+            label:
+              opts?.label ?? this.edgeTypes.get(edgeTypeId)?.name ?? edgeTypeId,
+          };
+          if (opts?.form) {
+            edgeEntry.form = {
+              fields: opts.form.fields.map((f) =>
+                this.resolveNetworkComposerEdgeFormField(f, edgeTypeId),
+              ),
             };
-            entry.form.fields.push(field);
-          },
-        } as StageHandleMap[T];
-
-      case 'Anonymisation':
-        return base as StageHandleMap[T];
-
-      case 'FamilyPedigree':
-        return {
-          ...base,
-          addDiseaseNominationStep: (opts?: AddDiseaseNominationStepInput) => {
-            const step: DiseaseNominationStepEntry = {
-              id: this.nextId('disease-nom'),
-              text: opts?.text ?? 'Which family members have this condition?',
-              variable: opts?.variable ?? this.nextId('disease-var'),
-            };
-            entry.nominationPrompts ??= [];
-            entry.nominationPrompts.push(step);
-          },
-        } as StageHandleMap[T];
-
-      case 'Geospatial':
-        return {
-          ...base,
-          addPrompt: (opts?: AddGeospatialPromptInput) => {
-            const prompt = this.resolveGeospatialPrompt(opts, entry);
-            entry.prompts.push(prompt);
-          },
-        } as StageHandleMap[T];
-
-      case 'NarrativePedigree':
-        return base as StageHandleMap[T];
-      case 'NetworkComposer':
-        return {
-          ...base,
-          addEdgeType: (opts?: AddNetworkComposerEdgeInput) => {
-            const edgeTypeId = opts?.type ?? this.addEdgeType().id;
-            const edgeEntry: NetworkComposerEdgeEntry = {
-              id: this.nextId('composer-edge'),
-              subject: { entity: 'edge', type: edgeTypeId },
-            };
-            if (opts?.form) {
-              edgeEntry.form = {
-                fields: opts.form.fields.map((f) =>
-                  this.resolveNetworkComposerEdgeFormField(f, edgeTypeId),
-                ),
-              };
-            }
-            entry.networkComposerEdges ??= [];
-            entry.networkComposerEdges.push(edgeEntry);
-            return { id: edgeTypeId };
-          },
-          addNodeFormField: (opts: NetworkComposerFormFieldInput) => {
-            const field = this.resolveNetworkComposerFormField(
-              opts,
-              entry.subject!.type,
+          }
+          entry.networkComposerEdges ??= [];
+          entry.networkComposerEdges.push(edgeEntry);
+          return { id: edgeTypeId };
+        },
+        addNodeFormField: (opts: NetworkComposerFormFieldInput) => {
+          const [node, ...others] = entry.networkComposerNodes ?? [];
+          if (node === undefined || others.length > 0) {
+            throw new Error(
+              'addNodeFormField needs a NetworkComposer with one node entry; give each entry its form in `nodes`',
             );
-            entry.nodeForm ??= { fields: [] };
-            entry.nodeForm.fields.push(field);
-          },
-        } as StageHandleMap[T];
-    }
+          }
+          node.form ??= { fields: [] };
+          node.form.fields.push(
+            this.resolveNetworkComposerFormField(opts, node.type),
+          );
+        },
+      }),
+    };
+    return handles[type]();
   }
 
   // --- Resolution helpers ---
@@ -1159,6 +1654,18 @@ export class SyntheticInterview {
     return undefined;
   }
 
+  /**
+   * The name a variable auto-created for a field takes from the field's
+   * caption: the caption itself, or its default-locale text when it is a
+   * locale map.
+   */
+  private variableNameFrom(caption: TextInput | undefined): string | undefined {
+    if (caption === undefined || typeof caption === 'string') return caption;
+    const message =
+      caption[this.localization.defaultLocale] ?? Object.values(caption)[0];
+    return message === undefined ? undefined : messageText(message);
+  }
+
   private defaultVariableName(type: VariableType): string {
     const names: Record<string, string> = {
       text: 'textValue',
@@ -1168,7 +1675,6 @@ export class SyntheticInterview {
       ordinal: 'likertValue',
       categorical: 'Category',
       datetime: 'Date',
-      layout: 'Layout',
       location: 'Location',
     };
     return names[type] ?? 'Value';
@@ -1180,7 +1686,7 @@ export class SyntheticInterview {
       // Auto-create variable from component type
       const ref = this.addVariableToNodeType(nodeTypeId, {
         component: input.component,
-        name: input.prompt,
+        name: this.variableNameFrom(input.prompt),
         validation: input.validation,
         parameters: input.parameters,
       });
@@ -1194,6 +1700,7 @@ export class SyntheticInterview {
     // The strict form schemas reject a field-level `component`; the runtime
     // resolves the control from the codebook variable's own component.
     return {
+      id: formFieldId(variableId),
       variable: variableId,
       prompt,
       ...(input.hint !== undefined ? { hint: input.hint } : {}),
@@ -1208,7 +1715,7 @@ export class SyntheticInterview {
     if (!variableId) {
       const ref = this.addVariableToEdgeType(edgeTypeId, {
         component: input.component,
-        name: input.prompt,
+        name: this.variableNameFrom(input.prompt),
         validation: input.validation,
         parameters: input.parameters,
       });
@@ -1221,6 +1728,7 @@ export class SyntheticInterview {
 
     // See resolveFormField: field-level `component` is schema-rejected.
     return {
+      id: formFieldId(variableId),
       variable: variableId,
       prompt,
       ...(input.hint !== undefined ? { hint: input.hint } : {}),
@@ -1238,7 +1746,7 @@ export class SyntheticInterview {
     if (!variableId) {
       const ref = this.addVariableToNodeType(nodeTypeId, {
         component: input.component,
-        name: input.label,
+        name: this.variableNameFrom(input.label),
         validation: input.validation,
       });
       variableId = ref.id;
@@ -1246,10 +1754,11 @@ export class SyntheticInterview {
     const nodeType = this.nodeTypes.get(nodeTypeId);
     const variable = nodeType?.variables.get(variableId);
     return {
+      id: formFieldId(variableId),
       variable: variableId,
       component: input.component,
       ...(input.parameters ? { parameters: input.parameters } : {}),
-      label: input.label ?? variable?.name ?? 'Field',
+      label: input.label ?? escapeMarkdownText(variable?.name ?? variableId),
       ...(input.hint !== undefined ? { hint: input.hint } : {}),
       ...(input.showValidationHints !== undefined
         ? { showValidationHints: input.showValidationHints }
@@ -1265,7 +1774,7 @@ export class SyntheticInterview {
     if (!variableId) {
       const ref = this.addVariableToEdgeType(edgeTypeId, {
         component: input.component,
-        name: input.label,
+        name: this.variableNameFrom(input.label),
         validation: input.validation,
       });
       variableId = ref.id;
@@ -1273,10 +1782,11 @@ export class SyntheticInterview {
     const edgeType = this.edgeTypes.get(edgeTypeId);
     const variable = edgeType?.variables.get(variableId);
     return {
+      id: formFieldId(variableId),
       variable: variableId,
       component: input.component,
       ...(input.parameters ? { parameters: input.parameters } : {}),
-      label: input.label ?? variable?.name ?? 'Field',
+      label: input.label ?? escapeMarkdownText(variable?.name ?? variableId),
       ...(input.hint !== undefined ? { hint: input.hint } : {}),
       ...(input.showValidationHints !== undefined
         ? { showValidationHints: input.showValidationHints }
@@ -1289,13 +1799,14 @@ export class SyntheticInterview {
     if (!variableId) {
       const ref = this.addEgoVariable({
         component: input.component,
-        name: input.prompt,
+        name: this.variableNameFrom(input.prompt),
         validation: input.validation,
         parameters: input.parameters,
       });
       variableId = ref.id;
     }
     return {
+      id: formFieldId(variableId),
       variable: variableId,
       prompt: input.prompt ?? 'Enter a value',
       ...(input.hint !== undefined ? { hint: input.hint } : {}),
@@ -1310,7 +1821,7 @@ export class SyntheticInterview {
     entry: StageEntry,
   ): NameGeneratorPromptEntry {
     return {
-      id: this.nextId('prompt'),
+      id: this.nextObjectId('prompt'),
       text: opts?.text ?? this.valueGen.generatePromptText(entry.type),
       ...(opts?.additionalAttributes
         ? { additionalAttributes: opts.additionalAttributes }
@@ -1322,19 +1833,17 @@ export class SyntheticInterview {
     opts: AddPromptInput | undefined,
     entry: StageEntry,
   ): SociogramPromptEntry {
-    const promptId = this.nextId('prompt');
-    const nodeTypeId = entry.subject!.type;
-
-    // Resolve layout variable
-    let layoutVariable: string | undefined;
-    if (opts?.layout?.layoutVariable) {
-      layoutVariable = opts.layout.layoutVariable;
-    } else {
-      const ref = this.addVariableToNodeType(nodeTypeId, {
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
-      layoutVariable = ref.id;
+    const createsEdges =
+      opts?.edges?.create !== undefined && opts.edges.create !== false;
+    if (createsEdges && opts?.highlight !== undefined) {
+      throw new Error(
+        'A Sociogram prompt can highlight nodes or connect them, but not both',
+      );
+    }
+    const promptId = this.nextObjectId('prompt');
+    const [nodeTypeId] = nodeTypesOf(entry.subject);
+    if (nodeTypeId === undefined) {
+      throw new Error('A Sociogram needs at least one node type');
     }
 
     // Resolve edges
@@ -1347,44 +1856,43 @@ export class SyntheticInterview {
       } else if (typeof opts.edges.create === 'string') {
         createEdgeType = opts.edges.create;
       }
-      edges = {
-        create: createEdgeType,
-        display: opts.edges.display ?? (createEdgeType ? [createEdgeType] : []),
-      };
+      const display =
+        opts.edges.display ?? (createEdgeType ? [createEdgeType] : []);
+      if (createEdgeType !== undefined || display.length > 0) {
+        edges = {
+          ...(createEdgeType === undefined ? {} : { create: createEdgeType }),
+          display,
+        };
+      }
     }
 
-    // Resolve highlight
-    let highlight: SociogramPromptEntry['highlight'];
-    if (opts?.highlight) {
-      let variable: string;
-      if (opts.highlight.variable === true) {
-        const ref = this.addVariableToNodeType(nodeTypeId, {
-          type: 'boolean',
-          name: 'Highlighted',
-        });
-        variable = ref.id;
-      } else if (typeof opts.highlight.variable === 'string') {
-        variable = opts.highlight.variable;
-      } else {
-        const ref = this.addVariableToNodeType(nodeTypeId, {
-          type: 'boolean',
-          name: 'Highlighted',
-        });
-        variable = ref.id;
-      }
-      highlight = {
-        allowHighlighting: true,
+    const highlight = opts?.highlight?.map((highlightEntry) => {
+      const type = highlightEntry.type ?? nodeTypeId;
+      const variable =
+        typeof highlightEntry.variable === 'string'
+          ? highlightEntry.variable
+          : this.addVariableToNodeType(type, {
+              type: 'boolean',
+              name: 'Highlighted',
+            }).id;
+      return {
+        id: this.nextObjectId('highlight'),
+        type,
         variable,
       };
-    }
+    });
 
     return {
       id: promptId,
       text: opts?.text ?? this.valueGen.generatePromptText('Sociogram'),
-      layout: { layoutVariable },
-      ...(opts?.sortOrder ? { sortOrder: opts.sortOrder } : {}),
-      edges,
-      highlight,
+      ...(opts?.sortOrder
+        ? {
+            sortOrder: typedSortRules(opts.sortOrder, nodeTypeId),
+          }
+        : {}),
+      ...(edges ? { edges } : {}),
+      ...(highlight ? { highlight } : {}),
+      ...(opts?.allowPositioning === false ? { allowPositioning: false } : {}),
     };
   }
 
@@ -1392,25 +1900,20 @@ export class SyntheticInterview {
     opts: AddPresetInput | undefined,
     entry: StageEntry,
   ): PresetEntry {
-    const presetId = this.nextId('preset');
-    const nodeTypeId = entry.subject!.type;
+    const presetId = this.nextObjectId('preset');
+    const nodeTypes = nodeTypesOf(entry.subject);
 
-    // Resolve layout variable
-    let layoutVariable: string;
-    if (opts?.layoutVariable) {
-      layoutVariable = opts.layoutVariable;
-    } else {
-      const ref = this.addVariableToNodeType(nodeTypeId, {
-        type: 'layout',
-        name: 'narrativeLayout',
-      });
-      layoutVariable = ref.id;
-    }
+    // A preset shows positions a Sociogram set, so it reads the first layout
+    // the interview has before adding one of its own.
+    const layout =
+      opts?.layout ??
+      this.layouts.keys().next().value ??
+      this.addLayout({ name: 'narrativeLayout' }).id;
 
     // Resolve group variable
     let groupVariable: string | undefined;
     if (opts?.groupVariable === true) {
-      const ref = this.addVariableToNodeType(nodeTypeId, {
+      const ref = this.addVariableToNodeType(subjectTypeOf(entry.subject), {
         type: 'categorical',
         name: 'Group',
       });
@@ -1419,38 +1922,102 @@ export class SyntheticInterview {
       groupVariable = opts.groupVariable;
     }
 
-    // Resolve highlight
-    let highlight: string[] | undefined;
-    if (opts?.highlight === true) {
-      const ref = this.addVariableToNodeType(nodeTypeId, {
-        type: 'boolean',
-        name: 'Highlighted',
-      });
-      highlight = [ref.id];
-    } else if (Array.isArray(opts?.highlight)) {
-      highlight = opts.highlight;
-    }
+    const highlightInput = opts?.highlight === true ? [{}] : opts?.highlight;
+    const highlight = Array.isArray(highlightInput)
+      ? highlightInput.map((highlightEntry) => {
+          const attributes = (
+            highlightEntry.attributes ??
+            nodeTypes.map((type): { type?: string; variable?: string } => ({
+              type,
+            }))
+          ).map((attribute, index) => {
+            const type = attribute.type ?? nodeTypes[index];
+            if (type === undefined) {
+              throw new Error(
+                'A highlight attribute needs a node type of the stage',
+              );
+            }
+            const variable =
+              attribute.variable ??
+              this.addVariableToNodeType(type, {
+                type: 'boolean',
+                name: 'Highlighted',
+              }).id;
+            return { type, variable };
+          });
+          const [first] = attributes;
+          const firstName =
+            first &&
+            this.nodeTypes.get(first.type)?.variables.get(first.variable)?.name;
+          return {
+            label: highlightEntry.label ?? firstName ?? 'Highlighted',
+            attributes,
+          };
+        })
+      : undefined;
 
     // Resolve edges
     let edges: PresetEntry['edges'];
     if (opts?.edges?.display) {
-      edges = { display: opts.edges.display };
+      edges = {
+        display: opts.edges.display.map((type) => ({
+          type,
+          label: this.edgeTypes.get(type)?.name ?? type,
+        })),
+      };
     }
 
     return {
       id: presetId,
       label: opts?.label ?? this.valueGen.generatePresetLabel(),
-      layoutVariable,
+      layout,
       edges,
       groupVariable,
       highlight,
+      ...(opts?.filter && { filter: opts.filter }),
     };
+  }
+
+  /** The first node type in the codebook, created when there is none. */
+  private firstNodeTypeId(): string {
+    const [first] = this.nodeTypes.keys();
+    return first ?? this.addNodeType().id;
+  }
+
+  /**
+   * The initial nodes of a census stage, which lists no node types: a single
+   * count is of the first node type, and a count for each type names the
+   * types.
+   */
+  private censusInitialNodeCounts(
+    count: InitialNodesSpec['count'],
+  ): [string, number][] {
+    if (typeof count === 'number') return [[this.firstNodeTypeId(), count]];
+    return Object.entries(count).map(([type, typeCount]) => {
+      if (!this.nodeTypes.has(type)) {
+        throw new Error(`The codebook has no node type "${type}"`);
+      }
+      return [type, typeCount];
+    });
+  }
+
+  /**
+   * The node types a Dyad Census or Tie Strength Census prompt pairs up: those
+   * it names, or the first node type.
+   */
+  private censusPromptNodeTypes(nodeTypes: string[] | undefined): string[] {
+    const types = nodeTypes ?? [this.firstNodeTypeId()];
+    if (types.length === 0) {
+      throw new Error('A census prompt needs at least one node type');
+    }
+    return types;
   }
 
   private resolveDyadCensusPrompt(
     opts: AddDyadCensusPromptInput | undefined,
   ): DyadCensusPromptEntry {
-    const promptId = this.nextId('prompt');
+    const nodeTypes = this.censusPromptNodeTypes(opts?.nodeTypes);
+    const promptId = this.nextObjectId('prompt');
 
     let createEdge: string;
     if (typeof opts?.createEdge === 'string') {
@@ -1467,14 +2034,16 @@ export class SyntheticInterview {
       id: promptId,
       text: opts?.text ?? this.valueGen.generatePromptText('DyadCensus'),
       createEdge,
+      nodeTypes,
     };
   }
 
   private resolveOneToManyDyadCensusPrompt(
     opts: AddOneToManyDyadCensusPromptInput | undefined,
-    _entry: StageEntry,
   ): OneToManyDyadCensusPromptEntry {
-    const promptId = this.nextId('prompt');
+    const fallbackType = this.firstNodeTypeId();
+    const codebookTypes = [...this.nodeTypes.keys()];
+    const promptId = this.nextObjectId('prompt');
 
     // Resolve edge type
     let createEdge: string;
@@ -1494,13 +2063,79 @@ export class SyntheticInterview {
           : this.addEdgeType().id;
     }
 
+    const edgeType = this.edgeTypes.get(createEdge);
+    const codebook = {
+      edge: {
+        [createEdge]: {
+          ...(edgeType?.directed ? { directed: edgeType.directed } : {}),
+          ...(edgeType?.endpointRules
+            ? { endpointRules: edgeType.endpointRules }
+            : {}),
+        },
+      },
+    };
+    const focalRole: FocalRole =
+      opts?.focalRole === 'target' && isDirectedEdgeType(codebook, createEdge)
+        ? 'target'
+        : 'source';
+    // A side left unset gets the first node type that the edge type connects
+    // to the other side, so that the prompt is valid. When none connects, it
+    // gets the first node type, and the protocol reports why.
+    const firstOrFallback = ([first]: string[]) => [first ?? fallbackType];
+    const focalTypes =
+      opts?.focalTypes ??
+      firstOrFallback(
+        codebookTypes.filter(
+          (focalType) =>
+            getListedNodeTypes(
+              codebook,
+              createEdge,
+              focalType,
+              opts?.listedTypes ?? codebookTypes,
+              focalRole,
+            ).length > 0,
+        ),
+      );
+    const listedTypes =
+      opts?.listedTypes ??
+      firstOrFallback(
+        codebookTypes.filter((listedType) =>
+          focalTypes.some((focalType) =>
+            edgeTypeAllowsFocalPair(
+              codebook,
+              createEdge,
+              focalType,
+              listedType,
+              focalRole,
+            ),
+          ),
+        ),
+      );
+    const [focalTypeId] = focalTypes;
+    const [listedTypeId] = listedTypes;
+    if (focalTypeId === undefined || listedTypeId === undefined) {
+      throw new Error(
+        'A One-to-Many Dyad Census prompt needs a focal and a listed node type',
+      );
+    }
+
     return {
       id: promptId,
       text:
         opts?.text ?? this.valueGen.generatePromptText('OneToManyDyadCensus'),
       createEdge,
-      bucketSortOrder: opts?.bucketSortOrder,
-      binSortOrder: opts?.binSortOrder,
+      focalTypes,
+      listedTypes,
+      ...(focalRole === 'target' ? { focalRole } : {}),
+      ...(opts?.removeAfterConsideration
+        ? { removeAfterConsideration: true }
+        : {}),
+      ...(opts?.bucketSortOrder
+        ? { bucketSortOrder: typedSortRules(opts.bucketSortOrder, focalTypeId) }
+        : {}),
+      ...(opts?.binSortOrder
+        ? { binSortOrder: typedSortRules(opts.binSortOrder, listedTypeId) }
+        : {}),
     };
   }
 
@@ -1508,8 +2143,8 @@ export class SyntheticInterview {
     opts: AddOrdinalBinPromptInput | undefined,
     entry: StageEntry,
   ): OrdinalBinPromptEntry {
-    const promptId = this.nextId('prompt');
-    const nodeTypeId = entry.subject!.type;
+    const promptId = this.nextObjectId('prompt');
+    const nodeTypeId = subjectTypeOf(entry.subject);
 
     // Resolve variable: use provided or auto-create an ordinal variable
     let variable: string;
@@ -1540,8 +2175,8 @@ export class SyntheticInterview {
     opts: AddCategoricalBinPromptInput | undefined,
     entry: StageEntry,
   ): CategoricalBinPromptEntry {
-    const promptId = this.nextId('prompt');
-    const nodeTypeId = entry.subject!.type;
+    const promptId = this.nextObjectId('prompt');
+    const nodeTypeId = subjectTypeOf(entry.subject);
 
     // Resolve variable: use provided or auto-create a categorical variable
     let variable: string;
@@ -1577,9 +2212,9 @@ export class SyntheticInterview {
 
   private resolveTieStrengthCensusPrompt(
     opts: AddTieStrengthCensusPromptInput | undefined,
-    _entry: StageEntry,
   ): TieStrengthCensusPromptEntry {
-    const promptId = this.nextId('prompt');
+    const nodeTypes = this.censusPromptNodeTypes(opts?.nodeTypes);
+    const promptId = this.nextObjectId('prompt');
 
     // Resolve edge type
     let createEdge: string;
@@ -1610,6 +2245,7 @@ export class SyntheticInterview {
       id: promptId,
       text: opts?.text ?? this.valueGen.generatePromptText('TieStrengthCensus'),
       createEdge,
+      nodeTypes,
       edgeVariable,
       negativeLabel: opts?.negativeLabel ?? 'No Relationship',
     };
@@ -1619,8 +2255,8 @@ export class SyntheticInterview {
     opts: AddGeospatialPromptInput | undefined,
     entry: StageEntry,
   ): GeospatialPromptEntry {
-    const promptId = this.nextId('prompt');
-    const nodeTypeId = entry.subject?.type;
+    const promptId = this.nextObjectId('prompt');
+    const nodeTypeId = entry.subject && subjectTypeOf(entry.subject);
 
     // Resolve the variable to store the location selection
     let variable: string;
@@ -1633,7 +2269,7 @@ export class SyntheticInterview {
       });
       variable = ref.id;
     } else {
-      variable = this.nextId('location-var');
+      variable = this.variableIdFor('ego', undefined);
     }
 
     return {
@@ -1648,16 +2284,45 @@ export class SyntheticInterview {
   getProtocol() {
     const codebook = this.buildCodebook();
     const stages = this.stages.map((s) => this.buildStageConfig(s));
+    if (this.stages.at(-1)?.type !== 'FinishSession') {
+      stages.push(this.defaultFinishStage());
+    }
 
-    return {
-      id: `protocol-${this.seed}`,
-      schemaVersion: CURRENT_SCHEMA_VERSION,
-      codebook,
-      // Stage configs are built dynamically and satisfy the Stage schema
-      // at runtime, but TypeScript can't verify this statically.
-      stages: stages as Stage[],
-      assets: this.assets as unknown[],
-    };
+    // It holds none of the wording Network Canvas supplies in a language
+    // Network Canvas has wording in, as a protocol Architect writes does not.
+    // In a default language Network Canvas has none in, the fixture's author
+    // writes each text the protocol shows (`withDefaultLanguageWording`).
+    // Stored as every tool stores a protocol: a shared text nothing in the
+    // protocol shows is left out.
+    return withoutUnshownInterfaceText(
+      this.withDefaultLanguageWording({
+        id: `protocol-${this.seed}`,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        localization: {
+          defaultLocale: this.localization.defaultLocale,
+          locales: [...this.localization.locales],
+          ...(this.localization.fallbackLocale === undefined
+            ? {}
+            : { fallbackLocale: this.localization.fallbackLocale }),
+        },
+        codebook,
+        // Stage configs are built dynamically and satisfy the Stage schema
+        // at runtime, but TypeScript can't verify this statically.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the stage configs are assembled from loose records; the unit tests parse generated protocols against the Stage schema
+        stages: stages as Stage[],
+        assets: this.assets as unknown[],
+        ...(this.interfaceText.size > 0 && {
+          interfaceText: Object.fromEntries(
+            [...this.interfaceText].map(([group, entries]) => [
+              group,
+              Object.fromEntries(
+                [...entries].map(([key, text]) => [key, this.localized(text)]),
+              ),
+            ]),
+          ),
+        }),
+      }),
+    );
   }
 
   getNetwork(): NcNetwork {
@@ -1665,7 +2330,9 @@ export class SyntheticInterview {
     // resolve two nodes' relative-date windows against different anchors.
     const today = todayYmd();
     const ctx = this.generationContext(today);
-    const stagesById = new Map(this.stages.map((stage) => [stage.id, stage]));
+    const stagesById = new Map<string, StageEntry>(
+      this.stages.map((stage) => [stage.id, stage]),
+    );
 
     const explicitOf = (nodeEntry: NodeEntry): Record<string, VariableValue> =>
       this.explicitValuesOf(
@@ -1767,6 +2434,31 @@ export class SyntheticInterview {
               ? ctx.valueGen.neutralForVariable(variable)
               : value;
           if (stored !== undefined) attributes[varId] = stored;
+        }
+      }
+
+      // A generated node has a position in each layout a stage about its type
+      // names (see `layoutsOfNodeType`); a manual one only where the caller
+      // wrote it.
+      const layoutIds = this.layoutsOfNodeType(nodeEntry.type);
+      const writtenLayouts = definedAttributesOf(
+        Object.fromEntries(
+          layoutIds.flatMap((layoutId) =>
+            Object.hasOwn(nodeEntry.explicitAttributes, layoutId)
+              ? [[layoutId, nodeEntry.explicitAttributes[layoutId]]]
+              : [],
+          ),
+        ),
+        omittedAttributeValue,
+      );
+      for (const layoutId of layoutIds) {
+        if (Object.hasOwn(nodeEntry.explicitAttributes, layoutId)) {
+          const written = writtenLayouts[layoutId];
+          if (written !== undefined) attributes[layoutId] = written;
+          continue;
+        }
+        if (!nodeEntry.manual) {
+          attributes[layoutId] = ctx.valueGen.layoutPosition(index);
         }
       }
 
@@ -1885,7 +2577,7 @@ export class SyntheticInterview {
     return network;
   }
 
-  getInterviewPayload(opts?: GetSessionInput) {
+  getInterviewPayload(opts?: GetSessionInput): SyntheticInterviewPayload {
     const now = new Date(2025, 0, 1);
     const protocol = this.getProtocol();
     const network = this.getNetwork();
@@ -1906,7 +2598,9 @@ export class SyntheticInterview {
         importedAt: now,
         isPreview: false,
         isPending: false,
-        experiments: this.experiments,
+        ...(this.experiments === undefined
+          ? {}
+          : { experiments: this.experiments }),
       },
     };
   }
@@ -2034,10 +2728,9 @@ export class SyntheticInterview {
 
     for (const stage of this.stages) {
       if (stage.type === 'NetworkComposer') {
-        const nodeType = stage.subject?.type;
-        if (nodeType !== undefined) {
-          for (const field of stage.nodeForm?.fields ?? []) {
-            fields.push({ entity: 'node', type: nodeType, ...field });
+        for (const node of stage.networkComposerNodes ?? []) {
+          for (const field of node.form?.fields ?? []) {
+            fields.push({ entity: 'node', type: node.type, ...field });
           }
         }
 
@@ -2053,14 +2746,9 @@ export class SyntheticInterview {
         for (const field of stage.form.fields) {
           addOrdinaryField(
             stage.subject.entity,
-            stage.subject.type,
+            subjectTypeOf(stage.subject),
             field.variable,
           );
-        }
-      }
-      if (stage.type === 'FamilyPedigree' && stage.nodeConfig !== undefined) {
-        for (const field of stage.nodeConfig.form ?? []) {
-          addOrdinaryField('node', stage.nodeConfig.type, field.variable);
         }
       }
     }
@@ -2336,19 +3024,68 @@ export class SyntheticInterview {
     };
   }
 
+  /**
+   * Participant-facing text in protocol form: a plain string becomes the
+   * default locale's ICU literal message, and a locale map is kept as written.
+   */
+  private localized(text: TextInput): LocalizedString {
+    return typeof text === 'string'
+      ? { [this.localization.defaultLocale]: escapeMessageText(text) }
+      : text;
+  }
+
+  /** A message with arguments (see `localizedMessage`): a string is the
+   * default locale's ICU message as written, so its arguments stay
+   * arguments. */
+  private message(text: TextInput): LocalizedString {
+    return typeof text === 'string'
+      ? { [this.localization.defaultLocale]: text }
+      : text;
+  }
+
+  // A scale's end labels are participant copy; every other parameter is
+  // configuration and passes through unchanged.
+  private localizedParameters(
+    parameters: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const result = { ...parameters };
+    for (const key of ['minLabel', 'maxLabel']) {
+      const value = parameters[key];
+      if (typeof value === 'string') result[key] = this.localized(value);
+    }
+    return result;
+  }
+
+  private buildVariable(entry: VariableEntry): Record<string, unknown> {
+    const variable: Record<string, unknown> = {
+      name: entry.name,
+      type: entry.type,
+    };
+    if (entry.component) variable.component = entry.component;
+    if (entry.options) {
+      const hasOptionIds =
+        entry.type === 'categorical' || entry.type === 'ordinal';
+      variable.options = entry.options.map(({ id, ...option }) => ({
+        ...(hasOptionIds && {
+          id: id ?? optionObjectId(entry.id, option.value),
+        }),
+        ...option,
+        label: this.localized(option.label),
+      }));
+    }
+    if (entry.validation) variable.validation = entry.validation;
+    if (entry.parameters) {
+      variable.parameters = this.localizedParameters(entry.parameters);
+    }
+    return variable;
+  }
+
   private buildCodebook() {
     const node: Record<string, unknown> = {};
     for (const [id, entry] of this.nodeTypes) {
       const variables: Record<string, unknown> = {};
       for (const [varId, varEntry] of entry.variables) {
-        const variable: Record<string, unknown> = {
-          name: varEntry.name,
-          type: varEntry.type,
-        };
-        if (varEntry.component) variable.component = varEntry.component;
-        if (varEntry.options) variable.options = varEntry.options;
-        if (varEntry.validation) variable.validation = varEntry.validation;
-        if (varEntry.parameters) variable.parameters = varEntry.parameters;
+        const variable = this.buildVariable(varEntry);
         if (varEntry.encrypted) variable.encrypted = varEntry.encrypted;
         variables[varId] = variable;
       }
@@ -2357,6 +3094,7 @@ export class SyntheticInterview {
         color: entry.color,
         icon: entry.icon,
         shape: entry.shape,
+        ...(entry.customShapes ? { customShapes: entry.customShapes } : {}),
         variables,
       };
     }
@@ -2366,20 +3104,14 @@ export class SyntheticInterview {
       const edgeEntry: Record<string, unknown> = {
         name: entry.name,
         color: entry.color,
+        ...(entry.directed ? { directed: entry.directed } : {}),
+        ...(entry.endpointRules ? { endpointRules: entry.endpointRules } : {}),
       };
       // Serialize edge type variables if any exist
       if (entry.variables.size > 0) {
         const variables: Record<string, unknown> = {};
         for (const [varId, varEntry] of entry.variables) {
-          const variable: Record<string, unknown> = {
-            name: varEntry.name,
-            type: varEntry.type,
-          };
-          if (varEntry.component) variable.component = varEntry.component;
-          if (varEntry.options) variable.options = varEntry.options;
-          if (varEntry.validation) variable.validation = varEntry.validation;
-          if (varEntry.parameters) variable.parameters = varEntry.parameters;
-          variables[varId] = variable;
+          variables[varId] = this.buildVariable(varEntry);
         }
         edgeEntry.variables = variables;
       }
@@ -2391,27 +3123,206 @@ export class SyntheticInterview {
     if (this.egoVariables.size > 0) {
       const variables: Record<string, unknown> = {};
       for (const [varId, varEntry] of this.egoVariables) {
-        const variable: Record<string, unknown> = {
-          name: varEntry.name,
-          type: varEntry.type,
-        };
-        if (varEntry.component) variable.component = varEntry.component;
-        if (varEntry.options) variable.options = varEntry.options;
-        if (varEntry.validation) variable.validation = varEntry.validation;
-        if (varEntry.parameters) variable.parameters = varEntry.parameters;
-        variables[varId] = variable;
+        variables[varId] = this.buildVariable(varEntry);
       }
       ego = { variables };
     }
 
-    return { node, edge, ego };
+    const layouts =
+      this.layouts.size > 0 ? Object.fromEntries(this.layouts) : undefined;
+
+    return { node, edge, ego, ...(layouts && { layouts }) };
+  }
+
+  private buildPrompt(prompt: PromptEntry): Record<string, unknown> {
+    const built: Record<string, unknown> = {
+      ...prompt,
+      text: this.localized(prompt.text),
+    };
+    if ('additionalAttributes' in prompt && prompt.additionalAttributes) {
+      built.additionalAttributes = withRowIds(
+        prompt.additionalAttributes,
+        `${prompt.id}/additionalAttributes`,
+      );
+    }
+    if ('sortOrder' in prompt && prompt.sortOrder) {
+      built.sortOrder = withRowIds(prompt.sortOrder, `${prompt.id}/sortOrder`);
+    }
+    if ('bucketSortOrder' in prompt && prompt.bucketSortOrder) {
+      built.bucketSortOrder = withRowIds(
+        prompt.bucketSortOrder,
+        `${prompt.id}/bucketSortOrder`,
+      );
+    }
+    if ('binSortOrder' in prompt && prompt.binSortOrder) {
+      built.binSortOrder = withRowIds(
+        prompt.binSortOrder,
+        `${prompt.id}/binSortOrder`,
+      );
+    }
+    if ('otherVariablePrompt' in prompt && prompt.otherVariablePrompt) {
+      built.otherVariablePrompt = this.localized(prompt.otherVariablePrompt);
+    }
+    if ('otherOptionLabel' in prompt && prompt.otherOptionLabel) {
+      built.otherOptionLabel = this.localized(prompt.otherOptionLabel);
+    }
+    if ('negativeLabel' in prompt) {
+      built.negativeLabel = this.localized(prompt.negativeLabel);
+    }
+    return built;
+  }
+
+  /**
+   * An Information page, its parts joined into one text exactly as the 8 to
+   * 9 migration joins a page's title and items (see
+   * `informationPageContent`): the title is the page's heading, the text
+   * follows, then each block. Text written as a string is the default
+   * language's (the title and a description plain text, the text markdown);
+   * text written per language is a message. Unlike a migrated item, a block
+   * is written with the settings given, and names its file whether or not
+   * the protocol holds it.
+   */
+  private informationContent(
+    { title, text, blocks }: NonNullable<StageEntry['information']>,
+    label: TextInput,
+  ): LocalizedString | undefined {
+    const content = informationPageContent(
+      [
+        { kind: 'heading', text: title },
+        ...(text === undefined ? [] : [{ kind: 'text' as const, text }]),
+        ...blocks.map(({ description, ...block }) => ({
+          kind: 'file' as const,
+          block,
+          description,
+        })),
+      ],
+      {
+        defaultLocale: this.localization.defaultLocale,
+        fallbackHeading: label,
+      },
+    );
+    return content === undefined ? undefined : this.localized(content);
+  }
+
+  private buildComposerField(
+    field: NetworkComposerFormFieldEntry & { id: ProtocolObjectId },
+  ): Record<string, unknown> {
+    return {
+      ...field,
+      ...(field.parameters
+        ? { parameters: this.localizedParameters(field.parameters) }
+        : {}),
+      label: this.localized(field.label),
+      ...(field.hint !== undefined ? { hint: this.localized(field.hint) } : {}),
+    };
+  }
+
+  /**
+   * `document` with every text Network Canvas words that it shows, and has no
+   * words for in the default language, written there. Network Canvas has
+   * wording only in the languages it supplies, and a protocol cannot leave
+   * its editor without wording in its default language; a fixture's author
+   * writes it there, as a researcher must, so the fixture stays valid
+   * whatever languages it declares. The words are a stand-in naming the text
+   * (the interview holds Network Canvas's own, which this package cannot
+   * read), showing each value the text must show.
+   */
+  private withDefaultLanguageWording<
+    Document extends Readonly<{
+      codebook?: unknown;
+      stages?: readonly unknown[];
+      interfaceText?: unknown;
+    }>,
+  >(document: Document): Document {
+    const { defaultLocale, locales } = this.localization;
+    if (hasSuppliedWording(defaultLocale)) return document;
+    const localization = { defaultLocale, locales: [...locales] };
+    const next: Record<string, unknown> = structuredClone({ ...document });
+    const missing = findBuiltInWordingProblems({ ...next, localization })
+      .map(({ path }) => path)
+      .filter((path) => path[0] === 'stages' || path[0] === 'interfaceText');
+    if (missing.length === 0) return document;
+    // Written once so that each text can be found with the arguments its
+    // field declares, then again showing those it must show.
+    const write = (path: readonly (string | number)[], text: string) => {
+      const held: unknown = getAtPath(next, path);
+      setDeep(next, path, {
+        ...(isObject(held) ? held : {}),
+        [defaultLocale]: text,
+      });
+    };
+    for (const path of missing) write(path, 'text');
+    const declared = new Map(
+      collectLocalizedStrings(next).map((hit) => [
+        JSON.stringify(hit.path),
+        hit.arguments,
+      ]),
+    );
+    for (const path of missing) {
+      write(
+        path,
+        standInText(String(path.at(-1)), declared.get(JSON.stringify(path))),
+      );
+    }
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `next` is a copy of `document` with text written at paths the schema gives a localized string, so it keeps Document's shape
+    return next as Document;
+  }
+
+  /**
+   * The finish stage a protocol built without one ends at: the supplied text
+   * in each of the protocol's languages that has it, and English text under
+   * the default language when that language has none, so the fixture stays
+   * valid whatever languages it declares.
+   */
+  private defaultFinishStage(): Record<string, unknown> {
+    const id = syntheticObjectId(`protocol-${this.seed}/default-finish-stage`);
+    const fields = defaultFinishSessionFields(this.localization);
+    const { defaultLocale } = this.localization;
+    for (const field of ['label', 'content', 'finishedContent'] as const) {
+      if (fields[field][defaultLocale] === undefined) {
+        fields[field] = {
+          ...fields[field],
+          [defaultLocale]: DEFAULT_FINISH_SESSION_TEXT.en[field],
+        };
+      }
+    }
+    return this.withSuppliedText(
+      {
+        id,
+        type: 'FinishSession',
+        mode: 'confirmation',
+        ...fields,
+        outcome: 'completed',
+      },
+      'FinishSession',
+    );
+  }
+
+  /**
+   * `config` holding the wording a stage must hold for its settings Network
+   * Canvas words: none in a language Network Canvas has wording in, as a
+   * stage Architect saves holds none, and a stand-in under a default language
+   * it has no wording in, for each setting the stage shows, as a researcher
+   * writing in that language must write it (`withDefaultLanguageWording`).
+   */
+  private withSuppliedText(
+    config: Record<string, unknown>,
+    type: string,
+  ): Record<string, unknown> {
+    const [stage] =
+      this.withDefaultLanguageWording({ stages: [{ ...config, type }] })
+        .stages ?? [];
+    return stageWithoutUnshownWording({
+      ...(isObject(stage) ? stage : config),
+      type,
+    });
   }
 
   private buildStageConfig(stage: StageEntry): unknown {
     const config: Record<string, unknown> = {
       id: stage.id,
       type: stage.type,
-      label: stage.label,
+      label: this.localized(stage.label),
     };
 
     if (stage.interviewScript !== undefined) {
@@ -2419,40 +3330,113 @@ export class SyntheticInterview {
     }
 
     if (stage.skipLogic) {
-      config.skipLogic = stage.skipLogic;
+      config.skipLogic = {
+        ...stage.skipLogic,
+        filter: withFilterRuleIds(
+          stage.skipLogic.filter,
+          `${stage.id}/skipLogic/filter`,
+        ),
+      };
     }
 
     if (stage.filter) {
-      config.filter = stage.filter;
+      config.filter = withFilterRuleIds(stage.filter, `${stage.id}/filter`);
     }
 
-    // FamilyPedigree references its entity types via nodeConfig/edgeConfig;
-    // its strict schema rejects a stage-level subject.
-    if (stage.subject && stage.type !== 'FamilyPedigree') {
+    if (stage.conditions) {
+      config.conditions = Object.fromEntries(
+        Object.entries(stage.conditions).map(([key, condition]) => [
+          key,
+          withFilterRuleIds(condition, `${stage.id}/conditions/${key}`),
+        ]),
+      );
+    }
+
+    // A Network Composer names its node types in its node entries.
+    if (stage.subject && stage.type !== 'NetworkComposer') {
       config.subject = stage.subject;
     }
 
+    if (stage.type === 'Sociogram' && stage.layout) {
+      config.layout = stage.layout;
+    }
+
     if (stage.form) {
-      // TitlelessFormSchema: AlterForm/AlterEdgeForm/EgoForm forms must not
-      // carry a title; every other form stage keeps it.
+      const fields = withRowIds(
+        stage.form.fields,
+        `${stage.id}/form/fields`,
+      ).map((field) => ({
+        ...field,
+        prompt: this.localized(field.prompt),
+        ...(field.hint !== undefined
+          ? { hint: this.localized(field.hint) }
+          : {}),
+      }));
+      // TitlelessFormSchema: AlterForm/AlterEdgeForm/EgoForm/FamilyPedigree
+      // forms must not carry a title; every other form stage keeps it.
       config.form =
         stage.type === 'AlterForm' ||
         stage.type === 'AlterEdgeForm' ||
-        stage.type === 'EgoForm'
-          ? { fields: stage.form.fields }
-          : stage.form;
+        stage.type === 'EgoForm' ||
+        stage.type === 'FamilyPedigree'
+          ? { fields }
+          : { title: this.localized(stage.form.title), fields };
+    }
+
+    if (stage.introductionPanel) {
+      config.introductionPanel = {
+        title: this.localized(stage.introductionPanel.title),
+        ...(stage.introductionPanel.text !== undefined && {
+          text: this.localized(stage.introductionPanel.text),
+        }),
+      };
     }
 
     if (stage.prompts.length > 0) {
-      config.prompts = stage.prompts;
+      config.prompts = stage.prompts.map((prompt) => this.buildPrompt(prompt));
     }
 
     if (stage.presets.length > 0) {
-      config.presets = stage.presets;
+      config.presets = stage.presets.map((preset) => ({
+        ...preset,
+        label: this.localized(preset.label),
+        ...(preset.filter && {
+          filter: withFilterRuleIds(preset.filter, `${preset.id}/filter`),
+        }),
+        ...(preset.edges && {
+          edges: {
+            display: withRowIds(
+              preset.edges.display,
+              `${preset.id}/edges/display`,
+            ).map((edge) => ({
+              ...edge,
+              label: this.localized(edge.label),
+            })),
+          },
+        }),
+        highlight:
+          preset.highlight &&
+          withRowIds(preset.highlight, `${preset.id}/highlight`).map(
+            (highlight) => ({
+              ...highlight,
+              label: this.localized(highlight.label),
+              attributes: withRowIds(
+                highlight.attributes,
+                `${highlight.id}/attributes`,
+              ),
+            }),
+          ),
+      }));
     }
 
     if (stage.panels.length > 0) {
-      config.panels = stage.panels;
+      config.panels = stage.panels.map((panel) => ({
+        ...panel,
+        title: this.localized(panel.title),
+        ...(panel.filter && {
+          filter: withFilterRuleIds(panel.filter, `${panel.id}/filter`),
+        }),
+      }));
     }
 
     if (stage.background) {
@@ -2463,20 +3447,29 @@ export class SyntheticInterview {
       config.behaviours = stage.behaviours;
     }
 
-    if (stage.introductionPanel) {
-      config.introductionPanel = stage.introductionPanel;
+    if (stage.content !== undefined) {
+      config.content = this.localized(stage.content);
     }
 
-    if (stage.title !== undefined) {
-      config.title = stage.title;
+    if (stage.information) {
+      const content = this.informationContent(stage.information, stage.label);
+      if (content !== undefined) config.content = content;
     }
 
-    if (stage.items) {
-      config.items = stage.items;
+    if (stage.mode !== undefined) {
+      config.mode = stage.mode;
+    }
+
+    if (stage.finishedContent !== undefined) {
+      config.finishedContent = this.localized(stage.finishedContent);
+    }
+
+    if (stage.outcome !== undefined) {
+      config.outcome = stage.outcome;
     }
 
     // NameGeneratorQuickAdd
-    if (stage.quickAdd) {
+    if (stage.quickAdd && stage.type !== 'NetworkComposer') {
       config.quickAdd = stage.quickAdd;
     }
 
@@ -2484,11 +3477,37 @@ export class SyntheticInterview {
     if (stage.dataSource) {
       config.dataSource = stage.dataSource;
     }
+    if (stage.panelTitle !== undefined) {
+      config.panelTitle = this.localized(stage.panelTitle);
+    }
     if (stage.cardOptions) {
-      config.cardOptions = stage.cardOptions;
+      const properties = stage.cardOptions.additionalProperties;
+      config.cardOptions = properties
+        ? {
+            additionalProperties: withRowIds(
+              properties,
+              `${stage.id}/cardOptions/additionalProperties`,
+            ).map((property) => ({
+              ...property,
+              label: this.localized(property.label),
+            })),
+          }
+        : {};
     }
     if (stage.sortOptions) {
-      config.sortOptions = stage.sortOptions;
+      config.sortOptions = {
+        sortOrder: withRowIds(
+          stage.sortOptions.sortOrder,
+          `${stage.id}/sortOptions/sortOrder`,
+        ),
+        sortableProperties: withRowIds(
+          stage.sortOptions.sortableProperties,
+          `${stage.id}/sortOptions/sortableProperties`,
+        ).map((property) => ({
+          ...property,
+          label: this.localized(property.label),
+        })),
+      };
     }
     if (stage.searchOptions) {
       config.searchOptions = stage.searchOptions;
@@ -2496,7 +3515,7 @@ export class SyntheticInterview {
 
     // Anonymisation
     if (stage.explanationText) {
-      config.explanationText = stage.explanationText;
+      config.explanationText = this.localized(stage.explanationText);
     }
     if (stage.validation) {
       config.validation = stage.validation;
@@ -2504,14 +3523,56 @@ export class SyntheticInterview {
 
     // FamilyPedigree
     if (stage.type === 'FamilyPedigree') {
-      if (stage.nodeConfig) config.nodeConfig = stage.nodeConfig;
-      if (stage.edgeConfig) config.edgeConfig = stage.edgeConfig;
-      if (stage.censusPrompt) config.censusPrompt = stage.censusPrompt;
-      if (stage.nominationPrompts?.length)
-        config.nominationPrompts = stage.nominationPrompts;
+      if (stage.prompt !== undefined) {
+        config.prompt = this.localized(stage.prompt);
+      }
+      if (stage.nodeConfiguration) {
+        const { nameField, ...attributes } = stage.nodeConfiguration;
+        config.nodeConfiguration = {
+          ...attributes,
+          ...(nameField && {
+            nameField: {
+              prompt: this.localized(nameField.prompt),
+              ...(nameField.hint !== undefined && {
+                hint: this.localized(nameField.hint),
+              }),
+            },
+          }),
+        };
+      }
+      config.edgeConfiguration = stage.edgeConfiguration;
+      if (stage.completeness) {
+        const { itemText, recommendedNote, ...requirement } =
+          stage.completeness;
+        config.completeness = {
+          ...requirement,
+          ...(itemText && {
+            itemText: Object.fromEntries(
+              Object.entries(itemText).map(([kind, wording]) => [
+                kind,
+                Object.fromEntries(
+                  Object.entries(wording ?? {}).flatMap(([key, text]) =>
+                    text === undefined ? [] : [[key, this.message(text)]],
+                  ),
+                ),
+              ]),
+            ),
+          }),
+          ...(recommendedNote !== undefined && {
+            recommendedNote: this.localized(recommendedNote),
+          }),
+        };
+      }
       if (stage.framing) config.framing = stage.framing;
-      if (stage.boundaries) config.boundaries = stage.boundaries;
-      if (stage.introScreen) config.introScreen = stage.introScreen;
+      if (stage.nominationPrompts) {
+        config.nominationPrompts = withRowIds(
+          stage.nominationPrompts,
+          `${stage.id}/nominationPrompts`,
+        ).map((prompt) => ({
+          ...prompt,
+          text: this.localized(prompt.text),
+        }));
+      }
     }
 
     // Geospatial
@@ -2525,27 +3586,71 @@ export class SyntheticInterview {
         config.sourceStageId = stage.narrativePedigreeSourceStageId;
       }
       if (stage.narrativePedigreeDiseases) {
-        config.diseases = stage.narrativePedigreeDiseases.map((d) => ({
-          ...d,
-          variable: d.variable,
+        config.diseases = withRowIds(
+          stage.narrativePedigreeDiseases,
+          `${stage.id}/diseases`,
+        ).map((disease) => ({
+          ...disease,
+          label: this.localized(disease.label),
         }));
       }
       config.showAtRiskStatuses =
         stage.narrativePedigreeShowAtRiskStatuses ?? false;
     }
 
-    // NetworkComposer (quickAdd is serialized by the shared block above)
+    // NetworkComposer
     if (stage.type === 'NetworkComposer') {
-      if (stage.layoutVariable) config.layoutVariable = stage.layoutVariable;
-      if (stage.nodeForm) config.nodeForm = stage.nodeForm;
+      if (stage.layout) config.layout = stage.layout;
+      config.nodes = (stage.networkComposerNodes ?? []).map((node) => ({
+        id: node.id,
+        subject: { entity: 'node', type: node.type },
+        label: this.localized(node.label),
+        quickAdd: node.quickAdd,
+        ...(node.form && {
+          form: {
+            fields: withRowIds(node.form.fields, `${node.id}/form/fields`).map(
+              (field) => this.buildComposerField(field),
+            ),
+          },
+        }),
+      }));
       if (stage.convexHullVariable)
         config.convexHullVariable = stage.convexHullVariable;
       if (stage.networkComposerEdges) {
-        config.edges = stage.networkComposerEdges;
+        config.edges = stage.networkComposerEdges.map((edge) => ({
+          ...edge,
+          label: this.localized(edge.label),
+          ...(edge.form
+            ? {
+                form: {
+                  fields: withRowIds(
+                    edge.form.fields,
+                    `${edge.id}/form/fields`,
+                  ).map((field) => this.buildComposerField(field)),
+                },
+              }
+            : {}),
+        }));
       }
     }
 
-    return config;
+    // The researcher's own wording. A dotted name (`conditionText.selectCondition`) is a setting inside a group,
+    // and a name the stage keeps in its `wording` group (as the Family
+    // Pedigree keeps `wording.panelTitle`) may leave the group out.
+    const supplied = new Set(
+      suppliedStageSettingPaths(stage.type).map((path) => path.join('.')),
+    );
+    for (const [setting, text] of Object.entries(stage.wording ?? {})) {
+      const inWording =
+        !supplied.has(setting) && supplied.has(`wording.${setting}`);
+      setAtPath(
+        config,
+        [...(inWording ? ['wording'] : []), ...setting.split('.')],
+        this.localized(text),
+      );
+    }
+
+    return this.withSuppliedText(config, stage.type);
   }
 
   // --- Node/edge manipulation after creation ---
@@ -2692,9 +3797,30 @@ export class SyntheticInterview {
   }
 
   /**
+   * Set the protocol's languages, emitted by getProtocol(). Plain-string text
+   * is written in `defaultLocale` whenever the protocol is built, so this may
+   * be called before or after the stages are added.
+   */
+  setLocalization(localization: LocalizationInput): void {
+    this.localization = localization;
+  }
+
+  /**
+   * Word one of the interview's shared texts (an `interfaceText` entry, such
+   * as `buttons.save` or `messages.externalDataError`) the researcher's way.
+   * The protocol holds it only while something in it shows that text; every
+   * entry not set here takes the text Network Canvas supplies.
+   */
+  setInterfaceText(group: string, key: string, text: TextInput): void {
+    const entries = this.interfaceText.get(group) ?? new Map();
+    entries.set(key, text);
+    this.interfaceText.set(group, entries);
+  }
+
+  /**
    * Set protocol-level experiments, emitted by getInterviewPayload().
    */
-  setExperiments(experiments: { encryptedVariables?: boolean }): void {
+  setExperiments(experiments: Experiments): void {
     this.experiments = experiments;
   }
 

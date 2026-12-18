@@ -1,3 +1,4 @@
+import { useDirection } from '@base-ui/react/direction-provider';
 import {
   AnimatePresence,
   animate,
@@ -20,7 +21,8 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from 'react';
 
-import { CARD_RADIUS_PX } from './cardStyles';
+import { exitTween, springs } from '@codaco/fresco-ui/motion';
+
 import {
   DECK_PERSPECTIVE_PX,
   SLOT_TO_CARD_RATIO,
@@ -51,18 +53,22 @@ const OVERSCROLL_RESIST = 0.25;
 // (sample → installing → protocol) swap without any animation.
 const SLIDE_ENTER = { y: -48, opacity: 0, scale: 0.9 };
 const SLIDE_REST = { y: 0, opacity: 1, scale: 1 };
-const SLIDE_ENTER_SPRING = {
-  type: 'spring',
-  stiffness: 140,
-  damping: 12,
-  mass: 1.1,
-} as const;
 const SLIDE_EXIT = {
   y: 0,
   opacity: 0,
   scale: 0,
-  transition: { duration: 0.3, ease: 'easeIn' },
+  transition: exitTween,
 } as const;
+
+/**
+ * Which way along the screen the deck runs: 1 when each card's successor is
+ * to its right, -1 in a right-to-left language, where it is to its left. The
+ * deck is laid out, dragged and scrolled in physical distances, so every one
+ * of them that runs along the deck is multiplied by this.
+ */
+function useDeckRun(): 1 | -1 {
+  return useDirection() === 'rtl' ? -1 : 1;
+}
 
 export type DeckCarouselSlide = {
   key: string;
@@ -123,6 +129,7 @@ export function DeckCarousel({
   const wheelAccum = useRef(0);
   const wheelLastStep = useRef(0);
   const stride = SLOT_TO_CARD_RATIO * cardWidth;
+  const run = useDeckRun();
 
   const settleTo = useCallback(
     (target: number, velocity = 0) => {
@@ -170,7 +177,7 @@ export function DeckCarousel({
   // ignored.
   const handlePan = (_event: PointerEvent, info: PanInfo) => {
     if (disabled || settleTarget.current !== null) return;
-    const raw = dragOrigin.current - info.offset.x / stride;
+    const raw = dragOrigin.current - (run * info.offset.x) / stride;
     position.set(rubberBand(raw, slides.length));
   };
 
@@ -183,7 +190,7 @@ export function DeckCarousel({
     if (settleTarget.current !== null) return;
     // Velocity in index units/s; project a little ahead so flicks advance
     // past the halfway point feel right.
-    const velocity = -info.velocity.x / stride;
+    const velocity = (-run * info.velocity.x) / stride;
     const projected = position.get() + velocity * FLICK_PROJECTION_S;
     const target = clampIndex(Math.round(projected), slides.length);
     settleTo(target, velocity);
@@ -200,9 +207,11 @@ export function DeckCarousel({
       wheelAccum.current = 0;
       return;
     }
+    // A sideways scroll moves along the deck, so it follows the way the deck
+    // runs. A vertical one always steps forward going down.
     const delta =
       Math.abs(event.deltaX) > Math.abs(event.deltaY)
-        ? event.deltaX
+        ? run * event.deltaX
         : event.deltaY;
     wheelAccum.current += delta;
     if (Math.abs(wheelAccum.current) < WHEEL_THRESHOLD) return;
@@ -283,8 +292,14 @@ function DeckSlide({
     slotIndex.set(index);
   }, [index, slotIndex]);
 
+  // The fan is the mirror image of itself in a right-to-left language: each
+  // card's offset along the deck, and the tilt that goes with it, change
+  // sign.
+  const run = useDeckRun();
   const x = useTransform(
-    () => slidePose(slotIndex.get() - position.get(), cardWidth, cardHeight).x,
+    () =>
+      run *
+      slidePose(slotIndex.get() - position.get(), cardWidth, cardHeight).x,
   );
   const y = useTransform(
     () => slidePose(slotIndex.get() - position.get(), cardWidth, cardHeight).y,
@@ -294,6 +309,7 @@ function DeckSlide({
   );
   const rotateZ = useTransform(
     () =>
+      run *
       slidePose(slotIndex.get() - position.get(), cardWidth, cardHeight)
         .rotateZ,
   );
@@ -362,15 +378,14 @@ function DeckSlide({
         initial={SLIDE_ENTER}
         animate={SLIDE_REST}
         exit={SLIDE_EXIT}
-        transition={SLIDE_ENTER_SPRING}
+        transition={springs.bouncy}
         className={`relative h-full w-full ${isPresent ? '' : 'pointer-events-none'}`}
       >
         {slide.render(isActive, activate)}
         <motion.div
           aria-hidden
           data-testid={isolated ? 'protocol-deck-inactive-backdrop' : undefined}
-          className="bg-overlay publish-colors pointer-events-none absolute inset-0 z-50 backdrop-blur-xs"
-          style={{ borderRadius: CARD_RADIUS_PX }}
+          className="bg-overlay publish-colors pointer-events-none absolute inset-0 z-50 rounded backdrop-blur-xs"
           initial={false}
           animate={{ opacity: isolated ? 1 : 0 }}
           transition={{ duration: 0.25 }}

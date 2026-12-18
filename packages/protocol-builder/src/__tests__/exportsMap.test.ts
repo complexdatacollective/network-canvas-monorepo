@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
  * The `exports` maps of both protocol-builder halves, in both directions,
  * because nothing else checks them.
  *
- * `scripts/release/verify-publish-exports.mjs` — the guard that proves every published
- * package's map resolves into its tarball — skips both: neither has a
+ * `scripts/release/verify-publish-exports.mjs` — the guard that proves every
+ * published package's map resolves into its tarball — skips both: neither has a
  * `publishConfig` swap and both are `private`, so there is no pack step and no
  * `dist/` for it to walk. That is correct, and it leaves hand-written maps with
  * nothing looking at them at all. A subpath pointing at a file that has moved
@@ -89,9 +89,8 @@ const exportsMapOf = (
 /**
  * The workspace roots `pnpm-workspace.yaml` names, expanded one level.
  *
- * Read from the workspace file rather than written out, so a new root — the
- * way `apps/studio/*` was added for Studio's halves — is covered without this
- * test being edited.
+ * Read from the workspace file rather than written out, so a new root is
+ * covered without this test being edited.
  */
 const workspaceDirectories = (): string[] => {
   const contents = readFileSync(join(repoRoot, 'pnpm-workspace.yaml'), 'utf8');
@@ -134,12 +133,12 @@ const sourceFilesUnder = (directory: string): string[] =>
 /**
  * Every specifier naming a package, in the positions a resolver reads.
  *
- * The import forms rather than any quoted occurrence, and the distinction is
- * not academic: `apps/studio/web/vite.config.ts` lists the package's bare
- * name in `optimizeDeps.exclude`, which is a package to leave unbundled rather
- * than a module to resolve, and a plain string search reports it as an
- * undeclared `.` subpath. The shape mirrors `packageImportBoundaries.test.ts`'s
- * specifier pattern, and catches the CSS `@import` too.
+ * The import forms rather than any quoted occurrence: a bundler config that
+ * lists the package's bare name in `optimizeDeps.exclude` names a package to
+ * leave unbundled rather than a module to resolve, and a plain string search
+ * would report it as an undeclared `.` subpath. The shape mirrors
+ * `packageImportBoundaries.test.ts`'s specifier pattern, and catches the CSS
+ * `@import` too.
  *
  * `@codaco/protocol-builder` is a prefix of `@codaco/protocol-builder-core`, so
  * the name is followed by an explicit end — a subpath `/` or the closing quote
@@ -179,15 +178,15 @@ const PACKAGES = [
   {
     name: '@codaco/protocol-builder',
     root: packageRoot,
-    // Studio and Architect both depend on it today; the count is a floor, so
-    // this stays true as consumers are added.
-    consumerFloor: 2,
+    // Architect depends on it today; the count is a floor, so this stays true
+    // as consumers are added.
+    consumerFloor: 1,
   },
   {
     name: '@codaco/protocol-builder-core',
     root: join(repoRoot, 'packages', 'protocol-builder-core'),
-    // This package, `@codaco/studio-contract`, Architect and the Studio server take
-    // the contract from it today. A floor, for the same reason.
+    // This package, Architect and the REDCap module take the contract from it
+    // today. A floor, for the same reason.
     consumerFloor: 2,
   },
 ] as const;

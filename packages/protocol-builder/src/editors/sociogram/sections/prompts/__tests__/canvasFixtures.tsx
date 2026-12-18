@@ -1,31 +1,32 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { background } from '../../../../../sections/background/background.tsx';
-import { nodeLayout } from '../../../../../sections/canvas-behaviours/nodeLayout.tsx';
 import { attributeField } from '../../../../../testing/attributePicker.ts';
+import {
+  fixtureLayoutId,
+  fixtureStageId,
+  fixtureTypeId,
+} from '../../../../../testing/protocolFixture.ts';
 import type { StageEditorHarness } from '../../../../../testing/renderStageEditor.tsx';
+import { testId } from '../../../../../testing/testId.ts';
+import { sociogramLayout } from '../../SociogramLayoutSection.tsx';
 import { sociogramPrompts } from '../sociogramPrompts.tsx';
 
+const Layout = sociogramLayout();
 const Prompts = sociogramPrompts();
-const NodeLayout = nodeLayout();
 const Background = background();
 
 /** Every section a sociogram composes that is not one of the shared five. */
 export const sociogramSections = (
   <>
+    <Layout />
     <Prompts />
-    <NodeLayout />
     <Background />
   </>
 );
-
-const PERSON_SECTION = sectionId({
-  kind: 'codebookNode',
-  typeId: 'person',
-});
 
 /** The prompt rows of a saved stage, read as tolerantly as the editor reads them. */
 export const promptsOf = (
@@ -39,15 +40,21 @@ export const promptsOf = (
     : [];
 
 /** A sociogram holding exactly one prompt, so a save can be read whole. */
-export const sociogramHolding = (prompt: Record<string, unknown>) => ({
+export const sociogramHolding = (
+  prompt: Record<string, unknown>,
+  fields: Record<string, unknown> = {},
+) => ({
   stage: {
+    id: testId('sociogram-stage'),
     type: 'Sociogram' as const,
     fields: {
-      label: 'Sociogram',
-      subject: { entity: 'node', type: 'person' },
+      label: { 'en-US': 'Sociogram' },
+      subject: { entity: 'node', types: [fixtureTypeId('node', 'person')] },
       background: { concentricCircles: 4, skewedTowardCenter: true },
       behaviours: { automaticLayout: true },
+      layout: fixtureLayoutId('layout'),
       prompts: [prompt],
+      ...fields,
     },
   },
   sections: sociogramSections,
@@ -78,38 +85,31 @@ export const openPrompt = async (
  * One of the open prompt dialog's attribute pickers, waited for.
  *
  * `attributeField` is synchronous, and the picker a prompt marks nodes with is
- * drawn only once tapping has been told to mark them — so it is not on screen
- * at the moment that answer is given. Waiting here keeps that wait covering ONE
- * thing: the picker arriving.
+ * drawn only once the prompt is a nomination task and its node type is switched
+ * on — so it is not on screen at the moment that answer is given. Waiting here
+ * keeps that wait covering ONE thing: the picker arriving.
  */
 export const promptAttributeField = async (
   label: string,
 ): Promise<HTMLElement> => await waitFor(() => attributeField(label));
-
-/** Every attribute of the type this sociogram collects, as the protocol holds it. */
-export const personVariables = (
-  harness: StageEditorHarness,
-): [string, { type?: unknown }][] => {
-  const person = harness.protocolSections()[PERSON_SECTION];
-  const variables = person?.variables;
-  if (typeof variables !== 'object' || variables === null) {
-    throw new Error('the fixture person type has no attributes');
-  }
-  return Object.entries(variables) as [string, { type?: unknown }][];
-};
 
 /**
  * A form somewhere else in the protocol, started while this dialog is open.
  *
  * Written as a collaborator's edit, which is what it is: the write reaches the
  * protocol without this editor's lock, and the revision travels the channel
- * every other change does.
+ * every other change does. With `nodeType`, the form's stage is moved to that
+ * node type too, so the form collects an attribute of that type.
  */
 export const collectInAForm = (
   harness: StageEditorHarness,
   variableId: string,
+  nodeType?: string,
 ): void => {
-  const id = sectionId({ kind: 'stage', stageId: 'alter-form-1' });
+  const id = sectionId({
+    kind: 'stage',
+    stageId: fixtureStageId('alter-form-1'),
+  });
   const stage = harness.protocolSections()[id];
   if (stage === undefined) throw new Error('the fixture has no alter form');
   const form = stage.form;
@@ -120,8 +120,18 @@ export const collectInAForm = (
   const fields: unknown[] = Array.isArray(held) ? held : [];
   const updated: SectionDoc = {
     ...stage,
+    ...(nodeType === undefined
+      ? {}
+      : { subject: { entity: 'node', types: [nodeType] } }),
     form: {
-      fields: [...fields, { variable: variableId, prompt: 'Is this so?' }],
+      fields: [
+        ...fields,
+        {
+          id: testId('field-added'),
+          variable: variableId,
+          prompt: { 'en-US': 'Is this so?' },
+        },
+      ],
     },
   };
   act(() => {

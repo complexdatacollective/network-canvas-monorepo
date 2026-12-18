@@ -1,8 +1,9 @@
 import { Redacted } from 'effect';
 import { LayoutGroup } from 'motion/react';
 import {
+  type Dispatch,
   type ReactNode,
-  type RefObject,
+  type SetStateAction,
   useCallback,
   useContext,
   useEffect,
@@ -31,19 +32,51 @@ import { focusFirstError } from '@codaco/fresco-ui/form/utils/focusFirstError';
 import { getValue } from '@codaco/fresco-ui/form/utils/objectPath';
 import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import { stageSchema } from '@codaco/protocol-validation';
-import { applyCommands, type Command } from '@codaco/studio-sync/apply';
+import {
+  applyCommands,
+  type Command,
+  contentHash,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
+  collectLocalizedStringsFromSchema,
+  collectProtocolObjectIdsFromSchema,
+  dynamicValueReferencesIn,
+  enclosingProtocolObjects,
+  findDynamicValueProblems,
+  type InterfaceTextUpdate,
+  type LocalizationDeclaration,
+  optionIdFromCaseKey,
+  removedOptionIds,
+  stageSchema,
+  withoutRemovedOptionVersions,
+} from '@codaco/protocol-validation';
 
+import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
+import {
+  useConditionsRegistration,
+  withoutUnusedConditions,
+} from '../localization/useDynamicValueSite.ts';
 import type {
   StageEditorActions,
   StageSection,
 } from '../stage-editor-contract.ts';
 import {
+  savedStageFields,
+  SHARED_WORDING_PATH,
   stageDocument,
+  stageFieldsOf,
   type StageFormDraft,
   type StageIdentity,
 } from '../stageDocument.ts';
 import { NOT_READY_MESSAGE, useStageEdit } from '../stageEdit.tsx';
+import { useProtocolContext } from '../state/protocolContext.ts';
+import {
+  NOTHING_STAGED,
+  type StagedCodebook,
+  useStagedCodebookStore,
+} from '../state/stagedCodebook.ts';
+import { useLatest } from '../state/useLatest.ts';
 import {
   dormantFieldsOf,
   mountedPathsOf,
@@ -53,7 +86,22 @@ import {
   SectionOutlineStore,
   type SectionValidationIssue,
 } from './outlineStore.ts';
+import {
+  findProtocolObjectRow,
+  focusProtocolObjectRow,
+} from './protocolObjectRow.ts';
 import { READ_ONLY_MESSAGE } from './readOnlyRefusal.ts';
+import { rewriteFormStore } from './rewriteFormStore.ts';
+import {
+  pendingSharedWording,
+  settleSharedWording,
+  sharedWordingAsk,
+  sharedWordingFieldName,
+  sharedWordingInForm,
+  sharedWordingInUse,
+  sharedWordingIssues,
+} from './sharedWordingDraft.ts';
+import { StagedCodebookProvider } from './StagedCodebookProvider.tsx';
 import {
   type OwnCommandsResult,
   StageEditorFormContext,
@@ -131,12 +179,11 @@ export default function StageEditorShell(props: StageEditorShellProps) {
       key={`${identity.type}:${identity.id}:${discarded}`}
       committedFields={committedFields}
     >
-      {(document, working, setDocument, saved, setSaved) => (
+      {(document, setDocument, saved, setSaved) => (
         <StageEditorFormBody
           {...props}
           identity={identity}
           document={document}
-          working={working}
           setDocument={setDocument}
           saved={saved}
           setSaved={setSaved}
@@ -187,21 +234,43 @@ function StageDocument({
   committedFields: StageFormDraft;
   children: (
     document: StageFormDraft,
-    working: RefObject<StageFormDraft>,
-    setDocument: (fields: StageFormDraft) => void,
+    setDocument: Dispatch<SetStateAction<StageFormDraft>>,
     saved: StageFormDraft,
-    setSaved: (fields: StageFormDraft) => void,
+    setSaved: Dispatch<SetStateAction<StageFormDraft>>,
   ) => ReactNode;
 }>) {
-  const working = useRef<StageFormDraft>(committedFields);
   const [document, setDocument] = useState<StageFormDraft>(committedFields);
   const [saved, setSaved] = useState<StageFormDraft>(committedFields);
 
   return (
     <FormStoreProvider initialValues={document}>
-      {children(document, working, setDocument, saved, setSaved)}
+      <StagedCodebookProvider>
+        {children(document, setDocument, saved, setSaved)}
+      </StagedCodebookProvider>
     </FormStoreProvider>
   );
+}
+
+/**
+ * The working document, as a cell a write can update and the next write read
+ * in the same turn. A class rather than a ref because the editor hands
+ * callbacks that read it to the context it publishes, and a ref read from
+ * those callbacks would look to the React Compiler like a ref read in render.
+ */
+class WorkingDocument {
+  #draft: StageFormDraft;
+
+  constructor(initial: StageFormDraft) {
+    this.#draft = initial;
+  }
+
+  read(): StageFormDraft {
+    return this.#draft;
+  }
+
+  write(next: StageFormDraft): void {
+    this.#draft = next;
+  }
 }
 
 function StageEditorFormBody({
@@ -211,7 +280,6 @@ function StageEditorFormBody({
   className,
   identity,
   document,
-  working,
   setDocument,
   saved,
   setSaved,
@@ -221,10 +289,9 @@ function StageEditorFormBody({
   Readonly<{
     identity: StageIdentity;
     document: StageFormDraft;
-    working: RefObject<StageFormDraft>;
-    setDocument: (fields: StageFormDraft) => void;
+    setDocument: Dispatch<SetStateAction<StageFormDraft>>;
     saved: StageFormDraft;
-    setSaved: (fields: StageFormDraft) => void;
+    setSaved: Dispatch<SetStateAction<StageFormDraft>>;
     lostMessage: string | undefined;
     discardDraft: (message: string) => void;
   }>) {
@@ -235,10 +302,26 @@ function StageEditorFormBody({
   // here: only a held stage has a holder to name, and only a stage still
   // opening is worth trying again in a moment.
   const readOnly = access !== 'editing';
+  // This body is only drawn for a stage the protocol opened, so `unavailable`
+  // (which the shell above answers by drawing something else) cannot be the
+  // access a host's slot is called with.
+  const slotAccess = access === 'unavailable' ? 'pending' : access;
   const writeRefusal =
     access === 'readOnly' ? READ_ONLY_MESSAGE : NOT_READY_MESSAGE;
   const intl = useAppIntl();
+  const localization = useProtocolLocalization();
+  const protocol = useProtocolContext();
+  const { codebook } = protocol;
+  // Read by the shared words a save writes, which a host also reads from a
+  // store subscription: the protocol as it stands then, not as it was when
+  // the callback was made.
+  const latestProtocol = useLatest(protocol);
   const storeApi = useContext(FormStoreContext);
+  const stagedCodebook = useStagedCodebookStore();
+  // The document as the controls last left it, and what a structural write
+  // reads and writes. Held in the body that does both, and seeded from the
+  // document it mounts with; the caller's key remounts the two together.
+  const [working] = useState(() => new WorkingDocument(document));
   const formRef = useRef<HTMLFormElement>(null);
   const fieldScope = useFormFieldScope();
   const outline = useMemo(() => new SectionOutlineStore(), []);
@@ -261,9 +344,17 @@ function StageEditorFormBody({
   const clearRefusedWrite = useCallback(() => {
     setRefusedWrite(undefined);
   }, []);
-  useEffect(() => {
-    if (!readOnly) clearRefusedWrite();
-  }, [clearRefusedWrite, readOnly]);
+  // A refusal reported while the stage cannot be written goes the moment the
+  // stage can be, and only then: a list editor also reports refusals on a
+  // writable stage (a batch it chose not to issue), and those stand until the
+  // next write. Adjusted during the render that sees the access change rather
+  // than in an effect, which would draw one frame of a writable stage still
+  // carrying a refusal banner.
+  const [wasReadOnly, setWasReadOnly] = useState(readOnly);
+  if (wasReadOnly !== readOnly) {
+    setWasReadOnly(readOnly);
+    if (!readOnly) setRefusedWrite(undefined);
+  }
 
   /**
    * The one way a refused structural write is said out loud, wherever the
@@ -291,14 +382,68 @@ function StageEditorFormBody({
    * researcher's unsaved form as no change at all.
    */
   const liveDraft = useCallback((): StageFormDraft => {
-    if (storeApi === undefined) return working.current;
+    if (storeApi === undefined) return working.read();
     return documentFromSubmission({
-      currentFields: working.current,
+      currentFields: working.read(),
       submittedValues: storeApi.getState().getFormValues(),
       mountedPaths: mountedPathsOf(storeApi),
       dormantFields: dormantFieldsOf(storeApi),
     });
-  }, [storeApi]);
+  }, [storeApi, working]);
+
+  // A problem the last save found inside a prompt, a field or another object
+  // of the stage stays with that object when the list holding it is reordered
+  // before the next save.
+  useEffect(() => {
+    // The stage's own id, at `['id']`, names nothing inside the stage.
+    outline.setObjectLocator((id) =>
+      collectProtocolObjectIdsFromSchema(
+        stageSchema,
+        stageDocument(identity, liveDraft()),
+      )
+        .find((object) => object.id === id && object.path.length > 1)
+        ?.path.slice(0, -1),
+    );
+    return () => outline.setObjectLocator(undefined);
+  }, [identity, liveDraft, outline]);
+
+  /**
+   * The shared words a save would write with the stage as the form holds it
+   * now (see `pendingSharedWording`): the researcher's changes to them, and
+   * those the stage is the first to use. Read, like `liveDraft`, rather than
+   * subscribed.
+   */
+  const sharedWordingToSave = useCallback(
+    (fields: StageFormDraft) =>
+      storeApi === undefined
+        ? []
+        : pendingSharedWording(
+            latestProtocol(),
+            identity,
+            fields,
+            (group, key) => sharedWordingInForm(storeApi, group, key),
+          ),
+    [identity, latestProtocol, storeApi],
+  );
+  const pendingWording = useCallback(
+    () => sharedWordingToSave(liveDraft()),
+    [liveDraft, sharedWordingToSave],
+  );
+
+  /**
+   * The shared words of the last save nobody answered, kept with what the
+   * researcher had asked for then: see `handleSubmit`. Any answer clears them.
+   */
+  const unresolvedWording = useRef<
+    | Readonly<{ ask: string; wording: readonly InterfaceTextUpdate[] }>
+    | undefined
+  >(undefined);
+
+  /**
+   * The object the last refused save was about, for the refusal's focus to
+   * reach once its message is on screen: see `onSubmitInvalid`.
+   */
+  const refusedObjectId = useRef<string | undefined>(undefined);
 
   /**
    * How this form writes structurally, as a list editor commits one row
@@ -318,12 +463,37 @@ function StageEditorFormBody({
         return { draft: before, refused: true };
       }
       const next = applyCommands(before, [...commands]);
-      working.current = next;
+      working.write(next);
       setDocument(next);
       clearRefusedWrite();
       return { draft: next, refused: false };
     },
-    [clearRefusedWrite, liveDraft, readOnly, reportRefusedWrite, writeRefusal],
+    [
+      clearRefusedWrite,
+      liveDraft,
+      readOnly,
+      reportRefusedWrite,
+      setDocument,
+      working,
+      writeRefusal,
+    ],
+  );
+
+  /**
+   * Carries a change the host made to the stored stage into every copy of it
+   * the editor holds. Not refused while read-only: it writes nothing the
+   * protocol does not already hold.
+   */
+  const mapDocuments = useCallback(
+    (rewrite: (fields: StageFormDraft) => StageFormDraft) => {
+      if (storeApi !== undefined) {
+        rewriteFormStore(storeApi, liveDraft(), rewrite);
+      }
+      working.write(rewrite(working.read()));
+      setDocument(rewrite);
+      setSaved(rewrite);
+    },
+    [liveDraft, setDocument, setSaved, storeApi, working],
   );
 
   const handleSubmit = useCallback<FormSubmitHandler>(
@@ -338,13 +508,31 @@ function StageEditorFormBody({
         return { success: false, formErrors: [writeRefusal] };
       }
 
-      const fields = documentFromSubmission({
-        currentFields: working.current,
-        submittedValues: values as Record<string, FieldValue>,
-        mountedPaths: mountedPathsOf(storeApi),
-        dormantFields: dormantFieldsOf(storeApi),
-      });
-      working.current = fields;
+      // As the stage will be saved: holding exactly the wording settings that
+      // apply to it (see `stageDocument`), so the schema judges what is
+      // saved, and the draft the form goes on editing is what was stored.
+      // Without the conditions no text names any more (see
+      // `withoutUnusedConditions`), however their last use went, and without
+      // the wording written for options that the stage's codebook changes
+      // leave out (see `withoutVersionsForStagedRemovals`).
+      const fields = withoutVersionsForStagedRemovals(
+        identity,
+        withoutUnusedConditions(
+          savedStageFields(
+            identity,
+            documentFromSubmission({
+              currentFields: working.read(),
+              submittedValues: values as Record<string, FieldValue>,
+              mountedPaths: mountedPathsOf(storeApi),
+              dormantFields: dormantFieldsOf(storeApi),
+            }),
+            localization,
+          ),
+          saved,
+        ),
+        stagedCodebook?.read() ?? NOTHING_STAGED,
+      );
+      working.write(fields);
 
       // The schema's reading of the stage. Anchored problems go to the
       // outline, which files each under the section that answers for it and
@@ -355,7 +543,38 @@ function StageEditorFormBody({
       // section's problems named by that section, then the rules about the
       // stage as a whole. The unattributed ones are deliberately not here;
       // they are what a host's own issue surfacing is for.
-      const { sections: anchored, whole } = stageProblems(identity, fields);
+      const { sections: stageIssues, whole } = stageProblems(
+        identity,
+        fields,
+        localization,
+        codebook,
+      );
+      // The shared words changed in the stage editor, and those the stage is
+      // the first to use, are saved with it, so a word that cannot be saved
+      // refuses the stage, as a setting of its own would, and is answered for
+      // by the field that holds it.
+      //
+      // Worked out from the protocol as well as the draft, and a save that
+      // lands changes what the protocol holds: a save whose answer was lost
+      // would otherwise send different words when it is asked again, under a
+      // different request id, and a stage being added would be added twice.
+      // So while the researcher asks for the same thing (the same stage and
+      // the same words of their own) after a save nobody answered, the same
+      // words go. After an answer they are worked out again: a refused save
+      // wrote nothing, and a collaborator may have saved words for the same
+      // entries since.
+      const ask = contentHash({
+        stage: stageFieldsOf(fields),
+        wording: sharedWordingAsk(storeApi),
+      });
+      const kept = unresolvedWording.current;
+      const wording =
+        kept?.ask === ask ? kept.wording : sharedWordingToSave(fields);
+      const wordingIssues =
+        localization === undefined
+          ? []
+          : sharedWordingIssues(wording, localization.defaultLocale, intl);
+      const anchored = [...stageIssues, ...wordingIssues];
       outline.setValidationIssues(anchored);
       if (anchored.length > 0 || whole.length > 0) {
         const said = [...sectionProblems(sections.getSnapshot()), ...whole];
@@ -365,13 +584,30 @@ function StageEditorFormBody({
         return {
           success: false,
           formErrors: said.length > 0 ? said : [INVALID_STAGE_MESSAGE],
+          // A shared word answers for itself beside its field, which takes
+          // focus as a refused field does, once its part has opened over it.
+          fieldErrors: Object.fromEntries(
+            wordingIssues.map(({ path: [, group, key], message }) => [
+              sharedWordingFieldName(String(group), String(key)),
+              [message],
+            ]),
+          ),
         };
       }
 
-      const outcome = await save(fields);
+      // Forgotten before the save, so that one which throws — a refusal there
+      // is no outcome for — is an answer like any other.
+      unresolvedWording.current = undefined;
+      // The codebook changes made while the stage was open are saved with it,
+      // in the same revision (see `StagedCodebookStore`).
+      const codebookChanges = stagedCodebook?.read() ?? NOTHING_STAGED;
+      const outcome = await save(fields, wording, codebookChanges);
+      if (outcome.status === 'unanswered') {
+        unresolvedWording.current = { ask, wording };
+      }
       if (outcome.status === 'saved') {
         // A save is the only thing that may move the baselines the form's
-        // dirty flag is measured against, and Studio's discard prompt reads
+        // dirty flag is measured against, and a host's discard prompt reads
         // that flag. A structural write and a refused save both advance the
         // working document out of values nobody has stored, so a baseline
         // taking those would let a researcher leave without being asked,
@@ -382,7 +618,27 @@ function StageEditorFormBody({
         // is the other question a section can ask about the stage: what the
         // researcher agreed to, as against what the form is holding now.
         setSaved(fields);
-        storeApi.getState().rebaseToDocument(fields);
+        // The codebook changes it wrote are the protocol's now. Cleared only
+        // where they are the ones that were saved: a change made while the
+        // save was in flight is a change the protocol does not hold yet.
+        if (
+          stagedCodebook !== undefined &&
+          stagedCodebook.read() === codebookChanges
+        ) {
+          stagedCodebook.restore(NOTHING_STAGED);
+        }
+        // The shared words it wrote are the protocol's now, those it left out
+        // of an entry the stage uses are what the protocol shows, and those of
+        // an entry the stage stopped using are gone with the draft.
+        storeApi.getState().rebaseToDocument({
+          ...fields,
+          [SHARED_WORDING_PATH]: settleSharedWording(
+            storeApi,
+            wording,
+            latestProtocol(),
+            sharedWordingInUse(latestProtocol(), identity, fields),
+          ),
+        });
         clearRefusedWrite();
         return { success: true };
       }
@@ -394,18 +650,29 @@ function StageEditorFormBody({
         discardDraft(outcome.message);
         return { success: false, formErrors: [outcome.message] };
       }
+      refusedObjectId.current =
+        outcome.status === 'refused' ? outcome.objectId : undefined;
       return { success: false, formErrors: [outcome.message] };
     },
     [
       clearRefusedWrite,
+      codebook,
       discardDraft,
       identity,
+      intl,
+      latestProtocol,
+      localization,
       outline,
       readOnly,
       save,
+      saved,
       sections,
+      setDocument,
       setSaved,
+      sharedWordingToSave,
+      stagedCodebook,
       storeApi,
+      working,
       writeRefusal,
     ],
   );
@@ -427,7 +694,26 @@ function StageEditorFormBody({
       // Both halves: the element, because an item dialog over the editor
       // renders the same field names; the store's identity, because the
       // stage's NAME is drawn outside this element and is still ours.
-      focusFirstError(errors, formRef.current, fieldScope);
+      //
+      // A refusal the schema anchored at a path has no field error of its
+      // own, so the first field that answers for one takes focus instead.
+      const fieldName = outline
+        .getSnapshot()
+        .flatMap((section) => section.issues)[0]?.fieldName;
+      const answering =
+        Object.keys(errors.fieldErrors).length === 0 && fieldName !== undefined
+          ? { formErrors: [], fieldErrors: { [fieldName]: [] } }
+          : errors;
+      focusFirstError(answering, formRef.current, fieldScope);
+      // A refusal about one row of a list goes to that row. Where the row is
+      // not on screen, focus stays where the refusal left it.
+      const objectId = refusedObjectId.current;
+      refusedObjectId.current = undefined;
+      const row =
+        objectId === undefined
+          ? undefined
+          : findProtocolObjectRow(formRef.current, objectId);
+      if (row !== undefined) focusProtocolObjectRow(row);
     },
   });
 
@@ -453,7 +739,7 @@ function StageEditorFormBody({
   // moving.
   useEffect(() => {
     const form = formRef.current;
-    if (form === null) return;
+    if (form === null) return undefined;
     const observer = new MutationObserver(() => outline.revalidate());
     observer.observe(form, {
       childList: true,
@@ -476,7 +762,9 @@ function StageEditorFormBody({
             committedFields: document,
             savedFields: saved,
             liveDraft,
+            pendingSharedWording: pendingWording,
             applyOwnCommands,
+            mapDocuments,
             reportRefusedWrite,
             identity,
             creation,
@@ -490,7 +778,9 @@ function StageEditorFormBody({
       formId,
       identity,
       liveDraft,
+      mapDocuments,
       outline,
+      pendingWording,
       readOnly,
       reportRefusedWrite,
       saved,
@@ -521,7 +811,13 @@ function StageEditorFormBody({
         */}
         <div className="phone-landscape:px-6 px-4">
           <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-            {header?.({ formId, readOnly, sections, problems })}
+            {header?.({
+              formId,
+              readOnly,
+              access: slotAccess,
+              sections,
+              problems,
+            })}
             <form
               id={formId}
               ref={formRef}
@@ -558,10 +854,17 @@ function StageEditorFormBody({
                   unable to write is a property of the edit, not of any one
                   field, so no section has to remember to pass it down.
                 */}
+                <ConditionsRegistration />
                 <FieldsDisabled disabled={readOnly}>{children}</FieldsDisabled>
               </LayoutGroup>
             </form>
-            {actions?.({ formId, readOnly, sections, problems })}
+            {actions?.({
+              formId,
+              readOnly,
+              access: slotAccess,
+              sections,
+              problems,
+            })}
           </div>
         </div>
       </div>
@@ -585,6 +888,15 @@ function StageEditorFormBody({
  * plain one the protocol schema wrote about a named thing, which the same
  * route passes through untouched.
  */
+/**
+ * Puts the conditions the stage's text tests among what a save writes,
+ * whichever sections the stage has: a text field anywhere in it may add one.
+ */
+function ConditionsRegistration() {
+  const conditions = useConditionsRegistration();
+  return <div hidden {...conditions} />;
+}
+
 function sectionProblems(sections: readonly StageSection[]): string[] {
   return sections.flatMap((section) =>
     section.problems.map((problem) =>
@@ -594,6 +906,85 @@ function sectionProblems(sections: readonly StageSection[]): string[] {
       }),
     ),
   );
+}
+
+/**
+ * `fields` without the versions that the stage's text writes for options that
+ * a variable in the stage's changed codebook sections does not have (see
+ * `withoutRemovedOptionVersions`). An option can be deleted from inside a
+ * stage editor (the Family Pedigree manages its gender identity options
+ * there), and the stage's own text may have a version for it. That version
+ * names an option that no longer exists, so the stage's check would refuse
+ * the save until the researcher found and removed it.
+ *
+ * The text is compared with the options each changed variable has as the
+ * edit leaves it (`edited`), not with what the protocol held before (`base`):
+ * an option created and removed in the same edit, or on a variable or section
+ * the edit created, was never in the protocol, and its version must go too.
+ * Text about a variable that no changed section has is left as it is.
+ */
+function withoutVersionsForStagedRemovals(
+  identity: StageIdentity,
+  fields: StageFormDraft,
+  staged: StagedCodebook,
+): StageFormDraft {
+  const sections = Object.values(staged).map(({ edited }) => edited);
+  if (sections.length === 0) return fields;
+  const removed = removedOptionIds(
+    [optionsTheTextChooses(identity, fields)],
+    sections,
+  );
+  if (removed.size === 0) return fields;
+  let protocol: Readonly<{ stages: readonly SectionDoc[] }> = {
+    stages: [{ ...fields, id: identity.id, type: identity.type }],
+  };
+  for (const [variableId, optionIds] of removed) {
+    protocol = withoutRemovedOptionVersions(protocol, variableId, optionIds);
+  }
+  const [stage] = protocol.stages;
+  if (stage === undefined) return fields;
+  const { id: _id, type: _type, ...pruned } = stage;
+  return pruned;
+}
+
+/**
+ * The options that the stage's text gives a version for, in any translation,
+ * by the variable whose select chooses them. They are returned in the shape
+ * of a codebook record that holds variables, so that `removedOptionIds` can
+ * compare them with the options the changed sections have.
+ */
+function optionsTheTextChooses(
+  identity: StageIdentity,
+  fields: StageFormDraft,
+): Readonly<{
+  variables: Record<string, { options: { id: string }[] }>;
+}> {
+  const byVariable = new Map<string, Set<string>>();
+  const document = stageDocument(identity, fields);
+  for (const { value } of collectLocalizedStringsFromSchema(
+    stageSchema,
+    document,
+  )) {
+    for (const message of Object.values(value)) {
+      for (const { parsed, caseKeys } of dynamicValueReferencesIn(message)) {
+        if (parsed?.kind !== 'attribute') continue;
+        const options = byVariable.get(parsed.variableId) ?? new Set();
+        for (const key of caseKeys) {
+          const optionId = optionIdFromCaseKey(key);
+          if (optionId !== undefined) options.add(optionId);
+        }
+        byVariable.set(parsed.variableId, options);
+      }
+    }
+  }
+  return {
+    variables: Object.fromEntries(
+      [...byVariable].map(([variableId, options]) => [
+        variableId,
+        { options: [...options].map((id) => ({ id })) },
+      ]),
+    ),
+  };
 }
 
 /**
@@ -619,11 +1010,45 @@ function sectionProblems(sections: readonly StageSection[]): string[] {
 function stageProblems(
   identity: StageIdentity,
   fields: StageFormDraft,
+  localization: LocalizationDeclaration | undefined,
+  codebook: unknown,
 ): Readonly<{ sections: SectionValidationIssue[]; whole: string[] }> {
-  const result = stageSchema.safeParse(stageDocument(identity, fields));
-  if (result.success) return { sections: [], whole: [] };
+  const document = stageDocument(identity, fields);
+  const result = stageSchema.safeParse(document);
   const sections: SectionValidationIssue[] = [];
   const whole: string[] = [];
+
+  // What the protocol's own check asks of the values a stage's text shows,
+  // and which the stage's schema cannot: that each is bound and can be shown
+  // there. A stage saved without asking would leave the protocol invalid
+  // until it is next checked whole.
+  const seen = new Set<string>();
+  for (const problem of findDynamicValueProblems(
+    { codebook, stages: [document] },
+    collectLocalizedStringsFromSchema(stageSchema, document).map((hit) => ({
+      ...hit,
+      path: ['stages', 0, ...hit.path],
+    })),
+  )) {
+    const path = problem.path.slice(2);
+    const key = JSON.stringify([path, problem.message]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (path.length === 0) {
+      whole.push(problem.message);
+      continue;
+    }
+    sections.push({
+      path,
+      code: 'custom',
+      message: problem.message,
+      absent: false,
+    });
+  }
+
+  if (result.success) {
+    return { sections: withEnclosingObjects(document, sections), whole };
+  }
   for (const issue of result.error.issues) {
     const path = issue.path.map((part) =>
       typeof part === 'symbol' ? String(part) : part,
@@ -644,7 +1069,29 @@ function stageProblems(
       absent: isUnanswered(getValue(fields, path)),
     });
   }
-  return { sections, whole };
+  return { sections: withEnclosingObjects(document, sections), whole };
+}
+
+/**
+ * Each issue with the innermost protocol object inside the stage that holds
+ * it. The stage itself is left out: every problem is inside it, so it says
+ * nothing about where one belongs.
+ */
+function withEnclosingObjects(
+  document: SectionDoc,
+  issues: readonly SectionValidationIssue[],
+): SectionValidationIssue[] {
+  const objects = enclosingProtocolObjects(
+    stageSchema,
+    document,
+    issues.map((issue) => issue.path),
+  );
+  return issues.map((issue, index) => {
+    const object = objects[index];
+    return object === undefined || object.path.length === 0
+      ? issue
+      : { ...issue, object };
+  });
 }
 
 /**

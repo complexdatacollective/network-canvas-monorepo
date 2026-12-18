@@ -9,7 +9,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import AppUpdateIndicator from '../AppUpdateIndicator';
 
-const renderAvailableUpdate = (onInstall: () => Promise<boolean>) => {
+const renderAvailableUpdate = (
+  onInstall: () => Promise<boolean>,
+  body = "## What's new\n\n- Faster protocol loading",
+) => {
   render(
     <AppUpdateIndicator
       status="available"
@@ -19,7 +22,7 @@ const renderAvailableUpdate = (onInstall: () => Promise<boolean>) => {
       availableVersion="8.0.0-beta.2"
       releaseNotes={{
         version: '8.0.0-beta.2',
-        body: "## What's new\n\n- Faster protocol loading",
+        body,
       }}
       onInstall={onInstall}
       unsavedWorkCaveat="Saved responses are kept."
@@ -62,20 +65,29 @@ describe('AppUpdateIndicator', () => {
     expect(onInstall).not.toHaveBeenCalled();
   });
 
-  it('renders release notes as a bounded surface with subordinate headings', () => {
+  // The bounded surface itself is a visual state of the Available story.
+  it('renders release notes in a named region under a subordinate heading', () => {
     renderAvailableUpdate(vi.fn().mockResolvedValue(true));
 
     expect(
       screen.getByRole('heading', { level: 3, name: "What's new" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Interviewer changelog' }),
+    ).toBeInTheDocument();
+  });
 
-    const changelog = screen.getByRole('region', {
-      name: 'Interviewer changelog',
-    });
-    expect(changelog.parentElement?.parentElement).toHaveClass(
-      'bg-surface-1',
-      'max-h-72',
+  // Release notes are GitHub markdown, so GitHub's additions apply to them,
+  // unlike protocol text.
+  it('makes a bare web address in the release notes a link', () => {
+    renderAvailableUpdate(
+      vi.fn().mockResolvedValue(true),
+      'See https://example.org/changes for details.',
     );
+
+    expect(
+      screen.getByRole('link', { name: 'https://example.org/changes' }),
+    ).toHaveAttribute('href', 'https://example.org/changes');
   });
 
   it('shows progress while the update activates', async () => {
@@ -131,7 +143,7 @@ describe('AppUpdateIndicator', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
   });
 
-  it('uses an explanatory description and primary close action after updating', () => {
+  it('uses an explanatory description and a close action after updating', () => {
     render(
       <AppUpdateIndicator
         status="updated"
@@ -157,13 +169,10 @@ describe('AppUpdateIndicator', () => {
       ),
     ).toBeInTheDocument();
 
-    const closeButton = within(screen.getByRole('contentinfo')).getByRole(
-      'button',
-      { name: 'Close' },
-    );
-    expect(closeButton).toHaveClass(
-      'bg-(--component-text)',
-      '[--component-text:var(--primary)]',
-    );
+    expect(
+      within(screen.getByRole('contentinfo')).getByRole('button', {
+        name: 'Close',
+      }),
+    ).toBeEnabled();
   });
 });

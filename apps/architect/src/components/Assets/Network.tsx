@@ -1,5 +1,4 @@
 /* eslint-disable react/jsx-props-no-spreading */
-import { compose } from '@reduxjs/toolkit';
 import { useEffect, useMemo, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -21,7 +20,8 @@ const messages = defineMessages({
   showingOfRows: {
     id: 'architect.assets.network.showingOfRows',
     defaultMessage: 'Showing {ROW_LIMIT} of {value2} rows',
-    description: 'Visible text in components / Assets / Network.',
+    description:
+      'Note above the table in the network data resource preview, shown when the file has more rows (nodes) than the table displays. ROW_LIMIT is the number of rows shown; value2 is the total number of rows in the file.',
   },
 });
 
@@ -70,11 +70,10 @@ const Network = ({
     const result = networkReader(assetName, assetId);
     if (result) {
       void (async () => {
-        const networkData: unknown = await result;
+        const data = await result;
         if (cancelled) {
           return;
         }
-        const data = networkData as Partial<NetworkType> | undefined;
         setLoaded({
           assetId,
           assetName,
@@ -112,8 +111,4 @@ const Network = ({
     </>
   );
 };
-export default compose(withAssetPath)(
-  Network as unknown as React.ComponentType<unknown>,
-) as unknown as React.ComponentType<{
-  id: string;
-}>;
+export default withAssetPath(Network);

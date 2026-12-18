@@ -1,0 +1,15 @@
+{
+  "content": {
+    "en": "# This study is not looking for more people like you."
+  },
+  "finishedContent": {
+    "en": "# Interview Finished\n\nThank you for participating!"
+  },
+  "id": "id-1",
+  "label": {
+    "en": "Not eligible"
+  },
+  "mode": "confirmation",
+  "outcome": "ineligible",
+  "type": "FinishSession"
+}

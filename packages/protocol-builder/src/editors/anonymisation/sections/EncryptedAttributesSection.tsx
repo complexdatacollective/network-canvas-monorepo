@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import {
@@ -12,17 +12,20 @@ import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import CheckboxGroupField from '@codaco/fresco-ui/form/fields/CheckboxGroup';
 import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { VariableTypes } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { type Stage, VariableTypes } from '@codaco/protocol-validation';
 
-import { codebookEditingMessages } from '../../../codebook/codebookMessages.ts';
 import { documentWithUpdatedVariable } from '../../../codebook/editing.ts';
 import { useCodebookSectionWrite } from '../../../codebook/writes.ts';
 import { READ_ONLY_MESSAGE } from '../../../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
+import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
+import { stageNameMessages } from '../../../naming/stageNameInternals.ts';
 import type { CodebookSubject } from '../../../protocol-context.ts';
+import { isPresenceOperator } from '../../../rules/operators.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
+import { useLatest } from '../../../state/useLatest.ts';
 import { anonymisationMessages } from './anonymisationMessages.ts';
 
 /**
@@ -47,6 +50,49 @@ type NodeTypeView = Readonly<{
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const INTERVIEW_NETWORK = 'existing';
+
+/**
+ * The rules in one stage that read interview answers: its own filter, each
+ * filter of a narrative's presets, its skip logic, and any side panel over
+ * the interview's own network. These are the
+ * rule sets the protocol schema refuses a comparison on an encrypted attribute
+ * in — rules are checked without the participant's passphrase. A panel over an
+ * imported file reads the researcher's own rows, which are never encrypted.
+ */
+const rulesReadingInterview = (stage: Readonly<Stage>) => [
+  ...('filter' in stage ? (stage.filter?.rules ?? []) : []),
+  ...(stage.type === 'Narrative' ? stage.presets : []).flatMap(
+    (preset) => preset.filter?.rules ?? [],
+  ),
+  ...(stage.skipLogic?.filter.rules ?? []),
+  ...('panels' in stage ? (stage.panels ?? []) : []).flatMap((panel) =>
+    panel.dataSource === INTERVIEW_NETWORK ? (panel.filter?.rules ?? []) : [],
+  ),
+];
+
+/**
+ * How many rules each stage holds that compare one node attribute's answers.
+ * A rule that only checks whether it is answered still works once it is
+ * encrypted, so it does not count.
+ */
+const stagesWithComparisonsOn = (
+  stages: readonly Readonly<Stage>[],
+  typeId: string,
+  variableId: string,
+): readonly Readonly<{ stage: Readonly<Stage>; ruleCount: number }>[] =>
+  stages.flatMap((stage) => {
+    const ruleCount = rulesReadingInterview(stage).filter(
+      (rule) =>
+        rule.type === 'node' &&
+        rule.options.type === typeId &&
+        'attribute' in rule.options &&
+        rule.options.attribute === variableId &&
+        !isPresenceOperator(rule.options.operator),
+    ).length;
+    return ruleCount === 0 ? [] : [{ stage, ruleCount }];
+  });
 
 /**
  * Every attribute of one type carrying the flag, read from the AUTHORITATIVE
@@ -79,8 +125,8 @@ const encryptedVariableIds = (document: SectionDoc): readonly string[] => {
  * A plain `Section` rather than the package's `BuilderSection`, because
  * `encrypted` is a property of a CODEBOOK attribute and not a stage field:
  * there are no form values under this panel for a capability's own discard to
- * throw away, and the write it makes is immediate and outside the stage's
- * save.
+ * throw away; the change it makes is kept with the stage's draft as a codebook
+ * change (see `StagedCodebookStore`).
  */
 function NodeTypeAttributes({
   view,
@@ -111,7 +157,12 @@ function NodeTypeAttributes({
   return (
     <Section
       key={switchGeneration}
-      title={view.name}
+      // The researcher's name for the type reads in its own direction.
+      title={
+        <span dir="auto" className="text-match-parent">
+          {view.name}
+        </span>
+      }
       description={intl.formatMessage(
         anonymisationMessages.typeSwitchDescription,
       )}
@@ -135,9 +186,7 @@ function NodeTypeAttributes({
           // says the type once for a reader who can see it, and a screen
           // reader meeting the group on its own has to be told which type's
           // attributes these are.
-          label={intl.formatMessage(anonymisationMessages.attributeGroupLabel, {
-            typeName: view.name,
-          })}
+          label={`Encrypted attributes for ${view.name}`}
           labelHidden
           options={[...view.options]}
           value={[...view.encrypted]}
@@ -155,13 +204,14 @@ function NodeTypeAttributes({
  * `encrypted` is a property of a CODEBOOK attribute, not of this stage: it
  * decides how the interview stores that attribute wherever it is collected,
  * and it outlives any stage that happens to switch it on. So a change here is
- * a codebook edit, taken under the codebook section's own lock and committed
- * at once — not part of this stage's save, and unaffected by cancelling it.
- * The section is composed into this editor because this is where a researcher
- * goes looking for it.
+ * a codebook edit — but one made while editing this stage, and so part of
+ * that edit like every codebook change made inside a stage editor: kept with
+ * the stage's draft, saved with the stage, and undone by cancelling it (see
+ * `StagedCodebookStore`). The section is composed into this editor because
+ * this is where a researcher goes looking for it.
  *
  * Nothing here is mirrored locally. The list, the checkboxes and their state
- * are read from the authoritative codebook every render, so a type or an
+ * are read from the codebook as the editor shows it every render, so a type or an
  * attribute a collaborator changes — including one that stops being text —
  * is reflected here without this section issuing anything of its own. Each
  * type's switch is the one thing a component underneath holds state for, and
@@ -171,19 +221,18 @@ function NodeTypeAttributes({
  * Each type is a switch of its own, and switching one off un-encrypts every
  * attribute of that type at once, as Architect's does: saying "this type is
  * not protected after all" is otherwise a study's worth of clicks, one box at
- * a time, each its own codebook write. The loss is real, so it is confirmed
+ * a time, each its own codebook change. The loss is real, so it is confirmed
  * first.
  */
 export default function EncryptedAttributesSection() {
   const intl = useAppIntl();
+  const localize = useLocalizedText();
   const { readOnly } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const writeCodebookSection = useCodebookSectionWrite();
   /**
-   * What was announced last, encoded rather than formatted: an announcement
-   * stays in its live region until another replaces it, so a sentence resolved
-   * when the choice was made would be the one thing left in the old language
-   * after the reader changes it.
+   * What was announced last. English, like every screen-reader-only string,
+   * so it is the sentence itself rather than an encoded message.
    */
   const [announcement, setAnnouncement] = useState('');
   /**
@@ -195,7 +244,6 @@ export default function EncryptedAttributesSection() {
   const [failure, setFailure] = useState<
     Readonly<{ message: string; held: boolean }> | undefined
   >(undefined);
-  const [busy, setBusy] = useState(false);
   const { confirm } = useDialog();
   /**
    * Whether this researcher may still write, at the moment a decision is acted
@@ -208,8 +256,7 @@ export default function EncryptedAttributesSection() {
    * downstream would refuse the write. A deferred create asks the same
    * question of its own slot (`useCreateAttributeForSlot`'s `liveTarget`).
    */
-  const writable = useRef(!readOnly);
-  writable.current = !readOnly;
+  const writable = useLatest(!readOnly);
 
   const nodeTypes = useMemo<readonly NodeTypeView[]>(() => {
     const definitions = protocolContext.codebook.node ?? {};
@@ -243,17 +290,14 @@ export default function EncryptedAttributesSection() {
    * under a gesture in progress takes the panel away mid-edit, and a
    * researcher who opened a type that protects nothing yet must keep the empty
    * panel they opened.
-   *
-   * A collaborator's move that arrives while one of this section's own writes
-   * is in flight is DEFERRED, never dropped: it re-seeds on the render that
-   * write's settling causes, so a type nobody in this session touched still
-   * ends up saying what the codebook says.
    */
   const [switchGenerations, setSwitchGenerations] = useState<
     ReadonlyMap<string, number>
   >(() => new Map());
   /** What each type's switch was last seeded from. */
-  const seenProtection = useRef(new Map<string, boolean>());
+  const [seenProtection, setSeenProtection] = useState<
+    ReadonlyMap<string, boolean>
+  >(() => new Map());
   /**
    * What this section's own write will leave each type protecting.
    *
@@ -261,31 +305,32 @@ export default function EncryptedAttributesSection() {
    * researcher: re-seeding on it would close the panel the moment they untick
    * the last attribute, mid-edit, over a section they still have open.
    */
-  const askedProtection = useRef(new Map<string, boolean>());
-  /** How many writes of this section's own are waiting or in flight. */
-  const pending = useRef(0);
+  const [askedProtection, setAskedProtection] = useState<
+    ReadonlyMap<string, boolean>
+  >(() => new Map());
 
   // Adjusted during render rather than in an effect: a collaborator's change
   // is the codebook moving under the editor, and showing the switch it
   // replaced for a frame first is showing the researcher something untrue.
   const reseeded: string[] = [];
+  let seenNow = seenProtection;
+  let askedNow = askedProtection;
   for (const view of nodeTypes) {
-    const seen = seenProtection.current.get(view.typeId);
+    const seen = seenNow.get(view.typeId);
     if (seen === view.hasEncrypted) continue;
-    const ours = askedProtection.current.get(view.typeId) === view.hasEncrypted;
-    // A move this section did not make, arriving while a write of its own is
-    // in flight, has NOT been seeded: recording it as seen here is what would
-    // lose it for the session, because the render that follows the write
-    // settling could no longer tell this type from one already seeded. Left
-    // unseen, the same move re-seeds on that render instead — which is the
-    // only reason the switch can be deferred rather than dropped.
-    if (seen !== undefined && !ours && pending.current > 0) continue;
-    seenProtection.current.set(view.typeId, view.hasEncrypted);
-    askedProtection.current.delete(view.typeId);
+    const ours = askedNow.get(view.typeId) === view.hasEncrypted;
+    seenNow = new Map(seenNow).set(view.typeId, view.hasEncrypted);
+    if (askedNow.has(view.typeId)) {
+      const withoutAsked = new Map(askedNow);
+      withoutAsked.delete(view.typeId);
+      askedNow = withoutAsked;
+    }
     // A type met for the first time is seeded by mounting, not by re-mounting.
     if (seen === undefined || ours) continue;
     reseeded.push(view.typeId);
   }
+  if (seenNow !== seenProtection) setSeenProtection(seenNow);
+  if (askedNow !== askedProtection) setAskedProtection(askedNow);
   if (reseeded.length > 0) {
     setSwitchGenerations((generations) => {
       const next = new Map(generations);
@@ -295,6 +340,15 @@ export default function EncryptedAttributesSection() {
       return next;
     });
   }
+
+  const markAsked = (typeId: string, protects: boolean) =>
+    setAskedProtection((asked) => new Map(asked).set(typeId, protects));
+  const clearAsked = (typeId: string) =>
+    setAskedProtection((asked) => {
+      const next = new Map(asked);
+      next.delete(typeId);
+      return next;
+    });
 
   const setEncrypted = async (
     view: NodeTypeView,
@@ -307,52 +361,40 @@ export default function EncryptedAttributesSection() {
       variableId;
 
     setFailure(undefined);
-    setBusy(true);
-    pending.current += 1;
-    try {
-      const outcome = await writeCodebookSection(subject, (authoritative) => {
-        const next = documentWithUpdatedVariable({
-          subject,
-          authoritativeDocument: authoritative,
-          variableId,
-          // Switching encryption off REMOVES the property rather than storing
-          // `false`: absence is how the protocol schema spells "not
-          // encrypted", and a stored `false` would go on saying something
-          // about an attribute nobody is protecting.
-          draft: encrypted ? { encrypted: true } : {},
-          replaceProperties: ['encrypted'],
-        });
-        // Read off the document being written rather than predicted from the
-        // checkbox: unticking the last TEXT attribute leaves the type
-        // protecting whatever a stranded flag elsewhere in it still protects.
-        askedProtection.current.set(
-          view.typeId,
-          encryptedVariableIds(next).length > 0,
-        );
-        return next;
+    const outcome = await writeCodebookSection(subject, (authoritative) => {
+      const next = documentWithUpdatedVariable({
+        subject,
+        authoritativeDocument: authoritative,
+        variableId,
+        layouts: protocolContext.codebook.layouts,
+        // Switching encryption off REMOVES the property rather than storing
+        // `false`: absence is how the protocol schema spells "not
+        // encrypted", and a stored `false` would go on saying something
+        // about an attribute nobody is protecting.
+        draft: encrypted ? { encrypted: true } : {},
+        replaceProperties: ['encrypted'],
       });
-      if (outcome.status !== 'applied') {
-        // Nothing landed, so the codebook has not moved and the marker would
-        // otherwise swallow the next change a collaborator makes.
-        askedProtection.current.delete(view.typeId);
-        setFailure({
-          message: outcome.message,
-          held: outcome.refusal.kind === 'held',
-        });
-        return;
-      }
-      setAnnouncement(
-        createMessageError(
-          encrypted
-            ? anonymisationMessages.encryptedAnnouncement
-            : anonymisationMessages.notEncryptedAnnouncement,
-          { attributeName: label },
-        ),
-      );
-    } finally {
-      pending.current -= 1;
-      setBusy(false);
+      // Read off the document being written rather than predicted from the
+      // checkbox: unticking the last TEXT attribute leaves the type
+      // protecting whatever a stranded flag elsewhere in it still protects.
+      markAsked(view.typeId, encryptedVariableIds(next).length > 0);
+      return next;
+    });
+    if (outcome.status !== 'applied') {
+      // Nothing landed, so the codebook has not moved and the marker would
+      // otherwise swallow the next change a collaborator makes.
+      clearAsked(view.typeId);
+      setFailure({
+        message: outcome.message,
+        held: outcome.refusal.kind === 'held',
+      });
+      return;
     }
+    setAnnouncement(
+      encrypted
+        ? `${label} is now encrypted.`
+        : `${label} is no longer encrypted.`,
+    );
   };
 
   /**
@@ -366,41 +408,33 @@ export default function EncryptedAttributesSection() {
   const clearType = async (view: NodeTypeView): Promise<boolean> => {
     const subject: CodebookSubject = { entity: 'node', type: view.typeId };
     setFailure(undefined);
-    setBusy(true);
-    pending.current += 1;
-    try {
-      const outcome = await writeCodebookSection(subject, (authoritative) => {
-        askedProtection.current.set(view.typeId, false);
-        return encryptedVariableIds(authoritative).reduce(
-          (document, variableId) =>
-            documentWithUpdatedVariable({
-              subject,
-              authoritativeDocument: document,
-              variableId,
-              draft: {},
-              replaceProperties: ['encrypted'],
-            }),
-          authoritative,
-        );
-      });
-      if (outcome.status !== 'applied') {
-        askedProtection.current.delete(view.typeId);
-        setFailure({
-          message: outcome.message,
-          held: outcome.refusal.kind === 'held',
-        });
-        return false;
-      }
-      setAnnouncement(
-        createMessageError(anonymisationMessages.clearedTypeAnnouncement, {
-          typeName: view.name,
-        }),
+    const outcome = await writeCodebookSection(subject, (authoritative) => {
+      markAsked(view.typeId, false);
+      return encryptedVariableIds(authoritative).reduce(
+        (document, variableId) =>
+          documentWithUpdatedVariable({
+            subject,
+            authoritativeDocument: document,
+            variableId,
+            layouts: protocolContext.codebook.layouts,
+            draft: {},
+            replaceProperties: ['encrypted'],
+          }),
+        authoritative,
       );
-      return true;
-    } finally {
-      pending.current -= 1;
-      setBusy(false);
+    });
+    if (outcome.status !== 'applied') {
+      clearAsked(view.typeId);
+      setFailure({
+        message: outcome.message,
+        held: outcome.refusal.kind === 'held',
+      });
+      return false;
     }
+    setAnnouncement(
+      `No attribute of the ${view.name} type is encrypted any more.`,
+    );
+    return true;
   };
 
   /**
@@ -431,7 +465,7 @@ export default function EncryptedAttributesSection() {
       onConfirm: () => undefined,
     });
     if (confirmed !== true) return false;
-    if (!writable.current) {
+    if (!writable()) {
       // Said rather than silently refused. Every other way this section
       // declines a change puts a sentence above it, and a switch that simply
       // sprang back would be the one refusal the researcher is left to guess
@@ -447,14 +481,52 @@ export default function EncryptedAttributesSection() {
       next.filter((value): value is string => typeof value === 'string'),
     );
     const current = new Set(view.encrypted);
-    for (const { value } of view.options) {
+    for (const { value, label } of view.options) {
       if (chosen.has(value) === current.has(value)) continue;
+      if (chosen.has(value)) {
+        // Refused before anything is written, because the codebook change
+        // would leave a rule elsewhere in the protocol that the schema then
+        // refuses — on a stage this editor is not editing. Unticking is never
+        // refused: it is the way out of exactly that state.
+        const using = stagesWithComparisonsOn(
+          protocolContext.orderedStages,
+          view.typeId,
+          value,
+        );
+        if (using.length > 0) {
+          setFailure({
+            message: createMessageError(
+              anonymisationMessages.attributeUsedByRule,
+              {
+                attributeName: label,
+                ruleCount: using.reduce(
+                  (total, { ruleCount }) => total + ruleCount,
+                  0,
+                ),
+                stageNames: {
+                  list: using.map(({ stage }) => ({
+                    messageError: createMessageError(
+                      stageNameMessages.quotedName,
+                      { stageName: localize(stage.label).text },
+                    ),
+                  })),
+                },
+              },
+            ),
+            // Said as a notice, as a read-only refusal is: nothing is wrong
+            // with the protocol, and the tick is fine once the rule is gone.
+            held: true,
+          });
+          continue;
+        }
+      }
       void setEncrypted(view, value, chosen.has(value));
     }
   };
 
   return (
     <BuilderSection
+      sectionKey="encrypted-attributes"
       title={intl.formatMessage(anonymisationMessages.encryptedAttributesTitle)}
       description={intl.formatMessage(
         anonymisationMessages.encryptedAttributesDescription,
@@ -488,30 +560,16 @@ export default function EncryptedAttributesSection() {
           key={view.typeId}
           view={view}
           switchGeneration={switchGenerations.get(view.typeId) ?? 0}
-          disabled={readOnly || busy}
+          disabled={readOnly}
           onChange={(next) => handleChange(view, next)}
           onRequestOpenChange={(open) => requestOpenChange(view, open)}
         />
       ))}
 
-      {/* Every checkbox above is disabled while a codebook write is in flight,
-          so a tick made in that window reaches nothing. Saying the section is
-          saving is what keeps that from being silent: without it a researcher
-          ticks a second attribute, watches the box refuse to move, and is told
-          neither why nor that a change is already on its way. A live region
-          rather than an `aria-busy` one: `aria-busy` tells a screen reader to
-          hold an announcement back until it clears, and this sentence is only
-          ever on screen while it would not. */}
-      {busy && (
-        <Paragraph role="status" margin="none" emphasis="muted">
-          {intl.formatMessage(codebookEditingMessages.saving)}
-        </Paragraph>
-      )}
-
       {/* Mounted with the section rather than with the message, so the first
           announcement updates a region that was already there. */}
-      <span className="sr-only" aria-live="polite" aria-atomic="true">
-        {formatMessageError(announcement, intl) ?? announcement}
+      <span className="sr-only" aria-live="polite" aria-atomic="true" lang="en">
+        {announcement}
       </span>
     </BuilderSection>
   );

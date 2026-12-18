@@ -1,18 +1,28 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect } from 'react';
+import { useMemo } from 'react';
 
+import { stagger } from '@codaco/fresco-ui/motion';
 import type { Stage } from '@codaco/protocol-validation';
+import { entityPrimaryKeyProperty } from '@codaco/shared-consts';
 
+import BinPrompts from '../../components/BinPrompts';
+import BinSelectAnnouncer from '../../components/BinSelectAnnouncer';
 import NodeDrawer from '../../components/NodeDrawer';
-import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
-import useReadyForNextStage from '../../hooks/useReadyForNextStage';
+import { useBinSelection } from '../../hooks/useBinSelection';
+import useCompletePlacement from '../../hooks/useCompletePlacement';
 import { useStageSelector } from '../../hooks/useStageSelector';
-import { getCurrentStageId } from '../../selectors/session';
+import { useStageWording } from '../../localization/useStageWording';
+import {
+  getCurrentStageId,
+  getNetworkNodesForType,
+} from '../../selectors/session';
 import type { StageProps } from '../../types';
-import OrdinalBinItem from './components/OrdinalBinItem';
+import OrdinalBinItem, {
+  BIN_NODE_DRAG_SOURCE,
+} from './components/OrdinalBinItem';
 import { useOrdinalBins } from './useOrdinalBins';
 
 type OrdinalBinStageProps = StageProps<'OrdinalBin'>;
@@ -27,14 +37,16 @@ const binsContainerVariants = {
   animate: {
     opacity: 1,
     transition: {
-      staggerChildren: 0.05,
+      staggerChildren: stagger.tight,
       when: 'beforeChildren' as const,
     },
   },
   exit: { opacity: 0 },
 };
 
-const OrdinalBin = (_props: OrdinalBinStageProps) => {
+const OrdinalBin = ({ stage }: OrdinalBinStageProps) => {
+  const selectMode = stage.behaviours?.interactionMode === 'select';
+
   const {
     prompt,
     prompt: { variable: activePromptVariable },
@@ -42,16 +54,26 @@ const OrdinalBin = (_props: OrdinalBinStageProps) => {
 
   const stageId = useStageSelector(getCurrentStageId);
   const { bins, unplacedNodes } = useOrdinalBins();
+  const binValues = useMemo(() => bins.map((bin) => bin.value), [bins]);
+  const stageNodes = useStageSelector(getNetworkNodesForType);
+  const { focalNode, settling, choose, advanceFrom } = useBinSelection({
+    enabled: selectMode,
+    nodes: stageNodes,
+    unplacedNodes,
+    sortRules: prompt.bucketSortOrder,
+  });
 
-  const { updateReady } = useReadyForNextStage();
-
-  useEffect(() => {
-    updateReady(unplacedNodes.length === 0);
-  }, [unplacedNodes.length, updateReady]);
+  useCompletePlacement({
+    unplacedCount: unplacedNodes.length,
+    required: stage.behaviours?.requireCompletePlacement,
+    notice: useStageWording(stage).shown('unplacedNodesNotice'),
+  });
 
   return (
-    <div className="interface overflow-hidden pb-0">
-      <Prompts />
+    // The columns end above the navigation's row and stay put when the
+    // drawer opens over their foot.
+    <div className="interface overflow-hidden pb-(--interview-bottom-row) portrait:pt-(--interview-top-row)">
+      <BinPrompts focalNode={focalNode} />
       <div className="min-h-0 w-full flex-1">
         <AnimatePresence mode="wait">
           {prompt && activePromptVariable && (
@@ -80,13 +102,38 @@ const OrdinalBin = (_props: OrdinalBinStageProps) => {
                   promptId={prompt.id}
                   sortOrder={prompt.binSortOrder}
                   totalBins={bins.length}
+                  binValues={binValues}
+                  select={
+                    selectMode
+                      ? {
+                          focalNode,
+                          onPlaced: advanceFrom,
+                          onChoose: choose,
+                        }
+                      : undefined
+                  }
                 />
               ))}
             </motion.div>
           )}
         </AnimatePresence>
       </div>
-      <NodeDrawer nodes={unplacedNodes} itemType="NODE" />
+      {selectMode && (
+        <BinSelectAnnouncer
+          node={focalNode}
+          settling={settling}
+          promptId={prompt.id}
+        />
+      )}
+      <NodeDrawer
+        nodes={unplacedNodes}
+        // In select mode the participant taps people instead of dragging them.
+        dragSource={selectMode ? undefined : BIN_NODE_DRAG_SOURCE}
+        collapsible={!selectMode}
+        selectedNodeId={focalNode?.[entityPrimaryKeyProperty]}
+        onNodeClick={selectMode ? choose : undefined}
+        selectionKey={prompt.id}
+      />
     </div>
   );
 };

@@ -2,10 +2,9 @@
   - toolbar "Network composer tools":
     - group "Editing tools":
       - button "Select"
-      - button "Add node" [expanded] [pressed]
-      - dialog:
-        - textbox "Person name":
-          - /placeholder: Type a name, then press Enter
+      - button "Person" [expanded] [pressed]
+      - dialog "Person":
+        - textbox "Type a name, then press Enter"
     - separator
     - group "Layout tools":
       - button "Automatic layout"
@@ -16,9 +15,12 @@
   - application:
     - button "Alice"
     - button "Bob"
-  - navigation:
-    - button "Settings"
-    - button "Previous Step" [disabled]
-    - progressbar "Progress indicator": x
-    - button "Next Step"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
   - region "Interview notifications"

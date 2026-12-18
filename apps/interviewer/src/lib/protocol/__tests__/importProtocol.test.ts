@@ -2,6 +2,9 @@ import JSZip from 'jszip';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
+import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
+import { withInterfaceText } from '@codaco/interview/supplied-wording';
+import { hashProtocol } from '@codaco/protocol-validation';
 import { interviewerCatalogSource } from '~/locales/catalogs';
 
 import { importProtocolFromFile } from '../importProtocol';
@@ -86,6 +89,38 @@ describe('importProtocolFromFile error reporting', () => {
     expect(result.message).not.toBe('This protocol could not be opened.');
   });
 
+  it('tells the researcher to update when the protocol is from a newer version', async () => {
+    const bytes = await buildArchive({
+      'protocol.json': JSON.stringify({
+        schemaVersion: COMPATIBLE_PROTOCOL_SCHEMA_VERSION + 1,
+        name: 'From the future',
+      }),
+    });
+
+    const result = await importProtocolFromFile(asFile(bytes));
+
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.error).toBe('unsupported-version');
+    expect(result.message).not.toMatch(IMPLEMENTATION_DETAIL);
+    expect(result.message).toMatch(/newer version/i);
+    expect(saveProtocolMock).not.toHaveBeenCalled();
+  });
+
+  it('describes a protocol that does not say which version made it', async () => {
+    const bytes = await buildArchive({
+      'protocol.json': JSON.stringify({ name: 'No version' }),
+    });
+
+    const result = await importProtocolFromFile(asFile(bytes));
+
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.error).toBe('validation-failed');
+    expect(result.message).not.toMatch(IMPLEMENTATION_DETAIL);
+    expect(result.message).toMatch(/which version/i);
+  });
+
   it('describes a storage failure as a device problem, not a machine error', async () => {
     const protocol = {
       schemaVersion: 8,
@@ -112,6 +147,28 @@ describe('importProtocolFromFile error reporting', () => {
     expect(result.error).toBe('save-failed');
     expect(result.message).not.toMatch(/quota|transaction|IDB/i);
     expect(result.message).toContain('device');
+  });
+
+  it('refuses a current protocol whose codebook uses __proto__ as an id', async () => {
+    const nodeType = {
+      name: 'Person',
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+    };
+    // A protocol holds none of Network Canvas's interface text.
+    const bytes = await buildArchive({
+      'protocol.json': `{"schemaVersion":${COMPATIBLE_PROTOCOL_SCHEMA_VERSION},"name":"Proto","description":"","localization":{"defaultLocale":"en","locales":["en"]},"stages":[{"id":"c4a1e6d2-3b5f-4e8a-9d7c-2f1b0a9e8d7c","type":"FinishSession","mode":"confirmation","label":{"en":"Finish"},"content":{"en":"# Finish\\n\\nThank you."},"finishedContent":{"en":"# Finished\\n\\nThank you."},"finishLabel":{"en":"Finish"},"finishConfirmation":{"en":"Finish?"},"finishFailed":{"en":"Not finished."},"outcome":"completed"}],"codebook":{"node":{"__proto__":${JSON.stringify(nodeType)}},"edge":{},"ego":{}},"assetManifest":{}}`,
+    });
+
+    const result = await importProtocolFromFile(asFile(bytes));
+
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.error).toBe('validation-failed');
+    expect(result.issues).toEqual([
+      { path: 'codebook.node.__proto__', message: 'An id cannot be __proto__' },
+    ]);
+    expect(saveProtocolMock).not.toHaveBeenCalled();
   });
 
   it('renders actionable Spanish import guidance from the actual archive failure metadata', async () => {
@@ -148,62 +205,364 @@ describe('importProtocolFromFile error reporting', () => {
   });
 });
 
-describe('a protocol made for a newer schema', () => {
-  const newerProtocol = (schemaVersion: number | string) => ({
-    schemaVersion,
-    name: 'From the future',
+describe('importing a file below this app’s schema', () => {
+  const schema8 = {
+    schemaVersion: 8,
+    name: 'Older study',
     description: '',
     stages: [],
     codebook: { node: {}, edge: {}, ego: {} },
     assetManifest: {},
-  });
+  };
 
   beforeEach(() => {
     saveProtocolMock.mockReset();
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    saveProtocolMock.mockResolvedValue(undefined);
   });
 
-  it('is refused with the newer-version message, not the generic one', async () => {
+  it('never upgrades it: it is kept on schema 8 without asking', async () => {
     const bytes = await buildArchive({
-      'protocol.json': JSON.stringify(newerProtocol(9)),
+      'protocol.json': JSON.stringify(schema8),
     });
 
     const result = await importProtocolFromFile(asFile(bytes));
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
-    expect(result.error).toBe('newer-version');
-    expect(result.localizedMessage.descriptor.id).toBe(
-      'protocolValidation.file.newerVersion',
+    expect(result).toMatchObject({ success: true });
+    if (!result.success) return;
+    expect(result.protocol.schemaVersion).toBe(8);
+    expect(saveProtocolMock).toHaveBeenCalledWith(schema8, result.hash, []);
+  });
+
+  // A study that ends at once, written in one language.
+  const studyIn = (locale: string) => ({
+    schemaVersion: COMPATIBLE_PROTOCOL_SCHEMA_VERSION,
+    name: 'Current study',
+    description: '',
+    localization: { defaultLocale: locale, locales: [locale] },
+    stages: [
+      {
+        id: 'c4a1e6d2-3b5f-4e8a-9d7c-2f1b0a9e8d7c',
+        type: 'FinishSession',
+        mode: 'confirmation',
+        label: { [locale]: 'Finish' },
+        content: { [locale]: '# Finish\n\nThank you.' },
+        finishedContent: { [locale]: '# Finished\n\nThank you.' },
+        finishLabel: { [locale]: 'Finish' },
+        finishConfirmation: { [locale]: 'Finish?' },
+        finishFailed: { [locale]: 'Not finished.' },
+        outcome: 'completed',
+      },
+    ],
+    codebook: { node: {}, edge: {}, ego: {} },
+    assetManifest: {},
+  });
+
+  it('imports a file at this app’s schema as it is', async () => {
+    const current = withInterfaceText(studyIn('en'));
+    const bytes = await buildArchive({
+      'protocol.json': JSON.stringify(current),
+    });
+
+    const result = await importProtocolFromFile(asFile(bytes));
+
+    expect(result).toMatchObject({ success: true });
+    if (!result.success) return;
+    expect(result.protocol.schemaVersion).toBe(
+      COMPATIBLE_PROTOCOL_SCHEMA_VERSION,
     );
-    expect(result.message).toMatch(/made with a newer version/i);
-    expect(result.message).not.toMatch(IMPLEMENTATION_DETAIL);
+    expect(saveProtocolMock).toHaveBeenCalledTimes(1);
+  });
+
+  // The interview shows Network Canvas's wording for the words a protocol
+  // does not hold, so a file without them is whole in a language Network
+  // Canvas has wording in, and nothing is written into it.
+  it('imports a file that holds none of the interview’s own words, as it is', async () => {
+    const result = await importProtocolFromFile(
+      asFile(
+        await buildArchive({ 'protocol.json': JSON.stringify(studyIn('en')) }),
+      ),
+    );
+
+    expect(result).toMatchObject({ success: true });
+    expect(saveProtocolMock).toHaveBeenCalledTimes(1);
+    expect(saveProtocolMock.mock.calls[0]?.[0]).not.toHaveProperty(
+      'interfaceText',
+    );
+  });
+
+  it('refuses such a file in a language Network Canvas has no wording in, naming each text it lacks', async () => {
+    const refused = await importProtocolFromFile(
+      asFile(
+        await buildArchive({ 'protocol.json': JSON.stringify(studyIn('sw')) }),
+      ),
+    );
+
+    expect(refused.success).toBe(false);
+    if (refused.success) return;
+    expect(refused.error).toBe('validation-failed');
+    expect(refused.issues?.map(({ path }) => path)).toContain(
+      'interfaceText.navigation.back.sw',
+    );
+    expect(saveProtocolMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('keeping a file below this app’s schema on schema 8', () => {
+  const schema8 = {
+    schemaVersion: 8 as const,
+    name: 'Older study',
+    description: '',
+    stages: [],
+    codebook: {
+      node: {
+        person: {
+          name: 'Person',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: {},
+        },
+      },
+      edge: {},
+      ego: {},
+    },
+    assetManifest: {},
+  };
+  const schema7 = {
+    schemaVersion: 7,
+    description: '',
+    stages: [],
+    codebook: {
+      node: {
+        person: { name: 'Person', color: 'node-color-seq-1', variables: {} },
+      },
+      edge: {},
+      ego: {},
+    },
+    assetManifest: {},
+  };
+
+  beforeEach(() => {
+    saveProtocolMock.mockReset();
+    saveProtocolMock.mockResolvedValue(undefined);
+  });
+
+  it('stores a schema 8 file as it is, hashed as Interviewer 8 hashes it', async () => {
+    const bytes = await buildArchive({
+      'protocol.json': JSON.stringify(schema8),
+    });
+
+    const result = await importProtocolFromFile(asFile(bytes));
+
+    expect(result).toMatchObject({
+      success: true,
+      name: 'Older study',
+    });
+    if (!result.success) return;
+    expect(result.protocol).toEqual(schema8);
+    expect(result.hash).toBe(hashProtocol(schema8));
+    expect(saveProtocolMock).toHaveBeenCalledWith(schema8, result.hash, []);
+  });
+
+  it('brings a schema 7 file to schema 8 and no further, named from the file', async () => {
+    const bytes = await buildArchive({
+      'protocol.json': JSON.stringify(schema7),
+    });
+
+    const result = await importProtocolFromFile(
+      asFile(bytes, 'Classic Study.netcanvas'),
+    );
+
+    expect(result).toMatchObject({
+      success: true,
+      name: 'Classic Study',
+    });
+    if (!result.success) return;
+    expect(result.protocol.schemaVersion).toBe(8);
+    expect(result.protocol).toMatchObject({ name: 'Classic Study' });
+    expect(result.hash).toBe(hashProtocol(result.protocol));
+    expect(saveProtocolMock).toHaveBeenCalledWith(
+      result.protocol,
+      result.hash,
+      [],
+    );
+  });
+
+  it('refuses a schema 8 file with no name, which Interviewer 8 requires', async () => {
+    const { name: _name, ...unnamed } = schema8;
+    const bytes = await buildArchive({
+      'protocol.json': JSON.stringify(unnamed),
+    });
+
+    const result = await importProtocolFromFile(asFile(bytes));
+
+    expect(result).toMatchObject({
+      success: false,
+      error: 'validation-failed',
+      issues: [{ path: 'name' }],
+    });
     expect(saveProtocolMock).not.toHaveBeenCalled();
   });
 
-  it('reads a version written as a string the same way', async () => {
+  it('refuses a file that is not a schema 8 protocol in outline', async () => {
     const bytes = await buildArchive({
-      'protocol.json': JSON.stringify(newerProtocol('12')),
+      'protocol.json': JSON.stringify({ ...schema8, stages: 'none' }),
     });
 
     const result = await importProtocolFromFile(asFile(bytes));
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
-    expect(result.error).toBe('newer-version');
+    expect(result).toMatchObject({
+      success: false,
+      error: 'validation-failed',
+    });
+    expect(saveProtocolMock).not.toHaveBeenCalled();
   });
 
-  it('counts only versions above this app’s as newer', async () => {
-    for (const schemaVersion of [8, 7]) {
-      const bytes = await buildArchive({
-        'protocol.json': JSON.stringify(newerProtocol(schemaVersion)),
-      });
+  // Validated as Interviewer 8 validates its imports (its frozen schema 8
+  // validator), so a file Interviewer 8 would refuse is refused here too,
+  // rather than kept and then run at /v8/ by an engine that cannot read it.
+  const keepRefuses = async (document: unknown) => {
+    const bytes = await buildArchive({
+      'protocol.json': JSON.stringify(document),
+    });
+    const result = await importProtocolFromFile(asFile(bytes));
+    expect(saveProtocolMock).not.toHaveBeenCalled();
+    return result;
+  };
 
-      const result = await importProtocolFromFile(asFile(bytes));
+  it('refuses a file with a key Interviewer 8’s schema does not know', async () => {
+    expect(
+      await keepRefuses({ ...schema8, notASchema8Key: true }),
+    ).toMatchObject({
+      success: false,
+      error: 'validation-failed',
+      issues: [{ path: '', message: 'Unrecognized key: "notASchema8Key"' }],
+    });
+  });
 
-      expect(result.success ? 'installed' : result.error).not.toBe(
-        'newer-version',
-      );
-    }
+  it('refuses a stage of a type Interviewer 8 does not have', async () => {
+    expect(
+      await keepRefuses({
+        ...schema8,
+        stages: [{ id: 's1', type: 'NotAStage', label: 'Unknown' }],
+      }),
+    ).toMatchObject({
+      success: false,
+      error: 'validation-failed',
+      issues: [{ path: 'stages.0.type' }],
+    });
+  });
+
+  it('refuses a node type without the shape Interviewer 8 requires', async () => {
+    expect(
+      await keepRefuses({
+        ...schema8,
+        codebook: {
+          ...schema8.codebook,
+          node: {
+            person: {
+              name: 'Person',
+              color: 'node-color-seq-1',
+              variables: {},
+            },
+          },
+        },
+      }),
+    ).toMatchObject({
+      success: false,
+      error: 'validation-failed',
+      issues: [{ path: 'codebook.node.person.shape' }],
+    });
+  });
+
+  it('refuses a stage whose subject is not in the codebook', async () => {
+    const result = await keepRefuses({
+      ...schema8,
+      stages: [
+        {
+          id: 's1',
+          type: 'NameGenerator',
+          label: 'Names',
+          subject: { entity: 'node', type: 'missing' },
+          form: { title: 'Add', fields: [] },
+          prompts: [{ id: 'p1', text: 'Name people' }],
+        },
+      ],
+    });
+    expect(result).toMatchObject({
+      success: false,
+      error: 'validation-failed',
+    });
+    if (result.success || result.error !== 'validation-failed') return;
+    expect(result.issues).toContainEqual({
+      path: 'stages.0.subject',
+      message: 'Stage subject is not defined in the codebook',
+    });
+  });
+
+  it('keeps a file with stages Interviewer 8 validates', async () => {
+    const withStage = {
+      ...schema8,
+      stages: [
+        {
+          id: 's1',
+          type: 'Information',
+          label: 'Welcome',
+          title: 'Welcome',
+          items: [{ id: 'i1', type: 'text', content: 'Hello' }],
+        },
+      ],
+    };
+    const bytes = await buildArchive({
+      'protocol.json': JSON.stringify(withStage),
+    });
+
+    const result = await importProtocolFromFile(asFile(bytes));
+
+    expect(result).toMatchObject({ success: true });
+    if (!result.success) return;
+    expect(result.protocol).toEqual(withStage);
+    expect(saveProtocolMock).toHaveBeenCalledWith(withStage, result.hash, []);
+  });
+
+  // The upgrade to the current schema refuses a blank prompt rather than
+  // inventing one. Interviewer never makes that upgrade: the file is kept, and
+  // interviewed, at schema 8, which accepted a prompt of only spaces.
+  it('keeps a file with a blank stage prompt on schema 8', async () => {
+    const withBlankPrompt = {
+      ...schema8,
+      codebook: {
+        ...schema8.codebook,
+        node: {
+          person: {
+            ...schema8.codebook.node.person,
+            variables: { name: { name: 'name', type: 'text' } },
+          },
+        },
+      },
+      stages: [
+        {
+          id: 's1',
+          type: 'NameGeneratorQuickAdd',
+          label: 'Friends',
+          subject: { entity: 'node', type: 'person' },
+          quickAdd: 'name',
+          prompts: [{ id: 'p1', text: '   ' }],
+        },
+      ],
+    };
+    const bytes = await buildArchive({
+      'protocol.json': JSON.stringify(withBlankPrompt),
+    });
+
+    const result = await importProtocolFromFile(asFile(bytes));
+
+    expect(result).toMatchObject({ success: true });
+    if (!result.success) return;
+    expect(result.protocol).toEqual(withBlankPrompt);
+    expect(saveProtocolMock).toHaveBeenCalledWith(
+      withBlankPrompt,
+      result.hash,
+      [],
+    );
   });
 });

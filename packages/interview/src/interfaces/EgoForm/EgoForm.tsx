@@ -1,6 +1,5 @@
 'use client';
-import { ChevronDown } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   useCallback,
   useContext,
@@ -10,11 +9,14 @@ import {
   useState,
 } from 'react';
 
+import { commonMessages } from '@codaco/app-i18n/common';
 import { createMessageError } from '@codaco/app-i18n/messages';
 import { AppMessage } from '@codaco/app-i18n/react';
+import { IconButton } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { FormWithoutProvider } from '@codaco/fresco-ui/form/Form';
 import { shouldShowFieldError } from '@codaco/fresco-ui/form/hooks/useField';
+import { formMessages } from '@codaco/fresco-ui/form/hooks/useForm';
 import { useFormMeta } from '@codaco/fresco-ui/form/hooks/useFormState';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import FormStoreProvider, {
@@ -26,29 +28,32 @@ import type {
   FlattenedErrors,
   FormSubmitHandler,
 } from '@codaco/fresco-ui/form/store/types';
-import Surface, { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
-import {
-  ALLOWED_MARKDOWN_SECTION_TAGS,
-  RenderMarkdown,
-} from '@codaco/fresco-ui/RenderMarkdown';
+import Surface from '@codaco/fresco-ui/layout/Surface';
+import { springs } from '@codaco/fresco-ui/motion';
+import { ALLOWED_MARKDOWN_SECTION_TAGS } from '@codaco/fresco-ui/RenderMarkdown';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 
 import { useTrack } from '../../analytics/useTrack';
+import { StageChrome } from '../../components/StageChrome';
 import { buildProtocolFieldErrors } from '../../forms/buildProtocolFieldErrors';
-import { formValuesToAttributePatch } from '../../forms/formValuesToAttributePatch';
 import { submitRegisteredForm } from '../../forms/submitRegisteredForm';
+import useFormReadyToContinue from '../../forms/useFormReadyToContinue';
 import useProtocolForm from '../../forms/useProtocolForm';
+import { writeSubmissionResult } from '../../forms/writeSubmissionResult';
 import useBeforeNext from '../../hooks/useBeforeNext';
 import useReadyForNextStage from '../../hooks/useReadyForNextStage';
 import { useScrolledToBottom } from '../../hooks/useScrolledToBottom';
 import { useStageSelector } from '../../hooks/useStageSelector';
-import { runtimeMessages } from '../../i18n/runtimeMessages';
+import { interfaceTextMessages } from '../../i18n/interfaceTextMessages';
+import { LocalizedMarkdown } from '../../localization/LocalizedMarkdown';
+import { LocalizedText } from '../../localization/LocalizedText';
 import { getEgoAttributes } from '../../selectors/session';
 import { updateEgo } from '../../store/modules/session';
 import { useAppDispatch } from '../../store/store';
 import type { BeforeNextFunction, StageProps } from '../../types';
 import { interfaceMessages } from '../messages';
+import ScrollDownIcon from './ScrollDownIcon';
 
 type EgoFormProps = StageProps<'EgoForm'>;
 
@@ -60,12 +65,6 @@ const EgoFormInner = (props: EgoFormProps) => {
   const dispatch = useAppDispatch();
   const { openDialog } = useDialog();
   const track = useTrack();
-
-  const [nudgeVisible, setNudgeVisible] = useState(false);
-  const [interactionCount, setInteractionCount] = useState(0);
-  const noteInteraction = useCallback(() => {
-    setInteractionCount((count) => count + 1);
-  }, []);
 
   const { isValid: isFormValid } = useFormMeta();
   // A live comparison against the values the fields registered with, not the
@@ -88,22 +87,42 @@ const EgoFormInner = (props: EgoFormProps) => {
   const { hasScrolledToBottom, sentinelRef } =
     useScrolledToBottom(scrollAreaRef);
 
-  // Show nudge after 15s of inactivity. Reset on field changes and on any
-  // deliberate interaction with the form.
-  // Once the user has scrolled to the bottom, permanently hide the nudge.
-  useEffect(() => {
-    setNudgeVisible(false);
+  // Show the nudge after 15s of inactivity. A field change, or any press,
+  // key or scroll inside the form, hides it and restarts the wait. Once the
+  // participant has reached the bottom, the nudge never shows again.
+  const [nudgeVisible, setNudgeVisible] = useState(false);
+  // Mirrors `nudgeVisible` for the event handlers. A scroll fires on every
+  // frame, so the wait is restarted without touching React state unless the
+  // nudge is actually showing.
+  const nudgeVisibleRef = useRef(false);
+  const nudgeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const restartNudgeTimer = useCallback(() => {
+    clearTimeout(nudgeTimerRef.current);
+    if (nudgeVisibleRef.current) {
+      nudgeVisibleRef.current = false;
+      setNudgeVisible(false);
+    }
     if (hasScrolledToBottom) return;
-    const timer = setTimeout(() => setNudgeVisible(true), 15000);
-    return () => clearTimeout(timer);
-  }, [fields, hasScrolledToBottom, interactionCount]);
+    nudgeTimerRef.current = setTimeout(() => {
+      nudgeVisibleRef.current = true;
+      setNudgeVisible(true);
+    }, 15000);
+  }, [hasScrolledToBottom]);
+
+  useEffect(() => {
+    restartNudgeTimer();
+    return () => clearTimeout(nudgeTimerRef.current);
+  }, [fields, restartNudgeTimer]);
 
   const { updateReady: setIsReadyForNext } = useReadyForNextStage();
   const egoAttributes = useStageSelector(getEgoAttributes);
 
   const {
     fieldComponents,
-    coerceValues,
+    withFormValues,
+    toAttributePatch,
     componentByVariable,
     variableByFieldPath,
   } = useProtocolForm({
@@ -143,11 +162,13 @@ const EgoFormInner = (props: EgoFormProps) => {
           intent: 'destructive',
           actions: {
             primary: {
-              label: <AppMessage message={interfaceMessages.discardChanges} />,
+              label: (
+                <AppMessage message={interfaceTextMessages['buttons.yes']} />
+              ),
               value: true,
             },
             cancel: {
-              label: <AppMessage message={interfaceMessages.keepChanges} />,
+              label: <AppMessage message={commonMessages.cancel} />,
               value: false,
             },
           },
@@ -198,36 +219,29 @@ const EgoFormInner = (props: EgoFormProps) => {
 
   const handleSubmitForm: FormSubmitHandler = useCallback(
     async (formData: Record<string, FieldValue>) => {
-      const coerced = coerceValues(formData);
-      const stageFieldIds = form.fields.map((f) => f.variable);
-      const patchResult = formValuesToAttributePatch(
-        coerced,
-        stageFieldIds,
-        egoAttributes,
-      );
+      const patchResult = toAttributePatch(formData);
 
       if (!patchResult.success) {
         return {
           success: false,
-          formErrors: [createMessageError(runtimeMessages.submissionFailed)],
+          formErrors: [createMessageError(formMessages.submitFailed)],
         };
       }
 
-      await dispatch(updateEgo(patchResult.patch)).unwrap();
-      track('form_submitted', { form_kind: 'ego' });
-      return { success: true };
+      // A refused write keeps the form open; the interview reports it.
+      const saved = writeSubmissionResult(
+        await dispatch(updateEgo(patchResult.patch)),
+      );
+      if (saved.success) track('form_submitted', { form_kind: 'ego' });
+      return saved;
     },
-    [coerceValues, dispatch, form.fields, track],
+    [dispatch, toAttributePatch, track],
   );
 
+  const isReady = useFormReadyToContinue(hasScrolledToBottom);
   useEffect(() => {
-    if (!isFormValid) {
-      setIsReadyForNext(false);
-      return;
-    }
-
-    setIsReadyForNext(true);
-  }, [isFormValid, setIsReadyForNext]);
+    setIsReadyForNext(isReady);
+  }, [isReady, setIsReadyForNext]);
 
   // Guidance never competes with an error. Once a question has been marked
   // wrong, the error is the thing to read, and a second message asking the
@@ -259,31 +273,35 @@ const EgoFormInner = (props: EgoFormProps) => {
   }, []);
 
   return (
-    // The guidance callout sits BELOW the scroll region rather than floating
-    // over it. As an overlay it necessarily covered whatever happened to be at
-    // the bottom of the viewport — a question, an option, an error — at every
-    // scroll position; reserving space at the end of the content would only
-    // have cleared the very bottom. Taking its own row shortens the scroller
-    // instead, so there is no position at any viewport size where a question
-    // can pass underneath it.
-    <div className="flex size-full min-h-0 flex-col">
+    <div className="relative flex size-full min-h-0 flex-col">
       <ScrollArea
         className="m-0 min-h-0 w-full flex-1"
+        // The questions stop clear of the controls that float over the stage,
+        // both at the end of the form and when one is scrolled into view.
+        viewportClassName="pt-(--interview-top-row) pb-(--interview-bottom-row) scroll-pt-(--interview-top-row) scroll-pb-(--interview-bottom-row)"
         ref={scrollAreaRef}
-        // Any deliberate interaction with the form means the participant does
-        // not need the nudge right now. Capture on the scroll region only —
-        // the callout is a sibling, so its own button is never dismissed out
-        // from under the press that activates it. The 15s timer re-arms from
-        // here, so it can come back after genuine inactivity.
-        onPointerDownCapture={noteInteraction}
-        onKeyDownCapture={noteInteraction}
+        // Capture on the scroll region only, so the scroll button is never
+        // dismissed out from under the press that activates it.
+        onPointerDownCapture={restartNudgeTimer}
+        onKeyDownCapture={restartNudgeTimer}
+        onScroll={restartNudgeTimer}
       >
-        <div className="interface mx-auto max-w-[80ch] flex-col">
+        <div className="interface mx-auto max-w-[80ch]">
           <Surface spacing="lg" shadow="lg">
-            <Heading level="h1">{introductionPanel.title}</Heading>
-            <RenderMarkdown allowedElements={ALLOWED_MARKDOWN_SECTION_TAGS}>
-              {introductionPanel.text}
-            </RenderMarkdown>
+            {withFormValues(
+              <>
+                <LocalizedText
+                  value={introductionPanel.title}
+                  render={<Heading level="h1" />}
+                />
+                {introductionPanel.text && (
+                  <LocalizedMarkdown
+                    value={introductionPanel.text}
+                    allowedElements={ALLOWED_MARKDOWN_SECTION_TAGS}
+                  />
+                )}
+              </>,
+            )}
           </Surface>
           <Surface spacing="lg" shadow="lg">
             <FormWithoutProvider onSubmit={handleSubmitForm}>
@@ -293,62 +311,38 @@ const EgoFormInner = (props: EgoFormProps) => {
         </div>
         <div ref={sentinelRef} aria-hidden />
       </ScrollArea>
-      <AnimatePresence>
+      {/* The scroll button sits in the middle of the navigation row, so it
+          covers none of the questions. Any press, key or scroll inside the
+          form hides it, and the 15s timer re-arms from there. */}
+      <StageChrome zone="bottomCentre">
         {showScrollNudge && (
-          <MotionSurface
-            noContainer
-            floating
-            spacing="xs"
-            shadow="xs"
-            role="status"
+          <motion.output
+            key="scroll-nudge"
             aria-live="polite"
             // oxlint-disable-next-line tailwindcss/no-unknown-classes -- semantic marker matching e2e scenario ids
-            className="scroll-nudge mx-auto mt-2 mb-4 flex shrink-0"
-            initial={{ y: '100%' }}
+            className="scroll-nudge flex"
+            initial={{ y: '100%', opacity: 0 }}
             animate={{
               y: 0,
-              transition: { type: 'spring', stiffness: 200, damping: 15 },
+              opacity: 1,
+              transition: springs.bouncy,
             }}
-            exit={{ y: '200%' }}
+            exit={{ y: '100%', opacity: 0 }}
           >
-            <button
-              type="button"
+            <IconButton
+              variant="default-inverted"
+              color="secondary"
+              // As tall as the navigation cluster beside it.
+              size="xl"
               onClick={scrollToBottom}
-              className="flex items-center gap-2"
-            >
-              <motion.div
-                aria-hidden="true"
-                animate={{
-                  y: [0, 7, 0, 7, 0],
-                }}
-                transition={{
-                  duration: 2,
-                  ease: 'easeInOut',
-                  repeat: Number.POSITIVE_INFINITY,
-                }}
-              >
-                <ChevronDown size="24" />
-              </motion.div>
-              <Heading level="label" margin="none">
-                <AppMessage message={interfaceMessages.scrollForQuestions} />
-              </Heading>
-              <motion.div
-                aria-hidden="true"
-                animate={{
-                  y: [0, 7, 0, 7, 0],
-                }}
-                transition={{
-                  duration: 2,
-                  ease: 'easeInOut',
-                  repeat: Number.POSITIVE_INFINITY,
-                }}
-              >
-                <ChevronDown size="24" />
-              </motion.div>
-            </button>
-          </MotionSurface>
+              icon={<ScrollDownIcon size={32} />}
+              // Screen-reader text stays English.
+              aria-label="Scroll to see more questions"
+              lang="en"
+            />
+          </motion.output>
         )}
-      </AnimatePresence>
+      </StageChrome>
     </div>
   );
 };

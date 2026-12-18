@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type CurrentProtocol,
+  findUnreachableLayoutReads,
   findVariableRoleConflicts,
   validateProtocol,
 } from '@codaco/protocol-validation';
@@ -9,6 +10,8 @@ import { COLOR_PALETTES } from '~/config';
 import { BUNDLED_TEMPLATES } from '~/templates';
 import { developmentProtocol } from '~/templates/development-protocol';
 import { sampleProtocol } from '~/templates/sample-protocol';
+
+import { templateVariableId } from './templateCodebookIds';
 
 // Architect opens these via `openBundledTemplate`, which deliberately skips the
 // migration step (bundled protocols are assumed to already be at the current
@@ -47,30 +50,46 @@ const consentFlows = [
   {
     name: 'Mental Health Networks',
     protocol: getBundledTemplateProtocol('mental-health-networks'),
-    consentStageId: 'information-intro',
-    consentVariableId: 'participant_consent',
-    postConsentStageId: 'ego-form-background',
+    consentStageId: 'd05688a9-df55-5776-8349-36fc5bf5b17f',
+    consentVariableId: templateVariableId(
+      getBundledTemplateProtocol('mental-health-networks'),
+      'ego',
+      'participant_consent',
+    ),
+    postConsentStageId: 'fd9f5be8-b2b3-5726-85de-07389d271295',
   },
   {
     name: 'Transnational Networks',
     protocol: getBundledTemplateProtocol('transnational-networks'),
-    consentStageId: 'information-intro',
-    consentVariableId: 'participant_consent',
-    postConsentStageId: 'ego-form-background',
+    consentStageId: '119d6fac-a86e-5d29-8cec-f45706c7dfab',
+    consentVariableId: templateVariableId(
+      getBundledTemplateProtocol('transnational-networks'),
+      'ego',
+      'participant_consent',
+    ),
+    postConsentStageId: 'fd4859da-00a0-539b-9859-e7d38390c7fd',
   },
   {
     name: 'Colored Eco-Genetic Relationship Map (CEGRM)',
     protocol: getBundledTemplateProtocol('eco-genetic-relationship-maps'),
-    consentStageId: 'information-intro',
-    consentVariableId: 'participant_consent',
-    postConsentStageId: 'ego-form-background',
+    consentStageId: '26e4299a-7c2b-5c20-99ef-487a1df48ee6',
+    consentVariableId: templateVariableId(
+      getBundledTemplateProtocol('eco-genetic-relationship-maps'),
+      'ego',
+      'participant_consent',
+    ),
+    postConsentStageId: 'cc153ac8-ff58-512b-bc51-92d3d88cc215',
   },
   {
     name: 'Help-Seeking After Intimate Partner Violence',
     protocol: getBundledTemplateProtocol('ipv-help-seeking-networks'),
-    consentStageId: 'information-intro',
-    consentVariableId: 'participant_consent',
-    postConsentStageId: 'anonymisation',
+    consentStageId: 'a71bf3f6-c9e0-58bd-bec3-33bb206b3849',
+    consentVariableId: templateVariableId(
+      getBundledTemplateProtocol('ipv-help-seeking-networks'),
+      'ego',
+      'participant_consent',
+    ),
+    postConsentStageId: 'bafe8137-e019-52e7-afe5-219001d4c55b',
   },
 ] satisfies {
   name: string;
@@ -107,6 +126,18 @@ describe('bundled protocols open without variable role conflicts', () => {
   }
 });
 
+// The same first impression, for the timeline warning from
+// `UnreachableLayoutsAlert`: a stage that shows positions from a layout in
+// which no stage places its nodes, so those nodes are shown there only if a
+// roster gives them positions.
+describe('bundled protocols open without unreachable layout reads', () => {
+  for (const { name, protocol } of bundledProtocols) {
+    it(`${name} shows no layout that no stage places its nodes in`, () => {
+      expect(findUnreachableLayoutReads(protocol)).toStrictEqual([]);
+    });
+  }
+});
+
 describe('bundled template Narrative Pedigree colors', () => {
   const offeredDiseaseColors = new Set(
     Array.from(
@@ -130,10 +161,7 @@ describe('bundled template Narrative Pedigree colors', () => {
 
     // Guard the generated assertion: the bundled CEGRM template is expected
     // to exercise Narrative Pedigree, so an empty template list is a broken
-    // fixture, not a passing color contract. The Development Protocol is not
-    // included: it deliberately exercises arbitrary CSS colors accepted by
-    // the runtime schema, whereas starter templates must use what this editor
-    // actually offers a researcher.
+    // fixture, not a passing color contract.
     expect(diseaseColors.length).toBeGreaterThan(0);
     expect(
       diseaseColors.filter(({ color }) => !offeredDiseaseColors.has(color)),
@@ -149,7 +177,7 @@ describe('bundled consent flows', () => {
     consentVariableId,
     postConsentStageId,
   } of consentFlows) {
-    it(`${name} ends the interview when consent is declined`, () => {
+    it(`${name} ends the interview at its own ending when consent is declined`, () => {
       const consentStageIndex = protocol.stages.findIndex(
         (stage) => stage.id === consentStageId,
       );
@@ -189,7 +217,18 @@ describe('bundled consent flows', () => {
             },
           ],
         },
-        destination: { type: 'finish' },
+        destination: { type: 'stage' },
+      });
+      // Declining sends the participant to an ending of its own, so their
+      // interview is recorded as ended early rather than completed.
+      const destination = firstPostConsentStage?.skipLogic?.destination;
+      const ending = protocol.stages.find(
+        (stage) =>
+          destination?.type === 'stage' && stage.id === destination.stageId,
+      );
+      expect(ending).toMatchObject({
+        type: 'FinishSession',
+        outcome: 'terminated',
       });
     });
   }

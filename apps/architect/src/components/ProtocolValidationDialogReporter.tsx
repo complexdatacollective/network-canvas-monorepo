@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import { useDialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
@@ -11,7 +11,6 @@ import {
   collapseProtocolHistory,
   guardState,
 } from '~/hooks/useProtocolNavGuard';
-import { toBrowserPath } from '~/utils/appBase';
 import {
   type ProtocolValidationDialogEvent,
   subscribeProtocolValidationDialogEvents,
@@ -22,32 +21,26 @@ const messages = defineMessages({
     id: 'architect.protocolValidationDialogReporter.misconfiguredProtocol',
     defaultMessage: 'Misconfigured Protocol',
     description:
-      'The title text in components / ProtocolValidationDialogReporter.',
+      'Title of the dialog shown when the latest change left the open protocol invalid and editing cannot continue.',
   },
   theLatestChangeMadeThisProtocol: {
     id: 'architect.protocolValidationDialogReporter.theLatestChangeMadeThisProtocol',
     defaultMessage:
       'The latest change made this protocol invalid. Revert to the last valid state to continue editing, or return to the start screen.',
     description:
-      'The description text in components / ProtocolValidationDialogReporter.',
+      'Body of the dialog titled Misconfigured Protocol. It offers two buttons: one reverts the protocol to its last valid state, the other returns to the start screen.',
   },
   revertToLastValidState: {
     id: 'architect.protocolValidationDialogReporter.revertToLastValidState',
     defaultMessage: 'Revert to Last Valid State',
     description:
-      'Visible text in components / ProtocolValidationDialogReporter.',
+      'Button in the Misconfigured Protocol dialog. Pressing it undoes the latest change by restoring the last valid state of the protocol so editing can continue.',
   },
   theProtocolContainsValidationErrors: {
     id: 'architect.protocolValidationDialogReporter.theProtocolContainsValidationErrors',
     defaultMessage: 'Technical details (English):',
     description:
-      'Visible text in components / ProtocolValidationDialogReporter.',
-  },
-  protocolValidationErrors: {
-    id: 'architect.protocolValidationDialogReporter.protocolValidationErrors',
-    defaultMessage: 'Protocol validation errors',
-    description:
-      'The aria-label text in components / ProtocolValidationDialogReporter.',
+      'Label above the box of technical validation errors in the Misconfigured Protocol dialog. The error text itself is always shown in English, which is what the word in brackets tells the reader.',
   },
 });
 
@@ -84,7 +77,7 @@ const ProtocolValidationDialogReporter = () => {
 
     consumeEvents();
     return subscribeProtocolValidationDialogEvents(consumeEvents);
-  }, []);
+  }, [closeSession, openSession]);
 
   if (!currentEvent) return null;
 
@@ -107,9 +100,8 @@ const ProtocolValidationDialogReporter = () => {
     // the standard leave-editor prompt and remove the protocol session from
     // browser history. Back must not reopen the invalid editor state.
     guardState.bypass = true;
-    const home = toBrowserPath('/');
-    const collapsed = collapseProtocolHistory(home, () => {
-      history.replaceState(null, '', home);
+    const collapsed = collapseProtocolHistory('/', () => {
+      history.replaceState(null, '', '/');
     });
     void Promise.resolve(collapsed).finally(() => {
       guardState.bypass = false;
@@ -142,16 +134,16 @@ const ProtocolValidationDialogReporter = () => {
       <Paragraph>
         {intl.formatMessage(messages.theProtocolContainsValidationErrors)}
       </Paragraph>
-      <pre
-        lang="en"
-        dir="ltr"
+      <section
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region has to take focus for keyboard users to scroll it.
         tabIndex={0}
-        role="region"
-        aria-label={intl.formatMessage(messages.protocolValidationErrors)}
-        className="bg-surface-1 max-h-64 overflow-auto rounded-sm p-4 text-sm whitespace-pre-wrap"
+        aria-label={'Protocol validation errors'}
+        className="bg-surface-1 max-h-64 overflow-auto rounded-sm p-4 text-sm"
       >
-        {currentEvent.errorMessage}
-      </pre>
+        <pre lang="en" dir="ltr" className="whitespace-pre-wrap">
+          {currentEvent.errorMessage}
+        </pre>
+      </section>
     </Dialog>
   );
 };

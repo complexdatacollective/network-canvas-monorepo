@@ -1,9 +1,14 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it, vi } from 'vitest';
 
-import { entityAttributesProperty } from '@codaco/shared-consts';
+import {
+  entityAttributesProperty,
+  entityPrimaryKeyProperty,
+} from '@codaco/shared-consts';
 
+import { testTypeId } from '../../../__tests__/testIds';
 import type { Tracker } from '../../../analytics/tracker';
+import { unlockEncryption } from '../../../interfaces/Anonymisation/unlockEncryption';
 import protocol from '../../modules/protocol';
 import session, {
   addEdge,
@@ -13,10 +18,15 @@ import session, {
   deleteEdge,
   deleteNode,
   removeNodeFromPrompt,
+  restoreNetwork,
   restoreNode,
 } from '../../modules/session';
-import ui, { setPassphrase, setPassphraseInvalid } from '../../modules/ui';
+import ui from '../../modules/ui';
 import { createAnalyticsListenerMiddleware } from '../analyticsListener';
+
+const VENUE = testTypeId('venue');
+const PERSON = testTypeId('person');
+const KNOWS = testTypeId('knows');
 
 function makeTracker() {
   const track = vi.fn();
@@ -45,13 +55,13 @@ function buildStore(
       protocol: {
         id: 'p',
         hash: 'h',
-        schemaVersion: 8,
+        schemaVersion: 9,
         codebook: {
           node: {
-            venue: { name: 'Venue', color: 'green', variables: {} },
-            person: { name: 'Person', color: 'blue', variables: {} },
+            [VENUE]: { name: 'Venue', color: 'green', variables: {} },
+            [PERSON]: { name: 'Person', color: 'blue', variables: {} },
           },
-          edge: { knows: { name: 'Knows', color: 'red', variables: {} } },
+          edge: { [KNOWS]: { name: 'Knows', color: 'red', variables: {} } },
         },
         stages: [
           { id: 's0', type: 'Information' },
@@ -72,7 +82,7 @@ describe('analyticsListener — global entity events', () => {
     const store = buildStore(tracker);
     await store.dispatch(
       addNode({
-        type: 'person',
+        type: PERSON,
         attributeData: {},
         modelData: { stageId: 's1', promptId: 'p1' },
         currentStep: 1,
@@ -94,10 +104,10 @@ describe('analyticsListener — global entity events', () => {
     await store.dispatch(
       addNodesAndEdges({
         nodes: [
-          { type: 'person', modelData: { _uid: 'a' } },
-          { type: 'person', modelData: { _uid: 'b' } },
+          { type: PERSON, modelData: { _uid: 'a' } },
+          { type: PERSON, modelData: { _uid: 'b' } },
         ],
-        edges: [{ from: 'a', to: 'b', type: 'knows' }],
+        edges: [{ from: 'a', to: 'b', type: KNOWS }],
         currentStep: 1,
       }),
     );
@@ -112,13 +122,13 @@ describe('analyticsListener — global entity events', () => {
     ]);
   });
 
-  it('emits node_added when undo or redo restores a removed node', () => {
+  it('emits node_added when undo or redo puts a removed node back', () => {
     const tracker = makeTracker();
     const store = buildStore(tracker);
     store.dispatch(
       restoreNode({
-        _uid: 'node-1',
-        type: 'person',
+        [entityPrimaryKeyProperty]: 'node-1',
+        type: PERSON,
         [entityAttributesProperty]: {},
       }),
     );
@@ -126,6 +136,39 @@ describe('analyticsListener — global entity events', () => {
       node_id: 'node-1',
       node_type_index: 1,
     });
+  });
+
+  it('reports what restoreNetwork brings back as added, and what it takes away as removed', () => {
+    const tracker = makeTracker();
+    const person = (id: string) => ({
+      [entityPrimaryKeyProperty]: id,
+      type: PERSON,
+      [entityAttributesProperty]: {},
+    });
+    const knows = (id: string, from: string, to: string) => ({
+      [entityPrimaryKeyProperty]: id,
+      type: KNOWS,
+      from,
+      to,
+      [entityAttributesProperty]: {},
+    });
+    const store = buildStore(tracker, {
+      nodes: [person('kept'), person('gone')],
+      edges: [knows('gone-edge', 'kept', 'gone')],
+    });
+    store.dispatch(
+      restoreNetwork({
+        nodes: [person('kept'), person('back')],
+        edges: [knows('back-edge', 'kept', 'back')],
+        stageMetadata: undefined,
+      }),
+    );
+    expect(tracker.track.mock.calls).toEqual([
+      ['node_added', { node_id: 'back', node_type_index: 1 }],
+      ['node_removed', { node_id: 'gone' }],
+      ['edge_created', { edge_id: 'back-edge', edge_type_index: 0 }],
+      ['edge_removed', { edge_id: 'gone-edge' }],
+    ]);
   });
 
   it('emits node_removed on deleteNode', () => {
@@ -143,14 +186,14 @@ describe('analyticsListener — global entity events', () => {
       nodes: [
         {
           _uid: 'a',
-          type: 'person',
+          type: PERSON,
           [entityAttributesProperty]: {},
           promptIDs: [],
           stageId: 's1',
         },
         {
           _uid: 'b',
-          type: 'person',
+          type: PERSON,
           [entityAttributesProperty]: {},
           promptIDs: [],
           stageId: 's1',
@@ -161,7 +204,7 @@ describe('analyticsListener — global entity events', () => {
       addEdge({
         from: 'a',
         to: 'b',
-        type: 'knows',
+        type: KNOWS,
         currentStep: 1,
       } as never) as never,
     );
@@ -190,7 +233,7 @@ describe('analyticsListener — global entity events', () => {
       nodes: [
         {
           _uid: 'n1',
-          type: 'person',
+          type: PERSON,
           [entityAttributesProperty]: {},
           promptIDs: [],
           stageId: 's1',
@@ -216,7 +259,7 @@ describe('analyticsListener — global entity events', () => {
       nodes: [
         {
           _uid: 'n1',
-          type: 'person',
+          type: PERSON,
           [entityAttributesProperty]: {},
           promptIDs: ['p1'],
           stageId: 's1',
@@ -237,22 +280,23 @@ describe('analyticsListener — global entity events', () => {
 });
 
 describe('analyticsListener — anonymisation', () => {
-  it('emits passphrase_set on setPassphrase (no value sent)', () => {
+  it('emits passphrase_set and passphrase_validation_failed without the passphrase', async () => {
     const tracker = makeTracker();
     const store = buildStore(tracker);
-    store.dispatch(setPassphrase('DO_NOT_LEAK'));
+
+    await expect(unlockEncryption(store, 'DO_NOT_LEAK-1')).resolves.toBe(
+      'chosen',
+    );
     expect(tracker.track).toHaveBeenCalledWith('passphrase_set');
+
+    tracker.track.mockClear();
+    await expect(unlockEncryption(store, 'DO_NOT_LEAK-2')).resolves.toBe(
+      'incorrect',
+    );
+    expect(tracker.track).toHaveBeenCalledWith('passphrase_validation_failed');
+    expect(tracker.track).not.toHaveBeenCalledWith('passphrase_set');
+
     const allArgs = JSON.stringify(tracker.track.mock.calls);
     expect(allArgs).not.toContain('DO_NOT_LEAK');
-  });
-
-  it('emits passphrase_validation_failed on setPassphraseInvalid(true) only', () => {
-    const tracker = makeTracker();
-    const store = buildStore(tracker);
-    store.dispatch(setPassphraseInvalid(true));
-    expect(tracker.track).toHaveBeenCalledWith('passphrase_validation_failed');
-    tracker.track.mockClear();
-    store.dispatch(setPassphraseInvalid(false));
-    expect(tracker.track).not.toHaveBeenCalled();
   });
 });

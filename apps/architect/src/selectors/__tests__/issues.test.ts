@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder/testing/testId';
 import type { RootState } from '~/ducks/modules/root';
 import { buildMapboxToken } from '~/templates/__tests__/buildMapboxToken';
+import {
+  protocolShowingUnplacedLayout,
+  protocolWithReachableLayouts,
+  SHOWN_ONLY_LAYOUT,
+} from '~/templates/__tests__/layoutReadFixtures';
+import { templateTypeId } from '~/templates/__tests__/templateCodebookIds';
+import { developmentProtocol } from '~/templates/development-protocol';
 import {
   RETIRED_MAPBOX_TOKEN_IDS,
   TESTING_MAPBOX_TOKEN,
@@ -10,6 +21,7 @@ import {
 import {
   getHasUnusedAssets,
   getHasUnusedVariables,
+  getUnreachableLayoutReads,
   getUnusedAssets,
   getUnusedVariables,
   getUsesRetiredMapboxToken,
@@ -26,6 +38,9 @@ import {
 // and nowhere else). This used to hang `dataSource` on the OrdinalBin stage,
 // which no schema declares — the path-walking collector it replaced counted it
 // anyway.
+const PERSON = testTypeId('person');
+const V1 = testVariableId('v1');
+
 const protocol = {
   name: 'Test protocol',
   stages: [
@@ -33,25 +48,27 @@ const protocol = {
       id: 's1',
       type: 'OrdinalBin',
       label: 'Ordinal bin',
-      subject: { entity: 'node', type: 'person' },
-      prompts: [{ id: 'p1', text: 'Rate it', variable: 'v1' }],
+      subject: { entity: 'node', types: [PERSON] },
+      prompts: [{ id: 'p1', text: 'Rate it', variable: V1 }],
     },
     {
       id: 's2',
       type: 'NameGeneratorRoster',
+      allAddedNotice: { en: 'There is nothing left to add from this list.' },
+      unnamedLabel: { en: 'Unnamed {count}' },
       label: 'Roster',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: [PERSON] },
       dataSource: 'asset1',
     },
   ],
   codebook: {
     node: {
-      person: {
+      [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
         variables: {
-          v1: { name: 'Used variable', type: 'text' },
-          v2: { name: 'Unused variable', type: 'text' },
+          [V1]: { name: 'Used variable', type: 'text' },
+          [testVariableId('v2')]: { name: 'Unused variable', type: 'text' },
         },
       },
     },
@@ -230,6 +247,48 @@ describe('issues selectors', () => {
       expect(getUsesRetiredMapboxToken(buildState({ assetManifest: {} }))).toBe(
         false,
       );
+    });
+  });
+
+  describe('getUnreachableLayoutReads()', () => {
+    const DEV_PERSON = templateTypeId(developmentProtocol, 'node', 'person');
+
+    it('reports a stage that shows a layout no stage places its node types in', () => {
+      const {
+        protocol: showing,
+        narrativeId,
+        presetIds,
+      } = protocolShowingUnplacedLayout();
+
+      expect(getUnreachableLayoutReads(buildState({ ...showing }))).toEqual([
+        {
+          stageId: narrativeId,
+          presetId: presetIds[0],
+          layoutId: SHOWN_ONLY_LAYOUT.id,
+          nodeTypes: [DEV_PERSON],
+        },
+      ]);
+    });
+
+    it('reports nothing when a stage places every type a stage shows', () => {
+      expect(
+        getUnreachableLayoutReads(
+          buildState({ ...protocolWithReachableLayouts() }),
+        ),
+      ).toEqual([]);
+    });
+
+    it('reports the shown layout once no stage places people in it', () => {
+      const unplaced = protocolWithReachableLayouts();
+      for (const stage of unplaced.stages) {
+        if (stage.type === 'Sociogram' || stage.type === 'NetworkComposer') {
+          stage.layout = SHOWN_ONLY_LAYOUT.id;
+        }
+      }
+
+      expect(
+        getUnreachableLayoutReads(buildState({ ...unplaced })),
+      ).not.toEqual([]);
     });
   });
 });

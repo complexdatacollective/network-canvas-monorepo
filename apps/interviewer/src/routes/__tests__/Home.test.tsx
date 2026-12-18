@@ -80,7 +80,8 @@ vi.mock('~/components/ProtocolCarousel/ProtocolDeck', () => ({
     ),
 }));
 
-vi.mock('~/components/ResumePill', () => ({
+vi.mock('~/components/ResumePill', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/components/ResumePill')>()),
   ResumePill: () => <div>Resume last interview</div>,
 }));
 
@@ -101,7 +102,8 @@ import { HomeRoute } from '../Home';
 const protocolDefinition: CurrentProtocol = {
   name: 'Test protocol',
   description: 'A test protocol.',
-  schemaVersion: 8,
+  schemaVersion: 9,
+  localization: { defaultLocale: 'en', locales: ['en'] },
   codebook: {},
   stages: [],
 };
@@ -138,30 +140,11 @@ describe('HomeRoute resume notification', () => {
       protocols: [protocol],
       sessions: [resumableSession],
       settings: DEFAULT_SETTINGS,
+      legacyProtocols: [],
+      legacySessions: [],
+      upgradedLegacyHashes: new Set(),
       reload: vi.fn(),
     });
-  });
-
-  it('uses safe-area-aware page insets that increase at laptop width', () => {
-    const { container } = render(<HomeRoute />);
-    const header = container.querySelector('header');
-
-    // Top padding measures from the bottom of the device's top safe area
-    // (env() is 0 outside an installed PWA), so the header clears the status
-    // bar on iPad while staying unchanged in browsers (#1186).
-    expect(header).toHaveClass(
-      'px-6',
-      'pt-[calc(1rem+env(safe-area-inset-top))]',
-      'laptop:px-11',
-      'laptop:pt-[max(2.25rem,calc(1rem+env(safe-area-inset-top)))]',
-    );
-    expect(header).not.toHaveClass(
-      'pt-4',
-      'pt-6',
-      'tablet-landscape:px-11',
-      'tablet-landscape:pt-4',
-      'tablet-landscape:pt-9',
-    );
   });
 
   it('hides while the case ID form is active and returns when it closes', async () => {

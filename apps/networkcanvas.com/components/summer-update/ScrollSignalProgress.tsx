@@ -1,12 +1,8 @@
 'use client';
 
-import {
-  motion,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from 'motion/react';
+import { motion, useScroll, useSpring, useTransform } from 'motion/react';
+
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 
 const springSettings = [
   { stiffness: 220, damping: 34, mass: 0.28 },
@@ -23,7 +19,7 @@ const signalClasses = [
 ] as const;
 
 export function ScrollSignalProgress() {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const { scrollYProgress } = useScroll();
   const coralProgress = useSpring(scrollYProgress, springSettings[0]);
   const serpentProgress = useSpring(scrollYProgress, springSettings[1]);
@@ -46,13 +42,15 @@ export function ScrollSignalProgress() {
       {progressValues.map((progress, index) => (
         <motion.span
           key={signalClasses[index]}
-          className={`absolute inset-x-0 h-0.5 origin-left ${signalClasses[index]}`}
+          className={`absolute inset-x-0 h-0.5 origin-left rtl:origin-right ${signalClasses[index]}`}
           style={{ scaleX: progress }}
         />
       ))}
       <motion.span
-        className="border-background bg-neon-coral absolute top-0 size-2 -translate-x-1/2 rounded-full border-2"
-        style={{ left: signalHeadPosition }}
+        // The head rides the leading end of the bars, which fill from the
+        // start edge: centred on a point that far from that edge.
+        className="border-background bg-neon-coral absolute top-0 size-2 -translate-x-1/2 rounded-full border-2 rtl:translate-x-1/2"
+        style={{ insetInlineStart: signalHeadPosition }}
       />
     </div>
   );

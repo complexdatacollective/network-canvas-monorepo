@@ -68,7 +68,7 @@ const messages = defineMessages({
  * and `behaviours.allowRepositioning`, in that order — the section's own
  * description names all three, and this is the order Architect listed them in.
  *
- * The narrative interface is the only one of the nineteen that honours the
+ * The narrative interface is the only one of the twenty that honours the
  * last two, so this section lives with it. `Sociogram.tsx` reads no drawing
  * flag and repositions unconditionally, and offers automatic layout through
  * the shared layout-mode section instead.
@@ -78,6 +78,7 @@ export default function CanvasPermissionsSection() {
 
   return (
     <BuilderSection
+      sectionKey="canvas-permissions"
       title={intl.formatMessage(messages.canvasInteractionTitle)}
       description={intl.formatMessage(messages.canvasInteractionDescription)}
     >

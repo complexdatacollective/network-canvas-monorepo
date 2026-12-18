@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { testTypeId } from '@codaco/protocol-builder/testing/testId';
+import { ProtocolObjectIdSchema } from '@codaco/protocol-validation';
 import type { CurrentProtocol, Stage } from '@codaco/protocol-validation';
 import { useNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
 import NestedDraftReclaimDialog from '~/components/NestedDraftReclaimDialog';
@@ -26,12 +28,16 @@ import {
 } from '../stageDraftBeacon';
 import StageDraftConflictDialog from '../StageDraftConflictDialog';
 
+const STAGE_ID = ProtocolObjectIdSchema.parse(
+  'a73a4e1d-9259-4000-885a-f554fbb9b48b',
+);
+
 const { mockSetLocation } = vi.hoisted(() => ({
   mockSetLocation: vi.fn(),
 }));
 
 vi.mock('wouter', () => ({
-  useLocation: () => ['/protocol/stage/stage-1', mockSetLocation],
+  useLocation: () => [`/protocol/stage/${STAGE_ID}`, mockSetLocation],
 }));
 
 const downloadActiveProtocol = vi.hoisted(() => vi.fn());
@@ -46,20 +52,38 @@ const closeDialogMock = globalThis.__architectDialogMocks.closeDialog;
 // The codebook as this tab holds it. Codebook edits commit as they are made
 // now, so there is no second copy to weigh against it: what a rescue copy
 // carries is this protocol plus the stage the editor is still holding.
-const savedCodebook = { node: { person: { name: 'Person', variables: {} } } };
+const savedCodebook: CurrentProtocol['codebook'] = {
+  node: {
+    [testTypeId('person')]: {
+      name: 'Person',
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+      variables: {},
+    },
+  },
+};
 
-const protocol = {
+const protocol: CurrentProtocol = {
   name: 'Test Protocol',
-  schemaVersion: 8,
-  stages: [{ id: 'stage-1', type: 'Information', label: 'A' }],
+  schemaVersion: 9,
+  localization: { defaultLocale: 'en', locales: ['en'] },
+  stages: [
+    {
+      id: STAGE_ID,
+      type: 'Information',
+      label: { en: 'A' },
+      content: { en: '# A' },
+    },
+  ],
   codebook: savedCodebook,
-} as unknown as CurrentProtocol;
+};
 
-const editedStage = {
-  id: 'stage-1',
+const editedStage: Stage = {
+  id: STAGE_ID,
   type: 'Information',
-  label: 'A, edited',
-} as Stage;
+  label: { en: 'A, edited' },
+  content: { en: '# A' },
+};
 
 const createTestStore = () =>
   configureStore({
@@ -76,13 +100,13 @@ type TestStore = ReturnType<typeof createTestStore>;
 // A stage editor that has been typed into: what the researcher would lose,
 // published exactly as the editor's own chrome publishes it.
 const openDirtyStageDraft = () => {
-  publishStageDraft(editedStage, { label: 'A' }, { label: 'A, edited' }, true);
+  publishStageDraft({ stage: editedStage, unsaved: true, editing: true });
 };
 
 const renderDialog = (store: TestStore) =>
   render(
     <Provider store={store}>
-      <StageDraftConflictDialog stageId="stage-1" />
+      <StageDraftConflictDialog stageId={STAGE_ID} />
     </Provider>,
   );
 
@@ -99,7 +123,7 @@ const renderBothReclaimDialogs = (store: TestStore, nestedDirty: boolean) =>
   render(
     <Provider store={store}>
       <NestedEditor dirty={nestedDirty} />
-      <StageDraftConflictDialog stageId="stage-1" />
+      <StageDraftConflictDialog stageId={STAGE_ID} />
       <NestedDraftReclaimDialog />
     </Provider>,
   );
@@ -226,7 +250,7 @@ describe('StageDraftConflictDialog', () => {
     const downloaded = downloadActiveProtocol.mock.calls[0]?.[2] as
       | CurrentProtocol
       | undefined;
-    expect(downloaded?.stages[0]).toMatchObject({ label: 'A, edited' });
+    expect(downloaded?.stages[0]).toMatchObject({ label: { en: 'A, edited' } });
     // The codebook comes from the protocol rather than from a draft copy of
     // it: an edit made to the codebook while this stage was open was committed
     // when it was made, so it is already here.
@@ -244,6 +268,34 @@ describe('StageDraftConflictDialog', () => {
     expect(renderQueuedMessage(lastChoiceDialog().description)).toMatch(
       /not the changes the other tab saved/i,
     );
+  });
+
+  // Wording a stage brings in that the protocol does not hold yet is saved
+  // only with the stage, so it is part of what the researcher would lose and
+  // of what the rescue copy keeps, even when nothing else was changed.
+  it('downloads a copy carrying the shared wording held with the stage', async () => {
+    const reworded = { en: 'Go back a step' };
+    publishStageDraft({
+      stage: editedStage,
+      interfaceText: [{ group: 'navigation', key: 'back', value: reworded }],
+      unsaved: true,
+      editing: true,
+    });
+    expect(readStageDraft().dirty).toBe(true);
+    store.dispatch(setProtocolLockState('reclaim-blocked'));
+    openDialogMock
+      .mockResolvedValueOnce('download')
+      .mockReturnValue(new Promise(() => undefined));
+
+    renderDialog(store);
+
+    await waitFor(() => {
+      expect(downloadActiveProtocol).toHaveBeenCalledTimes(1);
+    });
+    const downloaded = downloadActiveProtocol.mock.calls[0]?.[2] as
+      | CurrentProtocol
+      | undefined;
+    expect(downloaded?.interfaceText?.navigation?.back).toEqual(reworded);
   });
 
   it('discards the draft and leaves the editor only when asked to', async () => {
@@ -331,7 +383,7 @@ describe('StageDraftConflictDialog', () => {
 
     view.rerender(
       <Provider store={store}>
-        <StageDraftConflictDialog stageId="stage-1" />
+        <StageDraftConflictDialog stageId={STAGE_ID} />
         <NestedDraftReclaimDialog />
       </Provider>,
     );

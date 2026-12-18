@@ -7,17 +7,18 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useToast } from '@codaco/fresco-ui/Toast';
+import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
 import { BrandHeader } from '~/components/BrandHeader';
 import { DataView } from '~/components/DataView/DataView';
 import { InstallBanner } from '~/components/InstallBanner';
 import { ProtocolDeck } from '~/components/ProtocolCarousel/ProtocolDeck';
-import { ResumePill } from '~/components/ResumePill';
+import { pickResumable, ResumePill } from '~/components/ResumePill';
 import { SettingsDialog } from '~/components/SettingsDialog';
 import { StatusRow } from '~/components/StatusRow';
 import { TopActionBar } from '~/components/TopActionBar';
 import { revokeProtocolAssetUrls } from '~/lib/assets/assetResolver';
 import { deleteProtocol, updateSettings } from '~/lib/db/api';
-import type { StoredSession } from '~/lib/db/types';
+import { isSchema8Protocol, type StoredSession } from '~/lib/db/types';
 import { useProtocolImport } from '~/lib/protocol/useProtocolImport';
 import { useLaunchedProtocolImport } from '~/lib/pwa/useLaunchedProtocolImport';
 import { useLaunchFailureToast } from '~/lib/pwa/useLaunchFailureToast';
@@ -28,32 +29,37 @@ import {
   protocolsContainerVariants,
 } from './homeAnimations';
 import { useHomeData } from './useHomeData';
+import { useLegacyProtocolActions } from './useLegacyProtocolActions';
 
 const messages = defineMessages({
   deleteThisProtocol: {
     id: 'interviewer.home.deleteThisProtocol',
     defaultMessage: 'Delete this protocol?',
-    description: 'User-facing message in Interviewer Home.',
+    description:
+      'Title of the confirmation dialog shown before deleting an installed protocol (interview design) and its interviews.',
   },
   deleteProtocol: {
     id: 'interviewer.home.deleteProtocol',
     defaultMessage: 'Delete Protocol',
-    description: 'User-facing message in Interviewer Home.',
+    description:
+      'Destructive confirm button in the delete-protocol dialog; deletes the protocol.',
   },
   protocolDeleted: {
     id: 'interviewer.home.protocolDeleted',
     defaultMessage: 'Protocol deleted',
-    description: 'User-facing message in Interviewer Home.',
+    description:
+      'Success toast title after a protocol was deleted; its name is shown below as the toast body.',
   },
   couldNotDeleteProtocol: {
     id: 'interviewer.home.couldNotDeleteProtocol',
     defaultMessage: 'Could not delete protocol',
-    description: 'User-facing message in Interviewer Home.',
+    description: 'Error toast title shown when deleting a protocol failed.',
   },
   deleteFailedHelp: {
     id: 'interviewer.home.deleteFailedHelp',
     defaultMessage: 'The protocol could not be deleted. Please try again.',
-    description: 'Administration text in Interviewer Home.',
+    description:
+      'Error toast body under "Could not delete protocol"; the protocol remains and the researcher can try again.',
   },
 });
 
@@ -66,6 +72,7 @@ function viewFromLocation(location: string): View {
 
 export function HomeRoute() {
   const { protocols, sessions, settings, reload } = useHomeData();
+  const legacyActions = useLegacyProtocolActions();
   const { pendingImports, startImport } = useProtocolImport({
     onInstalled: reload,
   });
@@ -93,10 +100,28 @@ export function HomeRoute() {
     pendingProtocolHash !== null &&
     protocols.some((p) => p.hash === pendingProtocolHash);
 
-  // Mirrors ResumePill's own render predicate (an in-progress session exists).
-  // When it does, the pill occupies the band just below the header in
-  // portrait, so the protocols column reserves top space to clear it.
-  const hasResumableSession = sessions.some((s) => s.finishedAt === null);
+  // The protocols whose interviews this build can open: every schema 9 one,
+  // and the schema 8 ones when Interviewer 8 is bundled to run them.
+  const legacyInterviewer = legacyActions.schema8.interviewer;
+  const runnableProtocolHashes = useMemo(
+    () =>
+      new Set(
+        protocols
+          .filter(
+            (protocol) =>
+              protocol.schemaVersion === COMPATIBLE_PROTOCOL_SCHEMA_VERSION ||
+              (isSchema8Protocol(protocol) && legacyInterviewer !== null),
+          )
+          .map((protocol) => protocol.hash),
+      ),
+    [protocols, legacyInterviewer],
+  );
+  // Mirrors ResumePill's own render predicate (an in-progress session it can
+  // open exists). When it does, the pill occupies the band just below the
+  // header in portrait, so the protocols column reserves top space to clear
+  // it.
+  const hasResumableSession =
+    pickResumable(sessions, runnableProtocolHashes) !== undefined;
   const showResumePill =
     view === 'protocols' && !newSessionActive && hasResumableSession;
 
@@ -158,7 +183,7 @@ export function HomeRoute() {
     async (hash: string) => {
       const protocol = protocols.find((p) => p.hash === hash);
       if (!protocol) return;
-      const { description, hasUnexported } = buildDeleteProtocolMessage(
+      const { description } = buildDeleteProtocolMessage(
         protocol.name,
         sessions.filter((s) => s.protocolHash === hash),
       );
@@ -172,7 +197,9 @@ export function HomeRoute() {
           message: description.descriptor,
           values: description.values,
         }),
-        intent: hasUnexported ? 'destructive' : 'default',
+        // Deleting a protocol always deletes data, so the dialog always
+        // carries the danger intent.
+        intent: 'destructive',
         actions: {
           primary: {
             label: createElement(AppMessage, {
@@ -265,7 +292,11 @@ export function HomeRoute() {
         <div className="laptop:px-11 laptop:pt-[max(2.25rem,calc(1rem+env(safe-area-inset-top)))] pointer-events-none absolute inset-0 z-20 flex translate-y-full items-center justify-center px-6 pt-[calc(1rem+env(safe-area-inset-top))] landscape:translate-y-0">
           <AnimatePresence>
             {showResumePill ? (
-              <ResumePill key="resume-pill" sessions={sessions} />
+              <ResumePill
+                key="resume-pill"
+                sessions={sessions}
+                runnableProtocolHashes={runnableProtocolHashes}
+              />
             ) : null}
           </AnimatePresence>
         </div>
@@ -306,6 +337,7 @@ export function HomeRoute() {
               onInstallSample={handleInstallSample}
               onDismissSample={handleDismissSample}
               onInstallDevelopment={handleInstallDevelopment}
+              schema8={legacyActions.schema8}
               newSessionProtocolHash={pendingProtocolHash}
               onCancelNewSession={closeNewSession}
               onSessionCreated={handleSessionCreated}

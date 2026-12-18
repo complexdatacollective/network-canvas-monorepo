@@ -1,15 +1,24 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { isValidElement, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createMessageError } from '@codaco/app-i18n/messages';
+import Form from '@codaco/fresco-ui/form/Form';
 import {
   asEntityAttributeReference,
   type Codebook,
   type FormField,
   type Variable,
+  VARIABLE_REFERENCE_VALIDATIONS,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -18,28 +27,82 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
 import type { ProtocolPayload } from '../../contract/types';
 import { runtimeMessages } from '../../i18n/runtimeMessages';
+import { TestProtocolLocalization } from '../../interfaces/__tests__/TestProtocolLocalization';
+import {
+  encryptionFor,
+  unlockWith,
+} from '../../interfaces/Anonymisation/__tests__/encryptionFixtures';
 import { generateSecureAttributes } from '../../interfaces/Anonymisation/utils';
 import protocol from '../../store/modules/protocol';
 import session, {
   restoreNode,
   type SessionState,
 } from '../../store/modules/session';
-import ui, { setPassphrase } from '../../store/modules/ui';
+import ui from '../../store/modules/ui';
 import useProtocolForm from '../useProtocolForm';
 
-const NODE_TYPE = 'person';
-const NAME_VAR = 'name';
-const NICKNAME_VAR = 'nickname';
-const NOTES_VAR = 'notes';
-const SECRET_VAR = 'secret';
-const PET_TYPE = 'pet';
+const NODE_TYPE = testTypeId('person');
+const NAME_VAR = testVariableId('name');
+const NICKNAME_VAR = testVariableId('nickname');
+const NOTES_VAR = testVariableId('notes');
+const AGE_VAR = testVariableId('age');
+const CODE_VAR = testVariableId('code');
 const NODE_ID = 'node-1';
 const PASSPHRASE = 'protocol form passphrase';
 
+const nameReference = asEntityAttributeReference(NAME_VAR);
+
+// The variable whose validation uses each rule to name the encrypted name. A
+// valid protocol can only name it with `sameAs` or `differentFrom` (the others
+// need a number, date or scalar), but every rule that names a variable reads
+// that variable's stored value, so each is covered.
+const variableNamingNameBy: Record<
+  (typeof VARIABLE_REFERENCE_VALIDATIONS)[number],
+  string
+> = {
+  sameAs: 'confirm-name',
+  differentFrom: NICKNAME_VAR,
+  greaterThanVariable: 'greater',
+  lessThanVariable: 'less',
+  greaterThanOrEqualToVariable: 'at-least',
+  lessThanOrEqualToVariable: 'at-most',
+};
+
 const variables: Record<string, Variable> = {
+  [variableNamingNameBy.sameAs]: {
+    name: 'confirm_name',
+    type: 'text',
+    component: 'Text',
+    validation: { sameAs: nameReference },
+  },
+  [variableNamingNameBy.greaterThanVariable]: {
+    name: 'greater',
+    type: 'number',
+    component: 'Number',
+    validation: { greaterThanVariable: nameReference },
+  },
+  [variableNamingNameBy.lessThanVariable]: {
+    name: 'less',
+    type: 'number',
+    component: 'Number',
+    validation: { lessThanVariable: nameReference },
+  },
+  [variableNamingNameBy.greaterThanOrEqualToVariable]: {
+    name: 'at_least',
+    type: 'number',
+    component: 'Number',
+    validation: { greaterThanOrEqualToVariable: nameReference },
+  },
+  [variableNamingNameBy.lessThanOrEqualToVariable]: {
+    name: 'at_most',
+    type: 'number',
+    component: 'Number',
+    validation: { lessThanOrEqualToVariable: nameReference },
+  },
   [NAME_VAR]: {
     name: 'name',
     type: 'text',
@@ -51,75 +114,97 @@ const variables: Record<string, Variable> = {
     name: 'nickname',
     type: 'text',
     component: 'Text',
-    validation: { differentFrom: asEntityAttributeReference(NAME_VAR) },
+    validation: { differentFrom: nameReference },
   },
-  [NOTES_VAR]: { name: 'notes', type: 'text', component: 'Text' },
-  [SECRET_VAR]: {
-    name: 'secret',
+  [NOTES_VAR]: {
+    name: 'notes',
     type: 'text',
     component: 'Text',
-    encrypted: true,
+  },
+  [AGE_VAR]: {
+    name: 'age',
+    type: 'number',
+    component: 'Number',
+  },
+  [CODE_VAR]: {
+    name: 'code',
+    type: 'text',
+    component: 'Text',
+    validation: { unique: true },
   },
 };
 
-const petVariables: Record<string, Variable> = {
+// The variables as a protocol re-imported without its encryption declares
+// them: the name the interview stored encrypted is no longer marked.
+const unmarkedVariables: Record<string, Variable> = {
+  ...variables,
   [NAME_VAR]: {
     name: 'name',
     type: 'text',
     component: 'Text',
-    encrypted: true,
+    validation: { unique: true },
   },
 };
 
-const codebook: Codebook = {
+const codebookWith = (nodeVariables: Record<string, Variable>): Codebook => ({
   node: {
     [NODE_TYPE]: {
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
-      variables,
-    },
-    [PET_TYPE]: {
-      name: 'Pet',
-      color: 'node-color-seq-2',
-      shape: { default: 'square' },
-      variables: petVariables,
+      variables: nodeVariables,
     },
   },
   edge: {},
   ego: { variables: {} },
-};
+});
 
 function fieldFor(variable: string): FormField[] {
-  return [{ variable: asEntityAttributeReference(variable), prompt: 'Answer' }];
+  return [
+    {
+      id: testId('field-L142'),
+      variable: asEntityAttributeReference(variable),
+      prompt: { en: 'Answer' },
+    },
+  ];
 }
 
+/** One field per variable, each captioned with the variable's name. */
+function fieldsFor(formVariables: readonly string[]): FormField[] {
+  return formVariables.map((variable) => ({
+    id: testId(`field-${variable}`),
+    variable: asEntityAttributeReference(variable),
+    prompt: { en: variables[variable]?.name ?? variable },
+  }));
+}
+
+/**
+ * The stored person, with their name encrypted for `boundTo`: their own id
+ * unless the ciphertext was written for someone else.
+ */
 async function encryptedNode(
-  attributes: Record<string, string> = { [NAME_VAR]: 'Alice' },
-  {
-    id = NODE_ID,
-    type = NODE_TYPE,
-    passphrase = PASSPHRASE,
-  }: { id?: string; type?: string; passphrase?: string } = {},
+  boundTo = NODE_ID,
+  { id = NODE_ID, name = 'Alice' } = {},
 ): Promise<NcNode> {
   const { encryptedAttributes, secureAttributes } =
     await generateSecureAttributes(
-      attributes,
-      type === PET_TYPE ? petVariables : variables,
-      passphrase,
+      { [NAME_VAR]: name },
+      variables,
+      (await encryptionFor(PASSPHRASE)).key,
+      boundTo,
     );
   return {
     [entityPrimaryKeyProperty]: id,
-    type,
+    type: NODE_TYPE,
     [entityAttributesProperty]: encryptedAttributes,
     [entitySecureAttributesMeta]: secureAttributes,
   };
 }
 
-function makeStore(
+async function makeStore(
   nodes: NcNode[],
-  passphrase: string | null,
-  encryptionEnabled = true,
+  unlocked: boolean,
+  nodeVariables = variables,
 ) {
   const sessionState: SessionState = {
     id: 'session',
@@ -143,17 +228,19 @@ function makeStore(
     importedAt: '2026-01-01T00:00:00.000Z',
     assets: [],
     name: 'Encrypted form protocol',
-    schemaVersion: 8,
-    experiments: { encryptedVariables: encryptionEnabled },
-    codebook,
+    schemaVersion: 9,
+    localization: { defaultLocale: 'en', locales: ['en'] },
+    codebook: codebookWith(nodeVariables),
     stages: [
       {
-        id: 'stage-1',
+        id: testId('stage-1'),
         type: 'NameGenerator',
-        label: 'Name the people you know',
-        subject: { entity: 'node', type: NODE_TYPE },
-        form: { title: 'Add a person', fields: fieldFor(NOTES_VAR) },
-        prompts: [{ id: 'prompt-1', text: 'Name the people you know' }],
+        label: { en: 'Name the people you know' },
+        subject: { entity: 'node', types: [NODE_TYPE] },
+        form: { title: { en: 'Add a person' }, fields: fieldFor(NOTES_VAR) },
+        prompts: [
+          { id: testId('prompt-1'), text: { en: 'Name the people you know' } },
+        ],
       },
     ],
   };
@@ -163,21 +250,23 @@ function makeStore(
     middleware: (getDefaultMiddleware) =>
       getDefaultMiddleware({ serializableCheck: false }),
   });
-  if (passphrase) store.dispatch(setPassphrase(passphrase));
+  if (unlocked) await unlockWith(store, PASSPHRASE);
   return store;
 }
 
 function renderForm(
-  store: ReturnType<typeof makeStore>,
+  store: Awaited<ReturnType<typeof makeStore>>,
   variable: string,
   currentEntityId?: string,
 ) {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <Provider store={store}>
-        <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-          {children}
-        </CurrentStepProvider>
+        <TestProtocolLocalization>
+          <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
+            {children}
+          </CurrentStepProvider>
+        </TestProtocolLocalization>
       </Provider>
     );
   }
@@ -187,21 +276,46 @@ function renderForm(
   );
 }
 
+/** The form a stage shows, for the stored person `currentEntityId` names. */
+function renderSubmittableForm(
+  store: Awaited<ReturnType<typeof makeStore>>,
+  formVariables: readonly string[],
+  currentEntityId: string,
+) {
+  const onSubmit = vi.fn(() => ({ success: true as const }));
+  function Harness() {
+    const { fieldComponents } = useProtocolForm({
+      fields: fieldsFor(formVariables),
+      currentEntityId,
+    });
+    return (
+      <Form aria-label="Person" onSubmit={onSubmit}>
+        {fieldComponents}
+      </Form>
+    );
+  }
+  render(
+    <Provider store={store}>
+      <TestProtocolLocalization>
+        <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
+          <Harness />
+        </CurrentStepProvider>
+      </TestProtocolLocalization>
+    </Provider>,
+  );
+  return {
+    onSubmit,
+    submit: () =>
+      fireEvent.submit(screen.getByRole('form', { name: 'Person' })),
+  };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function validationContextOf(fieldComponents: ReactNode) {
-  const element = Array.isArray(fieldComponents)
-    ? fieldComponents[0]
-    : fieldComponents;
-  if (!isValidElement(element) || !isRecord(element.props)) return undefined;
-  const { validationContext } = element.props;
-  return isRecord(validationContext) ? validationContext : undefined;
-}
-
-/** A stored person's value in a network the validators compare with. */
-function valueIn(network: unknown, variable: string, nodeId = NODE_ID) {
+/** A stored person as they are in a network the validators compare with. */
+function nodeIn(network: unknown, nodeId = NODE_ID) {
   if (!isRecord(network)) return undefined;
   const { nodes } = network;
   if (!Array.isArray(nodes)) return undefined;
@@ -212,40 +326,64 @@ function valueIn(network: unknown, variable: string, nodeId = NODE_ID) {
   if (!isRecord(node) || !isRecord(node[entityAttributesProperty])) {
     return undefined;
   }
-  return node[entityAttributesProperty][variable];
+  return { [entityAttributesProperty]: node[entityAttributesProperty] };
 }
 
-/** The value the first field's validators see for a stored person. */
-function validatedValue(
-  fieldComponents: ReactNode,
-  variable: string,
-  nodeId = NODE_ID,
-) {
-  return valueIn(
-    validationContextOf(fieldComponents)?.network,
-    variable,
-    nodeId,
-  );
-}
-
-/** What a validation run of the first field gets from `resolveNetwork`. */
-async function resolvedNetwork(fieldComponents: ReactNode): Promise<unknown> {
-  const resolveNetwork = validationContextOf(fieldComponents)?.resolveNetwork;
-  if (typeof resolveNetwork !== 'function') {
-    throw new Error('Expected the field to resolve its network');
+/** The network the first field's validators are given. */
+function firstFieldNetwork(fieldComponents: ReactNode) {
+  const element = Array.isArray(fieldComponents)
+    ? fieldComponents[0]
+    : fieldComponents;
+  if (!isValidElement(element) || !isRecord(element.props)) {
+    throw new Error('Expected the form’s fields');
   }
-  const resolved: unknown = await resolveNetwork();
-  return resolved;
+  const { fields, validationNetworkFor } = element.props;
+  const first: unknown = Array.isArray(fields) ? fields[0] : undefined;
+  if (
+    !isRecord(first) ||
+    typeof first.variable !== 'string' ||
+    typeof validationNetworkFor !== 'function'
+  ) {
+    throw new Error('Expected a field and the network for each field');
+  }
+  const network: unknown = validationNetworkFor(first.variable);
+  if (!isRecord(network)) throw new Error('Expected a network for the field');
+  return network;
 }
+
+/** The stored person as the first field's validators see them. */
+function validatedNode(fieldComponents: ReactNode) {
+  return nodeIn(firstFieldNetwork(fieldComponents).network);
+}
+
+/** Waits for the network the first field's validators would compare with. */
+async function resolveValidatedNetwork(fieldComponents: ReactNode) {
+  const { resolveNetwork } = firstFieldNetwork(fieldComponents);
+  if (typeof resolveNetwork !== 'function') {
+    throw new Error('Expected the validation to resolve its network');
+  }
+  return resolveNetwork();
+}
+
+/** The value the first field's validators see for the stored person. */
+function validatedValue(fieldComponents: ReactNode, variable: string) {
+  return validatedNode(fieldComponents)?.[entityAttributesProperty][variable];
+}
+
+const comparisons: [string, string, string | undefined][] = [
+  ['`unique` on an encrypted variable', NAME_VAR, undefined],
+  ...VARIABLE_REFERENCE_VALIDATIONS.map((rule): [string, string, string] => [
+    `\`${rule}\` naming an encrypted variable`,
+    variableNamingNameBy[rule],
+    NODE_ID,
+  ]),
+];
 
 describe('useProtocolForm validating against encrypted values', () => {
-  it.each([
-    ['`unique` on an encrypted variable', NAME_VAR, undefined],
-    ['`differentFrom` naming an encrypted variable', NICKNAME_VAR, NODE_ID],
-  ])(
+  it.each(comparisons)(
     'compares %s with the plaintext of the stored value',
     async (_rule, variable, currentEntityId) => {
-      const store = makeStore([await encryptedNode()], PASSPHRASE);
+      const store = await makeStore([await encryptedNode()], true);
       const { result } = renderForm(store, variable, currentEntityId);
 
       await waitFor(() => {
@@ -256,186 +394,258 @@ describe('useProtocolForm validating against encrypted values', () => {
     },
   );
 
-  it('fails validation with the reason, rather than comparing with ciphertext, until a passphrase is entered', async () => {
-    const store = makeStore([await encryptedNode()], null);
-    const { result } = renderForm(store, NICKNAME_VAR, NODE_ID);
-
-    await expect(
-      resolvedNetwork(result.current.fieldComponents),
-    ).rejects.toThrow(
-      createMessageError(runtimeMessages.protectedAnswersNotSaved),
-    );
-    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
-  });
-
-  it('fails validation with the reason when the passphrase cannot decrypt the compared values', async () => {
-    const store = makeStore([await encryptedNode()], 'not the passphrase');
-    const { result } = renderForm(store, NICKNAME_VAR, NODE_ID);
-
-    await expect(
-      resolvedNetwork(result.current.fieldComponents),
-    ).rejects.toThrow(createMessageError(runtimeMessages.decryptRetry));
-    await waitFor(() =>
-      expect(store.getState().ui.passphraseInvalid).toBe(true),
-    );
-    await expect(
-      resolvedNetwork(result.current.fieldComponents),
-    ).rejects.toThrow(createMessageError(runtimeMessages.decryptRetry));
-  });
-
-  it('compares with the values its rules need when other saved values cannot be decrypted', async () => {
-    const store = makeStore(
-      [
-        await encryptedNode(),
-        // Saved under another passphrase: an answer no rule here compares
-        // with, and a pet, whose names are not the people's.
-        await encryptedNode(
-          { [SECRET_VAR]: 'kept to themselves' },
-          { id: 'node-2', passphrase: 'an older passphrase' },
-        ),
-        await encryptedNode(
-          { [NAME_VAR]: 'Rex' },
-          { id: 'pet-1', type: PET_TYPE, passphrase: 'an older passphrase' },
-        ),
-      ],
-      PASSPHRASE,
-    );
-    const { result } = renderForm(store, NAME_VAR);
-
-    await waitFor(() => {
-      expect(validatedValue(result.current.fieldComponents, NAME_VAR)).toBe(
-        'Alice',
-      );
-    });
-    expect(
-      validationContextOf(result.current.fieldComponents)?.resolveNetwork,
-    ).toBeUndefined();
-    expect(store.getState().ui.passphraseInvalid).toBe(false);
-  });
-
-  it("reads a rule's named variable only on the person being edited", async () => {
-    const store = makeStore(
-      [
-        await encryptedNode(),
-        await encryptedNode(
-          { [NAME_VAR]: 'Bob' },
-          { id: 'node-2', passphrase: 'an older passphrase' },
-        ),
-      ],
-      PASSPHRASE,
-    );
-    const { result } = renderForm(store, NICKNAME_VAR, NODE_ID);
-
-    await waitFor(() => {
-      expect(validatedValue(result.current.fieldComponents, NAME_VAR)).toBe(
-        'Alice',
-      );
-    });
-    expect(
-      validationContextOf(result.current.fieldComponents)?.resolveNetwork,
-    ).toBeUndefined();
-    expect(store.getState().ui.passphraseInvalid).toBe(false);
-  });
-
-  it("reads nobody's stored answer for a rule that names a variable on a new person", async () => {
-    const store = makeStore([await encryptedNode()], null);
-    const { result } = renderForm(store, NICKNAME_VAR);
-
-    expect(
-      validationContextOf(result.current.fieldComponents)?.resolveNetwork,
-    ).toBeUndefined();
-    expect(store.getState().ui.showPassphrasePrompter).toBe(false);
-  });
-
   it('compares with a person added while the comparison waited for decryption', async () => {
-    const store = makeStore([await encryptedNode()], PASSPHRASE);
-    const bob = await encryptedNode({ [NAME_VAR]: 'Bob' }, { id: 'node-2' });
+    const store = await makeStore([await encryptedNode()], true);
+    const bob = await encryptedNode('node-2', { id: 'node-2', name: 'Bob' });
     const { result } = renderForm(store, NAME_VAR);
 
-    const resolving = resolvedNetwork(result.current.fieldComponents);
+    const resolving = resolveValidatedNetwork(result.current.fieldComponents);
     act(() => {
       store.dispatch(restoreNode(bob));
     });
     const resolved = await resolving;
 
-    expect(valueIn(resolved, NAME_VAR, 'node-2')).toBe('Bob');
-  });
-
-  it('reads the compared values again with a passphrase entered while the comparison waited', async () => {
-    const store = makeStore([await encryptedNode()], PASSPHRASE);
-    const { result } = renderForm(store, NICKNAME_VAR, NODE_ID);
-
-    const resolving = resolvedNetwork(result.current.fieldComponents);
-    act(() => {
-      store.dispatch(setPassphrase('a passphrase entered meanwhile'));
+    expect(nodeIn(resolved, 'node-2')?.[entityAttributesProperty]).toEqual({
+      [NAME_VAR]: 'Bob',
     });
-
-    await expect(resolving).rejects.toThrow(
-      createMessageError(runtimeMessages.decryptRetry),
-    );
   });
 
-  it('compares with the values that a passphrase entered while the comparison waited can read', async () => {
-    const store = makeStore([await encryptedNode()], 'not the passphrase');
-    const { result } = renderForm(store, NICKNAME_VAR, NODE_ID);
-
-    const resolving = resolvedNetwork(result.current.fieldComponents);
-    act(() => {
-      store.dispatch(setPassphrase(PASSPHRASE));
-    });
-
-    expect(valueIn(await resolving, NAME_VAR)).toBe('Alice');
-  });
-
-  it("compares `unique` with everyone else's answers, not the edited person's own", async () => {
-    const store = makeStore(
-      [
-        await encryptedNode(
-          { [NAME_VAR]: 'Alice' },
-          { passphrase: 'an older passphrase' },
-        ),
-        await encryptedNode({ [NAME_VAR]: 'Bob' }, { id: 'node-2' }),
-      ],
-      PASSPHRASE,
-    );
-    const { result } = renderForm(store, NAME_VAR, NODE_ID);
+  it('leaves out a stored value its key cannot read, rather than comparing with its ciphertext', async () => {
+    const store = await makeStore([await encryptedNode('elsewhere')], true);
+    const { result } = renderForm(store, NAME_VAR);
 
     await waitFor(() => {
       expect(
-        validatedValue(result.current.fieldComponents, NAME_VAR, 'node-2'),
-      ).toBe('Bob');
+        validatedNode(result.current.fieldComponents)?.[
+          entityAttributesProperty
+        ],
+      ).toEqual({});
     });
-    expect(
-      validationContextOf(result.current.fieldComponents)?.resolveNetwork,
-    ).toBeUndefined();
-    expect(store.getState().ui.passphraseInvalid).toBe(false);
+    expect(store.getState().ui.showPassphrasePrompter).toBe(false);
+  });
+
+  it.each(comparisons)(
+    'fails %s, asking for the passphrase, while the key is not in force, never using its ciphertext',
+    async (_rule, variable, currentEntityId) => {
+      const store = await makeStore([await encryptedNode()], false);
+      const { result } = renderForm(store, variable, currentEntityId);
+
+      expect(
+        validatedNode(result.current.fieldComponents)?.[
+          entityAttributesProperty
+        ],
+      ).toEqual({});
+      await expect(
+        resolveValidatedNetwork(result.current.fieldComponents),
+      ).rejects.toThrow(
+        createMessageError(runtimeMessages.protectedAnswersNotSaved),
+      );
+      expect(result.current.passphraseNeeded).toBe(true);
+      expect(store.getState().ui.showPassphrasePrompter).toBe(true);
+    },
+  );
+
+  // The stored answers each rule reads: `unique` reads the others', and a rule
+  // naming another variable reads the edited person's, so a new person's reads
+  // none.
+  const comparisonsReadingNoEncryptedValue: [
+    string,
+    string,
+    string | undefined,
+  ][] = [
+    ...VARIABLE_REFERENCE_VALIDATIONS.map(
+      (rule): [string, string, undefined] => [
+        `\`${rule}\` for a new person, though someone else’s value is encrypted`,
+        variableNamingNameBy[rule],
+        undefined,
+      ],
+    ),
+    ...VARIABLE_REFERENCE_VALIDATIONS.map((rule): [string, string, string] => [
+      `\`${rule}\` for a person whose value is not encrypted, though someone else’s is`,
+      variableNamingNameBy[rule],
+      'node-2',
+    ]),
+  ];
+
+  it.each(comparisonsReadingNoEncryptedValue)(
+    'needs no passphrase for %s',
+    async (_rule, variable, currentEntityId) => {
+      const node = await encryptedNode();
+      const store = await makeStore(
+        [
+          node,
+          {
+            [entityPrimaryKeyProperty]: 'node-2',
+            type: NODE_TYPE,
+            [entityAttributesProperty]: { [NAME_VAR]: 'Bob' },
+          },
+        ],
+        false,
+      );
+      const { result } = renderForm(store, variable, currentEntityId);
+
+      expect(result.current.passphraseNeeded).toBe(false);
+      expect(validatedValue(result.current.fieldComponents, NAME_VAR)).toBe(
+        node[entityAttributesProperty][NAME_VAR],
+      );
+      await expect(
+        resolveValidatedNetwork(result.current.fieldComponents),
+      ).rejects.toThrow('Expected the validation to resolve its network');
+      expect(store.getState().ui.showPassphrasePrompter).toBe(false);
+    },
+  );
+
+  it.each(comparisons)(
+    'compares %s with the plaintext of a value its record says is encrypted, though the codebook no longer marks it',
+    async (_rule, variable, currentEntityId) => {
+      const store = await makeStore(
+        [await encryptedNode()],
+        true,
+        unmarkedVariables,
+      );
+      const { result } = renderForm(store, variable, currentEntityId);
+
+      await waitFor(() => {
+        expect(validatedValue(result.current.fieldComponents, NAME_VAR)).toBe(
+          'Alice',
+        );
+      });
+    },
+  );
+
+  it.each(comparisons)(
+    'fails %s, asking for the passphrase, while the key is not in force, though the codebook no longer marks the value encrypted',
+    async (_rule, variable, currentEntityId) => {
+      const store = await makeStore(
+        [await encryptedNode()],
+        false,
+        unmarkedVariables,
+      );
+      const { result } = renderForm(store, variable, currentEntityId);
+
+      expect(
+        validatedNode(result.current.fieldComponents)?.[
+          entityAttributesProperty
+        ],
+      ).toEqual({});
+      await expect(
+        resolveValidatedNetwork(result.current.fieldComponents),
+      ).rejects.toThrow(
+        createMessageError(runtimeMessages.protectedAnswersNotSaved),
+      );
+      expect(store.getState().ui.showPassphrasePrompter).toBe(true);
+    },
+  );
+
+  it('locks the edited person’s own encrypted answer, without the host saying so, and checks nothing against it', async () => {
+    const store = await makeStore([await encryptedNode()], false);
+    const { result } = renderForm(store, NAME_VAR, NODE_ID);
+
+    expect(result.current.locked).toEqual({ [NAME_VAR]: 'answered' });
+    expect(result.current.lockedForPassphrase).toBe(true);
+    expect(result.current.passphraseNeeded).toBe(false);
+    await expect(
+      resolveValidatedNetwork(result.current.fieldComponents),
+    ).rejects.toThrow('Expected the validation to resolve its network');
+    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
+
+    await act(() => unlockWith(store, PASSPHRASE));
+    await waitFor(() => expect(result.current.locked).toEqual({}));
+    expect(result.current.lockedForPassphrase).toBe(false);
   });
 
   it('leaves a form that compares with no encrypted value on the stored network', async () => {
     const node = await encryptedNode();
-    const store = makeStore([node], null);
+    const store = await makeStore([node], false);
     const { result } = renderForm(store, NOTES_VAR, NODE_ID);
 
     expect(validatedValue(result.current.fieldComponents, NAME_VAR)).toBe(
       node[entityAttributesProperty][NAME_VAR],
     );
-    expect(
-      validationContextOf(result.current.fieldComponents)?.resolveNetwork,
-    ).toBeUndefined();
     expect(store.getState().ui.showPassphrasePrompter).toBe(false);
   });
 
-  it('compares with the stored values, without asking for a passphrase, while the experiment is off', async () => {
-    const node = await encryptedNode();
-    const store = makeStore([node], null, false);
-    const { result } = renderForm(store, NAME_VAR);
+  describe('a form whose locked answer only some of its questions compare with', () => {
+    // The passphrase is not in force, so the stored name is locked, and
+    // `differentFrom` on the nickname compares with it.
+    const PASSPHRASE_ERROR = /Enter your passphrase, then try again/;
 
-    expect(validatedValue(result.current.fieldComponents, NAME_VAR)).toBe(
-      node[entityAttributesProperty][NAME_VAR],
-    );
-    expect(
-      validationContextOf(result.current.fieldComponents)?.resolveNetwork,
-    ).toBeUndefined();
-    expect(store.getState().ui.showPassphrasePrompter).toBe(false);
+    async function lockedStore() {
+      const node = await encryptedNode();
+      const otherNode: NcNode = {
+        [entityPrimaryKeyProperty]: 'node-2',
+        type: NODE_TYPE,
+        [entityAttributesProperty]: { [AGE_VAR]: 41, [CODE_VAR]: 'B2' },
+      };
+      const store = await makeStore(
+        [
+          {
+            ...node,
+            [entityAttributesProperty]: {
+              ...node[entityAttributesProperty],
+              [AGE_VAR]: 30,
+              [CODE_VAR]: 'A1',
+            },
+          },
+          otherNode,
+        ],
+        false,
+      );
+      return store;
+    }
+
+    it('submits an answered question with no rule, and an empty one that compares with the locked answer', async () => {
+      const store = await lockedStore();
+      const { onSubmit, submit } = renderSubmittableForm(
+        store,
+        [NAME_VAR, NICKNAME_VAR, AGE_VAR],
+        NODE_ID,
+      );
+      expect(screen.getByLabelText('name')).toBeDisabled();
+      expect(screen.getByLabelText(/nickname/)).toHaveValue('');
+      const age = screen.getByLabelText(/age/);
+      expect(age).toHaveValue(30);
+
+      submit();
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+      expect(age).not.toHaveAccessibleDescription(PASSPHRASE_ERROR);
+      expect(screen.queryByText(PASSPHRASE_ERROR)).toBeNull();
+    });
+
+    it('submits an answered question whose `unique` rule reads only answers stored in the clear', async () => {
+      const store = await lockedStore();
+      const { onSubmit, submit } = renderSubmittableForm(
+        store,
+        [NAME_VAR, NICKNAME_VAR, CODE_VAR],
+        NODE_ID,
+      );
+      const code = screen.getByLabelText(/code/);
+      expect(code).toHaveValue('A1');
+
+      submit();
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+      expect(code).not.toHaveAccessibleDescription(PASSPHRASE_ERROR);
+      expect(screen.queryByText(PASSPHRASE_ERROR)).toBeNull();
+    });
+
+    it('asks for the passphrase when the question that compares with the locked answer is answered', async () => {
+      const store = await lockedStore();
+      const { onSubmit, submit } = renderSubmittableForm(
+        store,
+        [NAME_VAR, NICKNAME_VAR, AGE_VAR],
+        NODE_ID,
+      );
+      const nickname = screen.getByLabelText(/nickname/);
+      fireEvent.change(nickname, { target: { value: 'Al' } });
+
+      submit();
+
+      await waitFor(() =>
+        expect(nickname).toHaveAccessibleDescription(PASSPHRASE_ERROR),
+      );
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
   });
 });

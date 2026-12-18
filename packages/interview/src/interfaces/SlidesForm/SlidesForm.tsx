@@ -1,8 +1,8 @@
 'use client';
-import { AnimatePresence, motion, useScroll, useTransform } from 'motion/react';
 import {
   forwardRef,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
   useEffect,
@@ -11,18 +11,14 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useSelector } from 'react-redux';
 
 import {
   createMessageError,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
-import { useAppIntl, AppMessage } from '@codaco/app-i18n/react';
-import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import type { FieldValue } from '@codaco/fresco-ui/form/Field/types';
 import { FormWithoutProvider } from '@codaco/fresco-ui/form/Form';
-import { useFormMeta } from '@codaco/fresco-ui/form/hooks/useFormState';
+import { formMessages } from '@codaco/fresco-ui/form/hooks/useForm';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import FormStoreProvider, {
   FormStoreContext,
@@ -32,9 +28,10 @@ import type {
   FormSubmissionResult,
   FormSubmitHandler,
 } from '@codaco/fresco-ui/form/store/types';
-import Surface from '@codaco/fresco-ui/layout/Surface';
-import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
-import type { TitlelessForm } from '@codaco/protocol-validation';
+import type {
+  TitlelessForm,
+  ResolvedSubject,
+} from '@codaco/protocol-validation';
 import {
   entityPrimaryKeyProperty,
   type NcEdge,
@@ -47,21 +44,19 @@ import {
   buildProtocolFieldErrors,
   type ProtocolFieldErrorEntry,
 } from '../../forms/buildProtocolFieldErrors';
-import { formValuesToAttributePatch } from '../../forms/formValuesToAttributePatch';
+import QuestionFlow from '../../forms/QuestionFlow';
 import { submitRegisteredForm } from '../../forms/submitRegisteredForm';
+import useFormReadyToContinue from '../../forms/useFormReadyToContinue';
 import useProtocolForm from '../../forms/useProtocolForm';
 import useBeforeNext from '../../hooks/useBeforeNext';
 import useReadyForNextStage from '../../hooks/useReadyForNextStage';
 import { useScrolledToBottom } from '../../hooks/useScrolledToBottom';
-import { runtimeMessages } from '../../i18n/runtimeMessages';
-import type { Subject } from '../../selectors/forms';
-import { makeGetCodebookVariablesForNodeType } from '../../selectors/protocol';
 import type { AttributePatch } from '../../store/entityAttributePatch';
 import type { BeforeNextFunction, Direction } from '../../types';
-import KeepWhileProtected from '../Anonymisation/KeepWhileProtected';
-import { useProtectedFormValues } from '../Anonymisation/useProtectedFormValues';
-import discardChangesDialog from '../discardChangesDialog';
-import { interfaceMessages } from '../messages';
+import discardChangesDialog, {
+  failedCheckReason,
+} from '../discardChangesDialog';
+import JoinedSlides from './JoinedSlides';
 
 type SlidesFormAnalyticsProps = {
   form_kind: FormKind;
@@ -70,7 +65,7 @@ type SlidesFormAnalyticsProps = {
 type SlidesFormProps<T extends NcNode | NcEdge = NcNode | NcEdge> = {
   form: TitlelessForm;
   items: T[];
-  subject: Subject;
+  subject: ResolvedSubject;
   /**
    * Saves the slide's answers. A refused save must resolve to a failed result,
    * which keeps the slide and its answers in place with the error shown.
@@ -79,22 +74,30 @@ type SlidesFormProps<T extends NcNode | NcEdge = NcNode | NcEdge> = {
     id: string,
     attributePatch: AttributePatch,
   ) => Promise<FormSubmissionResult>;
-  onNavigateBack?: () => void;
   moveForward: () => void | Promise<void>;
   renderHeader: (item: T) => ReactNode;
-};
-
-const slideTransition = {
-  type: 'spring' as const,
-  stiffness: 200,
-  damping: 15,
+  /**
+   * Where the header is joined to the form: `top` (the default) above it;
+   * `start` beside it on the reading-start side while there is room for it
+   * there with the form centred in the stage, and above it otherwise (see
+   * JoinedSlides).
+   */
+  headerPlacement?: 'top' | 'start';
+  /**
+   * Who each item is about: one person (the default), or two people and the
+   * connection between them, shown with JoinedPair.
+   */
+  header?: 'person' | 'pair';
 };
 
 type SlideHandle = {
   validate: () => Promise<boolean>;
   submit: () => Promise<boolean>;
   isDirty: () => boolean;
-  /** Why the answers entered cannot be saved, for the warning before leaving. */
+  /**
+   * Why answers that failed their checks cannot be saved, for the warning
+   * before leaving.
+   */
   unsavedReason: () => MessageDescriptor;
   /**
    * Ask the slide's form to move to its first invalid question. The form does
@@ -110,30 +113,43 @@ type SlideHandle = {
 type SlideContentProps = {
   item: NcNode | NcEdge;
   form: TitlelessForm;
-  subject: Subject;
-  header: ReactNode;
+  subject: ResolvedSubject;
   submitButton: ReactNode;
   onUpdate: SlidesFormProps['updateItem'];
   onReadyChange: (ready: boolean) => void;
+  /** Moves on once a chosen option leaves nothing in the form to answer. */
+  onComplete: () => void;
+  /** The slide was reached by the one before it moving on by itself. */
+  focusFirst: boolean;
   form_kind: FormKind;
+  /**
+   * JoinedSlides lays the slide's answers out and owns the scroll area, the
+   * header and the card. The slide renders the form alone, and reads how far
+   * it has been scrolled from here.
+   */
+  scrollAreaRef: RefObject<HTMLElement | null>;
+  /**
+   * False until the answers can be given. Until then the card may not yet be
+   * as tall as the answers, so how far they have been scrolled is judged only
+   * from then.
+   */
+  live: boolean;
 };
 
-type SlideFormProps = SlideContentProps & {
-  initialValues: Record<string, FieldValue>;
-};
-
-const SlideContentInner = forwardRef<SlideHandle, SlideFormProps>(
+const SlideContentInner = forwardRef<SlideHandle, SlideContentProps>(
   function SlideContentInner(
     {
       item,
       form,
       subject,
-      header,
       submitButton,
       onUpdate,
       onReadyChange,
+      onComplete,
+      focusFirst,
       form_kind,
-      initialValues,
+      scrollAreaRef,
+      live,
     },
     ref,
   ) {
@@ -142,28 +158,25 @@ const SlideContentInner = forwardRef<SlideHandle, SlideFormProps>(
 
     const {
       fieldComponents,
-      coerceValues,
+      toAttributePatch,
       componentByVariable,
       variableByFieldPath,
+      passphraseNeeded,
+      locked,
     } = useProtocolForm({
       fields: form.fields,
       autoFocus: false,
-      initialValues,
       subject,
       currentEntityId: id,
     });
 
     const handleSubmit: FormSubmitHandler = async (values) => {
-      const patchResult = formValuesToAttributePatch(
-        coerceValues(values),
-        form.fields.map((field) => field.variable),
-        initialValues,
-      );
+      const patchResult = toAttributePatch(values);
 
       if (!patchResult.success) {
         return {
           success: false,
-          formErrors: [createMessageError(runtimeMessages.submissionFailed)],
+          formErrors: [createMessageError(formMessages.submitFailed)],
         };
       }
 
@@ -180,23 +193,24 @@ const SlideContentInner = forwardRef<SlideHandle, SlideFormProps>(
     };
 
     const storeApi = useContext(FormStoreContext);
-    const { isValid } = useFormMeta();
-    const fieldCount = useFormStore((s) => s.fields.size);
     const formErrors = useFormStore((s) => s.errors);
     const formErrorsRef = useRef(formErrors);
     useLayoutEffect(() => {
       formErrorsRef.current = formErrors;
     }, [formErrors]);
 
-    const scrollAreaRef = useRef<HTMLDivElement>(null);
-    const { scrollY } = useScroll({ container: scrollAreaRef });
-    const headerScale = useTransform(scrollY, [0, 150], [1, 0.75]);
-    const { hasScrolledToBottom, sentinelRef } =
-      useScrolledToBottom(scrollAreaRef);
+    const { hasScrolledToBottom, sentinelRef } = useScrolledToBottom(
+      scrollAreaRef,
+      { paused: !live },
+    );
 
+    const isReady = useFormReadyToContinue(
+      hasScrolledToBottom,
+      form.fields.some(({ variable }) => Object.hasOwn(locked, variable)),
+    );
     useEffect(() => {
-      onReadyChange(isValid && fieldCount > 0 && hasScrolledToBottom);
-    }, [isValid, fieldCount, hasScrolledToBottom, onReadyChange]);
+      onReadyChange(isReady);
+    }, [isReady, onReadyChange]);
 
     useEffect(() => {
       track('form_opened', {
@@ -225,7 +239,7 @@ const SlideContentInner = forwardRef<SlideHandle, SlideFormProps>(
       // no longer had.
       isDirty: () =>
         storeApi ? selectIsFormDirty(storeApi.getState()) : false,
-      unsavedReason: () => interfaceMessages.discardChangesDescription,
+      unsavedReason: () => failedCheckReason(passphraseNeeded),
       requestErrorFocus: () => storeApi?.getState().requestErrorFocus(),
       getFieldErrors: () =>
         buildProtocolFieldErrors(
@@ -237,172 +251,48 @@ const SlideContentInner = forwardRef<SlideHandle, SlideFormProps>(
     }));
 
     return (
-      <ScrollArea
-        ref={scrollAreaRef}
-        className="size-full"
-        viewportClassName="flex flex-col gap-4 items-center size-full p-4"
-      >
-        <div className="my-auto flex w-full flex-col items-center gap-4">
-          <div className="sticky top-0 z-10 shrink-0">
-            <motion.div
-              className="flex justify-center"
-              style={{
-                scale: headerScale,
-                transformOrigin: 'top center',
-              }}
-            >
-              {header}
-            </motion.div>
-          </div>
-          <Surface
-            noContainer
-            className="tablet-portrait:min-w-lg w-full max-w-2xl shrink-0"
-            spacing="lg"
-            shadow="lg"
-          >
-            <FormWithoutProvider
-              onSubmit={handleSubmit}
-              className="[&_.form-field-container]:break-inside-avoid"
-            >
-              {/* Wrap fields so the last field's :last-child match isn't broken by the hidden submit button. */}
-              <div>{fieldComponents}</div>
-              {submitButton}
-            </FormWithoutProvider>
-          </Surface>
-        </div>
-        <div ref={sentinelRef} aria-hidden />
-      </ScrollArea>
-    );
-  },
-);
-
-/**
- * Stands in for a slide whose answers are protected by the interview
- * passphrase while that passphrase is not in force (or its answers are still
- * being decrypted), so nothing can be entered that could not be saved.
- * `isDirty` reports answers entered before the slide was hidden.
- */
-const ProtectedSlide = forwardRef<
-  SlideHandle,
-  {
-    header: ReactNode;
-    reason: 'pending' | 'passphrase-needed' | 'passphrase-invalid';
-    onReadyChange: (ready: boolean) => void;
-    isDirty: () => boolean;
-  }
->(function ProtectedSlide({ header, reason, onReadyChange, isDirty }, ref) {
-  const noticeRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    onReadyChange(false);
-  }, [onReadyChange]);
-
-  useImperativeHandle(ref, () => ({
-    validate: async () => false,
-    submit: async () => false,
-    isDirty,
-    unsavedReason: () => runtimeMessages.protectedAnswersNotSaved,
-    requestErrorFocus: () => noticeRef.current?.focus(),
-    getFieldErrors: () => [],
-  }));
-
-  return (
-    <div className="flex size-full flex-col items-center gap-4 overflow-y-auto p-4">
-      <div className="my-auto flex w-full flex-col items-center gap-4">
-        <div className="flex shrink-0 justify-center">{header}</div>
-        {reason !== 'pending' && (
-          <Alert
-            ref={noticeRef}
-            tabIndex={-1}
-            variant="info"
-            className="tablet-portrait:min-w-lg focusable max-w-2xl"
-          >
-            <AlertDescription>
-              <AppMessage
-                message={
-                  reason === 'passphrase-invalid'
-                    ? runtimeMessages.decryptRetry
-                    : runtimeMessages.protectedAnswersLocked
-                }
-              />
-            </AlertDescription>
-          </Alert>
-        )}
-      </div>
-    </div>
-  );
-});
-
-const NO_VARIABLES = {};
-
-const ignoreReadiness = () => undefined;
-
-const SlideContent = forwardRef<SlideHandle, SlideContentProps>(
-  function SlideContent(props, ref) {
-    const { item, form, subject } = props;
-    const getNodeVariables = useSelector(makeGetCodebookVariablesForNodeType);
-    const variables =
-      subject.entity === 'node' && subject.type
-        ? getNodeVariables(subject.type)
-        : NO_VARIABLES;
-    const protectedValues = useProtectedFormValues(
-      item,
-      form.fields,
-      variables,
-    );
-    // The slide's form while it is hidden, which still knows what was entered.
-    const hiddenSlideRef = useRef<SlideHandle>(null);
-    const ready = protectedValues.status === 'ready';
-
-    return (
       <>
-        {protectedValues.status !== 'ready' && (
-          <ProtectedSlide
-            ref={ref}
-            header={props.header}
-            reason={
-              protectedValues.status === 'pending'
-                ? 'pending'
-                : protectedValues.reason
-            }
-            onReadyChange={props.onReadyChange}
-            isDirty={() => hiddenSlideRef.current?.isDirty() ?? false}
-          />
-        )}
-        <KeepWhileProtected
-          values={
-            protectedValues.status === 'ready'
-              ? protectedValues.values
-              : undefined
-          }
+        <FormWithoutProvider
+          onSubmit={handleSubmit}
+          className="[&_.form-field-container]:break-inside-avoid"
         >
-          {(initialValues) => (
-            <FormStoreProvider>
-              <SlideContentInner
-                ref={ready ? ref : hiddenSlideRef}
-                {...props}
-                onReadyChange={ready ? props.onReadyChange : ignoreReadiness}
-                initialValues={initialValues}
-              />
-            </FormStoreProvider>
-          )}
-        </KeepWhileProtected>
+          {/* Wrap fields so the last field's :last-child match isn't broken by the hidden submit button. */}
+          <QuestionFlow onComplete={onComplete} focusFirst={focusFirst}>
+            {fieldComponents}
+          </QuestionFlow>
+          {submitButton}
+        </FormWithoutProvider>
+        <div ref={sentinelRef} aria-hidden />
       </>
     );
   },
 );
 
+// A question whose answer is protected and cannot be shown yet is shown
+// locked (see `useProtocolForm`), and the rest of the slide can be answered
+// and saved. The form stays mounted when the passphrase is entered, so
+// answers already given in the slide's other questions are kept.
+const SlideContent = forwardRef<SlideHandle, SlideContentProps>(
+  function SlideContent(props, ref) {
+    return (
+      <FormStoreProvider>
+        <SlideContentInner ref={ref} {...props} />
+      </FormStoreProvider>
+    );
+  },
+);
+
 export default function SlidesForm({
-  items = [],
+  items,
   subject,
   updateItem,
-  onNavigateBack,
   moveForward,
   renderHeader,
+  headerPlacement = 'top',
+  header = 'person',
   form,
   form_kind,
 }: SlidesFormProps & SlidesFormAnalyticsProps) {
-  const intl = useAppIntl();
   const { confirm } = useDialog();
   const track = useTrack();
 
@@ -447,7 +337,46 @@ export default function SlidesForm({
     setIsReadyForNext(slideReady);
   }, [setIsReadyForNext, slideReady]);
 
+  // A slide already on its way to another one, or out of the stage, ignores
+  // a second request to move: Next pressed while a completed form is moving
+  // on by itself (or the other way round) would otherwise save and pass the
+  // slide after it too.
+  const navigating = useRef(false);
+  // The arrival of the first item and each change from one item to the next
+  // run on their own timeline; Next and Back wait for it to reach the point
+  // where the answers can be given.
+  const changing = useRef(true);
+  const movingOnByItself = useRef(false);
+  // The slide a completed form moved on to, which takes the focus: the
+  // answer that had it left with the slide before.
+  const [focusedSlide, setFocusedSlide] = useState<number | null>(null);
+
+  const shownIndex = useRef(activeIndex);
+  useLayoutEffect(() => {
+    shownIndex.current = activeIndex;
+  }, [activeIndex]);
+
+  const moveOn = (index: number) => {
+    // A slide still leaving after Next was pressed does not move on again.
+    if (navigating.current || changing.current || index !== shownIndex.current)
+      return;
+    movingOnByItself.current = true;
+    void Promise.resolve(moveForward()).finally(() => {
+      movingOnByItself.current = false;
+    });
+  };
+
   const beforeNext: BeforeNextFunction = async (direction, intent) => {
+    if (navigating.current || changing.current) return false;
+    navigating.current = true;
+    try {
+      return await moveSlides(direction, intent);
+    } finally {
+      navigating.current = false;
+    }
+  };
+
+  const moveSlides: BeforeNextFunction = async (direction, intent) => {
     if (items.length === 0) {
       return true;
     }
@@ -497,16 +426,15 @@ export default function SlidesForm({
         }
       }
 
+      // Back from the first slide leaves the stage.
       if (activeIndex === 0) {
-        if (onNavigateBack) {
-          onNavigateBack();
-          return false;
-        }
         return true;
       }
 
+      setFocusedSlide(null);
+      changing.current = true;
       setActiveIndex((prev) => prev - 1);
-      return false;
+      return 'MOVED_WITHIN_STAGE';
     }
 
     // Forward direction
@@ -528,8 +456,10 @@ export default function SlidesForm({
       return true;
     }
 
+    setFocusedSlide(movingOnByItself.current ? activeIndex + 1 : null);
+    changing.current = true;
     setActiveIndex((prev) => prev + 1);
-    return false;
+    return 'MOVED_WITHIN_STAGE';
   };
 
   useBeforeNext(beforeNext);
@@ -545,41 +475,56 @@ export default function SlidesForm({
     return null;
   }
 
+  const renderSlide = (
+    index: number,
+    scrollAreaRef: RefObject<HTMLElement | null>,
+    live: boolean,
+  ) => {
+    const item = items[index];
+    if (!item) return null;
+    return (
+      <SlideContent
+        ref={slideCallbackRef}
+        item={item}
+        form={form}
+        subject={subject}
+        onUpdate={updateItem}
+        onReadyChange={setSlideReady}
+        onComplete={() => moveOn(index)}
+        // The answers take the focus once they can be given.
+        focusFirst={focusedSlide === index && live}
+        submitButton={
+          <button
+            type="submit"
+            key="submit"
+            aria-label="Submit"
+            hidden
+            onClick={handleEnterSubmit}
+          />
+        }
+        form_kind={form_kind}
+        scrollAreaRef={scrollAreaRef}
+        live={live}
+      />
+    );
+  };
+
   return (
     <div className="flex w-full flex-auto overflow-hidden">
-      <AnimatePresence mode="popLayout">
-        <motion.div
-          key={activeIndex}
-          className="relative flex min-h-0 w-full shrink grow basis-auto flex-col items-center"
-          animate={{ y: 0, opacity: 1 }}
-          initial={{ y: '35%', opacity: 0 }}
-          exit={{
-            y: pendingDirection === 'forwards' ? '-35%' : '35%',
-            opacity: 0,
-          }}
-          transition={slideTransition}
-        >
-          <SlideContent
-            ref={slideCallbackRef}
-            item={currentItem}
-            form={form}
-            subject={subject}
-            header={renderHeader(currentItem)}
-            onUpdate={updateItem}
-            onReadyChange={setSlideReady}
-            submitButton={
-              <button
-                type="submit"
-                key="submit"
-                aria-label={intl.formatMessage(interfaceMessages.submit)}
-                hidden
-                onClick={handleEnterSubmit}
-              />
-            }
-            form_kind={form_kind}
-          />
-        </motion.div>
-      </AnimatePresence>
+      <JoinedSlides
+        index={activeIndex}
+        direction={pendingDirection}
+        placement={headerPlacement}
+        header={header}
+        renderHeader={(index) => {
+          const item = items[index];
+          return item ? renderHeader(item) : null;
+        }}
+        renderAnswers={renderSlide}
+        onSettled={() => {
+          changing.current = false;
+        }}
+      />
     </div>
   );
 }

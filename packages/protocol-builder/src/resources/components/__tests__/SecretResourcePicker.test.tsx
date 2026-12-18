@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Redacted } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 
 import AssetPickerField from '../../../fields/AssetPickerField.tsx';
@@ -609,7 +609,10 @@ describe('the control a key is typed into', () => {
     expect(
       staged.mock.calls.map(([descriptor]) => plainDescriptor(descriptor)),
     ).toEqual([
-      expect.objectContaining({ id: 'staged-resource-1', name: 'Mapbox key' }),
+      expect.objectContaining({
+        id: 'staged-resource-1',
+        name: 'Mapbox key',
+      }),
       expect.objectContaining({
         id: 'staged-resource-2',
         name: 'Fieldwork key',

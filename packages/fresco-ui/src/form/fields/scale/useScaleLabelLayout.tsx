@@ -9,7 +9,11 @@ import {
   useState,
 } from 'react';
 
-import { RenderMarkdown } from '../../../RenderMarkdown';
+import OptionLabel from '../../../OptionLabel';
+import {
+  type PresentationalText,
+  presentationalTextValue,
+} from '../../../PresentationalText';
 import { controlLabelVariants } from '../../../styles/controlVariants';
 import { cx } from '../../../utils/cva';
 import {
@@ -61,7 +65,7 @@ export function useScaleLabelLayout({
   labels,
 }: {
   rootRef: React.RefObject<HTMLElement | null>;
-  labels: string[];
+  labels: PresentationalText[];
 }): { layout: ScaleLabelLayout; measurementNode: ReactNode } {
   const [layout, setLayout] = useState<ScaleLabelLayout>(INITIAL);
 
@@ -69,8 +73,9 @@ export function useScaleLabelLayout({
   const minRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
+  // Read by `measure`; updated by the label-set effect below, which then
+  // measures them.
   const labelsRef = useRef(labels);
-  labelsRef.current = labels;
 
   const measure = useCallback(() => {
     if (!rootRef.current) return;
@@ -81,7 +86,12 @@ export function useScaleLabelLayout({
       .map((el) => el?.getBoundingClientRect());
     const first = cells[0];
     const last = cells[n - 1];
-    const trackWidth = first && last ? last.right - first.left : 0;
+    // The first label is the rightmost in a right-to-left language, so the
+    // span is taken between the outer edges rather than from first to last.
+    const trackWidth =
+      first && last
+        ? Math.max(first.right, last.right) - Math.min(first.left, last.left)
+        : 0;
 
     const metrics = labelsRef.current.map((_, i) => {
       const min = minRefs.current[i]?.getBoundingClientRect();
@@ -137,6 +147,7 @@ export function useScaleLabelLayout({
 
   // Re-measure when the label set changes (not just on resize).
   useLayoutEffect(() => {
+    labelsRef.current = labels;
     measure();
   }, [labels, measure]);
 
@@ -161,15 +172,18 @@ export function useScaleLabelLayout({
         ))}
       </div>
       {labels.map((label, i) => (
-        <Fragment key={`${i}-${label}`}>
-          <span
-            ref={(el) => {
-              minRefs.current[i] = el;
-            }}
-            className={cx(probeClass, ROTATED_LABEL_WRAP_CLASS)}
-          >
-            <RenderMarkdown>{label}</RenderMarkdown>
-          </span>
+        <Fragment key={`${i}-${presentationalTextValue(label)}`}>
+          <OptionLabel
+            label={label}
+            render={
+              <span
+                ref={(el) => {
+                  minRefs.current[i] = el;
+                }}
+                className={cx(probeClass, ROTATED_LABEL_WRAP_CLASS)}
+              />
+            }
+          />
         </Fragment>
       ))}
       <div ref={sentinelRef} className="h-4 w-4" />

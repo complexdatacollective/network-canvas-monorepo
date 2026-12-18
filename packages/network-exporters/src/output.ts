@@ -1,4 +1,9 @@
 import type {
+  ExportColumnEntity,
+  ExportColumnFormat,
+} from '@codaco/shared-consts';
+
+import type {
   ExportGenerationError,
   ProtocolNotFoundError,
   SessionProcessingError,
@@ -52,9 +57,93 @@ export type ExportResult =
   | ExportSuccess
   | { readonly success: false; readonly failure: ExportFailure };
 
+/**
+ * Something the export changed in the data it was asked to write, which the
+ * researcher should know about. The export still succeeded: warnings never
+ * make it `partial`.
+ *
+ * GraphML is XML 1.0, which cannot hold control characters, unpaired
+ * surrogates, or U+FFFE and U+FFFF. A file containing one is rejected whole by
+ * every conforming reader, so they are removed from the GraphML file; the CSV
+ * files keep the text exactly as given. `xml-illegal-characters` reports an
+ * interview's answers that lost characters. The protocol's own names lose
+ * theirs without a warning: schema 9 refuses these characters in them, and
+ * the migration to schema 9 removes them, so only a protocol on an older
+ * schema can still have them.
+ *
+ * `column-renamed` reports a column that would have had the name of another
+ * column in the same file, and was given a numbered name instead so that
+ * neither column's values are lost. It describes the protocol, so every
+ * interview of it reports the same warning, and `uniqueExportWarnings` keeps
+ * one.
+ */
+export type ExportWarning =
+  | {
+      readonly kind: 'xml-illegal-characters';
+      readonly sessionId: string;
+      readonly caseId: string;
+      /** The variables, and roster attributes, whose answers lost characters. */
+      readonly variables: readonly string[];
+      /** Whether the case ID itself lost characters. */
+      readonly caseIdChanged: boolean;
+    }
+  | {
+      readonly kind: 'column-renamed';
+      readonly protocolName: string;
+      readonly format: ExportColumnFormat;
+      readonly entity: ExportColumnEntity;
+      /** The node or edge type's name. The ego has none. */
+      readonly entityTypeName?: string;
+      /** The variable, or roster attribute, the column belongs to. */
+      readonly variable: string;
+      /** The name the column would have had. */
+      readonly column: string;
+      /** The name it was written under. */
+      readonly renamedTo: string;
+    };
+
+/** One string per distinct warning: equal warnings have equal keys. */
+export const exportWarningKey = (warning: ExportWarning): string => {
+  switch (warning.kind) {
+    case 'xml-illegal-characters':
+      return JSON.stringify([
+        warning.kind,
+        warning.sessionId,
+        warning.caseId,
+        warning.caseIdChanged,
+        warning.variables,
+      ]);
+    case 'column-renamed':
+      return JSON.stringify([
+        warning.kind,
+        warning.protocolName,
+        warning.format,
+        warning.entity,
+        warning.entityTypeName ?? null,
+        warning.variable,
+        warning.column,
+        warning.renamedTo,
+      ]);
+    default: {
+      const unhandled: never = warning;
+      throw new Error('Unhandled export warning', { cause: unhandled });
+    }
+  }
+};
+
+/** `warnings` with every repeat of an earlier warning left out. */
+export const uniqueExportWarnings = (
+  warnings: readonly ExportWarning[],
+): ExportWarning[] => [
+  ...new Map(
+    warnings.map((warning) => [exportWarningKey(warning), warning] as const),
+  ).values(),
+];
+
 export type ExportReturn = {
   readonly status: 'success' | 'partial';
   readonly successfulExports: ExportSuccess[];
   readonly failedExports: ExportFailure[];
+  readonly warnings: ExportWarning[];
   readonly output: OutputResult;
 };

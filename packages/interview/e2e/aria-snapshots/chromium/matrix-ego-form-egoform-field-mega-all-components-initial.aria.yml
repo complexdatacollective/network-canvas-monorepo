@@ -1,6 +1,5 @@
 - main:
   - heading "About You" [level=1]
-  - paragraph: Answer every question below.
   - text: What is your name?
   - textbox "What is your name?"
   - text: Describe yourself briefly.
@@ -51,9 +50,12 @@
   - textbox "What is your date of birth?"
   - text: When did you last see a doctor?
   - textbox "When did you last see a doctor?"
-  - navigation:
-    - button "Settings"
-    - button "Previous Step" [disabled]
-    - progressbar "Progress indicator": x
-    - button "Next Step"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
   - region "Interview notifications"

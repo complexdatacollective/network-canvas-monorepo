@@ -67,8 +67,10 @@ function rosterStage(count: number): Stage {
   return {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
+    allAddedNotice: { en: 'There is nothing left to add from this list.' },
+    unnamedLabel: { en: 'Unnamed {count}' },
     label: 'Roster',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     prompts: [{ id: 'p1', text: 'Pick people' }],
     behaviours: { minNodes: count, maxNodes: count },
   } as unknown as Stage;

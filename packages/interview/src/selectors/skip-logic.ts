@@ -1,23 +1,52 @@
 import { createSelector } from '@reduxjs/toolkit';
 
 import {
+  filter as networkFilter,
   isStageSkipped,
   resolveSkipLogicDestinationIndex,
 } from '@codaco/network-query';
 import type {
+  Filter,
   SkipLogic,
   SkipLogicDestination,
+  StageSubject,
 } from '@codaco/protocol-validation';
-import type { NcNetwork } from '@codaco/shared-consts';
+import {
+  entityAttributesProperty,
+  type NcEdge,
+  type NcNetwork,
+  type NcNode,
+} from '@codaco/shared-consts';
 
-import { getStages } from '../store/modules/protocol';
+import { getCodebook, getStages } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
+import { getCensusSteps, getOneToManyTurns } from './dyad-census';
 import { getNetwork, getStageIndex } from './session';
 
 type RoutableStage = {
   id: string;
+  type?: string;
   skipLogic?: SkipLogic;
+  subject?: StageSubject;
+  filter?: Filter;
+  behaviours?: object;
+  presets?: readonly { layout?: string; filter?: Filter }[];
+  prompts?: readonly object[];
 };
+
+type CensusCodebook = Parameters<typeof getCensusSteps>[0];
+
+/** The parts of a protocol that decide which stages are on the route. */
+export type RoutableProtocol = {
+  stages: readonly RoutableStage[];
+  codebook: CensusCodebook;
+};
+
+const CENSUS_STAGE_TYPES = new Set([
+  'DyadCensus',
+  'TieStrengthCensus',
+  'OneToManyDyadCensus',
+]);
 
 export type AvailableStage = {
   kind: 'available';
@@ -37,12 +66,21 @@ export type BypassedStage = {
   };
 };
 
+/**
+ * A stage that works only with the people or relationships it shows, when the
+ * network has none for it to show, so the participant has nothing to do there.
+ */
+export type EmptyStage = {
+  kind: 'empty';
+};
+
 export type StageAvailability =
   | AvailableStage
   | LocallySkippedStage
-  | BypassedStage;
+  | BypassedStage
+  | EmptyStage;
 
-export type UnavailableStage = LocallySkippedStage | BypassedStage;
+export type UnavailableStage = LocallySkippedStage | BypassedStage | EmptyStage;
 
 export type NavigableStages = {
   currentAvailability: StageAvailability | undefined;
@@ -52,6 +90,160 @@ export type NavigableStages = {
 };
 
 const AVAILABLE: AvailableStage = { kind: 'available' };
+const EMPTY: EmptyStage = { kind: 'empty' };
+
+// How many of a stage's subject the network must hold for these stages to
+// give the participant something to do: a form, bin, map or canvas needs one
+// person or relationship. Stages that add people (the name generators and the
+// Network Composer) and stages that show no subject are never empty. A census
+// has no subject, and is judged by its prompts (`censusHasAStep`).
+const SUBJECTS_NEEDED: Partial<Record<string, number>> = {
+  AlterForm: 1,
+  AlterEdgeForm: 1,
+  CategoricalBin: 1,
+  OrdinalBin: 1,
+  Geospatial: 1,
+  Sociogram: 1,
+  Narrative: 1,
+};
+
+/**
+ * How many of its subject type a Narrative draws, counted as far as
+ * `needed`. Each preset draws the people its own filter leaves who are placed
+ * in its layout, so the stage shows someone when any preset does.
+ */
+const narrativeSubjectsShown = (
+  stage: RoutableStage,
+  network: NcNetwork,
+  subjectTypes: readonly string[],
+  needed: number,
+): number => {
+  let most = 0;
+  for (const { layout, filter } of stage.presets ?? []) {
+    if (layout === undefined) continue;
+    const visible = filter ? networkFilter(filter)(network) : network;
+    let count = 0;
+    for (const node of visible.nodes) {
+      if (
+        subjectTypes.includes(node.type) &&
+        Boolean(node[entityAttributesProperty][layout])
+      ) {
+        count += 1;
+      }
+      if (count >= needed) return count;
+    }
+    most = Math.max(most, count);
+  }
+  return most;
+};
+
+const stringsOf = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((item: unknown): item is string => typeof item === 'string')
+    : [];
+
+// The focal node types, listed node types, focal role and removal setting of
+// a One-to-Many census prompt, read from a prompt of any shape. A prompt that
+// names no focal or listed types has nobody to ask about.
+const oneToManySettings = (
+  prompt: object,
+): {
+  focalTypes: string[];
+  listedTypes: string[];
+  focalRole?: 'target';
+  removeAfterConsideration?: boolean;
+} => ({
+  focalTypes: 'focalTypes' in prompt ? stringsOf(prompt.focalTypes) : [],
+  listedTypes: 'listedTypes' in prompt ? stringsOf(prompt.listedTypes) : [],
+  ...('focalRole' in prompt &&
+    prompt.focalRole === 'target' && { focalRole: 'target' as const }),
+  ...('removeAfterConsideration' in prompt &&
+    prompt.removeAfterConsideration === true && {
+      removeAfterConsideration: true,
+    }),
+});
+
+// Whether any prompt of a census can ask about a pair of `nodes`, each prompt
+// among the nodes of its own node types: its edge type's endpoint rules may
+// allow no pair of the types the network holds. A One-to-Many prompt needs a
+// node of one of its focal types with somebody of its listed types to be
+// asked about.
+const censusHasAStep = (
+  stage: RoutableStage,
+  codebook: CensusCodebook,
+  nodes: readonly NcNode[],
+): boolean =>
+  (stage.prompts ?? []).some((prompt) => {
+    if (!('createEdge' in prompt) || typeof prompt.createEdge !== 'string') {
+      return false;
+    }
+    const { createEdge } = prompt;
+    return stage.type === 'OneToManyDyadCensus'
+      ? getOneToManyTurns(
+          codebook,
+          { createEdge, ...oneToManySettings(prompt) },
+          nodes,
+        ).length > 0
+      : getCensusSteps(
+          codebook,
+          {
+            createEdge,
+            nodeTypes: 'nodeTypes' in prompt ? stringsOf(prompt.nodeTypes) : [],
+          },
+          nodes,
+        ).length > 0;
+  });
+
+/**
+ * Whether a stage that works with its subjects has none to work with,
+ * counting the subjects its interface shows: those of the stage's subject
+ * types in the network its filter leaves. A census has nothing to ask when no
+ * prompt's edge type allows a pair of the nodes of the prompt's own node
+ * types in that network. A Narrative has a filter for each preset instead,
+ * and draws only the people placed in a preset's layout; one that lets the
+ * participant draw still has something to do on an empty canvas.
+ */
+const hasNothingToAsk = (
+  stage: RoutableStage,
+  codebook: CensusCodebook,
+  network: NcNetwork,
+): boolean => {
+  if (stage.type && CENSUS_STAGE_TYPES.has(stage.type)) {
+    const visible = stage.filter
+      ? networkFilter(stage.filter)(network)
+      : network;
+    return !censusHasAStep(stage, codebook, visible.nodes);
+  }
+  const needed = stage.type ? SUBJECTS_NEEDED[stage.type] : undefined;
+  const subject = stage.subject;
+  if (needed === undefined || !subject || subject.entity === 'ego') {
+    return false;
+  }
+  const subjectTypes =
+    subject.entity === 'node' ? subject.types : [subject.type];
+  if (stage.type === 'Narrative') {
+    if (
+      stage.behaviours &&
+      'freeDraw' in stage.behaviours &&
+      stage.behaviours.freeDraw === true
+    ) {
+      return false;
+    }
+    return (
+      narrativeSubjectsShown(stage, network, subjectTypes, needed) < needed
+    );
+  }
+
+  const visible = stage.filter ? networkFilter(stage.filter)(network) : network;
+  const entities: readonly (NcNode | NcEdge)[] =
+    subject.entity === 'edge' ? visible.edges : visible.nodes;
+  let count = 0;
+  for (const entity of entities) {
+    if (subjectTypes.includes(entity.type)) count += 1;
+    if (count >= needed) return false;
+  }
+  return true;
+};
 
 /**
  * Build the active interview route in protocol order.
@@ -61,25 +253,27 @@ const AVAILABLE: AvailableStage = { kind: 'available' };
  * the destination itself remains reachable and is evaluated normally, which
  * allows destinations to chain when they are also hidden.
  *
- * `stages` includes the synthetic FinishSession entry as its final item.
+ * A reachable stage that gives the participant nothing to do is off the route too, so
+ * navigation passes it in either direction, and a participant who comes back
+ * from the stage after it is not sent forward again.
  */
 export const buildStageAvailabilityMap = (
-  stages: readonly RoutableStage[],
+  { stages, codebook }: RoutableProtocol,
   network: NcNetwork,
 ): Record<number, StageAvailability> => {
   const availability = Object.fromEntries(
     stages.map((_, index) => [index, AVAILABLE]),
   ) as Record<number, StageAvailability>;
-  const finishIndex = stages.length - 1;
-  const protocolStages = stages.slice(0, finishIndex);
-
   for (let stageIndex = 0; stageIndex < stages.length; stageIndex += 1) {
     if (availability[stageIndex]?.kind === 'bypassed') {
       continue;
     }
 
     const stage = stages[stageIndex];
-    if (!stage?.skipLogic || !isStageSkipped(stage.skipLogic, network)) {
+    if (!stage) continue;
+    if (!stage.skipLogic || !isStageSkipped(stage.skipLogic, network)) {
+      if (hasNothingToAsk(stage, codebook, network))
+        availability[stageIndex] = EMPTY;
       continue;
     }
 
@@ -95,7 +289,7 @@ export const buildStageAvailabilityMap = (
 
     const destinationIndex = resolveSkipLogicDestinationIndex(
       destination,
-      protocolStages,
+      stages,
       stageIndex,
     );
 
@@ -125,21 +319,20 @@ export const buildStageAvailabilityMap = (
 };
 
 /**
- * Select the final authored stage on the active route for a saved network.
- * The synthetic entry lets finish destinations bypass authored stages using
- * the same route calculation as the live interview. Returns undefined when
- * the active route contains no authored stage.
+ * Select the last stage on the active route before the interview ends, for a
+ * saved network: the stage a review of a finished interview stops at. Finish
+ * stages are not reviewed, because finishing is not something a review can
+ * do. Returns undefined when the active route reaches no other stage.
  */
 export const getLastAvailableAuthoredStageIndex = (
-  stages: readonly RoutableStage[],
+  protocol: RoutableProtocol,
   network: NcNetwork,
 ): number | undefined => {
-  const availability = buildStageAvailabilityMap(
-    [...stages, { id: '__finish__' }],
-    network,
-  );
+  const { stages } = protocol;
+  const availability = buildStageAvailabilityMap(protocol, network);
 
   for (let index = stages.length - 1; index >= 0; index -= 1) {
+    if (stages[index]?.type === 'FinishSession') continue;
     if (availability[index]?.kind === 'available') return index;
   }
 
@@ -148,8 +341,10 @@ export const getLastAvailableAuthoredStageIndex = (
 
 export const getStageAvailabilityMap = createSelector(
   getStages,
+  getCodebook,
   getNetwork,
-  buildStageAvailabilityMap,
+  (stages, codebook, network) =>
+    buildStageAvailabilityMap({ stages, codebook }, network),
 );
 
 /**
@@ -206,9 +401,11 @@ export const getNavigableStages: (
  *
  * Targeted routes recover forward to their next active stage, which is the
  * configured destination (or the next available stage after a hidden/chained
- * destination). Legacy local skips without a destination retain their existing
- * recovery behavior: prefer the nearest earlier stage, then advance when none
- * exists. The render gate prevents unavailable content from flashing first.
+ * destination). A stage with nothing to ask about recovers forward as well, as
+ * the participant has nothing left to do there. Legacy local skips without a
+ * destination retain their existing recovery behavior: prefer the nearest
+ * earlier stage, then advance when none exists. The render gate prevents
+ * unavailable content from flashing first.
  */
 export const resolveRecoveryStep = ({
   currentStep,
@@ -221,12 +418,13 @@ export const resolveRecoveryStep = ({
   previousValidStageIndex: number;
   nextValidStageIndex: number;
 }): number => {
-  const isTargetedRoute =
+  const recoversForward =
     currentAvailability?.kind === 'bypassed' ||
+    currentAvailability?.kind === 'empty' ||
     (currentAvailability?.kind === 'local-skip' &&
       currentAvailability.destination !== undefined);
 
-  if (isTargetedRoute) {
+  if (recoversForward) {
     return nextValidStageIndex;
   }
 

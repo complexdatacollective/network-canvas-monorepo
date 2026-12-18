@@ -1,9 +1,43 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
-import { draftAdditionalAttributeVariableIds } from '../../../../codebook/variableValidation.ts';
+import { useAppIntl } from '@codaco/app-i18n/react';
+
+import { attributeAvailabilityMessages } from '../../../../codebook/attributeAvailability.ts';
+import { draftAdditionalAttributePromptNumbers } from '../../../../codebook/variableValidation.ts';
 import { useStageValue } from '../../../../form/stageFormHooks.ts';
 import FormFieldsSection from '../../../../sections/form-fields/FormFieldsSection.tsx';
 import type { StageSection } from '../../../defineStageEditor.tsx';
+
+function NameGeneratorFormFields() {
+  const intl = useAppIntl();
+  const prompts = useStageValue('prompts');
+  const promptNumbers = useMemo(
+    () => draftAdditionalAttributePromptNumbers(prompts),
+    [prompts],
+  );
+  // Stable across renders that did not change the prompts: a fresh array
+  // re-registers the field list's validator.
+  const draftUnvalidatedVariables = useMemo(
+    () => [...promptNumbers.keys()],
+    [promptNumbers],
+  );
+  const draftUnvalidatedReason = useCallback(
+    (variableId: string) =>
+      intl.formatMessage(attributeAvailabilityMessages.promptAssigns, {
+        promptNumber: promptNumbers.get(variableId) ?? 0,
+      }),
+    [intl, promptNumbers],
+  );
+
+  return (
+    <FormFieldsSection
+      subject="node"
+      hasTitle
+      draftUnvalidatedVariables={draftUnvalidatedVariables}
+      draftUnvalidatedReason={draftUnvalidatedReason}
+    />
+  );
+}
 
 /**
  * The form that records each person named, told what this stage's own prompts
@@ -11,9 +45,9 @@ import type { StageSection } from '../../../defineStageEditor.tsx';
  *
  * The shared form section, because a name generator's form asks for an
  * attribute and a question exactly as every other form does. It has a title
- * the researcher authors, which is what separates it from the three form
- * stages: the interview shows this form's own heading above it, while a form
- * stage's own name does that job.
+ * the researcher authors, as an ego form's does: the interview shows this
+ * form's own heading above it, while an alter or alter edge form's own stage
+ * name does that job.
  *
  * The two sections write the same subject with opposite validation: a field
  * asks the participant and checks the answer, a stamp sets a value with nobody
@@ -28,20 +62,4 @@ import type { StageSection } from '../../../defineStageEditor.tsx';
  * re-renders this section alone.
  */
 export const nameGeneratorFormFields = (): StageSection =>
-  function NameGeneratorFormFields() {
-    const prompts = useStageValue('prompts');
-    // Stable across renders that did not change the prompts: a fresh array
-    // re-registers the field list's validator.
-    const draftUnvalidatedVariables = useMemo(
-      () => [...draftAdditionalAttributeVariableIds(prompts)],
-      [prompts],
-    );
-
-    return (
-      <FormFieldsSection
-        subject="node"
-        hasTitle
-        draftUnvalidatedVariables={draftUnvalidatedVariables}
-      />
-    );
-  };
+  NameGeneratorFormFields;

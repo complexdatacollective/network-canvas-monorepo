@@ -4,12 +4,13 @@ import { Slider } from '@base-ui/react/slider';
 import { motion } from 'motion/react';
 import { useMemo, useRef, useState } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
-
-import { RenderMarkdown } from '../../RenderMarkdown';
+import { springs } from '../../motion';
+import OptionLabel, { optionLabelText } from '../../OptionLabel';
 import {
-  controlLabelVariants,
+  type PresentationalText,
+  presentationalTextProps,
+} from '../../PresentationalText';
+import {
   sliderControlVariants,
   sliderRootVariants,
   sliderThumbSurfaceVariants,
@@ -20,8 +21,10 @@ import {
 } from '../../styles/controlVariants';
 import { cx } from '../../utils/cva';
 import type { CreateFormFieldProps } from '../Field/types';
+import { useFormFeedback } from '../FormFeedbackListener';
 import { getInputState } from '../utils/getInputState';
 import { omitWidgetOnlyAria } from '../utils/omitWidgetOnlyAria';
+import ScaleLabel from './scale/ScaleLabel';
 import ScaleValuePopover from './scale/ScaleValuePopover';
 import {
   ROTATED_LABEL_WRAP_CLASS,
@@ -31,7 +34,7 @@ import {
 import { useSliderActive } from './scale/useSliderActive';
 
 type Option = {
-  label: string;
+  label: PresentationalText;
   value: string | number;
 };
 
@@ -43,23 +46,7 @@ type LikertScaleFieldProps = CreateFormFieldProps<
   }
 >;
 
-const messages = defineMessages({
-  sliderLabel: {
-    id: 'frescoUi.likertScale.sliderLabel',
-    defaultMessage: 'Select value on scale',
-    description:
-      'Accessible name of the scale’s slider thumb, when the caller named neither the field nor the control.',
-  },
-  noSelection: {
-    id: 'frescoUi.likertScale.noSelection',
-    defaultMessage: 'No selection',
-    description:
-      'Announced value of the scale’s slider before anything has been chosen.',
-  },
-});
-
 export default function LikertScaleField(props: LikertScaleFieldProps) {
-  const intl = useAppIntl();
   const {
     className,
     value,
@@ -113,6 +100,10 @@ export default function LikertScaleField(props: LikertScaleFieldProps) {
   // that press has already chosen an option.
   const pointerPressRef = useRef({ started: false, movedValue: false });
 
+  const { onOptionToggle } = useFormFeedback();
+
+  // Each option the person moves the scale to is chosen, as on a scale of
+  // separate answers: dragging across three options chooses each in turn.
   const handleValueChange = (newValue: number | number[]) => {
     if (readOnly) return;
     const index = Array.isArray(newValue) ? newValue[0] : newValue;
@@ -121,6 +112,7 @@ export default function LikertScaleField(props: LikertScaleFieldProps) {
       if (selectedOption) {
         pointerPressRef.current.movedValue = true;
         onChange?.(selectedOption.value);
+        if (selectedOption.value !== value) onOptionToggle(true);
       }
     }
   };
@@ -134,6 +126,7 @@ export default function LikertScaleField(props: LikertScaleFieldProps) {
     const restingOption = options[sliderValue];
     if (restingOption) {
       onChange?.(restingOption.value);
+      onOptionToggle(true);
     }
   };
 
@@ -160,6 +153,7 @@ export default function LikertScaleField(props: LikertScaleFieldProps) {
       const midpointOption = options[midpoint];
       if (midpointOption) {
         onChange?.(midpointOption.value);
+        onOptionToggle(true);
       }
     }
   };
@@ -230,11 +224,14 @@ export default function LikertScaleField(props: LikertScaleFieldProps) {
                     return (
                       <div
                         key={index}
+                        // From the start edge, like the labels below: the
+                        // slider runs from the right in a right-to-left
+                        // language.
                         className={cx(
                           sliderTickStyles,
-                          'absolute -translate-x-1/2',
+                          'absolute -translate-x-1/2 rtl:translate-x-1/2',
                         )}
-                        style={{ left: `${percentage}%` }}
+                        style={{ insetInlineStart: `${percentage}%` }}
                       />
                     );
                   })}
@@ -249,13 +246,14 @@ export default function LikertScaleField(props: LikertScaleFieldProps) {
                 aria-label={
                   ariaLabelledBy
                     ? undefined
-                    : (ariaLabel ?? intl.formatMessage(messages.sliderLabel))
+                    : (ariaLabel ?? 'Select value on scale')
                 }
                 aria-labelledby={ariaLabelledBy}
                 aria-describedby={ariaDescribedBy}
                 getAriaValueText={() =>
-                  currentOption?.label ??
-                  intl.formatMessage(messages.noSelection)
+                  currentOption
+                    ? optionLabelText(currentOption.label)
+                    : 'No selection'
                 }
               >
                 <motion.div
@@ -265,11 +263,7 @@ export default function LikertScaleField(props: LikertScaleFieldProps) {
                   // tab stop. Keep the div out of the tab order.
                   tabIndex={-1}
                   whileTap={{ scale: 1.1 }}
-                  transition={{
-                    type: 'spring',
-                    duration: 0.3,
-                    bounce: 0.4,
-                  }}
+                  transition={springs.press}
                   className={sliderThumbSurfaceVariants({ state: thumbState })}
                 />
               </Slider.Thumb>
@@ -281,9 +275,7 @@ export default function LikertScaleField(props: LikertScaleFieldProps) {
           visible={active.active && options.length > 0}
           anchor={thumbEl}
         >
-          {popoverOption ? (
-            <RenderMarkdown>{popoverOption.label}</RenderMarkdown>
-          ) : null}
+          {popoverOption ? <OptionLabel label={popoverOption.label} /> : null}
         </ScaleValuePopover>
 
         {options.length > 0 && layout.tier === 'full' && (
@@ -297,21 +289,19 @@ export default function LikertScaleField(props: LikertScaleFieldProps) {
               const isFirst = index === 0;
               const isLast = index === options.length - 1;
               return (
-                <div
+                <ScaleLabel
                   key={index}
-                  className={cx(
-                    controlLabelVariants({ size: 'sm' }),
+                  label={option.label}
+                  className={
                     options.length === 1
                       ? 'text-center'
                       : isFirst
-                        ? 'text-left'
+                        ? 'text-start'
                         : isLast
-                          ? 'text-right'
-                          : 'text-center',
-                  )}
-                >
-                  <RenderMarkdown>{option.label}</RenderMarkdown>
-                </div>
+                          ? 'text-end'
+                          : 'text-center'
+                  }
+                />
               );
             })}
           </div>
@@ -319,8 +309,11 @@ export default function LikertScaleField(props: LikertScaleFieldProps) {
 
         {options.length > 1 && layout.tier === 'rotated' && (
           // `mx-3` insets the band to match the track (which sits inside the
-          // control's `px-3`), so `left: %` maps onto the same axis as the ticks
-          // and each rotated label centres on its mark.
+          // control's `px-3`), so a percentage from the start edge maps onto
+          // the same axis as the thumb and each rotated label centres on its
+          // mark. From the start edge rather than the left: the slider runs
+          // from the right in a right-to-left language, and a label measured
+          // from the left would sit under the opposite end's value.
           <div
             className="relative mx-3 mt-1"
             style={{ height: layout.bandHeight }}
@@ -329,21 +322,21 @@ export default function LikertScaleField(props: LikertScaleFieldProps) {
               const percentage =
                 options.length > 1 ? (index / (options.length - 1)) * 100 : 50;
               return (
-                <div
+                <ScaleLabel
                   key={index}
+                  label={option.label}
                   className={cx(
-                    controlLabelVariants({ size: 'sm' }),
-                    'absolute text-center',
+                    // Centred on its mark: back by half its own width from
+                    // the edge it is measured from, which is the other way
+                    // in a right-to-left language.
+                    'absolute top-1/2 -translate-1/2 text-center rtl:translate-x-1/2',
                     ROTATED_LABEL_WRAP_CLASS,
                   )}
                   style={{
-                    left: `${percentage}%`,
-                    top: '50%',
-                    transform: `translate(-50%, -50%) rotate(${layout.rotateDeg}deg)`,
+                    insetInlineStart: `${percentage}%`,
+                    rotate: `${layout.rotateDeg}deg`,
                   }}
-                >
-                  <RenderMarkdown>{option.label}</RenderMarkdown>
-                </div>
+                />
               );
             })}
           </div>
@@ -351,33 +344,25 @@ export default function LikertScaleField(props: LikertScaleFieldProps) {
 
         {options.length > 1 && layout.tier === 'anchors' && (
           <div className="relative mt-2 flex justify-between px-3">
-            <div
-              className={cx(
-                controlLabelVariants({ size: 'sm' }),
-                'max-w-24 text-left',
-              )}
-            >
-              <RenderMarkdown>{options[0]!.label}</RenderMarkdown>
-            </div>
-            <div
-              className={cx(
-                controlLabelVariants({ size: 'sm' }),
-                'max-w-24 text-right',
-              )}
-            >
-              <RenderMarkdown>
-                {options[options.length - 1]!.label}
-              </RenderMarkdown>
-            </div>
+            <ScaleLabel
+              label={options[0]!.label}
+              className="max-w-24 text-start"
+            />
+            <ScaleLabel
+              label={options[options.length - 1]!.label}
+              className="max-w-24 text-end"
+            />
           </div>
         )}
       </div>
 
       {measurementNode}
-      <div aria-live="polite" className="sr-only">
-        {currentOption ? (
-          <RenderMarkdown>{currentOption.label}</RenderMarkdown>
-        ) : null}
+      <div
+        aria-live="polite"
+        className="sr-only"
+        {...presentationalTextProps(currentOption?.label)}
+      >
+        {currentOption ? <OptionLabel label={currentOption.label} /> : null}
       </div>
     </div>
   );

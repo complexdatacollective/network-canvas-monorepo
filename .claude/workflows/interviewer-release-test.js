@@ -11,7 +11,13 @@
 //   Workflow({ name: 'interviewer-release-test-workflow' })
 // The workflow name deliberately differs from the skill name — a skill and a
 // workflow sharing one name is undefined behaviour in Claude Code.
-// Override the target:       args: { url: 'https://deploy-preview-…netlify.app' }
+// Certify a release:          args: { expectedVersion: '<version>',
+//                                    expectedCommit: '<40-hex sha>' }
+//                            (the version and commit the target deployment
+//                            serves — for the default target, origin/main's)
+// Override the target:       args: { url: 'https://<deploy-id>--…netlify.app' }
+//                            (a hotfix branch's deployment; the developer site
+//                            only ever serves main)
 // Run a subset of journeys:  args: { journeys: ['data-export', 'pwa-offline'] }
 // Hotfix certification:      args: { hotfix: true } (permits the newer-schema
 //                            dev-protocol pair-skip; on main-line candidates
@@ -34,14 +40,25 @@
 // representative journeys of the deployed app — it certifies that a release
 // candidate basically works, end to end, on real deployed bits. It is NOT
 // an exhaustive behaviour suite; per-feature coverage belongs to the app's
-// unit and Playwright e2e suites. Two journeys run committed walkers:
+// unit and Playwright e2e suites. Five journeys run committed walkers:
 // conduct-offline (scripts/release-test/interviewer-release-smoke-walker.mjs — the
-// six-stage release-smoke fixture protocol conducted ENTIRELY OFFLINE;
+// fourteen-stage schema 9 release-smoke fixture protocol conducted ENTIRELY
+// OFFLINE;
 // interfaces are imported eagerly into one engine chunk, so broader
 // stage-type coverage adds no deployment risk coverage and belongs to the
-// e2e and Storybook suites) and security-vault
+// e2e and Storybook suites), security-vault
 // (scripts/release-test/interviewer-security-vault-walker.mjs — the full vault
-// lifecycle, cutting a ~90-minute agent-scripted journey to ~5 minutes). Documented harness limits (each has been evaluated and
+// lifecycle, cutting a ~90-minute agent-scripted journey to ~5 minutes), and
+// schema8-interviewer8 (scripts/release-test/interviewer-schema8-walker.mjs —
+// a schema 8 fixture conducted in the bundled Interviewer 8 at /v8/, online
+// and offline; the e2e suite only has a stub page there),
+// language-negotiation (scripts/release-test/interviewer-language-walker.mjs —
+// the browser's best language for the app and for an interview, each until
+// its own choice is made), and offline-readiness
+// (scripts/release-test/interviewer-offline-readiness-walker.mjs — the
+// app-wide offline status held to its word: protocols imported from files
+// while offline, schema 9 and 8, conducted, reviewed and exported offline,
+// and a protocol that needs the internet). Documented harness limits (each has been evaluated and
 // declined with reasons in PR #1471/#1502 review threads):
 // native OS dialogs (showSaveFilePicker) and OS file-handler launches do
 // not exist in headless automation; biometric/WebAuthn needs virtual-
@@ -94,10 +111,14 @@ const canonicalOrigin = (u) =>
     .replace(/\/+$/, '')
     .replace(/:0*443$/, '');
 const url = canonicalOrigin((args && args.url) || DEFAULT_URL);
-// When certifying a release, pass the exact version the release will ship —
-// preflight fails unless the deployment serves it, so a stale deploy (an
-// older tree still live at the same URL) can never be certified.
+// When certifying a release, pin the exact version and commit the target
+// deployment builds — preflight fails unless the deployment serves both. The
+// version alone cannot tell main's commits apart between releases; the commit
+// (from the deployment's /build-info.json, stamped by
+// scripts/release/write-build-info.mjs) is what keeps a stale deploy (an
+// older tree still live at the same URL) from being certified.
 const expectedVersion = (args && args.expectedVersion) || null;
+const expectedCommit = (args && args.expectedCommit) || null;
 // Hotfix runs certify a tree cut from an OLDER release line: only there is
 // a newer-schema rejection of the latest development protocol expected.
 if (args && args.hotfix !== undefined && typeof args.hotfix !== 'boolean')
@@ -118,6 +139,10 @@ if (
 )
   throw new Error(
     'args.expectedVersion must be a semver version (a placeholder like "unknown" would match a preflight that could not read the deployed version)',
+  );
+if (expectedCommit && !/^[0-9a-f]{40}$/.test(expectedCommit))
+  throw new Error(
+    'args.expectedCommit must be a full 40-character lowercase commit SHA (a placeholder like "unknown" would match a preflight that could not read the deployed commit)',
   );
 
 // ---------------------------------------------------------------------------
@@ -172,9 +197,22 @@ const FAILURE = {
 
 const PREFLIGHT_SCHEMA = {
   type: 'object',
-  required: ['ok', 'workDir', 'repoRoot', 'version', 'fingerprint', 'failures'],
+  required: [
+    'ok',
+    'workDir',
+    'repoRoot',
+    'version',
+    'commit',
+    'fingerprint',
+    'failures',
+  ],
   properties: {
     ok: { type: 'boolean' },
+    commit: {
+      type: 'string',
+      description:
+        'The "commit" field of the deployment\'s /build-info.json, or "unknown"',
+    },
     fingerprint: {
       type: 'string',
       description:
@@ -250,8 +288,13 @@ const VERIFY_SCHEMA = {
 
 const EVIDENCE_SCHEMA = {
   type: 'object',
-  required: ['entries', 'fingerprint'],
+  required: ['entries', 'fingerprint', 'commit'],
   properties: {
+    commit: {
+      type: 'string',
+      description:
+        'The "commit" field of the deployment\'s /build-info.json re-read NOW, or "unknown"',
+    },
     fingerprint: {
       type: 'string',
       description:
@@ -428,8 +471,11 @@ const journeyModel = {
   'session-management': 'sonnet',
   'data-export': 'sonnet',
   'security-vault': 'sonnet',
+  'schema8-interviewer8': 'sonnet',
   'pwa-offline': 'sonnet',
   'settings-and-chrome': 'sonnet',
+  'language-negotiation': 'sonnet',
+  'offline-readiness': 'sonnet',
 };
 
 // Numbered checks each journey prompt defines. Synthesis rejects a result
@@ -440,8 +486,11 @@ const expectedChecks = {
   'session-management': 8,
   'data-export': 7,
   'security-vault': 10,
+  'schema8-interviewer8': 7,
   'pwa-offline': 10,
   'settings-and-chrome': 9,
+  'language-negotiation': 5,
+  'offline-readiness': 9,
 };
 
 // Check numbers each prompt explicitly permits to be skipped, mapped to the
@@ -554,7 +603,7 @@ Return journey="protocol-management".`,
     key: 'conduct-offline',
     prompt: (
       ctx,
-    ) => `You are the "conduct-offline" journey of the Interviewer release smoke test: conduct a complete interview ENTIRELY OFFLINE via the repo's committed walker, proving the deployment's precache serves the whole interview engine without network and that every data-model write path (ego, node, layout, both edge-creation paths, categorical attribute) persists.
+    ) => `You are the "conduct-offline" journey of the Interviewer release smoke test: conduct a complete interview ENTIRELY OFFLINE via the repo's committed walker, proving the deployment's precache serves the whole interview engine without network, that every data-model write path (ego, node, layout, both edge-creation paths, categorical and ordinal attributes, encrypted attributes, a family pedigree) persists, and that the schema 9 runtime features work offline (participant-chosen language, dynamic values, the bin completion gate and tap-to-place, empty-stage skipping, a second finish stage reached by skip logic, the recorded finish stage).
 ${driving(ctx.workDir, ctx.repoRoot)}
 
 This journey is driven by the repo's canonical walker — RUN it, never
@@ -567,12 +616,12 @@ past false failures came from):
 
 Give that Bash call an explicit timeout of ~6 minutes — the walker enforces
 its own 5-minute hard watchdog (exit 2 = hang, with watchdog-timeout.png).
-It conducts the six-stage Release Smoke fixture protocol
-(packages/protocols/e2e/release-smoke): one online visit installs the
-service worker and imports the protocol, the context then goes OFFLINE
-(with a positive control proving the flip is real), the entire interview is
-conducted offline, and the completed session is verified on /data at 100%
-both offline and after an online reload. It writes numbered evidence
+It conducts the fourteen-stage, two-language (en-US, es) schema 9 Release
+Smoke fixture protocol (packages/protocols/e2e/release-smoke): one online
+visit installs the service worker and imports the protocol, the context
+then goes OFFLINE (with a positive control proving the flip is real), the
+entire interview is conducted offline, and the completed session is
+verified on /data at 100% both offline and after an online reload. It writes numbered evidence
 screenshots and result.json into the artifacts directory; the last stdout
 line is the result JSON. Exit codes: 0 all passed, 1 check failures,
 2 watchdog hang, 3 setup error — 2 and 3 are failed runs, never passes.
@@ -585,16 +634,32 @@ check's detail:
    worker asset the precache declares is served offline: steps
    "offline-positive-control", "offline-boot", and
    "deferred-chunks-offline".
-3. All six stages conducted offline: steps "session-started",
-   "stage-information", "stage-egoform", "stage-quickadd",
-   "stage-sociogram", "stage-dyadcensus", "stage-catbin".
+3. Every stage conducted offline, with the schema 9 runtime behaving:
+   steps "session-started", "stage-language" (choosing español switches
+   the interview's language, interface controls and protocol text, and
+   English switches them back), "stage-information" (today's date
+   inserted by a dynamic value),
+   "skip-to-second-finish" (declining consent skips straight to the
+   second finish stage; Back returns to the form), "stage-egoform",
+   "stage-anonymisation" (passphrase for the encrypted names),
+   "stage-quickadd" (prompt inserts the ego's name), "stage-sociogram",
+   "stage-dyad-introduction", "stage-dyadcensus" (each prompt names its
+   pair), "catbin-completion-gate" (Next refused while a person is
+   unplaced), "stage-catbin", "empty-stage-skipped" (a form with nobody to
+   ask is passed going forward and back), "stage-ordbin" (tap-to-place),
+   "stage-family-pedigree" (a parent added through the new-person
+   panel).
 4. Finish flow completes: step "finish".
 5. Completed session on /data at 100% while STILL offline: step
    "persisted-offline".
 6. The row survives an online reload, the stored payload is intact
-   (nodes, layouts, categorical values, both edge types, ego), and no
-   non-whitelisted console error accumulated across the walk: steps
-   "persisted-online", "persisted-payload", and "console-errors".
+   (nodes, layouts, categorical and ordinal values, both edge types, the
+   family pedigree, ego), every person's name is stored only as ciphertext
+   that decrypts, with the walk's passphrase, to the name given that person,
+   the session records the finish stage and outcome the walk ended on, and
+   no non-whitelisted console error accumulated across the walk: steps
+   "persisted-online", "persisted-payload", "persisted-encryption",
+   "persisted-finish", and "console-errors".
 A failed "setup" step means the walker could not start at all — report the
 journey as failed with that note and let the verifier adjudicate.
 
@@ -685,7 +750,7 @@ CHECKS:
    "resume-probe" node (readable in plaintext — no vault is enrolled in
    this profile). Then exit via the in-interview Settings menu
    (data-testid="settings-button" → "Exit interview",
-   data-testid="exit-button" → confirm "Exit this interview?"). Back on Home
+   data-testid="exit-button" → confirm dialog "Exit interview"). Back on Home
    a "Resume last interview" pill names the protocol and "resume-check";
    clicking it reopens the interview at the SAME [data-stage-step] AND the
    "resume-probe" alter is listed again on the Quick Add stage.
@@ -877,6 +942,94 @@ walker's two-digit sequence prefix, which shifts with conditional captures):
 Return journey="security-vault".`,
   },
   {
+    key: 'schema8-interviewer8',
+    prompt: (
+      ctx,
+    ) => `You are the "schema8-interviewer8" journey of the Interviewer release smoke test: a schema 8 protocol conducted in the REAL Interviewer 8 that the deployment bundles at /v8/ — imported and kept on schema 8, hosted in Interviewer 9's /interview/<id> frame for start, resume and review, finished, stored in the one shared database, exported, and conducted again entirely offline. The app's e2e suite covers this embed contract only against a stub page, so this journey is the only test of the bundled Interviewer 8 itself.
+${driving(ctx.workDir, ctx.repoRoot)}
+
+This journey is driven by the repo's canonical walker — RUN it, never
+rebuild its driving logic yourself (its interactions are maintained in step
+with the bundled Interviewer 8, and ad-hoc reimplementation is where this
+gate's past false failures came from):
+
+  cd ${ctx.repoRoot} && node scripts/release-test/interviewer-schema8-walker.mjs \\
+    --url ${url} --artifacts ${ctx.workDir}/schema8-interviewer8
+
+Give that Bash call an explicit timeout of ~9 minutes — the walker enforces
+its own 8-minute hard watchdog (exit 2 = hang, with watchdog-timeout.png;
+waiting up to 4 minutes for the app-wide "Ready for offline" status, which
+covers Interviewer 8's files, is part of a normal run). It conducts the
+schema 8 fixture protocol (packages/protocols/e2e/release-smoke-schema8:
+an image asset, the Anonymisation passphrase, an ego form and a quick-add
+name generator whose name is encrypted) twice — once online through
+finish, review and export, once offline — and writes numbered evidence
+screenshots and result.json into the artifacts directory; the last stdout
+line is the result JSON. Exit codes: 0 all passed, 1 check failures,
+2 watchdog hang, 3 setup error — 2 and 3 are failed runs, never passes.
+
+Map the walker's result.json steps onto these CHECKS. A check passes ONLY
+when every step listed for it passed; quote the walker's step notes in each
+check's detail:
+1. Service worker, a schema 8 import kept on schema 8 (card chip and stored
+   row), and the app-wide offline status reaching "Ready for offline":
+   steps "sw-controlled", "protocol-imported", and "offline-ready".
+2. Starting an interview frames Interviewer 8 at /v8/interview/<the same
+   id>, which renders the protocol's image asset from the shared database
+   and conducts its stages: steps "start-hosts-interviewer8",
+   "asset-renders", "stage-passphrase", "stage-egoform", and
+   "stage-quickadd".
+3. Exit and resume: Interviewer 8's exit returns Home, Resume reopens the
+   same session where it was left with the encrypted name locked, a wrong
+   passphrase is refused and the walk's passphrase decrypts the name:
+   steps "exit-mid-interview", "resume-locked", "wrong-passphrase-refused",
+   and "passphrase-unlocks".
+4. Finish and persistence: Interviewer 8's finish returns Home, /data lists
+   the session at 100% with Review, and the stored session carries the
+   finish, the ego answer and the one person with the name stored only as
+   ciphertext: steps "finish", "data-row", and "persisted-payload".
+5. Review and export: Review frames Interviewer 8 read-only, and exporting
+   the session gives one GraphML file with the one person and its CSVs,
+   the ego answer present and the encrypted name exported as ENCRYPTED,
+   never in plaintext: steps "review" and "export".
+6. Offline: with the network cut (positive control), Home boots from the
+   precache, a new interview starts in Interviewer 8 with its image, its
+   stages are conducted, reloading the interview page reopens it with the
+   person kept, Interviewer 8's exit returns Home, and /data lists it in
+   progress with its answers stored: steps "offline-positive-control",
+   "offline-boot", "offline-start", "offline-passphrase",
+   "offline-egoform", "offline-quickadd", "offline-reload",
+   "offline-exit", and "offline-data-row".
+7. No non-whitelisted console error from either app across the whole walk:
+   step "console-errors".
+A failed "setup" step means the walker could not start at all — report the
+journey as failed with that note and let the verifier adjudicate.
+
+For every failed walker step, record a failure bound to its check number,
+with the walker's note and screenshot paths as evidence: import, start,
+stage, finish, persistence or offline failures are blocker (schema 8 field
+data collection is broken); review, export and console failures are major.
+A failed offline positive control means the offline condition could not be
+created — report it as this journey's failure and let the verifier
+adjudicate whether it is an app defect or harness limit. If the walker
+aborted early (a "walk" step carries the error), every check it never
+reached is a FAILED check (missing coverage), never a skip or a pass.
+
+Evidence: after the run, copy the walker's screenshots to per-check names
+in the SAME artifacts directory (keep the originals; the ??- glob matches
+the walker's two-digit sequence prefix):
+  cd ${ctx.workDir}/schema8-interviewer8 &&
+  cp ??-protocol-imported.png check1-imported.png &&
+  cp ??-interviewer8-welcome.png check2-interviewer8.png &&
+  cp ??-resumed-locked.png check3-resumed.png &&
+  cp ??-data-row.png check4-data-row.png &&
+  cp ??-exported.png check5-exported.png &&
+  cp ??-offline-reload.png check6-offline.png &&
+  cp ??-offline-data-row.png check7-final.png
+
+Return journey="schema8-interviewer8".`,
+  },
+  {
     key: 'pwa-offline',
     prompt: (
       ctx,
@@ -1001,6 +1154,189 @@ CHECKS:
 
 Return journey="settings-and-chrome".`,
   },
+  {
+    key: 'language-negotiation',
+    prompt: (
+      ctx,
+    ) => `You are the "language-negotiation" journey of the Interviewer release smoke test: every person sees the best language Interviewer has for them until they choose one. The researcher-facing app follows the browser's languages until a language is chosen in Settings; an interview follows the browser's languages, whatever the app's language, until the participant chooses one on a language chooser stage, and that choice stays with that one interview.
+${driving(ctx.workDir, ctx.repoRoot)}
+
+This journey is driven by the repo's canonical walker — RUN it, never
+rebuild its driving logic yourself (its expected words come from the app's
+own catalogs, and ad-hoc reimplementation is where this gate's past false
+failures came from):
+
+  cd ${ctx.repoRoot} && node scripts/release-test/interviewer-language-walker.mjs \\
+    --url ${url} --artifacts ${ctx.workDir}/language-negotiation
+
+Give that Bash call an explicit timeout of ~6 minutes — the walker enforces
+its own 5-minute hard watchdog (exit 2 = hang, with watchdog-timeout.png).
+Each browser-language case runs in its own fresh profile whose
+navigator.languages is set before any page loads, so the deployment's own
+negotiation decides; the interview cases conduct the schema 9 Release Smoke
+fixture (packages/protocols/e2e/release-smoke, declaring en-US and es), and
+the regional variant cases the same protocol declaring Mexican Spanish too,
+with no Mexican Spanish text of its own. It
+writes numbered evidence screenshots and result.json into the artifacts
+directory; the last stdout line is the result JSON. Exit codes: 0 all
+passed, 1 check failures, 2 watchdog hang, 3 setup error — 2 and 3 are
+failed runs, never passes.
+
+Map the walker's result.json steps onto these CHECKS. A check passes ONLY
+when every step listed for it passed; quote the walker's step notes in each
+check's detail:
+1. The app opens in the browser's best language by Network Canvas's one
+   locale negotiation, CLDR best fit over the browser's whole list with no
+   rules of its own (a regional variant gets its language, an earlier
+   regional fit beats a later exact match, an unsupported first preference
+   passes to the next, Chinese is matched by script, the closest variant
+   stands in, a fit in another language is taken when nothing is closer,
+   nothing supported falls back to English), and onboarding does too: steps
+   "dashboard-negotiated", "dashboard-fallback", and "welcome-negotiated".
+2. A language chosen in Settings → Language replaces negotiation for the
+   app, survives a reload, and "Automatic" hands the app back to the
+   browser: steps "app-choice-applies", "app-choice-persists", and
+   "automatic-restores-negotiation".
+3. An interview follows the browser, never the app's chosen language, and
+   negotiates once, over the protocol's languages: its own words come from
+   the protocol in that language, so a browser language the protocol lacks
+   never reaches it, and the accessible names of its icon controls are
+   English. A protocol declaring a regional variant beside its base language
+   is negotiated by the same best fit (Mexican Spanish for a Mexican or an
+   Argentinian browser), and a text with no translation in the variant is
+   shown in the base language, never English: steps
+   "interview-ignores-app-choice", "interview-second-preference",
+   "interview-builtins-follow-protocol", "interview-fallback",
+   "interview-regional-variant", and "interview-closest-variant".
+4. The participant's choice on the language chooser switches the interview
+   at once, survives a reload in the same tab without being stored with the
+   session, and does not carry to the next interview: steps
+   "chooser-choice-applies", "chooser-choice-persists", and
+   "new-interview-negotiates-again".
+5. No non-whitelisted console error across the walk: step "console-errors".
+A failed "setup" step means the walker could not start at all — report the
+journey as failed with that note and let the verifier adjudicate.
+
+For every failed walker step, record a failure bound to its check number,
+with the walker's note and screenshot paths as evidence: a participant or
+researcher shown the wrong language is major; a console error is minor
+unless it accompanies a failed step. If the walker aborted early (a "walk"
+step carries the error), every check it never reached is a FAILED check
+(missing coverage), never a skip or a pass.
+
+Evidence: after the run, copy the walker's screenshots to per-check names
+in the SAME artifacts directory (keep the originals; the ??- glob matches
+the walker's two-digit sequence prefix):
+  cd ${ctx.workDir}/language-negotiation &&
+  cp ??-dashboard-de.png check1-negotiated.png &&
+  cp ??-dashboard-fallback.png check1b-fallback.png &&
+  cp ??-automatic-es.png check2-automatic.png &&
+  cp ??-interview-es-with-app-en.png check3-interview.png &&
+  cp ??-chooser-choice-en.png check4-chooser.png &&
+  cp ??-interview-regional-variant.png check3b-regional-variant.png &&
+  cp ??-interview-fallback.png check5-final.png
+
+Return journey="language-negotiation".`,
+  },
+  {
+    key: 'offline-readiness',
+    prompt: (
+      ctx,
+    ) => `You are the "offline-readiness" journey of the Interviewer release smoke test: the app-wide "Ready for offline" status is honest, and everything it promises works with no network — every route, the app's languages, protocols IMPORTED FROM FILES WHILE OFFLINE (schema 9 and schema 8, assets included) conducted, reloaded, finished, reviewed and exported offline, and a protocol that needs the internet handled as it says. Offline readiness is ONE status for the whole app, never per protocol or per schema.
+${driving(ctx.workDir, ctx.repoRoot)}
+
+This journey is driven by the repo's canonical walker — RUN it, never
+rebuild its driving logic yourself (its interactions are maintained in step
+with the app's e2e fixtures, and ad-hoc reimplementation is where this
+gate's past false failures came from):
+
+  cd ${ctx.repoRoot} && node scripts/release-test/interviewer-offline-readiness-walker.mjs \\
+    --url ${url} --artifacts ${ctx.workDir}/offline-readiness
+
+Give that Bash call an explicit timeout of ~11 minutes — the walker enforces
+its own 10-minute hard watchdog (exit 2 = hang, with watchdog-timeout.png;
+waiting up to 4 minutes for the status to reach "Ready for offline" is part
+of a normal run). Its fixtures are packages/protocols/e2e/release-offline
+(an image and a roster), release-online-map (a map stage, which needs the
+internet) and release-smoke-schema8. It writes numbered evidence
+screenshots and result.json into the artifacts directory; the last stdout
+line is the result JSON. Exit codes: 0 all passed, 1 check failures,
+2 watchdog hang, 3 setup error — 2 and 3 are failed runs, never passes.
+
+Map the walker's result.json steps onto these CHECKS. A check passes ONLY
+when every step listed for it passed; quote the walker's step notes in each
+check's detail:
+1. The status is honest: not ready on a first visit before the download,
+   never ready in a browser that cannot install the service worker, then
+   "Ready for offline" with its explanation, Settings → Offline use reading
+   Ready, and the page controlled by the service worker: steps
+   "status-not-ready-at-first", "status-never-ready-without-worker", and
+   "status-ready".
+2. With the network cut (positive control), every route boots from the
+   precache and the app switches its own language offline: steps
+   "offline-positive-control", "offline-boot-routes", and
+   "offline-app-language".
+3. Protocols imported from files while offline are stored with their
+   assets — a schema 9 protocol, a schema 8 protocol kept on schema 8, and
+   a protocol that needs the internet, badged "Requires Internet" alone —
+   and survive an offline reload: steps "offline-import-schema9",
+   "offline-import-schema8", "offline-import-needs-internet", and
+   "offline-imports-survive-reload".
+4. Offline readiness stays one app-wide status whatever the device holds:
+   step "status-app-wide".
+5. The schema 9 protocol imported offline is conducted offline from its
+   stored assets — its image, its roster searched through the worker — and
+   reloaded mid-interview, then finished: steps "file-protocol-start",
+   "file-protocol-image", "file-protocol-roster", "file-protocol-reload",
+   and "file-protocol-finish".
+6. The finished interview is reviewed and exported offline: steps
+   "offline-review" and "offline-export".
+7. The schema 8 protocol imported offline is conducted offline in the
+   bundled Interviewer 8: steps "file-schema8-start",
+   "file-schema8-stages", and "file-schema8-stored".
+8. The protocol that needs the internet: offline it warns before starting
+   and Cancel creates nothing; "Start anyway" runs every other stage
+   offline while the map stage shows its offline notice; back online its
+   map loads; online it starts with no warning: steps
+   "needs-internet-warning-cancel", "needs-internet-start-anyway",
+   "needs-internet-reconnect", and "needs-internet-online-no-warning".
+9. Back online every interview made offline is still listed and the status
+   still reads ready, and no non-whitelisted console error accumulated:
+   steps "online-after-offline" and "console-errors".
+A failed "setup" step means the walker could not start at all — report the
+journey as failed with that note and let the verifier adjudicate.
+
+For every failed walker step, record a failure bound to its check number,
+with the walker's note and screenshot paths as evidence: a status that
+claims readiness the app cannot honour, an offline boot, import, interview,
+review or export failure, or lost data is blocker (offline field data
+collection is broken); a missing badge or warning is major;
+"needs-internet-reconnect" needs api.mapbox.com, so when it alone fails,
+first check whether this environment can reach that host (one curl) and say
+so in the failure — the verifier adjudicates. A failed offline positive
+control means the offline condition could not be created — report it as
+this journey's failure and let the verifier adjudicate whether it is an app
+defect or harness limit. If the walker aborted early (a "walk" step carries
+the error), every check it never reached is a FAILED check (missing
+coverage), never a skip or a pass.
+
+Evidence: after the run, copy the walker's screenshots to per-check names
+in the SAME artifacts directory (keep the originals; the ??- glob matches
+the walker's two-digit sequence prefix):
+  cd ${ctx.workDir}/offline-readiness &&
+  cp ??-status-first-visit.png check1-first-visit.png &&
+  cp ??-status-ready.png check1b-ready.png &&
+  cp ??-offline-german.png check2-offline-language.png &&
+  cp ??-offline-import-needs-internet.png check3-imports.png &&
+  cp ??-status-app-wide.png check4-app-wide.png &&
+  cp ??-file-protocol-finished.png check5-finished.png &&
+  cp ??-offline-export.png check6-export.png &&
+  cp ??-file-schema8-stages.png check7-interviewer8.png &&
+  cp ??-needs-internet-map-offline.png check8-map-offline.png &&
+  cp ??-online-after-offline.png check9-online.png
+
+Return journey="offline-readiness".`,
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -1035,19 +1371,17 @@ if (requested) {
 if (!selected.length) throw new Error('No valid journeys selected');
 // A subset run is diagnostic, never release-certifying.
 const partial = selected.length !== journeyDefs.length;
-// A run certifies a release only when it is full-coverage, pinned to the
-// candidate's version, AND aimed at an explicitly supplied candidate URL —
-// the default developer site is a diagnostic target, never a candidate.
-const explicitTarget =
-  Boolean(args && args.url) && url !== canonicalOrigin(DEFAULT_URL);
-const certifying = !partial && Boolean(expectedVersion) && explicitTarget;
+// A run certifies a release only when it is full-coverage and pinned to the
+// version AND commit the target deployment builds. The developer site is the
+// normal target: it is fronted by the same Cloudflare configuration as
+// production, which a bare Netlify deployment skips.
+const certifying =
+  !partial && Boolean(expectedVersion) && Boolean(expectedCommit);
 const nonCertifyingReason = partial
   ? 'partial run'
-  : !expectedVersion
+  : !expectedVersion || !expectedCommit
     ? 'unpinned run'
-    : !explicitTarget
-      ? 'developer site is not a candidate deployment'
-      : null;
+    : null;
 
 const preflight = await agent(
   `You are the preflight check of the Interviewer release smoke test against ${url}.
@@ -1065,6 +1399,10 @@ Do, in order:
 4. HTTP checks with curl: "/" returns 200 and HTML; /manifest.webmanifest
    returns 200 and valid JSON with name "Network Canvas Interviewer";
    /sw.js returns 200 and JavaScript.
+   Read the deployed commit, bypassing every cache:
+   curl -s -H 'Cache-Control: no-cache' ${url}/build-info.json
+   Report its "commit" field as commit, or "unknown" if the file is missing
+   or not JSON with a string commit.
 5. Tooling: verify headless Playwright chromium can launch by running a tiny
    node script that resolves @playwright/test via
    createRequire('<repoRoot>/apps/interviewer/package.json'), launches
@@ -1083,6 +1421,10 @@ Do, in order:
     expectedVersion
       ? `this run certifies version ${expectedVersion} — if the served version from step 4 is not exactly "${expectedVersion}", record that as a failure (the deployment is stale or wrong).`
       : 'no expected version was supplied for this run; just report the served version.'
+  }${
+    expectedCommit
+      ? ` This run also certifies commit ${expectedCommit} — if the commit from step 4 is not exactly "${expectedCommit}", record that as a failure (the deployment is stale or wrong).`
+      : ''
   }
 7. ok=true only if every step above succeeded; otherwise ok=false with each
    problem in failures.`,
@@ -1100,6 +1442,8 @@ Do, in order:
 // the workDir shape are enforced HERE in code, never by agent self-report.
 const versionMismatch =
   preflight && expectedVersion && preflight.version !== expectedVersion;
+const commitMismatch =
+  preflight && expectedCommit && preflight.commit !== expectedCommit;
 const workDirInvalid =
   preflight &&
   !(
@@ -1115,6 +1459,7 @@ if (
   !preflight.ok ||
   preflight.failures.length ||
   versionMismatch ||
+  commitMismatch ||
   workDirInvalid ||
   repoRootInvalid ||
   fingerprintInvalid
@@ -1125,6 +1470,11 @@ if (
         ...(versionMismatch
           ? [
               `deployment serves version ${preflight.version}, but this run certifies ${expectedVersion} — stale or wrong deploy`,
+            ]
+          : []),
+        ...(commitMismatch
+          ? [
+              `deployment serves commit ${preflight.commit}, but this run certifies ${expectedCommit} — stale or wrong deploy`,
             ]
           : []),
         ...(workDirInvalid
@@ -1160,7 +1510,7 @@ if (
   };
 }
 log(
-  `Preflight OK — deployed version ${preflight.version}, work dir ${preflight.workDir}`,
+  `Preflight OK — deployed version ${preflight.version} at commit ${preflight.commit}, work dir ${preflight.workDir}`,
 );
 
 // Canonicalize before ANY comparison or interpolation: macOS $TMPDIR ends in
@@ -1310,6 +1660,9 @@ if (evidenceClaims.length) {
 Then re-compute the deployment fingerprint and report it as fingerprint:
 { curl -s ${url}/ | grep -oE 'assets/[A-Za-z0-9_.-]+\\.(js|css)' | sort -u; curl -s ${url}/manifest.webmanifest; curl -s ${url}/sw.js; } | shasum -a 256 | cut -c1-16
 
+Then re-read the deployed commit, bypassing every cache, and report its "commit" field as commit (or "unknown" if the file is missing or not JSON with a string commit):
+curl -s -H 'Cache-Control: no-cache' ${url}/build-info.json
+
 ENTRIES (JSON):
 ${JSON.stringify(evidenceClaims, null, 2)}
 
@@ -1332,6 +1685,11 @@ Return one entry per input with the journey name copied verbatim.`,
 // (same URL, possibly same version) invalidates every journey's evidence.
 const deployChanged =
   evidence && evidence.fingerprint !== preflight.fingerprint;
+// A commit-pinned run also needs the pinned commit still live: a redeploy of
+// a later commit whose turbo-restored assets are byte-identical keeps the
+// fingerprint but no longer serves what the run certifies.
+const commitChanged =
+  evidence && expectedCommit && evidence.commit !== expectedCommit;
 
 // ---------------------------------------------------------------------------
 // Synthesis (deterministic, in code)
@@ -1672,6 +2030,11 @@ if (deployChanged) {
     `the deployment changed mid-run (fingerprint ${preflight.fingerprint} at preflight, ${evidence.fingerprint} at the end) — the journeys may describe a build that is no longer live; re-run against the current deployment`,
   );
 }
+if (commitChanged) {
+  certificationGaps.push(
+    `the deployment no longer serves the pinned commit (${expectedCommit} at preflight, ${evidence.commit} at the end) — re-run pinned to the current deployment`,
+  );
+}
 // ANY unadjudicated failure makes the run incomplete (unless it already
 // blocks): a dead verifier and a schema-valid empty/partial verdict list
 // are the same failure to adjudicate, and neither may quietly certify.
@@ -1702,14 +2065,16 @@ lines.push(
   `# Interviewer release smoke test — ${verdict}${certifying ? '' : ` (${nonCertifyingReason} — not release-certifying)`}`,
 );
 lines.push('');
-lines.push(`Target: ${url} (version ${preflight.version})`);
+lines.push(
+  `Target: ${url} (version ${preflight.version}, commit ${preflight.commit})`,
+);
 if (partial)
   lines.push(
     `Coverage: partial — only ${selected.map((j) => j.key).join(', ')} ran. A subset run never certifies a release; run the full suite to certify.`,
   );
 if (!partial && !certifying)
   lines.push(
-    `Coverage: full, but this run is not release-certifying (${nonCertifyingReason}). Pass both url (the candidate deployment) and expectedVersion (the version its tree ships) to certify.`,
+    `Coverage: full, but this run is not release-certifying (${nonCertifyingReason}). Pass both expectedVersion and expectedCommit (the version and commit the target deployment builds) to certify.`,
   );
 lines.push(
   `Journeys: ${journeys.length} run${deadJourneys.length ? `, ${deadJourneys.length} did not report (${deadJourneys.join(', ')})` : ''}${inconsistentJourneys.length ? `, ${inconsistentJourneys.length} inconsistent (${inconsistentJourneys.join(', ')})` : ''}. Checks: ${checkCounts.pass} passed, ${checkCounts.fail} failed, ${checkCounts.skipped} skipped.`,
@@ -1760,6 +2125,7 @@ return {
   certifying,
   url,
   version: preflight.version,
+  commit: preflight.commit,
   workDir: preflight.workDir,
   journeys,
   confirmedFailures,

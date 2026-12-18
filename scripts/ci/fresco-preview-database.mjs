@@ -25,8 +25,10 @@ const NETLIFY_API = 'https://api.netlify.com/api/v1';
 const OPERATION_POLL_MS = 2000;
 const OPERATION_TIMEOUT_MS = 5 * 60 * 1000;
 
+const PREVIEW_PREFIX = 'preview/';
+
 export function previewBranchName(gitBranch) {
-  return `preview/${gitBranch}`;
+  return `${PREVIEW_PREFIX}${gitBranch}`;
 }
 
 /**
@@ -180,6 +182,9 @@ export function createNeon({ apiKey, projectId, fetchImpl = fetch, sleep }) {
   };
 }
 
+const isBranchValue = (gitBranch) => (value) =>
+  value.context === 'branch' && value.context_parameter === gitBranch;
+
 export function createNetlify({ token, siteId, fetchImpl = fetch }) {
   const call = (url, options) => request(fetchImpl, url, { token, ...options });
   let accountId;
@@ -187,8 +192,6 @@ export function createNetlify({ token, siteId, fetchImpl = fetch }) {
     accountId ??= (await call(`${NETLIFY_API}/sites/${siteId}`)).account_id;
     return `${NETLIFY_API}/accounts/${accountId}/env${suffix}?site_id=${siteId}`;
   };
-  const isBranchValue = (gitBranch) => (value) =>
-    value.context === 'branch' && value.context_parameter === gitBranch;
 
   return {
     /** Returns true when the stored value changed. */
@@ -247,7 +250,10 @@ export function createNetlify({ token, siteId, fetchImpl = fetch }) {
 export function createGitHub({ token, repository, fetchImpl = fetch }) {
   const owner = repository.split('/')[0];
   return {
-    /** Open pull requests from `head`, other than pull request `exclude`. */
+    /**
+     * Open pull requests from `head`, other than pull request `exclude`, or
+     * all of them when `exclude` is not given.
+     */
     async otherOpenPullRequests(head, exclude) {
       const query = new URLSearchParams({
         state: 'open',
@@ -304,9 +310,47 @@ function sharedWarning(name, head, others) {
   );
 }
 
+/**
+ * Teardown keeps a preview that other previews are copied from, so when the
+ * last of those is deleted, the preview it was copied from may be one whose
+ * pull request has already closed. Delete each such preview, working up the
+ * stack, until one is still needed: it is not a preview, another preview is
+ * copied from it, or its git branch is the head of an open pull request.
+ */
+async function deleteUnneededAncestors({
+  neon,
+  netlify,
+  github,
+  parentId,
+  log,
+}) {
+  let id = parentId;
+  while (id) {
+    const branches = await neon.listBranches();
+    const branch = branches.find((candidate) => candidate.id === id);
+    if (!branch || branch.default || !branch.name.startsWith(PREVIEW_PREFIX)) {
+      return;
+    }
+    if (branches.some((candidate) => candidate.parent_id === branch.id)) return;
+    const gitBranch = branch.name.slice(PREVIEW_PREFIX.length);
+    if ((await github.otherOpenPullRequests(gitBranch)).length > 0) return;
+
+    for (const key of [...DATABASE_KEYS, PREVIEW_DATABASE_KEY]) {
+      await netlify.deleteBranchValues({ key, gitBranch });
+    }
+    await neon.deleteBranch(branch.id);
+    log(
+      `Deleted ${branch.name}: no open pull request uses ${gitBranch}, and ` +
+        `no preview is copied from it now.`,
+    );
+    id = branch.parent_id;
+  }
+}
+
 export async function provision({
   neon,
   netlify,
+  github,
   head,
   base,
   otherPullRequests = [],
@@ -327,7 +371,7 @@ export async function provision({
     // A pull request retargeted onto such a base still has the database it
     // copied from its old one; left in place, its marker would keep the
     // preview building against that copy.
-    if (plan.existing) await teardown({ neon, netlify, head, log });
+    if (plan.existing) await teardown({ neon, netlify, github, head, log });
     return { action: plan.action, name: plan.name, parent: null, build: false };
   }
 
@@ -342,6 +386,18 @@ export async function provision({
       name: plan.name,
       parentId: plan.parent.id,
     });
+    if (plan.action === 'recreate') {
+      // The old base's preview may have been kept only for the copy just
+      // replaced. This runs after the new copy exists, so the new base's
+      // preview, which may sit in the same stack, has a copy and is kept.
+      await deleteUnneededAncestors({
+        neon,
+        netlify,
+        github,
+        parentId: plan.existing.parent_id,
+        log,
+      });
+    }
   } else {
     log(`Keeping ${plan.name} (copied from ${plan.parent.name}).`);
   }
@@ -392,6 +448,7 @@ export async function provision({
 export async function teardown({
   neon,
   netlify,
+  github,
   head,
   otherPullRequests = [],
   log,
@@ -415,12 +472,19 @@ export async function teardown({
       `::warning::Keeping ${plan.name}: ` +
         `${plan.children.map((child) => child.name).join(', ')} ` +
         `${plan.children.length === 1 ? 'is' : 'are'} copied from it. ` +
-        `Delete it in Neon once those pull requests close.`,
+        `It is deleted when the last of those previews is deleted.`,
     );
     return { deleted: false, name: plan.name };
   }
   await neon.deleteBranch(plan.branch.id);
   log(`Deleted ${plan.name}.`);
+  await deleteUnneededAncestors({
+    neon,
+    netlify,
+    github,
+    parentId: plan.branch.parent_id,
+    log,
+  });
   return { deleted: true, name: plan.name };
 }
 
@@ -449,13 +513,21 @@ export async function syncPullRequest({
   // go on backing its preview.
   if (!(await isAffected(pr.baseSha, pr.headSha))) {
     log(`#${pr.number} does not change Fresco.`);
-    await teardown({ neon, netlify, head: pr.head, otherPullRequests, log });
+    await teardown({
+      neon,
+      netlify,
+      github,
+      head: pr.head,
+      otherPullRequests,
+      log,
+    });
     return { action: 'unaffected', name: previewBranchName(pr.head) };
   }
 
   const result = await provision({
     neon,
     netlify,
+    github,
     head: pr.head,
     base: pr.base,
     otherPullRequests,
@@ -532,6 +604,9 @@ function requiredEnv(name) {
   return value;
 }
 
+const logToConsole = (line) => console.log(line);
+const maskInLog = (secret) => console.log(`::add-mask::${secret}`);
+
 async function runCli() {
   const [command, ...args] = process.argv.slice(2);
   const neon = createNeon({
@@ -546,8 +621,6 @@ async function runCli() {
     token: requiredEnv('GITHUB_TOKEN'),
     repository: requiredEnv('GITHUB_REPOSITORY'),
   });
-  const log = (line) => console.log(line);
-  const mask = (secret) => console.log(`::add-mask::${secret}`);
   const pr = {
     number: Number(option(args, '--pr')),
     head: option(args, '--head'),
@@ -566,8 +639,8 @@ async function runCli() {
       netlify,
       github,
       isAffected: async (baseSha, headSha) => turboIsAffected(baseSha, headSha),
-      log,
-      mask,
+      log: logToConsole,
+      mask: maskInLog,
     });
     summary =
       {
@@ -581,9 +654,10 @@ async function runCli() {
     const result = await teardown({
       neon,
       netlify,
+      github,
       head: pr.head,
       otherPullRequests: await github.otherOpenPullRequests(pr.head, pr.number),
-      log,
+      log: logToConsole,
     });
     summary = result.deleted
       ? `Deleted preview database \`${result.name}\`.`

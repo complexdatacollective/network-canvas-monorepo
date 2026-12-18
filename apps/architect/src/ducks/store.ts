@@ -7,9 +7,11 @@ import {
   rememberReducer,
 } from 'redux-remember';
 
+import { keepProtocolReviewOnActiveProtocol } from '~/protocolReview/reviewListener';
 import { setActiveProtocolScope } from '~/utils/activeProtocolScope';
 import { reportError } from '~/utils/reportError';
 import { createSessionStorageDriver } from '~/utils/sessionStorageDriver';
+import { SESSION_PREFIX } from '~/utils/storageNames';
 
 import { analyticsListenerMiddleware } from './middleware/analyticsListener';
 import logger from './middleware/logger';
@@ -76,7 +78,11 @@ const store = configureStore({
       .prepend(scrollPositionsListenerMiddleware.middleware),
   enhancers: (getDefaultEnhancers) =>
     getDefaultEnhancers().concat(
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- redux-remember's enhancer is typed for a plain store; RTK's enhancer tuple type here is built from the middleware above and cannot be matched to it
       rememberEnhancer(rememberDriver, rememberedKeys, {
+        // Not redux-remember's default: Architect 8 at `/v8/` keeps that one,
+        // and a tab moving between the two shares one sessionStorage.
+        prefix: SESSION_PREFIX,
         serialize,
         unserialize,
         errorHandler: handleRememberError,
@@ -96,6 +102,10 @@ store.subscribe(() => {
     setActiveProtocolScope(id);
   }
 });
+
+// The stored review follows the active protocol the same way, and for the same
+// reason: rehydration changes the id without passing through middleware.
+keepProtocolReviewOnActiveProtocol(store);
 
 export { store };
 

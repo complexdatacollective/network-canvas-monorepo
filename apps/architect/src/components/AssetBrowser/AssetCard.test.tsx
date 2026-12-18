@@ -1,10 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { ItemProps } from '@codaco/fresco-ui/collection/types';
-import Surface from '@codaco/fresco-ui/layout/Surface';
 import { ProtocolReadOnlyContext } from '~/hooks/useProtocolReadOnly';
-import { getAssetBlobUrl } from '~/utils/assetUtils';
 
 vi.mock('~/utils/assetUtils', () => ({
   getAssetBlobUrl: vi.fn(async () => 'blob:resource-preview'),
@@ -32,7 +30,7 @@ const renderCard = (parent?: React.ReactNode) =>
   );
 
 describe('AssetCard', () => {
-  it('renders image resources responsively with the Interview background', async () => {
+  it('renders image resources on the Interview background', async () => {
     const { getByRole } = renderCard();
 
     const image = await waitFor(() =>
@@ -40,25 +38,6 @@ describe('AssetCard', () => {
     );
 
     expect(image.parentElement).toHaveAttribute('data-theme-interview');
-    expect(image.parentElement).toHaveClass('bg-background', 'size-full');
-    expect(image).toHaveClass('size-full', 'object-contain', 'object-center');
-  });
-
-  it('derives its shading from the surrounding Surface hierarchy', () => {
-    const { getByRole } = renderCard(
-      <Surface noContainer spacing="none">
-        <AssetCard
-          id="resource"
-          name="Nested resource"
-          type="network"
-          itemProps={itemProps}
-        />
-      </Surface>,
-    );
-
-    const card = getByRole('option');
-    expect(card).toHaveClass('bg-surface-1', 'text-surface-1-contrast');
-    expect(card).not.toHaveClass('bg-surface');
   });
 });
 
@@ -148,31 +127,5 @@ describe('AssetCard actions while another tab owns the protocol', () => {
     fireEvent.click(download);
     expect(handlers.onPreview).toHaveBeenCalledExactlyOnceWith('resource');
     expect(handlers.onDownload).toHaveBeenCalledExactlyOnceWith('resource');
-  });
-});
-
-describe('AssetCard previews of bundled media', () => {
-  afterEach(() => {
-    vi.mocked(getAssetBlobUrl).mockResolvedValue('blob:resource-preview');
-  });
-
-  // The dev-only Development protocol's media is bundled only in a dev build
-  // (as vitest runs), through a dynamic import a production build drops.
-  it('previews a Development protocol file in a dev build', async () => {
-    vi.mocked(getAssetBlobUrl).mockResolvedValue(null);
-    render(
-      <AssetCard
-        id="resource"
-        name="Bundled image"
-        source="rubberduck.jpg"
-        type="image"
-        itemProps={itemProps}
-      />,
-    );
-
-    const image = await screen.findByRole('img', { name: 'Bundled image' });
-    expect(image.getAttribute('src')).toMatch(
-      /packages\/protocols\/development\/assets\/rubberduck\.jpg/,
-    );
   });
 });

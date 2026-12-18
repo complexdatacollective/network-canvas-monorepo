@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod/mini';
 
 import { createCatalogSource } from '@codaco/app-i18n/locales';
-import { createAppIntl, createMessageError } from '@codaco/app-i18n/messages';
-import type { StageSubject } from '@codaco/protocol-validation';
+import {
+  createAppIntl,
+  createMessageError,
+  formatMessageError,
+} from '@codaco/app-i18n/messages';
 import {
   entityAttributesProperty,
   type NcNetwork,
@@ -21,7 +24,7 @@ describe('Validation Functions', () => {
   const createMockContext = (
     overrides: Partial<ValidationContext> = {},
   ): ValidationContext => ({
-    stageSubject: { entity: 'node', type: 'person' } as StageSubject,
+    stageSubject: { entity: 'node', type: 'person' },
     codebook: {
       node: {
         person: {
@@ -146,7 +149,7 @@ describe('Validation Functions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues[0]?.message).toBe(
-          'Too long. Enter at most 5 characters.',
+          'Enter at most 5 characters.',
         );
       }
     });
@@ -179,17 +182,16 @@ describe('Validation Functions', () => {
     {
       locale: 'en',
       maxHint: 'Enter at most 1 character.',
-      maxError: 'Too long. Enter at most 1 character.',
+      maxError: 'Enter at most 1 character.',
       minHint: 'Enter at least 1 character.',
-      minError: 'Too short. Enter at least 2 characters.',
+      minError: 'Enter at least 2 characters.',
     },
     {
       locale: 'es',
       maxHint: 'Introduce como máximo 1 carácter.',
-      maxError:
-        'El texto es demasiado largo. Introduce como máximo 1 carácter.',
+      maxError: 'Introduce como máximo 1 carácter.',
       minHint: 'Introduce al menos 1 carácter.',
-      minError: 'El texto es demasiado corto. Introduce al menos 2 caracteres.',
+      minError: 'Introduce al menos 2 caracteres.',
     },
   ])(
     'describes inclusive length limits and count grammar in $locale',
@@ -227,7 +229,7 @@ describe('Validation Functions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues[0]?.message).toBe(
-          'Too short. Enter at least 5 characters.',
+          'Enter at least 5 characters.',
         );
       }
     });
@@ -317,7 +319,7 @@ describe('Validation Functions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues[0]?.message).toBe(
-          'Too small. Value must be at least 10.',
+          'Enter a value greater than or equal to 10.',
         );
       }
     });
@@ -351,7 +353,7 @@ describe('Validation Functions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues[0]?.message).toBe(
-          'Too large. Value must be at most 10.',
+          'Enter a value less than or equal to 10.',
         );
       }
     });
@@ -387,7 +389,7 @@ describe('Validation Functions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues[0]?.message).toBe(
-          'Too small. Value must be at least 10.',
+          'Enter a value greater than or equal to 10.',
         );
       }
     });
@@ -579,7 +581,7 @@ describe('Validation Functions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues[0]?.message).toBe(
-          'Too large. Value must be at most 10.',
+          'Enter a value less than or equal to 10.',
         );
       }
     });
@@ -659,7 +661,7 @@ describe('Validation Functions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues[0]?.message).toBe(
-          'Too few selected. Select at least 3 values.',
+          'Select at least 3 values.',
         );
       }
     });
@@ -714,7 +716,7 @@ describe('Validation Functions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues[0]?.message).toBe(
-          'Too many items selected. Select a maximum of 2 values.',
+          'Select a maximum of 2 values.',
         );
       }
     });
@@ -740,7 +742,7 @@ describe('Validation Functions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues[0]?.message).toBe(
-          'Too many items selected. Select a maximum of 1 value.',
+          'Select a maximum of 1 value.',
         );
       }
     });
@@ -785,9 +787,7 @@ describe('Validation Functions', () => {
       const result = validator.safeParse('John');
       expect(result.success).toBe(false);
       if (!result.success) {
-        expect(result.error.issues[0]?.message).toBe(
-          'This value is used elsewhere. It must be unique.',
-        );
+        expect(result.error.issues[0]?.message).toBe('Must be unique.');
       }
     });
 
@@ -844,7 +844,7 @@ describe('Validation Functions', () => {
 
     it('should throw error for ego entities', () => {
       const context = createMockContext({
-        stageSubject: { entity: 'ego' } as StageSubject,
+        stageSubject: { entity: 'ego' },
       });
 
       expect(() => {
@@ -1035,42 +1035,6 @@ describe('Validation Functions', () => {
       const result = validator.safeParse('differentValue');
       expect(result.success).toBe(true);
     });
-
-    it('should throw error when attribute is not specified', () => {
-      expect(() => {
-        validations
-          .differentFrom(
-            null as unknown as string,
-            createMockContext(),
-          )({})
-          .safeParse('test');
-      }).toThrow('Attribute must be specified for differentFrom validation');
-    });
-
-    it('should pass validation when comparison attribute is not in form values (allows hint generation)', () => {
-      // When the comparison attribute is not in formValues, validation is skipped
-      // This allows hint generation to work without requiring formValues
-      const validator = validations.differentFrom(
-        'testAttribute',
-        createMockContext(),
-      )({});
-
-      const result = validator.safeParse('someValue');
-      expect(result.success).toBe(true);
-    });
-
-    it('should throw error when comparison variable is not found in codebook', () => {
-      expect(() => {
-        validations
-          .differentFrom(
-            'unknownAttribute',
-            createMockContext(),
-          )({
-            unknownAttribute: 'value',
-          })
-          .safeParse('test');
-      }).toThrow('Comparison attribute not found in codebook');
-    });
   });
 
   describe('sameAs', () => {
@@ -1138,29 +1102,6 @@ describe('Validation Functions', () => {
       expect(validator.safeParse('live value').success).toBe(true);
       expect(validator.safeParse('stale value').success).toBe(false);
     });
-
-    it('should throw error when attribute is not specified', () => {
-      expect(() => {
-        validations
-          .sameAs(
-            null as unknown as string,
-            createMockContext(),
-          )({})
-          .safeParse('test');
-      }).toThrow('Attribute must be specified for sameAs validation');
-    });
-
-    it('should pass validation when comparison attribute is not in form values (allows hint generation)', () => {
-      // When the comparison attribute is not in formValues, validation is skipped
-      // This allows hint generation to work without requiring formValues
-      const validator = validations.sameAs(
-        'testAttribute',
-        createMockContext(),
-      )({});
-
-      const result = validator.safeParse('someValue');
-      expect(result.success).toBe(true);
-    });
   });
 
   describe('greaterThanVariable', () => {
@@ -1211,48 +1152,6 @@ describe('Validation Functions', () => {
       const resultPast = validator.safeParse('2023-06-01T00:00:00Z');
       expect(resultPast.success).toBe(false);
     });
-
-    it('should throw error when attribute is not specified', () => {
-      expect(() => {
-        validations
-          .greaterThanVariable(
-            { attribute: null, type: 'number' } as unknown as {
-              attribute: string;
-              type: 'number';
-            },
-            createMockContext(),
-          )({})
-          .safeParse(10);
-      }).toThrow(
-        'Attribute must be specified for greaterThanVariable validation',
-      );
-    });
-
-    it('should throw error when attribute is not in codebook', () => {
-      expect(() => {
-        validations
-          .greaterThanVariable(
-            {
-              attribute: 'missingAttribute',
-              type: 'number',
-            },
-            createMockContext(),
-          )({})
-          .safeParse(10);
-      }).toThrow('Comparison attribute not found in codebook');
-    });
-
-    it('should pass validation when comparison attribute is not in form values (allows hint generation)', () => {
-      // When the comparison attribute is not in formValues, validation is skipped
-      // This allows hint generation to work without requiring formValues
-      const validator = validations.greaterThanVariable(
-        { attribute: 'numberAttribute', type: 'number' },
-        createMockContext(),
-      )({});
-
-      const result = validator.safeParse(10);
-      expect(result.success).toBe(true);
-    });
   });
 
   describe('lessThanVariable', () => {
@@ -1302,46 +1201,6 @@ describe('Validation Functions', () => {
 
       const resultFuture = validator.safeParse('2024-06-01T00:00:00Z');
       expect(resultFuture.success).toBe(false);
-    });
-
-    it('should throw error when attribute is not specified', () => {
-      expect(() => {
-        validations
-          .lessThanVariable(
-            { attribute: null, type: 'number' } as unknown as {
-              attribute: string;
-              type: 'number';
-            },
-            createMockContext(),
-          )({})
-          .safeParse(10);
-      }).toThrow('Attribute must be specified for lessThanVariable validation');
-    });
-
-    it('should throw error when attribute is not in codebook', () => {
-      expect(() => {
-        validations
-          .lessThanVariable(
-            {
-              attribute: 'missingAttribute',
-              type: 'number',
-            },
-            createMockContext(),
-          )({})
-          .safeParse(10);
-      }).toThrow('Comparison attribute not found in codebook');
-    });
-
-    it('should pass validation when comparison attribute is not in form values (allows hint generation)', () => {
-      // When the comparison attribute is not in formValues, validation is skipped
-      // This allows hint generation to work without requiring formValues
-      const validator = validations.lessThanVariable(
-        { attribute: 'numberAttribute', type: 'number' },
-        createMockContext(),
-      )({});
-
-      const result = validator.safeParse(10);
-      expect(result.success).toBe(true);
     });
   });
 
@@ -1396,46 +1255,6 @@ describe('Validation Functions', () => {
       const resultPast = validator.safeParse('2023-06-01T00:00:00Z');
       expect(resultPast.success).toBe(false);
     });
-
-    it('should throw error when attribute is not specified', () => {
-      expect(() => {
-        validations
-          .greaterThanOrEqualToVariable(
-            { attribute: null, type: 'number' } as unknown as {
-              attribute: string;
-              type: 'number';
-            },
-            createMockContext(),
-          )({})
-          .safeParse(10);
-      }).toThrow(
-        'Attribute must be specified for greaterThanOrEqualToVariable validation',
-      );
-    });
-
-    it('should throw error when attribute is not in codebook', () => {
-      expect(() => {
-        validations
-          .greaterThanOrEqualToVariable(
-            {
-              attribute: 'missingAttribute',
-              type: 'number',
-            },
-            createMockContext(),
-          )({})
-          .safeParse(10);
-      }).toThrow('Comparison attribute not found in codebook');
-    });
-
-    it('should pass validation when comparison attribute is not in form values (allows hint generation)', () => {
-      const validator = validations.greaterThanOrEqualToVariable(
-        { attribute: 'numberAttribute', type: 'number' },
-        createMockContext(),
-      )({});
-
-      const result = validator.safeParse(10);
-      expect(result.success).toBe(true);
-    });
   });
 
   describe('lessThanOrEqualToVariable', () => {
@@ -1489,45 +1308,76 @@ describe('Validation Functions', () => {
       const resultFuture = validator.safeParse('2024-06-01T00:00:00Z');
       expect(resultFuture.success).toBe(false);
     });
+  });
 
-    it('should throw error when attribute is not specified', () => {
-      expect(() => {
-        validations
-          .lessThanOrEqualToVariable(
-            { attribute: null, type: 'number' } as unknown as {
-              attribute: string;
-              type: 'number';
-            },
-            createMockContext(),
-          )({})
-          .safeParse(10);
-      }).toThrow(
-        'Attribute must be specified for lessThanOrEqualToVariable validation',
+  // Each comparison rule repeats these guards in its own implementation, so
+  // every rule gets every row.
+  describe.each([
+    {
+      rule: 'differentFrom',
+      attribute: 'testAttribute',
+      answer: 'test',
+      build: (attribute: string) =>
+        validations.differentFrom(attribute, createMockContext()),
+      unspecified: null,
+    },
+    {
+      rule: 'sameAs',
+      attribute: 'testAttribute',
+      answer: 'test',
+      build: (attribute: string) =>
+        validations.sameAs(attribute, createMockContext()),
+      unspecified: null,
+    },
+    ...(
+      [
+        'greaterThanVariable',
+        'lessThanVariable',
+        'greaterThanOrEqualToVariable',
+        'lessThanOrEqualToVariable',
+      ] as const
+    ).map((rule) => ({
+      rule,
+      attribute: 'numberAttribute',
+      answer: 10,
+      build: (attribute: string) =>
+        validations[rule]({ attribute, type: 'number' }, createMockContext()),
+      unspecified: { attribute: null, type: 'number' },
+    })),
+  ])('$rule guards', ({ rule, attribute, answer, build, unspecified }) => {
+    // Protocol data reaches the rule untyped, so the missing attribute goes in
+    // through the same props bag a Field builds its validation from.
+    it('refuses a rule that names no attribute', async () => {
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      const result = await makeValidationFunction({
+        [rule]: unspecified,
+        validationContext: createMockContext(),
+      })({}).safeParseAsync(answer);
+
+      expect(result.success).toBe(false);
+      expect(consoleError).toHaveBeenCalledWith(
+        'Error while validating:',
+        expect.objectContaining({
+          message: expect.stringContaining(
+            `Attribute must be specified for ${rule} validation`,
+          ),
+        }),
       );
+      consoleError.mockRestore();
     });
 
-    it('should throw error when attribute is not in codebook', () => {
-      expect(() => {
-        validations
-          .lessThanOrEqualToVariable(
-            {
-              attribute: 'missingAttribute',
-              type: 'number',
-            },
-            createMockContext(),
-          )({})
-          .safeParse(10);
-      }).toThrow('Comparison attribute not found in codebook');
+    it('throws when the attribute is not in the codebook', () => {
+      expect(() =>
+        build('unknownAttribute')({ unknownAttribute: answer }).safeParse(
+          answer,
+        ),
+      ).toThrow('Comparison attribute not found in codebook');
     });
 
-    it('should pass validation when comparison attribute is not in form values (allows hint generation)', () => {
-      const validator = validations.lessThanOrEqualToVariable(
-        { attribute: 'numberAttribute', type: 'number' },
-        createMockContext(),
-      )({});
-
-      const result = validator.safeParse(10);
-      expect(result.success).toBe(true);
+    it('passes when the form holds no value to compare against, so hints can still be generated', () => {
+      expect(build(attribute)({}).safeParse(answer).success).toBe(true);
     });
   });
 
@@ -1579,7 +1429,7 @@ describe('Validation Functions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues[0]?.message).toBe(
-          'Too large. Value must be at most 0.',
+          'Enter a value less than or equal to 0.',
         );
       }
     });
@@ -1652,12 +1502,15 @@ describe('Validation Functions', () => {
       const validator = validations.sameAs(
         'testAttribute',
         createMockContext({
-          stageSubject: { entity: 'ego' } as StageSubject,
+          stageSubject: { entity: 'ego' },
           network: egoNetwork,
           codebook: {
             ego: {
               variables: {
-                testAttribute: { name: 'Test Attribute', type: 'text' },
+                testAttribute: {
+                  name: 'Test Attribute',
+                  type: 'text',
+                },
               },
             },
           },
@@ -2081,7 +1934,7 @@ describe('Validation Functions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues.map((issue) => issue.message)).toEqual([
-          'This value is used elsewhere. It must be unique.',
+          'Must be unique.',
         ]);
       }
     });
@@ -2100,14 +1953,32 @@ describe('Validation Functions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues.map((issue) => issue.message)).toEqual([
-          'An error occurred while validating.',
+          'Something went wrong.',
         ]);
       }
     });
 
-    it('shows the reason a rejection gives as a message error', async () => {
+    it('passes an unanswered field without resolving the network', async () => {
+      const resolveNetwork = vi.fn(() =>
+        Promise.reject(new Error('Could not decrypt')),
+      );
+      const validate = makeValidationFunction({
+        unique: 'testAttribute',
+        validationContext: createMockContext({
+          network: networkWith(['ciphertext']),
+          resolveNetwork,
+        }),
+      });
+
+      const result = await validate({}).safeParseAsync('  ');
+
+      expect(result.success).toBe(true);
+      expect(resolveNetwork).not.toHaveBeenCalled();
+    });
+
+    it('fails with the reason it rejects with, when that is a message error', async () => {
       const reason = createMessageError({
-        id: 'test.resolveNetwork.reason',
+        id: 'test.validation.networkLocked',
         defaultMessage: 'Enter your passphrase, then try again.',
       });
       const validate = makeValidationFunction({
@@ -2123,8 +1994,14 @@ describe('Validation Functions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         expect(result.error.issues.map((issue) => issue.message)).toEqual([
-          'Enter your passphrase, then try again.',
+          reason,
         ]);
+        expect(
+          formatMessageError(
+            result.error.issues[0]?.message ?? '',
+            createAppIntl({ locale: 'en' }),
+          ),
+        ).toBe('Enter your passphrase, then try again.');
       }
     });
   });

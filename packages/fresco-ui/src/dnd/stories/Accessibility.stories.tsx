@@ -23,8 +23,7 @@ function AccessibleDragItem({
   style?: React.CSSProperties;
 }) {
   const { dragProps, isDragging } = useDragSource({
-    type,
-    metadata: { type, id },
+    payload: () => ({ type, items: [{ type, id }] }),
     announcedName: announcedName ?? `${type} ${id}`,
   });
 
@@ -91,7 +90,7 @@ function AccessibleDropZone({
     id,
     accepts,
     announcedName: announcedName ?? `Drop Zone ${id}`,
-    onDrop,
+    onDrop: (items) => onDrop?.(items[0]),
     onDragEnter,
     onDragLeave,
   });
@@ -169,7 +168,6 @@ The drag and drop system includes comprehensive accessibility support:
 - Contextual instructions
 
 ## 🎯 ARIA Attributes
-- \`aria-grabbed\`: Indicates drag state
 - \`aria-label\`: Accessible names for items
 - \`role="button"\`: Makes items focusable
         `,
@@ -334,8 +332,7 @@ function LoggingDragItem({
   const { announce } = useAccessibilityAnnouncements();
 
   const { dragProps, isDragging } = useDragSource({
-    type,
-    metadata: { type, id },
+    payload: () => ({ type, items: [{ type, id }] }),
     announcedName: announcedName ?? `${type} ${id}`,
   });
 
@@ -418,7 +415,8 @@ function LoggingDropZone({
     id,
     accepts,
     announcedName: announcedName ?? `Drop Zone ${id}`,
-    onDrop: (metadata?: DragMetadata) => {
+    onDrop: (items) => {
+      const [metadata] = items;
       if (metadata) {
         const itemId = typeof metadata.id === 'string' ? metadata.id : 'item';
         onAnnounce(`Dropped ${itemId} in ${announcedName ?? id}`);
@@ -616,7 +614,7 @@ export const ScreenReaderAnnouncements: Story = {
                   borderRadius: '4px',
                   cursor: 'pointer',
                   fontSize: '14px',
-                  marginLeft: '8px',
+                  marginInlineStart: '8px',
                 }}
               >
                 Test Announcement
@@ -642,12 +640,12 @@ export const AriaAttributes: Story = {
       {
         id: 'aria-2',
         name: 'ARIA Test Item 2',
-        description: 'Uses aria-grabbed for drag state',
+        description: 'Announces drag start and end through the live region',
       },
       {
         id: 'aria-3',
         name: 'ARIA Test Item 3',
-        description: 'Includes aria-dropeffect information',
+        description: 'Announces the drop zone it lands in',
       },
     ];
 
@@ -679,13 +677,6 @@ export const AriaAttributes: Story = {
             </li>
             <li>
               <code>aria-label</code> - Provides accessible name
-            </li>
-            <li>
-              <code>aria-grabbed</code> - Indicates if item is being dragged
-            </li>
-            <li>
-              <code>aria-dropeffect=&quot;move&quot;</code> - Describes the drag
-              operation
             </li>
             <li>
               <code>tabIndex=&quot;0&quot;</code> - Enables keyboard navigation
@@ -737,8 +728,7 @@ export const AriaAttributes: Story = {
                     fontFamily: 'monospace',
                   }}
                 >
-                  ARIA attributes: role, aria-label, aria-grabbed,
-                  aria-dropeffect, tabIndex
+                  ARIA attributes: role, aria-label, tabIndex
                 </div>
               </div>
             ))}

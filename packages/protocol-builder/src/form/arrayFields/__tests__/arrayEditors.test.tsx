@@ -5,22 +5,29 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { useMemo, useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { useLayoutEffect, useMemo, useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { isProtocolObjectId } from '@codaco/protocol-validation';
 
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { fixtureMessage } from '../../../testing/i18n.ts';
+import {
+  MINTED_OPTION_ID,
+  stubbedOptionId,
+} from '../../../testing/mintedId.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { testId } from '../../../testing/testId.ts';
 import { createStageDraftProbe } from '../../__tests__/stageDraftProbe.tsx';
+import { rowsOf } from '../../rowDialog.tsx';
 import MultiSelect, {
   makeMultiSelectValidation,
   type PropertyField,
 } from '../MultiSelect.tsx';
-import Options, { optionsValidation } from '../Options.tsx';
+import Options, { optionsValidationFor } from '../Options.tsx';
 
 const OPTIONS_CAPABILITY = {
   fields: ['options'],
@@ -63,9 +70,12 @@ function renderList(
 
   function Section() {
     const [disabled, setDisabled] = useState(false);
-    controls.setDisabled = setDisabled;
+    useLayoutEffect(() => {
+      controls.setDisabled = setDisabled;
+    }, [setDisabled]);
     return (
       <BuilderSection
+        sectionKey="form-fields"
         title={title}
         {...(optional ? { capability: OPTIONS_CAPABILITY } : {})}
       >
@@ -76,7 +86,11 @@ function renderList(
   }
 
   const harness = renderStageEditor({
-    stage: { type: 'Information', fields },
+    stage: {
+      id: testId('array-editors-stage'),
+      type: 'Information',
+      fields,
+    },
     sections: <Section />,
   });
 
@@ -99,7 +113,7 @@ const optionList = (disabled: boolean) => (
     component={Options}
     addButtonLabel="Create new option"
     disabled={disabled}
-    {...optionsValidation}
+    {...optionsValidationFor()}
   />
 );
 
@@ -132,16 +146,29 @@ const renderSortRules = (fields: SectionDoc) =>
 
 /** A stage the schema accepts, so a refused save can only be the list's doing. */
 const SAVEABLE_STAGE = {
-  label: 'Welcome',
-  title: 'Welcome',
-  items: [],
+  label: { 'en-US': 'Welcome' },
+  content: { 'en-US': 'Welcome' },
 };
+
+// Option rows take their ids from the function made for option ids.
+vi.mock('@codaco/protocol-validation', async (importActual) => {
+  const actual =
+    await importActual<typeof import('@codaco/protocol-validation')>();
+  let made = 0;
+  return { ...actual, createOptionId: () => stubbedOptionId((made += 1)) };
+});
 
 describe('Options', () => {
   it('adds a row and lands every keystroke after it on that row alone', async () => {
     const { user, draft } = renderOptions({
       ...SAVEABLE_STAGE,
-      options: [{ label: 'Yes', value: 'yes' }],
+      options: [
+        {
+          id: testId('option/yes'),
+          label: { 'en-US': 'Yes' },
+          value: 'yes',
+        },
+      ],
     });
 
     await user.click(
@@ -157,8 +184,9 @@ describe('Options', () => {
     // on every keystroke could not promise.
     await waitFor(() =>
       expect(draft().options).toEqual([
-        { label: 'Yes', value: 'yes' },
-        { value: 'no' },
+        { id: testId('option/yes'), label: { 'en-US': 'Yes' }, value: 'yes' },
+        // A row is given its id the moment it is added.
+        { id: MINTED_OPTION_ID, value: 'no' },
       ]),
     );
   });
@@ -188,7 +216,13 @@ describe('Options', () => {
   it('says nothing about an option the researcher has not touched', async () => {
     const { user } = renderOptions({
       ...SAVEABLE_STAGE,
-      options: [{ label: 'Yes', value: 'yes' }],
+      options: [
+        {
+          id: testId('option/yes'),
+          label: { 'en-US': 'Yes' },
+          value: 'yes',
+        },
+      ],
     });
 
     await user.click(
@@ -221,8 +255,16 @@ describe('Options', () => {
     const { user } = renderOptions({
       ...SAVEABLE_STAGE,
       options: [
-        { label: 'Alpha', value: 'yes' },
-        { label: 'Bravo', value: 'yes!' },
+        {
+          id: testId('option/yes'),
+          label: { 'en-US': 'Alpha' },
+          value: 'yes',
+        },
+        {
+          id: testId('option/yes\tplease'),
+          label: { 'en-US': 'Bravo' },
+          value: 'yes\tplease',
+        },
       ],
     });
 
@@ -234,15 +276,50 @@ describe('Options', () => {
       optionCell(0, 'value').queryByText('Values must be unique'),
     ).toBeNull();
 
-    // Now it exports as the same answer as Bravo, and `!` cannot appear in an
-    // export column name.
-    await user.type(valueCell, '!');
+    // Now it exports as the same answer as Bravo, and a tab cannot appear in
+    // an export column name.
+    fireEvent.change(valueCell, { target: { value: 'yes\tplease' } });
 
     // Both, not just the first: a row is edited in place, so a cell that
     // reported its problems one at a time would send the researcher back to
     // the same box for each of them.
     await optionCell(0, 'value').findByText('Values must be unique');
-    optionCell(0, 'value').getByText(/Not a valid option value/);
+    optionCell(0, 'value').getByText(
+      'Cannot contain line breaks, tabs or other control characters',
+    );
+  });
+
+  // The characters a value may hold are tabled against the rule itself in
+  // cellRules.test.ts; this proves the cell asks it. The one row carries
+  // another script, a space and punctuation, so a rule of the cell's own that
+  // refused any of them would fail here.
+  it.each(['友人 a.b [1]'])('accepts the option value %j', async (value) => {
+    const { user } = renderOptions({
+      ...SAVEABLE_STAGE,
+      options: [
+        {
+          id: testId('option/yes'),
+          label: { 'en-US': 'Alpha' },
+          value: 'yes',
+        },
+        {
+          id: testId('option/no'),
+          label: { 'en-US': 'Bravo' },
+          value: 'no',
+        },
+      ],
+    });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Edit option 1' }),
+    );
+    const valueCell = await screen.findByRole('textbox', { name: 'Value' });
+    fireEvent.change(valueCell, { target: { value } });
+
+    await waitFor(() => expect(valueCell).toHaveValue(value));
+    expect(
+      optionCell(0, 'value').queryByText(/Cannot contain/u),
+    ).not.toBeInTheDocument();
   });
 
   it('reveals a blank option’s problems when it refuses to collapse', async () => {
@@ -269,8 +346,16 @@ describe('Options', () => {
     const { user, draft } = renderOptions({
       ...SAVEABLE_STAGE,
       options: [
-        { label: 'Alpha', value: 'alpha' },
-        { label: 'Bravo', value: 'bravo' },
+        {
+          id: testId('option/alpha'),
+          label: { 'en-US': 'Alpha' },
+          value: 'alpha',
+        },
+        {
+          id: testId('option/bravo'),
+          label: { 'en-US': 'Bravo' },
+          value: 'bravo',
+        },
       ],
     });
 
@@ -282,7 +367,13 @@ describe('Options', () => {
     );
 
     await waitFor(() =>
-      expect(draft().options).toEqual([{ label: 'Alpha', value: 'alpha' }]),
+      expect(draft().options).toEqual([
+        {
+          id: testId('option/alpha'),
+          label: { 'en-US': 'Alpha' },
+          value: 'alpha',
+        },
+      ]),
     );
   });
 
@@ -298,8 +389,16 @@ describe('Options', () => {
     const { user, draft, stopAcceptingChanges } = renderOptions({
       ...SAVEABLE_STAGE,
       options: [
-        { label: 'Alpha', value: 'alpha' },
-        { label: 'Bravo', value: 'bravo' },
+        {
+          id: testId('option/alpha'),
+          label: { 'en-US': 'Alpha' },
+          value: 'alpha',
+        },
+        {
+          id: testId('option/bravo'),
+          label: { 'en-US': 'Bravo' },
+          value: 'bravo',
+        },
       ],
     });
 
@@ -320,8 +419,16 @@ describe('Options', () => {
       ),
     ).toBeInTheDocument();
     expect(draft().options).toEqual([
-      { label: 'Alpha', value: 'alpha' },
-      { label: 'Bravo', value: 'bravo' },
+      {
+        id: testId('option/alpha'),
+        label: { 'en-US': 'Alpha' },
+        value: 'alpha',
+      },
+      {
+        id: testId('option/bravo'),
+        label: { 'en-US': 'Bravo' },
+        value: 'bravo',
+      },
     ]);
   });
 
@@ -329,8 +436,16 @@ describe('Options', () => {
     const { harness, user, draft } = renderOptions({
       ...SAVEABLE_STAGE,
       options: [
-        { label: 'Yes', value: 'yes' },
-        { label: 'No', value: 'no' },
+        {
+          id: testId('option/yes'),
+          label: { 'en-US': 'Yes' },
+          value: 'yes',
+        },
+        {
+          id: testId('option/no'),
+          label: { 'en-US': 'No' },
+          value: 'no',
+        },
       ],
     });
 
@@ -344,9 +459,9 @@ describe('Options', () => {
     // protocol carrying an option with neither half.
     await waitFor(() =>
       expect(draft().options).toEqual([
-        { label: 'Yes', value: 'yes' },
-        { label: 'No', value: 'no' },
-        {},
+        { id: testId('option/yes'), label: { 'en-US': 'Yes' }, value: 'yes' },
+        { id: testId('option/no'), label: { 'en-US': 'No' }, value: 'no' },
+        { id: MINTED_OPTION_ID },
       ]),
     );
 
@@ -366,8 +481,16 @@ describe('Options', () => {
       {
         ...SAVEABLE_STAGE,
         options: [
-          { label: 'Yes', value: 'yes' },
-          { label: 'No', value: 'no' },
+          {
+            id: testId('option/yes'),
+            label: { 'en-US': 'Yes' },
+            value: 'yes',
+          },
+          {
+            id: testId('option/no'),
+            label: { 'en-US': 'No' },
+            value: 'no',
+          },
         ],
       },
       { optional: true },
@@ -407,7 +530,16 @@ describe('Options', () => {
    */
   it('adds the first row after a switch-off to an empty list', async () => {
     const { user, draft } = renderOptions(
-      { ...SAVEABLE_STAGE, options: [{ label: 'Yes', value: 'yes' }] },
+      {
+        ...SAVEABLE_STAGE,
+        options: [
+          {
+            id: testId('option/yes'),
+            label: { 'en-US': 'Yes' },
+            value: 'yes',
+          },
+        ],
+      },
       { optional: true },
     );
 
@@ -428,7 +560,9 @@ describe('Options', () => {
     // One row, and it is the researcher's. The list they are typing into and
     // the list the next save will write are the same list.
     await waitFor(() =>
-      expect(draft().options).toEqual([{ label: 'No', value: 'no' }]),
+      expect(draft().options).toEqual([
+        { id: MINTED_OPTION_ID, label: { 'en-US': 'No' }, value: 'no' },
+      ]),
     );
     expect(screen.getAllByRole('textbox', { name: 'Label' })).toHaveLength(1);
   });
@@ -448,7 +582,9 @@ describe('Options', () => {
       await screen.findByRole('button', { name: 'Create new option' }),
     );
 
-    await waitFor(() => expect(draft().options).toEqual([{}]));
+    await waitFor(() =>
+      expect(draft().options).toEqual([{ id: MINTED_OPTION_ID }]),
+    );
   });
 });
 
@@ -486,7 +622,10 @@ describe('MultiSelect', () => {
       await screen.findByRole('button', { name: 'Add new sort rule' }),
     );
 
-    await waitFor(() => expect(draft().sortOrder).toEqual([{}]));
+    await waitFor(() =>
+      expect(draft().sortOrder).toEqual([{ id: expect.any(String) }]),
+    );
+    expect(isProtocolObjectId(rowsOf(draft().sortOrder)[0]?.id)).toBe(true);
   });
 });
 
@@ -541,13 +680,17 @@ describe('a row removal confirm the list stops accepting', () => {
  * researcher a list they could see perfectly well had changed underneath them.
  */
 describe('a list holding rows the researcher cannot tell apart', () => {
+  const first = testId('sort-rule-first');
+  const second = testId('sort-rule-second');
+  const third = testId('sort-rule-third');
+
   it('moves the rule the researcher took hold of past the one between the copies', async () => {
     const { user, draft } = renderSortRules({
       ...SAVEABLE_STAGE,
       sortOrder: [
-        { property: 'name', direction: 'asc' },
-        { property: 'age', direction: 'desc' },
-        { property: 'name', direction: 'asc' },
+        { id: first, property: 'name', direction: 'asc' },
+        { id: second, property: 'age', direction: 'desc' },
+        { id: third, property: 'name', direction: 'asc' },
       ],
     });
 
@@ -569,10 +712,10 @@ describe('a list holding rows the researcher cannot tell apart', () => {
 
     await waitFor(() =>
       expect(draft().sortOrder).toEqual([
-        { property: 'name', direction: 'asc' },
-        { property: 'name', direction: 'asc' },
-        { property: 'age', direction: 'desc' },
-        {},
+        { id: first, property: 'name', direction: 'asc' },
+        { id: third, property: 'name', direction: 'asc' },
+        { id: second, property: 'age', direction: 'desc' },
+        { id: expect.any(String) },
       ]),
     );
     await waitFor(() =>
@@ -588,8 +731,8 @@ describe('a list holding rows the researcher cannot tell apart', () => {
     const { user, draft } = renderSortRules({
       ...SAVEABLE_STAGE,
       sortOrder: [
-        { property: 'name', direction: 'asc' },
-        { property: 'name', direction: 'asc' },
+        { id: first, property: 'name', direction: 'asc' },
+        { id: second, property: 'name', direction: 'asc' },
       ],
     });
 
@@ -610,9 +753,9 @@ describe('a list holding rows the researcher cannot tell apart', () => {
 
     await waitFor(() =>
       expect(draft().sortOrder).toEqual([
-        { property: 'name', direction: 'asc' },
-        {},
-        { property: 'name', direction: 'asc' },
+        { id: first, property: 'name', direction: 'asc' },
+        { id: expect.any(String) },
+        { id: second, property: 'name', direction: 'asc' },
       ]),
     );
     await waitFor(() =>

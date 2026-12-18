@@ -1,17 +1,14 @@
 'use client';
 
 import type { LucideIcon } from 'lucide-react';
-import { motion, useAnimation, useReducedMotion } from 'motion/react';
+import { motion, useAnimation } from 'motion/react';
 import * as React from 'react';
 
-import {
-  defineMessages,
-  type MessageDescriptor,
-} from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
-
-import Icon from './Icon';
+import InfoIcon from './icons/info.svg.react';
+import SuccessIcon from './icons/success.svg.react';
+import WarningIcon from './icons/warning.svg.react';
 import Surface from './layout/Surface';
+import { usePrefersReducedMotion } from './reducedMotion';
 import {
   headingTagBelow,
   type HeadingTag,
@@ -62,16 +59,19 @@ type AlertIconStyle = React.CSSProperties & {
   '--warning-icon-accent-dark'?: string;
 };
 
+// The illustrated icons are imported directly rather than through Icon, whose
+// name lookup holds every Lucide icon: an Alert is often on an app's first
+// screen, and that lookup would put the whole icon set in front of it.
 const InfoAlertIcon = (props: React.SVGProps<SVGSVGElement>) => (
-  <Icon {...props} name="info" />
+  <InfoIcon className="size-32" {...props} />
 );
 
 const SuccessAlertIcon = (props: React.SVGProps<SVGSVGElement>) => (
-  <Icon {...props} name="success" />
+  <SuccessIcon className="size-32" {...props} />
 );
 
 const WarningAlertIcon = (props: React.SVGProps<SVGSVGElement>) => (
-  <Icon {...props} name="warning" />
+  <WarningIcon className="size-32" {...props} />
 );
 
 const variantIcons: Record<Variant, AlertIcon | null> = {
@@ -124,52 +124,13 @@ const variantRoles: Record<Variant, 'alert' | 'status'> = {
  * users get from color + icon. Prepended inside the content block to
  * avoid adding a flex slot (which would inherit the parent gap).
  */
-const messages = defineMessages({
-  contextDefault: {
-    id: 'frescoUi.alert.contextDefault',
-    defaultMessage: 'Notice',
-    description:
-      'Announced before a plain alert’s content, standing in for the colour and icon a sighted reader sees.',
-  },
-  contextInfo: {
-    id: 'frescoUi.alert.contextInfo',
-    defaultMessage: 'Information',
-    description:
-      'Announced before an informational alert’s content, standing in for the colour and icon a sighted reader sees.',
-  },
-  contextSuccess: {
-    id: 'frescoUi.alert.contextSuccess',
-    defaultMessage: 'Success',
-    description:
-      'Announced before a success alert’s content, standing in for the colour and icon a sighted reader sees.',
-  },
-  contextWarning: {
-    id: 'frescoUi.alert.contextWarning',
-    defaultMessage: 'Warning',
-    description:
-      'Announced before a warning alert’s content, standing in for the colour and icon a sighted reader sees.',
-  },
-  contextDestructive: {
-    id: 'frescoUi.alert.contextDestructive',
-    defaultMessage: 'Error',
-    description:
-      'Announced before an error alert’s content, standing in for the colour and icon a sighted reader sees.',
-  },
-  contextAccent: {
-    id: 'frescoUi.alert.contextAccent',
-    defaultMessage: 'Note',
-    description:
-      'Announced before a key-concept alert’s content, standing in for the colour and icon a sighted reader sees.',
-  },
-});
-
-const variantContextMessages: Record<Variant, MessageDescriptor> = {
-  default: messages.contextDefault,
-  info: messages.contextInfo,
-  success: messages.contextSuccess,
-  warning: messages.contextWarning,
-  destructive: messages.contextDestructive,
-  accent: messages.contextAccent,
+const variantContextLabels: Record<Variant, string> = {
+  default: 'Notice',
+  info: 'Information',
+  success: 'Success',
+  warning: 'Warning',
+  destructive: 'Error',
+  accent: 'Note',
 };
 
 const alertIconVariants = cva({
@@ -217,15 +178,13 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
     },
     ref,
   ) => {
-    const intl = useAppIntl();
     const animation = useAnimation();
-    const shouldReduceMotion = useReducedMotion();
+    const shouldReduceMotion = usePrefersReducedMotion();
     const IconComponent =
       icon === false ? null : (icon ?? variantIcons[variant]);
     const iconStyle = icon == null ? variantIconStyles[variant] : undefined;
     const resolvedDensity: Density = density ?? 'default';
-    const announcedContext =
-      contextLabel ?? intl.formatMessage(variantContextMessages[variant]);
+    const announcedContext = contextLabel ?? variantContextLabels[variant];
 
     return (
       <Surface
@@ -266,7 +225,9 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
           </motion.span>
         )}
         <div className="min-w-0 flex-1">
-          <span className="sr-only">{announcedContext}: </span>
+          <span className="sr-only" lang="en">
+            {announcedContext}:{' '}
+          </span>
           {children}
         </div>
       </Surface>

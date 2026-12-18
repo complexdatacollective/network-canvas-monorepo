@@ -1,8 +1,13 @@
-import { CalendarPlus, CalendarSync, Globe, Trash2 } from 'lucide-react';
+import {
+  CalendarPlus,
+  CalendarSync,
+  Globe,
+  History,
+  Trash2,
+} from 'lucide-react';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import {
   isValidElement,
-  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -25,6 +30,7 @@ import { Skeleton } from '@codaco/fresco-ui/Skeleton';
 import TimeAgo from '@codaco/fresco-ui/TimeAgo';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
 import { protocolDataViewPath } from '~/components/DataView/dataViewUrlState';
 import type { ProtocolWithCounts } from '~/lib/db/types';
 
@@ -37,6 +43,18 @@ const messages = defineMessages({
     description:
       'Fallback protocol label while the real researcher-authored protocol name is unavailable.',
   },
+  schemaVersion: {
+    id: 'interviewer.deckCard.schemaVersion',
+    defaultMessage: 'Schema {version}',
+    description:
+      'Short label above the protocol name on every protocol card on the home screen, giving the schema version the protocol was made for. {version} is that version number (for example 9).',
+  },
+  olderSchemaVersion: {
+    id: 'interviewer.deckCard.olderSchemaVersion',
+    defaultMessage: 'older version',
+    description:
+      'Short note after the schema label on a protocol card on the home screen (for example “Schema 8 · older version”), shown when the protocol was made for an older schema version than this version of Interviewer uses. Researcher-facing.',
+  },
   requiresInternet: {
     id: 'interviewer.deckCard.requiresInternet',
     defaultMessage: 'Requires Internet',
@@ -46,12 +64,14 @@ const messages = defineMessages({
   deleteProtocol: {
     id: 'interviewer.deckCard.deleteProtocol',
     defaultMessage: 'Delete Protocol',
-    description: 'User-facing message in Interviewer Deck Card.',
+    description:
+      'Accessible name of the trash icon button on a protocol card that deletes the installed protocol, read only by screen readers.',
   },
   loadingProtocol: {
     id: 'interviewer.deckCard.loadingProtocol',
     defaultMessage: 'Loading protocol',
-    description: 'User-facing message in Interviewer Deck Card.',
+    description:
+      'Accessible name of the progress bar on a protocol card while it is installing, used when no more specific status text is available.',
   },
   cardName: {
     id: 'interviewer.deckCard.cardName',
@@ -62,7 +82,8 @@ const messages = defineMessages({
   interviewCount: {
     id: 'interviewer.deckCard.interviewCount',
     defaultMessage: '{count, plural, one {# interview} other {# interviews}}',
-    description: 'Administration text in Interviewer DeckCard.',
+    description:
+      'Line on a protocol card, a link to its interviews. count is the number of interviews collected with that protocol on this device.',
   },
 });
 
@@ -121,6 +142,7 @@ type CardTextBudget = {
 function useCardTextBudget({
   name,
   description,
+  schemaVersion,
   loading,
   hideControls,
   hideMetadata,
@@ -129,6 +151,7 @@ function useCardTextBudget({
 }: {
   name: string | undefined;
   description: string | undefined;
+  schemaVersion: number | undefined;
   loading: boolean;
   hideControls: boolean;
   hideMetadata: boolean;
@@ -137,6 +160,7 @@ function useCardTextBudget({
 }) {
   const columnRef = useRef<HTMLDivElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const schemaRef = useRef<HTMLSpanElement | null>(null);
   const descriptionRef = useRef<HTMLSpanElement | null>(null);
   const descriptionLineHeightRatio = useRef<number | null>(null);
   const [budget, setBudget] = useState<CardTextBudget>({
@@ -184,8 +208,19 @@ function useCardTextBudget({
         footerNaturalHeight;
       const fixedRowCount = others.length + (footerRow ? 1 : 0);
 
+      // The schema line shares the heading row, above the name, so the
+      // name's budget is what is left of the row once the line and the
+      // row's own gap are taken out.
+      const schemaLine = schemaRef.current;
+      const schemaHeight = schemaLine
+        ? schemaLine.offsetHeight +
+          (parseFloat(
+            getComputedStyle(schemaLine.parentElement ?? schemaLine).rowGap,
+          ) || 0)
+        : 0;
+
       let headingLines: CardTextBudget['headingLines'] = null;
-      let headingHeight = 0;
+      let headingHeight = schemaHeight;
       const heading = headingRef.current;
       if (heading) {
         const lineHeight = parseFloat(getComputedStyle(heading).lineHeight);
@@ -196,12 +231,12 @@ function useCardTextBudget({
           );
           // Gaps: the fixed rows plus the heading row itself.
           const headingBudget =
-            contentHeight - fixedHeight - gap * fixedRowCount;
+            contentHeight - fixedHeight - schemaHeight - gap * fixedRowCount;
           headingLines = Math.min(
             naturalLines,
             Math.max(1, Math.floor(headingBudget / lineHeight)),
           );
-          headingHeight = headingLines * lineHeight;
+          headingHeight = schemaHeight + headingLines * lineHeight;
         }
       } else {
         // Loading: the heading row shows skeletons at a fixed size.
@@ -306,8 +341,10 @@ function useCardTextBudget({
       mutations.disconnect();
     };
   }, [
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- what the card shows decides which rows are mounted, so each change re-measures and observes the rows afresh; the values themselves are read from the DOM
     name,
     description,
+    schemaVersion,
     loading,
     hideControls,
     hideMetadata,
@@ -318,8 +355,9 @@ function useCardTextBudget({
   return {
     columnRef,
     headingRef,
+    schemaRef,
     descriptionRef,
-    ...budget,
+    budget,
   };
 }
 
@@ -333,6 +371,12 @@ type DeckCardData = Pick<
 
 export type DeckCardProps = {
   requiresInternetConnection?: boolean;
+  // The schema version the protocol was made for, shown on a line above its
+  // name, with a quiet cue when it is older than this app's schema.
+  schemaVersion?: number;
+  // Further badges for the controls row, before the requires-internet one
+  // (`DeckCardBadge`): a schema 8 protocol's availability.
+  badges?: ReactNode;
   // Content for the card's footer slot — a start button, install button,
   // import progress, or a case-ID form. Rendered beneath a divider in a
   // presence group keyed by this element's key (normally
@@ -356,7 +400,7 @@ export type DeckCardProps = {
 } & (
   | {
       loading?: false;
-      protocol: ProtocolWithCounts;
+      protocol: DeckCardData & { name: string };
       isActive: boolean;
       sessionCount: number;
       onActivate: () => void;
@@ -403,6 +447,8 @@ export function DeckCard(props: DeckCardProps) {
     hideDescription = false,
     hideControls = false,
     requiresInternetConnection = false,
+    schemaVersion,
+    badges,
     footer,
   } = props;
   const loading = props.loading === true;
@@ -421,6 +467,10 @@ export function DeckCard(props: DeckCardProps) {
   const id = useId();
 
   const showMetadata = !hideMetadata;
+  // The schema line belongs with the card's chrome: it leaves with the
+  // controls row while the case-ID form is up, giving the name its room.
+  const showSchema =
+    schemaVersion !== undefined && !hideControls && Boolean(protocol.name);
 
   // The footer group's identity, taken from the consumer's key on the
   // footer element (e.g. "start-interview" → "new-session"). A change
@@ -433,15 +483,17 @@ export function DeckCard(props: DeckCardProps) {
   const footerKey = isValidElement(footer) ? (footer.key ?? 'footer') : null;
   const renderedFooterKey = isActive && footer != null ? footerKey : null;
 
-  const budget = useCardTextBudget({
-    name: protocol.name,
-    description: protocol.description,
-    loading,
-    hideControls,
-    hideMetadata,
-    hideDescription,
-    footerKey: renderedFooterKey,
-  });
+  const { columnRef, headingRef, schemaRef, descriptionRef, budget } =
+    useCardTextBudget({
+      name: protocol.name,
+      description: protocol.description,
+      schemaVersion: showSchema ? schemaVersion : undefined,
+      loading,
+      hideControls,
+      hideMetadata,
+      hideDescription,
+      footerKey: renderedFooterKey,
+    });
 
   const showDescription =
     !hideDescription &&
@@ -451,14 +503,20 @@ export function DeckCard(props: DeckCardProps) {
     (protocol.description == null ||
       budget.descriptionLines === null ||
       budget.descriptionLines > 0);
-  const committedFooterKeyRef = useRef<string | null>(renderedFooterKey);
-  const isFooterSwap =
-    renderedFooterKey !== null &&
-    committedFooterKeyRef.current !== null &&
-    committedFooterKeyRef.current !== renderedFooterKey;
-  useEffect(() => {
-    committedFooterKeyRef.current = renderedFooterKey;
+  // Whether the footer now showing replaced another one, worked out on the
+  // render its key changes and kept until it changes again; only its entry
+  // reads it.
+  const [footerEntry, setFooterEntry] = useState({
+    key: renderedFooterKey,
+    isSwap: false,
   });
+  if (footerEntry.key !== renderedFooterKey) {
+    setFooterEntry({
+      key: renderedFooterKey,
+      isSwap: renderedFooterKey !== null && footerEntry.key !== null,
+    });
+  }
+  const isFooterSwap = footerEntry.isSwap;
 
   return (
     <LayoutGroup id={id}>
@@ -486,7 +544,7 @@ export function DeckCard(props: DeckCardProps) {
         <AnimatePresence mode="popLayout" initial={false}>
           <div
             key="content"
-            ref={budget.columnRef}
+            ref={columnRef}
             // Gap scales with the card (24px at the 720px maximum) so small
             // cards spend their height on content, not fixed 24px seams.
             className="relative z-10 flex size-full flex-col justify-between gap-[max(12px,3.3cqi)] p-[6cqi]"
@@ -510,21 +568,29 @@ export function DeckCard(props: DeckCardProps) {
                   // deletable) never reflows the content below the row.
                   className="flex min-h-[max(40px,10cqi)] shrink-0 items-center justify-end gap-4"
                 >
-                  {requiresInternetConnection && (
-                    <Badge
-                      render={
-                        <motion.div
-                          layout="position"
-                          transition={REGION_TRANSITION}
-                        />
-                      }
-                      tone="warning"
-                      uppercase
-                      icon={<Globe className="size-4" />}
-                      className="whitespace-nowrap"
-                    >
-                      {intl.formatMessage(messages.requiresInternet)}
-                    </Badge>
+                  {(badges != null || requiresInternetConnection) && (
+                    // One group, so the badges line up with each other and
+                    // wrap together rather than pushing the delete control off a small
+                    // card.
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center justify-start gap-2">
+                      {badges}
+                      {requiresInternetConnection && (
+                        <Badge
+                          render={
+                            <motion.div
+                              layout="position"
+                              transition={REGION_TRANSITION}
+                            />
+                          }
+                          tone="warning"
+                          uppercase
+                          icon={<Globe className="size-4" />}
+                          className="whitespace-nowrap"
+                        >
+                          {intl.formatMessage(messages.requiresInternet)}
+                        </Badge>
+                      )}
+                    </div>
                   )}
 
                   {/* Direct presence parent: gives the control real enter/exit
@@ -547,8 +613,6 @@ export function DeckCard(props: DeckCardProps) {
                             deleteLabel ??
                             intl.formatMessage(messages.deleteProtocol)
                           }
-                          variant="outline"
-                          color="dynamic"
                           className="bg-rich-black/60 text-platinum size-[max(40px,10cqi)] border text-[max(16px,4cqi)]"
                           onClick={(event) => {
                             event.stopPropagation();
@@ -569,15 +633,51 @@ export function DeckCard(props: DeckCardProps) {
                 one row that can't be crushed (#888). */}
             <div
               data-deck-row="heading"
-              className="flex min-h-fit flex-1 items-center justify-start overflow-hidden"
+              className={cx(
+                'flex min-h-fit flex-1 justify-start overflow-hidden',
+                showSchema
+                  ? 'flex-col items-start justify-center gap-[1.5cqi]'
+                  : 'items-center',
+              )}
             >
+              {showSchema && schemaVersion !== undefined && (
+                <motion.span
+                  ref={schemaRef}
+                  layout="position"
+                  transition={REGION_TRANSITION}
+                  data-testid="deck-card-schema"
+                  className="font-monospace flex shrink-0 items-center gap-[1cqi] text-[max(11px,2.6cqi)] font-bold tracking-widest text-current/70 uppercase"
+                >
+                  {schemaVersion < COMPATIBLE_PROTOCOL_SCHEMA_VERSION && (
+                    <History
+                      aria-hidden
+                      className="size-[max(12px,2.8cqi)] shrink-0"
+                    />
+                  )}
+                  {intl.formatMessage(messages.schemaVersion, {
+                    version: schemaVersion,
+                  })}
+                  {schemaVersion < COMPATIBLE_PROTOCOL_SCHEMA_VERSION && (
+                    <span className="flex items-center gap-[1cqi] font-normal tracking-normal normal-case">
+                      <span
+                        aria-hidden
+                        className="mx-[0.6cqi] size-[max(3px,0.6cqi)] shrink-0 rounded-full bg-current"
+                      />
+                      {intl.formatMessage(messages.olderSchemaVersion)}
+                    </span>
+                  )}
+                </motion.span>
+              )}
               {protocol.name ? (
                 <MotionHeading
-                  ref={budget.headingRef}
+                  ref={headingRef}
                   level="h2"
                   title={protocol.name}
+                  // The researcher's name for the protocol, in its own
+                  // direction, on the interface's side.
+                  dir="auto"
                   className={cx(
-                    'w-full text-left font-black wrap-break-word hyphens-auto',
+                    'text-match-parent w-full font-black wrap-break-word hyphens-auto',
                     cardHeadingSizeClass(protocol.name),
                   )}
                   // line-height must be inline: leading-* utilities lose to
@@ -639,12 +739,13 @@ export function DeckCard(props: DeckCardProps) {
                   animate={PRESENCE_ENTER}
                   exit={PRESENCE_EXIT}
                   transition={REGION_TRANSITION}
-                  className="shrink-0 text-left"
+                  className="shrink-0 text-start"
                 >
                   {protocol.description ? (
                     <span
-                      ref={budget.descriptionRef}
-                      className="text-[max(12px,3.5cqi)] leading-tight text-current/80"
+                      ref={descriptionRef}
+                      dir="auto"
+                      className="text-match-parent text-[max(12px,3.5cqi)] leading-tight text-current/80"
                       style={{
                         display: '-webkit-box',
                         WebkitBoxOrient: 'vertical',
@@ -791,6 +892,30 @@ export function DeckCard(props: DeckCardProps) {
   );
 }
 
+// A badge for the controls row, gliding with its neighbours like the
+// requires-internet badge.
+export function DeckCardBadge({
+  tone,
+  icon,
+  children,
+}: {
+  tone: 'neutral' | 'info' | 'success' | 'warning';
+  icon?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Badge
+      render={<motion.div layout="position" transition={REGION_TRANSITION} />}
+      tone={tone}
+      uppercase
+      icon={icon}
+      className="whitespace-nowrap"
+    >
+      {children}
+    </Badge>
+  );
+}
+
 // Footer building blocks for the slot above, co-located so every footer
 // shares the card's container-query sizing.
 
@@ -831,6 +956,15 @@ export function DeckCardFooterButton({
       {icon}
       {children}
     </button>
+  );
+}
+
+// Footer text in place of an action, for a card that has none to offer.
+export function DeckCardFooterNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="m-0 py-[1.5cqi] text-[max(12px,3cqi)] leading-snug text-current/80">
+      {children}
+    </p>
   );
 }
 

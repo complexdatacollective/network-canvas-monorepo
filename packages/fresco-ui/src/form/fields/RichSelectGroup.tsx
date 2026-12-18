@@ -4,6 +4,13 @@ import { motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { Label } from '../../Label';
+import { springs } from '../../motion';
+import OptionLabel from '../../OptionLabel';
+import {
+  type PresentationalText,
+  presentationalTextProps,
+  presentationalTextValue,
+} from '../../PresentationalText';
 import { RenderMarkdown } from '../../RenderMarkdown';
 import {
   controlVariants,
@@ -15,7 +22,9 @@ import {
   textSizeVariants,
 } from '../../styles/controlVariants';
 import { cva, cx, type VariantProps } from '../../utils/cva';
+import { isRightToLeft } from '../../utils/horizontalOverflow';
 import type { CreateFormFieldProps } from '../Field/types';
+import { useFormFeedback } from '../FormFeedbackListener';
 import { getInputState } from '../utils/getInputState';
 
 const richSelectGroupOwnVariants = cva({
@@ -121,8 +130,10 @@ const indicatorVariants = cva({
   ],
 });
 
+// `justify-self-start` keeps a label or description written in the other
+// direction beside the indicator instead of stretched to the far edge.
 const descriptionVariants = cva({
-  base: 'col-start-2 leading-snug text-pretty text-current/70',
+  base: 'col-start-2 justify-self-start leading-snug text-pretty text-current/70',
   variants: {
     size: {
       sm: 'text-xs',
@@ -150,16 +161,10 @@ const spacerVariants = cva({
   },
 });
 
-const selectionSpring = {
-  type: 'spring' as const,
-  duration: 0.3,
-  bounce: 0.15,
-};
-
 export type RichSelectOption = {
   value: string | number;
-  label: string;
-  description?: string;
+  label: PresentationalText;
+  description?: PresentationalText;
   disabled?: boolean;
   className?: string;
 };
@@ -179,7 +184,7 @@ type RichSelectGroupProps = CreateFormFieldProps<
   string | number | (string | number)[],
   'fieldset',
   {
-    options: (RichSelectOption | RichSelectSpacer)[];
+    options?: (RichSelectOption | RichSelectSpacer)[];
     multiple?: boolean;
     defaultValue?: string | number | (string | number)[];
     orientation?: 'horizontal' | 'vertical';
@@ -249,6 +254,10 @@ export default function RichSelectGroupField(props: RichSelectGroupProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const { onOptionToggle } = useFormFeedback();
+
+  // The person's own choice. Choosing the one option already chosen changes
+  // nothing, so it is not reported as a choice.
   const handleSelect = useCallback(
     (optionValue: string | number) => {
       if (readOnly || !onChange) return;
@@ -260,11 +269,13 @@ export default function RichSelectGroupField(props: RichSelectGroupProps) {
           ? arr.filter((v) => v !== optionValue)
           : [...arr, optionValue];
         onChange(newValues);
+        onOptionToggle(!isAlreadySelected);
       } else {
         onChange(optionValue);
+        if (optionValue !== value) onOptionToggle(true);
       }
     },
-    [multiple, onChange, readOnly, value],
+    [multiple, onChange, onOptionToggle, readOnly, value],
   );
 
   const handleKeyDown = useCallback(
@@ -284,11 +295,18 @@ export default function RichSelectGroupField(props: RichSelectGroupProps) {
 
       let nextIndex: number | undefined;
 
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      // Along the row, the key pointing towards its end moves on: the left
+      // arrow in a right-to-left language, where the options run from the
+      // right.
+      const rightToLeft = isRightToLeft(e.currentTarget);
+      const forwardKey = rightToLeft ? 'ArrowLeft' : 'ArrowRight';
+      const backKey = rightToLeft ? 'ArrowRight' : 'ArrowLeft';
+
+      if (e.key === 'ArrowDown' || e.key === forwardKey) {
         e.preventDefault();
         const next = currentEnabledIndex + 1;
         nextIndex = enabledIndices[next >= enabledIndices.length ? 0 : next];
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowUp' || e.key === backKey) {
         e.preventDefault();
         const prev = currentEnabledIndex - 1;
         nextIndex = enabledIndices[prev < 0 ? enabledIndices.length - 1 : prev];
@@ -321,6 +339,7 @@ export default function RichSelectGroupField(props: RichSelectGroupProps) {
             useColumns,
             className,
           })}
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a listbox of rich option cards, which <select> cannot render.
           role="listbox"
           aria-orientation={orientation}
           aria-label={fieldsetProps['aria-label']}
@@ -436,7 +455,7 @@ export default function RichSelectGroupField(props: RichSelectGroupProps) {
           onKeyDown={(e) => handleKeyDown(e, index)}
           disabled={isOptionDisabled}
           whileTap={isOptionDisabled || readOnly ? undefined : { scale: 0.98 }}
-          transition={selectionSpring}
+          transition={springs.press}
           data-value={String(option.value)}
           {...ariaProps}
         >
@@ -461,11 +480,7 @@ export default function RichSelectGroupField(props: RichSelectGroupProps) {
                   r="10"
                   initial={false}
                   animate={{ scale: optionSelected ? 1 : 0 }}
-                  transition={{
-                    type: 'spring',
-                    bounce: 0.3,
-                    duration: optionSelected ? 0.3 : 0.15,
-                  }}
+                  transition={springs.press}
                 />
               </svg>
             ) : (
@@ -490,12 +505,18 @@ export default function RichSelectGroupField(props: RichSelectGroupProps) {
               </svg>
             )}
           </span>
-          <Label className="m-0!">
-            <RenderMarkdown>{option.label}</RenderMarkdown>
-          </Label>
+          <OptionLabel
+            label={option.label}
+            render={<Label className="m-0! justify-self-start" />}
+          />
           {option.description && (
-            <span className={descriptionVariants({ size })}>
-              <RenderMarkdown>{option.description}</RenderMarkdown>
+            <span
+              className={descriptionVariants({ size })}
+              {...presentationalTextProps(option.description)}
+            >
+              <RenderMarkdown>
+                {presentationalTextValue(option.description)}
+              </RenderMarkdown>
             </span>
           )}
         </motion.button>

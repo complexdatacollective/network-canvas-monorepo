@@ -133,6 +133,76 @@ describe('Node label reveal', () => {
     await waitFor(() => expect(getPopup()).toHaveTextContent(CLIPPED_LABEL));
   });
 
+  it("closes a revealed label on Escape after the node's own key handler, and marks the key as handled", async () => {
+    // A list around the node acts on Escape too, by clearing its selection.
+    // It leaves alone a key that the node has already handled.
+    const user = userEvent.setup();
+    const onKeyDown = vi.fn();
+    await renderNode(
+      <Node label={CLIPPED_LABEL} onClick={vi.fn()} onKeyDown={onKeyDown} />,
+    );
+    await user.tab();
+    await waitFor(() => expect(getPopup()).not.toBeNull());
+
+    const notHandled = fireEvent.keyDown(node(CLIPPED_LABEL), {
+      key: 'Escape',
+    });
+
+    expect(onKeyDown).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'Escape' }),
+    );
+    expect(notHandled).toBe(false);
+    await waitFor(() => expect(getPopup()).toBeNull());
+  });
+
+  it('closes a label revealed by a hold on Escape while focus is elsewhere, and nothing else receives the key', async () => {
+    // Stands for a list around the node, which clears its selection on Escape.
+    const onListKeyDown = vi.fn();
+    await renderNode(
+      // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a stand-in for a list that handles keys from its items
+      <div onKeyDown={onListKeyDown}>
+        <Node label={CLIPPED_LABEL} onClick={vi.fn()} />
+        <button type="button">Elsewhere</button>
+      </div>,
+    );
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+    act(() => elsewhere.focus());
+    await pressAndHold(node(CLIPPED_LABEL));
+    await waitFor(() => expect(getPopup()).not.toBeNull());
+
+    const notHandled = fireEvent.keyDown(elsewhere, { key: 'Escape' });
+
+    expect(notHandled).toBe(false);
+    expect(onListKeyDown).not.toHaveBeenCalled();
+    await waitFor(() => expect(getPopup()).toBeNull());
+  });
+
+  it('leaves Escape unhandled when no label is revealed, wherever focus is', async () => {
+    const user = userEvent.setup();
+    const onListKeyDown = vi.fn();
+    await renderNode(
+      // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a stand-in for a list that handles keys from its items
+      <div onKeyDown={onListKeyDown}>
+        <Node label={SHORT_LABEL} onClick={vi.fn()} />
+        <button type="button">Elsewhere</button>
+      </div>,
+    );
+    await user.tab();
+    expect(node(SHORT_LABEL)).toHaveFocus();
+
+    const notHandledOnNode = fireEvent.keyDown(node(SHORT_LABEL), {
+      key: 'Escape',
+    });
+    const notHandledElsewhere = fireEvent.keyDown(
+      screen.getByRole('button', { name: 'Elsewhere' }),
+      { key: 'Escape' },
+    );
+
+    expect(notHandledOnNode).toBe(true);
+    expect(notHandledElsewhere).toBe(true);
+    expect(onListKeyDown).toHaveBeenCalledTimes(2);
+  });
+
   it('does not reveal an unclipped label on keyboard focus', async () => {
     const user = userEvent.setup();
     await renderNode(<Node label={SHORT_LABEL} onClick={vi.fn()} />);
@@ -146,7 +216,7 @@ describe('Node label reveal', () => {
 
   it('is suppressed during a keyboard drag', async () => {
     await renderNode(
-      <Node label={CLIPPED_LABEL} onClick={vi.fn()} aria-grabbed={true} />,
+      <Node label={CLIPPED_LABEL} onClick={vi.fn()} data-dragging />,
     );
 
     await pressAndHold(node(CLIPPED_LABEL));
@@ -182,15 +252,14 @@ describe('Node label reveal', () => {
     await pressAndHold(node(CLIPPED_LABEL));
     await waitFor(() => expect(getPopup()).not.toBeNull());
 
-    expect(getPopup()).toHaveClass(
+    const reveal = getPopup()!.querySelector('[data-node-label-reveal]');
+    // The surface around the label, inside the popup, is what is bounded.
+    expect(reveal?.parentElement).toHaveClass(
       'max-h-(--available-height)',
       'flex',
       'flex-col',
     );
-    expect(getPopup()!.querySelector('[data-node-label-reveal]')).toHaveClass(
-      'overflow-y-auto',
-      'overscroll-contain',
-    );
+    expect(reveal).toHaveClass('overflow-y-auto', 'overscroll-contain');
     expect(getPopup()!.closest('[data-base-ui-portal] > *')).not.toHaveClass(
       'pointer-events-none!',
     );
@@ -243,11 +312,9 @@ describe('Node label reveal', () => {
     await user.tab();
     await waitFor(() => expect(getPopup()).not.toBeNull());
 
-    // Grabbing for a keyboard drag doesn't move focus, so nothing else would
+    // Starting a keyboard drag doesn't move focus, so nothing else would
     // close a popup that focus opened.
-    rerender(
-      <Node label={CLIPPED_LABEL} onClick={vi.fn()} aria-grabbed={true} />,
-    );
+    rerender(<Node label={CLIPPED_LABEL} onClick={vi.fn()} data-dragging />);
 
     await waitFor(() => expect(getPopup()).toBeNull());
   });
@@ -275,7 +342,7 @@ describe('Node label reveal', () => {
     await settle(PAST_HOLD);
     await waitFor(() => expect(getPopup()).not.toBeNull());
 
-    // A pointer drag sets no aria-grabbed, so nothing else would take the
+    // A pointer drag sets no data-dragging, so nothing else would take the
     // label down: it would trail the node and outlast the drop.
     fireEvent.pointerMove(window, { clientX: 200, clientY: 100 });
 

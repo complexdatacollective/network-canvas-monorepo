@@ -1,47 +1,33 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  entityAttributesProperty,
-  entityPrimaryKeyProperty,
-  type NcEdge,
-  type NcNode,
-} from '@codaco/shared-consts';
-
-import { buildGeneticGraph, type GeneticGraph } from '../geneticGraph';
+  buildGeneticGraph,
+  type GeneticLink,
+  type GeneticGraph,
+  type GeneticPerson,
+} from '../geneticGraph';
 import {
   computeAutosomalDominant,
   computeAutosomalRecessive,
 } from '../patterns/autosomal';
 import type { Status } from '../status';
 
-const RELATIONSHIP_TYPE_VAR = 'relationshipType';
-const config = { relationshipTypeVariable: RELATIONSHIP_TYPE_VAR };
-
-function makeNode(id: string): NcNode {
-  return {
-    [entityPrimaryKeyProperty]: id,
-    type: 'person',
-    [entityAttributesProperty]: {},
-  };
+function makeNode(id: string): GeneticPerson {
+  return { id };
 }
 
-function makeGeneticEdge(from: string, to: string): NcEdge {
-  return {
-    [entityPrimaryKeyProperty]: `${from}->${to}`,
-    type: 'family',
-    from,
-    to,
-    [entityAttributesProperty]: {
-      [RELATIONSHIP_TYPE_VAR]: ['biological'],
-    },
-  };
+function makeGeneticEdge(from: string, to: string): GeneticLink {
+  return { source: from, target: to, kind: 'biological' };
 }
 
 // Autosomal rules never consult sex; a trivial stub satisfies buildGeneticGraph.
 const stubSex = (): 'female' | 'male' | 'unknown' => 'unknown';
 
-function buildGraph(nodes: NcNode[], edges: NcEdge[]): GeneticGraph {
-  return buildGeneticGraph(nodes, edges, config, stubSex);
+function buildGraph(
+  nodes: GeneticPerson[],
+  edges: GeneticLink[],
+): GeneticGraph {
+  return buildGeneticGraph({ people: nodes, links: edges }, stubSex);
 }
 
 function status(map: Map<string, Status>, id: string): Status {
@@ -269,8 +255,11 @@ describe('computeAutosomalDominant', () => {
     const graph = buildGraph(nodes, edges);
     const affected = new Set(['A']);
 
-    it('terminates without throwing on a cyclic pedigree', () => {
-      expect(() => computeAutosomalDominant(graph, affected)).not.toThrow();
+    it('terminates on a cyclic pedigree and gives every member of the loop a status', () => {
+      const result = computeAutosomalDominant(graph, affected);
+      expect(status(result, 'A')).toBe('affected');
+      expect(status(result, 'B')).not.toBe('unknown');
+      expect(status(result, 'C')).not.toBe('unknown');
     });
   });
 });
@@ -585,8 +574,11 @@ describe('computeAutosomalRecessive', () => {
     const graph = buildGraph(nodes, edges);
     const affected = new Set(['A']);
 
-    it('terminates without throwing on a cyclic pedigree', () => {
-      expect(() => computeAutosomalRecessive(graph, affected)).not.toThrow();
+    it('terminates on a cyclic pedigree and gives every member of the loop a status', () => {
+      const result = computeAutosomalRecessive(graph, affected);
+      expect(status(result, 'A')).toBe('affected');
+      expect(status(result, 'B')).not.toBe('unknown');
+      expect(status(result, 'C')).not.toBe('unknown');
     });
   });
 });

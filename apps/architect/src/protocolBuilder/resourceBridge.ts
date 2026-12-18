@@ -211,6 +211,11 @@ export class ResourceBridge {
     }
   }
 
+  /** Whether an open edit imported this resource and has not saved it yet. */
+  isStaged(resourceId: string): boolean {
+    return this.#staged.has(resourceId);
+  }
+
   /** Takes back what this edit imported: one resource, or all of them. */
   discard(editId: string, resourceId: string | undefined): DiscardOutcome {
     if (resourceId === undefined) {
@@ -218,7 +223,7 @@ export class ResourceBridge {
         if (owner !== editId) continue;
         this.#staged.delete(id);
         this.#pickedAs.delete(id);
-        this.#store.dispatch(deleteAsset(id));
+        this.#withdraw(id);
       }
       for (const key of this.#byRequest.keys()) {
         if (key.startsWith(editPrefix(editId))) this.#byRequest.delete(key);
@@ -234,8 +239,21 @@ export class ResourceBridge {
     }
     this.#staged.delete(resourceId);
     this.#pickedAs.delete(resourceId);
-    this.#store.dispatch(deleteAsset(resourceId));
+    this.#withdraw(resourceId);
     return { status: 'ok' };
+  }
+
+  /**
+   * Removes a staged import from the manifest without an undo step of its own.
+   * Nothing names a staged resource, so its removal is not an edit the
+   * researcher made: a discard after a save joins the step that the save
+   * recorded, and a cancel's discard joins the step that its import recorded.
+   */
+  #withdraw(resourceId: string): void {
+    this.#store.dispatch({
+      ...deleteAsset(resourceId),
+      meta: { skipTimeline: true },
+    });
   }
 
   async inspect(

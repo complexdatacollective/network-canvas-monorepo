@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import Heading from '@codaco/fresco-ui/typography/Heading';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import StageEditor from '@codaco/protocol-builder/StageEditor';
 import { createInMemoryHost } from '@codaco/protocol-builder/testing/host/createInMemoryHost';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import StageTitle from './StageTitle';
 
@@ -19,9 +19,8 @@ const STAGE_SECTION = sectionId({ kind: 'stage', stageId: STAGE_ID });
 const STAGE: SectionDoc = {
   id: STAGE_ID,
   type: 'Information',
-  label: 'Welcome to the study',
-  title: 'Welcome',
-  items: [],
+  label: { en: 'Welcome to the study' },
+  content: { en: '# Welcome' },
 };
 
 /**
@@ -44,7 +43,8 @@ function StageTitleInTheRoute({
       sections: {
         [sectionId({ kind: 'settings' })]: {
           name: 'Stage title proof host',
-          schemaVersion: 8,
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
         },
         [sectionId({ kind: 'stageOrder' })]: { stages: [STAGE_ID] },
         [sectionId({ kind: 'assets' })]: {},
@@ -53,11 +53,18 @@ function StageTitleInTheRoute({
     }),
   );
 
+  // Above the form element and inside its provider, which is the pair a stage
+  // title needs.
+  const renderHeader = useCallback(
+    () => <StageTitle {...(position === undefined ? {} : { position })} />,
+    [position],
+  );
+
   return (
     <div className="h-full overflow-y-auto pb-32">
       {/* The route's own heading, which the title's `h2` counts from. */}
       <Heading level="h1" className="sr-only">
-        {String(STAGE.label)}
+        Welcome to the study
       </Heading>
       <div className="phone-landscape:px-6 px-4">
         <div className="@container mx-auto w-full max-w-6xl">
@@ -79,13 +86,7 @@ function StageTitleInTheRoute({
                         : { sectionId: STAGE_SECTION }
                     }
                     formId="stage-form"
-                    // Above the form element and inside its provider, which
-                    // is the pair a stage title needs.
-                    header={() => (
-                      <StageTitle
-                        {...(position === undefined ? {} : { position })}
-                      />
-                    )}
+                    header={renderHeader}
                   />
                 </EnclosingHeadingLevel>
               </ProtocolBuilder>
@@ -157,7 +158,7 @@ export const Editing: Story = {
     if (!(title instanceof HTMLElement)) {
       throw new Error('the title is not on the page');
     }
-    const firstSection = canvas.getByRole('region', { name: 'Page content' });
+    const firstSection = canvas.getByRole('region', { name: 'Content' });
     const titlePaintsTo =
       title.getBoundingClientRect().bottom -
       Number.parseFloat(getComputedStyle(title).paddingBottom);

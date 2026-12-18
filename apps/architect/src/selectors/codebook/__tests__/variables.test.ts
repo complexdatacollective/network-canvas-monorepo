@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { Stage } from '@codaco/protocol-validation';
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder/testing/testId';
+import { dynamicValueNameFor, type Stage } from '@codaco/protocol-validation';
 import {
   closeStageDraft,
   publishStageDraft,
@@ -17,22 +21,37 @@ import { getIsUsed } from '../isUsed';
  * variable only the unsaved stage names" says so the way the editor does.
  */
 const openStageDraft = (fields: Record<string, unknown>) => {
-  publishStageDraft(
-    { id: 'stage-1', type: 'Information', ...fields } as unknown as Stage,
-    {},
-    fields,
-    true,
-  );
+  publishStageDraft({
+    stage: {
+      id: 'stage-1',
+      type: 'Information',
+      ...fields,
+    } as unknown as Stage,
+    unsaved: true,
+    editing: true,
+  });
 };
 
-const variable1 = '1234-1234-1234-1';
-const variable2 = '1234-1234-1234-2';
-const variable3 = '1234-1234-1234-3';
-const variable4 = '1234-1234-1234-4';
-const variable5 = '1234-1234-1234-5';
-const variable6 = '1234-1234-1234-6';
-const variable7 = '1234-1234-1234-7';
-const variable8 = '1234-1234-1234-8';
+const PERSON = testTypeId('person');
+const variable1 = testVariableId('v1');
+const variable2 = testVariableId('v2');
+const variable3 = testVariableId('v3');
+const variable4 = testVariableId('v4');
+const variable5 = testVariableId('v5');
+const variable6 = testVariableId('v6');
+const variable7 = testVariableId('v7');
+const variable8 = testVariableId('v8');
+
+const personType = {
+  name: 'Person',
+  color: 'node-color-seq-1' as const,
+  variables: {
+    [variable1]: { name: 'v1', type: 'text' as const },
+    [variable2]: { name: 'v2', type: 'text' as const },
+    [variable3]: { name: 'v3', type: 'text' as const },
+    [variable4]: { name: 'v4', type: 'text' as const },
+  },
+};
 
 const mockCodebookWithoutUse = {
   ego: {
@@ -42,19 +61,10 @@ const mockCodebookWithoutUse = {
     },
   },
   node: {
-    person: {
-      name: 'Person',
-      color: 'node-color-seq-1' as const,
-      variables: {
-        [variable1]: { name: 'v1', type: 'text' as const },
-        [variable2]: { name: 'v2', type: 'text' as const },
-        [variable3]: { name: 'v3', type: 'text' as const },
-        [variable4]: { name: 'v4', type: 'text' as const },
-      },
-    },
+    [PERSON]: personType,
   },
   edge: {
-    friendship: {
+    [testTypeId('friendship')]: {
       name: 'Friendship',
       color: 'edge-color-seq-1' as const,
       variables: {
@@ -67,7 +77,7 @@ const mockCodebookWithoutUse = {
 
 const mockProtocolWithoutUse = {
   present: {
-    schemaVersion: 8,
+    schemaVersion: 9,
     name: 'test-protocol',
     codebook: mockCodebookWithoutUse,
     stages: [],
@@ -101,6 +111,37 @@ describe('getIsUsed', () => {
     });
   });
 
+  it('lists only the variables of the node, edge and ego definitions, never a layout', () => {
+    const layoutId = testVariableId('seating layout');
+    const result = getIsUsed(
+      asState({
+        activeProtocol: {
+          present: {
+            ...mockProtocolWithoutUse.present,
+            codebook: {
+              ...mockCodebookWithoutUse,
+              layouts: { [layoutId]: { name: 'seating' } },
+            },
+          },
+        },
+      }),
+    );
+
+    expect(Object.keys(result).toSorted()).toEqual(
+      [
+        variable1,
+        variable2,
+        variable3,
+        variable4,
+        variable5,
+        variable6,
+        variable7,
+        variable8,
+      ].toSorted(),
+    );
+    expect(result).not.toHaveProperty(layoutId);
+  });
+
   it('returns true when a variable is present at known paths in the protocol', () => {
     // Uses AlterForm stage (form.fields[].variable) and OrdinalBin stage (prompts[].variable).
     // Stages must be schema-valid so collectEntityAttributeReferences can extract references.
@@ -115,12 +156,11 @@ describe('getIsUsed', () => {
               id: 's1',
               label: 'AlterForm stage',
               type: 'AlterForm',
-              subject: { entity: 'node', type: 'person' },
-              introductionPanel: { title: 'Title', text: 'Text' },
+              subject: { entity: 'node', types: [PERSON] },
               form: {
                 fields: [
-                  { variable: variable1, prompt: 'prompt 1' },
-                  { variable: variable2, prompt: 'prompt 2' },
+                  { id: 'field-1', variable: variable1, prompt: 'prompt 1' },
+                  { id: 'field-2', variable: variable2, prompt: 'prompt 2' },
                 ],
               },
             },
@@ -128,7 +168,7 @@ describe('getIsUsed', () => {
               id: 's2',
               label: 'OrdinalBin stage',
               type: 'OrdinalBin',
-              subject: { entity: 'node', type: 'person' },
+              subject: { entity: 'node', types: [PERSON] },
               prompts: [{ id: 'p1', text: 'choose', variable: variable3 }],
             },
           ],
@@ -169,6 +209,27 @@ describe('getIsUsed', () => {
     });
   });
 
+  it('returns true for a variable only the live stage’s piped text shows', () => {
+    // Text names the attribute inside a longer name, with its id's hyphens
+    // written as underscores, which a search for the id cannot find.
+    const you = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'ego',
+      variableId: variable5,
+    });
+    openStageDraft({
+      title: { en: `Welcome, {${you}}` },
+      prompts: [
+        { text: { fr: `Bienvenue {${you}, select, missing {} other {}}` } },
+      ],
+    });
+
+    const result = getIsUsed(asState(mockStateWithoutUse));
+
+    expect(result[variable5]).toBe(true);
+    expect(result[variable6]).toBe(false);
+  });
+
   it('checks codebook for variable validation use', () => {
     // variable1 has sameAs: variable2, so variable2 should be detected as used.
     // The variable must have a type field for the schema to validate it.
@@ -182,10 +243,10 @@ describe('getIsUsed', () => {
             ...mockCodebookWithoutUse,
             node: {
               ...mockCodebookWithoutUse.node,
-              person: {
-                ...mockCodebookWithoutUse.node.person,
+              [PERSON]: {
+                ...personType,
                 variables: {
-                  ...mockCodebookWithoutUse.node.person.variables,
+                  ...personType.variables,
                   [variable1]: {
                     name: 'v1',
                     type: 'number' as const,

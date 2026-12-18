@@ -1,97 +1,298 @@
 {
   "name": "E2E Fixture",
   "description": "Lean fixture for the Interviewer app e2e suite.",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
+  "localization": {
+    "defaultLocale": "en-US",
+    "locales": ["en-US"]
+  },
   "lastModified": "2026-07-12T00:00:00.000Z",
   "codebook": {
     "node": {
-      "person": {
+      "6c139b87-6a3c-5590-819d-1fe9355f6863": {
         "name": "Person",
         "color": "node-color-seq-1",
-        "shape": { "default": "circle" },
+        "shape": {
+          "default": "circle"
+        },
         "variables": {
-          "name": {
+          "8247c57c-644d-5638-af6a-36765e0925a8": {
             "name": "name",
             "type": "text",
             "component": "Text",
-            "validation": { "required": true }
+            "validation": {
+              "required": true
+            }
           },
-          "close": {
+          "a6f25c5e-6f70-5963-8fdb-0596c5ec864e": {
             "name": "close",
             "type": "boolean",
             "component": "Boolean",
             "options": [
-              { "label": "Yes", "value": true },
-              { "label": "No", "value": false }
+              {
+                "label": {
+                  "en-US": "Yes"
+                },
+                "value": true
+              },
+              {
+                "label": {
+                  "en-US": "No"
+                },
+                "value": false
+              }
             ]
-          },
-          "layout": { "name": "layout", "type": "layout" }
+          }
         }
       }
     },
     "edge": {
-      "knows": { "name": "Knows", "color": "edge-color-seq-1" }
+      "65c6495c-b0da-58f9-965c-a7ca10ad018e": {
+        "name": "Knows",
+        "color": "edge-color-seq-1"
+      }
     },
     "ego": {
       "variables": {
-        "ego_name": {
+        "24e65450-80d5-5fa3-a557-05ed04e578ba": {
           "name": "ego_name",
           "type": "text",
           "component": "Text",
-          "validation": { "required": true }
+          "validation": {
+            "required": true
+          }
         }
+      }
+    },
+    "layouts": {
+      "38c54f1a-e9dd-50d7-926b-b50eefbe7b2b": {
+        "name": "layout"
       }
     }
   },
   "stages": [
     {
-      "id": "stage-info",
+      "id": "f62aed0d-b6a3-5c12-9864-f28ea9b3cca6",
       "type": "Information",
-      "label": "Welcome",
-      "title": "Welcome",
-      "items": [
-        {
-          "id": "item-1",
-          "type": "text",
-          "content": "# Welcome\n\nThanks for taking part."
-        }
-      ]
-    },
-    {
-      "id": "stage-ego",
-      "type": "EgoForm",
-      "label": "About you",
-      "introductionPanel": {
-        "title": "Introduction",
-        "text": "Tell us about **you**."
+      "label": {
+        "en-US": "Welcome"
       },
-      "form": {
-        "fields": [{ "variable": "ego_name", "prompt": "What is your name?" }]
+      "content": {
+        "en-US": "# Welcome\n\n# Welcome\n\nThanks for taking part."
       }
     },
     {
-      "id": "stage-ng",
-      "type": "NameGeneratorQuickAdd",
-      "label": "Name people",
-      "subject": { "entity": "node", "type": "person" },
-      "quickAdd": "name",
-      "behaviours": { "minNodes": 1, "maxNodes": 8 },
-      "prompts": [{ "id": "p1", "text": "Who are the people you know?" }]
+      "id": "f11f8918-b324-55c7-80ca-4f473bceb34f",
+      "type": "EgoForm",
+      "label": {
+        "en-US": "About you"
+      },
+      "introductionPanel": {
+        "title": {
+          "en-US": "Introduction"
+        },
+        "text": {
+          "en-US": "Tell us about **you**."
+        }
+      },
+      "form": {
+        "fields": [
+          {
+            "id": "6c796996-4804-5e39-a916-76c2f4b9125f",
+            "variable": "24e65450-80d5-5fa3-a557-05ed04e578ba",
+            "prompt": {
+              "en-US": "What is your name?"
+            }
+          }
+        ]
+      }
     },
     {
-      "id": "stage-socio",
-      "type": "Sociogram",
-      "label": "Connect people",
-      "subject": { "entity": "node", "type": "person" },
-      "background": { "concentricCircles": 4, "skewedTowardCenter": true },
+      "id": "6b2105ff-d414-53ab-9060-71b2228196bb",
+      "minNodesNotice": {
+        "en-US": "{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}"
+      },
+      "maxNodesNotice": {
+        "en-US": "You have completed this task. Click the next arrow to continue."
+      },
+      "type": "NameGeneratorQuickAdd",
+      "label": {
+        "en-US": "Name people"
+      },
+      "subject": {
+        "entity": "node",
+        "types": ["6c139b87-6a3c-5590-819d-1fe9355f6863"]
+      },
+      "quickAdd": "8247c57c-644d-5638-af6a-36765e0925a8",
+      "behaviours": {
+        "minNodes": 1,
+        "maxNodes": 8
+      },
       "prompts": [
         {
-          "id": "p1",
-          "text": "Drag to place; link people who know each other.",
-          "layout": { "layoutVariable": "layout" },
-          "edges": { "create": "knows", "display": ["knows"] }
+          "id": "e830a268-23c3-547e-9a9a-a8d02e81a06d",
+          "text": {
+            "en-US": "Who are the people you know?"
+          }
         }
-      ]
+      ],
+      "addNamePlaceholder": {
+        "en-US": "Type a name, then press Enter"
+      }
+    },
+    {
+      "id": "1710422d-2b59-5d80-8c4d-9b6520529c46",
+      "type": "Sociogram",
+      "label": {
+        "en-US": "Connect people"
+      },
+      "subject": {
+        "entity": "node",
+        "types": ["6c139b87-6a3c-5590-819d-1fe9355f6863"]
+      },
+      "background": {
+        "concentricCircles": 4,
+        "skewedTowardCenter": true
+      },
+      "prompts": [
+        {
+          "id": "de58b685-0327-46d5-a6d8-86ebf4a85bcd",
+          "text": {
+            "en-US": "Drag to place people."
+          }
+        },
+        {
+          "id": "309d8350-43f5-5b9f-b3d5-d98252e52da5",
+          "text": {
+            "en-US": "Link people who know each other."
+          },
+          "edges": {
+            "create": "65c6495c-b0da-58f9-965c-a7ca10ad018e",
+            "display": ["65c6495c-b0da-58f9-965c-a7ca10ad018e"]
+          }
+        }
+      ],
+      "layout": "38c54f1a-e9dd-50d7-926b-b50eefbe7b2b"
+    },
+    {
+      "id": "2db7ec32-a68e-55c7-b5fb-87a72220bd8a",
+      "finishLabel": {
+        "en-US": "Finish"
+      },
+      "finishConfirmation": {
+        "en-US": "Are you sure you want to finish the interview?"
+      },
+      "finishFailed": {
+        "en-US": "The interview could not be finished. Please try again. If the problem continues, contact the study organizer."
+      },
+      "type": "FinishSession",
+      "mode": "confirmation",
+      "label": {
+        "en-US": "Finish Interview"
+      },
+      "content": {
+        "en-US": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
+      },
+      "finishedContent": {
+        "en-US": "# Interview Finished\n\nThank you for participating!"
+      },
+      "outcome": "completed"
     }
-  ]
+  ],
+  "interfaceText": {
+    "navigation": {
+      "exitInterview": {
+        "en-US": "Exit interview"
+      },
+      "exitInterviewDescription": {
+        "en-US": "Your answers so far will be saved and you can continue later."
+      },
+      "back": {
+        "en-US": "Back"
+      },
+      "continue": {
+        "en-US": "Continue"
+      },
+      "exitFailed": {
+        "en-US": "Your answers could not be saved, so the interview has not been closed. Please try again. If the problem continues, contact the study organizer."
+      }
+    },
+    "interviewer": {
+      "exitReview": {
+        "en-US": "Exit review"
+      },
+      "exitReviewTitle": {
+        "en-US": "Exit this review?"
+      },
+      "exitReviewDescription": {
+        "en-US": "Changes made during this review will not be saved."
+      },
+      "showScreenTitle": {
+        "en-US": "Show this screen?"
+      },
+      "hiddenScreenDescription": {
+        "en-US": "This screen is hidden based on the answers given so far. Do you want to show it anyway?"
+      },
+      "outsidePathDescription": {
+        "en-US": "This screen is outside the current interview path based on the answers given so far. Do you want to show it anyway?"
+      },
+      "showScreen": {
+        "en-US": "Show screen"
+      }
+    },
+    "buttons": {
+      "cancel": {
+        "en-US": "Cancel"
+      },
+      "yes": {
+        "en-US": "Yes"
+      },
+      "no": {
+        "en-US": "No"
+      },
+      "copy": {
+        "en-US": "Copy"
+      },
+      "copied": {
+        "en-US": "Copied"
+      }
+    },
+    "messages": {
+      "stageError": {
+        "en-US": "There was an error with the interview software, and this task could not be displayed. Some tasks, such as maps, need an internet connection, so check your connection and then try refreshing the page. If the problem persists, please contact the study organizer and send them the debug information, which you can copy with the button below. You may be able to continue your interview by clicking the next button."
+      },
+      "error": {
+        "en-US": "An error occurred."
+      },
+      "unnamed": {
+        "en-US": "Unnamed"
+      }
+    },
+    "search": {
+      "searchLabel": {
+        "en-US": "Search"
+      },
+      "searchNoMatch": {
+        "en-US": "Nothing matched your search term."
+      }
+    },
+    "forms": {
+      "discardChangesTitle": {
+        "en-US": "Discard changes?"
+      },
+      "discardChangesDescription": {
+        "en-US": "Do you want to discard your changes?"
+      }
+    },
+    "validation": {
+      "required": {
+        "en-US": "You must answer this question before continuing."
+      }
+    },
+    "quickAdd": {
+      "quickAddHint": {
+        "en-US": "Press Enter when you are finished."
+      }
+    }
+  }
 }

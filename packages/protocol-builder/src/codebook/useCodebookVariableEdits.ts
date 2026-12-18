@@ -1,39 +1,46 @@
 import { isEqual } from 'es-toolkit';
-import { useCallback, useMemo, useRef } from 'react';
-import { v4 as uuid } from 'uuid';
+import { useCallback, useMemo } from 'react';
 
 import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
+  createVariableId,
   VARIABLE_TYPE_COMPONENTS,
   type VariableType,
 } from '@codaco/protocol-validation';
-import { VariableNameSchema } from '@codaco/shared-consts';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-
 import {
-  variableForSubject,
+  CodebookNameSchema,
+  normalizeCodebookName,
+} from '@codaco/shared-consts';
+
+import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
+import {
   variablesForSubject,
   type CodebookSubject,
   type ProtocolBuilderProtocolContext,
 } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
+import { useLatest } from '../state/useLatest.ts';
 import { codebookRefusalMessage } from './compoundFailureCopy.ts';
 import {
   documentWithCreatedVariable,
   documentWithUpdatedVariable,
   type CodebookDraftIssue,
   DuplicateVariableNameError,
+  ExportColumnConflictError,
   InvalidCodebookDraftError,
   MissingVariableError,
   sectionIdForCodebookSubject,
 } from './editing.ts';
+import { useStageManagedOptionsLock } from './useStageManagedOptionsLock.ts';
 import { optionsShapeFor } from './variableOptions.ts';
 import { parametersForShape, parameterShapeFor } from './variableParameters.ts';
 import {
   buildInterfaceOwnedOptionMap,
   interfaceOwnedOptionsIssue,
+  stageManagedOptionsRefusal,
 } from './variableRoles.ts';
 import {
   useCodebookSectionWrite,
@@ -97,31 +104,6 @@ export type SetVariableComponent = (
   authored?: ParametersToWrite,
 ) => Promise<SetVariableComponentOutcome>;
 
-export type RenameCodebookVariableOutcome =
-  /** The codebook already calls the attribute that, so nothing was written. */
-  | Readonly<{ status: 'unchanged' }>
-  /** The codebook now calls it that. */
-  | Readonly<{ status: 'written' }>
-  | Readonly<{
-      status: 'refused';
-      message: string;
-      /**
-       * Whether the only thing in the way is a collaborator.
-       *
-       * Read by the surface showing it to choose the register: a held section
-       * is not a fault — the rename is fine and will work once they are
-       * finished — so it is said as a notice rather than as an error. Same
-       * reading `EncryptedAttributesSection` and the codebook's own editors
-       * make of `CodebookRefusal`.
-       */
-      held: boolean;
-    }>;
-
-export type RenameCodebookVariable = (
-  variableId: string,
-  name: string,
-) => Promise<RenameCodebookVariableOutcome>;
-
 const messages = defineMessages({
   refusedUnchanged: {
     id: 'protocolBuilder.codebookEditing.createVariableRefused',
@@ -175,9 +157,9 @@ const messages = defineMessages({
   nameInvalid: {
     id: 'protocolBuilder.codebookEditing.newVariableNameInvalid',
     defaultMessage:
-      'Not a valid attribute name. Only letters, numbers and the symbols ._-: are supported',
+      'An attribute name cannot contain line breaks, tabs or other control characters.',
     description:
-      'Refusal shown under the name field of a stage editor when the name typed for a new attribute holds characters the export formats cannot carry. The listed symbols are literal characters and must not be translated. Said in the same words as the row-cell rule that judges an attribute name as it is typed.',
+      'Refusal shown under the name field of a stage editor when the name typed for a new attribute holds a character that cannot be stored in a name, such as a line break or a tab. Names may otherwise be written in any language or script, with spaces and punctuation.',
   },
 });
 
@@ -252,7 +234,13 @@ const draftIssueMessage = (
     if (controlIsNotOffered(draft)) {
       return intl.formatMessage(messages.unsupportedControl);
     }
-    if (!VariableNameSchema.safeParse(draft.name).success) {
+    if (
+      !CodebookNameSchema.safeParse(
+        typeof draft.name === 'string'
+          ? normalizeCodebookName(draft.name)
+          : draft.name,
+      ).success
+    ) {
       return intl.formatMessage(messages.nameInvalid);
     }
   }
@@ -276,6 +264,9 @@ const refusalMessage = (
 ): string => {
   if (error instanceof DuplicateVariableNameError) {
     return intl.formatMessage(messages.nameTaken);
+  }
+  if (error instanceof ExportColumnConflictError) {
+    return readRefusal(error.refusal, intl);
   }
   if (error instanceof MissingVariableError) {
     return intl.formatMessage(messages.missingVariable);
@@ -325,15 +316,16 @@ const rowRefusal = (outcome: CodebookWriteOutcome, intl: IntlShape): string => {
 /**
  * Adds an attribute to the codebook from inside a stage editor.
  *
- * The write commits on its own, under the codebook section's own lock, before
- * the row that names the attribute is committed: an attribute exists in the
- * codebook the moment it is created, and cancelling the stage edit leaves it
- * there. That is what lets a row reference it at all.
+ * The attribute is kept with the stage's draft, as every codebook change made
+ * inside a stage editor is (see `StagedCodebookStore`), before the row that
+ * names it is committed: it exists in the codebook the editor shows the moment
+ * it is created, which is what lets a row reference it at all, and it reaches
+ * the protocol with the stage — or, if the stage is cancelled, never.
  *
- * Every refusal is answered rather than thrown: a section a collaborator is
- * holding, a name they have just taken, a type deleted underneath the stage
+ * Every refusal is answered rather than thrown: a name already taken, a type
+ * deleted underneath the stage, a stage that is not this editor's to change
  * are all things the researcher can act on, and all of them mean the same
- * thing to the caller — nothing was written, so do not commit the row.
+ * thing to the caller — nothing was kept, so do not commit the row.
  *
  * What each refusal READS like is this package's own words, never the host's.
  * See `refusalMessage`, which reads what the schema refused and says it where
@@ -357,7 +349,7 @@ export function useCreateCodebookVariable(
       // The record id is minted here and never shown: a researcher renames an
       // attribute, and a protocol whose references were its old name would
       // break on the rename.
-      const variableId = uuid();
+      const variableId = createVariableId();
       const draft = {
         name: variable.name,
         type: variable.type,
@@ -389,6 +381,7 @@ export function useCreateCodebookVariable(
             variableId,
             protocolContext,
             draft,
+            layouts: protocolContext.codebook.layouts,
           });
         } catch (error: unknown) {
           refusal = refusalMessage(
@@ -509,6 +502,7 @@ export function useSetVariableComponent(
             subject,
             authoritativeDocument,
             variableId,
+            layouts: protocolContext.codebook.layouts,
             draft: {
               component,
               ...(parametersReplaced && parameters !== undefined
@@ -580,10 +574,17 @@ export type SetVariableOptions = (
  * refused the same write for the same reason
  * (`sections/useVariableOptionsCommit.ts`'s interface-owned refusal), and
  * until now the package carried the refusal with nothing calling it.
+ *
+ * A list a STAGE manages — the pedigree's gender identity options, whose kin
+ * words live on the stage — is refused from anywhere but the editor of a stage
+ * that manages it (`useStageManagedOptionsLock`). The option editors show such
+ * a list read-only; this is the backstop behind them.
  */
 export function useSetVariableOptions(): SetVariableOptions {
   const write = useCodebookSectionWrite();
   const protocolContext = useProtocolContext();
+  const localization = useProtocolLocalization();
+  const stageManagedLock = useStageManagedOptionsLock();
   const intl = useAppIntl();
 
   return useCallback(
@@ -615,6 +616,18 @@ export function useSetVariableOptions(): SetVariableOptions {
         return { status: 'refused', message: ownedIssue };
       }
 
+      // A list a STAGE manages is refused outside that stage's editor. The
+      // option editors show it read-only there, so this is the backstop for a
+      // write that reaches here some other way — a row opened on one attribute
+      // and re-pointed at a managed one, say.
+      const managedBy = stageManagedLock(subject, variableId);
+      if (managedBy !== undefined) {
+        return {
+          status: 'refused',
+          message: stageManagedOptionsRefusal(managedBy),
+        };
+      }
+
       let refusal: string | undefined;
       const outcome = await write(subject, (authoritativeDocument) => {
         const variables = authoritativeDocument.variables;
@@ -632,7 +645,9 @@ export function useSetVariableOptions(): SetVariableOptions {
             subject,
             authoritativeDocument,
             variableId,
+            layouts: protocolContext.codebook.layouts,
             draft: { options },
+            localization,
             // Replaced rather than merged: a value the researcher removed is
             // gone, and a list merged key by key would put it back.
             replaceProperties: ['options'],
@@ -659,138 +674,8 @@ export function useSetVariableOptions(): SetVariableOptions {
         message: refusal ?? rowRefusal(outcome, intl),
       };
     },
-    [intl, protocolContext, write],
+    [intl, localization, protocolContext, stageManagedLock, write],
   );
-}
-
-/**
- * Renames an existing attribute.
- *
- * The whole of what a rename writes is the `name`: everything in a protocol
- * that refers to an attribute refers to it by its record id, which is exactly
- * why that id is minted rather than taken from the name. So nothing else moves
- * — no prompt, no rule and no form field is rewritten — and `documentWithUpdatedVariable`
- * lays the one property over the section the host holds NOW, leaving a
- * collaborator's edit to the same attribute's values or rules alone.
- *
- * A name the codebook already holds is refused by the write itself
- * (`assertVariableNameAvailable`, which excludes the attribute being renamed,
- * so a change of case or of Unicode form is not a duplicate of itself). The
- * control asks the same rule as the researcher types; this is the answer that
- * counts, because the name can be taken by a collaborator inside the round
- * trip.
- *
- * A name that already matches is not written: an unchanged save must not put a
- * revision on the codebook section that a collaborator has to merge.
- */
-export function useRenameCodebookVariable(
-  subject: CodebookSubject | undefined,
-): RenameCodebookVariable {
-  const write = useCodebookSectionWrite();
-  const protocolContext = useProtocolContext();
-  const intl = useAppIntl();
-
-  return useCallback(
-    async (variableId, name) => {
-      if (subject === undefined) {
-        return {
-          status: 'refused',
-          message: intl.formatMessage(messages.noSubject),
-          held: false,
-        };
-      }
-      // The only reading of the cache here, and only to skip a write with
-      // nothing to say. A cache that has not arrived yet is not an answer, so
-      // it goes on and asks the host.
-      if (
-        variableForSubject(protocolContext, subject, variableId)?.name === name
-      ) {
-        return { status: 'unchanged' };
-      }
-
-      let refusal: string | undefined;
-      const outcome = await write(subject, (authoritativeDocument) => {
-        const variables = authoritativeDocument.variables;
-        const current =
-          typeof variables === 'object' && variables !== null
-            ? Reflect.get(variables, variableId)
-            : undefined;
-        if (typeof current !== 'object' || current === null) {
-          refusal = intl.formatMessage(messages.missingVariable);
-          throw new MissingVariableError(variableId);
-        }
-
-        try {
-          return documentWithUpdatedVariable({
-            subject,
-            authoritativeDocument,
-            variableId,
-            draft: { name },
-          });
-        } catch (error: unknown) {
-          refusal = refusalMessage(
-            error,
-            {
-              name,
-              type: Reflect.get(current, 'type'),
-              component: Reflect.get(current, 'component'),
-              authorsOptions: false,
-            },
-            // Every refusal a rename draft can raise has its own sentence —
-            // the name is taken, the attribute has gone, the name is not one
-            // the codebook can carry — so this is the last resort rather than
-            // a sentence about renaming: it is reached only by a throw with
-            // nothing in it a researcher could act on.
-            readRefusal(codebookRefusalMessage({ kind: 'unexplained' }), intl),
-            intl,
-          );
-          throw error;
-        }
-      });
-
-      if (outcome.status === 'applied') return { status: 'written' };
-      return {
-        status: 'refused',
-        message: refusal ?? rowRefusal(outcome, intl),
-        held: refusal === undefined && outcome.refusal.kind === 'held',
-      };
-    },
-    [intl, protocolContext, subject, write],
-  );
-}
-
-/**
- * Which codebook section one attribute lives in, or `undefined` where no
- * section of the protocol holds it.
- *
- * Asked of the record id rather than taken as a parameter, because a control
- * handed an attribute is often not handed the type it belongs to: a rule's
- * operand and a form field's attribute both arrive as an id, and the section
- * that offered them narrowed a pool it built for its own purpose. A record id
- * belongs to exactly one section — `documentWithCreatedVariable` refuses one
- * any other section already holds — so this is a reading rather than a guess.
- *
- * `undefined` is the answer for an id the protocol has lost, which is the one
- * fact a control offering to EDIT the attribute has to be gated on.
- */
-export function useSubjectForVariable(
-  variableId: string | undefined,
-): CodebookSubject | undefined {
-  const protocolContext = useProtocolContext();
-  return useMemo(() => {
-    if (variableId === undefined) return undefined;
-    const { codebook } = protocolContext;
-    for (const entity of ['node', 'edge'] as const) {
-      for (const [type, definition] of Object.entries(codebook[entity] ?? {})) {
-        if (Object.hasOwn(definition.variables ?? {}, variableId)) {
-          return { entity, type };
-        }
-      }
-    }
-    return Object.hasOwn(codebook.ego?.variables ?? {}, variableId)
-      ? { entity: 'ego' }
-      : undefined;
-  }, [protocolContext, variableId]);
 }
 
 /**
@@ -802,22 +687,24 @@ export function useSubjectForVariable(
  * into is now a row about something else, which can neither resolve it nor
  * save it. The write is not undone; only the assignment must not happen.
  *
- * A getter reading a ref rather than a value, because the answer is needed
+ * A getter of the latest value rather than a value, because the answer is needed
  * AFTER an await, in a closure made before it.
  */
 function useSubjectStillCollected(
   subject: CodebookSubject | undefined,
 ): (startedWith: CodebookSubject) => boolean {
-  const live = useRef(subject);
-  live.current = subject;
-  return useCallback((startedWith) => {
-    const now = live.current;
-    return (
-      now !== undefined &&
-      sectionIdForCodebookSubject(now) ===
-        sectionIdForCodebookSubject(startedWith)
-    );
-  }, []);
+  const live = useLatest(subject);
+  return useCallback(
+    (startedWith) => {
+      const now = live();
+      return (
+        now !== undefined &&
+        sectionIdForCodebookSubject(now) ===
+          sectionIdForCodebookSubject(startedWith)
+      );
+    },
+    [live],
+  );
 }
 
 /** Where a codebook round trip's answer belongs by the time it arrives. */
@@ -861,16 +748,13 @@ export function useWhereTheAnswerLands(
   fillsIn: () => string | undefined,
 ): (asked: CodebookAnswerTarget) => AnswerLands {
   const subjectStillCollected = useSubjectStillCollected(subject);
-  const live = useRef(fillsIn);
-  live.current = fillsIn;
+  const live = useLatest(fillsIn);
   return useCallback(
     (asked) => {
       if (!subjectStillCollected(asked.subject)) return 'onAnotherType';
-      return live.current() === asked.fillsIn
-        ? 'here'
-        : 'besideAnotherAttribute';
+      return live()() === asked.fillsIn ? 'here' : 'besideAnotherAttribute';
     },
-    [subjectStillCollected],
+    [live, subjectStillCollected],
   );
 }
 

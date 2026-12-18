@@ -3,7 +3,12 @@
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox';
 import { AnimatePresence, motion } from 'motion/react';
 
-import { RenderMarkdown } from '../../RenderMarkdown';
+import { springs } from '../../motion';
+import OptionLabel, { optionLabelText } from '../../OptionLabel';
+import {
+  type PresentationalText,
+  presentationalTextProps,
+} from '../../PresentationalText';
 import {
   controlVariants,
   groupSpacingVariants,
@@ -14,8 +19,11 @@ import {
 } from '../../styles/controlVariants';
 import { cva, cx, type VariantProps } from '../../utils/cva';
 import type { CreateFormFieldProps } from '../Field/types';
+import { useFormFeedback } from '../FormFeedbackListener';
 import { getInputState } from '../utils/getInputState';
 import { omitWidgetOnlyAria } from '../utils/omitWidgetOnlyAria';
+
+const CAT_COLOR_INDEXES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 const toggleButtonGroupOwnVariants = cva({
   base: 'w-full flex-wrap items-start justify-center',
@@ -105,16 +113,9 @@ const fillIndicatorVariants = cva({
   },
 });
 
-// Spring animation config for selection
-const selectionSpring = {
-  type: 'spring' as const,
-  duration: 0.4,
-  bounce: 0.25,
-};
-
 type ToggleButtonOption = {
   value: string | number;
-  label: string;
+  label: PresentationalText;
   disabled?: boolean;
 };
 
@@ -122,7 +123,7 @@ type ToggleButtonGroupProps = CreateFormFieldProps<
   (string | number)[],
   'fieldset',
   {
-    options: ToggleButtonOption[];
+    options?: ToggleButtonOption[];
     defaultValue?: (string | number)[];
     orientation?: 'horizontal' | 'vertical';
     size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -130,6 +131,10 @@ type ToggleButtonGroupProps = CreateFormFieldProps<
   }
 > &
   VariantProps<typeof toggleButtonGroupComposedVariants>;
+
+const getCatColorIndex = (index: number) => {
+  return CAT_COLOR_INDEXES[index % 10] ?? 1;
+};
 
 export default function ToggleButtonGroupField(props: ToggleButtonGroupProps) {
   const {
@@ -146,6 +151,8 @@ export default function ToggleButtonGroupField(props: ToggleButtonGroupProps) {
     ...fieldsetProps
   } = props;
 
+  const { onOptionToggle } = useFormFeedback();
+
   const handleToggleOption = (optionValue: string | number) => {
     if (readOnly) return;
     if (onChange) {
@@ -155,6 +162,7 @@ export default function ToggleButtonGroupField(props: ToggleButtonGroupProps) {
         ? currentValues.filter((v) => v !== optionValue)
         : [...currentValues, optionValue];
       onChange(newValues);
+      onOptionToggle(!isSelected);
     }
   };
 
@@ -162,10 +170,6 @@ export default function ToggleButtonGroupField(props: ToggleButtonGroupProps) {
   const isControlled = value !== undefined;
   const suppliedValues = isControlled ? value : (defaultValue ?? []);
   const currentValues = Array.isArray(suppliedValues) ? suppliedValues : [];
-
-  const getCatColorIndex = (index: number) => {
-    return ((index % 10) + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
-  };
 
   return (
     <fieldset
@@ -205,7 +209,10 @@ export default function ToggleButtonGroupField(props: ToggleButtonGroupProps) {
               }
             }}
             disabled={isOptionDisabled}
-            aria-label={option.label}
+            // On the button rather than the text span: the accessible name
+            // comes from `aria-label`, which takes the element's own language.
+            {...presentationalTextProps(option.label)}
+            aria-label={optionLabelText(option.label)}
             aria-readonly={readOnly || undefined}
             nativeButton
             render={
@@ -219,7 +226,7 @@ export default function ToggleButtonGroupField(props: ToggleButtonGroupProps) {
                 whileTap={
                   isOptionDisabled || readOnly ? undefined : { scale: 0.95 }
                 }
-                transition={selectionSpring}
+                transition={springs.press}
               />
             }
           >
@@ -231,13 +238,16 @@ export default function ToggleButtonGroupField(props: ToggleButtonGroupProps) {
                   initial={{ scale: 0, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0, opacity: 0 }}
-                  transition={selectionSpring}
+                  transition={springs.press}
                 />
               )}
             </AnimatePresence>
-            <span className="relative z-10 line-clamp-3 max-w-full overflow-hidden leading-tight text-balance">
-              <RenderMarkdown>{option.label}</RenderMarkdown>
-            </span>
+            <OptionLabel
+              label={option.label}
+              render={
+                <span className="relative z-10 line-clamp-3 max-w-full leading-tight text-balance" />
+              }
+            />
           </BaseCheckbox.Root>
         );
       })}

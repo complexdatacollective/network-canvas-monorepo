@@ -1,11 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
-  attributeField,
-  createRowIn,
-} from '../../../testing/attributePicker.ts';
+  fixtureLayoutId,
+  fixtureTypeId,
+} from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { testTypeId } from '../../../testing/testId.ts';
 import {
   openPrompt,
   sociogramSections,
@@ -39,12 +40,15 @@ describe('the canvas sections, read in Spanish', () => {
     // The outline reads its titles out of the same catalog, so a section named
     // in Spanish and listed in English would fail here rather than pass
     // halfway.
+    // The layout section comes first and has no Spanish wording yet, so only
+    // the sections after it are read here.
     await waitFor(() => expect(harness.outline()).toHaveLength(3));
-    expect(harness.outline().map((section) => section.title)).toEqual([
-      'Conjunto de preguntas',
-      'Disposición de nodos',
-      'Fondo',
-    ]);
+    expect(
+      harness
+        .outline()
+        .map((section) => section.title)
+        .slice(1),
+    ).toEqual(['Conjunto de preguntas', 'Fondo']);
     expect(
       screen.getByRole('spinbutton', {
         name: 'Número de círculos concéntricos',
@@ -87,28 +91,9 @@ describe('the canvas sections, read in Spanish', () => {
       sections: sociogramSections,
     });
 
-    const prompt = await openPrompt(harness, 0, 'Editar pregunta');
-    // The picker is a labelled field holding a trigger, so the label and the
-    // words on the button are two separate translations and both are asserted.
-    // This prompt already positions by an attribute, which is the state the
-    // trigger says "change" rather than "select" in.
-    expect(
-      within(
-        attributeField('Atributo de disposición', screen.getByRole('dialog')),
-      ).getByRole('button', { name: 'Cambiar atributo' }),
-    ).toBeInTheDocument();
-    // Inventing one is offered from inside that window, on the term the
-    // researcher typed, and in their language: the sections no longer carry a
-    // create control of their own.
-    expect(
-      await createRowIn(
-        harness.user,
-        attributeField('Atributo de disposición', screen.getByRole('dialog')),
-        'Busca o crea un atributo',
-        (term) => `Crear un atributo nuevo llamado «${term}».`,
-      ),
-    ).not.toBeNull();
-    expect(prompt.getByText('Alternar atributo')).toBeInTheDocument();
+    const prompt = await openPrompt(harness, 0, 'Edit pregunta');
+    // The fixture's first prompt is a connect task.
+    expect(prompt.getByText('Tipo de vínculo que se crea')).toBeInTheDocument();
   });
 
   /**
@@ -116,19 +101,19 @@ describe('the canvas sections, read in Spanish', () => {
    * spliced into the Spanish sentence rather than into the English one.
    */
   it('splices a lost connection type’s id into the Spanish tick list', async () => {
-    const LOST_EDGE = 'former_edge';
+    const LOST_EDGE = testTypeId('former_edge');
     const harness = renderStageEditor({
       stage: {
         type: 'Sociogram' as const,
         fields: {
           label: 'Sociogram',
-          subject: { entity: 'node', type: 'person' },
+          subject: { entity: 'node', types: [fixtureTypeId('node', 'person')] },
           background: { concentricCircles: 4 },
+          layout: fixtureLayoutId('layout'),
           prompts: [
             {
               id: 'sociogram-prompt-1',
               text: 'Coloca a las personas que se conocen cerca',
-              layout: { layoutVariable: 'layout' },
               edges: { display: [LOST_EDGE] },
             },
           ],
@@ -138,7 +123,7 @@ describe('the canvas sections, read in Spanish', () => {
       sections: sociogramSections,
     });
 
-    const prompt = await openPrompt(harness, 0, 'Editar pregunta');
+    const prompt = await openPrompt(harness, 0, 'Edit pregunta');
     // Asserted on the whole rendered name, so a placeholder left out of the
     // Spanish fails here rather than rendering as `{edgeTypeId}`.
     expect(

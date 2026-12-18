@@ -1,18 +1,19 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEffect } from 'react';
 import { expect, it } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import Field from '@codaco/fresco-ui/form/Field/Field';
-import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
-import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import AssetPickerField from '../../../fields/AssetPickerField.tsx';
+import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
 import StageEditorShell from '../../../form/StageEditorShell.tsx';
 import { ProtocolBuilder } from '../../../ProtocolBuilder.tsx';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
@@ -20,6 +21,7 @@ import type { StageEditorComponent } from '../../../stage-editor-contract.ts';
 import StageEditor from '../../../StageEditor.tsx';
 import { createInMemoryHost } from '../../../testing/host/createInMemoryHost.ts';
 import { sectionsFromProtocol } from '../../../testing/host/sectionsFromProtocol.ts';
+import { fixtureStageId } from '../../../testing/protocolFixture.ts';
 import {
   useResourceClient,
   useStagedResources,
@@ -88,7 +90,10 @@ it('lists an imported file as staged, and lets a second field reference it, befo
   // The host is holding it, and says which of the two kinds of resource it is:
   // a researcher looking at their own import is told it is not saved yet.
   expect(await staged()).toEqual([
-    expect.objectContaining({ id: 'staged-resource-1', status: 'staged' }),
+    expect.objectContaining({
+      id: 'staged-resource-1',
+      status: 'staged',
+    }),
   ]);
   expect(await screen.findByText('Imported, not yet saved')).toBeVisible();
 
@@ -154,23 +159,32 @@ it('keeps one resource client across a staging change', async () => {
   // And the staging itself did happen, so the identity above is not the
   // identity of a client nothing ever asked to stage anything.
   expect(await staged()).toEqual([
-    expect.objectContaining({ id: 'staged-resource-1', status: 'staged' }),
+    expect.objectContaining({
+      id: 'staged-resource-1',
+      status: 'staged',
+    }),
   ]);
 });
 
 /**
  * An edit lasts as long as the researcher is on one stage, and no longer.
  *
- * A host does not unmount the editor to open another stage: Studio selects
- * another screen in its outline, which changes `target` on the element it
- * already has. What the researcher imported into the first stage and never
+ * A host need not unmount the editor to open another stage: one that selects
+ * another screen in an outline changes `target` on the element it already
+ * has. What the researcher imported into the first stage and never
  * saved belongs to that stage's edit, so the move has to end it — otherwise
  * the second stage's save promotes those files into the protocol's manifest,
  * where nothing refers to them and nothing will take them out again.
  */
 const FIXTURE: Record<string, unknown> = allInterfaces;
-const FIRST_STAGE = sectionId({ kind: 'stage', stageId: 'information-1' });
-const SECOND_STAGE = sectionId({ kind: 'stage', stageId: 'ego-form-1' });
+const FIRST_STAGE = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('information-1'),
+});
+const SECOND_STAGE = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('ego-form-1'),
+});
 const ASSETS = sectionId({ kind: 'assets' });
 
 const openEdit: {
@@ -181,16 +195,19 @@ const openEdit: {
 
 function EditProbe() {
   const staged = useStagedResources();
-  openEdit.client = useResourceClient();
-  openEdit.editId = staged.editId;
-  openEdit.staged = staged.staged;
+  const client = useResourceClient();
+  useEffect(() => {
+    openEdit.client = client;
+    openEdit.editId = staged.editId;
+    openEdit.staged = staged.staged;
+  }, [client, staged.editId, staged.staged]);
   return null;
 }
 
 const NameAndProbe: StageEditorComponent = ({ actions }) => (
   <StageEditorShell {...(actions === undefined ? {} : { actions })}>
-    <BuilderSection title="Stage name">
-      <Field name="label" label="Stage name" component={InputField} />
+    <BuilderSection sectionKey="form-fields" title="Stage name">
+      <Field name="label" label="Stage name" component={LocalizedInputField} />
     </BuilderSection>
     <EditProbe />
   </StageEditorShell>
@@ -251,9 +268,9 @@ it('ends the edit when the host opens another stage in the same editor', async (
   await user.type(field, 'The second screen, renamed');
   await user.click(screen.getByRole('button', { name: 'Save screen' }));
   await waitFor(() =>
-    expect(host.store.read(SECOND_STAGE).document.label).toBe(
-      'The second screen, renamed',
-    ),
+    expect(host.store.read(SECOND_STAGE).document.label).toEqual({
+      'en-US': 'The second screen, renamed',
+    }),
   );
   expect(Object.keys(host.store.read(ASSETS).document)).toEqual(manifestBefore);
 });

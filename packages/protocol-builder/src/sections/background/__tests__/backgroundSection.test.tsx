@@ -1,8 +1,12 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { loadFixtureStage } from '../../../testing/protocolFixture.ts';
+import {
+  loadFixtureStage,
+  fixtureStageId,
+} from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { testId } from '../../../testing/testId.ts';
 import SubjectSection from '../../subject-picker/SubjectSection.tsx';
 import { background } from '../background.tsx';
 import {
@@ -15,13 +19,13 @@ import {
 const Background = background();
 
 const openCircles = () => ({
-  stageId: 'sociogram-1' as const,
+  stageId: fixtureStageId('sociogram-1'),
   sections: <Background />,
   assets: canvasImageAssets,
 });
 
 const openImage = () => ({
-  stage: stageWithImageBackground('sociogram-1'),
+  stage: stageWithImageBackground(fixtureStageId('sociogram-1')),
   sections: <Background />,
   assets: canvasImageAssets,
 });
@@ -35,7 +39,7 @@ const openCirclesWithoutSkew = () => {
   const { type, fields } = loadFixtureStage('sociogram-1');
   return {
     stage: {
-      id: 'sociogram-1-unsaid-skew',
+      id: testId('sociogram-1-unsaid-skew'),
       type,
       fields: { ...fields, background: { concentricCircles: 3 } },
     },
@@ -59,7 +63,7 @@ describe('what the participant sees behind the nodes', () => {
     // The stage's name, the type it arranges, what it asks and how it arranges
     // belong to sections this mount does not include.
     await harness.roundTrip({
-      unowned: ['subject', 'prompts', 'behaviours'],
+      unowned: ['subject', 'layout', 'prompts', 'behaviours', 'tooltips'],
     });
   });
 
@@ -105,7 +109,7 @@ describe('what the participant sees behind the nodes', () => {
       await screen.findByRole('button', { name: 'Change the image' }),
     ).toBeVisible();
     await harness.roundTrip({
-      unowned: ['subject', 'prompts', 'behaviours'],
+      unowned: ['subject', 'layout', 'prompts', 'behaviours', 'tooltips'],
     });
   });
 
@@ -115,9 +119,11 @@ describe('what the participant sees behind the nodes', () => {
    * rebuilt field showed it as a plain thumbnail on the editor's own white
    * card. A researcher cannot tell from that how much of their image the
    * canvas keeps, or what it will look like against the interview's dark
-   * ground.
+   * ground. The 16:9 shape is measured in a browser by the
+   * `AsACanvasBackground` story in `fields/AssetPickerField.stories.tsx`;
+   * jsdom lays nothing out, so this reads the theme.
    */
-  it('frames the chosen image as the interview canvas', async () => {
+  it('frames the chosen image in the interview theme', async () => {
     renderStageEditor(openImage());
 
     const preview = await screen.findByAltText(CANVAS_IMAGE_NAME);
@@ -128,7 +134,6 @@ describe('what the participant sees behind the nodes', () => {
     // a frame that WAS the image would be the thumbnail again, at whatever
     // shape the file happens to be.
     expect(frame).not.toBe(preview);
-    expect(frame?.className).toContain('aspect-video');
   });
 
   it('opens a stage created from scratch on the ring count the interview draws', async () => {
@@ -323,10 +328,11 @@ describe('what the participant sees behind the nodes', () => {
     await screen.findByRole('button', { name: 'Select an image' });
 
     // Nothing on the stage is the researcher's work yet, so there is no
-    // question to answer: the pick is the change.
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
+    // question to answer: the pick is the change. A Sociogram may show
+    // several node types, so each type is a tick box.
+    await harness.user.click(screen.getByRole('checkbox', { name: 'person' }));
     await waitFor(() =>
-      expect(screen.getByRole('radio', { name: 'person' })).toBeChecked(),
+      expect(screen.getByRole('checkbox', { name: 'person' })).toBeChecked(),
     );
 
     expect(

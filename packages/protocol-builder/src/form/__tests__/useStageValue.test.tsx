@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
@@ -37,7 +37,7 @@ function renderEditor({
   return renderStageEditor({
     stage: { type: 'Information', fields },
     sections: (
-      <BuilderSection title="Page content">
+      <BuilderSection sectionKey="page-content" title="Page content">
         {fieldName !== undefined && (
           <Field
             name={fieldName}

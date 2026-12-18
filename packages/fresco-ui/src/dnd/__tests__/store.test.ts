@@ -1,8 +1,18 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createDndStore, defaultInitState } from '../store';
-import type { DropTarget } from '../types';
+import { createDndStore, defaultInitState, getSourceDragState } from '../store';
+import type { DragItem, DropTarget } from '../types';
 import { boundsHitDetector } from '../utils';
+
+const makeDragItem = (overrides: Partial<DragItem> = {}): DragItem => ({
+  id: 'drag-1',
+  type: 'test',
+  items: [{ name: 'Ash' }],
+  sourceIds: ['drag-1'],
+  mode: 'pointer',
+  _sourceZone: null,
+  ...overrides,
+});
 
 describe('DnD Store', () => {
   let store: ReturnType<typeof createDndStore>;
@@ -14,12 +24,7 @@ describe('DnD Store', () => {
 
   describe('startDrag', () => {
     it('should initialize drag state', () => {
-      const dragItem = {
-        id: 'drag-1',
-        type: 'test',
-        metadata: { type: 'test' },
-        _sourceZone: null,
-      };
+      const dragItem = makeDragItem();
 
       const position = {
         x: 100,
@@ -47,12 +52,7 @@ describe('DnD Store', () => {
         accepts: ['test'],
       };
 
-      const dragItem = {
-        id: 'drag-1',
-        type: 'test',
-        metadata: { type: 'test' },
-        _sourceZone: null,
-      };
+      const dragItem = makeDragItem();
 
       const position = {
         x: 100,
@@ -72,12 +72,7 @@ describe('DnD Store', () => {
 
   describe('updateDragPosition', () => {
     it('should update drag item position', () => {
-      const dragItem = {
-        id: 'drag-1',
-        type: 'test',
-        metadata: { type: 'test' },
-        _sourceZone: null,
-      };
+      const dragItem = makeDragItem();
 
       const position = {
         x: 100,
@@ -103,12 +98,7 @@ describe('DnD Store', () => {
 
   describe('endDrag', () => {
     it('should clear drag state', () => {
-      const dragItem = {
-        id: 'drag-1',
-        type: 'test',
-        metadata: { type: 'test' },
-        _sourceZone: null,
-      };
+      const dragItem = makeDragItem();
 
       const position = {
         x: 100,
@@ -118,7 +108,7 @@ describe('DnD Store', () => {
       };
 
       store.getState().startDrag(dragItem, position);
-      store.getState().endDrag();
+      store.getState().endDrag(false);
 
       const state = store.getState();
       expect(state.isDragging).toBe(false);
@@ -137,12 +127,7 @@ describe('DnD Store', () => {
         accepts: ['test'],
       };
 
-      const dragItem = {
-        id: 'drag-1',
-        type: 'test',
-        metadata: { type: 'test' },
-        _sourceZone: null,
-      };
+      const dragItem = makeDragItem();
 
       const position = {
         x: 100,
@@ -153,7 +138,7 @@ describe('DnD Store', () => {
 
       store.getState().registerDropTarget(dropTarget);
       store.getState().startDrag(dragItem, position);
-      store.getState().endDrag();
+      store.getState().endDrag(false);
 
       const state = store.getState();
       const storedTarget = state.dropTargets.get('drop-1');
@@ -233,12 +218,7 @@ describe('DnD Store', () => {
         accepts: ['test'],
       };
 
-      const dragItem = {
-        id: 'drag-1',
-        type: 'test',
-        metadata: { type: 'test' },
-        _sourceZone: null,
-      };
+      const dragItem = makeDragItem();
 
       const position = {
         x: 100,
@@ -267,12 +247,7 @@ describe('DnD Store', () => {
         accepts: ['other'],
       };
 
-      const dragItem = {
-        id: 'drag-1',
-        type: 'test',
-        metadata: { type: 'test' },
-        _sourceZone: null,
-      };
+      const dragItem = makeDragItem();
 
       const position = {
         x: 100,
@@ -301,12 +276,7 @@ describe('DnD Store', () => {
         accepts: ['test'],
       };
 
-      const dragItem = {
-        id: 'drag-1',
-        type: 'test',
-        metadata: { type: 'test' },
-        _sourceZone: null,
-      };
+      const dragItem = makeDragItem();
 
       const position = {
         x: 200,
@@ -326,54 +296,119 @@ describe('DnD Store', () => {
     });
   });
 
-  describe('focus coordination after drop', () => {
-    it('should have null focus state by default', () => {
-      const state = store.getState();
-      expect(state.pendingFocusZoneId).toBe(null);
-      expect(state.pendingFocusItemId).toBe(null);
+  describe('ending a drag', () => {
+    const target: DropTarget = {
+      id: 'drop-1',
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      accepts: ['test'],
+    };
+    const position = { x: 50, y: 50, width: 10, height: 10 };
+
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
-    it('should set pending focus with zone and item id', () => {
-      store.getState().requestFocus('zone-1', 'item-1');
+    it('returns the target a drop landed on', () => {
+      store.getState().registerDropTarget(target);
+      store.getState().startDrag(makeDragItem(), position);
+      store.getState().updateDragPosition(50, 50);
 
-      const state = store.getState();
-      expect(state.pendingFocusZoneId).toBe('zone-1');
-      expect(state.pendingFocusItemId).toBe('item-1');
+      expect(store.getState().endDrag(true)).toBe('drop-1');
     });
 
-    it('should set pending focus with zone id and null item (stay-in-source)', () => {
-      store.getState().requestFocus('zone-1', null);
+    it('does not reach the target under a cancelled drag', () => {
+      store.getState().registerDropTarget(target);
+      store.getState().startDrag(makeDragItem(), position);
+      store.getState().updateDragPosition(50, 50);
 
-      const state = store.getState();
-      expect(state.pendingFocusZoneId).toBe('zone-1');
-      expect(state.pendingFocusItemId).toBe(null);
+      expect(store.getState().endDrag(false)).toBe(null);
+      // A drop target reads the active target when the drag ends.
+      expect(store.getState().activeDropTargetId).toBe(null);
     });
 
-    it('should clear pending focus for matching zone', () => {
-      store.getState().requestFocus('zone-1', 'item-1');
-      store.getState().clearPendingFocus('zone-1');
+    it('keeps the sources of a pointer drop hidden while the drop takes them away', () => {
+      vi.useFakeTimers();
+      store.getState().registerDropTarget(target);
+      store
+        .getState()
+        .startDrag(makeDragItem({ sourceIds: ['a', 'b'] }), position);
+      store.getState().updateDragPosition(50, 50);
+      store.getState().endDrag(true);
 
-      const state = store.getState();
-      expect(state.pendingFocusZoneId).toBe(null);
-      expect(state.pendingFocusItemId).toBe(null);
+      expect(getSourceDragState(store.getState(), 'a')).toBe('landing');
+      expect(getSourceDragState(store.getState(), 'b')).toBe('landing');
+      expect(getSourceDragState(store.getState(), 'c')).toBe(null);
+
+      vi.advanceTimersByTime(500);
+      expect(getSourceDragState(store.getState(), 'a')).toBe(null);
     });
 
-    it('should not clear pending focus for non-matching zone', () => {
-      store.getState().requestFocus('zone-1', 'item-1');
-      store.getState().clearPendingFocus('zone-2');
+    it('shows the sources again at once when a drag is cancelled or dropped from the keyboard', () => {
+      store.getState().registerDropTarget(target);
+      store.getState().startDrag(makeDragItem(), position);
+      store.getState().updateDragPosition(50, 50);
+      store.getState().endDrag(false);
+      expect(getSourceDragState(store.getState(), 'drag-1')).toBe(null);
 
-      const state = store.getState();
-      expect(state.pendingFocusZoneId).toBe('zone-1');
-      expect(state.pendingFocusItemId).toBe('item-1');
+      store.getState().startDrag(makeDragItem({ mode: 'keyboard' }), position);
+      store.getState().setActiveDropTarget('drop-1');
+      store.getState().endDrag(true);
+      expect(getSourceDragState(store.getState(), 'drag-1')).toBe(null);
     });
 
-    it('should overwrite previous focus request with new one', () => {
-      store.getState().requestFocus('zone-1', 'item-1');
-      store.getState().requestFocus('zone-2', 'item-2');
+    it('marks every source a drag carries with how it is dragged', () => {
+      store
+        .getState()
+        .startDrag(
+          makeDragItem({ sourceIds: ['a', 'b'], mode: 'keyboard' }),
+          position,
+        );
 
-      const state = store.getState();
-      expect(state.pendingFocusZoneId).toBe('zone-2');
-      expect(state.pendingFocusItemId).toBe('item-2');
+      expect(getSourceDragState(store.getState(), 'a')).toBe('keyboard');
+      expect(getSourceDragState(store.getState(), 'b')).toBe('keyboard');
+      expect(getSourceDragState(store.getState(), 'c')).toBe(null);
+    });
+  });
+
+  describe('acceptsFilter', () => {
+    const filtered: DropTarget = {
+      id: 'drop-1',
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      accepts: ['test'],
+      acceptsFilter: (item) => item.name !== 'Blake',
+    };
+    const position = { x: 50, y: 50, width: 10, height: 10 };
+
+    it('takes a drag when it takes every thing the drag carries', () => {
+      store.getState().registerDropTarget(filtered);
+      store
+        .getState()
+        .startDrag(
+          makeDragItem({ items: [{ name: 'Ash' }, { name: 'Cam' }] }),
+          position,
+        );
+
+      expect(store.getState().dropTargets.get('drop-1')?.canDrop).toBe(true);
+    });
+
+    it('refuses a drag when it refuses any one thing the drag carries', () => {
+      store.getState().registerDropTarget(filtered);
+      store
+        .getState()
+        .startDrag(
+          makeDragItem({ items: [{ name: 'Ash' }, { name: 'Blake' }] }),
+          position,
+        );
+      store.getState().updateDragPosition(50, 50);
+
+      expect(store.getState().dropTargets.get('drop-1')?.canDrop).toBe(false);
+      expect(store.getState().activeDropTargetId).toBe(null);
     });
   });
 });

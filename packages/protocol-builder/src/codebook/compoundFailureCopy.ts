@@ -1,31 +1,6 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 
-/**
- * Why a codebook save did not happen, in the terms the contract answers in.
- *
- * `held` covers all three ways a lock stands in the way — the acquire came
- * back read-only, the submit was refused because the lock had gone, a refactor
- * could not take every section it writes — because a researcher is told who is
- * editing rather than which of the three it was. A section id is an internal
- * address and is never shown, so unnamed holders are all that is left to say.
- *
- * `sectionGone` and `subjectGone` are one fact seen from two surfaces: the
- * type a codebook editor is open on has been deleted, and the type a STAGE
- * collects into has. What to do about it differs — there is no codebook editor
- * to close on a stage row — so each says its own sentence.
- */
-export type CodebookRefusal =
-  | Readonly<{ kind: 'held'; holders?: readonly string[] }>
-  /** Something the host cannot rewrite still names what was to be deleted. */
-  | Readonly<{ kind: 'referencesRemain'; references: number }>
-  | Readonly<{ kind: 'invalidShape' }>
-  | Readonly<{ kind: 'sectionGone' }>
-  /** A collaborator created the section this change would have created. */
-  | Readonly<{ kind: 'sectionCreatedElsewhere' }>
-  | Readonly<{ kind: 'subjectGone' }>
-  | Readonly<{ kind: 'protocolGone' }>
-  | Readonly<{ kind: 'unreachable' }>
-  | Readonly<{ kind: 'unexplained' }>;
+import type { CodebookRefusal } from '../state/codebookRefusal.ts';
 
 const messages = defineMessages({
   heldBySomeoneUnnamed: {
@@ -69,6 +44,41 @@ const messages = defineMessages({
       'This change is not something the codebook can hold, so nothing was saved. Check what you entered and try again.',
     description:
       'Refusal shown in a codebook editor when the protocol refused the change because it is not shaped like the part of the codebook it was written to.',
+  },
+  edgeTypeBoundToPedigree: {
+    id: 'protocolBuilder.compoundFailure.edgeTypeBoundToPedigree',
+    defaultMessage:
+      'A Family Pedigree stage uses this edge type, so it must stay undirected. Nothing was saved.',
+    description:
+      'Refusal shown in the edge type editor, read by the researcher who designs the protocol, when they tried to make an edge type directed while a Family Pedigree stage uses it. Family Pedigree is the name of a kind of interview stage that draws a family tree; directed and undirected say whether edges of the type go from one node to another.',
+  },
+  endpointRulesLeaveStageWithoutWork: {
+    id: 'protocolBuilder.compoundFailure.endpointRulesLeaveStageWithoutWork',
+    defaultMessage:
+      '{count, plural, one {With these allowed connections, the stage {stages} would have no two nodes it could connect. Nothing was saved. Add a connection between node types that stage uses.} other {With these allowed connections, the stages {stages} would have no two nodes they could connect. Nothing was saved. Add a connection between node types those stages use.}}',
+    description:
+      'Refusal shown in the edge type editor when the allowed connections the researcher listed for an edge type leave stages that create edges of the type with no pair of node types they may connect. Read by the researcher who designs the protocol. stages is the names of those stages, typed by the researcher, in quotation marks and joined as a list; count is how many there are.',
+  },
+  createdTypeUnavailable: {
+    id: 'protocolBuilder.compoundFailure.createdTypeUnavailable',
+    defaultMessage:
+      'This edge type is not available here. {reason} Nothing was saved.',
+    description:
+      'Refusal shown in the edge type editor, read by the researcher who designs the protocol, when they create an edge type from a place in a stage editor that cannot use it. reason is a complete sentence, already translated, that explains why the edge type cannot be chosen there, for example because its allowed connections do not include the node types of the prompt.',
+  },
+  endpointRulesLeaveOneToManyTypesUnworkable: {
+    id: 'protocolBuilder.compoundFailure.endpointRulesLeaveOneToManyTypesUnworkable',
+    defaultMessage:
+      '{count, plural, one {With these settings, a prompt on the stage {stages} would have a focal node type that this edge type cannot connect to any of the listed node types, or a listed node type that it cannot connect to any of the focal node types. Nothing was saved. Change the focal or listed node types of that prompt first, or allow the connections that it needs.} other {With these settings, a prompt on each of the stages {stages} would have a focal node type that this edge type cannot connect to any of the listed node types, or a listed node type that it cannot connect to any of the focal node types. Nothing was saved. Change the focal or listed node types of those prompts first, or allow the connections that they need.}}',
+    description:
+      'Refusal shown in the edge type editor when the allowed connections or the direction that the researcher set for an edge type would leave a One-to-Many Dyad Census prompt with a focal node type whose nodes could be asked about nobody, or with a listed node type whose nodes would never be listed. Read by the researcher who designs the protocol. The focal node is the node that the participant is asked about at that moment, and the listed nodes are the nodes that the participant chooses from. stages is the names of the stages, typed by the researcher, in quotation marks and joined as a list; count is how many there are.',
+  },
+  promotionFailed: {
+    id: 'protocolBuilder.compoundFailure.promotionFailed',
+    defaultMessage:
+      'The files you imported could not be saved with this change, so nothing was saved and your changes are still here. Try saving again.',
+    description:
+      'Refusal shown in a codebook editor when the host would not take the files imported while it was open, such as an SVG image added as a custom node shape, so neither they nor the change were saved. The researcher’s unsaved work is still on screen.',
   },
   sectionGone: {
     id: 'protocolBuilder.compoundFailure.sectionGone',
@@ -142,6 +152,27 @@ export function codebookRefusalMessage(refusal: CodebookRefusal): string {
       });
     case 'invalidShape':
       return createMessageError(messages.invalidShape);
+    case 'edgeTypeBoundToPedigree':
+      return createMessageError(messages.edgeTypeBoundToPedigree);
+    case 'endpointRulesLeaveStageWithoutWork':
+      return createMessageError(messages.endpointRulesLeaveStageWithoutWork, {
+        count: refusal.stages.length,
+        stages: { list: refusal.stages.map((stage) => `"${stage}"`) },
+      });
+    case 'createdTypeUnavailable':
+      return createMessageError(messages.createdTypeUnavailable, {
+        reason: refusal.reason,
+      });
+    case 'endpointRulesLeaveOneToManyTypesUnworkable':
+      return createMessageError(
+        messages.endpointRulesLeaveOneToManyTypesUnworkable,
+        {
+          count: refusal.stages.length,
+          stages: { list: refusal.stages.map((stage) => `"${stage}"`) },
+        },
+      );
+    case 'promotionFailed':
+      return createMessageError(messages.promotionFailed);
     case 'sectionGone':
       return createMessageError(messages.sectionGone);
     case 'sectionCreatedElsewhere':

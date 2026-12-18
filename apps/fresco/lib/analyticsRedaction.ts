@@ -33,7 +33,6 @@ const REDACTED = '[redacted]';
  * to be wrong in: a missing label is a nuisance, a leaked identifier is not.
  */
 const NAMED_PARTICIPANT_SEGMENTS = new Set([
-  'finished',
   'error',
   'invalid-link',
   'no-anonymous-recruitment',
@@ -60,6 +59,17 @@ export function redactParticipantLinks(value: string): string {
   // query string has no analytics value worth the risk of enumerating what
   // else might end up in it.
   return withoutIds.replace(/[?#][\s\S]*$/, '');
+}
+
+/**
+ * Replaces participant identifiers in text a person wrote, such as feedback,
+ * and drops the query string of each participant link in it, keeping the
+ * words around them. A link ends at the next whitespace: applied to the whole
+ * text, `redactParticipantLinks` would drop everything after the first `?` or
+ * `#` in it.
+ */
+export function redactParticipantLinksInText(text: string): string {
+  return text.replace(/\S+/g, (word) => redactParticipantLinks(word));
 }
 
 /**

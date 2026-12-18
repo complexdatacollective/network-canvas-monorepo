@@ -1,19 +1,31 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import {
+  type BoundFunctions,
+  type queries,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { expect } from 'vitest';
 
-import type { StageType } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId, type SectionRef } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  sectionId,
+  type SectionRef,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import type { Codebook, StageType } from '@codaco/protocol-validation';
 
 import type { StageEditorComponent } from '../../stage-editor-contract.ts';
 import {
   attributeField,
+  attributeTrigger,
   inventAttribute,
 } from '../../testing/attributePicker.ts';
+import { MINTED_ID } from '../../testing/mintedId.ts';
 import type {
   CodebookPatch,
   renderStageEditor,
 } from '../../testing/renderStageEditor.tsx';
+import { testOptionId, testVariableId } from '../../testing/testId.ts';
 
 type Harness = ReturnType<typeof renderStageEditor>;
 
@@ -59,7 +71,9 @@ export const stageNameInput = (): HTMLInputElement =>
  * reach back into the row while the picker's window is up names the element it
  * captured rather than asking the screen for "the dialog".
  */
-export type RowDialog = ReturnType<typeof within> & { element: HTMLElement };
+export type RowDialog = BoundFunctions<typeof queries> & {
+  element: HTMLElement;
+};
 
 const rowDialog = (element: HTMLElement): RowDialog =>
   Object.assign(within(element), { element });
@@ -83,10 +97,6 @@ export const openField = async (
 const attributePicker = (dialog: RowDialog): HTMLElement =>
   attributeField('Attribute', dialog.element);
 
-/** The two names the picker's trigger goes by, once chosen and before. */
-const isPickerTrigger = (name: string) =>
-  name === 'Select attribute' || name === 'Change attribute';
-
 /**
  * Opens the picker's window from inside a row editor, and hands it back.
  *
@@ -98,11 +108,7 @@ const openPickerOver = async (
   harness: Harness,
   dialog: RowDialog,
 ): Promise<HTMLElement> => {
-  await harness.user.click(
-    within(attributePicker(dialog)).getByRole('button', {
-      name: isPickerTrigger,
-    }),
-  );
+  await harness.user.click(attributeTrigger(attributePicker(dialog)));
   return await waitFor(() => {
     const window = screen
       .getAllByRole('dialog')
@@ -128,7 +134,7 @@ export const collectAttribute = async (
 ): Promise<void> => {
   const window = await openPickerOver(harness, dialog);
   const row = window.querySelector<HTMLElement>(
-    `[role="option"][data-attribute-id="${attributeId}"]`,
+    `[role="option"][data-attribute-id="${attributeId}"]:not([aria-disabled="true"])`,
   );
   if (row === null) {
     throw new Error(`The window is not offering "${attributeId}".`);
@@ -137,7 +143,11 @@ export const collectAttribute = async (
   // The pick is written as the window closes, so a journey that carried on
   // while it was still up would go on reading the row through it.
   await waitFor(() => {
-    if (window.isConnected) throw new Error('the attribute window is open');
+    // Closed rather than gone: Base UI keeps a combobox's popup mounted, and
+    // hidden, once its trigger has been used.
+    if (window.hasAttribute('data-open')) {
+      throw new Error('the attribute window is open');
+    }
   });
 };
 
@@ -158,23 +168,6 @@ const inventAttributeFromRow = async (
 ): Promise<void> => {
   await inventAttribute(harness.user, attributePicker(dialog), attributeName);
   await within(attributePicker(dialog)).findByText(attributeName);
-};
-
-/**
- * Removes one row from a list the editor mounts.
- *
- * Two clicks, because the removal is confirmed first: the row's own control
- * asks, and the confirmation the list raises names what is going.
- */
-export const removeRow = async (harness: Harness, itemLabel: string) => {
-  const name = `Delete ${itemLabel}`;
-  const [rowControl] = screen.getAllByRole('button', { name });
-  if (rowControl === undefined) throw new Error(`There is no "${name}".`);
-  await harness.user.click(rowControl);
-
-  await harness.user.click(
-    await screen.findByRole('button', { name: `Delete ${itemLabel}` }),
-  );
 };
 
 /**
@@ -241,27 +234,57 @@ const asRecord = (value: unknown): Record<string, unknown> =>
     : {};
 
 /**
- * The attributes the protocol holds for one codebook subject.
+ * The attributes of one codebook subject, in a codebook read off the harness.
  *
- * Read from the protocol rather than from the stage: an attribute a form field
- * collects belongs to the codebook, and a form editor writing it there — not
- * into its own stage document — is the whole claim these journeys make. Each
- * form editor asks about a different subject, which is why the section is a
- * parameter and not a constant.
+ * An attribute a form field collects belongs to the codebook, and a form
+ * editor keeping it there — not in its own stage document — is the whole claim
+ * these journeys make. Each form editor asks about a different subject, which
+ * is why the section is a parameter and not a constant.
+ */
+const variablesOf = (codebook: Codebook, subject: SectionRef) => {
+  switch (subject.kind) {
+    case 'codebookEgo':
+      return asRecord(codebook.ego?.variables);
+    case 'codebookNode':
+      return asRecord(codebook.node?.[subject.typeId]?.variables);
+    case 'codebookEdge':
+      return asRecord(codebook.edge?.[subject.typeId]?.variables);
+    case 'assets':
+    case 'codebookLayout':
+    case 'settings':
+    case 'stage':
+    case 'stageOrder':
+    default:
+      throw new Error(`"${subject.kind}" is not a codebook subject.`);
+  }
+};
+
+/**
+ * The attributes the PROTOCOL holds for a subject: nothing an editor does
+ * reaches it before the stage is saved, because everything changed inside a
+ * stage editor is part of that stage's draft.
  */
 const codebookVariables = (harness: Harness, subject: SectionRef) =>
-  asRecord(asRecord(harness.protocolSections()[sectionId(subject)]).variables);
+  variablesOf(harness.hostCodebook(), subject);
+
+/** The attributes the EDITOR shows for a subject: the protocol's, plus the draft's. */
+const draftVariables = (harness: Harness, subject: SectionRef) =>
+  variablesOf(harness.editorCodebook(), subject);
 
 /** One attribute of that subject, by the name the researcher gave it. */
-const attributeNamed = (harness: Harness, subject: SectionRef, name: string) =>
-  Object.entries(codebookVariables(harness, subject)).find(
+const attributeNamed = (variables: Record<string, unknown>, name: string) =>
+  Object.entries(variables).find(
     ([, variable]) => asRecord(variable).name === name,
   );
 
-/** The same, waited for: the codebook write it comes from is asynchronous. */
-const savedAttribute = (harness: Harness, subject: SectionRef, name: string) =>
+/** The same, waited for in the stage draft. */
+const draftedAttribute = (
+  harness: Harness,
+  subject: SectionRef,
+  name: string,
+) =>
   waitFor(() => {
-    const entry = attributeNamed(harness, subject, name);
+    const entry = attributeNamed(draftVariables(harness, subject), name);
     if (entry === undefined) throw new Error(`${name} was not created`);
     return entry;
   });
@@ -296,7 +319,7 @@ const addOption = async (harness: Harness, label: string, value: string) => {
 };
 
 /** The id the seeded categorical attribute below is filed under. */
-const SEEDED_CATEGORICAL = 'seeded-contact-setting';
+const SEEDED_CATEGORICAL = testVariableId('seeded-contact-setting');
 
 /** A codebook patch that replaces one subject's definition, whichever it is. */
 const patchReplacing = (
@@ -310,6 +333,11 @@ const patchReplacing = (
       return { node: { [subject.typeId]: definition } };
     case 'codebookEdge':
       return { edge: { [subject.typeId]: definition } };
+    case 'assets':
+    case 'codebookLayout':
+    case 'settings':
+    case 'stage':
+    case 'stageOrder':
     default:
       throw new Error(`"${subject.kind}" is not a codebook subject.`);
   }
@@ -356,8 +384,16 @@ const seedCategoricalAttribute = (
           // this subject's attributes rather than complain about this one.
           component: 'CheckboxGroup',
           options: [
-            { label: 'At home', value: 'home' },
-            { label: 'At work', value: 'work' },
+            {
+              id: testOptionId(SEEDED_CATEGORICAL, 'home'),
+              label: { 'en-US': 'At home' },
+              value: 'home',
+            },
+            {
+              id: testOptionId(SEEDED_CATEGORICAL, 'work'),
+              label: { 'en-US': 'At work' },
+              value: 'work',
+            },
           ],
         },
       },
@@ -373,8 +409,9 @@ const seedCategoricalAttribute = (
  * Shared because it is one journey asked of three editors. The section's own
  * tests prove the control; what each editor's copy proves is that the section
  * it mounts reaches the codebook for the subject THAT editor is about — a node
- * type, an edge type, or the participant — and writes there rather than into
- * its own stage document.
+ * type, an edge type, or the participant — holding the change with the stage
+ * and writing it there when the stage is saved, rather than into the stage
+ * document itself.
  */
 export const authorsValuesFromField = async (
   harness: Harness,
@@ -397,15 +434,36 @@ export const authorsValuesFromField = async (
   await harness.user.click(creating.getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(screen.queryAllByRole('dialog')).toHaveLength(0));
 
+  // Part of the stage's draft, like everything changed inside the editor: the
+  // editor reads it at once, and the protocol does not until the stage is
+  // saved.
+  const authored = [
+    {
+      id: testOptionId(SEEDED_CATEGORICAL, 'home'),
+      label: { 'en-US': 'At home' },
+      value: 'home',
+    },
+    {
+      id: testOptionId(SEEDED_CATEGORICAL, 'work'),
+      label: { 'en-US': 'At work' },
+      value: 'work',
+    },
+    // The value typed here is given a new id.
+    { id: MINTED_ID, label: { 'en-US': 'Somewhere else' }, value: 'elsewhere' },
+  ];
   await waitFor(() =>
     expect(
-      asRecord(codebookVariables(harness, subject)[categoricalId]).options,
-    ).toEqual([
-      { label: 'At home', value: 'home' },
-      { label: 'At work', value: 'work' },
-      { label: 'Somewhere else', value: 'elsewhere' },
-    ]),
+      asRecord(draftVariables(harness, subject)[categoricalId]).options,
+    ).toEqual(authored),
   );
+  expect(
+    asRecord(codebookVariables(harness, subject)[categoricalId]).options,
+  ).toEqual(authored.slice(0, 2));
+
+  expect(await harness.submit()).not.toBeNull();
+  expect(
+    asRecord(codebookVariables(harness, subject)[categoricalId]).options,
+  ).toEqual(authored);
 };
 
 /**
@@ -436,7 +494,13 @@ export const authorsDateSettingsFromField = async (
   );
   await harness.user.click(dating.getByRole('button', { name: 'Add' }));
   await waitFor(() => expect(screen.queryAllByRole('dialog')).toHaveLength(0));
-  const [dateId] = await savedAttribute(harness, subject, 'met_on');
+  const [dateId] = await draftedAttribute(harness, subject, 'met_on');
+
+  // The attribute is the stage draft's until the stage is saved.
+  expect(attributeNamed(codebookVariables(harness, subject), 'met_on')).toBe(
+    undefined,
+  );
+  expect(await harness.submit()).not.toBeNull();
 
   await waitFor(() =>
     expect(

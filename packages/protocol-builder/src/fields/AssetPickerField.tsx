@@ -2,13 +2,9 @@ import { Redacted } from 'effect';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 
-import {
-  createMessageError,
-  defineMessages,
-  formatMessageError,
-} from '@codaco/app-i18n/messages';
+import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
 import { getInputState } from '@codaco/fresco-ui/form/utils/getInputState';
@@ -26,15 +22,16 @@ import ResourceBrowserDialog from '../resources/components/ResourceBrowserDialog
 import ResourceCard from '../resources/components/ResourceCard.tsx';
 import ResourceFailureNotice from '../resources/components/ResourceFailureNotice.tsx';
 import {
-  acceptsResourceKind,
+  RESOURCE_KIND_ICONS,
   RESOURCE_PICKER_COPY,
-  unsupportedResourceKindMessage,
   type ResourcePickerKind,
 } from '../resources/components/resourceKinds.ts';
 import { useResourceAttempt } from '../resources/components/useResourceAttempt.ts';
 import { useResourceInspection } from '../resources/components/useResourceInspection.ts';
 import { useStageResourceUsage } from '../resources/components/useStageResourceUsage.ts';
 import type { ResourceDescriptor } from '../resources/types.ts';
+import { takeChosenResource } from './chosenResource.ts';
+import { ResourceRefusal } from './ResourceRefusal.tsx';
 
 /**
  * The value a network field holds when the stage reads the network the
@@ -136,31 +133,6 @@ const messages = defineMessages({
     description:
       'Radio option choosing imported participant data (a roster) rather than the network the interview has built so far.',
   },
-  selectedAnnouncement: {
-    id: 'protocolBuilder.resourcePicker.selectedAnnouncement',
-    defaultMessage: '{name} is now selected.',
-    description:
-      'Announced to assistive technology when a resource is chosen for this field. name is the resource’s name as the protocol records it.',
-  },
-  removedAnnouncement: {
-    id: 'protocolBuilder.resourcePicker.removedAnnouncement',
-    defaultMessage: 'The resource was removed from this field.',
-    description:
-      'Announced to assistive technology when this stage field is cleared, leaving the resource itself in the protocol.',
-  },
-  discardedAnnouncement: {
-    id: 'protocolBuilder.resourcePicker.discardedAnnouncement',
-    defaultMessage: 'The imported resource was discarded.',
-    description:
-      'Announced to assistive technology when a resource imported while this stage has been open is thrown away.',
-  },
-  interviewNetworkAnnouncement: {
-    id: 'protocolBuilder.resourcePicker.interviewNetworkAnnouncement',
-    defaultMessage:
-      'This stage will use the network from the interview itself.',
-    description:
-      'Announced to assistive technology when the field is set to read the network the interview builds rather than an imported file. "Stage" is one step of an interview.',
-  },
 });
 
 export type AssetPickerFieldProps = CreateFormFieldProps<
@@ -183,6 +155,24 @@ export type AssetPickerFieldProps = CreateFormFieldProps<
      * a white card tells them nothing about how much of it the canvas keeps.
      */
     canvasBackgroundPreview?: boolean;
+    /**
+     * How the resource is shown. `card` (the default): a card with a picture
+     * over its details, a button under it to change it, and, for a file
+     * imported since the stage was opened, a button on the card to discard
+     * it. `line`: the resource's name, marked with its kind, and a button to
+     * change it, on one line. For a field among dense settings beside the
+     * resource itself, such as those of an image placed in a text, where the
+     * picture is drawn just above and the card would only make them longer.
+     * A line offers no discard: such settings have their own way of taking
+     * the file away (deleting the image), and two destructive buttons side by
+     * side would leave the researcher to work out which one keeps the file.
+     */
+    layout?: 'card' | 'line';
+    /**
+     * Told when the resource browser opens and closes. For a field drawn in
+     * a popup, which would otherwise stand over the browser it opened.
+     */
+    onBrowserOpenChange?: (open: boolean) => void;
   }
 >;
 
@@ -206,6 +196,8 @@ export default function AssetPickerField({
   kind,
   canUseExisting = false,
   canvasBackgroundPreview = false,
+  layout = 'card',
+  onBrowserOpenChange,
   disabled = false,
   readOnly = false,
   className,
@@ -219,12 +211,14 @@ export default function AssetPickerField({
   const intl = useAppIntl();
   const action = useResourceAttempt();
   const referenceCount = useStageResourceUsage();
-  const [browserOpen, setBrowserOpen] = useState(false);
+  const [browserOpen, setBrowserOpenState] = useState(false);
+  const setBrowserOpen = (open: boolean) => {
+    setBrowserOpenState(open);
+    onBrowserOpenChange?.(open);
+  };
   /**
-   * What was announced last, encoded for the same reason the refusal below is:
-   * an announcement stays in its live region until another replaces it, so a
-   * sentence formatted when the choice was made would be the one thing left in
-   * the old language after the application changes its own.
+   * What was announced last. English in every language, because it is read
+   * only by a screen reader.
    */
   const [status, setStatus] = useState('');
   /**
@@ -253,6 +247,8 @@ export default function AssetPickerField({
   const { inspection, busy, failure, retry } =
     useResourceInspection(selectedId);
   const descriptor: ResourceDescriptor | undefined = inspection?.descriptor;
+  const KindIcon =
+    descriptor === undefined ? undefined : RESOURCE_KIND_ICONS[descriptor.kind];
   const locked = disabled || readOnly;
   /**
    * Whether another resource may be chosen right now.
@@ -266,32 +262,15 @@ export default function AssetPickerField({
   const handleSelect = (chosen: ResourceDescriptor) => {
     setBrowserOpen(false);
     setAskedForResource(false);
-    // The field's own rule, kept by the field. The browser asks the host for
-    // the kinds this picker accepts, but a host that answers with more than it
-    // was asked for — or a browser left open across a change — would otherwise
-    // put an image id into an API key field, which is a protocol the schema
-    // refuses and an interview that cannot load the stage.
-    if (!acceptsResourceKind(kind, chosen.kind)) {
-      setRefusal(unsupportedResourceKindMessage(kind));
-      return;
-    }
-    // Asked of the edit rather than decided here: another field may have
-    // started discarding this very resource a moment ago, and only the edit
-    // knows that a discard is in flight. Taking it anyway would leave this
-    // field naming bytes the host is in the middle of deleting.
-    const reference = resources.referenceStaged(chosen.id);
-    if (reference.status === 'failed') {
-      setRefusal(reference.failure.message);
+    const taken = takeChosenResource(resources, kind, chosen);
+    if (taken.status === 'refused') {
+      setRefusal(taken.message);
       return;
     }
     setRefusal(undefined);
     action.clear();
-    onChange?.(chosen.id);
-    setStatus(
-      createMessageError(messages.selectedAnnouncement, {
-        name: Redacted.value(chosen.name),
-      }),
-    );
+    onChange?.(taken.id);
+    setStatus(`${Redacted.value(chosen.name)} is now selected.`);
   };
 
   const handleRemove = () => {
@@ -301,7 +280,7 @@ export default function AssetPickerField({
     action.clear();
     setRefusal(undefined);
     onChange?.(undefined);
-    setStatus(createMessageError(messages.removedAnnouncement));
+    setStatus('The resource was removed from this field.');
   };
 
   const handleDiscard = () => {
@@ -321,7 +300,7 @@ export default function AssetPickerField({
         // The field goes with it: a discarded resource is gone from the host,
         // so a reference left behind could only ever be dangling.
         onChange?.(undefined);
-        setStatus(createMessageError(messages.discardedAnnouncement));
+        setStatus('The imported resource was discarded.');
       },
     );
   };
@@ -333,7 +312,7 @@ export default function AssetPickerField({
       setRefusal(undefined);
       action.clear();
       onChange?.(INTERVIEW_NETWORK);
-      setStatus(createMessageError(messages.interviewNetworkAnnouncement));
+      setStatus('This stage will use the network from the interview itself.');
       return;
     }
     if (next === 'resource') {
@@ -354,6 +333,27 @@ export default function AssetPickerField({
   };
 
   const showPicker = !usesInterviewNetwork || askedForResource;
+
+  // The one way to choose another resource: under the card, or at the end
+  // of the line, quieter there among the settings around it.
+  const browseButton = (
+    <Button
+      type="button"
+      {...(layout === 'line'
+        ? { size: 'sm', className: 'flex-none' }
+        : {
+            color: 'primary',
+            className: 'self-start',
+            icon: <Plus aria-hidden="true" />,
+          })}
+      disabled={!canBrowse}
+      onClick={() => setBrowserOpen(true)}
+    >
+      {intl.formatMessage(
+        selectedId === undefined ? copy.selectAction : copy.changeAction,
+      )}
+    </Button>
+  );
 
   return (
     <div
@@ -423,17 +423,52 @@ export default function AssetPickerField({
       {showPicker && (
         <div
           className={cx(
-            pickerChromeVariants({
-              state: getInputState({
-                disabled,
-                readOnly,
-                'aria-invalid': ariaInvalid,
-              }),
-            }),
-            'mt-3 flex w-full min-w-0 flex-col items-start overflow-visible whitespace-normal',
+            layout === 'line'
+              ? 'flex w-full min-w-0 flex-col gap-2'
+              : [
+                  pickerChromeVariants({
+                    state: getInputState({
+                      disabled,
+                      readOnly,
+                      'aria-invalid': ariaInvalid,
+                    }),
+                  }),
+                  'mt-3 flex w-full min-w-0 flex-col items-start overflow-visible whitespace-normal',
+                ],
           )}
         >
-          {selectedId === undefined && (
+          {layout === 'line' && (
+            <div className="flex w-full min-w-0 items-center gap-3">
+              {descriptor === undefined ? (
+                <Paragraph
+                  margin="none"
+                  emphasis="muted"
+                  className="min-w-0 flex-1"
+                >
+                  {selectedId === undefined
+                    ? intl.formatMessage(messages.noSelection)
+                    : null}
+                </Paragraph>
+              ) : (
+                <span className="flex min-w-0 flex-1 items-center gap-2">
+                  {KindIcon !== undefined && (
+                    <KindIcon aria-hidden className="size-4 flex-none" />
+                  )}
+                  {/* A name the researcher or their files gave: read in its
+                      own direction, on the interface's side. */}
+                  <span
+                    dir="auto"
+                    className="text-match-parent min-w-0 truncate font-semibold"
+                  >
+                    {Redacted.value(descriptor.name)}
+                  </span>
+                </span>
+              )}
+              {browseButton}
+            </div>
+          )}
+
+          {layout === 'card' && selectedId === undefined && (
             <Paragraph margin="none" emphasis="muted">
               {intl.formatMessage(messages.noSelection)}
             </Paragraph>
@@ -470,40 +505,40 @@ export default function AssetPickerField({
               </div>
             )}
 
-          {inspection !== undefined && descriptor !== undefined && (
-            /*
-              Nothing on the card manages the resource: saving a copy and
-              deleting one are the resource library's own actions. The
-              exception is a file imported since this stage was opened, which
-              is not in the protocol yet and which this card is the only place
-              to undo.
-            */
-            <ResourceCard
-              inspection={inspection}
-              previewShape={canvasBackgroundPreview ? 'canvas' : 'thumbnail'}
-              {...(descriptor.status === 'staged'
-                ? {
-                    actions: (
-                      <Button
-                        type="button"
-                        size="sm"
-                        color="destructive"
-                        disabled={locked || action.busy}
-                        onClick={handleDiscard}
-                      >
-                        {intl.formatMessage(messages.discard)}
-                      </Button>
-                    ),
-                  }
-                : {})}
-            />
-          )}
+          {layout === 'card' &&
+            inspection !== undefined &&
+            descriptor !== undefined && (
+              /*
+                Nothing on the card manages the resource: saving a copy and
+                deleting one are the resource library's own actions. The
+                exception is a file imported since this stage was opened,
+                which is not in the protocol yet and which this card is the
+                only place to undo.
+              */
+              <ResourceCard
+                inspection={inspection}
+                previewShape={canvasBackgroundPreview ? 'canvas' : 'thumbnail'}
+                {...(descriptor.status === 'staged'
+                  ? {
+                      actions: (
+                        <Button
+                          type="button"
+                          size="sm"
+                          color="destructive"
+                          disabled={locked || action.busy}
+                          onClick={handleDiscard}
+                        >
+                          {intl.formatMessage(messages.discard)}
+                        </Button>
+                      ),
+                    }
+                  : {})}
+              />
+            )}
 
           {refusal !== undefined && (
             <div className="flex flex-col items-start gap-2">
-              <div role="alert" className="text-destructive-ink text-sm">
-                {formatMessageError(refusal, intl) ?? refusal}
-              </div>
+              <ResourceRefusal message={refusal} />
               {/* Offered only when there is something to remove. A refusal can
                   also reach a field that holds nothing — one that tried to
                   take a resource another field is discarding — and letting go
@@ -532,18 +567,7 @@ export default function AssetPickerField({
             />
           )}
 
-          <Button
-            type="button"
-            color="primary"
-            className="self-start"
-            icon={<Plus aria-hidden="true" />}
-            disabled={!canBrowse}
-            onClick={() => setBrowserOpen(true)}
-          >
-            {intl.formatMessage(
-              selectedId === undefined ? copy.selectAction : copy.changeAction,
-            )}
-          </Button>
+          {layout === 'card' && browseButton}
         </div>
       )}
 
@@ -558,8 +582,8 @@ export default function AssetPickerField({
 
       {/* Mounted with the field rather than with the message, so the first
           announcement is an update to a region that was already there. */}
-      <span className="sr-only" aria-live="polite" aria-atomic="true">
-        {formatMessageError(status, intl) ?? status}
+      <span className="sr-only" aria-live="polite" aria-atomic="true" lang="en">
+        {status}
       </span>
     </div>
   );

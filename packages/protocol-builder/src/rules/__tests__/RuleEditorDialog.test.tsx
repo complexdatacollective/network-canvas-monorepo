@@ -13,15 +13,24 @@ import type * as DialogModule from '@codaco/fresco-ui/dialogs/Dialog';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
-import { QueryRuleSetField } from '../../fields/RuleSetField.tsx';
+import {
+  FilterRuleSetField,
+  QueryRuleSetField,
+} from '../../fields/RuleSetField.tsx';
 import { RULE_VALUE_FIELD } from '../../fields/RuleValueField.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import {
   attributeField,
+  attributeTrigger,
   chooseAttributeById,
+  offeredAttributes,
+  unavailableAttributes,
 } from '../../testing/attributePicker.ts';
+import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import type { RuleDraft } from '../rule.ts';
+import { EdgeCountRulesProvider } from '../ruleCodebookSource.ts';
 import {
   describeRule,
   RULE_PROBLEM_CODES,
@@ -31,9 +40,29 @@ import RuleEditorDialog, {
   ruleDraftRefusal,
   type RuleTypeOption,
 } from '../RuleEditorDialog.tsx';
-import { type RuleSetValue, ruleSetTargets } from '../ruleSet.ts';
+import {
+  type RuleSetValue,
+  ruleSetTargets,
+  type RuleSetVariant,
+} from '../ruleSet.ts';
 import { nodeRule, ruleSections, testCodebook } from './fixtures.ts';
 import { RuleEditorHost } from './ruleEditorHost.tsx';
+
+const PERSON = testTypeId('person');
+const FRIEND = testTypeId('friend');
+const GHOST = testTypeId('ghost');
+const AGE = testVariableId('age');
+const BORN = testVariableId('born');
+const CLOSENESS = testVariableId('closeness');
+const EGO_NAME = testVariableId('egoName');
+const FAVOURITE_COLOUR = testVariableId('favouriteColour');
+const HOME = testVariableId('home');
+const MOOD = testVariableId('mood');
+const NOTE = testVariableId('note');
+const SECRET = testVariableId('secret');
+const STRENGTH = testVariableId('strength');
+const HEIGHT = testVariableId('height');
+const FLAG = testVariableId('flag');
 
 /**
  * `layoutId` is a Motion prop, so it leaves no trace in the DOM: what the rule
@@ -111,7 +140,7 @@ function renderRuleList(rules?: readonly RuleDraft[]) {
         <SubmitButton form={formId}>Finished editing</SubmitButton>
       )}
     >
-      <BuilderSection title="Skip logic">
+      <BuilderSection sectionKey="skip-logic" title="Skip logic">
         <Field
           name={RULE_SET_FIELD}
           label="Rules"
@@ -120,34 +149,6 @@ function renderRuleList(rules?: readonly RuleDraft[]) {
         <RuleSetProbe />
       </BuilderSection>
     </RuleEditorHost>,
-  );
-}
-
-/**
- * The editor on its own, opened with the props a caller controls. Used only
- * for the shared-element identity, which no list row can state a value for.
- */
-function StandaloneEditor({ layoutId }: { layoutId?: string }) {
-  const [open, setOpen] = useState(true);
-
-  return (
-    <RuleEditorHost sections={ruleSections()}>
-      <RuleEditorDialog
-        open={open}
-        seed={{ type: '' }}
-        ruleTypes={RULE_TYPES}
-        allowedTargets={QUERY_TARGETS}
-        onSave={() => setOpen(false)}
-        onCancel={() => setOpen(false)}
-        {...(layoutId === undefined ? {} : { layoutId })}
-      />
-    </RuleEditorHost>
-  );
-}
-
-function renderStandaloneEditor(layoutId?: string) {
-  render(
-    <StandaloneEditor {...(layoutId === undefined ? {} : { layoutId })} />,
   );
 }
 
@@ -252,7 +253,7 @@ const buildEgoRuleUpTo = async (
   await chooseAttributeById(
     user,
     await waitFor(() => attributeField('Ego attribute')),
-    'egoName',
+    EGO_NAME,
   );
   await user.selectOptions(
     await screen.findByRole('combobox', { name: /Operator/ }),
@@ -264,28 +265,9 @@ const finishAndClose = async (user: ReturnType<typeof userEvent.setup>) =>
   user.click(screen.getByRole('button', { name: 'Finish and Close' }));
 
 describe('the shared-element morph out of a rule row', () => {
-  it('hands the dialog the identity it was opened with', async () => {
-    renderStandaloneEditor('rule-row-7');
-
-    await waitFor(() =>
-      expect(dialogRenders).toHaveBeenCalledWith(
-        expect.objectContaining({ layoutId: 'rule-row-7' }),
-      ),
-    );
-  });
-
-  it('hands the dialog no identity when it was opened without one', async () => {
-    renderStandaloneEditor();
-
-    await screen.findByRole('dialog', { name: RULE_EDITOR });
-    expect(
-      dialogRenders.mock.calls.every(([props]) => props.layoutId === undefined),
-    ).toBe(true);
-  });
-
   it('pairs an edited row with the dialog that replaces it', async () => {
     const user = userEvent.setup();
-    renderRuleList([nodeRule('rule-a')]);
+    renderRuleList([nodeRule(testId('rule-a'))]);
 
     await openExistingRule(user);
 
@@ -293,7 +275,7 @@ describe('the shared-element morph out of a rule row', () => {
     // rule it edits rather than out of whatever was at that index.
     await waitFor(() =>
       expect(dialogRenders).toHaveBeenCalledWith(
-        expect.objectContaining({ layoutId: 'rule-a' }),
+        expect.objectContaining({ layoutId: testId('rule-a') }),
       ),
     );
   });
@@ -303,7 +285,7 @@ describe('the shared-element morph out of a rule row', () => {
     // Two rules that say exactly the same thing: their ids are the only thing
     // that tells the rows apart, so a list identifying rows by anything else
     // cannot say which of them this dialog belongs to.
-    renderRuleList([nodeRule('rule-a'), nodeRule('rule-b')]);
+    renderRuleList([nodeRule(testId('rule-a')), nodeRule(testId('rule-b'))]);
 
     const [, secondEdit] = screen.getAllByRole('button', {
       name: /^Edit rule:/,
@@ -314,7 +296,7 @@ describe('the shared-element morph out of a rule row', () => {
 
     await waitFor(() =>
       expect(dialogRenders).toHaveBeenCalledWith(
-        expect.objectContaining({ layoutId: 'rule-b' }),
+        expect.objectContaining({ layoutId: testId('rule-b') }),
       ),
     );
   });
@@ -325,6 +307,7 @@ describe('the shared-element morph out of a rule row', () => {
 
     await openNewRule(user);
 
+    expect(dialogRenders).toHaveBeenCalled();
     // A rule being added has no row yet, so there is nothing for the dialog to
     // be the same thing as — and borrowing another row's identity would morph
     // it out of a rule it has nothing to do with.
@@ -395,7 +378,7 @@ describe('dismissing the rule editor', () => {
 
   it('closes a rule opened for editing and left alone, without asking', async () => {
     const user = userEvent.setup();
-    renderRuleList([nodeRule('rule-a')]);
+    renderRuleList([nodeRule(testId('rule-a'))]);
 
     await openExistingRule(user);
     // The rule the editor opened on is on screen, so the values the fields
@@ -476,7 +459,7 @@ describe('a rule the editor refuses to save', () => {
     expect(probedRuleSet()?.rules?.[0]).toMatchObject({
       type: 'ego',
       options: {
-        attribute: 'egoName',
+        attribute: EGO_NAME,
         operator: 'CONTAINS',
         value: '[unclosed]',
       },
@@ -497,11 +480,11 @@ describe('a rule the editor refuses to save', () => {
    * committing it unchanged would write the unmatchable rule straight back.
    */
   const staleOptionRule = (value: unknown): RuleDraft => ({
-    id: 'rule-a',
+    id: testId('rule-a'),
     type: 'node',
     options: {
-      type: 'person',
-      attribute: 'mood',
+      type: PERSON,
+      attribute: MOOD,
       operator: 'INCLUDES',
       value,
     },
@@ -552,11 +535,11 @@ describe('a rule the editor refuses to save', () => {
     // the option whose value is 1.
     renderRuleList([
       {
-        id: 'rule-a',
+        id: testId('rule-a'),
         type: 'node',
         options: {
-          type: 'person',
-          attribute: 'strength',
+          type: PERSON,
+          attribute: STRENGTH,
           operator: 'EXACTLY',
           value: '1',
         },
@@ -580,11 +563,11 @@ describe('a rule the editor refuses to save', () => {
     const user = userEvent.setup();
     renderRuleList([
       {
-        id: 'rule-a',
+        id: testId('rule-a'),
         type: 'node',
         options: {
-          type: 'person',
-          attribute: 'strength',
+          type: PERSON,
+          attribute: STRENGTH,
           operator: 'EXACTLY',
           value: 1,
         },
@@ -598,7 +581,7 @@ describe('a rule the editor refuses to save', () => {
       expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
     );
     expect(probedRuleSet()?.rules?.[0]).toMatchObject({
-      options: { attribute: 'strength', operator: 'EXACTLY', value: 1 },
+      options: { attribute: STRENGTH, operator: 'EXACTLY', value: 1 },
     });
   });
 });
@@ -614,7 +597,7 @@ describe('the operand a rule compares against', () => {
     const user = userEvent.setup();
     const { onSave } = renderSpiedEditor();
 
-    await buildNodeAttributeRuleUpTo(user, 'age', 'GREATER_THAN');
+    await buildNodeAttributeRuleUpTo(user, AGE, 'GREATER_THAN');
     await finishAndClose(user);
 
     const operand = await screen.findByRole('spinbutton', {
@@ -634,7 +617,7 @@ describe('the operand a rule compares against', () => {
     const user = userEvent.setup();
     const { onSave } = renderSpiedEditor();
 
-    await buildNodeAttributeRuleUpTo(user, 'age', 'GREATER_THAN');
+    await buildNodeAttributeRuleUpTo(user, AGE, 'GREATER_THAN');
     await user.type(
       await screen.findByRole('spinbutton', { name: /Attribute value/ }),
       '30',
@@ -651,7 +634,7 @@ describe('the operand a rule compares against', () => {
     const user = userEvent.setup();
     const { onSave } = renderSpiedEditor();
 
-    await buildNodeAttributeRuleUpTo(user, 'closeness', 'GREATER_THAN');
+    await buildNodeAttributeRuleUpTo(user, CLOSENESS, 'GREATER_THAN');
     // A scalar is offered the numeric operators, so its operand has to be
     // entered — and committed — as a number: the runtime's relational
     // comparison and its deep equality both read a scalar answer as one.
@@ -669,7 +652,7 @@ describe('the operand a rule compares against', () => {
     const user = userEvent.setup();
     const { onSave } = renderSpiedEditor();
 
-    await buildNodeAttributeRuleUpTo(user, 'mood', 'OPTIONS_GREATER_THAN');
+    await buildNodeAttributeRuleUpTo(user, MOOD, 'OPTIONS_GREATER_THAN');
     const count = await screen.findByRole('spinbutton', {
       name: /Selected option count/,
     });
@@ -686,7 +669,39 @@ describe('the operand a rule compares against', () => {
     await waitFor(() =>
       expect(
         screen.getByRole('spinbutton', { name: /Selected option count/ }),
-      ).toHaveAccessibleDescription(/at least 0/),
+      ).toHaveAccessibleDescription(/greater than or equal to 0\./),
+    );
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('refuses a negative number of edges', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn<(rule: RuleDraft) => void>();
+    render(
+      <EdgeCountRulesProvider value>
+        <SpiedEditor
+          seed={{
+            type: 'edge',
+            options: { type: FRIEND, count: 'GREATER_THAN', value: 2 },
+          }}
+          onSave={onSave}
+          onCancel={() => undefined}
+        />
+      </EdgeCountRulesProvider>,
+    );
+
+    // The control's own `min` refuses nothing with native validation off, and
+    // the protocol schema has no negative count of edges.
+    const edges = await screen.findByRole('spinbutton', {
+      name: /Number of edges/,
+    });
+    fireEvent.change(edges, { target: { value: '-1' } });
+    await finishAndClose(user);
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('spinbutton', { name: /Number of edges/ }),
+      ).toHaveAccessibleDescription(/greater than or equal to 0\./),
     );
     expect(onSave).not.toHaveBeenCalled();
   });
@@ -695,7 +710,7 @@ describe('the operand a rule compares against', () => {
     const user = userEvent.setup();
     const { onSave } = renderSpiedEditor();
 
-    await buildNodeAttributeRuleUpTo(user, 'mood', 'OPTIONS_GREATER_THAN');
+    await buildNodeAttributeRuleUpTo(user, MOOD, 'OPTIONS_GREATER_THAN');
     const count = await screen.findByRole('spinbutton', {
       name: /Selected option count/,
     });
@@ -716,7 +731,7 @@ describe('the operand a rule compares against', () => {
     const user = userEvent.setup();
     const { onSave } = renderSpiedEditor();
 
-    await buildNodeAttributeRuleUpTo(user, 'mood', 'OPTIONS_GREATER_THAN');
+    await buildNodeAttributeRuleUpTo(user, MOOD, 'OPTIONS_GREATER_THAN');
     fireEvent.change(
       await screen.findByRole('spinbutton', { name: /Selected option count/ }),
       { target: { value: '2' } },
@@ -739,7 +754,7 @@ describe('the operand a rule compares against', () => {
     const user = userEvent.setup();
     const { onSave } = renderSpiedEditor();
 
-    await buildNodeAttributeRuleUpTo(user, 'flag', 'EXACTLY');
+    await buildNodeAttributeRuleUpTo(user, FLAG, 'EXACTLY');
 
     // Choosing an operator is not choosing an operand. A control that opened
     // on "No" would both put an answer nobody gave into the rule and satisfy
@@ -761,7 +776,7 @@ describe('the operand a rule compares against', () => {
     const user = userEvent.setup();
     const { onSave } = renderSpiedEditor();
 
-    await buildNodeAttributeRuleUpTo(user, 'flag', 'EXACTLY');
+    await buildNodeAttributeRuleUpTo(user, FLAG, 'EXACTLY');
     await user.click(await screen.findByRole('radio', { name: 'No' }));
     await finishAndClose(user);
 
@@ -775,7 +790,7 @@ describe('the operand a rule compares against', () => {
     const user = userEvent.setup();
     renderSpiedEditor();
 
-    await buildNodeAttributeRuleUpTo(user, 'born', 'EXACTLY');
+    await buildNodeAttributeRuleUpTo(user, BORN, 'EXACTLY');
 
     // The operand is compared against the stored answer, so the dates it can
     // take are the dates the attribute's own picker can record — bounds
@@ -815,9 +830,9 @@ describe('the operand a rule compares against', () => {
  */
 describe('a choice a stored rule holds that the editor does not offer', () => {
   const attributeRule = (operator: string): RuleDraft => ({
-    id: 'rule-a',
+    id: testId('rule-a'),
     type: 'node',
-    options: { type: 'person', attribute: 'age', operator },
+    options: { type: PERSON, attribute: AGE, operator },
   });
 
   it('shows a stored presence operator instead of an empty select', async () => {
@@ -849,7 +864,7 @@ describe('a choice a stored rule holds that the editor does not offer', () => {
       expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
     );
     expect(probedRuleSet()?.rules?.[0]).toMatchObject({
-      options: { attribute: 'age', operator: 'EXISTS' },
+      options: { attribute: AGE, operator: 'EXISTS' },
     });
   });
 
@@ -860,9 +875,9 @@ describe('a choice a stored rule holds that the editor does not offer', () => {
     // would not build — and the target group then showed nothing chosen at all
     // over a rule that is pointed somewhere.
     renderSpiedEditor({
-      id: 'rule-a',
+      id: testId('rule-a'),
       type: 'edge',
-      options: { type: 'friend', operator: 'EXISTS' },
+      options: { type: FRIEND, operator: 'EXISTS' },
     });
 
     const target = await screen.findByRole('radio', {
@@ -876,10 +891,10 @@ describe('a choice a stored rule holds that the editor does not offer', () => {
     const user = userEvent.setup();
     renderRuleList([
       {
-        id: 'rule-a',
+        id: testId('rule-a'),
         type: 'node',
         // A collaborator deleted the node type this rule is pointed at.
-        options: { type: 'ghost', operator: 'EXISTS' },
+        options: { type: GHOST, operator: 'EXISTS' },
       },
     ]);
 
@@ -889,7 +904,7 @@ describe('a choice a stored rule holds that the editor does not offer', () => {
     // control that offers only what the codebook still has shows nothing
     // chosen over a rule that is still pointed somewhere, and saves it back.
     const missing = await screen.findByRole('radio', {
-      name: 'ghost — this type is no longer in the codebook',
+      name: `${GHOST} — this type is no longer in the codebook`,
     });
     expect(missing).toBeChecked();
     expect(missing).toBeDisabled();
@@ -900,21 +915,21 @@ describe('a choice a stored rule holds that the editor does not offer', () => {
     ).toBeInTheDocument();
   });
 
-  it('says a stored attribute cannot carry a rule, rather than that it is gone', async () => {
+  it('opens a stored layout rule by the layout’s name', async () => {
     const user = userEvent.setup();
     renderRuleList([
       {
-        id: 'rule-a',
+        id: testId('rule-a'),
         type: 'node',
-        // `home` is a layout attribute: still in the codebook, and answered
-        // with a point no rule can compare against. The picker is given the
+        // `home` is a layout of the codebook: still there, and answered with
+        // a point no rule can compare against. The picker is given the
         // attributes a rule CAN be built on, so leaving this one out of that
         // list made it indistinguishable from one that had been deleted — and
         // the researcher was sent to the codebook to look for something that
         // is still sitting there.
         options: {
-          type: 'person',
-          attribute: 'home',
+          type: PERSON,
+          attribute: HOME,
           operator: 'EXACTLY',
           value: 'somewhere',
         },
@@ -924,15 +939,11 @@ describe('a choice a stored rule holds that the editor does not offer', () => {
     await openExistingRule(user);
 
     const attribute = await waitFor(() => attributeField('Node attribute'));
-    // The rule's own choice is still held — the trigger offers to CHANGE it
-    // rather than to make one...
-    expect(
-      within(attribute).getByRole('button', { name: 'Change attribute' }),
-    ).toBeInTheDocument();
-    // ...and it is shown named for what is wrong with it.
-    expect(
-      within(attribute).getByText('Home — cannot be used in a rule'),
-    ).toBeInTheDocument();
+    // The rule's own choice is still held and shown as itself...
+    expect(attributeTrigger(attribute)).toHaveAccessibleName(
+      /^Node attribute Home/u,
+    );
+    // ...with what is wrong with it said under the control.
     expect(
       screen.getByText(
         'This attribute cannot be used in a rule. Choose another one.',
@@ -941,17 +952,51 @@ describe('a choice a stored rule holds that the editor does not offer', () => {
     expect(screen.queryByText(/no longer in the codebook/)).toBeNull();
   });
 
+  it('opens and saves a stored rule naming a layout its node type does not have', async () => {
+    // No stage of this protocol places people in `home`, so the layout is
+    // not among the person type's attributes. A rule naming it is still a
+    // valid schema 8 rule carried forward, and it opens showing the layout's
+    // name and saves back as it was.
+    const user = userEvent.setup();
+    renderRuleList([
+      {
+        id: testId('rule-a'),
+        type: 'node',
+        options: { type: PERSON, attribute: HOME, operator: 'EXISTS' },
+      },
+    ]);
+
+    await openExistingRule(user);
+
+    const attribute = await waitFor(() => attributeField('Node attribute'));
+    expect(attributeTrigger(attribute)).toHaveAccessibleName(
+      /^Node attribute Home/u,
+    );
+    const operator = await screen.findByRole('combobox', { name: /Operator/ });
+    expect(operator).toHaveValue('EXISTS');
+    expect(screen.queryByText(/no longer in the codebook/)).toBeNull();
+
+    await finishAndClose(user);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
+    );
+    expect(probedRuleSet()?.rules?.[0]).toMatchObject({
+      type: 'node',
+      options: { type: PERSON, attribute: HOME, operator: 'EXISTS' },
+    });
+  });
+
   it('shows an operator the attribute’s type does not allow, and refuses to offer it again', async () => {
     const user = userEvent.setup();
     renderRuleList([
       {
-        id: 'rule-a',
+        id: testId('rule-a'),
         type: 'node',
         // A collaborator retyped the attribute under this rule: `note` is
         // text, and the schema does not allow a relational comparison there.
         options: {
-          type: 'person',
-          attribute: 'note',
+          type: PERSON,
+          attribute: NOTE,
           operator: 'GREATER_THAN',
           value: 30,
         },
@@ -969,6 +1014,209 @@ describe('a choice a stored rule holds that the editor does not offer', () => {
         name: 'is greater than (not valid for this attribute)',
       }),
     ).toBeDisabled();
+  });
+});
+
+/**
+ * A rule set of each kind, as a stage editor mounts it: the three filters
+ * share one field asked which it is, and skip logic has its own.
+ */
+function renderRuleSetOf(
+  variant: RuleSetVariant,
+  rules?: readonly RuleDraft[],
+) {
+  render(
+    <RuleEditorHost sections={ruleSections(rules)}>
+      <BuilderSection sectionKey="form-fields" title="Rules">
+        {variant === 'query' ? (
+          <Field
+            name={RULE_SET_FIELD}
+            label="Rules"
+            component={QueryRuleSetField}
+          />
+        ) : (
+          <Field
+            name={RULE_SET_FIELD}
+            label="Rules"
+            component={FilterRuleSetField}
+            variant={variant}
+          />
+        )}
+      </BuilderSection>
+    </RuleEditorHost>,
+  );
+}
+
+const ENCRYPTED_ROW_PROBLEM =
+  'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.';
+
+const ENCRYPTED_OPERATOR_HINT =
+  'This attribute is encrypted. Rules are checked without the participant’s passphrase, so a rule can only check whether it is answered.';
+
+/**
+ * An encrypted answer is stored as ciphertext only the participant's
+ * passphrase opens, and rules are checked without it. The protocol schema
+ * refuses a rule comparing one wherever the rule reads interview answers, and
+ * accepts one in a panel over an imported file, whose rows nothing encrypts.
+ * Whether it was answered survives encryption, so every rule set may ask that —
+ * and the editor offers the attribute everywhere, with only the operators the
+ * schema accepts for it there.
+ */
+describe('an encrypted attribute', () => {
+  const ADD_LABELS: Readonly<Record<RuleSetVariant, string>> = {
+    query: ADD_RULE,
+    filter: 'Add new filter rule',
+    interviewNetworkPanel: 'Add new filter rule',
+    externalDataPanel: 'Add new filter rule',
+  };
+
+  const startNodeRule = async (
+    user: ReturnType<typeof userEvent.setup>,
+    variant: RuleSetVariant,
+  ) => {
+    await user.click(screen.getByRole('button', { name: ADD_LABELS[variant] }));
+    await screen.findByRole('dialog', { name: RULE_EDITOR });
+    await user.click(
+      screen.getByRole('radio', {
+        name: 'Node - match a node type or one of its attributes.',
+      }),
+    );
+    await user.click(await screen.findByRole('radio', { name: 'Person' }));
+    await user.click(await screen.findByRole('option', { name: /Attribute/ }));
+    return waitFor(() => attributeField('Node attribute'));
+  };
+
+  const offeredOperators = async () => {
+    const operator = await screen.findByRole('combobox', { name: /Operator/ });
+    return within(operator)
+      .getAllByRole<HTMLOptionElement>('option')
+      .flatMap((option) => (option.value === '' ? [] : [option.value]));
+  };
+
+  it.each<RuleSetVariant>([
+    'query',
+    'filter',
+    'interviewNetworkPanel',
+    'externalDataPanel',
+  ])('is offered: %s', async (variant) => {
+    const user = userEvent.setup();
+    renderRuleSetOf(variant);
+    expect(
+      await offeredAttributes(user, await startNodeRule(user, variant)),
+    ).toContain(SECRET);
+  });
+
+  it.each<RuleSetVariant>(['query', 'filter', 'interviewNetworkPanel'])(
+    'can only be asked whether it is answered where a rule reads interview answers: %s',
+    async (variant) => {
+      const user = userEvent.setup();
+      renderRuleSetOf(variant);
+      await chooseAttributeById(
+        user,
+        await startNodeRule(user, variant),
+        SECRET,
+      );
+
+      expect(await offeredOperators()).toEqual(['EXISTS', 'NOT_EXISTS']);
+      expect(screen.getByText(ENCRYPTED_OPERATOR_HINT)).toBeInTheDocument();
+    },
+  );
+
+  it('is compared like any text attribute in a panel over an imported file', async () => {
+    const user = userEvent.setup();
+    renderRuleSetOf('externalDataPanel');
+    await chooseAttributeById(
+      user,
+      await startNodeRule(user, 'externalDataPanel'),
+      SECRET,
+    );
+
+    expect(await offeredOperators()).toEqual([
+      'EXACTLY',
+      'NOT',
+      'CONTAINS',
+      'DOES_NOT_CONTAIN',
+    ]);
+    expect(screen.queryByText(ENCRYPTED_OPERATOR_HINT)).toBeNull();
+  });
+
+  it('saves a rule asking whether it is answered', async () => {
+    const user = userEvent.setup();
+    renderRuleSetOf('query');
+    await chooseAttributeById(user, await startNodeRule(user, 'query'), SECRET);
+    await user.selectOptions(
+      await screen.findByRole('combobox', { name: /Operator/ }),
+      'EXISTS',
+    );
+    await finishAndClose(user);
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
+    );
+    expect(
+      screen.getByRole('button', { name: /^Edit rule:/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(ENCRYPTED_ROW_PROBLEM)).toBeNull();
+  });
+
+  const storedRule: RuleDraft = {
+    id: testId('rule-a'),
+    type: 'node',
+    options: {
+      type: PERSON,
+      attribute: SECRET,
+      operator: 'EXACTLY',
+      value: 'Ada',
+    },
+  };
+
+  it('marks a stored comparison, and lets it become a question of whether it is answered', async () => {
+    const user = userEvent.setup();
+    renderRuleSetOf('query', [storedRule]);
+
+    expect(screen.getByText(ENCRYPTED_ROW_PROBLEM)).toBeInTheDocument();
+
+    await openExistingRule(user);
+    const attribute = await waitFor(() => attributeField('Node attribute'));
+    // The attribute is a fine one to ask about; it is the comparison that has
+    // to go, so the attribute is shown as itself.
+    expect(within(attribute).getByText('Secret')).toBeInTheDocument();
+    // Still in the codebook, so it is not reported as one that went.
+    expect(screen.queryByText(/no longer in the codebook/)).toBeNull();
+    const operator = await screen.findByRole('combobox', { name: /Operator/ });
+    expect(operator).toHaveValue('EXACTLY');
+    expect(
+      within(operator).getByRole('option', {
+        name: 'is exactly (not valid for this attribute)',
+      }),
+    ).toBeDisabled();
+    expect(screen.getByText(ENCRYPTED_OPERATOR_HINT)).toBeInTheDocument();
+
+    await finishAndClose(user);
+    expect(
+      await screen.findByText(
+        'A rule can only check whether an encrypted attribute is answered. Choose another operator or another attribute.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.selectOptions(operator, 'NOT_EXISTS');
+    await finishAndClose(user);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
+    );
+    expect(screen.queryByText(ENCRYPTED_ROW_PROBLEM)).toBeNull();
+  });
+
+  it('is accepted on a rule in a panel over an imported file', async () => {
+    const user = userEvent.setup();
+    renderRuleSetOf('externalDataPanel', [storedRule]);
+
+    expect(screen.queryByText(ENCRYPTED_ROW_PROBLEM)).toBeNull();
+
+    await openExistingRule(user);
+    const attribute = await waitFor(() => attributeField('Node attribute'));
+    expect(within(attribute).getByText('Secret')).toBeInTheDocument();
+    expect(screen.queryByText(/encrypted/)).toBeNull();
   });
 });
 
@@ -992,7 +1240,7 @@ describe('the codebook controls the rule builder does not offer', () => {
    */
   it('offers neither making a node type nor changing the one a rule names', async () => {
     const user = userEvent.setup();
-    renderRuleList([nodeRule('rule-a')]);
+    renderRuleList([nodeRule(testId('rule-a'))]);
 
     await openExistingRule(user);
 
@@ -1014,9 +1262,9 @@ describe('a rule the codebook has moved out from under', () => {
   it('refuses to finish a rule pointed at a type the codebook has lost', async () => {
     const user = userEvent.setup();
     const stored: RuleDraft = {
-      id: 'rule-a',
+      id: testId('rule-a'),
       type: 'node',
-      options: { type: 'ghost', operator: 'EXISTS' },
+      options: { type: GHOST, operator: 'EXISTS' },
     };
     renderRuleList([stored]);
 
@@ -1027,7 +1275,7 @@ describe('a rule the codebook has moved out from under', () => {
     // a rule set for which one.
     expect(
       await screen.findByText(
-        'This rule is pointed at "ghost", which is no longer in the codebook. Choose another type.',
+        `This rule is pointed at "${GHOST}", which is no longer in the codebook. Choose another type.`,
       ),
     ).toBeInTheDocument();
     expect(
@@ -1040,10 +1288,10 @@ describe('a rule the codebook has moved out from under', () => {
   it('refuses to finish a presence rule holding an operator it cannot use', async () => {
     const user = userEvent.setup();
     const stored: RuleDraft = {
-      id: 'rule-a',
+      id: testId('rule-a'),
       type: 'node',
       // No attribute, so the schema allows only EXISTS/NOT_EXISTS here.
-      options: { type: 'person', operator: 'EXACTLY', value: 3 },
+      options: { type: PERSON, operator: 'EXACTLY', value: 3 },
     };
     renderRuleList([stored]);
 
@@ -1068,7 +1316,7 @@ describe('a rule the codebook has moved out from under', () => {
   it('gives a rule that arrived without an identifier one, and finishes', async () => {
     const user = userEvent.setup();
     renderRuleList([
-      { type: 'node', options: { type: 'person', operator: 'EXISTS' } },
+      { type: 'node', options: { type: PERSON, operator: 'EXISTS' } },
     ]);
 
     await openExistingRule(user);
@@ -1082,7 +1330,7 @@ describe('a rule the codebook has moved out from under', () => {
     const [saved] = probedRuleSet()?.rules ?? [];
     expect(typeof saved?.id).toBe('string');
     expect(saved?.id).not.toBe('');
-    expect(saved?.options).toEqual({ type: 'person', operator: 'EXISTS' });
+    expect(saved?.options).toEqual({ type: PERSON, operator: 'EXISTS' });
   });
 
   /**
@@ -1112,100 +1360,116 @@ describe('a rule the codebook has moved out from under', () => {
     );
 
     const DRAFTS: Readonly<Record<DraftProblemCode, RuleDraft>> = {
-      unknownTarget: { id: 'rule-1', type: 'chimera', options: {} },
+      unknownTarget: {
+        id: testId('rule-1'),
+        type: 'chimera',
+        options: {},
+      },
       missingEntityType: {
-        id: 'rule-1',
+        id: testId('rule-1'),
         type: 'node',
-        options: { type: 'ghost', operator: 'EXISTS' },
+        options: { type: GHOST, operator: 'EXISTS' },
       },
       missingAttribute: {
-        id: 'rule-1',
+        id: testId('rule-1'),
         type: 'node',
         options: {
-          type: 'person',
-          attribute: 'favouriteColour',
+          type: PERSON,
+          attribute: FAVOURITE_COLOUR,
           operator: 'EXACTLY',
           value: 1,
         },
       },
+      // Finished, and about an attribute the codebook still has — which is
+      // encrypted, so no filter over interview answers can compare it.
+      encryptedAttribute: {
+        id: testId('rule-1'),
+        type: 'node',
+        options: {
+          type: PERSON,
+          attribute: SECRET,
+          operator: 'EXACTLY',
+          value: 'blue',
+        },
+      },
       invalidOperator: {
-        id: 'rule-1',
+        id: testId('rule-1'),
         type: 'node',
         // A pattern comparison against an option-bearing attribute: the schema
         // does not allow it, while the operand it was given is still a
         // perfectly good pattern — so this is the code on its own.
         options: {
-          type: 'person',
-          attribute: 'mood',
+          type: PERSON,
+          attribute: MOOD,
           operator: 'CONTAINS',
           value: 'happy',
         },
       },
       invalidOperand: {
-        id: 'rule-1',
+        id: testId('rule-1'),
         type: 'node',
         // A multi-select is answered with the list of options that were
         // selected, so a lone option value is not a shape it can be compared
         // against — but `happy` is still one of the options, so nothing else
         // is wrong with it.
         options: {
-          type: 'person',
-          attribute: 'mood',
+          type: PERSON,
+          attribute: MOOD,
           operator: 'EXACTLY',
           value: 'happy',
         },
       },
       missingOption: {
-        id: 'rule-1',
+        id: testId('rule-1'),
         type: 'node',
         options: {
-          type: 'person',
-          attribute: 'mood',
+          type: PERSON,
+          attribute: MOOD,
           operator: 'INCLUDES',
           value: ['retired'],
         },
       },
       unusableOption: {
-        id: 'rule-1',
+        id: testId('rule-1'),
         type: 'node',
         options: {
-          type: 'person',
-          attribute: 'mood',
+          type: PERSON,
+          attribute: MOOD,
           operator: 'INCLUDES',
           value: [true],
         },
       },
       incomplete: {
-        id: 'rule-1',
+        id: testId('rule-1'),
         type: 'node',
-        options: { type: 'person', attribute: 'age', operator: 'GREATER_THAN' },
+        options: { type: PERSON, attribute: AGE, operator: 'GREATER_THAN' },
       },
       // Nothing about this rule is wrong; the rule set it is sitting in is
       // one the schema does not let it sit in.
       targetNotOffered: {
-        id: 'rule-1',
+        id: testId('rule-1'),
         type: 'ego',
-        options: { attribute: 'egoName', operator: 'EXACTLY', value: 'Ada' },
+        options: { attribute: EGO_NAME, operator: 'EXACTLY', value: 'Ada' },
       },
       // A comparison pattern that will not compile. The interview swallows
       // the compile error on purpose, so nothing downstream reports it.
       invalidPattern: {
-        id: 'rule-1',
+        id: testId('rule-1'),
         type: 'node',
         options: {
-          type: 'person',
-          attribute: 'note',
+          type: PERSON,
+          attribute: NOTE,
           operator: 'CONTAINS',
           value: '(unclosed',
         },
       },
       // A full date against an attribute whose picker now records years.
       unusableDate: {
-        id: 'rule-1',
+        id: testId('rule-1'),
         type: 'node',
         options: {
-          type: 'person',
-          attribute: 'born',
+          type: PERSON,
+          attribute: BORN,
           operator: 'EXACTLY',
           value: '2020-05-14',
         },
@@ -1213,11 +1477,11 @@ describe('a rule the codebook has moved out from under', () => {
       // A count of selected options the attribute's own option list puts out
       // of reach: `mood` offers two, so three can never be selected.
       unusableNumber: {
-        id: 'rule-1',
+        id: testId('rule-1'),
         type: 'node',
         options: {
-          type: 'person',
-          attribute: 'mood',
+          type: PERSON,
+          attribute: MOOD,
           operator: 'OPTIONS_EQUALS',
           value: 3,
         },
@@ -1226,7 +1490,7 @@ describe('a rule the codebook has moved out from under', () => {
       // the protocol schema requires of every rule in both of its shapes.
       missingId: {
         type: 'node',
-        options: { type: 'person', operator: 'EXISTS' },
+        options: { type: PERSON, operator: 'EXISTS' },
       },
     };
 
@@ -1264,11 +1528,11 @@ describe('one editing session per row', () => {
   it('opens the second rule on its own values, not the first rule’s', async () => {
     const user = userEvent.setup();
     renderRuleList([
-      nodeRule('rule-a'),
+      nodeRule(testId('rule-a')),
       {
-        id: 'rule-b',
+        id: testId('rule-b'),
         type: 'node',
-        options: { type: 'person', operator: 'NOT_EXISTS' },
+        options: { type: PERSON, operator: 'NOT_EXISTS' },
       },
     ]);
 
@@ -1306,13 +1570,13 @@ describe('a choice that invalidates the choices below it', () => {
     renderRuleList();
 
     await openNewRule(user);
-    await buildNodeAttributeRuleUpTo(user, 'age', 'GREATER_THAN');
+    await buildNodeAttributeRuleUpTo(user, AGE, 'GREATER_THAN');
     await user.type(
       await screen.findByRole('spinbutton', { name: /Attribute value/ }),
       '30',
     );
 
-    await chooseAttributeById(user, attributeField('Node attribute'), 'height');
+    await chooseAttributeById(user, attributeField('Node attribute'), HEIGHT);
 
     // The new attribute still offers "is greater than", so an operator left
     // standing here would be one carried over rather than one chosen — and the
@@ -1331,7 +1595,7 @@ describe('a choice that invalidates the choices below it', () => {
     const user = userEvent.setup();
     const { onSave } = renderSpiedEditor();
 
-    await buildNodeAttributeRuleUpTo(user, 'age', 'GREATER_THAN');
+    await buildNodeAttributeRuleUpTo(user, AGE, 'GREATER_THAN');
     await user.click(await screen.findByRole('option', { name: /Presence/ }));
     await user.click(await screen.findByRole('radio', { name: 'exists' }));
     await finishAndClose(user);
@@ -1343,7 +1607,7 @@ describe('a choice that invalidates the choices below it', () => {
     // attribute rule.
     expect(Object.hasOwn(savedOptions(onSave), 'attribute')).toBe(false);
     expect(savedOptions(onSave)).toEqual({
-      type: 'person',
+      type: PERSON,
       operator: 'EXISTS',
     });
   });
@@ -1393,7 +1657,7 @@ describe('saving a rule', () => {
 
   it('keeps the rule the row was edited into, rather than discarding the row', async () => {
     const user = userEvent.setup();
-    renderRuleList([nodeRule('rule-a')]);
+    renderRuleList([nodeRule(testId('rule-a'))]);
 
     await openExistingRule(user);
     await user.click(
@@ -1408,10 +1672,94 @@ describe('saving a rule', () => {
     // and the row it was edited from is still in the list.
     expect(probedRuleSet()?.rules).toEqual([
       {
-        id: 'rule-a',
+        id: testId('rule-a'),
         type: 'node',
-        options: { type: 'person', operator: 'NOT_EXISTS' },
+        options: { type: PERSON, operator: 'NOT_EXISTS' },
       },
     ]);
+  });
+});
+
+describe('a layout in the node attribute picker', () => {
+  const PLACE = testTypeId('place');
+  const SOCIOGRAM = testId('stage/sociogram');
+
+  // A Sociogram places people in `home`, so the layout is one of the
+  // person type's attributes and not one of the place type's.
+  const renderWithSociogram = () => {
+    const sections = ruleSections();
+    render(
+      <RuleEditorHost
+        sections={{
+          ...sections,
+          [sectionId({ kind: 'stageOrder' })]: {
+            stages: ['stage-1', SOCIOGRAM],
+          },
+          [sectionId({ kind: 'stage', stageId: SOCIOGRAM })]: {
+            id: SOCIOGRAM,
+            type: 'Sociogram',
+            label: { en: 'Sociogram' },
+            subject: { entity: 'node', types: [PERSON] },
+            layout: HOME,
+            background: { concentricCircles: 3 },
+            prompts: [
+              {
+                id: testId('prompt'),
+                text: { en: 'Place people' },
+              },
+            ],
+          },
+          [sectionId({ kind: 'codebookNode', typeId: PLACE })]: {
+            name: 'Place',
+            color: 'node-color-seq-3',
+            shape: { default: 'circle' },
+            variables: {
+              [testVariableId('place-name')]: { name: 'Name', type: 'text' },
+            },
+          },
+        }}
+      >
+        <BuilderSection sectionKey="skip-logic" title="Skip logic">
+          <Field
+            name={RULE_SET_FIELD}
+            label="Rules"
+            component={QueryRuleSetField}
+          />
+        </BuilderSection>
+      </RuleEditorHost>,
+    );
+  };
+
+  const nodeAttributeField = async (
+    user: ReturnType<typeof userEvent.setup>,
+    typeName: string,
+  ) => {
+    await openNewRule(user);
+    await user.click(
+      screen.getByRole('radio', {
+        name: 'Node - match a node type or one of its attributes.',
+      }),
+    );
+    await user.click(await screen.findByRole('radio', { name: typeName }));
+    await user.click(await screen.findByRole('option', { name: /Attribute/ }));
+    return waitFor(() => attributeField('Node attribute'));
+  };
+
+  it('lists a layout a stage places the node type in as unavailable', async () => {
+    const user = userEvent.setup();
+    renderWithSociogram();
+    const field = await nodeAttributeField(user, 'Person');
+
+    expect(await unavailableAttributes(user, field)).toContain(HOME);
+    expect(await offeredAttributes(user, field)).not.toContain(HOME);
+  });
+
+  it('leaves the layout out for a node type no stage places in it', async () => {
+    const user = userEvent.setup();
+    renderWithSociogram();
+    const field = await nodeAttributeField(user, 'Place');
+
+    expect(await unavailableAttributes(user, field)).not.toContain(HOME);
+    expect(await offeredAttributes(user, field)).not.toContain(HOME);
   });
 });

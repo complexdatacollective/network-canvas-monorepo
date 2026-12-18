@@ -7,24 +7,26 @@ import {
   waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useMemo, useState } from 'react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { type ReactElement, useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type {
-  FormSubmissionResult,
-  ValidationContext,
-} from '@codaco/fresco-ui/form/store/types';
-import type { Codebook } from '@codaco/protocol-validation';
-import {
-  entityAttributesProperty,
-  entityPrimaryKeyProperty,
-} from '@codaco/shared-consts';
-
-import { writeSubmissionResult } from '../../../../forms/writeSubmissionResult';
-import { runtimeMessages } from '../../../../i18n/runtimeMessages';
+import Form from '@codaco/fresco-ui/form/Form';
 
 vi.mock('../../../../hooks/useCelebrate', () => ({
   useCelebrate: () => vi.fn(),
+}));
+
+vi.mock('../../../../hooks/useCustomShapeSvgs', () => ({
+  useCustomShapeSvgs: () => ({}),
+}));
+
+// The stable `name` is protocol bookkeeping; only the localized `label` is
+// shown to the participant, so the two deliberately differ.
+const { nodeTypeDefinition } = vi.hoisted(() => ({
+  nodeTypeDefinition: {
+    name: 'person_internal',
+    shape: 'circle',
+  },
 }));
 
 // QuickAddField reads node presentation state through useStageSelector.
@@ -37,7 +39,6 @@ vi.mock('../../../../selectors/session', () => ({
 }));
 
 vi.mock('../../../../selectors/name-generator', () => ({
-  getCanAddMultipleNodes: 'getCanAddMultipleNodes',
   getNodeIconName: 'getNodeIconName',
 }));
 
@@ -47,38 +48,24 @@ vi.mock('../../../../hooks/useStageSelector', () => ({
       case 'getNodeColorSelector':
         return 'node-color-seq-1';
       case 'getNodeTypeDefinition':
-        return { shape: 'circle' };
+        return nodeTypeDefinition;
       case 'getPromptAdditionalAttributes':
         return {};
       case 'getNodeIconName':
         return 'add-a-person';
-      case 'getCanAddMultipleNodes':
-        return true;
       default:
         return undefined;
     }
   },
 }));
 
+import { TestProtocolLocalization } from '../../../__tests__/TestProtocolLocalization';
 import QuickAddField from '../QuickAddField';
 
-// A refused add's reason is shown with Motion's viewport features, which use
-// IntersectionObserver; jsdom has none.
-class StubObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
+const HINT = 'Press Enter when you are finished.';
 
-beforeAll(() => {
-  vi.stubGlobal('IntersectionObserver', StubObserver);
-});
-
-type Add = (values: Record<string, unknown>) => Promise<FormSubmissionResult>;
-
-const added: FormSubmissionResult = { success: true };
-const refused = writeSubmissionResult({ meta: { requestStatus: 'rejected' } });
-const refusalReason = runtimeMessages.submissionFailed.defaultMessage;
+const renderField = (ui: ReactElement) =>
+  render(ui, { wrapper: TestProtocolLocalization });
 
 function createDeferred() {
   let resolve!: () => void;
@@ -88,108 +75,10 @@ function createDeferred() {
   return { promise, resolve };
 }
 
-// Adds that wait until `answer` says how the oldest one still waiting went.
-function heldAdds() {
-  const waiting: ((result: FormSubmissionResult) => void)[] = [];
-  const onAdd = vi.fn<Add>(
-    () =>
-      new Promise((resolve) => {
-        waiting.push(resolve);
-      }),
-  );
-  return {
-    onAdd,
-    answer: (result: FormSubmissionResult) => waiting.shift()?.(result),
-  };
-}
-
-const codebook: Codebook = {
-  node: {
-    person: {
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: { name: { name: 'Name', type: 'text' } },
-    },
-  },
-  edge: {},
-  ego: { variables: {} },
-};
-
-// The people already named, as the field's rules see them.
-function contextNaming(names: string[]): ValidationContext {
-  return {
-    stageSubject: { entity: 'node', type: 'person' },
-    codebook,
-    network: {
-      ego: {
-        [entityPrimaryKeyProperty]: 'ego',
-        [entityAttributesProperty]: {},
-      },
-      nodes: names.map((name, index) => ({
-        [entityPrimaryKeyProperty]: `person-${index}`,
-        type: 'person',
-        [entityAttributesProperty]: { name },
-      })),
-      edges: [],
-    },
-  };
-}
-
-/**
- * A quick-add whose names must be unique. With `namedBeforeAnswer`, an add
- * names the person among the others before it answers, as storing them does,
- * so by the time it answers the name it was given already fails `unique`.
- */
-function UniqueNames({
-  answer,
-  namedBeforeAnswer,
-  required,
-}: {
-  answer: () => Promise<FormSubmissionResult>;
-  namedBeforeAnswer: boolean;
-  required?: boolean;
-}) {
-  const [names, setNames] = useState<string[]>([]);
-  const validationContext = useMemo(() => contextNaming(names), [names]);
-
-  const onAdd = async (values: Record<string, unknown>) => {
-    if (namedBeforeAnswer) {
-      const name = String(values.name);
-      setNames((current) => [...current, name]);
-      // Let the field see the new name, and its rules run against it, first.
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-    return answer();
-  };
-
-  return (
-    <QuickAddField
-      name="name"
-      placeholder="Type a name"
-      disabled={false}
-      unique="name"
-      required={required}
-      validationContext={validationContext}
-      onAdd={onAdd}
-    />
-  );
-}
-
 const openField = async () => {
   await userEvent.click(screen.getByTestId('quick-add-toggle'));
   return screen.findByTestId('quick-add-input');
 };
-
-const submit = (input: HTMLElement) => {
-  fireEvent.submit(input.closest('form')!);
-};
-
-const expectOpen = () =>
-  expect(screen.getByTestId('quick-add-toggle')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
 
 describe('QuickAddField', () => {
   afterEach(() => {
@@ -202,23 +91,25 @@ describe('QuickAddField', () => {
     // then blurs the focused-but-now-disabled input and dispatches that blur
     // through React. That blur must not close the field.
     const deferred = createDeferred();
-    const onAdd = vi.fn<Add>(async () => {
+    const onSubmit = vi.fn(async () => {
       await deferred.promise;
-      return added;
+      return { success: true };
     });
 
-    render(
-      <QuickAddField
-        name="name"
-        placeholder="Type a name"
-        disabled={false}
-        onAdd={onAdd}
-      />,
+    renderField(
+      <Form onSubmit={onSubmit}>
+        <QuickAddField
+          hint={HINT}
+          name="name"
+          placeholder="Type a name"
+          disabled={false}
+        />
+      </Form>,
     );
 
     const input = await openField();
     await userEvent.type(input, 'Alice');
-    submit(input);
+    fireEvent.submit(input.closest('form')!);
 
     // The submitting render must have committed before the engine-style blur.
     await waitFor(() => expect(input).toBeDisabled());
@@ -234,7 +125,10 @@ describe('QuickAddField', () => {
     );
 
     // Open, cleared, and ready for the next name.
-    expectOpen();
+    expect(screen.getByTestId('quick-add-toggle')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(screen.getByTestId('quick-add-input')).toHaveValue('');
     expect(screen.getByTestId('quick-add-input')).not.toHaveAttribute(
       'aria-invalid',
@@ -246,37 +140,123 @@ describe('QuickAddField', () => {
   });
 
   it('treats a dotted protocol variable containing a dangerous segment as opaque', async () => {
-    const onAdd = vi.fn<Add>(async () => added);
+    const onSubmit = vi.fn(async () => ({ success: true as const }));
 
-    render(
-      <QuickAddField
-        name="safe.__proto__.polluted"
-        placeholder="Type a name"
-        disabled={false}
-        onAdd={onAdd}
-      />,
+    renderField(
+      <Form onSubmit={onSubmit}>
+        <QuickAddField
+          hint={HINT}
+          name="safe.__proto__.polluted"
+          placeholder="Type a name"
+          disabled={false}
+        />
+      </Form>,
     );
 
     const input = await openField();
     await userEvent.type(input, 'Alice');
-    submit(input);
+    fireEvent.submit(input.closest('form')!);
 
     await waitFor(() => {
-      expect(onAdd).toHaveBeenCalledWith({
+      expect(onSubmit).toHaveBeenCalledWith({
         'safe.__proto__.polluted': 'Alice',
       });
     });
     expect(Object.hasOwn(Object.prototype, 'polluted')).toBe(false);
   });
 
+  it('resets from the owning form success signal when submitting renders are batched', async () => {
+    function Harness() {
+      const [successfulSubmissionCount, setSuccessfulSubmissionCount] =
+        useState(0);
+
+      return (
+        <Form
+          onSubmit={() => {
+            setSuccessfulSubmissionCount((count) => count + 1);
+            return { success: true };
+          }}
+        >
+          <QuickAddField
+            hint={HINT}
+            name="name"
+            placeholder="Type a name"
+            disabled={false}
+            successfulSubmissionCount={successfulSubmissionCount}
+          />
+        </Form>
+      );
+    }
+
+    renderField(<Harness />);
+
+    const input = await openField();
+    await userEvent.type(input, 'Alice');
+    fireEvent.submit(input.closest('form')!);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('quick-add-input')).toHaveValue(''),
+    );
+    expect(screen.getByTestId('quick-add-toggle')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  // Participants never see a codebook name, so the input is named by the
+  // words they are asked to type.
+  it('names the input by its placeholder, not the codebook type name', async () => {
+    renderField(
+      <Form onSubmit={vi.fn(async () => ({ success: true }))}>
+        <QuickAddField
+          hint={HINT}
+          name="name"
+          placeholder="Type a name"
+          disabled={false}
+        />
+      </Form>,
+    );
+
+    const input = await openField();
+
+    expect(input).toHaveAccessibleName('Type a name');
+    expect(input).not.toHaveAccessibleName(/person_internal/);
+  });
+
+  // The icon is decoration: a title on it would show as a tooltip, in
+  // English whatever the interview's language.
+  it('is named in English from its icon, which shows no title', async () => {
+    renderField(
+      <Form onSubmit={vi.fn(async () => ({ success: true }))}>
+        <QuickAddField
+          hint={HINT}
+          name="name"
+          placeholder="Type a name"
+          disabled={false}
+        />
+      </Form>,
+    );
+
+    const toggle = screen.getByTestId('quick-add-toggle');
+    expect(toggle).toHaveAccessibleName('Add a person');
+    expect(toggle).toHaveAttribute('lang', 'en');
+    expect(toggle.querySelector('svg title')).toBeNull();
+
+    // Open, it shows the name being typed, which is not English.
+    await openField();
+    expect(toggle).not.toHaveAttribute('lang');
+  });
+
   it('closes when the user blurs the enabled input', async () => {
-    render(
-      <QuickAddField
-        name="name"
-        placeholder="Type a name"
-        disabled={false}
-        onAdd={vi.fn<Add>(async () => added)}
-      />,
+    renderField(
+      <Form onSubmit={vi.fn(async () => ({ success: true }))}>
+        <QuickAddField
+          hint={HINT}
+          name="name"
+          placeholder="Type a name"
+          disabled={false}
+        />
+      </Form>,
     );
 
     const input = await openField();
@@ -289,225 +269,120 @@ describe('QuickAddField', () => {
       ),
     );
   });
-});
-
-// Whether a name is cleared is what the add says, never something read off
-// the order the form's updates happen to arrive in: the end of the submission,
-// the add's own answer, and the field's rules re-running against the network
-// the add changed can reach the field in any order.
-describe.each([
-  {
-    ordering: 'the add answers at once',
-    namedBeforeAnswer: false,
-    held: false,
-  },
-  {
-    ordering: 'the add answers in an update of its own, after a wait',
-    namedBeforeAnswer: false,
-    held: true,
-  },
-  {
-    ordering:
-      "the add has already made the name fail the field's rules when it answers",
-    namedBeforeAnswer: true,
-    held: false,
-  },
-])('QuickAddField when $ordering', ({ namedBeforeAnswer, held }) => {
-  afterEach(() => {
-    cleanup();
-  });
-
-  async function enterAndAdd(result: FormSubmissionResult) {
-    const adds = heldAdds();
-    render(
-      <UniqueNames
-        namedBeforeAnswer={namedBeforeAnswer}
-        answer={held ? () => adds.onAdd({}) : async () => result}
-      />,
-    );
-
-    const input = await openField();
-    await userEvent.type(input, 'Alice');
-    submit(input);
-
-    if (held) {
-      await waitFor(() => expect(adds.onAdd).toHaveBeenCalled());
-      await act(async () => adds.answer(result));
+  describe('when the name being added fills the last place', () => {
+    // The stage counts the add while it is under way, so the field is
+    // disabled from the moment the name is submitted until the add settles.
+    // As in QuickNodeForm, the form reports its successful adds. The stage's
+    // own updates can reach the field before or after the form reports that
+    // the submission is over; in a browser they arrive after it.
+    function LastPlace({
+      finished,
+      outcome,
+      stageUpdates,
+    }: {
+      finished: Promise<void>;
+      outcome: 'added' | 'refused';
+      stageUpdates: 'before' | 'after';
+    }) {
+      const [full, setFull] = useState(false);
+      const [successes, setSuccesses] = useState(0);
+      const update = (apply: () => void) => {
+        if (stageUpdates === 'before') apply();
+        else setTimeout(apply, 20);
+      };
+      return (
+        <Form
+          onSubmit={async () => {
+            setFull(true);
+            await finished;
+            if (outcome === 'refused') {
+              update(() => setFull(false));
+              return { success: false };
+            }
+            update(() => setSuccesses((count) => count + 1));
+            return { success: true };
+          }}
+        >
+          <QuickAddField
+            hint={HINT}
+            name="name"
+            placeholder="Type a name"
+            disabled={full}
+            successfulSubmissionCount={successes}
+          />
+        </Form>
+      );
     }
 
-    await waitFor(() => expect(input).not.toBeDisabled());
-    return input;
-  }
+    it.each(['before', 'after'] as const)(
+      'keeps the field open, with the name and focus, if the add is refused (stage updated %s the submission ends)',
+      async (stageUpdates) => {
+        const deferred = createDeferred();
+        renderField(
+          <LastPlace
+            finished={deferred.promise}
+            outcome="refused"
+            stageUpdates={stageUpdates}
+          />,
+        );
 
-  it('clears a name that was added, ready for the next', async () => {
-    const input = await enterAndAdd(added);
+        const input = await openField();
+        await userEvent.type(input, 'Alice');
+        fireEvent.submit(input.closest('form')!);
+        await waitFor(() => expect(input).toBeDisabled());
+        // Browsers take focus from a control that becomes disabled, which
+        // jsdom does not.
+        const elsewhere = document.body.appendChild(
+          document.createElement('button'),
+        );
+        act(() => elsewhere.focus());
+        elsewhere.remove();
+        expect(document.activeElement).toBe(document.body);
 
-    expectOpen();
-    expect(input).toHaveValue('');
-    expect(input).not.toHaveAttribute('aria-invalid', 'true');
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-  });
+        deferred.resolve();
 
-  it('keeps a name whose add was refused, and says why', async () => {
-    const input = await enterAndAdd(refused);
-
-    expectOpen();
-    expect(input).toHaveValue('Alice');
-    expect(await screen.findByText(refusalReason)).toBeInTheDocument();
-  });
-});
-
-describe('QuickAddField after a name was added', () => {
-  afterEach(() => {
-    cleanup();
-  });
-
-  it('keeps the next name, and says why, when its add is refused', async () => {
-    const adds = heldAdds();
-    render(
-      <UniqueNames namedBeforeAnswer={false} answer={() => adds.onAdd({})} />,
+        await waitFor(() =>
+          expect(screen.getByTestId('quick-add-input')).not.toBeDisabled(),
+        );
+        expect(screen.getByTestId('quick-add-toggle')).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        expect(screen.getByTestId('quick-add-input')).toHaveValue('Alice');
+        expect(screen.getByTestId('quick-add-input')).toHaveFocus();
+      },
     );
 
-    const input = await openField();
-    await userEvent.type(input, 'Alice');
-    submit(input);
-    await waitFor(() => expect(adds.onAdd).toHaveBeenCalledTimes(1));
-    await act(async () => adds.answer(added));
-    await waitFor(() => expect(input).toHaveValue(''));
-    await waitFor(() => expect(input).not.toBeDisabled());
+    it.each(['before', 'after'] as const)(
+      'closes once the add succeeds (stage updated %s the submission ends)',
+      async (stageUpdates) => {
+        const deferred = createDeferred();
+        renderField(
+          <LastPlace
+            finished={deferred.promise}
+            outcome="added"
+            stageUpdates={stageUpdates}
+          />,
+        );
 
-    await userEvent.type(input, 'Bob');
-    submit(input);
-    await waitFor(() => expect(adds.onAdd).toHaveBeenCalledTimes(2));
-    await act(async () => adds.answer(refused));
-    await waitFor(() => expect(input).not.toBeDisabled());
+        const input = await openField();
+        await userEvent.type(input, 'Alice');
+        fireEvent.submit(input.closest('form')!);
+        await waitFor(() => expect(input).toBeDisabled());
+        expect(screen.getByTestId('quick-add-toggle')).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
 
-    expectOpen();
-    expect(input).toHaveValue('Bob');
-    expect(await screen.findByText(refusalReason)).toBeInTheDocument();
-  });
+        deferred.resolve();
 
-  it("shows why the next entry breaks the field's rules", async () => {
-    const answer = vi.fn(async () => added);
-    render(<UniqueNames namedBeforeAnswer answer={answer} required />);
-
-    const input = await openField();
-    await userEvent.type(input, 'Alice');
-    submit(input);
-    await waitFor(() => expect(input).toHaveValue(''));
-    await waitFor(() => expect(input).not.toBeDisabled());
-
-    // The same name again: the field's own rules refuse it, so the add is
-    // never asked, and the reason is shown where the name was entered.
-    await userEvent.type(input, 'Alice');
-    submit(input);
-    await waitFor(() => expect(input).not.toBeDisabled());
-
-    expect(answer).toHaveBeenCalledTimes(1);
-    expect(input).toHaveValue('Alice');
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'This value is used elsewhere. It must be unique.',
-    );
-  });
-});
-
-describe('QuickAddField when the name being added takes the last place', () => {
-  afterEach(() => {
-    cleanup();
-  });
-
-  // The stage counts the add while it is under way, so the field is disabled
-  // from the moment the name is submitted until the add settles. The stage's
-  // own update can reach the field before or after the form reports that the
-  // submission is over; in a browser it arrives after it.
-  function LastPlace({
-    finished,
-    outcome,
-    stageUpdates,
-  }: {
-    finished: Promise<void>;
-    outcome: FormSubmissionResult;
-    stageUpdates: 'before' | 'after';
-  }) {
-    const [full, setFull] = useState(false);
-    return (
-      <QuickAddField
-        name="name"
-        placeholder="Type a name"
-        disabled={full}
-        onAdd={async () => {
-          setFull(true);
-          await finished;
-          if (!outcome.success) {
-            if (stageUpdates === 'before') setFull(false);
-            else setTimeout(() => setFull(false), 20);
-          }
-          return outcome;
-        }}
-      />
-    );
-  }
-
-  it.each(['before', 'after'] as const)(
-    'keeps the field open, with the name and focus, if the add is refused (stage updated %s the submission ends)',
-    async (stageUpdates) => {
-      const deferred = createDeferred();
-      render(
-        <LastPlace
-          finished={deferred.promise}
-          outcome={refused}
-          stageUpdates={stageUpdates}
-        />,
-      );
-
-      const input = await openField();
-      await userEvent.type(input, 'Alice');
-      submit(input);
-      await waitFor(() => expect(input).toBeDisabled());
-      // Browsers take focus from a control that becomes disabled, which
-      // jsdom does not.
-      const elsewhere = document.body.appendChild(
-        document.createElement('button'),
-      );
-      act(() => elsewhere.focus());
-      elsewhere.remove();
-      expect(document.activeElement).toBe(document.body);
-
-      deferred.resolve();
-
-      await waitFor(() =>
-        expect(screen.getByTestId('quick-add-input')).not.toBeDisabled(),
-      );
-      expectOpen();
-      expect(screen.getByTestId('quick-add-input')).toHaveValue('Alice');
-      expect(screen.getByTestId('quick-add-input')).toHaveFocus();
-      expect(await screen.findByText(refusalReason)).toBeInTheDocument();
-    },
-  );
-
-  it('closes once the add succeeds', async () => {
-    const deferred = createDeferred();
-    render(
-      <LastPlace
-        finished={deferred.promise}
-        outcome={added}
-        stageUpdates="before"
-      />,
-    );
-
-    const input = await openField();
-    await userEvent.type(input, 'Alice');
-    submit(input);
-    await waitFor(() => expect(input).toBeDisabled());
-    expectOpen();
-
-    deferred.resolve();
-
-    await waitFor(() =>
-      expect(screen.getByTestId('quick-add-toggle')).toHaveAttribute(
-        'aria-pressed',
-        'false',
-      ),
+        await waitFor(() =>
+          expect(screen.getByTestId('quick-add-toggle')).toHaveAttribute(
+            'aria-pressed',
+            'false',
+          ),
+        );
+      },
     );
   });
 });

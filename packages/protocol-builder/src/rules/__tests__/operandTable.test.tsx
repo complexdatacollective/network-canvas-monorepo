@@ -4,7 +4,12 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
+import { withInterfaceText } from '@codaco/interview/supplied-wording';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  createDefaultFinishSessionStage,
+  createProtocolObjectId,
   type FilterOperator,
   filterRuleSchema,
   filterValueSchema,
@@ -12,15 +17,13 @@ import {
   validateProtocol,
   VariableTypesKeys,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
   attributeField,
   chooseAttributeById,
 } from '../../testing/attributePicker.ts';
+import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 import {
-  canAuthorRuleForType,
   type OperandControl,
   operandRequirement,
   operatorsForSubject,
@@ -32,6 +35,16 @@ import RuleEditorDialog, { type RuleTypeOption } from '../RuleEditorDialog.tsx';
 import { ruleSetTargets } from '../ruleSet.ts';
 import { RuleEditorHost, STAGE_SECTION } from './ruleEditorHost.tsx';
 
+const PERSON = testTypeId('person');
+const PLACE = testTypeId('place');
+const AGE = testVariableId('age');
+const BAND = testVariableId('band');
+const BORN = testVariableId('born');
+const CLOSENESS = testVariableId('closeness');
+const MOOD = testVariableId('mood');
+const NOTE = testVariableId('note');
+const FLAG = testVariableId('flag');
+
 /**
  * One attribute of every type the schema has, so the sweep below covers the
  * catalogue rather than a selection from it.
@@ -39,49 +52,67 @@ import { RuleEditorHost, STAGE_SECTION } from './ruleEditorHost.tsx';
  * The names are what the picker shows; the ids are what a rule stores.
  */
 const ATTRIBUTES: Readonly<Record<VariableType, string>> = Object.freeze({
-  boolean: 'flag',
-  text: 'note',
-  number: 'age',
-  scalar: 'closeness',
-  datetime: 'born',
-  ordinal: 'band',
-  categorical: 'mood',
-  location: 'place',
-  layout: 'spot',
+  boolean: FLAG,
+  text: NOTE,
+  number: AGE,
+  scalar: CLOSENESS,
+  datetime: BORN,
+  ordinal: BAND,
+  categorical: MOOD,
+  location: PLACE,
 });
 
 const personVariables: SectionDoc['variables'] = {
-  flag: { name: 'Flag', type: 'boolean', component: 'Boolean' },
-  note: { name: 'Note', type: 'text', component: 'Text' },
-  age: { name: 'Age', type: 'number', component: 'Number' },
-  closeness: {
+  [FLAG]: {
+    name: 'Flag',
+    type: 'boolean',
+    component: 'Boolean',
+  },
+  [NOTE]: {
+    name: 'Note',
+    type: 'text',
+    component: 'Text',
+  },
+  [AGE]: {
+    name: 'Age',
+    type: 'number',
+    component: 'Number',
+  },
+  [CLOSENESS]: {
     name: 'Closeness',
     type: 'scalar',
     component: 'VisualAnalogScale',
   },
-  born: { name: 'Born', type: 'datetime', component: 'DatePicker' },
-  band: {
+  [BORN]: {
+    name: 'Born',
+    type: 'datetime',
+    component: 'DatePicker',
+  },
+  [BAND]: {
     name: 'Band',
     type: 'ordinal',
     component: 'RadioGroup',
     options: [
-      { label: 'Low', value: 1 },
-      { label: 'High', value: 2 },
+      { id: testId('option/Band/1'), label: { en: 'Low' }, value: 1 },
+      { id: testId('option/Band/2'), label: { en: 'High' }, value: 2 },
     ],
   },
-  mood: {
+  [MOOD]: {
     name: 'Mood',
     type: 'categorical',
     component: 'CheckboxGroup',
     options: [
-      { label: 'Happy', value: 'happy' },
-      { label: 'Sad', value: 'sad' },
+      {
+        id: testId('option/Mood/happy'),
+        label: { en: 'Happy' },
+        value: 'happy',
+      },
+      { id: testId('option/Mood/sad'), label: { en: 'Sad' }, value: 'sad' },
     ],
   },
-  // The two the schema calls non-renderable: they are recorded by the stage
-  // that captures them rather than by a form control, so they carry none.
-  place: { name: 'Place', type: 'location' },
-  spot: { name: 'Spot', type: 'layout' },
+  // The schema calls it non-renderable: it is recorded by the stage that
+  // captures it rather than by a form control, so it carries none.
+  [PLACE]: { name: 'Place', type: 'location' },
 };
 
 const personDefinition = {
@@ -93,23 +124,36 @@ const personDefinition = {
 
 const settingsSection = sectionId({ kind: 'settings' });
 const stageOrderSection = sectionId({ kind: 'stageOrder' });
-const personSection = sectionId({ kind: 'codebookNode', typeId: 'person' });
+const personSection = sectionId({ kind: 'codebookNode', typeId: PERSON });
+
+const STAGE_ID = createProtocolObjectId();
 
 const stageFields: SectionDoc = {
-  label: 'Details',
-  subject: { entity: 'node', type: 'person' },
-  form: { fields: [{ variable: 'age', prompt: 'How old are they?' }] },
-  introductionPanel: { title: 'About them', text: 'A few questions.' },
+  label: { en: 'Details' },
+  subject: { entity: 'node', types: [PERSON] },
+  form: {
+    fields: [
+      {
+        id: createProtocolObjectId(),
+        variable: AGE,
+        prompt: { en: 'How old are they?' },
+      },
+    ],
+  },
 };
 
 const baseSections: Record<string, SectionDoc> = {
-  [settingsSection]: { name: 'Operand table', schemaVersion: 8 },
-  [stageOrderSection]: { stages: ['stage-1'] },
-  [STAGE_SECTION]: { id: 'stage-1', type: 'AlterForm', ...stageFields },
+  [settingsSection]: {
+    name: 'Operand table',
+    schemaVersion: 9,
+    localization: { defaultLocale: 'en', locales: ['en'] },
+  },
+  [stageOrderSection]: { stages: [STAGE_ID] },
+  [STAGE_SECTION]: { id: STAGE_ID, type: 'AlterForm', ...stageFields },
   [personSection]: personDefinition,
 };
 
-const codebook = { node: { person: personDefinition } };
+const codebook = { node: { [PERSON]: personDefinition } };
 
 const RULE_TYPES: readonly RuleTypeOption[] = [
   {
@@ -253,19 +297,28 @@ const buildRule = async (
  * find out whether it IS a valid protocol, and a fixture typed as one would
  * have the question answered by the compiler instead.
  */
-const protocolWith = (rule: RuleDraft): unknown => ({
-  name: 'Operand table',
-  schemaVersion: 8,
-  codebook,
-  stages: [
-    {
-      id: 'stage-1',
-      type: 'AlterForm',
-      ...stageFields,
-      filter: { rules: [rule] },
-    },
-  ],
-});
+const localization = { defaultLocale: 'en', locales: ['en'] };
+
+// Holding the interface text it uses, as every protocol an editor writes does.
+const protocolWith = (rule: RuleDraft): unknown =>
+  withInterfaceText({
+    name: 'Operand table',
+    schemaVersion: 9,
+    localization,
+    codebook,
+    stages: [
+      {
+        id: STAGE_ID,
+        type: 'AlterForm',
+        ...stageFields,
+        filter: { rules: [rule] },
+      },
+      createDefaultFinishSessionStage({
+        id: createProtocolObjectId(),
+        localization,
+      }),
+    ],
+  });
 
 const validationIssues = async (rule: RuleDraft): Promise<string[]> => {
   const result = await validateProtocol(
@@ -448,11 +501,11 @@ describe('an operand the rule already holds', () => {
  */
 describe('an ordinal rule already comparing against a set of options', () => {
   const storedSet: RuleDraft = {
-    id: 'rule-a',
+    id: createProtocolObjectId(),
     type: 'node',
     options: {
-      type: 'person',
-      attribute: 'band',
+      type: PERSON,
+      attribute: BAND,
       operator: 'INCLUDES',
       value: [1, 2],
     },
@@ -486,15 +539,16 @@ describe('an ordinal rule already comparing against a set of options', () => {
 });
 
 describe('an attribute the protocol can hold no operand for', () => {
-  it('offers a layout attribute no operator, and so does not offer it at all', () => {
-    // Every operator the schema allows a layout attribute compares the operand
-    // against the ANSWER, and a layout answer is a point. `filterValueSchema`
+  it('offers a layout no operator, and so offers it in no rule', () => {
+    // Every operator the schema allows a rule naming a layout compares the
+    // operand against the ANSWER, and a layout's answer is a point. A layout
+    // is no variable type: its operators are read through the layout lookup. `filterValueSchema`
     // holds numbers, strings, booleans and lists — never an object — so there
     // is no value a rule could carry, and a text box beside one commits a
     // string that can never equal `{ x, y }`.
     expect([...operatorsForSubject('layout')]).toEqual([]);
-    expect(ruleVariableTypes).not.toContain('layout');
-    expect(canAuthorRuleForType('layout')).toBe(false);
+    expect(operandRequirement('layout', 'EXACTLY')).toBeUndefined();
+    expect(operandRequirement('layout', 'EXISTS')?.kind).toBe('none');
     // And a rule a protocol already holds against one is REPORTED rather than
     // passed as text: the string a free-text operand commits validates against
     // the schema perfectly well, and can never equal `{ x, y }`, so the

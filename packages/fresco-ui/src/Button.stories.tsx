@@ -26,7 +26,7 @@ const iconMap = {
   download: <Download className="size-4" />,
   upload: <Upload className="size-4" />,
   trash: <Trash className="size-4" />,
-  chevronRight: <ChevronRight className="size-4" />,
+  chevronRight: <ChevronRight className="size-4 rtl:-scale-x-100" />,
 };
 
 type ButtonStoryArgs = ComponentProps<typeof Button> & {
@@ -78,7 +78,6 @@ The story controls map these states to their native or ARIA props while allowing
         'default',
         'default-inverted',
         'raised',
-        'outline',
         'text',
         'dashed',
         'link',
@@ -174,9 +173,6 @@ export const Variants: Story = {
         <Button {...args} variant="raised">
           Raised
         </Button>
-        <Button {...args} variant="outline">
-          Outline
-        </Button>
         <Button {...args} variant="text">
           Text
         </Button>
@@ -201,8 +197,7 @@ export const Colors: Story = {
   render: () => (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-4">
-        <Button color="default">Default</Button>
-        <Button color="dynamic">Dynamic</Button>
+        <Button>Default</Button>
         <Button color="primary">Primary</Button>
         <Button color="secondary">Secondary</Button>
         <Button color="warning">Warning</Button>
@@ -289,7 +284,10 @@ export const Icons: Story = {
         <div className="flex flex-col gap-2">
           <span className="text-text/70 text-xs">Right</span>
           <div className="flex gap-2">
-            <Button icon={<ChevronRight />} iconPosition="right">
+            <Button
+              icon={<ChevronRight className="rtl:-scale-x-100" />}
+              iconPosition="right"
+            >
               Next
             </Button>
           </div>
@@ -326,9 +324,6 @@ export const Icons: Story = {
           <Button icon={<Check />} variant="default">
             Default
           </Button>
-          <Button icon={<Check />} variant="outline">
-            Outline
-          </Button>
           <Button icon={<Check />} variant="text">
             Text
           </Button>
@@ -347,12 +342,7 @@ export const Icons: Story = {
           Colors
         </Heading>
         <div className="flex flex-wrap gap-2">
-          <Button icon={<Plus />} color="default">
-            Default
-          </Button>
-          <Button icon={<Plus />} color="dynamic">
-            Dynamic
-          </Button>
+          <Button icon={<Plus />}>Default</Button>
           <Button icon={<Plus />} color="primary">
             Primary
           </Button>
@@ -397,13 +387,10 @@ export const States: Story = {
 
 export const DisabledStates: Story = {
   render: () => (
-    <div className="grid grid-cols-[auto_repeat(5,1fr)] gap-4">
+    <div className="grid grid-cols-[auto_repeat(4,1fr)] gap-4">
       <span className="text-sm font-medium" />
       <span className="text-center text-xs font-medium text-current/70">
         Default
-      </span>
-      <span className="text-center text-xs font-medium text-current/70">
-        Outline
       </span>
       <span className="text-center text-xs font-medium text-current/70">
         Text
@@ -419,9 +406,6 @@ export const DisabledStates: Story = {
           <span className="text-sm font-medium capitalize">{color}:</span>
           <Button variant="default" color={color} disabled>
             Default
-          </Button>
-          <Button variant="outline" color={color} disabled>
-            Outline
           </Button>
           <Button variant="text" color={color} disabled>
             Text
@@ -443,7 +427,6 @@ export const LoadingSkeleton: Story = {
     <div className="flex flex-col gap-4">
       <div className="flex gap-4">
         <ButtonSkeleton />
-        <ButtonSkeleton variant="outline" />
         <ButtonSkeleton size="lg" />
       </div>
     </div>
@@ -461,7 +444,6 @@ export const MotionVariant: Story = {
         Animated Button
       </MotionButton>
       <MotionButton
-        variant="outline"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.5 }}
@@ -474,16 +456,13 @@ export const MotionVariant: Story = {
 
 export const ColorVariantCombinations: Story = {
   render: () => (
-    <div className="grid grid-cols-[auto_repeat(7,1fr)] gap-4">
+    <div className="grid grid-cols-[auto_repeat(6,1fr)] gap-4">
       <span className="text-sm font-medium" />
       <span className="text-center text-xs font-medium text-current/70">
         Default
       </span>
       <span className="text-center text-xs font-medium text-current/70">
         Default inverted
-      </span>
-      <span className="text-center text-xs font-medium text-current/70">
-        Outline
       </span>
       <span className="text-center text-xs font-medium text-current/70">
         Text
@@ -505,9 +484,6 @@ export const ColorVariantCombinations: Story = {
           </Button>
           <Button variant="default-inverted" color={color}>
             Inverted
-          </Button>
-          <Button variant="outline" color={color}>
-            Outline
           </Button>
           <Button variant="text" color={color}>
             Text
@@ -594,7 +570,11 @@ export const LinkVariant: Story = {
             <Button variant="link" icon={<Download />}>
               Download
             </Button>
-            <Button variant="link" icon={<ChevronRight />} iconPosition="right">
+            <Button
+              variant="link"
+              icon={<ChevronRight className="rtl:-scale-x-100" />}
+              iconPosition="right"
+            >
               Learn more
             </Button>
           </div>
@@ -638,166 +618,85 @@ export const AdaptiveToContext: Story = {
     <div className="flex flex-col gap-8">
       <div>
         <Heading level="h3" margin="none" className="mb-4 text-lg">
-          Dynamic variant adapts to container colors
+          The default color adapts to its container
         </Heading>
         <Paragraph margin="none" className="text-text/70 mb-6 text-sm">
-          The dynamic button variant uses CSS custom properties to adapt to the
-          text and background colors of its container. The raised treatment also
-          derives its lower edge from those contextual colors.
+          A button with no color takes its text color from its container and
+          mixes its fill from the container background, so it reads on any
+          surface. The raised treatment also derives its lower edge from those
+          colors. A link keeps the link color, so on a colored surface give it
+          the text-current class.
         </Paragraph>
       </div>
 
       <div className="flex flex-col gap-6">
         <div className="bg-background text-text publish-colors flex items-center gap-4 rounded-lg border p-6">
           <span className="w-40 text-sm font-medium">Background:</span>
-          <Button variant="default" color="dynamic">
-            Default
-          </Button>
-          <Button variant="raised" color="dynamic">
-            Raised
-          </Button>
-          <Button variant="dashed" color="dynamic">
-            Dashed
-          </Button>
-          <Button variant="outline" color="dynamic">
-            Outline
-          </Button>
-          <Button variant="text" color="dynamic">
-            Text
-          </Button>
-          <Button variant="link" color="dynamic">
-            Link
-          </Button>
+          <Button variant="default">Default</Button>
+          <Button variant="raised">Raised</Button>
+          <Button variant="dashed">Dashed</Button>
+          <Button variant="text">Text</Button>
+          <Button variant="link">Link</Button>
         </div>
 
         <div className="bg-primary text-primary-contrast publish-colors flex items-center gap-4 rounded-lg border p-6">
           <span className="w-40 text-sm font-medium">Primary:</span>
-          <Button variant="default" color="dynamic">
-            Default
-          </Button>
-          <Button variant="raised" color="dynamic">
-            Raised
-          </Button>
-          <Button variant="dashed" color="dynamic">
-            Dashed
-          </Button>
-          <Button variant="outline" color="dynamic">
-            Outline
-          </Button>
-          <Button variant="text" color="dynamic">
-            Text
-          </Button>
-          <Button variant="link" color="dynamic">
+          <Button variant="default">Default</Button>
+          <Button variant="raised">Raised</Button>
+          <Button variant="dashed">Dashed</Button>
+          <Button variant="text">Text</Button>
+          <Button variant="link" className="text-current">
             Link
           </Button>
         </div>
 
         <div className="bg-secondary text-secondary-contrast publish-colors flex items-center gap-4 rounded-lg border p-6">
           <span className="w-40 text-sm font-medium">Secondary:</span>
-          <Button variant="default" color="dynamic">
-            Default
-          </Button>
-          <Button variant="raised" color="dynamic">
-            Raised
-          </Button>
-          <Button variant="dashed" color="dynamic">
-            Dashed
-          </Button>
-          <Button variant="outline" color="dynamic">
-            Outline
-          </Button>
-          <Button variant="text" color="dynamic">
-            Text
-          </Button>
-          <Button variant="link" color="dynamic">
+          <Button variant="default">Default</Button>
+          <Button variant="raised">Raised</Button>
+          <Button variant="dashed">Dashed</Button>
+          <Button variant="text">Text</Button>
+          <Button variant="link" className="text-current">
             Link
           </Button>
         </div>
 
         <div className="bg-surface-1 text-surface-1-contrast publish-colors flex items-center gap-4 rounded-lg border p-6">
           <span className="w-40 text-sm font-medium">Surface 1:</span>
-          <Button variant="default" color="dynamic">
-            Default
-          </Button>
-          <Button variant="raised" color="dynamic">
-            Raised
-          </Button>
-          <Button variant="dashed" color="dynamic">
-            Dashed
-          </Button>
-          <Button variant="outline" color="dynamic">
-            Outline
-          </Button>
-          <Button variant="text" color="dynamic">
-            Text
-          </Button>
-          <Button variant="link" color="dynamic">
-            Link
-          </Button>
+          <Button variant="default">Default</Button>
+          <Button variant="raised">Raised</Button>
+          <Button variant="dashed">Dashed</Button>
+          <Button variant="text">Text</Button>
+          <Button variant="link">Link</Button>
         </div>
 
         <div className="bg-surface-2 text-surface-2-contrast publish-colors flex items-center gap-4 rounded-lg border p-6">
           <span className="w-40 text-sm font-medium">Surface 2:</span>
-          <Button variant="default" color="dynamic">
-            Default
-          </Button>
-          <Button variant="raised" color="dynamic">
-            Raised
-          </Button>
-          <Button variant="dashed" color="dynamic">
-            Dashed
-          </Button>
-          <Button variant="outline" color="dynamic">
-            Outline
-          </Button>
-          <Button variant="text" color="dynamic">
-            Text
-          </Button>
-          <Button variant="link" color="dynamic">
-            Link
-          </Button>
+          <Button variant="default">Default</Button>
+          <Button variant="raised">Raised</Button>
+          <Button variant="dashed">Dashed</Button>
+          <Button variant="text">Text</Button>
+          <Button variant="link">Link</Button>
         </div>
 
         <div className="bg-destructive text-destructive-contrast publish-colors flex items-center gap-4 rounded-lg border p-6">
           <span className="w-40 text-sm font-medium">Destructive:</span>
-          <Button variant="default" color="dynamic">
-            Default
-          </Button>
-          <Button variant="raised" color="dynamic">
-            Raised
-          </Button>
-          <Button variant="dashed" color="dynamic">
-            Dashed
-          </Button>
-          <Button variant="outline" color="dynamic">
-            Outline
-          </Button>
-          <Button variant="text" color="dynamic">
-            Text
-          </Button>
-          <Button variant="link" color="dynamic">
+          <Button variant="default">Default</Button>
+          <Button variant="raised">Raised</Button>
+          <Button variant="dashed">Dashed</Button>
+          <Button variant="text">Text</Button>
+          <Button variant="link" className="text-current">
             Link
           </Button>
         </div>
 
         <div className="bg-success text-success-contrast publish-colors flex items-center gap-4 rounded-lg border p-6">
           <span className="w-40 text-sm font-medium">Success:</span>
-          <Button variant="default" color="dynamic">
-            Default
-          </Button>
-          <Button variant="raised" color="dynamic">
-            Raised
-          </Button>
-          <Button variant="dashed" color="dynamic">
-            Dashed
-          </Button>
-          <Button variant="outline" color="dynamic">
-            Outline
-          </Button>
-          <Button variant="text" color="dynamic">
-            Text
-          </Button>
-          <Button variant="link" color="dynamic">
+          <Button variant="default">Default</Button>
+          <Button variant="raised">Raised</Button>
+          <Button variant="dashed">Dashed</Button>
+          <Button variant="text">Text</Button>
+          <Button variant="link" className="text-current">
             Link
           </Button>
         </div>

@@ -62,12 +62,6 @@ const VARIABLE_TYPE_LABELS = defineMessages({
     description:
       'Choice offered for what an attribute records: a date. The schema calls this type datetime; researchers call it a date.',
   },
-  layout: {
-    id: 'protocolBuilder.codebookVariable.typeLayout',
-    defaultMessage: 'Layout',
-    description:
-      'Choice offered for what an attribute records: where a network member sits on a canvas the participant arranges.',
-  },
   location: {
     id: 'protocolBuilder.codebookVariable.typeLocation',
     defaultMessage: 'Location',
@@ -75,6 +69,9 @@ const VARIABLE_TYPE_LABELS = defineMessages({
       'Choice offered for what an attribute records: a place on a map.',
   },
 });
+
+const hasLabel = (type: string): type is keyof typeof VARIABLE_TYPE_LABELS =>
+  Object.hasOwn(VARIABLE_TYPE_LABELS, type);
 
 /**
  * What one kind of attribute is called, for a surface naming the type a
@@ -86,9 +83,7 @@ const VARIABLE_TYPE_LABELS = defineMessages({
 export const variableTypeLabel = (
   type: string | undefined,
 ): MessageDescriptor | undefined =>
-  type !== undefined && type in VARIABLE_TYPE_LABELS
-    ? VARIABLE_TYPE_LABELS[type as keyof typeof VARIABLE_TYPE_LABELS]
-    : undefined;
+  type !== undefined && hasLabel(type) ? VARIABLE_TYPE_LABELS[type] : undefined;
 
 /**
  * The theme colour each kind of attribute is marked in, so a badge naming a
@@ -108,16 +103,18 @@ export const VARIABLE_TYPE_BADGE_COLORS = {
   categorical: 'mustard',
   scalar: 'kiwi',
   datetime: 'tomato',
-  layout: 'purple-pizazz',
   location: 'slate-blue-dark',
 } as const satisfies Record<VariableType, BadgeColor>;
 
+const hasBadgeColor = (
+  type: string,
+): type is keyof typeof VARIABLE_TYPE_BADGE_COLORS =>
+  Object.hasOwn(VARIABLE_TYPE_BADGE_COLORS, type);
+
 /** The colour a badge naming `type` is drawn in. */
 export const variableTypeBadgeColor = (type: string | undefined): BadgeColor =>
-  type !== undefined && type in VARIABLE_TYPE_BADGE_COLORS
-    ? VARIABLE_TYPE_BADGE_COLORS[
-        type as keyof typeof VARIABLE_TYPE_BADGE_COLORS
-      ]
+  type !== undefined && hasBadgeColor(type)
+    ? VARIABLE_TYPE_BADGE_COLORS[type]
     : 'charcoal';
 
 /**
@@ -136,7 +133,6 @@ export const VARIABLE_TYPE_OPTIONS = [
   { label: VARIABLE_TYPE_LABELS.categorical, value: VariableTypes.categorical },
   { label: VARIABLE_TYPE_LABELS.scalar, value: VariableTypes.scalar },
   { label: VARIABLE_TYPE_LABELS.datetime, value: VariableTypes.datetime },
-  { label: VARIABLE_TYPE_LABELS.layout, value: VariableTypes.layout },
   { label: VARIABLE_TYPE_LABELS.location, value: VariableTypes.location },
 ] as const satisfies readonly Readonly<{
   label: MessageDescriptor;

@@ -119,8 +119,7 @@ jobs:
     outputs:
       docs: ${{ steps.flags.outputs.docs }}
       website: ${{ steps.flags.outputs.website }}
-      studio: ${{ steps.flags.outputs.studio }}
-      studio_upgrade: ${{ steps.flags.outputs.studio_upgrade }}
+      publications: ${{ steps.flags.outputs.publications }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -134,9 +133,6 @@ jobs:
           # detection (replaces the old per-workflow rerun buttons).
           FORCE_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.force_run == true }}
           EVENT_ACTION: ${{ github.event.action }}
-          # The Studio release PR always runs the upgrade lane (#1901). Only a
-          # PR into main is that release PR.
-          HEAD_REF: ${{ github.base_ref == 'main' && github.head_ref || '' }}
         run: |
           # Determine the comparison base — the commit range whose diff decides
           # which conditional jobs run. We DON'T use turbo-ignore because it
@@ -232,77 +228,40 @@ jobs:
           # earlier run's verdict (carry-forward-statuses republishes check
           # runs; it does not feed `quality`), so a push-to-push flag would let
           # an unrelated push after a failing run skip the job and pass the
-          # gate. The flags are `studio` (studio-stack) and `studio_upgrade`
-          # (studio-upgrade); ci-workflow.test.mjs fails if `quality` comes to
-          # require a job on any other detect output. The E2E suites and the
-          # `--affected` test jobs are scoped from the PR base the same way.
+          # gate. No detect flag decides what `quality` requires today, and
+          # ci-workflow.test.mjs fails if `quality` comes to require a job on
+          # a detect output that has not been proved cumulative. The E2E
+          # suites and the `--affected` test jobs are scoped from the PR base
+          # the same way.
           #
-          # This workflow defines both jobs, so it is an input of both, diffed
-          # over the same range: WORKFLOW_CHANGED above is push to push and
-          # cannot stand in for it.
+          # Such a flag must also count this workflow, which defines the job,
+          # as one of its inputs, diffed over the same range: WORKFLOW_CHANGED
+          # above is push to push and cannot stand in for it.
           gate_base="$PREV"
           [[ "$GITHUB_EVENT_NAME" == "pull_request" ]] \
             && gate_base=$(git merge-base "$CURR" "origin/${GITHUB_BASE_REF}" 2>/dev/null || true)
           echo "gate-required flags compare ${gate_base:-(no base)}..$CURR"
-          # The studio-api package and its dependency closure: what the api
-          # image is built from. A plain assignment, so a stale package name
-          # fails the step rather than reading as false inside a condition.
-          studio_api=$(PREV="$gate_base" WORKFLOW_CHANGED=false flag @codaco/studio-api)
 
-          # The Studio deployment stack, for the `studio-stack` job. The
-          # package flag is not enough on its own: the compose files, the
-          # Dockerfile, the environment template, the stack-test scripts and
-          # the self-host guide are all inputs to that job and none of them
-          # lives inside a package the `flag` function's `turbo ls` walks, so
-          # a change confined to any of them would leave the flag false and
-          # the job unrun. The guide is in the list because own-proxy extracts
-          # its nginx configuration from it at run time: editing that block
-          # changes what the job runs. The images are built from the repo
-          # root, so the root files that decide what reaches them are inputs
-          # too: `.dockerignore` filters the context, and `turbo prune` and
-          # `pnpm install` read the root manifest, the lockfile, the workspace
-          # file (its catalog and patch list), the patches and `turbo.json`.
-          studio_stack_paths=(
-            apps/studio/Dockerfile
-            'apps/studio/docker-compose*.yml'
-            apps/studio/.env.example
-            apps/studio/stack-test
-            apps/studio/docs/self-host
-            .dockerignore
-            package.json
-            pnpm-lock.yaml
-            pnpm-workspace.yaml
-            patches
-            turbo.json
-          )
-          studio=false
-          if [[ "$studio_api" == "true" || -z "$gate_base" ]] \
+          # The website's list of publications, for website-preview-checks.
+          # Each entry links to a publisher's page, and only the website's
+          # dead-link crawl checks those links, so a pull request that changes
+          # the list crawls the website preview. Otherwise a link that the
+          # checker cannot open is found only on the next Documentation or
+          # Website release PR. The flag is judged on the whole pull request,
+          # not push to push, so that every push re-runs the crawl: the usual
+          # fix for a failure is a push that adds the link to
+          # .github/dead-link-refusals.json, which changes no package, and
+          # carry-forward-statuses would otherwise republish the failure.
+          # Such a pull request also needs `website` to be true, which keeps
+          # carry-forward-statuses from republishing an earlier verdict over
+          # the job that runs on this commit.
+          publications=false
+          if [[ -z "$gate_base" ]] \
             || ! git diff --quiet "$gate_base" "$CURR" -- \
-              "${studio_stack_paths[@]}" \
-              .github/workflows/ci-and-release.yml; then
-            studio=true
-            echo "Studio stack inputs changed in ${gate_base:-(no base)}..$CURR."
-          fi
-
-          # The Studio upgrade lane, for the `studio-upgrade` job (#1901): an
-          # upgrade from the candidate to a code-only release and to a release
-          # carrying a migration, run through the self-host guide's own
-          # commands. The lane tests the api image and the generator that
-          # builds the next release's migration, so everything that selects
-          # the stack selects it: the studio-api package and its dependency
-          # closure, the stack's own files and this workflow. A hand-kept list
-          # of "upgrade-path" files inside the package missed the keyring
-          # check, the fingerprint sync and the schema applier in turn. On top
-          # of that, the lane's own inputs that no package graph sees: the
-          # lane itself and the maintenance page its observer reads, served by
-          # studio-web. Every Studio release PR selects it too.
-          studio_upgrade=false
-          if [[ "$studio" == "true" || "$HEAD_REF" == "changeset-release/studio" ]] \
-            || ! git diff --quiet "$gate_base" "$CURR" -- \
-              apps/studio/release-test \
-              apps/studio/web/public/maintenance.html; then
-            studio_upgrade=true
-            echo "Studio upgrade inputs changed in ${gate_base:-(no base)}..$CURR."
+              apps/networkcanvas.com/content/publications.csv; then
+            publications=true
+            website=true
+            echo "The website's publications changed in ${gate_base:-(no base)}..$CURR."
           fi
 
           # Either public site can contain inbound links to routes owned by the
@@ -315,8 +274,7 @@ jobs:
 
           echo "docs=$docs" >> "$GITHUB_OUTPUT"
           echo "website=$website" >> "$GITHUB_OUTPUT"
-          echo "studio=$studio" >> "$GITHUB_OUTPUT"
-          echo "studio_upgrade=$studio_upgrade" >> "$GITHUB_OUTPUT"
+          echo "publications=$publications" >> "$GITHUB_OUTPUT"
 
   # Decides per suite whether E2E must run for this ref. Feature PRs select the
   # suites whose subject package or workspace dependency closure changed.
@@ -574,11 +532,11 @@ jobs:
   # two minutes or thirty.
   #
   # This job restores or (on a miss) installs and saves ONE union-keyed
-  # Playwright cache entry — every browser any of the four consumer jobs
-  # below need between them — and only main writes it; every consumer reads
-  # it with `actions/cache/restore` and never writes its own PR-scoped copy.
-  # See the comment on the first of those restores (in `test-storybook`) for
-  # the full arrangement and its trade-off.
+  # Playwright cache entry — every browser any consumer job needs between
+  # them — and only main writes it; every consumer reads it with
+  # `actions/cache/restore` and never writes its own PR-scoped copy. See the
+  # comment on that restore in .github/actions/playwright-browsers for the
+  # full arrangement and its trade-off.
   warm-playwright-cache:
     # This job is the only writer of the shared key, so if it fails there is
     # no cache until it succeeds again. Ordinarily that self-heals on the
@@ -600,25 +558,21 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/turbo-ci-setup
-      - name: Resolve the pinned Playwright version
+      - name: Resolve the pinned Playwright version and the cache key
         id: pw
-        # The same lockfile-derived pin the Docker image tag is built from:
-        # the browser build is fixed by the resolved @playwright/test version
-        # either way, so this lane is no less deterministic about Chromium.
-        run: |
-          version="$(grep -oE '@playwright/test@[0-9]+\.[0-9]+\.[0-9]+' pnpm-lock.yaml \
-            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -uV | tail -1 || true)"
-          if [ -z "$version" ]; then
-            echo "::error::could not resolve @playwright/test from pnpm-lock.yaml"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+        # The script every consumer's restore runs, so this job writes the
+        # key they read. The key names the runner's OS release and
+        # architecture as well as the Playwright version; see the script.
+        run: bash .github/actions/playwright-browsers/cache-key.sh
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           # No browser-set suffix: this is the one union key every consumer
-          # job restores, whatever subset of browsers it installs.
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+          # job on this platform restores, whatever subset of browsers it
+          # installs. A consumer on another platform (a self-hosted runner,
+          # or the other image while `ubuntu-latest` moves between two)
+          # misses and downloads its own browsers.
+          key: ${{ steps.pw.outputs.cache-key }}
       - name: Install every browser the consumer jobs need
         # `actions/cache` (not `/restore`) is deliberate here: it restores if
         # this key already has an entry and saves at job end only on a miss,
@@ -627,7 +581,11 @@ jobs:
         # union test-storybook, interview-e2e-native, interviewer-e2e-native
         # and architect-e2e-native install between them.
         id: install
-        run: pnpm --filter @codaco/architect exec playwright install --with-deps chromium firefox webkit
+        uses: ./.github/actions/playwright-browsers
+        with:
+          browsers: chromium firefox webkit
+          package: '@codaco/architect'
+          restore-cache: 'false'
       # Same reasoning as `seed-turbo-cache`'s reporting step: this job is
       # `continue-on-error`, so a failure leaves the run green and nothing
       # else says a word. That matters more here than it looks, because the
@@ -657,45 +615,24 @@ jobs:
     # carries the release jobs.
     continue-on-error: true
     runs-on: ubuntu-latest
-    # The `test` task includes the studio-sync and studio-server conformance
-    # suites, which refuse to skip under CI. Without this they abort the whole
-    # `turbo run`, and the job seeds no cache at all. This job seeds every
-    # package in one run, so it keeps a plain job-level service; the sharded
-    # `test` job starts an equivalent container from a step instead, because
-    # only one of its five shards holds a suite that needs a database and
-    # `services:` cannot be varied per matrix leg.
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: spike
-          POSTGRES_DB: studio_dev
-          # Parallel suites drop ~100-table schemas at once; the default of 64
-          # runs out of shared memory.
-          POSTGRES_INITDB_ARGS: --set=max_locks_per_transaction=256
-        ports:
-          - 54318:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-      # And the rate-limit store the studio-server suite needs for the same
-      # reason (#1909): its limiter suites refuse to skip under CI, so without
-      # this the seeding run aborts and caches nothing.
-      valkey:
-        image: valkey/valkey:8.1-alpine
-        ports:
-          - 63790:6379
-        options: >-
-          --health-cmd "valkey-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           persist-credentials: false
+      # The background-creator suite runs its generated R script and refuses to
+      # skip under CI, so this all-package run needs Rscript and the Latin-1
+      # locale as the shard does. A failed install is reported by name below;
+      # the suite then fails in the test step rather than ending the seed here.
+      - name: Install R for the background-creator script suite
+        id: r
+        continue-on-error: true
+        uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+      - name: Generate the Latin-1 locale for the background-creator script suite
+        id: latin1-locale
+        continue-on-error: true
+        run: |
+          sudo localedef -i en_US -f ISO-8859-1 en_US.ISO-8859-1
+          locale -a | grep -qx 'en_US.iso88591'
       - uses: ./.github/actions/turbo-ci-setup
       - name: Write protocol-validation .env (test fixture)
         env:
@@ -708,37 +645,6 @@ jobs:
             echo "PROTOCOL_ENCRYPTION_IV=$PROTOCOL_ENCRYPTION_IV"
             echo "GITHUB_TOKEN=$TEST_PROTOCOL_TOKEN"
           } > packages/protocol-validation/.env
-      # Starts the dev Garage and Azurite from the dev compose stack (project
-      # `studio-dev`), and waits for Garage — which creates its own bucket as
-      # it starts — to report healthy. The object-store contract suite inside
-      # the Studio server suite runs against both and, like the Postgres and
-      # Valkey suites, refuses to skip under CI; the `asset storage` suite in
-      # src/__tests__/assets.test.ts, which used to skip here for want of a
-      # store, now runs too. A step rather than a `services:` entry because
-      # Garage needs a mounted configuration file and its own start command,
-      # which the compose stack already defines and a service container cannot
-      # take. `continue-on-error` and an `id:` like the seeding steps below, so
-      # a failure here is reported by name rather than only as the Studio suite
-      # failing after it.
-      - name: Start the dev object stores
-        id: object-stores
-        continue-on-error: true
-        run: pnpm --filter @codaco/studio-api dev:object-stores
-      # Seeded on its own first, for the reason the `test` job gives: this
-      # suite's assertions are wall-clock budgets, and turbo kills the
-      # in-flight tasks when any task in the run fails. On 2026-09-06 a
-      # protocol-builder failure here killed @codaco/studio-api#test
-      # mid-run, so main's tip seeded no cache entry for it and every PR built
-      # on that tip had to execute the suite itself.
-      #
-      # Carries an `id:` so the report step below can see it. Without one the
-      # report covered two of this job's three seeding steps, and the missing
-      # one was the Studio suite — the very suite whose cold-cache cost is
-      # what motivated splitting it out of `test` in the first place.
-      - name: Seed the Studio server suite
-        id: studio-server
-        run: pnpm exec turbo run '@codaco/studio-api#test'
-        continue-on-error: true
       # Fresco's `build` script is a bare `next build`, whose env.js validates
       # the full deployment env at config load; this job has no Fresco
       # deployment secrets. The variable reaches the task through
@@ -773,13 +679,37 @@ jobs:
       # take > rebases the form once the protocol takes the save`, which
       # failed at 5161 ms and — under the old `--continue=never` default —
       # would have cancelled every other queued suite's cache seed along with
-      # it. Not applied to the `@codaco/studio-api#test` run above:
-      # `--continue` governs how a multi-task run treats one task's failure,
-      # and a single-task run has nothing else queued behind it to protect.
+      # it.
+      #
+      # A suite the `test` job splits across runners (protocol-builder, in
+      # three parts) is looked up there under one cache entry per part,
+      # because turbo hashes the `--shard` argument each leg passes through.
+      # A whole-suite run here would seed an entry no leg ever reads, so those
+      # suites are left out of the main run and seeded part by part.
       - name: Run tests
         id: test
         continue-on-error: true
-        run: pnpm exec turbo run test --continue=dependencies-successful
+        run: |
+          set -uo pipefail
+          if ! split="$(node scripts/ci/test-shards.mjs split)"; then
+            exit 1
+          fi
+          excluded=()
+          while read -r pkg parts; do
+            [[ -n "$pkg" ]] && excluded+=("--filter=!$pkg")
+          done <<< "$split"
+
+          status=0
+          pnpm exec turbo run test --continue=dependencies-successful \
+            "${excluded[@]}" || status=1
+          while read -r pkg parts; do
+            [[ -n "$pkg" ]] || continue
+            for part in $(seq 1 "$parts"); do
+              pnpm exec turbo run test --filter="$pkg" \
+                -- "--shard=$part/$parts" || status=1
+            done
+          done <<< "$split"
+          exit "$status"
         env:
           SKIP_ENV_VALIDATION: 'true'
       # Surfaces a broken seed instead of letting it fail silently, and then
@@ -805,23 +735,23 @@ jobs:
       - name: Report seed step outcomes
         if: always()
         env:
-          OBJECT_STORES_OUTCOME: ${{ steps.object-stores.outcome }}
-          STUDIO_SERVER_OUTCOME: ${{ steps.studio-server.outcome }}
+          R_OUTCOME: ${{ steps.r.outcome }}
+          LATIN1_LOCALE_OUTCOME: ${{ steps.latin1-locale.outcome }}
           BUILD_TYPECHECK_OUTCOME: ${{ steps.build-typecheck.outcome }}
           TEST_OUTCOME: ${{ steps.test.outcome }}
         run: |
           {
             echo "### Turbo cache seed outcomes"
             echo
-            echo "- object stores: $OBJECT_STORES_OUTCOME"
-            echo "- studio-server: $STUDIO_SERVER_OUTCOME"
+            echo "- R: $R_OUTCOME"
+            echo "- Latin-1 locale: $LATIN1_LOCALE_OUTCOME"
             echo "- build typecheck: $BUILD_TYPECHECK_OUTCOME"
             echo "- test: $TEST_OUTCOME"
           } >> "$GITHUB_STEP_SUMMARY"
           failed=false
           for result in \
-            "object stores=$OBJECT_STORES_OUTCOME" \
-            "studio-server=$STUDIO_SERVER_OUTCOME" \
+            "R=$R_OUTCOME" \
+            "Latin-1 locale=$LATIN1_LOCALE_OUTCOME" \
             "build typecheck=$BUILD_TYPECHECK_OUTCOME" \
             "test=$TEST_OUTCOME"; do
             name="${result%%=*}"
@@ -901,15 +831,10 @@ jobs:
         id: dialog-exits
         continue-on-error: true
         run: pnpm check:dialog-exits
-      # Studio's ERD and README schema section are generated and committed. The
-      # render is CPU-only — no database — so it belongs beside the other
-      # artifact checks rather than in the server's vitest lane, where it
-      # competed for a per-test budget with suites that hold Postgres busy for
-      # minutes and timed the test job out.
-      - name: Check the committed Studio schema docs are current
-        id: studio-schema-docs
+      - name: Check reduced motion is read through AnimationProvider
+        id: reduced-motion
         continue-on-error: true
-        run: pnpm --filter @codaco/studio-api check:schema-docs
+        run: pnpm check:reduced-motion
       - name: Check changed public package versions are unoccupied on npm
         id: npm_versions
         continue-on-error: true
@@ -931,6 +856,13 @@ jobs:
         # Through turbo so the suite is cached like every other test task; it
         # is a root task because scripts/ is not a workspace package.
         run: pnpm exec turbo run //#test:scripts
+      - name: Check repository-wide source invariants
+        id: invariants
+        continue-on-error: true
+        # Scans every package and app, so it is a root task whose inputs cover
+        # them all: a package's own test task only runs when that package (or
+        # a dependency) changed.
+        run: pnpm exec turbo run //#test:invariants
       - name: Build shared packages and release-sensitive apps
         id: build
         continue-on-error: true
@@ -946,48 +878,28 @@ jobs:
           pnpm exec turbo run build --filter='./packages/*' --filter=@codaco/background-creator
           pnpm --filter=@codaco/architect build
           pnpm --filter=@codaco/interviewer build
-          pnpm --filter=@codaco/studio-web build
-      # Architect 8 ships inside Architect 9's deploy as a /v8/ sub-path build,
-      # made from a released tag only after that release is already in
-      # production. Build it here too, so a change that breaks the sub-path
-      # build (or its worker, manifest and asset assertions in
-      # apps/architect/scripts/assert-pwa-build.mjs) fails before merge rather
-      # than after the tag exists. No PostHog credentials: the release-time
-      # sub-path build uploads no source maps either. It replaces the root
-      # build's dist, which nothing after this step reads.
-      - name: Build Architect under its /v8/ sub-path
-        id: architect_subpath_build
+          # The protocol review Worker is bundled only by `wrangler deploy`,
+          # which otherwise first runs when its release PR has merged. The dry
+          # run bundles it the same way and needs no Cloudflare credentials.
+          pnpm --filter=@codaco/protocol-review-worker bundle
+      # The build step above skips the Storybooks, because a source-first
+      # package has no `build` script, and Chromatic builds three of them only
+      # when someone requests a release review. So without this step nothing
+      # in CI runs their static builds before a release. `test:storybook` is
+      # not a substitute: it serves stories through Vite's dev server and
+      # never bundles, and it does not read the generated docs entries either
+      # (a CSF file with `autodocs` and no story exports is skipped). Cached
+      # through turbo like the other build tasks, so it replays on the PRs
+      # that do not touch these packages.
+      - name: Build the Storybooks
+        id: storybooks
         continue-on-error: true
-        env:
-          ARCHITECT_BASE_PATH: /v8/
-        run: pnpm --filter=@codaco/architect build
-      # Interviewer 8 ships the same way, inside Interviewer 9's deploy at /v8/,
-      # built from a released tag by the sub-path dist workflow. Build it here
-      # for the same reason: build.mjs drops the hosting rules and writes
-      # dist-info.json, and apps/interviewer/scripts/assert-pwa-build.mjs then
-      # holds the /v8/ worker, manifest and asset shape. No PostHog
-      # credentials, as above; it replaces the root build's dist, which
-      # nothing after this step reads.
-      - name: Build Interviewer under its /v8/ sub-path
-        id: interviewer_subpath_build
-        continue-on-error: true
-        env:
-          INTERVIEWER_BASE_PATH: /v8/
-        run: pnpm --filter=@codaco/interviewer build
-      # Every other Storybook is built in CI as Chromatic's upload input
-      # (chromatic.yml builds fresco-ui, interview and interviewer). Protocol
-      # Builder has no Chromatic project by design, and the build step above
-      # skips it because a private, source-first package has no `build` script
-      # — so without this step nothing in CI runs its static build at all.
-      # `test:storybook` is not a substitute: it serves stories through Vite's
-      # dev server and never bundles, and it does not read the generated docs
-      # entries either (a CSF file with `autodocs` and no story exports is
-      # skipped). Cached through turbo like the other build tasks, so it
-      # replays on the PRs that do not touch the package.
-      - name: Build the Protocol Builder Storybook
-        id: protocol_builder_storybook
-        continue-on-error: true
-        run: pnpm exec turbo run build-storybook --filter=@codaco/protocol-builder
+        run: >-
+          pnpm exec turbo run build-storybook
+          --filter=@codaco/protocol-builder
+          --filter=@codaco/fresco-ui
+          --filter=@codaco/interview
+          --filter=@codaco/interviewer
       - name: Typecheck workspaces
         id: typecheck
         continue-on-error: true
@@ -1001,13 +913,12 @@ jobs:
           MAPBOX_TOKENS_OUTCOME: ${{ steps.mapbox-tokens.outcome }}
           HYDRATION_FLAG_OUTCOME: ${{ steps.hydration-flag.outcome }}
           DIALOG_EXITS_OUTCOME: ${{ steps.dialog-exits.outcome }}
-          STUDIO_SCHEMA_DOCS_OUTCOME: ${{ steps.studio-schema-docs.outcome }}
+          REDUCED_MOTION_OUTCOME: ${{ steps.reduced-motion.outcome }}
           NPM_VERSIONS_OUTCOME: ${{ steps.npm_versions.outcome }}
           SCRIPTS_OUTCOME: ${{ steps.scripts.outcome }}
+          INVARIANTS_OUTCOME: ${{ steps.invariants.outcome }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
-          ARCHITECT_SUBPATH_BUILD_OUTCOME: ${{ steps.architect_subpath_build.outcome }}
-          INTERVIEWER_SUBPATH_BUILD_OUTCOME: ${{ steps.interviewer_subpath_build.outcome }}
-          PROTOCOL_BUILDER_STORYBOOK_OUTCOME: ${{ steps.protocol_builder_storybook.outcome }}
+          STORYBOOKS_OUTCOME: ${{ steps.storybooks.outcome }}
           TYPECHECK_OUTCOME: ${{ steps.typecheck.outcome }}
         run: |
           failed=false
@@ -1018,13 +929,12 @@ jobs:
             "mapbox-tokens=$MAPBOX_TOKENS_OUTCOME" \
             "hydration-flag=$HYDRATION_FLAG_OUTCOME" \
             "dialog-exits=$DIALOG_EXITS_OUTCOME" \
-            "studio-schema-docs=$STUDIO_SCHEMA_DOCS_OUTCOME" \
+            "reduced-motion=$REDUCED_MOTION_OUTCOME" \
             "npm-versions=$NPM_VERSIONS_OUTCOME" \
             "scripts=$SCRIPTS_OUTCOME" \
+            "invariants=$INVARIANTS_OUTCOME" \
             "build=$BUILD_OUTCOME" \
-            "architect-subpath-build=$ARCHITECT_SUBPATH_BUILD_OUTCOME" \
-            "interviewer-subpath-build=$INTERVIEWER_SUBPATH_BUILD_OUTCOME" \
-            "protocol-builder-storybook=$PROTOCOL_BUILDER_STORYBOOK_OUTCOME" \
+            "storybooks=$STORYBOOKS_OUTCOME" \
             "typecheck=$TYPECHECK_OUTCOME"; do
             echo "$result"
             if [[ "${result#*=}" != "success" ]]; then
@@ -1035,463 +945,6 @@ jobs:
             echo "::error::One or more quality support checks failed"
             exit 1
           fi
-
-  test-studio-server:
-    if: >-
-      github.event_name != 'merge_group'
-      && github.event_name != 'push'
-      && !(github.event_name == 'workflow_dispatch'
-      && inputs.interview_e2e_benchmark == true)
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: spike
-          POSTGRES_DB: studio_dev
-          # Parallel suites drop ~100-table schemas at once; the default of 64
-          # runs out of shared memory.
-          POSTGRES_INITDB_ARGS: --set=max_locks_per_transaction=256
-        ports:
-          - 54318:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-      # The shared rate-limit store (#1909). The suites that exercise it skip
-      # when nothing answers `REDIS_URL` on a developer's machine and throw
-      # here instead, the same way the Postgres suites do: on this runner an
-      # absent store is a broken workflow, not a missing container. The port
-      # matches the committed `.env.development`, which is what the suite
-      # reads.
-      valkey:
-        image: valkey/valkey:8.1-alpine
-        ports:
-          - 63790:6379
-        options: >-
-          --health-cmd "valkey-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/turbo-ci-setup
-      - name: Write protocol-validation .env (test fixture)
-        env:
-          PROTOCOL_ENCRYPTION_KEY: ${{ secrets.PROTOCOL_ENCRYPTION_KEY }}
-          PROTOCOL_ENCRYPTION_IV: ${{ secrets.PROTOCOL_ENCRYPTION_IV }}
-          TEST_PROTOCOL_TOKEN: ${{ secrets.TEST_PROTOCOL_TOKEN }}
-        run: |
-          {
-            echo "PROTOCOL_ENCRYPTION_KEY=$PROTOCOL_ENCRYPTION_KEY"
-            echo "PROTOCOL_ENCRYPTION_IV=$PROTOCOL_ENCRYPTION_IV"
-            echo "GITHUB_TOKEN=$TEST_PROTOCOL_TOKEN"
-          } > packages/protocol-validation/.env
-      # Starts the dev Garage and Azurite from the dev compose stack (project
-      # `studio-dev`), and waits for Garage — which creates its own bucket as
-      # it starts — to report healthy. The object-store contract suite inside
-      # the Studio server suite runs against both and, like the Postgres and
-      # Valkey suites, refuses to skip under CI; the `asset storage` suite in
-      # src/__tests__/assets.test.ts, which used to skip here for want of a
-      # store, now runs too. A step rather than a `services:` entry because
-      # Garage needs a mounted configuration file and its own start command,
-      # which the compose stack already defines and a service container cannot
-      # take.
-      - name: Start the dev object stores
-        run: pnpm --filter @codaco/studio-api dev:object-stores
-      - name: Run the Studio server suite
-        # The only workspace suite whose assertions are wall-clock budgets
-        # rather than logic. The one that a starved event loop actually
-        # breaks is the 150ms delivery lease in
-        # src/team/__tests__/invitation-delivery.test.ts: the dispatcher
-        # renews it from a 50ms setTimeout that has to fire during a real
-        # 450ms pg_sleep, so scheduling jitter, not a hang, is what fails it.
-        # The rest are hang backstops rather than budgets being spent —
-        # `timeout: 10_000` on the ~10 spawnSync launches of the Node
-        # entrypoint, `testTimeout`/`hookTimeout` of 30s as the package-wide
-        # default in vitest.config.ts, and the seeding hooks' 180s (and, in
-        # src/db/__tests__/seed.test.ts, 360s, widened from 180s for being
-        # too tight). Seeding does not take 180s; the ceiling exists to fail
-        # a hung seed rather than a slow one. Read a budget as headroom that
-        # contention eats, not as time the suite spends.
-        #
-        # Before turbo's concurrency was capped here, this suite shared the
-        # 4-vCPU runner with the jsdom suites (architect, protocol-builder,
-        # interview, fresco-ui, interviewer) and those budgets lapsed.
-        # Measured across #1693's runs it passed at or under 408s of suite
-        # wall time and failed at every observed time above that (509s, 519s,
-        # 527s, 583s, 847s, 851s) — thresholds from that shared-runner shape,
-        # not comparable to the times this dedicated job now posts.
-        #
-        # What the suite costs, measured on this job: vitest's two phases sum
-        # to the work, and the workers divide it, down to a floor set by the
-        # longest single file. The file that set that floor was the versioned
-        # migration security suite, which this branch's revert of #1700
-        # deletes along with the migration runner it exercised, so the floor
-        # is now whichever integration file is longest and the measurement
-        # wants repeating before it is quoted again. Shortening the suite means
-        # removing work — see the fingerprint-addressed DDL cache in
-        # src/__tests__/support/schema-ddl.ts, which took the import phase
-        # from ~310s to ~110s by keeping drizzle-kit out of the module graph
-        # of the sixty files that only needed the rendered statements — not
-        # loosening a budget above.
-        #
-        # It is selected far more often than it is touched, because
-        # @codaco/protocol-utilities dev-depends on @codaco/fresco-ui: every
-        # fresco-ui change re-hashes it through `^topo`, and protocol-builder
-        # — where most current work sits — pulls it in the same way. When this
-        # suite ran as the first, blocking step of the `test` job, it cost
-        # about 9 minutes in 33 of 60 sampled successful PR runs (55%) and 0
-        # seconds in the other 27, 28% of that job's total wall time, on a job
-        # that gates 51% of pull requests and finished a median of 7.0 minutes
-        # after the runner-up. It now runs as its own job on its own runner
-        # instead of serially ahead of the rest of the workspace: a dedicated
-        # runner is *more* uncontended than a shared one, so the isolation
-        # this suite has always needed for its wall-clock budgets is
-        # strengthened, not weakened. It also no longer needs
-        # `continue-on-error` — as its own job its verdict is its own, and it
-        # can no longer hide behind, or be hidden by, the workspace suite's
-        # result.
-        run: pnpm exec turbo run '@codaco/studio-api#test'
-
-  # The Studio deployment stack, run the way a self-hoster runs it and once for
-  # each documented swap with the swapped element replaced by a stub (#1909).
-  #
-  # Not a unit suite and not an E2E suite: what it covers is the compose file,
-  # the two images, the routing table and the self-host guide — none of which
-  # any workspace test can reach, because all four are only true once
-  # containers are running. The scripts are `apps/studio/stack-test`, and CI
-  # runs exactly what a developer runs; see that directory's README.
-  #
-  # Selected by detect's `studio` flag, which — because `quality` requires the
-  # job whenever it is true — is judged on the whole pull request rather than
-  # push to push like the site previews' flags. `test-studio-server`'s
-  # exclusions: never on `merge_group` (PR verdicts are authoritative there)
-  # and never on `push`.
-  studio-stack:
-    needs: detect
-    if: >-
-      github.event_name != 'merge_group'
-      && github.event_name != 'push'
-      && !(github.event_name == 'workflow_dispatch'
-      && inputs.interview_e2e_benchmark == true)
-      && needs.detect.outputs.studio == 'true'
-    runs-on: ubuntu-latest
-    # A cold build of studio-api is most of this, and the GitHub Actions cache
-    # below is what keeps it off the critical path on every run after the
-    # first. Once the images exist, each variant is one up/assert/down cycle.
-    # two-api is the longest: it waits out a lock's 30 second lease with one
-    # replica stopped, then relays a save from one replica to a tab watching
-    # on the other.
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
-          persist-credentials: false
-      # `--cache-to type=gha` needs a builder that can export a cache, and the
-      # runner's default one is the `docker` driver, which cannot — it fails
-      # the build rather than ignoring the flag. One `buildx create` rather
-      # than a third-party action: this is the whole of what that action would
-      # do here; `build.sh` calls `docker buildx build`, which follows the
-      # selected builder (`docker build` on this runner does not, and fails).
-      # `docker buildx use` alone was not enough: the first run built on the
-      # default driver and could not export the cache.
-      - name: Select a cache-capable builder
-        run: docker buildx create --name studio-stack --driver docker-container --use
-      # The `gha` cache backend authenticates with the job's runtime token, and
-      # GitHub exposes that (and the cache service address) to ACTIONS, not to
-      # `run:` steps — which is why `docker/build-push-action` can use the
-      # backend and a shell script cannot. Re-exporting the three variables
-      # from inside an action is what makes `build.sh` usable here unchanged,
-      # rather than CI building the images some other way than a developer
-      # does. They are job-scoped and go no further than this job.
-      - name: Expose the Actions cache service to the build
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            for (const name of [
-              'ACTIONS_RUNTIME_TOKEN',
-              'ACTIONS_CACHE_URL',
-              'ACTIONS_RESULTS_URL',
-            ]) {
-              const value = process.env[name];
-              if (value) core.exportVariable(name, value);
-            }
-      - name: Build the stack images
-        env:
-          # Belt and braces with the `buildx create --use` above: buildx reads
-          # this before its saved selection, so the build cannot fall back to
-          # the default driver, whose cache export the first run failed on.
-          BUILDX_BUILDER: studio-stack
-          # Scoped per target by the `{target}` placeholder, so the two images
-          # do not overwrite each other's cache manifest.
-          BUILD_CACHE_FROM: type=gha,scope=studio-stack-{target}
-          # `ignore-error`: a cache export that the service refuses is a slower
-          # next run, not a broken build, and this job's verdict is about the
-          # stack rather than about the cache.
-          BUILD_CACHE_TO: type=gha,scope=studio-stack-{target},mode=max,ignore-error=true
-        run: apps/studio/stack-test/build.sh
-
-      - uses: ./.github/actions/turbo-ci-setup
-      - name: Install Playwright's Chromium
-        run: pnpm --filter @codaco/studio-web exec playwright install --with-deps chromium
-
-      # Serial, and each variant torn down before the next: they share a
-      # Compose project name, the host's ports 80 and 443, and two fixed
-      # subnets. `down.sh` runs whatever the assertions did, so a failed
-      # variant cannot leave containers holding the network the next one needs.
-      - name: The reference stack
-        run: |
-          apps/studio/stack-test/up.sh --variant reference
-          apps/studio/stack-test/assert.sh --variant reference
-          apps/studio/stack-test/participants.sh --variant reference
-      - name: Tear down the reference stack
-        if: always()
-        run: apps/studio/stack-test/down.sh --variant reference
-
-      - name: A swapped database
-        run: |
-          apps/studio/stack-test/up.sh --variant external-postgres
-          apps/studio/stack-test/assert.sh --variant external-postgres
-      - name: Tear down the swapped database
-        if: always()
-        run: apps/studio/stack-test/down.sh --variant external-postgres
-
-      - name: A swapped object store
-        run: |
-          apps/studio/stack-test/up.sh --variant external-bucket
-          apps/studio/stack-test/assert.sh --variant external-bucket
-      - name: Tear down the swapped object store
-        if: always()
-        run: apps/studio/stack-test/down.sh --variant external-bucket
-
-      - name: A swapped object store (Azure Blob)
-        run: |
-          apps/studio/stack-test/up.sh --variant external-bucket-azure
-          apps/studio/stack-test/assert.sh --variant external-bucket-azure
-      - name: Tear down the swapped object store (Azure Blob)
-        if: always()
-        run: apps/studio/stack-test/down.sh --variant external-bucket-azure
-
-      - name: A swapped rate-limit store
-        run: |
-          apps/studio/stack-test/up.sh --variant external-redis
-          apps/studio/stack-test/assert.sh --variant external-redis
-      - name: Tear down the swapped rate-limit store
-        if: always()
-        run: apps/studio/stack-test/down.sh --variant external-redis
-
-      - name: A swapped ingress
-        run: |
-          apps/studio/stack-test/up.sh --variant own-proxy
-          apps/studio/stack-test/assert.sh --variant own-proxy
-      - name: Tear down the swapped ingress
-        if: always()
-        run: apps/studio/stack-test/down.sh --variant own-proxy
-
-      - name: Two API replicas
-        run: |
-          apps/studio/stack-test/up.sh --variant two-api
-          apps/studio/stack-test/assert.sh --variant two-api
-      - name: Tear down two API replicas
-        if: always()
-        run: apps/studio/stack-test/down.sh --variant two-api
-
-      # The assertions print `docker compose ps` and the last 200 log lines
-      # inline, which is where a reader looks first; `down.sh` writes the same
-      # `ps` and the WHOLE log to files before it tears anything down, which is
-      # what a 200-line tail is not enough for. Those, `migrate`'s output and
-      # the nginx configuration own-proxy extracted from the guide are listed
-      # by name rather than uploading the directory: the generated environment
-      # file and the setup token also live there, and an artifact is a worse
-      # place for either than the machine they were made on.
-      - name: Keep the failing run's diagnostics
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: studio-stack-diagnostics
-          include-hidden-files: true
-          path: |
-            apps/studio/stack-test/.work/*-ps.txt
-            apps/studio/stack-test/.work/*-logs.txt
-            apps/studio/stack-test/.work/migrate.log
-            apps/studio/stack-test/.work/nginx.conf
-            apps/studio/web/e2e/test-results/
-          if-no-files-found: warn
-          retention-days: 7
-
-  studio-egress:
-    needs: detect
-    if: >-
-      github.event_name != 'merge_group'
-      && github.event_name != 'push'
-      && !(github.event_name == 'workflow_dispatch'
-      && inputs.interview_e2e_benchmark == true)
-      && needs.detect.outputs.studio == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [telemetry-off, telemetry-on]
-    name: studio-egress (${{ matrix.variant }})
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
-          persist-credentials: false
-      - name: Select a cache-capable builder
-        run: docker buildx create --name studio-stack --driver docker-container --use
-      - name: Expose the Actions cache service to the build
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            for (const name of [
-              'ACTIONS_RUNTIME_TOKEN',
-              'ACTIONS_CACHE_URL',
-              'ACTIONS_RESULTS_URL',
-            ]) {
-              const value = process.env[name];
-              if (value) core.exportVariable(name, value);
-            }
-      - name: Build the stack images
-        env:
-          BUILDX_BUILDER: studio-stack
-          BUILD_CACHE_FROM: type=gha,scope=studio-stack-{target}
-          BUILD_CACHE_TO: type=gha,scope=studio-stack-{target},mode=max,ignore-error=true
-        run: apps/studio/stack-test/build.sh
-
-      - name: What leaves the machine
-        run: |
-          apps/studio/stack-test/up.sh --variant ${{ matrix.variant }}
-          apps/studio/stack-test/egress.sh --variant ${{ matrix.variant }}
-      - name: Tear down
-        if: always()
-        run: apps/studio/stack-test/down.sh --variant ${{ matrix.variant }}
-
-      - name: Keep the failing run's diagnostics
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: studio-egress-${{ matrix.variant }}-diagnostics
-          include-hidden-files: true
-          path: |
-            apps/studio/stack-test/.work/*-ps.txt
-            apps/studio/stack-test/.work/*-logs.txt
-            apps/studio/stack-test/.work/*-egress.jsonl
-            apps/studio/stack-test/.work/migrate.log
-          if-no-files-found: warn
-          retention-days: 7
-
-  # The Studio upgrade lane (#1901): `apps/studio/release-test`, run exactly as
-  # a developer runs it (see that directory's README). It deploys the
-  # candidate, seeds it, and upgrades it with the self-host guide's own
-  # commands — to a code-only release (run A), to a release carrying a real
-  # migration with a delta and a backfill (run B), and, once a release is
-  # published, from that release to the candidate (run C, which the lane adds
-  # itself and fails without). An observer reads `/readyz` throughout and the
-  # lane fails if the instance served anything between `maintenance on` and
-  # `maintenance off`, or if the data after differs from the data before.
-  #
-  # Selected by detect's `studio_upgrade` flag, judged on the whole pull
-  # request: every Studio release PR, any change the studio flag sees (what
-  # the api image is built from), and the lane's own inputs outside the
-  # package graph. Never on `merge_group` or `push`, like `studio-stack`.
-  studio-upgrade:
-    needs: detect
-    if: >-
-      github.event_name != 'merge_group'
-      && github.event_name != 'push'
-      && !(github.event_name == 'workflow_dispatch'
-      && inputs.interview_e2e_benchmark == true)
-      && needs.detect.outputs.studio_upgrade == 'true'
-    runs-on: ubuntu-latest
-    # Two image builds (the candidate pair, then the migration-bearing api)
-    # and two upgrade cycles of about a minute each. The cache below keeps the
-    # builds warm after the first run.
-    timeout-minutes: 40
-    permissions:
-      contents: read
-      # Run C. The previous release is the newest `@codaco/studio-api@<x.y.z>`
-      # git tag (previous-release.mjs); with none, GHCR is never asked. With
-      # one, run.sh logs in to ghcr.io with this job's token and pulls that
-      # release's images, and any failure fails the job.
-      packages: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
-          persist-credentials: false
-          # build-next.sh seals the generated migration against the
-          # repository's history, and run C checks out the previous release's
-          # tag: both need the full history and tags.
-          fetch-depth: 0
-      # The seed and build-next.sh's migration generator run from the
-      # workspace's own dependencies. Not part of a self-hoster's path: the
-      # upgrade itself runs only Docker commands.
-      - uses: ./.github/actions/turbo-ci-setup
-      # The same cache-capable builder and cache exposure as `studio-stack`;
-      # see the comments there. Created but not made current (no `--use`):
-      # BUILDX_BUILDER selects it for the image builds, and build.sh's
-      # relabel step unsets that variable to build `FROM` an image only the
-      # daemon holds, which the daemon's own builder can see and this one
-      # cannot.
-      - name: Create a cache-capable builder
-        run: docker buildx create --name studio-upgrade --driver docker-container
-      - name: Expose the Actions cache service to the build
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            for (const name of [
-              'ACTIONS_RUNTIME_TOKEN',
-              'ACTIONS_CACHE_URL',
-              'ACTIONS_RESULTS_URL',
-            ]) {
-              const value = process.env[name];
-              if (value) core.exportVariable(name, value);
-            }
-      - name: Run the upgrade lane
-        env:
-          BUILDX_BUILDER: studio-upgrade
-          # The same scopes `studio-stack` writes, so either job warms the
-          # other's build of the candidate images.
-          BUILD_CACHE_FROM: type=gha,scope=studio-stack-{target}
-          BUILD_CACHE_TO: type=gha,scope=studio-stack-{target},mode=max,ignore-error=true
-          # Used only for run C's `docker login ghcr.io`, which happens only
-          # when a release tag exists.
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: apps/studio/release-test/run.sh --runs A,B
-
-      # The lane's evidence, kept whatever the verdict: the observer's ticks,
-      # the step timings, the window, diff and restore verdicts, what the new
-      # worker logged, and each run's `docker compose ps` and whole log, both
-      # as upgraded and after the rollback. Named rather than the directory: the
-      # deployment's `.env`, the backup (which holds a copy of the keyring),
-      # the data exports and `migrate`'s output (which can carry a setup
-      # token) also live there.
-      - name: Keep the lane's evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: studio-upgrade-evidence
-          path: |
-            ${{ runner.temp }}/studio-release-test/summary.json
-            ${{ runner.temp }}/studio-release-test/run-*/summary.json
-            ${{ runner.temp }}/studio-release-test/run-*/window.json
-            ${{ runner.temp }}/studio-release-test/run-*/diff.json
-            ${{ runner.temp }}/studio-release-test/run-*/diff-restored.json
-            ${{ runner.temp }}/studio-release-test/run-*/new-worker.json
-            ${{ runner.temp }}/studio-release-test/run-*/restore.log
-            ${{ runner.temp }}/studio-release-test/run-*/logs-upgraded.txt
-            ${{ runner.temp }}/studio-release-test/run-*/events.tsv
-            ${{ runner.temp }}/studio-release-test/run-*/observe.tsv
-            ${{ runner.temp }}/studio-release-test/run-*/ps.txt
-            ${{ runner.temp }}/studio-release-test/run-*/logs.txt
-            ${{ runner.temp }}/studio-release-test/run-*/seed.log
-            ${{ runner.temp }}/studio-release-test/run-*/up.log
-          if-no-files-found: warn
-          retention-days: 7
 
   test:
     # The workspace unit suites, one bucket of packages per parallel runner.
@@ -1512,7 +965,7 @@ jobs:
     # wall-clock budgets still measure the test rather than the queue. scripts/ci/test-shards.mjs owns which package
     # is in which bucket, how the buckets were weighted, and the coverage
     # check that refuses a package belonging to no shard.
-    name: test (shard ${{ matrix.shard }})
+    name: test (shard ${{ matrix.shard }}${{ matrix.part && format(', part {0}', matrix.part) || '' }})
     if: >-
       github.event_name != 'merge_group'
       && github.event_name != 'push'
@@ -1528,22 +981,27 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # One suite, protocol-builder, split three ways by vitest's own
+          # `--shard` (`parts: 3` in scripts/ci/test-shards.mjs; the package's
+          # vitest.sequencer.ts balances the parts by recorded duration).
           - shard: 1
+            part: 1/3
+          - shard: 1
+            part: 2/3
+          - shard: 1
+            part: 3/3
           - shard: 2
-          # packages/studio-sync's conformance suite is the only workspace
-          # suite outside @codaco/studio-api that needs a database, and it
-          # refuses to skip under CI. Its shard starts one; the others do not
-          # pay for it. `services:` cannot be varied per matrix leg, so the
-          # container is started by a step instead — measured at 24s of
-          # "Initialize containers" on every run of the unsharded job.
           - shard: 3
-            postgres: true
             # @codaco/protocol-validation's suite is the only one that reads
             # the encryption keys and the protocol-fetch token, through a
             # `.env` in its own package directory. Only its shard writes them,
             # so the secrets never reach a runner with no use for them.
             protocolValidation: true
+          # @codaco/background-creator runs the R script it generates through
+          # Rscript, which the runner image does not ship, and its suite
+          # refuses to skip under CI. Only its shard installs R.
           - shard: 4
+            rscript: true
           - shard: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
@@ -1552,47 +1010,16 @@ jobs:
           # `--affected` diffs against the PR base; on a shallow clone turbo
           # treats every package as changed.
           fetch-depth: 0
-      # Both Postgres steps run BEFORE the install, so a container that cannot
-      # start fails this job in seconds rather than after a checkout, a pnpm
-      # install and a cache restore. That ordering is what the `services:`
-      # block this replaces gave for free: Actions blocked every step on the
-      # container's healthcheck. Same image, same env (POSTGRES_INITDB_ARGS is
-      # read by the official image's entrypoint either way), same port.
-      - name: Start Postgres for the studio-sync conformance suite
-        if: matrix.postgres
+      - name: Install R for the background-creator script suite
+        if: matrix.rscript
+        uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+      # The runner image ships only UTF-8 locales; the suite's Latin-1 case
+      # needs this one and fails under CI without it.
+      - name: Generate the Latin-1 locale for the background-creator script suite
+        if: matrix.rscript
         run: |
-          docker run --detach --name studio-sync-postgres \
-            --env POSTGRES_PASSWORD=spike \
-            --env POSTGRES_DB=studio_dev \
-            --env POSTGRES_INITDB_ARGS=--set=max_prepared_transactions=10 \
-            --publish 54318:5432 \
-            postgres:18
-      # `-h 127.0.0.1` on purpose: during initdb the official image runs a
-      # temporary server bound to the unix socket only, so a socket-based
-      # pg_isready (what the old service's health-cmd ran) can report ready
-      # before the TCP listener the suite actually connects to exists. The
-      # 120s budget covers that init; a container that has *stopped* is not
-      # going to start listening, so it is reported at once rather than
-      # waited out.
-      - name: Wait for Postgres
-        if: matrix.postgres
-        run: |
-          set -euo pipefail
-          for _ in $(seq 1 60); do
-            if docker exec studio-sync-postgres pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then
-              echo "Postgres is accepting TCP connections"
-              exit 0
-            fi
-            if [[ "$(docker inspect --format '{{.State.Running}}' studio-sync-postgres 2>/dev/null)" != "true" ]]; then
-              docker logs studio-sync-postgres || true
-              echo "::error::The Postgres container stopped before accepting connections"
-              exit 1
-            fi
-            sleep 2
-          done
-          docker logs studio-sync-postgres || true
-          echo "::error::Postgres did not accept connections within 120s"
-          exit 1
+          sudo localedef -i en_US -f ISO-8859-1 en_US.ISO-8859-1
+          locale -a | grep -qx 'en_US.iso88591'
       - uses: ./.github/actions/turbo-ci-setup
       - name: Write protocol-validation .env (test fixture)
         # Only the shard whose bucket holds @codaco/protocol-validation. The
@@ -1621,6 +1048,7 @@ jobs:
         env:
           DIFF_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SHARD: ${{ matrix.shard }}
+          PART: ${{ matrix.part }}
         run: |
           # Restrict this runner to its bucket. scripts/ci/test-shards.mjs emits
           # one `--filter=!<pkg>` for every test-carrying workspace package
@@ -1631,10 +1059,7 @@ jobs:
           # positive filters select: `--filter=@codaco/art` beside the
           # affected selector below would run art on every pull request
           # whether or not the diff touched it. Negations subtract from that
-          # union, which is the intersection a shard actually wants — the same
-          # mechanism that already kept @codaco/studio-api out. That suite
-          # is now excluded by simply belonging to no bucket, so every shard
-          # negates it and the split cannot be undone by editing one shard.
+          # union, which is the intersection a shard actually wants.
           #
           # Via a file rather than `mapfile < <(node ...)`: process
           # substitution discards the script's exit status, so a script that
@@ -1653,6 +1078,16 @@ jobs:
           fi
           mapfile -t SHARD_FILTERS < "$RUNNER_TEMP/shard-filters"
           echo "Shard $SHARD excludes ${#SHARD_FILTERS[@]} packages"
+
+          # A leg that runs one part of a split suite passes the part through
+          # turbo to vitest. Turbo hashes passed-through arguments, so each
+          # part has its own cache entry; seed-turbo-cache seeds them the same
+          # way.
+          PART_ARGS=()
+          if [[ -n "$PART" ]]; then
+            PART_ARGS=(-- "--shard=$PART")
+            echo "Running part $PART of the bucket's suite"
+          fi
 
           # PR checkouts are synthetic merges. Diff against the event's base
           # SHA, then use --affected to scope the run to tasks whose declared
@@ -1703,15 +1138,6 @@ jobs:
           # those tasks were cache replays and killed the runner outright on a
           # pull request that invalidated six packages at once (#2023, run
           # 36858613676, both attempts). Hence job-wide rather than per call.
-          #
-          # The `!@codaco/studio-api` negation SHARD_FILTERS carries: that
-          # suite runs as its own `test-studio-server` job (see the comment
-          # there for why), on its own runner in parallel with these. Without
-          # the exclusion both the `--affected` pass and the full-suite
-          # fallback below would still select `@codaco/studio-api#test` as
-          # a cache miss — turbo has no notion that a sibling job already
-          # claimed it — and run the wall-clock-budgeted suite again, on a
-          # runner it was carved out specifically to avoid sharing.
           if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]] \
             && [[ -n "$DIFF_BASE_SHA" ]] \
             && git cat-file -e "$DIFF_BASE_SHA^{commit}" \
@@ -1726,19 +1152,13 @@ jobs:
             # for TASK selection when `--affected` is present. It is not a
             # silent no-op either: the run prints a "Packages in scope" line
             # that honours the filter and then executes the unfiltered task
-            # set anyway, so the exclusion below reads as working while the
-            # Studio suite runs in this job as well as in
-            # `test-studio-server` -- twice per pull request, the second copy
-            # on the very runner the split exists to get it off, on the
-            # affected path most pull requests take.
+            # set anyway, so the per-shard negations would read as working
+            # while every shard ran the whole affected set.
             #
             # The explicit form obeys every filter. Verified equivalent to
             # `--affected` against two independent bases (23 and 56 selected
             # tasks, identical task IDs both times), and verified to drop
-            # exactly one task when the negation is added. The per-shard
-            # negations ride the same form for the same reason: under
-            # `--affected` they would be ignored and every shard would run the
-            # whole affected set.
+            # exactly one task when a negation is added.
             #
             # Check any change here by EXECUTING turbo, never with `--dry`:
             # `--dry`'s `packages` field reports the filtered scope even in
@@ -1749,22 +1169,27 @@ jobs:
             # @codaco/network-query and @codaco/shared-consts.
             pnpm exec turbo run test \
               --filter="...[$DIFF_BASE_SHA]" \
-              "${SHARD_FILTERS[@]}"
+              "${SHARD_FILTERS[@]}" "${PART_ARGS[@]}"
             exit 0
           fi
 
           echo "Running the full test suite for $GITHUB_EVENT_NAME"
-          pnpm exec turbo run test "${SHARD_FILTERS[@]}"
+          pnpm exec turbo run test "${SHARD_FILTERS[@]}" "${PART_ARGS[@]}"
 
   test-storybook:
     # Storybook's play functions and their assertions, executed in a real
     # browser by vitest. Chromatic captures stories for three of these
-    # projects, but TurboSnap only re-captures the ones a PR changed, and
+    # projects, but only when someone requests a release review, and
     # Architect and Fresco have no Chromatic project at all — so this is the
     # only check that runs every play function on every change.
     #
     # A separate job from `test` because it needs Playwright browsers, which
-    # the plain unit-test runner does not.
+    # the plain unit-test runner does not. Split into legs for the reason
+    # `test` is: the suites run one at a time on a runner (browsers starve
+    # each other on four cores), so serially the full set took 9 minutes on
+    # 30 Oct 2026. scripts/ci/test-shards.mjs (STORYBOOK_SHARDS) owns which
+    # suite runs on which leg and which browsers each leg installs.
+    name: test-storybook (shard ${{ matrix.shard }})
     if: >-
       github.event_name != 'merge_group'
       && github.event_name != 'push'
@@ -1772,67 +1197,78 @@ jobs:
       && inputs.interview_e2e_benchmark == true)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # fresco-ui's stories run a second time in Firefox on generated release
+      # PRs only. Every other PR gets Chromium: the Firefox pass doubled that
+      # suite, and of the defects on record it caught only one (the Likert
+      # slider, June 2026) failed in Firefox alone. A release PR bumps the
+      # version of every package it releases, which makes that package's
+      # suite and its dependents' affected, so a fresco-ui change still runs
+      # in Firefox before it ships.
+      STORYBOOK_FIREFOX: ${{ startsWith(github.head_ref, 'changeset-release/') }}
+    strategy:
+      # Every leg's verdict is wanted; see the same setting on `test`.
+      fail-fast: false
+      matrix:
+        include:
+          # fresco-ui, which adds Firefox on release PRs (STORYBOOK_FIREFOX).
+          - shard: 1
+            browsers: chromium
+            releaseBrowsers: firefox
+          - shard: 2
+            browsers: chromium
+          # Holds `fresco`, whose stories need its Prisma client and Next
+          # types generated first.
+          - shard: 3
+            browsers: chromium
+            frescoCodegen: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           persist-credentials: false
-          # `--affected` diffs against the PR base; on a shallow clone turbo
-          # treats every package as changed.
+          # The affected selection diffs against the PR base; on a shallow
+          # clone turbo treats every package as changed.
           fetch-depth: 0
       - uses: ./.github/actions/turbo-ci-setup
-      - name: Resolve the pinned Playwright version
-        id: pw
-        run: |
-          version="$(grep -oE '@playwright/test@[0-9]+\.[0-9]+\.[0-9]+' pnpm-lock.yaml \
-            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -uV | tail -1 || true)"
-          if [ -z "$version" ]; then
-            echo "::error::could not resolve @playwright/test from pnpm-lock.yaml"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      # One union key, written only by `warm-playwright-cache` on pushes to
-      # main, restored read-only here and by the other three jobs that need
-      # Playwright browsers (interview-e2e-native, interviewer-e2e-native,
-      # architect-e2e-native): a PR-scoped copy is readable by exactly one
-      # pull request, and on 2026-09-10 fourteen of those PR-scoped copies
-      # held 5.17 GB — 53% of the repository's 10 GB cache ceiling — which
-      # evicted the turbo cache entries `test` depends on to stay fast.
-      # `actions/cache/restore` (not `actions/cache`) makes that one-way: each
-      # of these four jobs can read main's warm entry but never writes a
-      # competing copy of its own, warm or not. The deliberate trade: a job
-      # that needs fewer than all three browsers still restores the full
-      # union (this one restores a webkit binary it never launches), a few
-      # hundred MB and some seconds it would not pay from a job-scoped key —
-      # traded for never holding open a second key against the ceiling this
-      # rearrangement exists to protect.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/playwright-browsers
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: Install the pinned browsers
-        # turbo-ci-setup installs with --ignore-scripts, so Playwright's own
-        # postinstall browser download never runs. Firefox is for fresco-ui,
-        # the one project whose storybook suite runs both engines. This step
-        # is the fallback for a cold cache (main's warm job hasn't run yet, or
-        # missed) — a no-op when the binaries the restore above already
-        # placed are present.
-        run: pnpm --filter @codaco/interviewer exec playwright install --with-deps chromium firefox
+          browsers: >-
+            ${{ matrix.browsers }}${{ env.STORYBOOK_FIREFOX == 'true'
+            && matrix.releaseBrowsers
+            && format(' {0}', matrix.releaseBrowsers) || '' }}
+          package: '@codaco/interviewer'
       - name: Generate Fresco's Prisma client and Next types
+        if: matrix.frescoCodegen
         run: pnpm exec turbo run fresco#codegen
       - name: Run storybook tests (PRs run only affected tasks)
         env:
           DIFF_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SHARD: ${{ matrix.shard }}
         run: |
+          # Restricted to this leg's bucket the way `test` restricts a shard:
+          # one `--filter=!<pkg>` per storybook suite the leg does not own,
+          # read through a file so a failed script cannot leave the list empty
+          # and widen the leg to every suite. See `test` for the reasoning.
+          set -euo pipefail
+          if ! node scripts/ci/test-shards.mjs filters "$SHARD" storybook > "$RUNNER_TEMP/shard-filters"; then
+            echo "::error::storybook shard $SHARD could not resolve its package filters; refusing to run every suite"
+            exit 1
+          fi
+          mapfile -t SHARD_FILTERS < "$RUNNER_TEMP/shard-filters"
+
           # Same fail-closed affected selection as the `test` job: a change
           # outside the workspace package trees can alter how these run
           # without being any task's declared input, so it forces the full
-          # set. See that job for the reasoning behind each exclusion.
+          # set. See that job for the reasoning behind each exclusion, and for
+          # why the affected set is spelled `--filter="...[<base>]"`: turbo
+          # ignores every other `--filter` under `--affected`, which would run
+          # every affected suite on every leg.
           #
           # These run one at a time, from `TURBO_CONCURRENCY` at the top of
-          # this file. Each suite drives its own
-          # Chromium (and Firefox, for fresco-ui); in parallel they starve each
-          # other on a four-core runner and the timing-sensitive stories fail on
-          # a half-rendered DOM. Serially the whole set takes about 100s.
+          # this file. Each suite drives its own Chromium (and Firefox, for
+          # fresco-ui); in parallel they starve each other on a four-core
+          # runner and the timing-sensitive stories fail on a half-rendered
+          # DOM.
           if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]] \
             && [[ -n "$DIFF_BASE_SHA" ]] \
             && git cat-file -e "$DIFF_BASE_SHA^{commit}" \
@@ -1842,13 +1278,14 @@ jobs:
               ':(exclude)pnpm-lock.yaml' \
               ':(exclude)scripts/*.test.mjs' ':(exclude)*.md'; then
             echo "Running storybook test tasks affected by $DIFF_BASE_SHA..HEAD"
-            TURBO_SCM_BASE="$DIFF_BASE_SHA" pnpm exec turbo run test:storybook \
-              --affected
+            pnpm exec turbo run test:storybook \
+              --filter="...[$DIFF_BASE_SHA]" \
+              "${SHARD_FILTERS[@]}"
             exit 0
           fi
 
-          echo "Running every storybook suite for $GITHUB_EVENT_NAME"
-          pnpm exec turbo run test:storybook
+          echo "Running every storybook suite in this shard for $GITHUB_EVENT_NAME"
+          pnpm exec turbo run test:storybook "${SHARD_FILTERS[@]}"
 
   # Refuses to merge a stale Version Packages PR. Every push to main
   # regenerates changeset-release/main, but a head generated before main's
@@ -1890,10 +1327,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           PR_HEAD_REF: ${{ github.head_ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           release_pr=false
+          release_head=''
           if [[ "$EVENT_NAME" == 'pull_request' ]]; then
             [[ "$PR_HEAD_REF" == 'changeset-release/main' ]] && release_pr=true
+            release_head=$PR_HEAD_SHA
           else
             # The queue only ever merges the open PR's current head (a push
             # to the branch dequeues it), so this tree merges the release PR
@@ -1912,10 +1352,12 @@ jobs:
               case "$status" in
                 ahead | identical) release_pr=true ;;
               esac
+              release_head=$vp_head
               echo "Open Version Packages PR head $vp_head is '$status' relative to this tree"
             fi
           fi
           echo "release_pr=$release_pr" >> "$GITHUB_OUTPUT"
+          echo "release_head=$release_head" >> "$GITHUB_OUTPUT"
           if [[ "$release_pr" == 'true' ]]; then
             echo "This tree merges the Version Packages PR — checking it"
           else
@@ -1948,16 +1390,40 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
           node scripts/release/check-app-release-notes.mjs --base "$BASE_SHA"
+      # Visual review. Chromatic runs only when someone asks for it on the
+      # release branch (chromatic.yml), and fails while a rendering change
+      # waits for acceptance, so a successful run for this exact head is the
+      # approval. Each push to main regenerates the branch, so the review is
+      # requested again for the head that will merge. While the repository
+      # variable CHROMATIC_RELEASE_REVIEW is not `required` (until the
+      # workflow has been verified against a live snapshot quota), a missing
+      # review is reported as a warning instead.
+      - name: Refuse a release PR whose visual review has not passed
+        if: steps.head.outputs.release_pr == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_HEAD: ${{ steps.head.outputs.release_head }}
+          ENFORCEMENT: ${{ vars.CHROMATIC_RELEASE_REVIEW }}
+        run: |
+          passed=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/chromatic.yml/runs?event=workflow_dispatch&branch=changeset-release/main&head_sha=${RELEASE_HEAD}&status=success&per_page=1" \
+            --jq '.total_count')
+          if [[ "$passed" -gt 0 ]]; then
+            echo "Chromatic passed for release head $RELEASE_HEAD"
+            exit 0
+          fi
+          message="Chromatic has not passed for release head $RELEASE_HEAD. Run 'gh workflow run chromatic.yml --ref changeset-release/main', accept or fix every change it reports, and run it again until it succeeds."
+          if [[ "$ENFORCEMENT" == 'required' ]]; then
+            echo "::error title=Visual review missing::$message"
+            exit 1
+          fi
+          echo "::warning title=Visual review missing::$message The repository variable CHROMATIC_RELEASE_REVIEW is not 'required', so this does not block the merge."
 
   quality:
     needs:
       - lint
       - quality-support
       - test
-      - test-studio-server
-      - studio-stack
-      - studio-egress
-      - studio-upgrade
       - test-storybook
       - detect
       - e2e-policy
@@ -1979,11 +1445,6 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           DETECT_RESULT: ${{ needs.detect.result }}
-          STUDIO_STACK_REQUIRED: ${{ needs.detect.outputs.studio }}
-          STUDIO_STACK_RESULT: ${{ needs.studio-stack.result }}
-          STUDIO_EGRESS_RESULT: ${{ needs.studio-egress.result }}
-          STUDIO_UPGRADE_REQUIRED: ${{ needs.detect.outputs.studio_upgrade }}
-          STUDIO_UPGRADE_RESULT: ${{ needs.studio-upgrade.result }}
           E2E_POLICY_RESULT: ${{ needs.e2e-policy.result }}
           E2E_INTERVIEW_REQUIRED: ${{ needs.e2e-policy.outputs.interview }}
           E2E_INTERVIEWER_REQUIRED: ${{ needs.e2e-policy.outputs.interviewer }}
@@ -1991,7 +1452,6 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           SUPPORT_RESULT: ${{ needs.quality-support.result }}
           TEST_RESULT: ${{ needs.test.result }}
-          STUDIO_SERVER_RESULT: ${{ needs.test-studio-server.result }}
           TEST_STORYBOOK_RESULT: ${{ needs.test-storybook.result }}
           INTERVIEW_E2E_RESULT: ${{ needs.interview-e2e.result }}
           INTERVIEW_E2E_NATIVE_RESULT: ${{ needs.interview-e2e-native.result }}
@@ -2030,48 +1490,11 @@ jobs:
             "$LINT_RESULT" \
             "$SUPPORT_RESULT" \
             "$TEST_RESULT" \
-            "$STUDIO_SERVER_RESULT" \
             "$TEST_STORYBOOK_RESULT"
 
           if [[ "$EVENT_NAME" != "merge_group" && "$DETECT_RESULT" != "success" ]]; then
             echo "::error::quality gate failed — detect concluded '$DETECT_RESULT'"
             exit 1
-          fi
-
-          # The Studio deployment stack (#1909), evaluated the way the E2E
-          # suites below are: on the flag that selected it rather than on the
-          # job's own result, so a job that never ran cannot read as a pass on
-          # a change that needed it. `skipped` is the correct outcome for a
-          # pull request that does not touch the stack.
-          if [[ "$STUDIO_STACK_REQUIRED" == "true" ]]; then
-            if [[ "$STUDIO_STACK_RESULT" != "success" ]]; then
-              echo "::error::quality gate failed — studio-stack concluded '$STUDIO_STACK_RESULT'"
-              exit 1
-            fi
-            echo "studio-stack passed"
-          else
-            echo "studio-stack is not required for this event (result: $STUDIO_STACK_RESULT)"
-          fi
-
-          if [[ "$STUDIO_STACK_REQUIRED" == "true" ]]; then
-            if [[ "$STUDIO_EGRESS_RESULT" != "success" ]]; then
-              echo "::error::quality gate failed — studio-egress concluded '$STUDIO_EGRESS_RESULT'"
-              exit 1
-            fi
-            echo "studio-egress passed"
-          else
-            echo "studio-egress is not required for this event (result: $STUDIO_EGRESS_RESULT)"
-          fi
-
-          # The Studio upgrade lane (#1901), keyed on its flag the same way.
-          if [[ "$STUDIO_UPGRADE_REQUIRED" == "true" ]]; then
-            if [[ "$STUDIO_UPGRADE_RESULT" != "success" ]]; then
-              echo "::error::quality gate failed — studio-upgrade concluded '$STUDIO_UPGRADE_RESULT'"
-              exit 1
-            fi
-            echo "studio-upgrade passed"
-          else
-            echo "studio-upgrade is not required for this event (result: $STUDIO_UPGRADE_RESULT)"
           fi
 
           if [[ "$E2E_POLICY_RESULT" != "success" ]]; then
@@ -2106,8 +1529,11 @@ jobs:
   docs-preview-checks:
     needs: detect
     # Documentation and Website are separately gated products. Crawl both
-    # paired previews only when one of their generated release PRs is being
-    # validated; ordinary feature PRs must not run the dead-link checker.
+    # paired previews when one of their generated release PRs is being
+    # validated. Other pull requests do not run the documentation crawl.
+    # website-preview-checks also runs for a pull request that changes the
+    # website's list of publications; that list adds or removes no route on
+    # either site, so this crawl does not run for it (see that job).
     if: >-
       github.event_name == 'pull_request'
       && github.base_ref == 'main'
@@ -2225,14 +1651,23 @@ jobs:
 
   website-preview-checks:
     needs: detect
-    # Keep this condition paired with docs-preview-checks: either public-site
-    # release validates both sites because they link to each other's routes.
+    # Keep the release branches in this condition paired with
+    # docs-preview-checks: either public-site release validates both sites
+    # because they link to each other's routes.
+    #
+    # This job alone also runs for a pull request that changes the website's
+    # list of publications (the detect job's `publications` flag), so that a
+    # publication whose link fails the checker is found on the pull request
+    # that adds it. The list changes only the website's links to publishers'
+    # pages. It adds or removes no route on either site, so no link between
+    # the two sites can break and the documentation crawl is not needed.
     if: >-
       github.event_name == 'pull_request'
       && github.base_ref == 'main'
       && needs.detect.outputs.website == 'true'
       && (github.head_ref == 'changeset-release/documentation'
-      || github.head_ref == 'changeset-release/website')
+      || github.head_ref == 'changeset-release/website'
+      || needs.detect.outputs.publications == 'true')
     runs-on: ubuntu-latest
     # Budgets two sequential 15-minute Netlify status polls (website, then
     # documentation) plus the reachability probes and the crawl itself. Every
@@ -2489,11 +1924,26 @@ jobs:
           free -h
           docker info --format '{{json .DriverStatus}}'
       - name: Run E2E tests
+        env:
+          RELEASE_BRANCH: ${{ startsWith(github.head_ref, 'changeset-release/') }}
         run: |
           # Pixel half only — the *-matrix projects run natively in
           # interview-e2e-native. Same project selector as
           # test:e2e:update-snapshots and the regeneration workflow.
-          args=(--project=chromium-visual --project=firefox-visual --project=webkit-visual)
+          #
+          # Firefox and WebKit capture only on generated release PRs (and in
+          # benchmarks, which measure the whole lane). They are two thirds of
+          # this lane's tests and about three of its minutes. In the record,
+          # every change to only their images was a regeneration after font or
+          # tooling drift, and each scenario is still captured in Chromium.
+          # A release PR always runs this lane in full (equivalence reuse
+          # reads only earlier release-branch runs), and a capture that fails
+          # there opens a baseline-update PR, so no release ships an engine's
+          # captures unchecked.
+          args=(--project=chromium-visual)
+          if [[ "$RELEASE_BRANCH" == "true" || "$E2E_BENCHMARK" == "true" ]]; then
+            args+=(--project=firefox-visual --project=webkit-visual)
+          fi
           if [[ -n "$E2E_SHARD" ]]; then
             if [[ ! "$E2E_SHARD" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]]; then
               echo "::error::Invalid Playwright shard '$E2E_SHARD' (expected N/M)"
@@ -2628,36 +2078,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/turbo-ci-setup
-      - name: Resolve the pinned Playwright version
-        id: pw
-        # The same lockfile-derived pin the Docker image tag is built from:
-        # the browser build is fixed by the resolved @playwright/test version
-        # either way, so this lane is no less deterministic about the browsers.
-        run: |
-          version="$(grep -oE '@playwright/test@[0-9]+\.[0-9]+\.[0-9]+' pnpm-lock.yaml \
-            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -uV | tail -1 || true)"
-          if [ -z "$version" ]; then
-            echo "::error::could not resolve @playwright/test from pnpm-lock.yaml"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      # Restore-only, from the one union key `warm-playwright-cache` writes on
-      # pushes to main — see the comment on this same step in `test-storybook`
-      # for why (a PR-scoped write-and-save copy of this cache, multiplied
-      # across live PRs, is what forced this rearrangement in the first
-      # place). This job needs every browser the key holds, so it pays no
-      # part of the union trade the other three jobs make.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restores main's shared browser cache, then installs with a time
+      # limit and retries; see the action for why.
+      - uses: ./.github/actions/playwright-browsers
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: Install the pinned browsers
-        # turbo-ci-setup installs with --ignore-scripts, so Playwright's own
-        # postinstall browser download never runs. This step is the fallback
-        # for a cold cache (main's warm job hasn't run yet, or missed) — a
-        # no-op when the binaries the restore above already placed are
-        # present.
-        run: pnpm --filter @codaco/interview exec playwright install --with-deps chromium firefox webkit
+          browsers: chromium firefox webkit
+          package: '@codaco/interview'
       - name: Build the app under test
         # The Playwright config serves an already-built app; it does not build
         # one for us.
@@ -2730,6 +2156,13 @@ jobs:
       # with a spec's own page.evaluate/addStyleTag calls and surfaces as a
       # spurious action failure (the suite's run.sh explains this at length).
       VITE_DISABLE_ANALYTICS: 'true'
+      # Builds the same deterministic app shell as the Docker pixel lane:
+      # Motion and Base UI animation bookkeeping are both disabled before the
+      # application mounts.
+      VITE_DISABLE_ANIMATIONS: 'true'
+      # The suite builds without the pinned Interviewer 8, as the pixel lane
+      # does (its run.sh says why).
+      INTERVIEWER_SKIP_LEGACY_V8: 'true'
       # Makes a stray pixel capture throw here rather than silently
       # comparing container-rasterised baselines against this runner's fonts
       # (see the suite's capture helper).
@@ -2739,69 +2172,24 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/turbo-ci-setup
-      - name: Resolve the pinned Playwright version
-        id: pw
-        # The same lockfile-derived pin the Docker image tag is built from:
-        # the browser build is fixed by the resolved @playwright/test version
-        # either way, so this lane is no less deterministic about the browsers.
-        run: |
-          version="$(grep -oE '@playwright/test@[0-9]+\.[0-9]+\.[0-9]+' pnpm-lock.yaml \
-            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -uV | tail -1 || true)"
-          if [ -z "$version" ]; then
-            echo "::error::could not resolve @playwright/test from pnpm-lock.yaml"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      # Restore-only, from the one union key `warm-playwright-cache` writes on
-      # pushes to main — see the comment on this same step in `test-storybook`
-      # for the full arrangement. This job skips firefox, so it restores a
-      # firefox binary it never launches as its share of the union trade.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restores main's shared browser cache, then installs with a time
+      # limit and retries; see the action for why.
+      - uses: ./.github/actions/playwright-browsers
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: Install the pinned browsers
-        # turbo-ci-setup installs with --ignore-scripts, so Playwright's own
-        # postinstall browser download never runs. This step is the fallback
-        # for a cold cache (main's warm job hasn't run yet, or missed) — a
-        # no-op when the binaries the restore above already placed are
-        # present.
-        run: pnpm --filter @codaco/interviewer exec playwright install --with-deps chromium webkit
+          browsers: chromium webkit
+          package: '@codaco/interviewer'
       - name: Build the app under test
         # The Playwright config serves an already-built app; it does not build
         # one for us.
         run: pnpm exec turbo run build --filter=@codaco/interviewer
       - name: Run functional E2E tests
         run: pnpm --filter @codaco/interviewer run test:e2e:native
-      # Interviewer 8 as Interviewer 9 bundles it, served at /v8/: the
-      # sub-path suite (e2e/subpath-specs/) needs its own build, which
-      # replaces dist/, so it runs after the root specs. `!cancelled()` rather
-      # than the default success(), so a root failure does not hide a
-      # sub-path one.
-      - name: Build the /v8/ sub-path app under test
-        if: ${{ !cancelled() }}
-        env:
-          INTERVIEWER_BASE_PATH: /v8/
-        run: pnpm exec turbo run build --filter=@codaco/interviewer
-      - name: Run the /v8/ sub-path E2E tests
-        if: ${{ !cancelled() }}
-        run: pnpm --filter @codaco/interviewer run test:e2e:subpath:native
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: interviewer-playwright-report-native
           path: apps/interviewer/e2e/playwright-report/
-          if-no-files-found: warn
-          retention-days: 14
-      - name: Upload the /v8/ sub-path report
-        # Named outside the `*playwright-report*` pattern the PR report job
-        # merges, whose per-job layout has no place for a second suite.
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: interviewer-subpath-e2e-report
-          path: apps/interviewer/e2e/playwright-report-subpath/
           if-no-files-found: warn
           retention-days: 14
 
@@ -2887,6 +2275,9 @@ jobs:
       # Motion and Base UI animation bookkeeping are both disabled before the
       # application mounts.
       VITE_DISABLE_ANIMATIONS: 'true'
+      # The suite builds without the pinned Architect 8, as the pixel lane
+      # does (its run.sh says why).
+      ARCHITECT_SKIP_LEGACY_V8: 'true'
       # Makes a stray pixel capture throw here rather than silently
       # comparing container-rasterised baselines against this runner's fonts
       # (see the suite's capture helper).
@@ -2896,40 +2287,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/turbo-ci-setup
-      - name: Resolve the pinned Playwright version
-        id: pw
-        # The same lockfile-derived pin the Docker image tag is built from:
-        # the browser build is fixed by the resolved @playwright/test version
-        # either way, so this lane is no less deterministic about Chromium.
-        run: |
-          version="$(grep -oE '@playwright/test@[0-9]+\.[0-9]+\.[0-9]+' pnpm-lock.yaml \
-            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -uV | tail -1 || true)"
-          if [ -z "$version" ]; then
-            echo "::error::could not resolve @playwright/test from pnpm-lock.yaml"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      # Restore-only, from the one union key `warm-playwright-cache` writes on
-      # pushes to main — see the comment on this same step in `test-storybook`
-      # for the full arrangement. This job needs only chromium, so it
-      # restores the firefox and webkit binaries the key also carries and
-      # never launches: about 200 MB more than a chromium-only key, which
-      # costs one to three seconds, since this job's whole cache-hit restore
-      # has a 3.5s median. In exchange it never holds a second key against
-      # the ceiling. Across every Playwright-consuming job in the repository
-      # the union costs on the order of one runner-hour a week, against the
-      # 4.6 GB of ceiling that thirteen per-pull-request copies were holding.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restores main's shared browser cache, then installs with a time
+      # limit and retries; see the action for why.
+      - uses: ./.github/actions/playwright-browsers
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: Install the pinned browsers
-        # turbo-ci-setup installs with --ignore-scripts, so Playwright's own
-        # postinstall browser download never runs. This step is the fallback
-        # for a cold cache (main's warm job hasn't run yet, or missed) — a
-        # no-op when the binaries the restore above already placed are
-        # present.
-        run: pnpm --filter @codaco/architect exec playwright install --with-deps chromium
+          browsers: chromium
+          package: '@codaco/architect'
       - name: Build the app under test
         # The Playwright config serves an already-built app; it does not build
         # one for us.
@@ -2941,19 +2304,6 @@ jobs:
         # as calling `playwright test --shard=1/2` directly), so `--shard`
         # reaches Playwright without needing the `exec playwright` form.
         run: pnpm --filter @codaco/architect run test:e2e:native --shard=${{ matrix.shard }}
-      # Architect 8 as Architect 9 bundles it, served at /v8/: the sub-path
-      # suite (e2e/subpath-specs/) needs its own build, which replaces dist/,
-      # so it runs after the root specs and on one shard only. `!cancelled()`
-      # rather than the default success(), so a root failure does not hide a
-      # sub-path one.
-      - name: Build the /v8/ sub-path app under test
-        if: ${{ !cancelled() && matrix.shard == '2/2' }}
-        env:
-          ARCHITECT_BASE_PATH: /v8/
-        run: pnpm exec turbo run build --filter=@codaco/architect
-      - name: Run the /v8/ sub-path E2E tests
-        if: ${{ !cancelled() && matrix.shard == '2/2' }}
-        run: pnpm --filter @codaco/architect run test:e2e:subpath:native
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -2963,16 +2313,6 @@ jobs:
           # shards' uploads would collide and only one report would survive.
           name: playwright-report-architect-native-${{ strategy.job-index }}
           path: apps/architect/e2e/playwright-report/
-          if-no-files-found: warn
-          retention-days: 14
-      - name: Upload the /v8/ sub-path report
-        # Named outside the `*playwright-report*` pattern the PR report job
-        # merges, whose per-job layout has no place for a second suite.
-        if: ${{ always() && matrix.shard == '2/2' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: architect-subpath-e2e-report
-          path: apps/architect/e2e/playwright-report-subpath/
           if-no-files-found: warn
           retention-days: 14
 
@@ -3539,6 +2879,14 @@ jobs:
       contents: write
       pull-requests: write
       id-token: write
+    env:
+      # `version-packages` reinstalls with lifecycle scripts, so the root
+      # `prepare: husky` installs the local git hooks on the runner, and the
+      # action's Git CLI push then ran the pre-push knip check against this
+      # job's built dist/ folders. One finding there blocked every release
+      # from 2026-11-17 to 2026-12-15. The hooks are for local work; CI runs
+      # its own gates.
+      HUSKY: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -3558,9 +2906,10 @@ jobs:
         # changesets/action publish below.
         run: node scripts/release/verify-publish-exports.mjs
       - name: Hide separately gated product changesets from the normal release
-        # Documentation, Website, and Studio changesets persist until their own
-        # release PR consumes them. Normal-lane apps intentionally remain for
-        # the Changesets CLI to version alongside library packages.
+        # Documentation, Website, and protocol review Worker changesets persist
+        # until their own release PR consumes them. Normal-lane apps
+        # intentionally remain for the Changesets CLI to version alongside
+        # library packages.
         # Working-tree-only deletion; see the script header.
         run: node scripts/release/prune-ignored-changesets.mjs
       - name: Refuse to publish a package npm does not know
@@ -3638,10 +2987,8 @@ jobs:
 
   # Maintains generated PRs for the products that remain outside the normal
   # "Version Packages" PR. Normal-lane apps use that standard Changesets lane;
-  # Documentation, Website, and Studio remain independently releasable. The
-  # Studio lane names all four Studio workspace packages so its release PR
-  # consumes changesets for either deployable half or the private boundary
-  # packages.
+  # Documentation, Website, and the protocol review Worker remain
+  # independently releasable.
   product-release-pr:
     name: Release PR (${{ matrix.product }})
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -3655,13 +3002,9 @@ jobs:
           - product: Website
             slug: website
             package_args: "--package 'networkcanvas.com'"
-          - product: Studio
-            slug: studio
-            package_args: >-
-              --package '@codaco/studio-api'
-              --package '@codaco/studio-contract'
-              --package '@codaco/studio-sync'
-              --package '@codaco/studio-web'
+          - product: Protocol Review Worker
+            slug: protocol-review
+            package_args: "--package '@codaco/protocol-review-worker'"
     runs-on: ubuntu-latest
     concurrency:
       group: product-release-pr-${{ matrix.slug }}
@@ -3730,6 +3073,8 @@ jobs:
       fresco_version: ${{ steps.fresco.outputs.version }}
       interviewer_released: ${{ steps.interviewer.outputs.released }}
       interviewer_version: ${{ steps.interviewer.outputs.version }}
+      protocol_review_released: ${{ steps.protocol_review.outputs.released }}
+      protocol_review_version: ${{ steps.protocol_review.outputs.version }}
       website_released: ${{ steps.website.outputs.released }}
       website_version: ${{ steps.website.outputs.version }}
     steps:
@@ -3770,6 +3115,14 @@ jobs:
           PKG_JSON: apps/interviewer/package.json
           PKG_NAME: '@codaco/interviewer'
           RELEASE_CHANNEL: stable-tagged
+        run: bash .github/scripts/detect-app-release.sh
+      # Diff-driven like Documentation and Website: only the push that lands
+      # the Worker's release PR (the one that moves its version) deploys it.
+      - id: protocol_review
+        env:
+          PKG_JSON: workers/protocol-review/package.json
+          PKG_NAME: '@codaco/protocol-review-worker'
+          RELEASE_CHANNEL: stable
         run: bash .github/scripts/detect-app-release.sh
       - id: website
         env:
@@ -3855,12 +3208,27 @@ jobs:
           POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
           VITE_FRESCO_PREVIEW_URL: ${{ secrets.VITE_FRESCO_PREVIEW_URL }}
           VITE_FRESCO_PREVIEW_API_TOKEN: ${{ secrets.VITE_FRESCO_PREVIEW_API_TOKEN }}
+          # Production serves Architect 8 at /v8/ beside this release, from the
+          # tarball apps/architect/legacy-architect.json pins. The build fails
+          # rather than deploy without it (see apps/architect/RELEASING.md).
+          ARCHITECT_REQUIRE_LEGACY_V8: 'true'
         run: pnpm exec turbo run build --filter=@codaco/architect
+      # Checked outside the turbo cache too: whatever dist the build step left,
+      # production must not go out without Architect 8 in it.
+      - name: Check Architect 8 is bundled
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          for file in index.html sw.js dist-info.json; do
+            if [[ ! -f "apps/architect/dist/v8/$file" ]]; then
+              echo "::error::apps/architect/dist/v8/$file is missing; production must serve Architect 8 at /v8/." >&2
+              exit 1
+            fi
+          done
       # After the turbo-cached build so a cache-restored dist still gets THIS
       # deployment's commit (GITHUB_SHA), matching netlify.toml's dev lane.
       - name: Stamp deployed commit
         if: steps.guard.outputs.skip != 'true'
-        run: node apps/architect/scripts/write-build-info.mjs
+        run: node scripts/release/write-build-info.mjs apps/architect/dist
       - name: Deploy architect to production
         if: steps.guard.outputs.skip != 'true'
         env:
@@ -3982,7 +3350,27 @@ jobs:
         env:
           POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
           POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          # Production serves Interviewer 8 at /v8/ beside this release, from
+          # the tarball apps/interviewer/legacy-interviewer.json pins. The build
+          # fails rather than deploy without it (see apps/interviewer/RELEASING.md).
+          INTERVIEWER_REQUIRE_LEGACY_V8: 'true'
         run: pnpm exec turbo run build --filter=@codaco/interviewer
+      # Checked outside the turbo cache too: whatever dist the build step left,
+      # production must not go out without Interviewer 8 in it.
+      - name: Check Interviewer 8 is bundled
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          for file in index.html sw.js dist-info.json; do
+            if [[ ! -f "apps/interviewer/dist/v8/$file" ]]; then
+              echo "::error::apps/interviewer/dist/v8/$file is missing; production must serve Interviewer 8 at /v8/." >&2
+              exit 1
+            fi
+          done
+      # After the turbo-cached build so a cache-restored dist still gets THIS
+      # deployment's commit (GITHUB_SHA), matching netlify.toml's dev lane.
+      - name: Stamp deployed commit
+        if: steps.guard.outputs.skip != 'true'
+        run: node scripts/release/write-build-info.mjs apps/interviewer/dist
       - name: Deploy interviewer to production
         if: steps.guard.outputs.skip != 'true'
         env:
@@ -4304,6 +3692,132 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           TAG: '@codaco/documentation@${{ needs.apps-release-detect.outputs.documentation_version }}'
+        with:
+          script: |
+            await github.rest.git.createRef({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: `refs/tags/${process.env.TAG}`,
+              sha: context.sha,
+            });
+
+  # The protocol review Worker (workers/protocol-review) has a release lane of
+  # its own: merging its "Release Protocol Review Worker" PR moves its version,
+  # and this job deploys that version to Cloudflare. Nothing else deploys it —
+  # not the normal Changesets lane, and not a push that leaves its version
+  # alone.
+  #
+  # Every credential lives in the `protocol-review-worker` environment, whose
+  # deployment branches are restricted to main, so a branch that rewrites this
+  # job cannot read the Cloudflare token or the Anthropic API key. Each one is
+  # scoped to the single step that needs it.
+  #
+  # The Anthropic API key is uploaded with every deploy, from the environment
+  # secret, so the secret is the one place the key is kept and every release
+  # carries its current value. A first deploy needs it this way in any case —
+  # Wrangler refuses to create a Worker whose required secrets are not
+  # supplied with it (wrangler.jsonc, `secrets.required`).
+  apps-release-protocol-review:
+    needs: apps-release-detect
+    if: needs.apps-release-detect.outputs.protocol_review_released == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: protocol-review-worker
+    # One deploy at a time, whatever the version: the Worker has one production
+    # deployment, and the guard below is only sound once this lock is held.
+    concurrency:
+      group: apps-release-@codaco/protocol-review-worker
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          fetch-tags: true
+          # The release guard verifies ancestry against the newest released tag.
+          fetch-depth: 0
+          persist-credentials: false
+      # A re-run of an older release's job must not deploy older code over a
+      # newer release: the guard refuses a version already tagged, a version
+      # older than the newest tag, and a tree missing the newest released
+      # commit.
+      - name: Skip if this version should not be deployed
+        id: guard
+        env:
+          PKG_NAME: '@codaco/protocol-review-worker'
+          VERSION: ${{ needs.apps-release-detect.outputs.protocol_review_version }}
+        run: bash .github/scripts/app-release-guard.sh
+      - name: Check the deploy credentials are configured
+        if: steps.guard.outputs.skip != 'true'
+        # Fails here, naming what is missing, rather than inside Wrangler with
+        # an authentication error. Only whether each value is set is read.
+        env:
+          CLOUDFLARE_API_TOKEN_SET: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          CLOUDFLARE_ACCOUNT_ID_SET: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          ANTHROPIC_API_KEY_SET: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+          OPENAI_API_KEY_SET: ${{ secrets.OPENAI_API_KEY != '' }}
+        run: |
+          missing=()
+          [[ "$CLOUDFLARE_API_TOKEN_SET" == "true" ]] || missing+=(CLOUDFLARE_API_TOKEN)
+          [[ "$CLOUDFLARE_ACCOUNT_ID_SET" == "true" ]] || missing+=(CLOUDFLARE_ACCOUNT_ID)
+          [[ "$ANTHROPIC_API_KEY_SET" == "true" ]] || missing+=(ANTHROPIC_API_KEY)
+          [[ "$OPENAI_API_KEY_SET" == "true" ]] || missing+=(OPENAI_API_KEY)
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::The protocol-review-worker environment has no value for: ${missing[*]}. Add them (workers/protocol-review/README.md, \"Releasing\") and re-run this job."
+            exit 1
+          fi
+      - if: steps.guard.outputs.skip != 'true'
+        uses: pnpm/setup@a0881977cd8ea73b1ed212236c99ca10dcc80cf4 # v3.1.1
+        with:
+          install: false
+      - if: steps.guard.outputs.skip != 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+      - if: steps.guard.outputs.skip != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Write the Worker's secrets file
+        if: steps.guard.outputs.skip != 'true'
+        # Its own step so that the providers' keys are in the environment of
+        # nothing but this one Node process. Each value is passed through
+        # JSON.stringify, never through the shell.
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          SECRETS_FILE: ${{ runner.temp }}/protocol-review-secrets.json
+        run: |
+          umask 077
+          node -e 'require("node:fs").writeFileSync(process.env.SECRETS_FILE, JSON.stringify({ ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY, OPENAI_API_KEY: process.env.OPENAI_API_KEY }))'
+      - name: Deploy the Worker to Cloudflare
+        if: steps.guard.outputs.skip != 'true'
+        working-directory: workers/protocol-review
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SECRETS_FILE: ${{ runner.temp }}/protocol-review-secrets.json
+          VERSION: ${{ needs.apps-release-detect.outputs.protocol_review_version }}
+        run: |
+          pnpm exec wrangler deploy \
+            --secrets-file "$SECRETS_FILE" \
+            --tag "$VERSION" \
+            --message "Release $VERSION (${GITHUB_SHA::10})"
+      - name: Remove the Worker's secrets file
+        if: always()
+        env:
+          SECRETS_FILE: ${{ runner.temp }}/protocol-review-secrets.json
+        run: rm -f "$SECRETS_FILE"
+      # Tagged only once the service answers at its public address: the tag is
+      # what tells the guard this version is deployed, so a deploy that never
+      # came up stays re-runnable.
+      - name: Check the deployed service answers
+        if: steps.guard.outputs.skip != 'true'
+        run: pnpm --filter=@codaco/protocol-review-worker check:deployment
+      - name: Tag the deployed version
+        if: steps.guard.outputs.skip != 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          TAG: '@codaco/protocol-review-worker@${{ needs.apps-release-detect.outputs.protocol_review_version }}'
         with:
           script: |
             await github.rest.git.createRef({
@@ -4770,8 +4284,7 @@ jobs:
   # Nothing here feeds `quality`, which is the only required check. A job the
   # gate requires on a detect flag therefore cannot rely on this job to keep
   # its verdict: its flag is judged on the cumulative PR diff instead, so the
-  # job re-runs on every push of a pull request that selects it (studio-stack,
-  # studio-upgrade).
+  # job re-runs on every push of a pull request that selects it.
   carry-forward-statuses:
     needs:
       - detect

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import Button from '../Button';
+import { Button } from '../Button';
 import { cx } from '../utils/cva';
 import SiteFooter from './SiteFooter';
 import type { SiteFooterLink, SiteFooterSocialLink } from './SiteFooter';
@@ -134,11 +134,7 @@ const meta: Meta<StoryArgs> = {
         }
         socialLinks={socialLinks}
         extraContent={
-          showExtraContent ? (
-            <Button variant="outline" color="dynamic" size="sm">
-              en-US
-            </Button>
-          ) : undefined
+          showExtraContent ? <Button size="sm">en-US</Button> : undefined
         }
         className={cx('mx-auto', widthClasses[containerWidth])}
       />

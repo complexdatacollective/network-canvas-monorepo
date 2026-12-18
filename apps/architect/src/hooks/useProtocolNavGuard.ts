@@ -10,6 +10,7 @@ import { AppMessage } from '@codaco/app-i18n/react';
 import type { DialogContextType } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { hasDirtyNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
+import { legacyProtocolMessages } from '~/components/legacyProtocolMessages';
 import { readStageDraft } from '~/components/StageEditor/stageDraftBeacon';
 import { useAppDispatch } from '~/ducks/hooks';
 import { clearActiveProtocol } from '~/ducks/modules/activeProtocol';
@@ -20,67 +21,50 @@ import {
 import type { RootState } from '~/ducks/modules/root';
 import { type AppDispatch, store } from '~/ducks/store';
 import { getProtocol } from '~/selectors/protocol';
-import { IS_SUBPATH_BUILD, toAppPath, toBrowserPath } from '~/utils/appBase';
 import { downloadActiveProtocol } from '~/utils/downloadActiveProtocol';
+import { LEGACY_ARCHITECT_MAJOR } from '~/utils/legacyArchitect';
 const utilityMessages = defineMessages({
   returnToStartScreen: {
     id: 'architect.utility.hooks.useProtocolNavGuard.returnToStartScreen',
     defaultMessage: 'Return to Start Screen',
-    description: 'The label text in hooks / useProtocolNavGuard.',
+    description:
+      'Button in the confirmation dialog for leaving the protocol editor; leaves the protocol and returns to the start screen.',
   },
   returnAndDownloadNow: {
     id: 'architect.utility.hooks.useProtocolNavGuard.returnAndDownloadNow',
     defaultMessage: 'Return and download now',
-    description: 'The label text in hooks / useProtocolNavGuard.',
+    description:
+      'Button in the confirmation dialog for leaving the protocol editor; first downloads the protocol file, then returns to the start screen.',
   },
   discardUnsavedChanges: {
     id: 'architect.utility.hooks.useProtocolNavGuard.discardUnsavedChanges',
     defaultMessage: 'Discard unsaved changes?',
-    description: 'The title text in hooks / useProtocolNavGuard.',
+    description:
+      'Title of the warning dialog shown when the researcher leaves the protocol editor (or an open editor within it) while there are unsaved changes.',
   },
   discardChangesAndReturn: {
     id: 'architect.utility.hooks.useProtocolNavGuard.discardChangesAndReturn',
     defaultMessage: 'Discard Changes and Return',
-    description: 'The label text in hooks / useProtocolNavGuard.',
+    description:
+      'Button in the warning dialog for returning to the start screen; throws away the unsaved changes.',
   },
   returnToStartScreenb2364: {
     id: 'architect.utility.hooks.useProtocolNavGuard.returnToStartScreenb2364',
     defaultMessage: 'Return to start screen?',
-    description: 'The title text in hooks / useProtocolNavGuard.',
+    description:
+      'Title of the confirmation dialog shown when the researcher leaves the protocol editor to return to the start screen and nothing is unsaved.',
   },
   discardUnsavedStageChanges: {
     id: 'architect.utility.hooks.useProtocolNavGuard.discardUnsavedStageChanges',
     defaultMessage: 'Discard unsaved stage changes?',
-    description: 'The title text in hooks / useProtocolNavGuard.',
+    description:
+      'Title of the warning dialog shown when the researcher leaves the stage editor while the stage has unsaved changes.',
   },
   discardChangesAndLeave: {
     id: 'architect.utility.hooks.useProtocolNavGuard.discardChangesAndLeave',
     defaultMessage: 'Discard Changes and Leave',
-    description: 'The label text in hooks / useProtocolNavGuard.',
-  },
-  discardChangesAndOpenArchitect9: {
-    id: 'architect.utility.hooks.useProtocolNavGuard.discardChangesAndOpenArchitect9',
-    defaultMessage: 'Discard Changes and Open Architect 9',
     description:
-      'Button confirming that unsaved changes are discarded so this tab can switch to Architect 9, the newer Architect release served from the same site. "Architect 9" is a product name.',
-  },
-  openArchitect9Title: {
-    id: 'architect.utility.hooks.useProtocolNavGuard.openArchitect9Title',
-    defaultMessage: 'Open Architect 9?',
-    description:
-      'Title of the confirmation shown before this tab switches from Architect 8 to Architect 9, the newer Architect release served from the same site. "Architect 9" is a product name.',
-  },
-  downloadAndOpenArchitect9: {
-    id: 'architect.utility.hooks.useProtocolNavGuard.downloadAndOpenArchitect9',
-    defaultMessage: 'Download now and open Architect 9',
-    description:
-      'Button that downloads the open protocol and then switches this tab to Architect 9. "Architect 9" is a product name.',
-  },
-  openArchitect9WithoutDownloading: {
-    id: 'architect.utility.hooks.useProtocolNavGuard.openArchitect9WithoutDownloading',
-    defaultMessage: 'Open Architect 9 without downloading',
-    description:
-      'Button that switches this tab to Architect 9 without downloading the open protocol, which then is lost. "Architect 9" is a product name.',
+      'Button in the warning dialog for leaving an editor (stage editor, or the previous version of Architect); throws away the unsaved changes.',
   },
 });
 const leaveDescriptions: Record<
@@ -92,28 +76,28 @@ const leaveDescriptions: Record<
     defaultMessage:
       "Your work is saved automatically on this device, so you can return to the editor at any time. Don't forget to download your protocol when you are ready to collect data.",
     description:
-      'Whole message describing a protocol save/lock state at hooks/useProtocolNavGuard.ts.',
+      'Body of the confirmation dialog shown when the researcher returns to the start screen from the protocol editor with nothing unsaved. Used when the protocol is saved automatically on this device.',
   },
   'open-elsewhere': {
     id: 'architect.constants.hooks.useprotocolnavguard.leavedescriptions.openElsewhere',
     defaultMessage:
       'This protocol is open in another tab, which holds the saved copy. You have been viewing it here in read-only mode, so returning to the start screen will not change your protocol.',
     description:
-      'Whole message describing a protocol save/lock state at hooks/useProtocolNavGuard.ts.',
+      'Body of the confirmation dialog shown when the researcher returns to the start screen from the protocol editor with nothing unsaved. Used when the protocol is open read-only in this tab because another tab holds the saved copy.',
   },
   'reclaim-blocked': {
     id: 'architect.constants.hooks.useprotocolnavguard.leavedescriptions.reclaimBlocked',
     defaultMessage:
       'Nothing has been saved in this tab since the protocol was opened in another one. Returning to the start screen now will leave your protocol exactly as that tab saved it.',
     description:
-      'Whole message describing a protocol save/lock state at hooks/useProtocolNavGuard.ts.',
+      'Body of the confirmation dialog shown when the researcher returns to the start screen from the protocol editor with nothing unsaved. Used when another tab has taken over the protocol since this tab opened it, and this tab cannot save over it.',
   },
   'storage-unavailable': {
     id: 'architect.constants.hooks.useprotocolnavguard.leavedescriptions.storageUnavailable',
     defaultMessage:
       'This protocol could not be saved on this device, so it only exists in this tab. Download it now, or your work will be lost when you return to the start screen.',
     description:
-      'Whole message describing a protocol save/lock state at hooks/useProtocolNavGuard.ts.',
+      'Body of the confirmation dialog shown when the researcher returns to the start screen from the protocol editor with nothing unsaved. Used when the protocol could not be saved on this device and exists only in this tab.',
   },
 });
 const discardDescriptions: Record<
@@ -125,77 +109,116 @@ const discardDescriptions: Record<
     defaultMessage:
       'Changes you have made — including anything in an editor you still have open — have not been saved to the protocol. If you return to the start screen now, those changes will be discarded and the last saved version of the protocol will remain available.',
     description:
-      'Whole message describing a protocol save/lock state at hooks/useProtocolNavGuard.ts.',
+      'Body of the warning dialog shown when the researcher returns to the start screen from the protocol editor with unsaved changes that would be discarded. Used when the protocol is saved automatically on this device.',
   },
   'open-elsewhere': {
     id: 'architect.constants.hooks.useprotocolnavguard.discarddescriptions.openElsewhere',
     defaultMessage:
       'Changes you have made — including anything in an editor you still have open — cannot be saved here, because the protocol is open in another tab which holds the saved copy. If you return to the start screen now, those changes will be discarded.',
     description:
-      'Whole message describing a protocol save/lock state at hooks/useProtocolNavGuard.ts.',
+      'Body of the warning dialog shown when the researcher returns to the start screen from the protocol editor with unsaved changes that would be discarded. Used when the protocol is open read-only in this tab because another tab holds the saved copy.',
   },
   'reclaim-blocked': {
     id: 'architect.constants.hooks.useprotocolnavguard.discarddescriptions.reclaimBlocked',
     defaultMessage:
       'Changes you have made — including anything in an editor you still have open — cannot be saved over the version the other tab saved. If you return to the start screen now, those changes will be discarded and that saved version will remain available.',
     description:
-      'Whole message describing a protocol save/lock state at hooks/useProtocolNavGuard.ts.',
+      'Body of the warning dialog shown when the researcher returns to the start screen from the protocol editor with unsaved changes that would be discarded. Used when another tab has taken over the protocol since this tab opened it, and this tab cannot save over it.',
   },
   'storage-unavailable': {
     id: 'architect.constants.hooks.useprotocolnavguard.discarddescriptions.storageUnavailable',
     defaultMessage:
       'This protocol could not be saved on this device, so nothing you have done here has been kept — including anything in an editor you still have open. Returning to the start screen now discards all of it.',
     description:
-      'Whole message describing a protocol save/lock state at hooks/useProtocolNavGuard.ts.',
+      'Body of the warning dialog shown when the researcher returns to the start screen from the protocol editor with unsaved changes that would be discarded. Used when the protocol could not be saved on this device and exists only in this tab.',
   },
 });
-// The same, when the tab is leaving for Architect 9 (a full-page navigation to
-// the newer Architect served from the same site) rather than for the start
-// screen.
-const architect9DiscardDescriptions: Record<
+// The same prompt, when leaving takes the researcher out of this app to the
+// bundled Architect 8 (a protocol or file they chose to keep editing there)
+// rather than to the start screen. Every string names where they are going,
+// since the start-screen wording would describe a destination they never
+// reach. `{version}` is that Architect's version number.
+const legacyLeaveMessages = defineMessages({
+  leaveForArchitect: {
+    id: 'architect.utility.hooks.useProtocolNavGuard.leaveForArchitect',
+    defaultMessage: 'Leave for Architect {version}?',
+    description:
+      'Title of the dialog shown before leaving the protocol editor to open a protocol in the previous version of Architect, in the same tab. {version} is that version’s number (for example 8).',
+  },
+  downloadAndOpenInArchitect: {
+    id: 'architect.utility.hooks.useProtocolNavGuard.downloadAndOpenInArchitect',
+    defaultMessage: 'Download and open in Architect {version}',
+    description:
+      'Button in the dialog shown before leaving the protocol editor for the previous version of Architect: downloads the protocol currently being edited, then leaves. {version} is that version’s number (for example 8).',
+  },
+});
+const legacyLeaveDescriptions: Record<
   Exclude<LeavePersistence, 'no-protocol'>,
   MessageDescriptor
 > = defineMessages({
   'saved': {
-    id: 'architect.constants.hooks.useprotocolnavguard.architect9DiscardDescriptions.saved',
+    id: 'architect.constants.hooks.useprotocolnavguard.legacyleavedescriptions.saved',
     defaultMessage:
-      'Changes you have made — including anything in an editor you still have open — have not been saved to the protocol. If you open Architect 9 now, those changes will be discarded and the last saved version of the protocol will remain available.',
+      'This protocol is saved automatically on this device, so you can come back to it at any time. Architect {version} will open in this tab.',
     description:
-      'Whole message describing a protocol save/lock state before this tab switches to Architect 9, the newer Architect release served from the same site. "Architect 9" is a product name.',
+      'Body of the confirmation dialog shown when the researcher leaves the protocol editor for the previous version of Architect with nothing unsaved. version is that version number (for example 8). Used when the protocol is saved automatically on this device.',
   },
   'open-elsewhere': {
-    id: 'architect.constants.hooks.useprotocolnavguard.architect9DiscardDescriptions.openElsewhere',
+    id: 'architect.constants.hooks.useprotocolnavguard.legacyleavedescriptions.openElsewhere',
     defaultMessage:
-      'Changes you have made — including anything in an editor you still have open — cannot be saved here, because the protocol is open in another tab which holds the saved copy. If you open Architect 9 now, those changes will be discarded.',
+      'This protocol is open in another tab, which holds the saved copy. You have been viewing it here in read-only mode, so leaving for Architect {version} will not change your protocol.',
     description:
-      'Whole message describing a protocol save/lock state before this tab switches to Architect 9, the newer Architect release served from the same site. "Architect 9" is a product name.',
+      'Body of the confirmation dialog shown when the researcher leaves the protocol editor for the previous version of Architect with nothing unsaved. version is that version number (for example 8). Used when the protocol is open read-only in this tab because another tab holds the saved copy.',
   },
   'reclaim-blocked': {
-    id: 'architect.constants.hooks.useprotocolnavguard.architect9DiscardDescriptions.reclaimBlocked',
+    id: 'architect.constants.hooks.useprotocolnavguard.legacyleavedescriptions.reclaimBlocked',
     defaultMessage:
-      'Changes you have made — including anything in an editor you still have open — cannot be saved over the version the other tab saved. If you open Architect 9 now, those changes will be discarded and that saved version will remain available.',
+      'Nothing has been saved in this tab since the protocol was opened in another one. Leaving for Architect {version} now will leave your protocol exactly as that tab saved it.',
     description:
-      'Whole message describing a protocol save/lock state before this tab switches to Architect 9, the newer Architect release served from the same site. "Architect 9" is a product name.',
+      'Body of the confirmation dialog shown when the researcher leaves the protocol editor for the previous version of Architect with nothing unsaved. version is that version number (for example 8). Used when another tab has taken over the protocol since this tab opened it, and this tab cannot save over it.',
   },
   'storage-unavailable': {
-    id: 'architect.constants.hooks.useprotocolnavguard.architect9DiscardDescriptions.storageUnavailable',
+    id: 'architect.constants.hooks.useprotocolnavguard.legacyleavedescriptions.storageUnavailable',
     defaultMessage:
-      'This protocol could not be saved on this device, so nothing you have done here has been kept — including anything in an editor you still have open. Opening Architect 9 now discards all of it.',
+      'This protocol could not be saved on this device, so it only exists in this tab. Download it now, or your work will be lost when you leave for Architect {version}.',
     description:
-      'Whole message describing a protocol save/lock state before this tab switches to Architect 9, the newer Architect release served from the same site. "Architect 9" is a product name.',
+      'Body of the confirmation dialog shown when the researcher leaves the protocol editor for the previous version of Architect with nothing unsaved. version is that version number (for example 8). Used when the protocol could not be saved on this device and exists only in this tab.',
   },
 });
-// Leaving for Architect 9 with nothing unsaved in an editor only loses work
-// when nothing could be saved at all, so this is the one state it describes.
-const ARCHITECT_9_UNSAVED_LEAVE_DESCRIPTION = defineMessages({
-  message: {
-    id: 'architect.constants.hooks.useprotocolnavguard.architect9LeaveDescription.storageUnavailable',
+const legacyDiscardDescriptions: Record<
+  Exclude<LeavePersistence, 'no-protocol'>,
+  MessageDescriptor
+> = defineMessages({
+  'saved': {
+    id: 'architect.constants.hooks.useprotocolnavguard.legacydiscarddescriptions.saved',
     defaultMessage:
-      'This protocol could not be saved on this device, so it only exists in this tab. Download it now, or your work will be lost when Architect 9 opens.',
+      'Changes you have made — including anything in an editor you still have open — have not been saved to the protocol. If you leave for Architect {version} now, those changes will be discarded and the last saved version of the protocol will remain available.',
     description:
-      'Shown before this tab switches to Architect 9, the newer Architect release served from the same site, when the open protocol could not be saved. "Architect 9" is a product name.',
+      'Body of the warning dialog shown when the researcher leaves the protocol editor for the previous version of Architect with unsaved changes that would be discarded. version is that version number (for example 8). Used when the protocol is saved automatically on this device.',
   },
-}).message;
+  'open-elsewhere': {
+    id: 'architect.constants.hooks.useprotocolnavguard.legacydiscarddescriptions.openElsewhere',
+    defaultMessage:
+      'Changes you have made — including anything in an editor you still have open — cannot be saved here, because the protocol is open in another tab which holds the saved copy. If you leave for Architect {version} now, those changes will be discarded.',
+    description:
+      'Body of the warning dialog shown when the researcher leaves the protocol editor for the previous version of Architect with unsaved changes that would be discarded. version is that version number (for example 8). Used when the protocol is open read-only in this tab because another tab holds the saved copy.',
+  },
+  'reclaim-blocked': {
+    id: 'architect.constants.hooks.useprotocolnavguard.legacydiscarddescriptions.reclaimBlocked',
+    defaultMessage:
+      'Changes you have made — including anything in an editor you still have open — cannot be saved over the version the other tab saved. If you leave for Architect {version} now, those changes will be discarded and that saved version will remain available.',
+    description:
+      'Body of the warning dialog shown when the researcher leaves the protocol editor for the previous version of Architect with unsaved changes that would be discarded. version is that version number (for example 8). Used when another tab has taken over the protocol since this tab opened it, and this tab cannot save over it.',
+  },
+  'storage-unavailable': {
+    id: 'architect.constants.hooks.useprotocolnavguard.legacydiscarddescriptions.storageUnavailable',
+    defaultMessage:
+      'This protocol could not be saved on this device, so nothing you have done here has been kept — including anything in an editor you still have open. Leaving for Architect {version} now discards all of it.',
+    description:
+      'Body of the warning dialog shown when the researcher leaves the protocol editor for the previous version of Architect with unsaved changes that would be discarded. version is that version number (for example 8). Used when the protocol could not be saved on this device and exists only in this tab.',
+  },
+});
+
 export const stageDiscardDescriptions: Record<
   Exclude<LeavePersistence, 'no-protocol'>,
   MessageDescriptor
@@ -205,28 +228,28 @@ export const stageDiscardDescriptions: Record<
     defaultMessage:
       'Changes made in this stage have not been saved to the protocol. If you leave the stage editor now, those changes will be discarded and the last saved version of the stage will remain.',
     description:
-      'Whole message describing a protocol save/lock state at hooks/useProtocolNavGuard.ts.',
+      'Body of the warning dialog shown when the researcher cancels or leaves the stage editor with unsaved changes to the stage. Used when the protocol is saved automatically on this device.',
   },
   'open-elsewhere': {
     id: 'architect.constants.hooks.useprotocolnavguard.stagediscarddescriptions.openElsewhere',
     defaultMessage:
       'Changes made in this stage cannot be saved here, because the protocol is open in another tab which holds the saved copy. If you leave the stage editor now, those changes will be discarded.',
     description:
-      'Whole message describing a protocol save/lock state at hooks/useProtocolNavGuard.ts.',
+      'Body of the warning dialog shown when the researcher cancels or leaves the stage editor with unsaved changes to the stage. Used when the protocol is open read-only in this tab because another tab holds the saved copy.',
   },
   'reclaim-blocked': {
     id: 'architect.constants.hooks.useprotocolnavguard.stagediscarddescriptions.reclaimBlocked',
     defaultMessage:
       'Changes made in this stage cannot be saved over the version the other tab saved. If you leave the stage editor now, those changes will be discarded, along with any attributes you added or edited while it was open, and that saved version will be loaded here.',
     description:
-      'Whole message describing a protocol save/lock state at hooks/useProtocolNavGuard.ts.',
+      'Body of the warning dialog shown when the researcher cancels or leaves the stage editor with unsaved changes to the stage. Used when another tab has taken over the protocol since this tab opened it, and this tab cannot save over it.',
   },
   'storage-unavailable': {
     id: 'architect.constants.hooks.useprotocolnavguard.stagediscarddescriptions.storageUnavailable',
     defaultMessage:
       'This protocol could not be saved on this device, so nothing in this editor has been kept — including the changes made in this stage. Leaving the stage editor now discards them.',
     description:
-      'Whole message describing a protocol save/lock state at hooks/useProtocolNavGuard.ts.',
+      'Body of the warning dialog shown when the researcher cancels or leaves the stage editor with unsaved changes to the stage. Used when the protocol could not be saved on this device and exists only in this tab.',
   },
 });
 
@@ -246,11 +269,8 @@ const getFullPath = () =>
   window.location.pathname + window.location.search + window.location.hash;
 
 // path may include a search/hash suffix; pathname always comes first, so a
-// prefix check still correctly identifies protocol routes. Browser paths
-// (window.location, wouter's aroundNav `to`) carry a sub-path build's base and
-// router paths do not, so both forms are accepted.
-export const isProtocolPath = (path: string) =>
-  toAppPath(path).startsWith('/protocol');
+// prefix check still correctly identifies protocol routes.
+export const isProtocolPath = (path: string) => path.startsWith('/protocol');
 
 const PROTOCOL_HISTORY_KEY = '__architectProtocolHistory';
 
@@ -259,18 +279,19 @@ type ProtocolHistoryMarker = {
   hasAppEntryBeforeProtocol: boolean;
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
 const readProtocolHistoryMarker = (): ProtocolHistoryMarker | null => {
   const state: unknown = history.state;
-  if (typeof state !== 'object' || state === null || Array.isArray(state)) {
+  if (!isRecord(state)) {
     return null;
   }
 
-  const marker = (state as Record<string, unknown>)[PROTOCOL_HISTORY_KEY];
-  if (typeof marker !== 'object' || marker === null) return null;
+  const marker = state[PROTOCOL_HISTORY_KEY];
+  if (!isRecord(marker)) return null;
 
-  const depth = (marker as Record<string, unknown>).depth;
-  const hasAppEntryBeforeProtocol = (marker as Record<string, unknown>)
-    .hasAppEntryBeforeProtocol;
+  const { depth, hasAppEntryBeforeProtocol } = marker;
   if (
     typeof depth !== 'number' ||
     !Number.isInteger(depth) ||
@@ -303,10 +324,7 @@ export const guardState = {
 
 const tagCurrentProtocolHistoryEntry = (marker: ProtocolHistoryMarker) => {
   const state: unknown = history.state;
-  const stateRecord =
-    typeof state === 'object' && state !== null && !Array.isArray(state)
-      ? (state as Record<string, unknown>)
-      : {};
+  const stateRecord = isRecord(state) ? state : {};
 
   guardState.taggingHistory = true;
   try {
@@ -335,11 +353,6 @@ const syncProtocolHistoryMarker = (
 // the protocol and pushing the target path truncates all protocol entries from
 // the forward stack. A direct-load session has no in-app entry before it, so
 // its first protocol entry is replaced before the final push instead.
-//
-// Architect 8 inside Architect 9 leaves the protocol only for its start
-// screen, which goes back to Architect 9 in place of its own entry. There the
-// session collapses onto that one entry with nothing pushed after it, so the
-// tab's history holds no empty /v8/ page for Back from Architect 9 to land on.
 export const collapseProtocolHistory = (
   targetPath: string,
   replaceCurrentEntry: () => void,
@@ -353,15 +366,14 @@ export const collapseProtocolHistory = (
     return;
   }
 
-  const target = IS_SUBPATH_BUILD ? toBrowserPath('/') : targetPath;
   return new Promise<void>((resolve) => {
     window.addEventListener(
       'popstate',
       () => {
         if (!hasAppEntryBeforeProtocol) {
-          history.replaceState(null, '', target);
+          history.replaceState(null, '', targetPath);
         }
-        if (!IS_SUBPATH_BUILD) history.pushState(null, '', target);
+        history.pushState(null, '', targetPath);
         resolve();
       },
       { once: true },
@@ -373,7 +385,7 @@ export const collapseProtocolHistory = (
 // The stage editor lives under /protocol/stage/, so leaving it can be intra-
 // /protocol nav (e.g. Back to the overview) that isProtocolPath() alone misses.
 export const isStageEditorPath = (path: string) =>
-  toAppPath(path).startsWith('/protocol/stage/');
+  path.startsWith('/protocol/stage/');
 
 // How much of what the user sees is actually persisted. This decides both the
 // leave-editor copy and whether leaving needs confirming at all, so it is
@@ -420,7 +432,7 @@ const NESTED_DRAFT_DISCARD_DESCRIPTION = defineMessages({
     defaultMessage:
       'You have unsaved changes in an editor that is still open. If you leave now, those changes will be discarded and the rest of your protocol will be left as it is.',
     description:
-      'Researcher-facing status or validation message. Context: hooks/useProtocolNavGuard.ts.',
+      'Body of the warning dialog shown when the researcher navigates away while an editor dialog (for example the attribute editor in the codebook) still has unsaved changes. The rest of the protocol is not affected.',
   },
 }).message;
 
@@ -445,35 +457,37 @@ const NESTED_DRAFT_DISCARD_DESCRIPTION = defineMessages({
 // instead. Callers must resolve `no-protocol` themselves: there is nothing to
 // confirm, and every action this dialog offers would fail.
 //
-// Architect 8 served inside Architect 9 has no start screen of its own: a leave
-// there returns to Architect 9's, so the copy says so. Leaving a pristine
-// editor for Architect 9 loses nothing unless storage is unavailable, so that
-// is the only pristine state its copy covers, and any other leaves without
-// asking.
+// `destination` names where leaving goes, so the copy can say so: the start
+// screen, or the bundled Architect 8 (a full-page navigation away from this
+// app). The same parameter on Architect 8's side names Architect 9.
 export const promptLeaveEditor = async (
   dispatch: AppDispatch,
   openDialog: DialogContextType['openDialog'],
   performLeave: () => void | Promise<void>,
   draftDirty = false,
   persistence: Exclude<LeavePersistence, 'no-protocol'> = 'saved',
+  destination: 'start-screen' | 'architect-8' = 'start-screen',
 ) => {
   if (guardState.prompting) return;
   guardState.prompting = true;
   try {
-    const toArchitect9 = IS_SUBPATH_BUILD;
+    const legacy = destination === 'architect-8';
+    const values = legacy ? { version: LEGACY_ARCHITECT_MAJOR } : undefined;
     const leaveAction = {
       label: createElement(AppMessage, {
-        message: toArchitect9
-          ? utilityMessages.openArchitect9WithoutDownloading
+        message: legacy
+          ? legacyProtocolMessages.openInArchitect
           : utilityMessages.returnToStartScreen,
+        values,
       }),
       value: 'leave' as const,
     };
     const downloadAction = {
       label: createElement(AppMessage, {
-        message: toArchitect9
-          ? utilityMessages.downloadAndOpenArchitect9
+        message: legacy
+          ? legacyLeaveMessages.downloadAndOpenInArchitect
           : utilityMessages.returnAndDownloadNow,
+        values,
       }),
       value: 'download-and-leave' as const,
     };
@@ -488,17 +502,18 @@ export const promptLeaveEditor = async (
             message: utilityMessages.discardUnsavedChanges,
           }),
           description: createElement(AppMessage, {
-            message: toArchitect9
-              ? architect9DiscardDescriptions[persistence]
-              : discardDescriptions[persistence],
+            message: (legacy ? legacyDiscardDescriptions : discardDescriptions)[
+              persistence
+            ],
+            values,
           }),
           intent: 'warning',
           size: 'readable',
           actions: {
             primary: {
               label: createElement(AppMessage, {
-                message: toArchitect9
-                  ? utilityMessages.discardChangesAndOpenArchitect9
+                message: legacy
+                  ? utilityMessages.discardChangesAndLeave
                   : utilityMessages.discardChangesAndReturn,
               }),
               value: 'discard-and-leave' as const,
@@ -511,33 +526,33 @@ export const promptLeaveEditor = async (
             },
           },
         })
-      : toArchitect9 && !unsaved
-        ? 'leave'
-        : await openDialog({
-            type: 'choice',
-            title: createElement(AppMessage, {
-              message: toArchitect9
-                ? utilityMessages.openArchitect9Title
-                : utilityMessages.returnToStartScreenb2364,
-            }),
-            description: createElement(AppMessage, {
-              message: toArchitect9
-                ? ARCHITECT_9_UNSAVED_LEAVE_DESCRIPTION
-                : leaveDescriptions[persistence],
-            }),
-            intent: unsaved ? 'warning' : 'default',
-            size: 'readable',
-            actions: {
-              primary: unsaved ? downloadAction : leaveAction,
-              secondary: unsaved ? leaveAction : downloadAction,
-              cancel: {
-                label: createElement(AppMessage, {
-                  message: commonMessages.cancel,
-                }),
-                value: null,
-              },
+      : await openDialog({
+          type: 'choice',
+          title: createElement(AppMessage, {
+            message: legacy
+              ? legacyLeaveMessages.leaveForArchitect
+              : utilityMessages.returnToStartScreenb2364,
+            values,
+          }),
+          description: createElement(AppMessage, {
+            message: (legacy ? legacyLeaveDescriptions : leaveDescriptions)[
+              persistence
+            ],
+            values,
+          }),
+          intent: unsaved ? 'warning' : 'default',
+          size: 'readable',
+          actions: {
+            primary: unsaved ? downloadAction : leaveAction,
+            secondary: unsaved ? leaveAction : downloadAction,
+            cancel: {
+              label: createElement(AppMessage, {
+                message: commonMessages.cancel,
+              }),
+              value: null,
             },
-          });
+          },
+        });
 
     if (draftDirty && action !== 'discard-and-leave') {
       return;
@@ -563,14 +578,15 @@ export const promptLeaveEditor = async (
   }
 };
 
-// Opens the discard-draft confirmation when Back leaves unsaved work behind
-// without leaving the protocol — either the stage editor's own uncommitted
-// draft, or a nested editor left open anywhere (the Codebook's type editor, a
-// Resources editor), which is not gated on the stage-editor path at all. On
-// confirm, runs `performLeave` with the bypass flag set so the navigation isn't
-// re-guarded. Skips if a prompt is already in flight, so a single Back can
-// never stack two confirmations.
-const promptDiscardDraft = async (
+// Opens the discard-draft confirmation when Back, or a link, leaves unsaved
+// work behind without leaving the protocol — either the stage editor's own
+// uncommitted draft, or a nested editor left open anywhere (the Codebook's type
+// editor, a Resources editor, the Languages page's translation editors), which
+// is not gated on the stage-editor path at all. On confirm, runs `performLeave`
+// with the bypass flag set so the navigation isn't re-guarded. Skips if a
+// prompt is already in flight, so a single Back can never stack two
+// confirmations.
+export const promptDiscardDraft = async (
   openDialog: DialogContextType['openDialog'],
   performLeave: () => void,
   // Whether the STAGE editor's own draft is what is being discarded. A dirty
@@ -766,7 +782,7 @@ export const useProtocolNavGuard = () => {
           dispatch,
           openDialog,
           () =>
-            collapseProtocolHistory(toBrowserPath('/'), () =>
+            collapseProtocolHistory('/', () =>
               setLocation('/', { replace: true }),
             ),
           draftDirty,
@@ -777,8 +793,7 @@ export const useProtocolNavGuard = () => {
 
       void promptDiscardDraft(
         openDialog,
-        // newPath is a browser path; setLocation would prefix the base again.
-        () => setLocation(toAppPath(newPath)),
+        () => setLocation(newPath),
         leavingDirtyStageEditor,
       );
     };

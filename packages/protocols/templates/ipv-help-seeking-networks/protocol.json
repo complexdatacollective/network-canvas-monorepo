@@ -1,277 +1,254 @@
 {
   "name": "Help-Seeking After Intimate Partner Violence",
   "description": "An example template for studying the people and services a survivor of intimate partner violence can turn to for help. The names and private notes the participant records about the people they mention are encrypted with the participant's own passphrase before they are saved, so they cannot be read from the study's data, while relationship types, disclosure, reactions, and the services they use stay readable for analysis.",
-  "schemaVersion": 8,
-  "lastModified": "2026-10-13T00:00:00.000Z",
-  "experiments": {
-    "encryptedVariables": true
+  "schemaVersion": 9,
+  "localization": {
+    "defaultLocale": "en",
+    "locales": ["en"]
   },
+  "lastModified": "2026-10-13T00:00:00.000Z",
+  "experiments": {},
   "codebook": {
-    "ego": {
-      "variables": {
-        "participant_consent": {
-          "name": "participant_consent",
-          "type": "boolean",
-          "component": "Boolean",
-          "validation": {
-            "required": true
-          },
-          "options": [
-            {
-              "label": "Yes. I agree to take part.",
-              "value": true,
-              "negative": false
-            },
-            {
-              "label": "No. I do not agree to take part.",
-              "value": false,
-              "negative": true
-            }
-          ]
-        },
-        "ego_age": {
-          "name": "ego_age",
-          "type": "number",
-          "component": "Number",
-          "validation": {
-            "minValue": 16,
-            "maxValue": 120
-          }
-        },
-        "relationship_status": {
-          "name": "relationship_status",
-          "type": "categorical",
-          "component": "ToggleButtonGroup",
-          "validation": {
-            "maxSelected": 1
-          },
-          "options": [
-            {
-              "label": "We are still together and live together",
-              "value": "together_cohabiting"
-            },
-            {
-              "label": "We are still together but do not live together",
-              "value": "together_apart"
-            },
-            {
-              "label": "We are on and off",
-              "value": "on_off"
-            },
-            {
-              "label": "We have separated",
-              "value": "separated"
-            },
-            {
-              "label": "Prefer not to say",
-              "value": "declined"
-            }
-          ]
-        },
-        "children_in_home": {
-          "name": "children_in_home",
-          "type": "boolean",
-          "component": "Boolean",
-          "options": [
-            {
-              "label": "Yes",
-              "value": true
-            },
-            {
-              "label": "No",
-              "value": false
-            }
-          ]
-        }
-      }
-    },
     "node": {
-      "person": {
+      "c6e764fa-119f-5a78-bf0e-60f24de9f3c6": {
         "name": "Person",
-        "color": "node-color-seq-1",
         "icon": "add-a-person",
-        "shape": {
-          "default": "circle"
-        },
         "variables": {
-          "person_name": {
+          "cec698be-e42b-5c20-be0c-c9033d8f3c2b": {
             "name": "person_name",
+            "encrypted": true,
             "type": "text",
             "component": "Text",
-            "encrypted": true,
             "validation": {
               "required": true,
               "unique": true
             }
           },
-          "private_note": {
+          "6cc2cc5f-63c6-57ae-a414-a016c473d5b6": {
             "name": "private_note",
+            "encrypted": true,
             "type": "text",
             "component": "TextArea",
-            "encrypted": true,
             "validation": {
               "maxLength": 500
             }
           },
-          "support_confidant": {
+          "78edaa0a-4c1e-5184-b7d4-a90749e95858": {
             "name": "support_confidant",
             "type": "boolean"
           },
-          "support_practical": {
+          "c9c7f76e-c362-545a-b849-a6490e9eaa05": {
             "name": "support_practical",
             "type": "boolean"
           },
-          "unhelpful": {
+          "eb19daef-6a4a-58cf-b541-6af077983f65": {
             "name": "unhelpful",
             "type": "boolean"
           },
-          "relationship": {
+          "75dc971f-d6d7-5309-97f5-1c3b835a2768": {
             "name": "relationship",
             "type": "categorical",
             "component": "ToggleButtonGroup",
-            "validation": {
-              "maxSelected": 1
-            },
             "options": [
               {
-                "label": "Family member",
+                "id": "d8a4233e-324e-5fd0-a29b-f7777cf1b3e2",
+                "label": {
+                  "en": "Family member"
+                },
                 "value": "family"
               },
               {
-                "label": "Friend",
+                "id": "81b50acd-e4d3-5043-b435-b0e319d868e5",
+                "label": {
+                  "en": "Friend"
+                },
                 "value": "friend"
               },
               {
-                "label": "Family or friend of the person who harmed you",
+                "id": "f28684c8-c8c7-5560-a105-ba70cbfd3c88",
+                "label": {
+                  "en": "Family or friend of the person who harmed you"
+                },
                 "value": "partner_network"
               },
               {
-                "label": "Neighbour",
+                "id": "fb2f4eb6-5cff-5ee3-80b1-d275faafb419",
+                "label": {
+                  "en": "Neighbour"
+                },
                 "value": "neighbour"
               },
               {
-                "label": "Colleague or classmate",
+                "id": "7eea2ced-e6c3-5761-b735-e01129912143",
+                "label": {
+                  "en": "Colleague or classmate"
+                },
                 "value": "colleague"
               },
               {
-                "label": "Member of a faith or community group",
+                "id": "516a7fb7-fe8e-54b6-87f4-4ebe3f803ff3",
+                "label": {
+                  "en": "Member of a faith or community group"
+                },
                 "value": "community"
               },
               {
-                "label": "Someone else",
+                "id": "05ebb021-540f-58ec-ae18-be4f282404e1",
+                "label": {
+                  "en": "Someone else"
+                },
                 "value": "other"
               }
-            ]
+            ],
+            "validation": {
+              "maxSelected": 1
+            }
           },
-          "contact_frequency": {
+          "465a80a2-d32d-514b-9114-cbc9d6769ec8": {
             "name": "contact_frequency",
             "type": "ordinal",
             "component": "LikertScale",
             "options": [
               {
-                "label": "Less than once a month",
+                "id": "1de348d5-dc01-5f81-9c40-5d6db48a404c",
+                "label": {
+                  "en": "Less than once a month"
+                },
                 "value": 1
               },
               {
-                "label": "About once a month",
+                "id": "2e6efd48-b2ff-55fa-9aa4-568ccbffab1c",
+                "label": {
+                  "en": "About once a month"
+                },
                 "value": 2
               },
               {
-                "label": "About once a week",
+                "id": "1969b595-4305-5dc5-8dfc-47b0fb944621",
+                "label": {
+                  "en": "About once a week"
+                },
                 "value": 3
               },
               {
-                "label": "Most days",
+                "id": "3843b114-e877-52ec-acb7-b1f3689460eb",
+                "label": {
+                  "en": "Most days"
+                },
                 "value": 4
               }
             ]
           },
-          "knows_about_abuse": {
+          "1fe0538f-f3b0-5b76-a941-008391eee924": {
             "name": "knows_about_abuse",
             "type": "boolean",
             "component": "Boolean",
             "options": [
               {
-                "label": "Yes",
+                "label": {
+                  "en": "Yes"
+                },
                 "value": true
               },
               {
-                "label": "No, or I'm not sure",
+                "label": {
+                  "en": "No, or I'm not sure"
+                },
                 "value": false
               }
             ]
           },
-          "safe_to_tell": {
+          "981155f6-4477-5270-9a1f-af8fbb6fbd68": {
             "name": "safe_to_tell",
             "type": "ordinal",
             "component": "RadioGroup",
             "options": [
               {
-                "label": "Not at all safe",
+                "id": "a626eee5-b56c-5289-9c71-95ed092aa3e3",
+                "label": {
+                  "en": "Not at all safe"
+                },
                 "value": 1
               },
               {
-                "label": "Somewhat safe",
+                "id": "dd30645d-0377-59e1-85d7-b03d365219b3",
+                "label": {
+                  "en": "Somewhat safe"
+                },
                 "value": 2
               },
               {
-                "label": "Completely safe",
+                "id": "15278724-8659-5d52-a9d0-c9a2cde44e56",
+                "label": {
+                  "en": "Completely safe"
+                },
                 "value": 3
               }
             ]
           },
-          "reaction": {
+          "04b0fac5-4870-5f13-9d3b-4a48840eaa14": {
             "name": "reaction",
             "type": "categorical",
             "component": "CheckboxGroup",
             "options": [
               {
-                "label": "Believed me and supported my choices",
+                "id": "5bd971c0-f8b5-55c3-bb81-3d443217d14e",
+                "label": {
+                  "en": "Believed me and supported my choices"
+                },
                 "value": "supportive"
               },
               {
-                "label": "Gave me practical help",
+                "id": "3a75288e-4f0b-5dc0-aedf-8af61bbe50ce",
+                "label": {
+                  "en": "Gave me practical help"
+                },
                 "value": "practical"
               },
               {
-                "label": "Pressured me to do something I wasn't ready for",
+                "id": "6d69a40c-09ab-5603-bfd3-c4772067de23",
+                "label": {
+                  "en": "Pressured me to do something I wasn't ready for"
+                },
                 "value": "pressured"
               },
               {
-                "label": "Didn't believe me or blamed me",
+                "id": "6eb9c404-3299-5ec3-a214-7c60bfb80a3b",
+                "label": {
+                  "en": "Didn't believe me or blamed me"
+                },
                 "value": "blamed"
               },
               {
-                "label": "Told the person who harmed me",
+                "id": "28598e90-19e4-567c-bfa9-f03114262005",
+                "label": {
+                  "en": "Told the person who harmed me"
+                },
                 "value": "told_partner"
               }
             ]
           },
-          "reaction_other": {
+          "69888343-5c8e-5e45-9550-b4134dca23bc": {
             "name": "reaction_other",
+            "encrypted": true,
             "type": "text",
-            "component": "Text",
-            "encrypted": true
+            "component": "Text"
           },
-          "close_to_partner": {
+          "818dc328-e9b4-5a52-b94d-6251c8e0f86b": {
             "name": "close_to_partner",
             "type": "boolean"
-          },
-          "layout": {
-            "name": "layout",
-            "type": "layout"
           }
+        },
+        "color": "node-color-seq-1",
+        "shape": {
+          "default": "circle"
         }
       },
-      "service": {
+      "50b335d5-6cb8-5482-912c-95dbaa53fa6b": {
         "name": "Service",
-        "color": "node-color-seq-4",
         "icon": "add-a-place",
-        "shape": {
-          "default": "square"
-        },
         "variables": {
-          "service_name": {
+          "072a5a78-caaf-5843-9422-ccd31244c51e": {
             "name": "service_name",
             "type": "text",
             "component": "Text",
@@ -280,131 +257,303 @@
               "unique": true
             }
           },
-          "service_type": {
+          "cd80c8ef-2d30-59f9-b11b-13d967413cfc": {
             "name": "service_type",
             "type": "categorical",
             "component": "ToggleButtonGroup",
-            "validation": {
-              "maxSelected": 1
-            },
             "options": [
               {
-                "label": "Helpline or hotline",
+                "id": "dd1248a7-b807-5609-8e41-a201baaa0e69",
+                "label": {
+                  "en": "Helpline or hotline"
+                },
                 "value": "helpline"
               },
               {
-                "label": "Shelter or refuge",
+                "id": "57e31942-f477-5abb-bc6c-98bbaafbeca0",
+                "label": {
+                  "en": "Shelter or refuge"
+                },
                 "value": "shelter"
               },
               {
-                "label": "Police",
+                "id": "83c74ee8-b265-5149-90d7-f6036bb0df83",
+                "label": {
+                  "en": "Police"
+                },
                 "value": "police"
               },
               {
-                "label": "Legal help or advocacy",
+                "id": "12a270b7-b511-52be-b26b-aeea49cb461b",
+                "label": {
+                  "en": "Legal help or advocacy"
+                },
                 "value": "legal_advocacy"
               },
               {
-                "label": "Doctor, nurse, or hospital",
+                "id": "29c458a7-6c09-5360-bbe9-efc68d1b43c0",
+                "label": {
+                  "en": "Doctor, nurse, or hospital"
+                },
                 "value": "health"
               },
               {
-                "label": "Counselling or therapy",
+                "id": "939dfade-1192-5a32-8e52-4976afa36bf7",
+                "label": {
+                  "en": "Counselling or therapy"
+                },
                 "value": "counselling"
               },
               {
-                "label": "Faith or community organisation",
+                "id": "a0d09516-2e8e-531e-a88d-0fddb5ae3ac3",
+                "label": {
+                  "en": "Faith or community organisation"
+                },
                 "value": "community"
               },
               {
-                "label": "Something else",
+                "id": "e73f1ffa-9e4b-504a-be8b-83de4fd13706",
+                "label": {
+                  "en": "Something else"
+                },
                 "value": "other"
               }
-            ]
+            ],
+            "validation": {
+              "maxSelected": 1
+            }
           },
-          "service_contacted": {
+          "2ecde05f-d442-56c2-a48c-0c79b1fa266f": {
             "name": "service_contacted",
             "type": "boolean"
           },
-          "service_helpful": {
+          "1da99059-e725-5b79-8a95-5ff7713875e8": {
             "name": "service_helpful",
             "type": "ordinal",
             "component": "LikertScale",
             "options": [
               {
-                "label": "Not at all helpful",
+                "id": "eadde034-bb82-5fd5-91c0-2e426a973d87",
+                "label": {
+                  "en": "Not at all helpful"
+                },
                 "value": 1
               },
               {
-                "label": "A little helpful",
+                "id": "bf944b31-14f8-574f-86ad-4f8d6403a6f5",
+                "label": {
+                  "en": "A little helpful"
+                },
                 "value": 2
               },
               {
-                "label": "Quite helpful",
+                "id": "0564af7b-9c66-5a80-8a7c-0f224e5ba86d",
+                "label": {
+                  "en": "Quite helpful"
+                },
                 "value": 3
               },
               {
-                "label": "Very helpful",
+                "id": "eec34820-de0e-5141-9d91-052949279dba",
+                "label": {
+                  "en": "Very helpful"
+                },
                 "value": 4
               }
             ]
           }
+        },
+        "color": "node-color-seq-4",
+        "shape": {
+          "default": "square"
         }
       }
     },
     "edge": {
-      "knows": {
+      "7f9978de-5e31-5842-aa44-e480a089f7d3": {
         "name": "Know each other",
         "color": "edge-color-seq-1",
+        "variables": {},
+        "endpointRules": [
+          {
+            "sourceType": "c6e764fa-119f-5a78-bf0e-60f24de9f3c6",
+            "targetType": "c6e764fa-119f-5a78-bf0e-60f24de9f3c6"
+          }
+        ]
+      },
+      "ae96694d-ce75-4bba-8152-10ed62c43c49": {
+        "name": "Helped you reach",
+        "color": "edge-color-seq-4",
+        "directed": true,
+        "endpointRules": [
+          {
+            "sourceType": "c6e764fa-119f-5a78-bf0e-60f24de9f3c6",
+            "targetType": "50b335d5-6cb8-5482-912c-95dbaa53fa6b"
+          }
+        ],
         "variables": {}
+      }
+    },
+    "ego": {
+      "variables": {
+        "64dec926-148d-59da-99c4-9001b3c9946e": {
+          "name": "participant_consent",
+          "type": "boolean",
+          "component": "Boolean",
+          "validation": {
+            "required": true
+          },
+          "options": [
+            {
+              "label": {
+                "en": "Yes. I agree to take part."
+              },
+              "value": true,
+              "negative": false
+            },
+            {
+              "label": {
+                "en": "No. I do not agree to take part."
+              },
+              "value": false,
+              "negative": true
+            }
+          ]
+        },
+        "e1ee6d11-2f63-57ee-b868-88f46ea0bbb7": {
+          "name": "ego_age",
+          "type": "number",
+          "component": "Number",
+          "validation": {
+            "minValue": 16,
+            "maxValue": 120
+          }
+        },
+        "7985af49-4303-5fd0-8243-54bfced97cde": {
+          "name": "relationship_status",
+          "type": "categorical",
+          "component": "ToggleButtonGroup",
+          "options": [
+            {
+              "id": "40f714f0-0c6d-5ecf-936c-05e71cc6a32a",
+              "label": {
+                "en": "We are still together and live together"
+              },
+              "value": "together_cohabiting"
+            },
+            {
+              "id": "fd7c43fe-f17a-5ef0-b8ef-2d6e8c78fedb",
+              "label": {
+                "en": "We are still together but do not live together"
+              },
+              "value": "together_apart"
+            },
+            {
+              "id": "bd6d3cfc-dba2-55b9-8ee5-496eb39652ff",
+              "label": {
+                "en": "We are on and off"
+              },
+              "value": "on_off"
+            },
+            {
+              "id": "e43b6904-dc32-5de7-b64e-c8560aeb4263",
+              "label": {
+                "en": "We have separated"
+              },
+              "value": "separated"
+            },
+            {
+              "id": "96adf515-bb78-573e-89e9-bbb207a9209a",
+              "label": {
+                "en": "Prefer not to say"
+              },
+              "value": "declined"
+            }
+          ],
+          "validation": {
+            "maxSelected": 1
+          }
+        },
+        "e0119621-8ab7-5549-8c6b-296e69300268": {
+          "name": "children_in_home",
+          "type": "boolean",
+          "component": "Boolean",
+          "options": [
+            {
+              "label": {
+                "en": "Yes"
+              },
+              "value": true
+            },
+            {
+              "label": {
+                "en": "No"
+              },
+              "value": false
+            }
+          ]
+        }
+      }
+    },
+    "layouts": {
+      "185f7008-0c2e-5ae7-9a71-1eb48fa3e83b": {
+        "name": "layout"
       }
     }
   },
   "stages": [
     {
-      "id": "information-researcher-notes",
+      "id": "bfe7b91b-18fe-59c4-96dc-28246f511d6e",
+      "label": {
+        "en": "Template notes (delete before fielding)"
+      },
       "type": "Information",
-      "label": "Template notes (delete before fielding)",
-      "title": "Template notes",
-      "items": [
-        {
-          "id": "researcher-notes",
-          "type": "text",
-          "content": "## For researchers\n\n_Delete this screen before you field the study._\n\n### How this template uses encrypted attributes\n\nThis template already has Architect's **Encrypted Attributes** experiment turned on, so its passphrase stage and encrypted attributes work as soon as you open it. The **Create your private passphrase** stage asks the participant to choose a passphrase, and every attribute marked as encrypted is encrypted with it before it is saved. To change which attributes are encrypted, open that stage and use its **Encrypted attributes** section. Only text attributes on nodes can be encrypted.\n\n- **Encrypted:** each person's **name** (`person_name`), the participant's **private note** about them (`private_note`), and any reaction they describe in their own words (`reaction_other`). Free text is encrypted because it is where identifying details tend to appear.\n- **Not encrypted:** relationship type, contact frequency, whether the person knows about the abuse, how they reacted, how safe it would feel to tell them, and who knows whom. These are what you analyse, and none of them identifies anyone on its own.\n- **Services are not encrypted.** Agency and helpline names do not identify the participant's private contacts, and you need to read them to map service use. This shows that encryption is set attribute by attribute, not for a whole interview.\n\n### What encryption does and does not protect\n\nEncryption protects **saved and exported data**. CSV and GraphML exports replace every encrypted value with the word `ENCRYPTED` and leave out the encrypted value itself, so these answers cannot be recovered from an export by anyone, including your team. If a participant forgets their passphrase, their encrypted answers cannot be recovered at all.\n\nEncryption does **not** hide anything on screen. While the passphrase is in use, names and notes are shown as the participant types them and on later screens, so anyone who can see the screen, including the interviewer, can read them. The participant-facing text in this template says so; keep it accurate if you edit it.\n\n### Safety and ethics\n\nResearch on intimate partner violence carries real risk to participants. Before fielding, read the WHO recommendations below, plan with your ethics board how you will confirm the participant is somewhere **safe and private**, and agree what the interviewer should do if the person who harmed them appears. Have up-to-date local support services ready, and replace the placeholder on the final screen with them. Encryption protects names in your data; it does not protect a participant who is overheard or whose screen is seen during the interview.\n\n_Customize the consent screen for your study and obtain the necessary ethics approval before fielding._\n\n### Sources\n\n- [Liang B, Goodman L, Tummala-Narra P, Weintraub S (2005). A theoretical framework for understanding help-seeking processes among survivors of intimate partner violence. *Am J Community Psychol*.](https://doi.org/10.1007/s10464-005-6233-6)\n- [Goodman LA, Smyth KF (2011). A call for a social network-oriented approach to services for survivors of intimate partner violence. *Psychology of Violence*.](https://doi.org/10.1037/a0022977)\n- [Sylaska KM, Edwards KM (2014). Disclosure of intimate partner violence to informal social support network members: a review of the literature. *Trauma, Violence, & Abuse*.](https://doi.org/10.1177/1524838013496335)\n- [World Health Organization (2001). Putting women first: ethical and safety recommendations for research on domestic violence against women.](https://www.who.int/publications/i/item/WHO-FCH-GWH-01.1)\n- [World Health Organization (2016). Ethical and safety recommendations for intervention research on violence against women.](https://www.who.int/publications/i/item/9789241510189)"
-        }
-      ]
+      "content": {
+        "en": "# Template notes\n\n## For researchers\n\n_Delete this screen before you field the study._\n\n### How this template uses encrypted attributes\n\nThe **Create your private passphrase** stage asks the participant to choose a passphrase, and every attribute marked as encrypted is encrypted with it before it is saved. To change which attributes are encrypted, open that stage and use its **Encrypted attributes** section. Only text attributes on nodes can be encrypted.\n\n- **Encrypted:** each person's **name** (`person_name`), the participant's **private note** about them (`private_note`), and any reaction they describe in their own words (`reaction_other`). Free text is encrypted because it is where identifying details tend to appear.\n- **Not encrypted:** relationship type, contact frequency, whether the person knows about the abuse, how they reacted, how safe it would feel to tell them, who knows whom, and which people helped the participant reach a service. These are what you analyse, and none of them identifies anyone on its own.\n- **Services are not encrypted.** Agency and helpline names do not identify the participant's private contacts, and you need to read them to map service use. This shows that encryption is set attribute by attribute, not for a whole interview.\n\n### What encryption does and does not protect\n\nEncryption protects **saved and exported data**. CSV and GraphML exports replace every encrypted value with the word `ENCRYPTED` and leave out the encrypted value itself, so these answers cannot be recovered from an export by anyone, including your team. If a participant forgets their passphrase, their encrypted answers cannot be recovered at all.\n\nEncryption does **not** hide anything on screen. While the passphrase is in use, names and notes are shown as the participant types them and on later screens, so anyone who can see the screen, including the interviewer, can read them. The participant-facing text in this template says so; keep it accurate if you edit it.\n\n### Safety and ethics\n\nResearch on intimate partner violence carries real risk to participants. Before fielding, read the WHO recommendations below, plan with your ethics board how you will confirm the participant is somewhere **safe and private**, and agree what the interviewer should do if the person who harmed them appears. Have up-to-date local support services ready, and replace the placeholder on the final screen with them. Encryption protects names in your data; it does not protect a participant who is overheard or whose screen is seen during the interview.\n\n_Customize the consent screen for your study and obtain the necessary ethics approval before fielding._\n\n### Sources\n\n- [Liang B, Goodman L, Tummala-Narra P, Weintraub S (2005). A theoretical framework for understanding help-seeking processes among survivors of intimate partner violence. *Am J Community Psychol*.](https://doi.org/10.1007/s10464-005-6233-6)\n- [Goodman LA, Smyth KF (2011). A call for a social network-oriented approach to services for survivors of intimate partner violence. *Psychology of Violence*.](https://doi.org/10.1037/a0022977)\n- [Sylaska KM, Edwards KM (2014). Disclosure of intimate partner violence to informal social support network members: a review of the literature. *Trauma, Violence, & Abuse*.](https://doi.org/10.1177/1524838013496335)\n- [World Health Organization (2001). Putting women first: ethical and safety recommendations for research on domestic violence against women.](https://www.who.int/publications/i/item/WHO-FCH-GWH-01.1)\n- [World Health Organization (2016). Ethical and safety recommendations for intervention research on violence against women.](https://www.who.int/publications/i/item/9789241510189)"
+      }
     },
     {
-      "id": "information-intro",
-      "type": "EgoForm",
-      "label": "Welcome and consent",
+      "id": "a71bf3f6-c9e0-58bd-bec3-33bb206b3849",
       "interviewScript": "Before starting, confirm that the participant is somewhere safe and private, and agree with them what you will both do if someone comes in — for example, switching to an agreed neutral topic. Do not continue if they cannot talk privately.",
+      "label": {
+        "en": "Welcome and consent"
+      },
+      "type": "EgoForm",
       "introductionPanel": {
-        "title": "About this interview",
-        "text": "## Thank you for taking part\n\nIn this interview we will talk about a relationship in which a partner or ex-partner has hurt, threatened, or frightened you, and about the **people and services you could turn to for help**. We are interested in your own experience, and there are no right or wrong answers.\n\n### Your privacy\n\nYou will be asked to list people you know. In the next step you will create a **private passphrase**. The names you enter, and any notes you write about the people you mention, will be **encrypted** with it before they are saved. In the study's data they cannot be read by anyone, including the researchers, and they cannot be recovered without your passphrase.\n\nThey do appear on screen while you take part, so anyone who can see the screen can read them.\n\n### Your consent\n\nYou can skip any question, take a break, or stop at any time without giving a reason. The researcher should explain the study and answer your questions before you choose an option below. If you do not agree to take part, the interview will end.\n\n**If at any point you do not feel safe, tell the interviewer, or simply stop.**"
+        "title": {
+          "en": "About this interview"
+        },
+        "text": {
+          "en": "## Thank you for taking part\n\nIn this interview we will talk about a relationship in which a partner or ex-partner has hurt, threatened, or frightened you, and about the **people and services you could turn to for help**. We are interested in your own experience, and there are no right or wrong answers.\n\n### Your privacy\n\nYou will be asked to list people you know. In the next step you will create a **private passphrase**. The names you enter, and any notes you write about the people you mention, will be **encrypted** with it before they are saved. In the study's data they cannot be read by anyone, including the researchers, and they cannot be recovered without your passphrase.\n\nThey do appear on screen while you take part, so anyone who can see the screen can read them.\n\n### Your consent\n\nYou can skip any question, take a break, or stop at any time without giving a reason. The researcher should explain the study and answer your questions before you choose an option below. If you do not agree to take part, the interview will end.\n\n**If at any point you do not feel safe, tell the interviewer, or simply stop.**"
+        }
       },
       "form": {
         "fields": [
           {
-            "variable": "participant_consent",
-            "prompt": "Do you consent to participate in this study?"
+            "id": "e42efd79-a3eb-5260-98a4-278affbc1d30",
+            "variable": "64dec926-148d-59da-99c4-9001b3c9946e",
+            "prompt": {
+              "en": "Do you consent to participate in this study?"
+            }
           }
         ]
       }
     },
     {
-      "id": "anonymisation",
-      "type": "Anonymisation",
-      "label": "Create your private passphrase",
+      "id": "bafe8137-e019-52e7-afe5-219001d4c55b",
+      "interviewScript": "Turn the device towards the participant, or look away, while they type their passphrase. Do not ask what it is or write it down.",
+      "label": {
+        "en": "Create your private passphrase"
+      },
       "skipLogic": {
         "action": "SKIP",
         "filter": {
           "rules": [
             {
-              "id": "6b0f3a52-1d64-4c2e-9a39-0d7f5c1e8a41",
               "type": "ego",
+              "id": "6b0f3a52-1d64-4c2e-9a39-0d7f5c1e8a41",
               "options": {
-                "attribute": "participant_consent",
+                "attribute": "64dec926-148d-59da-99c4-9001b3c9946e",
                 "operator": "EXACTLY",
                 "value": false
               }
@@ -412,13 +561,13 @@
           ]
         },
         "destination": {
-          "type": "finish"
+          "type": "stage",
+          "stageId": "75f769d2-6538-5271-94cc-25680ab9b9d2"
         }
       },
-      "interviewScript": "Turn the device towards the participant, or look away, while they type their passphrase. Do not ask what it is or write it down.",
+      "type": "Anonymisation",
       "explanationText": {
-        "title": "Keep the people you mention private",
-        "body": "Choose a passphrase that only you know. The **names** you give and any **private notes** you write will be encrypted with it before they are saved, so that nobody can read them in the study's data — including the researchers.\n\nThey will still appear on screen during this interview, so anyone who can see the screen can read them.\n\nPick something you will remember: you will need the same passphrase if you return to this interview, and it **cannot be recovered** if it is forgotten. Please do not tell it to the interviewer."
+        "en": "# Keep the people you mention private\n\nChoose a passphrase that only you know. The **names** you give and any **private notes** you write will be encrypted with it before they are saved, so that nobody can read them in the study's data — including the researchers.\n\nThey will still appear on screen during this interview, so anyone who can see the screen can read them.\n\nPick something you will remember: you will need the same passphrase if you return to this interview, and it **cannot be recovered** if it is forgotten. Please do not tell it to the interviewer."
       },
       "validation": {
         "minLength": 8,
@@ -426,247 +575,341 @@
       }
     },
     {
-      "id": "ego-form-background",
+      "id": "6b146710-cc8b-589f-ab36-52eae4a48c94",
+      "label": {
+        "en": "About you"
+      },
       "type": "EgoForm",
-      "label": "About you",
       "introductionPanel": {
-        "title": "A few questions about you",
-        "text": "Before we talk about the people around you, we would like to ask a few questions about **you**. These are not encrypted, so they do not include anyone's name. You may skip any question."
+        "title": {
+          "en": "A few questions about you"
+        },
+        "text": {
+          "en": "Before we talk about the people around you, we would like to ask a few questions about **you**. These are not encrypted, so they do not include anyone's name. You may skip any question."
+        }
       },
       "form": {
         "fields": [
           {
-            "variable": "ego_age",
-            "prompt": "How old are you, in years?"
+            "id": "3abf0ee9-ed32-52b6-bba7-8d3c697310f2",
+            "variable": "e1ee6d11-2f63-57ee-b868-88f46ea0bbb7",
+            "prompt": {
+              "en": "How old are you, in years?"
+            }
           },
           {
-            "variable": "relationship_status",
-            "prompt": "Which of these best describes your relationship with the person who harmed you **now**?"
+            "id": "2ac9f221-6ad4-52d9-b985-b42fe0b59ab3",
+            "variable": "7985af49-4303-5fd0-8243-54bfced97cde",
+            "prompt": {
+              "en": "Which of these best describes your relationship with the person who harmed you **now**?"
+            }
           },
           {
-            "variable": "children_in_home",
-            "prompt": "Do any children live with you?"
+            "id": "27fd32d4-8e4a-55d6-bd42-c49b55f0ea8c",
+            "variable": "e0119621-8ab7-5549-8c6b-296e69300268",
+            "prompt": {
+              "en": "Do any children live with you?"
+            }
           }
         ]
       }
     },
     {
-      "id": "ng-people",
+      "id": "f3265860-9473-5ff4-8fd5-655d4b571afc",
+      "interviewScript": "Names and notes on this screen are saved encrypted with the participant's passphrase, but they are shown on screen as they are typed. Remind the participant they can use a nickname or initials, and offer to look away while they type. The same person can be added under more than one question by dragging them from the 'Already mentioned' panel.",
+      "label": {
+        "en": "People you could turn to"
+      },
       "type": "NameGenerator",
-      "label": "People you could turn to",
+      "form": {
+        "title": {
+          "en": "Add Person"
+        },
+        "fields": [
+          {
+            "id": "599ec40c-9a29-5293-8a8f-8c62dad69e90",
+            "variable": "cec698be-e42b-5c20-be0c-c9033d8f3c2b",
+            "prompt": {
+              "en": "What is this person's name, nickname, or initials?"
+            },
+            "hint": {
+              "en": "This is saved encrypted with your passphrase. A nickname or initials is fine."
+            }
+          },
+          {
+            "id": "73b1d75f-6667-5b79-8050-f84f784db064",
+            "variable": "6cc2cc5f-63c6-57ae-a414-a016c473d5b6",
+            "prompt": {
+              "en": "Is there anything you want to remember about this person?"
+            },
+            "hint": {
+              "en": "Optional. This note is saved encrypted too."
+            }
+          }
+        ]
+      },
+      "subject": {
+        "entity": "node",
+        "types": ["c6e764fa-119f-5a78-bf0e-60f24de9f3c6"]
+      },
       "panels": [
         {
-          "id": "ng-people-existing",
-          "title": "Already mentioned",
+          "id": "d633f05c-2cb9-532c-9392-1cf4f03d1f34",
+          "title": {
+            "en": "Already mentioned"
+          },
           "dataSource": "existing"
         }
       ],
-      "interviewScript": "Names and notes on this screen are saved encrypted with the participant's passphrase, but they are shown on screen as they are typed. Remind the participant they can use a nickname or initials, and offer to look away while they type. The same person can be added under more than one question by dragging them from the 'Already mentioned' panel.",
-      "subject": {
-        "entity": "node",
-        "type": "person"
-      },
-      "form": {
-        "title": "Add Person",
-        "fields": [
-          {
-            "variable": "person_name",
-            "prompt": "What is this person's name, nickname, or initials?",
-            "hint": "This is saved encrypted with your passphrase. A nickname or initials is fine."
-          },
-          {
-            "variable": "private_note",
-            "prompt": "Is there anything you want to remember about this person?",
-            "hint": "Optional. This note is saved encrypted too."
-          }
-        ]
-      },
-      "behaviours": {
-        "minNodes": 0
-      },
       "prompts": [
         {
-          "id": "ng-people-confidant",
-          "text": "Who are the people you could **talk to** about what has been happening in your relationship — whether or not you have told them yet?",
+          "id": "b2ccee43-25cc-56b2-b797-f6489c4e7c37",
+          "text": {
+            "en": "Who are the people you could **talk to** about what has been happening in your relationship — whether or not you have told them yet?"
+          },
           "additionalAttributes": [
             {
-              "variable": "support_confidant",
+              "id": "d94295b6-da1b-5594-977e-1349e3373392",
+              "variable": "78edaa0a-4c1e-5184-b7d4-a90749e95858",
               "value": true
             }
           ]
         },
         {
-          "id": "ng-people-practical",
-          "text": "Who could help you in **practical ways** if you needed it — for example a place to stay, money, a lift, or looking after children or pets?",
+          "id": "d1f09173-ebb6-5e0d-bc90-9292cf5848cd",
+          "text": {
+            "en": "Who could help you in **practical ways** if you needed it — for example a place to stay, money, a lift, or looking after children or pets?"
+          },
           "additionalAttributes": [
             {
-              "variable": "support_practical",
+              "id": "345c5bc9-8e1b-5663-86ff-4693013ad95a",
+              "variable": "c9c7f76e-c362-545a-b849-a6490e9eaa05",
               "value": true
             }
           ]
         },
         {
-          "id": "ng-people-unhelpful",
-          "text": "Is there anyone who has **reacted badly**, made things harder for you, or who you would **avoid telling**?",
+          "id": "2ffe1c88-cc94-557a-99ed-ab7b71d85139",
+          "text": {
+            "en": "Is there anyone who has **reacted badly**, made things harder for you, or who you would **avoid telling**?"
+          },
           "additionalAttributes": [
             {
-              "variable": "unhelpful",
+              "id": "45106e19-570c-5d33-90fc-5cc7f681d69a",
+              "variable": "eb19daef-6a4a-58cf-b541-6af077983f65",
               "value": true
             }
           ]
         }
-      ]
+      ],
+      "behaviours": {
+        "minNodes": 0
+      }
     },
     {
-      "id": "ng-services",
-      "type": "NameGenerator",
-      "label": "Services",
+      "id": "547e63aa-0d41-58d7-8874-5d3d4c7afbb7",
       "interviewScript": "Service names are not encrypted. If the participant mentions a person who works at a service (for example, a named advocate), record the service here, not the person's name.",
-      "subject": {
-        "entity": "node",
-        "type": "service"
+      "label": {
+        "en": "Services"
       },
+      "type": "NameGenerator",
       "form": {
-        "title": "Add Service",
+        "title": {
+          "en": "Add Service"
+        },
         "fields": [
           {
-            "variable": "service_name",
-            "prompt": "What is the name of this service or organisation?",
-            "hint": "Please give the organisation's name, not the name of anyone who works there."
+            "id": "cb44ca23-e250-503c-bb02-db120ea543e7",
+            "variable": "072a5a78-caaf-5843-9422-ccd31244c51e",
+            "prompt": {
+              "en": "What is the name of this service or organisation?"
+            },
+            "hint": {
+              "en": "Please give the organisation's name, not the name of anyone who works there."
+            }
           },
           {
-            "variable": "service_type",
-            "prompt": "What kind of service is it?"
+            "id": "ebb092a4-4dc8-54f5-9cda-6efc44a00e93",
+            "variable": "cd80c8ef-2d30-59f9-b11b-13d967413cfc",
+            "prompt": {
+              "en": "What kind of service is it?"
+            }
           }
         ]
       },
-      "behaviours": {
-        "minNodes": 0
+      "subject": {
+        "entity": "node",
+        "types": ["50b335d5-6cb8-5482-912c-95dbaa53fa6b"]
       },
       "prompts": [
         {
-          "id": "ng-services-contacted",
-          "text": "Which **services or organisations** have you contacted for help with what has been happening — for example a helpline, a shelter, the police, a doctor, or a legal advocate?",
+          "id": "9e99e66a-fc6c-5149-a57c-83b7d68840c6",
+          "text": {
+            "en": "Which **services or organisations** have you contacted for help with what has been happening — for example a helpline, a shelter, the police, a doctor, or a legal advocate?"
+          },
           "additionalAttributes": [
             {
-              "variable": "service_contacted",
+              "id": "08e269b0-46e6-5728-8910-95c568830b53",
+              "variable": "2ecde05f-d442-56c2-a48c-0c79b1fa266f",
               "value": true
             }
           ]
         },
         {
-          "id": "ng-services-known",
-          "text": "Are there any other services you **know about** but have **not contacted**?",
+          "id": "cc832fa3-9099-5c57-a399-c643bcdfa6c9",
+          "text": {
+            "en": "Are there any other services you **know about** but have **not contacted**?"
+          },
           "additionalAttributes": [
             {
-              "variable": "service_contacted",
+              "id": "903f8b27-bf9d-5921-a375-a671b5dfc4e9",
+              "variable": "2ecde05f-d442-56c2-a48c-0c79b1fa266f",
               "value": false
             }
           ]
         }
-      ]
+      ],
+      "behaviours": {
+        "minNodes": 0
+      }
     },
     {
-      "id": "alter-form-people",
+      "id": "f961a8f6-0304-543b-9678-235b84d51fd9",
+      "type": "Information",
+      "label": {
+        "en": "Tell us a little about each person"
+      },
+      "content": {
+        "en": "# Tell us a little about each person\n\nFor each person you mentioned, we would like to know how you know them, how often you are in touch, and whether they know about what has been happening. These answers are not encrypted, but they do not include anyone's name."
+      }
+    },
+    {
+      "id": "12c5edce-2616-533f-be0d-4be4b7ef3360",
+      "label": {
+        "en": "About each person"
+      },
       "type": "AlterForm",
-      "label": "About each person",
       "subject": {
         "entity": "node",
-        "type": "person"
-      },
-      "introductionPanel": {
-        "title": "Tell us a little about each person",
-        "text": "For each person you mentioned, we would like to know how you know them, how often you are in touch, and whether they know about what has been happening. These answers are not encrypted, but they do not include anyone's name."
+        "types": ["c6e764fa-119f-5a78-bf0e-60f24de9f3c6"]
       },
       "form": {
         "fields": [
           {
-            "variable": "relationship",
-            "prompt": "How do you know this person?"
+            "id": "bb705bbf-bd0c-5782-b003-708be221d4b0",
+            "variable": "75dc971f-d6d7-5309-97f5-1c3b835a2768",
+            "prompt": {
+              "en": "How do you know {node_label}?"
+            }
           },
           {
-            "variable": "contact_frequency",
-            "prompt": "How often are you usually in touch with this person?"
+            "id": "47761e20-9fe9-5742-8586-9f044c8d58ac",
+            "variable": "465a80a2-d32d-514b-9114-cbc9d6769ec8",
+            "prompt": {
+              "en": "How often are you usually in touch with {node_label}?"
+            }
           },
           {
-            "variable": "knows_about_abuse",
-            "prompt": "Does this person **know** about what has been happening in your relationship?",
-            "hint": "Whether you told them or they found out another way."
+            "id": "64e4270a-e011-5290-a295-0018fda07ee9",
+            "variable": "1fe0538f-f3b0-5b76-a941-008391eee924",
+            "prompt": {
+              "en": "Does {node_label} **know** about what has been happening in your relationship?"
+            },
+            "hint": {
+              "en": "Whether you told them or they found out another way."
+            }
           }
         ]
       }
     },
     {
-      "id": "alter-form-services",
-      "type": "AlterForm",
-      "label": "Services you contacted",
-      "subject": {
-        "entity": "node",
-        "type": "service"
+      "id": "4f24d18b-64fd-5029-aa2b-d10f058b9f45",
+      "type": "Information",
+      "label": {
+        "en": "Services you contacted"
       },
+      "content": {
+        "en": "# Services you contacted\n\nFor each service you contacted, please tell us how helpful it was."
+      }
+    },
+    {
+      "id": "543b9c9a-c9d2-5c45-acf5-e3f420bbfed0",
+      "label": {
+        "en": "Services you contacted"
+      },
+      "type": "AlterForm",
       "filter": {
         "join": "AND",
         "rules": [
           {
-            "id": "c2e4d6a8-3b5f-4e71-9d0a-8f6b2c4e1a37",
             "type": "node",
+            "id": "c2e4d6a8-3b5f-4e71-9d0a-8f6b2c4e1a37",
             "options": {
-              "type": "service",
-              "attribute": "service_contacted",
+              "type": "50b335d5-6cb8-5482-912c-95dbaa53fa6b",
+              "attribute": "2ecde05f-d442-56c2-a48c-0c79b1fa266f",
               "operator": "EXACTLY",
               "value": true
             }
           }
         ]
       },
-      "introductionPanel": {
-        "title": "Services you contacted",
-        "text": "For each service you contacted, please tell us how helpful it was."
+      "subject": {
+        "entity": "node",
+        "types": ["50b335d5-6cb8-5482-912c-95dbaa53fa6b"]
       },
       "form": {
         "fields": [
           {
-            "variable": "service_helpful",
-            "prompt": "Overall, how helpful was this service?"
+            "id": "62a51a89-6369-57ee-b1b6-f7dea2d23128",
+            "variable": "1da99059-e725-5b79-8a95-5ff7713875e8",
+            "prompt": {
+              "en": "Overall, how helpful was {node_label}?"
+            }
           }
         ]
       }
     },
     {
-      "id": "ordinal-bin-safe-to-tell",
+      "id": "9ccac491-ee70-5ee1-a610-314c0d8320c8",
+      "label": {
+        "en": "How safe it would feel to tell each person"
+      },
       "type": "OrdinalBin",
-      "label": "How safe it would feel to tell each person",
       "subject": {
         "entity": "node",
-        "type": "person"
+        "types": ["c6e764fa-119f-5a78-bf0e-60f24de9f3c6"]
       },
       "prompts": [
         {
-          "id": "bin-safe-to-tell",
-          "text": "Drag each person into the band that best describes **how safe it would feel** to talk to them about what has been happening.",
-          "variable": "safe_to_tell",
+          "id": "606f642d-77d5-50e7-8c4d-d35ed7c5a794",
+          "text": {
+            "en": "Drag each person into the band that best describes **how safe it would feel** to talk to them about what has been happening."
+          },
+          "variable": "981155f6-4477-5270-9a1f-af8fbb6fbd68",
           "color": "ord-color-seq-1"
         }
       ]
     },
     {
-      "id": "categorical-bin-reaction",
-      "type": "CategoricalBin",
-      "label": "How people reacted",
+      "id": "b5d26dd7-99f0-52f2-bb2b-e6f31a5c6f63",
       "interviewScript": "Only people the participant said know about the abuse appear here. Anything typed into the 'Something else' box is saved encrypted with the participant's passphrase, because a free-text description is where identifying details tend to appear.",
+      "label": {
+        "en": "How people reacted"
+      },
+      "type": "CategoricalBin",
       "subject": {
         "entity": "node",
-        "type": "person"
+        "types": ["c6e764fa-119f-5a78-bf0e-60f24de9f3c6"]
       },
       "filter": {
         "join": "AND",
         "rules": [
           {
-            "id": "9a7c5e31-2f84-4b6d-a1c0-5e3d7b9f2c68",
             "type": "node",
+            "id": "9a7c5e31-2f84-4b6d-a1c0-5e3d7b9f2c68",
             "options": {
-              "type": "person",
-              "attribute": "knows_about_abuse",
+              "type": "c6e764fa-119f-5a78-bf0e-60f24de9f3c6",
+              "attribute": "1fe0538f-f3b0-5b76-a941-008391eee924",
               "operator": "EXACTLY",
               "value": true
             }
@@ -675,23 +918,34 @@
       },
       "prompts": [
         {
-          "id": "bin-reaction",
-          "text": "These are the people who know about what has been happening. Drag each person into the box that best describes **how they reacted** when they found out.",
-          "variable": "reaction",
-          "otherVariable": "reaction_other",
-          "otherOptionLabel": "Something else",
-          "otherVariablePrompt": "In your own words, how did this person react? (This is saved encrypted.)"
+          "id": "e59e1b93-f25e-545d-83de-cb01c968c0d6",
+          "text": {
+            "en": "These are the people who know about what has been happening. Drag each person into the box that best describes **how they reacted** when they found out."
+          },
+          "variable": "04b0fac5-4870-5f13-9d3b-4a48840eaa14",
+          "otherVariable": "69888343-5c8e-5e45-9550-b4134dca23bc",
+          "otherVariablePrompt": {
+            "en": "In your own words, how did {node_label} react? (This is saved encrypted.)"
+          },
+          "otherOptionLabel": {
+            "en": "Something else"
+          }
         }
       ]
     },
     {
-      "id": "sociogram-network",
+      "id": "efea833d-1d16-5e25-95a9-87b833f5fc39",
+      "interviewScript": "The second prompt identifies supporters who are close to the person who harmed the participant. Researchers use this to see whether help might reach that person. Do not ask the participant to name the person who harmed them. The third prompt records which people helped the participant reach a service, as a directed \"Helped you reach\" edge from the person to the service.",
+      "label": {
+        "en": "Who knows whom, and who helped"
+      },
       "type": "Sociogram",
-      "label": "Who knows whom",
-      "interviewScript": "The second prompt identifies supporters who are close to the person who harmed the participant. Researchers use this to see whether help might reach that person. Do not ask the participant to name the person who harmed them.",
       "subject": {
         "entity": "node",
-        "type": "person"
+        "types": [
+          "c6e764fa-119f-5a78-bf0e-60f24de9f3c6",
+          "50b335d5-6cb8-5482-912c-95dbaa53fa6b"
+        ]
       },
       "background": {
         "concentricCircles": 3,
@@ -702,44 +956,260 @@
       },
       "prompts": [
         {
-          "id": "sociogram-knows",
-          "text": "The people you mentioned are arranged for you below. Draw a line between any **two people who know each other**.",
-          "layout": {
-            "layoutVariable": "layout"
+          "id": "58ea759c-a97f-52d8-9f9e-e5096230c108",
+          "text": {
+            "en": "The people and services you mentioned are arranged for you below. Draw a line between any **two people who know each other**."
           },
           "edges": {
-            "create": "knows",
-            "display": ["knows"]
+            "display": ["7f9978de-5e31-5842-aa44-e480a089f7d3"],
+            "create": "7f9978de-5e31-5842-aa44-e480a089f7d3"
           }
         },
         {
-          "id": "sociogram-close-to-partner",
-          "text": "Now tap anyone who is **close to, or regularly in touch with, the person who harmed you**.",
-          "layout": {
-            "layoutVariable": "layout"
+          "id": "b08ede12-fff0-5506-9942-8eae8cf38bce",
+          "text": {
+            "en": "Now tap anyone who is **close to, or regularly in touch with, the person who harmed you**."
           },
           "edges": {
-            "display": ["knows"]
+            "display": ["7f9978de-5e31-5842-aa44-e480a089f7d3"]
           },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "close_to_partner"
+          "highlight": [
+            {
+              "id": "09267dad-e2fc-401a-b4af-af6b1844999a",
+              "type": "c6e764fa-119f-5a78-bf0e-60f24de9f3c6",
+              "variable": "818dc328-e9b4-5a52-b94d-6251c8e0f86b"
+            }
+          ]
+        },
+        {
+          "id": "97d42946-20fc-41ef-a6b3-8ddb40f6b23c",
+          "text": {
+            "en": "Did any of these people **help you find, or get in touch with, a service**? For example, they may have told you about it, given you the number, or gone with you. Tap the person, then tap the service. Continue if nobody did."
+          },
+          "edges": {
+            "display": [
+              "7f9978de-5e31-5842-aa44-e480a089f7d3",
+              "ae96694d-ce75-4bba-8152-10ed62c43c49"
+            ],
+            "create": "ae96694d-ce75-4bba-8152-10ed62c43c49"
           }
         }
-      ]
+      ],
+      "layout": "185f7008-0c2e-5ae7-9a71-1eb48fa3e83b"
     },
     {
-      "id": "information-support",
+      "id": "4244e65d-aa8d-5a6a-9fa8-0e622cc11a2c",
+      "label": {
+        "en": "Thank you and support services"
+      },
       "type": "Information",
-      "label": "Thank you and support services",
-      "title": "Thank you — and where to find support",
-      "items": [
-        {
-          "id": "support-thanks",
-          "type": "text",
-          "content": "## Thank you for sharing\n\nTalking about these experiences takes courage, and we are grateful for your time.\n\nThe names and notes you entered are encrypted with your passphrase. If you return to this interview, you will need the same passphrase to see them.\n\n### If you would like support\n\n- **Talk to the interviewer now** if you would like to take a moment or talk about how you are feeling.\n- **If you are in immediate danger, contact your local emergency services.**\n- _The researcher will insert local and national domestic violence helplines for your study site here._\n\nYou do not have to face this alone."
-        }
-      ]
+      "content": {
+        "en": "# Thank you — and where to find support\n\n## Thank you for sharing\n\nTalking about these experiences takes courage, and we are grateful for your time.\n\nThe names and notes you entered are encrypted with your passphrase. If you return to this interview, you will need the same passphrase to see them.\n\n### If you would like support\n\n- **Talk to the interviewer now** if you would like to take a moment or talk about how you are feeling.\n- **If you are in immediate danger, contact your local emergency services.**\n- _The researcher will insert local and national domestic violence helplines for your study site here._\n\nYou do not have to face this alone."
+      }
+    },
+    {
+      "id": "eba7da20-cf98-5723-97fc-95c84ace8efc",
+      "label": {
+        "en": "Finish Interview"
+      },
+      "type": "FinishSession",
+      "mode": "confirmation",
+      "content": {
+        "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
+      },
+      "finishedContent": {
+        "en": "# Interview Finished\n\nThank you for participating!"
+      },
+      "finishLabel": {
+        "en": "Finish"
+      },
+      "finishConfirmation": {
+        "en": "Are you sure you want to finish the interview?"
+      },
+      "finishFailed": {
+        "en": "The interview could not be finished. Please try again. If the problem continues, contact the study organizer."
+      },
+      "outcome": "completed"
+    },
+    {
+      "id": "75f769d2-6538-5271-94cc-25680ab9b9d2",
+      "type": "FinishSession",
+      "mode": "confirmation",
+      "label": {
+        "en": "Not Taking Part"
+      },
+      "content": {
+        "en": "# You Chose Not to Take Part\n\nThank you for your time. Because you chose not to take part in this study, the interview ends here. If you chose this by mistake, go back and change your answer. Otherwise, press Finish."
+      },
+      "finishedContent": {
+        "en": "# Interview Finished\n\nThank you for your time."
+      },
+      "finishLabel": {
+        "en": "Finish"
+      },
+      "finishConfirmation": {
+        "en": "Are you sure you want to finish the interview?"
+      },
+      "finishFailed": {
+        "en": "The interview could not be finished. Please try again. If the problem continues, contact the study organizer."
+      },
+      "outcome": "terminated"
     }
-  ]
+  ],
+  "interfaceText": {
+    "navigation": {
+      "exitInterview": {
+        "en": "Exit interview"
+      },
+      "exitInterviewDescription": {
+        "en": "Your answers so far will be saved and you can continue later."
+      },
+      "back": {
+        "en": "Back"
+      },
+      "continue": {
+        "en": "Continue"
+      },
+      "exitFailed": {
+        "en": "Your answers could not be saved, so the interview has not been closed. Please try again. If the problem continues, contact the study organizer."
+      }
+    },
+    "interviewer": {
+      "exitReview": {
+        "en": "Exit review"
+      },
+      "exitReviewTitle": {
+        "en": "Exit this review?"
+      },
+      "exitReviewDescription": {
+        "en": "Changes made during this review will not be saved."
+      },
+      "showScreenTitle": {
+        "en": "Show this screen?"
+      },
+      "hiddenScreenDescription": {
+        "en": "This screen is hidden based on the answers given so far. Do you want to show it anyway?"
+      },
+      "outsidePathDescription": {
+        "en": "This screen is outside the current interview path based on the answers given so far. Do you want to show it anyway?"
+      },
+      "showScreen": {
+        "en": "Show screen"
+      }
+    },
+    "buttons": {
+      "cancel": {
+        "en": "Cancel"
+      },
+      "done": {
+        "en": "Done"
+      },
+      "yes": {
+        "en": "Yes"
+      },
+      "no": {
+        "en": "No"
+      },
+      "save": {
+        "en": "Save"
+      },
+      "pauseLayout": {
+        "en": "Pause automatic layout"
+      },
+      "resumeLayout": {
+        "en": "Resume automatic layout"
+      },
+      "copy": {
+        "en": "Copy"
+      },
+      "copied": {
+        "en": "Copied"
+      }
+    },
+    "messages": {
+      "stageError": {
+        "en": "# There was an error\n\nThere was an error with the interview software, and this task could not be displayed.\n\nSome tasks, such as maps, need an internet connection, so check your connection and then try refreshing the page.\n\nIf the problem persists, please contact the study organizer and send them the debug information, which you can copy with the button below. You may be able to continue your interview by clicking the next button."
+      },
+      "error": {
+        "en": "An error occurred."
+      },
+      "unnamed": {
+        "en": "Unnamed"
+      }
+    },
+    "search": {
+      "searchLabel": {
+        "en": "Search"
+      },
+      "searchNoMatch": {
+        "en": "Nothing matched your search term."
+      }
+    },
+    "passphrase": {
+      "passphrase": {
+        "en": "Passphrase"
+      },
+      "choosePassphraseHelp": {
+        "en": "Some answers on this screen are protected by a passphrase. Keep it safe: you will need it to see or change these answers later, and it cannot be recovered if it is forgotten."
+      },
+      "passphraseIncorrect": {
+        "en": "This passphrase does not match the one used earlier in this interview. Check it and try again."
+      },
+      "protectedAnswersLocked": {
+        "en": "Some answers here are protected by your passphrase. Enter your passphrase to see and change them."
+      },
+      "protectedAnswersNotSaved": {
+        "en": "Your answers have not been saved. Enter your passphrase, then try again."
+      },
+      "answerUnavailable": {
+        "en": "Answer unavailable"
+      },
+      "answerUnavailableKept": {
+        "en": "This answer was saved earlier but cannot be shown here. Entering a new answer will replace it, so leave the field empty to keep the earlier answer."
+      },
+      "confirmPassphrase": {
+        "en": "Confirm Passphrase"
+      },
+      "passphraseAccepted": {
+        "en": "Passphrase accepted! Click \"Next\" to continue."
+      },
+      "passwordPlaceholder": {
+        "en": "Enter password"
+      }
+    },
+    "forms": {
+      "discardChangesTitle": {
+        "en": "Discard changes?"
+      },
+      "discardChangesDescription": {
+        "en": "Do you want to discard your changes?"
+      }
+    },
+    "validation": {
+      "required": {
+        "en": "You must answer this question before continuing."
+      },
+      "minLength": {
+        "en": "{min, plural, one {Enter at least # character.} other {Enter at least # characters.}}"
+      },
+      "maxLength": {
+        "en": "{max, plural, one {Enter at most # character.} other {Enter at most # characters.}}"
+      },
+      "minValue": {
+        "en": "Enter a value greater than or equal to {min}."
+      },
+      "maxValue": {
+        "en": "Enter a value less than or equal to {max}."
+      },
+      "maxSelected": {
+        "en": "{count, plural, one {Select a maximum of # value.} other {Select a maximum of # values.}}"
+      },
+      "unique": {
+        "en": "Must be unique."
+      },
+      "sameAs": {
+        "en": "{hasLabel, select, true {Your answer must be the same as your answer to ''{label}''.} other {Your answer must be the same as your earlier answer.}}"
+      }
+    }
+  }
 }

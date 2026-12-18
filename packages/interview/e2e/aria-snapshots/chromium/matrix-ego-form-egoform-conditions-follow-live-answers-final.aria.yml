@@ -1,0 +1,17 @@
+- main:
+  - heading "About you" [level=1]
+  - text: How old are you?
+  - button "Decrease value"
+  - spinbutton "How old are you?": /\d+/
+  - button "Increase value"
+  - text: Where did you go to school?
+  - textbox "Where did you go to school?"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status: You can continue to the next step.
+  - region "Interview notifications"

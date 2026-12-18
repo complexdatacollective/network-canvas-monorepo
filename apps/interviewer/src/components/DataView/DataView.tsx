@@ -5,14 +5,16 @@ import { type ReactNode, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import { DataTable } from '@codaco/fresco-ui/DataTable/DataTable';
 import { dataTableFeatures } from '@codaco/fresco-ui/DataTable/features';
-import { getInterviewProgress } from '@codaco/interview';
-import type { ProtocolWithCounts } from '~/lib/db/types';
+import { exitTween, springs, stagger } from '@codaco/fresco-ui/motion';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { isCurrentProtocol, type ProtocolWithCounts } from '~/lib/db/types';
 
 import { DataViewToolbar } from './DataViewToolbar';
 import { ExportDialog } from './ExportDialog';
+import { protocolTotalSteps } from './protocolTotalSteps';
 import { useDataViewColumns } from './useDataViewColumns';
 import { useDataViewUrlState } from './useDataViewUrlState';
 import { useSessionMutations } from './useSessionMutations';
@@ -20,11 +22,18 @@ import { useSessionQuery } from './useSessionQuery';
 import { useSessionSelection } from './useSessionSelection';
 
 const messages = defineMessages({
+  tableLabel: {
+    id: 'interviewer.dataView.tableLabel',
+    defaultMessage: 'Interviews',
+    description:
+      'Accessible name of the table listing collected interviews, announced by screen readers when it is reached.',
+  },
   allStrongSelectedCountStrongMatchingInterviewsAre: {
     id: 'interviewer.dataView.allStrongSelectedCountStrongMatchingInterviewsAre',
     defaultMessage:
       '{selectedCount, plural, one {The <strong>#</strong> matching interview is selected.} other {All <strong>#</strong> matching interviews are selected.}}',
-    description: 'Visible copy in Interviewer Data View.',
+    description:
+      'Banner above the interview table after selection was extended to every interview matching the current filters. selectedCount is that number; strong makes it bold.',
   },
   clearSelection: {
     id: 'interviewer.dataView.clearSelection',
@@ -36,28 +45,33 @@ const messages = defineMessages({
     id: 'interviewer.dataView.allStrongLengthStrongOnThisPage',
     defaultMessage:
       '{length, plural, one {The <strong>#</strong> interview on this page is selected.} other {All <strong>#</strong> on this page are selected.}}',
-    description: 'Visible copy in Interviewer Data View.',
+    description:
+      'Banner above the interview table after the checkbox selected every row on the current page. length is the number of rows on the page; strong makes it bold.',
   },
   selectAllTotalCountMatching: {
     id: 'interviewer.dataView.selectAllTotalCountMatching',
     defaultMessage:
       '{totalCount, plural, one {Select the # match →} other {Select all # matching →}}',
-    description: 'Visible copy in Interviewer Data View.',
+    description:
+      'Button in the selection banner that extends selection from the current page to all interviews matching the filters. totalCount is the number of matching interviews.',
   },
   loadingInterviews: {
     id: 'interviewer.dataView.loadingInterviews',
     defaultMessage: 'Loading interviews…',
-    description: 'User-facing message in Interviewer Data View.',
+    description:
+      'Placeholder shown in the empty interview table while interviews are still being read from the device.',
   },
   noInterviewsMatchThisFilter: {
     id: 'interviewer.dataView.noInterviewsMatchThisFilter',
     defaultMessage: 'No interviews match this filter.',
-    description: 'User-facing message in Interviewer Data View.',
+    description:
+      'Placeholder shown in the interview table when a search or filter is active and no interview matches it.',
   },
   noInterviewsRecordedYet: {
     id: 'interviewer.dataView.noInterviewsRecordedYet',
     defaultMessage: 'No interviews recorded yet.',
-    description: 'User-facing message in Interviewer Data View.',
+    description:
+      'Placeholder shown in the interview table when no filter is active and the device holds no interviews yet.',
   },
 });
 
@@ -85,7 +99,7 @@ const containerVariants = {
   exit: {
     transition: {
       when: 'afterChildren',
-      staggerChildren: 0.05,
+      staggerChildren: stagger.tight,
       staggerDirection: -1,
     },
   },
@@ -96,12 +110,12 @@ const tableVariants = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: { type: 'spring', stiffness: 240, damping: 28 },
+    transition: springs.settle,
   },
   exit: {
     opacity: 0,
     y: 16,
-    transition: { duration: 0.25 },
+    transition: exitTween,
   },
 } as const;
 
@@ -112,29 +126,28 @@ const bannerVariants = {
     height: 'auto',
     transition: { duration: 0.2 },
   },
-  exit: { opacity: 0, height: 0, transition: { duration: 0.15 } },
+  exit: { opacity: 0, height: 0, transition: exitTween },
 } as const;
 
 export function DataView({ protocols, onReload, refreshKey }: DataViewProps) {
   const intl = useAppIntl();
-  // Total interview steps (including the engine's appended finish stage) by
-  // protocol hash, for the progress column's "step X of Y" label. Derived via
-  // getInterviewProgress so the host never hard-codes the +1 for the finish
-  // stage.
-  const { protocolTotalSteps, protocolStages } = useMemo(() => {
+  // Total interview steps by protocol hash, for the progress column's "step X
+  // of Y" label, counted the way the engine that runs the interview counts
+  // them (protocolTotalSteps). The protocols themselves are kept for schema 9
+  // only: they are what marking an interview unfinished needs, and only a
+  // schema 9 interview is reopened here.
+  const { totalStepsByHash, currentProtocols } = useMemo(() => {
     const totalSteps = new Map<string, number>();
-    const stagesByHash = new Map<
-      string,
-      ProtocolWithCounts['protocol']['stages']
-    >();
+    const protocolsByHash = new Map<string, CurrentProtocol>();
     for (const protocol of protocols) {
-      const stages = protocol.protocol.stages ?? [];
-      totalSteps.set(protocol.hash, getInterviewProgress(stages, 0).totalSteps);
-      stagesByHash.set(protocol.hash, stages);
+      totalSteps.set(protocol.hash, protocolTotalSteps(protocol));
+      if (isCurrentProtocol(protocol)) {
+        protocolsByHash.set(protocol.hash, protocol.protocol);
+      }
     }
     return {
-      protocolTotalSteps: totalSteps,
-      protocolStages: stagesByHash,
+      totalStepsByHash: totalSteps,
+      currentProtocols: protocolsByHash,
     };
   }, [protocols]);
 
@@ -144,9 +157,15 @@ export function DataView({ protocols, onReload, refreshKey }: DataViewProps) {
       .filter((n): n is string => typeof n === 'string' && n.length > 0);
     const seen = new Set<string>(names);
     const collator = new Intl.Collator(intl.locale);
-    return Array.from(seen)
-      .toSorted((a, b) => collator.compare(a, b))
-      .map((name) => ({ value: name, label: name }));
+    return (
+      Array.from(seen)
+        .toSorted((a, b) => collator.compare(a, b))
+        // A protocol's name reads in its own direction.
+        .map((name) => ({
+          value: name,
+          label: { text: name, dir: 'auto' as const },
+        }))
+    );
   }, [intl.locale, protocols]);
 
   const {
@@ -206,7 +225,7 @@ export function DataView({ protocols, onReload, refreshKey }: DataViewProps) {
   });
 
   const columns = useDataViewColumns({
-    protocolTotalSteps,
+    protocolTotalSteps: totalStepsByHash,
     isSelected,
     toggleRowSelected,
     togglePageSelected,
@@ -214,11 +233,10 @@ export function DataView({ protocols, onReload, refreshKey }: DataViewProps) {
     someOnPageSelected,
     markingUnfinishedId,
     mutationsBusy: exportFlow.phase !== 'idle' || preparingExport || deleting,
+    canMarkUnfinished: (session) => currentProtocols.has(session.protocolHash),
     onMarkUnfinished: (session) => {
-      void handleMarkUnfinished(
-        session,
-        protocolStages.get(session.protocolHash) ?? [],
-      );
+      const protocol = currentProtocols.get(session.protocolHash);
+      if (protocol) void handleMarkUnfinished(session, protocol);
     },
   });
 
@@ -334,6 +352,10 @@ export function DataView({ protocols, onReload, refreshKey }: DataViewProps) {
       >
         <DataTable
           table={table}
+          aria-label={intl.formatMessage(messages.tableLabel)}
+          // The selection lives in `useSessionSelection` (it can span pages
+          // that were never fetched), not in the table's `rowSelection`.
+          selectedCount={selectedCount}
           bodyScroll
           emptyText={
             !loaded

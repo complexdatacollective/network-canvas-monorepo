@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SectionReference } from '@codaco/protocol-builder-core/contract/schemas';
-import { declaredStageReferenceSites } from '@codaco/protocol-validation';
-import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import { declaredStageReferenceSites } from '@codaco/protocol-validation';
+import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { attempt } from '../../../state/attempt.ts';
+import { fixtureStageId, fixtureTypeId } from '../../protocolFixture.ts';
+import { testId } from '../../testId.ts';
 import {
   createInMemoryHost,
   type InMemoryHost,
@@ -26,22 +28,22 @@ const ANY_PERSON = {
   rules: [
     {
       type: 'node',
-      id: 'rule-1',
-      options: { type: 'person', operator: 'EXISTS' },
+      id: testId('rule-1'),
+      options: { type: fixtureTypeId('node', 'person'), operator: 'EXISTS' },
     },
   ],
 };
 
 const informationWithSkipTo = (destination: SectionDoc): SectionDoc => ({
   ...(FIXTURE.stages as SectionDoc[]).filter(
-    (document) => document.id === 'information-1',
+    (document) => document.id === fixtureStageId('information-1'),
   )[0],
   skipLogic: { action: 'SHOW', filter: ANY_PERSON, destination },
 });
 
 const narrativePedigreeAbout = (sourceStageId: string): SectionDoc => ({
   ...(FIXTURE.stages as SectionDoc[]).filter(
-    (document) => document.id === 'narrative-pedigree-1',
+    (document) => document.id === fixtureStageId('narrative-pedigree-1'),
   )[0],
   sourceStageId,
 });
@@ -72,38 +74,44 @@ type ReferenceCase = Readonly<{
 const CASES: readonly ReferenceCase[] = [
   {
     site: 'skipLogic.destination.stageId',
-    target: 'sociogram-1',
+    target: fixtureStageId('sociogram-1'),
     referring: {
-      [stage('information-1')]: informationWithSkipTo({
+      [stage(fixtureStageId('information-1'))]: informationWithSkipTo({
         type: 'stage',
-        stageId: 'sociogram-1',
+        stageId: fixtureStageId('sociogram-1'),
       }),
     },
     dangling: {
-      [stage('information-1')]: informationWithSkipTo({ type: 'finish' }),
+      [stage(fixtureStageId('information-1'))]: informationWithSkipTo({
+        type: 'finish',
+      }),
     },
     remaining: [
       {
-        sectionId: stage('information-1'),
+        sectionId: stage(fixtureStageId('information-1')),
         path: ['skipLogic', 'destination', 'stageId'],
       },
     ],
   },
   {
     site: 'sourceStageId',
-    target: 'family-pedigree-1',
+    target: fixtureStageId('family-pedigree-1'),
     // The fixture already pairs these two, seeded here anyway so the case says
     // what it depends on rather than inheriting it.
     referring: {
-      [stage('narrative-pedigree-1')]:
-        narrativePedigreeAbout('family-pedigree-1'),
+      [stage(fixtureStageId('narrative-pedigree-1'))]: narrativePedigreeAbout(
+        fixtureStageId('family-pedigree-1'),
+      ),
     },
     dangling: {
-      [stage('narrative-pedigree-1')]:
+      [stage(fixtureStageId('narrative-pedigree-1'))]:
         narrativePedigreeAbout('family-pedigree-2'),
     },
     remaining: [
-      { sectionId: stage('narrative-pedigree-1'), path: ['sourceStageId'] },
+      {
+        sectionId: stage(fixtureStageId('narrative-pedigree-1')),
+        path: ['sourceStageId'],
+      },
     ],
   },
 ];

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import SuperJSON from 'superjson';
+import { SuperJSON } from 'superjson';
 
 import type { SyntheticInterview } from '@codaco/protocol-utilities';
 
@@ -28,7 +28,7 @@ export type CaptureParameters = {
   skip?: boolean;
   /**
    * Click the navigation's Next button this many times before capturing —
-   * for interfaces with an internal introduction step (e.g. DyadCensus).
+   * for interfaces that need a step taken before the pictured state.
    * The story must also pass `showNavigation` to CaptureStory; the runner
    * removes the navigation from the DOM before taking the screenshot.
    */
@@ -37,7 +37,7 @@ export type CaptureParameters = {
 
 /**
  * Render wrapper for screenshot capture stories: a full-viewport Shell with
- * the navigation rail hidden, landed directly on `currentStep`.
+ * the navigation hidden, landed directly on `currentStep`.
  *
  * `showNavigation` keeps the navigation mounted for stories whose capture
  * parameters use `advance` — the runner needs the Next button, and removes

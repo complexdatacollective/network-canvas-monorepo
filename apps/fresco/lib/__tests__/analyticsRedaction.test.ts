@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isParticipantPath,
   redactParticipantLinks,
+  redactParticipantLinksInText,
   redactProperties,
 } from '../analyticsRedaction';
 
@@ -43,9 +44,7 @@ describe('redactParticipantLinks', () => {
   });
 
   it('keeps the named pages under a participant route', () => {
-    expect(redactParticipantLinks('/interview/finished')).toBe(
-      '/interview/finished',
-    );
+    expect(redactParticipantLinks('/onboard/error')).toBe('/onboard/error');
     expect(redactParticipantLinks('/onboard/invalid-link')).toBe(
       '/onboard/invalid-link',
     );
@@ -150,10 +149,28 @@ describe('redactProperties', () => {
   });
 });
 
+describe('redactParticipantLinksInText', () => {
+  // Applied to the whole text, the query string rule would drop everything
+  // after the first `?` or `#`, including what the person wrote after a link.
+  it('redacts each participant link and keeps the words around it', () => {
+    expect(
+      redactParticipantLinksInText(
+        `Why? It broke at https://study.example.com/interview/${INTERVIEW_ID}?mode=x#top.\n\nThe important error is a timeout, see /onboard/abc?participantIdentifier=P-17 too.`,
+      ),
+    ).toBe(
+      'Why? It broke at https://study.example.com/interview/[redacted]\n\nThe important error is a timeout, see /onboard/[redacted] too.',
+    );
+  });
+
+  it('leaves text without a participant link as it is', () => {
+    const text = 'Can I export? See https://example.com/docs?page=2#top.';
+    expect(redactParticipantLinksInText(text)).toBe(text);
+  });
+});
+
 describe('isParticipantPath', () => {
   it('recognises the routes a participant sees', () => {
     expect(isParticipantPath(`/interview/${INTERVIEW_ID}`)).toBe(true);
-    expect(isParticipantPath('/interview/finished')).toBe(true);
     expect(isParticipantPath(`/onboard/${INTERVIEW_ID}`)).toBe(true);
     expect(isParticipantPath('/onboard')).toBe(true);
   });

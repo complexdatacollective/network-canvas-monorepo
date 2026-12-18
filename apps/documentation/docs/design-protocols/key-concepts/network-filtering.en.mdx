@@ -10,9 +10,9 @@ navOrder: 11
 
 ## Details
 
-Network filtering is a configuration feature you will find in several areas of Architect. It allows you to define one or more rules that determine which nodes or edges should be shown on a given stage (or in a side panel - [see below](#network-filtering-in-a-side-panel)). You can use it to show only a subset of the network.
+Network filtering is a configuration feature that you will find in several areas of Architect. It allows you to define one or more rules that determine which nodes or edges should be shown on a given stage (or in a side panel - [see below](#network-filtering-in-a-side-panel)). You can use it to show only a subset of the network.
 
-This is particularly useful in cases where the content of the stage does not apply to all network entities. Consider the example of an interview protocol with two stages - a [Name Generator](/en/design-protocols/interface-documentation/name-generator-using-forms) and an [Ordinal Bin](/en/design-protocols/interface-documentation/ordinal-bin). On the first stage, for each alter named the participant is asked if they play sports with the individual. The second stage asks "how often do you play sports with each of these people?". Filtering the network for this second stage to show only those alters with the **plays sports with** attribute will reduce participant burden and make the interview protocol more efficient.
+This is particularly useful in cases where the content of the stage does not apply to all network entities. Consider the example of an interview protocol with two stages - a [Name Generator](/en/design-protocols/interface-documentation/name-generator-using-forms) and an [Ordinal Bin](/en/design-protocols/interface-documentation/ordinal-bin). On the first stage, for each alter that is named, the participant is asked if they play sports with the individual. The second stage asks "how often do you play sports with each of these people?". Filtering the network for this second stage to show only those alters with the **plays sports with** attribute will reduce participant burden and make the interview protocol more efficient.
 
 <TipBox>
 
@@ -22,7 +22,7 @@ Network filtering is different from [skip logic](/en/design-protocols/key-concep
 
 ## Configuring network filtering on a stage
 
-To configure network filtering within a stage, open the stage from the timeline view and toggle the switch to enable **Network Filtering**. From here, you can create one or more **rules** (of type alter or edge), as well as set the **join operator** by determining if **all rules** or **any rule** must match.
+To configure network filtering within a stage, open the stage from the timeline view and switch on **Filter network**. From here, you can create one or more **rules** (of type alter or edge), as well as set the **join operator** by determining if **all rules** or **any rule** must match.
 
 ![](/assets/img/key-concepts/network-filtering/filtering-panel.png)
 
@@ -39,7 +39,7 @@ Similar to [skip logic](/en/design-protocols/key-concepts/skip-logic) rules, fil
 - **"Presence" Rules**: These rules allow you to query if a given entity of a specified type exists in the network, using either the `exists` or `not exists` operator. This rule type is not generally useful for most typical filtering operations, but can be used when roster data contains nodes or edges of multiple types.
 - **"Attribute" Rules**: These rules allow you to query the value of a variable on a given entity type. For example, you may query the value of a variable called `age` on an alter type called 'Person'. You can evaluate the result using one of several logical operators, that vary depending on the variable type. For example, number variables will let you query using operators such as 'greater than' and 'less than'.
 
-The operators available for an attribute rule depend on the variable's type. Number variables offer comparisons such as _is greater than_ and _is less than_; text variables can be matched with _is exactly_, _is not_, and — from schema 8 onwards — _contains_ and _does not contain_, which test whether the stored text includes or omits a value. For ordinal and categorical variables, the _includes_ and _excludes_ operators accept **multiple** selected values, so a single rule can match an entity whose variable holds any of several options.
+The operators available for an attribute rule depend on the variable's type. Number variables offer comparisons such as _is greater than_ and _is less than_; text variables can be matched with _is exactly_, _is not_, and — from schema 8 onwards — _contains_ and _does not contain_, which test whether the stored text includes or omits a value. For ordinal and categorical variables, the _includes_ and _excludes_ operators accept **multiple** selected values, so a single rule can match an entity whose variable contains any of several options.
 
 Unlike skip logic rules (which are aggregated into an overall boolean `true` or `false` value), filter rules are applied to each node and edge in the network, and are not aggregated. Instead, the nodes that remain are those that satisfy the rule constraints.
 
@@ -54,7 +54,7 @@ valid.
 
 ### The join operator
 
-Rules are chained together (or 'joined') using either `AND` or `OR` logic, which is set in the network filter configuration section using the **Must match** options **all rules** and **any rules** respectively. These methods behave much as you might expect. In the context of a filter operation:
+Rules are chained together (or 'joined') using either `AND` or `OR` logic, which is set in the **Filter network** section using the **Rule Matching** options **All rules must match** and **Any rule can match** respectively. These methods behave much as you might expect. In the context of a filter operation:
 
 - `OR` signifies that if a node or edge meets _any_ individual rule criteria, it will be returned in the overall network.
 - `AND` signifies that nodes and edges in the returned network should satisfy the criteria from _all_ rules.
@@ -63,7 +63,7 @@ This means that the choice of join operator can have an extremely significant im
 
 ### Extended example
 
-Since network filtering can be confusing to new users, here is an extended example to illustrate the feature that includes both node and edge rules.
+Since network filtering can be confusing to new users, here is an extended example, which includes both node and edge rules, to illustrate the feature.
 
 Consider an interview where you use the [Sociogram](/en/design-protocols/interface-documentation/sociogram) to generate sex ties between alters and to collect boolean attribute data on HIV status of alters. Let's imagine that you then want to use a [Per Alter Form](/en/design-protocols/interface-documentation/per-alter-form) or another name interpreter to capture data on drug use behavior of alters, but only those who are HIV positive _and_ who have a sex relationship with another alter in the network.
 
@@ -83,13 +83,35 @@ network.
 
 </TipBox>
 
+<AppOnly app="current">
+
+### Filters on stages with several node types
+
+In a schema 9 protocol, filters and their rules work as they did in schema 8, including on stages that show more than one node type. This has some consequences to plan for:
+
+- With **All rules must match**, a node is kept only if it satisfies every rule. A rule about the attribute of one node type cannot match a node of another type, so an `AND` filter on a stage with several node types keeps only nodes of the type that its rules are about.
+- An edge rule keeps both nodes at the ends of each matching edge. A filter cannot choose one end of a [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types) edge, such as only its source.
+- A rule can name a [layout](/en/design-protocols/key-concepts/codebook#layouts) that a protocol from an earlier schema version used, but the rule editor cannot build a new rule on a layout. The codebook lists such rules under **Stages with rules that name it**.
+
+Changes to these rules are tracked in [issue #2725](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2725).
+
+</AppOnly>
+
 ## Network filtering in a side panel
 
-You can also filter the content of Name Generator [side panels](/en/design-protocols/interface-documentation/name-generator-using-forms#side-panels) (where they are used). This feature works exactly the same way as stage level network filtering, except that the results are only applied to the specific side panel you are configuring. Any filtering you set will apply across all [prompts](/en/design-protocols/key-concepts/prompts) for that stage.
+You can also filter the content of Name Generator [side panels](/en/design-protocols/interface-documentation/name-generator-using-forms#side-panels) (where they are used). This feature works exactly the same way as stage level network filtering, except that the results are only applied to the specific side panel that you are configuring. Any filtering that you set will apply across all [prompts](/en/design-protocols/key-concepts/prompts) for that stage.
 
 This feature can be particularly useful if you wish to filter elements of a roster. For example, your roster may contain an attribute that represents graduation year that you could use to filter the side panel content for a question about classmates known from a certain year group.
 
 ![](/assets/img/key-concepts/network-filtering/side-panel.png)
+
+<AppOnly app="current">
+
+## Network filtering in a Narrative preset
+
+A [Narrative](/en/design-protocols/interface-documentation/narrative) stage has no filter for the stage as a whole. Each of its presets has a filter of its own instead, so the stage can show a different part of the network in each preset. A preset's filter is built from the same rules and join operator as a stage filter, and applies only while that preset is shown. See [Filtering a preset](/en/design-protocols/interface-documentation/narrative#filtering-a-preset).
+
+</AppOnly>
 
 ## Related concepts
 

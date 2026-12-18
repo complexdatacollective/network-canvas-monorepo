@@ -1,5 +1,6 @@
 'use client';
 
+import { TriangleAlert } from 'lucide-react';
 import {
   createContext,
   useCallback,
@@ -9,12 +10,14 @@ import {
 } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { AppMessage } from '@codaco/app-i18n/react';
+import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { useToast } from '@codaco/fresco-ui/Toast';
+import { formatExportWarnings } from '@codaco/network-exporters/messages';
 import type { ExportOptions } from '@codaco/network-exporters/options';
 import { ensureError } from '@codaco/shared-consts';
 import { commitInterviewExport } from '~/actions/interviews';
 import ExportToastContent from '~/components/ExportProgress/ExportToastContent';
+import ExportWarningToastContent from '~/components/ExportProgress/ExportWarningToastContent';
 import { useDownload } from '~/hooks/useDownload';
 import { runBatchedExport } from '~/lib/export/runBatchedExport';
 import { captureClientException } from '~/lib/posthog-client';
@@ -24,7 +27,7 @@ const messages = defineMessages({
     id: 'fresco.ExportProgressProvider.exportError',
     defaultMessage: 'The export could not be completed. Please try again.',
     description:
-      'Researcher-facing ExportProgressProvider: The export could not be completed. Please try again.',
+      'Body of the persistent error toast shown when exporting interview data failed for a reason other than cancelling.',
   },
 
   copyYourExportHasDownloadedInterviewSCould: {
@@ -32,52 +35,56 @@ const messages = defineMessages({
     defaultMessage:
       'Your export has downloaded. {value1, plural, one {# interview could not be exported.} other {# interviews could not be exported.}}',
     description:
-      'Researcher-facing ExportProgressProvider: Your export has downloaded. value interview(s) could not be exported.',
+      'Body of the success toast shown after an interview data export file has downloaded but some interviews were left out. value1 is the number of interviews that could not be exported.',
   },
   copyYourExportHasDownloaded: {
     id: 'fresco.ExportProgressProvider.copyYourExportHasDownloaded',
     defaultMessage: 'Your export has downloaded.',
     description:
-      'Researcher-facing ExportProgressProvider: Your export has downloaded.',
+      'Body of the success toast shown after an interview data export file has downloaded and every selected interview was included.',
   },
   exportingInterviews: {
     id: 'fresco.ExportProgressProvider.exportingInterviews',
     defaultMessage: 'Exporting interviews',
     description:
-      'Researcher-facing ExportProgressProvider: Exporting interviews',
+      'Title of the progress toast shown while interview data is being prepared for export; the toast has a progress bar and a cancel button.',
   },
   exportDownloaded: {
     id: 'fresco.ExportProgressProvider.exportDownloaded',
     defaultMessage: 'Export downloaded',
-    description: 'Researcher-facing ExportProgressProvider: Export downloaded',
+    description:
+      'Title of the toast shown when an interview data export file downloaded but the interviews could not be marked as exported afterwards. Export is a noun.',
   },
   yourExportDownloadedButItsStatusCould: {
     id: 'fresco.ExportProgressProvider.yourExportDownloadedButItsStatusCould',
     defaultMessage:
       'Your export downloaded, but its status could not be updated. Refresh to see the latest.',
     description:
-      'Researcher-facing ExportProgressProvider: Your export downloaded, but its status could not be updated. Refresh to see the latest.',
+      'Body of the toast shown when the export file downloaded but the exported status of the interviews could not be saved. Refresh means reload the page.',
   },
   exportComplete: {
     id: 'fresco.ExportProgressProvider.exportComplete',
     defaultMessage: 'Export complete',
-    description: 'Researcher-facing ExportProgressProvider: Export complete',
+    description:
+      'Title of the success toast shown when an interview data export has finished and its file has downloaded. Export is a noun.',
   },
   exportCancelled: {
     id: 'fresco.ExportProgressProvider.exportCancelled',
     defaultMessage: 'Export cancelled',
-    description: 'Researcher-facing ExportProgressProvider: Export cancelled',
+    description:
+      'Title of the toast shown after the researcher cancelled an interview data export that was in progress. Export is a noun.',
   },
   theExportWasCancelled: {
     id: 'fresco.ExportProgressProvider.theExportWasCancelled',
     defaultMessage: 'The export was cancelled.',
     description:
-      'Researcher-facing ExportProgressProvider: The export was cancelled.',
+      'Body of the toast shown after the researcher cancelled an interview data export; no file is downloaded.',
   },
   exportFailed: {
     id: 'fresco.ExportProgressProvider.exportFailed',
     defaultMessage: 'Export failed',
-    description: 'Researcher-facing ExportProgressProvider: Export failed',
+    description:
+      'Title of the persistent error toast shown when an interview data export failed. Export is a noun.',
   },
 });
 
@@ -104,6 +111,7 @@ export function ExportProgressProvider({
 }) {
   const { add, update, close } = useToast();
   const download = useDownload();
+  const intl = useAppIntl();
 
   // Tracks whether an export is in flight, so the beforeunload warning can
   // reflect it without re-registering the listener per render.
@@ -138,29 +146,43 @@ export function ExportProgressProvider({
 
       void (async () => {
         try {
-          const { blob, exportedIds, failedIds } = await runBatchedExport(
-            interviewIds,
-            exportOptions,
-            controller.signal,
-            (completed, total) => {
-              update(toastId, {
-                description: (
-                  <ExportToastContent
-                    stage="generating"
-                    current={completed}
-                    total={total}
-                    progress={total > 0 ? (completed / total) * 100 : 0}
-                    onCancel={() => controller.abort()}
-                  />
-                ),
-              });
-            },
-          );
+          const { blob, exportedIds, failedIds, warnings } =
+            await runBatchedExport(
+              interviewIds,
+              exportOptions,
+              controller.signal,
+              (completed, total) => {
+                update(toastId, {
+                  description: (
+                    <ExportToastContent
+                      stage="generating"
+                      current={completed}
+                      total={total}
+                      progress={total > 0 ? (completed / total) * 100 : 0}
+                      onCancel={() => controller.abort()}
+                    />
+                  ),
+                });
+              },
+            );
 
           const date = new Date().toISOString().slice(0, 10);
           const objectUrl = URL.createObjectURL(blob);
           download(objectUrl, `fresco-export-${date}.zip`);
           setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+
+          // One toast per kind of warning. Each stays until dismissed: the
+          // researcher needs to read what was affected, and the success toast
+          // is gone in a few seconds. Raised before the status update so that
+          // a failure there cannot hide them.
+          for (const group of formatExportWarnings(intl, warnings)) {
+            add({
+              title: group.title,
+              description: <ExportWarningToastContent group={group} />,
+              icon: <TriangleAlert className="size-5" aria-hidden />,
+              timeout: 0,
+            });
+          }
 
           // Mark exported only after the user has the complete file.
           const commit = await commitInterviewExport(exportedIds);
@@ -220,7 +242,7 @@ export function ExportProgressProvider({
         }
       })();
     },
-    [add, update, close, download],
+    [add, update, close, download, intl],
   );
 
   return (

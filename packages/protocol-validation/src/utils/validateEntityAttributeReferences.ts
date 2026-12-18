@@ -1,10 +1,7 @@
-import type { Codebook } from '../schemas/8/schema.ts';
-import { VARIABLE_REFERENCE_VALIDATIONS } from '../schemas/8/variables/validation.ts';
-import type { Protocol } from '../schemas/index.ts';
-import {
-  collectEntityAttributeReferences,
-  type EntityAttributeReferenceHit,
-} from './collectEntityAttributeReferences.ts';
+import type { Codebook } from '../schemas/9/codebook/index.ts';
+import { VARIABLE_REFERENCE_VALIDATIONS } from '../schemas/9/variables/validation.ts';
+import { collectEntityAttributeReferences } from './collectEntityAttributeReferences.ts';
+import type { EntityAttributeReferenceHit } from './schemaReferenceWalk.ts';
 import {
   getVariablesForSubject,
   variableExists,
@@ -79,9 +76,9 @@ export const validateReferences = (
   return issues;
 };
 
-export const validateEntityAttributeReferences = (
-  protocol: Protocol<8>,
-): ReferenceIssue[] =>
+export const validateEntityAttributeReferences = (protocol: {
+  codebook: Codebook;
+}): ReferenceIssue[] =>
   validateReferences(
     protocol.codebook,
     collectEntityAttributeReferences(protocol),

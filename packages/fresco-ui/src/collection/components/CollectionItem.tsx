@@ -36,9 +36,12 @@ function CollectionItemComponent<T>({
     ref: localRef,
   });
 
-  // Get item-level drag props if hooks provided
+  // Get item-level drag props if hooks provided. Whether the hook is provided
+  // never changes while this is mounted: Collection keys its content on it
+  // (see `dragAndDropHooksInUse`).
   const dndDragPropsRaw = dragAndDropHooks?.useDraggableItemProps
-    ? dragAndDropHooks.useDraggableItemProps(node.key)
+    ? // oxlint-disable-next-line react/hooks -- called on every render or on none: Collection remounts its content when the hook comes or goes
+      dragAndDropHooks.useDraggableItemProps(node.key)
     : {};
 
   // Extract DnD props, excluding ones that would override Collection's accessibility semantics:
@@ -47,11 +50,11 @@ function CollectionItemComponent<T>({
   // - aria-label: Should come from rendered item (e.g., Node's label), not DnD's announcedName
   // - onKeyDown: Must be composed with Collection's handler (extracted separately below)
   const {
-    ref: dragRef,
-    tabIndex: dndTabIndex,
-    role: dndRole,
+    'ref': dragRef,
+    'tabIndex': dndTabIndex,
+    'role': dndRole,
     'aria-label': dndAriaLabel,
-    onKeyDown: dndOnKeyDown,
+    'onKeyDown': dndOnKeyDown,
     ...dndDragProps
   } = dndDragPropsRaw as {
     'ref'?: (el: HTMLElement | null) => void;
@@ -85,7 +88,8 @@ function CollectionItemComponent<T>({
     [dndOnKeyDown, itemProps],
   );
 
-  // Combined ref callback that also registers the element with the layout
+  // Combined ref callback that also registers the element with the layout.
+  // The drag source joins the element's gesture recognizer through it.
   const combinedRef = useCallback(
     (el: HTMLElement | null) => {
       (localRef as React.MutableRefObject<HTMLElement | null>).current = el;
@@ -143,23 +147,19 @@ function CollectionItemComponent<T>({
         'ref': combinedRef,
         'tabIndex': itemProps.tabIndex,
         'role': 'option',
-        'aria-selected': isSelected || undefined,
+        // An option that can be selected always states whether it is, so a
+        // screen reader can say "not selected". A collection with no
+        // selection says nothing.
+        'aria-selected': itemProps['aria-selected'],
         'aria-disabled': isDisabled || undefined,
         'data-collection-item': true,
         'data-selected': isSelected || undefined,
         'data-focused': isFocused || undefined,
         'data-disabled': isDisabled || undefined,
         'data-dragging': undefined,
-        'data-drop-target': undefined,
         'onFocus': itemProps.onFocus,
         'onClick': itemProps.onClick,
         'onKeyDown': composedOnKeyDown,
-        'onPointerDown': dndDragProps.onPointerDown as
-          | React.PointerEventHandler
-          | undefined,
-        'onPointerMove': dndDragProps.onPointerMove as
-          | React.PointerEventHandler
-          | undefined,
         'id': itemId,
         ...dndDragProps,
       };
@@ -171,6 +171,7 @@ function CollectionItemComponent<T>({
   );
 }
 
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- memo() erases the component's generic parameter; this is the same component with it restored
 export const CollectionItem = memo(
   CollectionItemComponent,
 ) as typeof CollectionItemComponent;

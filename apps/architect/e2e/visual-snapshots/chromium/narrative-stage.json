@@ -7,17 +7,21 @@
     "automaticLayout": true
   },
   "id": "id-1",
-  "label": "Explore Your Network",
+  "label": {
+    "en": "Explore Your Network"
+  },
   "presets": [
     {
       "id": "id-2",
-      "label": "Default view",
-      "layoutVariable": "id-3"
+      "label": {
+        "en": "Default view"
+      },
+      "layout": "id-3"
     }
   ],
   "subject": {
     "entity": "node",
-    "type": "id-4"
+    "types": ["id-4"]
   },
   "type": "Narrative"
 }

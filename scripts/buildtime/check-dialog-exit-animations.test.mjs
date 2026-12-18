@@ -12,21 +12,30 @@ import { literalOpenSurfaces } from './check-dialog-exit-animations.mjs';
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const GUARD = join(scriptDir, 'check-dialog-exit-animations.mjs');
 
-/** The two crash screens the guard allows, which are also its own fixtures. */
-const CRASH_SCREENS = {
+/**
+ * The permanently open surfaces the guard allows (two crash screens and the
+ * REDCap host's save-conflict dialog), which are also its own fixtures.
+ */
+const PERMANENTLY_OPEN_SURFACES = {
   'apps/architect/src/components/Errors/AppErrorBoundary.tsx':
     "import Dialog from '@codaco/fresco-ui/dialogs/Dialog';\n" +
     'export const AppErrorBoundary = () => <Dialog open title="Crashed" />;\n',
   'apps/interviewer/src/components/AppErrorBoundary.tsx':
     "import Dialog from '@codaco/fresco-ui/dialogs/Dialog';\n" +
     'export const AppErrorBoundary = () => <Dialog open title="Crashed" />;\n',
+  'apps/redcap-module/host/src/App.tsx':
+    "import Dialog from '@codaco/fresco-ui/dialogs/Dialog';\n" +
+    'export const App = () => <Dialog open title="Saved elsewhere" />;\n',
 };
 
 /** A throwaway git repository whose index holds `files`. */
 function fixture(files) {
   const cwd = mkdtempSync(join(tmpdir(), 'dialog-exit-guard-'));
   execFileSync('git', ['init', '-q'], { cwd });
-  for (const [name, body] of Object.entries({ ...CRASH_SCREENS, ...files })) {
+  for (const [name, body] of Object.entries({
+    ...PERMANENTLY_OPEN_SURFACES,
+    ...files,
+  })) {
     mkdirSync(dirname(join(cwd, name)), { recursive: true });
     writeFileSync(join(cwd, name), body);
   }

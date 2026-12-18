@@ -3,7 +3,7 @@
 import { ExternalLink, Info } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import {
   Tooltip,
@@ -23,7 +23,6 @@ export function SchemaVersionTooltip() {
           <Button
             asChild
             variant="text"
-            color="dynamic"
             size="sm"
             className="size-8! shrink-0 rounded-full p-0!"
           >

@@ -1,15 +1,23 @@
 import { type ReactNode, useState } from 'react';
 
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  isProtocolObjectId,
+  type StageType,
+} from '@codaco/protocol-validation';
 
+import {
+  type ProtocolLocalization,
+  resolveTranslation,
+} from '../localization/localizedText.ts';
 import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
 import type { StageEditorActions } from '../stage-editor-contract.ts';
 import type { StageEditTarget } from '../stageEdit.tsx';
@@ -19,6 +27,7 @@ import {
   fixtureAssetContentFor,
   fixtureAssetManifest,
   fixtureProtocolSections,
+  loadFixtureStage,
 } from './protocolFixture.ts';
 
 /** DOM id of the stage form, so a play function can address it. */
@@ -31,8 +40,25 @@ const COLLABORATOR = {
 };
 
 export type StageEditorStoryHostProps = Readonly<{
-  /** The stage of the shared all-interfaces protocol this story opens. */
+  /**
+   * The stage this story opens: a stage of the shared all-interfaces protocol,
+   * by its handle (`'sociogram-1'`, see `FIXTURE_STAGE_TYPES`) or its own id.
+   * With `stage`, the protocol object id `stage` is filed under.
+   */
   stageId: string;
+  /**
+   * A stage to add to the protocol, at the end of the interview, for an
+   * interface the fixture holds no stage of.
+   */
+  stage?: Readonly<{ type: StageType; fields: SectionDoc }>;
+  /** The languages the protocol declares, in place of the fixture's own. */
+  localization?: ProtocolLocalization;
+  /** Layouts to add to the codebook, keyed by layout id. */
+  layouts?: Readonly<Record<string, SectionDoc>>;
+  /** Node types to add to the codebook or replace in it, keyed by type id. */
+  nodeTypes?: Readonly<Record<string, SectionDoc>>;
+  /** Edge types to add to the codebook or replace in it, keyed by type id. */
+  edgeTypes?: Readonly<Record<string, SectionDoc>>;
   /**
    * The editor under test, given the host's own chrome.
    *
@@ -58,6 +84,11 @@ export type StageEditorStoryHostProps = Readonly<{
    * stage pointing at one is a stage a host would accept.
    */
   assets?: Readonly<Record<string, SectionDoc>>;
+  /**
+   * The text of files that `assets` names, keyed by the filename that each
+   * manifest entry gives as its `source`, such as the SVG of a custom shape.
+   */
+  assetContent?: Readonly<Record<string, string>>;
   /**
    * Names staged resources in sequence rather than randomly. A story that
    * imports a file renders the id it was given, and a fresh uuid on every run
@@ -105,19 +136,34 @@ export type StageEditorStoryHostProps = Readonly<{
  * play checks that the value it just set is what the protocol now holds.
  */
 export function StageEditorStoryHost({
-  stageId,
+  stageId: named,
+  stage: addedStage,
+  localization,
+  layouts,
+  nodeTypes,
+  edgeTypes,
   renderEditor,
   readOnly = false,
   assets,
+  assetContent,
   createResourceId,
   collaboratorRevision,
 }: StageEditorStoryHostProps) {
+  if (addedStage !== undefined && !isProtocolObjectId(named)) {
+    throw new Error(
+      `A story adding a stage files it under a protocol object id, not "${named}".`,
+    );
+  }
+  const stageId = addedStage === undefined ? loadFixtureStage(named).id : named;
   const [saved, setSaved] = useState<SectionDoc | null>(null);
   const [host] = useState(() => {
     const assetManifest = { ...fixtureAssetManifest(), ...assets };
     const built = createInMemoryHost({
       sections: {
-        ...fixtureProtocolSections(),
+        ...storySections(stageId, addedStage, localization, layouts, {
+          node: nodeTypes,
+          edge: edgeTypes,
+        }),
         [sectionId({ kind: 'assets' })]: assetManifest,
       },
       // Both places a resource has to exist to be referenced, as
@@ -126,7 +172,7 @@ export function StageEditorStoryHost({
       // merely describing it, so a manifest with no bytes behind it answers
       // "this host holds no bytes for that resource" — and every section a
       // roster chooses from its columns would render its empty state.
-      assetContent: fixtureAssetContentFor(assetManifest),
+      assetContent: fixtureAssetContentFor(assetManifest, assetContent),
       ...(createResourceId === undefined ? {} : { nextId: createResourceId }),
     });
     if (readOnly) {
@@ -145,7 +191,12 @@ export function StageEditorStoryHost({
             story asking for "the status" would otherwise get whichever one the
             tree happened to render first.
           */}
-          <Paragraph role="status" aria-label="Save status" margin="none">
+          <Paragraph
+            render={<output aria-live="polite" />}
+            aria-label="Save status"
+            margin="none"
+            className="block"
+          >
             {saved === null
               ? 'Nothing saved yet.'
               : `Saved “${stageLabel(saved)}”.`}
@@ -170,20 +221,19 @@ export function StageEditorStoryHost({
           )}
           {saved !== null && (
             // A named region rather than a heading, so a document whose real
-            // headings are the editor's own sections keeps its outline — and
-            // the region is the box itself rather than a `<section>` around
-            // it, because the box is what scrolls. A stage holding a long line
-            // makes it scroll sideways, and its end is then reachable only by
-            // scrolling: a reader who cannot use a pointer needs to put focus
-            // here and use the arrow keys.
-            <pre
+            // headings are the editor's own sections keep its outline — and
+            // the region is the scrolling box itself, with the text inside it.
+            // A stage holding a long line makes it scroll sideways, and its end
+            // is then reachable only by scrolling: a reader who cannot use a
+            // pointer needs to put focus here and use the arrow keys.
+            <section
+              // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region has to take focus for a keyboard to scroll it (WCAG 2.1.1)
               tabIndex={0}
-              role="region"
               aria-label="What the host was asked to commit"
-              className="focusable overflow-x-auto text-xs"
+              className="focusable overflow-x-auto"
             >
-              {JSON.stringify(saved, null, 2)}
-            </pre>
+              <pre className="text-xs">{JSON.stringify(saved, null, 2)}</pre>
+            </section>
           )}
           {renderEditor({
             target: { sectionId: stage },
@@ -219,7 +269,52 @@ const hostChrome: StageEditorActions = ({ formId, readOnly }) => (
   </>
 );
 
+/**
+ * The fixture's sections, with the story's own stage, languages, layouts and
+ * entity types in them.
+ */
+function storySections(
+  stageId: string,
+  stage: StageEditorStoryHostProps['stage'],
+  localization: ProtocolLocalization | undefined,
+  layouts: StageEditorStoryHostProps['layouts'],
+  types: Readonly<{
+    node: StageEditorStoryHostProps['nodeTypes'];
+    edge: StageEditorStoryHostProps['edgeTypes'];
+  }>,
+): Record<string, SectionDoc> {
+  const sections: Record<string, SectionDoc> = { ...fixtureProtocolSections() };
+  for (const [layoutId, definition] of Object.entries(layouts ?? {})) {
+    sections[sectionId({ kind: 'codebookLayout', layoutId })] = definition;
+  }
+  for (const [typeId, definition] of Object.entries(types.node ?? {})) {
+    sections[sectionId({ kind: 'codebookNode', typeId })] = definition;
+  }
+  for (const [typeId, definition] of Object.entries(types.edge ?? {})) {
+    sections[sectionId({ kind: 'codebookEdge', typeId })] = definition;
+  }
+  if (localization !== undefined) {
+    const settings = sectionId({ kind: 'settings' });
+    sections[settings] = { ...sections[settings], localization };
+  }
+  if (stage !== undefined) {
+    sections[sectionId({ kind: 'stage', stageId })] = {
+      id: stageId,
+      type: stage.type,
+      ...stage.fields,
+    };
+    const order = sectionId({ kind: 'stageOrder' });
+    const stored = sections[order]?.stages;
+    const stages = Array.isArray(stored) ? stored : [];
+    sections[order] = {
+      stages: stages.includes(stageId) ? stages : [...stages, stageId],
+    };
+  }
+  return sections;
+}
+
+/** The saved stage's name, in the first language it is written in. */
 const stageLabel = (document: SectionDoc): string => {
-  const label = document.label;
-  return typeof label === 'string' && label !== '' ? label : 'Untitled stage';
+  const { text } = resolveTranslation(document.label, undefined, undefined);
+  return text === '' ? 'Untitled stage' : text;
 };

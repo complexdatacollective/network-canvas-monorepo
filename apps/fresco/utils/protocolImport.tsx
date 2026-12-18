@@ -1,3 +1,5 @@
+import { type CurrentProtocol as LegacyProtocol } from 'fresco-schema-8/protocol-validation';
+
 import {
   defineMessages,
   createAppIntl,
@@ -46,7 +48,7 @@ type ProtocolAssetsResult = {
  * validation long before reaching here.
  */
 export const partitionProtocolAssets = (
-  protocol: CurrentProtocol,
+  protocol: Pick<CurrentProtocol | LegacyProtocol, 'assetManifest'>,
   extractedAssets: ExtractedAsset[],
 ): ProtocolAssetsResult => {
   const assetManifest = protocol.assetManifest;
@@ -126,6 +128,6 @@ const messages = defineMessages({
     id: 'fresco.protocolImport.files.unreadable',
     defaultMessage: 'The file could not be read.',
     description:
-      'Researcher-facing protocolImport.files: The file could not be read.',
+      'Error raised when the browser cannot read a protocol file the researcher chose to import (upload), so the import of that protocol file stops.',
   },
 });

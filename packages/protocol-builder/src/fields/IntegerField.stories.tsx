@@ -4,16 +4,21 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { suppliedStageText } from '@codaco/interview/supplied-wording';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../testing/host/createInMemoryHost.ts';
+import { fixtureStageId } from '../testing/protocolFixture.ts';
 import { IntegerFieldControl, wholeNumberRule } from './IntegerField.tsx';
 
 /** Where a name generator holds the most people one stage may name. */
 const MAX_FIELD = 'behaviours.maxNodes';
 
-const STAGE = sectionId({ kind: 'stage', stageId: 'name-generator-1' });
+const STAGE = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('name-generator-1'),
+});
 
 const MAX_LABEL = 'Most people';
 
@@ -53,6 +58,23 @@ const peopleCount = (
   />
 );
 
+/**
+ * A stage that holds the notice a maximum shows, as one does once its
+ * editor's wording section has seeded it: a stage with a maximum and no notice
+ * is refused, and this story mounts the count alone.
+ */
+const holdingTheMaximumNotice = (host: InMemoryHost) => {
+  const { document } = host.store.read(STAGE);
+  const notice = suppliedStageText('NameGenerator', {
+    defaultLocale: 'en-US',
+    locales: ['en-US'],
+  }).find(({ path }) => path.join('.') === 'maxNodesNotice');
+  host.store.applyAsCollaborator(STAGE, {
+    ...document,
+    maxNodesNotice: notice?.value,
+  });
+};
+
 /** A stage that already caps how many people it may name. */
 const holdingAMaximum = (host: InMemoryHost) => {
   const { document } = host.store.read(STAGE);
@@ -75,7 +97,7 @@ const meta = {
     },
   },
   args: {
-    stageId: 'name-generator-1',
+    stageId: fixtureStageId('name-generator-1'),
     sectionTitle: 'How many people this stage may name',
     children: peopleCount,
   },
@@ -137,6 +159,11 @@ export const SomethingThatIsNotACount: Story = {
       );
     });
     await expect(box).toHaveAttribute('aria-invalid', 'true');
+    // And announced when it arrives, rather than only found by someone who
+    // goes looking for the control's description.
+    await expect(
+      canvas.getByText(NOT_A_WHOLE_NUMBER).closest('[aria-live]'),
+    ).not.toBeNull();
   },
 };
 
@@ -146,6 +173,7 @@ export const SomethingThatIsNotACount: Story = {
  * and `"maxNodes":"3"` would be the characters — a stage the schema refuses.
  */
 export const TheCountReachesTheStageAsANumber: Story = {
+  args: { seedEdit: holdingTheMaximumNotice },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();

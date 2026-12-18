@@ -1,0 +1,21 @@
+- main:
+  - status:
+    - heading "Which categories does each person belong to?" [level=2]
+  - button "Place Alice in Family"
+  - heading "Family" [level=4]
+  - button "Place Alice in Work"
+  - heading "Work" [level=4]
+  - status: Choose where Alice belongs.
+  - text: 2 unplaced
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Alice" [pressed]
+    - button "Bob"
+    - text: Collapse drawer
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

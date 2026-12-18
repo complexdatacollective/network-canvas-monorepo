@@ -10,7 +10,7 @@ import {
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { ensureError } from '@codaco/shared-consts';
@@ -26,12 +26,14 @@ const messages = defineMessages({
   copied: {
     id: 'architect.errors.appErrorBoundary.copied',
     defaultMessage: 'Copied!',
-    description: 'Visible text in components / Errors / AppErrorBoundary.',
+    description:
+      'Label of the Copy error button in the error dialog for the two seconds after the error details have been copied to the clipboard.',
   },
   copyError: {
     id: 'architect.errors.appErrorBoundary.copyError',
     defaultMessage: 'Copy error',
-    description: 'Visible text in components / Errors / AppErrorBoundary.',
+    description:
+      'Button in the application error dialog that copies the technical error details to the clipboard.',
   },
 });
 
@@ -81,7 +83,7 @@ function ErrorContents({
     architectLocales.find(({ locale }) => locale === intl.locale)?.direction ??
     'ltr';
   useLayoutEffect(() => {
-    if (!manageDocumentLocale) return;
+    if (!manageDocumentLocale) return undefined;
     // If provider initialization fails after bootstrap selected Spanish, its
     // optional English recovery must have the right document language,
     // including portaled controls. Inner recovery leaves ownership with the

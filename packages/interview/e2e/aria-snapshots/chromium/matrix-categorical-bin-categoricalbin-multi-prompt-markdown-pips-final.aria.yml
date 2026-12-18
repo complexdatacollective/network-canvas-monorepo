@@ -3,13 +3,16 @@
     - heading "Prompt two" [level=2]
   - button "Category Yes, 2 items":
     - heading "Yes" [level=4]
-    - paragraph: Alice and 1 other
+    - paragraph: Alice +1
   - button "Category No, 0 items":
     - heading "No" [level=4]
-  - button "Expand drawer" [disabled]: 0 unplaced
-  - navigation:
-    - button "Settings"
-    - button "Previous Step"
-    - progressbar "Progress indicator": x
-    - button "Next Step"
+  - text: 0 unplaced
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
+    - status: You can continue to the next step.
   - region "Interview notifications"

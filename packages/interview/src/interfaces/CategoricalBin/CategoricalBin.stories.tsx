@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import { expect, waitFor } from 'storybook/test';
-import SuperJSON from 'superjson';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
-import type { VariableOption } from '@codaco/protocol-validation';
 
+import EncryptedStoryInterviewShell from '../../storybook-support/EncryptedStoryInterviewShell';
 import StoryInterviewShell from '../../storybook-support/StoryInterviewShell';
 
 const CATEGORY_LABELS = [
@@ -85,7 +85,9 @@ function buildOptions(
   longLabels: boolean,
   labelSet: LabelSet,
 ) {
-  const options: VariableOption[] = [];
+  // Plain-string labels: SyntheticInterview writes them in the protocol's
+  // declared default language.
+  const options: { label: string; value: number }[] = [];
 
   if (hasMissingValue) {
     options.push({ label: 'N/A', value: -1 });
@@ -173,7 +175,7 @@ function buildInterview(args: StoryArgs) {
   const stage = interview.addStage('CategoricalBin', {
     label: 'Categorise People',
     initialNodes: { count: args.initialNodeCount },
-    subject: { entity: 'node', type: nodeType.id },
+    subject: { entity: 'node', types: [nodeType.id] },
   });
 
   for (let i = 0; i < args.promptCount; i++) {
@@ -491,5 +493,129 @@ export const OtherBinRequiresAReason: Story = {
           'The "Other" reason variable has a codebook `required` rule, so an empty submission is rejected. Turn `otherReasonRequired` off to allow an empty response.',
       },
     },
+  },
+};
+
+const PASSPHRASE = 'correct horse battery staple';
+
+function buildOtherComparedWithProtectedInterview() {
+  const interview = new SyntheticInterview();
+  const person = interview.addNodeType({ name: 'Person' });
+  const name = person.addVariable({ name: 'name', type: 'text' });
+  // Protected, but not the person's label, so the person can still be
+  // placed while it is locked.
+  const nickname = person.addVariable({
+    name: 'nickname',
+    type: 'text',
+    encrypted: true,
+  });
+  const otherReason = person.addVariable({
+    name: 'Other Reason',
+    type: 'text',
+    component: 'Text',
+    validation: { differentFrom: nickname.id },
+  });
+  const category = person.addVariable({
+    name: 'Category',
+    type: 'categorical',
+    // Plain labels are written in the protocol's default language.
+    options: CATEGORY_LABELS.slice(0, 2).map((label, index) => ({
+      label,
+      value: index + 1,
+    })),
+  });
+
+  const stage = interview.addStage('CategoricalBin', {
+    label: 'Categorise People',
+    subject: { entity: 'node', types: [person.id] },
+  });
+  stage.addPrompt({
+    variable: category.id,
+    text: 'Which category does each person belong to?',
+    otherVariable: otherReason.id,
+    otherVariablePrompt: 'Please specify the other category:',
+    otherOptionLabel: 'Other',
+  });
+  interview.addManualNode(stage.id, person.id, 'alice', {
+    [name.id]: 'Alice',
+    [nickname.id]: 'Ally',
+  });
+  interview.unsetNodeAttribute(0, category.id);
+  interview.unsetNodeAttribute(0, otherReason.id);
+
+  return { interview, encryptedVariableIds: [nickname.id] };
+}
+
+export const OtherReasonComparedWithProtected: Story = {
+  render: () => (
+    <EncryptedStoryInterviewShell
+      build={buildOtherComparedWithProtectedInterview}
+      passphrase={PASSPHRASE}
+      currentStep={0}
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The "Other" reason must differ from the person\'s nickname, which is protected and has not been unlocked. The dialog asking for the reason covers the passphrase banner, so it offers the passphrase itself; once entered, focus returns to Save and the reason is checked against the nickname as the participant gave it.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const person = await canvas.findByRole(
+      'button',
+      { name: 'Alice' },
+      { timeout: 10_000 },
+    );
+
+    person.focus();
+    await userEvent.keyboard('{Control>}d{/Control}');
+    // Past Family and Work, to Other.
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{Enter}');
+
+    // The toast that asks for the passphrase is a dialog too.
+    const dialog = within(
+      await waitFor(() => {
+        const found = screen
+          .getAllByRole('dialog')
+          .find((element) =>
+            within(element).queryByRole('button', { name: 'Passphrase' }),
+          );
+        if (!found) throw new Error('The dialog has not opened.');
+        return found;
+      }),
+    );
+    await userEvent.click(dialog.getByRole('button', { name: 'Passphrase' }));
+    const prompt = await screen.findByRole('dialog', {
+      name: 'Passphrase',
+    });
+    await userEvent.type(
+      within(prompt).getByLabelText(/^Passphrase/, { selector: 'input' }),
+      PASSPHRASE,
+    );
+    await userEvent.click(
+      within(prompt).getByRole('button', { name: 'Continue' }),
+    );
+    await waitFor(() => expect(prompt).not.toBeInTheDocument(), {
+      timeout: 10_000,
+    });
+    await expect(
+      dialog.queryByRole('button', { name: 'Passphrase' }),
+    ).not.toBeInTheDocument();
+    const submit = dialog.getByRole('button', { name: 'Save' });
+    await expect(submit).toHaveFocus();
+
+    const reason = dialog.getByRole('textbox', {
+      name: /Please specify the other category/,
+    });
+    await userEvent.type(reason, 'Ally');
+    await userEvent.click(submit);
+    await waitFor(() =>
+      expect(reason).toHaveAccessibleDescription(
+        /Your answer must be different/,
+      ),
+    );
   },
 };

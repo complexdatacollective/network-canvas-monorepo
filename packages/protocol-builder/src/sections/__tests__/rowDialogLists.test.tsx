@@ -1,28 +1,53 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import {
+  type BoundFunctions,
+  type queries,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { isProtocolObjectId } from '@codaco/protocol-validation';
 
-import { familyPedigreeStageWith } from '../../editors/family-pedigree/sections/__tests__/pedigreeFixtures.tsx';
-import NominationPromptsSection from '../../editors/family-pedigree/sections/NominationPromptsSection.tsx';
 import type { RowValues } from '../../form/rowDialog.tsx';
-import { attributeField } from '../../testing/attributePicker.ts';
+import { translationText } from '../../localization/localizedText.ts';
+import {
+  attributeField,
+  attributeTrigger,
+} from '../../testing/attributePicker.ts';
+import {
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../testing/protocolFixture.ts';
 import {
   renderStageEditor,
   type RenderStageEditorOptions,
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
+import { testId } from '../../testing/testId.ts';
 import FormFieldsSection from '../form-fields/FormFieldsSection.tsx';
-import PageContentSection from '../page-content/PageContentSection.tsx';
 import NodePanelsSection from '../panels/NodePanelsSection.tsx';
 import PromptsSection from '../PromptsSection.tsx';
-import {
-  TestItemEditor,
-  TestItemPreview,
-  TestPromptEditor,
-  TestPromptPreview,
-} from './rowFixtures.tsx';
+import { TestPromptEditor, TestPromptPreview } from './rowFixtures.tsx';
+
+const PERSON = fixtureTypeId('node', 'person');
+const RELATIONSHIP_TO_EGO = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'relationship_to_ego',
+);
+const FLAGGED = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'flagged',
+);
+const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
+const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
+
+const en = (text: string) => ({ 'en-US': text });
+
+/** What a row's copy reads as in the fixture's one language. */
+const englishOf = (value: unknown) => translationText(value, 'en-US');
 
 /**
  * Every list a stage editor edits one row at a time, asked the same questions.
@@ -42,11 +67,7 @@ import {
  * top of a row editor, so "the dialog" is ambiguous while its window is up:
  * the window is the one that is not this element.
  */
-type OpenDialog = ReturnType<typeof within> & { element: HTMLElement };
-
-/** The two names the attribute picker's trigger goes by, before and after. */
-const isPickerTrigger = (name: string) =>
-  name === 'Select attribute' || name === 'Change attribute';
+type OpenDialog = BoundFunctions<typeof queries> & { element: HTMLElement };
 
 /**
  * Points a row's attribute picker at the attribute stored under this id, the
@@ -58,9 +79,7 @@ const choosePickerOption = async (
   attributeId: string,
 ) => {
   await harness.user.click(
-    within(attributeField('Attribute', dialog.element)).getByRole('button', {
-      name: isPickerTrigger,
-    }),
+    attributeTrigger(attributeField('Attribute', dialog.element)),
   );
   const window = await waitFor(() => {
     const found = screen
@@ -72,7 +91,7 @@ const choosePickerOption = async (
     return found;
   });
   const row = window.querySelector<HTMLElement>(
-    `[role="option"][data-attribute-id="${attributeId}"]`,
+    `[role="option"][data-attribute-id="${attributeId}"]:not([aria-disabled="true"])`,
   );
   if (row === null) {
     throw new Error(`The window is not offering "${attributeId}".`);
@@ -81,7 +100,11 @@ const choosePickerOption = async (
   // The pick is written as the window closes, so nothing may carry on while it
   // is still covering the row.
   await waitFor(() => {
-    if (window.isConnected) throw new Error('the attribute window is open');
+    // Closed rather than gone: Base UI keeps a combobox's popup mounted, and
+    // hidden, once its trigger has been used.
+    if (window.hasAttribute('data-open')) {
+      throw new Error('the attribute window is open');
+    }
   });
 };
 
@@ -136,16 +159,22 @@ const nameGeneratorWith = (
   sections: ReactNode,
 ): RenderStageEditorOptions => ({
   stage: {
-    id: 'name-generator-with-rows',
+    id: testId('name-generator-with-rows'),
     type: 'NameGenerator',
     fields: {
-      label: 'Name Generator',
-      subject: { entity: 'node', type: 'person' },
+      label: en('Name Generator'),
+      subject: { entity: 'node', types: [PERSON] },
       form: {
-        title: 'Add a person',
-        fields: [{ variable: 'name', prompt: "What is this person's name?" }],
+        title: en('Add a person'),
+        fields: [
+          {
+            id: testId('field-1'),
+            variable: NAME,
+            prompt: en("What is this person's name?"),
+          },
+        ],
       },
-      prompts: [{ id: 'prompt-seed', text: 'Who do you know?' }],
+      prompts: [{ id: testId('prompt-seed'), text: en('Who do you know?') }],
       ...fields,
     },
   },
@@ -158,8 +187,8 @@ const lists: readonly ListCase[] = [
     noun: 'prompt',
     addLabel: 'Create new prompt',
     read: rowsAt('prompts'),
-    row: (id, text) => ({ id, text }),
-    label: (row) => row.text,
+    row: (id, text) => ({ id, text: en(text) }),
+    label: (row) => englishOf(row.text),
     write: typeInto('Prompt text'),
     open: (rows) =>
       nameGeneratorWith(
@@ -172,34 +201,12 @@ const lists: readonly ListCase[] = [
       ),
   },
   {
-    list: 'the blocks a page shows',
-    noun: 'item',
-    addLabel: 'Create new content item',
-    read: rowsAt('items'),
-    row: (id, text) => ({ id, type: 'text', content: text }),
-    label: (row) => row.content,
-    write: typeInto('Block text'),
-    open: (rows) => ({
-      stage: {
-        id: 'information-with-blocks',
-        type: 'Information',
-        fields: { label: 'Information', title: 'Welcome', items: rows },
-      },
-      sections: (
-        <PageContentSection
-          ItemEditor={TestItemEditor}
-          ItemPreview={TestItemPreview}
-        />
-      ),
-    }),
-  },
-  {
     list: 'the panels a name generator shows',
     noun: 'panel',
     addLabel: 'Add new panel',
     read: rowsAt('panels'),
-    row: (id, text) => ({ id, title: text, dataSource: 'existing' }),
-    label: (row) => row.title,
+    row: (id, text) => ({ id, title: en(text), dataSource: 'existing' }),
+    label: (row) => englishOf(row.title),
     write: typeInto('Panel title'),
     open: (rows) => nameGeneratorWith({ panels: rows }, <NodePanelsSection />),
   },
@@ -213,57 +220,35 @@ const lists: readonly ListCase[] = [
     // is what names a row here.
     row: (id, text, index) => ({
       id,
-      variable: index === 0 ? 'relationship_to_ego' : 'flagged',
-      prompt: text,
+      variable: index === 0 ? RELATIONSHIP_TO_EGO : FLAGGED,
+      prompt: en(text),
     }),
-    label: (row) => row.prompt,
+    label: (row) => englishOf(row.prompt),
     write: typeInto('Question text'),
     // The attribute is picked rather than typed, and a field that names none
     // cannot be saved at all.
     complete: async (harness, dialog) => {
-      await choosePickerOption(harness, dialog, 'age');
+      await choosePickerOption(harness, dialog, AGE);
     },
     open: (rows) => ({
       stage: {
-        id: 'alter-form-with-fields',
+        id: testId('alter-form-with-fields'),
         type: 'AlterForm',
         fields: {
-          label: 'Alter form',
-          subject: { entity: 'node', type: 'person' },
+          label: en('Alter form'),
+          subject: { entity: 'node', types: [PERSON] },
           form: { fields: rows },
-          introductionPanel: {
-            title: 'About each person',
-            text: 'A few more questions.',
-          },
         },
       },
       sections: <FormFieldsSection subject="node" />,
-    }),
-  },
-  {
-    list: 'the questions a pedigree asks about everybody',
-    noun: 'nomination prompt',
-    addLabel: 'Create new nomination prompt',
-    read: rowsAt('nominationPrompts'),
-    row: (id, text) => ({ id, text, variable: 'hasConditionX' }),
-    label: (row) => row.text,
-    write: typeInto('Prompt text'),
-    // Every nomination prompt writes one attribute, and the picker is where it
-    // comes from.
-    complete: async (harness, dialog) => {
-      await choosePickerOption(harness, dialog, 'hasConditionX');
-    },
-    open: (rows) => ({
-      stage: familyPedigreeStageWith({ nominationPrompts: rows }),
-      sections: <NominationPromptsSection />,
     }),
   },
 ];
 
 /** The two rows every case below opens on. */
 const seeded = (listCase: ListCase) => [
-  listCase.row('row-one', 'Alpha', 0),
-  listCase.row('row-two', 'Bravo', 1),
+  listCase.row(testId('row-one'), 'Alpha', 0),
+  listCase.row(testId('row-two'), 'Bravo', 1),
 ];
 
 const openDialog = async (
@@ -348,7 +333,10 @@ describe.each(lists)('$list', (listCase) => {
     expect(saved).not.toBeNull();
     const rows = listCase.read(saved?.stageDocument ?? {});
     expect(rows.map(listCase.label)).toEqual(['Bravo', 'Alpha']);
-    expect(rows.map((row) => row.id)).toEqual(['row-two', 'row-one']);
+    expect(rows.map((row) => row.id)).toEqual([
+      testId('row-two'),
+      testId('row-one'),
+    ]);
   });
 
   /**
@@ -387,7 +375,7 @@ describe.each(lists)('$list', (listCase) => {
     // One row rather than two: a side-panel list is at its cap with two, and
     // a list with no Add button has nothing to drive.
     const harness = renderStageEditor(
-      listCase.open([listCase.row('row-one', 'Alpha', 0)]),
+      listCase.open([listCase.row(testId('row-one'), 'Alpha', 0)]),
     );
 
     const dialog = await openDialog(harness, addLabel);
@@ -403,5 +391,81 @@ describe.each(lists)('$list', (listCase) => {
       expect(Object.keys(row)).not.toContain('_internalId');
       expect(Object.keys(row)).not.toContain('_draft');
     }
+  });
+
+  it('keeps every row the same object through add, edit, reorder and delete', async () => {
+    const harness = renderStageEditor(
+      listCase.open([listCase.row(testId('row-one'), 'Alpha', 0)]),
+    );
+
+    const added = await openDialog(harness, addLabel);
+    await listCase.write(harness, added, 'Charlie');
+    await listCase.complete?.(harness, added);
+    await harness.user.click(added.getByRole('button', { name: 'Add' }));
+    await closesDialog();
+
+    const afterAdd = listCase.read(
+      (await harness.submit())?.stageDocument ?? {},
+    );
+    const newId = afterAdd[1]?.id;
+    expect(isProtocolObjectId(newId)).toBe(true);
+
+    const edited = await openDialog(harness, `Edit ${noun}`, 1);
+    await listCase.write(harness, edited, 'Delta');
+    await harness.user.click(edited.getByRole('button', { name: 'Save' }));
+    await closesDialog();
+
+    const handles = await screen.findAllByRole('button', {
+      name: `Reorder ${noun} 2 of 2`,
+    });
+    handles[0]!.focus();
+    await harness.user.keyboard('{ }{ArrowUp}{ }');
+
+    const afterMove = listCase.read(
+      (await harness.submit())?.stageDocument ?? {},
+    );
+    expect(afterMove.map(listCase.label)).toEqual(['Delta', 'Alpha']);
+    expect(afterMove.map((row) => row.id)).toEqual([newId, testId('row-one')]);
+
+    const removes = await screen.findAllByRole('button', {
+      name: `Delete ${noun}`,
+    });
+    await harness.user.click(removes[1]!);
+    await harness.user.click(
+      await screen.findByRole('button', { name: `Delete ${noun}` }),
+    );
+
+    const afterDelete = listCase.read(
+      (await harness.submit())?.stageDocument ?? {},
+    );
+    expect(afterDelete.map((row) => row.id)).toEqual([newId]);
+  });
+
+  /**
+   * A draft abandoned in a row's dialog is gone, and the row it was made on
+   * opens again as the list holds it: the next save writes the stored row
+   * under its own id, not the abandoned draft and not a copy.
+   */
+  it('reopens a row whose draft was discarded as the row the list holds', async () => {
+    const harness = renderStageEditor(listCase.open(seeded(listCase)));
+
+    const abandoned = await openDialog(harness, `Edit ${noun}`, 1);
+    await listCase.write(harness, abandoned, 'Abandoned');
+    await harness.user.click(abandoned.getByRole('button', { name: 'Cancel' }));
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Discard changes' }),
+    );
+    await closesDialog();
+
+    const reopened = await openDialog(harness, `Edit ${noun}`, 1);
+    await harness.user.click(reopened.getByRole('button', { name: 'Save' }));
+    await closesDialog();
+
+    const rows = listCase.read((await harness.submit())?.stageDocument ?? {});
+    expect(rows.map(listCase.label)).toEqual(['Alpha', 'Bravo']);
+    expect(rows.map((row) => row.id)).toEqual([
+      testId('row-one'),
+      testId('row-two'),
+    ]);
   });
 });

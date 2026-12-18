@@ -31,11 +31,6 @@ export const navigationMessages = defineMessages({
     defaultMessage: 'Exit this review?',
     description: 'Confirmation title before leaving an interview review.',
   },
-  exitInterviewTitle: {
-    id: 'interview.navigation.exitInterviewTitle',
-    defaultMessage: 'Exit this interview?',
-    description: 'Confirmation title before leaving an unfinished interview.',
-  },
   exitReviewDescription: {
     id: 'interview.navigation.exitReviewDescription',
     defaultMessage: 'Changes made during this review will not be saved.',
@@ -52,75 +47,32 @@ export const navigationMessages = defineMessages({
   exitReview: {
     id: 'interview.navigation.exitReview',
     defaultMessage: 'Exit review',
-    description: 'Action to leave the temporary interview review.',
+    description:
+      'The button that leaves the temporary interview review. It is shown in the exit dialog, and on the end screen of a review that has no screens to review.',
   },
   exitInterview: {
     id: 'interview.navigation.exitInterview',
     defaultMessage: 'Exit interview',
     description:
-      'Action to leave an unfinished interview while preserving answers.',
+      'The title and the button of the exit dialog, which leaves an unfinished interview and keeps the answers given so far.',
   },
-  settings: {
-    id: 'interview.navigation.settings',
-    defaultMessage: 'Settings',
-    description: 'Accessible name of the interview settings button.',
-  },
-  interviewSettings: {
-    id: 'interview.navigation.interviewSettings',
-    defaultMessage: 'Interview settings',
+  exitFailed: {
+    id: 'interview.navigation.exitFailed',
+    defaultMessage:
+      'Your answers could not be saved, so the interview has not been closed. Please try again. If the problem continues, contact the study organizer.',
     description:
-      'Accessible name of the settings popover inside a running interview.',
+      'Recoverable exit-dialog error when pending answers or the interview language could not be saved before leaving; the interview stays open.',
   },
   textSize: {
     id: 'interview.navigation.textSize',
-    defaultMessage: 'Text size<hidden> percentage</hidden>',
+    defaultMessage: 'Text size',
     description:
-      'Legend for the text-size input; hidden adds the percentage unit for screen readers.',
+      'Label of the field that sets the text size (90% to 130%) in the Display options panel, which the participant opens from the interview navigation. It names how large all the text of the interview is shown.',
   },
-  decreaseTextSize: {
-    id: 'interview.navigation.decreaseTextSize',
-    defaultMessage: 'Decrease text size',
-    description: 'Accessible action that decreases interview text size.',
-  },
-  increaseTextSize: {
-    id: 'interview.navigation.increaseTextSize',
-    defaultMessage: 'Increase text size',
-    description: 'Accessible action that increases interview text size.',
-  },
-  currentTextSize: {
-    id: 'interview.navigation.currentTextSize',
-    defaultMessage: 'Current text size: {size, number, ::percent}',
+  language: {
+    id: 'interview.navigation.language',
+    defaultMessage: 'Language',
     description:
-      'Screen-reader announcement after the participant changes text size; size is a multiplier.',
-  },
-  previousStep: {
-    id: 'interview.navigation.previousStep',
-    defaultMessage: 'Previous Step',
-    description:
-      'Accessible name of the arrow that moves to the previous interview screen.',
-  },
-  nextStep: {
-    id: 'interview.navigation.nextStep',
-    defaultMessage: 'Next Step',
-    description:
-      'Accessible name of the arrow that moves to the next interview screen.',
-  },
-  goToScreen: {
-    id: 'interview.navigation.goToScreen',
-    defaultMessage: 'Go to another screen',
-    description:
-      'Accessible name for opening the interview screen navigation drawer.',
-  },
-  interfaceLanguage: {
-    id: 'interview.navigation.interfaceLanguage',
-    defaultMessage: 'Interface language',
-    description:
-      "Label for the language of the interview package's built-in controls; protocol text is separate.",
-  },
-  automaticLanguage: {
-    id: 'interview.navigation.automaticLanguage',
-    defaultMessage: 'Automatic',
-    description:
-      "Language option that follows the host's requested interface language.",
+      'Label of the field that lists the languages in which the interview can be shown, in the Display options panel that the participant opens from the interview navigation. It names the language of the interview itself.',
   },
 });

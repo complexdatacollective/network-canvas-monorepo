@@ -1,0 +1,24 @@
+- main:
+  - toolbar "Pedigree tools":
+    - button "Select a condition"
+    - button "Save snapshot"
+  - region "Your family":
+    - button "Focus on Liz" [disabled]
+    - button "Focus on Rose" [disabled]
+    - button "Focus on David" [disabled]
+    - button "Focus on Ann" [disabled]
+    - button "Focus on You" [disabled]
+    - button "Focus on Max" [disabled]
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Zoom controls":
+      - button "Zoom out"
+      - button "Zoom in"
+      - button "Show the whole family"
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

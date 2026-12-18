@@ -1,0 +1,18 @@
+- main:
+  - status:
+    - heading "Do they know each other?" [level=2]
+  - text: Nikita Crist and Lilliana Wisozk
+  - button "Nikita Crist"
+  - button "Lilliana Wisozk"
+  - radiogroup "Nikita Crist and Lilliana Wisozk Do they know each other?":
+    - radio "Yes"
+    - radio "No"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

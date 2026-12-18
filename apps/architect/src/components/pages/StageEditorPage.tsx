@@ -14,14 +14,17 @@ import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import Heading from '@codaco/fresco-ui/typography/Heading';
+import { SectionHeaderActionContext } from '@codaco/protocol-builder/form/sectionHeaderAction';
+import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type { StageEditorActionContext } from '@codaco/protocol-builder/stage-editor-contract';
 import { isStageType } from '@codaco/protocol-builder/stage-types';
 import type { StageEditTarget } from '@codaco/protocol-builder/stageEdit';
 import StageEditor from '@codaco/protocol-builder/StageEditor';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { registerStageDialogDraft } from '~/components/DialogForm/nestedDraftRegistry';
 import StageEditorNav from '~/components/ProjectNav/StageEditorNav';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
+import { architectStageEditors } from '~/components/StageEditor/architectStageEditors';
 import {
   readStageDraft,
   useStageDraft,
@@ -30,8 +33,11 @@ import StageDraftConflictDialog from '~/components/StageEditor/StageDraftConflic
 import StageEditorChrome, {
   StageEditorHeader,
 } from '~/components/StageEditor/StageEditorChrome';
+import StageEditorScroller from '~/components/StageEditor/StageEditorScroller';
 import { STAGE_FORM_ID } from '~/components/StageEditor/stageFormId';
+import { renderSectionWalkthroughButton } from '~/components/StageEditor/walkthrough/SectionWalkthroughButton';
 import { getActiveProtocolId, getProtocolOwnedHere } from '~/ducks/modules/app';
+import { creationIndex } from '~/ducks/modules/protocol/stages';
 import type { RootState } from '~/ducks/store';
 import {
   getLeavePersistence,
@@ -40,45 +46,49 @@ import {
 } from '~/hooks/useProtocolNavGuard';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 import { useArchitectClient } from '~/protocolBuilder/useArchitectClient';
-import { getProtocol, getStage, getStageIndex } from '~/selectors/protocol';
+import { useOtherTabName } from '~/protocolBuilder/useOtherTabName';
+import {
+  getLocalization,
+  getProtocol,
+  getStage,
+  getStageIndex,
+} from '~/selectors/protocol';
 const messages = defineMessages({
   stageNotFound: {
     id: 'architect.stageEditor.stageEditor.stageNotFound',
     defaultMessage: 'Stage not found',
-    description: 'The title text in components / StageEditor / StageEditor.',
+    description:
+      'Title of the info dialog shown when the researcher opens the address of a timeline stage that no longer exists in the protocol.',
   },
   thatStageNoLongerExistsIt: {
     id: 'architect.stageEditor.stageEditor.thatStageNoLongerExistsIt',
     defaultMessage:
       'That stage no longer exists. It may have been deleted. Returning you to the protocol overview.',
     description:
-      'The description text in components / StageEditor / StageEditor.',
+      'Body of the info dialog shown when the stage the researcher tried to open no longer exists. Architect then returns to the protocol overview (the timeline).',
   },
   oK: {
     id: 'architect.stageEditor.stageEditor.oK',
     defaultMessage: 'OK',
-    description: 'The label text in components / StageEditor / StageEditor.',
+    description: 'Button that dismisses the Stage not found dialog.',
   },
   discardUnsavedStageChanges: {
     id: 'architect.stageEditor.stageEditor.discardUnsavedStageChanges',
     defaultMessage: 'Discard unsaved stage changes?',
-    description: 'The title text in components / StageEditor / StageEditor.',
+    description:
+      'Title of the confirmation dialog shown when the researcher cancels or leaves the stage editor while the stage has unsaved changes.',
   },
   discardChangesAndLeave: {
     id: 'architect.stageEditor.stageEditor.discardChangesAndLeave',
     defaultMessage: 'Discard Changes and Leave',
-    description: 'The label text in components / StageEditor / StageEditor.',
+    description:
+      'Button in the confirmation dialog for leaving the stage editor; throws away the unsaved stage changes and returns to the timeline.',
   },
   newStage: {
     id: 'architect.final.components.StageEditor.StageEditor.newStage',
     defaultMessage: 'New stage',
-    description: 'Researcher-facing Architect control or feedback.',
-  },
-  otherTab: {
-    id: 'architect.stageEditor.stageEditorPage.otherTab',
-    defaultMessage: 'Another tab',
     description:
-      'What an editor calls the browser tab that holds the saved copy of this protocol, when it is not this one. Read as, for example, “Another tab is editing this stage”.',
+      'Name used for a timeline stage that is being created and has not been given a label yet. Shown in the stage editor navigation bar and as the page heading.',
   },
 });
 
@@ -87,8 +97,8 @@ const messages = defineMessages({
  *
  * Every interface is edited by `@codaco/protocol-builder`, over a client that
  * serves the package's host contract from this tab's own Redux store — so the
- * editor reads and writes the protocol through the same procedures Studio
- * serves over a wire. What stays Architect's is what surrounds one stage:
+ * editor reads and writes the protocol through the same procedures that any
+ * host serves. What stays Architect's is what surrounds one stage:
  * where this route goes next, the toolbar, the preview, the guards that ask
  * about unsaved work, and the recovery flow for a protocol another tab has
  * taken over.
@@ -176,24 +186,29 @@ const StageEditorPage = () => {
     }
   }
 
-  const otherTabName = intl.formatMessage(messages.otherTab);
+  const otherTabName = useOtherTabName();
   // One client per store, because a new one re-opens the protocol channel
   // behind it and drops what this edit has imported. A language change only
   // relabels the other tab; it keeps the client.
   const client = useArchitectClient(reduxStore, otherTabName);
 
+  // Where a new stage will go, as the save will put it (`creationIndex`): a
+  // stage that is not a finish stage asked for past the first one goes before
+  // it, so what it can skip to and read from is decided from there.
+  const createPosition =
+    protocol === null || requestedType === null || !isStageType(requestedType)
+      ? (insertAtIndex ?? 0)
+      : creationIndex(protocol.stages, { type: requestedType }, insertAtIndex);
+
   const target = useMemo<StageEditTarget | undefined>(() => {
     if (stageId !== null) {
-      return { sectionId: sectionId({ kind: 'stage', stageId }) };
+      return { stageId };
     }
     if (requestedType === null || !isStageType(requestedType)) return undefined;
     // No fields: the package seeds a new stage from the interface's own
     // template, which is the same template Architect used to seed it.
-    return {
-      stageType: requestedType,
-      position: insertAtIndex ?? protocol?.stages.length ?? 0,
-    };
-  }, [insertAtIndex, protocol?.stages.length, requestedType, stageId]);
+    return { stageType: requestedType, position: createPosition };
+  }, [createPosition, requestedType, stageId]);
 
   const handleCancel = useCallback(async (): Promise<boolean> => {
     if (!readStageDraft().dirty) {
@@ -250,6 +265,7 @@ const StageEditorPage = () => {
     } finally {
       guardState.prompting = false;
     }
+    // oxlint-disable-next-line react/memo-dependencies -- every listed value is read; the rule cannot follow a try/finally and reports each dependency of one as unused
   }, [openDialog, reduxStore, setLocation]);
 
   // A browser-level exit (refresh, tab close, window close) is the one way out
@@ -274,10 +290,11 @@ const StageEditorPage = () => {
     };
   }, []);
 
-  const draftName = useStageDraft((beacon) => beacon.stage?.label);
+  const localization = useSelector(getLocalization);
+  const draftLabel = useStageDraft((beacon) => beacon.stage?.label);
   const stageName =
-    (typeof draftName === 'string' && draftName !== '' ? draftName : null) ??
-    stage?.label ??
+    declaredTranslationText(draftLabel, localization) ||
+    declaredTranslationText(stage?.label, localization) ||
     intl.formatMessage(messages.newStage);
 
   const renderChrome = useCallback(
@@ -318,7 +335,7 @@ const StageEditorPage = () => {
   }
 
   return (
-    <div className="relative h-full overflow-y-auto pb-32">
+    <StageEditorScroller>
       <StageEditorNav
         stageName={stageName}
         onCancel={() => void handleCancel()}
@@ -398,26 +415,37 @@ const StageEditorPage = () => {
               package states nothing of its own.
             */}
             <div className="phone-landscape:-mx-6 -mx-4">
+              {/*
+                A row being written in one of the editor's dialogs is unsaved
+                work the stage's own draft knows nothing about, so Back and a
+                refresh ask about it too.
+              */}
               <ProtocolBuilder
                 adapter={client.adapter}
                 protocolId={activeProtocolId}
+                dialogDraftRegistrar={registerStageDialogDraft}
               >
-                <EnclosingHeadingLevel level="h2">
-                  <StageEditor
-                    key={editorGeneration}
-                    target={target}
-                    formId={STAGE_FORM_ID}
-                    actions={renderChrome}
-                    header={renderHeader}
-                    onSaved={handleSaved}
-                  />
-                </EnclosingHeadingLevel>
+                <SectionHeaderActionContext
+                  value={renderSectionWalkthroughButton}
+                >
+                  <EnclosingHeadingLevel level="h2">
+                    <StageEditor
+                      key={editorGeneration}
+                      target={target}
+                      formId={STAGE_FORM_ID}
+                      actions={renderChrome}
+                      header={renderHeader}
+                      onSaved={handleSaved}
+                      registry={architectStageEditors}
+                    />
+                  </EnclosingHeadingLevel>
+                </SectionHeaderActionContext>
               </ProtocolBuilder>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </StageEditorScroller>
   );
 };
 

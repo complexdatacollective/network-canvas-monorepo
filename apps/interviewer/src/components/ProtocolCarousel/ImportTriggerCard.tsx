@@ -8,18 +8,20 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import { ExternalLink } from '../ExternalLink';
-import { CARD_RADIUS_PX, cardBase, cardHeadingSizeClass } from './cardStyles';
+import { cardBase, cardHeadingSizeClass } from './cardStyles';
 
 const messages = defineMessages({
   chooseANetcanvasProtocolFile: {
     id: 'interviewer.importTriggerCard.chooseANetcanvasProtocolFile',
     defaultMessage: 'Choose a .netcanvas protocol file',
-    description: 'User-facing message in Interviewer Import Trigger Card.',
+    description:
+      'Accessible name of the hidden file input behind the import card, read only by screen readers; it picks a .netcanvas protocol file (an Architect export).',
   },
   importAProtocol: {
     id: 'interviewer.importTriggerCard.importAProtocol',
     defaultMessage: 'Import a protocol',
-    description: 'The aria-label label in Interviewer Import Trigger Card.',
+    description:
+      'Accessible name of the whole import card button on the home screen; pressing it opens the file picker to install a protocol. Verb phrase.',
   },
   drop: {
     id: 'interviewer.importTriggerCard.drop',
@@ -37,9 +39,12 @@ const messages = defineMessages({
 });
 
 // Rich-text chunk formatters for the two messages above, at module scope so
-// they keep one identity across renders.
+// they keep one identity across renders. The extension is marked left to
+// right so that its dot stays in front of it inside a right-to-left sentence.
 const renderExtension = (chunks: ReactNode[]) => (
-  <span className="font-monospace text-text">{chunks}</span>
+  <span dir="ltr" className="font-monospace text-text">
+    {chunks}
+  </span>
 );
 
 const renderArchitectLink = (chunks: ReactNode[]) => (
@@ -73,11 +78,10 @@ export function ImportTriggerCard({
   const intl = useAppIntl();
   const importHeading = intl.formatMessage(messages.importAProtocol);
   const rootProps = getRootProps({
-    // Match the protocol card's radius so the visual footprint (and
-    // therefore perceived size) is identical.
-    style: { borderRadius: CARD_RADIUS_PX },
     className: cx(
-      'text-text/80 effect-shadow-xl @container relative h-full w-full border-[3px] border-dashed transition-colors duration-180',
+      // `rounded` is the protocol card's radius, so the visual footprint (and
+      // therefore perceived size) is identical.
+      'text-text/80 effect-shadow-xl @container relative h-full w-full rounded border-[3px] border-dashed transition-colors duration-180',
       isDragActive
         ? 'border-sea-green bg-[color-mix(in_oklab,oklch(var(--sea-green))_20%,var(--surface))]'
         : 'border-outline bg-surface/50',

@@ -1,18 +1,20 @@
 'use client';
 
+import { Check, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
+import remarkGfm from 'remark-gfm';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
 import { Badge } from '../Badge';
-import Button from '../Button';
+import { Button } from '../Button';
 import Dialog from '../dialogs/Dialog';
-import Icon from '../Icon';
 import Surface from '../layout/Surface';
 import {
   ALLOWED_MARKDOWN_SECTION_TAGS,
+  applicationTextUrlTransform,
   RenderMarkdown,
 } from '../RenderMarkdown';
 import { ScrollArea } from '../ScrollArea';
@@ -31,19 +33,9 @@ import type {
   UpdateStatus,
 } from './useAppUpdate';
 
+const RELEASE_NOTE_REMARK_PLUGINS = [remarkGfm];
+
 const messages = defineMessages({
-  updateAvailablePill: {
-    id: 'frescoUi.appUpdateIndicator.updateAvailablePill',
-    defaultMessage: "An update is available. View what's new in {appName}.",
-    description:
-      'Accessible name of the indicator pill while an update is waiting to install.',
-  },
-  updatedPill: {
-    id: 'frescoUi.appUpdateIndicator.updatedPill',
-    defaultMessage: "{appName} was updated. View what's new.",
-    description:
-      'Accessible name of the indicator pill after an update was applied.',
-  },
   loadingReleaseNotes: {
     id: 'frescoUi.appUpdateIndicator.loadingReleaseNotes',
     defaultMessage: 'Loading release notes…',
@@ -54,12 +46,6 @@ const messages = defineMessages({
     defaultMessage: 'Release notes are unavailable right now.',
     description:
       'Shown in the update dialog when release notes could not be loaded.',
-  },
-  changelogLabel: {
-    id: 'frescoUi.appUpdateIndicator.changelogLabel',
-    defaultMessage: '{appName} changelog',
-    description:
-      'Accessible name of the scrollable release-notes region in the update dialog.',
   },
   availableSummaryKnownVersion: {
     id: 'frescoUi.appUpdateIndicator.availableSummaryKnownVersion',
@@ -196,16 +182,21 @@ export default function AppUpdateIndicator({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label={intl.formatMessage(
-            isAvailable ? messages.updateAvailablePill : messages.updatedPill,
-            { appName },
-          )}
+          aria-label={
+            isAvailable
+              ? `An update is available. View what's new in ${appName}.`
+              : `${appName} was updated. View what's new.`
+          }
         />
       }
       size={size}
       mono
       icon={
-        <Icon name={isAvailable ? 'RefreshCw' : 'Check'} className="size-3.5" />
+        isAvailable ? (
+          <RefreshCw className="size-3.5" />
+        ) : (
+          <Check className="size-3.5" />
+        )
       }
       className={cx(
         'focusable cursor-pointer whitespace-nowrap transition-colors',
@@ -228,6 +219,10 @@ export default function AppUpdateIndicator({
       <RenderMarkdown
         allowedElements={ALLOWED_MARKDOWN_SECTION_TAGS}
         components={releaseNoteHeadingRenderers}
+        // Release notes are GitHub markdown, not protocol text: GitHub's
+        // additions make a bare web address in them a link.
+        remarkPlugins={RELEASE_NOTE_REMARK_PLUGINS}
+        urlTransform={applicationTextUrlTransform}
       >
         {releaseNotes.body}
       </RenderMarkdown>
@@ -244,10 +239,7 @@ export default function AppUpdateIndicator({
       shadow="none"
       className="mt-4 flex max-h-72 min-h-0 flex-col"
     >
-      <ScrollArea
-        aria-label={intl.formatMessage(messages.changelogLabel, { appName })}
-        viewportClassName="px-6"
-      >
+      <ScrollArea aria-label={`${appName} changelog`} viewportClassName="px-6">
         {changelog}
       </ScrollArea>
     </Surface>
@@ -310,7 +302,7 @@ export default function AppUpdateIndicator({
         disabled={installState === 'installing'}
         icon={
           installState === 'installing' ? (
-            <Icon name="LoaderCircle" className="size-4 animate-spin" />
+            <LoaderCircle className="size-4 animate-spin" />
           ) : undefined
         }
         onClick={() => void handleInstall()}

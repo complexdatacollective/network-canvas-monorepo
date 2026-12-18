@@ -93,16 +93,13 @@ jobs:
     permissions:
       contents: write
     # The verify step runs `test` across the app's whole workspace dependency
-    # closure, and Architect's reaches @codaco/studio-sync through
-    # protocol-builder. Its conformance suites need a Postgres on 127.0.0.1:54318
-    # and refuse to skip under CI, so without this service the verify step
-    # aborts before anything is released (run 34223425194 did exactly that).
-    # Same image and settings as the Postgres that ci-and-release.yml's
-    # `seed-turbo-cache` job declares. Not a copy of the `test` job's, which
-    # no longer has one: that job is sharded, only one shard holds a suite
-    # needing a database, and `services:` cannot be varied per matrix leg, so
-    # it starts an equivalent container from a step. This job runs one
-    # unsharded verify, so a job-level service is still the simpler fit.
+    # closure. A hotfix branch is cut from a released tag, and recent released
+    # trees (Architect 8.5.2, for example) contain packages/studio-sync, which
+    # Architect's closure reaches through protocol-builder. Its conformance
+    # suites need a Postgres on 127.0.0.1:54318 and refuse to skip under CI,
+    # so without this service the verify step aborts before anything is
+    # released (run 34223425194 did exactly that). main's own CI starts no
+    # database, because no suite on main needs one.
     services:
       postgres:
         image: postgres:18
@@ -176,7 +173,6 @@ jobs:
           sparse-checkout: |
             .github/scripts
             scripts
-            apps/architect/scripts
             apps/fresco/.github/workflows
           persist-credentials: false
 
@@ -253,7 +249,37 @@ jobs:
         env:
           POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
           POSTHOG_PROJECT_ID: ${{ secrets.POSTHOG_PROJECT_ID }}
+          # An Architect tree that bundles Architect 8 at /v8/ (it carries the
+          # pin file) must not release without it, exactly as in the normal
+          # lane. A tree from before Architect 9 has no pin and nothing to
+          # bundle; this lane ships only the newest line, so that is a hotfix
+          # released before 9.0.
+          ARCHITECT_REQUIRE_LEGACY_V8: ${{ inputs.app == 'architect' && hashFiles('apps/architect/legacy-architect.json') != '' && 'true' || '' }}
+          # The same for an Interviewer tree that bundles Interviewer 8.
+          INTERVIEWER_REQUIRE_LEGACY_V8: ${{ inputs.app == 'interviewer' && hashFiles('apps/interviewer/legacy-interviewer.json') != '' && 'true' || '' }}
         run: pnpm exec turbo run build --filter="@codaco/$APP"
+
+      # Checked outside the turbo cache too, before the tag is claimed or
+      # anything deployed.
+      - name: Check Architect 8 is bundled
+        if: inputs.app == 'architect' && hashFiles('apps/architect/legacy-architect.json') != ''
+        run: |
+          for file in index.html sw.js dist-info.json; do
+            if [[ ! -f "apps/architect/dist/v8/$file" ]]; then
+              echo "::error::apps/architect/dist/v8/$file is missing; production must serve Architect 8 at /v8/." >&2
+              exit 1
+            fi
+          done
+
+      - name: Check Interviewer 8 is bundled
+        if: inputs.app == 'interviewer' && hashFiles('apps/interviewer/legacy-interviewer.json') != ''
+        run: |
+          for file in index.html sw.js dist-info.json; do
+            if [[ ! -f "apps/interviewer/dist/v8/$file" ]]; then
+              echo "::error::apps/interviewer/dist/v8/$file is missing; production must serve Interviewer 8 at /v8/." >&2
+              exit 1
+            fi
+          done
 
       # Fresco's image is built by its own repository from the mirrored tree;
       # what this job builds is the workspace dependency closure, so the
@@ -348,17 +374,17 @@ jobs:
             -f ref="refs/tags/$TAG" \
             -f sha="$SHA"
 
-      # Architect deployments expose their source commit at /build-info.json
-      # (apps/architect/scripts/write-build-info.mjs; the release-test workflow
-      # verifies it). Run MAIN's copy of the script — a hotfix branch cut from
-      # an older tag may predate it — pointed at the hotfix tree's dist, and
-      # pass the hotfix source commit explicitly: GITHUB_SHA here is the main
-      # commit this workflow ran from, not the deployed code.
+      # Architect and Interviewer deployments expose their source commit at
+      # /build-info.json (scripts/release/write-build-info.mjs; the release-test
+      # workflows verify it). Run MAIN's copy of the script — a hotfix branch
+      # cut from an older tag may predate it — pointed at the hotfix tree's
+      # dist, and pass the hotfix source commit explicitly: GITHUB_SHA here is
+      # the main commit this workflow ran from, not the deployed code.
       - name: Stamp deployed commit
-        if: inputs.app == 'architect'
+        if: inputs.app != 'fresco'
         env:
           COMMIT_REF: ${{ steps.commit.outputs.sha }}
-        run: node .hotfix-lane/apps/architect/scripts/write-build-info.mjs apps/architect/dist
+        run: node .hotfix-lane/scripts/release/write-build-info.mjs "apps/$APP/dist"
 
       - name: Deploy ${{ inputs.app }} to production
         if: inputs.app != 'fresco'

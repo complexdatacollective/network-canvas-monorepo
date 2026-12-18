@@ -5,6 +5,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
+import { fixtureStageId } from '../testing/protocolFixture.ts';
 import BooleanAnswersField from './BooleanAnswersField.tsx';
 
 /** Where a form-fields row keeps the answers of the boolean it collects. */
@@ -42,7 +43,7 @@ const meta = {
     },
   },
   args: {
-    stageId: 'ego-form-1',
+    stageId: fixtureStageId('ego-form-1'),
     sectionTitle: 'Answer labels',
     children: <Answers />,
   },
@@ -81,8 +82,8 @@ export const AnswersTheAttributeHolds: Story = {
     children: (
       <Answers
         initialValue={[
-          { label: 'Related', value: true },
-          { label: 'Not related', value: false },
+          { label: { 'en-US': 'Related' }, value: true },
+          { label: { 'en-US': 'Not related' }, value: false },
         ]}
       />
     ),
@@ -107,8 +108,8 @@ export const ReadOnly: Story = {
       <Answers
         readOnly
         initialValue={[
-          { label: 'Related', value: true },
-          { label: 'Not related', value: false },
+          { label: { 'en-US': 'Related' }, value: true },
+          { label: { 'en-US': 'Not related' }, value: false },
         ]}
       />
     ),
@@ -130,7 +131,7 @@ export const ReadOnly: Story = {
  */
 export const OneAnswerLeftBlank: Story = {
   args: {
-    children: <Answers initialValue={[{ label: '', value: true }]} />,
+    children: <Answers initialValue={[{ value: true }]} />,
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

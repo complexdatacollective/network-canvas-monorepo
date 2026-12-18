@@ -1,9 +1,11 @@
 import { Redacted } from 'effect';
 import { describe, expect, it } from 'vitest';
 
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
+import { fixtureStageId } from '../../protocolFixture.ts';
+import { testId } from '../../testId.ts';
 import {
   createInMemoryHost,
   type InMemoryHost,
@@ -13,7 +15,10 @@ import { keyedProcedures } from './contractProcedures.ts';
 
 const FIXTURE: Record<string, unknown> = allInterfaces;
 
-const INFORMATION = sectionId({ kind: 'stage', stageId: 'information-1' });
+const INFORMATION = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('information-1'),
+});
 
 const EDIT = 'edit-1';
 /** The id the retried call repeats: one intent, asked twice. */
@@ -56,7 +61,7 @@ function fixtureHost(): InMemoryHost {
   let minted = 0;
   return createInMemoryHost({
     sections: sectionsFromProtocol(FIXTURE),
-    nextId: () => `minted-${++minted}`,
+    nextId: () => testId(`minted-${++minted}`),
   });
 }
 
@@ -95,7 +100,7 @@ const WRITES: readonly KeyedWrite[] = [
         sectionId: INFORMATION,
         document: Redacted.make({
           ...host.store.read(INFORMATION).document,
-          label: 'Renamed by the retry enumeration',
+          label: { 'en-US': 'Renamed by the retry enumeration' },
         }),
         revision: host.store.read(INFORMATION).revision,
       }),
@@ -137,7 +142,7 @@ const WRITES: readonly KeyedWrite[] = [
         kind: 'stage',
         document: Redacted.make({
           ...stageTemplate(host),
-          items: [{ id: 'item-1', type: 'asset', content: staged }],
+          content: { 'en-US': `![](asset:${staged})` },
         }),
         promote: { editId: EDIT, resourceIds: [staged] },
       }),

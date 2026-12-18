@@ -1,0 +1,28 @@
+- main:
+  - button "Nikita Crist"
+  - status:
+    - heading "Search for this person’s neighbourhood." [level=4]
+  - button "Outside Selectable Areas"
+  - region "Map"
+  - link "Mapbox homepage":
+    - /url: https://www.mapbox.com/
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Map controls":
+      - button "Close search" [expanded]
+      - dialog "Search location":
+        - combobox "Search" [expanded]: Still nowhere
+        - button "Clear search"
+        - listbox "Search suggestions": The place search broke - matrix check
+      - separator
+      - button "Zoom in"
+      - button "Zoom out"
+      - button "Recenter Map"
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
+  - region "Interview notifications"
+  - text: The place search broke - matrix check

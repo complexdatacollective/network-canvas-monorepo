@@ -6,12 +6,12 @@ import {
   type RefCallback,
   useCallback,
   useEffect,
+  useId,
   useRef,
 } from 'react';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
 import { useDropTarget } from '@codaco/fresco-ui/dnd/dnd';
-import { useDndStoreApi } from '@codaco/fresco-ui/dnd/DndStoreProvider';
+import type { DragMetadata, DropOutcome } from '@codaco/fresco-ui/dnd/types';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   entityAttributesProperty,
@@ -20,20 +20,33 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { runtimeMessages as messages } from '../i18n/runtimeMessages';
+import {
+  type DragSourceProp,
+  readDraggedNodes,
+} from '../components/dragAndDropProps';
+import type { DropSound } from '../sounds/InteractionSounds';
 import CanvasNode, { type NodeActivationDetails } from './CanvasNode';
 import EdgeLayer from './EdgeLayer';
+import type { CanvasNodeDragEnd } from './useCanvasDrag';
 import type { CanvasStoreApi } from './useCanvasStore';
+
+// Interview chrome is English only, as the interview has no runtime catalog
+// for it, so the description is marked lang="en" rather than translated.
+const NOT_SELECTABLE = 'You cannot select this for the current question.';
+
+/**
+ * How far apart, in normalized canvas space, the people dropped together are
+ * placed.
+ */
+const PLACEMENT_OFFSET = 0.02;
 
 /** Which interaction, if any, makes a node a toggle for the current prompt. */
 export type NodeToggle = 'edge' | 'highlight' | null;
 
 /**
  * Mirrors what activating a node actually does. An edge prompt toggles the
- * pending source, a highlight prompt toggles the attribute, and a display-only
- * prompt — one that sets `highlight.variable` for colour but leaves
- * `allowHighlighting` off — toggles nothing, so its nodes are not selectable
- * at all.
+ * pending source, a highlight prompt toggles the attribute, and any other
+ * prompt toggles nothing, so its nodes are not selectable at all.
  */
 export function nodeSelectedForToggle(
   toggle: NodeToggle,
@@ -44,6 +57,7 @@ export function nodeSelectedForToggle(
       return state.isEdgeSource;
     case 'highlight':
       return state.highlighted;
+    case null:
     default:
       return false;
   }
@@ -58,25 +72,32 @@ type CanvasProps = {
   edges: NcEdge[];
   store: CanvasStoreApi;
   selectedNodeId: string | null;
-  highlightAttribute?: string;
-  onNodeSelect?: (nodeId: string, details: NodeActivationDetails) => void;
   /**
-   * Which interaction, if any, makes a node a toggle for this prompt. A
-   * display-only highlight still colours nodes but cannot be operated, so it
-   * must not be announced as something that can be pressed.
+   * The boolean attribute that marks a node as highlighted, by node type. A
+   * node whose type has no entry is never highlighted.
    */
+  highlightAttributes?: Readonly<Record<string, string>>;
+  /** A dimmed node cannot be activated; `allowRepositioning` decides whether it can be moved. */
+  isNodeDimmed?: (node: NcNode) => boolean;
+  onNodeSelect?: (nodeId: string, details: NodeActivationDetails) => void;
+  /** Which interaction, if any, makes a node a toggle for this prompt. */
   nodeToggle?: NodeToggle;
-  onNodeDragEnd?: (nodeId: string, position: { x: number; y: number }) => void;
-  onDrop?: (nodeId: string, position: { x: number; y: number }) => void;
+  onNodeDragEnd?: CanvasNodeDragEnd;
+  /** Places a node dropped from outside; says whether it took it. */
+  onDrop?: (nodeId: string, position: { x: number; y: number }) => DropOutcome;
+  /** False refuses nodes dropped from outside the canvas. */
+  allowDrop?: boolean;
   allowRepositioning?: boolean;
   disabled?: boolean;
   simulation?: {
     moveNode: (nodeId: string, position: { x: number; y: number }) => void;
     releaseNode: (nodeId: string) => void;
   } | null;
-  /** DnD item type registered while dragging a node, so external drop targets
-   * (e.g. the unplaced-node drawer) can accept it. */
-  nodeDragItemType?: string;
+  /**
+   * Offers each node to drop targets outside the canvas (such as the drawer
+   * of people not yet placed) while it is dragged.
+   */
+  nodeDragSource?: DragSourceProp;
   /** Keyboard equivalent of dragging a node off the canvas (Delete/Backspace). */
   onNodeRemove?: ((nodeId: string) => void) | null;
 };
@@ -90,26 +111,27 @@ export default function Canvas({
   edges,
   store,
   selectedNodeId,
-  highlightAttribute,
+  highlightAttributes,
+  isNodeDimmed,
   onNodeSelect,
   nodeToggle = null,
   onNodeDragEnd,
   onDrop,
+  allowDrop = true,
   allowRepositioning = true,
   disabled = false,
   simulation = null,
-  nodeDragItemType,
+  nodeDragSource,
   onNodeRemove = null,
 }: CanvasProps) {
-  const intl = useAppIntl();
   const canvasRef = useRef<HTMLDivElement>(null);
   const lastPointerPosRef = useRef<{ x: number; y: number } | null>(null);
-  const dndStore = useDndStoreApi();
+  const dimmedDescriptionId = useId();
 
   // Track canvas dimensions so the store can compute boundary margins
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return undefined;
 
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return;
@@ -133,11 +155,12 @@ export default function Canvas({
     return () => document.removeEventListener('pointermove', handler);
   }, []);
 
+  // Places everyone dropped where the pointer was released, each a little
+  // below and to the side of the one before, so that nobody hides anyone
+  // else. Says whether anyone was placed.
   const handleDrop = useCallback(
-    (metadata?: Record<string, unknown>) => {
-      if (!metadata?.nodeId) return;
-      const nodeId = metadata.nodeId as string;
-
+    async (items: readonly DragMetadata[]) => {
+      if (!onDrop) return false;
       let position = { x: 0.5, y: 0.5 };
       const canvas = canvasRef.current;
       const pointer = lastPointerPosRef.current;
@@ -150,7 +173,16 @@ export default function Canvas({
         };
       }
 
-      onDrop?.(nodeId, position);
+      let placed = false;
+      for (const [index, node] of readDraggedNodes(items).entries()) {
+        const offset = index * PLACEMENT_OFFSET;
+        const taken = await onDrop(node[entityPrimaryKeyProperty], {
+          x: clamp(position.x + offset, 0, 1),
+          y: clamp(position.y + offset, 0, 1),
+        });
+        placed = taken !== false || placed;
+      }
+      return placed;
     },
     [onDrop],
   );
@@ -158,10 +190,10 @@ export default function Canvas({
   const { dropProps } = useDropTarget({
     id: 'sociogram-canvas',
     accepts: ['UNPOSITIONED_NODE'],
-    announcedName: intl.formatMessage(messages.canvas),
+    announcedName: 'Placement area',
+    dropFeedback: 'drop-node' satisfies DropSound,
     onDrop: handleDrop,
-    focusBehaviorOnDrop: 'follow-item',
-    disabled,
+    disabled: disabled || !allowDrop,
   });
 
   // Extract the stable ref function to avoid recreating merged ref on every render
@@ -177,6 +209,10 @@ export default function Canvas({
   return (
     <div
       ref={mergedRef}
+      // Nodes, edges and hulls sit where the participant put them, by stored
+      // coordinates, in either reading direction: the right-to-left mirror
+      // check leaves the canvas out.
+      data-direction-exempt
       className="relative size-full"
       role="application"
       aria-label={dropProps['aria-label']}
@@ -197,14 +233,16 @@ export default function Canvas({
       {underlays}
 
       {/* Edge layer */}
-      <EdgeLayer edges={edges} store={store} />
+      <EdgeLayer edges={edges} nodes={nodes} store={store} />
 
       {/* Nodes */}
       {nodes.map((node) => {
         const nodeId = node[entityPrimaryKeyProperty];
-        const highlighted = highlightAttribute
-          ? !!node[entityAttributesProperty][highlightAttribute]
-          : false;
+        const highlightAttribute = highlightAttributes?.[node.type];
+        const highlighted =
+          highlightAttribute === undefined
+            ? false
+            : !!node[entityAttributesProperty][highlightAttribute];
         return (
           <CanvasNode
             key={nodeId}
@@ -212,9 +250,9 @@ export default function Canvas({
             canvasRef={canvasRef}
             store={store}
             onDragEnd={onNodeDragEnd}
-            // Activation is only wired when it does something: a display-only
-            // prompt's nodes are not toggles, take no pointer cursor, and
-            // announce no pressed state.
+            // Activation is only wired when it does something: on a prompt
+            // that toggles nothing, nodes are not toggles, take no pointer
+            // cursor, and announce no pressed state.
             onSelect={nodeToggle ? onNodeSelect : undefined}
             selected={nodeSelectedForToggle(nodeToggle, {
               highlighted,
@@ -222,15 +260,22 @@ export default function Canvas({
             })}
             linking={selectedNodeId === nodeId}
             highlighted={highlighted}
+            dimmed={isNodeDimmed?.(node) ?? false}
+            dimmedDescriptionId={dimmedDescriptionId}
             disabled={disabled}
             allowRepositioning={allowRepositioning}
             simulation={simulation}
-            dragItemType={nodeDragItemType}
-            dndStore={nodeDragItemType ? dndStore : null}
+            dragSource={nodeDragSource}
             onRemove={onNodeRemove}
           />
         );
       })}
+
+      {isNodeDimmed && (
+        <span id={dimmedDescriptionId} hidden lang="en">
+          {NOT_SELECTABLE}
+        </span>
+      )}
 
       {/* Foreground (annotations/drawing) */}
       {foreground}
