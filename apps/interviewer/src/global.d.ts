@@ -6,10 +6,19 @@ import type { NcNetwork } from '@codaco/shared-consts';
 declare module '*.css';
 
 declare global {
+  // Set by the e2e builds (run.sh, the CI job): turns off Motion and Base UI
+  // animations so every check sees the page where it comes to rest.
+  interface ImportMetaEnv {
+    readonly VITE_DISABLE_ANIMATIONS?: string;
+  }
+
   // Injected at build time by `vite.renderer.config.ts` (read from
   // apps/interviewer/package.json `version`). Renderer-only.
   const __APP_VERSION__: string;
   const __PWA_BUILD_ID__: string;
+  // The Interviewer 8 this build serves at `/v8/`, or null when it bundles
+  // none (dev, tests, Storybook). Read through `getBundledLegacyInterviewer`.
+  const __INTERVIEWER_V8__: { version: string; path: '/v8/' } | null;
 
   type WireAsset = {
     id: string;
@@ -59,24 +68,8 @@ declare global {
     setConsumer(consumer: (params: LaunchParams) => void): void;
   }
 
-  // The File System Access Save-As picker (Chromium desktop) is not in
-  // TypeScript's DOM lib; only the subset the export save path uses is
-  // declared. FileSystemFileHandle/createWritable come from lib.dom.
-  interface SaveFilePickerType {
-    readonly description?: string;
-    readonly accept: Record<string, readonly string[]>;
-  }
-
-  interface SaveFilePickerOptions {
-    readonly suggestedName?: string;
-    readonly types?: readonly SaveFilePickerType[];
-  }
-
   interface Window {
     readonly launchQueue?: LaunchQueue;
-    readonly showSaveFilePicker?: (
-      options?: SaveFilePickerOptions,
-    ) => Promise<FileSystemFileHandle>;
   }
 
   // The PWA install prompt event is not in TypeScript's DOM lib. Captured

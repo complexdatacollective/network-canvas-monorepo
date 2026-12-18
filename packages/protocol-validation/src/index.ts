@@ -1,16 +1,13 @@
-import { asEntityAttributeReference } from './schemas/8/entity-attribute-reference.ts';
+import { asEntityAttributeReference } from './schemas/9/entity-attribute-reference.ts';
 import { getAssetMimeType } from './utils/asset-mime-type.ts';
 import {
-  type AssetReferenceHit,
   collectAssetReferences,
   collectEntityAttributeReferences,
   collectEntityTypeReferences,
   collectEntityTypeReferencesFromSchema,
+  collectLayoutReferences,
   collectStageReferences,
   declaredStageReferenceSites,
-  type EntityAttributeReferenceHit,
-  type EntityTypeReferenceHit,
-  type StageReferenceHit,
 } from './utils/collectEntityAttributeReferences.ts';
 import { describeProtocolFileError } from './utils/describeProtocolFileError.ts';
 import {
@@ -36,31 +33,154 @@ import {
   isProtocolFileFault,
   type ProtocolFileErrorKind,
 } from './utils/protocolFileErrorKind.ts';
+import { toReportableProtocolError } from './utils/reportableProtocolError.ts';
+import type {
+  AssetReferenceHit,
+  EntityAttributeReferenceHit,
+  EntityTypeReferenceHit,
+  StageReferenceHit,
+} from './utils/schemaReferenceWalk.ts';
 import {
+  findCollidingAttributeNames,
   getVariableNamesFromNetwork,
+  isUsableExternalAttributeName,
   type Network,
   validateNames,
 } from './utils/validateExternalData.ts';
 import validateProtocol, {
+  BUILT_IN_WORDING_MISSING,
+  FALLBACK_LANGUAGE_MISSING,
+  FINISH_STAGE_TEXT_MISSING,
   formatProtocolValidationIssues,
   ProtocolValidationError,
   type ProtocolValidationIssue,
   type ProtocolValidationResult,
+  type ValidateProtocolOptions,
 } from './validation/validate-protocol.ts';
 
-export { parseAcceptLanguage } from './localization/parseAcceptLanguage.ts';
+export {
+  analyzeProtocolLocalization,
+  type ProtocolLocalizationWarning,
+} from './localization/analyzeProtocolLocalization.ts';
+export {
+  describableLocale,
+  getLocaleMetadata,
+  type LocaleMetadata,
+  sortByLanguageName,
+} from './localization/localeMetadata.ts';
+export {
+  normalizeLocalePreferences,
+  parseAcceptLanguage,
+  resolveProtocolLocale,
+  selectProtocolLocale,
+} from './localization/localePreferences.ts';
+export {
+  canonicalizeLocale,
+  isUndeterminedLocale,
+  type LocaleTag,
+  type LocalizationDeclaration,
+} from './localization/localeTag.ts';
+export { isBlankMessage, isBlankText } from './localization/blankText.ts';
+// Localized messages whose translations may use the arguments their setting
+// declares, and the versions an editor shows each one as.
+export {
+  composeMessage,
+  findMessageArgumentProblem,
+  findMissingPlacement,
+  missingPlacementsOf,
+  type MessageArgument,
+  type MessageArguments,
+  type MessagePart,
+  type MessageVariant,
+  messageVariants,
+  type MissingPlacement,
+  pluralCategoriesOf,
+  pluralCountExamples,
+} from './localization/messageArguments.ts';
+// Values from the interview that a stage's text shows (see
+// `schemas/9/dynamic-values.ts`): the one message checker and the versions a
+// message reads for given values.
+export {
+  DYNAMIC_VALUE_MARKER,
+  type DynamicValueArgument,
+  type DynamicValueArguments,
+  type DynamicValueState,
+  type DynamicValueStateOf,
+  dynamicMessageParts,
+  dynamicValueCaseKeysIn,
+  dynamicValueNamesIn,
+  findDynamicValueProblem,
+  MISSING_CASE,
+  pluralValueExamples,
+} from './localization/dynamicValueMessages.ts';
+export {
+  ASSET_BLOCK_ALIGNMENTS,
+  ASSET_BLOCK_DEFAULTS,
+  ASSET_BLOCK_KINDS,
+  ASSET_BLOCK_SIZES,
+  type AssetBlock,
+  type AssetBlockAlignment,
+  type AssetBlockAttributes,
+  type AssetBlockKind,
+  type AssetBlockSize,
+  assetBlockMarkdown,
+  assetBlocksInMarkdown,
+  assetBlocksInMessage,
+  assetBlockUrl,
+  isAssetBlockAlignment,
+  isAssetBlockKind,
+  isAssetBlockSize,
+  isAssetBlockUrl,
+  readAssetBlockUrl,
+} from './localization/assetBlock.ts';
+export {
+  assetBlockAlignmentShows,
+  assetBlockFile,
+  assetBlockSettings,
+  assetInManifest,
+} from './localization/assetBlockDisplay.ts';
+export {
+  ASCII_PUNCTUATION,
+  CHARACTER_REFERENCE,
+  escapeMarkdownText,
+  headingMarkdown,
+  linkDestinationMarkdown,
+  linkTitleMarkdown,
+  VERSION_LINE_LEAD,
+} from './localization/markdownText.ts';
+export { markdownTree } from './localization/markdownTree.ts';
+export {
+  escapeMessageText,
+  messageText,
+} from './localization/messageSyntax.ts';
+export {
+  type MessageNode,
+  type MessageStructureProblem,
+  type MessageSwitch,
+  type MessageVersion,
+  messageStructure,
+  printMessageStructure,
+} from './localization/messageStructure.ts';
+export {
+  type ResolvedLocalizedString,
+  resolveLocalizedString,
+} from './localization/resolveLocalizedString.ts';
 export {
   MigrationChain,
   type ProtocolMigration as Migration,
-  protocolMigrations,
 } from './migration/index.ts';
 export * from './migration/errors.ts';
+export {
+  formatRefusedContent,
+  type RefusedContentProblem,
+} from './migration/refusedContent.ts';
 export {
   detectSchemaVersion,
   getMigrationInfo,
   type MigrationInfo,
   type MigrationNote,
   migrateProtocol,
+  protocolMigrations,
   ProtocolMigrator,
   protocolMigrator,
 } from './migration/migrate-protocol.ts';
@@ -68,30 +188,245 @@ export {
 // Export schema types and constants (Protocol, Codebook, etc)
 export * from './schemas/index.ts';
 // Interface-owned value sets that are part of the current schema's contract.
-// They live in the schema version directory and are copied — never shared —
-// when a new version directory is created, so a host always reads the set the
-// version it targets defines.
+// They live in the schema version directory, so a host always reads the set
+// the version it targets defines.
 export {
-  BIOLOGICAL_SEX_OPTIONS,
-  BIOLOGICAL_SEX_VALUES,
-  type BiologicalSex,
   FRAMING_IDS,
+  FRAMING_SETTINGS,
   type FramingId,
-  GAMETE_ROLE_OPTIONS,
-  GAMETE_ROLES,
-  type GameteRole,
-  RELATIONSHIP_TYPE_OPTIONS,
-  RELATIONSHIP_TYPES,
-  type RelationshipType,
-} from './schemas/8/family-pedigree-values.ts';
+  type FramingSetting,
+  PEDIGREE_COMPLETENESS_SCOPES,
+  PEDIGREE_DEFAULT_GENDER_IDENTITIES,
+  PEDIGREE_GENDER_WORDS,
+  PEDIGREE_RELATIONSHIP_KIND_OPTIONS,
+  PEDIGREE_RELATIONSHIP_KINDS,
+  PEDIGREE_RELATIONSHIPS_TO_PARTICIPANT,
+  PEDIGREE_RELATIVES_NOT_RECORDED,
+  PEDIGREE_RELATIVES_NOT_RECORDED_OPTIONS,
+  PEDIGREE_SEX_ASSIGNED_AT_BIRTH,
+  PEDIGREE_SEX_ASSIGNED_AT_BIRTH_OPTIONS,
+  PEDIGREE_TWIN_KINDS,
+  type PedigreeCompletenessScope,
+  type PedigreeDefaultGenderIdentityValue,
+  type PedigreeGenderWords,
+  type PedigreeParentKind,
+  type PedigreeRelationshipKind,
+  type PedigreeTwinKind,
+  type PedigreeRelationshipToParticipant,
+  type PedigreeRelativesNotRecorded,
+  type PedigreeSexAssignedAtBirth,
+} from './schemas/9/family-pedigree-values.ts';
+export {
+  type LocalizedString,
+  type LocalizedStringFormat,
+  type LocalizedTextLines,
+  type LocalizedTextShape,
+} from './schemas/9/localized-string.ts';
+// An Information page drawn as parts, joined into its one text: what the
+// 8 to 9 migration writes, and what a synthetic interview builds.
+export {
+  type InformationPagePart,
+  informationPageContent,
+} from './schemas/9/information-content-migration.ts';
+// The values text shows: the names a message uses for them, the cases it
+// chooses versions by, and the one table of what each site can show, which
+// validation, Architect and the interview share.
+export {
+  CASED_VARIABLE_TYPES,
+  DYNAMIC_VALUE_ROLES,
+  DYNAMIC_VALUE_VARIABLE_TYPES,
+  type AttributeDynamicValueRole,
+  type DynamicValueForm,
+  type DynamicValueReference,
+  type DynamicValueRole,
+  type DynamicValueSite,
+  type DynamicValueSiteContext,
+  type DynamicValueStatus,
+  type DynamicValueVariable,
+  dynamicValueArgumentsAt,
+  dynamicValueCaseOf,
+  dynamicValueLabelOnlyRolesAt,
+  dynamicValueNameFor,
+  dynamicValueParticipantRolesAt,
+  dynamicValueReferencesIn,
+  dynamicValueRolesAt,
+  dynamicValueStatus,
+  dynamicValueUnshowableReason,
+  FALSE_CASE,
+  INTRINSIC_DYNAMIC_VALUES,
+  type IntrinsicDynamicValue,
+  isAttributeDynamicValueRole,
+  isLabelledDynamicValueRole,
+  type LabelledDynamicValueRole,
+  optionCaseKey,
+  optionIdFromCaseKey,
+  type ParsedDynamicValuePath,
+  parseDynamicValueName,
+  rewriteDynamicValueReferences,
+  TRUE_CASE,
+} from './schemas/9/dynamic-values.ts';
+export {
+  removedOptionIds,
+  withoutRemovedOptionVersions,
+} from './localization/removedOptionVersions.ts';
+// The conditions text chooses its wording by: a stage's, or a node label's.
+export {
+  type Condition,
+  CONDITION_ROLES,
+  type ConditionRole,
+  type ConditionRule,
+  type Conditions,
+  ConditionSchema,
+  ConditionsSchema,
+  createConditionId,
+  type EdgeCountComparison,
+  EdgeCountComparisons,
+  edgeCountNeedsValue,
+  type EdgeCountRule,
+  isEdgeCountRule,
+} from './schemas/9/conditions.ts';
+// A node type's own label: its schema, and what it can show.
+export {
+  findNodeLabelProblems,
+  type NodeLabel,
+  NodeLabelSchema,
+  nodeLabelValueContext,
+} from './schemas/9/node-label.ts';
+export {
+  conditionsContextOf,
+  dynamicValueContextFor,
+  type DynamicValueProblem,
+  findDynamicValueProblems,
+  findSiteMessageProblem,
+  stageDynamicValueContext,
+} from './schemas/9/dynamic-value-validation.ts';
+// What the Family Pedigree's localized messages may use, for an editor of
+// them.
+export {
+  type CompleteFamilyPedigreeWording,
+  type FamilyPedigreeWording,
+  isCompleteFamilyPedigreeWording,
+  PEDIGREE_PERSON_ARGUMENTS,
+  PEDIGREE_WORDING_ARGUMENTS,
+} from './schemas/9/stages/family-pedigree.ts';
+// The arguments a name generator's limit notices may use, and those of the
+// other words a stage shows about its nodes, for an editor of them.
+export {
+  MAX_NODES_ARGUMENTS,
+  MIN_NODES_ARGUMENTS,
+} from './schemas/9/stages/name-generator.ts';
+export { UNNAMED_LABEL_ARGUMENTS } from './schemas/9/stages/name-generator-roster.ts';
+export { SUBJECT_ARGUMENTS } from './schemas/9/stage-wording/subject.ts';
+// The Family Pedigree option labels Network Canvas supplies, written into a
+// protocol by Architect.
+export {
+  isSuppliedOptionLabelSet,
+  SUPPLIED_PEDIGREE_OPTION_LABELS,
+  type SuppliedOptionLabelSet,
+  suppliedOptionLabel,
+  suppliedOptionLabels,
+  suppliedOptionLabelsAfterLanguageChange,
+} from './schemas/9/family-pedigree-option-labels.ts';
+// How text Network Canvas supplies follows a change to a protocol's languages.
+export {
+  hasSuppliedWording,
+  type LanguageChange,
+  SUPPLIED_LANGUAGES,
+  suppliedBaseLanguage,
+} from './schemas/9/supplied-text.ts';
+// The wording a stage's proposed name is made from, in each language Network
+// Canvas supplies wording in.
+export {
+  type FinishKinds,
+  type MediaKinds,
+  type PanelSource,
+  type StageNameParts,
+  type StageNameWording,
+  stageNameWordingFor,
+} from './schemas/9/stage-wording/stage-names.ts';
+// The arguments of the Narrative Pedigree's snapshot titles, which the stage
+// editor offers the same placeholders as the schema declares.
+export {
+  SNAPSHOT_CONDITION_ARGUMENTS,
+  SNAPSHOT_INHERITANCE_ARGUMENTS,
+} from './schemas/9/stages/narrative-pedigree.ts';
+// The texts Network Canvas words, which the schema fixes: where a stage holds
+// each setting and whether it applies, and the interface text entries with
+// the messages each stands in for. The words are the interview's.
+export {
+  type ShownStageText,
+  suppliedStageSettingApplies,
+  suppliedStageSettingPaths,
+  type SuppliedStageText,
+} from './schemas/9/supplied-stage-text.ts';
+export {
+  INTERFACE_TEXT_MESSAGES,
+  type InterfaceText,
+  interfaceTextArguments,
+  type InterfaceTextUpdate,
+  sharedStageInterfaceTextUsed,
+  STAGE_TYPE_INTERFACE_TEXT,
+} from './schemas/9/interface-text.ts';
+// What is read of a protocol against Network Canvas's wording, given the
+// interview's catalogues; and what can be removed without them.
+export {
+  stageWithoutUnshownWording,
+  SUPPLIED_TEXTS,
+  type SuppliedTextSite,
+  suppliedWordingFrom,
+  withoutUnshownInterfaceText,
+  withoutUnshownWording,
+} from './schemas/9/protocol-wording.ts';
+export type {
+  SuppliedText,
+  SuppliedWordingCatalogues,
+} from './schemas/9/supplied-stage-setting.ts';
+// The finish stage text Network Canvas supplies, written into a protocol by
+// the v8 → v9 migration and by Architect.
+export {
+  createDefaultFinishSessionStage,
+  DEFAULT_FINISH_SESSION_TEXT,
+  defaultFinishSessionFields,
+  defaultFinishSessionText,
+  type FinishSessionText,
+  defaultFinishSessionTextAfterLanguageChange,
+} from './schemas/9/finish-session-defaults.ts';
+export {
+  findFinishStageTextProblems,
+  type FinishStageTextField,
+  type FinishStageTextProblem,
+} from './schemas/9/finish-stage-text.ts';
+export {
+  type BuiltInWordingProblem,
+  findBuiltInWordingProblems,
+} from './schemas/9/built-in-wording.ts';
+// The one language a protocol names for the interview's own text, where its
+// default language is not one Network Canvas has wording in.
+export {
+  findMissingFallbackLanguage,
+  isFallbackLanguageChoice,
+  needsFallbackLanguage,
+  withFallbackLanguage,
+} from './schemas/9/fallback-language.ts';
+// The language the interview shows its own text in: text a correction adds
+// within a schema version, which no protocol of that version holds.
+export {
+  type ResolvedAddedText,
+  resolveAddedText,
+} from './schemas/9/added-text.ts';
+export {
+  findTimelineStructureProblems,
+  isFinishSessionStage,
+  type TimelineStructureProblem,
+} from './schemas/9/timeline-structure.ts';
 export {
   INHERITANCE_PATTERNS,
   type InheritancePattern,
-} from './schemas/8/narrative-pedigree-values.ts';
+} from './schemas/9/narrative-pedigree-values.ts';
 export {
   findValidationContradictions,
   type ValidationContradiction,
-} from './schemas/8/variables/validation-contradictions.ts';
+} from './schemas/9/variables/validation-contradictions.ts';
 export {
   collectVariableRoleHits,
   findVariableRoleConflicts,
@@ -109,15 +444,97 @@ export {
   isExclusiveVariantContainer,
   schemaRefusesContainer,
   VARIANT_ROW_SEGMENT,
-} from './schemas/8/exclusive-variant-containers.ts';
+} from './schemas/9/exclusive-variant-containers.ts';
 // `findExclusiveVariableConflicts` stays internal: it exists to feed the
 // protocol schema's own refinement, and a host that wants to know whether a
 // protocol is admissible should call `validateProtocol`.
 export {
+  collectLocalizedStrings,
+  collectLocalizedStringsFromSchema,
+  localizedTextShapeAt,
+  type LocalizedStringHit,
+} from './utils/collectLocalizedStrings.ts';
+// The ids of the objects a researcher edits on their own (see
+// `schemas/9/protocol-object-id.ts`): their schema, how a new one is made, and
+// how a host finds, checks and renews the ids a protocol or a part of one holds.
+export {
+  createProtocolObjectId,
+  deterministicProtocolObjectId,
+  isProtocolObjectId,
+  type ProtocolObjectId,
+  ProtocolObjectIdSchema,
+  type ProtocolObjectKind,
+} from './schemas/9/protocol-object-id.ts';
+// The ids node types, edge types and variables are stored under in the
+// codebook (see `schemas/9/codebook-ids.ts`): their schemas, how a new one is
+// made, and how a document's codebook is given new ones with every reference
+// following.
+export {
+  createEntityTypeId,
+  createVariableId,
+  deterministicEntityTypeId,
+  deterministicVariableId,
+  EntityTypeIdSchema,
+  isEntityTypeId,
+  isVariableId,
+  VariableIdSchema,
+} from './schemas/9/codebook-ids.ts';
+export type {
+  CodebookIdRenames,
+  VariableOwner,
+} from './utils/codebookIdRewrite.ts';
+export { renameCodebookIds } from './schemas/9/migration-codebook-ids.ts';
+export {
+  collectProtocolObjectIdsFromSchema,
+  DUPLICATE_OBJECT_ID,
+  enclosingProtocolObjects,
+  withEnclosingObjectIds,
+} from './utils/protocolObjectIds.ts';
+export {
+  collectProtocolObjectIds,
+  findDuplicateProtocolObjectIds,
+} from './utils/collectProtocolObjectIds.ts';
+export {
+  type FreshenedProtocolFragment,
+  freshenProtocolFragmentIds,
+} from './utils/freshenProtocolFragmentIds.ts';
+export { readRosterCsv } from './utils/readRosterCsv.ts';
+export {
+  findRulesNamingLayout,
+  findUnreachableLayoutReads,
+  firstPromptStartsWithUnplacedNodes,
+  getLayoutsOfNodeType,
+  getLayoutUsage,
+  getNodeTypesWithLayout,
+  getStageLayoutUses,
+} from './utils/layoutUsage.ts';
+export {
+  findStagesWithoutEligibleWork,
+  findUnworkableOneToManyTypes,
+} from './utils/edgeTypeStageWork.ts';
+export {
+  getCensusPromptNodeTypes,
+  getSingleStageNodeType,
+  getStageNodeTypes,
+  nodeTypeCapabilityOf,
+} from './schemas/9/stage-capabilities.ts';
+export {
+  type ResolvedSubject,
+  resolveSubjectValue,
+} from './schemas/9/common/subjects.ts';
+export {
+  findRosterCharacterProblems,
+  type RosterCharacterProblem,
+  type RosterCharacterReport,
+  type RosterFormat,
+} from './utils/rosterCharacters.ts';
+export {
   type ExclusiveVariableSlot,
   findExclusiveVariableSlots,
   findInterfaceOwnedOptionBindings,
+  findStageManagedOptionBindings,
   type InterfaceOwnedOptionBinding,
+  type StageManagedOptionBinding,
 } from './utils/findExclusiveVariableConflicts.ts';
 export {
   asEntityAttributeReference,
@@ -126,6 +543,7 @@ export {
   collectEntityAttributeReferences,
   collectEntityTypeReferences,
   collectEntityTypeReferencesFromSchema,
+  collectLayoutReferences,
   collectStageReferences,
   createNetcanvasReader,
   declaredStageReferenceSites,
@@ -136,12 +554,17 @@ export {
   type ExtractedAssets,
   extractProtocol,
   extractProtocolFromZip,
+  BUILT_IN_WORDING_MISSING,
+  FALLBACK_LANGUAGE_MISSING,
+  FINISH_STAGE_TEXT_MISSING,
+  findCollidingAttributeNames,
   formatProtocolValidationIssues,
   getAssetMimeType,
   getProtocolFileErrorKind,
   getVariableNamesFromNetwork,
   hashProtocol,
   isProtocolFileFault,
+  isUsableExternalAttributeName,
   loadNetcanvasArchive,
   MalformedNetcanvasError,
   type MalformedNetcanvasReason,
@@ -154,8 +577,40 @@ export {
   type ProtocolFileErrorKind,
   ProtocolValidationError,
   type ProtocolValidationIssue,
+  toReportableProtocolError,
   type ProtocolValidationResult,
   type StageReferenceHit,
+  type ValidateProtocolOptions,
   validateNames,
   validateProtocol,
 };
+
+// Each participant-facing string with its field's declaration, which the
+// translation table checks a cell's text against.
+export {
+  collectLocalizedStringFields,
+  type LocalizedStringField,
+} from './utils/collectLocalizedStrings.ts';
+// The rules some texts are held to beyond their own declaration, which every
+// place that edits them asks (see `localization/fieldTextRules.ts`).
+export {
+  type FieldTextProblem,
+  type FieldTextRule,
+  findFieldTextProblems,
+  lacksDefaultLanguageText,
+} from './localization/fieldTextRules.ts';
+// The rule every set of labels a participant tells apart is held to: a
+// Narrative Pedigree's diseases and an attribute's options.
+export {
+  type DuplicateLabel,
+  findDuplicateLocalizedLabels,
+  findDuplicateOptionLabels,
+  labelComparisonKey,
+} from './localization/duplicateLabels.ts';
+// Where a protocol breaks that rule, which refuses a protocol handed over but
+// not one being written.
+export {
+  DUPLICATE_LABEL,
+  findLabelCollisions,
+  type LabelCollision,
+} from './localization/labelCollisions.ts';

@@ -1,8 +1,13 @@
-import { validateProtocol } from '@codaco/protocol-validation';
+import {
+  validateProtocol,
+  createProtocolObjectId,
+} from '@codaco/protocol-validation';
 
+import { SESSION_PREFIX } from '../../src/utils/storageNames.js';
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { emptyProtocol } from '../fixtures/seed.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
+import { defaultLanguageText } from '../helpers/localized-text.js';
 import { readProtocolJson } from '../helpers/read-store.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { Timeline } from '../pageobjects/timeline.js';
@@ -56,6 +61,7 @@ test('separates history controls and returns project subpages to the timeline', 
   for (const route of [
     '/protocol/assets',
     '/protocol/codebook',
+    '/protocol/localization',
     '/protocol/summary',
   ]) {
     await architectPage.goto(route);
@@ -66,10 +72,8 @@ test('separates history controls and returns project subpages to the timeline', 
 
 // Undo and redo cover the protocol's own history and not typing inside an
 // editor: the stage editor holds its document in its form until it is saved,
-// and the save is the one step the timeline records
-// (docs/superpowers/plans/2026-09-09-protocol-builder-rework.md, "no undo
-// fencing"). Before this, the History toolbar appeared as soon as a stage name
-// was typed and undid keystrokes.
+// and the save is the one step the timeline records. Before this, the History
+// toolbar appeared as soon as a stage name was typed and undid keystrokes.
 test('keeps history to saved changes while a stage editor is open', async ({
   architectPage,
   seed,
@@ -80,12 +84,12 @@ test('keeps history to saved changes while a stage editor is open', async ({
     ...emptyProtocol(),
     stages: [
       {
-        id: 'information-1',
+        id: createProtocolObjectId(),
         type: 'Information',
-        label: 'A page to rename',
-        title: 'Welcome',
-        items: [{ id: 'item-1', type: 'text', content: 'Thanks for coming.' }],
+        label: { en: 'A page to rename' },
+        content: { en: '# Welcome\n\nThanks for coming.' },
       },
+      ...emptyProtocol().stages,
     ],
   });
   await gotoProtocol(architectPage);
@@ -151,11 +155,11 @@ test('downloads the active protocol as a .netcanvas', async ({
     /^All_Interfaces-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.netcanvas$/,
   );
 
-  // ProjectActions.tsx swaps the button's label to "Downloaded" once the
-  // export promise resolves (reverting to "Download" after a 2s timeout), so
+  // ProjectActions.tsx swaps the Export button's label to "Downloaded" once
+  // the export promise resolves (reverting to "Export" after a 2s timeout), so
   // this proves the export actually completed rather than just that the
   // anchor's synchronous `.click()` fired.
-  await toolbar.expectLabel('download', 'Downloaded');
+  await toolbar.expectLabel('export', 'Downloaded');
 });
 
 test('downloads the active protocol while returning to the start screen', async ({
@@ -193,13 +197,15 @@ test('discards an invalid stage draft before returning to the start screen', asy
 
   await seed(protocol, { name: 'Discard Invalid Draft', assets });
   await gotoProtocol(architectPage);
-  await new Timeline(architectPage).openStage(informationStage.label);
+  await new Timeline(architectPage).openStage(
+    defaultLanguageText(protocol, informationStage.label),
+  );
 
-  // Clearing Information's required page heading makes the in-progress stage
+  // Clearing Information's required page content makes the in-progress stage
   // invalid. The stage editor keeps this in its separate draft until the user
   // chooses "Finished Editing", so it must never replace the durable protocol
   // shown on the start screen.
-  await architectPage.getByRole('textbox', { name: 'Page heading' }).fill('');
+  await new StageEditor(architectPage).richText().fill('');
 
   // The stage editor replaces ProjectActions with StageEditorNav, so leaving
   // the protocol from here uses Brand's app-header button rather than the
@@ -277,20 +283,21 @@ test('reload restores the canonical protocol instead of a legacy session body', 
   await seed(protocol, { name: 'Canonical Reload' });
   await gotoProtocol(architectPage);
 
-  await architectPage.evaluate(() => {
-    sessionStorage.setItem(
-      '@@remember-activeProtocol',
-      JSON.stringify({
-        activeProtocolId: 'e2e-protocol',
-        present: {
-          name: 'Invalid Session Copy',
-          schemaVersion: 8,
-          codebook: null,
-          stages: null,
-        },
-      }),
-    );
-  });
+  await architectPage.evaluate((sessionPrefix) => {
+    const legacyBody = JSON.stringify({
+      activeProtocolId: 'e2e-protocol',
+      present: {
+        name: 'Invalid Session Copy',
+        schemaVersion: 9,
+        codebook: null,
+        stages: null,
+      },
+    });
+    // Under this app's own prefix, and under the one Architect 8 uses at
+    // `/v8/` in the same tab: neither may seed the editor.
+    sessionStorage.setItem(`${sessionPrefix}activeProtocol`, legacyBody);
+    sessionStorage.setItem('@@remember-activeProtocol', legacyBody);
+  }, SESSION_PREFIX);
   await architectPage.reload();
 
   await expect(
@@ -502,7 +509,7 @@ test('applies one history operation per activation for a codebook change', async
   // records the locus at /protocol/codebook (VariablePill.tsx).
   await architectPage
     .getByRole('button', {
-      name: 'Edit attribute name: biologicalSex',
+      name: 'Edit attribute name: sexAssignedAtBirth',
       exact: true,
     })
     .click();
@@ -513,10 +520,10 @@ test('applies one history operation per activation for a codebook change', async
   });
   await variableEditor
     .getByRole('textbox', { name: 'Attribute name' })
-    .fill('biologicalSexRenamed');
+    .fill('sexAssignedAtBirthRenamed');
   await variableEditor.getByRole('button', { name: 'Save Changes' }).click();
   await readProtocolJson(architectPage, (current) =>
-    JSON.stringify(current.codebook).includes('biologicalSexRenamed'),
+    JSON.stringify(current.codebook).includes('sexAssignedAtBirthRenamed'),
   );
 
   await architectPage.getByRole('link', { name: 'Resources' }).click();
@@ -527,14 +534,14 @@ test('applies one history operation per activation for a codebook change', async
   await readProtocolJson(
     architectPage,
     (current) =>
-      !JSON.stringify(current.codebook).includes('biologicalSexRenamed'),
+      !JSON.stringify(current.codebook).includes('sexAssignedAtBirthRenamed'),
   );
 
   // Same-page redo: reapplies without moving the researcher.
   await toolbar.redo();
   await expect(architectPage).toHaveURL(/\/protocol\/codebook$/);
   await readProtocolJson(architectPage, (current) =>
-    JSON.stringify(current.codebook).includes('biologicalSexRenamed'),
+    JSON.stringify(current.codebook).includes('sexAssignedAtBirthRenamed'),
   );
 });
 

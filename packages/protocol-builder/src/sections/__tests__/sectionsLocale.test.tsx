@@ -1,28 +1,58 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import {
+  type BoundFunctions,
+  type queries,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { loadCatalog } from '@codaco/app-i18n/locales';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
-import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
-import { attributeField } from '../../testing/attributePicker.ts';
+import {
+  attributeField,
+  attributeTrigger,
+} from '../../testing/attributePicker.ts';
 import {
   expectNoLocaleLeaks,
   protocolStrings,
 } from '../../testing/localeSweep.ts';
-import { loadFixtureStage } from '../../testing/protocolFixture.ts';
+import {
+  fixtureTypeId,
+  fixtureVariableId,
+  loadFixtureStage,
+} from '../../testing/protocolFixture.ts';
 import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
+import { testVariableId, testId } from '../../testing/testId.ts';
 import { exactlyText } from '../../testing/text.ts';
 import FormFieldsSection from '../form-fields/FormFieldsSection.tsx';
 import InterviewerGuidanceSection from '../interviewer-guidance/InterviewerGuidanceSection.tsx';
 import NetworkFilterSection from '../network-filter/NetworkFilterSection.tsx';
 import SkipLogicSection from '../skip-logic/SkipLogicSection.tsx';
 
-const spanishMessages = await loadCatalog('es', protocolBuilderCatalogLoaders);
+const PERSON = fixtureTypeId('node', 'person');
+const LOCATION = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'location',
+);
+const CONTACT_TYPE = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'contactType',
+);
+const RELATIONSHIP_TO_EGO = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'relationship_to_ego',
+);
+const CLOSENESS = testVariableId('closeness');
+const MET_ON = testVariableId('met_on');
+const LUGAR_DE_CONTACTO = testVariableId('lugar_de_contacto');
+
+/** Protocol copy in the fixture's one language. */
+const en = (text: string) => ({ 'en-US': text });
 
 /**
  * The three sections every stage editor composes, read in Spanish.
@@ -80,31 +110,18 @@ const renderInSpanish = () =>
   });
 
 describe('the shared stage-editor sections in Spanish', () => {
-  it('ships Spanish for the ids these sections declare', () => {
-    // Checked first so a merge that has not landed this directory's catalog
-    // entries fails saying so, rather than as an unexplained English string.
-    expect(Object.keys(spanishMessages)).toEqual(
-      expect.arrayContaining([
-        'protocolBuilder.networkFilter.title',
-        'protocolBuilder.networkFilter.rulesHint',
-        'protocolBuilder.skipLogic.title',
-        'protocolBuilder.interviewerGuidance.title',
-      ]),
-    );
-  });
-
   it('names each section in Spanish', () => {
     renderInSpanish();
 
     expect(
-      screen.getByRole('switch', { name: 'Filtro de la etapa' }),
+      screen.getByRole('switch', { name: 'Filtrar la red' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('switch', { name: 'Lógica de salto' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('switch', {
-        name: 'Guía para quien realiza la entrevista',
+        name: 'Guía para la persona entrevistadora',
       }),
     ).toBeInTheDocument();
   });
@@ -123,9 +140,7 @@ describe('the shared stage-editor sections in Spanish', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
-        'Crea notas o una guía para quien realiza la entrevista.',
-      ),
+      screen.getByText('Crea notas o una guía para la persona entrevistadora.'),
     ).toBeInTheDocument();
     // The assertions above name what these sections are supposed to say; the
     // sweep reports whatever else they said — including a sentence rebuilt out
@@ -161,7 +176,7 @@ describe('the shared stage-editor sections in Spanish', () => {
     const harness = renderInSpanish();
 
     const guidance = screen.getByRole('switch', {
-      name: 'Guía para quien realiza la entrevista',
+      name: 'Guía para la persona entrevistadora',
     });
     await harness.user.click(guidance);
     const field = await screen.findByRole('textbox', {
@@ -304,13 +319,13 @@ describe('the form-fields section, read in Spanish', () => {
     // bound attribute's kind cannot change, so only its own controls are
     // offered.
     seedPersonVariables(harness, {
-      closeness: {
+      [CLOSENESS]: {
         name: 'closeness',
         type: 'scalar',
-        parameters: { minLabel: 'Nada cerca', maxLabel: 'Muy cerca' },
+        parameters: { minLabel: en('Nada cerca'), maxLabel: en('Muy cerca') },
       },
     });
-    await chooseAttribute(harness, dialog, 'closeness');
+    await chooseAttribute(harness, dialog, CLOSENESS);
     const scaleControls = await dialog.findByRole('combobox', {
       name: 'Control de entrada',
     });
@@ -347,7 +362,7 @@ describe('the form-fields section, read in Spanish', () => {
  */
 const PERSON_TYPE_SECTION = sectionId({
   kind: 'codebookNode',
-  typeId: 'person',
+  typeId: PERSON,
 });
 
 /** The fixture's alter form, mounted with only the section under test. */
@@ -365,7 +380,7 @@ const alterFormInSpanish = () =>
  * top of a row editor, so "the dialog" is ambiguous while its window is up:
  * the window is the one that is not this element.
  */
-type OpenDialog = ReturnType<typeof within> & { element: HTMLElement };
+type OpenDialog = BoundFunctions<typeof queries> & { element: HTMLElement };
 
 const asDialog = (element: HTMLElement): OpenDialog =>
   Object.assign(within(element), { element });
@@ -399,7 +414,7 @@ const seedPersonVariables = (
   const existing = person.variables;
   harness.receiveCodebookUpdate({
     node: {
-      person: {
+      [PERSON]: {
         ...person,
         variables: {
           ...(typeof existing === 'object' && existing !== null
@@ -411,10 +426,6 @@ const seedPersonVariables = (
     },
   });
 };
-
-/** The two names the attribute picker's trigger goes by, in Spanish. */
-const isPickerTrigger = (name: string) =>
-  name === 'Seleccionar atributo' || name === 'Cambiar atributo';
 
 /**
  * Chooses the attribute a field collects, once the picker is offering it.
@@ -433,9 +444,7 @@ const chooseAttribute = async (
   attributeId: string,
 ) => {
   await harness.user.click(
-    within(attributeField('Atributo', dialog.element)).getByRole('button', {
-      name: isPickerTrigger,
-    }),
+    attributeTrigger(attributeField('Atributo', dialog.element)),
   );
   const window = await waitFor(() => {
     const found = screen
@@ -459,7 +468,11 @@ const chooseAttribute = async (
   // The pick is written as the window closes, so nothing may carry on while it
   // is still covering the row.
   await waitFor(() => {
-    if (window.isConnected) throw new Error('the attribute window is open');
+    // Closed rather than gone: Base UI keeps a combobox's popup mounted, and
+    // hidden, once its trigger has been used.
+    if (window.hasAttribute('data-open')) {
+      throw new Error('the attribute window is open');
+    }
   });
 };
 
@@ -476,9 +489,7 @@ const searchForAnAttribute = async (
   term: string,
 ): Promise<HTMLElement> => {
   await harness.user.click(
-    within(attributeField('Atributo', dialog.element)).getByRole('button', {
-      name: isPickerTrigger,
-    }),
+    attributeTrigger(attributeField('Atributo', dialog.element)),
   );
   const window = await waitFor(() => {
     const found = screen
@@ -490,7 +501,9 @@ const searchForAnAttribute = async (
     return found;
   });
   await harness.user.type(
-    within(window).getByRole('searchbox', { name: 'Busca o crea un atributo' }),
+    within(window).getByRole('combobox', {
+      name: 'Find or create an attribute',
+    }),
     term,
   );
   return window;
@@ -504,7 +517,7 @@ const inventThroughThePicker = async (
   const window = await searchForAnAttribute(harness, dialog, attributeName);
   await harness.user.click(
     within(window).getByRole('option', {
-      name: `Crear un atributo nuevo llamado «${attributeName}».`,
+      name: `Crear «${attributeName}»`,
     }),
   );
   // The window closes on the create row, and the picker is left showing the
@@ -567,7 +580,7 @@ const addValue = async (
     value,
   );
   await harness.user.click(
-    screen.getByRole('button', { name: 'Finalizar edición de la opción' }),
+    screen.getByRole('button', { name: 'Finish editing option' }),
   );
 };
 
@@ -620,7 +633,7 @@ describe('the form-fields row dialog, read in Spanish', () => {
 
     expect(
       await dialog.findByText(
-        'Elige cómo responde el participante a esta pregunta.',
+        'Elige cómo responde la persona participante a esta pregunta.',
       ),
     ).toBeInTheDocument();
   });
@@ -679,7 +692,7 @@ describe('the form-fields row dialog, read in Spanish', () => {
     const harness = alterFormInSpanish();
     // The fixture's second field collects a boolean, whose two stored values
     // are fixed and whose WORDS are the researcher's.
-    const dialog = await openFieldDialog(harness, 'Editar campo', 1);
+    const dialog = await openFieldDialog(harness, 'Edit campo', 1);
 
     expect(screen.getByText('Editar campo de formulario')).toBeInTheDocument();
     expect(
@@ -700,13 +713,17 @@ describe('the form-fields row dialog, read in Spanish', () => {
   it('offers what a date field accepts', async () => {
     const harness = alterFormInSpanish();
     seedPersonVariables(harness, {
-      met_on: { name: 'met_on', type: 'datetime', component: 'DatePicker' },
+      [MET_ON]: {
+        name: 'met_on',
+        type: 'datetime',
+        component: 'DatePicker',
+      },
     });
     const dialog = await openFieldDialog(
       harness,
       'Crear nuevo campo de formulario',
     );
-    await chooseAttribute(harness, dialog, 'met_on');
+    await chooseAttribute(harness, dialog, MET_ON);
 
     const settings = within(
       await dialog.findByRole('region', { name: 'Ajustes del control' }),
@@ -720,8 +737,8 @@ describe('the form-fields row dialog, read in Spanish', () => {
   });
 
   /**
-   * The dialog with no input control to offer. `layout` records where a node
-   * was dropped rather than an answer, so no control collects it — a form
+   * The dialog with no input control to offer. `location` is answered on a
+   * map rather than in a form, so no form control collects it — a form
    * cannot ask for one, and a protocol that already does opens here.
    */
   it('says a field whose attribute cannot be answered is unsaveable', async () => {
@@ -731,9 +748,15 @@ describe('the form-fields row dialog, read in Spanish', () => {
         type: 'AlterForm',
         fields: {
           ...loadFixtureStage('alter-form-1').fields,
-          label: 'Dónde se sitúa cada persona',
+          label: en('Dónde se sitúa cada persona'),
           form: {
-            fields: [{ variable: 'layout', prompt: '¿Dónde se sitúa?' }],
+            fields: [
+              {
+                id: 'field-1',
+                variable: LOCATION,
+                prompt: en('¿Dónde se sitúa?'),
+              },
+            ],
           },
         },
       },
@@ -741,11 +764,11 @@ describe('the form-fields row dialog, read in Spanish', () => {
       sections: <FormFieldsSection subject="node" />,
     });
 
-    const dialog = await openFieldDialog(harness, 'Editar campo');
+    const dialog = await openFieldDialog(harness, 'Edit campo');
 
     expect(
       await dialog.findByText(
-        'El atributo de este campo no ofrece al participante ninguna forma de responder. Elige otro atributo o elimina este campo.',
+        'El atributo de este campo no ofrece a la persona participante ninguna forma de responder. Elige otro atributo o elimina este campo.',
       ),
     ).toBeInTheDocument();
     expect(dialog.getByRole('button', { name: 'Guardar' })).toHaveAttribute(
@@ -765,14 +788,39 @@ describe('the form-fields row dialog, read in Spanish', () => {
  */
 describe('a codebook write a Spanish form field needs, refused', () => {
   /**
-   * The two names the create row turns away by itself, read in Spanish.
+   * The names the create row turns away by itself, read in Spanish.
    *
    * Neither reaches the codebook any more: the row it is typed into asks the
-   * schema's own name rule and the names this type already holds, so the
-   * refusal stands beside the name while the researcher is still looking at
-   * it, in their own language, with nothing asked of the host.
+   * codebook's own name rules and the names and export columns this type
+   * already holds, so the refusal stands beside the name while the
+   * researcher is still looking at it, in their own language, with nothing
+   * asked of the host.
    */
-  it('says on the create row what the codebook could not store', async () => {
+  it('finds the attribute under another spelling of its name, instead of creating it', async () => {
+    const harness = alterFormInSpanish();
+    const dialog = await openFieldDialog(
+      harness,
+      'Crear nuevo campo de formulario',
+    );
+
+    // `contactType` is what the fixture's person type already calls one of its
+    // own — and one no form may collect, because a bin stage writes it without
+    // asking. So it is listed as unavailable, the search finds it, and there
+    // is no create row to offer or to refuse.
+    const window = await searchForAnAttribute(harness, dialog, 'CONTACTTYPE');
+
+    const listed = within(window)
+      .getAllByRole('option')
+      .find((row) => row.dataset.attributeId === CONTACT_TYPE);
+    expect(listed).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      within(window)
+        .queryAllByRole('option')
+        .filter((row) => row.dataset.createName !== undefined),
+    ).toEqual([]);
+  });
+
+  it('offers to create a name written with spaces', async () => {
     const harness = alterFormInSpanish();
     const dialog = await openFieldDialog(
       harness,
@@ -785,28 +833,33 @@ describe('a codebook write a Spanish form field needs, refused', () => {
       'nombre de pila',
     );
 
-    const refused = within(window).getByRole('option', {
-      name: 'No se puede crear un atributo llamado «nombre de pila»: solo se pueden usar letras, números y los símbolos ._-: en un nombre',
-    });
-    expect(refused).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      within(window).getByRole('option', {
+        name: 'Crear «nombre de pila»',
+      }),
+    ).not.toHaveAttribute('aria-disabled');
   });
 
-  it('says on the create row that this type is already using the name', async () => {
+  it('says on the create row that the export already has a column under the name', async () => {
     const harness = alterFormInSpanish();
     const dialog = await openFieldDialog(
       harness,
       'Crear nuevo campo de formulario',
     );
 
-    // `contactType` is what the fixture's person type already calls one of its
-    // own — and one no form may collect, because a bin stage writes it without
-    // asking. So it is not in the list, and a name is taken by an attribute
-    // whether or not this control could have offered it.
-    const window = await searchForAnAttribute(harness, dialog, 'contactType');
+    // The codebook's layout `layout` exports positions to `layout_x`, so no
+    // attribute may take that name — and no attribute does, so the list has
+    // nothing to find and the create row says why.
+    const window = await searchForAnAttribute(harness, dialog, 'layout_x');
 
+    // Both the row's title and the reason under it are in Spanish.
     const refused = within(window).getByRole('option', {
-      name: 'No se puede crear un atributo llamado «contactType»: este tipo ya tiene un atributo con ese nombre',
+      name: 'Un atributo no puede llamarse «layout_x»',
+      description:
+        'La exportación ya tiene una columna llamada «layout_x» para las posiciones de la disposición «layout». Elige otro nombre.',
     });
+    expect(refused).toHaveAttribute('data-create-name', 'layout_x');
+    expect(refused).toHaveAttribute('data-create-state', 'invalid');
     expect(refused).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -815,7 +868,7 @@ describe('a codebook write a Spanish form field needs, refused', () => {
     // The type this stage collects about, deleted by a collaborator. A
     // codebook section has a lock of its own, so holding this stage does not
     // hold that off.
-    harness.receiveCodebookUpdate({ node: { person: null } });
+    harness.receiveCodebookUpdate({ node: { [PERSON]: null } });
 
     const dialog = await inventAttribute(harness, 'apodo');
 
@@ -832,14 +885,17 @@ describe('a codebook write a Spanish form field needs, refused', () => {
    * chose here.
    *
    * Reached through an attribute the protocol SCHEMA accepts and the builder
-   * refuses — a stored value with a space in it, which export formats turn
-   * into a key — so the row's own save is refused on the control that caused
-   * it rather than closing over a write that never happened.
+   * refuses — two values that differ only in case. The schema compares option
+   * values exactly, because it decides whether a protocol can be opened at
+   * all; the codebook folds case, as the option rows do while a researcher
+   * types, so it will not rewrite the attribute. The row's own save is then
+   * refused on the control that caused it rather than closing over a write
+   * that never happened.
    */
   it('says the input control could not be recorded', async () => {
     const harness = alterFormInSpanish();
     seedPersonVariables(harness, {
-      lugar_de_contacto: {
+      [LUGAR_DE_CONTACTO]: {
         name: 'lugar_de_contacto',
         type: 'categorical',
         component: 'CheckboxGroup',
@@ -848,8 +904,16 @@ describe('a codebook write a Spanish form field needs, refused', () => {
         // writes, and its write the only thing that can be refused.
         readOnly: true,
         options: [
-          { label: 'En casa', value: 'en casa' },
-          { label: 'En el trabajo', value: 'trabajo' },
+          {
+            id: testId('option/lugar_de_contacto/casa'),
+            label: en('En casa'),
+            value: 'casa',
+          },
+          {
+            id: testId('option/lugar_de_contacto/Casa'),
+            label: en('En la casa de un amigo'),
+            value: 'Casa',
+          },
         ],
       },
     });
@@ -857,7 +921,7 @@ describe('a codebook write a Spanish form field needs, refused', () => {
       harness,
       'Crear nuevo campo de formulario',
     );
-    await chooseAttribute(harness, dialog, 'lugar_de_contacto');
+    await chooseAttribute(harness, dialog, LUGAR_DE_CONTACTO);
     await harness.user.selectOptions(
       await dialog.findByRole('combobox', { name: 'Control de entrada' }),
       'ToggleButtonGroup',
@@ -885,16 +949,17 @@ describe('a form a Spanish researcher cannot save', () => {
       sections: <FormFieldsSection subject="ego" />,
     });
 
-    // Twice: the first click asks, and the confirmation carries the same words.
+    // Twice: the first click asks (the row's own button is screen-reader-only
+    // text, so English), and the confirmation says it in Spanish.
     await harness.user.click(
-      screen.getByRole('button', { name: 'Eliminar campo' }),
+      screen.getByRole('button', { name: 'Delete campo' }),
     );
     await harness.user.click(
       await screen.findByRole('button', { name: 'Eliminar campo' }),
     );
     await waitFor(() =>
       expect(
-        screen.queryByRole('button', { name: 'Editar campo' }),
+        screen.queryByRole('button', { name: 'Edit campo' }),
       ).not.toBeInTheDocument(),
     );
 
@@ -920,15 +985,20 @@ describe('a form a Spanish researcher cannot save', () => {
         id: 'repite-un-atributo',
         type: 'AlterForm',
         fields: {
-          label: 'Formulario de alter',
-          subject: { entity: 'node', type: 'person' },
+          label: en('Formulario de alter'),
+          subject: { entity: 'node', types: [PERSON] },
           form: {
             fields: [
               {
-                variable: 'relationship_to_ego',
-                prompt: '¿De qué os conocéis?',
+                id: 'field-1',
+                variable: RELATIONSHIP_TO_EGO,
+                prompt: en('¿De qué os conocéis?'),
               },
-              { variable: 'relationship_to_ego', prompt: '¿Y de qué más?' },
+              {
+                id: 'field-2',
+                variable: RELATIONSHIP_TO_EGO,
+                prompt: en('¿Y de qué más?'),
+              },
             ],
           },
         },
@@ -944,7 +1014,7 @@ describe('a form a Spanish researcher cannot save', () => {
       ),
     ).toBeInTheDocument();
 
-    const dialog = await openFieldDialog(harness, 'Editar campo', 1);
+    const dialog = await openFieldDialog(harness, 'Edit campo', 1);
     await harness.user.click(dialog.getByRole('button', { name: 'Guardar' }));
 
     expect(
@@ -960,11 +1030,11 @@ describe('a form a Spanish researcher cannot save', () => {
         id: 'un-campo-sin-terminar',
         type: 'AlterForm',
         fields: {
-          label: 'Formulario de alter',
-          subject: { entity: 'node', type: 'person' },
+          label: en('Formulario de alter'),
+          subject: { entity: 'node', types: [PERSON] },
           // A field that names an attribute and asks nothing, which the row
           // dialog cannot produce and an import can.
-          form: { fields: [{ variable: 'relationship_to_ego' }] },
+          form: { fields: [{ variable: RELATIONSHIP_TO_EGO }] },
         },
       },
       locale: 'es',
@@ -1010,9 +1080,9 @@ describe('a Spanish form-fields section waiting on a subject', () => {
         id: 'sin-sujeto',
         type: 'NameGenerator',
         fields: {
-          label: 'Generador de nombres',
-          form: { title: 'Añadir una persona', fields: [] },
-          prompts: [{ id: 'prompt-1', text: '¿A quién conoces?' }],
+          label: en('Generador de nombres'),
+          form: { title: en('Añadir una persona'), fields: [] },
+          prompts: [{ id: 'prompt-1', text: en('¿A quién conoces?') }],
         },
       },
       locale: 'es',

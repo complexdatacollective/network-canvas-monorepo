@@ -1,0 +1,74 @@
+---
+title: Censo de díadas de uno a muchos
+navOrder: 18
+translatedFrom: 6e9b371452f6c295ebf8eebea40d31ee4f7b0d9b
+---
+
+<InterfaceSummary type="OneToManyDyadCensus">
+
+<InterfaceMeta type="Intérprete de nombres" creates="Vínculos de uno o varios tipos" usesprompts="true">
+
+</InterfaceMeta>
+
+</InterfaceSummary>
+
+Esta interfaz es una variante de la interfaz «Censo de díadas» que permite a quienes participan crear vínculos entre un álter (cada persona a la que se nombra durante la entrevista) y varios otros álteres. Es especialmente útil para recoger vínculos cuando un álter tiene relaciones con muchos otros, como una figura central de una red.
+
+La interfaz permite configurar si el «nodo focal» vuelve a la lista principal de nodos después de haberse evaluado o si se elimina de la lista (la opción predeterminada).
+
+<AppOnly app="current">
+
+### Tipos de nodo focal y tipos de nodo de la lista {#focal-node-types-and-listed-node-types}
+
+En un protocolo del esquema 9, cada pregunta indica qué nodos intervienen. El ajuste **Tipos de nodo focal** contiene los tipos de nodo cuyos nodos pasan por turnos a ser el nodo focal, es decir, el nodo sobre el que se pregunta a la persona participante. El ajuste **Tipos de los nodos de la lista** contiene los tipos de nodo de los nodos que la persona participante puede seleccionar en cada turno. Cada ajuste necesita al menos un tipo de nodo. La etapa no tiene un tipo de nodo propio: eliges los tipos de ambos ajustes entre los tipos de nodo del libro de códigos, y cada pregunta puede usar tipos de nodo distintos. Un tipo de nodo puede ser a la vez tipo de nodo focal y tipo de nodo de la lista.
+
+En Architect, el cuadro de diálogo de una pregunta pide estos ajustes en orden. Primero eliges el tipo de vínculo y después, en el caso de un tipo de vínculo dirigido, si el nodo focal es el origen o el destino de los vínculos. A continuación eliges los tipos de nodo focal y los tipos de nodo de la lista, y luego escribes la pregunta. Los ajustes de ordenación van al final. Una pregunta nueva empieza con los tipos de nodo de la pregunta anterior. Si el libro de códigos solo tiene un tipo de nodo, la primera pregunta empieza con ese tipo a la vez como tipo de nodo focal y como tipo de nodo de la lista.
+
+Si el tipo de vínculo de la pregunta tiene [conexiones permitidas](/es/design-protocols/key-concepts/codebook#allowed-connections), la lista de cada turno solo muestra los nodos de los tipos de nodo de la lista que el tipo de vínculo puede conectar con el nodo focal. Un nodo focal que el tipo de vínculo no puede conectar con ningún nodo de la lista no tiene turno. Architect muestra un error si el tipo de vínculo no puede conectar un tipo de nodo focal con ningún tipo de nodo de la lista, o un tipo de nodo de la lista con ningún tipo de nodo focal, y no puedes guardar la pregunta hasta que lo corrijas.
+
+Si cambias la dirección o las conexiones permitidas de un tipo de vínculo de modo que una pregunta se quede con un tipo de nodo focal o un tipo de nodo de la lista sin nada con lo que conectarse, Architect no guarda el cambio e indica el nombre de la etapa a la que afectaría.
+
+Cuando una pregunta tiene más de un tipo de nodo, **Orden de los nodos focales** y **Orden de la lista** contienen cada uno una única lista de reglas de orden que abarca todos los tipos de nodo que ese ajuste ordena. **Orden de los nodos focales** ordena los nodos focales, así que sus reglas tratan sobre los tipos de nodo focal. **Orden de la lista** ordena los nodos de la lista, así que sus reglas tratan sobre los tipos de nodo de la lista. El selector **Atributo** agrupa los atributos por tipo de nodo, y una regla sobre un atributo solo se aplica a los nodos de ese tipo. Para ordenar los propios tipos de nodo, elige **Tipo de nodo** en el selector **Atributo**: así, todos los nodos del primer tipo van antes que los nodos del siguiente. Las reglas se aplican en el orden en que aparecen, y una regla sobre un atributo sitúa los nodos de su tipo de nodo por delante de los nodos de todos los demás tipos, así que pon primero la regla **Tipo de nodo**.
+
+Cuando una pregunta tiene más de un tipo de nodo focal, el [texto dinámico](/es/design-protocols/key-concepts/piped-text) de esa pregunta solo puede mostrar la etiqueta del nodo focal, porque el nodo focal puede ser de cualquiera de esos tipos. Cuando las preguntas de la etapa tienen entre todas más de un tipo de nodo, las condiciones del texto de una pregunta solo pueden comprobar vínculos y el ego. El seguimiento de esta limitación se hace en el [issue #2727](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2727).
+
+### Tipos de vínculo dirigidos {#directed-edge-types}
+
+Cuando el tipo de vínculo de una pregunta es [dirigido](/es/design-protocols/key-concepts/codebook#directed-edge-types), la pregunta indica si el nodo focal es el origen o el destino de los vínculos. La elección se aplica a todos los tipos de nodo focal de la pregunta. De forma predeterminada, el nodo focal es el origen, así que cada vínculo va del nodo focal a un nodo de la lista. Si eliges el destino, cada vínculo va de un nodo de la lista al nodo focal. Un vínculo que ya existe en esa dirección aparece seleccionado, y deseleccionar un nodo elimina solo el vínculo en esa dirección.
+
+Por ejemplo, supongamos que una persona puede visitar un lugar, pero un lugar no puede visitar a una persona. Una pregunta sobre los lugares que visita cada persona tiene las personas como tipo de nodo focal, los lugares como tipo de nodo de la lista y el nodo focal como origen. Una pregunta sobre las personas que visitan cada lugar tiene los lugares como tipo de nodo focal, las personas como tipo de nodo de la lista y el nodo focal como destino. En ambas preguntas, el vínculo va de la persona al lugar.
+
+Un tipo de vínculo no dirigido no tiene origen ni destino, así que en la pregunta no tienes que elegir en qué extremo del vínculo está el nodo focal.
+
+### Nodos que ya han sido el nodo focal {#nodes-that-have-already-been-the-focal-node}
+
+En una pregunta se puede indicar si un nodo se quita de la lista después de haber sido el nodo focal. Architect solo muestra esta opción cuando el mismo par de nodos podría aparecer en dos turnos, una vez desde cada nodo. Eso ocurre cuando el tipo de vínculo es no dirigido y un tipo de nodo focal es también un tipo de nodo de la lista conectado con un tipo de nodo focal. Con un tipo de vínculo dirigido, todos los nodos focales están en el mismo extremo, así que los dos turnos de un par preguntan por vínculos en direcciones opuestas, y esta opción no se muestra en la pregunta.
+
+- Cuando los nodos se quitan de la lista, se pregunta una vez por cada par. Cada turno tiene una lista más corta, y un nodo cuya lista quedaría vacía no tiene turno.
+- Cuando los nodos se quedan en la lista, todos los nodos aparecen en la lista en cada turno, así que cada par aparece dos veces, una desde cada nodo. Los vínculos que ya existen aparecen seleccionados.
+
+Las preguntas nuevas quitan los nodos de la lista. Cuando Architect actualiza un protocolo de un esquema anterior, cada pregunta de una etapa «Censo de díadas de uno a muchos» toma el ajuste que tenía su etapa, y el tipo de nodo de la etapa pasa a ser a la vez el tipo de nodo focal y el tipo de nodo de la lista.
+
+</AppOnly>
+
+### Buenas prácticas {#best-practices}
+
+<GoodPractice>
+
+Usa esta interfaz para animar a quienes participan a añadir vínculos que quizá no habían tenido en cuenta, sobre todo cuando un álter tiene relaciones con varios otros.
+
+</GoodPractice>
+
+<GoodPractice>
+
+Usa esta interfaz en lugar de la interfaz «Censo de díadas» estándar cuando esperes que un álter tenga muchas relaciones con otros, ya que simplifica el proceso para quienes participan.
+
+</GoodPractice>
+
+### Qué evitar {#try-to-avoid}
+
+<BadPractice>
+
+Usar esta interfaz con un gran número de álteres sigue dando lugar a muchas pantallas: hay una pantalla por cada nodo focal, así que el número de pantallas crece en proporción al número de álteres. Si tienes muchos álteres, plantéate usar otros métodos para recoger los vínculos, como la interfaz [«Sociograma»](/es/design-protocols/interface-documentation/sociogram).
+
+</BadPractice>

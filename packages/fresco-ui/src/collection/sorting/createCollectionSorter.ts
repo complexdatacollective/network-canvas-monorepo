@@ -13,11 +13,25 @@ type Item = Record<string, unknown>;
 
 /**
  * Creating a collator that is reused by string comparison is significantly faster
- * than using `localeCompare` directly.
+ * than using `localeCompare` directly. One collator is kept per locale, because
+ * constructing one is the expensive part and a sort is rebuilt on every change
+ * to the rules, the filter or the items.
+ *
+ * `undefined` asks for the runtime's own locale, which is what a caller that
+ * does not know the reader's language gets.
  *
  * See: https://stackoverflow.com/a/52369951/1497330
  */
-const collator = new Intl.Collator();
+const collators = new Map<string | undefined, Intl.Collator>();
+
+const collatorFor = (locale: string | undefined): Intl.Collator => {
+  let collator = collators.get(locale);
+  if (collator === undefined) {
+    collator = new Intl.Collator(locale);
+    collators.set(locale, collator);
+  }
+  return collator;
+};
 
 /**
  * Maps a `_createdIndex` index value to all items in an array.
@@ -31,7 +45,9 @@ const withCreatedIndex = <T extends Item>(items: T[]) =>
  */
 const withoutCreatedIndex = <T extends Item>(
   items: (T & { _createdIndex?: number })[],
-) => items.map(({ _createdIndex: _, ...originalItem }) => originalItem as T);
+) =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the rest of `T & { _createdIndex?: number }` without `_createdIndex` is `T`, which TypeScript cannot derive for a generic
+  items.map(({ _createdIndex: _, ...originalItem }) => originalItem as T);
 
 type PropertyGetter<T extends Item> = (item: T) => unknown;
 
@@ -83,10 +99,7 @@ const chain =
 /**
  * Get the value from an item at the given property path.
  */
-const getValue = <T extends Item>(
-  item: T,
-  property: string | string[],
-): unknown => {
+const getValue = (item: Item, property: string | string[]): unknown => {
   return get(item, property, null);
 };
 
@@ -98,16 +111,17 @@ const stringFunction =
   <T extends Item>(
     property: string | string[],
     direction: SortDirection,
+    collator: Intl.Collator,
   ): SortFn<T> =>
   (a: T, b: T) => {
-    const firstValue = getValue(a, property) as string | null;
-    const secondValue = getValue(b, property) as string | null;
+    const firstValue = getValue(a, property);
+    const secondValue = getValue(b, property);
 
-    if (firstValue === null || typeof firstValue !== 'string') {
+    if (typeof firstValue !== 'string') {
       return 1;
     }
 
-    if (secondValue === null || typeof secondValue !== 'string') {
+    if (typeof secondValue !== 'string') {
       return -1;
     }
 
@@ -151,6 +165,18 @@ const numberFunction =
   };
 
 /**
+ * Milliseconds since the epoch for a value read as a date. `Date.parse` reads
+ * its argument as text, so this is what it always parsed; a missing value, or
+ * anything that is not a date, is NaN and sorts last.
+ */
+const parseDate = (value: unknown): number =>
+  typeof value === 'string' ||
+  typeof value === 'number' ||
+  value instanceof Date
+    ? Date.parse(String(value))
+    : NaN;
+
+/**
  * Date comparison sort function.
  */
 const dateFunction =
@@ -159,11 +185,8 @@ const dateFunction =
     direction: SortDirection,
   ): SortFn<T> =>
   (a: T, b: T) => {
-    const firstValueString = getValue(a, property) as string | null;
-    const secondValueString = getValue(b, property) as string | null;
-
-    const firstValueDate = Date.parse(firstValueString ?? '');
-    const secondValueDate = Date.parse(secondValueString ?? '');
+    const firstValueDate = parseDate(getValue(a, property));
+    const secondValueDate = parseDate(getValue(b, property));
 
     if (Number.isNaN(firstValueDate)) {
       return 1;
@@ -321,6 +344,7 @@ const categoricalFunction =
  */
 const getSortFunction = <T extends Item>(
   rule: SortRule,
+  collator: Intl.Collator,
 ): SortFn<T & { _createdIndex?: number }> => {
   const { property, direction = 'asc', type, hierarchy = [] } = rule;
 
@@ -333,7 +357,7 @@ const getSortFunction = <T extends Item>(
 
   switch (type) {
     case 'string':
-      return stringFunction(property, direction);
+      return stringFunction(property, direction, collator);
     case 'number':
       return numberFunction(property, direction);
     case 'date':
@@ -346,7 +370,7 @@ const getSortFunction = <T extends Item>(
       return categoricalFunction(property, direction, hierarchy);
     default:
       // Default to string comparison
-      return stringFunction(property, direction);
+      return stringFunction(property, direction, collator);
   }
 };
 
@@ -355,6 +379,9 @@ const getSortFunction = <T extends Item>(
  * of sort rules.
  *
  * @param sortRules - Array of sort rules to apply in order
+ * @param prefixFns - Comparators applied before the rules
+ * @param locale - The language string values are ordered in. Left out, the
+ *   runtime's own locale decides.
  * @returns A function that takes items and returns sorted items
  *
  * @example
@@ -385,8 +412,12 @@ const getSortFunction = <T extends Item>(
 const createCollectionSorter = <T extends Item = Item>(
   sortRules: SortRule[] = [],
   prefixFns: SortFn<T & { _createdIndex?: number }>[] = [],
+  locale?: string,
 ) => {
-  const sortFunctions = sortRules.map(getSortFunction<T>);
+  const collator = collatorFor(locale);
+  const sortFunctions = sortRules.map((rule) =>
+    getSortFunction<T>(rule, collator),
+  );
   const allFns = [...prefixFns, ...sortFunctions];
 
   if (allFns.length === 0) {

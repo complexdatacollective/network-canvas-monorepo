@@ -1,16 +1,22 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Effect, Redacted, Schema, Stream } from 'effect';
-import { Component, StrictMode, useState, type ReactNode } from 'react';
+import {
+  Component,
+  StrictMode,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { ProtocolEventSchema } from '@codaco/protocol-builder-core/contract/schemas';
-import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import { revealed } from '../../testing/host/__tests__/revealed.ts';
@@ -20,11 +26,15 @@ import {
   type InMemoryHost,
 } from '../../testing/host/createInMemoryHost.ts';
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';
+import { fixtureStageId } from '../../testing/protocolFixture.ts';
+import { testId, testTypeId } from '../../testing/testId.ts';
 import {
   useProtocolBuilderContext,
   type ProtocolBuilderAdapter,
 } from '../context.ts';
 import { useEntityTypes, useSection, useSectionMutation } from '../hooks.ts';
+
+const PLACE_TYPE = testTypeId('place');
 
 /** The edit these calls are made from: one editor, open throughout. */
 const EDIT = 'edit-1';
@@ -35,8 +45,14 @@ const nextRequestId = (): string => `write-${++writes}`;
 
 const FIXTURE: Record<string, unknown> = allInterfaces;
 
-const INFORMATION = sectionId({ kind: 'stage', stageId: 'information-1' });
-const EGO_FORM = sectionId({ kind: 'stage', stageId: 'ego-form-1' });
+const INFORMATION = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('information-1'),
+});
+const EGO_FORM = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('ego-form-1'),
+});
 
 const COLLABORATOR = {
   sessionId: 'session-2',
@@ -44,11 +60,22 @@ const COLLABORATOR = {
   displayName: 'Grace',
 };
 
+const isEnglishLabel = Schema.is(Schema.Struct({ 'en-US': Schema.String }));
+
+function englishLabel(document: SectionDoc): string {
+  const { label } = document;
+  return isEnglishLabel(label) ? label['en-US'] : 'unlabelled';
+}
+
 function newHost() {
   return createInMemoryHost({ sections: sectionsFromProtocol(FIXTURE) });
 }
 
 type Counts = { information: number; egoForm: number };
+
+function tally(counts: Counts, field: keyof Counts) {
+  counts[field] += 1;
+}
 
 function Label({
   name,
@@ -61,8 +88,11 @@ function Label({
   counts: Counts;
   field: keyof Counts;
 }>) {
-  const label = useSection(id, (section) => String(section.document.label));
-  counts[field] += 1;
+  const label = useSection(id, (section) => englishLabel(section.document));
+  // Counted per commit, after the render it belongs to.
+  useLayoutEffect(() => {
+    tally(counts, field);
+  });
   return <output aria-label={name}>{label ?? 'loading'}</output>;
 }
 
@@ -108,7 +138,7 @@ describe('the protocol state layer', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: 'Renamed by Grace',
+        label: { 'en-US': 'Renamed by Grace' },
       }),
       revision: held.revision,
     });
@@ -146,7 +176,7 @@ describe('the protocol state layer', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: 'Written while disconnected',
+        label: { 'en-US': 'Written while disconnected' },
       }),
       revision: held.revision,
     });
@@ -179,8 +209,10 @@ describe('the protocol state layer', () => {
         <Label name="ego form" id={EGO_FORM} counts={counts} field="egoForm" />
       </ProtocolBuilder>,
     );
+    // The two observed sections, and the settings `ProtocolBuilder` reads for
+    // the protocol's languages.
     await waitFor(() => {
-      expect(delayed.waiting()).toBe(2);
+      expect(delayed.waiting()).toBe(3);
     });
 
     const collaborator = host.asCollaborator(COLLABORATOR);
@@ -194,7 +226,7 @@ describe('the protocol state layer', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: 'Renamed by Grace',
+        label: { 'en-US': 'Renamed by Grace' },
       }),
       revision: held.revision,
     });
@@ -206,7 +238,7 @@ describe('the protocol state layer', () => {
 
     delayed.release();
 
-    // Both reads were released together, so the ego form's document arriving
+    // The reads were released together, so the ego form's document arriving
     // is the proof that the information section's older answer has been
     // through the cache too.
     await waitFor(() => {
@@ -251,7 +283,7 @@ describe('the protocol state layer', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: 'Renamed by Grace',
+        label: { 'en-US': 'Renamed by Grace' },
       }),
       revision: held.revision,
     });
@@ -310,9 +342,9 @@ describe('the protocol state layer', () => {
   it('lists a section created while the section list was in flight', async () => {
     const host = createInMemoryHost({
       sections: sectionsFromProtocol(FIXTURE),
-      nextId: () => 'place',
+      nextId: () => PLACE_TYPE,
     });
-    const created = sectionId({ kind: 'codebookNode', typeId: 'place' });
+    const created = sectionId({ kind: 'codebookNode', typeId: PLACE_TYPE });
     const gated = gatedSectionList(host);
     const watched = watchedEvents(gated.adapter);
     render(
@@ -431,7 +463,10 @@ describe('the protocol state layer', () => {
 
   it('says a section is unavailable when its acquire is refused', async () => {
     const host = newHost();
-    const missing = sectionId({ kind: 'stage', stageId: 'never-existed' });
+    const missing = sectionId({
+      kind: 'stage',
+      stageId: testId('never-existed'),
+    });
 
     render(
       <ProtocolBuilder
@@ -683,7 +718,7 @@ function Editor({ id }: Readonly<{ id: ProtocolSectionId }>) {
   return (
     <>
       <output aria-label="editing">
-        {document === undefined ? 'loading' : String(document.label)}
+        {document === undefined ? 'loading' : englishLabel(document)}
       </output>
       <output aria-label="saved">{saved}</output>
       <button
@@ -691,9 +726,12 @@ function Editor({ id }: Readonly<{ id: ProtocolSectionId }>) {
         disabled={document === undefined}
         onClick={() => {
           if (document === undefined) return;
-          void submit({ ...document, label: 'Saved' }).then((result) => {
-            setSaved(result.status);
-          });
+          void submit({ ...document, label: { 'en-US': 'Saved' } }).then(
+            (result) => {
+              setSaved(result.status);
+              return undefined;
+            },
+          );
         }}
       >
         save
@@ -720,27 +758,28 @@ function PromotingEditor({
           void submit(document, {
             editId: EDIT,
             resourceIds: [resourceId],
-          }).then(
-            (result) => {
-              if (result.status !== 'written') {
-                setPromoted(result.status);
-                return;
-              }
-              setPromoted(
-                (result.promoted ?? [])
-                  .map(
-                    (resource) =>
-                      `${Redacted.value(resource.name)}: ${resource.status}`,
-                  )
-                  .join(', '),
-              );
-            },
-            // A save the host never answered, which is what an editor has to
-            // report rather than leave the researcher's click looking ignored.
-            () => {
+          }).then((result) => {
+            // A save the host never answered, which is what an editor has
+            // to report rather than leave the researcher's click looking
+            // ignored.
+            if (result.status === 'unanswered') {
               setPromoted('lost');
-            },
-          );
+              return undefined;
+            }
+            if (result.status !== 'written') {
+              setPromoted(result.status);
+              return undefined;
+            }
+            setPromoted(
+              (result.promoted ?? [])
+                .map(
+                  (resource) =>
+                    `${Redacted.value(resource.name)}: ${resource.status}`,
+                )
+                .join(', '),
+            );
+            return undefined;
+          });
         }}
       >
         save

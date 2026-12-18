@@ -1,0 +1,34 @@
+{
+  "background": {
+    "concentricCircles": 4,
+    "skewedTowardCenter": false
+  },
+  "id": "id-1",
+  "label": {
+    "en-US": "Who asks whom for advice"
+  },
+  "layout": "id-2",
+  "prompts": [
+    {
+      "id": "id-3",
+      "text": {
+        "en-US": "Place them"
+      }
+    },
+    {
+      "edges": {
+        "create": "id-4",
+        "display": ["id-4"]
+      },
+      "id": "id-5",
+      "text": {
+        "en-US": "Who asks whom for advice?"
+      }
+    }
+  ],
+  "subject": {
+    "entity": "node",
+    "types": ["id-6"]
+  },
+  "type": "Sociogram"
+}

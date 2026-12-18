@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  BIOLOGICAL_SEX_OPTIONS,
-  type Stage,
-} from '@codaco/protocol-validation';
+import { type Stage } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -11,6 +8,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { generateNetwork } from '../generateNetwork.ts';
+import { describeValue } from '../generateNetwork/constraints/describeValue.ts';
 import { SyntheticDataConstraintError } from '../generateNetwork/constraints/error.ts';
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
@@ -18,8 +16,14 @@ type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
 const nameGeneratorStage = {
   id: 'stage-1',
   type: 'NameGenerator',
+  minNodesNotice: {
+    en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+  },
+  maxNodesNotice: {
+    en: 'You have completed this task. Click the next arrow to continue.',
+  },
   label: 'Name generator',
-  subject: { entity: 'node', type: 'person' },
+  subject: { entity: 'node', types: ['person'] },
   prompts: [{ id: 'p1', text: 'Name people' }],
   behaviours: { minNodes: 5, maxNodes: 5 },
 } as unknown as Stage;
@@ -30,8 +34,8 @@ const egoFormStage = {
   label: 'About you',
   form: {
     fields: [
-      { variable: 'a', prompt: 'A' },
-      { variable: 'b', prompt: 'B' },
+      { id: 'field-1', variable: 'a', prompt: 'A' },
+      { id: 'field-2', variable: 'b', prompt: 'B' },
     ],
   },
 } as unknown as Stage;
@@ -140,7 +144,7 @@ describe('generateNetwork constraint conformance', () => {
     });
 
     const ego = network.ego?.[entityAttributesProperty] ?? {};
-    expect(String(ego.a)).toHaveLength(24);
+    expect(describeValue(ego.a)).toHaveLength(24);
     expect(ego.b).toBe(ego.a);
   });
 
@@ -161,7 +165,7 @@ describe('generateNetwork constraint conformance', () => {
       (node) => node[entityAttributesProperty].code,
     );
     expect(codes).toHaveLength(5);
-    expect(codes.every((code) => String(code).length === 4)).toBe(true);
+    expect(codes.every((code) => describeValue(code).length === 4)).toBe(true);
     expect(new Set(codes).size).toBe(5);
   });
 
@@ -242,8 +246,10 @@ describe('generateNetwork constraint conformance', () => {
           id: 'stage-alter',
           type: 'AlterForm',
           label: 'Alter form',
-          subject: { entity: 'node', type: 'person' },
-          form: { fields: [{ variable: 'high', prompt: 'High' }] },
+          subject: { entity: 'node', types: ['person'] },
+          form: {
+            fields: [{ id: 'field-1', variable: 'high', prompt: 'High' }],
+          },
         } as unknown as Stage,
       ],
     });
@@ -278,8 +284,10 @@ describe('generateNetwork constraint conformance', () => {
           id: 'stage-alter',
           type: 'AlterForm',
           label: 'Alter form',
-          subject: { entity: 'node', type: 'person' },
-          form: { fields: [{ variable: 'band', prompt: 'Band' }] },
+          subject: { entity: 'node', types: ['person'] },
+          form: {
+            fields: [{ id: 'field-1', variable: 'band', prompt: 'Band' }],
+          },
         } as unknown as Stage,
       ],
     });
@@ -405,7 +413,7 @@ describe('generateNetwork constraint conformance', () => {
     const min = earliest.toISOString().slice(0, 10);
 
     for (const node of network.nodes) {
-      const seen = String(node[entityAttributesProperty].seen);
+      const seen = describeValue(node[entityAttributesProperty].seen);
       expect(seen >= min && seen <= today).toBe(true);
     }
   });
@@ -461,12 +469,14 @@ describe('generateNetwork constraint conformance', () => {
       complain(
         failures,
         new Set(bands).size === bands.length,
-        () => `seed ${seed}: bands ${bands.join(', ')} repeat a unique value`,
+        () =>
+          `seed ${seed}: bands ${bands.map(describeValue).join(', ')} repeat a unique value`,
       );
       complain(
         failures,
         bands.every((band) => values.includes(Number(band))),
-        () => `seed ${seed}: bands ${bands.join(', ')} leave the option list`,
+        () =>
+          `seed ${seed}: bands ${bands.map(describeValue).join(', ')} leave the option list`,
       );
     }
 
@@ -503,16 +513,30 @@ describe('generateNetwork constraint conformance', () => {
       {
         id: 'stage-roster',
         type: 'NameGeneratorRoster',
+        allAddedNotice: { en: 'There is nothing left to add from this list.' },
+        unnamedLabel: { en: 'Unnamed {count}' },
+        minNodesNotice: {
+          en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+        },
+        maxNodesNotice: {
+          en: 'You have completed this task. Click the next arrow to continue.',
+        },
         label: 'Roster',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [{ id: 'p1', text: 'Pick people' }],
         behaviours: { minNodes: 2, maxNodes: 2 },
       } as unknown as Stage,
       {
         id: 'stage-fabricate',
         type: 'NameGenerator',
+        minNodesNotice: {
+          en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+        },
+        maxNodesNotice: {
+          en: 'You have completed this task. Click the next arrow to continue.',
+        },
         label: 'Name generator',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [{ id: 'p2', text: 'Name more people' }],
         behaviours: { minNodes: 3, maxNodes: 3 },
       } as unknown as Stage,
@@ -586,15 +610,23 @@ describe('generateNetwork constraint conformance', () => {
           id: 'stage-dyad',
           type: 'DyadCensus',
           label: 'Dyad census',
-          subject: { entity: 'node', type: 'person' },
-          prompts: [{ id: 'p-dyad', text: 'Know?', createEdge: 'knows' }],
+          prompts: [
+            {
+              id: 'p-dyad',
+              text: 'Know?',
+              createEdge: 'knows',
+              nodeTypes: ['person'],
+            },
+          ],
         } as unknown as Stage,
         {
           id: 'stage-alter-edge',
           type: 'AlterEdgeForm',
           label: 'Alter edge form',
           subject: { entity: 'edge', type: 'knows' },
-          form: { fields: [{ variable: 'until', prompt: 'Until' }] },
+          form: {
+            fields: [{ id: 'field-1', variable: 'until', prompt: 'Until' }],
+          },
         } as unknown as Stage,
       ],
     });
@@ -744,7 +776,7 @@ describe('a unique number in a range that holds no integer', () => {
           id: 'stage-1',
           type: 'NameGenerator',
           label: 'Name generator',
-          subject: { entity: 'node', type: 'person' },
+          subject: { entity: 'node', types: ['person'] },
           prompts: [{ id: 'p1', text: 'Name people' }],
           behaviours: { minNodes: nodes, maxNodes: nodes },
         } as unknown as Stage,
@@ -1009,8 +1041,14 @@ describe('a strict date comparison at the end of the calendar', () => {
   const pinningStage = {
     id: 'stage-1',
     type: 'NameGenerator',
+    minNodesNotice: {
+      en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+    },
+    maxNodesNotice: {
+      en: 'You have completed this task. Click the next arrow to continue.',
+    },
     label: 'Name generator',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     prompts: [
       {
         id: 'p1',
@@ -1062,7 +1100,8 @@ describe('a strict date comparison at the end of the calendar', () => {
         complain(
           failures,
           since === '9999-12-31' && until === '9999-12-31',
-          () => `seed ${seed}: ${String(since)} then ${String(until)}`,
+          () =>
+            `seed ${seed}: ${describeValue(since)} then ${describeValue(until)}`,
         );
       }
     }
@@ -1100,7 +1139,7 @@ describe('cross-variable rules across a seed sweep', () => {
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({ seed, ...egoProtocol(variables) });
       const ego = network.ego?.[entityAttributesProperty] ?? {};
-      const a = String(ego.a);
+      const a = describeValue(ego.a);
 
       complain(
         failures,
@@ -1110,7 +1149,7 @@ describe('cross-variable rules across a seed sweep', () => {
       complain(
         failures,
         ego.b === ego.a,
-        () => `seed ${seed}: b "${String(ego.b)}" is not a "${a}"`,
+        () => `seed ${seed}: b "${describeValue(ego.b)}" is not a "${a}"`,
       );
     }
 
@@ -1129,14 +1168,15 @@ describe('cross-variable rules across a seed sweep', () => {
       complain(
         failures,
         ego.b === ego.a,
-        () => `seed ${seed}: b ${String(ego.b)} is not a ${String(ego.a)}`,
+        () =>
+          `seed ${seed}: b ${describeValue(ego.b)} is not a ${describeValue(ego.a)}`,
       );
       for (const [id, values] of Object.entries(offered)) {
         complain(
           failures,
           values.includes(Number(ego[id])),
           () =>
-            `seed ${seed}: ${id} holds ${String(ego[id])}, which it does not offer`,
+            `seed ${seed}: ${id} holds ${describeValue(ego[id])}, which it does not offer`,
         );
       }
     }
@@ -1199,9 +1239,9 @@ describe('cross-variable rules across a seed sweep', () => {
 
       for (const node of network.nodes) {
         const attrs = node[entityAttributesProperty];
-        const code = String(attrs.code);
-        const alias = String(attrs.alias);
-        const nickname = String(attrs.nickname);
+        const code = describeValue(attrs.code);
+        const alias = describeValue(attrs.alias);
+        const nickname = describeValue(attrs.nickname);
         const low = Number(attrs.low);
         const high = Number(attrs.high);
 
@@ -1286,7 +1326,9 @@ describe('cross-variable rules across a seed sweep', () => {
 
       for (const node of network.nodes) {
         const attrs = node[entityAttributesProperty];
-        const dates = ['start', 'middle', 'end'].map((id) => String(attrs[id]));
+        const dates = ['start', 'middle', 'end'].map((id) =>
+          describeValue(attrs[id]),
+        );
 
         for (const [index, date] of dates.entries()) {
           complain(
@@ -1322,8 +1364,14 @@ describe('cross-variable rules across a seed sweep', () => {
     const stage = {
       id: 'stage-1',
       type: 'NameGenerator',
+      minNodesNotice: {
+        en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        en: 'You have completed this task. Click the next arrow to continue.',
+      },
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
@@ -1425,7 +1473,7 @@ describe('rules spanning a fixed and a drawn attribute', () => {
       id: 'stage-1',
       type: fabricates ? 'NameGenerator' : 'NameGeneratorRoster',
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
@@ -1456,12 +1504,13 @@ describe('rules spanning a fixed and a drawn attribute', () => {
         complain(
           failures,
           a === false,
-          () => `seed ${seed}: a is ${String(a)}, not the pinned false`,
+          () => `seed ${seed}: a is ${describeValue(a)}, not the pinned false`,
         );
         complain(
           failures,
           b === a,
-          () => `seed ${seed}: b ${String(b)} is not a ${String(a)}`,
+          () =>
+            `seed ${seed}: b ${describeValue(b)} is not a ${describeValue(a)}`,
         );
       }
     }
@@ -1488,12 +1537,13 @@ describe('rules spanning a fixed and a drawn attribute', () => {
         complain(
           failures,
           a === false,
-          () => `seed ${seed}: a is ${String(a)}, not the pinned false`,
+          () => `seed ${seed}: a is ${describeValue(a)}, not the pinned false`,
         );
         complain(
           failures,
           b !== a,
-          () => `seed ${seed}: b ${String(b)} equals a ${String(a)}`,
+          () =>
+            `seed ${seed}: b ${describeValue(b)} equals a ${describeValue(a)}`,
         );
       }
     }
@@ -1547,7 +1597,7 @@ describe('rules spanning a fixed and a drawn attribute', () => {
           failures,
           Number(retired) > Number(age),
           () =>
-            `seed ${seed}: retired ${String(retired)} is not above age ${String(age)}`,
+            `seed ${seed}: retired ${describeValue(retired)} is not above age ${describeValue(age)}`,
         );
       }
     }
@@ -1573,8 +1623,14 @@ describe('a rule between two fixed attributes', () => {
     return {
       id: 'stage-1',
       type: 'NameGenerator',
+      minNodesNotice: {
+        en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        en: 'You have completed this task. Click the next arrow to continue.',
+      },
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
@@ -1659,7 +1715,7 @@ describe('a rule between two fixed attributes', () => {
           failures,
           a === false && b === false,
           () =>
-            `seed ${seed}: a ${String(a)} and b ${String(b)}, not both false`,
+            `seed ${seed}: a ${describeValue(a)} and b ${describeValue(b)}, not both false`,
         );
       }
     }
@@ -1672,8 +1728,10 @@ describe('a rule between two fixed attributes', () => {
     return {
       id: 'stage-1',
       type: 'NameGeneratorRoster',
+      allAddedNotice: { en: 'There is nothing left to add from this list.' },
+      unnamedLabel: { en: 'Unnamed {count}' },
       label: 'Roster',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
@@ -1746,7 +1804,7 @@ describe('a rule between two fixed attributes', () => {
           failures,
           Number(retired) > Number(age),
           () =>
-            `seed ${seed}: retired ${String(retired)} is not above age ${String(age)}`,
+            `seed ${seed}: retired ${describeValue(retired)} is not above age ${describeValue(age)}`,
         );
       }
     }
@@ -1795,7 +1853,7 @@ describe('a rule between two fixed attributes', () => {
           failures,
           Number(retired) > Number(age),
           () =>
-            `seed ${seed}: retired ${String(retired)} is not above age ${String(age)}`,
+            `seed ${seed}: retired ${describeValue(retired)} is not above age ${describeValue(age)}`,
         );
       }
     }
@@ -1860,7 +1918,8 @@ describe('a rule between two fixed attributes', () => {
         complain(
           failures,
           a === b,
-          () => `seed ${seed}: b ${String(b)} is not a ${String(a)}`,
+          () =>
+            `seed ${seed}: b ${describeValue(b)} is not a ${describeValue(a)}`,
         );
       }
     }
@@ -1895,7 +1954,8 @@ describe('a rule between two fixed attributes', () => {
         complain(
           failures,
           a !== b,
-          () => `seed ${seed}: b ${String(b)} equals a ${String(a)}`,
+          () =>
+            `seed ${seed}: b ${describeValue(b)} equals a ${describeValue(a)}`,
         );
       }
     }
@@ -1928,7 +1988,7 @@ describe('a rule between two fixed attributes', () => {
           failures,
           a === false && b === false,
           () =>
-            `seed ${seed}: a ${String(a)} and b ${String(b)}, not both false`,
+            `seed ${seed}: a ${describeValue(a)} and b ${describeValue(b)}, not both false`,
         );
       }
     }
@@ -2107,8 +2167,10 @@ describe('a fixed value its own rules reject', () => {
     return {
       id: 'stage-1',
       type: 'NameGeneratorRoster',
+      allAddedNotice: { en: 'There is nothing left to add from this list.' },
+      unnamedLabel: { en: 'Unnamed {count}' },
       label: 'Roster',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [{ id: 'p1', text: 'Pick people', ...extra }],
       behaviours: { minNodes: count, maxNodes: count },
     } as unknown as Stage;
@@ -2462,8 +2524,14 @@ describe('a fixed value its own rules reject', () => {
     const fixing = {
       id: 'stage-1',
       type: 'NameGenerator',
+      minNodesNotice: {
+        en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        en: 'You have completed this task. Click the next arrow to continue.',
+      },
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
@@ -2597,8 +2665,14 @@ describe('a fixed value its own rules reject', () => {
     const panelStage = {
       id: 'stage-1',
       type: 'NameGenerator',
+      minNodesNotice: {
+        en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        en: 'You have completed this task. Click the next arrow to continue.',
+      },
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       panels: [{ id: 'panel-1', title: 'Panel', dataSource: 'asset-1' }],
       prompts: [{ id: 'p1', text: 'Name people' }],
       behaviours: { minNodes: 3, maxNodes: 3 },
@@ -2664,8 +2738,14 @@ describe('a fixed value its own rules reject', () => {
     const fixing = {
       id: 'stage-1',
       type: 'NameGenerator',
+      minNodesNotice: {
+        en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        en: 'You have completed this task. Click the next arrow to continue.',
+      },
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
@@ -2702,7 +2782,7 @@ describe('a unique value a prompt fixes', () => {
       id,
       type: 'NameGenerator',
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: `${id}-p1`,
@@ -2884,8 +2964,14 @@ describe('a unique value a prompt fixes', () => {
       {
         id: 'stage-draw',
         type: 'NameGenerator',
+        minNodesNotice: {
+          en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+        },
+        maxNodesNotice: {
+          en: 'You have completed this task. Click the next arrow to continue.',
+        },
         label: 'Name generator',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [{ id: 'p1', text: 'Name people' }],
         behaviours: { minNodes: 1, maxNodes: 1 },
       } as unknown as Stage,
@@ -2934,8 +3020,14 @@ describe('a unique value a prompt fixes', () => {
       {
         id: 'stage-draw',
         type: 'NameGenerator',
+        minNodesNotice: {
+          en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+        },
+        maxNodesNotice: {
+          en: 'You have completed this task. Click the next arrow to continue.',
+        },
         label: 'Name generator',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [{ id: 'p1', text: 'Name people' }],
         behaviours: { minNodes: 1, maxNodes: 1 },
       } as unknown as Stage,
@@ -2979,7 +3071,7 @@ describe('a unique value a prompt fixes', () => {
         id,
         type: 'NameGenerator',
         label: 'Name generator',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [
           {
             id: `${id}-p1`,
@@ -3057,24 +3149,46 @@ describe('a unique value a prompt fixes', () => {
       {
         id: 'stage-roster',
         type: 'NameGeneratorRoster',
+        allAddedNotice: { en: 'There is nothing left to add from this list.' },
+        unnamedLabel: { en: 'Unnamed {count}' },
+        minNodesNotice: {
+          en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+        },
+        maxNodesNotice: {
+          en: 'You have completed this task. Click the next arrow to continue.',
+        },
         label: 'Roster',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [{ id: 'p1', text: 'Pick people' }],
         behaviours: { minNodes: 2, maxNodes: 2 },
       } as unknown as Stage,
       {
         id: 'stage-draw',
         type: 'NameGenerator',
+        minNodesNotice: {
+          en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+        },
+        maxNodesNotice: {
+          en: 'You have completed this task. Click the next arrow to continue.',
+        },
         label: 'Name generator',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [{ id: 'p2', text: 'Name people' }],
         behaviours: { minNodes: 1, maxNodes: 1 },
       } as unknown as Stage,
       {
         id: 'stage-fix',
         type: 'NameGeneratorRoster',
+        allAddedNotice: { en: 'There is nothing left to add from this list.' },
+        unnamedLabel: { en: 'Unnamed {count}' },
+        minNodesNotice: {
+          en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+        },
+        maxNodesNotice: {
+          en: 'You have completed this task. Click the next arrow to continue.',
+        },
         label: 'Roster',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [
           {
             id: 'p3',
@@ -3158,8 +3272,16 @@ describe('a unique value a prompt fixes', () => {
       {
         id: 'stage-roster',
         type: 'NameGeneratorRoster',
+        allAddedNotice: { en: 'There is nothing left to add from this list.' },
+        unnamedLabel: { en: 'Unnamed {count}' },
+        minNodesNotice: {
+          en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+        },
+        maxNodesNotice: {
+          en: 'You have completed this task. Click the next arrow to continue.',
+        },
         label: 'Roster',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [
           {
             id: 'p1',
@@ -3172,8 +3294,14 @@ describe('a unique value a prompt fixes', () => {
       {
         id: 'stage-fabricate',
         type: 'NameGenerator',
+        minNodesNotice: {
+          en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+        },
+        maxNodesNotice: {
+          en: 'You have completed this task. Click the next arrow to continue.',
+        },
         label: 'Name generator',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [{ id: 'p2', text: 'Name someone else' }],
         behaviours: { minNodes: 1, maxNodes: 1 },
       } as unknown as Stage,
@@ -3233,8 +3361,16 @@ describe('a unique value a prompt fixes', () => {
     const stage = {
       id: 'stage-roster',
       type: 'NameGeneratorRoster',
+      allAddedNotice: { en: 'There is nothing left to add from this list.' },
+      unnamedLabel: { en: 'Unnamed {count}' },
+      minNodesNotice: {
+        en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        en: 'You have completed this task. Click the next arrow to continue.',
+      },
       label: 'Roster',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
@@ -3294,8 +3430,16 @@ describe('a unique value two roster rows share', () => {
   const rosterStage = {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
+    allAddedNotice: { en: 'There is nothing left to add from this list.' },
+    unnamedLabel: { en: 'Unnamed {count}' },
+    minNodesNotice: {
+      en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+    },
+    maxNodesNotice: {
+      en: 'You have completed this task. Click the next arrow to continue.',
+    },
     label: 'Roster',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     prompts: [{ id: 'p1', text: 'Pick people' }],
     behaviours: { minNodes: 3, maxNodes: 3 },
   } as unknown as Stage;
@@ -3353,237 +3497,6 @@ describe('a unique value two roster rows share', () => {
 });
 
 /**
- * A FamilyPedigree stage marks exactly one of its nodes as ego — the runtime's
- * `egoCellTransform` sets the flag true on the proband and explicitly false on
- * everybody else — so the flag is a third value fixed for a node rather than
- * drawn for it, alongside a roster row's and a prompt's `additionalAttributes`.
- * A rule spanning it and a drawn variable breaks the same way if the node is
- * generated first and the flag written over the top afterwards.
- */
-describe('rules spanning a pedigree ego flag and a drawn attribute', () => {
-  /** A pedigree stage marking its first node ego through `isEgo`. */
-  const pedigreeStage = {
-    id: 'stage-pedigree',
-    type: 'FamilyPedigree',
-    label: 'Family',
-    nodeConfig: {
-      type: 'person',
-      nodeLabelVariable: 'name',
-      egoVariable: 'isEgo',
-      biologicalSexVariable: 'biologicalSex',
-    },
-    edgeConfig: { type: 'family' },
-  } as unknown as Stage;
-
-  /** A person carrying a display name and whatever a case declares of its own. */
-  function pedigreeCodebook(variables: Record<string, unknown>): Codebook {
-    return {
-      ...personCodebook({ name: { name: 'Name', type: 'text' }, ...variables }),
-      edge: { family: { color: 'edge-color-seq-1', variables: {} } },
-    } as unknown as Codebook;
-  }
-
-  function pedigreeNodes(
-    seed: number,
-    codebook: Codebook,
-    stages: Stage[] = [pedigreeStage],
-  ): NcNode[] {
-    const { network } = generateNetwork({ seed, codebook, stages });
-    return network.nodes;
-  }
-
-  function attributesOf(nodes: NcNode[]): Record<string, unknown>[] {
-    return nodes.map((node) => node[entityAttributesProperty]);
-  }
-
-  /** One node ego and the rest not, which every case below relies on. */
-  function complainAboutTheFlag(
-    failures: string[],
-    seed: number,
-    nodes: NcNode[],
-  ): void {
-    complain(
-      failures,
-      nodes.length > 1,
-      () => `seed ${seed}: ${nodes.length} pedigree nodes, not several`,
-    );
-    attributesOf(nodes).forEach((attrs, index) => {
-      complain(
-        failures,
-        attrs.isEgo === (index === 0),
-        () =>
-          `seed ${seed}: node ${index} carries isEgo ${String(attrs.isEgo)}`,
-      );
-    });
-  }
-
-  it(`holds a sameAs pair equal to the ego flag, over ${SEEDS} seeds`, () => {
-    const failures: string[] = [];
-    const codebook = pedigreeCodebook({
-      isEgo: { name: 'Is ego', type: 'boolean' },
-      flag: { name: 'Flag', type: 'boolean', validation: { sameAs: 'isEgo' } },
-    });
-
-    for (let seed = 1; seed <= SEEDS; seed++) {
-      const nodes = pedigreeNodes(seed, codebook);
-      complainAboutTheFlag(failures, seed, nodes);
-
-      attributesOf(nodes).forEach((attrs, index) => {
-        complain(
-          failures,
-          attrs.flag === attrs.isEgo,
-          () =>
-            `seed ${seed}: node ${index} flag ${String(attrs.flag)} is not isEgo ${String(attrs.isEgo)}`,
-        );
-      });
-    }
-
-    expect(failures).toEqual([]);
-  });
-
-  it(`holds a differentFrom pair apart from the ego flag, over ${SEEDS} seeds`, () => {
-    const failures: string[] = [];
-    const codebook = pedigreeCodebook({
-      isEgo: { name: 'Is ego', type: 'boolean' },
-      flag: {
-        name: 'Flag',
-        type: 'boolean',
-        validation: { differentFrom: 'isEgo' },
-      },
-    });
-
-    for (let seed = 1; seed <= SEEDS; seed++) {
-      const nodes = pedigreeNodes(seed, codebook);
-      complainAboutTheFlag(failures, seed, nodes);
-
-      attributesOf(nodes).forEach((attrs, index) => {
-        complain(
-          failures,
-          attrs.flag !== attrs.isEgo,
-          () =>
-            `seed ${seed}: node ${index} flag ${String(attrs.flag)} equals isEgo ${String(attrs.isEgo)}`,
-        );
-      });
-    }
-
-    expect(failures).toEqual([]);
-  });
-
-  it(`orders a comparator against the ego flag, over ${SEEDS} seeds`, () => {
-    const failures: string[] = [];
-    // A comparison rule may only name a number, datetime or scalar variable, so
-    // the shape that puts one across the flag is a pedigree whose ego marker
-    // the codebook declares as a number over 0-1. What the stage writes is
-    // still the runtime's true/false, which compares as 1 and 0 — so `rank`
-    // clears a different ceiling on the proband than on everybody else, and a
-    // rank drawn against a flag the node does not end up holding is caught.
-    const codebook = pedigreeCodebook({
-      isEgo: {
-        name: 'Ego marker',
-        type: 'number',
-        validation: { minValue: 0, maxValue: 1 },
-      },
-      rank: {
-        name: 'Rank',
-        type: 'number',
-        validation: { minValue: -5, maxValue: 5, lessThanVariable: 'isEgo' },
-      },
-    });
-
-    for (let seed = 1; seed <= SEEDS; seed++) {
-      const nodes = pedigreeNodes(seed, codebook);
-      complainAboutTheFlag(failures, seed, nodes);
-
-      attributesOf(nodes).forEach((attrs, index) => {
-        complain(
-          failures,
-          Number(attrs.rank) < Number(attrs.isEgo),
-          () =>
-            `seed ${seed}: node ${index} rank ${String(attrs.rank)} is not below isEgo ${String(attrs.isEgo)}`,
-        );
-      });
-    }
-
-    expect(failures).toEqual([]);
-  });
-
-  it('keeps pedigree semantics off people created by a later name generator', () => {
-    const codebook = pedigreeCodebook({
-      isEgo: { name: 'Is ego', type: 'boolean' },
-      biologicalSex: {
-        name: 'Biological sex',
-        type: 'categorical',
-        options: BIOLOGICAL_SEX_OPTIONS,
-      },
-    });
-    const laterStage = {
-      id: 'stage-ng',
-      type: 'NameGenerator',
-      label: 'More people',
-      subject: { entity: 'node', type: 'person' },
-      form: { fields: [{ variable: 'name', prompt: 'What is their name?' }] },
-      prompts: [{ id: 'p1', text: 'Name people' }],
-      behaviours: { minNodes: 6, maxNodes: 6 },
-    } as unknown as Stage;
-
-    for (let seed = 1; seed <= 25; seed++) {
-      const nodes = pedigreeNodes(seed, codebook, [pedigreeStage, laterStage]);
-      const fromGenerator = nodes.filter(
-        (node) => node.stageId === laterStage.id,
-      );
-      expect(fromGenerator).toHaveLength(6);
-      for (const attributes of attributesOf(fromGenerator)) {
-        expect(attributes.name).toBeDefined();
-        expect(attributes).not.toHaveProperty('isEgo');
-        expect(attributes).not.toHaveProperty('biologicalSex');
-      }
-
-      expect(
-        attributesOf(nodes).filter((attributes) => attributes.isEgo === true),
-      ).toHaveLength(1);
-      expect(
-        attributesOf(nodes).filter(
-          (attributes) => attributes.biologicalSex !== undefined,
-        ).length,
-      ).toBe(nodes.length - fromGenerator.length);
-    }
-  });
-
-  // The schema now rejects a nomination prompt bound to the pedigree's own ego
-  // variable, but an imported protocol authored before that rule still reaches
-  // this preview. The disease loop used to run after the structural assignment
-  // and overwrite the ego flag with a pseudo-random affected flag, so several
-  // relatives came back marked as the participant.
-  it('keeps the ego flag when a nomination prompt names the ego variable', () => {
-    const codebook = pedigreeCodebook({
-      isEgo: { name: 'Is ego', type: 'boolean' },
-      biologicalSex: {
-        name: 'Biological sex',
-        type: 'categorical',
-        options: BIOLOGICAL_SEX_OPTIONS,
-      },
-    });
-    const collidingStage = {
-      ...(pedigreeStage as unknown as Record<string, unknown>),
-      boundaries: {
-        requireGrandparents: 'required',
-        requireChildrenContributors: 'off',
-      },
-      nominationPrompts: [
-        { id: 'nom-ego', text: 'Who has this?', variable: 'isEgo' },
-      ],
-    } as unknown as Stage;
-
-    for (let seed = 1; seed <= 100; seed++) {
-      const nodes = pedigreeNodes(seed, codebook, [collidingStage]);
-      expect(
-        attributesOf(nodes).filter((attributes) => attributes.isEgo === true),
-      ).toHaveLength(1);
-    }
-  });
-});
-
-/**
  * A stage's prompts share one node ceiling and spend it in order, so a stage
  * whose first prompts fill it reaches the rest with nothing left: they return
  * before drawing, on every seed, and the values they fix are written onto
@@ -3608,7 +3521,7 @@ describe('a prompt the stage node ceiling leaves nothing for', () => {
       id: 'stage-1',
       type: 'NameGenerator',
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         { id: 'p1', text: 'Name people' },
         {
@@ -3722,8 +3635,11 @@ describe('a prompt the stage node ceiling leaves nothing for', () => {
       const stage = {
         id: 'stage-1',
         type: 'NameGenerator',
+        maxNodesNotice: {
+          en: 'You have completed this task. Click the next arrow to continue.',
+        },
         label: 'Name generator',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [
           { id: 'p1', text: 'One' },
           { id: 'p2', text: 'Two' },
@@ -3773,8 +3689,14 @@ describe('roster values held against an earlier stage', () => {
     return {
       id,
       type: 'NameGenerator',
+      minNodesNotice: {
+        en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        en: 'You have completed this task. Click the next arrow to continue.',
+      },
       label: 'Name someone',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [{ id: `${id}-p1`, text: 'Name someone' }],
       behaviours: { minNodes: 1, maxNodes: 1 },
     } as unknown as Stage;
@@ -3784,8 +3706,16 @@ describe('roster values held against an earlier stage', () => {
     return {
       id,
       type: 'NameGeneratorRoster',
+      allAddedNotice: { en: 'There is nothing left to add from this list.' },
+      unnamedLabel: { en: 'Unnamed {count}' },
+      minNodesNotice: {
+        en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        en: 'You have completed this task. Click the next arrow to continue.',
+      },
       label: 'Pick someone',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [{ id: `${id}-p1`, text: 'Pick someone' }],
       behaviours: { minNodes: 1, maxNodes: 1 },
     } as unknown as Stage;
@@ -3965,7 +3895,7 @@ describe('a variable a roster row and a prompt both settle', () => {
       id,
       type,
       label: id,
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: `${id}-p1`,
@@ -3982,7 +3912,7 @@ describe('a variable a roster row and a prompt both settle', () => {
   function shapeOf(nodes: NcNode[]): string[] {
     return nodes.map((node) => {
       const { flag, name } = node[entityAttributesProperty];
-      return `${String(node.stageId)}:${node[entityPrimaryKeyProperty]}:${String(flag)}:${String(name)}`;
+      return `${String(node.stageId)}:${node[entityPrimaryKeyProperty]}:${describeValue(flag)}:${describeValue(name)}`;
     });
   }
 
@@ -4096,7 +4026,7 @@ describe('a variable a roster row and a prompt both settle', () => {
       );
       complain(
         failures,
-        new Set(flags.map((flag) => String(flag))).size === flags.length,
+        new Set(flags.map((flag) => describeValue(flag))).size === flags.length,
         () => `seed ${seed}: flags ${flags.map(String).join(', ')} repeat`,
       );
       complain(
@@ -4129,8 +4059,16 @@ describe('two roster rows a caller gave one primary key', () => {
   const rosterStage = {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
+    allAddedNotice: { en: 'There is nothing left to add from this list.' },
+    unnamedLabel: { en: 'Unnamed {count}' },
+    minNodesNotice: {
+      en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+    },
+    maxNodesNotice: {
+      en: 'You have completed this task. Click the next arrow to continue.',
+    },
     label: 'Roster',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     prompts: [{ id: 'p1', text: 'Pick people' }],
     behaviours: { minNodes: 2, maxNodes: 2 },
   } as unknown as Stage;

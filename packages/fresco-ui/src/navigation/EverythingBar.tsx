@@ -10,7 +10,6 @@ import {
   Search,
   TriangleAlert,
 } from 'lucide-react';
-import { useReducedMotion } from 'motion/react';
 import {
   cloneElement,
   Fragment,
@@ -33,6 +32,7 @@ import Kbd from '../Kbd';
 import { MotionSurface } from '../layout/Surface';
 import Modal from '../Modal';
 import ModalPopup from '../Modal/ModalPopup';
+import { usePrefersReducedMotion } from '../reducedMotion';
 import { ScrollArea } from '../ScrollArea';
 import { cva, cx } from '../utils/cva';
 import { segmentLabel } from './everythingBarMatching';
@@ -45,6 +45,7 @@ import {
   DEFAULT_RECENTS_LIMIT,
   useEverythingBarRecents,
 } from './everythingBarRecents';
+import { inlineIconClass } from './inlineIcons';
 import {
   DEFAULT_GROUP_BOUND,
   useEverythingBarResults,
@@ -244,6 +245,7 @@ const defaultGroupIcons: Record<
   EverythingBarGroup,
   ComponentType<{ className?: string }>
 > = {
+  // oxlint-disable-next-line direction/inline-arrow-turns -- drawn with inlineIconClass(ItemIcon), which turns it right to left
   'go-to': ArrowRight,
   'commands': Command,
   'documentation': BookOpen,
@@ -279,6 +281,12 @@ function detectPlatform(): 'mac' | 'other' {
  * The `⌘K` binding is deliberately not bound here: an app's shortcut registry
  * owns every binding, and drives this component through `open`.
  */
+/** The live region before anything has been announced, and after a close. */
+const NOTHING_ANNOUNCED: { generation: number | null; text: string } = {
+  generation: null,
+  text: '',
+};
+
 export default function EverythingBar({
   providers,
   labels,
@@ -296,12 +304,15 @@ export default function EverythingBar({
 }: EverythingBarProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [announcement, setAnnouncement] = useState('');
+  // What the live region says, and the result generation it was said for.
+  const [announced, setAnnounced] = useState<{
+    generation: number | null;
+    text: string;
+  }>(NOTHING_ANNOUNCED);
   const [detectedPlatform] = useState(detectPlatform);
   const baseId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const announcedGenerationRef = useRef<number | null>(null);
-  const shouldReduceMotion = useReducedMotion() ?? false;
+  const shouldReduceMotion = usePrefersReducedMotion() ?? false;
 
   const open = openProp ?? uncontrolledOpen;
   const resolvedPlatform = platform ?? detectedPlatform;
@@ -342,20 +353,21 @@ export default function EverythingBar({
   // One announcement per settled query, not one per arriving provider.
   //
   // The external system here is the screen reader: what it says is decided by
-  // the live region's text CHANGING, so this cannot be derived during render.
-  // Deriving it would empty the region on every unsettled frame and announce
-  // the same count twice; the effect is what keeps one query to one utterance.
-  useEffect(() => {
-    if (!open) {
-      announcedGenerationRef.current = null;
-      setAnnouncement('');
-      return;
-    }
-    if (results.isEmptyQuery || !settled) return;
-    if (announcedGenerationRef.current === generation) return;
-    announcedGenerationRef.current = generation;
-    setAnnouncement(labels.resultCount(resultCount));
-  }, [generation, labels, open, resultCount, results.isEmptyQuery, settled]);
+  // the live region's text CHANGING, so this cannot be derived from the
+  // current results alone. Deriving it would empty the region on every
+  // unsettled frame and announce the same count twice. It is held in state,
+  // with the generation it was made for, and changed while rendering only
+  // when a new generation settles — one query, one utterance.
+  if (!open) {
+    if (announced !== NOTHING_ANNOUNCED) setAnnounced(NOTHING_ANNOUNCED);
+  } else if (
+    !results.isEmptyQuery &&
+    settled &&
+    announced.generation !== generation
+  ) {
+    setAnnounced({ generation, text: labels.resultCount(resultCount) });
+  }
+  const announcement = announced.text;
 
   useEffect(() => {
     if (!open || highlightKey === null) return;
@@ -459,9 +471,11 @@ export default function EverythingBar({
     if (row.kind !== 'item') {
       const RowIcon = row.kind === 'show-more' ? Ellipsis : TriangleAlert;
       return (
+        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- keys reach the option through the combobox input's aria-activedescendant; the option itself is never focused.
         <div
           key={row.key}
           id={optionId(row.key)}
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an ARIA combobox option; a native <option> cannot hold the icon and label layout.
           role="option"
           aria-selected={highlighted}
           tabIndex={-1}
@@ -490,10 +504,12 @@ export default function EverythingBar({
     const content = (
       <>
         <span className={iconVariants({ tone: entry.item.group })}>
-          <ItemIcon aria-hidden />
+          <ItemIcon aria-hidden className={inlineIconClass(ItemIcon)} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate">
+          {/* A study or team name takes its own direction, on the interface
+              side, like translated labels do. */}
+          <span dir="auto" className="text-match-parent block truncate">
             {segmentLabel(entry.item.label, entry.ranges).map(
               (segment, index) => (
                 <Fragment key={index}>
@@ -512,7 +528,10 @@ export default function EverythingBar({
             )}
           </span>
           {entry.item.context ? (
-            <span className="block truncate text-xs font-normal text-current/60">
+            <span
+              dir="auto"
+              className="text-match-parent block truncate text-xs font-normal text-current/60"
+            >
               {entry.item.context}
             </span>
           ) : null}
@@ -602,6 +621,7 @@ export default function EverythingBar({
             <header className="shrink-0 px-4 pt-4 pb-2">
               <InputField
                 ref={inputRef}
+                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- InputField renders an <input>; the role makes it the ARIA combobox for the results list.
                 role="combobox"
                 aria-expanded
                 aria-controls={listId}
@@ -627,61 +647,68 @@ export default function EverythingBar({
             {/* No edge fade: the highlighted row can sit against either
                 edge, and a mask would dim the one thing the list is drawing
                 attention to. */}
+            {/* The scrolling viewport IS the listbox. Focus never leaves the
+                search input — the arrow keys move `aria-activedescendant` and
+                the highlighted row scrolls into view — so the list is not a
+                tab stop of its own, and it is the combobox's popup, which is
+                how an audit knows the region needs no keyboard access of its
+                own. */}
             <ScrollArea
               fade={false}
               tabIndex={-1}
-              viewportClassName="px-2 pb-2"
+              id={listId}
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the combobox's results popup; <select> and <datalist> cannot hold grouped, rich results.
+              role="listbox"
+              aria-label={labels.results}
+              viewportClassName={cx('px-2', hasRows ? 'pb-2' : 'py-0')}
             >
-              <div
-                id={listId}
-                role="listbox"
-                aria-label={labels.results}
-                className="flex flex-col"
-              >
-                {results.sections.map((section) => {
-                  const headingId = `${baseId}-section-${section.id}`;
-                  const heading =
-                    section.id === 'recents'
-                      ? labels.recents
-                      : section.id === 'other'
-                        ? null
-                        : labels.groups[section.id];
+              {results.sections.map((section) => {
+                const headingId = `${baseId}-section-${section.id}`;
+                const heading =
+                  section.id === 'recents'
+                    ? labels.recents
+                    : section.id === 'other'
+                      ? null
+                      : labels.groups[section.id];
 
-                  if (heading === null) {
-                    return (
-                      <Fragment key={section.id}>
-                        {section.rows.map(renderRow)}
-                      </Fragment>
-                    );
-                  }
-
+                if (heading === null) {
                   return (
-                    <div
-                      key={section.id}
-                      role="group"
-                      aria-labelledby={headingId}
-                      className="flex flex-col pb-1"
-                    >
-                      <div
-                        id={headingId}
-                        role="presentation"
-                        className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-current/60 uppercase"
-                      >
-                        {heading}
-                      </div>
+                    <Fragment key={section.id}>
                       {section.rows.map(renderRow)}
-                    </div>
+                    </Fragment>
                   );
-                })}
-              </div>
-              {!hasRows && !results.isEmptyQuery ? (
-                <p className={messageRowVariants}>{labels.noResults}</p>
-              ) : null}
-            </ScrollArea>
+                }
 
-            <div role="status" aria-live="polite" className="sr-only">
+                return (
+                  <div
+                    key={section.id}
+                    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an option group inside the ARIA listbox, where a <fieldset> is not allowed.
+                    role="group"
+                    aria-labelledby={headingId}
+                    className="flex flex-col pb-1"
+                  >
+                    <div
+                      id={headingId}
+                      role="presentation"
+                      className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-current/60 uppercase"
+                    >
+                      {heading}
+                    </div>
+                    {section.rows.map(renderRow)}
+                  </div>
+                );
+              })}
+            </ScrollArea>
+            {/* Outside the listbox, which may hold only options and groups. */}
+            {!hasRows && !results.isEmptyQuery ? (
+              <p className={cx(messageRowVariants, 'mx-2 mb-2')}>
+                {labels.noResults}
+              </p>
+            ) : null}
+
+            <output aria-live="polite" className="sr-only">
               {announcement}
-            </div>
+            </output>
 
             <footer className="flex shrink-0 flex-wrap items-center gap-4 border-t border-current/10 px-4 py-2 text-xs text-current/60">
               <span className="flex items-center gap-1.5">

@@ -9,7 +9,6 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import StageNameField from '@codaco/protocol-builder/fields/StageNameField';
 import StageTypeImage from '@codaco/protocol-builder/interfaces/StageTypeImage';
 import { useStageTypeInfo } from '@codaco/protocol-builder/interfaces/useStageTypeInfo';
-import { useAutoStageName } from '@codaco/protocol-builder/naming/useAutoStageName';
 import { useStageName } from '@codaco/protocol-builder/naming/useStageName';
 import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
 import { STAGE_HERO_HEIGHT_VARIABLE } from '~/utils/stageHeroHeight';
@@ -56,7 +55,6 @@ export default function StageTitle({
   const headingId = useId();
   const { stageType, interfaceName, documentationUrl } = useStageTypeInfo();
   const { label } = useStageName();
-  const { onBlur } = useAutoStageName();
   // Published for the route, which starts the section list in the column
   // beside this one below this block rather than level with it.
   const hero = usePublishedBlockHeight<HTMLDivElement>(
@@ -88,9 +86,9 @@ export default function StageTitle({
         {/*
           Decorative timeline rail behind the thumbnail: `h-56` is the `h-28`
           image plus 3.5rem of bleed each end, `-top-13` centres it on the
-          image, and `border-l-10` matches the badge timeline accent.
+          image, and `border-s-10` matches the badge timeline accent.
         */}
-        <div className="before:border-neon-coral relative before:absolute before:-top-13 before:left-[50%] before:h-56 before:border-l-10 before:mask-[linear-gradient(180deg,transparent,rgb(0,0,0)_20%,rgb(0,0,0)_80%,transparent_100%)]">
+        <div className="before:border-neon-coral relative before:absolute before:inset-s-[50%] before:-top-13 before:h-56 before:border-s-10 before:mask-[linear-gradient(180deg,transparent,rgb(0,0,0)_20%,rgb(0,0,0)_80%,transparent_100%)]">
           {/* Decorative: the badge below names the interface. */}
           <StageTypeImage
             type={stageType}
@@ -126,7 +124,7 @@ export default function StageTitle({
             })}
           </Paragraph>
         )}
-        <StageNameField onBlur={onBlur} />
+        <StageNameField proposeName />
         <div className="mt-2 flex flex-wrap items-center gap-5 text-sm">
           <Badge color="neon-coral">{interfaceName}</Badge>
           <NativeLink

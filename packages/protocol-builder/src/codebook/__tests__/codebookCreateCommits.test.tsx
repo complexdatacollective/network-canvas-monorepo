@@ -4,12 +4,14 @@ import { Effect, Stream } from 'effect';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import Button from '@codaco/fresco-ui/Button';
-import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
-import InputField from '@codaco/fresco-ui/form/fields/InputField';
+import { Button } from '@codaco/fresco-ui/Button';
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { HostUnauthorized } from '@codaco/protocol-builder-core/contract/session';
+import {
+  parseSectionId,
+  sectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { parseSectionId, sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import type { ProtocolBuilderAdapter } from '../../state/context.ts';
@@ -20,14 +22,16 @@ import {
   type InMemoryHost,
 } from '../../testing/host/createInMemoryHost.ts';
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';
+import { fixtureTypeId } from '../../testing/protocolFixture.ts';
 import CodebookEntityEditor from '../components/CodebookEntityEditor.tsx';
 import { useCreateCodebookVariable } from '../useCodebookVariableEdits.ts';
 import { useCreateCodebookEntity } from '../writes.ts';
 
+const PERSON_TYPE = fixtureTypeId('node', 'person');
+
 const FIXTURE: Record<string, unknown> = allInterfaces;
 
-const STAGE = sectionId({ kind: 'stage', stageId: 'information-1' });
-const PERSON = sectionId({ kind: 'codebookNode', typeId: 'person' });
+const PERSON = sectionId({ kind: 'codebookNode', typeId: PERSON_TYPE });
 
 const ANA = { sessionId: 'session-2', userId: 'user-2', displayName: 'Ana' };
 
@@ -39,29 +43,20 @@ const nodeTypeNames = (host: InMemoryHost): string[] =>
     .map((id) => String(host.store.read(id).document.name));
 
 /**
- * A stage editor as far as this rule is concerned: unsaved local state, a
- * codebook dialog opened from inside it, and a way to abandon the stage edit.
+ * A codebook surface that creates node types: the type list and the dialog
+ * that adds one, as the codebook's own pages draw them.
  *
- * The stage is never submitted. Everything that reaches the host here reached
- * it because the codebook dialog put it there.
+ * Outside a stage editor, so each type is written to the protocol when its
+ * dialog is saved. (Inside one, the type is held with the stage's draft and
+ * written with the stage: see `stagedCodebookEditing.test.tsx`.)
  */
-function StageEditorWithACodebookDialog({
-  seededLabel,
-}: Readonly<{ seededLabel: string }>) {
+function NodeTypeCreator() {
   const createEntity = useCreateCodebookEntity();
   const nodeTypes = useEntityTypes('node');
-  const [label, setLabel] = useState(seededLabel);
   const [creating, setCreating] = useState(false);
 
   return (
     <>
-      <UnconnectedField
-        name="stage-label"
-        label="Stage name"
-        component={InputField}
-        value={label}
-        onChange={(value) => setLabel(value ?? '')}
-      />
       <ul aria-label="Node types">
         {nodeTypes.map((type) => (
           <li key={type.id}>{type.name}</li>
@@ -69,9 +64,6 @@ function StageEditorWithACodebookDialog({
       </ul>
       <Button type="button" onClick={() => setCreating(true)}>
         Create a new node type
-      </Button>
-      <Button type="button" onClick={() => setLabel(seededLabel)}>
-        Discard this stage edit
       </Button>
       {creating && (
         <CodebookEntityEditor
@@ -95,69 +87,19 @@ function StageEditorWithACodebookDialog({
   );
 }
 
-describe('a codebook type created from inside a stage editor', () => {
-  it('is in the protocol without the stage being saved, and survives the stage edit being cancelled', async () => {
-    const user = userEvent.setup();
-    const host = createInMemoryHost({
-      sections: sectionsFromProtocol(FIXTURE),
-    });
-    const seededLabel = String(host.store.read(STAGE).document.label);
-
-    render(
-      <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
-        <StageEditorWithACodebookDialog seededLabel={seededLabel} />
-      </ProtocolBuilder>,
-    );
-
-    // The list has actually loaded, and does not already answer the question.
-    const list = screen.getByRole('list', { name: 'Node types' });
-    await waitFor(() => expect(list).not.toBeEmptyDOMElement());
-    expect(list).not.toHaveTextContent('Place');
-    expect(nodeTypeNames(host)).not.toContain('Place');
-
-    // The researcher is halfway through the stage, and never saves it.
-    const stageName = screen.getByRole('textbox', { name: 'Stage name' });
-    await user.clear(stageName);
-    await user.type(stageName, 'Half-written stage name');
-
-    await user.click(
-      screen.getByRole('button', { name: 'Create a new node type' }),
-    );
-    await user.type(
-      await screen.findByRole('textbox', { name: 'Node type name' }),
-      'Place',
-    );
-    await user.click(screen.getByRole('button', { name: 'Save entity' }));
-
-    // It is in the protocol, and every component reading the codebook sees it.
-    await waitFor(() => expect(list).toHaveTextContent('Place'));
-    expect(nodeTypeNames(host)).toContain('Place');
-    // And the stage the researcher was writing has not been saved with it.
-    expect(host.store.read(STAGE).document.label).toBe(seededLabel);
-    expect(stageName).toHaveValue('Half-written stage name');
-
-    await user.click(
-      screen.getByRole('button', { name: 'Discard this stage edit' }),
-    );
-
-    expect(stageName).toHaveValue(seededLabel);
-    expect(nodeTypeNames(host)).toContain('Place');
-    expect(list).toHaveTextContent('Place');
-  });
-});
-
 describe('two codebook types added one after the other', () => {
   it('are two types, not the first one answered for twice', async () => {
     const user = userEvent.setup();
     const host = createInMemoryHost({
       sections: sectionsFromProtocol(FIXTURE),
     });
-    const seededLabel = String(host.store.read(STAGE).document.label);
 
     render(
-      <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
-        <StageEditorWithACodebookDialog seededLabel={seededLabel} />
-      </ProtocolBuilder>,
+      <DialogProvider>
+        <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
+          <NodeTypeCreator />
+        </ProtocolBuilder>
+      </DialogProvider>,
     );
 
     const list = screen.getByRole('list', { name: 'Node types' });
@@ -216,12 +158,13 @@ describe('a codebook type whose answer is lost on the way back', () => {
       sections: sectionsFromProtocol(FIXTURE),
     });
     const lost = withTheFirstAnswerLost(host);
-    const seededLabel = String(host.store.read(STAGE).document.label);
 
     render(
-      <ProtocolBuilder adapter={lost.adapter} protocolId={host.protocolId}>
-        <StageEditorWithACodebookDialog seededLabel={seededLabel} />
-      </ProtocolBuilder>,
+      <DialogProvider>
+        <ProtocolBuilder adapter={lost.adapter} protocolId={host.protocolId}>
+          <NodeTypeCreator />
+        </ProtocolBuilder>
+      </DialogProvider>,
     );
 
     const list = screen.getByRole('list', { name: 'Node types' });
@@ -254,12 +197,13 @@ describe('a codebook type whose answer is lost on the way back', () => {
       sections: sectionsFromProtocol(FIXTURE),
     });
     const lost = withTheAnswerSwallowed(host);
-    const seededLabel = String(host.store.read(STAGE).document.label);
 
     render(
-      <ProtocolBuilder adapter={lost.adapter} protocolId={host.protocolId}>
-        <StageEditorWithACodebookDialog seededLabel={seededLabel} />
-      </ProtocolBuilder>,
+      <DialogProvider>
+        <ProtocolBuilder adapter={lost.adapter} protocolId={host.protocolId}>
+          <NodeTypeCreator />
+        </ProtocolBuilder>
+      </DialogProvider>,
     );
 
     const list = screen.getByRole('list', { name: 'Node types' });
@@ -335,7 +279,7 @@ function withTheAnswerSwallowed(host: InMemoryHost): Readonly<{
 function AttributeInventor() {
   const createVariable = useCreateCodebookVariable({
     entity: 'node',
-    type: 'person',
+    type: PERSON_TYPE,
   });
   const [answer, setAnswer] = useState('');
 
@@ -383,9 +327,11 @@ describe('a codebook write whose section a collaborator is holding', () => {
     expect(before.length).toBeGreaterThan(0);
 
     render(
-      <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
-        <AttributeInventor />
-      </ProtocolBuilder>,
+      <DialogProvider>
+        <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
+          <AttributeInventor />
+        </ProtocolBuilder>
+      </DialogProvider>,
     );
 
     await user.click(
@@ -455,9 +401,11 @@ describe('a codebook lock whose acquire answer is lost', () => {
     const before = personVariableNames(host);
 
     render(
-      <ProtocolBuilder adapter={lost.adapter} protocolId={host.protocolId}>
-        <AttributeInventor />
-      </ProtocolBuilder>,
+      <DialogProvider>
+        <ProtocolBuilder adapter={lost.adapter} protocolId={host.protocolId}>
+          <AttributeInventor />
+        </ProtocolBuilder>
+      </DialogProvider>,
     );
 
     await user.click(
@@ -471,9 +419,9 @@ describe('a codebook lock whose acquire answer is lost', () => {
     await waitFor(() => expect(answer).toHaveTextContent(/could not be sent/));
     expect(personVariableNames(host)).toEqual(before);
 
-    // And the section is free. Studio renews this tab's lease for as long as
-    // the tab is there, so a lock left behind by an unanswered acquire is one
-    // the collaborators of that section wait out until it closes.
+    // And the section is free. A host may renew this tab's lease for as long
+    // as the tab is open, so a lock left behind by an unanswered acquire is
+    // one the collaborators of that section wait out until it closes.
     const after = await collaborator.rpcCall('AcquireLock', {
       protocolId: host.protocolId,
       sectionId: PERSON,
@@ -499,9 +447,11 @@ describe('a codebook lock the session refuses', () => {
     const before = personVariableNames(host);
 
     render(
-      <ProtocolBuilder adapter={adapter} protocolId={host.protocolId}>
-        <AttributeInventor />
-      </ProtocolBuilder>,
+      <DialogProvider>
+        <ProtocolBuilder adapter={adapter} protocolId={host.protocolId}>
+          <AttributeInventor />
+        </ProtocolBuilder>
+      </DialogProvider>,
     );
 
     await user.click(

@@ -1,4 +1,9 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  sectionId,
+  type ProtocolSectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   EdgeDefinitionSchema,
   EgoDefinitionSchema,
@@ -8,16 +13,19 @@ import {
   VariableSchema,
 } from '@codaco/protocol-validation';
 import {
-  hasDuplicateOptionLabels,
+  CodebookNameSchema,
+  type ExportColumnVariable,
+  normalizeCodebookName,
   normalizeForComparison,
-  VariableNameSchema,
 } from '@codaco/shared-consts';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import {
-  sectionId,
-  type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
 
+import { exportColumnRefusals } from '../fields/variableNameRules.ts';
+import {
+  hasDuplicateLocalizedOptionLabels,
+  isOptionLabelEmpty,
+  isOptionValueEmpty,
+} from '../form/arrayFields/optionCompleteness.ts';
+import type { ProtocolLocalization } from '../localization/localizedText.ts';
 import type {
   CodebookSubject,
   ProtocolBuilderProtocolContext,
@@ -88,15 +96,21 @@ const messages = defineMessages({
   optionsInvalidValue: {
     id: 'protocolBuilder.codebookEditing.optionsInvalidValue',
     defaultMessage:
-      'Not a valid option value. Only letters, numbers and the symbols ._-: are supported',
+      'An option value cannot contain line breaks, tabs or other control characters.',
     description:
-      'Refusal shown when an allowed answer’s stored value holds characters the export formats cannot carry. The listed symbols are literal characters and must not be translated.',
+      'Refusal shown when an allowed answer’s stored value holds a character that cannot be stored in a value, such as a line break or a tab. Values may otherwise be written in any language or script, with spaces and punctuation.',
   },
   duplicateVariableName: {
     id: 'protocolBuilder.codebookEditing.duplicateVariableName',
     defaultMessage: 'Attribute with name "{name}" already exists',
     description:
       'Refusal shown when a researcher names an attribute (a codebook variable) something another attribute of the same entity is already called. name is what they typed.',
+  },
+  variableNameTakenByLayout: {
+    id: 'protocolBuilder.codebookEditing.variableNameTakenByLayout',
+    defaultMessage: 'The codebook already has a layout called "{name}"',
+    description:
+      'Refusal shown when a researcher names a node attribute (a codebook variable) what a layout in the codebook is already called. A layout is a named set of positions that a researcher places nodes in on a canvas. name is what they typed.',
   },
   missingVariable: {
     id: 'protocolBuilder.codebookEditing.missingVariable',
@@ -123,6 +137,23 @@ export class InvalidCodebookDraftError extends Error {
   }
 }
 
+/**
+ * A write refused because the export would put two things in one column. Its
+ * words are written for the researcher and anchored at the name or the options
+ * that cause the clash, wherever the write was made from.
+ */
+export class ExportColumnConflictError extends InvalidCodebookDraftError {
+  declare readonly refusal: string;
+
+  constructor(path: 'name' | 'options', message: string) {
+    super(
+      'the variable draft is invalid',
+      [{ path: [path], message }],
+      message,
+    );
+  }
+}
+
 export const draftRefusalMessage = (error: InvalidCodebookDraftError): string =>
   error.refusal ?? codebookRefusalMessage({ kind: 'invalidShape' });
 
@@ -142,7 +173,7 @@ const researcherIssue = (
  * the host handed the editor an id the codebook already holds. That is a
  * wiring defect to fix, not a refusal to translate.
  */
-export class DuplicateVariableIdError extends Error {
+class DuplicateVariableIdError extends Error {
   constructor(variableId: string) {
     super(`Attribute record id "${variableId}" already exists`);
   }
@@ -150,11 +181,19 @@ export class DuplicateVariableIdError extends Error {
 
 /**
  * A researcher reaches this by typing a name another attribute of the same
- * entity already has, so it is encoded and decoded where the editor shows it.
+ * entity already has, or, for a node attribute, a name a layout has, so it is
+ * encoded and decoded where the editor shows it.
  */
 export class DuplicateVariableNameError extends Error {
-  constructor(name: string) {
-    super(createMessageError(messages.duplicateVariableName, { name }));
+  constructor(name: string, takenBy: 'attribute' | 'layout' = 'attribute') {
+    super(
+      createMessageError(
+        takenBy === 'layout'
+          ? messages.variableNameTakenByLayout
+          : messages.duplicateVariableName,
+        { name },
+      ),
+    );
   }
 }
 
@@ -187,6 +226,17 @@ type VariableEditInput = Readonly<{
   subject: CodebookSubject;
   authoritativeDocument: SectionDoc;
   variableId: string;
+  /**
+   * The codebook's layouts. A node attribute may not have a layout's name or
+   * export to one of a layout's position columns.
+   */
+  layouts: CodebookLayouts | undefined;
+  /**
+   * The protocol's languages, so option labels are compared as the interview
+   * shows them, falling back where one is untranslated. Without them, labels
+   * are compared only where both are written.
+   */
+  localization?: ProtocolLocalization;
 }>;
 
 export type CreateVariableEditInput = VariableEditInput &
@@ -319,16 +369,53 @@ const validateEntityDocument = (
   }
 };
 
-const validateVariableDraft = (draft: CodebookVariableDraft): Variable => {
-  const normalized = cloneDocument(draft);
+/**
+ * The draft with the names in it as they will be stored. A name is trimmed and
+ * put in Unicode canonical form here, before anything judges it, so a trailing
+ * space or a decomposed accent is repaired once instead of being refused by one
+ * rule and compared wrongly by another. Only strings are names: a numeric or
+ * boolean option value is left as the editor parsed it.
+ */
+const withNormalizedVariableNames = (draft: SectionDoc): SectionDoc => {
+  if (typeof draft.name === 'string') {
+    draft.name = normalizeCodebookName(draft.name);
+  }
+  if (Array.isArray(draft.options)) {
+    draft.options = draft.options.map((option: unknown) =>
+      isRecord(option) && typeof option.value === 'string'
+        ? { ...option, value: normalizeCodebookName(option.value) }
+        : option,
+    );
+  }
+  return draft;
+};
+
+const withNormalizedEntityName = (document: SectionDoc): SectionDoc => {
+  if (typeof document.name === 'string') {
+    document.name = normalizeCodebookName(document.name);
+  }
+  return document;
+};
+
+const validateVariableDraft = (
+  draft: CodebookVariableDraft,
+  localization?: ProtocolLocalization,
+): Variable => {
+  const normalized = withNormalizedVariableNames(cloneDocument(draft));
   const tooFew = tooFewOptionsIssue(normalized);
   if (tooFew !== null) throw researcherIssue(tooFew);
+  const incomplete = incompleteOptionsIssue(normalized);
+  if (incomplete !== null) throw researcherIssue(incomplete);
+  const invalidValue = invalidOptionValueIssue(normalized);
+  if (invalidValue !== null) throw researcherIssue(invalidValue);
+  const duplicateValue = duplicateOptionValueIssue(normalized);
+  if (duplicateValue !== null) throw researcherIssue(duplicateValue);
   const result = VariableSchema.safeParse(normalized);
   if (!result.success) {
     throw invalidDraft('the variable draft is invalid', result.error.issues);
   }
-  const optionIssue = categoricalOptionIssue(result.data);
-  if (optionIssue !== null) throw researcherIssue(optionIssue);
+  const duplicateLabel = duplicateOptionLabelIssue(result.data, localization);
+  if (duplicateLabel !== null) throw researcherIssue(duplicateLabel);
   return result.data;
 };
 
@@ -346,26 +433,52 @@ const tooFewOptionsIssue = (
   });
 };
 
-const categoricalOptionIssue = (
-  variable: Variable,
+/**
+ * An option with no label in any language, or no value.
+ *
+ * Asked before the schema parses the draft, because an option that has lost
+ * its last translation holds no label at all, and the schema's own refusal of
+ * a missing key names a path rather than the half of the option to fill in.
+ */
+const incompleteOptionsIssue = (
+  draft: Readonly<Record<string, unknown>>,
 ): CodebookDraftIssue | null => {
-  if (variable.type !== 'categorical' && variable.type !== 'ordinal') {
-    return null;
-  }
+  if (typeof draft.type !== 'string' || !isOptionType(draft.type)) return null;
+  const { options } = draft;
+  if (!Array.isArray(options)) return null;
+  const incomplete = options.some(
+    (option: unknown) =>
+      !isRecord(option) ||
+      isOptionLabelEmpty(option.label) ||
+      isOptionValueEmpty(option.value),
+  );
+  return incomplete
+    ? Object.freeze({
+        path: Object.freeze(['options']),
+        message: createMessageError(messages.optionsIncomplete),
+      })
+    : null;
+};
 
-  if (
-    variable.options.some(
-      ({ label, value }) => label.trim() === '' || value === '',
-    )
-  ) {
-    return Object.freeze({
-      path: Object.freeze(['options']),
-      message: createMessageError(messages.optionsIncomplete),
-    });
-  }
-
+/**
+ * Two options stored under one value.
+ *
+ * Asked before the schema parses the draft, because the schema refuses an
+ * exact repeat with a message written for a protocol file rather than for the
+ * researcher typing it. This check is the wider of the two: it also folds case
+ * and Unicode form, as the row cell does while the researcher types, where the
+ * schema compares values exactly (`optionValueKey`), so every draft the schema
+ * would refuse for a repeat is refused here first.
+ */
+const duplicateOptionValueIssue = (
+  draft: Readonly<Record<string, unknown>>,
+): CodebookDraftIssue | null => {
+  if (typeof draft.type !== 'string' || !isOptionType(draft.type)) return null;
+  const { options } = draft;
+  if (!Array.isArray(options)) return null;
   const seen = new Set<string>();
-  for (const option of variable.options) {
+  for (const option of options) {
+    if (!isRecord(option)) continue;
     // Export formats stringify option values into keys. A numeric 1 and text
     // "1" must therefore collide here even when a non-UI caller bypasses the
     // editor's numeric parser.
@@ -378,32 +491,58 @@ const categoricalOptionIssue = (
     }
     seen.add(comparableValue);
   }
+  return null;
+};
+
+const duplicateOptionLabelIssue = (
+  variable: Variable,
+  localization: ProtocolLocalization | undefined,
+): CodebookDraftIssue | null => {
+  if (variable.type !== 'categorical' && variable.type !== 'ordinal') {
+    return null;
+  }
 
   // The write's own reading of the same question the row cell asks while the
   // researcher is typing. Not the same code — the cell compares one row
   // against its siblings (`isDuplicatedInColumn`), this compares a whole list
-  // — and they agree for every label a protocol can hold, which is what makes
-  // the refusal here the one the row already showed rather than a second
-  // surprise. Asked here as well as there because a caller writing straight to
-  // the codebook never met the cell.
-  if (hasDuplicateOptionLabels(variable.options)) {
+  // — and they agree for every label a protocol can hold, language by
+  // language, which is what makes the refusal here the one the row already
+  // showed rather than a second surprise. Asked here as well as there because
+  // a caller writing straight to the codebook never met the cell.
+  if (hasDuplicateLocalizedOptionLabels(variable.options, localization)) {
     return Object.freeze({
       path: Object.freeze(['options']),
       message: createMessageError(messages.optionsDuplicateLabel),
     });
   }
-
-  if (
-    variable.options.some(
-      ({ value }) => !VariableNameSchema.safeParse(String(value)).success,
-    )
-  ) {
-    return Object.freeze({
-      path: Object.freeze(['options']),
-      message: createMessageError(messages.optionsInvalidValue),
-    });
-  }
   return null;
+};
+
+/**
+ * An option value that is not a name the codebook can hold, such as one with
+ * a tab or line break in it.
+ *
+ * Asked before the schema parses the draft, because the schema refuses the
+ * same value with a message written for a protocol file rather than for the
+ * researcher typing it.
+ */
+const invalidOptionValueIssue = (
+  draft: Readonly<Record<string, unknown>>,
+): CodebookDraftIssue | null => {
+  if (typeof draft.type !== 'string' || !isOptionType(draft.type)) return null;
+  const { options } = draft;
+  if (!Array.isArray(options)) return null;
+  const invalid = options.some(
+    (option: unknown) =>
+      isRecord(option) &&
+      !CodebookNameSchema.safeParse(String(option.value)).success,
+  );
+  return invalid
+    ? Object.freeze({
+        path: Object.freeze(['options']),
+        message: createMessageError(messages.optionsInvalidValue),
+      })
+    : null;
 };
 
 const variablesFromDocument = (
@@ -427,7 +566,7 @@ const variablesFromDocument = (
 
 /** The whole section document a new node, edge or ego type is created from. */
 export function documentForNewEntity(input: CreateEntityEditInput): SectionDoc {
-  const document = cloneDocument(input.draft);
+  const document = withNormalizedEntityName(cloneDocument(input.draft));
   if (!Object.hasOwn(document, 'variables')) {
     document.variables = Object.create(null);
   }
@@ -452,16 +591,45 @@ export function documentWithEntityProperties(
   for (const key of input.unsetProperties ?? []) {
     if (key !== 'variables') delete next[key];
   }
+  withNormalizedEntityName(next);
   validateEntityDocument(input.subject, next);
   return next;
 }
 
+type CodebookLayouts = Readonly<Record<string, Readonly<{ name: string }>>>;
+
+/** The layouts a subject's attributes are judged beside: a node type's only. */
+const layoutsFor = (
+  subject: CodebookSubject,
+  layouts: CodebookLayouts | undefined,
+): readonly Readonly<{ name: string }>[] =>
+  subject.entity === 'node' ? Object.values(layouts ?? {}) : [];
+
 const assertVariableNameAvailable = (
+  input: VariableEditInput,
   variables: Readonly<Record<string, unknown>>,
   variable: Variable,
   excludedVariableId?: string,
 ): void => {
   const normalizedName = normalizeForComparison(variable.name);
+  const held =
+    excludedVariableId === undefined
+      ? undefined
+      : variables[excludedVariableId];
+  // As with export columns, only a clash this write introduces is refused, so
+  // an attribute that already shares a layout's name can still be edited.
+  const keepsHeldName =
+    isRecord(held) &&
+    typeof held.name === 'string' &&
+    normalizeForComparison(held.name) === normalizedName;
+  if (
+    !keepsHeldName &&
+    layoutsFor(input.subject, input.layouts).some(
+      ({ name }) => normalizeForComparison(name) === normalizedName,
+    )
+  ) {
+    throw new DuplicateVariableNameError(variable.name, 'layout');
+  }
   for (const [variableId, candidate] of Object.entries(variables)) {
     if (
       variableId !== excludedVariableId &&
@@ -474,6 +642,105 @@ const assertVariableNameAvailable = (
   }
 };
 
+const isExportOptionValue = (
+  value: unknown,
+): value is string | number | boolean =>
+  typeof value === 'string' ||
+  typeof value === 'number' ||
+  typeof value === 'boolean';
+
+/**
+ * The part of an attribute already in the codebook that its export columns
+ * depend on. Read structurally, not through the schema: a codebook written
+ * before names were relaxed, or by a collaborator's older editor, must still
+ * have its columns counted.
+ */
+const exportColumnVariableOf = (
+  held: unknown,
+): ExportColumnVariable | undefined => {
+  if (
+    !isRecord(held) ||
+    typeof held.name !== 'string' ||
+    typeof held.type !== 'string'
+  ) {
+    return undefined;
+  }
+  return {
+    name: held.name,
+    type: held.type,
+    ...(Array.isArray(held.options)
+      ? {
+          options: held.options.flatMap((option: unknown) =>
+            isRecord(option) && isExportOptionValue(option.value)
+              ? [{ value: option.value }]
+              : [],
+          ),
+        }
+      : {}),
+  };
+};
+
+const exportColumnRefusalsFor = (
+  input: VariableEditInput,
+  variables: Readonly<Record<string, unknown>>,
+  candidate: ExportColumnVariable,
+  excludedVariableId?: string,
+) =>
+  exportColumnRefusals({
+    entity: input.subject.entity,
+    candidate,
+    layouts: layoutsFor(input.subject, input.layouts),
+    siblings: Object.entries(variables).flatMap(([variableId, held]) => {
+      const sibling = exportColumnVariableOf(held);
+      return variableId === excludedVariableId || sibling === undefined
+        ? []
+        : [sibling];
+    }),
+  });
+
+/**
+ * Refuses a write that would make the export put two things in one column: an
+ * attribute named like a column a categorical attribute's option, a codebook
+ * layout's position or the export itself already writes, or an option that
+ * would land on another attribute's column. Judged on the
+ * attribute as it will be stored, beside the others of the same type, so a
+ * rename, a new option and a change of type are all asked the same question.
+ *
+ * Only a clash this write introduces is refused. A codebook written when names
+ * were narrower can already hold one, and refusing every later save of the
+ * attributes involved would stop the researcher changing anything but the
+ * thing they are asked to fix.
+ */
+const assertNoExportColumnConflict = (
+  input: VariableEditInput,
+  variables: Readonly<Record<string, unknown>>,
+  variable: Variable,
+  excludedVariableId?: string,
+): void => {
+  const held =
+    excludedVariableId === undefined
+      ? undefined
+      : exportColumnVariableOf(variables[excludedVariableId]);
+  const alreadyThere = new Set(
+    held === undefined
+      ? []
+      : exportColumnRefusalsFor(input, variables, held, excludedVariableId).map(
+          ({ message }) => message,
+        ),
+  );
+  const introduced = exportColumnRefusalsFor(
+    input,
+    variables,
+    variable,
+    excludedVariableId,
+  ).find(({ message }) => !alreadyThere.has(message));
+  if (introduced === undefined) return;
+  throw new ExportColumnConflictError(
+    introduced.origin.kind === 'option' ? 'options' : 'name',
+    introduced.message,
+  );
+};
+
 const variableIdExists = (
   context: ProtocolBuilderProtocolContext,
   variableId: string,
@@ -484,6 +751,7 @@ const variableIdExists = (
   for (const definition of Object.values(context.codebook.edge ?? {})) {
     if (Object.hasOwn(definition.variables ?? {}, variableId)) return true;
   }
+  if (Object.hasOwn(context.codebook.layouts ?? {}, variableId)) return true;
   return Object.hasOwn(context.codebook.ego?.variables ?? {}, variableId);
 };
 
@@ -509,8 +777,9 @@ export function documentWithCreatedVariable(
   if (Object.hasOwn(variables, input.variableId)) {
     throw new DuplicateVariableIdError(input.variableId);
   }
-  const variable = validateVariableDraft(input.draft);
-  assertVariableNameAvailable(variables, variable);
+  const variable = validateVariableDraft(input.draft, input.localization);
+  assertVariableNameAvailable(input, variables, variable);
+  assertNoExportColumnConflict(input, variables, variable);
   defineOwn(variables, input.variableId, cloneValue(variable));
   return entityDocumentWithVariables(input, variables);
 }
@@ -566,8 +835,10 @@ export function documentWithRebasedVariable(
           submitted,
           input.ownedProperties,
         ),
+    input.localization,
   );
-  assertVariableNameAvailable(variables, variable, input.variableId);
+  assertVariableNameAvailable(input, variables, variable, input.variableId);
+  assertNoExportColumnConflict(input, variables, variable, input.variableId);
   defineOwn(variables, input.variableId, cloneValue(variable));
   return entityDocumentWithVariables(input, variables);
 }
@@ -620,8 +891,9 @@ export function documentWithUpdatedVariable(
   for (const [key, value] of Object.entries(input.draft)) {
     defineOwn(nextVariable, key, cloneValue(value));
   }
-  const variable = validateVariableDraft(nextVariable);
-  assertVariableNameAvailable(variables, variable, input.variableId);
+  const variable = validateVariableDraft(nextVariable, input.localization);
+  assertVariableNameAvailable(input, variables, variable, input.variableId);
+  assertNoExportColumnConflict(input, variables, variable, input.variableId);
   defineOwn(variables, input.variableId, cloneValue(variable));
   return entityDocumentWithVariables(input, variables);
 }

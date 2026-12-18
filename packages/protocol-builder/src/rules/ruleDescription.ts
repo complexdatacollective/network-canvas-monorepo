@@ -1,13 +1,19 @@
 import { createAppIntl, defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
-import type {
-  Codebook,
-  ColorReference,
-  FilterOperator,
-  NodeShape,
-  VariableType,
+import {
+  type Codebook,
+  type ColorReference,
+  type EdgeCountComparison,
+  type FilterOperator,
+  type LocaleTag,
+  resolveNodeShapeReference,
+  type ResolvedNodeShape,
 } from '@codaco/protocol-validation';
 
+import {
+  type ProtocolLocalization,
+  resolveTranslation,
+} from '../localization/localizedText.ts';
 import {
   isCompilablePattern,
   isFilterOperator,
@@ -15,8 +21,15 @@ import {
   operatorsWithOptionCount,
   operatorsWithRegExp,
   type PresenceOperator,
+  type RuleAttributeType,
 } from './operators.ts';
-import { isCompleteRule, isRuleDraft, ruleDraftOptions } from './rule.ts';
+import {
+  isCompleteRule,
+  isEdgeCountComparison,
+  isEdgeCountRuleDraft,
+  isRuleDraft,
+  ruleDraftOptions,
+} from './rule.ts';
 import {
   assertNoSuchDateProblem,
   assertNoSuchNumberProblem,
@@ -34,6 +47,7 @@ import {
   type RuleTargetType,
   ruleVariable,
   ruleVariableChoices,
+  ruleLayout,
   ruleVariables,
   ruleVariableType,
 } from './ruleCodebook.ts';
@@ -64,7 +78,7 @@ export type RuleDescriptionEntity =
       typeId: string | undefined;
       label: string;
       color: ColorReference;
-      shape: NodeShape | undefined;
+      shape: ResolvedNodeShape | undefined;
       missing: boolean;
     }>
   | Readonly<{
@@ -79,8 +93,11 @@ export type RuleDescriptionAttribute = Readonly<{
   id: string;
   /** The researcher's name for it, or its id when the codebook has neither. */
   label: string;
-  /** Absent when the codebook does not describe this attribute. */
-  type: VariableType | undefined;
+  /**
+   * Absent when the codebook does not describe this attribute; `'layout'`
+   * when it is a layout of the codebook rather than a variable.
+   */
+  type: RuleAttributeType | undefined;
   missing: boolean;
 }>;
 
@@ -122,6 +139,7 @@ export const RULE_PROBLEM_CODES = [
   'targetNotOffered',
   'missingEntityType',
   'missingAttribute',
+  'encryptedAttribute',
   'invalidOperator',
   'invalidOperand',
   'invalidPattern',
@@ -244,7 +262,8 @@ export type DescribeRuleInput = Readonly<{
    * `duplicateRuleIds`.
    *
    * The other thing only the SET can answer. The protocol schema refuses a
-   * filter whose rules repeat an id (`findDuplicateId`), and no rule can tell
+   * protocol whose objects repeat an id (`findDuplicateProtocolObjectIds`),
+   * and no rule can tell
    * on its own that its id is a repeat. A caller that says nothing — a host
    * printing one rule out of a validated protocol, or the dialog judging the
    * draft it is about to save — reports no duplicate, which is right: a
@@ -252,6 +271,24 @@ export type DescribeRuleInput = Readonly<{
    * committing a second copy of one.
    */
   duplicateIds?: ReadonlySet<string>;
+  /**
+   * The SVG text of the codebook's custom shape assets, keyed by asset id, so
+   * a node type drawn in one of its own shapes is drawn in it. Without it such
+   * a type is drawn as a circle.
+   */
+  shapeSvgs?: Readonly<Record<string, string>>;
+  /**
+   * Whether the rule set holding this rule may compare an encrypted
+   * attribute's answers, rather than only check whether it is answered.
+   *
+   * Only an external-data panel may: its rules read the researcher's own rows,
+   * which are never encrypted. Every other rule set reads interview answers
+   * without the participant's passphrase, and the protocol schema refuses a
+   * comparison on an encrypted attribute there. Off unless the set says
+   * otherwise, so a caller that says nothing is told about a rule the schema
+   * would refuse.
+   */
+  allowEncryptedAttributes?: boolean;
   /**
    * The reader's own formatter, for every word in the sentence and every
    * problem reported beside it.
@@ -263,6 +300,16 @@ export type DescribeRuleInput = Readonly<{
    * formatter in, so what the row says and what the editor says agree.
    */
   intl?: IntlShape;
+  /**
+   * The protocol's languages, and the one an option label is read in.
+   *
+   * An operand picked from a categorical or ordinal attribute is named by its
+   * option's label, which is written per language; it is read in `locale`,
+   * falling back as the interview does. Omitted — a host holding only the
+   * codebook — each label reads in the first language it is written in.
+   */
+  localization?: ProtocolLocalization;
+  locale?: LocaleTag;
 }>;
 
 /**
@@ -498,6 +545,139 @@ const PRESENCE_OPERATOR_TEXT = defineMessages({
   },
 }) satisfies Record<PresenceOperator, MessageDescriptor>;
 
+/**
+ * A rule that counts edges, as one sentence: what is counted (edges of one
+ * type, named by `edgeType`, or of every type), how the count is compared
+ * and, where the comparison takes one, the number (`count`). Whole
+ * sentences, because how a count, a type name and a number fit together
+ * differs from language to language.
+ */
+const EDGE_COUNT_SENTENCES = defineMessages({
+  EXACTLY: {
+    id: 'protocolBuilder.ruleDescription.edgeCountSentenceExactly',
+    defaultMessage:
+      '{scope, select, any {Number of edges of any type is exactly {count, number}} other {Number of “{edgeType}” edges is exactly {count, number}}}',
+    description:
+      'Describes a rule about how many edges (relationships) join a node to other nodes. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, as the researcher wrote it, such as “Friend”. count is the number compared with.',
+  },
+  NOT: {
+    id: 'protocolBuilder.ruleDescription.edgeCountSentenceNot',
+    defaultMessage:
+      '{scope, select, any {Number of edges of any type is not {count, number}} other {Number of “{edgeType}” edges is not {count, number}}}',
+    description:
+      'Describes a rule about how many edges (relationships) join a node to other nodes: the number is anything but count. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, such as “Friend”.',
+  },
+  GREATER_THAN: {
+    id: 'protocolBuilder.ruleDescription.edgeCountSentenceGreaterThan',
+    defaultMessage:
+      '{scope, select, any {Number of edges of any type is more than {count, number}} other {Number of “{edgeType}” edges is more than {count, number}}}',
+    description:
+      'Describes a rule about how many edges (relationships) join a node to other nodes. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, such as “Friend”. count is the number compared with.',
+  },
+  GREATER_THAN_OR_EQUAL: {
+    id: 'protocolBuilder.ruleDescription.edgeCountSentenceGreaterThanOrEqual',
+    defaultMessage:
+      '{scope, select, any {Number of edges of any type is at least {count, number}} other {Number of “{edgeType}” edges is at least {count, number}}}',
+    description:
+      'Describes a rule about how many edges (relationships) join a node to other nodes. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, such as “Friend”. count is the number compared with.',
+  },
+  LESS_THAN: {
+    id: 'protocolBuilder.ruleDescription.edgeCountSentenceLessThan',
+    defaultMessage:
+      '{scope, select, any {Number of edges of any type is less than {count, number}} other {Number of “{edgeType}” edges is less than {count, number}}}',
+    description:
+      'Describes a rule about how many edges (relationships) join a node to other nodes. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, such as “Friend”. count is the number compared with.',
+  },
+  LESS_THAN_OR_EQUAL: {
+    id: 'protocolBuilder.ruleDescription.edgeCountSentenceLessThanOrEqual',
+    defaultMessage:
+      '{scope, select, any {Number of edges of any type is at most {count, number}} other {Number of “{edgeType}” edges is at most {count, number}}}',
+    description:
+      'Describes a rule about how many edges (relationships) join a node to other nodes. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, such as “Friend”. count is the number compared with.',
+  },
+  MOST: {
+    id: 'protocolBuilder.ruleDescription.edgeCountSentenceMost',
+    defaultMessage:
+      '{scope, select, any {Has the highest number of edges of any type among nodes of its type} other {Has the highest number of “{edgeType}” edges among nodes of its type}}',
+    description:
+      'Describes a rule that a node meets when no other node of the same node type has more edges (relationships) than it has; nodes that tie for the highest all meet it, but no node meets it when every node of that type has the same number. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, such as “Friend”. “its type” is the node type of the node the rule is about.',
+  },
+  FEWEST: {
+    id: 'protocolBuilder.ruleDescription.edgeCountSentenceFewest',
+    defaultMessage:
+      '{scope, select, any {Has the lowest number of edges of any type among nodes of its type} other {Has the lowest number of “{edgeType}” edges among nodes of its type}}',
+    description:
+      'Describes a rule that a node meets when no other node of the same node type has fewer edges (relationships) than it has; nodes that tie for the lowest all meet it, but no node meets it when every node of that type has the same number. scope is “any” when edges of every type are counted together; otherwise edgeType is the name of the one edge type counted, such as “Friend”. “its type” is the node type of the node the rule is about.',
+  },
+}) satisfies Record<EdgeCountComparison, MessageDescriptor>;
+
+/** What each way of comparing a count of edges is called, as a choice. */
+const EDGE_COUNT_CHOICES = defineMessages({
+  EXACTLY: {
+    id: 'protocolBuilder.ruleDescription.edgeCountChoiceExactly',
+    defaultMessage: 'Is exactly',
+    description:
+      'Choice in the list of ways to compare the number of edges (relationships) a node has with a number the researcher types: the number of edges is exactly that number.',
+  },
+  NOT: {
+    id: 'protocolBuilder.ruleDescription.edgeCountChoiceNot',
+    defaultMessage: 'Is not',
+    description:
+      'Choice in the list of ways to compare the number of edges a node has with a number the researcher types: the number of edges is anything but that number.',
+  },
+  GREATER_THAN: {
+    id: 'protocolBuilder.ruleDescription.edgeCountChoiceGreaterThan',
+    defaultMessage: 'Is more than',
+    description:
+      'Choice in the list of ways to compare the number of edges a node has with a number the researcher types: the number of edges is greater than that number.',
+  },
+  GREATER_THAN_OR_EQUAL: {
+    id: 'protocolBuilder.ruleDescription.edgeCountChoiceGreaterThanOrEqual',
+    defaultMessage: 'Is at least',
+    description:
+      'Choice in the list of ways to compare the number of edges a node has with a number the researcher types: the number of edges is that number or more.',
+  },
+  LESS_THAN: {
+    id: 'protocolBuilder.ruleDescription.edgeCountChoiceLessThan',
+    defaultMessage: 'Is less than',
+    description:
+      'Choice in the list of ways to compare the number of edges a node has with a number the researcher types: the number of edges is smaller than that number.',
+  },
+  LESS_THAN_OR_EQUAL: {
+    id: 'protocolBuilder.ruleDescription.edgeCountChoiceLessThanOrEqual',
+    defaultMessage: 'Is at most',
+    description:
+      'Choice in the list of ways to compare the number of edges a node has with a number the researcher types: the number of edges is that number or fewer.',
+  },
+  MOST: {
+    id: 'protocolBuilder.ruleDescription.edgeCountChoiceMost',
+    defaultMessage: 'Is the highest among nodes of its type',
+    description:
+      'Choice in the list of ways to compare the number of edges a node has. It takes no number: the node has more edges than any other node of the same node type.',
+  },
+  FEWEST: {
+    id: 'protocolBuilder.ruleDescription.edgeCountChoiceFewest',
+    defaultMessage: 'Is the lowest among nodes of its type',
+    description:
+      'Choice in the list of ways to compare the number of edges a node has. It takes no number: the node has fewer edges than any other node of the same node type.',
+  },
+}) satisfies Record<EdgeCountComparison, MessageDescriptor>;
+
+export const edgeCountMessages = defineMessages({
+  anyEdge: {
+    id: 'protocolBuilder.ruleDescription.anyEdgeType',
+    defaultMessage: 'Edges of any type',
+    description:
+      'Choice in the list of edge types (kinds of relationship between network members) a rule can count, above the protocol’s own edge types: edges of every type are counted together.',
+  },
+});
+
+/** What each way of comparing a count of edges is called, for a list of them. */
+export const edgeCountComparisonText = (
+  comparison: EdgeCountComparison,
+  intl: IntlShape = englishIntl,
+): string => intl.formatMessage(EDGE_COUNT_CHOICES[comparison]);
+
 const generalMessages = defineMessages({
   egoLabel: {
     id: 'protocolBuilder.ruleDescription.egoLabel',
@@ -572,7 +752,11 @@ export function describeRule({
   codebook,
   targets,
   duplicateIds,
+  shapeSvgs = {},
+  allowEncryptedAttributes = false,
   intl = englishIntl,
+  localization,
+  locale,
 }: DescribeRuleInput): RuleDescription {
   const problems: RuleProblem[] = [];
   const say = (message: MessageDescriptor, values?: Record<string, string>) =>
@@ -631,8 +815,17 @@ export function describeRule({
       : undefined;
   const hasAttributeKey = Object.hasOwn(options, 'attribute');
 
-  const entity = describeEntity(codebook, target, entityTypeId, intl);
-  if (entity?.missing === true) {
+  const entity = describeEntity(
+    codebook,
+    target,
+    entityTypeId,
+    shapeSvgs,
+    intl,
+  );
+  // A rule that counts edges may name no type, to count every edge.
+  const countsEveryEdge =
+    isEdgeCountRuleDraft(rule) && entityTypeId === undefined;
+  if (entity?.missing === true && !countsEveryEdge) {
     problems.push({
       code: 'missingEntityType',
       message: say(
@@ -645,19 +838,67 @@ export function describeRule({
     });
   }
 
+  if (isEdgeCountRuleDraft(rule)) {
+    const comparison = isEdgeCountComparison(options.count)
+      ? options.count
+      : undefined;
+    if (!isCompleteRule(rule)) {
+      problems.push({
+        code: 'incomplete',
+        message: say(problemMessages.incomplete),
+      });
+    }
+    if (typeof rule.id !== 'string') {
+      problems.push({
+        code: 'missingId',
+        message: say(problemMessages.missingId),
+      });
+    } else if (duplicateIds?.has(rule.id) === true) {
+      problems.push({
+        code: 'duplicateId',
+        message: say(problemMessages.duplicateId),
+      });
+    }
+    // The whole rule is one sentence, which holds what is counted and the
+    // number too: how they fit together is each language's own.
+    const text =
+      comparison === undefined
+        ? ''
+        : intl.formatMessage(EDGE_COUNT_SENTENCES[comparison], {
+            scope: countsEveryEdge ? 'any' : 'type',
+            edgeType: entity?.label ?? '',
+            count: typeof options.value === 'number' ? options.value : 0,
+          });
+    return Object.freeze({
+      target,
+      entity: undefined,
+      attribute: undefined,
+      operator: Object.freeze({ id: comparison, text }),
+      operand: undefined,
+      attributePresence: false,
+      columns: false,
+      text,
+      problems: Object.freeze(problems),
+    });
+  }
+
   const variables =
     target === undefined ? {} : ruleVariables(codebook, target, entityTypeId);
   const definition = ruleVariable(variables, attributeId);
-  const attributeType = ruleVariableType(variables, attributeId);
+  // A node rule may name a layout of the codebook, which every node type
+  // shares, in place of a variable of its node type.
+  const layout = ruleLayout(codebook, target, entityTypeId, attributeId);
+  const attributeType =
+    layout === undefined ? ruleVariableType(variables, attributeId) : 'layout';
 
   const attribute: RuleDescriptionAttribute | undefined =
     attributeId === undefined
       ? undefined
       : Object.freeze({
           id: attributeId,
-          label: codebookLabel(definition?.name, attributeId),
+          label: codebookLabel(definition?.name ?? layout?.name, attributeId),
           type: attributeType,
-          missing: definition === undefined,
+          missing: definition === undefined && layout === undefined,
         });
 
   if (attribute?.missing === true) {
@@ -671,6 +912,21 @@ export function describeRule({
     typeof options.operator === 'string' && options.operator !== ''
       ? options.operator
       : undefined;
+
+  // Rules here are checked without the participant's passphrase, so they see
+  // an encrypted answer only as ciphertext: comparing it means nothing, while
+  // whether it was answered at all still reads true.
+  if (
+    definition?.encrypted === true &&
+    !allowEncryptedAttributes &&
+    operatorId !== undefined &&
+    !isPresenceOperator(operatorId)
+  ) {
+    problems.push({
+      code: 'encryptedAttribute',
+      message: say(problemMessages.encryptedAttribute),
+    });
+  }
   const isEgo = target === 'ego';
   // A presence rule's operator is the whole predicate ("Person exists"), so it
   // reads differently from the same operator inside an attribute rule.
@@ -680,7 +936,11 @@ export function describeRule({
     text: operatorText(operatorId, { isEgo, isPresenceRule }, intl),
   });
 
-  const choices = ruleVariableChoices(variables, attributeId);
+  const choices = ruleVariableChoices(
+    variables,
+    attributeId,
+    (label) => resolveTranslation(label, localization, locale).text,
+  );
   const authoredLabels =
     attributeType === 'categorical' || attributeType === 'ordinal';
   const labelFor = (item: string | number) =>
@@ -688,8 +948,7 @@ export function describeRule({
 
   // A presence rule and an attribute-existence rule both compare nothing, so
   // whatever a legacy protocol left at `value` is not part of the sentence.
-  const isExistenceOperator =
-    operatorId === 'EXISTS' || operatorId === 'NOT_EXISTS';
+  const isExistenceOperator = isPresenceOperator(operatorId);
   // The option COUNT operators compare how many options are selected, not
   // which, so their operand is a number and never an option label.
   const countsOptions =
@@ -872,7 +1131,8 @@ export function describeRule({
       message: say(problemMessages.missingId),
     });
   } else if (duplicateIds?.has(rule.id) === true) {
-    // The same id, twice in one set. `findDuplicateId` refuses the protocol
+    // The same id, twice in one set. `findDuplicateProtocolObjectIds` refuses
+    // the protocol
     // for it, and the rule ITSELF looks perfect — so this is the one problem
     // that cannot be found without the rules beside it, and the one the
     // researcher has no other way of seeing. Reported on BOTH rows, because
@@ -914,6 +1174,7 @@ function describeEntity(
   codebook: Readonly<Codebook>,
   target: RuleTargetType | undefined,
   entityTypeId: string | undefined,
+  shapeSvgs: Readonly<Record<string, string>>,
   intl: IntlShape,
 ): RuleDescriptionEntity | undefined {
   if (target === undefined) return undefined;
@@ -945,7 +1206,11 @@ function describeEntity(
     typeId: entityTypeId,
     label: codebookLabel(definition?.name, entityTypeId ?? ''),
     color: definition?.color ?? DEFAULT_NODE_COLOR,
-    shape: definition?.shape.default,
+    shape: resolveNodeShapeReference(
+      definition?.shape.default,
+      definition?.customShapes,
+      shapeSvgs,
+    ),
     missing: definition === undefined,
   });
 }
@@ -1091,6 +1356,13 @@ const problemMessages = defineMessages({
       'This rule refers to an attribute that is no longer in the codebook. Edit or delete the rule.',
     description:
       'Shown on a rule’s row in the rule list when the attribute the rule asks about has been deleted. An attribute is one variable a study records about a node, an edge or the ego.',
+  },
+  encryptedAttribute: {
+    id: 'protocolBuilder.ruleDescription.problemEncryptedAttribute',
+    defaultMessage:
+      'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
+    description:
+      'Shown on a rule’s row in the rule list when the rule compares the answers to an encrypted attribute, for example "is exactly" or "contains". An encrypted attribute’s answers can only be read with the passphrase the participant chose, and rules are checked without it, so the only rules allowed on one are those that check whether it was answered at all.',
   },
   invalidOperator: {
     id: 'protocolBuilder.ruleDescription.problemInvalidOperator',

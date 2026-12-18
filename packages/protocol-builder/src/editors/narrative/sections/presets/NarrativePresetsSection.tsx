@@ -5,7 +5,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 
-import { withoutAbsentValues } from '../../../../form/absentValues.ts';
+import { withoutAbsentEntries } from '../../../../form/absentValues.ts';
 import {
   RowDialog,
   RowList,
@@ -16,8 +16,10 @@ import {
   type RowValues,
 } from '../../../../form/rowDialog.tsx';
 import BuilderSection from '../../../../sections/BuilderSection.tsx';
-import { useStageSubject } from '../../../../sections/useStageSubject.ts';
+import { useStageNodeTypes } from '../../../../sections/useStageSubject.ts';
 import {
+  collapseNarrativePresetFor,
+  expandNarrativePreset,
   NarrativePresetFields,
   NarrativePresetPreview,
 } from './NarrativePresetFields.tsx';
@@ -36,9 +38,8 @@ const AT_LEAST_ONE_PRESET = createMessageError(messages.presetsAtLeastOne);
  * The ways of looking at the network this stage offers.
  *
  * The stage's `presets` and nothing else. Every preset describes the stage's
- * own subject — which of its attributes position the nodes, group them and
- * make them stand out — so there is nothing to build until a node type is
- * chosen, and the section says so rather than offering pickers with nothing in
+ * own node types — which of their attributes group the nodes and make them
+ * stand out — so there is nothing to build until a node type is chosen, and the section says so rather than offering pickers with nothing in
  * them.
  *
  * Not the shared `PromptsSection`, which is the same shape: a narrative stage
@@ -49,24 +50,26 @@ const AT_LEAST_ONE_PRESET = createMessageError(messages.presetsAtLeastOne);
  */
 export default function NarrativePresetsSection() {
   const intl = useAppIntl();
-  const subject = useStageSubject('node');
-  const waiting = subject === undefined;
+  const types = useStageNodeTypes();
+  const waiting = types.length === 0;
 
-  const rowList = useMemo<RowListConfig>(
-    () => ({
+  const rowList = useMemo<RowListConfig>(() => {
+    const collapse = collapseNarrativePresetFor(types);
+    return {
       Preview: NarrativePresetPreview,
       Editor: NarrativePresetFields,
       addTitle: messages.presetsAddTitle,
       editTitle: messages.presetsEditTitle,
       formId: 'narrative-preset-editor',
       name: PRESETS_FIELD,
-      normalize: (row) => withoutAbsentValues(row) as RowValues,
-    }),
-    [],
-  );
+      expand: expandNarrativePreset,
+      normalize: (row) => withoutAbsentEntries(collapse(row)),
+    };
+  }, [types]);
 
   return (
     <BuilderSection
+      sectionKey="presets"
       title={intl.formatMessage(messages.presetsTitle)}
       description={intl.formatMessage(
         waiting

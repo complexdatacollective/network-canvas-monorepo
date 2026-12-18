@@ -23,6 +23,19 @@ function workspace() {
   mkdirSync(join(cwd, '.changeset'));
   mkdirSync(join(cwd, 'apps/documentation'), { recursive: true });
   mkdirSync(join(cwd, 'apps/networkcanvas.com'), { recursive: true });
+  mkdirSync(join(cwd, 'workers/protocol-review'), { recursive: true });
+  writeFileSync(
+    join(cwd, 'workers/protocol-review/package.json'),
+    JSON.stringify(
+      {
+        name: '@codaco/protocol-review-worker',
+        version: '0.0.0',
+        private: true,
+      },
+      null,
+      2,
+    ),
+  );
   writeFileSync(
     join(cwd, 'apps/documentation/package.json'),
     JSON.stringify(
@@ -47,19 +60,6 @@ function workspace() {
       2,
     ),
   );
-  const studioPackages = {
-    '@codaco/studio-web': 'apps/studio/web',
-    '@codaco/studio-contract': 'packages/studio-contract',
-    '@codaco/studio-api': 'apps/studio/api',
-    '@codaco/studio-sync': 'packages/studio-sync',
-  };
-  for (const [name, dir] of Object.entries(studioPackages)) {
-    mkdirSync(join(cwd, dir), { recursive: true });
-    writeFileSync(
-      join(cwd, dir, 'package.json'),
-      JSON.stringify({ name, version: '0.1.0', private: true }, null, 2),
-    );
-  }
   return cwd;
 }
 
@@ -166,59 +166,10 @@ test('validateTargetPackages requires one complete lane', () => {
     validateTargetPackages(['@codaco/documentation', 'networkcanvas.com']),
     null,
   );
-  const studioLane = [
-    '@codaco/studio-web',
-    '@codaco/studio-contract',
-    '@codaco/studio-api',
-    '@codaco/studio-sync',
-  ];
-  assert.deepEqual(validateTargetPackages(studioLane), studioLane);
-  assert.equal(validateTargetPackages(['@codaco/studio-api']), null);
   assert.equal(
-    validateTargetPackages([...studioLane, '@codaco/documentation']),
+    validateTargetPackages(['@codaco/documentation', '@codaco/documentation']),
     null,
   );
-});
-
-test('versions the studio lane packages that have changesets and consumes only studio changesets', () => {
-  const cwd = workspace();
-  writeFileSync(
-    join(cwd, '.changeset/server.md'),
-    `---\n"@codaco/studio-api": minor\n"@codaco/studio-sync": patch\n---\n\nSync leases`,
-  );
-  writeFileSync(
-    join(cwd, '.changeset/keep.md'),
-    `---\n"@codaco/interview": patch\n---\n\nnormal lane`,
-  );
-
-  const studioLane = [
-    '@codaco/studio-web',
-    '@codaco/studio-contract',
-    '@codaco/studio-api',
-    '@codaco/studio-sync',
-  ];
-  const { plans, consumed } = planProductReleases(cwd, studioLane);
-  applyProductReleases(cwd, plans, consumed);
-
-  const server = JSON.parse(
-    readFileSync(join(cwd, 'apps/studio/api/package.json'), 'utf8'),
-  );
-  assert.equal(server.version, '0.2.0');
-  const sync = JSON.parse(
-    readFileSync(join(cwd, 'packages/studio-sync/package.json'), 'utf8'),
-  );
-  assert.equal(sync.version, '0.1.1');
-  const client = JSON.parse(
-    readFileSync(join(cwd, 'apps/studio/web/package.json'), 'utf8'),
-  );
-  assert.equal(client.version, '0.1.0');
-  assert.equal(existsSync(join(cwd, '.changeset/server.md')), false);
-  assert.equal(existsSync(join(cwd, '.changeset/keep.md')), true);
-
-  const body = renderPrBody(plans);
-  assert.match(body, /versions `@codaco\/studio-api`/);
-  assert.match(body, /no automated production deploy lane yet/);
-  assert.doesNotMatch(body, /Netlify \*\*production\*\*/);
 });
 
 test('creates a normal semver documentation release and changelog', () => {
@@ -271,4 +222,46 @@ test('no pending product changesets → empty plan, no writes', () => {
   const { plans, consumed } = planProductReleases(cwd);
   assert.deepEqual(plans, []);
   assert.deepEqual(consumed, []);
+});
+
+test('the protocol review Worker releases alone, and its release PR says it deploys', () => {
+  const lane = ['@codaco/protocol-review-worker'];
+  assert.deepEqual(validateTargetPackages(lane), lane);
+  assert.equal(
+    validateTargetPackages([...lane, '@codaco/documentation']),
+    null,
+  );
+
+  const cwd = workspace();
+  writeFileSync(
+    join(cwd, '.changeset/worker.md'),
+    `---\n"@codaco/protocol-review-worker": minor\n---\n\nFirst release of the review service.`,
+  );
+  writeFileSync(
+    join(cwd, '.changeset/docs.md'),
+    `---\n"@codaco/documentation": patch\n---\n\nFix a guide`,
+  );
+  const { plans, consumed } = planProductReleases(cwd, lane);
+  assert.deepEqual(consumed, ['worker']);
+  applyProductReleases(cwd, plans, consumed);
+
+  // The first release moves the version off the 0.0.0 the Worker was written
+  // at, which is what the diff-driven deploy job waits for.
+  assert.equal(
+    JSON.parse(
+      readFileSync(join(cwd, 'workers/protocol-review/package.json'), 'utf8'),
+    ).version,
+    '0.1.0',
+  );
+  assert.match(
+    readFileSync(join(cwd, 'workers/protocol-review/CHANGELOG.md'), 'utf8'),
+    /^# @codaco\/protocol-review-worker\n\n## 0\.1\.0\n[\s\S]*First release of the review service\./,
+  );
+  assert.equal(existsSync(join(cwd, '.changeset/worker.md')), false);
+  assert.equal(existsSync(join(cwd, '.changeset/docs.md')), true);
+
+  assert.match(
+    renderPrBody(plans),
+    /^Merging this PR deploys `@codaco\/protocol-review-worker` to Cloudflare \*\*production\*\* at `protocol-review\.networkcanvas\.com`\./,
+  );
 });

@@ -8,18 +8,23 @@ import {
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   asEntityAttributeReference,
   NodeDefinitionSchema,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
+import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import {
   attributeField,
   chooseAttribute,
   offeredAttributes,
+  unavailableAttributes,
+  unavailableReason,
 } from '../../../testing/attributePicker.ts';
+import { testTypeId, testVariableId, testId } from '../../../testing/testId.ts';
+import { CodebookEditorHost } from '../../__tests__/codebookEditorHost.tsx';
 import {
   shapeMappingDraft,
   shapeMappingIssue,
@@ -27,6 +32,14 @@ import {
 } from '../../shapeMapping.ts';
 import type { CodebookWriteOutcome } from '../../writes.ts';
 import CodebookEntityEditor from '../CodebookEntityEditor.tsx';
+
+const PERSON_TYPE = testTypeId('person');
+const AGE = testVariableId('age');
+const ALIVE = testVariableId('alive');
+const CONTACT = testVariableId('contact');
+const ETHNICITY = testVariableId('ethnicity');
+const NOTES = testVariableId('notes');
+const CLOSENESS = testVariableId('closeness');
 
 /**
  * Drawing a node type as a different shape depending on one of its attributes:
@@ -39,32 +52,65 @@ import CodebookEntityEditor from '../CodebookEntityEditor.tsx';
  * is the failure worth guarding.
  */
 
-const SUBJECT = { entity: 'node', type: 'person' } as const;
-const PERSON_SECTION = sectionId({ kind: 'codebookNode', typeId: 'person' });
+const SUBJECT = { entity: 'node', type: PERSON_TYPE } as const;
+const PERSON_SECTION = sectionId({ kind: 'codebookNode', typeId: PERSON_TYPE });
 
 const VARIABLES: Record<string, unknown> = {
-  ethnicity: {
+  [ETHNICITY]: {
     name: 'Ethnicity',
     type: 'categorical',
     component: 'CheckboxGroup',
     options: [
-      { label: 'Asian', value: 'asian' },
-      { label: 'White', value: 'white' },
+      {
+        id: testId('option/Ethnicity/asian'),
+        label: { en: 'Asian' },
+        value: 'asian',
+      },
+      {
+        id: testId('option/Ethnicity/white'),
+        label: { en: 'White' },
+        value: 'white',
+      },
     ],
   },
-  alive: { name: 'Alive', type: 'boolean', component: 'Toggle' },
-  age: {
+  [CONTACT]: {
+    name: 'Contact',
+    type: 'categorical',
+    component: 'CheckboxGroup',
+    options: [
+      {
+        id: testId('option/Contact/a.b [1]'),
+        label: { en: 'a.b [1]' },
+        value: 'a.b [1]',
+      },
+      {
+        id: testId('option/Contact/友人'),
+        label: { en: '友人' },
+        value: '友人',
+      },
+    ],
+  },
+  [ALIVE]: {
+    name: 'Alive',
+    type: 'boolean',
+    component: 'Toggle',
+  },
+  [AGE]: {
     name: 'Age',
     type: 'number',
     component: 'Number',
     validation: { minValue: 0, maxValue: 120 },
   },
-  closeness: {
+  [CLOSENESS]: {
     name: 'Closeness',
     type: 'scalar',
     component: 'VisualAnalogScale',
   },
-  notes: { name: 'Notes', type: 'text', component: 'Text' },
+  [NOTES]: {
+    name: 'Notes',
+    type: 'text',
+    component: 'Text',
+  },
 };
 
 const person = (shape: Record<string, unknown>): SectionDoc => ({
@@ -89,15 +135,21 @@ const renderEditor = (
   document: SectionDoc = PERSON,
 ) => {
   render(
-    <CodebookEntityEditor
-      mode="update"
-      sessionKey="mapping"
-      subject={SUBJECT}
-      initialDraft={document}
-      authoritativeDocument={document}
-      existingEntityNames={[]}
-      onSubmit={onSubmit}
-    />,
+    <CodebookEditorHost>
+      <ProtocolLocalizationProvider
+        localization={{ defaultLocale: 'en', locales: ['en'] }}
+      >
+        <CodebookEntityEditor
+          mode="update"
+          sessionKey="mapping"
+          subject={SUBJECT}
+          initialDraft={document}
+          authoritativeDocument={document}
+          existingEntityNames={[]}
+          onSubmit={onSubmit}
+        />
+      </ProtocolLocalizationProvider>
+    </CodebookEditorHost>,
   );
   return userEvent.setup();
 };
@@ -157,7 +209,7 @@ describe('the shape mapping switch', () => {
       person({
         default: 'circle',
         dynamic: {
-          variable: 'ethnicity',
+          variable: ETHNICITY,
           type: 'discrete',
           map: [{ value: 'asian', shape: 'square' }],
         },
@@ -185,7 +237,7 @@ describe('the shape mapping switch', () => {
       person({
         default: 'circle',
         dynamic: {
-          variable: 'ethnicity',
+          variable: ETHNICITY,
           type: 'discrete',
           map: [{ value: 'asian', shape: 'square' }],
         },
@@ -195,9 +247,7 @@ describe('the shape mapping switch', () => {
     await user.click(toggle());
     await user.click(toggle());
 
-    expect(
-      screen.queryByRole('radiogroup', { name: 'Shape for Asian' }),
-    ).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Asian' })).toBeNull();
 
     await user.click(save());
     expect(
@@ -216,13 +266,20 @@ describe('the attribute a shape can follow', () => {
     await user.click(toggle());
 
     // The picker lists what it is offered by name; what matters here is that
-    // the text attribute is not among them.
+    // the text attribute is not among them, and is listed with the reason.
     expect(await offeredAttributes(user, attributeField('Attribute'))).toEqual([
-      'age',
-      'alive',
-      'closeness',
-      'ethnicity',
+      AGE,
+      ALIVE,
+      CLOSENESS,
+      CONTACT,
+      ETHNICITY,
     ]);
+    expect(
+      await unavailableAttributes(user, attributeField('Attribute')),
+    ).toEqual([NOTES]);
+    expect(
+      await unavailableReason(user, attributeField('Attribute'), NOTES),
+    ).toBe('Node shapes cannot be based on Text attributes.');
   });
 
   it('replaces the whole mapping when a different kind of attribute is chosen', async () => {
@@ -237,13 +294,13 @@ describe('the attribute a shape can follow', () => {
     expect(screen.queryByText('Thresholds')).toBeNull();
     expect(screen.getByText('Shape for each value')).toBeVisible();
 
-    await chooseShape(user, 'Shape for Asian', 'Square');
-    await chooseShape(user, 'Shape for White', 'Diamond');
+    await chooseShape(user, 'Asian', 'Square');
+    await chooseShape(user, 'White', 'Diamond');
     await user.click(save());
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(dynamicOf(onSubmit)).toEqual({
-      variable: 'ethnicity',
+      variable: ETHNICITY,
       type: 'discrete',
       map: [
         { value: 'asian', shape: 'square' },
@@ -265,13 +322,13 @@ describe('a mapping that follows one answer at a time', () => {
     await user.click(toggle());
     await chooseAttribute(user, attributeField('Attribute'), 'Alive');
 
-    await chooseShape(user, 'Shape for True', 'Circle');
-    await chooseShape(user, 'Shape for False', 'Diamond');
+    await chooseShape(user, 'True', 'Circle');
+    await chooseShape(user, 'False', 'Diamond');
     await user.click(save());
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(dynamicOf(onSubmit)).toEqual({
-      variable: 'alive',
+      variable: ALIVE,
       type: 'discrete',
       map: [
         { value: true, shape: 'circle' },
@@ -280,19 +337,57 @@ describe('a mapping that follows one answer at a time', () => {
     });
   });
 
+  /**
+   * Option values are researcher-typed text: they may hold spaces, dots,
+   * brackets and any script. Each answer's row is therefore named by its
+   * position, because a name built from the value would read as a path (`a.b`
+   * nested, `x[0]` indexed) wherever a name is interpreted as one.
+   */
+  it('names the row of an answer by position, whatever its value holds', async () => {
+    const onSubmit = vi.fn<SubmitEntity>(applied);
+    const user = renderEditor(onSubmit, person({ default: 'circle' }));
+    await user.click(toggle());
+    await chooseAttribute(user, attributeField('Attribute'), 'Contact');
+
+    await chooseShape(user, 'a.b [1]', 'Square');
+    await chooseShape(user, '友人', 'Diamond');
+    await user.click(save());
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(dynamicOf(onSubmit)).toEqual({
+      variable: CONTACT,
+      type: 'discrete',
+      map: [
+        { value: 'a.b [1]', shape: 'square' },
+        { value: '友人', shape: 'diamond' },
+      ],
+    });
+    expect(
+      document.querySelector('[data-field-name="shape-for-each-value"]'),
+    ).not.toBeNull();
+    expect(document.querySelector('[data-field-name*="a.b"]')).toBeNull();
+    expect(document.querySelector('[name*="a.b"]')).toBeNull();
+  });
+
   it('says so while any answer still has no shape of its own', async () => {
     const onSubmit = vi.fn<SubmitEntity>(applied);
     const user = renderEditor(onSubmit);
     await user.click(toggle());
     await chooseAttribute(user, attributeField('Attribute'), 'Ethnicity');
 
-    const notice = 'Some values are unmapped and will use the default shape.';
-    expect(screen.getByText(notice)).toBeVisible();
+    const notice = 'Uses the default shape';
+    expect(screen.getAllByText(notice)).toHaveLength(2);
+    expect(
+      screen.getByRole('radiogroup', { name: 'Asian' }),
+    ).toHaveAccessibleDescription(notice);
 
-    await chooseShape(user, 'Shape for Asian', 'Square');
-    expect(screen.getByText(notice)).toBeVisible();
+    await chooseShape(user, 'Asian', 'Square');
+    expect(screen.getAllByText(notice)).toHaveLength(1);
+    expect(
+      screen.getByRole('radiogroup', { name: 'Asian' }),
+    ).not.toHaveAccessibleDescription();
 
-    await chooseShape(user, 'Shape for White', 'Diamond');
+    await chooseShape(user, 'White', 'Diamond');
     expect(screen.queryByText(notice)).toBeNull();
   });
 
@@ -301,7 +396,7 @@ describe('a mapping that follows one answer at a time', () => {
     const user = renderEditor(onSubmit);
     await user.click(toggle());
     await chooseAttribute(user, attributeField('Attribute'), 'Ethnicity');
-    await chooseShape(user, 'Shape for Asian', 'Square');
+    await chooseShape(user, 'Asian', 'Square');
     await user.click(save());
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
@@ -515,7 +610,7 @@ describe('a mapping that changes shape at a threshold', () => {
     await user.click(save());
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(dynamicOf(onSubmit)).toEqual({
-      variable: 'age',
+      variable: AGE,
       type: 'breakpoints',
       thresholds: [
         { value: 5, shape: 'square' },
@@ -595,7 +690,7 @@ describe('shapeMappingIssue', () => {
     expect(
       shapeMappingIssue(
         {
-          variable: asEntityAttributeReference('age'),
+          variable: asEntityAttributeReference(AGE),
           type: 'breakpoints',
           thresholds: [
             { value: 10, shape: 'square' },
@@ -611,7 +706,7 @@ describe('shapeMappingIssue', () => {
     expect(
       shapeMappingIssue(
         {
-          variable: asEntityAttributeReference('age'),
+          variable: asEntityAttributeReference(AGE),
           type: 'breakpoints',
           thresholds: [
             { value: 10, shape: 'square' },
@@ -650,7 +745,7 @@ describe('shapeMappingIssue', () => {
     expect(
       shapeMappingIssue(
         shapeMappingDraft({
-          variable: 'age',
+          variable: AGE,
           type: 'sometimes',
           thresholds: [{ value: 10, shape: 'square' }],
         }),
@@ -673,7 +768,7 @@ describe('a mapping left pointing at an attribute no shape can follow', () => {
       person({
         default: 'circle',
         dynamic: {
-          variable: 'notes',
+          variable: NOTES,
           type: 'discrete',
           map: [{ value: 'anything', shape: 'square' }],
         },
@@ -685,10 +780,11 @@ describe('a mapping left pointing at an attribute no shape can follow', () => {
       screen.getByRole('switch', { name: 'Map attribute to shape' }),
     ).toBeChecked();
     expect(await offeredAttributes(user, attributeField('Attribute'))).toEqual([
-      'age',
-      'alive',
-      'closeness',
-      'ethnicity',
+      AGE,
+      ALIVE,
+      CLOSENESS,
+      CONTACT,
+      ETHNICITY,
     ]);
 
     // Through an edit that has nothing to do with the mapping, because an

@@ -1,27 +1,38 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { testId } from '../../../__tests__/testIds';
+
 vi.mock('../../../hooks/useStageSelector', () => ({
   useStageSelector: () => ({
     categoricalOptions: undefined,
     groupValues: [],
     edges: [],
-    highlightLabels: [],
   }),
 }));
 
+import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import PresetSwitcher from '../PresetSwitcher';
 
-const PRESETS = [
-  { label: 'First' },
-  { label: 'Second' },
-  { label: 'Third' },
-] as unknown as React.ComponentProps<typeof PresetSwitcher>['presets'];
+const HEADINGS = {
+  attributes: 'Attributes',
+  links: 'Links',
+  groups: undefined,
+};
+
+const layout = 'layout';
+
+const PRESETS: React.ComponentProps<typeof PresetSwitcher>['presets'] = [
+  { id: testId('first'), label: { en: 'First' }, layout },
+  { id: testId('second'), label: { en: 'Second' }, layout },
+  { id: testId('third'), label: { en: 'Third' }, layout },
+];
 
 function renderSwitcher(activePreset: number) {
   return render(
     <PresetSwitcher
       presets={PRESETS}
+      headings={HEADINGS}
       activePreset={activePreset}
       highlightIndex={0}
       showHighlighting={false}
@@ -34,6 +45,7 @@ function renderSwitcher(activePreset: number) {
       onToggleHighlighting={vi.fn()}
       dragConstraints={{ current: null }}
     />,
+    { wrapper: TestProtocolLocalization },
   );
 }
 
@@ -83,6 +95,7 @@ describe('PresetSwitcher keeps keyboard focus at the ends of the list', () => {
     rerender(
       <PresetSwitcher
         presets={PRESETS}
+        headings={HEADINGS}
         activePreset={PRESETS.length - 1}
         highlightIndex={0}
         showHighlighting={false}

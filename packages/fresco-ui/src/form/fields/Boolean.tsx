@@ -1,13 +1,19 @@
 'use client';
 
 import { motion } from 'motion/react';
-import { useCallback, useRef } from 'react';
+import { useCallback, useId, useRef } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
-import Button from '../../Button';
-import { RenderMarkdown } from '../../RenderMarkdown';
+import { Button } from '../../Button';
+import { springs } from '../../motion';
+import OptionLabel from '../../OptionLabel';
+import {
+  type PresentationalText,
+  presentationalTextProps,
+  presentationalTextValue,
+} from '../../PresentationalText';
 import {
   controlVariants,
   groupSpacingVariants,
@@ -19,9 +25,10 @@ import {
 import { headingVariants } from '../../typography/Heading';
 import { cva, cx } from '../../utils/cva';
 import type { CreateFormFieldProps } from '../Field/types';
+import { useFormFeedback } from '../FormFeedbackListener';
 import { getInputState } from '../utils/getInputState';
 
-const messages = defineMessages({
+export const messages = defineMessages({
   yes: {
     id: 'frescoUi.booleanField.yes',
     defaultMessage: 'Yes',
@@ -40,9 +47,14 @@ const messages = defineMessages({
 });
 
 type BooleanOption = {
-  label: string;
+  label: PresentationalText;
   value: boolean;
   negative?: boolean;
+  /** This answer alone cannot be chosen; the other still can. */
+  disabled?: boolean;
+  /** Said about this answer alone, such as why it is unavailable: its
+   * accessible description, not shown. */
+  description?: string;
 };
 
 const optionCardOwnVariants = cva({
@@ -115,18 +127,12 @@ const booleanIndicatorVariants = cva({
   ],
 });
 
-const selectionSpring = {
-  type: 'spring' as const,
-  duration: 0.3,
-  bounce: 0.15,
-};
-
 type BooleanFieldProps = CreateFormFieldProps<
   boolean,
   'fieldset',
   {
     noReset?: boolean;
-    label?: string;
+    label?: PresentationalText;
     options?: BooleanOption[];
   }
 >;
@@ -157,11 +163,7 @@ function BooleanIndicator({
           r="10"
           initial={false}
           animate={{ scale: isSelected ? 1 : 0 }}
-          transition={{
-            type: 'spring',
-            bounce: 0.3,
-            duration: isSelected ? 0.3 : 0.15,
-          }}
+          transition={springs.press}
         />
       </svg>
     </span>
@@ -187,20 +189,24 @@ export default function BooleanField(props: BooleanFieldProps) {
   } = props;
 
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const { onOptionToggle } = useFormFeedback();
 
+  // The person's own choice. Choosing the answer already chosen changes
+  // nothing, so it is not reported as a choice.
   const handleSelect = useCallback(
     (optionValue: boolean) => {
       if (readOnly || !onChange) return;
       onChange(optionValue);
+      if (optionValue !== value) onOptionToggle(true);
     },
-    [onChange, readOnly],
+    [onChange, onOptionToggle, readOnly, value],
   );
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent, index: number) => {
       const enabledIndices = options
         .map((_opt, i) => i)
-        .filter(() => !disabled);
+        .filter((i) => !disabled && !options[i]?.disabled);
 
       const currentEnabledIndex = enabledIndices.indexOf(index);
       if (currentEnabledIndex === -1) return;
@@ -229,6 +235,16 @@ export default function BooleanField(props: BooleanFieldProps) {
   );
 
   const groupState = getInputState(props);
+  const descriptionIdPrefix = useId();
+  // The chosen answer holds the tab stop. With nothing chosen, or when the
+  // chosen answer cannot be chosen (a disabled button leaves the tab order),
+  // the first answer that can be chosen holds it.
+  const firstEnabled = options.findIndex((option) => !option.disabled);
+  const selectedIndex = options.findIndex((option) => option.value === value);
+  const tabStop =
+    selectedIndex >= 0 && !options[selectedIndex]?.disabled
+      ? selectedIndex
+      : firstEnabled;
 
   return (
     <div className={cx('flex w-full flex-col gap-2', className)}>
@@ -243,16 +259,26 @@ export default function BooleanField(props: BooleanFieldProps) {
         // a content-sized container to zero width).
         className="flex w-full flex-row flex-wrap items-stretch gap-2 border-0 p-0 *:min-w-0 *:grow"
         disabled={disabled}
-        aria-label={label ?? rest['aria-label']}
+        aria-label={
+          label === undefined
+            ? rest['aria-label']
+            : presentationalTextValue(label)
+        }
         aria-labelledby={rest['aria-labelledby']}
         aria-invalid={rest['aria-invalid'] ?? undefined}
         aria-readonly={readOnly || undefined}
         data-readonly={readOnly ? 'true' : undefined}
       >
-        {label && <legend className="sr-only">{label}</legend>}
+        {label && (
+          <legend className="sr-only" {...presentationalTextProps(label)}>
+            {presentationalTextValue(label)}
+          </legend>
+        )}
         {options.map((option, index) => {
           const isSelected = value === option.value;
-          const optionState = disabled
+          const optionDisabled = Boolean(disabled) || Boolean(option.disabled);
+          const descriptionId = `${descriptionIdPrefix}-${index}`;
+          const optionState = optionDisabled
             ? 'disabled'
             : readOnly
               ? 'readOnly'
@@ -267,13 +293,13 @@ export default function BooleanField(props: BooleanFieldProps) {
                 optionRefs.current[index] = el;
               }}
               type="button"
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a card in a roving-focus radio group, the element Base UI's Radio also renders; a native radio input cannot be the card.
               role="radio"
               aria-checked={isSelected}
               data-value={String(option.value)}
               data-negative={option.negative ? 'true' : undefined}
-              tabIndex={
-                isSelected || (value === undefined && index === 0) ? 0 : -1
-              }
+              aria-describedby={option.description ? descriptionId : undefined}
+              tabIndex={index === tabStop ? 0 : -1}
               className={optionCardVariants({
                 selected: isSelected,
                 state: optionState,
@@ -281,34 +307,58 @@ export default function BooleanField(props: BooleanFieldProps) {
                 size: 'md',
               })}
               onClick={() => {
-                if (!disabled && !readOnly) {
+                if (!optionDisabled && !readOnly) {
                   handleSelect(option.value);
                 }
               }}
               onKeyDown={(e) => handleKeyDown(e, index)}
-              disabled={disabled}
-              whileTap={disabled || readOnly ? undefined : { scale: 0.98 }}
-              transition={selectionSpring}
+              disabled={optionDisabled}
+              whileTap={
+                optionDisabled || readOnly ? undefined : { scale: 0.98 }
+              }
+              transition={springs.press}
             >
               <BooleanIndicator
                 isSelected={isSelected}
                 state={optionState}
                 negative={option.negative}
               />
-              <span
-                className={headingVariants({ level: 'label', margin: 'none' })}
-              >
-                <RenderMarkdown>{option.label}</RenderMarkdown>
-              </span>
+              <OptionLabel
+                label={option.label}
+                render={
+                  <span
+                    className={headingVariants({
+                      level: 'label',
+                      margin: 'none',
+                    })}
+                  />
+                }
+              />
             </motion.button>
           );
         })}
+        {/* Outside the answers, whose content names them, so a description
+            is not read as part of the name. */}
+        {options.map((option, index) =>
+          option.description ? (
+            <span
+              key={`description-${String(option.value)}`}
+              id={`${descriptionIdPrefix}-${index}`}
+              className="sr-only"
+            >
+              {option.description}
+            </span>
+          ) : null,
+        )}
       </fieldset>
       {!noReset && value !== undefined && (
         <Button
           variant="link"
           size="sm"
-          onClick={() => onChange?.(undefined)}
+          onClick={() => {
+            onChange?.(undefined);
+            onOptionToggle(false);
+          }}
           disabled={Boolean(disabled) || Boolean(readOnly)}
         >
           {intl.formatMessage(messages.resetAnswer)}

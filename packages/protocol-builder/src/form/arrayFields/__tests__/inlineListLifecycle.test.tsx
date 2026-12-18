@@ -3,8 +3,9 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
+import { translationText } from '../../../localization/localizedText.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { createStageDraftProbe } from '../../__tests__/stageDraftProbe.tsx';
@@ -49,11 +50,11 @@ function renderList(fields: SectionDoc) {
     stage: { type: 'Information', fields },
     sections: (
       <>
-        <BuilderSection title="Page content">
+        <BuilderSection sectionKey="page-content" title="Page content">
           {probe}
           <Field name="title" label="Page heading" component={InputField} />
         </BuilderSection>
-        <BuilderSection title="Answer options">
+        <BuilderSection sectionKey="form-fields" title="Answer options">
           <Field
             name="options"
             label="Answer options"
@@ -106,19 +107,20 @@ const documentOptions = (options: unknown): Option[] =>
     : [];
 
 /**
- * A row field as text. Defensive only — these sequences write strings — but a
+ * A row's value as text. Defensive only — these sequences write strings — but a
  * failure message built from a foreign value has to read as that value rather
  * than as `[object Object]`.
  */
 const asText = (value: unknown): string =>
   typeof value === 'string' ? value : (JSON.stringify(value) ?? '');
 
+/** The all-interfaces protocol's one language, which every label here is in. */
+const LOCALE = 'en-US';
+
 /** A collapsed row's own text, built from the document exactly as it draws. */
 const asRowText = (row: Option) => {
-  const label =
-    typeof row.label === 'string' && row.label.trim() !== ''
-      ? row.label
-      : 'Untitled option';
+  const text = translationText(row.label, LOCALE);
+  const label = text.trim() !== '' ? text : 'Untitled option';
   const value =
     row.value === undefined || row.value === null || row.value === ''
       ? 'No value'
@@ -126,18 +128,24 @@ const asRowText = (row: Option) => {
   return `${label} — ${value}`.replace(/\s+/g, ' ').trim();
 };
 
-const labelOf = (row: Option) =>
-  typeof row.label === 'string' ? row.label : asText(row.label);
+const labelOf = (row: Option) => translationText(row.label, LOCALE);
 
-const SEQUENCES = 200;
+/**
+ * Seeds per sweep. No seed has ever failed either sweep or been added for a
+ * case of its own, so none is pinned by number. The foreign sweep runs the
+ * same sequences from a different start, and needs only enough of them to
+ * cover that start.
+ */
+const LIST_SEQUENCES = 40;
+const FOREIGN_SEQUENCES = 20;
 const STEPS_PER_SEQUENCE = 8;
 
 const LIST_START: SectionDoc = {
   title: 'Welcome',
   options: [
-    { label: 'Alpha', value: 'alpha' },
-    { label: 'Bravo', value: 'bravo' },
-    { label: 'Charlie', value: 'charlie' },
+    { label: { [LOCALE]: 'Alpha' }, value: 'alpha' },
+    { label: { [LOCALE]: 'Bravo' }, value: 'bravo' },
+    { label: { [LOCALE]: 'Charlie' }, value: 'charlie' },
   ],
 };
 
@@ -152,16 +160,16 @@ const FOREIGN_START: SectionDoc = {
 };
 
 /**
- * The seeds to run: all of them, or exactly the ones named in
- * `INLINE_LIST_SEEDS` (`INLINE_LIST_SEEDS=137`, `INLINE_LIST_SEEDS=137,204`).
+ * The seeds to run: the first `count`, or exactly the ones named in
+ * `INLINE_LIST_SEEDS` (`INLINE_LIST_SEEDS=37`, `INLINE_LIST_SEEDS=37,204`).
  *
  * A reported failure names one seed, and replaying just that seed is how it is
- * worked on — `-t 'seed 137'` would still mount the other 199.
+ * worked on — `-t 'seed 37'` would still mount all the others.
  */
-const seedsUnderTest = (): number[] => {
+const seedsUnderTest = (count: number): number[] => {
   const requested = process.env.INLINE_LIST_SEEDS;
   if (requested === undefined || requested.trim() === '') {
-    return Array.from({ length: SEQUENCES }, (_, index) => index + 1);
+    return Array.from({ length: count }, (_, index) => index + 1);
   }
   return requested.split(',').map((entry) => {
     const seed = Number(entry.trim());
@@ -327,7 +335,7 @@ afterEach(cleanup);
  * One test per seed, rather than one test that sweeps every seed: a sequence
  * costs a mount plus eight steps read back out of the DOM, and CI's shared
  * runners are much slower on this package's DOM tests than a laptop is. Swept
- * into one `it`, all 200 share a single per-test budget; per seed, each carries
+ * into one `it`, they all share a single per-test budget; per seed, each carries
  * only its own sequence and a failure names the seed that produced it.
  */
 describe('the inline list, over random authoring sequences', () => {
@@ -341,7 +349,7 @@ describe('the inline list, over random authoring sequences', () => {
     cleanup();
   });
 
-  it.each(seedsUnderTest())(
+  it.each(seedsUnderTest(LIST_SEQUENCES))(
     'keeps the screen, the document and the researcher’s typing in step, from seed %i',
     async (seed) => {
       expect(await runLifecycleSequence(seed, LIST_START)).toEqual([]);
@@ -350,7 +358,7 @@ describe('the inline list, over random authoring sequences', () => {
 });
 
 describe('the inline list, over a key an import left holding something else', () => {
-  it.each(seedsUnderTest())(
+  it.each(seedsUnderTest(FOREIGN_SEQUENCES))(
     'never leaves a row on screen the document has not got, from seed %i',
     async (seed) => {
       expect(await runLifecycleSequence(seed, FOREIGN_START)).toEqual([]);

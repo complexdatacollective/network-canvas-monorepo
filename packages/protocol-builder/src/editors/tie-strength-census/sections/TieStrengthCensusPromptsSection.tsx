@@ -7,21 +7,24 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import Section from '@codaco/fresco-ui/Section';
+import { tieStrengthCensusPromptSchema } from '@codaco/protocol-validation';
 import type { VariableType } from '@codaco/protocol-validation';
 
 import {
+  attributeChoices,
+  markCrossClassUses,
+  markInterfaceOwned,
+  onlyTypeReason,
+} from '../../../codebook/attributeAvailability.ts';
+import {
   buildExclusiveVariableSlotMap,
   buildVariableRoleMap,
-  excludeInterfaceOwned,
-  excludeValidatedUses,
   hasValidatedUse,
   interfaceOwnedPickIssue,
 } from '../../../codebook/variableRoles.ts';
-import {
-  PromptTextField,
-  PromptTextPreview,
-} from '../../../fields/PromptTextField.tsx';
-import RichTextField from '../../../fields/RichTextField.tsx';
+import CensusNodeTypesField from '../../../fields/CensusNodeTypesField.tsx';
+import { LocalizedRichTextField } from '../../../fields/LocalizedStringField.tsx';
+import { PromptTextField } from '../../../fields/PromptTextField.tsx';
 import VariablePickerField from '../../../fields/VariablePickerField.tsx';
 import {
   crossClassPickIssue,
@@ -34,6 +37,8 @@ import type {
   RowValues,
 } from '../../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
+import { asLocalizedString } from '../../../localization/localizedText.ts';
+import { markdownTextShapeAt } from '../../../localization/textShape.ts';
 import { variablesForSubject } from '../../../protocol-context.ts';
 import { useRowValue } from '../../../sections/AttributeCodebookControls.tsx';
 import AttributeValueFields, {
@@ -44,11 +49,30 @@ import PromptsSection from '../../../sections/PromptsSection.tsx';
 import { useOptionsRowCommit } from '../../../sections/useOptionsRowCommit.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { censusMessages } from '../../dyad-census/sections/censusMessages.ts';
+import {
+  NODE_TYPES_FIELD,
+  nodeTypesOf,
+  useNewPromptNodeTypes,
+} from '../../dyad-census/sections/censusNodeTypes.ts';
+import {
+  CensusPromptPreview,
+  DyadCensusPairs,
+} from '../../dyad-census/sections/DyadCensusPairs.tsx';
 import EdgeTypeSection, {
   CREATE_EDGE_FIELD,
   edgeSubjectOf,
   missingEdgeTypeIssue,
+  unusableEdgeTypeIssue,
 } from '../../dyad-census/sections/EdgeTypeSection.tsx';
+import {
+  knownEdgeType,
+  useCensusPairs,
+} from '../../dyad-census/sections/useCensusPairs.ts';
+import { useEntityTypeNames } from '../../one-to-many-dyad-census/sections/useEntityTypeNames.ts';
+
+const DECLINE_SHAPE = markdownTextShapeAt(tieStrengthCensusPromptSchema, [
+  'negativeLabel',
+]);
 
 const SCALE_FIELD = 'edgeVariable';
 const DECLINE_FIELD = 'negativeLabel';
@@ -65,7 +89,7 @@ const SCALE_TYPE = 'ordinal' as const satisfies VariableType;
 const SCALE_LIMIT = 5;
 
 /** What only a Tie-Strength Census says; the shared words are in `censusMessages`. */
-const messages = defineMessages({
+export const tieStrengthPromptMessages = defineMessages({
   placeholder: {
     id: 'protocolBuilder.censusPrompts.tieStrengthPlaceholder',
     defaultMessage: 'Enter text for the prompt here...',
@@ -82,9 +106,9 @@ const messages = defineMessages({
   promptTextHint: {
     id: 'protocolBuilder.censusPrompts.tieStrengthPromptTextHint',
     defaultMessage:
-      'Refer clearly to the two people shown and phrase the prompt for a yes or no response.',
+      'Refer clearly to the two nodes shown, and phrase the prompt so that every point of the scale, and the decline response, is a sensible answer. To show the two nodes’ labels in the prompt, insert “First node: label” and “Second node: label” with the syringe button in the toolbar.',
     description:
-      'Guidance under the box where a researcher writes a Tie-Strength Census prompt, saying what the question has to name and what shape of answer it asks for.',
+      'Guidance under the box where a researcher writes a Tie-Strength Census prompt, saying what the question has to name and what answers it has to suit: the points of the scale set by the response attribute, and the decline response the participant uses to say the two nodes are not connected. A node is one entity in the network, which may not be a person. The two quoted names are entries in the menu that the toolbar’s syringe button opens (its tooltip is “Inject piped text from interview metadata or a network attribute”), and must match those entries’ own translations.',
   },
   edgeLabel: {
     id: 'protocolBuilder.censusPrompts.tieStrengthEdgeLabel',
@@ -226,7 +250,9 @@ const messages = defineMessages({
   },
 });
 
-const SCALE_GONE = createMessageError(messages.scaleGoneRefusal);
+const SCALE_GONE = createMessageError(
+  tieStrengthPromptMessages.scaleGoneRefusal,
+);
 
 const asString = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
@@ -284,7 +310,7 @@ function ScaleField({
   const { createProps, editor } = useCreateAttributeForSlot({
     subject,
     variableType: SCALE_TYPE,
-    title: intl.formatMessage(messages.scaleCreateLabel),
+    title: intl.formatMessage(tieStrengthPromptMessages.scaleCreateLabel),
     onCreated: (variableId) => setFieldValue(SCALE_FIELD, variableId),
   });
   const picked = asString(edgeVariable) ?? committed;
@@ -303,19 +329,26 @@ function ScaleField({
     // prompts are the authority on what this stage writes, and the saved copy
     // of them is stale the moment editing begins.
     const roleMap = buildVariableRoleMap(protocolContext, identity.id);
-    const pool = Object.entries(allVariables).flatMap(([value, variable]) =>
-      variable.type === SCALE_TYPE
-        ? [{ value, label: variable.name, type: variable.type }]
-        : [],
+    const pool = attributeChoices(
+      allVariables,
+      (type) => type === SCALE_TYPE,
+      onlyTypeReason(intl, SCALE_TYPE),
     );
-    const keep = picked === undefined ? [] : [picked];
-    return excludeInterfaceOwned(
-      buildExclusiveVariableSlotMap(protocolContext),
+    return markCrossClassUses(
+      roleMap,
       subject,
-      excludeValidatedUses(roleMap, subject, pool, keep),
-      keep,
+      markInterfaceOwned(
+        buildExclusiveVariableSlotMap(protocolContext),
+        subject,
+        pool,
+        intl,
+        picked,
+      ),
+      'unvalidated',
+      intl,
+      picked,
     );
-  }, [allVariables, identity.id, picked, protocolContext, subject]);
+  }, [allVariables, identity.id, intl, picked, protocolContext, subject]);
 
   // The list the researcher is LOOKING at. The points are edited inline in
   // this dialog and saving closes it, so a warning counted from the stored
@@ -346,17 +379,19 @@ function ScaleField({
 
   return (
     <Section
-      title={intl.formatMessage(messages.scaleTitle)}
-      description={intl.formatMessage(messages.scaleDescription)}
+      title={intl.formatMessage(tieStrengthPromptMessages.scaleTitle)}
+      description={intl.formatMessage(
+        tieStrengthPromptMessages.scaleDescription,
+      )}
     >
       <Field<typeof VariablePickerField>
         name={SCALE_FIELD}
         component={VariablePickerField}
-        label={intl.formatMessage(messages.scaleLabel)}
+        label={intl.formatMessage(tieStrengthPromptMessages.scaleLabel)}
         options={options}
-        emptyMessage={intl.formatMessage(messages.scaleEmpty)}
+        emptyMessage={intl.formatMessage(tieStrengthPromptMessages.scaleEmpty)}
         initialValue={committed}
-        required={intl.formatMessage(messages.scaleRequired)}
+        required={intl.formatMessage(tieStrengthPromptMessages.scaleRequired)}
         {...createProps}
       />
       {/*
@@ -373,10 +408,12 @@ function ScaleField({
       {valueCount > SCALE_LIMIT && (
         <Alert variant="warning" className="mt-6">
           <AlertTitle>
-            {intl.formatMessage(messages.scaleLimitTitle)}
+            {intl.formatMessage(tieStrengthPromptMessages.scaleLimitTitle)}
           </AlertTitle>
           <AlertDescription>
-            {intl.formatMessage(messages.scaleLimitDescription)}
+            {intl.formatMessage(
+              tieStrengthPromptMessages.scaleLimitDescription,
+            )}
           </AlertDescription>
         </Alert>
       )}
@@ -391,7 +428,20 @@ function ScaleField({
  */
 function TieStrengthCensusPromptEditor({ item }: RowEditorProps) {
   const intl = useAppIntl();
-  const { createEdge } = useFormValue([CREATE_EDGE_FIELD] as const);
+  const { codebook } = useProtocolContext();
+  const names = useEntityTypeNames();
+  const { createEdge, nodeTypes: nodeTypesValue } = useFormValue([
+    CREATE_EDGE_FIELD,
+    NODE_TYPES_FIELD,
+  ] as const);
+  // Until the fields register, the form has no values, so the first render
+  // reads the prompt being edited.
+  const edgeType = knownEdgeType(
+    codebook,
+    createEdge ?? item[CREATE_EDGE_FIELD],
+  );
+  const nodeTypes = nodeTypesOf(nodeTypesValue ?? item[NODE_TYPES_FIELD]);
+  const pairs = useCensusPairs(edgeType, nodeTypes);
 
   useClearScaleOnConnectionChange(createEdge);
 
@@ -399,42 +449,77 @@ function TieStrengthCensusPromptEditor({ item }: RowEditorProps) {
     <>
       <PromptTextField
         item={item}
-        placeholder={intl.formatMessage(messages.placeholder)}
+        placeholder={intl.formatMessage(tieStrengthPromptMessages.placeholder)}
         title={intl.formatMessage(censusMessages.promptTextTitle)}
-        description={intl.formatMessage(messages.promptTextDescription)}
-        hint={intl.formatMessage(messages.promptTextHint)}
+        description={intl.formatMessage(
+          tieStrengthPromptMessages.promptTextDescription,
+        )}
+        hint={intl.formatMessage(tieStrengthPromptMessages.promptTextHint)}
       />
       <Section
-        title={intl.formatMessage(messages.responseTitle)}
-        description={intl.formatMessage(messages.responseDescription)}
+        title={intl.formatMessage(tieStrengthPromptMessages.responseTitle)}
+        description={intl.formatMessage(
+          tieStrengthPromptMessages.responseDescription,
+        )}
       >
-        <EdgeTypeSection
-          title={intl.formatMessage(messages.edgeTitle)}
-          description={intl.formatMessage(messages.edgeDescription)}
-          label={intl.formatMessage(messages.edgeLabel)}
-          hint={intl.formatMessage(messages.edgeHint)}
-          requiredMessage={intl.formatMessage(messages.edgeRequired)}
-        />
+        <Section
+          title={intl.formatMessage(tieStrengthPromptMessages.edgeTitle)}
+          description={intl.formatMessage(
+            tieStrengthPromptMessages.edgeDescription,
+          )}
+        >
+          <EdgeTypeSection
+            label={intl.formatMessage(tieStrengthPromptMessages.edgeLabel)}
+            hint={intl.formatMessage(tieStrengthPromptMessages.edgeHint)}
+            requiredMessage={intl.formatMessage(
+              tieStrengthPromptMessages.edgeRequired,
+            )}
+            nodeTypes={nodeTypes}
+          />
+          <CensusNodeTypesField
+            item={item}
+            edgeType={edgeType}
+            chosen={nodeTypes}
+            names={names}
+          />
+          {edgeType !== undefined && pairs !== undefined && (
+            <DyadCensusPairs
+              pairs={pairs}
+              nodeTypes={nodeTypes}
+              edgeType={edgeType}
+              names={names}
+            />
+          )}
+        </Section>
         <ScaleField committed={asString(item[SCALE_FIELD])} />
         <Section
-          title={intl.formatMessage(messages.declineTitle)}
-          description={intl.formatMessage(messages.declineDescription)}
+          title={intl.formatMessage(tieStrengthPromptMessages.declineTitle)}
+          description={intl.formatMessage(
+            tieStrengthPromptMessages.declineDescription,
+          )}
         >
-          <Field<typeof RichTextField>
+          <Field<typeof LocalizedRichTextField>
             name={DECLINE_FIELD}
-            component={RichTextField}
-            label={intl.formatMessage(messages.declineLabel)}
-            hint={intl.formatMessage(messages.declineHint)}
-            placeholder={intl.formatMessage(messages.declinePlaceholder)}
-            singleLine
-            initialValue={asString(item[DECLINE_FIELD])}
-            required={intl.formatMessage(messages.declineRequired)}
+            component={LocalizedRichTextField}
+            shape={DECLINE_SHAPE}
+            dynamicValues="prompt"
+            label={intl.formatMessage(tieStrengthPromptMessages.declineLabel)}
+            hint={intl.formatMessage(tieStrengthPromptMessages.declineHint)}
+            placeholder={intl.formatMessage(
+              tieStrengthPromptMessages.declinePlaceholder,
+            )}
+            initialValue={asLocalizedString(item[DECLINE_FIELD])}
+            required={intl.formatMessage(
+              tieStrengthPromptMessages.declineRequired,
+            )}
           />
         </Section>
       </Section>
     </>
   );
 }
+
+const PROMPT_NODE_TYPE_KEYS = [NODE_TYPES_FIELD];
 
 /**
  * The questions a Tie-Strength Census asks about every pair of people.
@@ -446,6 +531,8 @@ function TieStrengthCensusPromptEditor({ item }: RowEditorProps) {
 export default function TieStrengthCensusPromptsSection() {
   const { identity } = useStageEditorForm();
   const protocolContext = useProtocolContext();
+  const names = useEntityTypeNames();
+  const newPrompt = useNewPromptNodeTypes(PROMPT_NODE_TYPE_KEYS);
 
   /**
    * The refusals a Tie-Strength prompt can earn that no control can raise for
@@ -453,7 +540,9 @@ export default function TieStrengthCensusPromptsSection() {
    * hide the reference the researcher has to repair.
    *
    * The connection type is asked about first: the scale hangs off it, so with
-   * the type gone there is no codebook to judge the attribute against.
+   * the type gone there is no codebook to judge the attribute against. A type
+   * that cannot connect any two of the prompt's node types is refused as well,
+   * because the participant would not be asked about any pair of nodes.
    */
   const scaleOptions = useOptionsRowCommit(SCALE_FIELD, (row) =>
     edgeSubjectOf(row[CREATE_EDGE_FIELD]),
@@ -463,10 +552,17 @@ export default function TieStrengthCensusPromptsSection() {
       row: RowValues,
       context: RowSaveContext,
     ): Promise<RowSaveOutcome> => {
-      const edgeIssue = missingEdgeTypeIssue(
-        protocolContext.codebook.edge ?? {},
-        row[CREATE_EDGE_FIELD],
-      );
+      const edgeIssue =
+        missingEdgeTypeIssue(
+          protocolContext.codebook.edge ?? {},
+          row[CREATE_EDGE_FIELD],
+        ) ??
+        unusableEdgeTypeIssue(
+          protocolContext.codebook,
+          row[CREATE_EDGE_FIELD],
+          nodeTypesOf(row[NODE_TYPES_FIELD]),
+          names,
+        );
       if (edgeIssue !== undefined) {
         return {
           refused: { fieldErrors: { [CREATE_EDGE_FIELD]: [edgeIssue] } },
@@ -515,15 +611,17 @@ export default function TieStrengthCensusPromptsSection() {
       // write anywhere.
       return await scaleOptions.commit(row, context);
     },
-    [identity.id, protocolContext, scaleOptions],
+    [identity.id, names, protocolContext, scaleOptions],
   );
 
   return (
     <PromptsSection
       PromptEditor={TieStrengthCensusPromptEditor}
-      PromptPreview={PromptTextPreview}
+      PromptPreview={CensusPromptPreview}
       beforeSave={beforeSave}
       expand={scaleOptions.expand}
+      itemTemplate={newPrompt}
+      requiresSubject={false}
     />
   );
 }

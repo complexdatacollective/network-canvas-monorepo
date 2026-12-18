@@ -1,12 +1,23 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
+import { interfaceTextAsShown } from '@codaco/interview/supplied-wording';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  parseSectionId,
+  sectionId,
+  UnknownSectionIdError,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   type Asset,
   assetSchema,
   type Codebook,
+  CurrentProtocolSchema,
   EdgeDefinitionSchema,
   type EdgeDefinition,
   EgoDefinitionSchema,
   type EgoDefinition,
+  type InterfaceText,
+  LayoutDefinitionSchema,
+  type LayoutDefinition,
   NodeDefinitionSchema,
   type NodeDefinition,
   type Stage,
@@ -14,12 +25,8 @@ import {
   type Variable,
   type Variables,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import {
-  parseSectionId,
-  sectionId,
-  UnknownSectionIdError,
-} from '@codaco/studio-sync/taxonomy';
+
+import type { ProtocolLocalization } from './localization/localizedText.ts';
 
 /**
  * What is wrong with a protocol section this package could not read.
@@ -122,6 +129,21 @@ export type ProtocolBuilderProtocolContext = Readonly<{
    */
   assets: Readonly<Record<string, Asset>>;
   orderedStages: readonly Readonly<Stage>[];
+  /**
+   * The languages the protocol is written in. Absent until the settings
+   * section has been read, or while its declaration is not valid.
+   */
+  localization?: ProtocolLocalization;
+  /**
+   * The words the interview itself shows for the protocol as it is saved, in
+   * the protocol's languages: for each entry the protocol shows, its own
+   * translation where it holds one and Network Canvas's wording where it
+   * does not (see `interfaceTextAsShown`). So an entry is here whether or not
+   * the protocol holds any wording for it, and one it does not show is not.
+   * Absent until the settings section has been read, or while it is not
+   * valid.
+   */
+  interfaceText?: InterfaceText;
   issues: readonly ProtocolContextIssue[];
 }>;
 
@@ -193,6 +215,7 @@ export function protocolContextFromSections(
   const issues: ProtocolContextIssue[] = [];
   const node = new Map<string, NodeDefinition>();
   const edge = new Map<string, EdgeDefinition>();
+  const layouts = new Map<string, LayoutDefinition>();
   const stages = new Map<string, Stage>();
   // Stages the protocol HAS and this read model could not use: the section is
   // there, it just did not pass the stage schema. Kept apart from the ones
@@ -203,6 +226,11 @@ export function protocolContextFromSections(
   const variableOwners = new Map<string, string>();
   const entityNameOwners = new Map<string, string>();
   let ego: EgoDefinition | undefined;
+  let localization: ProtocolLocalization | undefined;
+  let interfaceText: InterfaceText | undefined;
+  // Whether the settings section was read with valid interface text, which
+  // a protocol holding none of its own has too.
+  let interfaceTextRead = false;
   let stageOrder: string[] | null = null;
 
   const recordVariableIds = (
@@ -317,6 +345,12 @@ export function protocolContextFromSections(
         } else issues.push(...sectionIssues(id, result.error.issues));
         break;
       }
+      case 'codebookLayout': {
+        const result = LayoutDefinitionSchema.safeParse(document);
+        if (result.success) layouts.set(ref.layoutId, result.data);
+        else issues.push(...sectionIssues(id, result.error.issues));
+        break;
+      }
       case 'assets': {
         // The assets section IS the manifest — one entry per asset, keyed by
         // id. Each is parsed on its own so one malformed entry is reported
@@ -336,8 +370,36 @@ export function protocolContextFromSections(
         }
         break;
       }
-      case 'settings':
+      case 'settings': {
+        const result = CurrentProtocolSchema.shape.localization.safeParse(
+          document.localization,
+        );
+        if (result.success) {
+          localization = result.data;
+        } else {
+          issues.push(
+            ...sectionIssues(id, result.error.issues).map((issue) => ({
+              ...issue,
+              path: ['localization', ...issue.path],
+            })),
+          );
+        }
+        const text = CurrentProtocolSchema.shape.interfaceText.safeParse(
+          document.interfaceText,
+        );
+        if (text.success) {
+          interfaceTextRead = true;
+          interfaceText = text.data;
+        } else {
+          issues.push(
+            ...sectionIssues(id, text.error.issues).map((issue) => ({
+              ...issue,
+              path: ['interfaceText', ...issue.path],
+            })),
+          );
+        }
         break;
+      }
     }
   }
 
@@ -383,12 +445,26 @@ export function protocolContextFromSections(
     node: Object.freeze(Object.fromEntries(node)),
     edge: Object.freeze(Object.fromEntries(edge)),
     ...(ego === undefined ? {} : { ego }),
+    ...(layouts.size === 0
+      ? {}
+      : { layouts: Object.freeze(Object.fromEntries(layouts)) }),
   };
 
   return Object.freeze({
     codebook: Object.freeze(codebook),
     assets: Object.freeze(Object.fromEntries(assets)),
     orderedStages: Object.freeze(orderedStages),
+    ...(localization === undefined ? {} : { localization }),
+    ...(localization === undefined || !interfaceTextRead
+      ? {}
+      : {
+          interfaceText: interfaceTextAsShown({
+            localization,
+            codebook,
+            stages: orderedStages,
+            interfaceText,
+          }),
+        }),
     issues: Object.freeze(issues),
   });
 }

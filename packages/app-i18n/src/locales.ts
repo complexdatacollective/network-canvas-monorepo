@@ -1,8 +1,9 @@
 import type { MessageFormatElement } from 'react-intl';
 
 /**
- * Metadata for one app UI locale. Structurally identical to the protocol
- * localization design's `LocaleMetadata` so switch UI can present either.
+ * Metadata for one app UI locale. Structurally identical to protocol
+ * localization's `LocaleMetadata` (`@codaco/protocol-validation`) so switch
+ * UI can present either.
  * App locales are a closed, maintainer-curated set: `label` is a static
  * autonym reviewed in the PR that adds the locale, never derived at runtime.
  */
@@ -15,11 +16,10 @@ export type AppLocale = Readonly<{
 /**
  * A locale's messages. The two value forms are the two build modes, not a
  * choice a host makes: ICU source strings under the dev server and vitest,
- * pre-parsed AST in production, where `appI18n()` compiles every catalog and
- * drops the ICU parser from the bundle. A catalog that reaches a production
- * bundle as strings has nothing left to parse it, so a host that assembles one
- * outside the `src/locales/<tag>.json` the plugin compiles has to compile it
- * itself.
+ * pre-parsed AST in production, where `appI18n()` compiles every catalog. A
+ * host that assembles a catalog outside the `src/locales/<tag>.json` the
+ * plugin compiles gets strings, which are parsed at run time; compile it
+ * to AST to avoid that.
  */
 export type CatalogMessages = Readonly<
   Record<string, string | MessageFormatElement[]>
@@ -64,6 +64,8 @@ export function defineAppLocales<const T extends readonly AppLocale[]>(
  * (common.*, frescoUi.*, interview.*) must be complete for each entry; app
  * registries must be subsets. Extend this list in the same PR that adds a
  * locale to any app — the catalog guards fail until shared catalogs exist.
+ * A language may be listed before any app offers it (Arabic was): the shared
+ * catalogs come first, and each app then adds its own.
  */
 export const ecosystemLocales = defineAppLocales([
   { locale: 'en', label: 'English', direction: 'ltr' },
@@ -76,6 +78,7 @@ export const ecosystemLocales = defineAppLocales([
   { locale: 'pt-BR', label: 'Português (Brasil)', direction: 'ltr' },
   { locale: 'it', label: 'Italiano', direction: 'ltr' },
   { locale: 'fr', label: 'Français', direction: 'ltr' },
+  { locale: 'ar', label: 'العربية', direction: 'rtl' },
 ]);
 
 /**
@@ -92,6 +95,34 @@ export const pseudoAppLocale: AppLocale = {
 };
 
 /**
+ * Development-only right-to-left pseudo-locale: the interface is laid out
+ * right to left and every message's own text runs right to left too, while
+ * interpolated values keep their own direction, as a name or a number does
+ * inside an Arabic sentence. It shows what a right-to-left language does to a
+ * layout before any translation into one exists. The tag is the one Android
+ * gives its own right-to-left pseudo-locale; like `en-XA`, never include it in
+ * a production registry and never persist it.
+ */
+export const PSEUDO_RTL_LOCALE = 'ar-XB';
+
+export const pseudoRtlAppLocale: AppLocale = {
+  locale: PSEUDO_RTL_LOCALE,
+  label: 'Pseudo right-to-left (ar-XB)',
+  direction: 'rtl',
+};
+
+/** Every development pseudo-locale, in the order a language list shows them. */
+export const pseudoAppLocales: readonly AppLocale[] = [
+  pseudoAppLocale,
+  pseudoRtlAppLocale,
+];
+
+/** Whether a tag is one of the development pseudo-locales. */
+export function isPseudoLocale(locale: string | null | undefined): boolean {
+  return pseudoAppLocales.some((entry) => entry.locale === locale);
+}
+
+/**
  * Merges catalogs for one locale. Merge order at a host is
  * common → shared packages → app; ids are dot-namespaced per workspace, so
  * later-wins shallow merging is a formality rather than a conflict policy.
@@ -99,7 +130,9 @@ export const pseudoAppLocale: AppLocale = {
 export function mergeCatalogs(
   ...catalogs: readonly CatalogMessages[]
 ): CatalogMessages {
-  return Object.assign({}, ...catalogs) as CatalogMessages;
+  const merged: Record<string, string | MessageFormatElement[]> = {};
+  for (const catalog of catalogs) Object.assign(merged, catalog);
+  return merged;
 }
 
 /**
@@ -128,12 +161,13 @@ export async function loadCatalog(
   locale: string,
   ...packages: readonly CatalogLoaders[]
 ): Promise<CatalogMessages> {
-  const modules = await Promise.all(
-    packages.map((loaders) => loaders[locale]?.()),
+  const catalogs = await Promise.all(
+    packages.map(async (loaders) => {
+      const module = await loaders[locale]?.();
+      return module?.default ?? NO_CATALOG;
+    }),
   );
-  return mergeCatalogs(
-    ...modules.map((module) => module?.default ?? NO_CATALOG),
-  );
+  return mergeCatalogs(...catalogs);
 }
 
 /**

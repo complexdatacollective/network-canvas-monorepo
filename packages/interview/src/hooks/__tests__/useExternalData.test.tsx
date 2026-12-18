@@ -1,4 +1,5 @@
 import { render, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -49,14 +50,26 @@ vi.mock('react-redux', () => ({
     selector === 'getAssetManifest' ? assetManifest : codebook,
 }));
 
+import { testTypeId } from '../../__tests__/testIds';
+import { InterviewQueryClientProvider } from '../../contexts/InterviewQueryClientProvider';
 import useExternalData, { type ExternalDataStatus } from '../useExternalData';
 
-const SUBJECT = { entity: 'node', type: 'person' } as const;
+const PERSON = testTypeId('person');
+
+function withQueryClient(children: ReactNode) {
+  return (
+    <InterviewQueryClientProvider protocolKey="test-protocol">
+      {children}
+    </InterviewQueryClientProvider>
+  );
+}
+
+const SUBJECT = { entity: 'node', type: PERSON } as const;
 
 const makeNode = (id: string): NcNode => ({
   [entityPrimaryKeyProperty]: id,
   [entityAttributesProperty]: {},
-  type: 'person',
+  type: PERSON,
 });
 
 type Observation = { state: ExternalDataStatus['state']; hasData: boolean };
@@ -73,13 +86,14 @@ function observe(dataSource: string) {
     return null;
   }
 
-  render(<Probe />);
+  render(withQueryClient(<Probe />));
   return observations;
 }
 
 beforeEach(() => {
   onRequestAsset.mockReset();
   parseExternalNetworkAsset.mockReset();
+  captureException.mockClear();
 });
 
 /**
@@ -89,12 +103,61 @@ beforeEach(() => {
  * data, made before anything had been read.
  */
 describe('useExternalData reports where the read has got to', () => {
-  it('starts idle, before the read has been attempted', () => {
+  it('is loading from its first render, before the read has settled', () => {
     onRequestAsset.mockReturnValue(new Promise(() => undefined));
 
     const observations = observe('asset-1');
 
-    expect(observations[0]).toEqual({ state: 'idle', hasData: false });
+    expect(observations[0]).toEqual({ state: 'loading', hasData: false });
+  });
+
+  it('is idle for a source that is not external', () => {
+    const observations = observe('existing');
+
+    expect(observations.at(-1)).toEqual({ state: 'idle', hasData: false });
+    expect(onRequestAsset).not.toHaveBeenCalled();
+  });
+
+  it("never reports one source's data as another's", async () => {
+    assetManifest['asset-2'] = {
+      assetId: 'asset-2',
+      name: 'other.csv',
+      source: 'other.csv',
+    };
+    const nodes = [makeNode('a')];
+    onRequestAsset.mockImplementation((assetId) =>
+      assetId === 'asset-1'
+        ? Promise.resolve('blob:roster')
+        : new Promise(() => undefined),
+    );
+    parseExternalNetworkAsset.mockResolvedValue(nodes);
+
+    const observations: Observation[] = [];
+    function Probe({ dataSource }: { dataSource: string }) {
+      const { externalData, status } = useExternalData(dataSource, SUBJECT);
+      observations.push({
+        state: status.state,
+        hasData: externalData !== null,
+      });
+      return null;
+    }
+    const { rerender } = render(
+      withQueryClient(<Probe dataSource="asset-1" />),
+    );
+    await waitFor(() => {
+      expect(observations.at(-1)).toEqual({ state: 'ready', hasData: true });
+    });
+
+    const switchedAt = observations.length;
+    rerender(withQueryClient(<Probe dataSource="asset-2" />));
+
+    // From the first render with the new source, the first source's data is
+    // gone and the new source is loading; its read never settles here.
+    expect(observations.slice(switchedAt)).not.toHaveLength(0);
+    for (const observation of observations.slice(switchedAt)) {
+      expect(observation).toEqual({ state: 'loading', hasData: false });
+    }
+    delete assetManifest['asset-2'];
   });
 
   it('never claims to be ready without the data', async () => {
@@ -134,5 +197,9 @@ describe('useExternalData reports where the read has got to', () => {
       expect(observations.at(-1)?.state).toBe('error');
     });
     expect(observations.map((o) => o.state)).not.toContain('ready');
+    expect(captureException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'asset unavailable' }),
+      { feature: 'external-data' },
+    );
   });
 });

@@ -1,21 +1,15 @@
-// First, and as a dependency of this module rather than of main.tsx: it strips
-// a `?open=` protocol id or `?import=` hand-off key from the address bar as it
-// is evaluated, and `posthog.init` below must never see either. An entry's
-// import order does not survive bundling, which hoists this module into a
-// chunk shared with the preview entry that main's own code runs after; only a
-// direct dependency is guaranteed to be evaluated first.
-import './utils/urlLaunchRequest';
 // The no-external build carries no script loader, so an extension exists only
 // if it is bundled here. Exception autocapture is the one Architect uses;
 // importing it registers the error-wrapping hooks that `init` reads. Session
 // replay, surveys and the rest stay out of the bundle entirely.
 import 'posthog-js/dist/exception-autocapture';
-import posthog from 'posthog-js/dist/module.no-external';
+import { posthog } from 'posthog-js/dist/module.no-external';
 
 import {
   buildAppSuperProperties,
   POSTHOG_API_KEY,
   POSTHOG_HOST,
+  sendAnonymousPostHogEvent,
 } from '@codaco/shared-consts';
 
 import { appVersion } from './utils/appVersion';
@@ -89,9 +83,39 @@ export function initializeAnalytics({
   );
 }
 
-initializeAnalytics({
+/**
+ * How the Feedback control sends a response someone wrote: straight to the
+ * relay, as an anonymous event. It does not go through posthog-js, whose
+ * events carry this installation's ID and the client's own persistent
+ * identity, so responses cannot be linked to each other or to the
+ * installation's usage, or an email given in one to the rest. It rejects
+ * unless the relay accepts the event. Where analytics are off it sends
+ * nothing.
+ */
+export function feedbackSender({
+  disabled,
+  isDevelopment,
+}: AnalyticsEnvironment) {
+  if (isDevelopment || disabled) {
+    return async () => {};
+  }
+
+  return sendAnonymousPostHogEvent(
+    buildAppSuperProperties({
+      appKey: APP_KEY,
+      appName: APP_NAME,
+      version: appVersion,
+    }),
+  );
+}
+
+const environment: AnalyticsEnvironment = {
   disabled: import.meta.env.VITE_DISABLE_ANALYTICS === 'true',
   isDevelopment: import.meta.env.DEV,
-});
+};
+
+initializeAnalytics(environment);
+
+export const sendFeedbackEvent = feedbackSender(environment);
 
 export { posthog };

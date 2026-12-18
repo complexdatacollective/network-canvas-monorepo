@@ -1,11 +1,16 @@
 import { Schema } from 'effect';
 
-import { isSafeAssetSource } from '@codaco/protocol-validation';
 import {
+  isProtocolObjectId,
+  isSafeAssetSource,
+} from '@codaco/protocol-validation';
+
+import {
+  isCodebookSectionId,
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '../sections/taxonomy.ts';
 
 const NonEmptyString = Schema.String.check(Schema.isMinLength(1));
 
@@ -76,9 +81,21 @@ const DocumentPathSchema = Schema.Array(
   Schema.Union([Schema.String, Schema.Finite]),
 );
 
+/**
+ * The id of an object inside a protocol, as `@codaco/protocol-validation`'s
+ * `ProtocolObjectIdSchema` defines it.
+ */
+const ProtocolObjectIdString = Schema.String.pipe(
+  Schema.refine(isProtocolObjectId, {
+    message: 'not a protocol object id',
+  }),
+);
+
 export const SectionIssueSchema = Schema.Struct({
   path: DocumentPathSchema,
   message: Schema.String,
+  /** The object inside the section the issue is about, where it has an id. */
+  objectId: Schema.optionalKey(ProtocolObjectIdString),
 });
 
 /** One place a section names something: a reference, at its path. */
@@ -211,11 +228,65 @@ export const ResourceFailureReasonSchema = Schema.Literals([
   'unsupported-kind',
 ]);
 
+const PositionSchema = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
+
+/**
+ * Where a roster holds a character no export can carry, placed the way the
+ * researcher finds it in their own file: rows and lines count from 1 and a CSV
+ * header is row 1, a column name is placed by its position from 1 at the left,
+ * and nodes count from 1 in the order the file lists them. `character` is the
+ * code point written as `U+0007`.
+ */
+const RosterCharacterProblemSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal('columnName'),
+    column: PositionSchema,
+    character: Schema.String,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('cell'),
+    row: PositionSchema,
+    column: Schema.String,
+    character: Schema.String,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('attributeName'),
+    node: PositionSchema,
+    character: Schema.String,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('attributeValue'),
+    node: PositionSchema,
+    attribute: Schema.String,
+    character: Schema.String,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('line'),
+    line: PositionSchema,
+    character: Schema.String,
+  }),
+]);
+
+/**
+ * What a host found wrong with the content, as a code and a place rather than
+ * a sentence, so the editor can say it in the researcher's own language. The
+ * failure's `message` is still there, for a client that does not know the
+ * code.
+ */
+const ResourceFailureDetailSchema = Schema.Struct({
+  code: Schema.Literal('roster-characters'),
+  /** The first place in the file, in file order. */
+  problem: RosterCharacterProblemSchema,
+  /** How many places in the file have the problem, the first included. */
+  total: PositionSchema,
+});
+
 export const ResourceGatewayFailureSchema = Schema.Struct({
   reason: ResourceFailureReasonSchema,
   message: Schema.String,
   retryable: Schema.Boolean,
   resourceId: Schema.optionalKey(Schema.String),
+  detail: Schema.optionalKey(ResourceFailureDetailSchema),
 });
 
 export function resourceResult<TData extends Schema.Top>(data: TData) {
@@ -244,11 +315,11 @@ const EditIdSchema = NonEmptyString;
  * An idempotency key: stable across an uncertain retry, so a host makes the
  * write once and tells a client whose answer was lost what that attempt wrote.
  *
- * Bounded because a host files the key: Studio's `protocol_write_receipts`
- * holds it in a column checked `BETWEEN 1 AND 512`, so a longer one would
- * reach the database and come back as a server fault rather than as the bad
- * request it is. The bound belongs here, where every host inherits it, rather
- * than in the one host that happens to have a column.
+ * Bounded because a host files the key: a host that stores it in a column
+ * checked `BETWEEN 1 AND 512` would otherwise pass a longer one to the
+ * database and return a server fault rather than the bad request it is. The
+ * bound belongs here, where every host inherits it, rather than in the one host
+ * that happens to have a column.
  */
 const RequestIdSchema = Schema.String.check(Schema.isBetweenLength(1, 512));
 
@@ -275,6 +346,97 @@ export const ResourcePromotionRequestSchema = Schema.Struct({
   resourceIds: Schema.NonEmptyArray(NonEmptyString),
 });
 
+/**
+ * The committed resources a submit asks the host to delete from the asset
+ * manifest, in the section's own revision.
+ *
+ * A request, not an order: the host deletes each one that no section names
+ * once the write is applied (`retirableAssets`), and keeps one that another
+ * node type or a stage still uses. An id the manifest does not have is
+ * ignored. Deleting an entry writes the manifest, so a retirement is taken on
+ * the terms a promotion is: an editor holding the asset manifest refuses the
+ * submit, and a refused submit deletes nothing. Non-empty when present, for
+ * the reason a promotion is.
+ */
+const ResourceRetirementSchema = Schema.NonEmptyArray(NonEmptyString);
+
+/**
+ * One entry of the interview's shared words (a protocol's `interfaceText`),
+ * by group and name, as it reads after the write: its text by language.
+ */
+const InterfaceTextUpdateSchema = Schema.Struct({
+  group: NonEmptyString,
+  key: NonEmptyString,
+  value: Schema.Record(Schema.String, Schema.String),
+});
+
+/**
+ * The shared words a stage brings into use, written with it.
+ *
+ * Every stage of a kind shares some words, which the protocol holds once in
+ * its settings, and only while one of its stages shows them. A stage saved
+ * with a setting that shows one the protocol does not hold yet carries the
+ * entry's wording here (Network Canvas's, or the researcher's own, written in
+ * the editor before the save), and the host writes it into the settings in
+ * the stage's own revision, so the stage and the words it shows are one
+ * change. Each entry replaces the one it names and leaves the rest alone.
+ *
+ * Taken on the terms a promotion's manifest is: the settings are a section
+ * like any other, so an editor holding them refuses the write, and words the
+ * settings cannot hold refuse it as `InvalidShape` of the settings. Non-empty
+ * when present, for the reason a promotion is: an empty one would make the
+ * write touch the settings for nothing.
+ */
+const StageInterfaceTextSchema = Schema.NonEmptyArray(
+  InterfaceTextUpdateSchema,
+);
+
+/** A section of the codebook: one node type, one edge type, the ego's, or one layout. */
+export const CodebookSectionIdSchema = SectionIdSchema.check(
+  Schema.makeFilter((id) => isCodebookSectionId(id), {
+    message: 'not a codebook section id',
+  }),
+);
+
+/** One codebook section as a stage's write leaves it, whole. */
+const StageCodebookSectionSchema = Schema.Struct({
+  sectionId: CodebookSectionIdSchema,
+  document: SectionDocumentSchema,
+});
+
+/**
+ * The codebook changes made while a stage was being edited, written with it.
+ *
+ * A stage editor changes the codebook as well as the stage: it invents the
+ * attributes and types its questions name, sets the rules, options and
+ * controls of the attributes it asks about, and so on. Those changes are part
+ * of the researcher's edit of the stage — made in it, kept with it until it is
+ * saved, and thrown away with it when it is cancelled — so they reach the
+ * protocol only with the stage, in the stage's own revision: the stage and the
+ * codebook it relies on are one change, or neither is made.
+ *
+ * Each entry is a codebook section as the write leaves it, whole, and a
+ * section the protocol does not hold yet is created by it (a type the
+ * researcher invented in the editor, or the ego's first attribute). Taken on
+ * the terms the shared words are: an editor holding one of the sections
+ * refuses the write — a holder that is the writer itself is no obstacle, which
+ * is how a client keeps collaborators out between reading a section and
+ * writing it — and a section the codebook cannot hold refuses it as
+ * `InvalidShape` of that section. Non-empty when present, and naming each
+ * section once.
+ */
+const StageCodebookSchema = Schema.NonEmptyArray(
+  StageCodebookSectionSchema,
+).check(
+  Schema.makeFilter(
+    (sections) =>
+      new Set(sections.map(({ sectionId: id }) => id)).size === sections.length,
+    { message: 'a codebook section is named more than once' },
+  ),
+);
+
+export type StageCodebookSection = typeof StageCodebookSectionSchema.Type;
+
 export const SubmitInputSchema = Schema.Struct({
   protocolId: ProtocolIdSchema,
   requestId: RequestIdSchema,
@@ -287,6 +449,15 @@ export const SubmitInputSchema = Schema.Struct({
    */
   revision: RevisionSchema,
   promote: Schema.optionalKey(ResourcePromotionRequestSchema),
+  /**
+   * Committed resources the write stops using, such as the image behind a
+   * custom shape the researcher deleted (`ResourceRetirementSchema`).
+   */
+  retire: Schema.optionalKey(ResourceRetirementSchema),
+  /** For a stage: the shared words it brings in (`StageInterfaceTextSchema`). */
+  interfaceText: Schema.optionalKey(StageInterfaceTextSchema),
+  /** For a stage: the codebook changes made with it (`StageCodebookSchema`). */
+  codebook: Schema.optionalKey(StageCodebookSchema),
 });
 
 export const SubmitResultSchema = Schema.Struct({
@@ -301,6 +472,7 @@ export const CreatableSectionKindSchema = Schema.Literals([
   'codebookNode',
   'codebookEdge',
   'codebookEgo',
+  'codebookLayout',
 ]);
 
 export const CreateInputSchema = Schema.Struct({
@@ -316,6 +488,21 @@ export const CreateInputSchema = Schema.Struct({
    * revision of it to submit them with afterwards.
    */
   promote: Schema.optionalKey(ResourcePromotionRequestSchema),
+  /**
+   * For a stage: committed resources its codebook changes stop using
+   * (`ResourceRetirementSchema`).
+   */
+  retire: Schema.optionalKey(ResourceRetirementSchema),
+  /**
+   * For a stage: the shared words it brings in, written in the same revision
+   * (`StageInterfaceTextSchema`).
+   */
+  interfaceText: Schema.optionalKey(StageInterfaceTextSchema),
+  /**
+   * For a stage: the codebook changes made with it, written in the same
+   * revision (`StageCodebookSchema`).
+   */
+  codebook: Schema.optionalKey(StageCodebookSchema),
 });
 
 export const CreateResultSchema = Schema.Struct({
@@ -345,20 +532,37 @@ export const DeleteEntityTypeInputSchema = Schema.Struct({
   typeId: NonEmptyString,
 });
 
+export const SetEdgeTypeDirectionInputSchema = Schema.Struct({
+  protocolId: ProtocolIdSchema,
+  edgeTypeId: NonEmptyString,
+  directed: Schema.Boolean,
+  /**
+   * The rest of the edge type as the editor saves it with the change: its
+   * name, colour and endpoint rules, which replace the stored ones (rules it
+   * leaves out are removed). Its attributes are not among them and stay as
+   * stored. Absent, only the direction changes.
+   */
+  properties: Schema.optionalKey(SectionDocumentSchema),
+});
+
 /**
- * A stage section's id. Stages are the only sections `Delete` removes: a
+ * The id of a section `Delete` removes: a stage or a codebook layout. A
  * codebook type goes with `RefactorDeleteEntityType`, which also sweeps the
  * references to it, and the rest of the taxonomy is a protocol's singletons.
  */
-export const StageSectionIdSchema = SectionIdSchema.check(
-  Schema.makeFilter((id) => parseSectionId(id).kind === 'stage', {
-    message: 'not a stage section id',
-  }),
+export const DeletableSectionIdSchema = SectionIdSchema.check(
+  Schema.makeFilter(
+    (id) => {
+      const { kind } = parseSectionId(id);
+      return kind === 'stage' || kind === 'codebookLayout';
+    },
+    { message: 'not a stage or layout section id' },
+  ),
 );
 
 export const DeleteSectionInputSchema = Schema.Struct({
   protocolId: ProtocolIdSchema,
-  sectionId: StageSectionIdSchema,
+  sectionId: DeletableSectionIdSchema,
 });
 
 /** What one atomic change wrote, and which sections it wrote. */

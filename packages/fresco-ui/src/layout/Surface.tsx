@@ -9,6 +9,7 @@ import {
   useEffect,
 } from 'react';
 
+import { floatingBorderVariants } from '../styles/controlVariants';
 import { cva, cx, type VariantProps } from '../utils/cva';
 import ResponsiveContainer, {
   type ResponsiveContainerProps,
@@ -72,7 +73,10 @@ const surfaceOwnVariants = cva({
       true: '[--destructive-ink:var(--surface-destructive)] [--link-underline-active:initial] [--link-underline-rest:initial] [--link:var(--surface-link)]',
     },
     floating: {
-      true: 'text-surface-popover-contrast bg-surface-popover border-2 [--surface-depth:0]',
+      true: cx(
+        'text-surface-popover-contrast bg-surface-popover [--surface-depth:0]',
+        floatingBorderVariants(),
+      ),
     },
     shadow: {
       none: '',
@@ -327,6 +331,7 @@ const SurfaceComponent = forwardRef<HTMLDivElement, SurfaceProps>(
 
 SurfaceComponent.displayName = 'Surface';
 
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- forwardRef erases the polymorphic `as` generic; this restates the component's own signature with it
 const Surface = SurfaceComponent as <T extends ElementType = 'div'>(
   props: SurfaceProps<T> & { ref?: React.Ref<HTMLElement> },
 ) => React.ReactElement | null;

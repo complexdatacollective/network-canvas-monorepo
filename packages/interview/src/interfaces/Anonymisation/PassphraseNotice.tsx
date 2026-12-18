@@ -1,27 +1,27 @@
 'use client';
 
-import { commonMessages } from '@codaco/app-i18n/common';
-import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
-import Spinner from '@codaco/fresco-ui/Spinner';
+import { useEffect } from 'react';
+
+import { AppMessage } from '@codaco/app-i18n/react';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
-import { runtimeMessages } from '../../i18n/runtimeMessages';
-
-export type PassphraseNoticeStatus = 'locked' | 'pending' | 'failed';
+import { usePassphrase } from './usePassphrase';
 
 /**
- * Stands in for controls that read or save encrypted values while those values
- * cannot be used yet: no passphrase, decryption under way, or decryption
- * failed.
+ * Stands in for controls that read or save encrypted values while there is no
+ * passphrase to use them with. It tells the participant to enter the
+ * passphrase, so it also brings up the prompter they enter it in.
  */
 export default function PassphraseNotice({
-  status,
   className,
 }: {
-  status: PassphraseNoticeStatus;
   className?: string;
 }) {
-  const intl = useAppIntl();
+  const { requirePassphrase, lockedNotice } = usePassphrase();
+
+  useEffect(() => {
+    requirePassphrase();
+  }, [requirePassphrase]);
 
   return (
     <output
@@ -30,22 +30,7 @@ export default function PassphraseNotice({
         className,
       )}
     >
-      {status === 'pending' ? (
-        <>
-          <Spinner size="sm" />
-          <span className="sr-only">
-            {intl.formatMessage(commonMessages.loading)}
-          </span>
-        </>
-      ) : (
-        <AppMessage
-          message={
-            status === 'failed'
-              ? runtimeMessages.decryptRetry
-              : runtimeMessages.protectedAnswersLocked
-          }
-        />
-      )}
+      <AppMessage message={lockedNotice} />
     </output>
   );
 }

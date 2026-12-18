@@ -1,9 +1,10 @@
 import { createAction, createReducer, createSelector } from '@reduxjs/toolkit';
 import { invariant } from 'es-toolkit';
-import { find, get } from 'es-toolkit/compat';
+import { find } from 'es-toolkit/compat';
 import { v4 as uuid } from 'uuid';
 
-import type { Codebook, Variable } from '@codaco/protocol-validation';
+import type { Codebook } from '@codaco/protocol-validation';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   type EntityPrimaryKey,
   entityAttributesProperty,
@@ -16,9 +17,13 @@ import {
   type StageMetadata,
   type VariableValue,
 } from '@codaco/shared-consts';
+import { toggleEdge as planEdgeToggle } from '@codaco/shared-consts/edge-identity';
 
-import { rememberEncryptedWrite } from '../../interfaces/Anonymisation/decryptionScope';
-import { isAttributeEncrypted } from '../../interfaces/Anonymisation/isAttributeEncrypted';
+import {
+  type DecryptionScope,
+  getDecryptionScope,
+  rememberEncryptedWrite,
+} from '../../interfaces/Anonymisation/decryptionScope';
 import {
   generateSecureAttributes,
   PassphraseRequiredError,
@@ -26,6 +31,7 @@ import {
 import {
   makeGetCodebookVariablesForEdgeType,
   makeGetCodebookVariablesForNodeType,
+  makeGetWritableAttributeKeysForNodeType,
 } from '../../selectors/protocol';
 import {
   getCurrentStageId,
@@ -40,13 +46,9 @@ import {
   validateAttributePatch,
 } from '../entityAttributePatch';
 import type { RootState } from '../store';
-import { getShouldEncryptNames } from './protocol';
+import { getCodebook } from './protocol';
 
 // reducer helpers:
-function flipEdge(edge: Partial<NcEdge>) {
-  return { from: edge.to, to: edge.from, type: edge.type };
-}
-
 function withLastUpdated<T>(state: T) {
   return {
     ...state,
@@ -54,40 +56,12 @@ function withLastUpdated<T>(state: T) {
   };
 }
 
-/**
- * Check if an edge exists in the network
- * @param {Array} edges - Array of edges
- * @param {string} from - UID of the source node
- * @param {string} to - UID of the target node
- * @param {string} type - Type of edge
- * @returns {string|boolean} - Returns the UID of the edge if it exists, otherwise false
- * @example
- * const edgeExists = edgeExists(edges, 'a', 'b', 'friend');
- *
- */
-export function edgeExists(
-  edges: NcEdge[],
-  from: NcEdge['from'],
-  to: NcEdge['to'],
-  type: NcEdge['type'],
-): NcEdge[EntityPrimaryKey] | false {
-  const forwardsEdge = find(edges, { from, to, type });
-  const reverseEdge = find(edges, flipEdge({ from, to, type }));
-
-  if (forwardsEdge ?? reverseEdge) {
-    const foundEdge = (forwardsEdge ?? reverseEdge)!;
-    return get(foundEdge, entityPrimaryKeyProperty) ?? false;
-  }
-
-  return false;
-}
-
 type StageMetadataEntry = StageMetadata[string];
 
 /**
  * Remove any DyadCensus/TieStrengthCensus metadata entries that reference the
  * given node. Census metadata is stored as `[promptIndex, nodeA, nodeB, value]`
- * tuples; non-census (e.g. FamilyPedigree) entries are objects and are left
+ * tuples; non-census (e.g. NetworkComposer) entries are objects and are left
  * untouched. Pruning prevents a stale 'No' pre-selection from being revived
  * when a node with the same id is re-added later.
  */
@@ -137,6 +111,7 @@ const actionTypes = {
   restoreNode: 'NETWORK/RESTORE_NODE' as const,
   updateNode: 'NETWORK/UPDATE_NODE' as const,
   restoreNodeAttributes: 'NETWORK/RESTORE_NODE_ATTRIBUTES' as const,
+  restoreNetwork: 'NETWORK/RESTORE_NETWORK' as const,
   toggleNodeAttributes: 'NETWORK/TOGGLE_NODE_ATTRIBUTES' as const,
   addNodeToPrompt: 'NETWORK/ADD_NODE_TO_PROMPT' as const,
   removeNodeFromPrompt: 'NETWORK/REMOVE_NODE_FROM_PROMPT' as const,
@@ -147,51 +122,18 @@ const actionTypes = {
   updateEgo: 'NETWORK/UPDATE_EGO' as const,
 };
 
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- empty placeholder until a session loads; nothing reads the slice before then
 const initialState = {} as SessionState;
 
 /**
- * The passphrase an encrypted write may use. Throwing rejects the whole write,
- * so a patch that mixes encrypted and plain values is never applied in part.
+ * The scope holding the key an encrypted write must use. Throwing rejects the
+ * whole write, so a patch that mixes encrypted and plain values is never
+ * applied in part.
  */
-function requireUsablePassphrase(state: {
-  ui: { passphrase: string | null; passphraseInvalid: boolean };
-}): string {
-  const { passphrase, passphraseInvalid } = state.ui;
-  if (!passphrase || passphraseInvalid) {
-    throw new PassphraseRequiredError();
-  }
-  return passphrase;
-}
-
-/**
- * Encrypts `attributes` with the usable passphrase in force, which must still
- * be in force and usable once encryption finishes. Deriving the keys takes
- * long enough for the passphrase to be replaced or found not to work in the
- * meantime, and a write encrypted with a passphrase no longer in force could
- * not be read with the one that is, so it is refused.
- */
-async function encryptWithPassphraseInForce(
-  getState: () => RootState,
-  attributes: Record<string, VariableValue>,
-  variables: Record<string, Variable>,
-) {
-  const passphrase = requireUsablePassphrase(getState());
-  const encrypted = await generateSecureAttributes(
-    attributes,
-    variables,
-    passphrase,
-  );
-  if (requireUsablePassphrase(getState()) !== passphrase) {
-    throw new PassphraseRequiredError();
-  }
-  rememberEncryptedWrite(
-    getState,
-    passphrase,
-    attributes,
-    encrypted.encryptedAttributes,
-    encrypted.secureAttributes ?? {},
-  );
-  return encrypted;
+function requireDecryptionScope(getState: () => RootState): DecryptionScope {
+  const scope = getDecryptionScope(getState);
+  if (scope) return scope;
+  throw new PassphraseRequiredError();
 }
 
 type AddNodeArgs = {
@@ -241,7 +183,7 @@ async function prepareNode(args: AddNodeArgs, getState: () => RootState) {
   if (!allowUnknownAttributes) {
     const validation = validateAttributePatch(
       { set: initialAttributes, unset: [] },
-      new Set(Object.keys(variablesForType)),
+      makeGetWritableAttributeKeysForNodeType(state)(type),
     );
 
     invariant(
@@ -251,27 +193,40 @@ async function prepareNode(args: AddNodeArgs, getState: () => RootState) {
   }
 
   const sessionMeta = getSessionMeta(state, currentStep);
+  // Chosen here rather than in the reducer: an encrypted value is bound to
+  // the node it is written for, so the id must be known before encrypting.
+  const nodeId = modelData?.[entityPrimaryKeyProperty] ?? uuid();
 
   if (!useEncryption) {
     return {
       type,
       attributeData: initialAttributes,
-      modelData,
+      nodeId,
       sessionMeta,
     };
   }
 
+  const scope = requireDecryptionScope(getState);
+
   const { secureAttributes, encryptedAttributes } =
-    await encryptWithPassphraseInForce(
-      getState,
+    await generateSecureAttributes(
       initialAttributes,
       variablesForType,
+      scope.key,
+      nodeId,
     );
+  rememberEncryptedWrite(
+    scope,
+    nodeId,
+    initialAttributes,
+    encryptedAttributes,
+    secureAttributes ?? {},
+  );
 
   return {
     type,
     attributeData: encryptedAttributes,
-    modelData,
+    nodeId,
     secureAttributes,
     sessionMeta,
   };
@@ -296,6 +251,7 @@ type AddEdgeArgs = {
  */
 function prepareEdge(props: AddEdgeArgs, state: RootState) {
   const { from, to, type, attributeData, currentStep } = props;
+  invariant(from !== to, 'An edge cannot connect a node to itself');
   const sessionMeta = getSessionMeta(state, currentStep);
 
   const getCodebookVariablesForEdgeType =
@@ -390,7 +346,7 @@ export const updateNode = createAppAsyncThunk(
 
     const validation = validateAttributePatch(
       attributePatch,
-      new Set(Object.keys(variablesForType)),
+      makeGetWritableAttributeKeysForNodeType(state)(node.type),
     );
 
     invariant(
@@ -400,9 +356,8 @@ export const updateNode = createAppAsyncThunk(
         : `Invalid node attribute patch for type "${node.type}": ${validation.error.keys.join(', ')} ${validation.error.code === 'unknown-keys' ? 'do not exist in protocol codebook' : 'cannot be both set and unset'}`,
     );
 
-    const encryptionEnabled = getShouldEncryptNames(state);
-    const hasEncryptedAttributes = Object.keys(attributePatch.set).some((key) =>
-      isAttributeEncrypted(encryptionEnabled, variablesForType, key),
+    const hasEncryptedAttributes = Object.keys(attributePatch.set).some(
+      (key) => variablesForType[key]?.encrypted,
     );
 
     if (!hasEncryptedAttributes) {
@@ -414,12 +369,22 @@ export const updateNode = createAppAsyncThunk(
       };
     }
 
+    const scope = requireDecryptionScope(thunkApi.getState);
+
     const { secureAttributes, encryptedAttributes } =
-      await encryptWithPassphraseInForce(
-        thunkApi.getState,
+      await generateSecureAttributes(
         attributePatch.set,
         variablesForType,
+        scope.key,
+        nodeId,
       );
+    rememberEncryptedWrite(
+      scope,
+      nodeId,
+      attributePatch.set,
+      encryptedAttributes,
+      secureAttributes ?? {},
+    );
 
     return {
       nodeId,
@@ -459,7 +424,8 @@ export type NodeAttributeSnapshot = Readonly<
 /**
  * Undo/redo support: puts back a node exactly as it was captured. Unlike
  * addNode it neither validates nor encrypts, because the snapshot is already
- * stored state — an encrypted value comes back together with its IV and salt.
+ * stored state — an encrypted value comes back together with its IV, under
+ * the same node id it is bound to.
  */
 export const restoreNode = createAction<NcNode>(actionTypes.restoreNode);
 
@@ -471,6 +437,17 @@ export const restoreNodeAttributes = createAction<{
   nodeId: NcNode[EntityPrimaryKey];
   snapshot: NodeAttributeSnapshot;
 }>(actionTypes.restoreNodeAttributes);
+
+/**
+ * Undo/redo support: puts back the network's nodes and edges, and the stages'
+ * metadata, as captured. Like restoreNode it neither validates nor encrypts:
+ * every entity is stored state, its encrypted values together with their IVs.
+ */
+export const restoreNetwork = createAction<{
+  nodes: readonly NcNode[];
+  edges: readonly NcEdge[];
+  stageMetadata: StageMetadata | undefined;
+}>(actionTypes.restoreNetwork);
 
 export const updatePrompt = createAction<number>(actionTypes.updatePrompt);
 /**
@@ -521,15 +498,19 @@ export const toggleEdge = createAppAsyncThunk(
     const { from, to, type, attributeData, currentStep } = props;
     const state = getState();
 
-    const existingEdge = edgeExists(
+    const plan = planEdgeToggle(
       state.session.network.edges,
-      from,
-      to,
-      type,
+      { from, to, type },
+      isDirectedEdgeType(getCodebook(state), type),
     );
 
-    if (existingEdge) {
-      return dispatch(deleteEdge(existingEdge));
+    invariant(
+      plan.action !== 'refuse',
+      'An edge cannot connect a node to itself',
+    );
+
+    if (plan.action === 'remove') {
+      return dispatch(deleteEdge(plan.edge[entityPrimaryKeyProperty]));
     }
 
     return dispatch(addEdge({ from, to, type, attributeData, currentStep }));
@@ -581,12 +562,9 @@ export const toggleNodeAttributes = createAppAsyncThunk(
 
     invariant(node, 'Node not found');
 
-    const variablesForType = makeGetCodebookVariablesForNodeType(state)(
-      node.type,
-    );
     const validation = validateAttributePatch(
       attributePatch,
-      new Set(Object.keys(variablesForType)),
+      makeGetWritableAttributeKeysForNodeType(state)(node.type),
     );
 
     invariant(
@@ -726,22 +704,19 @@ function newNodeFrom(
     attributeData,
     secureAttributes,
     sessionMeta,
-    modelData,
+    nodeId,
   }: Awaited<ReturnType<typeof prepareNode>>,
 ): NcNode {
   const { promptId, stageId } = sessionMeta;
   invariant(stageId, 'Stage ID is required to add a node');
 
-  // If node UUID is provided, check that it doesn't already exist in the network
-  if (modelData?.[entityPrimaryKeyProperty]) {
-    const existingNode = find(network.nodes, {
-      [entityPrimaryKeyProperty]: modelData[entityPrimaryKeyProperty],
-    });
-    invariant(!existingNode, 'Node with this ID already exists in network');
-  }
+  const existingNode = find(network.nodes, {
+    [entityPrimaryKeyProperty]: nodeId,
+  });
+  invariant(!existingNode, 'Node with this ID already exists in network');
 
   return {
-    [entityPrimaryKeyProperty]: modelData?.[entityPrimaryKeyProperty] ?? uuid(),
+    [entityPrimaryKeyProperty]: nodeId,
     type,
     [entityAttributesProperty]: attributeData,
     [entitySecureAttributesMeta]: secureAttributes,
@@ -941,7 +916,7 @@ const sessionReducer = createReducer(initialState, (builder) => {
           );
 
           // Setting a key drops the metadata its current value carries, so a
-          // restored value only ever pairs with its own captured IV and salt.
+          // restored value only ever pairs with its own captured IV.
           const patched = applyEntityAttributePatch(
             node[entityAttributesProperty],
             node[entitySecureAttributesMeta],
@@ -954,15 +929,25 @@ const sessionReducer = createReducer(initialState, (builder) => {
             secureSet,
           );
 
-          const { [entitySecureAttributesMeta]: _stored, ...rest } = node;
           return {
-            ...rest,
+            ...node,
             [entityAttributesProperty]: patched.attributes,
-            ...(patched.secureAttributes
-              ? { [entitySecureAttributesMeta]: patched.secureAttributes }
-              : {}),
+            [entitySecureAttributesMeta]: patched.secureAttributes,
           };
         }),
+      },
+    });
+  });
+
+  builder.addCase(restoreNetwork, (state, action) => {
+    const { nodes, edges, stageMetadata } = action.payload;
+    return withLastUpdated({
+      ...state,
+      stageMetadata,
+      network: {
+        ...state.network,
+        nodes: [...nodes],
+        edges: [...edges],
       },
     });
   });

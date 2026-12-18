@@ -6,6 +6,7 @@ import {
   validateBooleanAnswers,
   type BooleanAnswer,
 } from '../codebook/variableOptions.ts';
+import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
 
 /**
  * The attribute's `options` list, as the protocol's boolean pair: two records
@@ -42,6 +43,7 @@ export default function BooleanAnswersField({
   'aria-describedby': ariaDescribedBy,
 }: BooleanAnswersFieldProps) {
   const answers = readBooleanAnswers(value);
+  const localization = useProtocolLocalization();
 
   return (
     <div
@@ -53,14 +55,14 @@ export default function BooleanAnswersField({
     >
       <VariableBooleanAnswerFields
         answers={answers}
-        issues={validateBooleanAnswers(value)}
+        issues={validateBooleanAnswers(value, localization)}
         readOnly={disabled || readOnly}
         onChange={(index: number, answer: BooleanAnswer) => {
           if (disabled || readOnly) return;
           const next: OptionList = answers.map((held, heldIndex) => {
             const chosen = heldIndex === index ? answer : held;
             return {
-              label: chosen.label,
+              ...(chosen.label === undefined ? {} : { label: chosen.label }),
               value: chosen.value,
               // Whether this answer is drawn in red is part of what the pair
               // says, so it is carried rather than rebuilt from the two

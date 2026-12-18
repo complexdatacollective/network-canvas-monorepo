@@ -1,17 +1,35 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { Codebook } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
+import {
+  alreadyProtecting,
+  answeredRule,
+  collaboratorSets,
+  personRule,
+  personVariable,
+} from '../../../editors/anonymisation/__tests__/anonymisationFixtures.tsx';
 import { ruleSetIssues, ruleSetTargets } from '../../../rules/ruleSet.ts';
-import { loadFixtureStage } from '../../../testing/protocolFixture.ts';
+import {
+  loadFixtureStage,
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../../testing/protocolFixture.ts';
 import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
+import { testId } from '../../../testing/testId.ts';
 import NetworkFilterSection from '../NetworkFilterSection.tsx';
+
+const PERSON = fixtureTypeId('node', 'person');
+const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
+const KNOWS = fixtureTypeId('edge', 'knows');
+const EGO_NAME = fixtureVariableId('ego', 'ego_name');
+const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
 
 /** An `AlterForm` is the least-configured stage the schema gives a filter. */
 const ALTER_FORM = loadFixtureStage('alter-form-1');
@@ -19,28 +37,28 @@ const ALTER_FORM = loadFixtureStage('alter-form-1');
 const SOCIOGRAM = loadFixtureStage('sociogram-1');
 const DYAD_CENSUS = loadFixtureStage('dyad-census-1');
 
-const personSection = sectionId({ kind: 'codebookNode', typeId: 'person' });
+const personSection = sectionId({ kind: 'codebookNode', typeId: PERSON });
 
 /**
  * The edge type the fixture's prompts create and display, and one they never
  * mention: the difference between a filter that lets the stage work and one
  * that empties it.
  */
-const CONFIGURED_EDGE = 'knows';
-const OTHER_EDGE = 'family_edge';
+const CONFIGURED_EDGE = KNOWS;
+const OTHER_EDGE = FAMILY_EDGE;
 
 const nodeFilter = {
   rules: [
     {
-      id: 'rule-a',
+      id: testId('rule-a'),
       type: 'node',
-      options: { type: 'person', operator: 'EXISTS' },
+      options: { type: PERSON, operator: 'EXISTS' },
     },
   ],
 };
 
 const edgeRule = (type: string, operator: string) => ({
-  rules: [{ id: 'rule-a', type: 'edge', options: { type, operator } }],
+  rules: [{ id: testId('rule-a'), type: 'edge', options: { type, operator } }],
 });
 
 const stageHolding = (
@@ -65,7 +83,8 @@ const dyadCensus = (filter: unknown) => stageHolding(DYAD_CENSUS, { filter });
 const nodeFilterSection = <NetworkFilterSection />;
 const edgeFilterSection = nodeFilterSection;
 
-const filterSwitch = () => screen.getByRole('switch', { name: 'Stage filter' });
+const filterSwitch = () =>
+  screen.getByRole('switch', { name: 'Filter network' });
 
 /**
  * Switch the section on, and wait for the panel that opens.
@@ -102,7 +121,7 @@ const switchFilterOff = async (harness: StageEditorHarness) => {
 };
 
 const filterOutline = (harness: StageEditorHarness) =>
-  harness.outline().find((section) => section.title === 'Stage filter');
+  harness.outline().find((section) => section.title === 'Filter network');
 
 describe('what the section says it is for', () => {
   it('names the nodes a node stage filters', () => {
@@ -139,7 +158,7 @@ describe('a codebook that changes underneath the filter', () => {
 
     harness.receiveCodebookUpdate({
       node: {
-        person: {
+        [PERSON]: {
           ...harness.protocolSections()[personSection],
           name: 'Participant',
         },
@@ -284,12 +303,12 @@ describe('rules that contradict the rest of the stage', () => {
         join: 'AND',
         rules: [
           {
-            id: 'rule-a',
+            id: testId('rule-a'),
             type: 'node',
-            options: { type: 'person', operator: 'EXISTS' },
+            options: { type: PERSON, operator: 'EXISTS' },
           },
           {
-            id: 'rule-b',
+            id: testId('rule-b'),
             type: 'edge',
             options: { type: OTHER_EDGE, operator: 'EXISTS' },
           },
@@ -307,12 +326,12 @@ describe('rules that contradict the rest of the stage', () => {
         join: 'AND',
         rules: [
           {
-            id: 'rule-a',
+            id: testId('rule-a'),
             type: 'edge',
             options: { type: CONFIGURED_EDGE, operator: 'EXISTS' },
           },
           {
-            id: 'rule-b',
+            id: testId('rule-b'),
             type: 'edge',
             options: { type: OTHER_EDGE, operator: 'EXISTS' },
           },
@@ -334,12 +353,12 @@ describe('rules that contradict the rest of the stage', () => {
         join: 'OR',
         rules: [
           {
-            id: 'rule-a',
+            id: testId('rule-a'),
             type: 'edge',
             options: { type: CONFIGURED_EDGE, operator: 'EXISTS' },
           },
           {
-            id: 'rule-b',
+            id: testId('rule-b'),
             type: 'edge',
             options: { type: OTHER_EDGE, operator: 'EXISTS' },
           },
@@ -359,14 +378,14 @@ describe('rules that contradict the rest of the stage', () => {
         join: 'OR',
         rules: [
           {
-            id: 'rule-a',
+            id: testId('rule-a'),
             type: 'edge',
             options: { type: OTHER_EDGE, operator: 'EXISTS' },
           },
           {
-            id: 'rule-b',
+            id: testId('rule-b'),
             type: 'node',
-            options: { type: 'person', operator: 'EXISTS' },
+            options: { type: PERSON, operator: 'EXISTS' },
           },
         ],
       }),
@@ -382,9 +401,8 @@ describe('rules that contradict the rest of the stage', () => {
     renderStageEditor({
       stage: sociogram(edgeRule(CONFIGURED_EDGE, 'EXISTS'), [
         {
-          id: 'sociogram-prompt-1',
+          id: testId('sociogram-prompt-1'),
           text: 'Who do you know?',
-          layout: { layoutVariable: 'layout' },
           // Displayed rather than created, and still hidden by rules that
           // require a different edge type to exist.
           edges: { display: [OTHER_EDGE] },
@@ -435,10 +453,10 @@ describe('a rule this filter cannot be about', () => {
   const egoFilter = {
     rules: [
       {
-        id: 'rule-a',
+        id: testId('rule-a'),
         type: 'ego',
         options: {
-          attribute: 'ego_name',
+          attribute: EGO_NAME,
           operator: 'EXACTLY',
           value: 'Ada',
         },
@@ -475,12 +493,90 @@ describe('a rule this filter cannot be about', () => {
     // is the kind that may ask about the ego, and reporting it there would
     // send the researcher to fix a rule the schema accepts.
     const codebook: Codebook = {
-      ego: { variables: { ego_name: { name: 'ego_name', type: 'text' } } },
+      ego: {
+        variables: {
+          [EGO_NAME]: {
+            name: 'ego_name',
+            type: 'text',
+          },
+        },
+      },
     };
 
     expect(ruleSetIssues(egoFilter, codebook, ruleSetTargets('query'))).toEqual(
       [],
     );
+  });
+});
+
+/**
+ * A stage filter reads the interview, and rules are checked without the
+ * participant's passphrase, so the schema refuses one comparing an encrypted
+ * attribute. A rule that already holds one says so on its row and keeps the
+ * stage from saving, in the field's own words rather than only the schema's.
+ * Whether the attribute was answered survives encryption, so a rule asking
+ * only that saves.
+ */
+const ENCRYPTED_ROW_PROBLEM =
+  'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.';
+
+describe('a rule on an encrypted attribute', () => {
+  it('saves a rule that only asks whether it is answered', async () => {
+    const filter = { rules: [answeredRule(testId('rule-a'), NAME)] };
+    const harness = renderStageEditor({
+      stage: alterForm({ filter }),
+      sections: nodeFilterSection,
+      adapter: alreadyProtecting(NAME),
+    });
+
+    await screen.findByRole('button', { name: /^Edit rule:/ });
+    expect(screen.queryByText(/encrypted/)).toBeNull();
+    expect((await harness.submit())?.stageDocument.filter).toEqual(filter);
+  });
+
+  /**
+   * Encrypting an attribute is refused while a SAVED rule compares it, but the
+   * check cannot see a rule in a stage that is still being edited. The rule
+   * set re-reads the codebook while it is open, so that rule is marked the
+   * moment the attribute is encrypted, and the stage cannot be saved with it.
+   */
+  it('marks a rule it holds once the attribute is encrypted while it is open', async () => {
+    const harness = renderStageEditor({
+      stage: alterForm({
+        filter: { rules: [personRule(testId('rule-a'), NAME)] },
+      }),
+      sections: nodeFilterSection,
+    });
+    await screen.findByRole('button', { name: /^Edit rule:/ });
+    expect(screen.queryByText(ENCRYPTED_ROW_PROBLEM)).toBeNull();
+
+    collaboratorSets(harness, PERSON, NAME, {
+      ...personVariable(harness, NAME),
+      encrypted: true,
+    });
+
+    expect(await screen.findByText(ENCRYPTED_ROW_PROBLEM)).toBeInTheDocument();
+    expect(await harness.submit()).toBeNull();
+  });
+
+  it('marks the rule on its own row and refuses the stage', async () => {
+    const harness = renderStageEditor({
+      stage: alterForm({
+        filter: { rules: [personRule(testId('rule-a'), NAME)] },
+      }),
+      sections: nodeFilterSection,
+      adapter: alreadyProtecting(NAME),
+    });
+
+    expect(await screen.findByText(ENCRYPTED_ROW_PROBLEM)).toBeInTheDocument();
+
+    expect(await harness.submit()).toBeNull();
+
+    expect(
+      await screen.findByText(
+        'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
+      ),
+    ).toBeInTheDocument();
   });
 });
 

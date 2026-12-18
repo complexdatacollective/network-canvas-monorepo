@@ -1,154 +1,69 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { render, screen } from '@testing-library/react';
-import type * as MotionReact from 'motion/react';
-import type { ElementType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import type { CurrentProtocol } from '@codaco/protocol-validation';
-import protocolsReducer, { addProtocol } from '~/ducks/modules/protocols';
+import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
+import protocolsReducer from '~/ducks/modules/protocols';
+import { rootReducer } from '~/ducks/modules/root';
+import {
+  protocolShowingUnplacedLayout,
+  protocolWithReachableLayouts,
+} from '~/templates/__tests__/layoutReadFixtures';
 
 import Protocol from '../Protocol';
 
-// Mock Timeline to avoid complex rendering
 vi.mock('~/components/Timeline', () => ({
-  default: () => <div data-testid="timeline">Timeline Component</div>,
+  default: () => null,
 }));
 
-// Mock motion/react to avoid animation issues in tests
-type MockMotionProps = Record<string, unknown> & { children?: ReactNode };
-
-vi.mock('motion/react', async (importOriginal) => {
-  const actual = await importOriginal<typeof MotionReact>();
-  const renderMotionElement =
-    (Component: ElementType) =>
-    ({ children, ...props }: MockMotionProps) => (
-      <Component {...props}>{children}</Component>
-    );
-
-  return {
-    ...actual,
-    motion: Object.assign({}, actual.motion, {
-      create: renderMotionElement,
-      div: renderMotionElement('div'),
-    }),
-    useScroll: () => ({ scrollY: { onChange: vi.fn() } }),
-    useReducedMotion: () => false,
-  };
-});
-
-const mockProtocolName = 'Test Protocol';
-const mockProtocolDescription = 'test description';
-
-const mockProtocol: CurrentProtocol = {
-  name: mockProtocolName,
-  description: mockProtocolDescription,
-  schemaVersion: 8,
-  stages: [],
-  codebook: {
-    node: {},
-    edge: {},
-    ego: {},
-  },
-  assetManifest: {},
-};
-
-const createTestStore = () => {
-  return configureStore({
+const createTestStore = () =>
+  configureStore({
     reducer: {
       protocols: protocolsReducer,
       activeProtocol: (state = { present: null, past: [], future: [] }) =>
         state,
     },
-    middleware: (getDefaultMiddleware) => getDefaultMiddleware(),
-  });
-};
-
-type TestStore = ReturnType<typeof createTestStore>;
-
-const createWrapper = (store: TestStore) => {
-  return ({ children }: { children: ReactNode }) => (
-    <Provider store={store}>{children}</Provider>
-  );
-};
-
-describe('Protocol Component', () => {
-  let store: TestStore;
-
-  beforeEach(() => {
-    store = createTestStore();
   });
 
-  it('should render protocol components when protocol is loaded', () => {
-    // Add protocol to store
-    const protocolWithName = {
-      ...mockProtocol,
-      name: mockProtocolName,
-    };
-
-    store.dispatch(
-      addProtocol({
-        protocol: mockProtocol,
-        name: mockProtocolName,
-        description: mockProtocolDescription,
-      }),
-    );
-
-    // Set as active protocol with name
-    store.dispatch({
-      type: 'activeProtocol/setActiveProtocol',
-      payload: protocolWithName,
-    });
-
+describe('Protocol', () => {
+  it('gives the Stages page an h1 that route changes land focus on', () => {
+    const store = createTestStore();
     render(<Protocol />, {
-      wrapper: createWrapper(store),
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <Provider store={store}>{children}</Provider>
+      ),
     });
 
-    expect(screen.getByTestId('timeline')).toBeInTheDocument();
+    const heading = screen.getByRole('heading', { level: 1, name: 'Stages' });
+    expect(heading).toHaveAttribute('data-route-focus-target');
+    expect(heading).toHaveAttribute('tabindex', '-1');
   });
 
-  it('should handle missing protocol ID', () => {
-    render(<Protocol />, {
-      wrapper: createWrapper(store),
-    });
-
-    // Should still render components even without protocol ID
-    expect(screen.getByTestId('timeline')).toBeInTheDocument();
-  });
-
-  it('should update when protocol changes', () => {
-    // Add protocols to store
-    const protocol2 = {
-      ...mockProtocol,
-      name: 'Protocol 2',
+  it('warns when a stage shows a layout no stage places its nodes in', () => {
+    const renderWith = (
+      protocol: ReturnType<typeof protocolWithReachableLayouts>,
+    ) => {
+      const store = configureStore({
+        reducer: rootReducer,
+        middleware: (getDefault) =>
+          getDefault({ serializableCheck: false, immutableCheck: false }),
+      });
+      store.dispatch(protocolActions.setActiveProtocol(protocol));
+      return render(
+        <Provider store={store}>
+          <Protocol />
+        </Provider>,
+      );
     };
+    const title = 'No stage places some nodes in a layout';
 
-    store.dispatch(
-      addProtocol({
-        protocol: mockProtocol,
-        name: 'Protocol 1',
-        description: 'First protocol',
-      }),
-    );
+    const reachable = renderWith(protocolWithReachableLayouts());
+    expect(screen.queryByText(title)).not.toBeInTheDocument();
+    reachable.unmount();
 
-    store.dispatch(
-      addProtocol({
-        protocol: protocol2,
-        name: 'Protocol 2',
-        description: 'Second protocol',
-      }),
-    );
-
-    // Start with first protocol
-    const { rerender } = render(<Protocol />, {
-      wrapper: createWrapper(store),
-    });
-
-    expect(screen.getByTestId('timeline')).toBeInTheDocument();
-
-    // Switch to second protocol
-    rerender(<Protocol />);
-
-    expect(screen.getByTestId('timeline')).toBeInTheDocument();
+    renderWith(protocolShowingUnplacedLayout().protocol);
+    expect(screen.getByText(title)).toBeInTheDocument();
   });
 });

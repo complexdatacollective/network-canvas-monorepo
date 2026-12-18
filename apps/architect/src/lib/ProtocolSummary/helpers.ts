@@ -1,9 +1,7 @@
 import { flatMap, get, reduce } from 'es-toolkit/compat';
 
-import {
-  type Codebook,
-  collectEntityAttributeReferences,
-} from '@codaco/protocol-validation';
+import type { LocalizedString } from '@codaco/protocol-validation';
+import { collectVariableReferences } from '~/utils/collectVariableReferences';
 
 type VariableConfiguration = {
   name: string;
@@ -14,7 +12,7 @@ type VariableConfiguration = {
 
 type Field = {
   variable: string;
-  prompt?: string;
+  prompt?: LocalizedString;
   [key: string]: unknown;
 };
 
@@ -101,7 +99,7 @@ export const getCodebookIndex = (protocol: Protocol | null | undefined) => {
     return [];
   }
 
-  const hits = collectEntityAttributeReferences(protocol);
+  const hits = collectVariableReferences(protocol);
   const variablePaths: Record<string, unknown> = {};
   for (const hit of hits) {
     variablePaths[hit.path.join('.')] = hit.variableId;
@@ -115,10 +113,10 @@ export const getCodebookIndex = (protocol: Protocol | null | undefined) => {
     return stage.form.fields;
   });
 
-  const protocolEntities = [
-    ...(protocol.codebook?.node ? ['node'] : []),
-    ...(protocol.codebook?.edge ? ['edge'] : []),
-    ...(protocol.codebook?.ego ? ['ego'] : []),
+  const protocolEntities: Array<'node' | 'edge' | 'ego'> = [
+    ...(protocol.codebook?.node ? (['node'] as const) : []),
+    ...(protocol.codebook?.edge ? (['edge'] as const) : []),
+    ...(protocol.codebook?.ego ? (['ego'] as const) : []),
   ];
 
   const index = flatMap(protocolEntities, (entity) => {
@@ -128,17 +126,11 @@ export const getCodebookIndex = (protocol: Protocol | null | undefined) => {
     }
 
     const entityConfigurations =
-      entity === 'ego'
-        ? { ego: codebook.ego }
-        : (codebook as Codebook)[entity as 'node' | 'edge'];
+      entity === 'ego' ? { ego: codebook.ego } : codebook[entity];
 
     return flatMap(entityConfigurations, (entityConfiguration, entityType) =>
       flatMap(
-        (
-          entityConfiguration as {
-            variables?: Record<string, VariableConfiguration>;
-          }
-        ).variables,
+        entityConfiguration?.variables,
         buildVariableEntry(protocol, variablePaths, fields, entity, entityType),
       ),
     );

@@ -2,9 +2,14 @@ import { screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
+import {
+  fixtureStageId,
+  fixtureTypeId,
+} from '../../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../../testing/renderStageEditor.tsx';
+import { testId } from '../../../../testing/testId.ts';
 import CardDisplaySection from '../CardDisplaySection.tsx';
 import ExternalDataSourceSection from '../ExternalDataSourceSection.tsx';
 import SearchOptionsSection from '../SearchOptionsSection.tsx';
@@ -15,12 +20,21 @@ import SortOptionsSection from '../SortOptionsSection.tsx';
  * own roster stage is the fully configured case; the rest are built here.
  */
 const rosterWith = (fields: SectionDoc) => ({
-  id: 'roster-under-test',
+  id: testId('roster-under-test'),
   type: 'NameGeneratorRoster' as const,
   fields: {
-    label: 'Name Generator Roster',
-    subject: { entity: 'node', type: 'person' },
-    prompts: [{ id: 'prompt-1', text: 'Select people from the roster' }],
+    label: { 'en-US': 'Name Generator Roster' },
+    subject: { entity: 'node', types: [fixtureTypeId('node', 'person')] },
+    panelTitle: { 'en-US': 'Available to add' },
+    allAddedNotice: {
+      'en-US': 'There is nothing left to add from this list.',
+    },
+    prompts: [
+      {
+        id: testId('prompt-1'),
+        text: { 'en-US': 'Select people from the roster' },
+      },
+    ],
     ...fields,
   },
 });
@@ -85,7 +99,11 @@ const reopenSaved = (
   harness.unmount();
   const { id: _id, type: _type, ...fields } = saved;
   return renderStageEditor({
-    stage: { id: 'roster-under-test', type: 'NameGeneratorRoster', fields },
+    stage: {
+      id: testId('roster-under-test'),
+      type: 'NameGeneratorRoster',
+      fields,
+    },
     sections,
   });
 };
@@ -101,18 +119,36 @@ const rosterNamingALostColumn = () =>
   rosterWith({
     dataSource: 'roster_data',
     cardOptions: {
-      additionalProperties: [{ variable: 'nickname', label: 'Nickname' }],
+      additionalProperties: [
+        {
+          id: testId('card-nickname'),
+          variable: 'nickname',
+          label: { 'en-US': 'Nickname' },
+        },
+      ],
     },
     sortOptions: {
-      sortOrder: [{ property: 'nickname', direction: 'asc' }],
-      sortableProperties: [{ variable: 'nickname', label: 'Nickname' }],
+      sortOrder: [
+        {
+          id: testId('sort-nickname'),
+          property: 'nickname',
+          direction: 'asc',
+        },
+      ],
+      sortableProperties: [
+        {
+          id: testId('sortable-nickname'),
+          variable: 'nickname',
+          label: { 'en-US': 'Nickname' },
+        },
+      ],
     },
   });
 
 describe("a roster stage's data file", () => {
   it('shows what the chosen file holds', async () => {
     renderStageEditor({
-      stageId: 'name-generator-roster-1',
+      stageId: fixtureStageId('name-generator-roster-1'),
       sections: <ExternalDataSourceSection />,
     });
 
@@ -146,7 +182,7 @@ describe("a roster stage's data file", () => {
    */
   it('clears everything chosen from the old file when the file changes', async () => {
     const harness = renderStageEditor({
-      stageId: 'name-generator-roster-1',
+      stageId: fixtureStageId('name-generator-roster-1'),
       // A second data file: the protocol ships one roster, and choosing it
       // again is not a change at all.
       assets: {
@@ -213,11 +249,25 @@ describe("a roster stage's data file", () => {
       stage: rosterWith({
         dataSource: 'broken_roster',
         cardOptions: {
-          additionalProperties: [{ variable: 'age', label: 'Age' }],
+          additionalProperties: [
+            {
+              id: testId('card-age'),
+              variable: 'age',
+              label: { 'en-US': 'Age' },
+            },
+          ],
         },
         sortOptions: {
-          sortOrder: [{ property: 'age', direction: 'asc' }],
-          sortableProperties: [{ variable: 'age', label: 'Age' }],
+          sortOrder: [
+            { id: testId('sort-age'), property: 'age', direction: 'asc' },
+          ],
+          sortableProperties: [
+            {
+              id: testId('sortable-age'),
+              variable: 'age',
+              label: { 'en-US': 'Age' },
+            },
+          ],
         },
         searchOptions: { fuzziness: 0.5, matchProperties: ['name'] },
       }),
@@ -258,7 +308,13 @@ describe("a roster stage's data file", () => {
       matchProperties: ['name'],
     });
     expect(request?.stageDocument.cardOptions).toEqual({
-      additionalProperties: [{ variable: 'age', label: 'Age' }],
+      additionalProperties: [
+        {
+          id: testId('card-age'),
+          variable: 'age',
+          label: { 'en-US': 'Age' },
+        },
+      ],
     });
   });
 });
@@ -266,7 +322,7 @@ describe("a roster stage's data file", () => {
 describe("what a roster's cards show", () => {
   it('shows the card details a stage arrives with, and saves them unchanged', async () => {
     const harness = renderStageEditor({
-      stageId: 'name-generator-roster-1',
+      stageId: fixtureStageId('name-generator-roster-1'),
       sections: (
         <>
           <ExternalDataSourceSection />
@@ -282,10 +338,20 @@ describe("what a roster's cards show", () => {
     await screen.findByText(
       'The people in it carry these attributes: age and name.',
     );
-    // The stage's name, the type it lists, what it asks and how it behaves
-    // belong to sections this mount does not include.
+    // The stage's name, the type it lists, what it asks, how it behaves,
+    // its panel's title and its messages belong to sections this mount does
+    // not include.
     await harness.roundTrip({
-      unowned: ['subject', 'prompts', 'behaviours'],
+      unowned: [
+        'subject',
+        'prompts',
+        'behaviours',
+        'panelTitle',
+        'minNodesNotice',
+        'maxNodesNotice',
+        'allAddedNotice',
+        'unnamedLabel',
+      ],
     });
   });
 
@@ -294,7 +360,13 @@ describe("what a roster's cards show", () => {
       stage: rosterWith({
         dataSource: 'roster_data',
         cardOptions: {
-          additionalProperties: [{ label: 'Age', variable: 'age' }],
+          additionalProperties: [
+            {
+              id: testId('card-age'),
+              label: { 'en-US': 'Age' },
+              variable: 'age',
+            },
+          ],
         },
       }),
       sections: <CardDisplaySection />,
@@ -313,7 +385,9 @@ describe("what a roster's cards show", () => {
     const harness = renderStageEditor({
       stage: rosterWith({
         dataSource: 'roster_data',
-        cardOptions: { additionalProperties: [{ label: '', variable: 'age' }] },
+        cardOptions: {
+          additionalProperties: [{ id: testId('card-age'), variable: 'age' }],
+        },
       }),
       sections: <CardDisplaySection />,
     });
@@ -407,7 +481,13 @@ describe("what a roster's cards show", () => {
 
     const request = await harness.submit();
     expect(request?.stageDocument.cardOptions).toEqual({
-      additionalProperties: [{ variable: 'age', label: 'Age' }],
+      additionalProperties: [
+        {
+          id: testId('card-nickname'),
+          variable: 'age',
+          label: { 'en-US': 'Age' },
+        },
+      ],
     });
     // Pointed elsewhere, so the id it used to hold stops being offered at all.
     expect(
@@ -425,7 +505,13 @@ describe("what a roster's cards show", () => {
       stage: rosterWith({
         dataSource: 'roster_data',
         cardOptions: {
-          additionalProperties: [{ variable: 'age', label: 'Age' }],
+          additionalProperties: [
+            {
+              id: testId('card-age'),
+              variable: 'age',
+              label: { 'en-US': 'Age' },
+            },
+          ],
         },
       }),
       sections: <CardDisplaySection />,
@@ -462,7 +548,15 @@ describe('how a roster is ordered', () => {
     renderStageEditor({
       stage: rosterWith({
         dataSource: 'roster_data',
-        sortOptions: { sortOrder: [{ property: 'age', direction: 'desc' }] },
+        sortOptions: {
+          sortOrder: [
+            {
+              id: testId('sort-age'),
+              property: 'age',
+              direction: 'desc',
+            },
+          ],
+        },
       }),
       sections: <SortOptionsSection />,
     });
@@ -482,7 +576,11 @@ describe('how a roster is ordered', () => {
     const harness = renderStageEditor({
       stage: rosterWith({
         dataSource: 'roster_data',
-        sortOptions: { sortOrder: [{ property: 'age', direction: '' }] },
+        sortOptions: {
+          sortOrder: [
+            { id: testId('sort-age'), property: 'age', direction: '' },
+          ],
+        },
       }),
       sections: <SortOptionsSection />,
     });
@@ -521,8 +619,16 @@ describe('how a roster is ordered', () => {
       stage: rosterWith({
         dataSource: 'roster_data',
         sortOptions: {
-          sortOrder: [{ property: 'age', direction: 'asc' }],
-          sortableProperties: [{ variable: 'age', label: 'Age' }],
+          sortOrder: [
+            { id: testId('sort-age'), property: 'age', direction: 'asc' },
+          ],
+          sortableProperties: [
+            {
+              id: testId('sortable-age'),
+              variable: 'age',
+              label: { 'en-US': 'Age' },
+            },
+          ],
         },
       }),
       sections: <SortOptionsSection />,
@@ -533,7 +639,13 @@ describe('how a roster is ordered', () => {
 
     const request = await harness.submit();
     expect(request?.stageDocument.sortOptions).toEqual({
-      sortableProperties: [{ variable: 'age', label: 'Age' }],
+      sortableProperties: [
+        {
+          id: testId('sortable-age'),
+          variable: 'age',
+          label: { 'en-US': 'Age' },
+        },
+      ],
     });
 
     // The capability still holds a decision, so it is still switched on.
@@ -553,8 +665,16 @@ describe('how a roster is ordered', () => {
       stage: rosterWith({
         dataSource: 'roster_data',
         sortOptions: {
-          sortOrder: [{ property: 'age', direction: 'asc' }],
-          sortableProperties: [{ variable: 'age', label: 'Age' }],
+          sortOrder: [
+            { id: testId('sort-age'), property: 'age', direction: 'asc' },
+          ],
+          sortableProperties: [
+            {
+              id: testId('sortable-age'),
+              variable: 'age',
+              label: { 'en-US': 'Age' },
+            },
+          ],
         },
       }),
       sections: <SortOptionsSection />,

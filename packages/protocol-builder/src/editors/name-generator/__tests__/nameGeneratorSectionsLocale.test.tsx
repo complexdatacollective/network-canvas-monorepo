@@ -1,12 +1,21 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import AlterLimitsSection from '../../../sections/alter-limits/AlterLimitsSection.tsx';
 import NameGeneratorPromptsSection from '../../../sections/name-generator-prompts/NameGeneratorPromptsSection.tsx';
 import NodePanelsSection from '../../../sections/panels/NodePanelsSection.tsx';
+import {
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { testVariableId } from '../../../testing/testId.ts';
+import {
+  alreadyProtecting,
+  personRule,
+} from '../../anonymisation/__tests__/anonymisationFixtures.tsx';
 
 /**
  * The name-generator sections read in Spanish.
@@ -25,18 +34,31 @@ import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
  * whatever the catalog said, including nothing at all.
  */
 
+const PERSON = fixtureTypeId('node', 'person');
+const personVariable = (name: string) =>
+  fixtureVariableId({ entity: 'node', typeName: 'person' }, name);
+const RELATIONSHIP_TO_EGO = personVariable('relationship_to_ego');
+
 /** A name generator carrying the panels a test needs it to start with. */
 const nameGeneratorWith = (panels: SectionDoc[]) => ({
   id: 'name-generator-with-panels',
   type: 'NameGenerator' as const,
   fields: {
-    label: 'Name Generator',
-    subject: { entity: 'node', type: 'person' },
+    label: { 'en-US': 'Name Generator' },
+    subject: { entity: 'node', types: [PERSON] },
     form: {
-      title: 'Add a person',
-      fields: [{ variable: 'name', prompt: "What is this person's name?" }],
+      title: { 'en-US': 'Add a person' },
+      fields: [
+        {
+          id: 'field-1',
+          variable: personVariable('name'),
+          prompt: "What is this person's name?",
+        },
+      ],
     },
-    prompts: [{ id: 'prompt-1', text: 'Who are the people you know?' }],
+    prompts: [
+      { id: 'prompt-1', text: { 'en-US': 'Who are the people you know?' } },
+    ],
     panels,
   },
 });
@@ -66,13 +88,15 @@ describe('the name-generator sections, read in Spanish', () => {
         id: 'name-generator-with-stamps',
         type: 'NameGenerator',
         fields: {
-          label: 'Name Generator',
-          subject: { entity: 'node', type: 'person' },
+          label: { 'en-US': 'Name Generator' },
+          subject: { entity: 'node', types: [PERSON] },
           prompts: [
             {
               id: 'prompt-1',
-              text: 'Who are the people you know?',
-              additionalAttributes: [{ variable: 'closeFriend', value: true }],
+              text: { 'en-US': 'Who are the people you know?' },
+              additionalAttributes: [
+                { variable: testVariableId('closeFriend'), value: true },
+              ],
             },
           ],
         },
@@ -88,7 +112,7 @@ describe('the name-generator sections, read in Spanish', () => {
     ).toBeInTheDocument();
 
     await harness.user.click(
-      await screen.findByRole('button', { name: 'Editar pregunta' }),
+      await screen.findByRole('button', { name: 'Edit pregunta' }),
     );
     const dialog = within(await screen.findByRole('dialog'));
     expect(
@@ -102,7 +126,7 @@ describe('the name-generator sections, read in Spanish', () => {
       stage: nameGeneratorWith([
         {
           id: 'panel-1',
-          title: 'People you named earlier',
+          title: { 'en-US': 'People you named earlier' },
           dataSource: 'existing',
           filter: {
             join: 'AND',
@@ -110,7 +134,10 @@ describe('the name-generator sections, read in Spanish', () => {
               {
                 id: 'rule-1',
                 type: 'edge',
-                options: { type: 'knows', operator: 'EXISTS' },
+                options: {
+                  type: fixtureTypeId('edge', 'knows'),
+                  operator: 'EXISTS',
+                },
               },
             ],
           },
@@ -129,6 +156,42 @@ describe('the name-generator sections, read in Spanish', () => {
     expect(
       screen.getByText(
         'Muestra a las personas nombradas hasta ahora, limitado por 1 regla.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  /**
+   * A panel's filter is validated inside the panel's own dialog rather than
+   * at a stage path, so it states its verdict through its own hook — which
+   * has to be handed the reader's formatter, as the stage-level one is.
+   */
+  it('refuses a panel’s unusable filter rule in Spanish', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([
+        {
+          id: 'panel-1',
+          title: { 'en-US': 'People you named earlier' },
+          dataSource: 'existing',
+          filter: {
+            join: 'AND',
+            rules: [personRule('rule-1', RELATIONSHIP_TO_EGO)],
+          },
+        },
+      ]),
+      locale: 'es',
+      sections: <NodePanelsSection />,
+      adapter: alreadyProtecting(RELATIONSHIP_TO_EGO, PERSON),
+    });
+
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Edit panel' }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    await harness.user.click(dialog.getByRole('button', { name: 'Guardar' }));
+
+    expect(
+      await dialog.findByText(
+        'La regla 1 no se puede usar tal como está. Ábrela para corregirla o elimínala.',
       ),
     ).toBeInTheDocument();
   });

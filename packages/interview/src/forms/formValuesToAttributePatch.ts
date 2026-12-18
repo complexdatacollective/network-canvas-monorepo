@@ -1,4 +1,5 @@
 import type { FieldValue } from '@codaco/fresco-ui/form/Field/types';
+import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
 import { type VariableValue, VariableValueSchema } from '@codaco/shared-consts';
 
 import type { AttributePatch } from '../store/entityAttributePatch';
@@ -13,34 +14,44 @@ export type FormValuesToAttributePatchResult =
       };
     };
 
-/**
- * The patch that saves a form's values. `shownValues` are the values the form
- * started from: a field left without a value is unset only when the form
- * showed it one, which the participant then cleared. A stored value the form
- * never showed, such as an answer it could not decrypt, is left as it is
- * unless the participant gives the field a new value.
- */
+type FormValuesToAttributePatchOptions = {
+  /**
+   * Fields whose stored answer the form could not show. Left unanswered, such
+   * a field keeps that answer rather than clearing it: only a new answer
+   * replaces it.
+   */
+  keepWhenUnanswered?: readonly string[];
+  /**
+   * Fields whose stored answer is locked (see `useProtectedFormValues`). They
+   * are never part of the patch, so a locked answer is never overwritten or
+   * cleared.
+   */
+  locked?: readonly string[];
+};
+
 export function formValuesToAttributePatch(
   values: Readonly<Record<string, FieldValue>>,
   mountedFieldNames: readonly string[],
-  shownValues: Readonly<Record<string, unknown>>,
+  {
+    keepWhenUnanswered = [],
+    locked = [],
+  }: FormValuesToAttributePatchOptions = {},
 ): FormValuesToAttributePatchResult {
   const set: Record<string, VariableValue> = {};
   const unset: string[] = [];
   const invalidFieldNames: string[] = [];
 
   for (const fieldName of mountedFieldNames) {
-    const value = Object.hasOwn(values, fieldName)
-      ? values[fieldName]
-      : undefined;
+    if (locked.includes(fieldName)) continue;
+
+    const value = values[fieldName];
+
+    if (keepWhenUnanswered.includes(fieldName) && isUnanswered(value)) {
+      continue;
+    }
 
     if (value === undefined) {
-      if (
-        Object.hasOwn(shownValues, fieldName) &&
-        shownValues[fieldName] !== undefined
-      ) {
-        unset.push(fieldName);
-      }
+      unset.push(fieldName);
       continue;
     }
 
@@ -50,12 +61,7 @@ export function formValuesToAttributePatch(
       continue;
     }
 
-    Object.defineProperty(set, fieldName, {
-      configurable: true,
-      enumerable: true,
-      value: result.data,
-      writable: true,
-    });
+    set[fieldName] = result.data;
   }
 
   if (invalidFieldNames.length > 0) {

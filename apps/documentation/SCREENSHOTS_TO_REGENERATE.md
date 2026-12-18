@@ -26,6 +26,92 @@ walkthrough depends on, has been recaptured; the stage shots need an interview
 driven through the sample protocol with representative data, which is a
 separate pass. Every other row is done.
 
+## Protocol localization (schema 9)
+
+Protocols can now be written in more than one language, and the interview
+gained a Language Chooser interface. These images predate that work:
+
+| Image                                      | Page                                                | What changed                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `architect/overview-screen.png`            | `design-protocols/getting-started.en.mdx`           | The protocol navigation has a **Languages** tab between **Codebook** and **Summary**.                                                                                                                                                                                                                            |
+| `architect/codebook-web.png`               | `design-protocols/key-concepts/codebook.en.mdx`     | Same navigation change. Check every other Architect capture that shows the protocol navigation bar too.                                                                                                                                                                                                          |
+| `key-concepts/interfaces/utilities.png`    | `design-protocols/key-concepts/interfaces.en.mdx`   | The utility interfaces now include **Language Chooser**, between Information and Anonymisation.                                                                                                                                                                                                                  |
+| `interviewer-guide/interview-settings.png` | `collect-data/interviewer/using-interviewer.en.mdx` | The Display options panel shows **Text size** and **Language** as labelled fields, not under headings, and the **Exit interview** and **Display options** buttons have the same border as the navigation toolbar. Retake it once the interview controls are final. The alt text already describes the new panel. |
+
+`architect/new-protocol-dialog.png` was recaptured in October 2026 from
+Architect on the schema 9 line, together with a new set under
+`architect/localization/` for the Translating Your Protocol article (the
+Languages page, the Add languages dialog, the translation table, the stage-list
+notes, the stage editor's language menu and missing-translation note), the
+Language Chooser page (its stage editor) and Preview Mode (the Preview language
+menu). Still outstanding for Translating Your Protocol: the **Change language**
+dialog, and a **Summary** tab stage listing a text in every language.
+
+## Narrative preset filters (schema 9)
+
+Schema 9 gives each Narrative preset a filter of its own and removes the
+stage's filter. The Building a protocol tutorial's captures of the Narrative
+stage editor and the preset dialog (`architect-guide/narrative.png`,
+`architect-guide/edit-preset.png` and `architect-guide/edit-preset2.png`) were
+recaptured in November 2026 and show this. The Narrative interface page
+(`interface-documentation/narrative.en.md`) has no capture of the preset filter
+yet; one would help.
+
+## Stage introduction panels removed (schema 9)
+
+Schema 9 removed the introduction panel from the Per Alter Form, Per Alter
+Edge Form, Dyad Census and Tie-Strength Census. Instructions now go in an
+Information stage placed before the stage; the Ego Form keeps its panel. The
+Building a protocol tutorial now shows this capture only to Architect Classic
+readers; Architect needs a fresh one:
+
+| Image                                | Page                                                    | What changed                                                                                                               |
+| ------------------------------------ | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `architect-guide/per-alter-form.png` | `design-protocols/tutorials/building-a-protocol.en.mdx` | Shows the removed **Task introduction** section. Recapture the Per Alter Form editor, then show it in the `current` block. |
+
+The Per Alter Form and Per Alter Edge Form interface pages no longer show
+`interface-documentation/per-alter-form/architect-intro.png` and
+`interface-documentation/per-edge-form/architect-intro.png`.
+
+## Information page as one text (schema 9)
+
+An Information stage's page heading and list of items became one text, written
+in a single editor, with images, audio and video placed in it as blocks. These
+images predate that work:
+
+| Image                                                     | Page                                                                                                                   | What changed                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `interface-documentation/information/architect-items.png` | `design-protocols/interface-documentation/information.en.mdx`                                                          | Shows the removed **Page heading** field and the list of items. Recapture the **Content** section: the **Rich Text** editor holding a heading, a paragraph and an image block, with the image selected so that its resize handle (on the bottom corner of its outline) and its settings (Description, Display size, Alignment, the **Image** file field and **Delete**) show under it. |
+| `architect/localization/editor-missing-translation.png`   | `design-protocols/tutorials/translating-your-protocol.en.mdx`, `design-protocols/tutorials/building-a-protocol.en.mdx` | Shows the removed **Page heading** field. The tutorial now has the reader choose Spanish from the menu beside **Rich Text** in the Welcome stage, so recapture that field with Spanish chosen and no translation, so that the note under it shows, and reword the image's description on both pages (and in their Spanish and French pages) to name that field.                        |
+| `architect-guide/information-interface.png`               | `design-protocols/tutorials/building-a-protocol.en.mdx`                                                                | Shows the removed **Page heading** field and list of items. Recapture the Information stage editor as it opens: the **Content** section with its empty **Rich Text** editor.                                                                                                                                                                                                           |
+| `architect-guide/edit-item.png`                           | `design-protocols/tutorials/building-a-protocol.en.mdx`                                                                | Shows the removed **Create item** dialog, so the tutorial now shows this capture only to Architect Classic readers. Recapture the **Content** section with "Welcome to the Sample Protocol" as a heading and an image block selected so that its settings show, then show it in the `current` block of "Adding images, video and audio".                                               |
+
+Every Architect capture that shows a rich text editor's toolbar also predates
+its regrouping (undo and redo, a list of text styles in place of the heading
+buttons, formatting, lists, then the buttons that insert something, the
+buttons that insert a file, and the ones that insert a placeholder); check
+them when they are next retaken.
+
+## Interface documentation (Architect and interview captures)
+
+In November 2026 every Architect Classic stage-editor capture on the
+interface documentation pages was recaptured from Architect (schema 9),
+keeping the same file names and the same example content (stage names,
+prompts, fields, the census-tract GeoJSON and the Mapbox key):
+`shared/shared-configuration.png` (re-annotated), `ego-form/architect-ego-form.png`,
+`information/architect-items.png`, `name-generators/add-screen.png`,
+`name-generators/side-panel.png`, `name-generators/architect-search.png`,
+`ordinal-bin/architect_1.png`, `ordinal-bin/architect_2.png`,
+`per-alter-form/add-screen.png`, `per-alter-form/architect-node-type.png`,
+`per-alter-form/architect-form.png`, `per-edge-form/architect-edge-type.png`,
+`per-edge-form/architect-form.png`, `geospatial/geojson.png`,
+`geospatial/selection-property.png` and `geospatial/upload-api-key.png`.
+
+The Interviewer 6.x interview captures on the name generator pages were
+recaptured from the current interview runtime in the same pass, with the same
+prompts, names and form fields: `name-generators/preview.png` (re-annotated),
+`name-generators/ng-form.png` and `name-generators/ng-quick.png`.
+
 ## Using Interviewer (Interviewer screenshots)
 
 Source: `docs/collect-data/interviewer/using-interviewer.en.mdx`
@@ -250,3 +336,33 @@ Sources: `docs/collect-data/fresco/guide.en.mdx` and `docs/collect-data/fresco/g
 
 - `fresco2.png` — UploadThing token form (Configure Storage step) — ✅ Replaced.
 - `configure-storage-s3.png` — Configure Storage step with S3-compatible selected — ✅ Added to the basic guides (`guide.en.mdx` / `guide-vercel.en.mdx`) in the new "Use an S3-compatible bucket" steps. (The advanced guide is env-based: no screenshot.)
+
+## Custom node shapes (schema 9)
+
+The Node appearance section of the node type editor gained a **Custom
+shapes** area, and the Codebook page now opens the same node type editor as
+the stage editors (titled **Edit this node type**, with a **Save entity**
+button). The captures of that dialog were retaken to show both. The other
+images in `/assets/img/custom-node-shapes/` are new and current.
+
+| Image                                                                   | Status        |
+| ----------------------------------------------------------------------- | ------------- |
+| `/assets/img/architect/edit-node-type-web.png` (Codebook)               | ✅ Recaptured |
+| `/assets/img/architect-guide/node-type-shape.png` (Building a protocol) | ✅ Recaptured |
+| `/assets/img/custom-node-shapes/architect-custom-shapes.png`            | ✅ Recaptured |
+
+## Logic in piped text (schema 9)
+
+The piped text editor now has two toolbar buttons: the syringe inserts values
+only, and **Insert logic** inserts If blocks, different wording for each
+answer, wording that fits a number, and wording for the participant or someone
+else. Logic is drawn as a pill of its own colour and icon. These images on
+`design-protocols/key-concepts/piped-text.en.mdx` predate that change:
+
+| Image                                   | What changed                                                                                                                                                                                        | Status           |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `piped-text/insert-menu.png`            | The syringe menu no longer lists a second **Different wording for each answer** entry for `overall_review`; that entry moved to the **Insert logic** menu. The toolbar also shows the logic button. | ✅ Recaptured    |
+| `piped-text/missing-value-versions.png` | The toolbar shows the **Insert logic** button beside the syringe.                                                                                                                                   | ✅ Recaptured    |
+| `piped-text/value-in-question.png`      | Same toolbar change: both toolbars in frame lack the **Insert logic** button.                                                                                                                       | ✅ Recaptured    |
+| `piped-text/pair-prompt.png`            | Same toolbar change: the toolbar lacks the **Insert logic** button.                                                                                                                                 | ✅ Recaptured    |
+| (new) `piped-text/if-block.png`         | Not yet captured: an open If block with an **If:** row, an **Otherwise** row, **Edit rules** and **Add else if**, for the new Logic section.                                                        | Not yet captured |

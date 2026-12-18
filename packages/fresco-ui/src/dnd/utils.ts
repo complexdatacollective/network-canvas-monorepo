@@ -7,7 +7,7 @@ export const domHitDetector: HitDetector = (x, y, dropTargets) => {
   const elementsAtPoint = document.elementsFromPoint(x, y);
 
   for (const element of elementsAtPoint) {
-    const zoneId = (element as HTMLElement).dataset?.zoneId;
+    const zoneId = element.getAttribute('data-zone-id');
     if (zoneId) {
       const target = dropTargets.get(zoneId);
       if (target?.canDrop) {
@@ -39,6 +39,7 @@ export const boundsHitDetector: HitDetector = (x, y, dropTargets) => {
 // Performance utilities for drag and drop
 
 // Throttle function using requestAnimationFrame
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- published export: removing `TReturn` would break consumers that pass it explicitly
 export function rafThrottle<TArgs extends readonly unknown[], TReturn = void>(
   fn: (...args: TArgs) => TReturn,
 ): ((...args: TArgs) => void) & { cancel: () => void } {
@@ -57,17 +58,14 @@ export function rafThrottle<TArgs extends readonly unknown[], TReturn = void>(
   };
 
   // Add cancel method
-  const throttledWithCancel = throttled as typeof throttled & {
-    cancel: () => void;
-  };
-  throttledWithCancel.cancel = () => {
+  const cancel = () => {
     if (rafId !== null) {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
   };
 
-  return throttledWithCancel;
+  return Object.assign(throttled, { cancel });
 }
 
 // Get element bounds with transform support (viewport coordinates)

@@ -19,6 +19,7 @@ const appSettingsSchema = z
     disableSmallScreenOverlay: z.boolean(),
     freezeInterviewsAfterCompletion: z.boolean(),
     enableInterviewDataApi: z.boolean(),
+    interactionSounds: z.boolean(),
     storageProvider: z.enum(['uploadthing', 's3']),
     s3Endpoint: z.string(),
     s3PublicUrl: z.url(),
@@ -64,6 +65,7 @@ export const appSettingPreprocessedSchema = appSettingsSchema.extend({
     parseBoolean,
     z.boolean().default(false),
   ),
+  interactionSounds: z.preprocess(parseBoolean, z.boolean().default(false)),
   storageProvider: z.preprocess(
     (val) => (typeof val === 'string' ? val : undefined),
     z.enum(['uploadthing', 's3']).optional(),
@@ -88,7 +90,7 @@ const messages = defineMessages({
     id: 'fresco.validation.uploadThing.minimumToken',
     defaultMessage: 'UPLOADTHING_TOKEN must have at least 10 characters.',
     description:
-      'Researcher-facing validation.uploadThing: UPLOADTHING_TOKEN must have at least 10 characters.',
+      'Validation error under the UploadThing token field, in the setup wizard and in Settings, Storage, when the pasted token is shorter than 10 characters. UPLOADTHING_TOKEN is a literal name; keep it as is.',
   },
 });
 

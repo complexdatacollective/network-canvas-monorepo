@@ -1,0 +1,25 @@
+- main:
+  - status:
+    - heading "Who in your family has had ovarian cancer?" [level=4]
+  - button "Hide instructions" [expanded]
+  - region "Your family":
+    - button "Julie" [pressed]
+    - button "Rob" [disabled]
+    - button "You"
+  - toolbar "Family tree tools":
+    - group "History tools":
+      - button "Undo" [disabled]
+      - button "Redo" [disabled]
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "View controls":
+      - button "Zoom out"
+      - button "Zoom in"
+      - button "Show the whole family"
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

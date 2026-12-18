@@ -7,12 +7,20 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { testTypeId, testVariableId } from '../../__tests__/testIds';
 import { resolveRosterNodeLabel } from '../resolveRosterNodeLabel';
+
+const PERSON = testTypeId('person');
+const NAME = testVariableId('var-name');
+const AGE = testVariableId('var-age');
+const CODEBOOK_NAME = testVariableId('codebook-name');
+
+const placeholder = (sequentialNumber: number) => `Unnamed ${sequentialNumber}`;
 
 const makeNode = (
   attributes: NcNode[typeof entityAttributesProperty],
 ): NcNode => ({
-  type: 'person',
+  type: PERSON,
   [entityPrimaryKeyProperty]: 'a1b2c3d4-content-hash-uid',
   [entityAttributesProperty]: attributes,
 });
@@ -20,16 +28,16 @@ const makeNode = (
 describe('resolveRosterNodeLabel', () => {
   it('returns the value found by the name heuristic when one matches', () => {
     const codebookVariables: NodeDefinition['variables'] = {
-      'var-name': { name: 'name', type: 'text' },
-      'var-age': { name: 'age', type: 'number' },
+      [NAME]: { name: 'name', type: 'text' },
+      [AGE]: { name: 'age', type: 'number' },
     };
 
-    const node = makeNode({ 'var-name': 'John Doe', 'var-age': 30 });
+    const node = makeNode({ [NAME]: 'John Doe', [AGE]: 30 });
 
     const result = resolveRosterNodeLabel({
       codebookVariables,
       node,
-      subjectLabel: 'Person',
+      placeholder,
       sequentialNumber: 1,
     });
 
@@ -41,7 +49,10 @@ describe('resolveRosterNodeLabel', () => {
     // keyed by UUIDs that are NOT present in the codebook (e.g. a preview-export
     // roster), so the heuristic finds nothing.
     const codebookVariables: NodeDefinition['variables'] = {
-      'codebook-name-uuid': { name: 'name', type: 'text' },
+      [CODEBOOK_NAME]: {
+        name: 'name',
+        type: 'text',
+      },
     };
 
     const node = makeNode({
@@ -52,7 +63,7 @@ describe('resolveRosterNodeLabel', () => {
     const result = resolveRosterNodeLabel({
       codebookVariables,
       node,
-      subjectLabel: 'Person',
+      placeholder,
       sequentialNumber: 2,
     });
 
@@ -69,25 +80,28 @@ describe('resolveRosterNodeLabel', () => {
     const result = resolveRosterNodeLabel({
       codebookVariables: undefined,
       node,
-      subjectLabel: 'Person',
+      placeholder,
       sequentialNumber: 3,
     });
 
     expect(result).toBe('42');
   });
 
-  it('returns a placeholder with the subject label and sequential number for a value-less node', () => {
+  it('returns the numbered placeholder for a value-less node', () => {
     const node = makeNode({});
 
     const result = resolveRosterNodeLabel({
       codebookVariables: {
-        'codebook-name-uuid': { name: 'name', type: 'text' },
+        [CODEBOOK_NAME]: {
+          name: 'name',
+          type: 'text',
+        },
       },
       node,
-      subjectLabel: 'Person',
+      placeholder,
       sequentialNumber: 3,
     });
 
-    expect(result).toBe('Unnamed Person 3');
+    expect(result).toBe('Unnamed 3');
   });
 });

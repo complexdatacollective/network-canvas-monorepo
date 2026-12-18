@@ -1,11 +1,13 @@
 'use client';
 
+import { ArrowDownToLine } from 'lucide-react';
 import { motion } from 'motion/react';
 
 import { type DndStore, useDndStore } from '@codaco/fresco-ui/dnd/dnd';
+import { springs } from '@codaco/fresco-ui/motion';
 import UINode, {
   type NodeColorSequence,
-  type NodeShape,
+  type NodeShapeProp,
 } from '@codaco/fresco-ui/Node';
 
 const variants = {
@@ -16,9 +18,7 @@ const variants = {
 const iconVariants = {
   over: {
     scale: [0, 1],
-    transition: {
-      type: 'spring' as const,
-    },
+    transition: springs.bouncy,
   },
   initial: {
     scale: 1,
@@ -34,7 +34,7 @@ const iconVariants = {
 type DropOverlayProps = {
   dropTargetId: string;
   nodeColor: NodeColorSequence;
-  nodeShape?: NodeShape;
+  nodeShape?: NodeShapeProp;
   message: string;
 };
 
@@ -57,9 +57,14 @@ const DropOverlay = ({
       exit="hidden"
     >
       <motion.div variants={iconVariants} animate={isOver ? 'over' : 'initial'}>
-        <UINode label="" color={nodeColor} shape={nodeShape} />
+        {/* A picture of the person being dropped, not a control: the message
+            below says what dropping does. */}
+        <UINode label="" color={nodeColor} shape={nodeShape} presentational />
       </motion.div>
-      <h2>{message}</h2>
+      <ArrowDownToLine aria-hidden className="mt-4 size-8" />
+      <span className="sr-only" lang="en">
+        {message}
+      </span>
     </motion.div>
   );
 };

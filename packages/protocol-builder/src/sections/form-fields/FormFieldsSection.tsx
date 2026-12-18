@@ -3,10 +3,10 @@ import {
   type ComponentType,
   createContext,
   type ReactNode,
-  type RefObject,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
 } from 'react';
@@ -17,17 +17,26 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
-import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import FormErrors from '@codaco/fresco-ui/form/FormErrors';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
-import { RenderMarkdown } from '@codaco/fresco-ui/RenderMarkdown';
 import Section from '@codaco/fresco-ui/Section';
-import { duplicateFormFieldIndices } from '@codaco/protocol-validation';
+import {
+  duplicateFormFieldIndices,
+  isBlankMessage,
+  FormFieldSchema,
+} from '@codaco/protocol-validation';
 
+import {
+  attributeAvailabilityMessages,
+  attributeChoices,
+  formCannotCollectReason,
+  markCrossClassUses,
+  markListed,
+} from '../../codebook/attributeAvailability.ts';
 import {
   useCreateCodebookVariable,
   useSetVariableComponent,
@@ -47,7 +56,7 @@ import {
 } from '../../codebook/variableParameters.ts';
 import {
   buildVariableRoleMap,
-  excludeUnvalidatedUses,
+  hasUnvalidatedUse,
 } from '../../codebook/variableRoles.ts';
 import { variableTypeLabel } from '../../codebook/variableTypeLabels.ts';
 import {
@@ -58,7 +67,11 @@ import {
   variableDisplayName,
   variableTypeForComponent,
 } from '../../codebook/variableValidation.ts';
-import RichTextField from '../../fields/RichTextField.tsx';
+import { DynamicTextPreview } from '../../fields/DynamicTextPreview.tsx';
+import {
+  LocalizedInputField,
+  LocalizedRichTextField,
+} from '../../fields/LocalizedStringField.tsx';
 import VariablePickerField, {
   type CreateOptionOutcome,
   type VariablePickerOption,
@@ -84,9 +97,12 @@ import {
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import { useStageValue } from '../../form/stageFormHooks.ts';
 import { protocolAuthoringLinks } from '../../interfaces/documentation.ts';
+import { asLocalizedString } from '../../localization/localizedText.ts';
+import { markdownTextShapeAt } from '../../localization/textShape.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { variablesForSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
+import { useLatest } from '../../state/useLatest.ts';
 import AttributeCodebookControls, {
   useRowValue,
 } from '../AttributeCodebookControls.tsx';
@@ -97,12 +113,13 @@ import AttributeValueFields, {
   ATTRIBUTE_OPTIONS_FIELD,
 } from '../AttributeValueFields.tsx';
 import BuilderSection, { type SectionCapability } from '../BuilderSection.tsx';
-import { useSubjectVariableNames } from '../canvas/codebookChoices.ts';
+import { useSubjectVariableScope } from '../canvas/codebookChoices.ts';
 import {
   allControlGroups,
   controlsForType,
   isCollectableType,
 } from '../collectableTypes.ts';
+import type { SectionKey } from '../sectionKeys.ts';
 import { type SubjectEntity, useStageSubject } from '../useStageSubject.ts';
 import AttributeControlBadge from './AttributeControlBadge.tsx';
 import FieldPreviewPane from './FieldPreviewPane.tsx';
@@ -114,15 +131,17 @@ import {
   useInventingAttribute,
 } from './inventedAttribute.ts';
 
-/**
- * Where an interface that holds a whole form keeps it.
- *
- * The default rather than the rule: FamilyPedigree's family-member form is the
- * same list of the same fields hung off its node configuration
- * (`nodeConfig.form`), which is why the path is a prop.
- */
-const DEFAULT_FIELDS_PATH = 'form.fields';
+const PROMPT_SHAPE = markdownTextShapeAt(FormFieldSchema, ['prompt']);
+
+const HINT_SHAPE = markdownTextShapeAt(FormFieldSchema, ['hint']);
+
+/** Where every interface that holds a whole form keeps its fields. */
+const FIELDS_PATH = 'form.fields';
 const TITLE = 'form.title';
+// Where a field's caption and hint sit in its row, for the values they can
+// show (see `useDynamicValueSite`).
+const PROMPT_PATH = ['prompt'];
+const HINT_PATH = ['hint'];
 
 const INPUT_CONTROL = '_component';
 
@@ -144,7 +163,7 @@ const renderInputControlsLink = (chunks: ReactNode) => (
   </NativeLink>
 );
 
-const messages = defineMessages({
+export const formFieldsMessages = defineMessages({
   atLeastOne: {
     id: 'protocolBuilder.formFields.atLeastOne',
     defaultMessage: 'You must create at least one item.',
@@ -414,15 +433,15 @@ const messages = defineMessages({
   },
 });
 
-const AT_LEAST_ONE_FIELD = createMessageError(messages.atLeastOne);
+const AT_LEAST_ONE_FIELD = createMessageError(formFieldsMessages.atLeastOne);
 
-const INCOMPLETE_FIELD = createMessageError(messages.incompleteField);
+const INCOMPLETE_FIELD = createMessageError(formFieldsMessages.incompleteField);
 
-const MALFORMED_FIELD = createMessageError(messages.malformedField);
+const MALFORMED_FIELD = createMessageError(formFieldsMessages.malformedField);
 
-const DUPLICATE_FIELD = createMessageError(messages.duplicateField);
+const DUPLICATE_FIELD = createMessageError(formFieldsMessages.duplicateField);
 
-const NO_INPUT_CONTROL = createMessageError(messages.noInputControl);
+const NO_INPUT_CONTROL = createMessageError(formFieldsMessages.noInputControl);
 
 /** Stable identity: `options` is a memo dependency of the picker below. */
 const NO_OPTIONS: VariablePickerOption[] = [];
@@ -430,9 +449,7 @@ const NO_OPTIONS: VariablePickerOption[] = [];
 const VariablePicker = VariablePickerField as ComponentType<
   Record<string, unknown>
 >;
-const SelectControl = NativeSelectField as ComponentType<
-  Record<string, unknown>
->;
+const SelectControl = NativeSelectField;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -455,11 +472,10 @@ const asString = (value: unknown): string | undefined =>
  * cannot render, so the rows go with it and no row can be finished.
  *
  * A value that is not a list at all is the same answer, and only `undefined`
- * is absence — which is what `FormFieldArraySchema.optional()` accepts and all
- * it accepts. A string or an object left at an optional form's path would
- * otherwise pass every rule here while the schema refuses the stage, and with
- * no entries to draw rows from the researcher would be looking at an empty
- * form for the reason their save keeps failing.
+ * is absence. A string or an object left at the form's path would otherwise
+ * pass every rule here while the schema refuses the stage, and with no
+ * entries to draw rows from the researcher would be looking at an empty form
+ * for the reason their save keeps failing.
  */
 const everyEntryIsAField = (value: unknown) => {
   if (value === undefined) return undefined;
@@ -467,13 +483,26 @@ const everyEntryIsAField = (value: unknown) => {
   return value.every(isRecord) ? undefined : MALFORMED_FIELD;
 };
 
+/**
+ * A question is written when it has a translation and none of its translations
+ * is blank, the schema's own rule (`nonBlankText`). The question box removes a
+ * translation emptied or left as spaces, so a blank one only reaches here
+ * from a protocol written elsewhere.
+ */
+const hasQuestion = (prompt: unknown) => {
+  const translations = asLocalizedString(prompt);
+  return (
+    translations !== undefined &&
+    Object.values(translations).every((message) => !isBlankMessage(message))
+  );
+};
+
 const everyFieldComplete = (value: unknown) =>
   rowsOf(value).every(
     (row) =>
       typeof row.variable === 'string' &&
       row.variable !== '' &&
-      typeof row.prompt === 'string' &&
-      row.prompt !== '',
+      hasQuestion(row.prompt),
   )
     ? undefined
     : INCOMPLETE_FIELD;
@@ -490,8 +519,8 @@ const noAttributeTwice = (value: unknown) =>
  * A rule about the LIST rather than about a row, because either side of the
  * collision can move: the researcher can point a row at the reserved
  * attribute, and the interface can reserve an attribute a row is already
- * collecting — a Family Pedigree makes an attribute its display label, and the
- * form field asking for it stops being asked. Only the list is registered with
+ * collecting — a Family Pedigree binds an attribute to one of its person
+ * attribute slots. Only the list is registered with
  * the form, so only a rule here is re-asked when the second thing happens.
  */
 const noReservedAttribute = (
@@ -516,19 +545,20 @@ const noReservedAttribute = (
  * codebook subject the fields collect into, and where the list itself lives,
  * are decided by the section, so the section is what says them.
  *
- * Read here rather than from the stage document because there is nothing
- * reliable to read: a Family Pedigree names its node type at `nodeConfig.type`
- * and keeps its fields at `nodeConfig.form`, so a row that went looking for
- * `subject` would draw its picker from an empty codebook and refuse every
- * sibling attribute silently.
+ * Read here rather than from the stage document, so the row and the section
+ * cannot disagree about which codebook the fields collect into.
  */
 type FormFieldsScope = Readonly<{
   fieldsPath: string;
   subject: CodebookSubject | undefined;
   /** See `draftUnvalidatedVariables`. Carried for the row's own picker. */
   draftUnvalidated: ReadonlySet<string>;
+  /** See `draftUnvalidatedReason`. Carried for the row's own picker. */
+  draftUnvalidatedReason: ((variableId: string) => string) | undefined;
   /** See `reservedVariables`. Carried for the row's own picker. */
   reserved: ReadonlySet<string>;
+  /** See `reservedVariableReason`. Carried for the row's own picker. */
+  reservedVariableReason: MessageDescriptor | undefined;
   /**
    * The stage `draftUnvalidated` is the whole account of, where there is one.
    * Carried so the picker and the save-time gate build the same role map.
@@ -540,14 +570,14 @@ type FormFieldsScope = Readonly<{
    * That is the attribute every codebook write this row makes is ABOUT, and
    * the one `useWhereTheAnswerLands` reads when the write comes back.
    *
-   * A ref, and one for the whole section rather than one per row, because the
-   * save gate belongs to the LIST — it is the list's `beforeSave`, made once
-   * for every row it will ever open — while the live row is known only to the
-   * editor mounted inside the open dialog. One row's dialog is open at a time,
-   * so one cell is unambiguous; the editor fills it while it is mounted and
-   * empties it as it goes.
+   * Reported to one cell for the whole section rather than one per row,
+   * because the save gate belongs to the LIST — it is the list's
+   * `beforeSave`, made once for every row it will ever open — while the live
+   * row is known only to the editor mounted inside the open dialog. One row's
+   * dialog is open at a time, so one cell is unambiguous; the editor fills it
+   * while it is mounted and leaves what it last showed there as it goes.
    */
-  rowUnderEdit: RefObject<RowUnderEdit | undefined>;
+  reportRowUnderEdit: (row: RowUnderEdit) => void;
 }>;
 
 /**
@@ -585,34 +615,20 @@ export type FormFieldsSectionProps = Readonly<{
   /** Whose codebook these fields collect into. */
   subject: SubjectEntity;
   /**
-   * Where the stage names that subject's TYPE, for a stage that does not hold
-   * a `subject` of its own. See `useStageSubject`.
-   */
-  subjectTypePath?: string;
-  /** Where the list of fields lives. See `DEFAULT_FIELDS_PATH`. */
-  fieldsPath?: string;
-  /**
-   * The schema accepts this form with nothing in it, so the section does too.
-   *
-   * True only for a form hung off another section as an extra — a Family
-   * Pedigree may ask nothing at all about each family member. A form that IS
-   * the stage collects nothing when it is empty, which is why that is the
-   * default.
-   */
-  optional?: boolean;
-  /**
    * Makes the whole form something the researcher switches on and off.
    *
-   * For an optional form: switching it off is how the protocol says "this
-   * stage does not do this", and the confirmation is written in the words of
-   * the interface that owns the form rather than in this section's.
+   * For a stage whose form is optional (a Family Pedigree's additional person
+   * fields): switching it off is how the protocol says "this stage does not do
+   * this", and the confirmation is written in the words of the interface that
+   * owns the form rather than in this section's. While it is on, the form
+   * still needs at least one field, as the schema requires.
    */
   capability?: SectionCapability;
   /**
    * The interface shows a heading above the form, so the researcher authors
    * one. `false` for the three interfaces whose form IS the whole stage — the
-   * stage's own name already does that job, and the schema refuses a title
-   * there (`TitlelessFormSchema`).
+   * stage's own name (or, on an Ego Form, its introduction) already does that
+   * job, and the schema refuses a title there (`TitlelessFormSchema`).
    */
   hasTitle?: boolean;
   /**
@@ -638,28 +654,33 @@ export type FormFieldsSectionProps = Readonly<{
    *
    * The interface that owns those slots supplies this, because only it knows
    * where its own unvalidated writes live: a name generator reads its prompts'
-   * `additionalAttributes`, a Family Pedigree its node configuration — so an
+   * `additionalAttributes`, a Family Pedigree its person attribute slots — so an
    * interface that supplies this has to name EVERY unvalidated write its stage
    * makes, not only the ones it has changed. Give a stable array — a fresh one
    * each render re-registers the list's validator.
    */
   draftUnvalidatedVariables?: readonly string[];
   /**
+   * What the field's attribute list says about one of
+   * `draftUnvalidatedVariables`, formatted by the host from its own catalog:
+   * only the host knows which of its controls sets the attribute ("Prompt 2
+   * on this stage assigns a value to this attribute…"). Omitted, the list
+   * says that another field on this stage sets it.
+   */
+  draftUnvalidatedReason?: (variableId: string) => string;
+  /**
    * Attributes this form may NOT collect, because the interface mounting it
    * already collects them through a control of its own.
    *
    * Not a conflict between writers — both are validated collections — but the
-   * same attribute asked for twice on one screen, which the INTERVIEW resolves
-   * by dropping the form field: a Family Pedigree collects each relative's
-   * name through its own name control and filters the display label (and any
-   * attribute whose id is literally `name`) out of the form it renders
-   * (`interview/src/interfaces/FamilyPedigree/utils/nodeUtils.ts`). A field
-   * bound to one is a question the researcher wrote that no participant is
-   * ever asked, recorded nowhere and reported by nothing.
+   * same attribute asked for twice on one screen: a Family Pedigree collects
+   * each person's name, gender identity and sex assigned at birth through its
+   * own controls, so a field bound to one of those attributes would ask the
+   * same question twice.
    *
    * Live, and read whole on every save: the interface can reserve an attribute
-   * a field is already collecting, which is what making an existing field's
-   * attribute the display label does.
+   * a field is already collecting, which is what binding an existing field's
+   * attribute to one of its slots does.
    */
   reservedVariables?: readonly string[];
   /**
@@ -672,6 +693,13 @@ export type FormFieldsSectionProps = Readonly<{
    */
   reservedVariableRefusal?: MessageDescriptor;
   /**
+   * What the field's attribute list says about a reserved attribute, in the
+   * words of the interface that reserved it. The refusal above is said about
+   * a pick that has been made; this is said about an attribute in the list.
+   * Omitted, the list says that another field on this stage uses it.
+   */
+  reservedVariableReason?: MessageDescriptor;
+  /**
    * Words this form needs instead of the shared ones, because it describes
    * something the shared section cannot name.
    *
@@ -681,11 +709,10 @@ export type FormFieldsSectionProps = Readonly<{
    * across a seam like this is extracted by nothing and translated by nobody,
    * so an interface's own words would be the only words left in English.
    *
-   * Only for a form hung off another section as an extra, where "Form fields"
-   * is not what the researcher is looking at: a Family Pedigree's is the
-   * FAMILY MEMBER form, and every sentence around it — what it asks about,
-   * when the participant answers it — is about a relative rather than about a
-   * form. A form that IS the stage overrides nothing.
+   * Only for a form that is an extra on another interface, where "Form
+   * fields" is not what the researcher is looking at: a Family Pedigree's are
+   * the additional questions about each family member. A form that IS the
+   * stage overrides nothing.
    *
    * `waitingDescription` and the dialog's own titles stay shared: they are
    * said about the CONTROL rather than about what it collects.
@@ -696,6 +723,12 @@ export type FormFieldsSectionProps = Readonly<{
    * `sections/__tests__/namedDescriptorProps.test.tsx`.
    */
   title?: MessageDescriptor;
+  /**
+   * The section's stable name, which travels with its title: a caller that
+   * gives the section other words because it is a different section gives it
+   * its own key.
+   */
+  sectionKey?: SectionKey;
   description?: MessageDescriptor;
   fieldLabel?: MessageDescriptor;
   fieldHint?: MessageDescriptor;
@@ -720,23 +753,23 @@ export type FormFieldsSectionProps = Readonly<{
  */
 export default function FormFieldsSection({
   subject,
-  subjectTypePath,
-  fieldsPath = DEFAULT_FIELDS_PATH,
-  optional = false,
   capability,
   hasTitle = false,
   draftUnvalidatedVariables,
+  draftUnvalidatedReason,
   reservedVariables,
   reservedVariableRefusal,
-  title = messages.title,
-  description = messages.description,
-  fieldLabel = messages.fieldLabel,
-  fieldHint = messages.fieldHint,
-  addLabel = messages.addLabel,
-  emptyState = messages.emptyState,
+  reservedVariableReason,
+  title = formFieldsMessages.title,
+  sectionKey = 'form-fields',
+  description = formFieldsMessages.description,
+  fieldLabel = formFieldsMessages.fieldLabel,
+  fieldHint = formFieldsMessages.fieldHint,
+  addLabel = formFieldsMessages.addLabel,
+  emptyState = formFieldsMessages.emptyState,
 }: FormFieldsSectionProps) {
   const intl = useAppIntl();
-  const codebookSubject = useStageSubject(subject, subjectTypePath);
+  const codebookSubject = useStageSubject(subject);
   const waiting = codebookSubject === undefined;
   const draftUnvalidated = useMemo(
     () => new Set(draftUnvalidatedVariables ?? []),
@@ -749,25 +782,23 @@ export default function FormFieldsSection({
   /**
    * The reserved attributes as the LIST rule reads them.
    *
-   * Through a ref, because a validation object is part of what a field
+   * Through a getter of the latest value, because a validation object is part of what a field
    * registers with and is memoised on a JSON of its rules — which drops
    * functions, so a rebuilt closure would never replace the one registered on
    * the first render. Read this way, the rule judges the form against what the
    * interface reserves NOW, which is the half of this that changes while the
    * researcher is looking at it.
    */
-  const reservedNow = useRef({ reserved, refusal: reservedVariableRefusal });
-  reservedNow.current = { reserved, refusal: reservedVariableRefusal };
+  const reservedNow = useLatest({
+    reserved,
+    refusal: reservedVariableRefusal,
+  });
   /**
    * The rules that can refuse this save, as ONE stable object.
    *
    * Memoised rather than rebuilt per render because a validation object is
    * part of what a field registers with: a fresh one each time re-registers
-   * the rules on every keystroke. Which rules apply is the `optional` prop —
-   * a form that IS the stage must collect something, while a form hung off
-   * another section is a capability the researcher may leave switched off, and
-   * the schema says exactly that (`FormSchema.fields.min(1)` against
-   * `FormFieldArraySchema.optional()`).
+   * the rules on every keystroke.
    */
   const fieldsValidation = useMemo(
     () => ({
@@ -778,12 +809,12 @@ export default function FormFieldsSection({
         (value: unknown) =>
           noReservedAttribute(
             value,
-            reservedNow.current.reserved,
-            reservedNow.current.refusal,
+            reservedNow().reserved,
+            reservedNow().refusal,
           ),
       ]),
     }),
-    [optional],
+    [reservedNow],
   );
   // The stage whose saved unvalidated writes the draft above replaces, where
   // there is a draft to replace them with. See `draftUnvalidatedVariables`.
@@ -793,15 +824,19 @@ export default function FormFieldsSection({
   // See `FormFieldsScope.rowUnderEdit`: the open row fills this in, and the
   // list's save handler reads it when a codebook write comes back.
   const rowUnderEdit = useRef<RowUnderEdit | undefined>(undefined);
+  const reportRowUnderEdit = useCallback((row: RowUnderEdit) => {
+    rowUnderEdit.current = row;
+  }, []);
+  const readRowUnderEdit = useCallback(() => rowUnderEdit.current, []);
   const commitCodebookHalf = useCommitFormField(
     codebookSubject,
-    rowUnderEdit,
+    readRowUnderEdit,
     intl,
   );
   const expandFormField = useExpandFormField(codebookSubject);
   const refuseRowIssue = useFormFieldValidate(
     codebookSubject,
-    fieldsPath,
+    FIELDS_PATH,
     draftUnvalidated,
     reserved,
     reservedVariableRefusal,
@@ -816,10 +851,10 @@ export default function FormFieldsSection({
       Preview: FormFieldPreview,
       Editor: FormFieldEditor,
       Aside: FormFieldPreviewPane,
-      addTitle: messages.addTitle,
-      editTitle: messages.editTitle,
+      addTitle: formFieldsMessages.addTitle,
+      editTitle: formFieldsMessages.editTitle,
       formId: 'form-field-editor',
-      name: fieldsPath,
+      name: FIELDS_PATH,
       // The answers the attribute already offers, so the save can tell a list
       // the researcher WROTE from the one the control was seeded with — see
       // `useCommitFormField`.
@@ -831,55 +866,69 @@ export default function FormFieldsSection({
       },
       normalize: normalizeFormField,
     }),
-    [commitCodebookHalf, expandFormField, fieldsPath, refuseRowIssue],
+    [commitCodebookHalf, expandFormField, refuseRowIssue],
   );
   const scope = useMemo(
     () => ({
-      fieldsPath,
+      fieldsPath: FIELDS_PATH,
       subject: codebookSubject,
       draftUnvalidated,
+      draftUnvalidatedReason,
       reserved,
+      reservedVariableReason,
       answeredFor,
-      rowUnderEdit,
+      reportRowUnderEdit,
     }),
-    [answeredFor, codebookSubject, draftUnvalidated, fieldsPath, reserved],
+    [
+      answeredFor,
+      codebookSubject,
+      draftUnvalidated,
+      draftUnvalidatedReason,
+      reportRowUnderEdit,
+      reserved,
+      reservedVariableReason,
+    ],
   );
 
   return (
     <BuilderSection
+      sectionKey={sectionKey}
       title={intl.formatMessage(title)}
       description={intl.formatMessage(
-        waiting ? messages.waitingDescription : description,
+        waiting ? formFieldsMessages.waitingDescription : description,
       )}
       disabled={waiting}
       {...(capability === undefined ? {} : { capability })}
     >
       {hasTitle && (
-        <Field<typeof InputField>
+        <Field<typeof LocalizedInputField>
           name={TITLE}
-          component={InputField}
-          label={intl.formatMessage(messages.formTitleLabel)}
-          hint={intl.formatMessage(messages.formTitleHint)}
-          placeholder={intl.formatMessage(messages.formTitlePlaceholder)}
-          required={intl.formatMessage(messages.formTitleRequired)}
+          component={LocalizedInputField}
+          dynamicValues="stageText"
+          label={intl.formatMessage(formFieldsMessages.formTitleLabel)}
+          hint={intl.formatMessage(formFieldsMessages.formTitleHint)}
+          placeholder={intl.formatMessage(
+            formFieldsMessages.formTitlePlaceholder,
+          )}
+          required={intl.formatMessage(formFieldsMessages.formTitleRequired)}
         />
       )}
       <FormFieldsScopeContext value={scope}>
         <RowList config={rowList}>
           <Field<typeof ArrayField<RowValues>>
-            name={fieldsPath}
+            name={FIELDS_PATH}
             label={intl.formatMessage(fieldLabel)}
             hint={intl.formatMessage(fieldHint)}
             component={ArrayField}
             getId={rowId}
             addButtonLabel={intl.formatMessage(addLabel)}
-            itemLabel={messages.itemNoun}
+            itemLabel={formFieldsMessages.itemNoun}
             emptyStateMessage={intl.formatMessage(emptyState)}
             itemComponent={RowListItem}
             editorComponent={RowDialog}
             itemTemplate={rowTemplate()}
             sortable
-            required={optional ? false : AT_LEAST_ONE_FIELD}
+            required={AT_LEAST_ONE_FIELD}
             {...fieldsValidation}
           />
         </RowList>
@@ -973,7 +1022,7 @@ function useExpandFormField(
  */
 function useCommitFormField(
   codebookSubject: CodebookSubject | undefined,
-  rowUnderEdit: RefObject<RowUnderEdit | undefined>,
+  readRowUnderEdit: () => RowUnderEdit | undefined,
   intl: IntlShape,
 ): (row: RowValues, context: RowSaveContext) => Promise<RowSaveOutcome> {
   const protocolContext = useProtocolContext();
@@ -986,7 +1035,7 @@ function useCommitFormField(
   // reading for both, and the same one the codebook editors' own create uses.
   const whereTheAnswerLands = useWhereTheAnswerLands(
     codebookSubject,
-    () => rowUnderEdit.current?.variable,
+    () => readRowUnderEdit()?.variable,
   );
 
   return useCallback(
@@ -1008,7 +1057,7 @@ function useCommitFormField(
               refused: {
                 fieldErrors: {
                   [INPUT_CONTROL]: intl.formatMessage(
-                    messages.componentInventsRequired,
+                    formFieldsMessages.componentInventsRequired,
                   ),
                 },
               },
@@ -1057,7 +1106,7 @@ function useCommitFormField(
           // saying so, which is what `NO_INPUT_CONTROL` above is written for —
           // so it goes where the dialog reports everything about a whole draft
           // instead.
-          return rowUnderEdit.current?.offersAControl === true
+          return readRowUnderEdit()?.offersAControl === true
             ? {
                 refused: {
                   fieldErrors: { [INPUT_CONTROL]: outcome.message },
@@ -1142,7 +1191,7 @@ function useCommitFormField(
           return {
             refused: {
               formErrors: [
-                createMessageError(messages.controlLandedElsewhere, {
+                createMessageError(formFieldsMessages.controlLandedElsewhere, {
                   variableName: variableDisplayName(
                     variablesForSubject(protocolContext, codebookSubject),
                     variableId,
@@ -1165,7 +1214,7 @@ function useCommitFormField(
           refused: {
             fieldErrors: {
               [INPUT_CONTROL]: intl.formatMessage(
-                messages.componentInventsRequired,
+                formFieldsMessages.componentInventsRequired,
               ),
             },
           },
@@ -1260,7 +1309,9 @@ function useCommitFormField(
       createVariable,
       intl,
       protocolContext,
+      readRowUnderEdit,
       setComponent,
+      setOptions,
       whereTheAnswerLands,
     ],
   );
@@ -1343,7 +1394,9 @@ function useFormFieldValidate(
         variable !== NEW_VARIABLE &&
         siblings.some((row) => row.variable === variable)
       ) {
-        return { variable: intl.formatMessage(messages.attributeTaken) };
+        return {
+          variable: intl.formatMessage(formFieldsMessages.attributeTaken),
+        };
       }
       // An attribute the interface around this form collects for itself, which
       // the interview drops this field for. Refused with no escape for a
@@ -1398,8 +1451,8 @@ function useFormFieldValidate(
  * form field is a VALIDATED writer, so a stage's own form contributes nothing
  * this map is read for — but a stage may write the same subject unvalidated
  * somewhere else in itself: a name generator's prompt stamps an attribute onto
- * every node it adds, and a Family Pedigree derives three from the tree the
- * participant draws. Those are exactly the picks the schema's own
+ * every node it adds, and a Family Pedigree writes three person attributes
+ * itself. Those are exactly the picks the schema's own
  * role-conflict rule refuses, so dropping the open stage from a map nothing
  * replaces it in would offer every one of them and let the researcher author a
  * stage that cannot be saved.
@@ -1432,14 +1485,13 @@ function useUnvalidatedWriterMap(answeredFor: string | undefined) {
  */
 function hasUnvalidatedUseFor(
   roleMap: ReturnType<typeof buildVariableRoleMap>,
-  codebookSubject: Parameters<typeof excludeUnvalidatedUses>[1],
+  codebookSubject: Parameters<typeof hasUnvalidatedUse>[1],
   variableId: string,
   draftUnvalidated: ReadonlySet<string>,
 ): boolean {
   return (
     draftUnvalidated.has(variableId) ||
-    excludeUnvalidatedUses(roleMap, codebookSubject, [{ value: variableId }])
-      .length === 0
+    hasUnvalidatedUse(roleMap, codebookSubject, variableId)
   );
 }
 
@@ -1454,7 +1506,7 @@ function FormFieldEditor({ item, editIndex }: RowEditorProps) {
   const intl = useAppIntl();
   const protocolContext = useProtocolContext();
   const { readOnly } = useStageEditorForm();
-  const { subject, rowUnderEdit } = useFormFieldsScope();
+  const { subject, reportRowUnderEdit } = useFormFieldsScope();
   // The attributes a comparison rule may be pointed at, for the validation
   // section below.
   const subjectVariables = useMemo(
@@ -1482,10 +1534,11 @@ function FormFieldEditor({ item, editIndex }: RowEditorProps) {
     control.seeded,
     liveControl,
   );
-  // What every codebook write this row makes is about. Written on every render
-  // rather than from an effect, the way the shared list keeps its own view of
-  // the row it is editing: a save reads this in the middle of an await, and an
-  // effect that has not run yet would answer with the previous render's row.
+  // What every codebook write this row makes is about. Reported at every
+  // commit, before the browser paints, the way the shared list keeps its own
+  // view of the row it is editing: a save reads this in the middle of an
+  // await, so it has to be the row the researcher is looking at rather than a
+  // render that never reached the screen.
   //
   // Not cleared when this unmounts. A dialog dismissed while its save is still
   // with the host leaves that save to commit the row it was made on, and the
@@ -1493,16 +1546,18 @@ function FormFieldEditor({ item, editIndex }: RowEditorProps) {
   // it would read as a row that had moved and refuse an edit nothing is wrong
   // with. Every save starts from an open editor, so there is no reader for
   // which this is somebody else's row.
-  rowUnderEdit.current = {
-    variable: control.chosen,
-    offersAControl: control.options.length > 0,
-  };
+  const offersAControl = control.options.length > 0;
+  useLayoutEffect(() => {
+    reportRowUnderEdit({ variable: control.chosen, offersAControl });
+  }, [control.chosen, offersAControl, reportRowUnderEdit]);
 
   return (
     <>
       <Section
-        title={intl.formatMessage(messages.attributeSectionTitle)}
-        description={intl.formatMessage(messages.attributeSectionDescription)}
+        title={intl.formatMessage(formFieldsMessages.attributeSectionTitle)}
+        description={intl.formatMessage(
+          formFieldsMessages.attributeSectionDescription,
+        )}
       >
         <AttributePicker item={item} editIndex={editIndex} />
         <AttributeCodebookControls
@@ -1517,33 +1572,39 @@ function FormFieldEditor({ item, editIndex }: RowEditorProps) {
         />
       </Section>
       <Section
-        title={intl.formatMessage(messages.questionSectionTitle)}
-        description={intl.formatMessage(messages.questionSectionDescription)}
+        title={intl.formatMessage(formFieldsMessages.questionSectionTitle)}
+        description={intl.formatMessage(
+          formFieldsMessages.questionSectionDescription,
+        )}
       >
-        <Field<typeof RichTextField>
+        <Field<typeof LocalizedRichTextField>
           name="prompt"
-          component={RichTextField}
-          label={intl.formatMessage(messages.promptLabel)}
-          hint={intl.formatMessage(messages.promptHint)}
-          placeholder={intl.formatMessage(messages.promptPlaceholder)}
-          singleLine
-          initialValue={asString(item.prompt)}
-          required={intl.formatMessage(messages.promptRequired)}
+          component={LocalizedRichTextField}
+          shape={PROMPT_SHAPE}
+          dynamicValues="formField"
+          fieldPath={PROMPT_PATH}
+          label={intl.formatMessage(formFieldsMessages.promptLabel)}
+          hint={intl.formatMessage(formFieldsMessages.promptHint)}
+          placeholder={intl.formatMessage(formFieldsMessages.promptPlaceholder)}
+          initialValue={asLocalizedString(item.prompt)}
+          required={intl.formatMessage(formFieldsMessages.promptRequired)}
         />
-        <Field<typeof RichTextField>
+        <Field<typeof LocalizedRichTextField>
           name="hint"
-          component={RichTextField}
-          label={intl.formatMessage(messages.hintLabel)}
-          hint={intl.formatMessage(messages.hintHint)}
-          placeholder={intl.formatMessage(messages.hintPlaceholder)}
-          singleLine
-          initialValue={asString(item.hint)}
+          component={LocalizedRichTextField}
+          shape={HINT_SHAPE}
+          dynamicValues="formField"
+          fieldPath={HINT_PATH}
+          label={intl.formatMessage(formFieldsMessages.hintLabel)}
+          hint={intl.formatMessage(formFieldsMessages.hintHint)}
+          placeholder={intl.formatMessage(formFieldsMessages.hintPlaceholder)}
+          initialValue={asLocalizedString(item.hint)}
         />
         <Field<typeof ToggleField>
           name="showValidationHints"
           component={ToggleField}
-          label={intl.formatMessage(messages.validationHintsLabel)}
-          hint={intl.formatMessage(messages.validationHintsHint)}
+          label={intl.formatMessage(formFieldsMessages.validationHintsLabel)}
+          hint={intl.formatMessage(formFieldsMessages.validationHintsHint)}
           inline
           initialValue={item.showValidationHints === true}
         />
@@ -1559,7 +1620,9 @@ function FormFieldEditor({ item, editIndex }: RowEditorProps) {
         variableId={control.chosen === '' ? undefined : control.chosen}
         rowComponent={liveControl ?? ''}
         revealWhenChosenIn={INPUT_CONTROL}
-        {...(inventing && newType !== '' ? { invented: newType } : {})}
+        {...(inventing && newType !== ''
+          ? { invented: newType, inventedName }
+          : {})}
       />
       <AttributeParameterFields
         subject={subject}
@@ -1572,9 +1635,10 @@ function FormFieldEditor({ item, editIndex }: RowEditorProps) {
           (`sections/Form/FieldFields.tsx`): the rules the participant's answer
           has to satisfy, authored where the question is rather than behind a
           button. They belong to the codebook attribute, so a bound attribute's
-          rules commit under the codebook section's own lock; an attribute this
-          row is still inventing has no record to write to, and its rules ride
-          along with the create. */}
+          rules are a codebook change, kept with this row until it is saved and
+          then with the stage (see `StagedCodebookStore`); an attribute this row
+          is still inventing has no record to change, and its rules ride along
+          with the create. */}
       {inventing
         ? isCollectableType(newType) && (
             <DraftVariableValidationSection
@@ -1601,8 +1665,7 @@ function FormFieldEditor({ item, editIndex }: RowEditorProps) {
  * The preview beside this family's fields.
  *
  * Here rather than in the pane because whose codebook the form collects into
- * is the SECTION's answer — a Family Pedigree names its node type somewhere a
- * row could not find — and the shared list threads no props of its own.
+ * is the SECTION's answer, and the shared list threads no props of its own.
  */
 function FormFieldPreviewPane({ item }: RowAsideProps) {
   const { subject } = useFormFieldsScope();
@@ -1629,13 +1692,10 @@ type AttributeControl = Readonly<{
    * allows, or — while one is being invented — every control a form can
    * offer, grouped by the kind each group collects.
    */
-  options: readonly Readonly<
+  options: (
     | { value: string; label: string }
-    | {
-        label: string;
-        options: readonly Readonly<{ value: string; label: string }>[];
-      }
-  >[];
+    | { label: string; options: { value: string; label: string }[] }
+  )[];
   /**
    * What the control is an answer about: the chosen attribute, or the
    * invention itself. An invention stays one binding however often the
@@ -1671,16 +1731,12 @@ function useAttributeControl(item: RowEditorProps['item']): AttributeControl {
   const type = inventing
     ? (variableTypeForComponent(live ?? '') ?? '')
     : (variable?.type ?? '');
-  const options = useMemo(
-    () =>
-      inventing
-        ? allControlGroups(intl)
-        : controlsForType(type).map(({ value, label }) => ({
-            value,
-            label: intl.formatMessage(label),
-          })),
-    [intl, inventing, type],
-  );
+  const options = inventing
+    ? allControlGroups(intl)
+    : controlsForType(type).map(({ value, label }) => ({
+        value,
+        label: intl.formatMessage(label),
+      }));
   const committed =
     variable !== undefined && 'component' in variable
       ? asString(variable.component)
@@ -1736,9 +1792,11 @@ function InputControlField({
       <Field<typeof SelectControl>
         name={INPUT_CONTROL}
         component={SelectControl}
-        label={intl.formatMessage(messages.componentLabel)}
+        label={intl.formatMessage(formFieldsMessages.componentLabel)}
         hint={intl.formatMessage(
-          inventing ? messages.componentInventsHint : messages.componentHint,
+          inventing
+            ? formFieldsMessages.componentInventsHint
+            : formFieldsMessages.componentHint,
           { link: renderInputControlsLink },
         )}
         options={options}
@@ -1749,7 +1807,9 @@ function InputControlField({
         initialValue={seeded}
         {...(inventing
           ? {
-              required: intl.formatMessage(messages.componentInventsRequired),
+              required: intl.formatMessage(
+                formFieldsMessages.componentInventsRequired,
+              ),
             }
           : {})}
       />
@@ -1769,10 +1829,10 @@ function InputControlField({
         ) : (
           <Alert variant="warning" className="my-7">
             <AlertTitle>
-              {intl.formatMessage(messages.lockedTypeTitle)}
+              {intl.formatMessage(formFieldsMessages.lockedTypeTitle)}
             </AlertTitle>
             <AlertDescription>
-              {intl.formatMessage(messages.lockedTypeDescription, {
+              {intl.formatMessage(formFieldsMessages.lockedTypeDescription, {
                 variableType: intl.formatMessage(typeLabel),
                 strong: renderStrong,
               })}
@@ -1885,14 +1945,16 @@ function NoInputControlOffered() {
   return reported ? null : <FormErrors errors={[NO_INPUT_CONTROL]} />;
 }
 /**
- * The attributes this field may collect.
+ * The attributes this field lists, and why the ones it cannot collect cannot
+ * be chosen.
  *
- * A form field is a VALIDATED writer, so the pool drops every attribute
- * something writes unvalidated — a prompt that stamps a fixed value, a bin
- * that records where a node was dropped — and every attribute a sibling field
- * in this same form already collects. What the row already holds always stays
- * in the list: reselecting a saved pick is never a new contradiction, and
- * dropping it would blank the very reference the researcher has to resolve.
+ * A form field is a VALIDATED writer, so every attribute something writes
+ * unvalidated — a prompt that stamps a fixed value, a bin that records where a
+ * node was dropped — is marked unavailable, and so is every attribute a
+ * sibling field in this same form already collects. What the row already holds
+ * is never marked by those rules: reselecting a saved pick is never a new
+ * contradiction, and refusing it would take away the very reference the
+ * researcher has to resolve.
  */
 function AttributePicker({
   item,
@@ -1900,8 +1962,15 @@ function AttributePicker({
 }: Readonly<{ item: RowEditorProps['item']; editIndex?: number }>) {
   const intl = useAppIntl();
   const protocolContext = useProtocolContext();
-  const { fieldsPath, subject, draftUnvalidated, reserved, answeredFor } =
-    useFormFieldsScope();
+  const {
+    fieldsPath,
+    subject,
+    draftUnvalidated,
+    draftUnvalidatedReason,
+    reserved,
+    reservedVariableReason,
+    answeredFor,
+  } = useFormFieldsScope();
   const fields = useStageValue(fieldsPath);
   const committed = asString(item.variable) ?? '';
   const setFieldValue = useFormStore((state) => state.setFieldValue);
@@ -1910,7 +1979,7 @@ function AttributePicker({
     asString(useRowValue(NEW_VARIABLE_NAME) ?? item[NEW_VARIABLE_NAME]) ?? '';
   const inventedType =
     variableTypeForComponent(asString(useRowValue(INPUT_CONTROL)) ?? '') ?? '';
-  const namesInUse = useSubjectVariableNames(subject);
+  const nameScope = useSubjectVariableScope(subject);
 
   const roleMap = useUnvalidatedWriterMap(answeredFor);
 
@@ -1920,42 +1989,62 @@ function AttributePicker({
     // without a subject, so no row dialog can be opened — which is why no
     // sentence is written for it here.
     if (subject === undefined) return NO_OPTIONS;
-    const siblings = new Set(
-      rowsOf(fields)
-        .filter((_row, index) => index !== editIndex)
-        .flatMap((row) =>
-          typeof row.variable === 'string' ? [row.variable] : [],
-        ),
+    const siblings = rowsOf(fields)
+      .filter((_row, index) => index !== editIndex)
+      .flatMap((row) =>
+        typeof row.variable === 'string' ? [row.variable] : [],
+      );
+    // An attribute holding a position rather than an answer has no input
+    // control, so no form can ask for it.
+    const pool = attributeChoices(
+      variablesForSubject(protocolContext, subject),
+      isCollectableType,
+      formCannotCollectReason(intl),
     );
-    const pool = Object.entries(variablesForSubject(protocolContext, subject))
-      // An attribute holding a position rather than an answer has no input
-      // control, so no form can ask for it.
-      .filter(([, variable]) => isCollectableType(variable.type))
-      .map(([value, variable]) => ({
-        value,
-        label: variable.name,
-        type: variable.type,
-      }));
-    return excludeUnvalidatedUses(roleMap, subject, pool, committed).filter(
-      ({ value }) =>
-        value === committed ||
-        // A slot bound in this session writes unvalidated just as a saved one
-        // does; the protocol simply does not hold it yet. Asked the same way
-        // as the save-time gate, so the picker cannot offer what the dialog
-        // is about to refuse.
-        (!siblings.has(value) &&
-          !draftUnvalidated.has(value) &&
-          // And nothing the interface around this form collects itself: a
-          // field bound to one is a question no participant is ever asked.
-          !reserved.has(value)),
+    // Nothing the interface around this form collects itself: a field bound
+    // to one is a question no participant is ever asked.
+    const withoutReserved = markListed(
+      pool,
+      reserved,
+      intl.formatMessage(
+        reservedVariableReason ?? attributeAvailabilityMessages.sameStageField,
+      ),
+      committed,
+    );
+    // A slot bound in this session writes unvalidated just as a saved one
+    // does; the protocol simply does not hold it yet. Asked the same way as
+    // the save-time gate, so the picker cannot offer what the dialog is about
+    // to refuse.
+    const withoutDraft = markListed(
+      withoutReserved,
+      draftUnvalidated,
+      draftUnvalidatedReason ??
+        intl.formatMessage(attributeAvailabilityMessages.draftUnvalidatedHere),
+      committed,
+    );
+    return markListed(
+      markCrossClassUses(
+        roleMap,
+        subject,
+        withoutDraft,
+        'validated',
+        intl,
+        committed,
+      ),
+      siblings,
+      intl.formatMessage(attributeAvailabilityMessages.sameStageField),
+      committed,
     );
   }, [
     committed,
     draftUnvalidated,
+    draftUnvalidatedReason,
     editIndex,
     fields,
+    intl,
     protocolContext,
     reserved,
+    reservedVariableReason,
     roleMap,
     subject,
   ]);
@@ -2013,12 +2102,17 @@ function AttributePicker({
     <Field<typeof VariablePicker>
       name="variable"
       component={VariablePicker}
-      label={intl.formatMessage(messages.attributeLabel)}
-      hint={intl.formatMessage(messages.attributeHint)}
+      label={intl.formatMessage(formFieldsMessages.attributeLabel)}
+      hint={intl.formatMessage(formFieldsMessages.attributeHint)}
       options={offered}
       initialValue={committed}
-      required={intl.formatMessage(messages.attributeRequired)}
-      {...(subject === undefined ? {} : { onCreateOption: invent, namesInUse })}
+      required={intl.formatMessage(formFieldsMessages.attributeRequired)}
+      {...(subject === undefined
+        ? {}
+        : {
+            onCreateOption: invent,
+            ...(nameScope === undefined ? {} : { nameScope }),
+          })}
     />
   );
 }
@@ -2035,9 +2129,7 @@ function FormFieldPreview({ item }: RowPreviewProps) {
 
   return (
     <div className="flex flex-col gap-2.5">
-      <RenderMarkdown render={<div />}>
-        {asString(item.prompt) ?? ''}
-      </RenderMarkdown>
+      <DynamicTextPreview value={item.prompt} />
       <div>
         <AttributeControlBadge
           attribute={

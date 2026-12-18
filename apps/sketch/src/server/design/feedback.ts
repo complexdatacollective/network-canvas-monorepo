@@ -2,7 +2,8 @@
 import type { ProtocolValidationIssue } from '@codaco/protocol-validation';
 
 import type { NormalizedDesign } from './analyse.ts';
-import type { StageSource } from './compile.ts';
+import { DECLINED_TEXT, type StageSource } from './compile.ts';
+import { taskIntroductions } from './intros.ts';
 import type { DesignIssue } from './rules.ts';
 
 const describeStage = (src: StageSource | undefined) =>
@@ -48,7 +49,7 @@ export const formatRetryFeedback = (
   if (validationIssues.length) {
     lines.push(
       '',
-      'Schema 8 validation problems in the protocol compiled from your design:',
+      'Schema 9 validation problems in the protocol compiled from your design:',
     );
     const seen = new Set<string>();
     let shown = 0;
@@ -121,7 +122,16 @@ export const buildWordingRequest = (d: NormalizedDesign) => {
       questionKey: 'consent',
       draft: 'Do you agree to take part in this study?',
     });
+    stages.push({
+      stageKey: 'consent_declined',
+      kind: 'ending for declined consent',
+      purpose: 'Shown when the participant does not agree to take part',
+      title: 'none: return ""',
+      text: 'screen body (Markdown): a "# " heading, then that the interview has ended and nothing more will be asked',
+      draft: DECLINED_TEXT,
+    });
   }
+  const intros = taskIntroductions(d);
   for (const s of d.stages) {
     const slot = (title: string, text: string, draft = '') =>
       stages.push({
@@ -132,6 +142,16 @@ export const buildWordingRequest = (d: NormalizedDesign) => {
         text,
         draft,
       });
+    const intro = intros.get(s.id);
+    if (intro)
+      stages.push({
+        stageKey: `${s.id}/intro`,
+        kind: `introduction to ${s.kind}`,
+        purpose: s.purpose,
+        title: `introduction screen title; draft: "${intro.title}"`,
+        text: 'introduction screen text: what the next screen asks the participant to do, and how',
+        draft: intro.text,
+      });
     switch (s.kind) {
       case 'information':
         slot('screen title', 'screen body (Markdown)', s.content);
@@ -140,8 +160,9 @@ export const buildWordingRequest = (d: NormalizedDesign) => {
         slot('introduction title', 'introduction text');
         s.attributeIds.forEach((a) => q('ego', a, attr('ego', a).question));
         break;
+      // Schema 9 gives only an Ego Form an introduction panel.
       case 'alterForm':
-        slot('introduction title', 'introduction text');
+        slot('none: return ""', 'none: return ""');
         s.attributeIds.forEach((a) =>
           q(
             `node:${s.nodeTypeId}`,
@@ -151,7 +172,7 @@ export const buildWordingRequest = (d: NormalizedDesign) => {
         );
         break;
       case 'relationshipForm':
-        slot('introduction title', 'introduction text');
+        slot('none: return ""', 'none: return ""');
         s.attributeIds.forEach((a) =>
           q(
             `rel:${s.relationshipId}`,
@@ -196,18 +217,47 @@ export const buildWordingRequest = (d: NormalizedDesign) => {
           ),
         );
         break;
-      case 'relationshipCensus':
-        slot(
-          s.method === 'one_at_a_time'
-            ? 'none: return ""'
-            : 'introduction title',
-          s.method === 'one_at_a_time'
-            ? 'none: return ""'
-            : 'introduction text',
+      case 'familyPedigree':
+        slot('none: return ""', 'none: return ""');
+        s.attributeIds.forEach((a) =>
+          q(
+            `node:${s.nodeTypeId}`,
+            a,
+            attr(`node:${s.nodeTypeId}`, a).question,
+          ),
+        );
+        [s.prompt, ...s.nominationPrompts.map((p) => p.text)].forEach(
+          (draft, i) =>
+            prompts.push({
+              promptKey: `${s.id}/p${i + 1}`,
+              draft,
+              kind: i ? 'family pedigree question' : 'family pedigree',
+              needsNegativeLabel: false,
+            }),
         );
         break;
-      default:
+      case 'narrativePedigree':
         slot('none: return ""', 'none: return ""');
+        s.conditions.forEach((c, i) =>
+          prompts.push({
+            promptKey: `${s.id}/condition${i + 1}`,
+            draft: c.label,
+            kind: 'condition name (1-4 words)',
+            needsNegativeLabel: false,
+          }),
+        );
+        break;
+      case 'bins':
+      case 'geospatial':
+      case 'narrative':
+      case 'relationshipCensus':
+      case 'sociogram':
+        slot('none: return ""', 'none: return ""');
+        break;
+      default: {
+        const unhandled: never = s;
+        throw new Error('Unhandled stage kind', { cause: unhandled });
+      }
     }
     if ('prompts' in s)
       s.prompts.forEach((p, i) =>
@@ -229,5 +279,11 @@ export const buildWordingRequest = (d: NormalizedDesign) => {
         }),
       );
   }
-  return { summary: d.summary, stages, prompts, questions };
+  return {
+    language: d.language,
+    summary: d.summary,
+    stages,
+    prompts,
+    questions,
+  };
 };

@@ -3,7 +3,7 @@ import { v4 as uuid } from 'uuid';
 import { createInitialNetwork } from '../../../src/contract/network';
 import type {
   ProtocolPayload,
-  SessionPayload,
+  SessionSnapshot,
 } from '../../../src/contract/types';
 import {
   getFinishCalls,
@@ -18,7 +18,7 @@ const STORAGE_KEY = '__e2e_test_state';
 type InterviewEntry = {
   protocolId: string;
   participantId: string;
-  session: SessionPayload;
+  session: SessionSnapshot & { finishStageId?: string | null };
 };
 
 type SerializableState = {
@@ -35,8 +35,22 @@ type TestState = {
 
 type StateSubscriber = () => void;
 
+/**
+ * What the host renders from. It is replaced, never changed, whenever the
+ * state does, so a render that read it (or anything memoized from it) can
+ * tell that it has changed.
+ */
+type HostSnapshot = {
+  interviews: ReadonlyMap<string, InterviewEntry>;
+  protocols: ReadonlyMap<string, ProtocolPayload>;
+  mountGeneration: number;
+  allowStageNavigation: boolean;
+  requestedLocales: readonly string[];
+};
+
 let state: TestState = createEmptyState();
 const subscribers = new Set<StateSubscriber>();
+let snapshot: HostSnapshot | undefined;
 
 function createEmptyState(): TestState {
   return {
@@ -47,6 +61,7 @@ function createEmptyState(): TestState {
 }
 
 function notifySubscribers(): void {
+  snapshot = undefined;
   for (const subscriber of subscribers) {
     subscriber();
   }
@@ -90,6 +105,17 @@ export function getTestState(): TestState {
   return state;
 }
 
+export function getHostSnapshot(): HostSnapshot {
+  snapshot ??= {
+    interviews: new Map(state.interviews),
+    protocols: new Map(state.protocols),
+    mountGeneration,
+    allowStageNavigation,
+    requestedLocales,
+  };
+  return snapshot;
+}
+
 export function subscribe(fn: StateSubscriber): () => void {
   subscribers.add(fn);
   return () => {
@@ -113,8 +139,10 @@ export function setAssetUrl(assetId: string, url: string): void {
 }
 
 export type SessionSeed = {
-  network?: SessionPayload['network'];
-  stageMetadata?: SessionPayload['stageMetadata'];
+  network?: SessionSnapshot['network'];
+  stageMetadata?: SessionSnapshot['stageMetadata'];
+  /** Open the interview as already finished, at this finish stage. */
+  finishedAt?: { stageId: string | null };
 };
 
 export function createInterview(
@@ -127,10 +155,11 @@ export function createInterview(
   // Shell owns its state in Redux — getNetworkState reads from that live
   // store, not from this snapshot. The step is NOT part of the session:
   // the host derives it from the URL (?step=) and passes it as a Shell prop.
-  const session: SessionPayload = {
+  const session: InterviewEntry['session'] = {
     id,
     startTime: new Date().toISOString(),
-    finishTime: null,
+    finishTime: seed?.finishedAt ? new Date().toISOString() : null,
+    ...(seed?.finishedAt ? { finishStageId: seed.finishedAt.stageId } : {}),
     exportTime: null,
     lastUpdated: new Date().toISOString(),
     network: seed?.network ?? createInitialNetwork(),
@@ -146,22 +175,24 @@ export function createInterview(
 
 // Reads live state from the running Shell's Redux store. Shell exposes it on
 // window.__interviewStore when flags.isE2E is true.
-function getNetworkState(): SessionPayload['network'] | undefined {
+function getNetworkState(): SessionSnapshot['network'] | undefined {
   return window.__interviewStore?.getState().session.network;
+}
+
+// Reads the session as the host last persisted it (sessionStorage), not the
+// running interview's live state: what a resumed interview mounts from.
+function getStoredSession(interviewId: string): SessionSnapshot | undefined {
+  return restoreState().interviews.get(interviewId)?.session;
 }
 
 // Bumped by remountInterview; App keys Shell on it.
 let mountGeneration = 0;
 
-export function getMountGeneration(): number {
-  return mountGeneration;
-}
-
 /**
  * Unmounts the running interview and mounts it again from the session it
  * holds now, as a host does when a participant leaves and later resumes:
- * answers are kept, and nothing that lived only in memory — the passphrase
- * among it — survives. (A page reload cannot stand in for this: onSync is a
+ * answers are kept, and nothing that lived only in memory — the encryption
+ * key among it — survives. (A page reload cannot stand in for this: onSync is a
  * no-op here, so a reload would discard the answers too.)
  */
 function remountInterview(interviewId: string): void {
@@ -183,18 +214,13 @@ function remountInterview(interviewId: string): void {
 // StagesMenu-exclusion scenario flips this on, via setAllowStageNavigation.
 let allowStageNavigation = false;
 
-export function getAllowStageNavigation(): boolean {
-  return allowStageNavigation;
-}
+// Stands in for `navigator.languages`, which a real browser host passes. Empty
+// by default so every suite runs in the protocol's default language and
+// English built-in text, whatever locale the browser is launched with.
+let requestedLocales: readonly string[] = [];
 
-let requestedLocale: string | readonly string[] | null = null;
-
-export function getRequestedLocale() {
-  return requestedLocale;
-}
-
-function setRequestedLocale(locale: string | readonly string[] | null) {
-  requestedLocale = locale;
+function setRequestedLocales(locales: readonly string[]) {
+  requestedLocales = locales;
   notifySubscribers();
 }
 
@@ -206,7 +232,7 @@ function setAllowStageNavigation(enabled: boolean): void {
 function reset(): void {
   state = createEmptyState();
   allowStageNavigation = false;
-  requestedLocale = null;
+  requestedLocales = [];
   mountGeneration = 0;
   resetFinishInstrumentation();
   sessionStorage.removeItem(STORAGE_KEY);
@@ -217,6 +243,7 @@ export function installTestHooks(): void {
   // Restore persisted state so that protocols/interviews installed before
   // a page navigation (page.goto) survive the reload.
   state = restoreState();
+  snapshot = undefined;
   subscribers.clear();
 
   (globalThis as Record<string, unknown>).__test = {
@@ -224,6 +251,7 @@ export function installTestHooks(): void {
     setAssetUrl,
     createInterview,
     getNetworkState,
+    getStoredSession,
     remountInterview,
     reset,
     setFinishBehavior,
@@ -231,6 +259,6 @@ export function installTestHooks(): void {
     rejectManualFinish,
     getFinishCalls,
     setAllowStageNavigation,
-    setRequestedLocale,
+    setRequestedLocales,
   };
 }

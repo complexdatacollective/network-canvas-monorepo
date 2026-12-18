@@ -1,0 +1,25 @@
+- main:
+  - status:
+    - heading "Rate closeness" [level=2]
+  - button "Not close" [disabled]:
+    - heading "Not close" [level=4]
+  - listbox "Item list":
+    - option "Bob"
+  - button "Close" [disabled]:
+    - heading "Close" [level=4]
+  - listbox "Item list"
+  - button "Very close" [disabled]:
+    - heading "Very close" [level=4]
+  - listbox "Item list":
+    - option "Alice"
+  - status: Nothing left to place.
+  - text: 0 unplaced
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status: You can continue to the next step.
+  - region "Interview notifications"

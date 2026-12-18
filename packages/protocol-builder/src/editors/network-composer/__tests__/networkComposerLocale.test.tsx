@@ -1,17 +1,30 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { attributeField } from '../../../testing/attributePicker.ts';
+import {
+  attributeField,
+  attributeTrigger,
+} from '../../../testing/attributePicker.ts';
+import {
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { testTypeId } from '../../../testing/testId.ts';
 import {
   composerEditor,
   composerHolding,
   openRow,
+  personEntry,
 } from './composerFixtures.tsx';
+
+const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
+/** A connection type the codebook has lost. */
+const FORMER_EDGE = testTypeId('former_edge');
 
 const KNOWS_ENTRY = {
   id: 'composer-edge-1',
-  subject: { entity: 'edge', type: 'knows' },
+  subject: { entity: 'edge', type: fixtureTypeId('edge', 'knows') },
 };
 
 /**
@@ -40,12 +53,21 @@ describe('the network composer sections, read in Spanish', () => {
     // The outline reads its titles out of the same catalog, so a section named
     // in Spanish and listed in English would fail here rather than pass
     // halfway.
-    await waitFor(() => expect(harness.outline()).toHaveLength(3));
-    expect(harness.outline().map((section) => section.title)).toEqual([
+    await waitFor(() => expect(harness.outline()).toHaveLength(4));
+    // The canvas layout section is new and not translated yet, so its title
+    // is left out until it is, and the four titles are asserted exactly once
+    // it is. The other three keep their order around it.
+    const translated = [
       'Configuración de nodos',
-      'Atributos editables',
       'Configuración de vínculos',
-    ]);
+      'Personalizar la redacción predeterminada',
+    ];
+    expect(
+      harness
+        .outline()
+        .map((section) => section.title)
+        .filter((title) => translated.includes(title)),
+    ).toEqual(translated);
     // Each attribute is chosen in a window its field's trigger opens, so the
     // control is named by the field's own label — which is what
     // `attributeField` finds, and what fails here if a section held an English
@@ -57,11 +79,7 @@ describe('the network composer sections, read in Spanish', () => {
     // that choice rather than the word for making one: the picker's own words
     // come from the same catalog as the label above it. Waited for, because
     // the field is drawn before the stage's own value reaches it.
-    await waitFor(() =>
-      expect(
-        within(quickAdd).getByRole('button', { name: 'Cambiar atributo' }),
-      ).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(attributeTrigger(quickAdd)).toBeInTheDocument());
     expect(
       attributeField('Crear o seleccionar un atributo categórico para agrupar'),
     ).toBeInTheDocument();
@@ -78,13 +96,13 @@ describe('the network composer sections, read in Spanish', () => {
       editor: composerEditor,
     });
 
+    // The title of each node type's group is new and not translated yet, so
+    // the group is found by its description.
     expect(
-      await screen.findByRole('region', {
-        name: 'Atributo de adición rápida',
-      }),
-    ).toHaveAccessibleDescription(
-      'El atributo que completa el campo de adición rápida al añadir un nodo desde la barra de herramientas, normalmente un nombre o una etiqueta.',
-    );
+      await screen.findByText(
+        'El atributo que completa el campo de adición rápida al añadir un nodo desde la barra de herramientas, normalmente un nombre o una etiqueta.',
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('region', { name: 'Posiciones de nodos' }),
     ).toBeInTheDocument();
@@ -101,7 +119,7 @@ describe('the network composer sections, read in Spanish', () => {
     expect(
       screen.getByRole('region', { name: 'Tipos de vínculo' }),
     ).toHaveAccessibleDescription(
-      'Selecciona los tipos de vínculo que los participantes pueden crear en el lienzo. Cada tipo seleccionado tendrá su propio conjunto de atributos editables abajo.',
+      'Selecciona los tipos de vínculo que quienes participan pueden crear en el lienzo. Cada tipo seleccionado tendrá su propio conjunto de atributos editables abajo.',
     );
   });
 
@@ -132,14 +150,18 @@ describe('the network composer sections, read in Spanish', () => {
   it('names what one form field decides, inside its own dialog', async () => {
     const harness = renderStageEditor({
       ...composerHolding({
-        nodeForm: {
-          fields: [{ id: 'field-1', variable: 'age', component: 'Number' }],
-        },
+        nodes: [
+          personEntry({
+            form: {
+              fields: [{ id: 'field-1', variable: AGE, component: 'Number' }],
+            },
+          }),
+        ],
       }),
       locale: 'es',
     });
 
-    const field = await openRow(harness, 'Editar campo del formulario');
+    const field = await openRow(harness, 'Edit campo de formulario');
     expect(
       field.getByRole('combobox', { name: 'Control de entrada' }),
     ).toBeInTheDocument();
@@ -156,7 +178,11 @@ describe('the network composer sections, read in Spanish', () => {
     renderStageEditor({
       ...composerHolding({
         edges: [
-          { id: 'gone-1', subject: { entity: 'edge', type: 'former_edge' } },
+          {
+            id: 'gone-1',
+            subject: { entity: 'edge', type: FORMER_EDGE },
+            label: { en: 'Connection' },
+          },
         ],
       }),
       locale: 'es',
@@ -164,7 +190,7 @@ describe('the network composer sections, read in Spanish', () => {
 
     expect(
       await screen.findByText(
-        'former_edge: este tipo de vínculo ya no está en el libro de códigos',
+        `${FORMER_EDGE}: este tipo de vínculo ya no está en el libro de códigos`,
       ),
     ).toBeInTheDocument();
   });

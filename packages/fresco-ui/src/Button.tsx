@@ -53,9 +53,8 @@ const buttonSpecificVariants = cva({
       'default-inverted': 'bg-white text-(--component-text)',
       'raised':
         'ui-enabled:hover:elevation-medium ui-enabled:hover:-translate-y-0.5 ui-enabled:active:border-b-transparent border-(--component-raised-edge) bg-(--component-text) tracking-widest text-(--component-bg) uppercase [--component-raised-edge:color-mix(in_oklab,var(--component-text)_78%,var(--color-black)_22%)]',
-      // The hover repaint these four share is NOT here: it is a compound
+      // The hover repaint these three share is NOT here: it is a compound
       // variant below, so a selected control can be given it by omission.
-      'outline': 'border-2 border-(--component-text) text-(--component-text)',
       'text': 'text-(--component-text)',
       'dashed':
         'border-2 border-dashed border-(--component-text) text-(--component-text)',
@@ -63,7 +62,7 @@ const buttonSpecificVariants = cva({
         'control-glass border-(--component-text) text-(--component-text)',
       'link': cx(
         NATIVE_LINK_ROOT_CLASS_NAME,
-        'font-body elevation-none hover:elevation-none! ui-disabled:[&>span]:bg-[length:0%_2px]! h-auto! overflow-visible p-0! tracking-normal hover:translate-none! active:translate-none!',
+        'font-body elevation-none hover:elevation-none! ui-disabled:[&>span]:bg-size-[0%_2px]! h-auto! overflow-visible p-0! tracking-normal hover:translate-none! active:translate-none!',
       ),
     },
     textStyle: {
@@ -77,10 +76,11 @@ const buttonSpecificVariants = cva({
       xl: '',
     },
     color: {
+      // Takes its colour from the text around it and its fill from the
+      // surface behind it, so it reads on any surface it is placed on.
+      // `text-current` outranks every variant's own text colour.
       default:
-        '[--component-bg:var(--neutral-contrast)] [--component-text:var(--neutral)]',
-      dynamic:
-        'text-current [--component-bg:currentColor] [--component-text:color-mix(in_oklab,var(--published-bg,--background),currentColor_8%)]',
+        'text-current [--component-bg:currentColor] [--component-text:color-mix(in_oklab,var(--published-bg,var(--background)),currentColor_8%)]',
       primary:
         'focus:outline-primary [--component-bg:var(--primary-contrast)] [--component-text:var(--primary)]',
       secondary:
@@ -129,7 +129,7 @@ const buttonSpecificVariants = cva({
     selected: false,
   },
   compoundVariants: [
-    // Hover inverts these four to their own text colour — but only while the
+    // Hover inverts these three to their own text colour — but only while the
     // control is not already wearing the selected treatment. Once a toggle is
     // on or a disclosure is open, the colour is carrying state, and hover has
     // nothing left to say; repainting it over the top just discards the state.
@@ -137,28 +137,42 @@ const buttonSpecificVariants = cva({
     // Withheld rather than guarded, and that distinction is the whole reason
     // this sits in a compound variant. See `hasAriaSelectedState`.
     {
-      variant: ['outline', 'text', 'dashed', 'glass'],
+      variant: ['text', 'dashed', 'glass'],
       selected: false,
       className:
         'ui-enabled:hover:bg-(--component-text) ui-enabled:hover:text-(--component-bg)',
     },
-    // When in interview mode, use the button color for outline, because text has no contrast with bg
+    // The default fill is close to the surface, so the border follows the text.
     {
-      variant: 'default',
+      variant: ['dashed', 'glass'],
       color: 'default',
-      className: 'interview:outline-(--component-text)',
+      className: 'border-current',
     },
-    // Default color bg is too light to use as outline or text color
+    // The focus ring sits on the surface, outside the button, and follows the
+    // button's text colour. A default button's text is the surface's own,
+    // except when selected or inverted, so the ring then takes the theme's
+    // text colour instead.
     {
-      variant: ['outline', 'text', 'dashed', 'glass'],
       color: 'default',
       className:
-        'interview:[--component-text:var(--neutral)] ui-enabled:hover:[--component-text:var(--neutral)] [--component-text:var(--neutral-contrast)]',
+        'aria-expanded:[--focus-color:var(--text)] aria-pressed:[--focus-color:var(--text)]',
     },
     {
-      variant: ['outline', 'dashed', 'glass'],
-      color: ['dynamic', 'default'],
-      className: 'border-current',
+      color: 'default',
+      selected: true,
+      className: '[--focus-color:var(--text)]',
+    },
+    // The inverted fill is always white, whatever the surface's text colour.
+    {
+      variant: 'default-inverted',
+      color: 'default',
+      className: 'text-black [--focus-color:var(--text)]',
+    },
+    // A link keeps the link colour unless a colour is chosen.
+    {
+      variant: 'link',
+      color: 'default',
+      className: 'text-link',
     },
     {
       variant: ['text', 'link'],
@@ -264,7 +278,6 @@ export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
   BaseButtonProps & {
     color?:
       | 'default'
-      | 'dynamic'
       | 'primary'
       | 'secondary'
       | 'warning'
@@ -288,9 +301,8 @@ export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
  * leaves nothing to outrank.
  *
  * It also leaves a call site's own selected treatment unopposed, which a
- * higher-specificity override would trample: `PresetSwitcher` deliberately
- * tints its open trigger `aria-expanded:bg-selected/15` instead of taking the
- * full-strength fill, and that trigger sits open for a whole stage.
+ * higher-specificity override would trample: a call site that tints its open
+ * state `aria-expanded:bg-selected/15` keeps the tint while hovered.
  *
  * `"mixed"` and `"false"` are not selected, matching the `aria-pressed:` and
  * `aria-expanded:` variants, which compile to `[aria-…="true"]`. A control
@@ -398,7 +410,6 @@ type IconButtonProps = Omit<
     icon: React.ReactNode;
     color?:
       | 'default'
-      | 'dynamic'
       | 'primary'
       | 'secondary'
       | 'warning'

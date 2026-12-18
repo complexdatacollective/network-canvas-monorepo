@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type Codebook } from '@codaco/protocol-validation';
-import { type NcNetwork } from '@codaco/shared-consts';
+import {
+  type Codebook,
+  createEntityTypeId,
+  createOptionId,
+  createVariableId,
+} from '@codaco/protocol-validation';
+import { type NcNetwork, NcNetworkSchema } from '@codaco/shared-consts';
+import {
+  encryptedNetwork,
+  schema8EncryptedNetwork,
+} from '~/lib/__tests__/encryptedNetworks';
 import {
   migrateInterviewCategoricals,
   migrateNetworkCategoricals,
@@ -12,16 +21,18 @@ import {
  * categorical edge variable, and one categorical ego variable. The variable ids
  * double as the network attribute keys (the Network Canvas contract).
  */
-const CAT_NODE = 'cat-node-var';
-const ORD_NODE = 'ord-node-var';
-const TEXT_NODE = 'text-node-var';
-const CAT_EDGE = 'cat-edge-var';
-const CAT_EGO = 'cat-ego-var';
+const PERSON = createEntityTypeId();
+const FRIEND = createEntityTypeId();
+const CAT_NODE = createVariableId();
+const ORD_NODE = createVariableId();
+const TEXT_NODE = createVariableId();
+const CAT_EDGE = createVariableId();
+const CAT_EGO = createVariableId();
 
 function makeCodebook(): Codebook {
   return {
     node: {
-      person: {
+      [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -31,8 +42,16 @@ function makeCodebook(): Codebook {
             type: 'categorical',
             component: 'CheckboxGroup',
             options: [
-              { label: 'Family', value: 'family' },
-              { label: 'Friend', value: 'friend' },
+              {
+                id: createOptionId(),
+                label: { en: 'Family' },
+                value: 'family',
+              },
+              {
+                id: createOptionId(),
+                label: { en: 'Friend' },
+                value: 'friend',
+              },
             ],
           },
           [ORD_NODE]: {
@@ -40,8 +59,8 @@ function makeCodebook(): Codebook {
             type: 'ordinal',
             component: 'LikertScale',
             options: [
-              { label: 'Low', value: 1 },
-              { label: 'High', value: 2 },
+              { id: createOptionId(), label: { en: 'Low' }, value: 1 },
+              { id: createOptionId(), label: { en: 'High' }, value: 2 },
             ],
           },
           [TEXT_NODE]: {
@@ -53,7 +72,7 @@ function makeCodebook(): Codebook {
       },
     },
     edge: {
-      friend: {
+      [FRIEND]: {
         name: 'Friend',
         color: 'edge-color-seq-1',
         variables: {
@@ -62,8 +81,12 @@ function makeCodebook(): Codebook {
             type: 'categorical',
             component: 'ToggleButtonGroup',
             options: [
-              { label: 'Work', value: 'work' },
-              { label: 'School', value: 'school' },
+              { id: createOptionId(), label: { en: 'Work' }, value: 'work' },
+              {
+                id: createOptionId(),
+                label: { en: 'School' },
+                value: 'school',
+              },
             ],
           },
         },
@@ -76,8 +99,8 @@ function makeCodebook(): Codebook {
           type: 'categorical',
           component: 'CheckboxGroup',
           options: [
-            { label: 'A', value: 'a' },
-            { label: 'B', value: 'b' },
+            { id: createOptionId(), label: { en: 'A' }, value: 'a' },
+            { id: createOptionId(), label: { en: 'B' }, value: 'b' },
           ],
         },
       },
@@ -90,7 +113,7 @@ function makeNetwork(overrides?: Partial<NcNetwork>): NcNetwork {
     nodes: [
       {
         _uid: 'node-1',
-        type: 'person',
+        type: PERSON,
         attributes: {
           [CAT_NODE]: 'family',
           [ORD_NODE]: 1,
@@ -101,7 +124,7 @@ function makeNetwork(overrides?: Partial<NcNetwork>): NcNetwork {
     edges: [
       {
         _uid: 'edge-1',
-        type: 'friend',
+        type: FRIEND,
         from: 'node-1',
         to: 'node-1',
         attributes: { [CAT_EDGE]: 'work' },
@@ -143,7 +166,7 @@ describe('migrateNetworkCategoricals', () => {
       nodes: [
         {
           _uid: 'node-1',
-          type: 'person',
+          type: PERSON,
           attributes: { [CAT_NODE]: 2 },
         },
       ],
@@ -159,7 +182,7 @@ describe('migrateNetworkCategoricals', () => {
       nodes: [
         {
           _uid: 'node-1',
-          type: 'person',
+          type: PERSON,
           attributes: { [CAT_NODE]: ['family'] },
         },
       ],
@@ -177,7 +200,7 @@ describe('migrateNetworkCategoricals', () => {
       nodes: [
         {
           _uid: 'node-1',
-          type: 'person',
+          type: PERSON,
           attributes: {},
         },
       ],
@@ -190,12 +213,41 @@ describe('migrateNetworkCategoricals', () => {
     expect(result.network.nodes[0]?.attributes).not.toHaveProperty(CAT_NODE);
   });
 
+  it.each([
+    {
+      label: 'IV-only values',
+      encrypted: encryptedNetwork,
+    },
+    {
+      label: 'schema 8 values',
+      encrypted: schema8EncryptedNetwork,
+    },
+  ])('keeps $label in a network it rewrites', ({ encrypted }) => {
+    const withCategorical = (value: string | string[]) => ({
+      ...encrypted,
+      nodes: encrypted.nodes.map((node) => ({
+        ...node,
+        type: PERSON,
+        attributes: { ...node.attributes, [CAT_NODE]: value },
+      })),
+    });
+
+    // The migration writes back what it parsed from the row.
+    const result = migrateNetworkCategoricals(
+      NcNetworkSchema.parse(withCategorical('family')),
+      makeCodebook(),
+    );
+
+    expect(result.changed).toBe(true);
+    expect(result.network).toStrictEqual(withCategorical(['family']));
+  });
+
   it('reports no change when a network has no categorical scalars', () => {
     const network = makeNetwork({
       nodes: [
         {
           _uid: 'node-1',
-          type: 'person',
+          type: PERSON,
           attributes: { [ORD_NODE]: 1, [TEXT_NODE]: 'Bob' },
         },
       ],
@@ -230,7 +282,7 @@ function makeRow(id: string, attributes: Record<string, unknown>) {
     protocolId: 'protocol-1',
     protocol: { codebook: makeCodebook() },
     network: {
-      nodes: [{ _uid: 'node-1', type: 'person', attributes }],
+      nodes: [{ _uid: 'node-1', type: PERSON, attributes }],
       edges: [],
       ego: { _uid: 'ego-1', attributes: {} },
     },

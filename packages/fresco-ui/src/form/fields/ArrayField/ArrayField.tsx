@@ -12,14 +12,18 @@ import {
 } from 'motion/react';
 import {
   type ComponentType,
+  createContext,
   forwardRef,
   type Ref,
   useCallback,
-  useEffect,
+  useContext,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
+import { useMergeRefs } from 'react-best-merge-refs';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import {
@@ -33,6 +37,7 @@ import { MotionButton } from '../../../Button';
 import useDialog from '../../../dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '../../../dnd/useAccessibilityAnnouncements';
 import { useKeyboardReorder } from '../../../dnd/useKeyboardReorder';
+import useTokenRadius from '../../../hooks/useTokenRadius';
 import Surface from '../../../layout/Surface';
 import {
   controlVariants,
@@ -63,34 +68,11 @@ export type {
 export { stripManagedProperties } from './useArrayFieldItems';
 
 const messages = defineMessages({
-  reorderHandle: {
-    id: 'frescoUi.arrayField.reorderHandle',
-    defaultMessage: 'Reorder item {index, number} of {count, number}',
-    description: 'Default accessible name of the drag handle on one list item.',
-  },
   reorderInstructions: {
     id: 'frescoUi.arrayField.reorderInstructions',
     defaultMessage:
       'Drag to reorder. Use the up and down arrow keys with the handle focused.',
     description: 'Tooltip explaining how to operate the reorder drag handle.',
-  },
-  movedItem: {
-    id: 'frescoUi.arrayField.movedItem',
-    defaultMessage:
-      'Moved item {from, number} to position {to, number} of {count, number}.',
-    description: 'Screen-reader announcement after a list item is reordered.',
-  },
-  addedItem: {
-    id: 'frescoUi.arrayField.addedItem',
-    defaultMessage:
-      'Added item at position {position, number} of {count, number}.',
-    description: 'Screen-reader announcement after a new list item is added.',
-  },
-  removedItem: {
-    id: 'frescoUi.arrayField.removedItem',
-    defaultMessage:
-      'Removed item {position, number}. {count, plural, one {# item remaining} other {# items remaining}}.',
-    description: 'Screen-reader announcement after a list item is deleted.',
   },
   addItem: {
     id: 'frescoUi.arrayField.addItem',
@@ -114,6 +96,12 @@ const messages = defineMessages({
     defaultMessage: 'This {itemLabel} will be removed from the list.',
     description:
       'Body of the confirmation raised before one row of a list is deleted, for a list that has named its rows. itemLabel is the list’s own noun for one of its rows, already in the reader’s language.',
+  },
+  cannotBeUndone: {
+    id: 'frescoUi.arrayField.cannotBeUndone',
+    defaultMessage: 'This action cannot be undone.',
+    description:
+      'Body of the confirmation raised before one row of a list is deleted, for a list that has not named its rows.',
   },
   deleteUnavailable: {
     id: 'frescoUi.arrayField.deleteUnavailable',
@@ -196,14 +184,31 @@ const arrayFieldVariants = cva({
   ],
 });
 
+type ArrayFieldDensity = 'default' | 'compact';
+
+// Read by the rows and by `ArrayFieldDragHandle`, which an item component
+// renders itself, so that a compact list's handles match its rows.
+const ArrayFieldDensityContext = createContext<ArrayFieldDensity>('default');
+
+// A row takes focus only when a host sends it there (see `getId`), and then
+// it shows that it has it however the researcher arrived.
 const itemVariants = cva({
-  base: 'w-full rounded select-none',
+  base: 'focus:focus-styles w-full rounded outline-(--focus-color) select-none',
+  variants: {
+    density: {
+      default: '',
+      compact: 'rounded-sm px-3 py-1',
+    },
+  },
+  defaultVariants: {
+    density: 'default',
+  },
 });
 
 /**
  * Enter and exit animations for the list's rows and its empty state.
  *
- * `initial` is resolved from `hasOpened` (see `hasOpenedRef`): rows that
+ * `initial` is resolved from `hasOpened` (see `ArrayField`): rows that
  * arrive with the field's value are simply there, and only what the researcher
  * makes appear animates in.
  *
@@ -374,6 +379,16 @@ type ArrayFieldCustomProps<T extends Record<string, unknown>> = {
     | ((item: WithItemProperties<T>, isBeingEdited: boolean) => string);
 
   /**
+   * `compact` draws the rows with less padding and less space between them,
+   * for a list of short entries such as the options of an attribute. Its drag
+   * handles are 24 px wide, because the rows sit too close for the spacing
+   * exception described at `ArrayFieldDragHandle`.
+   *
+   * @default 'default'
+   */
+  density?: ArrayFieldDensity;
+
+  /**
    * Optional function to extract an ID from an item.
    * If the item has its own ID, return it. Otherwise return undefined.
    * When undefined is returned, ArrayField generates and tracks an internal ID.
@@ -385,6 +400,9 @@ type ArrayFieldCustomProps<T extends Record<string, unknown>> = {
    * @example
    * // For items without IDs (all get internal IDs)
    * // Simply omit this prop
+   *
+   * An id it returns is also written on the item's element as
+   * `data-item-id`, so a host can find the row an item is drawn in.
    */
   getId?: (item: T) => string | undefined;
 
@@ -498,11 +516,15 @@ export type ArrayFieldDragHandleProps = {
  *
  * If you tighten the spacing, widen the handle to >= 24 px in the same change —
  * which is a pixel change, so it needs an E2E visual baseline regeneration
- * (see the `regenerating-e2e-visual-snapshots` skill).
+ * (see the `regenerating-e2e-visual-snapshots` skill). A `compact` list does
+ * this: its handles are a 24 x 32 px target of their own.
  */
 const dragHandleVariants = cva({
   composes: [heightVariants, textSizeVariants, proportionalLucideIconVariants],
 });
+
+const compactDragHandleClasses =
+  'inline-flex h-8 w-6 shrink-0 items-center justify-center';
 
 /**
  * Pointer drag handle with an arrow-key equivalent, for any reorderable list.
@@ -522,12 +544,8 @@ export function ArrayFieldDragHandle({
   size = 'md',
 }: ArrayFieldDragHandleProps) {
   const intl = useAppIntl();
-  const resolvedLabel =
-    label ??
-    intl.formatMessage(messages.reorderHandle, {
-      index: index + 1,
-      count: itemCount,
-    });
+  const density = useContext(ArrayFieldDensityContext);
+  const resolvedLabel = label ?? `Reorder item ${index + 1} of ${itemCount}`;
   const { ref, ...keyboardReorder } = useKeyboardReorder({
     index,
     itemCount,
@@ -546,7 +564,8 @@ export function ArrayFieldDragHandle({
       // allowed to edit.
       disabled={disabled}
       className={cx(
-        dragHandleVariants({ size }),
+        dragHandleVariants({ size: density === 'compact' ? 'sm' : size }),
+        density === 'compact' && compactDragHandleClasses,
         // `focusable` is the design system's focus ring. Reordering with the
         // keyboard is only usable if you can see which handle holds focus, and
         // this is a control that MOVES while focused.
@@ -575,6 +594,8 @@ export function ArrayFieldDragHandle({
 
 type ArrayFieldItemWrapperProps<T extends Record<string, unknown>> = {
   item: WithItemProperties<T>;
+  /** The item's own id, from `getId`. */
+  itemId: string | undefined;
   index: number;
   committedIndex?: number;
   itemCount: number;
@@ -618,6 +639,7 @@ type ArrayFieldItemWrapperProps<T extends Record<string, unknown>> = {
 function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
   {
     item,
+    itemId,
     index,
     committedIndex,
     itemCount,
@@ -645,6 +667,14 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
   ref: Ref<HTMLLIElement>,
 ) {
   const dragControls = useDragControls();
+  const density = useContext(ArrayFieldDensityContext);
+  // A row morphs into the dialog that edits it through its `layoutId`. Motion
+  // mixes the two ends' radii and leaves the row with the result, so the row
+  // must hold its `rounded-*` value as a number as well, or the morph runs
+  // from (and settles on) square corners.
+  const itemRef = useRef<HTMLLIElement>(null);
+  const itemRadius = useTokenRadius(itemRef);
+  const itemRefs = useMergeRefs({ itemRef, ref });
   // A removed row stays mounted for as long as its exit animation runs. It is
   // not part of the list any more: leaving it in the accessibility tree and in
   // the tab ring means "the row at this index", "the last row" and every query
@@ -691,13 +721,20 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
       as={Reorder.Item}
       noContainer
       series="accent"
-      ref={ref}
+      {...(density === 'compact' ? { spacing: 'none' } : {})}
+      ref={itemRefs}
+      data-item-id={itemId}
+      style={{ borderRadius: itemRadius }}
+      // Motion 14.6 makes every Reorder.Item a tab stop for its own
+      // grab-and-move keys. Items reorder through their drag handle, so the
+      // item itself stays out of the tab order.
+      tabIndex={undefined}
       value={item}
       dragListener={false}
       dragControls={dragControls}
       onDragStart={() => onDragStartItem(item._internalId)}
       onDragEnd={onDragEndItem}
-      className={cx(itemVariants(), resolvedItemClasses)}
+      className={cx(itemVariants({ density }), resolvedItemClasses)}
       aria-hidden={isPresent ? undefined : true}
       inert={!isPresent}
       custom={hasOpened}
@@ -735,6 +772,7 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
 }
 
 // Generic forwardRef wrapper that preserves the generic type parameter
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- forwardRef erases the generic parameter; this is the same component with its signature restated
 const ArrayFieldItemWrapper = forwardRef(ArrayFieldItemWrapperInner) as <
   T extends Record<string, unknown>,
 >(
@@ -758,6 +796,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
   confirmDelete = true,
   immediateAdd = false,
   itemClasses,
+  density = 'default',
   disabled,
   readOnly,
   className,
@@ -776,27 +815,14 @@ export default function ArrayField<T extends Record<string, unknown>>({
   // renders, which `useArrayFieldItems`' external-value sync depends on.
   const itemValue = isItemList<T>(value) ? value : (EMPTY_ARRAY as T[]);
 
-  // Whether this list has opened: it has once it has rendered rows, or once
-  // the researcher has asked it for a new one.
-  //
-  // Not mount, which is too early — a host form hands the field `[]` on its
-  // first render and the real rows a render later, so a flag flipped by a
-  // mount effect is already `true` when those rows arrive and every one of
-  // them animates in.
-  //
-  // A ref rather than state: it only selects between two variants of an
-  // animation that has not started yet, so no render has to be corrected.
-  const hasOpenedRef = useRef(false);
-  const openList = useCallback(() => {
-    hasOpenedRef.current = true;
-  }, []);
-
   const { confirm } = useDialog();
   const { announce } = useAccessibilityAnnouncements();
   const isInteractionDisabled = (disabled ?? false) || (readOnly ?? false);
   // Read by a delete confirmation when it is ANSWERED; see its `onConfirm`.
   const interactionDisabledRef = useRef(isInteractionDisabled);
-  interactionDisabledRef.current = isInteractionDisabled;
+  useLayoutEffect(() => {
+    interactionDisabledRef.current = isInteractionDisabled;
+  });
 
   const handleCommittedChange = useCallback(
     (nextValue: T[], operation: ArrayFieldOperation<T>): void | boolean => {
@@ -842,65 +868,75 @@ export default function ArrayField<T extends Record<string, unknown>>({
    * remembers which session was open, because by the time focus is returned
    * `editingItem` is already null.
    */
-  const editTriggerElements = useRef(new Map<string, HTMLElement>());
+  const [editTriggerElements] = useState(() => new Map<string, HTMLElement>());
   /**
    * The same register for the control that opens each row's DELETE, so the
    * confirmation can hand focus to the row that takes the removed one's place
    * rather than sending the researcher back out to the add button from the
    * middle of a list.
    */
-  const deleteTriggerElements = useRef(new Map<string, HTMLElement>());
+  const [deleteTriggerElements] = useState(
+    () => new Map<string, HTMLElement>(),
+  );
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const lastEditingRef = useRef<{ internalId: string; isNew: boolean } | null>(
     null,
   );
 
-  if (editingItem) {
-    lastEditingRef.current = {
-      internalId: editingItem._internalId,
-      isNew: isAddingNew,
-    };
-  }
+  useLayoutEffect(() => {
+    if (editingItem) {
+      lastEditingRef.current = {
+        internalId: editingItem._internalId,
+        isNew: isAddingNew,
+      };
+    }
+  });
 
   // Cached per row so the ref identity is stable across renders — a fresh
   // callback each render would make React detach and reattach every row's
   // trigger on every keystroke.
-  const editTriggerCallbacks = useRef(
-    new Map<string, (element: HTMLElement | null) => void>(),
+  const [editTriggerCallbacks] = useState(
+    () => new Map<string, (element: HTMLElement | null) => void>(),
   );
-  const deleteTriggerCallbacks = useRef(
-    new Map<string, (element: HTMLElement | null) => void>(),
+  const [deleteTriggerCallbacks] = useState(
+    () => new Map<string, (element: HTMLElement | null) => void>(),
   );
 
-  const registerEditTrigger = useCallback((internalId: string) => {
-    const cached = editTriggerCallbacks.current.get(internalId);
-    if (cached) return cached;
+  const registerEditTrigger = useCallback(
+    (internalId: string) => {
+      const cached = editTriggerCallbacks.get(internalId);
+      if (cached) return cached;
 
-    const callback = (element: HTMLElement | null) => {
-      if (element) {
-        editTriggerElements.current.set(internalId, element);
-      } else {
-        editTriggerElements.current.delete(internalId);
-      }
-    };
-    editTriggerCallbacks.current.set(internalId, callback);
-    return callback;
-  }, []);
+      const callback = (element: HTMLElement | null) => {
+        if (element) {
+          editTriggerElements.set(internalId, element);
+        } else {
+          editTriggerElements.delete(internalId);
+        }
+      };
+      editTriggerCallbacks.set(internalId, callback);
+      return callback;
+    },
+    [editTriggerCallbacks, editTriggerElements],
+  );
 
-  const registerDeleteTrigger = useCallback((internalId: string) => {
-    const cached = deleteTriggerCallbacks.current.get(internalId);
-    if (cached) return cached;
+  const registerDeleteTrigger = useCallback(
+    (internalId: string) => {
+      const cached = deleteTriggerCallbacks.get(internalId);
+      if (cached) return cached;
 
-    const callback = (element: HTMLElement | null) => {
-      if (element) {
-        deleteTriggerElements.current.set(internalId, element);
-      } else {
-        deleteTriggerElements.current.delete(internalId);
-      }
-    };
-    deleteTriggerCallbacks.current.set(internalId, callback);
-    return callback;
-  }, []);
+      const callback = (element: HTMLElement | null) => {
+        if (element) {
+          deleteTriggerElements.set(internalId, element);
+        } else {
+          deleteTriggerElements.delete(internalId);
+        }
+      };
+      deleteTriggerCallbacks.set(internalId, callback);
+      return callback;
+    },
+    [deleteTriggerCallbacks, deleteTriggerElements],
+  );
 
   // The list's add button, resolved lazily. Handed to every row so an item
   // component running its own delete confirmation can name a surviving focus
@@ -910,7 +946,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
   const getEditorTrigger = useCallback(() => {
     const session = lastEditingRef.current;
     const rowTrigger = session
-      ? editTriggerElements.current.get(session.internalId)
+      ? editTriggerElements.get(session.internalId)
       : undefined;
     // A row deleted while its editor was open has no trigger to go back to.
     const connectedRowTrigger = rowTrigger?.isConnected ? rowTrigger : null;
@@ -930,10 +966,13 @@ export default function ArrayField<T extends Record<string, unknown>>({
     // committed. `saveEditing` keeps the draft's `_internalId`, so the map
     // lookup above resolves to that freshly mounted control.
     return addButtonRef.current ?? connectedRowTrigger;
-  }, []);
+  }, [editTriggerElements]);
 
+  // The rows as last rendered, or as a reorder preview has since left them.
   const latestItemsRef = useRef(items);
-  latestItemsRef.current = items;
+  useLayoutEffect(() => {
+    latestItemsRef.current = items;
+  });
   const pointerDragRef = useRef<{
     internalId: string;
     from: number | null;
@@ -974,13 +1013,9 @@ export default function ArrayField<T extends Record<string, unknown>>({
 
     setItems(previewItems, { type: 'move', from: drag.from, to });
     announce(
-      intl.formatMessage(messages.movedItem, {
-        from: drag.from + 1,
-        to: to + 1,
-        count: previewItems.length,
-      }),
+      `Moved item ${drag.from + 1} to position ${to + 1} of ${previewItems.length}.`,
     );
-  }, [announce, intl, isInteractionDisabled, setItems]);
+  }, [announce, isInteractionDisabled, setItems]);
 
   // Answers `false` on every path that leaves the item where it was, so the
   // drag handle disarms rather than waiting to reclaim focus after a move that
@@ -1015,14 +1050,10 @@ export default function ArrayField<T extends Record<string, unknown>>({
         setItems(reorderedItems, { type: 'move', from, to });
       }
       announce(
-        intl.formatMessage(messages.movedItem, {
-          from: currentIndex + 1,
-          to: boundedIndex + 1,
-          count: items.length,
-        }),
+        `Moved item ${currentIndex + 1} to position ${boundedIndex + 1} of ${items.length}.`,
       );
     },
-    [announce, intl, isInteractionDisabled, items, setItems],
+    [announce, isInteractionDisabled, items, setItems],
   );
 
   const commitEditing = useCallback(
@@ -1036,10 +1067,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
       saveEditing(data);
       if (newItemPosition !== null) {
         announce(
-          intl.formatMessage(messages.addedItem, {
-            position: newItemPosition,
-            count: confirmedItemCount + 1,
-          }),
+          `Added item at position ${newItemPosition} of ${confirmedItemCount + 1}.`,
         );
       }
     },
@@ -1048,7 +1076,6 @@ export default function ArrayField<T extends Record<string, unknown>>({
       confirmedItemCount,
       editingIndex,
       editingItem?._draft,
-      intl,
       items,
       saveEditing,
     ],
@@ -1070,11 +1097,11 @@ export default function ArrayField<T extends Record<string, unknown>>({
       );
       const neighbour = remaining[Math.min(position, remaining.length - 1)];
       const control = neighbour
-        ? deleteTriggerElements.current.get(neighbour._internalId)
+        ? deleteTriggerElements.get(neighbour._internalId)
         : undefined;
       return control?.isConnected ? control : addButtonRef.current;
     },
-    [],
+    [deleteTriggerElements],
   );
 
   // Handle delete with optional confirmation for non-draft items
@@ -1091,13 +1118,11 @@ export default function ArrayField<T extends Record<string, unknown>>({
       const index = items.findIndex((item) => item._internalId === internalId);
       const position =
         items.slice(0, index).filter((item) => !item._draft).length + 1;
+      const remaining = Math.max(0, confirmedItemCount - 1);
       const removeAndAnnounce = () => {
         removeItem(internalId);
         announce(
-          intl.formatMessage(messages.removedItem, {
-            position,
-            count: Math.max(0, confirmedItemCount - 1),
-          }),
+          `Removed item ${position}. ${remaining} ${remaining === 1 ? 'item' : 'items'} remaining.`,
         );
       };
 
@@ -1119,7 +1144,9 @@ export default function ArrayField<T extends Record<string, unknown>>({
               message={messages.confirmDeleteDescription}
               itemLabel={itemLabel}
             />
-          ) : undefined,
+          ) : (
+            <AppMessage message={messages.cannotBeUndone} />
+          ),
           confirmLabel: itemLabel ? (
             <DeleteConfirmationMessage
               message={messages.confirmDeleteAction}
@@ -1165,7 +1192,6 @@ export default function ArrayField<T extends Record<string, unknown>>({
       confirm,
       confirmedItemCount,
       confirmDelete,
-      intl,
       isDraft,
       isInteractionDisabled,
       itemLabel,
@@ -1182,14 +1208,32 @@ export default function ArrayField<T extends Record<string, unknown>>({
     [EditorComponent, items],
   );
 
-  // After every render, not just the first: the render that brings the list
-  // its rows must still see `hasOpenedRef` as `false`.
+  // Whether this list has opened: it has once it has rendered rows, or once
+  // the researcher has asked it for a new one.
+  //
+  // Not mount, which is too early — a host form hands the field `[]` on its
+  // first render and the real rows a render later, so a flag flipped at mount
+  // is already `true` when those rows arrive and every one of them animates
+  // in. The render that brings the list its rows must still see it closed:
+  // the rows it first rendered are remembered, and the list counts as opened
+  // once its rows are anything else.
   const hasRenderableItems = renderableItems.length > 0;
-  useEffect(() => {
-    if (hasRenderableItems) openList();
-  }, [hasRenderableItems, openList]);
+  const [firstRenderedRows, setFirstRenderedRows] = useState(() =>
+    hasRenderableItems ? items : null,
+  );
+  if (firstRenderedRows === null && hasRenderableItems) {
+    setFirstRenderedRows(items);
+  }
+  const [openedByResearcher, setOpenedByResearcher] = useState(false);
+  const hasOpened =
+    openedByResearcher ||
+    (firstRenderedRows !== null && firstRenderedRows !== items);
 
   const id = useId();
+  // The list resizes as rows come and go; Motion keeps its corners true only
+  // for a numeric radius, so its `rounded-*` class's value goes to `style`.
+  const groupRef = useRef<HTMLUListElement>(null);
+  const groupRadius = useTokenRadius(groupRef);
   const isAtCapacity =
     maxItems !== undefined && confirmedItemCount >= Math.max(0, maxItems);
   const effectiveSortable = sortable && !isInteractionDisabled;
@@ -1214,134 +1258,152 @@ export default function ArrayField<T extends Record<string, unknown>>({
   } = ariaProps;
 
   return (
-    <LayoutGroup id={id} inherit={false}>
-      {/* `min-w-0`, never a fixed floor. The 24rem `min-w-sm` this carried
+    <ArrayFieldDensityContext.Provider value={density}>
+      <LayoutGroup id={id} inherit={false}>
+        {/* `min-w-0`, never a fixed floor. The 24rem `min-w-sm` this carried
           overflowed every container narrower than itself — measurably the sole
           source of the horizontal scroll on Architect's stage editor at phone
           widths — and a field cannot know how much room its host has. */}
-      <motion.div
-        layoutRoot
-        className={cx(
-          'flex w-full min-w-0 flex-col items-start gap-4',
-          className,
-        )}
-      >
-        <Reorder.Group
-          axis="y"
-          values={items}
-          onReorder={(reorderedItems) => {
-            if (!effectiveSortable) return;
-            latestItemsRef.current = reorderedItems;
-            setItems(reorderedItems);
-          }}
-          className={arrayFieldVariants({
-            state: getInputState(inputStateProps),
-          })}
-          style={{ borderRadius: 28 }}
-          role="list"
-          layout
-          // `role="list"` allows neither `aria-readonly` nor `aria-required`,
-          // and this field has no widget to move them onto. The read-only
-          // state shows in the suppressed add, edit and delete affordances;
-          // required-ness in the label's marker and the visually hidden
-          // "Required" element this list already names in `aria-describedby`.
-          {...omitWidgetOnlyAria(safeAriaProps)}
+        <motion.div
+          layoutRoot
+          className={cx(
+            'flex w-full min-w-0 flex-col items-start gap-4',
+            className,
+          )}
         >
-          <AnimatePresence mode="popLayout">
-            {renderableItems.length === 0 && (
-              <motion.li
-                layout
-                key="no-items"
-                className="m-10 text-sm text-current/70"
-                custom={hasOpenedRef.current}
-                variants={getItemAnimationProps}
-                initial="initial"
-                animate="animate"
-                exit="exit"
-              >
-                {resolvedEmptyStateMessage}
-              </motion.li>
-            )}
-            {renderableItems.map((item) => {
-              const index = items.findIndex(
-                (candidate) => candidate._internalId === item._internalId,
-              );
-              const committedIndex = committedIndexById.get(item._internalId);
-
-              return (
-                <ArrayFieldItemWrapper
-                  key={item._internalId}
-                  item={item}
-                  index={index}
-                  committedIndex={committedIndex}
-                  itemCount={items.length}
-                  isSortable={effectiveSortable}
-                  hasOpened={hasOpenedRef.current}
-                  onDeleteItem={
-                    isInteractionDisabled ? undefined : requestDelete
-                  }
-                  onEditItem={isInteractionDisabled ? undefined : startEditing}
-                  onMoveItem={moveItem}
-                  onDragStartItem={startPointerDrag}
-                  onDragEndItem={finishPointerDrag}
-                  onChange={isInteractionDisabled ? undefined : commitEditing}
-                  onUpdateItem={isInteractionDisabled ? undefined : updateItem}
-                  isNewItem={!!item._draft}
-                  isBeingEdited={editingItem?._internalId === item._internalId}
-                  onCancel={cancelEditing}
-                  ItemComponent={ItemComponent}
-                  editTriggerRef={registerEditTrigger(item._internalId)}
-                  deleteTriggerRef={registerDeleteTrigger(item._internalId)}
-                  itemLabel={itemLabel}
-                  getAddTrigger={getAddTrigger}
-                  itemClasses={itemClasses}
-                  disabled={disabled ?? false}
-                  readOnly={readOnly ?? false}
-                />
-              );
-            })}
-          </AnimatePresence>
-        </Reorder.Group>
-        {!isAtCapacity && (
-          <MotionButton
-            ref={addButtonRef}
-            layout
-            key="add-button"
-            color="primary"
-            onClick={() => {
-              // The one route by which a row reaches a list that has never
-              // rendered one. Set before the add, so the render it schedules
-              // already sees an opened list.
-              openList();
-              if (immediateAdd) {
-                addItem(itemTemplate() as T);
-                announce(
-                  intl.formatMessage(messages.addedItem, {
-                    position: confirmedItemCount + 1,
-                    count: confirmedItemCount + 1,
-                  }),
-                );
-                return;
-              }
-              startAdding(itemTemplate() as T);
+          <Reorder.Group
+            axis="y"
+            values={items}
+            onReorder={(reorderedItems) => {
+              if (!effectiveSortable) return;
+              latestItemsRef.current = reorderedItems;
+              setItems(reorderedItems);
             }}
-            icon={<PlusIcon />}
-            disabled={isInteractionDisabled || (!immediateAdd && !!editingItem)}
+            className={arrayFieldVariants({
+              state: getInputState(inputStateProps),
+              ...(density === 'compact' ? { size: 'sm' } : {}),
+            })}
+            ref={groupRef}
+            style={{ borderRadius: groupRadius }}
+            // Reorder.Group renders a <ul>, but Safari drops list semantics
+            // from a list styled without markers, so the role stays explicit.
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+            role="list"
+            layout
+            // `role="list"` allows neither `aria-readonly` nor `aria-required`,
+            // and this field has no widget to move them onto. The read-only
+            // state shows in the suppressed add, edit and delete affordances;
+            // required-ness in the label's marker and the visually hidden
+            // "Required" element this list already names in `aria-describedby`.
+            {...omitWidgetOnlyAria(safeAriaProps)}
           >
-            {resolvedAddButtonLabel}
-          </MotionButton>
-        )}
-        {EditorComponent && (
-          <EditorComponent
-            item={editingItem}
-            index={editingIndex}
-            isNewItem={isAddingNew}
-            onSave={isInteractionDisabled ? undefined : commitEditing}
-            onCancel={cancelEditing}
-            getEditorTrigger={getEditorTrigger}
-          />
-        )}
-      </motion.div>
-    </LayoutGroup>
+            <AnimatePresence mode="popLayout">
+              {renderableItems.length === 0 && (
+                <motion.li
+                  layout
+                  key="no-items"
+                  className={cx(
+                    'text-sm text-current/70',
+                    density === 'compact' ? 'm-4' : 'm-10',
+                  )}
+                  custom={hasOpened}
+                  variants={getItemAnimationProps}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                >
+                  {resolvedEmptyStateMessage}
+                </motion.li>
+              )}
+              {renderableItems.map((item) => {
+                const index = items.findIndex(
+                  (candidate) => candidate._internalId === item._internalId,
+                );
+                const committedIndex = committedIndexById.get(item._internalId);
+
+                return (
+                  <ArrayFieldItemWrapper
+                    key={item._internalId}
+                    item={item}
+                    itemId={getId?.(item)}
+                    index={index}
+                    committedIndex={committedIndex}
+                    itemCount={items.length}
+                    isSortable={effectiveSortable}
+                    hasOpened={hasOpened}
+                    onDeleteItem={
+                      isInteractionDisabled ? undefined : requestDelete
+                    }
+                    onEditItem={
+                      isInteractionDisabled ? undefined : startEditing
+                    }
+                    onMoveItem={moveItem}
+                    onDragStartItem={startPointerDrag}
+                    onDragEndItem={finishPointerDrag}
+                    onChange={isInteractionDisabled ? undefined : commitEditing}
+                    onUpdateItem={
+                      isInteractionDisabled ? undefined : updateItem
+                    }
+                    isNewItem={!!item._draft}
+                    isBeingEdited={
+                      editingItem?._internalId === item._internalId
+                    }
+                    onCancel={cancelEditing}
+                    ItemComponent={ItemComponent}
+                    editTriggerRef={registerEditTrigger(item._internalId)}
+                    deleteTriggerRef={registerDeleteTrigger(item._internalId)}
+                    itemLabel={itemLabel}
+                    getAddTrigger={getAddTrigger}
+                    itemClasses={itemClasses}
+                    disabled={disabled ?? false}
+                    readOnly={readOnly ?? false}
+                  />
+                );
+              })}
+            </AnimatePresence>
+          </Reorder.Group>
+          {!isAtCapacity && (
+            <MotionButton
+              ref={addButtonRef}
+              layout
+              key="add-button"
+              color="primary"
+              onClick={() => {
+                // The one route by which a row reaches a list that has never
+                // rendered one. Set with the add, so the render it schedules
+                // already sees an opened list.
+                setOpenedByResearcher(true);
+                if (immediateAdd) {
+                  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- itemTemplate seeds a new row as a Partial<T>, which the consumer's own item type completes
+                  addItem(itemTemplate() as T);
+                  announce(
+                    `Added item at position ${confirmedItemCount + 1} of ${confirmedItemCount + 1}.`,
+                  );
+                  return;
+                }
+                // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- itemTemplate seeds a new row as a Partial<T>, which the consumer's own item type completes
+                startAdding(itemTemplate() as T);
+              }}
+              icon={<PlusIcon />}
+              disabled={
+                isInteractionDisabled || (!immediateAdd && !!editingItem)
+              }
+            >
+              {resolvedAddButtonLabel}
+            </MotionButton>
+          )}
+          {EditorComponent && (
+            <EditorComponent
+              item={editingItem}
+              index={editingIndex}
+              isNewItem={isAddingNew}
+              onSave={isInteractionDisabled ? undefined : commitEditing}
+              onCancel={cancelEditing}
+              getEditorTrigger={getEditorTrigger}
+            />
+          )}
+        </motion.div>
+      </LayoutGroup>
+    </ArrayFieldDensityContext.Provider>
   );
 }

@@ -16,23 +16,39 @@ import type {
   ProtocolEvent,
   Revision,
 } from '@codaco/protocol-builder-core/contract/schemas';
-import { contentHash } from '@codaco/studio-sync/apply';
+import { contentHash } from '@codaco/protocol-builder-core/sections/apply';
+import { edgeTypeAfterDirectionChange } from '@codaco/protocol-builder-core/sections/edge-type-direction';
 import {
   sectionReferenceAt,
   type SectionReference,
-} from '@codaco/studio-sync/section-references';
-import { sectionShapeIssues } from '@codaco/studio-sync/section-validation';
+} from '@codaco/protocol-builder-core/sections/references';
 import {
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  sectionShapeIssues,
+  toSectionIssues,
+} from '@codaco/protocol-builder-core/sections/validation';
+import {
+  ASSETS_SECTION,
+  SETTINGS_SECTION,
+  STAGE_ORDER_SECTION,
+} from '@codaco/protocol-builder/host/protocolSections';
+import { WriteLedger } from '@codaco/protocol-builder/host/writeLedger';
+import { EdgeDefinitionSchema } from '@codaco/protocol-validation';
 import { hasOpenNestedEditor } from '~/components/DialogForm/nestedDraftRegistry';
 import { getActiveProtocolId, getProtocolLockState } from '~/ducks/modules/app';
 import {
   deleteTypeAsync,
   deleteVariableAsync,
 } from '~/ducks/modules/protocol/codebook';
+import {
+  pedigreesRefusingDirection,
+  setEdgeTypeDirection,
+  stagesRewrittenByDirection,
+} from '~/ducks/modules/protocol/setEdgeTypeDirection';
 import type { RootState } from '~/ducks/modules/root';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
 import {
@@ -47,42 +63,53 @@ import {
 
 import type { ArchitectStore } from './architectStore.ts';
 import { ProtocolRevisions, type LoggedEvent } from './protocolRevisions.ts';
-import { ASSETS_SECTION, STAGE_ORDER_SECTION } from './protocolSections.ts';
-import { ResourceBridge } from './resourceBridge.ts';
+import type { ResourceBridge } from './resourceBridge.ts';
 import {
   createSection,
+  deleteLayoutSection,
   deleteStageSection,
+  newestUndoStep,
+  retireAssets,
+  stageCodebook,
+  stageInterfaceText,
   submitSection,
 } from './sectionWrites.ts';
-import { WriteLedger } from './writeLedger.ts';
 
 export const ArchitectHandlers = (
   store: ArchitectStore,
   otherTabName: () => string,
-) =>
-  ProtocolBuilderGroup.toLayer(
+  resources: ResourceBridge,
+) => {
+  const isOpen = (protocolId: string) =>
+    getActiveProtocolId(store.getState()) === protocolId;
+  const requireOpen = (protocolId: string) =>
+    isOpen(protocolId)
+      ? Effect.void
+      : Effect.fail(new ProtocolNotFound({ protocolId }));
+  const otherTab = (): Presence | undefined =>
+    getProtocolLockState(store.getState()) === 'owned'
+      ? undefined
+      : {
+          sessionId: OTHER_TAB_SESSION,
+          userId: OTHER_TAB_SESSION,
+          displayName: Redacted.make(otherTabName()),
+          mode: 'editing' as const,
+        };
+  return ProtocolBuilderGroup.toLayer(
     Effect.gen(function* () {
       const revisions = yield* Effect.acquireRelease(
         Effect.sync(() => new ProtocolRevisions(store)),
         (watching) => Effect.sync(() => watching.dispose()),
       );
-      const resources = new ResourceBridge(store);
+      // Keyed without a session: every call this host answers comes from the
+      // one session its tab opened, so a request id can only meet its own
+      // retries. Memory is enough, and durable storage would be wrong. This
+      // host is the Redux store: the call never leaves the tab, so the only
+      // answer that can go missing is one this process lost with it, and the
+      // store it describes is gone by then too. A record outliving the store
+      // would answer a later session with a revision that session's protocol
+      // never had.
       const ledger = new WriteLedger();
-      const isOpen = (protocolId: string) =>
-        getActiveProtocolId(store.getState()) === protocolId;
-      const requireOpen = (protocolId: string) =>
-        isOpen(protocolId)
-          ? Effect.void
-          : Effect.fail(new ProtocolNotFound({ protocolId }));
-      const otherTab = (): Presence | undefined =>
-        getProtocolLockState(store.getState()) === 'owned'
-          ? undefined
-          : {
-              sessionId: OTHER_TAB_SESSION,
-              userId: OTHER_TAB_SESSION,
-              displayName: Redacted.make(otherTabName()),
-              mode: 'editing' as const,
-            };
 
       return ProtocolBuilderGroup.of({
         AcquireLock: (input) =>
@@ -183,12 +210,38 @@ export const ArchitectHandlers = (
                 issues,
               });
             }
-            const held =
-              promotion === undefined
-                ? []
-                : heldSections(revisions, [ASSETS_SECTION], input.sectionId);
+            const codebook = yield* codebookOfStage(
+              revisions,
+              input.codebook,
+              parseSectionId(input.sectionId).kind === 'stage',
+              input.sectionId,
+            );
+            // The settings are taken on the terms the manifest is: an editor
+            // holding them would submit them whole next, without these words.
+            const held = heldSections(
+              revisions,
+              [
+                ...(promotion === undefined && input.retire === undefined
+                  ? []
+                  : [ASSETS_SECTION]),
+                ...(input.interfaceText === undefined
+                  ? []
+                  : [SETTINGS_SECTION]),
+              ],
+              input.sectionId,
+            );
             if (held.length > 0) {
               return yield* new SectionsLocked({ blocked: held });
+            }
+            const words =
+              input.interfaceText === undefined
+                ? undefined
+                : stageInterfaceText(store, input.interfaceText);
+            if (words?.status === 'refused') {
+              return yield* new InvalidShape({
+                sectionId: SETTINGS_SECTION,
+                issues: words.issues,
+              });
             }
             // Settled before anything is written, so the protocol never points
             // at bytes that are not there.
@@ -214,17 +267,39 @@ export const ArchitectHandlers = (
               if (planned === undefined) return;
               resources.completePromotion(planned.data.ids);
             };
-            if (contentHash(document) === before.revision.contentHash) {
+            if (
+              words === undefined &&
+              codebook === undefined &&
+              input.retire === undefined &&
+              contentHash(document) === before.revision.contentHash
+            ) {
               complete(before.revision);
               return {
                 revision: before.revision,
                 ...(promoted === undefined ? {} : { promoted }),
               };
             }
+            const retire = input.retire;
             const { result } = yield* Effect.promise(() =>
-              revisions.write(() =>
-                submitSection(store, parseSectionId(input.sectionId), document),
-              ),
+              revisions.write(async () => {
+                const stepBefore = newestUndoStep(store);
+                const written = await submitSection(
+                  store,
+                  parseSectionId(input.sectionId),
+                  document,
+                  words?.interfaceText,
+                  codebook,
+                );
+                if (written.status === 'written' && retire !== undefined) {
+                  retireAssets(
+                    store,
+                    retire,
+                    (id) => resources.isStaged(id),
+                    stepBefore,
+                  );
+                }
+                return written;
+              }),
             );
             if (result.status === 'refused') {
               return yield* new InvalidShape({
@@ -267,13 +342,32 @@ export const ArchitectHandlers = (
             if (blocked !== undefined) {
               return yield* new SectionsLocked(blocked);
             }
+            const codebook = yield* codebookOfStage(
+              revisions,
+              input.codebook,
+              input.kind === 'stage',
+              undefined,
+            );
             const promotion = input.promote;
             const held = heldSections(revisions, [
               ...(input.kind === 'stage' ? [STAGE_ORDER_SECTION] : []),
-              ...(promotion === undefined ? [] : [ASSETS_SECTION]),
+              ...(promotion === undefined && input.retire === undefined
+                ? []
+                : [ASSETS_SECTION]),
+              ...(input.interfaceText === undefined ? [] : [SETTINGS_SECTION]),
             ]);
             if (held.length > 0) {
               return yield* new SectionsLocked({ blocked: held });
+            }
+            const words =
+              input.interfaceText === undefined
+                ? undefined
+                : stageInterfaceText(store, input.interfaceText);
+            if (words?.status === 'refused') {
+              return yield* new InvalidShape({
+                sectionId: SETTINGS_SECTION,
+                issues: words.issues,
+              });
             }
             const planned =
               promotion === undefined
@@ -285,15 +379,28 @@ export const ArchitectHandlers = (
             if (planned?.status === 'failed') {
               return yield* new PromotionFailed({ failure: planned.failure });
             }
+            const retire = input.retire;
             const { result } = yield* Effect.promise(() =>
-              revisions.write(() =>
-                createSection(
+              revisions.write(async () => {
+                const stepBefore = newestUndoStep(store);
+                const created = await createSection(
                   store,
                   input.kind,
                   Redacted.value(input.document),
                   input.position,
-                ),
-              ),
+                  words?.interfaceText,
+                  codebook,
+                );
+                if (created.status === 'created' && retire !== undefined) {
+                  retireAssets(
+                    store,
+                    retire,
+                    (id) => resources.isStaged(id),
+                    stepBefore,
+                  );
+                }
+                return created;
+              }),
             );
             if (result.status === 'exists') {
               return yield* new SectionExists({ sectionId: result.sectionId });
@@ -340,7 +447,7 @@ export const ArchitectHandlers = (
             yield* requireOpen(input.protocolId);
             const ref = parseSectionId(input.sectionId);
             if (
-              ref.kind !== 'stage' ||
+              (ref.kind !== 'stage' && ref.kind !== 'codebookLayout') ||
               revisions.read(input.sectionId) === undefined
             ) {
               return yield* new SectionNotFound({ sectionId: input.sectionId });
@@ -349,15 +456,21 @@ export const ArchitectHandlers = (
             if (blocked !== undefined) {
               return yield* new SectionsLocked(blocked);
             }
-            const held = heldSections(revisions, [
-              input.sectionId,
-              STAGE_ORDER_SECTION,
-            ]);
+            const held = heldSections(
+              revisions,
+              ref.kind === 'stage'
+                ? [input.sectionId, STAGE_ORDER_SECTION]
+                : [input.sectionId],
+            );
             if (held.length > 0) {
               return yield* new SectionsLocked({ blocked: held });
             }
             const { result, changed } = yield* Effect.promise(() =>
-              revisions.write(() => deleteStageSection(store, ref.stageId)),
+              revisions.write(async () =>
+                ref.kind === 'stage'
+                  ? deleteStageSection(store, ref.stageId)
+                  : deleteLayoutSection(store, ref.layoutId),
+              ),
             );
             if (result.status === 'referenced') {
               return yield* new ReferencesRemain({
@@ -478,6 +591,76 @@ export const ArchitectHandlers = (
             );
           }),
 
+        RefactorSetEdgeTypeDirection: (input) =>
+          Effect.gen(function* () {
+            yield* requireOpen(input.protocolId);
+            const owner = sectionId({
+              kind: 'codebookEdge',
+              typeId: input.edgeTypeId,
+            });
+            const stored = revisions.read(owner);
+            if (stored === undefined) {
+              return yield* new SectionNotFound({ sectionId: owner });
+            }
+            const blocked = protocolHeldElsewhere(otherTab(), owner);
+            if (blocked !== undefined) {
+              return yield* new SectionsLocked(blocked);
+            }
+            // A Family Pedigree's refusal comes before the shape checks, as in
+            // protocol-builder-core's planEdgeTypeDirection, so that every host
+            // answers a request failing both with the same error.
+            const state = store.getState();
+            const stages = getProtocol(state)?.stages ?? [];
+            const pedigrees = pedigreesRefusingDirection(stages, input);
+            if (pedigrees.length > 0) {
+              return yield* new ReferencesRemain({
+                remaining: remainingReferences(state, pedigrees),
+              });
+            }
+            const { protocolId: _protocolId, properties, ...change } = input;
+            const document = edgeTypeAfterDirectionChange(stored.document, {
+              ...change,
+              ...(properties === undefined
+                ? {}
+                : { properties: Redacted.value(properties) }),
+            });
+            const issues = sectionShapeIssues(owner, document);
+            if (issues.length > 0) {
+              return yield* new InvalidShape({ sectionId: owner, issues });
+            }
+            const definition = EdgeDefinitionSchema.safeParse(document);
+            if (!definition.success) {
+              return yield* new InvalidShape({
+                sectionId: owner,
+                issues: toSectionIssues(
+                  EdgeDefinitionSchema,
+                  document,
+                  definition.error.issues,
+                ),
+              });
+            }
+            const held = heldSections(
+              revisions,
+              stagesRewrittenByDirection(stages, input).map((stageId) =>
+                sectionId({ kind: 'stage', stageId }),
+              ),
+            );
+            if (held.length > 0) {
+              return yield* new SectionsLocked({ blocked: held });
+            }
+            const { changed } = yield* Effect.promise(() =>
+              revisions.write(() => {
+                store.dispatch(
+                  setEdgeTypeDirection({
+                    ...change,
+                    definition: definition.data,
+                  }),
+                );
+              }),
+            );
+            return refactorResult(revisions, changed, owner);
+          }),
+
         ResourcesList: (input) =>
           Effect.gen(function* () {
             yield* requireOpen(input.protocolId);
@@ -538,6 +721,7 @@ export const ArchitectHandlers = (
       });
     }),
   );
+};
 
 /**
  * The watcher is ended through its abort signal rather than by returning its
@@ -556,6 +740,58 @@ const watchProtocol = (revisions: ProtocolRevisions, since?: string) =>
 
 function withCursor({ cursor, event }: LoggedEvent): ProtocolEvent {
   return event.type === 'presence' ? event : { ...event, cursor };
+}
+
+/**
+ * The codebook sections a stage's write carries, parsed, or the refusal. Every
+ * lock this host grants is the one tab's own, which is how a client keeps
+ * collaborators out between reading a section and writing it; another tab's
+ * hold refuses the write before this is reached. A section that exists is
+ * written only by the tab holding it, so one created or changed since the
+ * client read it is never overwritten unseen; one that does not exist is
+ * created.
+ */
+function codebookOfStage(
+  revisions: ProtocolRevisions,
+  sections: Parameters<typeof stageCodebook>[0] | undefined,
+  isStage: boolean,
+  target: ProtocolSectionId | undefined,
+) {
+  return Effect.gen(function* () {
+    if (sections === undefined) return undefined;
+    if (!isStage) {
+      return yield* new InvalidShape({
+        sectionId: target ?? SETTINGS_SECTION,
+        issues: [
+          {
+            path: ['codebook'],
+            message: 'only a stage is written with codebook sections',
+          },
+        ],
+      });
+    }
+    const parsed = stageCodebook(sections);
+    if (parsed.status === 'refused') {
+      return yield* new InvalidShape({
+        sectionId: parsed.sectionId,
+        issues: parsed.issues,
+      });
+    }
+    for (const { sectionId: id } of sections) {
+      if (revisions.read(id) === undefined || revisions.holderOf(id)) continue;
+      return yield* new InvalidShape({
+        sectionId: id,
+        issues: [
+          {
+            path: ['codebook'],
+            message:
+              'This codebook section changed since you read it, or was created by someone else. Review it and try again.',
+          },
+        ],
+      });
+    }
+    return parsed.codebook;
+  });
 }
 
 const OTHER_TAB_SESSION = 'protocol-held-in-another-tab';

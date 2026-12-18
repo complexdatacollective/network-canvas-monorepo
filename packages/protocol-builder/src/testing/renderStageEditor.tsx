@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { isEqual } from 'es-toolkit/compat';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { expect } from 'vitest';
 
 import { commonCatalogLoaders } from '@codaco/app-i18n/common';
@@ -21,25 +21,28 @@ import { resolveFieldPath } from '@codaco/fresco-ui/form/FieldNamespace';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import { frescoUiCatalogLoaders } from '@codaco/fresco-ui/locales';
 import { withSafeTypingIntoRichText } from '@codaco/fresco-ui/testing/withSafeTypingIntoRichText';
-import type { Codebook, StageType } from '@codaco/protocol-validation';
-import { protocolValidationCatalogLoaders } from '@codaco/protocol-validation/locales';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import { stageWithoutSuppliedText } from '@codaco/interview/supplied-wording';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import { type Codebook, type StageType } from '@codaco/protocol-validation';
+import { protocolValidationCatalogLoaders } from '@codaco/protocol-validation/locales';
 
 import {
   saveStageAction,
   saveStageMessages,
 } from '../editors/saveStageAction.tsx';
 import StageEditorShell from '../form/StageEditorShell.tsx';
-import { getInterfaceTemplate } from '../interfaces/templates.ts';
+import { newStageFields } from '../interfaces/templates.ts';
 import { protocolBuilderCatalogLoaders } from '../locales/catalogs.ts';
+import type { ProtocolLocalization } from '../localization/localizedText.ts';
 import { protocolContextFromSections } from '../protocol-context.ts';
 import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
 import { ResourceClientProvider } from '../resources/client.tsx';
+import type { SectionKey } from '../sections/sectionKeys.ts';
 import type {
   StageEditorActions,
   StageEditorComponent,
@@ -58,6 +61,12 @@ import {
 import StageEditor from '../StageEditor.tsx';
 import type { ProtocolBuilderAdapter } from '../state/context.ts';
 import {
+  overlaySections,
+  useStagedCodebookStore,
+  type StagedCodebook,
+  type StagedCodebookStore,
+} from '../state/stagedCodebook.ts';
+import {
   createInMemoryHost,
   type InMemoryHost,
 } from './host/createInMemoryHost.ts';
@@ -67,11 +76,13 @@ import { readMessage } from './i18n.ts';
 import {
   fixtureAssetContentFor,
   fixtureAssetManifest,
+  fixtureLocalization,
   fixtureProtocolSections,
   type FixtureStageId,
   loadFixtureStage,
 } from './protocolFixture.ts';
 import { HARNESS_PRINCIPAL, SeedProtocolCache } from './seedProtocolCache.tsx';
+import { testId } from './testId.ts';
 
 /**
  * The layers a host actually mounts, in the order Architect merges them.
@@ -182,6 +193,7 @@ export type CodebookPatch = Readonly<{
   node?: Readonly<Record<string, SectionDoc | null>>;
   edge?: Readonly<Record<string, SectionDoc | null>>;
   ego?: SectionDoc | null;
+  layouts?: Readonly<Record<string, SectionDoc | null>>;
 }>;
 
 /** The stage a harness opens, split the way a section document holds it. */
@@ -190,8 +202,12 @@ export type SeededStage = Readonly<{
   type: StageType;
   /** Everything but `id` and `type`, which the section owns. */
   fields: SectionDoc;
-  /** Set only for a stage the protocol does not hold yet. */
-  creation?: StageCreation;
+  /**
+   * Set only for a stage the protocol does not hold yet, with the fields the
+   * call gave: all the harness hands the editor, which seeds the rest itself
+   * as it does for a host.
+   */
+  creation?: StageCreation & Readonly<{ fields: SectionDoc }>;
 }>;
 
 /** A save the protocol took, and the stage document it now holds. */
@@ -264,6 +280,15 @@ export type StageEditorHarness = RenderResult &
      */
     hostCodebook(): Readonly<Codebook>;
     /**
+     * The codebook as the EDITOR shows it: the protocol's, with the codebook
+     * changes the stage is holding laid over it (see `StagedCodebookStore`).
+     * What a control inside the editor did to the codebook is here at once,
+     * and reaches `hostCodebook` only when the stage is saved.
+     */
+    editorCodebook(): Readonly<Codebook>;
+    /** The codebook changes the stage is holding, by section id. */
+    stagedCodebook(): StagedCodebook;
+    /**
      * The top-level stage keys the mounted sections have a field for.
      *
      * Read from the fields themselves — `data-field-path` is the canonical key
@@ -316,6 +341,11 @@ export type StageEditorHarness = RenderResult &
      * a host's list would use. See {@link SECTION_STATE_WORDS}.
      */
     outline(): { title: string; state: string }[];
+    /**
+     * The stable key of each section the editor publishes, in the same order
+     * as {@link outline}.
+     */
+    sectionKeys(): SectionKey[];
     /**
      * What the editor refuses about the stage that NO section answers for, as
      * the sentences a host would read out — the other half of `outline()`.
@@ -427,7 +457,7 @@ type StageEditorSeeding<T extends StageType> =
        * A call that has NOT named an interface — sections under test, the
        * dispatcher under test, a family helper passing an id it computed —
        * leaves `T` at the whole union and may pass any string; those are the
-       * calls `assertDeclaredStageType` covers at open time.
+       * calls `loadFixtureStage` checks at open time.
        */
       stageId?: StageType extends T ? string : FixtureStageId<T>;
       stage?: never;
@@ -512,6 +542,12 @@ export type RenderStageEditorOptions<T extends StageType = StageType> =
     submitLabel?: string;
     /** Open the stage as a spectator. */
     readOnly?: boolean;
+    /**
+     * The languages the protocol declares, in place of the fixture's own. The
+     * fixture's copy stays as it is, so a language added here starts with no
+     * translations.
+     */
+    localization?: ProtocolLocalization;
     /**
      * Read the editor in this language.
      *
@@ -662,7 +698,7 @@ export function renderStageEditor<T extends StageType = StageType>(
   };
 
   const host = createInMemoryHost({
-    sections: seededSections(seeded, assetManifest),
+    sections: seededSections(seeded, assetManifest, options.localization),
     assetContent: fixtureAssetContentFor(assetManifest, options.assetBytes),
     principal: HARNESS_PRINCIPAL,
   });
@@ -694,7 +730,7 @@ export function renderStageEditor<T extends StageType = StageType>(
       : {
           stageType: seeded.type,
           position: seeded.creation.position,
-          fields: seeded.fields,
+          fields: seeded.creation.fields,
         };
 
   const view = render(
@@ -867,6 +903,23 @@ export function renderStageEditor<T extends StageType = StageType>(
           store.sectionIds().map((id) => [id, store.read(id).document]),
         ),
       ).codebook,
+    editorCodebook: () => {
+      const staged = sectionsProbe.readStagedCodebook();
+      if (staged === undefined) {
+        throw new Error(
+          'renderStageEditor: editorCodebook() needs the stage form, which this harness has not rendered (or was rendered without action chrome).',
+        );
+      }
+      return protocolContextFromSections(
+        overlaySections(
+          staged.read(),
+          Object.fromEntries(
+            store.sectionIds().map((id) => [id, store.read(id).document]),
+          ),
+        ),
+      ).codebook;
+    },
+    stagedCodebook: () => sectionsProbe.readStagedCodebook()?.read() ?? {},
     ownedKeys: () => readOwnedKeys(view.container),
     roundTrip: async ({ unowned = [] } = {}) => {
       // Before the save, because it is a question about what is on screen and
@@ -898,8 +951,19 @@ export function renderStageEditor<T extends StageType = StageType>(
       // `id` and `type` are the section's, never the editor's: `seeded.fields`
       // is the document without them.
       const { id: _id, type: _type, ...savedFields } = written.stageDocument;
+      // A protocol stores a stage without the wording Network Canvas supplies,
+      // so the stage it would have stored is what a save is compared with.
+      const {
+        id: _seededId,
+        type: _seededType,
+        ...storedFields
+      } = stageWithoutSuppliedText({
+        ...seeded.fields,
+        id: seeded.id,
+        type: seeded.type,
+      });
       const { dropped, added, changed } = stageDocumentDiff(
-        seeded.fields,
+        storedFields,
         savedFields,
       );
       if (dropped.length > 0 || added.length > 0 || changed.length > 0) {
@@ -914,6 +978,8 @@ export function renderStageEditor<T extends StageType = StageType>(
       return written;
     },
     outline: () => readOutline(sectionsProbe.read()),
+    sectionKeys: () =>
+      sectionsProbe.read().map((section) => section.sectionKey),
     problems: () =>
       sectionsProbe.readProblems().map((problem) => readMessage(problem)),
     takeOverLock: () => {
@@ -969,10 +1035,9 @@ function asAResearcherActs(keyboard: HarnessUser): HarnessUser {
     get: (target, property, receiver) => {
       const value: unknown = Reflect.get(target, property, receiver);
       if (typeof value !== 'function') return value;
-      const action = value as (...args: unknown[]) => unknown;
       return async (...args: unknown[]) => {
         await settled();
-        const outcome: unknown = await action.apply(target, args);
+        const outcome: unknown = await Reflect.apply(value, target, args);
         await settled();
         return outcome;
       };
@@ -1100,9 +1165,11 @@ function NamedEditorUnderTest<T extends StageType>({
 }>) {
   const { identity } = useStageEdit();
   if (identity === undefined) return null;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `T` is the stage type the caller named for both the editor and the stage, so the stage's runtime type is that literal
+  const stageType = identity.type as T;
   return (
     <Editor
-      stageType={identity.type as T}
+      stageType={stageType}
       {...(actions === undefined ? {} : { actions })}
       {...(header === undefined ? {} : { header })}
     />
@@ -1117,22 +1184,29 @@ function NamedEditorUnderTest<T extends StageType>({
  * refused a call that gave two, so at most one of these branches can be taken.
  * See `StageEditorSeeding`.
  */
+const STAGE_UNDER_TEST = testId('stage-under-test');
+
 function seedFrom<T extends StageType>(
   options: RenderStageEditorOptions<T>,
 ): SeededStage {
   if (options.create !== undefined) {
     const { type, position, fields } = options.create;
     return {
-      id: 'stage-under-test',
+      id: STAGE_UNDER_TEST,
       type,
-      // What a host opens a create session with: the interface's own authored
-      // defaults, not a blank document and not a schema default.
-      fields: { ...getInterfaceTemplate(type), ...fields },
-      creation: { position },
+      // What the editor opens a create session with: the interface's own
+      // authored defaults and the wording supplied in the protocol's
+      // languages, not a blank document and not a schema default. The editor
+      // seeds these itself; they are written here only to compare a save to.
+      fields: {
+        ...newStageFields(type, options.localization ?? fixtureLocalization()),
+        ...fields,
+      },
+      creation: { position, fields: { ...fields } },
     };
   }
   if (options.stage !== undefined) {
-    const { id = 'stage-under-test', type, fields } = options.stage;
+    const { id = STAGE_UNDER_TEST, type, fields } = options.stage;
     return { id, type, fields };
   }
   if (options.stageId === undefined) {
@@ -1157,6 +1231,9 @@ function codebookSections(
   if (patch.ego !== undefined) {
     changed[sectionId({ kind: 'codebookEgo' })] = patch.ego;
   }
+  for (const [layoutId, definition] of Object.entries(patch.layouts ?? {})) {
+    changed[sectionId({ kind: 'codebookLayout', layoutId })] = definition;
+  }
   return changed;
 }
 
@@ -1171,9 +1248,14 @@ function codebookSections(
 function seededSections(
   seeded: SeededStage,
   assetManifest: Readonly<Record<string, unknown>>,
+  localization: ProtocolLocalization | undefined,
 ): Record<string, SectionDoc> {
   const base = fixtureProtocolSections();
   const sections: Record<string, SectionDoc> = { ...base };
+  if (localization !== undefined) {
+    const settings = sectionId({ kind: 'settings' });
+    sections[settings] = { ...base[settings], localization };
+  }
   if (seeded.creation === undefined) {
     sections[sectionId({ kind: 'stage', stageId: seeded.id })] = {
       id: seeded.id,
@@ -1282,8 +1364,13 @@ function collectDifferences(
 function readOwnedKeys(harness: HTMLElement | null): string[] {
   if (harness === null) return [];
   const keys = new Set<string>();
-  for (const field of harness.querySelectorAll('[data-field-path]')) {
-    const registeredName = field.getAttribute('data-field-path');
+  // A switched-off optional section names the fields it shows when on.
+  for (const field of harness.querySelectorAll(
+    '[data-field-path], [data-owned-field-path]',
+  )) {
+    const registeredName =
+      field.getAttribute('data-field-path') ??
+      field.getAttribute('data-owned-field-path');
     if (registeredName === null || registeredName === '') continue;
     // Parsed rather than split on a dot: a protocol-authored key may contain
     // one, and `["prompt text"]` is a single name with a space in it.
@@ -1352,18 +1439,43 @@ function createSectionsProbe(): Readonly<{
   wrap: (inner: StageEditorActions) => StageEditorActions;
   read: () => readonly StageSection[];
   readProblems: () => readonly string[];
+  readStagedCodebook: () => StagedCodebookStore | undefined;
 }> {
   let published: StageSectionsStore | undefined;
   let publishedProblems: StageProblemsStore | undefined;
+  let stagedCodebook: StagedCodebookStore | undefined;
+  const reportStagedCodebook = (store: StagedCodebookStore | undefined) => {
+    stagedCodebook = store;
+  };
   return {
     wrap: (inner) => (context) => {
       published = context.sections;
       publishedProblems = context.problems;
-      return inner(context);
+      return (
+        <>
+          <StagedCodebookProbe report={reportStagedCodebook} />
+          {inner(context)}
+        </>
+      );
     },
     read: () => published?.getSnapshot() ?? [],
     readProblems: () => publishedProblems?.getSnapshot() ?? [],
+    readStagedCodebook: () => stagedCodebook,
   };
+}
+
+/**
+ * Hands the stage form's codebook store out of the action slot, which the
+ * shell renders inside it, for `editorCodebook`.
+ */
+function StagedCodebookProbe({
+  report,
+}: Readonly<{ report: (store: StagedCodebookStore | undefined) => void }>) {
+  const store = useStagedCodebookStore();
+  useEffect(() => {
+    report(store);
+  }, [report, store]);
+  return null;
 }
 
 function refusalOnScreen(root: Element | Document): boolean {

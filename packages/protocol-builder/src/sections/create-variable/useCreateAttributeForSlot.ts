@@ -1,13 +1,20 @@
-import { useCallback, useRef, type ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
 
-import type { VariableOption, VariableType } from '@codaco/protocol-validation';
+import type { VariableType } from '@codaco/protocol-validation';
 
 import { sectionIdForCodebookSubject } from '../../codebook/editing.ts';
+import type {
+  OptionRowChoiceValue,
+  OptionSeed,
+  VariableEditorHostOptions,
+} from '../../codebook/optionRowChoice.ts';
 import { useCreateCodebookVariable } from '../../codebook/useCodebookVariableEdits.ts';
+import type { VariableNameScope } from '../../fields/variableNameRules.ts';
 import type { CreateOptionOutcome } from '../../fields/VariablePickerField.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
-import { useSubjectVariableNames } from '../canvas/codebookChoices.ts';
+import { useLatest } from '../../state/useLatest.ts';
+import { useSubjectVariableScope } from '../canvas/codebookChoices.ts';
 import { needsCodebookEditorToCreate } from '../collectableTypes.ts';
 import { useCreateVariableEditor } from './useCreateVariableEditor.tsx';
 
@@ -27,7 +34,13 @@ export type CreateAttributeForSlotOptions = Readonly<{
    * researcher may not edit them — and the schema refuses an attribute bound
    * to one of these slots whose options differ.
    */
-  lockedOptions?: readonly VariableOption[];
+  lockedOptions?: readonly OptionSeed[];
+  /**
+   * Options the new attribute starts with, which the researcher may then edit,
+   * add to and remove from. For a slot whose interface suggests a starting
+   * list but does not own the values.
+   */
+  seedOptions?: readonly OptionSeed[];
   /** Title of the editor's dialog, already formatted. */
   title: string;
   /**
@@ -45,7 +58,20 @@ export type CreateAttributeForSlotOptions = Readonly<{
    * does for a rule they wrote themselves (`rulesSurvivingTypeChange`).
    */
   seedValidation?: Readonly<Record<string, unknown>>;
-  onCreated(variableId: string): void;
+  /**
+   * Passed on to the codebook's editor when the create escalates to it: see
+   * `VariableEditorHostOptions`. A create made from a name alone has no editor
+   * to pass it to.
+   */
+  editorOptions?: VariableEditorHostOptions;
+  /**
+   * Told the id of the attribute created, with the choice made on each of its
+   * options' rows when the editor was asked for one.
+   */
+  onCreated(
+    variableId: string,
+    optionRowChoices?: readonly OptionRowChoiceValue[],
+  ): void;
 }>;
 
 /**
@@ -60,7 +86,8 @@ export type CreateAttributeForSlotOptions = Readonly<{
 export type CreateAttributeForSlot = Readonly<{
   createProps: Readonly<{
     onCreateOption?: (variableName: string) => Promise<CreateOptionOutcome>;
-    namesInUse?: readonly string[];
+    nameScope?: VariableNameScope;
+    newVariableType?: string;
   }>;
   /** The escalation dialog, rendered by whoever owns the picker. */
   editor: ReactNode;
@@ -87,20 +114,24 @@ export function useCreateAttributeForSlot({
   subject,
   variableType,
   lockedOptions,
+  seedOptions,
   title,
   seedValidation,
+  editorOptions,
   onCreated,
 }: CreateAttributeForSlotOptions): CreateAttributeForSlot {
   const { readOnly } = useStageEditorForm();
   const chosenSubject = subject ?? undefined;
-  const namesInUse = useSubjectVariableNames(chosenSubject);
+  const nameScope = useSubjectVariableScope(chosenSubject);
   const createVariable = useCreateCodebookVariable(chosenSubject);
   const editorPath = useCreateVariableEditor({
     subject: subject ?? null,
     variableTypes: [variableType],
     ...(lockedOptions === undefined ? {} : { lockedOptions }),
+    ...(seedOptions === undefined ? {} : { seedOptions }),
     title,
     ...(seedValidation === undefined ? {} : { seedValidation }),
+    ...(editorOptions === undefined ? {} : { editorOptions }),
     onCreated,
   });
 
@@ -116,15 +147,16 @@ export function useCreateAttributeForSlot({
    * stopped accepting edits. The escalation path asks the same two questions
    * of its own open editor (`useCreateVariableEditor`'s `writable`).
    */
-  const liveTarget = useRef({ subject: chosenSubject, writable: !readOnly });
-  liveTarget.current = { subject: chosenSubject, writable: !readOnly };
+  const liveTarget = useLatest({ subject: chosenSubject, writable: !readOnly });
 
   const escalates =
-    lockedOptions !== undefined || needsCodebookEditorToCreate(variableType);
+    lockedOptions !== undefined ||
+    seedOptions !== undefined ||
+    needsCodebookEditorToCreate(variableType);
 
   const createDirectly = useCallback(
     async (variableName: string): Promise<CreateOptionOutcome> => {
-      const asked = liveTarget.current.subject;
+      const asked = liveTarget().subject;
       if (asked === undefined) return { status: 'refused' };
       const outcome = await createVariable({
         name: variableName,
@@ -136,7 +168,7 @@ export function useCreateAttributeForSlot({
           ? { status: 'refused' }
           : { status: 'refused', message: outcome.message };
       }
-      const now = liveTarget.current;
+      const now = liveTarget();
       // The codebook holds it either way; what is left is whether this slot is
       // still the one that asked for it, and whether it may still be written.
       if (
@@ -150,7 +182,7 @@ export function useCreateAttributeForSlot({
       onCreated(outcome.variableId);
       return { status: 'created' };
     },
-    [createVariable, onCreated, seedValidation, variableType],
+    [createVariable, liveTarget, onCreated, seedValidation, variableType],
   );
 
   const offered = escalates
@@ -161,7 +193,8 @@ export function useCreateAttributeForSlot({
     createProps: offered
       ? {
           onCreateOption: escalates ? editorPath.createOption : createDirectly,
-          namesInUse,
+          ...(nameScope === undefined ? {} : { nameScope }),
+          newVariableType: variableType,
         }
       : {},
     editor: editorPath.editor,

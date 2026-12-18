@@ -4,6 +4,7 @@ import { stagger } from 'motion/react';
 import { useEffect, useRef } from 'react';
 
 import { useSafeAnimate } from '../../hooks/useSafeAnimate';
+import { springs } from '../../motion';
 
 const TOTAL_STAGGER_DURATION = 0.8;
 const MAX_STAGGER_DELAY = 0.1;
@@ -45,16 +46,17 @@ export function useStaggerAnimation(
   const hasAnimatedRef = useRef(false);
   const prevAnimationKeyRef = useRef(animationKey);
 
-  // Reset hasAnimatedRef when animationKey changes so the stagger re-runs
-  if (
-    animationKey !== prevAnimationKeyRef.current &&
-    prevAnimationKeyRef.current !== undefined
-  ) {
-    hasAnimatedRef.current = false;
-    prevAnimationKeyRef.current = animationKey;
-  }
-
   useEffect(() => {
+    // Reset hasAnimatedRef when animationKey changes so the stagger re-runs.
+    // This effect re-runs on every key change, so it sees each one.
+    if (
+      animationKey !== prevAnimationKeyRef.current &&
+      prevAnimationKeyRef.current !== undefined
+    ) {
+      hasAnimatedRef.current = false;
+      prevAnimationKeyRef.current = animationKey;
+    }
+
     if (!enabled || hasAnimatedRef.current || itemCount === 0) {
       return;
     }
@@ -72,17 +74,23 @@ export function useStaggerAnimation(
       await animate(
         selector,
         { opacity: [0, 1], y: ['20%', '0%'], scale: [0.6, 1] },
-        {
-          type: 'spring',
-          stiffness: 500,
-          damping: 20,
-          delay: stagger(staggerDelay),
-        },
+        { ...springs.bouncy, delay: stagger(staggerDelay) },
       );
     };
 
     void runAnimation();
   }, [animate, enabled, itemCount, animationKey]);
+
+  // useAnimate stops the scope's animations when the mount ends, so the
+  // entrance has not played for the next mount. StrictMode ends and restarts
+  // every new mount, which would otherwise leave the items on the first
+  // keyframe, invisible.
+  useEffect(
+    () => () => {
+      hasAnimatedRef.current = false;
+    },
+    [],
+  );
 
   return scope;
 }

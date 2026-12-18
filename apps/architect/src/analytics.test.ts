@@ -16,11 +16,12 @@ vi.mock('posthog-js/dist/exception-autocapture', () => {
   return {};
 });
 
-vi.mock('posthog-js/dist/module.no-external', () => ({
-  default: { identify, init, register },
-}));
+vi.mock('posthog-js/dist/module.no-external', () => {
+  const posthog = { identify, init, register };
+  return { default: posthog, posthog };
+});
 
-import { initializeAnalytics } from './analytics';
+import { feedbackSender, initializeAnalytics } from './analytics';
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -98,27 +99,74 @@ describe('initializeAnalytics', () => {
   });
 });
 
-// A bundle does not keep main.tsx's import order (the analytics module lands
-// in a chunk main imports, so it is evaluated before main's own code), so the
-// address bar has to be clean by the time this module itself runs.
-describe('loading the analytics module', () => {
+describe('feedbackSender', () => {
+  const fetchMock = vi.fn<typeof fetch>(() =>
+    Promise.resolve(new Response(null, { status: 200 })),
+  );
+
   afterEach(() => {
-    window.history.replaceState(null, '', '/');
-    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
-  // In Architect 8 served inside Architect 9, the only build handed requests.
-  it('strips a URL launch request before analytics can see it', async () => {
-    vi.stubEnv('BASE_URL', '/v8/');
-    window.history.replaceState(
-      null,
-      '',
-      '/?open=3f0c1f7e-8a8e-4f43-9d6a-1d2c3b4a5e6f&lang=fr',
+  // posthog-js stamps every event with the installation ID and its own
+  // persistent distinct id, so a response sent through it could be linked to
+  // the installation's usage and to every other response, and an email given
+  // in one to all of them.
+  it('posts a response to the relay with nothing that identifies the installation', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    localStorage.setItem(
+      'network-canvas-architect-installation-id',
+      'installation-id',
     );
-    vi.resetModules();
+    const send = feedbackSender({ disabled: false, isDevelopment: false });
 
-    await import('./analytics');
+    await send('survey sent', { answer: 'Let me duplicate a stage.' });
+    await send('survey sent', { answer: 'And a prompt.' });
 
-    expect(window.location.search).toBe('?lang=fr');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const bodies = fetchMock.mock.calls.map(([url, request]) => {
+      expect(url).toBe(`${POSTHOG_HOST}/i/v0/e/`);
+      if (typeof request?.body !== 'string') {
+        throw new Error('Expected a JSON body');
+      }
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the body this test's own code path serialised
+      return JSON.parse(request.body) as {
+        distinct_id: string;
+        properties: Record<string, unknown>;
+      };
+    });
+    for (const body of bodies) {
+      expect(body.properties).toMatchObject({
+        app: 'ArchitectWeb',
+        $process_person_profile: false,
+        $geoip_disable: true,
+      });
+      expect(body.properties).not.toHaveProperty('installation_id');
+      expect(JSON.stringify(body)).not.toContain('installation-id');
+    }
+    expect(bodies[0]?.distinct_id).not.toBe(bodies[1]?.distinct_id);
+  });
+
+  it('rejects when the relay does not accept the response', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(() =>
+        Promise.resolve(new Response(null, { status: 503 })),
+      ),
+    );
+    const send = feedbackSender({ disabled: false, isDevelopment: false });
+
+    await expect(send('survey sent', {})).rejects.toThrow();
+  });
+
+  it.each([
+    { disabled: false, isDevelopment: true },
+    { disabled: true, isDevelopment: false },
+  ])('sends nothing where analytics are off (%o)', async (environment) => {
+    vi.stubGlobal('fetch', fetchMock);
+
+    await feedbackSender(environment)('survey sent', {});
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

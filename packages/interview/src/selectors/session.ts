@@ -2,15 +2,27 @@ import { createSelector } from '@reduxjs/toolkit';
 import { intersection, invariant } from 'es-toolkit';
 import { filter, includes } from 'es-toolkit/compat';
 
-import type { NodeColorSequence, NodeShape } from '@codaco/fresco-ui/Node';
+import {
+  type NodeColorSequence,
+  type NodeShapeProp,
+} from '@codaco/fresco-ui/Node';
 import { filter as customFilter } from '@codaco/network-query';
-import type {
-  Codebook,
-  EdgeColor,
-  NodeDefinition,
-  StageSubject,
-  VariableOption,
-  VariableOptions,
+import {
+  type Codebook,
+  type EdgeColor,
+  FAMILY_PEDIGREE_BUILD_PROMPT_ID,
+  type FamilyPedigreeNominationPrompt,
+  getSingleStageNodeType as getSingleStageNodeTypeOf,
+  getStageNodeTypes as getStageNodeTypesOf,
+  type LocalizedString,
+  type NodeDefinition,
+  type NodeShapeReference,
+  type Prompt,
+  type ResolvedSubject,
+  resolveSubjectValue,
+  type VariableOption,
+  type VariableOptions,
+  resolveNodeShapeReference,
 } from '@codaco/protocol-validation';
 import {
   type EntityPrimaryKey,
@@ -22,7 +34,7 @@ import {
 
 import { getCodebook, getStages } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
-import { calculateProgress } from './utils';
+import { calculateProgress, progressStepCount } from './utils';
 
 type NavigationInfo = {
   progress: number;
@@ -76,7 +88,8 @@ export const getCurrentStage = createSelector(
 
 /**
  * Returns the subject for the current stage, or `null` for subjectless stages
- * (Information, Anonymisation).
+ * (Information, Anonymisation, LanguageChooser, FinishSession, and the
+ * census stages).
  *
  * This selector must never throw because Redux dispatches trigger synchronous
  * subscription notifications. During stage transitions, components from the
@@ -84,37 +97,56 @@ export const getCurrentStage = createSelector(
  * them up asynchronously via `useEffect`). If the new stage is subjectless and
  * this selector threw, those stale subscriptions would crash.
  */
-export const getStageSubject = createSelector(getCurrentStage, (stage) => {
-  invariant(stage, 'getStageSubject: No current stage found');
+export const getStageSubject = createSelector(
+  getCurrentStage,
+  (stage): ResolvedSubject | null => {
+    invariant(stage, 'getStageSubject: No current stage found');
 
-  if (
-    stage.type === 'Information' ||
-    stage.type === 'Anonymisation' ||
-    stage.type === 'FamilyPedigree' ||
-    // NarrativePedigree has no stage subject: it reads the captured pedigree
-    // from the shared network filtered to its source FamilyPedigree stage's
-    // node/edge types, so it owns no subject of its own.
-    stage.type === 'NarrativePedigree'
-  ) {
-    return null;
-  }
+    if (
+      stage.type === 'FinishSession' ||
+      stage.type === 'LanguageChooser' ||
+      stage.type === 'Information' ||
+      stage.type === 'Anonymisation' ||
+      // NarrativePedigree has no stage subject: it reads the captured pedigree
+      // from the shared network filtered to its source FamilyPedigree stage's
+      // node/edge types, so it owns no subject of its own.
+      stage.type === 'NarrativePedigree' ||
+      // Each census prompt names the node types it asks about.
+      stage.type === 'DyadCensus' ||
+      stage.type === 'TieStrengthCensus' ||
+      stage.type === 'OneToManyDyadCensus'
+    ) {
+      return null;
+    }
 
-  if (stage.type === 'EgoForm') {
-    return {
-      entity: 'ego' as const,
-    };
-  }
+    if (stage.type === 'EgoForm') {
+      return {
+        entity: 'ego' as const,
+      };
+    }
 
-  return stage.subject;
-});
+    // A Network Composer is about one node type only when it has one node
+    // entry; each entry otherwise names its own.
+    if (stage.type === 'NetworkComposer') {
+      const [only, ...others] = stage.nodes;
+      return only !== undefined && others.length === 0 ? only.subject : null;
+    }
 
-export const getSubjectType = createSelector(getStageSubject, (subject) => {
-  if (!subject || subject.entity === 'ego') {
-    return null;
-  }
+    // A node stage resolves to one subject only when it runs one node type.
+    return resolveSubjectValue(stage.subject) ?? null;
+  },
+);
 
-  return subject.type;
-});
+/** The node types the current stage runs; empty for a stage with none. */
+const getStageNodeTypes = createSelector(getCurrentStage, (stage) =>
+  stage ? getStageNodeTypesOf(stage) : [],
+);
+
+/** The current stage's node type, when it runs exactly one. */
+export const getSingleStageNodeType = createSelector(
+  getCurrentStage,
+  (stage) => (stage ? getSingleStageNodeTypeOf(stage) : undefined),
+);
 
 export const getCurrentStageId = createSelector(
   getCurrentStage,
@@ -128,17 +160,39 @@ export const getPromptIndex = createSelector(
   (session) => session?.promptIndex ?? 0,
 );
 
-export const getPrompts = createSelector(getCurrentStage, (stage) => {
-  if (!stage) {
+/**
+ * A prompt the session steps through: one of a stage's own, or, on a family
+ * pedigree, the step that builds the family or a nomination prompt.
+ */
+type SessionPrompt =
+  | Prompt
+  | { id: typeof FAMILY_PEDIGREE_BUILD_PROMPT_ID; text: LocalizedString }
+  | FamilyPedigreeNominationPrompt;
+
+export const getPrompts = createSelector(
+  getCurrentStage,
+  (stage): SessionPrompt[] | null => {
+    if (!stage) {
+      return null;
+    }
+
+    if ('prompts' in stage) {
+      return stage.prompts;
+    }
+
+    // The family pedigree's own prompt builds the family; each nomination
+    // prompt after it is asked of the family once drawn. Together they are the
+    // stage's prompts, which navigation steps through.
+    if (stage.type === 'FamilyPedigree') {
+      return [
+        { id: FAMILY_PEDIGREE_BUILD_PROMPT_ID, text: stage.prompt },
+        ...(stage.nominationPrompts ?? []),
+      ];
+    }
+
     return null;
-  }
-
-  if ('prompts' in stage) {
-    return stage.prompts;
-  }
-
-  return null;
-});
+  },
+);
 
 const stagePromptIds = createSelector(getPrompts, (prompts) => {
   if (!prompts) {
@@ -176,13 +230,6 @@ export const getPromptAdditionalAttributes = createSelector(
   },
 );
 
-export const getPromptSortOrder = createSelector(getCurrentPrompt, (prompt) => {
-  if (prompt && 'sortOrder' in prompt) {
-    return prompt.sortOrder;
-  }
-  return undefined;
-});
-
 export const getPromptCount = createSelector(
   getPrompts,
   (prompts) => prompts?.length ?? 1, // If there are no prompts we have "1" prompt
@@ -210,14 +257,14 @@ const getIsLastStage = createSelector(
   (currentStep, stages) => currentStep === stages.length - 1,
 );
 
-export const getStageCount = createSelector(
+export const getProgressStageCount = createSelector(
   getStages,
-  (stages) => stages.length,
+  progressStepCount,
 );
 
 const getSessionProgress = createSelector(
   getStageIndex,
-  getStageCount,
+  getProgressStageCount,
   getPromptIndex,
   getPromptCount,
   calculateProgress,
@@ -346,7 +393,7 @@ export const getNodeColorSelector: (
   currentStep: number,
 ) => NodeColorSequence = createSelector(
   getCodebook,
-  getSubjectType,
+  getSingleStageNodeType,
   (codebook, nodeType): NodeColorSequence => {
     if (!nodeType) {
       return 'node-color-seq-1';
@@ -356,15 +403,10 @@ export const getNodeColorSelector: (
   },
 );
 
-/**
- * Resolves a node's shape from the codebook shape definition and a node's
- * attributes. Uses the dynamic mapping (discrete or breakpoints) when
- * configured, falling back to the default shape.
- */
-export function resolveNodeShape(
+const resolveShapeReference = (
   shapeDef: NodeDefinition['shape'],
   attributes: Record<string, unknown>,
-): NodeShape {
+): NodeShapeReference => {
   if (!shapeDef.dynamic) return shapeDef.default;
 
   const variableValue = attributes[shapeDef.dynamic.variable];
@@ -392,6 +434,26 @@ export function resolveNodeShape(
     }
   }
   return shapeDef.default;
+};
+
+/**
+ * Resolves a node's shape from its codebook node definition and the node's
+ * attributes. Uses the dynamic mapping (discrete or breakpoints) when
+ * configured, falling back to the default shape. `shapeSvgs` holds the loaded
+ * SVG text of the protocol's custom shapes by asset id (see
+ * `useCustomShapeSvgs`); a custom shape the node type does not define, or
+ * whose SVG has not loaded, draws as a circle.
+ */
+export function resolveNodeShape(
+  nodeDefinition: Pick<NodeDefinition, 'shape' | 'customShapes'>,
+  attributes: Record<string, unknown>,
+  shapeSvgs: Readonly<Record<string, string>>,
+): NodeShapeProp {
+  return resolveNodeShapeReference(
+    resolveShapeReference(nodeDefinition.shape, attributes),
+    nodeDefinition.customShapes,
+    shapeSvgs,
+  );
 }
 
 // Explicit signature: the enlarged stage union makes the inferred selector
@@ -410,7 +472,7 @@ const getEdgeColor: (state: RootState, currentStep: number) => EdgeColor =
   });
 
 export const getEdgeColorForType = (
-  type: Extract<StageSubject, { entity: 'edge' }>['type'],
+  type: Extract<ResolvedSubject, { entity: 'edge' }>['type'],
 ) =>
   createSelector(getCodebook, (codebook) => {
     if (!type) {
@@ -428,12 +490,12 @@ export const getCategoricalOptions: (
   props: Record<string, string>,
 ) => VariableOptions = createSelector(
   getCodebook,
-  getSubjectType,
+  getSingleStageNodeType,
   (_state: RootState, _currentStep: number, props: Record<string, string>) =>
     props.variableId ?? null,
   (
     codebook,
-    subjectType: string | null,
+    subjectType: string | undefined,
     variableId: string | null,
   ): VariableOptions => {
     if (!subjectType || !variableId) {
@@ -479,13 +541,10 @@ export const getNetworkNodesForType: (
   currentStep: number,
 ) => NcNode[] = createSelector(
   getNetworkNodes,
-  getStageSubject,
-  (nodes, subject) => {
-    if (!subject || !nodes || subject.entity === 'ego') {
-      return [];
-    }
-
-    return nodes.filter((node) => node.type === subject.type);
+  getStageNodeTypes,
+  (nodes, nodeTypes) => {
+    if (!nodes) return [];
+    return nodes.filter((node) => nodeTypes.includes(node.type));
   },
 );
 

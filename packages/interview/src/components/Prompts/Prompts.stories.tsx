@@ -7,6 +7,8 @@ import { Button } from '@codaco/fresco-ui/Button';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { Prompt as TPrompt } from '@codaco/protocol-validation';
 
+import { testId } from '../../__tests__/testIds';
+import { TestProtocolLocalization } from '../../interfaces/__tests__/TestProtocolLocalization';
 import Prompts from './Prompts';
 
 const containerClasses = 'w-full mx-auto';
@@ -34,60 +36,71 @@ const MotionDecorator = (Story: React.ComponentType) => {
 
 const singlePrompt: TPrompt[] = [
   {
-    id: 'prompt-1',
-    text: 'Who are the people in your network?',
+    id: testId('prompt-1'),
+    text: { en: 'Who are the people in your network?' },
   },
 ];
 
 const multiplePrompts: TPrompt[] = [
   {
-    id: 'prompt-1',
-    text: 'Who are the people in your network?',
+    id: testId('prompt-1'),
+    text: { en: 'Who are the people in your network?' },
   },
   {
-    id: 'prompt-2',
-    text: 'Who do you talk to most frequently?',
+    id: testId('prompt-2'),
+    text: { en: 'Who do you talk to most frequently?' },
   },
   {
-    id: 'prompt-3',
-    text: 'Who provides you with emotional support?',
+    id: testId('prompt-3'),
+    text: { en: 'Who provides you with emotional support?' },
   },
   {
-    id: 'prompt-4',
-    text: 'Who do you go to for advice?',
+    id: testId('prompt-4'),
+    text: { en: 'Who do you go to for advice?' },
   },
 ];
 
 const markdownPrompts: TPrompt[] = [
   {
-    id: 'prompt-1',
-    text: 'Name the people who are **important** to you',
+    id: testId('prompt-1'),
+    text: { en: 'Name the people who are **important** to you' },
   },
   {
-    id: 'prompt-2',
-    text: 'Who do you *trust* the most?',
+    id: testId('prompt-2'),
+    text: { en: 'Who do you *trust* the most?' },
   },
   {
-    id: 'prompt-3',
-    text: 'List people who help with **work** or *personal* matters',
+    id: testId('prompt-3'),
+    text: { en: 'List people who help with **work** or *personal* matters' },
   },
 ];
 
 const longPrompts: TPrompt[] = [
   {
-    id: 'prompt-1',
-    text: 'Please think carefully about all the people in your life who you have had any kind of meaningful interaction with in the past year, including family members, friends, colleagues, neighbors, and acquaintances',
+    id: testId('prompt-1'),
+    text: {
+      en: 'Please think carefully about all the people in your life who you have had any kind of meaningful interaction with in the past year, including family members, friends, colleagues, neighbors, and acquaintances',
+    },
   },
   {
-    id: 'prompt-2',
-    text: 'Now consider the relationships between these people and identify any who know each other independently of you',
+    id: testId('prompt-2'),
+    text: {
+      en: 'Now consider the relationships between these people and identify any who know each other independently of you',
+    },
   },
 ];
 
 const meta: Meta<typeof Prompts> = {
   title: 'Components/Prompts',
   component: Prompts,
-  decorators: [MotionDecorator],
+  decorators: [
+    MotionDecorator,
+    (Story) => (
+      <TestProtocolLocalization>
+        <Story />
+      </TestProtocolLocalization>
+    ),
+  ],
   parameters: {
     layout: 'padded',
   },
@@ -113,7 +126,7 @@ type Story = StoryObj<typeof meta>;
 export const SinglePrompt: Story = {
   args: {
     prompts: singlePrompt,
-    currentPromptId: 'prompt-1',
+    currentPromptId: testId('prompt-1'),
   },
   parameters: {
     docs: {
@@ -128,7 +141,7 @@ export const SinglePrompt: Story = {
 export const MultiplePrompts: Story = {
   args: {
     prompts: multiplePrompts,
-    currentPromptId: 'prompt-1',
+    currentPromptId: testId('prompt-1'),
   },
   parameters: {
     docs: {
@@ -141,12 +154,11 @@ export const MultiplePrompts: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // Wait for animation to complete
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
-    // Verify the prompt text is visible
-    const promptText = canvas.getByText('Who are the people in your network?');
-    await expect(promptText).toBeVisible();
+    await waitFor(async () => {
+      await expect(
+        canvas.getByText('Who are the people in your network?'),
+      ).toBeVisible();
+    });
 
     // Verify pips are rendered with correct count
     const pipsContainer = canvasElement.querySelector('[aria-hidden="true"]');
@@ -164,7 +176,7 @@ export const MultiplePrompts: Story = {
 export const WithMarkdown: Story = {
   args: {
     prompts: markdownPrompts,
-    currentPromptId: 'prompt-1',
+    currentPromptId: testId('prompt-1'),
   },
   parameters: {
     docs: {
@@ -177,11 +189,8 @@ export const WithMarkdown: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // Wait for animation to complete
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
     // Verify markdown is rendered - bold text should be in a strong tag
-    const boldText = canvas.getByText('important');
+    const boldText = await canvas.findByText('important');
     await expect(boldText.tagName.toLowerCase()).toBe('strong');
   },
 };
@@ -189,7 +198,7 @@ export const WithMarkdown: Story = {
 export const LongPromptText: Story = {
   args: {
     prompts: longPrompts,
-    currentPromptId: 'prompt-1',
+    currentPromptId: testId('prompt-1'),
   },
   parameters: {
     docs: {
@@ -200,15 +209,11 @@ export const LongPromptText: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    // Wait for animation to complete
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
-    // Verify title attribute is set for tooltip
-    const promptWithTitle = canvasElement.querySelector('[title]');
-    await expect(promptWithTitle).toBeInTheDocument();
-    await expect(promptWithTitle?.getAttribute('title')).toContain(
-      'Please think carefully',
-    );
+    await waitFor(async () => {
+      await expect(
+        canvasElement.querySelector('[title]')?.getAttribute('title'),
+      ).toContain('Please think carefully');
+    });
   },
 };
 
@@ -223,7 +228,8 @@ function InteractiveNavigationDemo() {
     setCurrentIndex((prev) => Math.min(multiplePrompts.length - 1, prev + 1));
   };
 
-  const currentPromptId = multiplePrompts[currentIndex]?.id ?? 'prompt-1';
+  const currentPromptId =
+    multiplePrompts[currentIndex]?.id ?? testId('prompt-1');
 
   return (
     <div className="flex flex-col gap-6">
@@ -233,7 +239,6 @@ function InteractiveNavigationDemo() {
         data-testid="navigation-controls"
       >
         <Button
-          variant="outline"
           onClick={handlePrevious}
           disabled={currentIndex === 0}
           data-testid="prev-button"
@@ -244,7 +249,6 @@ function InteractiveNavigationDemo() {
           {currentIndex + 1} / {multiplePrompts.length}
         </span>
         <Button
-          variant="outline"
           onClick={handleNext}
           disabled={currentIndex === multiplePrompts.length - 1}
           data-testid="next-button"
@@ -296,14 +300,9 @@ export const InteractiveNavigation: Story = {
       await expect(indexDisplay).toHaveTextContent('2 / 4');
     });
 
-    // Verify pip changed - find the pips container and check active state
-    const pipsContainer = canvasElement.querySelector('[aria-hidden="true"]');
-    const pips = pipsContainer?.children;
-    if (pips && pips.length > 1) {
-      // Second pip should be active
-      const secondPip = pips[1];
-      await expect(secondPip).toHaveAttribute('data-active', 'true');
-    }
+    const pips = canvasElement.querySelectorAll('[aria-hidden="true"] > *');
+    await expect(pips).toHaveLength(4);
+    await expect(pips[1]).toHaveAttribute('data-active', 'true');
 
     // Click next again to get to prompt 3
     await userEvent.click(nextButton);
@@ -351,7 +350,7 @@ export const InteractiveNavigation: Story = {
 export const AccessibilityDemo: Story = {
   args: {
     prompts: multiplePrompts,
-    currentPromptId: 'prompt-2',
+    currentPromptId: testId('prompt-2'),
   },
   parameters: {
     docs: {
@@ -371,12 +370,8 @@ export const AccessibilityDemo: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // Wait for render
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
     // Verify status role for announcing state
-    const statusContainer = canvas.getByRole('status');
-    await expect(statusContainer).toBeInTheDocument();
+    const statusContainer = await canvas.findByRole('status');
 
     // Verify aria-live is set to polite (non-interruptive announcements)
     await expect(statusContainer).toHaveAttribute('aria-live', 'polite');
@@ -397,7 +392,7 @@ export const AccessibilityDemo: Story = {
 export const CustomClassName: Story = {
   args: {
     prompts: singlePrompt,
-    currentPromptId: 'prompt-1',
+    currentPromptId: testId('prompt-1'),
     className: cx('text-3xl'),
   },
   parameters: {
@@ -425,12 +420,8 @@ export const EmptyPrompts: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // Wait for render
-    await new Promise((resolve) => setTimeout(resolve, 300));
-
     // Verify the container is rendered but empty
-    const statusContainer = canvas.getByRole('status');
-    await expect(statusContainer).toBeInTheDocument();
+    await canvas.findByRole('status');
 
     // No pips should be rendered
     const pipsContainer = canvasElement.querySelector('[aria-hidden="true"]');

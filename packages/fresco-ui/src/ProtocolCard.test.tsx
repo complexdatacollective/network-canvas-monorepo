@@ -14,25 +14,25 @@ describe('ProtocolCard', () => {
       </ProtocolCard>,
     );
 
-    expect(screen.getByTestId('protocol-background')).toBeInTheDocument();
-    expect(screen.getByText('Protocol preview')).toBeInTheDocument();
-    expect(screen.getByTestId('protocol-card')).toHaveClass(
-      'bg-platinum',
-      'overflow-clip',
-    );
+    const card = screen.getByTestId('protocol-card');
+    expect(card).toContainElement(screen.getByTestId('protocol-background'));
+    expect(card).toContainElement(screen.getByText('Protocol preview'));
   });
 
-  it('applies the active deck treatment', () => {
-    render(
-      <ProtocolCard background={<div />} isActive data-testid="protocol-card">
-        Content
+  it('eases only the shadow, and only while the card is active', () => {
+    const { rerender } = render(
+      <ProtocolCard background={null} data-testid="protocol-card">
+        <span>Protocol preview</span>
       </ProtocolCard>,
     );
+    const card = screen.getByTestId('protocol-card');
+    expect(card.style.transition).toBe('');
 
-    expect(screen.getByTestId('protocol-card')).toHaveClass('spring-medium');
-    expect(screen.getByTestId('protocol-card')).not.toHaveClass(
-      'effect-shadow-xl',
-      'effect-shadow-2xl',
+    rerender(
+      <ProtocolCard background={null} data-testid="protocol-card" isActive>
+        <span>Protocol preview</span>
+      </ProtocolCard>,
     );
+    expect(card.style.transition).toMatch(/^box-shadow \d+ms linear\(/);
   });
 });

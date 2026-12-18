@@ -2,9 +2,9 @@ import { useContext } from 'react';
 
 import { type IntlShape, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import Markdown from '~/components/Markdown';
+import type { LocalizedString } from '@codaco/protocol-validation';
+import { effectivePassphraseMinLength } from '@codaco/shared-consts';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import DualLink from '../DualLink';
@@ -12,40 +12,46 @@ import EntityBadge from '../EntityBadge';
 import { SummaryValue } from '../helpers';
 import MiniTable from '../MiniTable';
 import SummaryContext from '../SummaryContext';
+import { SummaryMarkdown } from '../SummaryText';
 import SectionFrame from './SectionFrame';
 const messages = defineMessages({
+  defaultMinimumPassphraseLength: {
+    id: 'architect.protocolSummary.stage.anonymisation.defaultMinimumPassphraseLength',
+    defaultMessage: '{count, number} (default)',
+    description:
+      'Value of the minimum passphrase length row in the printed protocol summary when the stage sets no minimum of its own, so the interview applies its default. count is that default length in characters.',
+  },
   explanationText: {
     id: 'architect.protocolSummary.stage.anonymisation.explanationText',
     defaultMessage: 'Explanation Text',
     description:
-      'The title text in lib / ProtocolSummary / components / Stage / Anonymisation.',
+      'Section heading in the printable protocol summary, above the text an Anonymisation stage shows participants to explain the passphrase.',
   },
   theFollowingAttributesWillBeEncrypted: {
     id: 'architect.protocolSummary.stage.anonymisation.theFollowingAttributesWillBeEncrypted',
     defaultMessage:
       "The following attributes will be encrypted using the participant's passphrase:",
     description:
-      'Visible text in lib / ProtocolSummary / components / Stage / Anonymisation.',
+      "Sentence in the printable protocol summary of an Anonymisation stage, above the table of variables that are encrypted with the participant's passphrase.",
   },
 });
 const finalMessages = defineMessages({
   minimumPassphrase: {
     id: 'architect.final.lib.ProtocolSummary.components.Stage.Anonymisation.minimumPassphrase',
     defaultMessage: 'Minimum passphrase length',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      "Row label in the printable protocol summary of an Anonymisation stage; its value is the fewest characters a participant's passphrase may have.",
   },
   maximumPassphrase: {
     id: 'architect.final.lib.ProtocolSummary.components.Stage.Anonymisation.maximumPassphrase',
     defaultMessage: 'Maximum passphrase length',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      "Row label in the printable protocol summary of an Anonymisation stage; its value is the most characters a participant's passphrase may have. Shown only when the stage sets a maximum.",
   },
 });
 
 type AnonymisationProps = {
-  explanationText?: {
-    title: string;
-    body: string;
-  } | null;
+  explanationText?: LocalizedString | null;
   validation?: {
     minLength?: number;
     maxLength?: number;
@@ -92,20 +98,24 @@ const getEncryptedVariables = (codebook: {
   return encrypted;
 };
 const validationRows = (
-  validation: {
-    minLength?: number;
-    maxLength?: number;
-  },
+  validation: AnonymisationProps['validation'],
   intl: IntlShape,
 ) => {
-  const rows: [string, React.ReactNode][] = [];
-  if (validation.minLength !== undefined) {
-    rows.push([
+  // Always present: a stage that sets no minimum still holds participants to
+  // the interview's default, which a printed summary has to state.
+  const rows: [string, React.ReactNode][] = [
+    [
       intl.formatMessage(finalMessages.minimumPassphrase),
-      <SummaryValue key="minLength" value={validation.minLength} />,
-    ]);
-  }
-  if (validation.maxLength !== undefined) {
+      validation?.minLength === undefined ? (
+        intl.formatMessage(messages.defaultMinimumPassphraseLength, {
+          count: effectivePassphraseMinLength(validation ?? undefined),
+        })
+      ) : (
+        <SummaryValue key="minLength" value={validation.minLength} />
+      ),
+    ],
+  ];
+  if (validation?.maxLength !== undefined) {
     rows.push([
       intl.formatMessage(finalMessages.maximumPassphrase),
       <SummaryValue key="maxLength" value={validation.maxLength} />,
@@ -121,25 +131,18 @@ const Anonymisation = ({
   const { protocol } = useContext(SummaryContext);
   const encryptedVariables = getEncryptedVariables(protocol.codebook);
   const hasExplanation = !!explanationText;
-  const hasValidation =
-    validation &&
-    (validation.minLength !== undefined || validation.maxLength !== undefined);
   const hasEncryptedVariables = encryptedVariables.length > 0;
-  if (!hasExplanation && !hasValidation && !hasEncryptedVariables) {
-    return null;
-  }
   return (
     <>
       {hasExplanation && (
         <SectionFrame title={intl.formatMessage(messages.explanationText)}>
-          <Heading level="h1">{explanationText.title}</Heading>
-          <Markdown label={explanationText.body} />
+          <div className="my-5">
+            <SummaryMarkdown value={explanationText} multiline />
+          </div>
         </SectionFrame>
       )}
 
-      {hasValidation && (
-        <MiniTable rotated rows={validationRows(validation, intl)} />
-      )}
+      <MiniTable rotated rows={validationRows(validation, intl)} />
 
       {hasEncryptedVariables && (
         <>
@@ -161,7 +164,7 @@ const Anonymisation = ({
                   link
                 />,
                 <DualLink key={`link-${id}`} to={`#variable-${id}`}>
-                  {name}
+                  <bdi>{name}</bdi>
                 </DualLink>,
               ]),
             ]}

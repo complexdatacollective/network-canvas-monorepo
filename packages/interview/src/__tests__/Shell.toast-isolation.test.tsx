@@ -19,24 +19,28 @@ import {
   vi,
 } from 'vitest';
 
-import { AppMessage } from '@codaco/app-i18n/react';
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
-import { asEntityAttributeReference } from '@codaco/protocol-validation';
+import {
+  asEntityAttributeReference,
+  getLocaleMetadata,
+} from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
 import type { InterviewPayload, SyncHandler } from '../contract/types';
-import useStageValidation from '../hooks/useStageValidation';
-import { interviewCatalogSource } from '../i18n/catalog';
-import { runtimeMessages } from '../i18n/runtimeMessages';
 import Shell from '../Shell';
 import {
   InterviewToastProvider,
   InterviewToastViewport,
 } from '../toast/InterviewToast';
 import { interviewToastManager } from '../toast/interviewToastManager';
+import { useInterviewToast } from '../toast/useInterviewToast';
+import { testId, testTypeId, testVariableId } from './testIds';
+
+const PERSON = testTypeId('person');
+const NAME = testVariableId('name');
 
 // Keep the actual NameGenerator, node-limit validation, Navigation, Shell,
 // Redux store, toast providers and toast UI. Avoid importing unrelated WebGL
@@ -113,10 +117,13 @@ function makePayload(id: string): InterviewPayload {
       finishTime: null,
       exportTime: null,
       lastUpdated: '2026-01-01T00:00:00.000Z',
+      localeOptions: [getLocaleMetadata('en')],
       network: {
         ego: {
           [entityPrimaryKeyProperty]: `${id}-ego`,
-          [entityAttributesProperty]: { original: 'Authored_Á1' },
+          [entityAttributesProperty]: {
+            [testVariableId('original')]: 'Authored_Á1',
+          },
         },
         nodes: [],
         edges: [],
@@ -127,16 +134,19 @@ function makePayload(id: string): InterviewPayload {
       hash: `${id}-hash`,
       importedAt: '2026-01-01T00:00:00.000Z',
       name: `Authored_${id}`,
-      schemaVersion: 8,
+      schemaVersion: 9,
+      localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
         ego: { variables: {} },
         node: {
-          person: {
+          [PERSON]: {
             name: 'Person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
             icon: 'add-a-person',
-            variables: { name: { name: 'Name', type: 'text' } },
+            variables: {
+              [NAME]: { name: 'Name', type: 'text' },
+            },
           },
         },
         edge: {},
@@ -144,13 +154,34 @@ function makePayload(id: string): InterviewPayload {
       assets: [],
       stages: [
         {
-          id: `${id}-names`,
+          id: testId(`${id}-names`),
           type: 'NameGeneratorQuickAdd',
-          label: `Original_${id}`,
-          subject: { entity: 'node', type: 'person' },
-          quickAdd: asEntityAttributeReference('name'),
-          prompts: [{ id: `${id}-prompt`, text: `Original prompt ${id}` }],
+          minNodesNotice: {
+            en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+          },
+          addNamePlaceholder: { en: 'Type a name, then press Enter' },
+          label: { en: `Original_${id}` },
+          subject: { entity: 'node', types: [PERSON] },
+          quickAdd: asEntityAttributeReference(NAME),
+          prompts: [
+            {
+              id: testId(`${id}-prompt`),
+              text: { en: `Original prompt ${id}` },
+            },
+          ],
           behaviours: { minNodes: 1 },
+        },
+        {
+          id: testId(`${id}-finish`),
+          type: 'FinishSession',
+          mode: 'confirmation',
+          label: { en: 'Finish' },
+          content: { en: '# Finish\n\nThe end.' },
+          finishedContent: { en: '# Finished\n\nThank you.' },
+          finishLabel: { en: 'Finish' },
+          finishConfirmation: { en: 'Finish this interview?' },
+          finishFailed: { en: 'The interview could not be finished.' },
+          outcome: 'completed',
         },
       ],
     },
@@ -169,12 +200,13 @@ function currentStore() {
   return store;
 }
 
-const taskCompleteDescription = (
-  <AppMessage message={runtimeMessages.taskComplete} />
-);
+// The words a stage's maximum shows, as a stage holds them: a toast needs no
+// catalog message to say them.
+const taskCompleteDescription =
+  'You have completed this task. Click the next arrow to continue.';
 
 function StandaloneToast() {
-  const { showToast, closeToast } = useStageValidation({ constraints: [] });
+  const { showToast, closeToast } = useInterviewToast();
   const id = useRef<string | null>(null);
   return (
     <>
@@ -183,7 +215,6 @@ function StandaloneToast() {
           id.current = showToast({
             description: taskCompleteDescription,
             variant: 'success',
-            anchor: 'forward',
             timeout: 0,
           });
         }}
@@ -207,15 +238,8 @@ function ScopedToast({
 }: {
   manager: ReturnType<typeof Toast.createToastManager>;
 }) {
-  const forwardButtonRef = useRef<HTMLButtonElement>(null);
-  const backButtonRef = useRef<HTMLButtonElement>(null);
   return (
-    <InterviewToastProvider
-      toastManager={manager}
-      forwardButtonRef={forwardButtonRef}
-      backButtonRef={backButtonRef}
-      orientation="horizontal"
-    >
+    <InterviewToastProvider toastManager={manager}>
       <Toast.Provider toastManager={manager}>
         <StandaloneToast />
         <button>Return to answer</button>
@@ -224,14 +248,6 @@ function ScopedToast({
     </InterviewToastProvider>
   );
 }
-
-// Loaded before anything renders, as a host loads a language before it
-// mounts an interview, so renders in these languages are synchronous.
-beforeAll(async () => {
-  await Promise.all(
-    ['es', 'en-GB'].map((locale) => interviewCatalogSource.load(locale)),
-  );
-});
 
 describe('Shell toast ownership', () => {
   it('keeps actual validation and queued language changes inside one Shell without writing answers', async () => {
@@ -247,7 +263,7 @@ describe('Shell toast ownership', () => {
           {...handlers}
           payload={firstPayload}
           onSync={firstSync}
-          requestedLocale={requestedLocale}
+          requestedLocales={[requestedLocale]}
           flags={{ isE2E: true }}
           disableAnalytics
         />
@@ -263,7 +279,7 @@ describe('Shell toast ownership', () => {
           {...handlers}
           payload={secondPayload}
           onSync={secondSync}
-          requestedLocale="es"
+          requestedLocales={['es']}
           flags={{ isE2E: true }}
           disableAnalytics
         />
@@ -271,7 +287,9 @@ describe('Shell toast ownership', () => {
       { wrapper: WithoutMotion },
     );
     const second = screen.getByTestId('second-shell');
-    await within(second).findByRole('button', { name: 'Siguiente paso' });
+    // The protocol is in English only, so a browser asking for Spanish gets
+    // English, built-in text included.
+    await within(second).findByRole('button', { name: 'Next Step' });
     const secondStore = currentStore();
     expect(firstStore).not.toBe(secondStore);
     expect(
@@ -279,14 +297,14 @@ describe('Shell toast ownership', () => {
     ).toHaveLength(1);
     expect(
       within(second).getAllByRole('region', {
-        name: 'Notificaciones de la entrevista',
+        name: 'Interview notifications',
       }),
     ).toHaveLength(1);
 
     const user = userEvent.setup();
     await user.click(within(first).getByTestId('quick-add-toggle'));
     const input = await within(first).findByRole('textbox', {
-      name: 'Person name',
+      name: 'Type a name, then press Enter',
     });
     await user.click(input);
     await user.paste('Álvaro & <first>');
@@ -324,13 +342,15 @@ describe('Shell toast ownership', () => {
 
     firstView.rerender(firstContent('es-MX'));
     expect(within(first).getByRole('dialog')).toBe(notification);
+    // The protocol is in English only, so nothing follows the browser's
+    // Spanish: not the stage's own notice, and not the built-in text.
     expect(notification).toHaveTextContent(
-      'Debes crear al menos 1 elemento antes de continuar.',
+      'You must create at least 1 item before you can continue.',
     );
-    expect(notification.closest('[lang]')).toHaveAttribute('lang', 'es');
+    expect(notification.closest('[lang]')).toHaveAttribute('lang', 'en');
     expect(
       within(first).getAllByRole('region', {
-        name: 'Notificaciones de la entrevista',
+        name: 'Interview notifications',
       }),
     ).toHaveLength(1);
     expect(within(second).queryByRole('dialog')).not.toBeInTheDocument();
@@ -342,18 +362,18 @@ describe('Shell toast ownership', () => {
     expect(firstPayload).toEqual(originalFirst);
     expect(secondPayload).toEqual(originalSecond);
 
-    // Move through a control inside the actual toast before reopening Quick
-    // Add, so the toast's focus/blur close path is positively exercised.
-    const closeButton = within(notification).getByRole('button', {
-      name: 'Cerrar',
-    });
-    act(() => closeButton.focus());
-    expect(closeButton).toHaveFocus();
-    await user.click(within(first).getByTestId('quick-add-toggle'));
+    // The hint points at Next, and closing it hands focus back to Next.
+    await user.click(
+      within(notification).getByRole('button', { name: 'Close' }),
+    );
     await waitFor(() =>
       expect(within(first).queryByRole('dialog')).not.toBeInTheDocument(),
     );
+    expect(
+      within(first).getByRole('button', { name: 'Next Step' }),
+    ).toHaveFocus();
     expect(within(second).queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(within(first).getByTestId('quick-add-toggle'));
 
     // Positive control: the same real form and sync handlers can save an
     // answer. The earlier no-write checks therefore cannot pass on an inert
@@ -369,10 +389,58 @@ describe('Shell toast ownership', () => {
       firstStore.getState().session.network.nodes[0]?.[
         entityAttributesProperty
       ],
-    ).toMatchObject({ name: 'Álvaro & <first>' });
+    ).toMatchObject({ [NAME]: 'Álvaro & <first>' });
     await waitFor(() => expect(firstSync).toHaveBeenCalled());
     expect(secondStore.getState().session).toEqual(beforeSecond);
     expect(secondSync).not.toHaveBeenCalled();
+  });
+
+  // The maximum's notice stays up until the participant moves on, so it is
+  // replaced when the interview's language changes under it.
+  it('says the maximum’s notice again in a language the participant changes to', async () => {
+    const payload = makePayload('limit');
+    payload.protocol.localization = {
+      defaultLocale: 'en',
+      locales: ['en', 'es'],
+    };
+    payload.session.localeOptions = [
+      getLocaleMetadata('en'),
+      getLocaleMetadata('es'),
+    ];
+    const [stage] = payload.protocol.stages as Record<string, unknown>[];
+    if (!stage) throw new Error('No name generator');
+    Object.assign(stage, {
+      behaviours: { maxNodes: 1 },
+      minNodesNotice: undefined,
+      maxNodesNotice: { en: 'That is everyone.', es: 'Eso es todo.' },
+    });
+    const content = (requestedLocale: string) => (
+      <Shell
+        {...handlers}
+        payload={payload}
+        onSync={() => Promise.resolve()}
+        requestedLocales={[requestedLocale]}
+        flags={{ isE2E: true }}
+        disableAnalytics
+      />
+    );
+    const view = render(content('en'), { wrapper: WithoutMotion });
+    await screen.findByRole('button', { name: 'Next Step' });
+
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('quick-add-toggle'));
+    await user.click(
+      await screen.findByRole('textbox', {
+        name: 'Type a name, then press Enter',
+      }),
+    );
+    await user.paste('Ana');
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('That is everyone.')).toBeInTheDocument();
+
+    view.rerender(content('es'));
+    expect(await screen.findByText('Eso es todo.')).toBeInTheDocument();
+    expect(screen.queryByText('That is everyone.')).not.toBeInTheDocument();
   });
 
   it('retains provider-optional English and the module-manager fallback for standalone controls', async () => {
@@ -403,25 +471,34 @@ describe('Shell toast ownership', () => {
     );
   });
 
-  it('dismisses a persistent notification through its rendering manager when focus leaves it', async () => {
+  it('leaves focus where it is when a notification appears, and keeps the notification when focus leaves it', async () => {
     const manager = Toast.createToastManager();
     render(<ScopedToast manager={manager} />, { wrapper: WithoutMotion });
     const user = userEvent.setup();
-    await user.click(
-      screen.getByRole('button', { name: 'Show standalone notification' }),
-    );
+    const show = screen.getByRole('button', {
+      name: 'Show standalone notification',
+    });
+    await user.click(show);
     const notification = await screen.findByRole('dialog');
     expect(notification).toHaveTextContent(
       'You have completed this task. Click the next arrow to continue.',
     );
+    expect(show).toHaveFocus();
+
     const closeButton = within(notification).getByRole('button', {
       name: 'Close',
     });
     act(() => closeButton.focus());
     expect(closeButton).toHaveFocus();
-    // This control emits no manager command. The actual toast blur handler
-    // must dismiss it; timeout: 0 prevents expiry from satisfying the oracle.
+    // Closing marks the toast as ending at once, before it is removed, so the
+    // toast would carry the mark by now if leaving it had closed it.
+    // timeout: 0 keeps expiry out of it.
     await user.click(screen.getByRole('button', { name: 'Return to answer' }));
+    expect(notification).toBeInTheDocument();
+    expect(notification).not.toHaveAttribute('data-ending-style');
+
+    // The participant closes it with its close button.
+    await user.click(closeButton);
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
@@ -437,17 +514,17 @@ describe('Shell stage portal ownership', () => {
     firstPayload.session.network.nodes = [
       {
         [entityPrimaryKeyProperty]: 'same-node-id',
-        type: 'person',
-        [entityAttributesProperty]: { name: 'Álvaro first' },
-        promptIDs: ['first-prompt'],
+        type: PERSON,
+        [entityAttributesProperty]: { [NAME]: 'Álvaro first' },
+        promptIDs: [testId('first-prompt')],
       },
     ];
     secondPayload.session.network.nodes = [
       {
         [entityPrimaryKeyProperty]: 'same-node-id',
-        type: 'person',
-        [entityAttributesProperty]: { name: 'Íñigo second' },
-        promptIDs: ['second-prompt'],
+        type: PERSON,
+        [entityAttributesProperty]: { [NAME]: 'Íñigo second' },
+        promptIDs: [testId('second-prompt')],
       },
     ];
     const originalFirst = structuredClone(firstPayload);
@@ -460,7 +537,7 @@ describe('Shell stage portal ownership', () => {
           {...handlers}
           payload={firstPayload}
           onSync={firstSync}
-          requestedLocale="en"
+          requestedLocales={['en']}
           flags={{ isE2E: true }}
           disableAnalytics
         />
@@ -478,7 +555,7 @@ describe('Shell stage portal ownership', () => {
           {...handlers}
           payload={secondPayload}
           onSync={secondSync}
-          requestedLocale={requestedLocale}
+          requestedLocales={[requestedLocale]}
           flags={{ isE2E: true }}
           disableAnalytics
         />
@@ -492,13 +569,15 @@ describe('Shell stage portal ownership', () => {
     const secondStore = currentStore();
     expect(firstStore).not.toBe(secondStore);
     expect(within(first).getAllByLabelText('Delete bin')).toHaveLength(1);
-    expect(within(second).getAllByLabelText('Papelera')).toHaveLength(1);
+    // The protocol is in English only, so a browser asking for Spanish gets
+    // English; the bin's name is screen reader text, which is English anyway.
+    expect(within(second).getAllByLabelText('Delete bin')).toHaveLength(1);
     const firstBin = within(first).getByLabelText('Delete bin');
-    const secondBin = within(second).getByLabelText('Papelera');
+    const secondBin = within(second).getByLabelText('Delete bin');
     expect(first).toContainElement(firstBin);
     expect(first).not.toContainElement(secondBin);
     expect(second).toContainElement(secondBin);
-    expect(secondBin.closest('[lang]')).toHaveAttribute('lang', 'es');
+    expect(secondBin.closest('[lang]')).toHaveAttribute('lang', 'en');
     expect(secondBin.closest('[dir]')).toHaveAttribute('dir', 'ltr');
 
     const beforeFirst = structuredClone(firstStore.getState().session);
@@ -507,7 +586,7 @@ describe('Shell stage portal ownership', () => {
     secondSync.mockClear();
     secondView.rerender(secondContent('en-GB'));
     expect(within(second).getByLabelText('Delete bin')).toBe(secondBin);
-    expect(secondBin.closest('[lang]')).toHaveAttribute('lang', 'en-GB');
+    expect(secondBin.closest('[lang]')).toHaveAttribute('lang', 'en');
     expect(secondBin.closest('[dir]')).toHaveAttribute('dir', 'ltr');
     expect(firstBin.closest('[lang]')).toHaveAttribute('lang', 'en');
     expect(document.documentElement).toHaveAttribute('lang', 'ar');
@@ -523,9 +602,9 @@ describe('Shell stage portal ownership', () => {
     const user = userEvent.setup();
     act(() => secondNode.focus());
     await user.keyboard('{Control>}d{/Control}');
-    expect(secondNode).toHaveAttribute('aria-grabbed', 'true');
-    expect(secondBin).toHaveAttribute('aria-dropeffect', 'move');
-    expect(firstBin).toHaveAttribute('aria-dropeffect', 'none');
+    expect(secondNode).toHaveAttribute('data-dragging', 'true');
+    expect(secondBin).toHaveAttribute('data-drop-target-valid', 'true');
+    expect(firstBin).not.toHaveAttribute('data-drop-target-valid');
     await user.keyboard('{ArrowRight}{Enter}');
     await waitFor(() =>
       expect(secondStore.getState().session.network.nodes).toHaveLength(0),

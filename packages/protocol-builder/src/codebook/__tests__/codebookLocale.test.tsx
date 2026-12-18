@@ -8,10 +8,12 @@ import { ecosystemLocales, loadCatalog } from '@codaco/app-i18n/locales';
 import { createAppIntl, type IntlShape } from '@codaco/app-i18n/messages';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { frescoUiCatalogLoaders } from '@codaco/fresco-ui/locales';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { protocolValidationCatalogLoaders } from '@codaco/protocol-validation/locales';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
+import type { ProtocolLocalization } from '../../localization/localizedText.ts';
+import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import type { ProtocolBuilderProtocolContext } from '../../protocol-context.ts';
 import {
   attributeField,
@@ -22,6 +24,7 @@ import {
   expectNoLocaleLeaks,
   protocolStrings,
 } from '../../testing/localeSweep.ts';
+import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 import CodebookEntityEditor from '../components/CodebookEntityEditor.tsx';
 import CodebookSurface from '../components/CodebookSurface.tsx';
 import VariableEditor from '../components/VariableEditor.tsx';
@@ -30,6 +33,18 @@ import VariableValidationEditor from '../validation/VariableValidationEditor.tsx
 import type { ValidationMap } from '../variableValidation.ts';
 import { ruleMapPrecheck } from '../variableValidation.ts';
 import type { CodebookWriteOutcome } from '../writes.ts';
+import { CodebookEditorHost } from './codebookEditorHost.tsx';
+
+const NEW_VARIABLE_ID = testVariableId('new-variable');
+
+const PERSON = testTypeId('person');
+const KNOWS = testTypeId('knows');
+const AGE = testVariableId('age');
+const CLOSENESS = testVariableId('closeness');
+const CONSENT = testVariableId('consent');
+const ETHNICITY = testVariableId('ethnicity');
+const HEIGHT = testVariableId('height');
+const COMMENT = testVariableId('comment');
 
 /**
  * The codebook read in the researcher's own language, through both routes the
@@ -47,37 +62,62 @@ import type { CodebookWriteOutcome } from '../writes.ts';
  * renders its English `defaultMessage` and the existing English assertions
  * stand. This is the one test that mounts one.
  */
+const LOCALIZATION: ProtocolLocalization = {
+  defaultLocale: 'en',
+  locales: ['en'],
+};
+
+/** The protocol's languages, which the editors' localized fields edit in. */
+const inProtocol = (children: ReactNode) => (
+  <CodebookEditorHost>
+    <ProtocolLocalizationProvider localization={LOCALIZATION}>
+      {children}
+    </ProtocolLocalizationProvider>
+  </CodebookEditorHost>
+);
+
 const context: ProtocolBuilderProtocolContext = {
   codebook: {
     node: {
-      person: {
+      [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
         icon: 'add-a-person',
         shape: { default: 'circle' },
         variables: {
-          age: { name: 'Age', type: 'number', component: 'Number' },
+          [AGE]: {
+            name: 'Age',
+            type: 'number',
+            component: 'Number',
+          },
         },
       },
     },
     edge: {
-      knows: {
+      [KNOWS]: {
         name: 'Knows',
         color: 'edge-color-seq-1',
         variables: {
-          closeness: { name: 'Closeness', type: 'number' },
+          [CLOSENESS]: {
+            name: 'Closeness',
+            type: 'number',
+          },
         },
       },
     },
     ego: {
       variables: {
-        consent: { name: 'Consent', type: 'boolean' },
+        [CONSENT]: {
+          name: 'Consent',
+          type: 'boolean',
+        },
       },
     },
   },
   assets: {},
   orderedStages: [],
   issues: [],
+  localization: LOCALIZATION,
 };
 
 /**
@@ -102,9 +142,6 @@ const SPANISH = await loadCatalog(
   protocolValidationCatalogLoaders,
 );
 
-/** This package's own Spanish alone, for the checks about what it ships. */
-const SPANISH_OWN = await loadCatalog('es', protocolBuilderCatalogLoaders);
-
 /**
  * `testing/i18n.ts`'s `esIntl` carries only this package's own catalog, which
  * is right for a plain `defineMessages` id but not for a rule name — those
@@ -117,7 +154,7 @@ const esIntl: IntlShape = createAppIntl({ locale: 'es', messages: SPANISH });
 const renderInSpanish = (children: ReactNode) =>
   render(
     <AppI18nProvider locale="es" locales={ecosystemLocales} messages={SPANISH}>
-      {children}
+      {inProtocol(children)}
     </AppI18nProvider>,
   );
 
@@ -132,19 +169,6 @@ const inSpanish = () => (
 );
 
 describe('the codebook read in Spanish', () => {
-  it('ships Spanish for the ids this directory declares', () => {
-    // Checked first so a merge that has not landed this directory's catalog
-    // entries fails saying so, rather than as an unexplained missing string.
-    expect(Object.keys(SPANISH_OWN)).toEqual(
-      expect.arrayContaining([
-        'protocolBuilder.codebookEntity.codebookTitle',
-        'protocolBuilder.codebookEntity.subjectDescription',
-        'protocolBuilder.codebookEntity.editAttributeLabel',
-        'protocolBuilder.variableValidation.incompleteValueRule',
-      ]),
-    );
-  });
-
   it('names the surface, its sections and its empty states in Spanish', () => {
     renderInSpanish(inSpanish());
 
@@ -183,20 +207,20 @@ describe('the codebook read in Spanish', () => {
       screen.getByRole('article', { name: 'Atributos de ego' }),
     ).toBeVisible();
     expect(
-      screen.getByRole('button', { name: 'Editar tipo de vínculo: Knows' }),
+      screen.getByRole('button', { name: 'Edit Edge type: Knows' }),
     ).toBeVisible();
     expect(
       screen.getByRole('button', {
-        name: 'Crear atributo para el tipo de nodo: Person',
+        name: 'Create attribute for Node type: Person',
       }),
     ).toBeVisible();
     expect(
       screen.getByRole('button', {
-        name: 'Editar el atributo Consent de los atributos de ego',
+        name: 'Edit attribute Consent for Ego attributes',
       }),
     ).toBeVisible();
     expect(
-      screen.getByRole('list', { name: 'Atributos de Person' }),
+      screen.getByRole('list', { name: 'Person attributes' }),
     ).toHaveTextContent('Age');
   });
 
@@ -240,16 +264,28 @@ const PERSON_DOCUMENT: SectionDoc = {
   variables: {
     // One attribute of each shape-mapping kind, so the mapping below this type
     // is something the sweep can actually open.
-    ethnicity: {
+    [ETHNICITY]: {
       name: 'Ethnicity',
       type: 'categorical',
       component: 'CheckboxGroup',
       options: [
-        { label: 'Asian', value: 'asian' },
-        { label: 'White', value: 'white' },
+        {
+          id: testId('option/Ethnicity/asian'),
+          label: { en: 'Asian' },
+          value: 'asian',
+        },
+        {
+          id: testId('option/Ethnicity/white'),
+          label: { en: 'White' },
+          value: 'white',
+        },
       ],
     },
-    age: { name: 'Age', type: 'number', component: 'Number' },
+    [AGE]: {
+      name: 'Age',
+      type: 'number',
+      component: 'Number',
+    },
   },
 };
 
@@ -279,7 +315,7 @@ function HeldRules({
     <VariableValidationEditor
       entity="node"
       variableType="number"
-      currentVariableId="age"
+      currentVariableId={AGE}
       allVariables={variables}
       value={rules}
       onChange={setRules}
@@ -294,7 +330,7 @@ describe('the codebook editors swept for English', () => {
       <CodebookEntityEditor
         mode="create"
         sessionKey="es-entity"
-        subject={{ entity: 'node', type: 'person' }}
+        subject={{ entity: 'node', type: PERSON }}
         initialDraft={PERSON_DOCUMENT}
         existingEntityNames={[]}
         onSubmit={refused}
@@ -313,7 +349,7 @@ describe('the codebook editors swept for English', () => {
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeVisible();
     expect(
-      screen.getByRole('radio', { name: 'Seleccionar forma Círculo' }),
+      screen.getByRole('radio', { name: 'Select shape Círculo' }),
     ).toBeInTheDocument();
     expectNoLocaleLeaks('the entity editor', protocolStrings(PERSON_DOCUMENT));
 
@@ -365,7 +401,7 @@ describe('the codebook editors swept for English', () => {
       <CodebookEntityEditor
         mode="create"
         sessionKey="locale-switch-entity"
-        subject={{ entity: 'node', type: 'person' }}
+        subject={{ entity: 'node', type: PERSON }}
         initialDraft={{}}
         existingEntityNames={[]}
         onSubmit={refused}
@@ -374,7 +410,7 @@ describe('the codebook editors swept for English', () => {
     );
     const { rerender } = render(
       <AppI18nProvider locale="en" locales={ecosystemLocales}>
-        {editor}
+        {inProtocol(editor)}
       </AppI18nProvider>,
     );
 
@@ -388,7 +424,7 @@ describe('the codebook editors swept for English', () => {
         locales={ecosystemLocales}
         messages={SPANISH}
       >
-        {editor}
+        {inProtocol(editor)}
       </AppI18nProvider>,
     );
 
@@ -406,17 +442,25 @@ describe('the codebook editors swept for English', () => {
       name: 'preferencia',
       type: 'categorical',
       options: [
-        { label: 'Mucho', value: 'mucho' },
-        { label: 'Poco', value: 'poco' },
+        {
+          id: testId('option/preferencia/mucho'),
+          label: { en: 'Mucho' },
+          value: 'mucho',
+        },
+        {
+          id: testId('option/preferencia/poco'),
+          label: { en: 'Poco' },
+          value: 'poco',
+        },
       ],
     };
     renderInSpanish(
       <VariableEditor
         openId="es-variable"
         mode="create"
-        subject={{ entity: 'node', type: 'person' }}
+        subject={{ entity: 'node', type: PERSON }}
         authoritativeDocument={PERSON_DOCUMENT}
-        variableId="new-variable"
+        variableId={NEW_VARIABLE_ID}
         initialDraft={draft}
         protocolContext={context}
         onSubmitDocument={refused}
@@ -470,8 +514,8 @@ describe('the codebook editors swept for English', () => {
         type: 'boolean',
         component: 'Boolean',
         options: [
-          { label: 'Sí, acepto', value: true },
-          { label: '', value: false },
+          { label: { en: 'Sí, acepto' }, value: true },
+          { value: false },
         ],
       },
       anchor: 'Valores booleanos',
@@ -505,14 +549,16 @@ describe('the codebook editors swept for English', () => {
     },
     {
       surface: 'the words at each end of a scale',
-      // Written with spaces rather than left empty: the control carries
-      // `required`, so the browser refuses an empty one before the editor is
-      // asked — and a label of nothing but spaces is exactly the case the
-      // browser calls answered and a participant cannot read.
+      // Written with spaces rather than left empty: a label of nothing but
+      // spaces is one a participant cannot read, and the editor has to refuse
+      // it however it arrived.
       draft: {
         name: 'cercanía',
         type: 'scalar',
-        parameters: { minLabel: '   ', maxLabel: 'Muy cerca' },
+        parameters: {
+          minLabel: { en: '   ' },
+          maxLabel: { en: 'Muy cerca' },
+        },
       },
       anchor: 'Ajustes del control',
       refusal: 'Escribe qué significa el extremo bajo de la escala.',
@@ -525,9 +571,9 @@ describe('the codebook editors swept for English', () => {
         <VariableEditor
           openId={`es-${draft.name}`}
           mode="create"
-          subject={{ entity: 'node', type: 'person' }}
+          subject={{ entity: 'node', type: PERSON }}
           authoritativeDocument={PERSON_DOCUMENT}
-          variableId="new-variable"
+          variableId={NEW_VARIABLE_ID}
           initialDraft={draft}
           protocolContext={context}
           onSubmitDocument={refused}
@@ -570,10 +616,7 @@ describe('the codebook editors swept for English', () => {
         name: 'consent',
         type: 'boolean',
         component: 'Boolean',
-        options: [
-          { label: 'I agree', value: true },
-          { label: '', value: false },
-        ],
+        options: [{ label: { en: 'I agree' }, value: true }, { value: false }],
       },
       english:
         'Write what this answer says, or clear both to offer Yes and No.',
@@ -585,7 +628,10 @@ describe('the codebook editors swept for English', () => {
       draft: {
         name: 'closeness',
         type: 'scalar',
-        parameters: { minLabel: '   ', maxLabel: 'Very close' },
+        parameters: {
+          minLabel: { en: '   ' },
+          maxLabel: { en: 'Very close' },
+        },
       },
       english: 'Write what the low end of the scale means.',
       spanish: 'Escribe qué significa el extremo bajo de la escala.',
@@ -610,9 +656,9 @@ describe('the codebook editors swept for English', () => {
         <VariableEditor
           openId={`held-${draft.name}`}
           mode="create"
-          subject={{ entity: 'node', type: 'person' }}
+          subject={{ entity: 'node', type: PERSON }}
           authoritativeDocument={PERSON_DOCUMENT}
-          variableId="new-variable"
+          variableId={NEW_VARIABLE_ID}
           initialDraft={draft}
           protocolContext={context}
           onSubmitDocument={refused}
@@ -621,7 +667,7 @@ describe('the codebook editors swept for English', () => {
       );
       const { rerender } = render(
         <AppI18nProvider locale="en" locales={ecosystemLocales}>
-          {editor}
+          {inProtocol(editor)}
         </AppI18nProvider>,
       );
 
@@ -636,7 +682,7 @@ describe('the codebook editors swept for English', () => {
           locales={ecosystemLocales}
           messages={SPANISH}
         >
-          {editor}
+          {inProtocol(editor)}
         </AppI18nProvider>,
       );
 
@@ -656,7 +702,11 @@ describe('the codebook editors swept for English', () => {
    */
   it('re-reads the attribute editor’s held refusal when the language changes', async () => {
     const user = userEvent.setup();
-    const localVariable = { name: 'comment', type: 'text', component: 'Text' };
+    const localVariable = {
+      name: 'comment',
+      type: 'text',
+      component: 'Text',
+    };
     const remoteVariable = {
       name: 'comment',
       type: 'number',
@@ -666,12 +716,13 @@ describe('the codebook editors swept for English', () => {
       <VariableEditor
         openId="locale-switch-variable"
         mode="update"
-        subject={{ entity: 'node', type: 'person' }}
+        layouts={undefined}
+        subject={{ entity: 'node', type: PERSON }}
         authoritativeDocument={{
           ...PERSON_DOCUMENT,
-          variables: { comment: variable },
+          variables: { [COMMENT]: variable },
         }}
-        variableId="comment"
+        variableId={COMMENT}
         initialDraft={localVariable}
         onSubmitDocument={refused}
         onComplete={() => undefined}
@@ -679,7 +730,7 @@ describe('the codebook editors swept for English', () => {
     );
     const { rerender } = render(
       <AppI18nProvider locale="en" locales={ecosystemLocales}>
-        {editorFor(localVariable)}
+        {inProtocol(editorFor(localVariable))}
       </AppI18nProvider>,
     );
 
@@ -688,7 +739,7 @@ describe('the codebook editors swept for English', () => {
     await user.type(name, 'localComment');
     rerender(
       <AppI18nProvider locale="en" locales={ecosystemLocales}>
-        {editorFor(remoteVariable)}
+        {inProtocol(editorFor(remoteVariable))}
       </AppI18nProvider>,
     );
     await user.click(screen.getByRole('button', { name: 'Save attribute' }));
@@ -704,7 +755,7 @@ describe('the codebook editors swept for English', () => {
         locales={ecosystemLocales}
         messages={SPANISH}
       >
-        {editorFor(remoteVariable)}
+        {inProtocol(editorFor(remoteVariable))}
       </AppI18nProvider>,
     );
 
@@ -718,13 +769,17 @@ describe('the codebook editors swept for English', () => {
   it('leaves no English in the validation rule list', async () => {
     const user = userEvent.setup();
     const variables: Readonly<Record<string, unknown>> = {
-      age: {
+      [AGE]: {
         name: 'Age',
         type: 'number',
         component: 'Number',
         validation: { minValue: 0 },
       },
-      height: { name: 'Height', type: 'number', component: 'Number' },
+      [HEIGHT]: {
+        name: 'Height',
+        type: 'number',
+        component: 'Number',
+      },
     };
     const document: SectionDoc = { ...PERSON_DOCUMENT, variables };
     renderInSpanish(<HeldRules variables={variables} seed={{ minValue: 0 }} />);

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 
-import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import Spinner from '@codaco/fresco-ui/Spinner';
 import Heading from '@codaco/fresco-ui/typography/Heading';
@@ -60,15 +59,10 @@ type ImportState = 'waiting' | 'importing' | 'timeout' | 'error';
 
 // What Sketch is told when an import does not open. Sketch shows its own copy
 // and offers the download, so this is a diagnostic, not researcher-facing text.
-const describeFailure = (result: ProtocolOpenResult): string => {
-  switch (result.status) {
-    case 'error':
-    case 'validation-error':
-      return result.message;
-    default:
-      return PROTOCOL_OPEN_FAILURE_MESSAGE;
-  }
-};
+const describeFailure = (result: ProtocolOpenResult): string =>
+  result.status === 'error' || result.status === 'validation-error'
+    ? result.message
+    : PROTOCOL_OPEN_FAILURE_MESSAGE;
 
 /**
  * `/import-from-sketch`: receives a protocol from Sketch over postMessage and
@@ -86,6 +80,7 @@ export default function SketchImport() {
   const [, setLocation] = useLocation();
   // Read once: the opener cannot appear later, and reading it on every render
   // would let a re-render race the effect below.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- lib.dom types window.opener as any; it is a WindowProxy or null, possibly cross-origin, so instanceof Window cannot check it
   const [opener] = useState(() => window.opener as Window | null);
   const [state, setState] = useState<ImportState>('waiting');
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -94,7 +89,7 @@ export default function SketchImport() {
   const settled = useRef(false);
 
   useEffect(() => {
-    if (!opener || settled.current) return;
+    if (!opener || settled.current) return undefined;
     let intervalId: ReturnType<typeof setInterval> | undefined;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
@@ -224,7 +219,7 @@ export default function SketchImport() {
       <main
         className="flex min-h-dvh w-full items-center justify-center"
         aria-busy
-        aria-label={intl.formatMessage(commonMessages.loading)}
+        aria-label="Loading…"
       >
         <Spinner />
       </main>

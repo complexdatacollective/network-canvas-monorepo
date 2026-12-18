@@ -15,7 +15,7 @@
  *
  * ## How It Works
  *
- * 1. **Takes protocol field definitions** - Array of `{ variable, prompt, hint?, showValidationHints? }` objects
+ * 1. **Takes protocol field definitions** - Array of `{ variable, prompt, hint?, showValidationHints? }` objects, where `prompt` and `hint` are localized strings such as `{ en: 'What is your name?' }`
  * 2. **Looks up variable metadata** - Uses Redux selectors to get codebook info
  * 3. **Maps to form components** - Converts protocol types to form field components
  * 4. **Extracts validation** - Pulls validation rules from variable definitions
@@ -69,6 +69,7 @@
  * ## Important Notes
  *
  * - Requires Redux context with `protocol` and `session` slices
+ * - Requires a `ProtocolLocalizationProvider`, which resolves the localized prompts, hints and option labels
  * - Context-dependent validations (unique, sameAs) need network data in store
  * - The hook uses the protocol's codebook to determine field types and options
  */
@@ -87,20 +88,23 @@ import {
 } from '@codaco/protocol-validation';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
+import { testId, testTypeId, testVariableId } from '../__tests__/testIds';
 import useProtocolForm from './useProtocolForm';
+
+const PERSON = testTypeId('person');
 
 // Mock protocol data
 const mockProtocol = {
   name: 'Test Protocol',
   codebook: {
     node: {
-      person: {
+      [PERSON]: {
         name: 'Person',
-        displayVariable: 'name',
+        displayVariable: testVariableId('name'),
         iconVariant: 'add-a-person',
         variables: {
-          name: {
-            name: 'Name',
+          [testVariableId('name')]: {
+            [testVariableId('name')]: 'Name',
             type: 'text',
             component: 'Text',
             validation: {
@@ -109,16 +113,16 @@ const mockProtocol = {
               maxLength: 100,
             },
           },
-          email: {
-            name: 'Email',
+          [testVariableId('email')]: {
+            [testVariableId('name')]: 'Email',
             type: 'text',
             component: 'Text',
             validation: {
               required: true,
             },
           },
-          age: {
-            name: 'Age',
+          [testVariableId('age')]: {
+            [testVariableId('name')]: 'Age',
             type: 'number',
             component: 'Number',
             validation: {
@@ -126,45 +130,45 @@ const mockProtocol = {
               maxValue: 100,
             },
           },
-          gender: {
-            name: 'Gender',
+          [testVariableId('gender')]: {
+            [testVariableId('name')]: 'Gender',
             type: 'categorical',
             component: 'RadioGroup',
             options: [
-              { label: 'Male', value: 'male' },
-              { label: 'Female', value: 'female' },
-              { label: 'Non-binary', value: 'non_binary' },
-              { label: 'Prefer not to say', value: 'prefer_not_say' },
+              { label: { en: 'Male' }, value: 'male' },
+              { label: { en: 'Female' }, value: 'female' },
+              { label: { en: 'Non-binary' }, value: 'non_binary' },
+              { label: { en: 'Prefer not to say' }, value: 'prefer_not_say' },
             ],
             validation: {
               required: true,
             },
           },
-          occupation: {
-            name: 'Occupation',
+          [testVariableId('occupation')]: {
+            [testVariableId('name')]: 'Occupation',
             type: 'text',
             component: 'Text',
           },
-          favoriteColors: {
-            name: 'Favorite Colors',
+          [testVariableId('favoriteColors')]: {
+            [testVariableId('name')]: 'Favorite Colors',
             type: 'categorical',
             component: 'CheckboxGroup',
             options: [
-              { label: 'Red', value: 'red' },
-              { label: 'Blue', value: 'blue' },
-              { label: 'Green', value: 'green' },
-              { label: 'Yellow', value: 'yellow' },
-              { label: 'Purple', value: 'purple' },
-              { label: 'Orange', value: 'orange' },
-              { label: 'Pink', value: 'pink' },
+              { label: { en: 'Red' }, value: 'red' },
+              { label: { en: 'Blue' }, value: 'blue' },
+              { label: { en: 'Green' }, value: 'green' },
+              { label: { en: 'Yellow' }, value: 'yellow' },
+              { label: { en: 'Purple' }, value: 'purple' },
+              { label: { en: 'Orange' }, value: 'orange' },
+              { label: { en: 'Pink' }, value: 'pink' },
             ],
             validation: {
               minSelected: 1,
               maxSelected: 3,
             },
           },
-          birthDate: {
-            name: 'Birth Date',
+          [testVariableId('birthDate')]: {
+            [testVariableId('name')]: 'Birth Date',
             type: 'datetime',
             component: 'DatePicker',
             parameters: {
@@ -173,8 +177,8 @@ const mockProtocol = {
               max: '2010-12-31',
             },
           },
-          startDate: {
-            name: 'Start Date',
+          [testVariableId('startDate')]: {
+            [testVariableId('name')]: 'Start Date',
             type: 'datetime',
             component: 'RelativeDatePicker',
             parameters: {
@@ -183,66 +187,66 @@ const mockProtocol = {
               after: 90,
             },
           },
-          happiness: {
-            name: 'Happiness Level',
+          [testVariableId('happiness')]: {
+            [testVariableId('name')]: 'Happiness Level',
             type: 'scalar',
             component: 'VisualAnalogScale',
             parameters: {
-              minLabel: 'Very Unhappy',
-              maxLabel: 'Very Happy',
+              minLabel: { en: 'Very Unhappy' },
+              maxLabel: { en: 'Very Happy' },
             },
           },
-          satisfaction: {
-            name: 'Job Satisfaction',
+          [testVariableId('satisfaction')]: {
+            [testVariableId('name')]: 'Job Satisfaction',
             type: 'ordinal',
             component: 'LikertScale',
             options: [
-              { label: 'Very Dissatisfied', value: 1 },
-              { label: 'Dissatisfied', value: 2 },
-              { label: 'Neutral', value: 3 },
-              { label: 'Satisfied', value: 4 },
-              { label: 'Very Satisfied', value: 5 },
+              { label: { en: 'Very Dissatisfied' }, value: 1 },
+              { label: { en: 'Dissatisfied' }, value: 2 },
+              { label: { en: 'Neutral' }, value: 3 },
+              { label: { en: 'Satisfied' }, value: 4 },
+              { label: { en: 'Very Satisfied' }, value: 5 },
             ],
           },
-          isEmployed: {
-            name: 'Currently Employed',
+          [testVariableId('isEmployed')]: {
+            [testVariableId('name')]: 'Currently Employed',
             type: 'boolean',
             component: 'Toggle',
           },
-          acceptTerms: {
-            name: 'Accept Terms',
+          [testVariableId('acceptTerms')]: {
+            [testVariableId('name')]: 'Accept Terms',
             type: 'boolean',
             component: 'Boolean',
           },
-          preferredContact: {
-            name: 'Preferred Contact Method',
+          [testVariableId('preferredContact')]: {
+            [testVariableId('name')]: 'Preferred Contact Method',
             type: 'categorical',
             component: 'ToggleButtonGroup',
             placeholder: 'Select a method...',
             options: [
-              { label: 'Email', value: 'email' },
-              { label: 'Phone', value: 'phone' },
-              { label: 'SMS', value: 'sms' },
+              { label: { en: 'Email' }, value: 'email' },
+              { label: { en: 'Phone' }, value: 'phone' },
+              { label: { en: 'SMS' }, value: 'sms' },
             ],
           },
-          bio: {
-            name: 'Biography',
+          [testVariableId('bio')]: {
+            [testVariableId('name')]: 'Biography',
             type: 'text',
             component: 'TextArea',
             validation: {
               maxLength: 500,
             },
           },
-          nickname: {
-            name: 'Nickname',
+          [testVariableId('nickname')]: {
+            [testVariableId('name')]: 'Nickname',
             type: 'text',
             component: 'Text',
             validation: {
               unique: true,
             },
           },
-          password: {
-            name: 'Password',
+          [testVariableId('password')]: {
+            [testVariableId('name')]: 'Password',
             type: 'text',
             component: 'Text',
             validation: {
@@ -250,38 +254,38 @@ const mockProtocol = {
               minLength: 8,
             },
           },
-          confirmPassword: {
-            name: 'Confirm Password',
+          [testVariableId('confirmPassword')]: {
+            [testVariableId('name')]: 'Confirm Password',
             type: 'text',
             component: 'Text',
             validation: {
               required: true,
-              sameAs: 'password',
+              sameAs: testVariableId('password'),
             },
           },
-          startAge: {
-            name: 'Start Age',
+          [testVariableId('startAge')]: {
+            [testVariableId('name')]: 'Start Age',
             type: 'number',
             component: 'Number',
             validation: {
               required: true,
             },
           },
-          endAge: {
-            name: 'End Age',
+          [testVariableId('endAge')]: {
+            [testVariableId('name')]: 'End Age',
             type: 'number',
             component: 'Number',
             validation: {
               required: true,
-              greaterThanVariable: 'startAge',
+              greaterThanVariable: testVariableId('startAge'),
             },
           },
-          alternateEmail: {
-            name: 'Alternate Email',
+          [testVariableId('alternateEmail')]: {
+            [testVariableId('name')]: 'Alternate Email',
             type: 'text',
             component: 'Text',
             validation: {
-              differentFrom: 'email',
+              differentFrom: testVariableId('email'),
             },
           },
         },
@@ -291,10 +295,10 @@ const mockProtocol = {
   stages: [
     {
       type: 'NameGenerator',
-      label: 'Name Generator',
+      label: { en: 'Name Generator' },
       subject: {
         entity: 'node',
-        type: 'person',
+        types: [PERSON],
       },
     },
   ],
@@ -307,9 +311,6 @@ const createMockStore = () => {
     codebook: mockProtocol.codebook,
     stages: mockProtocol.stages,
     assets: [],
-    experiments: {
-      encryptedVariables: false,
-    },
   };
 
   const mockSessionState = {
@@ -324,20 +325,20 @@ const createMockStore = () => {
         // Existing nodes for testing unique validation
         {
           _uid: 'existing-node-1',
-          type: 'person',
+          type: PERSON,
           [entityAttributesProperty]: {
-            name: 'John',
-            nickname: 'Johnny',
-            email: 'john@example.com',
+            [testVariableId('name')]: 'John',
+            [testVariableId('nickname')]: 'Johnny',
+            [testVariableId('email')]: 'john@example.com',
           },
         },
         {
           _uid: 'existing-node-2',
-          type: 'person',
+          type: PERSON,
           [entityAttributesProperty]: {
-            name: 'Jane',
-            nickname: 'JaneD',
-            email: 'jane@example.com',
+            [testVariableId('name')]: 'Jane',
+            [testVariableId('nickname')]: 'JaneD',
+            [testVariableId('email')]: 'jane@example.com',
           },
         },
       ],
@@ -434,16 +435,19 @@ export const BasicFields: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('name'),
-        prompt: 'What is your name?',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('name')),
+        prompt: { en: 'What is your name?' },
       },
       {
-        variable: asEntityAttributeReference('email'),
-        prompt: 'What is your email?',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('email')),
+        prompt: { en: 'What is your email?' },
       },
       {
-        variable: asEntityAttributeReference('age'),
-        prompt: 'How old are you?',
+        id: testId('field-3'),
+        variable: asEntityAttributeReference(testVariableId('age')),
+        prompt: { en: 'How old are you?' },
       },
     ],
     autoFocus: false,
@@ -462,12 +466,14 @@ export const WithAutoFocus: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('name'),
-        prompt: 'What is your name?',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('name')),
+        prompt: { en: 'What is your name?' },
       },
       {
-        variable: asEntityAttributeReference('occupation'),
-        prompt: 'What is your occupation?',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('occupation')),
+        prompt: { en: 'What is your occupation?' },
       },
     ],
     autoFocus: true,
@@ -486,12 +492,14 @@ export const SelectionFields: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('gender'),
-        prompt: 'What is your gender?',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('gender')),
+        prompt: { en: 'What is your gender?' },
       },
       {
-        variable: asEntityAttributeReference('favoriteColors'),
-        prompt: 'Select your favorite colors (1-3)',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('favoriteColors')),
+        prompt: { en: 'Select your favorite colors (1-3)' },
       },
     ],
   },
@@ -509,16 +517,21 @@ export const ToggleFields: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('isEmployed'),
-        prompt: 'Are you currently employed?',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('isEmployed')),
+        prompt: { en: 'Are you currently employed?' },
       },
       {
-        variable: asEntityAttributeReference('acceptTerms'),
-        prompt: 'I accept the terms and conditions',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('acceptTerms')),
+        prompt: { en: 'I accept the terms and conditions' },
       },
       {
-        variable: asEntityAttributeReference('preferredContact'),
-        prompt: 'Preferred contact method',
+        id: testId('field-3'),
+        variable: asEntityAttributeReference(
+          testVariableId('preferredContact'),
+        ),
+        prompt: { en: 'Preferred contact method' },
       },
     ],
   },
@@ -536,12 +549,14 @@ export const DateFields: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('birthDate'),
-        prompt: 'When were you born?',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('birthDate')),
+        prompt: { en: 'When were you born?' },
       },
       {
-        variable: asEntityAttributeReference('startDate'),
-        prompt: 'When did you start your current job?',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('startDate')),
+        prompt: { en: 'When did you start your current job?' },
       },
     ],
   },
@@ -559,12 +574,14 @@ export const ScaleFields: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('happiness'),
-        prompt: 'How happy are you overall?',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('happiness')),
+        prompt: { en: 'How happy are you overall?' },
       },
       {
-        variable: asEntityAttributeReference('satisfaction'),
-        prompt: 'How satisfied are you with your job?',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('satisfaction')),
+        prompt: { en: 'How satisfied are you with your job?' },
       },
     ],
   },
@@ -582,12 +599,14 @@ export const TextAreaField: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('name'),
-        prompt: 'What is your name?',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('name')),
+        prompt: { en: 'What is your name?' },
       },
       {
-        variable: asEntityAttributeReference('bio'),
-        prompt: 'Tell us about yourself (max 500 characters)',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('bio')),
+        prompt: { en: 'Tell us about yourself (max 500 characters)' },
       },
     ],
   },
@@ -604,37 +623,44 @@ export const WithInitialValues: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('name'),
-        prompt: 'What is your name?',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('name')),
+        prompt: { en: 'What is your name?' },
       },
       {
-        variable: asEntityAttributeReference('age'),
-        prompt: 'How old are you?',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('age')),
+        prompt: { en: 'How old are you?' },
       },
       {
-        variable: asEntityAttributeReference('gender'),
-        prompt: 'What is your gender?',
+        id: testId('field-3'),
+        variable: asEntityAttributeReference(testVariableId('gender')),
+        prompt: { en: 'What is your gender?' },
       },
       {
-        variable: asEntityAttributeReference('favoriteColors'),
-        prompt: 'Select your favorite colors',
+        id: testId('field-4'),
+        variable: asEntityAttributeReference(testVariableId('favoriteColors')),
+        prompt: { en: 'Select your favorite colors' },
       },
       {
-        variable: asEntityAttributeReference('isEmployed'),
-        prompt: 'Are you currently employed?',
+        id: testId('field-5'),
+        variable: asEntityAttributeReference(testVariableId('isEmployed')),
+        prompt: { en: 'Are you currently employed?' },
       },
       {
-        variable: asEntityAttributeReference('bio'),
-        prompt: 'Tell us about yourself',
+        id: testId('field-6'),
+        variable: asEntityAttributeReference(testVariableId('bio')),
+        prompt: { en: 'Tell us about yourself' },
       },
     ],
     initialValues: {
-      name: 'John Doe',
-      age: 32,
-      gender: 'male',
-      favoriteColors: ['blue', 'green'],
-      isEmployed: true,
-      bio: 'A software developer passionate about building great user experiences.',
+      [testVariableId('name')]: 'John Doe',
+      [testVariableId('age')]: 32,
+      [testVariableId('gender')]: 'male',
+      [testVariableId('favoriteColors')]: ['blue', 'green'],
+      [testVariableId('isEmployed')]: true,
+      [testVariableId('bio')]:
+        'A software developer passionate about building great user experiences.',
     },
   },
   parameters: {
@@ -651,44 +677,56 @@ export const ComprehensiveForm: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('name'),
-        prompt: 'What is your name?',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('name')),
+        prompt: { en: 'What is your name?' },
       },
       {
-        variable: asEntityAttributeReference('email'),
-        prompt: 'What is your email?',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('email')),
+        prompt: { en: 'What is your email?' },
       },
       {
-        variable: asEntityAttributeReference('age'),
-        prompt: 'How old are you?',
+        id: testId('field-3'),
+        variable: asEntityAttributeReference(testVariableId('age')),
+        prompt: { en: 'How old are you?' },
       },
       {
-        variable: asEntityAttributeReference('gender'),
-        prompt: 'What is your gender?',
+        id: testId('field-4'),
+        variable: asEntityAttributeReference(testVariableId('gender')),
+        prompt: { en: 'What is your gender?' },
       },
       {
-        variable: asEntityAttributeReference('occupation'),
-        prompt: 'What is your occupation?',
+        id: testId('field-5'),
+        variable: asEntityAttributeReference(testVariableId('occupation')),
+        prompt: { en: 'What is your occupation?' },
       },
       {
-        variable: asEntityAttributeReference('isEmployed'),
-        prompt: 'Are you currently employed?',
+        id: testId('field-6'),
+        variable: asEntityAttributeReference(testVariableId('isEmployed')),
+        prompt: { en: 'Are you currently employed?' },
       },
       {
-        variable: asEntityAttributeReference('satisfaction'),
-        prompt: 'How satisfied are you with your job?',
+        id: testId('field-7'),
+        variable: asEntityAttributeReference(testVariableId('satisfaction')),
+        prompt: { en: 'How satisfied are you with your job?' },
       },
       {
-        variable: asEntityAttributeReference('favoriteColors'),
-        prompt: 'What are your favorite colors? (Select 1-3)',
+        id: testId('field-8'),
+        variable: asEntityAttributeReference(testVariableId('favoriteColors')),
+        prompt: { en: 'What are your favorite colors? (Select 1-3)' },
       },
       {
-        variable: asEntityAttributeReference('preferredContact'),
-        prompt: 'How should we contact you?',
+        id: testId('field-9'),
+        variable: asEntityAttributeReference(
+          testVariableId('preferredContact'),
+        ),
+        prompt: { en: 'How should we contact you?' },
       },
       {
-        variable: asEntityAttributeReference('bio'),
-        prompt: 'Tell us about yourself',
+        id: testId('field-10'),
+        variable: asEntityAttributeReference(testVariableId('bio')),
+        prompt: { en: 'Tell us about yourself' },
       },
     ],
     autoFocus: true,
@@ -707,8 +745,9 @@ export const MinimalForm: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('name'),
-        prompt: 'What is your name?',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('name')),
+        prompt: { en: 'What is your name?' },
       },
     ],
   },
@@ -725,9 +764,11 @@ export const UniqueValidation: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('nickname'),
-        prompt:
-          'Enter a unique nickname (try "Johnny" or "JaneD" to see validation error)',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('nickname')),
+        prompt: {
+          en: 'Enter a unique nickname (try "Johnny" or "JaneD" to see validation error)',
+        },
       },
     ],
   },
@@ -745,12 +786,14 @@ export const SameAsValidation: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('password'),
-        prompt: 'Enter your password',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('password')),
+        prompt: { en: 'Enter your password' },
       },
       {
-        variable: asEntityAttributeReference('confirmPassword'),
-        prompt: 'Confirm your password',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('confirmPassword')),
+        prompt: { en: 'Confirm your password' },
       },
     ],
   },
@@ -768,12 +811,16 @@ export const DifferentFromValidation: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('email'),
-        prompt: 'Enter your primary email',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('email')),
+        prompt: { en: 'Enter your primary email' },
       },
       {
-        variable: asEntityAttributeReference('alternateEmail'),
-        prompt: 'Enter an alternate email (must be different from primary)',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('alternateEmail')),
+        prompt: {
+          en: 'Enter an alternate email (must be different from primary)',
+        },
       },
     ],
   },
@@ -791,12 +838,14 @@ export const GreaterThanVariableValidation: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('startAge'),
-        prompt: 'Enter start age',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('startAge')),
+        prompt: { en: 'Enter start age' },
       },
       {
-        variable: asEntityAttributeReference('endAge'),
-        prompt: 'Enter end age (must be greater than start age)',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('endAge')),
+        prompt: { en: 'Enter end age (must be greater than start age)' },
       },
     ],
   },
@@ -814,33 +863,43 @@ export const ContextDependentValidations: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('nickname'),
-        prompt:
-          'Enter a unique nickname (try "Johnny" or "JaneD" to see validation error)',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('nickname')),
+        prompt: {
+          en: 'Enter a unique nickname (try "Johnny" or "JaneD" to see validation error)',
+        },
       },
       {
-        variable: asEntityAttributeReference('password'),
-        prompt: 'Enter your password',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('password')),
+        prompt: { en: 'Enter your password' },
       },
       {
-        variable: asEntityAttributeReference('confirmPassword'),
-        prompt: 'Confirm your password (must match password)',
+        id: testId('field-3'),
+        variable: asEntityAttributeReference(testVariableId('confirmPassword')),
+        prompt: { en: 'Confirm your password (must match password)' },
       },
       {
-        variable: asEntityAttributeReference('email'),
-        prompt: 'Enter your primary email',
+        id: testId('field-4'),
+        variable: asEntityAttributeReference(testVariableId('email')),
+        prompt: { en: 'Enter your primary email' },
       },
       {
-        variable: asEntityAttributeReference('alternateEmail'),
-        prompt: 'Enter an alternate email (must be different from primary)',
+        id: testId('field-5'),
+        variable: asEntityAttributeReference(testVariableId('alternateEmail')),
+        prompt: {
+          en: 'Enter an alternate email (must be different from primary)',
+        },
       },
       {
-        variable: asEntityAttributeReference('startAge'),
-        prompt: 'Enter start age',
+        id: testId('field-6'),
+        variable: asEntityAttributeReference(testVariableId('startAge')),
+        prompt: { en: 'Enter start age' },
       },
       {
-        variable: asEntityAttributeReference('endAge'),
-        prompt: 'Enter end age (must be greater than start age)',
+        id: testId('field-7'),
+        variable: asEntityAttributeReference(testVariableId('endAge')),
+        prompt: { en: 'Enter end age (must be greater than start age)' },
       },
     ],
   },
@@ -858,18 +917,23 @@ export const HintText: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('name'),
-        prompt: 'What is your name?',
-        hint: 'Enter your full legal name as it appears on official documents.',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('name')),
+        prompt: { en: 'What is your name?' },
+        hint: {
+          en: 'Enter your full legal name as it appears on official documents.',
+        },
       },
       {
-        variable: asEntityAttributeReference('email'),
-        prompt: 'What is your email?',
-        hint: 'We will use this to send you a confirmation.',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('email')),
+        prompt: { en: 'What is your email?' },
+        hint: { en: 'We will use this to send you a confirmation.' },
       },
       {
-        variable: asEntityAttributeReference('age'),
-        prompt: 'How old are you?',
+        id: testId('field-3'),
+        variable: asEntityAttributeReference(testVariableId('age')),
+        prompt: { en: 'How old are you?' },
       },
     ],
   },
@@ -887,25 +951,29 @@ export const ValidationHints: Story = {
   args: {
     fields: [
       {
-        variable: asEntityAttributeReference('name'),
-        prompt: 'What is your name?',
-        hint: 'Enter your full legal name.',
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(testVariableId('name')),
+        prompt: { en: 'What is your name?' },
+        hint: { en: 'Enter your full legal name.' },
         showValidationHints: true,
       },
       {
-        variable: asEntityAttributeReference('email'),
-        prompt: 'What is your email?',
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(testVariableId('email')),
+        prompt: { en: 'What is your email?' },
         showValidationHints: true,
       },
       {
-        variable: asEntityAttributeReference('age'),
-        prompt: 'How old are you?',
+        id: testId('field-3'),
+        variable: asEntityAttributeReference(testVariableId('age')),
+        prompt: { en: 'How old are you?' },
         showValidationHints: true,
       },
       {
-        variable: asEntityAttributeReference('favoriteColors'),
-        prompt: 'Select your favorite colors',
-        hint: 'Pick the colors you like most.',
+        id: testId('field-4'),
+        variable: asEntityAttributeReference(testVariableId('favoriteColors')),
+        prompt: { en: 'Select your favorite colors' },
+        hint: { en: 'Pick the colors you like most.' },
         showValidationHints: true,
       },
     ],

@@ -3,20 +3,35 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import type { RuleDraft } from '../rules/rule.ts';
 import { NO_RULES_MESSAGE } from '../rules/ruleSet.ts';
 import { useRuleSetValidation } from '../rules/useRuleSetValidation.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../testing/host/createInMemoryHost.ts';
+import {
+  fixtureLayoutId,
+  fixtureStageId,
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../testing/protocolFixture.ts';
+import { testId } from '../testing/testId.ts';
 import { FilterRuleSetField, QueryRuleSetField } from './RuleSetField.tsx';
+
+const PERSON = fixtureTypeId('node', 'person');
+const KNOWS = fixtureTypeId('edge', 'knows');
+const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
+const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
 
 /** Where the schema keeps a stage's skip-logic rules, and its own filter. */
 const SKIP_LOGIC_RULES = 'skipLogic.filter';
 const FILTER_RULES = 'filter';
 
-const SKIP_LOGIC_STAGE = sectionId({ kind: 'stage', stageId: 'information-1' });
+const SKIP_LOGIC_STAGE = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('information-1'),
+});
 
 /**
  * The skip-logic rule builder, mounted the way `SkipLogicSection` mounts it.
@@ -76,20 +91,66 @@ const holdingSkipLogic =
 
 /** Everyone over 65 the participant knows: two rules, so they must combine. */
 const OLDER_THAN_65: RuleDraft = {
-  id: 'rule-older',
+  id: testId('rule-older'),
   type: 'node',
   options: {
-    type: 'person',
-    attribute: 'age',
+    type: PERSON,
+    attribute: AGE,
     operator: 'GREATER_THAN',
     value: 65,
   },
 };
 
 const KNOWS_SOMEBODY: RuleDraft = {
-  id: 'rule-knows',
+  id: testId('rule-knows'),
   type: 'edge',
-  options: { type: 'knows', operator: 'EXISTS' },
+  options: { type: KNOWS, operator: 'EXISTS' },
+};
+
+/** Everyone the participant has placed on the canvas. */
+const PLACED: RuleDraft = {
+  id: testId('rule-placed'),
+  type: 'node',
+  options: {
+    type: PERSON,
+    attribute: fixtureLayoutId('layout'),
+    operator: 'EXISTS',
+  },
+};
+
+const PERSON_TYPE = sectionId({ kind: 'codebookNode', typeId: PERSON });
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A person's name protected by the participant's passphrase. */
+const encryptingNames = (host: InMemoryHost) => {
+  const { document } = host.store.read(PERSON_TYPE);
+  const variables = isRecord(document.variables) ? document.variables : {};
+  const name = isRecord(variables[NAME]) ? variables[NAME] : {};
+  host.store.applyAsCollaborator(PERSON_TYPE, {
+    ...document,
+    variables: { ...variables, [NAME]: { ...name, encrypted: true } },
+  });
+};
+
+/** Anyone the participant has not named. */
+const NAME_UNANSWERED: RuleDraft = {
+  id: testId('rule-unnamed'),
+  type: 'node',
+  options: { type: PERSON, attribute: NAME, operator: 'NOT_EXISTS' },
+};
+
+/** Anyone named Ada, which an encrypted name cannot be checked for. */
+const NAMED_ADA: RuleDraft = {
+  id: testId('rule-ada'),
+  type: 'node',
+  options: {
+    type: PERSON,
+    attribute: NAME,
+    operator: 'EXACTLY',
+    value: 'Ada',
+  },
 };
 
 const meta = {
@@ -105,7 +166,7 @@ const meta = {
     },
   },
   args: {
-    stageId: 'information-1',
+    stageId: fixtureStageId('information-1'),
     sectionTitle: 'Skip logic',
     children: <SkipLogicRules />,
   },
@@ -156,6 +217,25 @@ export const TheRulesAStageHolds: Story = {
     await expect(
       canvas.getByRole('radio', { name: 'All rules must match' }),
     ).toBeChecked();
+  },
+};
+
+/**
+ * A stored rule that names a layout rather than an attribute. A layout is a
+ * codebook entry of its own, so the rule is read back by the layout's name,
+ * and no new rule can be written about one.
+ */
+export const ARuleNamingALayout: Story = {
+  args: { seedEdit: holdingSkipLogic([PLACED]) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await expect(
+      await canvas.findByRole('button', {
+        name: /^Edit rule: person where layout/u,
+      }),
+    ).toBeInTheDocument();
   },
 };
 
@@ -279,8 +359,8 @@ export const TheSaveIsRefusedWithNoRules: Story = {
  */
 export const AFilterCannotAskAboutTheEgo: Story = {
   args: {
-    stageId: 'name-generator-1',
-    sectionTitle: 'Stage filter',
+    stageId: fixtureStageId('name-generator-1'),
+    sectionTitle: 'Filter network',
     children: <StageFilterRules />,
   },
   play: async ({ canvasElement }) => {
@@ -304,5 +384,116 @@ export const AFilterCannotAskAboutTheEgo: Story = {
         name: 'Ego - match one of the ego attributes.',
       }),
     ).toBeNull();
+  },
+};
+
+/**
+ * Rules on an attribute the participant's passphrase protects.
+ *
+ * Rules are checked without the passphrase, so one comparing the answers would
+ * only ever compare encrypted text, and the schema refuses it. Whether the
+ * attribute was answered survives encryption, so a rule asking only that is
+ * allowed. The stored comparison is marked on its own row; the presence rule
+ * beside it is not.
+ */
+export const RulesOnAnEncryptedAttribute: Story = {
+  args: {
+    seedEdit: (host) => {
+      encryptingNames(host);
+      holdingSkipLogic([NAME_UNANSWERED, NAMED_ADA], 'OR')(host);
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await expect(
+      await canvas.findAllByRole('button', { name: /^Edit rule:/ }),
+    ).toHaveLength(2);
+    const marked = canvasElement.querySelectorAll(
+      '[data-rule-problem="encryptedAttribute"]',
+    );
+    await expect(marked).toHaveLength(1);
+    await expect(marked[0]?.parentElement).toHaveTextContent('Ada');
+    await expect(marked[0]?.parentElement).not.toHaveTextContent(
+      'does not exist',
+    );
+  },
+};
+
+/**
+ * Writing a rule on an encrypted attribute: the attribute is offered, with only
+ * the two operators that ask whether it was answered, and a hint saying why.
+ */
+export const WritingARuleOnAnEncryptedAttribute: Story = {
+  args: { seedEdit: encryptingNames },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Add new skip logic rule' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Construct a Rule',
+    });
+    await userEvent.click(
+      within(dialog).getByRole('radio', {
+        name: 'Node - match a node type or one of its attributes.',
+      }),
+    );
+    await userEvent.click(
+      await within(dialog).findByRole('radio', { name: 'person' }),
+    );
+    await userEvent.click(
+      await within(dialog).findByRole('option', { name: /Attribute/ }),
+    );
+    await userEvent.click(
+      await within(dialog).findByRole('combobox', {
+        name: /^Node attribute/u,
+      }),
+    );
+    // The attribute window opens over the rule dialog, so it is found by its
+    // own marker: the dialog underneath is still in the accessibility tree.
+    const attributes = await waitFor(() => {
+      const opened = document.body.querySelector<HTMLElement>(
+        '[data-attribute-picker-popup][data-open]',
+      );
+      if (opened === null) throw new Error('The attribute window is closed.');
+      return opened;
+    });
+    await userEvent.click(
+      within(attributes).getByRole('option', { name: 'name' }),
+    );
+
+    const operator = await within(dialog).findByRole<HTMLSelectElement>(
+      'combobox',
+      { name: /Operator/ },
+    );
+    await expect(
+      Array.from(operator.options).flatMap((option) =>
+        option.value === '' ? [] : [option.value],
+      ),
+    ).toEqual(['EXISTS', 'NOT_EXISTS']);
+    await expect(
+      within(dialog).getByText(
+        'This attribute is encrypted. Rules are checked without the participant’s passphrase, so a rule can only check whether it is answered.',
+      ),
+    ).toBeInTheDocument();
+
+    await userEvent.selectOptions(operator, 'EXISTS');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Finish and Close' }),
+    );
+    await waitFor(async () => {
+      await expect(
+        screen.queryByRole('dialog', { name: 'Construct a Rule' }),
+      ).toBeNull();
+    });
+
+    await expect(
+      await canvas.findByRole('button', { name: /^Edit rule:/ }),
+    ).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-rule-problem]')).toBeNull();
   },
 };

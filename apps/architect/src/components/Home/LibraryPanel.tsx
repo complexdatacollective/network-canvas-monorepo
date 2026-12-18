@@ -1,6 +1,8 @@
 import {
+  CircleArrowUp,
   Download,
   Ellipsis,
+  ExternalLink as ExternalLinkIcon,
   FolderOpen,
   Info,
   Loader2,
@@ -30,7 +32,7 @@ import {
   useAppIntl,
 } from '@codaco/app-i18n/react';
 import { Badge } from '@codaco/fresco-ui/Badge';
-import Button, { IconButton } from '@codaco/fresco-ui/Button';
+import { Button, IconButton } from '@codaco/fresco-ui/Button';
 import { Collection } from '@codaco/fresco-ui/collection/components/Collection';
 import { ListLayout } from '@codaco/fresco-ui/collection/layout/ListLayout';
 import type { ItemProps } from '@codaco/fresco-ui/collection/types';
@@ -54,7 +56,12 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import Table from '~/components/Assets/Table';
+import {
+  DownloadRefusalMessage,
+  DownloadRefusalTitle,
+} from '~/components/DefaultLanguageTextAlert';
 import ExternalLink from '~/components/ExternalLink';
+import { APP_SCHEMA_VERSION } from '~/config';
 import { useAppDispatch } from '~/ducks/hooks';
 import { deleteLibraryProtocol } from '~/ducks/modules/userActions/userActions';
 import { useProtocolLibrary } from '~/hooks/useProtocolLibrary';
@@ -64,11 +71,24 @@ import { sampleProtocol } from '~/templates/sample-protocol';
 import { clearAllStorage, type StoredProtocolRow } from '~/utils/assetDB';
 import { getProtocolAssetCount } from '~/utils/assetUtils';
 import {
+  downloadLegacyProtocolAsNetcanvas,
   downloadProtocolAsNetcanvas,
+  DownloadRefusedError,
   UnresolvedAssetsError,
 } from '~/utils/bundleProtocol';
+import { beginExport } from '~/utils/criticalOperation';
 import { documentationLinks } from '~/utils/documentationLinks';
+import {
+  getBundledLegacyArchitect,
+  LEGACY_ARCHITECT_MAJOR,
+} from '~/utils/legacyArchitect';
+import {
+  countLegacyAssets,
+  type LegacyStoredProtocolRow,
+} from '~/utils/legacyProtocolLibrary';
 import { reportError } from '~/utils/reportError';
+
+import { legacyProtocolMessages } from '../legacyProtocolMessages';
 
 // Rich-text tag renderers live at module scope so they keep one identity across
 // renders (an inline arrow returning JSX is a component defined during render).
@@ -86,12 +106,6 @@ const renderSavingAndBackingUpLink = (chunks: ReactNode[]) => (
   </ExternalLink>
 );
 
-const renderProtocolGalleryLink = (chunks: ReactNode[]) => (
-  <ExternalLink href={documentationLinks.protocolGallery}>
-    {chunks}
-  </ExternalLink>
-);
-
 const chromeMessages = defineMessages({
   templateCount: {
     id: 'architect.home.libraryPanel.templateCount',
@@ -102,19 +116,21 @@ const chromeMessages = defineMessages({
     id: 'architect.chrome.home.libraryPanel.anExampleIntroducingTheKeyFeatures',
     defaultMessage:
       'An example introducing the key features and techniques available in Network Canvas.',
-    description: 'The description text in components / Home / LibraryPanel.',
+    description:
+      'Description of the Sample Protocol in the Templates tab of the start screen; used only if the sample protocol has no description of its own.',
   },
   yourProtocolsAreSavedOnlyOn: {
     id: 'architect.chrome.home.libraryPanel.yourProtocolsAreSavedOnlyOn',
     defaultMessage:
       '{protocolCount, plural, one {Your protocol is saved only on this device. It is never uploaded to a server.} other {Your # protocols are saved only on this device. They are never uploaded to a server.}}',
     description:
-      'Researcher-facing explanatory text in components / Home / LibraryPanel.',
+      'Tooltip on the info button above the Recent list of the start screen, reassuring the researcher that protocols stay on this device. protocolCount is the number of saved protocols.',
   },
   thisProtocolHasNoDescription: {
     id: 'architect.chrome.home.libraryPanel.thisProtocolHasNoDescription',
     defaultMessage: 'This protocol has no description.',
-    description: 'Visible text in components / Home / LibraryPanel.',
+    description:
+      'Shown in the protocol info dialog in place of the description when the protocol has none.',
   },
 });
 const additionalMessages = defineMessages({
@@ -122,19 +138,22 @@ const additionalMessages = defineMessages({
     id: 'architect.additional.home.libraryPanel.moreExamplesOfNetworkCanvasProtocols',
     defaultMessage:
       'More examples of Network Canvas protocols can be found on our <ExternalLink>Protocol Gallery</ExternalLink>.',
-    description: 'Visible text in components / Home / LibraryPanel.',
+    description:
+      'Text of the Looking for more card on the start screen. ExternalLink wraps the words Protocol Gallery, which link to the online gallery of example protocols.',
   },
   becauseYourWorkIsStoredLocally: {
     id: 'architect.additional.home.libraryPanel.becauseYourWorkIsStoredLocally',
     defaultMessage:
       'Because your work is stored locally, clearing Architect\'s app data, or using "Clear all protocols", will permanently remove it. Download the protocol as a <code>.netcanvas</code> file to save a copy or move it to another device. See our guide to <ExternalLink>saving and backing up your work</ExternalLink> for more.',
-    description: 'Visible text in components / Home / LibraryPanel.',
+    description:
+      'Paragraph in the Protocol Storage dialog warning that protocols saved in the browser are lost if app data is cleared or Clear all protocols is used. code wraps the file extension .netcanvas; ExternalLink wraps the link to the saving and backing up guide.',
   },
   lookingForInspirationBrowseExampleResearch: {
     id: 'architect.additional.home.libraryPanel.lookingForInspirationBrowseExampleResearch',
     defaultMessage:
       'Looking for inspiration? Browse example research protocols in the <ExternalLink>Protocol Gallery</ExternalLink>.',
-    description: 'Visible text in components / Home / LibraryPanel.',
+    description:
+      'Paragraph in the Protocol Storage dialog suggesting example protocols. ExternalLink wraps the words Protocol Gallery, which link to the online gallery.',
   },
 });
 const messages = defineMessages({
@@ -154,218 +173,217 @@ const messages = defineMessages({
     description:
       'Complete presentation message. Preserve authored values; the translator controls spacing and punctuation.',
   },
-  actionsFor: {
-    id: 'architect.home.libraryPanel.actionsFor',
-    defaultMessage: 'Actions for {name}',
-    description: 'The aria-label text in components / Home / LibraryPanel.',
-  },
   open: {
     id: 'architect.home.libraryPanel.open',
     defaultMessage: 'Open',
-    description: 'Visible text in components / Home / LibraryPanel.',
+    description:
+      'Menu item on a protocol row of the start screen that opens that protocol for editing.',
   },
   seeMoreInfo: {
     id: 'architect.home.libraryPanel.seeMoreInfo',
     defaultMessage: 'See more info',
-    description: 'Visible text in components / Home / LibraryPanel.',
+    description:
+      'Menu item on a protocol row of the start screen that opens a dialog with details of the protocol, such as number of stages, types and dates.',
   },
   download: {
     id: 'architect.home.libraryPanel.download',
     defaultMessage: 'Download',
-    description: 'Visible text in components / Home / LibraryPanel.',
-  },
-  protocolGallery: {
-    id: 'architect.home.libraryPanel.protocolGallery',
-    defaultMessage: 'Protocol gallery',
-    description: 'The aria-label text in components / Home / LibraryPanel.',
+    description:
+      "Menu item on a protocol row of the start screen that saves the protocol to the researcher's computer as a .netcanvas file. Download is the action, not a noun.",
   },
   lookingForMore: {
     id: 'architect.home.libraryPanel.lookingForMore',
     defaultMessage: 'Looking for more?',
-    description: 'Visible text in components / Home / LibraryPanel.',
-  },
-  dismiss: {
-    id: 'architect.home.libraryPanel.dismiss',
-    defaultMessage: 'Dismiss',
-    description: 'The aria-label text in components / Home / LibraryPanel.',
+    description:
+      'Heading of the card on the start screen that points to the online Protocol Gallery of example protocols.',
   },
   someAssetsCouldNotBeIncluded: {
     id: 'architect.home.libraryPanel.someAssetsCouldNotBeIncluded',
     defaultMessage: 'Some resources could not be read',
-    description: 'The title text in components / Home / LibraryPanel.',
+    description:
+      'Title of the dialog shown when downloading a protocol is stopped because some of its uploaded resource files could not be read.',
   },
   wasDownloadedButThese: {
     id: 'architect.home.libraryPanel.wasDownloadedButThese',
     defaultMessage:
       'These resources could not be read, so "{value1}" was not downloaded: {assetList}. Open the protocol and add the files again in Resources, then download it.',
-    description: 'The description text in components / Home / LibraryPanel.',
+    description:
+      'Body of the dialog shown when downloading a protocol is stopped because some resource files could not be read. value1 is the protocol name; assetList is the list of unreadable resource files.',
   },
   oK: {
     id: 'architect.home.libraryPanel.oK',
     defaultMessage: 'OK',
-    description: 'The label text in components / Home / LibraryPanel.',
+    description:
+      'Button that dismisses an information or error dialog on the start screen.',
   },
   downloadFailed: {
     id: 'architect.home.libraryPanel.downloadFailed',
     defaultMessage: 'Download failed',
-    description: 'The title text in components / Home / LibraryPanel.',
+    description:
+      'Title of the error dialog shown when downloading a protocol as a file fails.',
   },
   couldNotBeDownloaded: {
     id: 'architect.home.libraryPanel.couldNotBeDownloaded',
     defaultMessage: '"{value1}" could not be downloaded.',
-    description: 'The description text in components / Home / LibraryPanel.',
+    description:
+      'Body of the error dialog shown when downloading a protocol fails. value1 is the protocol name.',
   },
   deleteProtocol: {
     id: 'architect.home.libraryPanel.deleteProtocol',
     defaultMessage: 'Delete protocol?',
-    description: 'The title text in components / Home / LibraryPanel.',
+    description:
+      'Title of the dialog that asks the researcher to confirm deleting a protocol from the start screen list.',
   },
   andItsAssetsWill: {
     id: 'architect.home.libraryPanel.andItsAssetsWill',
     defaultMessage:
       '"{value1}" and its assets will be permanently removed from this device. This cannot be undone.',
-    description: 'The description text in components / Home / LibraryPanel.',
+    description:
+      'Body of the confirmation dialog for deleting a protocol from the start screen list. value1 is the protocol name; assets are its uploaded resource files.',
   },
   deleteFailed: {
     id: 'architect.home.libraryPanel.deleteFailed',
     defaultMessage: 'Delete failed',
-    description: 'The title text in components / Home / LibraryPanel.',
+    description:
+      'Title of the error dialog shown when deleting a protocol from the start screen list fails.',
   },
   couldNotBeDeleted: {
     id: 'architect.home.libraryPanel.couldNotBeDeleted',
     defaultMessage: '"{value1}" could not be deleted.',
-    description: 'The description text in components / Home / LibraryPanel.',
+    description:
+      'Body of the error dialog shown when deleting a protocol fails. value1 is the protocol name.',
   },
   stages: {
     id: 'architect.home.libraryPanel.stages',
     defaultMessage: 'Stages',
-    description: 'The label text in components / Home / LibraryPanel.',
+    description:
+      'Row label in the protocol info dialog, followed by the number of stages (interview screens) in the protocol.',
   },
   nodeTypes: {
     id: 'architect.home.libraryPanel.nodeTypes',
     defaultMessage: 'Node types',
-    description: 'The label text in components / Home / LibraryPanel.',
+    description:
+      "Row label in the protocol info dialog, followed by the number of node types in the protocol's codebook.",
   },
   edgeTypes: {
     id: 'architect.home.libraryPanel.edgeTypes',
     defaultMessage: 'Edge types',
-    description: 'The label text in components / Home / LibraryPanel.',
+    description:
+      "Row label in the protocol info dialog, followed by the number of edge types in the protocol's codebook.",
   },
   assets: {
     id: 'architect.home.libraryPanel.assets',
     defaultMessage: 'Assets',
-    description: 'The label text in components / Home / LibraryPanel.',
+    description:
+      'Row label in the protocol info dialog, followed by the number of uploaded resource files (images, video, audio, data files) in the protocol.',
   },
   added: {
     id: 'architect.home.libraryPanel.added',
     defaultMessage: 'Added',
-    description: 'The label text in components / Home / LibraryPanel.',
+    description:
+      'Row label in the protocol info dialog, followed by the date the protocol was created.',
   },
   edited: {
     id: 'architect.home.libraryPanel.edited',
     defaultMessage: 'Edited',
-    description: 'The label text in components / Home / LibraryPanel.',
+    description:
+      'Row label in the protocol info dialog, followed by the date the protocol was last changed.',
   },
   protocolStorage: {
     id: 'architect.home.libraryPanel.protocolStorage',
     defaultMessage: 'Protocol Storage',
-    description: 'The title text in components / Home / LibraryPanel.',
+    description:
+      'Title of the dialog, opened from the info button above the Recent list, that explains where protocols are stored.',
   },
   yourProtocolsAreSavedOnlyOn: {
     id: 'architect.home.libraryPanel.yourProtocolsAreSavedOnlyOn',
     defaultMessage:
       'Your protocols are saved only on this device. They are never uploaded to a server.',
-    description: 'Visible text in components / Home / LibraryPanel.',
+    description:
+      'First paragraph of the Protocol Storage dialog: protocols are kept only on this device and never uploaded.',
   },
   removeAllData: {
     id: 'architect.home.libraryPanel.removeAllData',
     defaultMessage: 'Remove all data?',
-    description: 'The title text in components / Home / LibraryPanel.',
+    description:
+      'Title of the dialog that asks the researcher to confirm deleting every saved protocol from this device.',
   },
-  everyProtocolAssetAndSettingStored: {
-    id: 'architect.home.libraryPanel.everyProtocolAssetAndSettingStored',
+  clearAllKeepsSchema8Protocols: {
+    id: 'architect.home.libraryPanel.clearAllKeepsSchema8Protocols',
     defaultMessage:
-      'Every protocol, asset, and setting stored locally by Architect will be permanently removed. This cannot be undone.',
-    description: 'The description text in components / Home / LibraryPanel.',
+      'Every protocol and resource saved in this version of Architect will be permanently removed. This cannot be undone. Schema 8 protocols stay in Architect 8 and are not removed.',
+    description:
+      'Description in the dialog confirming "Clear all protocols" on the home screen. Only this version of Architect\'s own library is removed; protocols that belong to Architect 8 (schema 8) are kept, because they live in Architect 8\'s separate library on the same device.',
   },
   removeAll: {
     id: 'architect.home.libraryPanel.removeAll',
     defaultMessage: 'Remove all',
-    description: 'The label text in components / Home / LibraryPanel.',
+    description:
+      'Confirm button of the dialog that deletes every saved protocol from this device.',
   },
   couldNotRemoveData: {
     id: 'architect.home.libraryPanel.couldNotRemoveData',
     defaultMessage: 'Could not remove data',
-    description: 'The title text in components / Home / LibraryPanel.',
+    description:
+      'Title of the error dialog shown when deleting all saved protocols fails.',
   },
   architectSStoredDataCouldNotBe: {
     id: 'architect.home.libraryPanel.architectSStoredDataCouldNotBe',
     defaultMessage: "Architect's stored data could not be removed.",
-    description: 'The description text in components / Home / LibraryPanel.',
+    description:
+      'Body of the error dialog shown when deleting all saved protocols fails.',
   },
   includesExamplesOfEveryStageType: {
     id: 'architect.home.libraryPanel.includesExamplesOfEveryStageType',
     defaultMessage: 'Includes examples of every stage type',
-    description: 'The description text in components / Home / LibraryPanel.',
-  },
-  whereYourProtocolsAreStored: {
-    id: 'architect.home.libraryPanel.whereYourProtocolsAreStored',
-    defaultMessage: 'Where your protocols are stored',
-    description: 'The aria-label text in components / Home / LibraryPanel.',
+    description:
+      'Description of the Development Protocol in the Templates tab; shown only in development builds of the app.',
   },
   clearAllLocallySavedProtocols: {
     id: 'architect.home.libraryPanel.clearAllLocallySavedProtocols',
     defaultMessage: 'Clear all locally saved protocols',
-    description: 'The aria-label text in components / Home / LibraryPanel.',
-  },
-  protocolLibrary: {
-    id: 'architect.home.libraryPanel.protocolLibrary',
-    defaultMessage: 'Protocol library',
-    description: 'The aria-label text in components / Home / LibraryPanel.',
+    description:
+      'Accessible name and tooltip of the trash button above the Recent list that starts deleting every saved protocol on this device.',
   },
   recent: {
     id: 'architect.home.libraryPanel.recent',
     defaultMessage: 'Recent',
-    description: 'The label text in components / Home / LibraryPanel.',
+    description:
+      'Tab label on the start screen for the list of protocols the researcher has recently opened or created.',
   },
   templates: {
     id: 'architect.home.libraryPanel.templates',
     defaultMessage: 'Templates',
-    description: 'The label text in components / Home / LibraryPanel.',
-  },
-  recentProtocols: {
-    id: 'architect.home.libraryPanel.recentProtocols',
-    defaultMessage: 'Recent protocols',
-    description: 'The aria-label text in components / Home / LibraryPanel.',
+    description:
+      'Tab label on the start screen for the list of template and sample protocols to start from.',
   },
   noRecentProtocolsYet: {
     id: 'architect.home.libraryPanel.noRecentProtocolsYet',
     defaultMessage: 'No recent protocols yet.',
-    description: 'Visible text in components / Home / LibraryPanel.',
-  },
-  protocolTemplates: {
-    id: 'architect.home.libraryPanel.protocolTemplates',
-    defaultMessage: 'Protocol templates',
-    description: 'The aria-label text in components / Home / LibraryPanel.',
+    description:
+      'Empty-state message in the Recent tab of the start screen when the researcher has no saved protocols.',
   },
 });
 const extraMessages = defineMessages({
   justNow: {
     id: 'architect.library.metadata.justNow',
     defaultMessage: '< 1 min ago',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      'Time shown on a protocol row of the start screen for a change made less than a minute ago. The less-than sign is part of the text.',
   },
   protocolMeta: {
     id: 'architect.library.metadata.protocolMeta',
     defaultMessage:
       '{count, plural, one {# stage} other {# stages}} \u00b7 Added {created} \u00b7 Edited {updated}',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      'Summary line on a protocol row of the start screen. count is the number of stages; created is the date added; updated is the date last edited.',
   },
   templateMeta: {
     id: 'architect.library.metadata.templateMeta',
     defaultMessage:
       '{stages, plural, one {# stage} other {# stages}} \u00b7 {nodes, plural, one {# node type} other {# node types}} \u00b7 {edges, plural, one {# edge type} other {# edge types}}',
-    description: 'Researcher-facing Architect control or feedback.',
+    description:
+      'Summary line on a template row of the start screen. stages is the number of stages; nodes is the number of node types; edges is the number of edge types.',
   },
 });
 
@@ -388,13 +406,41 @@ const formatTimestamp = (millis: number, intl: IntlShape): string => {
   }
   return absolute;
 };
+/** What a protocol's info dialog shows, from either library. */
+type ProtocolInfoSource = {
+  name: string;
+  description?: string;
+  stageCount: number;
+  nodeTypeCount: number;
+  edgeTypeCount: number;
+  countAssets: () => Promise<number>;
+  createdAt: number;
+  updatedAt: number;
+};
+type DownloadRequest = {
+  /** The row's key in the list, which marks it as downloading. */
+  key: string;
+  name: string;
+  download: () => Promise<void>;
+};
+// An Architect 8 document is read without validation, so its codebook is
+// whatever that library holds.
+const countCodebookTypes = (
+  codebook: Record<string, unknown>,
+  entity: 'node' | 'edge',
+): number => {
+  const types = codebook[entity];
+  return typeof types === 'object' && types !== null
+    ? Object.keys(types).length
+    : 0;
+};
 type MetaStat = {
   label: MessageDescriptor;
   value: number;
   kind?: 'date';
 };
 const formatProtocolMeta = (
-  protocol: StoredProtocolRow,
+  protocol: StoredProtocolRow | LegacyStoredProtocolRow,
   intl: IntlShape,
 ): string =>
   intl.formatMessage(extraMessages.protocolMeta, {
@@ -423,38 +469,62 @@ const formatTemplateMeta = (
  * were working in rather than at the top of the page.
  */
 type ResolveMenuFocus = () => HTMLElement | null;
-type LibraryRowItem = Record<string, unknown> & {
-  kind: 'row';
-  id: string;
-  textValue: string;
+type RowMenuAction = {
+  label: string;
+  onSelect: (resolveFocus: ResolveMenuFocus) => void;
+};
+type RowFields = {
   name: string;
   description?: string;
   meta?: string;
+  /** Short labels shown beside the name, such as a protocol's schema. */
+  badges?: string[];
   downloading?: boolean;
-  onOpen: () => void;
+  /** Clicking or pressing Enter on the row. */
+  onOpen: (resolveFocus: ResolveMenuFocus) => void;
+  /**
+   * The menu's first item. Left out, it is "Open", doing what the row does;
+   * null leaves the menu without one.
+   */
+  openItem?: RowMenuAction | null;
+  upgradeItem?: RowMenuAction;
   onDownload?: (resolveFocus: ResolveMenuFocus) => void;
   onDelete?: (resolveFocus: ResolveMenuFocus) => void;
   onShowInfo?: (resolveFocus: ResolveMenuFocus) => void;
 };
+type LibraryRowItem = Record<string, unknown> &
+  RowFields & {
+    kind: 'row';
+    id: string;
+    textValue: string;
+    /** Sorts the Recent list; templates have none. */
+    updatedAt?: number;
+  };
 type LibraryPanelItem = LibraryRowItem;
-type PanelRowProps = {
+type PanelRowProps = RowFields & {
   itemProps: ItemProps;
-  name: string;
-  description?: string;
-  meta?: string;
-  downloading?: boolean;
-  onOpen: () => void;
-  onDownload?: (resolveFocus: ResolveMenuFocus) => void;
-  onDelete?: (resolveFocus: ResolveMenuFocus) => void;
-  onShowInfo?: (resolveFocus: ResolveMenuFocus) => void;
+};
+// The row itself, then its list, for a dialog the row opened: by the time it
+// closes, the row may have been re-rendered away.
+const captureRowFocus = (row: Element): ResolveMenuFocus => {
+  const element = row instanceof HTMLElement ? row : null;
+  const listbox = row.closest<HTMLElement>('[role="listbox"]');
+  return () => {
+    if (element?.isConnected) return element;
+    if (listbox?.isConnected) return listbox;
+    return null;
+  };
 };
 const PanelRow = ({
   itemProps,
   name,
   description,
   meta,
+  badges,
   downloading = false,
   onOpen,
+  openItem,
+  upgradeItem,
   onDownload,
   onDelete,
   onShowInfo,
@@ -470,8 +540,11 @@ const PanelRow = ({
     // protocol because a menu item was activated would undo whatever the
     // researcher actually chose. The menu items stop propagation too; this is
     // the guard that does not depend on every future one remembering to.
-    if (!event.currentTarget.contains(event.target as Node)) return;
-    onOpen();
+    const target = event.target;
+    if (!(target instanceof Node) || !event.currentTarget.contains(target)) {
+      return;
+    }
+    onOpen(captureRowFocus(event.currentTarget));
   };
   const handleKeyDown = (event: React.KeyboardEvent) => {
     itemProps.onKeyDown?.(event);
@@ -480,7 +553,7 @@ const PanelRow = ({
     if (event.target !== event.currentTarget) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      onOpen();
+      onOpen(captureRowFocus(event.currentTarget));
     }
   };
   // Read while the row is still mounted — after a confirmed delete neither the
@@ -508,14 +581,19 @@ const PanelRow = ({
         });
     };
 
-  const hasMenu = Boolean(onDownload || onDelete || onShowInfo);
+  const hasMenu = Boolean(onDownload || onDelete || onShowInfo || upgradeItem);
+  const firstItem: RowMenuAction | null =
+    openItem === undefined
+      ? { label: intl.formatMessage(messages.open), onSelect: onOpen }
+      : openItem;
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- itemProps carries Collection's option role and roving tabIndex, which the rule cannot see through the spread.
     <div
       {...itemProps}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
-      className="group focusable hover:bg-surface-1 data-focused:bg-surface-1 flex w-full shrink-0 cursor-pointer items-center gap-2.5 rounded px-5 py-2.5 text-left transition-colors"
+      className="group focusable hover:bg-surface-1 data-focused:bg-surface-1 flex w-full shrink-0 cursor-pointer items-center gap-2.5 rounded px-5 py-2.5 text-start transition-colors"
     >
       <div className="flex shrink-0 items-center justify-center">
         <img
@@ -526,23 +604,39 @@ const PanelRow = ({
         />
       </div>
       <div className="w-full min-w-0 flex-1 gap-2">
-        {/* Already height-bounded by `line-clamp-2`; `dir="auto"` is the RTL
-            half — without it the row's LTR base direction reorders an RTL name
-            so the clamp's ellipsis lands on the wrong end. */}
+        {/* Already height-bounded by `line-clamp-2`. A name and description
+            are written by a researcher in a language of their own, so each
+            takes its base direction from its own text (`dir="auto"`): without
+            it the interface's direction reorders the text, and the clamp's
+            ellipsis lands on the wrong end. `text-align: match-parent` then
+            keeps both on the side the rest of the row is on, so a Latin name
+            in a right-to-left interface does not sit alone at the far left. */}
         <Heading
           level="label"
           variant="subtitle"
           title={name}
           dir="auto"
-          className="line-clamp-2 wrap-anywhere"
+          className="text-match-parent line-clamp-2 wrap-anywhere"
           margin="none"
         >
           {name}
         </Heading>
+        {badges && badges.length > 0 && (
+          <span className="flex flex-wrap gap-1">
+            {badges.map((badge) => (
+              <Badge key={badge} size="sm" tone="neutral" appearance="outline">
+                {badge}
+              </Badge>
+            ))}
+          </span>
+        )}
         {meta && <span className="text-sm text-current/70">{meta}</span>}
 
         {description && (
-          <span className="line-clamp-3 text-sm text-current/70">
+          <span
+            dir="auto"
+            className="text-match-parent line-clamp-3 text-sm text-current/70"
+          >
             {description}
           </span>
         )}
@@ -561,10 +655,8 @@ const PanelRow = ({
                 <IconButton
                   ref={triggerRef}
                   variant="text"
-                  color="dynamic"
-                  aria-label={intl.formatMessage(messages.actionsFor, {
-                    name: name,
-                  })}
+                  aria-label={`Actions for ${name}`}
+                  lang="en"
                   onClick={(event) => event.stopPropagation()}
                   icon={
                     downloading ? (
@@ -577,12 +669,22 @@ const PanelRow = ({
               }
             />
             <DropdownMenuContent side="bottom" align="end">
-              <DropdownMenuItem
-                icon={<FolderOpen />}
-                onClick={runMenuAction(onOpen)}
-              >
-                {intl.formatMessage(messages.open)}
-              </DropdownMenuItem>
+              {firstItem && (
+                <DropdownMenuItem
+                  icon={openItem ? <ExternalLinkIcon /> : <FolderOpen />}
+                  onClick={runMenuAction(firstItem.onSelect)}
+                >
+                  {firstItem.label}
+                </DropdownMenuItem>
+              )}
+              {upgradeItem && (
+                <DropdownMenuItem
+                  icon={<CircleArrowUp />}
+                  onClick={runMenuAction(upgradeItem.onSelect)}
+                >
+                  {upgradeItem.label}
+                </DropdownMenuItem>
+              )}
               {onShowInfo && (
                 <DropdownMenuItem
                   icon={<Info />}
@@ -654,8 +756,9 @@ const GalleryCard = () => {
   return (
     <Surface
       ref={cardRef}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a labelled card of a link and a dismiss button: not form controls for a <fieldset>, and not worth a landmark.
       role="group"
-      aria-label={intl.formatMessage(messages.protocolGallery)}
+      aria-label={'Protocol gallery'}
       spacing="sm"
       className="mb-4"
     >
@@ -674,10 +777,10 @@ const GalleryCard = () => {
       </div>
       <IconButton
         variant="text"
-        color="dynamic"
         size="sm"
-        aria-label={intl.formatMessage(messages.dismiss)}
-        className="absolute top-1 right-2"
+        aria-label="Dismiss"
+        lang="en"
+        className="absolute inset-e-2 top-1"
         onClick={handleDismiss}
         icon={<X />}
       />
@@ -694,8 +797,11 @@ const renderLibraryItem = (item: LibraryPanelItem, itemProps: ItemProps) => {
       name={item.name}
       description={item.description}
       meta={item.meta}
+      badges={item.badges}
       downloading={item.downloading}
       onOpen={item.onOpen}
+      openItem={item.openItem}
+      upgradeItem={item.upgradeItem}
       onDownload={item.onDownload}
       onDelete={item.onDelete}
       onShowInfo={item.onShowInfo}
@@ -705,6 +811,13 @@ const renderLibraryItem = (item: LibraryPanelItem, itemProps: ItemProps) => {
 type LibraryPanelProps = {
   // Open a saved protocol from the library.
   onOpenProtocol: (id: string) => void;
+  // Open a protocol from Architect 8's library: the choice dialog, unless the
+  // researcher already chose to keep it in Architect 8.
+  onOpenLegacyProtocol: (id: string, finalFocus?: ResolveMenuFocus) => void;
+  // Offer to upgrade a protocol from Architect 8's library.
+  onUpgradeLegacyProtocol: (id: string, finalFocus?: ResolveMenuFocus) => void;
+  // Open a protocol from Architect 8's library in Architect 8.
+  onOpenInLegacyArchitect: (id: string) => void;
   // Open the bundled sample protocol.
   onOpenSample: () => void;
   // Open the development protocol (shown as a template in dev mode only).
@@ -722,6 +835,9 @@ const PANEL_CLASSES = 'flex min-h-0 flex-col overflow-x-hidden overflow-y-auto';
 
 const LibraryPanel = ({
   onOpenProtocol,
+  onOpenLegacyProtocol,
+  onUpgradeLegacyProtocol,
+  onOpenInLegacyArchitect,
   onOpenSample,
   onOpenDevProtocol,
   templates,
@@ -730,14 +846,17 @@ const LibraryPanel = ({
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
   const { openDialog } = useDialog();
-  const { protocols, isLoaded } = useProtocolLibrary();
+  const { protocols, legacyProtocols, isLoaded } = useProtocolLibrary();
+  // Architect 8's protocols are listed with this app's own, so every count and
+  // the opening tab include them.
+  const protocolCount = protocols.length + legacyProtocols.length;
   // Null until the library has loaded. The opening tab is then chosen once:
   // Templates when there is nothing recent to show, Recent otherwise. Deciding
   // only once means removing the last protocol later does not move the
   // researcher off the tab they are on.
   const [tab, setTab] = useState<Tab | null>(null);
   if (tab === null && isLoaded) {
-    setTab(protocols.length === 0 ? 'templates' : 'recent');
+    setTab(protocolCount === 0 ? 'templates' : 'recent');
   }
   const recentLayout = useMemo(
     () => new ListLayout<LibraryPanelItem>({ gap: 0 }),
@@ -761,15 +880,39 @@ const LibraryPanel = ({
   const infoFocusRef = useRef<ResolveMenuFocus | null>(null);
   const activeTab = tab ?? 'recent';
   const handleDownload = useCallback(
-    async (protocol: StoredProtocolRow, resolveFocus: ResolveMenuFocus) => {
-      setDownloadingIds((prev) => new Set(prev).add(protocol.id));
+    async (
+      { key, name, download }: DownloadRequest,
+      resolveFocus: ResolveMenuFocus,
+    ) => {
+      setDownloadingIds((prev) => new Set(prev).add(key));
+      // Marked as an export, like the editor's, so leaving for Architect 8 or
+      // a service-worker update reload waits for it rather than ending the
+      // page under a zip still being generated. The row menu stays usable
+      // while it runs, so "Open in Architect 8" can be chosen meanwhile.
+      const finishExport = beginExport();
       try {
-        await downloadProtocolAsNetcanvas(
-          protocol.protocol,
-          protocol.name,
-          protocol.id,
-        );
+        await download();
       } catch (error) {
+        // Nor one no host would import: its finish stage has no heading or
+        // text in its default language, or two labels read the same.
+        if (error instanceof DownloadRefusedError) {
+          void openDialog({
+            type: 'acknowledge',
+            intent: 'destructive',
+            title: createElement(DownloadRefusalTitle),
+            description: createElement(DownloadRefusalMessage, {
+              problem: error.problem,
+            }),
+            actions: {
+              primary: {
+                label: createElement(AppMessage, { message: messages.oK }),
+                value: true,
+              },
+            },
+            finalFocus: resolveFocus,
+          });
+          return;
+        }
         // A protocol whose resources cannot all be read is not written at all:
         // omitting them would produce a file whose stages reference resources
         // the manifest no longer lists, which no version of Architect can
@@ -783,7 +926,7 @@ const LibraryPanel = ({
             }),
             description: createElement(AppErrorMessage, {
               error: createMessageError(messages.wasDownloadedButThese, {
-                value1: protocol.name,
+                value1: name,
                 assetList: { list: error.assetNames },
               }),
             }),
@@ -810,7 +953,7 @@ const LibraryPanel = ({
           description: createElement(AppMessage, {
             message: messages.couldNotBeDownloaded,
             values: {
-              value1: protocol.name,
+              value1: name,
             },
           }),
           actions: {
@@ -822,9 +965,10 @@ const LibraryPanel = ({
           finalFocus: resolveFocus,
         });
       } finally {
+        finishExport();
         setDownloadingIds((prev) => {
           const next = new Set(prev);
-          next.delete(protocol.id);
+          next.delete(key);
           return next;
         });
       }
@@ -894,22 +1038,21 @@ const LibraryPanel = ({
     [dispatch, openDialog],
   );
   const handleShowInfo = useCallback(
-    async (protocol: StoredProtocolRow, resolveFocus: ResolveMenuFocus) => {
+    async (protocol: ProtocolInfoSource, resolveFocus: ResolveMenuFocus) => {
       infoFocusRef.current = resolveFocus;
-      const { codebook } = protocol.protocol;
-      const assetCount = await getProtocolAssetCount(protocol.id);
+      const assetCount = await protocol.countAssets();
       const stats: MetaStat[] = [
         {
           label: messages.stages,
-          value: protocol.protocol.stages.length,
+          value: protocol.stageCount,
         },
         {
           label: messages.nodeTypes,
-          value: Object.keys(codebook.node ?? {}).length,
+          value: protocol.nodeTypeCount,
         },
         {
           label: messages.edgeTypes,
-          value: Object.keys(codebook.edge ?? {}).length,
+          value: protocol.edgeTypeCount,
         },
         {
           label: messages.assets,
@@ -928,7 +1071,7 @@ const LibraryPanel = ({
       ];
       setInfo({
         title: protocol.name,
-        description: protocol.protocol.description,
+        description: protocol.description,
         stats,
       });
       setInfoOpen(true);
@@ -991,7 +1134,7 @@ const LibraryPanel = ({
               message:
                 additionalMessages.lookingForInspirationBrowseExampleResearch,
               values: {
-                ExternalLink: renderProtocolGalleryLink,
+                ExternalLink: renderProtocolGallerySiteLink,
               },
             })}
           </Paragraph>
@@ -1011,7 +1154,7 @@ const LibraryPanel = ({
       intent: 'destructive',
       title: createElement(AppMessage, { message: messages.removeAllData }),
       description: createElement(AppMessage, {
-        message: messages.everyProtocolAssetAndSettingStored,
+        message: messages.clearAllKeepsSchema8Protocols,
       }),
       actions: {
         primary: {
@@ -1049,33 +1192,136 @@ const LibraryPanel = ({
       });
     }
   }, [openDialog]);
-  const recentItems = useMemo<LibraryPanelItem[]>(
-    () =>
-      protocols.map((protocol) => ({
+  const recentItems = useMemo<LibraryPanelItem[]>(() => {
+    const ownItems: LibraryPanelItem[] = protocols.map((protocol) => ({
+      kind: 'row' as const,
+      id: protocol.id,
+      textValue: protocol.name,
+      name: protocol.name,
+      description: protocol.protocol.description,
+      meta: formatProtocolMeta(protocol, intl),
+      updatedAt: protocol.updatedAt,
+      downloading: downloadingIds.has(protocol.id),
+      onOpen: () => onOpenProtocol(protocol.id),
+      onDownload: (resolveFocus) =>
+        void handleDownload(
+          {
+            key: protocol.id,
+            name: protocol.name,
+            download: () =>
+              downloadProtocolAsNetcanvas(
+                protocol.protocol,
+                protocol.name,
+                protocol.id,
+              ),
+          },
+          resolveFocus,
+        ),
+      onDelete: (resolveFocus) => void handleDelete(protocol, resolveFocus),
+      onShowInfo: (resolveFocus) =>
+        void handleShowInfo(
+          {
+            name: protocol.name,
+            description: protocol.protocol.description,
+            stageCount: protocol.protocol.stages.length,
+            nodeTypeCount: Object.keys(protocol.protocol.codebook.node ?? {})
+              .length,
+            edgeTypeCount: Object.keys(protocol.protocol.codebook.edge ?? {})
+              .length,
+            countAssets: () => getProtocolAssetCount(protocol.id),
+            createdAt: protocol.createdAt,
+            updatedAt: protocol.updatedAt,
+          },
+          resolveFocus,
+        ),
+    }));
+
+    // Architect 8's protocols. This app never writes that library, so they
+    // have no Delete; opening one offers the choice, and the menu holds both
+    // ways out of it directly.
+    const legacyArchitect = getBundledLegacyArchitect();
+    const legacyItems: LibraryPanelItem[] = legacyProtocols.map((row) => {
+      const key = `legacy:${row.id}`;
+      const description =
+        typeof row.protocol.description === 'string'
+          ? row.protocol.description
+          : undefined;
+      return {
         kind: 'row' as const,
-        id: protocol.id,
-        textValue: protocol.name,
-        name: protocol.name,
-        description: protocol.protocol.description,
-        meta: formatProtocolMeta(protocol, intl),
-        downloading: downloadingIds.has(protocol.id),
-        onOpen: () => onOpenProtocol(protocol.id),
+        id: key,
+        textValue: row.name,
+        name: row.name,
+        description,
+        meta: formatProtocolMeta(row, intl),
+        badges: [
+          intl.formatMessage(legacyProtocolMessages.schemaBadge, {
+            version: row.schemaVersion,
+          }),
+        ],
+        updatedAt: row.updatedAt,
+        downloading: downloadingIds.has(key),
+        onOpen: (resolveFocus) => onOpenLegacyProtocol(row.id, resolveFocus),
+        openItem: legacyArchitect
+          ? {
+              label: intl.formatMessage(
+                legacyProtocolMessages.openInArchitect,
+                {
+                  version: LEGACY_ARCHITECT_MAJOR,
+                },
+              ),
+              onSelect: () => onOpenInLegacyArchitect(row.id),
+            }
+          : null,
+        upgradeItem: {
+          label: intl.formatMessage(legacyProtocolMessages.upgradeToSchema, {
+            version: APP_SCHEMA_VERSION,
+          }),
+          onSelect: (resolveFocus) =>
+            onUpgradeLegacyProtocol(row.id, resolveFocus),
+        },
         onDownload: (resolveFocus) =>
-          void handleDownload(protocol, resolveFocus),
-        onDelete: (resolveFocus) => void handleDelete(protocol, resolveFocus),
+          void handleDownload(
+            {
+              key,
+              name: row.name,
+              download: () => downloadLegacyProtocolAsNetcanvas(row),
+            },
+            resolveFocus,
+          ),
         onShowInfo: (resolveFocus) =>
-          void handleShowInfo(protocol, resolveFocus),
-      })),
-    [
-      intl,
-      protocols,
-      downloadingIds,
-      onOpenProtocol,
-      handleDownload,
-      handleDelete,
-      handleShowInfo,
-    ],
-  );
+          void handleShowInfo(
+            {
+              name: row.name,
+              description,
+              stageCount: row.protocol.stages.length,
+              nodeTypeCount: countCodebookTypes(row.protocol.codebook, 'node'),
+              edgeTypeCount: countCodebookTypes(row.protocol.codebook, 'edge'),
+              countAssets: () => countLegacyAssets(row.id),
+              createdAt: row.createdAt,
+              updatedAt: row.updatedAt,
+            },
+            resolveFocus,
+          ),
+      };
+    });
+
+    // One list, most recently edited first, whichever library a row is in.
+    return [...ownItems, ...legacyItems].toSorted(
+      (a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0),
+    );
+  }, [
+    intl,
+    protocols,
+    legacyProtocols,
+    downloadingIds,
+    onOpenProtocol,
+    onOpenLegacyProtocol,
+    onOpenInLegacyArchitect,
+    onUpgradeLegacyProtocol,
+    handleDownload,
+    handleDelete,
+    handleShowInfo,
+  ]);
   const templateItems = useMemo<LibraryPanelItem[]>(() => {
     const items: LibraryPanelItem[] = [
       {
@@ -1128,7 +1374,6 @@ const LibraryPanel = ({
   const templateLabel = intl.formatMessage(chromeMessages.templateCount, {
     count: templateCount,
   });
-  const protocolCount = protocols.length;
   const storageTooltip = intl.formatMessage(
     chromeMessages.yourProtocolsAreSavedOnlyOn,
     { protocolCount },
@@ -1145,9 +1390,8 @@ const LibraryPanel = ({
               <IconButton
                 variant="text"
                 size="sm"
-                aria-label={intl.formatMessage(
-                  messages.whereYourProtocolsAreStored,
-                )}
+                aria-label="Where your protocols are stored"
+                lang="en"
                 onClick={handleShowStorageInfo}
                 icon={<Info />}
               />
@@ -1188,7 +1432,7 @@ const LibraryPanel = ({
     // reachable instead of cut off.
     <Surface spacing="sm" className="publish-colors w-full grow" noContainer>
       <Tabs
-        aria-label={intl.formatMessage(messages.protocolLibrary)}
+        aria-label={'Protocol library'}
         layout="top"
         value={activeTab}
         onValueChange={(value) => {
@@ -1213,7 +1457,7 @@ const LibraryPanel = ({
             renderItem={renderLibraryItem}
             selectionMode="none"
             animate={false}
-            aria-label={intl.formatMessage(messages.recentProtocols)}
+            aria-label={'Recent protocols'}
             // className="p-0"
             // viewportClassName={COLLECTION_VIEWPORT_CLASSES}
             emptyState={
@@ -1242,7 +1486,7 @@ const LibraryPanel = ({
                 renderItem={renderLibraryItem}
                 selectionMode="none"
                 animate={false}
-                aria-label={intl.formatMessage(messages.protocolTemplates)}
+                aria-label={'Protocol templates'}
                 scrollable={false}
               >
                 {(CollectionElements) => CollectionElements}

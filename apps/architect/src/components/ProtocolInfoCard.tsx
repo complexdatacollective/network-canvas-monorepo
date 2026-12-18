@@ -6,7 +6,6 @@ import {
 
 const defaultIntl = createAppIntl({ locale: 'en' });
 import { Globe } from 'lucide-react';
-import { useReducedMotion } from 'motion/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link } from 'wouter';
@@ -15,9 +14,12 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Pattern } from '@codaco/art';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import TextAreaField from '@codaco/fresco-ui/form/fields/TextArea';
+import { springs } from '@codaco/fresco-ui/motion';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { ProtocolCard } from '@codaco/fresco-ui/ProtocolCard';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
+import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
 import {
   PROTOCOL_NAME_MAX_LENGTH,
   PROTOCOL_NAME_TOO_LONG_MESSAGE,
@@ -38,14 +40,14 @@ const utilityMessages = defineMessages({
     defaultMessage:
       '{remaining, number} of {maximum, number} characters remaining',
     description:
-      'Researcher-facing explanatory text in components / ProtocolInfoCard.',
+      'Counter below the protocol name field on the Stages page showing how many more characters can be typed. remaining is the number of characters still allowed; maximum is the longest allowed name.',
   },
   overTheCharacterLimit: {
     id: 'architect.utility.protocolInfoCard.overTheCharacterLimit',
     defaultMessage:
       '{over, plural, one {# character over the {maximum, number} character limit} other {# characters over the {maximum, number} character limit}}',
     description:
-      'Researcher-facing explanatory text in components / ProtocolInfoCard.',
+      'Error below the protocol name field on the Stages page when the name is longer than allowed. over is how many characters too many; maximum is the longest allowed name.',
   },
 });
 const messages = defineMessages({
@@ -57,39 +59,34 @@ const messages = defineMessages({
   requiresInternet: {
     id: 'architect.protocolInfoCard.requiresInternet',
     defaultMessage: 'Requires Internet',
-    description: 'Visible text in components / ProtocolInfoCard.',
+    description:
+      'Warning badge on the protocol card of the Stages page, shown when the protocol contains a Geospatial stage, which displays an online map, so the interview cannot be run offline.',
   },
   enterProtocolName: {
     id: 'architect.protocolInfoCard.enterProtocolName',
     defaultMessage: 'Enter protocol name...',
-    description: 'The placeholder text in components / ProtocolInfoCard.',
-  },
-  protocolName: {
-    id: 'architect.protocolInfoCard.protocolName',
-    defaultMessage: 'Protocol name',
-    description: 'The aria-label text in components / ProtocolInfoCard.',
-  },
-  protocolDescription: {
-    id: 'architect.protocolInfoCard.protocolDescription',
-    defaultMessage: 'Protocol description',
-    description: 'The aria-label text in components / ProtocolInfoCard.',
+    description:
+      'Placeholder inside the empty protocol name field on the protocol card of the Stages page.',
   },
   enterADescriptionForYourProtocol: {
     id: 'architect.protocolInfoCard.enterADescriptionForYourProtocol',
     defaultMessage: 'Enter a description for your protocol...',
-    description: 'The placeholder text in components / ProtocolInfoCard.',
+    description:
+      'Placeholder inside the empty protocol description field on the protocol card of the Stages page.',
   },
   node: {
     id: 'architect.protocolInfoCard.node',
     defaultMessage:
       '{nodeTypeCount, plural, one {# node type} other {# node types}}',
-    description: 'Visible text in components / ProtocolInfoCard.',
+    description:
+      'Count of node types in the codebook, shown on the protocol card of the Stages page. nodeTypeCount is the number of node types.',
   },
   edge: {
     id: 'architect.protocolInfoCard.edge',
     defaultMessage:
       '{edgeTypeCount, plural, one {# edge type} other {# edge types}}',
-    description: 'Visible text in components / ProtocolInfoCard.',
+    description:
+      'Count of edge types in the codebook, shown on the protocol card of the Stages page. edgeTypeCount is the number of edge types.',
   },
 });
 
@@ -191,7 +188,7 @@ const ProtocolInfoCard = () => {
   const name = useSelector(getProtocolName);
   const protocol = useSelector(getProtocol);
   const description = protocol?.description ?? '';
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const isFirstMount = useRunOnce('protocol-summary-entrance');
   const animate = !shouldReduceMotion && isFirstMount;
 
@@ -217,13 +214,15 @@ const ProtocolInfoCard = () => {
             max: PROTOCOL_NAME_MAX_LENGTH,
           })
         : describeAllowance(notice.graphemes, intl);
-  const lastAnnouncedThreshold = useRef<number | null>(
+  const [lastAnnouncedThreshold, setLastAnnouncedThreshold] = useState<
+    number | null
+  >(() =>
     announceThresholdFor(PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name ?? '')),
   );
 
   /**
    * The name this component last sent to the store, held only until the store
-   * hands it back. It answers exactly one question, in the effect below: is
+   * hands it back. It answers exactly one question, in the adoption below: is
    * this `name` change the one I just dispatched, or did it arrive from
    * somewhere else?
    *
@@ -232,37 +231,45 @@ const ProtocolInfoCard = () => {
    * would go on matching forever, so undo/redo — which can bring the
    * researcher's own committed string back through the store later, from a
    * surface this component knows nothing about — would keep being read as
-   * self-initiated when it is external like any other rename. So the effect
-   * SPENDS the token on every run, matched or not: the window in which a
-   * commit can be recognised as this component's own is the single `name`
-   * change its dispatch produces, and nothing wider. A token whose dispatch
+   * self-initiated when it is external like any other rename. So the adoption
+   * SPENDS the token on every arriving name, matched or not: the window in
+   * which a commit can be recognised as this component's own is the single
+   * `name` change its dispatch produces, and nothing wider. A token whose dispatch
    * somehow never landed cannot lie in wait for a later collision either — the
    * next change spends it and falls back to clearing, which is the safe
    * direction.
    *
-   * A ref rather than anything module-scoped, so it cannot leak across
-   * unmounts: it is created with the instance and dies with it, and a remount
-   * begins with no claim on any name.
+   * Component state rather than anything module-scoped, so it cannot leak
+   * across unmounts: it is created with the instance and dies with it, and a
+   * remount begins with no claim on any name.
    */
-  const selfCommittedName = useRef<string | null>(null);
+  const [selfCommittedName, setSelfCommittedName] = useState<string | null>(
+    null,
+  );
 
-  // This stays an effect, and not because syncing a prop into state usually
-  // should. It SPENDS the token above, exactly once per arriving `name`, and
-  // effects are the only place that can promise that: React may call a
-  // component's body twice for one render, and a second pass would find the
-  // token already spent and read its own commit as somebody else's — clearing
-  // the refusal notice the token exists to protect.
-  useEffect(() => {
+  // Each arriving `name` is adopted during render, compared against the last
+  // one seen, rather than synced from an effect, so the field never paints the
+  // previous name first. It SPENDS the token above exactly once per arriving
+  // `name`. That is safe during render only because the token is state, not a
+  // ref: React may call a component's body twice for one render, and both
+  // passes read the same token, so neither finds it already spent and reads
+  // its own commit as somebody else's — clearing the refusal notice the token
+  // exists to protect.
+  const [adoptedName, setAdoptedName] = useState(name);
+  if (name !== adoptedName) {
+    setAdoptedName(name);
     setLocalName(name ?? '');
     // An external rename (undo, autosave round-trip, another surface) is not
     // the researcher typing, so it must not speak — but it does re-baseline
     // which threshold the next keystroke would be crossing.
-    lastAnnouncedThreshold.current = announceThresholdFor(
-      PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name ?? ''),
+    setLastAnnouncedThreshold(
+      announceThresholdFor(
+        PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name ?? ''),
+      ),
     );
 
-    const wasSelfCommitted = selfCommittedName.current === name;
-    selfCommittedName.current = null;
+    const wasSelfCommitted = selfCommittedName === name;
+    setSelfCommittedName(null);
 
     // Dropping the notice is right for an external rename and wrong for a
     // rename this component just committed, so the two cannot share one
@@ -278,10 +285,13 @@ const ProtocolInfoCard = () => {
     if (!wasSelfCommitted) {
       setNotice(null);
     }
-  }, [name]);
+  }
 
   const handleNameChange = (raw: string) => {
-    const next = raw.replace(/\n/g, ' ');
+    // Schema 9 refuses a character that XML cannot store in a protocol's
+    // name. They are invisible, so they are removed as they arrive, typed or
+    // pasted, rather than refused.
+    const next = stripXmlIllegalCharacters(raw.replace(/\n/g, ' '));
     const nextCount = countGraphemes(next);
 
     // Refuse only edits that push the count FURTHER past the limit. A name that
@@ -308,8 +318,8 @@ const ProtocolInfoCard = () => {
     const threshold = announceThresholdFor(
       PROTOCOL_NAME_MAX_LENGTH - nextCount,
     );
-    if (threshold !== lastAnnouncedThreshold.current) {
-      lastAnnouncedThreshold.current = threshold;
+    if (threshold !== lastAnnouncedThreshold) {
+      setLastAnnouncedThreshold(threshold);
       setNotice(
         threshold === null ? null : { graphemes: nextCount, isRefusal: false },
       );
@@ -333,7 +343,7 @@ const ProtocolInfoCard = () => {
    * control's `aria-describedby` describing a name it does not hold.
    *
    * The baseline re-bases to the committed value's band, exactly as the
-   * external-rename effect above does. It decides what the NEXT keystroke
+   * external-rename adoption above does. It decides what the NEXT keystroke
    * counts as a crossing, so a baseline stranded on the phantom's band
    * swallows the next genuine one in silence.
    *
@@ -355,14 +365,16 @@ const ProtocolInfoCard = () => {
    * keystroke clears it, as it always has.
    *
    * Surviving this function is only half of it: when the blur also commits a
-   * rename, the store hands `name` straight back to the synchronisation effect
-   * above, whose job is to reset these same channels for renames from
-   * elsewhere. `selfCommittedName` is what stops that effect from undoing the
+   * rename, the store hands `name` straight back to the adoption above, whose
+   * job is to reset these same channels for renames from elsewhere.
+   * `selfCommittedName` is what stops that adoption from undoing the
    * decision made here — see the reasoning on the token.
    */
   const resyncNameChannels = (committed: string) => {
-    lastAnnouncedThreshold.current = announceThresholdFor(
-      PROTOCOL_NAME_MAX_LENGTH - countGraphemes(committed),
+    setLastAnnouncedThreshold(
+      announceThresholdFor(
+        PROTOCOL_NAME_MAX_LENGTH - countGraphemes(committed),
+      ),
     );
     setNotice((current) => (current?.isRefusal ? current : null));
   };
@@ -382,20 +394,33 @@ const ProtocolInfoCard = () => {
 
   // Demotion to read-only discards any uncommitted draft. The controls are
   // disabled, so nothing will commit it, and when editing returns the reloaded
-  // protocol can carry the same name and description — leaving the effects
-  // above with no change to run on and the re-enabled fields showing text that
-  // was never saved.
-  useEffect(() => {
-    if (!readOnly) {
-      return;
+  // protocol can carry the same name and description — leaving the
+  // synchronisation above with no change to run on and the re-enabled fields
+  // showing text that was never saved. Applied during render, like the name's
+  // adoption, whenever read-only is entered or the stored values change while
+  // it lasts.
+  const [draftResetInputs, setDraftResetInputs] = useState({
+    readOnly,
+    name,
+    description,
+  });
+  if (
+    draftResetInputs.readOnly !== readOnly ||
+    draftResetInputs.name !== name ||
+    draftResetInputs.description !== description
+  ) {
+    setDraftResetInputs({ readOnly, name, description });
+    if (readOnly) {
+      setLocalName(name ?? '');
+      setLocalDescription(description);
+      setNotice(null);
+      setLastAnnouncedThreshold(
+        announceThresholdFor(
+          PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name ?? ''),
+        ),
+      );
     }
-    setLocalName(name ?? '');
-    setLocalDescription(description);
-    setNotice(null);
-    lastAnnouncedThreshold.current = announceThresholdFor(
-      PROTOCOL_NAME_MAX_LENGTH - countGraphemes(name ?? ''),
-    );
-  }, [readOnly, name, description]);
+  }
 
   return (
     <ProtocolCard
@@ -409,7 +434,7 @@ const ProtocolInfoCard = () => {
       gradientClassName="from-rich-black/25 via-platinum/50 to-platinum via-20% to-45%"
       initial={animate ? { scale: 0, opacity: 0 } : false}
       animate={{ scale: 1, opacity: 1 }}
-      transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+      transition={springs.bouncy}
       className="mx-auto max-w-3xl shadow-xl"
     >
       <div className="relative z-10 flex flex-col gap-5 p-7">
@@ -444,18 +469,20 @@ const ProtocolInfoCard = () => {
               `lh` so it is exactly three lines at every width and in every size
               tier, and it applies to values the cap never saw (imported or
               pre-cap names), which is what makes legacy protocols safe on load.
-              `dir="auto"` gives an RTL name an RTL base direction so it reads
-              and truncates from the correct end. */}
+              `text-own-direction` lays the name out in the direction of its
+              own first letter, so it reads and truncates from the correct
+              end, and keeps it on the side the rest of the card is on
+              whichever way it reads; empty, the placeholder keeps the
+              interface's direction (`dir="auto"` counted it left to right). */}
           <textarea
             rows={1}
-            dir="auto"
             className={headingVariants({
               level: 'h1',
               variant: 'page-heading',
               margin: 'none',
               className: cx(
                 'text-navy-taupe placeholder:text-navy-taupe/50 focus-visible:ring-sea-green field-sizing-content w-full resize-none rounded-sm border-none bg-transparent p-0 font-black outline-none focus-visible:ring-2 focus-visible:outline-none',
-                'max-h-[3lh] overflow-hidden wrap-break-word',
+                'text-own-direction max-h-[3lh] overflow-hidden wrap-break-word',
                 // WebKit on iOS greys a disabled field's text through this
                 // property rather than `color`, which would fade the title.
                 'disabled:[-webkit-text-fill-color:currentColor]',
@@ -507,16 +534,15 @@ const ProtocolInfoCard = () => {
               // meaningless rather than about the history.)
               if (trimmed !== name) {
                 // Claim the commit before it leaves, because it comes back:
-                // the store re-renders this component with the new `name` and
-                // runs the synchronisation effect, which must not read this
-                // rename as somebody else's and clear the refusal the resync
-                // above just kept.
-                selfCommittedName.current = trimmed;
+                // the store re-renders this component with the new `name`,
+                // whose adoption must not read this rename as somebody else's
+                // and clear the refusal the resync above just kept.
+                setSelfCommittedName(trimmed);
                 dispatch(updateProtocolName({ name: trimmed }));
               }
             }}
             placeholder={intl.formatMessage(messages.enterProtocolName)}
-            aria-label={intl.formatMessage(messages.protocolName)}
+            aria-label={'Protocol name'}
             aria-describedby={allowanceId}
           />
 
@@ -557,13 +583,13 @@ const ProtocolInfoCard = () => {
             {noticeText ?? describeAllowance(nameGraphemes, intl)}
           </p>
 
-          <span role="status" className="sr-only">
+          <output aria-live="polite" className="sr-only">
             {noticeText ?? ''}
-          </span>
+          </output>
         </div>
 
         <TextAreaField
-          aria-label={intl.formatMessage(messages.protocolDescription)}
+          aria-label={'Protocol description'}
           className="[&>textarea]:field-sizing-content [&>textarea]:max-h-52 [&>textarea]:min-h-24"
           placeholder={intl.formatMessage(
             messages.enterADescriptionForYourProtocol,

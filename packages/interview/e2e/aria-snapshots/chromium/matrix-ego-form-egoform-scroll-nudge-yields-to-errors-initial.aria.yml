@@ -1,6 +1,5 @@
 - main:
   - heading "About You" [level=1]
-  - paragraph: This form has enough fields to overflow the viewport.
   - text: Question 1 Required
   - textbox "Question 1"
   - text: Question 2
@@ -19,9 +18,12 @@
   - textbox "Question 8"
   - text: Question 9
   - textbox "Question 9"
-  - navigation:
-    - button "Settings"
-    - button "Previous Step" [disabled]
-    - progressbar "Progress indicator": x
-    - button "Next Step"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
   - region "Interview notifications"

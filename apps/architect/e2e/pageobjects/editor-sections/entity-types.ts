@@ -1,16 +1,21 @@
 import { expect, type Page } from '@playwright/test';
 
+import { chooseAttribute } from './variables.js';
+
 // The subject picker (`@codaco/protocol-builder`'s `SubjectSection`, through
-// `EntityTypePickerField`) backs every stage's `subject` field. Each existing
-// type renders as a radio whose accessible name is the type's own label — the
-// picker's own story locates one that way (`EntityTypePickerField.stories.tsx`:
+// `EntityTypePickerField`) backs every stage's `subject` field. On a stage
+// with one type, each existing type renders as a radio whose accessible name
+// is the type's own label — the picker's own story locates one that way
+// (`EntityTypePickerField.stories.tsx`:
 // `getByRole('radio', { name: 'family member' })`) — inside a radiogroup named
 // "Node type" or "Edge type", which is what tells the two apart on a stage
-// that has both.
+// that has both. A stage that can show several node types, such as the
+// Sociogram, renders a tick box per type instead, inside a group named
+// "Node types"; choosing a type there ticks it and leaves the others ticked.
 //
 // "Create a new {node|edge} type" opens the package's `CodebookEntityEditor`,
 // whose name field is labelled "{Node|Edge} type name", whose icon is a
-// searchable combobox named "Icon" inside its "Interface icon" group, and
+// searchable combobox named "Icon" inside its "Node appearance" group, and
 // whose submit reads "Save entity" from the dialog's footer.
 async function selectOrCreateEntityType(
   page: Page,
@@ -47,6 +52,22 @@ async function selectOrCreateEntityType(
       await expect(choice).toBeChecked();
     }
     return;
+  }
+  if (entityType === 'node') {
+    const ticked = page
+      .getByRole('group', { name: 'Node types', exact: true })
+      .getByRole('checkbox', { name, exact: true });
+    if (await ticked.count()) {
+      const box = ticked.first();
+      if (!(await box.isChecked())) {
+        // As with the radio, the tick box is `sr-only` inside the label that
+        // the researcher clicks.
+        await box.locator('xpath=ancestor::label[1]').click();
+        await confirmSubjectChange(page, entityType);
+      }
+      await expect(box).toBeChecked();
+      return;
+    }
   }
   const create = `Create new ${entityType} type`;
   await page.getByRole('button', { name: create }).click();
@@ -123,10 +144,11 @@ export async function selectOrCreateEdgeType(
  * The mapping lives in the same dialog the type's name and colour do
  * (`@codaco/protocol-builder`'s `CodebookEntityEditor`, "Node appearance"), is
  * switched on by the "Map attribute to shape" toggle, and follows one
- * attribute chosen through the shared attribute window — which opens OVER this
- * dialog, so its rows are looked up on the page rather than inside it. Saving
- * writes the codebook section immediately; it is not part of the stage's own
- * save.
+ * attribute chosen through the shared attribute picker (`chooseAttribute`,
+ * which finds the picker's popup on the page rather than inside this dialog,
+ * and takes only an attribute the popup lists as one that can be chosen).
+ * Saving writes the codebook section immediately; it is not part of the
+ * stage's own save.
  */
 export async function mapNodeShapeToAttribute(
   page: Page,
@@ -140,16 +162,16 @@ export async function mapNodeShapeToAttribute(
   await page.getByRole('button', { name: edit, exact: true }).click();
   const dialog = page.getByRole('dialog', { name: edit });
   await dialog.getByRole('switch', { name: 'Map attribute to shape' }).click();
-  await dialog.getByRole('button', { name: 'Select attribute' }).click();
-  await page
-    .getByRole('option', { name: options.attribute, exact: true })
-    .click();
+  await chooseAttribute(
+    dialog.locator('[data-field-name="shape-mapping-attribute"]'),
+    options.attribute,
+  );
   for (const { value, shape } of options.shapes) {
     // A radio group of node swatches, as Architect had it — not a select. The
     // group is named for the answer it maps; each swatch is named for the
     // shape it offers.
     await dialog
-      .getByRole('radiogroup', { name: `Shape for ${value}`, exact: true })
+      .getByRole('radiogroup', { name: value, exact: true })
       .getByRole('radio', { name: `Select shape ${shape}`, exact: true })
       .click();
   }

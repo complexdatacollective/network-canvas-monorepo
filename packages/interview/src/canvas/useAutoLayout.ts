@@ -34,6 +34,7 @@ import {
 
 import { useContractFlags } from '../contract/context';
 import type { AppDispatch } from '../store/store';
+import { compareCodeUnits } from '../utils/compareCodeUnits';
 import {
   createAutoLayoutMockWorker,
   createAutoLayoutWorker,
@@ -61,6 +62,18 @@ type SimNode = {
   groupKeys?: ReturnType<typeof getGroupKeys>;
 };
 
+/** Whether a node the worker reports has an id and a place to put it. */
+const isPlacedSimNode = (node: unknown): node is SimNode =>
+  typeof node === 'object' &&
+  node !== null &&
+  'nodeId' in node &&
+  typeof node.nodeId === 'string' &&
+  node.nodeId !== '' &&
+  'x' in node &&
+  typeof node.x === 'number' &&
+  'y' in node &&
+  typeof node.y === 'number';
+
 type MockLayout = 'identity' | 'grid';
 type RunMode = 'once' | 'continuous';
 
@@ -74,7 +87,7 @@ type UseAutoLayoutOptions = {
   // the seeding effect re-runs once a real measurement arrives.
   nodeRadius: number;
   // Re-seed trigger; also the persistence target attribute when `persist`.
-  layoutVariable: string;
+  layoutId: string;
   // Cohesion key. Empty/undefined disables cohesion (every node's groupKeys is
   // empty, so the force is inert) — the Sociogram case.
   groupVariable?: string;
@@ -102,13 +115,41 @@ type UseAutoLayoutResult = {
   toggleSimulation: () => void;
 };
 
+/**
+ * The simulation's links for `edges` between the seeded nodes, as indices into
+ * them: one link per pair of nodes, so the two edges of a reciprocal pair,
+ * or edges of several types between one pair, pull their nodes together no
+ * harder than one edge does.
+ * Edges with an end that was not seeded are left out.
+ */
+export function simLinksFor(
+  edges: readonly NcEdge[],
+  indexById: ReadonlyMap<string, number>,
+): SimLink[] {
+  const seen = new Set<string>();
+  const links: SimLink[] = [];
+  for (const edge of edges) {
+    const source = indexById.get(edge[edgeSourceProperty]);
+    const target = indexById.get(edge[edgeTargetProperty]);
+    if (source === undefined || target === undefined) continue;
+    const key = JSON.stringify([
+      Math.min(source, target),
+      Math.max(source, target),
+    ]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    links.push({ source, target });
+  }
+  return links;
+}
+
 export function useAutoLayout({
   enabled,
   nodes,
   edges,
   store,
   nodeRadius,
-  layoutVariable,
+  layoutId,
   groupVariable = '',
   persist = false,
   dispatch,
@@ -146,7 +187,7 @@ export function useAutoLayout({
     () =>
       nodes
         .map((n) => n[entityPrimaryKeyProperty])
-        .toSorted((a, b) => a.localeCompare(b))
+        .toSorted(compareCodeUnits)
         .join(','),
     [nodes],
   );
@@ -163,7 +204,7 @@ export function useAutoLayout({
             getGroupKeys(node, groupVariable),
           ]),
         )
-        .toSorted((a, b) => a.localeCompare(b))
+        .toSorted(compareCodeUnits)
         .join(','),
     [nodes, groupVariable],
   );
@@ -175,7 +216,7 @@ export function useAutoLayout({
         .map(
           (e) => `${e[edgeSourceProperty]}-${e[edgeTargetProperty]}-${e.type}`,
         )
-        .toSorted((a, b) => a.localeCompare(b))
+        .toSorted(compareCodeUnits)
         .join(','),
     [edges],
   );
@@ -211,11 +252,11 @@ export function useAutoLayout({
   }, [store, nodeRadius]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) return undefined;
     // Defer until the canvas has been measured: seeding against a 0-size canvas
     // would map every node to the origin. The dims subscription re-runs this
     // effect once real dimensions arrive (and again on each resize).
-    if (!hasUsableDimensions(dimensions)) return;
+    if (!hasUsableDimensions(dimensions)) return undefined;
 
     const dims = dimensions;
     // nodeRadius is 0 until the off-screen measurement lands; fall back to the
@@ -241,16 +282,28 @@ export function useAutoLayout({
       : createAutoLayoutWorker();
     workerRef.current = worker;
 
-    worker.onmessage = (event: MessageEvent) => {
-      const { type: msgType, nodes: simNodes } = event.data as {
-        type: string;
-        nodes: SimNode[];
-      };
+    // A message the worker sent before it was terminated can still arrive.
+    // The layout it reports is no longer this run's to show or save: saving
+    // it could overwrite positions put back after the layout was turned off.
+    let disposed = false;
 
-      if (msgType !== 'tick' && msgType !== 'end') return;
+    worker.addEventListener('message', (event: MessageEvent) => {
+      if (disposed) return;
+      const message: unknown = event.data;
+      if (
+        typeof message !== 'object' ||
+        message === null ||
+        !('type' in message) ||
+        !('nodes' in message) ||
+        (message.type !== 'tick' && message.type !== 'end') ||
+        !Array.isArray(message.nodes)
+      ) {
+        return;
+      }
+      const msgType = message.type;
 
-      const entries: [string, { x: number; y: number }][] = simNodes
-        .filter((n) => n.nodeId)
+      const entries: [string, { x: number; y: number }][] = message.nodes
+        .filter(isPlacedSimNode)
         .map((n) => [n.nodeId, fromSim(n, dims)]);
       store.getState().setBatchPositions(entries);
       setIsRunning(msgType === 'tick');
@@ -260,13 +313,9 @@ export function useAutoLayout({
       if (msgType === 'end' && persistArgs) {
         store
           .getState()
-          .syncToRedux(
-            persistArgs.dispatch,
-            layoutVariable,
-            persistArgs.currentStep,
-          );
+          .syncToRedux(persistArgs.dispatch, layoutId, persistArgs.currentStep);
       }
-    };
+    });
 
     // Seed from the positions the store already holds, converting each
     // normalized position to sim space and attaching group membership so the
@@ -291,13 +340,7 @@ export function useAutoLayout({
       simNodes.map((simNode, index) => [simNode.nodeId, index]),
     );
     nodeIndexByIdRef.current = indexById;
-    const simLinks: SimLink[] = [];
-    for (const edge of edgesRef.current) {
-      const source = indexById.get(edge[edgeSourceProperty]);
-      const target = indexById.get(edge[edgeTargetProperty]);
-      if (source === undefined || target === undefined) continue;
-      simLinks.push({ source, target });
-    }
+    const simLinks = simLinksFor(edgesRef.current, indexById);
 
     worker.postMessage({
       type: 'initialize',
@@ -323,6 +366,7 @@ export function useAutoLayout({
     }
 
     return () => {
+      disposed = true;
       worker.terminate();
       workerRef.current = null;
     };
@@ -340,7 +384,7 @@ export function useAutoLayout({
     nodeIdsKey,
     seedEdgesKey,
     groupMembershipKey,
-    layoutVariable,
+    layoutId,
     nodeRadius,
     runMode,
     mockLayout,
@@ -357,13 +401,7 @@ export function useAutoLayout({
     if (!worker || !enabled) return;
 
     const indexById = nodeIndexByIdRef.current;
-    const simLinks: SimLink[] = [];
-    for (const edge of edgesRef.current) {
-      const source = indexById.get(edge[edgeSourceProperty]);
-      const target = indexById.get(edge[edgeTargetProperty]);
-      if (source === undefined || target === undefined) continue;
-      simLinks.push({ source, target });
-    }
+    const simLinks = simLinksFor(edgesRef.current, indexById);
 
     worker.postMessage({ type: 'update_links', links: simLinks });
   }, [runMode, enabled, edgesKey]);

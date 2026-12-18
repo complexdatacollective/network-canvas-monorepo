@@ -11,6 +11,8 @@ import { defineConfig } from 'vitest/config';
 import { BROWSER_VIEWPORT } from '@codaco/vitest-config/modern/browser-viewport';
 import { disableModernAnimationsSetup } from '@codaco/vitest-config/modern/setup-path';
 
+import DurationSequencer from './vitest.sequencer';
+
 const here = dirname(fileURLToPath(import.meta.url));
 
 /**
@@ -46,10 +48,13 @@ const MAPBOX_ALIAS = {
  * panel nobody reads in CI.
  */
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react({ compiler: true })],
   resolve: { alias: [MAPBOX_ALIAS] },
   test: {
     globals: true,
+    // Only consulted under `--shard`, which CI passes to split this suite
+    // across three runners; see vitest.sequencer.ts.
+    sequence: { sequencer: DurationSequencer },
     projects: [
       {
         extends: true,
@@ -128,19 +133,24 @@ export default defineConfig({
             '@codaco/fresco-ui > nanoid',
             '@codaco/fresco-ui > react-best-merge-refs',
             '@codaco/fresco-ui > react-markdown',
-            '@codaco/fresco-ui > rehype-raw',
-            '@codaco/fresco-ui > rehype-sanitize',
-            '@codaco/fresco-ui > remark-gemoji',
-            '@codaco/fresco-ui > remark-gfm',
+            '@codaco/fresco-ui > gemoji',
             '@codaco/fresco-ui > tailwind-merge',
             '@codaco/fresco-ui > usehooks-ts',
+            '@codaco/protocol-validation > csvtojson',
             '@codaco/protocol-validation > jszip',
-            'csvtojson',
+            // The markdown parser every reader of stored text uses
+            // (`markdownTree`), and what the migration from schema 8 reads
+            // legacy text with (`legacyMarkdownAsStandard`).
+            '@codaco/protocol-validation > decode-named-character-reference',
+            '@codaco/protocol-validation > gemoji',
+            '@codaco/protocol-validation > mdast-util-from-markdown',
+            '@codaco/protocol-validation > mdast-util-gfm-autolink-literal',
+            '@codaco/protocol-validation > mdast-util-to-markdown',
+            '@codaco/protocol-validation > micromark-extension-gfm-autolink-literal',
+            '@codaco/protocol-validation > micromark-util-decode-numeric-character-reference',
             'es-toolkit/compat',
             'lucide-react',
             'motion/react',
-            'remark-parse',
-            'unified',
             'uuid',
             'zod',
           ],

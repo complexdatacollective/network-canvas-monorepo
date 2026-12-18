@@ -2,21 +2,9 @@
 
 import * as React from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
-
 import { Button, type ButtonProps } from './Button';
 import { Popover, PopoverContent, PopoverTrigger } from './Popover';
 import { cx } from './utils/cva';
-
-const messages = defineMessages({
-  openOptions: {
-    id: 'frescoUi.splitButton.openOptions',
-    defaultMessage: 'Open options',
-    description:
-      'Accessible name of the split button’s smaller segment when it shows only an icon and the caller named it nothing else.',
-  },
-});
 
 type SplitButtonSegmentPosition = 'left' | 'right';
 
@@ -73,7 +61,7 @@ export type SplitButtonProps = Omit<ButtonProps, 'asChild' | 'popover'> &
     segment: SplitButtonSegmentProps;
   };
 
-function hasVisibleContent(children: React.ReactNode): boolean {
+function hasVisibleContent(children: unknown): boolean {
   if (
     children === undefined ||
     children === null ||
@@ -87,9 +75,9 @@ function hasVisibleContent(children: React.ReactNode): boolean {
   }
 
   if (Array.isArray(children)) {
-    // `Array.isArray` narrows to `unknown[]` under ts-reset, so re-assert the
-    // element type the recursive call expects.
-    return (children as React.ReactNode[]).some(hasVisibleContent);
+    // `Array.isArray` narrows to `unknown[]` under ts-reset, so the check takes
+    // `unknown` and each element is narrowed by the recursive call.
+    return children.some(hasVisibleContent);
   }
 
   return true;
@@ -136,21 +124,21 @@ function splitButtonGapClass(size: ButtonProps['size']): string {
 function mainButtonRadiusClass(
   segmentPosition: SplitButtonSegmentPosition,
 ): string {
-  return segmentPosition === 'left' ? 'rounded-l-none!' : 'rounded-r-none!';
+  return segmentPosition === 'left' ? 'rounded-s-none!' : 'rounded-e-none!';
 }
 
 function popoverSegmentRadiusClass(
   segmentPosition: SplitButtonSegmentPosition,
 ): string {
-  return segmentPosition === 'left' ? 'rounded-r-none!' : 'rounded-l-none!';
+  return segmentPosition === 'left' ? 'rounded-e-none!' : 'rounded-s-none!';
 }
 
 function iconOnlySegmentAlignmentClass(
   segmentPosition: SplitButtonSegmentPosition,
 ): string {
   return segmentPosition === 'left'
-    ? '[&>.lucide]:translate-x-0.5'
-    : '[&>.lucide]:-translate-x-0.5';
+    ? '[&>.lucide]:translate-x-0.5 rtl:[&>.lucide]:-translate-x-0.5'
+    : '[&>.lucide]:-translate-x-0.5 rtl:[&>.lucide]:translate-x-0.5';
 }
 
 const SplitButton = React.forwardRef<HTMLButtonElement, SplitButtonProps>(
@@ -174,24 +162,28 @@ const SplitButton = React.forwardRef<HTMLButtonElement, SplitButtonProps>(
     },
     ref,
   ) => {
-    const intl = useAppIntl();
+    const generatedSegmentId = React.useId();
     const popoverContentProps = getPopoverContentProps(popover);
     const {
       'aria-label': segmentAriaLabel,
-      className: segmentClassName,
-      children: segmentChildren,
-      disabled: segmentOwnDisabled,
-      icon: segmentIcon,
-      iconPosition: segmentIconPosition,
-      position: segmentPositionProp,
+      'className': segmentClassName,
+      'children': segmentChildren,
+      'disabled': segmentOwnDisabled,
+      'icon': segmentIcon,
+      'id': segmentOwnId,
+      'iconPosition': segmentIconPosition,
+      'position': segmentPositionProp,
       ...segmentProps
     } = segment;
+    // The popup is named by this button, so both use the one ID: the
+    // caller's, when it gives one.
+    const segmentId = segmentOwnId ?? generatedSegmentId;
     const segmentPosition = segmentPositionProp ?? 'right';
     const segmentHasVisibleContent = hasVisibleContent(segmentChildren);
     const segmentDisabled = disabled || segmentOwnDisabled;
     const segmentLabel = segmentHasVisibleContent
       ? segmentAriaLabel
-      : (segmentAriaLabel ?? intl.formatMessage(messages.openOptions));
+      : (segmentAriaLabel ?? 'Open options');
 
     const mainButton = (
       <Button
@@ -216,7 +208,9 @@ const SplitButton = React.forwardRef<HTMLButtonElement, SplitButtonProps>(
 
     const popoverSegmentButton = (
       <Button
+        id={segmentId}
         aria-label={segmentLabel}
+        lang={segmentHasVisibleContent ? undefined : 'en'}
         color={color}
         disabled={segmentDisabled}
         icon={segmentIcon}
@@ -269,6 +263,14 @@ const SplitButton = React.forwardRef<HTMLButtonElement, SplitButtonProps>(
         </div>
         <PopoverContent
           {...popoverContentProps}
+          // The popup is a dialog, and a dialog needs a name: unless the
+          // caller gives one, it is named by the segment that opens it.
+          aria-labelledby={
+            popoverContentProps['aria-labelledby'] ??
+            (popoverContentProps['aria-label'] === undefined
+              ? segmentId
+              : undefined)
+          }
           align={
             popoverContentProps.align ??
             (segmentPosition === 'left' ? 'start' : 'end')

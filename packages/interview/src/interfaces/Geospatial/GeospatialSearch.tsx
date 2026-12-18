@@ -1,8 +1,7 @@
 'use client';
-import { Toggle } from '@base-ui/react';
-import { Search, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { Loader2, Search, X } from 'lucide-react';
 import {
+  type Ref,
   useCallback,
   useEffect,
   useId,
@@ -10,17 +9,24 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 
-import type { MessageDescriptor } from '@codaco/app-i18n/messages';
-import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
+import { commonMessages } from '@codaco/app-i18n/common';
+import { useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import { Collection } from '@codaco/fresco-ui/collection/components/Collection';
 import { ListLayout } from '@codaco/fresco-ui/collection/layout/ListLayout';
 import type { ItemProps } from '@codaco/fresco-ui/collection/types';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
+import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
+import {
+  defineToolbarChild,
+  ToolbarIconButton,
+  ToolbarPopover,
+} from '@codaco/fresco-ui/SegmentedToolbar';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
+import { runtimeMessages } from '../../i18n/runtimeMessages';
 import { interfaceMessages } from '../messages';
 import {
   type Suggestion,
@@ -31,45 +37,45 @@ import {
 // Wrapper type that extends Suggestion with the required Record constraint
 type SuggestionItem = Suggestion & Record<string, unknown>;
 
-// Motion variants extracted to avoid recreation on every render
-const searchContainerVariants = {
-  initial: { opacity: 0, y: '-100%' },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: '-100%' },
-} as const;
-
 // Prevent blur when clicking suggestions (fixes race condition)
 const preventBlur = (e: React.MouseEvent) => e.preventDefault();
 
 /**
- * Search outcomes, as whole sentences a translator can work with — never
- * assembled from fragments, and never a status code.
+ * A status is the words of a search's outcome (the protocol's
+ * `search.searchNoMatch`, or `geospatial.searchFailed`), or the one message
+ * built with a place.
  */
-const NO_RESULTS_MESSAGE = interfaceMessages.noSearchResults;
-/**
- * Kept distinct from `NO_RESULTS_MESSAGE` on purpose: a search that could not
- * run tells us nothing about whether the place exists, and saying "Nothing
- * matched your search." to someone who is simply offline is a false statement
- * the participant cannot act on.
- */
-const SEARCH_FAILED_MESSAGE = interfaceMessages.searchFailed;
-const RETRIEVE_FAILED_MESSAGE = interfaceMessages.placeUnavailable;
-type SearchStatus = { message: MessageDescriptor; values?: { place: string } };
+type SearchStatus = { text: string; english?: true };
 
-export default function GeospatialSearch({
+type GeospatialSearchProps = UseGeospatialSearchProps & {
+  ref?: Ref<HTMLButtonElement>;
+};
+
+/**
+ * The map toolbar's search button, with the search field and its suggestions
+ * in a popover above it. Render it as a direct child of the map's
+ * `SegmentedToolbar`.
+ */
+function GeospatialSearch({
+  ref,
   accessToken,
   map,
   proximity,
   resetKey,
   onSearchPerformed,
-  className,
-}: UseGeospatialSearchProps & { className?: string }) {
+}: GeospatialSearchProps) {
   const intl = useAppIntl();
+  const searchLabelText = intl.formatMessage(commonMessages.search);
+  const noMatchText = intl.formatMessage(runtimeMessages.noSearchMatch);
+  const failedText = intl.formatMessage(interfaceMessages.searchFailed);
   const [isOpen, setIsOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<SearchStatus | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const portalContainer = usePortalContainer();
+  const statusContainer =
+    portalContainer ?? (typeof document === 'undefined' ? null : document.body);
 
   // Stable ID for ARIA association between input and listbox
   const listboxId = useId();
@@ -96,28 +102,20 @@ export default function GeospatialSearch({
   /**
    * Tear the panel's state down. Deliberately does NOT touch focus.
    *
-   * This also runs from the document-level `focusout` listener below, where
-   * focus is already on its way to somewhere the participant chose. A
-   * `.focus()` issued during `focusout` BEATS the browser's pending focus move
-   * in Chrome, so restoring focus here would bounce Tab backwards onto the
-   * toggle — and wipe the query on the way — and would steal the click from
-   * whichever map control was just pressed. Focus restoration belongs to the
-   * intentional closes below.
+   * This also runs when the popover closes because focus left it or a press
+   * landed outside it, where focus is already on its way to somewhere the
+   * participant chose. A `.focus()` issued during `focusout` BEATS the
+   * browser's pending focus move in Chrome, so restoring focus here would
+   * bounce Tab backwards onto the toggle — and wipe the query on the way — and
+   * would steal the click from whichever map control was just pressed. Focus
+   * restoration belongs to the intentional closes: the popover returns it on
+   * Escape, and `closeSearch` below on a selection.
    */
   const resetField = useCallback(() => {
     setIsOpen(false);
     clear();
   }, [clear]);
 
-  /**
-   * Close the panel for a reason the participant chose — Escape, or picking a
-   * suggestion — and hand focus back to the toggle that opened it.
-   *
-   * Selection is the route that was missing this: the `[role="option"]`
-   * holding focus unmounted with the panel, leaving focus on `<body>` with the
-   * sequential-focus starting point parked where the option had been, so the
-   * next Tab resumed AFTER the toggle and landed on the zoom controls.
-   */
   /**
    * Which selection the live region is currently speaking for.
    *
@@ -137,41 +135,33 @@ export default function GeospatialSearch({
   // it would say is about a map the participant has left.
   useEffect(() => {
     selectionGenerationRef.current += 1;
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new `resetKey` is the event this marks; its value is not needed
   }, [resetKey]);
 
+  /**
+   * Close the panel because a suggestion was picked, and hand focus back to
+   * the toggle that opened it.
+   *
+   * The `[role="option"]` holding focus unmounts with the panel, which would
+   * leave focus on `<body>` with the sequential-focus starting point parked
+   * where the option had been, so the next Tab would resume AFTER the toggle
+   * and land on the zoom controls.
+   */
   const closeSearch = useCallback(() => {
     resetField();
     buttonRef.current?.focus();
   }, [resetField]);
 
-  const handleToggle = useCallback(
-    (pressed: boolean) => {
-      if (pressed) {
+  const handleOpenChange = useCallback(
+    (open: boolean) => {
+      if (open) {
         setIsOpen(true);
       } else {
-        // Closing from the toggle itself: it already holds focus.
         resetField();
       }
     },
     [resetField],
   );
-
-  // Close the panel when focus leaves both the toggle button and the panel itself.
-  // Implemented at document level (not via onBlur on the panel <div>) so the panel
-  // stays semantically non-interactive.
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleFocusOut = (e: FocusEvent) => {
-      const next = e.relatedTarget as Node | null;
-      if (!next) return;
-      if (buttonRef.current?.contains(next)) return;
-      if (panelRef.current?.contains(next)) return;
-      // State only. `next` is where the participant is going; see resetField.
-      resetField();
-    };
-    document.addEventListener('focusout', handleFocusOut);
-    return () => document.removeEventListener('focusout', handleFocusOut);
-  }, [isOpen, resetField]);
 
   const handleClear = useCallback(() => {
     setStatusMessage(null);
@@ -195,9 +185,7 @@ export default function GeospatialSearch({
 
   const handleInputKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        closeSearch();
-      } else if (e.key === 'ArrowDown' && suggestions.length > 0) {
+      if (e.key === 'ArrowDown' && suggestions.length > 0) {
         // Move focus to the first suggestion
         e.preventDefault();
         const firstOption = panelRef.current?.querySelector('[role="option"]');
@@ -214,7 +202,7 @@ export default function GeospatialSearch({
         }
       }
     },
-    [closeSearch, suggestions.length],
+    [suggestions.length],
   );
 
   // Memoized extractors following Collection patterns
@@ -239,20 +227,22 @@ export default function GeospatialSearch({
   const handleSuggestionClick = useCallback(
     (suggestion: SuggestionItem) => () => {
       const generation = (selectionGenerationRef.current += 1);
-      void handleSelect(suggestion).then((outcome) => {
+      const announce = async () => {
+        const outcome = await handleSelect(suggestion);
         // A newer selection, or a move to another node, has taken over since
         // this one was made. Saying anything now would describe a map the
         // participant is no longer looking at.
         if (selectionGenerationRef.current !== generation) return;
         setStatusMessage(
           outcome === 'moved'
-            ? {
-                message: interfaceMessages.mapMoved,
-                values: { place: suggestion.name },
-              }
-            : { message: RETRIEVE_FAILED_MESSAGE },
+            ? { text: `Map moved to ${suggestion.name}.`, english: true }
+            : {
+                text: 'Search could not be completed. Try again in a moment.',
+                english: true,
+              },
         );
-      });
+      };
+      void announce();
       closeSearch();
     },
     [handleSelect, closeSearch],
@@ -266,8 +256,6 @@ export default function GeospatialSearch({
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         clickHandler();
-      } else if (e.key === 'Escape') {
-        closeSearch();
       } else if (e.key === 'ArrowUp') {
         // Check if this is the first option - if so, return to input
         const options = panelRef.current?.querySelectorAll('[role="option"]');
@@ -288,7 +276,7 @@ export default function GeospatialSearch({
         // Otherwise let Collection handle navigation
       }
     },
-    [handleSuggestionClick, closeSearch],
+    [handleSuggestionClick],
   );
 
   // Memoized renderItem following OneToManyDyadCensus pattern
@@ -296,6 +284,7 @@ export default function GeospatialSearch({
     (item: SuggestionItem, itemProps: ItemProps) => (
       <div
         {...itemProps}
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ARIA combobox popup: a native <option> cannot hold the two-line suggestion layout.
         role="option"
         aria-selected={false}
         tabIndex={0}
@@ -330,8 +319,8 @@ export default function GeospatialSearch({
   const settledMessage = !hasSettledEmpty
     ? null
     : searchFailed
-      ? SEARCH_FAILED_MESSAGE
-      : NO_RESULTS_MESSAGE;
+      ? failedText
+      : noMatchText;
 
   // A settled outcome joins the live region as soon as the search settles.
   // Adopted during render rather than copied in by an effect, so it is
@@ -351,7 +340,7 @@ export default function GeospatialSearch({
   if (lastSettledMessage !== settledMessage) {
     setLastSettledMessage(settledMessage);
     if (settledMessage) {
-      setStatusMessage({ message: settledMessage });
+      setStatusMessage({ text: settledMessage });
     }
   }
 
@@ -359,163 +348,151 @@ export default function GeospatialSearch({
     suggestions.length > 0 || isLoading || hasSettledEmpty;
 
   return (
-    <motion.div
-      className={cx('flex items-center gap-2', className)}
-      variants={searchContainerVariants}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-    >
+    <>
       {/*
-        Always mounted, outside the panel, message or not. A screen reader only
-        announces changes to a region it was already observing, so a region
-        that arrives with its first message is announced late or not at all —
-        and one living inside the panel would be torn down by the very
-        selection it needs to report.
+        Always mounted, outside the popover, message or not. A screen reader
+        only announces changes to a region it was already observing, so a
+        region that arrives with its first message is announced late or not at
+        all — and one living inside the popover would be torn down by the very
+        selection it needs to report. It is portalled because this component's
+        place in the toolbar is its button's.
       */}
-      <div
-        aria-live="polite"
-        aria-atomic="true"
-        className="sr-only"
-        data-testid="geospatial-search-status"
-      >
-        {statusMessage && <AppMessage {...statusMessage} />}
-      </div>
+      {statusContainer &&
+        createPortal(
+          <div
+            aria-live="polite"
+            aria-atomic="true"
+            className="sr-only"
+            data-testid="geospatial-search-status"
+          >
+            {statusMessage &&
+              (statusMessage.english ? (
+                <span lang="en">{statusMessage.text}</span>
+              ) : (
+                statusMessage.text
+              ))}
+          </div>,
+          statusContainer,
+        )}
 
-      <Toggle
-        pressed={isOpen}
-        onPressedChange={handleToggle}
-        render={
-          <IconButton
+      <ToolbarPopover
+        ref={ref}
+        open={isOpen}
+        onOpenChange={handleOpenChange}
+        trigger={
+          <ToolbarIconButton
             ref={buttonRef}
             icon={<Search />}
-            color={isOpen ? 'secondary' : 'dynamic'}
-            aria-label={
-              isOpen
-                ? intl.formatMessage(interfaceMessages.closeSearch)
-                : intl.formatMessage(interfaceMessages.searchLocation)
-            }
-            aria-expanded={isOpen}
+            aria-label={isOpen ? 'Close search' : 'Search location'}
+            tooltip={false}
             data-testid="geospatial-search-toggle"
-            className="relative"
-            size="lg"
           />
         }
-      />
-
-      {/* Search panel - appears to right of toggle */}
-      <AnimatePresence>
-        {isOpen && (
-          <div ref={panelRef} className="relative">
-            <MotionSurface
-              noContainer
-              spacing="none"
-              shadow="none"
-              className="bg-surface/80 w-sm rounded-xl shadow-md backdrop-blur-md"
-              initial={{ opacity: 0, x: '-2rem' }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: '-2rem' }}
-            >
-              <InputField
-                ref={inputRef}
-                type="text"
-                autoFocus
-                placeholder={intl.formatMessage(interfaceMessages.searchPlace)}
-                value={query}
-                onChange={handleSearchQueryChange}
-                onKeyDown={handleInputKeyDown}
-                data-testid="geospatial-search-input"
-                // ARIA combobox attributes
-                role="combobox"
-                aria-expanded={showSuggestions}
-                aria-controls={listboxId}
-                aria-autocomplete="list"
-                aria-haspopup="listbox"
-                suffixComponent={
-                  query ? (
-                    <IconButton
-                      icon={<X />}
-                      variant="text"
-                      size="sm"
-                      onClick={handleClear}
-                      aria-label={intl.formatMessage(
-                        interfaceMessages.clearSearch,
-                      )}
-                      data-testid="geospatial-search-clear"
-                      tabIndex={-1}
-                    />
-                  ) : undefined
-                }
-              />
-            </MotionSurface>
-
-            {/* Suggestions dropdown */}
-            <AnimatePresence>
-              {showSuggestions && (
-                <MotionSurface
-                  noContainer
-                  spacing="none"
-                  shadow="none"
-                  floating
-                  className="absolute left-0 mt-2 flex max-h-64 w-sm flex-col shadow-xl"
-                  initial={{ opacity: 0, y: '-0.5rem' }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: '-0.5rem' }}
-                  transition={{ duration: 0.15, ease: 'easeOut' }}
-                >
-                  {suggestions.length > 0 ? (
-                    <Collection
-                      id={listboxId}
-                      items={suggestions as SuggestionItem[]}
-                      layout={layout}
-                      keyExtractor={keyExtractor}
-                      textValueExtractor={textValueExtractor}
-                      selectionMode="none"
-                      animate={false}
-                      aria-label={intl.formatMessage(
-                        interfaceMessages.searchSuggestions,
-                      )}
-                      className="flex flex-col p-1"
-                      renderItem={renderItem}
-                    >
-                      {(CollectionElements) => CollectionElements}
-                    </Collection>
-                  ) : (
-                    /*
-                      Nothing to list yet — but the popup still carries the
-                      listbox identity, because the combobox above points
-                      `aria-controls` at it for as long as it reports itself
-                      expanded. The states with no Collection used to leave
-                      that reference dangling.
-                    */
-                    <div
-                      id={listboxId}
-                      role="listbox"
-                      aria-label={intl.formatMessage(
-                        interfaceMessages.searchSuggestions,
-                      )}
-                      aria-busy={isLoading || undefined}
-                      data-testid="geospatial-search-empty"
-                      className={cx(
-                        'p-4 text-center text-sm',
-                        isLoading && 'italic',
-                      )}
-                    >
-                      {isLoading ? (
-                        <AppMessage message={interfaceMessages.searching} />
-                      ) : (
-                        <AppMessage
-                          message={settledMessage ?? NO_RESULTS_MESSAGE}
-                        />
-                      )}
-                    </div>
-                  )}
-                </MotionSurface>
-              )}
-            </AnimatePresence>
+        contentProps={{
+          'side': 'top',
+          'align': 'start',
+          'spacing': 'none',
+          'initialFocus': inputRef,
+          'aria-label': 'Search location',
+          'className': 'w-sm',
+        }}
+      >
+        {/* The suggestions sit above the field, so the field stays beside the
+            button that opened it. */}
+        <div ref={panelRef} className="flex flex-col-reverse">
+          <div className="p-2">
+            <InputField
+              ref={inputRef}
+              type="text"
+              placeholder={searchLabelText}
+              value={query}
+              onChange={handleSearchQueryChange}
+              onKeyDown={handleInputKeyDown}
+              data-testid="geospatial-search-input"
+              // ARIA combobox attributes
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- InputField renders an <input>; the role makes it the ARIA combobox for the suggestion popup.
+              role="combobox"
+              aria-expanded={showSuggestions}
+              aria-controls={listboxId}
+              aria-autocomplete="list"
+              aria-haspopup="listbox"
+              suffixComponent={
+                query ? (
+                  <IconButton
+                    icon={<X />}
+                    variant="text"
+                    size="sm"
+                    onClick={handleClear}
+                    aria-label="Clear search"
+                    lang="en"
+                    data-testid="geospatial-search-clear"
+                    tabIndex={-1}
+                  />
+                ) : undefined
+              }
+            />
           </div>
-        )}
-      </AnimatePresence>
-    </motion.div>
+
+          {showSuggestions && (
+            <div className="border-outline flex max-h-64 flex-col border-b">
+              {suggestions.length > 0 ? (
+                <Collection
+                  id={listboxId}
+                  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Mapbox's Suggestion is an object type without an index signature; SuggestionItem only adds the Record<string, unknown> that Collection requires
+                  items={suggestions as SuggestionItem[]}
+                  layout={layout}
+                  keyExtractor={keyExtractor}
+                  textValueExtractor={textValueExtractor}
+                  selectionMode="none"
+                  animate={false}
+                  aria-label="Search suggestions"
+                  className="flex flex-col p-1"
+                  renderItem={renderItem}
+                >
+                  {(CollectionElements) => CollectionElements}
+                </Collection>
+              ) : (
+                /*
+                  Nothing to list yet — but the popup still carries the
+                  listbox identity, because the combobox above points
+                  `aria-controls` at it for as long as it reports itself
+                  expanded. The states with no Collection used to leave
+                  that reference dangling.
+                */
+                <div
+                  id={listboxId}
+                  // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ARIA combobox popup (empty or loading state); <select> and <datalist> cannot be styled or announce loading.
+                  role="listbox"
+                  aria-label="Search suggestions"
+                  aria-busy={isLoading || undefined}
+                  data-testid="geospatial-search-empty"
+                  className={cx(
+                    'p-4 text-center text-sm',
+                    isLoading && 'italic',
+                  )}
+                >
+                  {isLoading ? (
+                    <>
+                      <Loader2
+                        className="mx-auto size-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                      <span className="sr-only" lang="en">
+                        {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
+                        {'Loading…'}
+                      </span>
+                    </>
+                  ) : (
+                    (settledMessage ?? noMatchText)
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </ToolbarPopover>
+    </>
   );
 }
+
+export default defineToolbarChild(GeospatialSearch);

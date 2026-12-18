@@ -16,7 +16,9 @@ import {
   entityAttributesProperty,
 } from '@codaco/shared-consts';
 
+import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
+import { TestProtocolLocalization } from '../../interfaces/__tests__/TestProtocolLocalization';
 import protocol from '../../store/modules/protocol';
 import session from '../../store/modules/session';
 import ui from '../../store/modules/ui';
@@ -28,11 +30,15 @@ beforeAll(() => {
   Element.prototype.scrollTo = () => {};
 });
 
-const NODE_TYPE = 'person';
-const VAR = 'born_on';
+const NODE_TYPE = testTypeId('person');
+const VAR = testVariableId('born_on');
 
 const fields: FormField[] = [
-  { variable: asEntityAttributeReference(VAR), prompt: 'Born on' },
+  {
+    id: testId('field-L36'),
+    variable: asEntityAttributeReference(VAR),
+    prompt: { en: 'Born on' },
+  },
 ];
 
 function makeWrapper(
@@ -54,14 +60,15 @@ function makeWrapper(
       protocol: {
         id: 'p',
         hash: 'h',
-        schemaVersion: 8,
+        schemaVersion: 9,
+        localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           node: {
             [NODE_TYPE]: {
-              name: NODE_TYPE,
+              name: 'person',
               variables: {
                 [VAR]: {
-                  name: VAR,
+                  name: 'born_on',
                   type: 'datetime',
                   component,
                   ...(parameters !== undefined ? { parameters } : {}),
@@ -78,11 +85,13 @@ function makeWrapper(
 
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
-      <Provider store={store}>
-        <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-          {children}
-        </CurrentStepProvider>
-      </Provider>
+      <TestProtocolLocalization>
+        <Provider store={store}>
+          <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
+            {children}
+          </CurrentStepProvider>
+        </Provider>
+      </TestProtocolLocalization>
     );
   };
 }

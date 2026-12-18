@@ -110,7 +110,7 @@ The toolbar, every group, every separator, and every button participates in one 
       control: 'inline-radio',
       options: ['horizontal', 'vertical'],
     },
-    size: { control: 'inline-radio', options: ['sm', 'md', 'lg'] },
+    size: { control: 'inline-radio', options: ['sm', 'md', 'lg', 'xl'] },
     draggable: { control: 'boolean' },
     disabled: { control: 'boolean' },
   },
@@ -657,7 +657,10 @@ function PageActions({ width, ...args }: TrailingRestArgs) {
           className="max-w-full"
         >
           <SegmentedToolbar {...args}>
-            <ToolbarButtonComponent icon={<ArrowLeftToLine />} onClick={noop}>
+            <ToolbarButtonComponent
+              icon={<ArrowLeftToLine className="rtl:-scale-x-100" />}
+              onClick={noop}
+            >
               Return to Start Screen
             </ToolbarButtonComponent>
             <ToolbarSeparatorComponent />
@@ -710,10 +713,32 @@ async function addPrintAndSettle(canvasElement: HTMLElement) {
 }
 
 /**
+ * The elements between a segment and the toolbar's pill, the pill included,
+ * that clip what the segment paints past its edges (its focus ring, or a glow).
+ */
+function clippingBoxes(segment: HTMLElement, lane: HTMLElement) {
+  const clipping: string[] = [];
+  const pill = lane.parentElement?.parentElement;
+  for (
+    let element = segment.parentElement;
+    element && element !== pill?.parentElement;
+    element = element.parentElement
+  ) {
+    const { overflowX, overflowY } = getComputedStyle(element);
+    if (overflowX !== 'visible' || overflowY !== 'visible') {
+      clipping.push(`${element.tagName} ${overflowX}/${overflowY}`);
+    }
+  }
+  return clipping;
+}
+
+/**
  * `restAt="end"` keeps a trailing primary action on screen. When every control
  * fits, the lane rests at its start with no edge fade, including after a
  * hand-off grows the pill and Motion's scale correction briefly pushes the
- * lane's `scrollWidth` past its width.
+ * lane's `scrollWidth` past its width. Nothing between a segment and the
+ * pill's edge clips while the lane does not scroll, so a segment's glow
+ * reaches past the pill.
  */
 export const TrailingRest: TrailingRestStory = {
   args: { 'aria-label': 'Page actions', 'restAt': 'end', 'width': 640 },
@@ -722,6 +747,11 @@ export const TrailingRest: TrailingRestStory = {
     const lane = await addPrintAndSettle(canvasElement);
     const frame = lane.parentElement;
     expect(lane.scrollLeft).toBe(0);
+    const download = within(lane).getByRole('button', { name: 'Download' });
+    expect(clippingBoxes(download, lane)).toEqual([]);
+    const pill = lane.parentElement?.parentElement;
+    if (!pill) throw new Error('The lane is not inside the pill.');
+    expect(getComputedStyle(pill).overflowX).toBe('visible');
     expect(
       frame?.style.getPropertyValue('--scroll-area-overflow-x-start'),
     ).toBe('0px');
@@ -732,8 +762,9 @@ export const TrailingRest: TrailingRestStory = {
 };
 
 /**
- * Where the controls do not fit, the lane rests at its trailing end so the
- * primary action stays whole, and fades the leading edge it hides.
+ * Where the controls do not fit, the lane scrolls, and both the lane and the
+ * pill clip. The lane rests at its trailing end so the primary action stays
+ * whole, and fades the leading edge that it hides.
  */
 export const TrailingRestOverflowing: TrailingRestStory = {
   args: { 'aria-label': 'Page actions', 'restAt': 'end', 'width': 320 },
@@ -741,6 +772,12 @@ export const TrailingRestOverflowing: TrailingRestStory = {
   play: async ({ canvasElement }) => {
     const lane = await addPrintAndSettle(canvasElement);
     const frame = lane.parentElement;
+    expect(getComputedStyle(lane).overflowX).toBe('auto');
+    // The pill clips too, so the edge fades and the segments cut off at the
+    // scroll edge stay inside its rounded ends.
+    const pill = lane.parentElement?.parentElement;
+    if (!pill) throw new Error('The lane is not inside the pill.');
+    expect(getComputedStyle(pill).overflowX).toBe('clip');
     const download = within(lane)
       .getByRole('button', { name: 'Download' })
       .getBoundingClientRect();

@@ -13,7 +13,7 @@ import {
 import { commonMessages } from '@codaco/app-i18n/common';
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import { FormWithoutProvider } from '@codaco/fresco-ui/form/Form';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
@@ -22,8 +22,6 @@ import FormStoreProvider from '@codaco/fresco-ui/form/store/formStoreProvider';
 import type { FormSubmissionResult } from '@codaco/fresco-ui/form/store/types';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { ManageLockInInterviewerButton } from '~/components/ManageLockInInterviewer';
-import { IS_SUBPATH_BUILD } from '~/lib/appBase';
 import type { AuthResult } from '~/lib/auth/api';
 import { useAuth } from '~/lib/auth/AuthContext';
 import { hasPasskeyWindowLimitation } from '~/lib/pwa/passkeyWindowLimitation';
@@ -39,49 +37,57 @@ const messages = defineMessages({
   biometricAuthenticationIsAlreadyInProgress: {
     id: 'interviewer.authenticationDialog.biometricAuthenticationIsAlreadyInProgress',
     defaultMessage: 'Biometric authentication is already in progress.',
-    description: 'User-facing message in Interviewer Authentication Dialog.',
+    description:
+      'Error shown in the unlock dialog when the researcher starts biometric authentication while a previous attempt is still waiting for the device prompt.',
   },
   recoverWithPassphrase: {
     id: 'interviewer.authenticationDialog.recoverWithPassphrase',
     defaultMessage: 'Recover with passphrase',
-    description: 'Visible copy in Interviewer Authentication Dialog.',
+    description:
+      'Button, and title of the dialog it opens, offered when biometric unlock is used. It lets the researcher unlock with the recovery passphrase instead of biometrics.',
   },
   recoverByResetting: {
     id: 'interviewer.authenticationDialog.recoverByResetting',
     defaultMessage: 'Recover by resetting',
-    description: 'Visible copy in Interviewer Authentication Dialog.',
+    description:
+      'Destructive button in the unlock dialog that opens a confirmation to delete all app data. Offered when the PIN or passphrase cannot be used. "Resetting" is the action.',
   },
   unlock: {
     id: 'interviewer.authenticationDialog.unlock',
     defaultMessage: 'Unlock',
-    description: 'Visible copy in Interviewer Authentication Dialog.',
+    description:
+      'Submit button in the unlock dialog. "Unlock" is an action that opens the locked app after the PIN or passphrase has been entered.',
   },
   unlockWithBiometrics: {
     id: 'interviewer.authenticationDialog.unlockWithBiometrics',
     defaultMessage: 'Unlock with biometrics',
-    description: 'The submitLabel label in Interviewer Authentication Dialog.',
+    description:
+      'Button in the unlock dialog that starts biometric authentication (fingerprint, face or device screen lock) to open the locked app.',
   },
   unlocking: {
     id: 'interviewer.authenticationDialog.unlocking',
     defaultMessage: 'Unlocking…',
     description:
-      'The submittingText label in Interviewer Authentication Dialog.',
+      'Label of the unlock button while the entered PIN or passphrase is being checked.',
   },
   incorrectPassphrase: {
     id: 'interviewer.authenticationDialog.incorrectPassphrase',
     defaultMessage: 'Incorrect passphrase.',
-    description: 'User-facing message in Interviewer Authentication Dialog.',
+    description:
+      'Error shown in the unlock dialog when the passphrase entered does not match and no more specific reason is available.',
   },
   recovery: {
     id: 'interviewer.authenticationDialog.recovery',
     defaultMessage: 'Enter your recovery passphrase.',
-    description: 'Administration text in Interviewer AuthenticationDialog.',
+    description:
+      'Instruction shown in the recovery dialog, asking the researcher to enter the recovery passphrase set when biometric unlock was enabled.',
   },
   limitedRecovery: {
     id: 'interviewer.authenticationDialog.limitedRecovery',
     defaultMessage:
       "Biometric authentication isn't available in this installed app. Enter your recovery passphrase instead.",
-    description: 'Administration text in Interviewer AuthenticationDialog.',
+    description:
+      'Instruction shown in the recovery dialog when biometric unlock cannot work in this installed app window; it asks for the recovery passphrase instead.',
   },
 });
 
@@ -156,8 +162,32 @@ export function AuthenticationDialog(props: AuthenticationDialogProps) {
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
 
-  openRef.current = open;
-  onAuthenticatedRef.current = onAuthenticated;
+  // Read after an authenticator resolves, so they must be the committed
+  // values; updated before the layout effects below run.
+  useLayoutEffect(() => {
+    openRef.current = open;
+    onAuthenticatedRef.current = onAuthenticated;
+  });
+
+  // Each open cycle starts with the reset pane closed, and with the recovery
+  // pane open only where a passkey cannot be reached from this window; a
+  // close retires both panes and the pending biometric flag the platform
+  // prompt owns. The panes depend on the recovery options, so a change to
+  // them while open starts the cycle afresh. Placed while rendering (null
+  // before the first render), so the panes change in the same commit as the
+  // open state.
+  const paneCycle = `${open}|${allowRecovery}|${allowDestructiveRecovery}|${auth.mode}|${limited}`;
+  const [placedPaneCycle, setPlacedPaneCycle] = useState<string | null>(null);
+  if (paneCycle !== placedPaneCycle) {
+    setPlacedPaneCycle(paneCycle);
+    setResetOpen(false);
+    if (open) {
+      setRecoveryOpen(allowRecovery && auth.mode === 'biometric' && limited);
+    } else {
+      setBiometricPending(false);
+      setRecoveryOpen(false);
+    }
+  }
 
   const isUnlock = auth.kind === 'locked';
   const authenticateWithPin = isUnlock
@@ -228,6 +258,7 @@ export function AuthenticationDialog(props: AuthenticationDialogProps) {
         }
       }
     }
+    // oxlint-disable-next-line react/memo-dependencies -- every listed value is read; the rule cannot follow a try/finally and reports each dependency of one as unused
   }, [intl, authenticateBiometric, runAuthenticationAttempt]);
 
   useLayoutEffect(() => {
@@ -243,24 +274,12 @@ export function AuthenticationDialog(props: AuthenticationDialogProps) {
     invalidatePendingAuthentication();
   }, [invalidatePendingAuthentication, open]);
 
-  // The open cycle is this dialog's synchronisation boundary with WebAuthn: it
-  // has to retire the in-flight biometric attempt (`autoAttempted`, and the
-  // pending flag the platform prompt owns) in the same commit that resets the
-  // recovery and reset panes, and after the layout effect above has invalidated
-  // any attempt still awaiting the authenticator. None of that is derivable
-  // during render, so the effect is the right tool here.
+  // A close retires the automatic biometric attempt, so the next open cycle
+  // makes its own, after the layout effect above has invalidated any attempt
+  // still awaiting the authenticator.
   useEffect(() => {
-    if (!open) {
-      autoAttempted.current = false;
-      setBiometricPending(false);
-      setRecoveryOpen(false);
-      setResetOpen(false);
-      return;
-    }
-
-    setResetOpen(false);
-    setRecoveryOpen(allowRecovery && auth.mode === 'biometric' && limited);
-  }, [allowDestructiveRecovery, allowRecovery, auth.mode, limited, open]);
+    if (!open) autoAttempted.current = false;
+  }, [open]);
 
   useEffect(() => {
     if (
@@ -305,10 +324,8 @@ export function AuthenticationDialog(props: AuthenticationDialogProps) {
     invalidatePendingAuthenticationAndReset();
     setRecoveryOpen(false);
   };
-  // Destructive recovery never runs in Interviewer 8 inside Interviewer 9.
-  const destructiveRecoveryHere = allowDestructiveRecovery && !IS_SUBPATH_BUILD;
   const openResetDialog = () => {
-    if (!destructiveRecoveryHere) return;
+    if (!allowDestructiveRecovery) return;
     invalidatePendingAuthenticationAndReset();
     setResetOpen(true);
   };
@@ -326,30 +343,15 @@ export function AuthenticationDialog(props: AuthenticationDialogProps) {
       {intl.formatMessage(commonMessages.cancel)}
     </Button>
   ) : null;
-  // Interviewer 8 inside Interviewer 9 (a /v8/ build) never resets the lock
-  // it shares with Interviewer 9. Where a reset would be offered it offers the
-  // way to Interviewer 9 instead, which owns recovery — and, like the reset,
-  // never during an interview, which only its own exit step may leave.
-  const resetButton = ({ disabled }: { disabled?: boolean }) =>
-    IS_SUBPATH_BUILD ? (
-      <ManageLockInInterviewerButton />
-    ) : (
-      <Button
-        type="button"
-        color="destructive"
-        disabled={disabled}
-        onClick={openResetDialog}
-      >
-        {intl.formatMessage(messages.recoverByResetting)}
-      </Button>
-    );
   const recoveryButton = allowRecovery ? (
     auth.mode === 'biometric' ? (
       <Button type="button" color="secondary" onClick={openRecoveryDialog}>
         {intl.formatMessage(messages.recoverWithPassphrase)}
       </Button>
     ) : allowDestructiveRecovery ? (
-      resetButton({})
+      <Button type="button" color="destructive" onClick={openResetDialog}>
+        {intl.formatMessage(messages.recoverByResetting)}
+      </Button>
     ) : null
   ) : null;
   const dialogProps = {
@@ -518,9 +520,16 @@ export function AuthenticationDialog(props: AuthenticationDialogProps) {
               dismissible={!isSubmitting}
               footer={
                 <>
-                  {allowDestructiveRecovery
-                    ? resetButton({ disabled: isSubmitting })
-                    : null}
+                  {allowDestructiveRecovery ? (
+                    <Button
+                      type="button"
+                      color="destructive"
+                      disabled={isSubmitting}
+                      onClick={openResetDialog}
+                    >
+                      {intl.formatMessage(messages.recoverByResetting)}
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     disabled={isSubmitting}
@@ -584,7 +593,7 @@ export function AuthenticationDialog(props: AuthenticationDialogProps) {
         </WhileSubmitting>
       </FormStoreProvider>
       <RecoverByResettingDialog
-        open={allowRecovery && destructiveRecoveryHere && resetOpen}
+        open={allowRecovery && allowDestructiveRecovery && resetOpen}
         onCancel={closeResetDialog}
         onReset={finishReset}
       />

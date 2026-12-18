@@ -1,6 +1,5 @@
 import { createSelector, type Selector } from '@reduxjs/toolkit';
 import { isNil } from 'es-toolkit';
-import { get } from 'es-toolkit/compat';
 
 import type { NcEdge, NcNode } from '@codaco/shared-consts';
 
@@ -8,19 +7,34 @@ import type { RootState } from '../store/store';
 import { getEntityAttributes } from '../utils/networkEntities';
 import {
   getCurrentPrompt,
+  getCurrentStage,
   getNetworkEdges,
-  getNetworkNodes,
-  getStageSubject,
+  getNetworkNodesForType,
 } from './session';
 import { createDeepEqualSelector } from './utils';
 
-const getPromptLayoutVariable = createSelector(getCurrentPrompt, (prompt) =>
-  get(prompt, 'layout.layoutVariable', null),
+/** The layout the current stage places nodes in, or null if it has none. */
+const getStageLayout = createSelector(getCurrentStage, (stage) =>
+  stage.type === 'Sociogram' || stage.type === 'NetworkComposer'
+    ? stage.layout
+    : null,
 );
 
+/**
+ * The edge types the current prompt shows: those it lists in `edges.display`,
+ * and the type it creates, which is always shown so that the participant can
+ * see the edges they create.
+ */
 const getPromptDisplayEdges = createDeepEqualSelector(
   getCurrentPrompt,
-  (prompt) => (prompt ? get(prompt, 'edges.display', []) : []),
+  (prompt): string[] => {
+    const edges = prompt && 'edges' in prompt ? prompt.edges : undefined;
+    const display = edges?.display ?? [];
+    const create = edges?.create;
+    return create === undefined || display.includes(create)
+      ? display
+      : [...display, create];
+  },
 );
 
 /**
@@ -33,23 +47,11 @@ const getPromptDisplayEdges = createDeepEqualSelector(
  */
 export const getPlacedNodes: Selector<RootState, NcNode[]> =
   createDeepEqualSelector(
-    getNetworkNodes,
-    getStageSubject,
-    getPromptLayoutVariable,
-    (nodes, subject, layoutVariable) => {
-      if (
-        nodes.length === 0 ||
-        !subject ||
-        subject.entity === 'ego' ||
-        !layoutVariable
-      ) {
-        return [];
-      }
-
-      return nodes.filter((node) => {
-        const attributes = getEntityAttributes(node);
-        return subject.type === node.type && !isNil(attributes[layoutVariable]);
-      });
+    getNetworkNodesForType,
+    getStageLayout,
+    (nodes, layout) => {
+      if (!layout) return [];
+      return nodes.filter((node) => !isNil(getEntityAttributes(node)[layout]));
     },
   );
 
@@ -69,26 +71,15 @@ export const getEdges: Selector<RootState, NcEdge[]> = createDeepEqualSelector(
 /**
  * Selector for all unplaced nodes (for the drawer).
  *
- * Returns all nodes of the stage subject type that have a nil layout variable.
+ * Returns all nodes of the stage's node types that have no position in the
+ * stage layout.
  */
 export const getUnplacedNodes: Selector<RootState, NcNode[]> =
   createDeepEqualSelector(
-    getNetworkNodes,
-    getStageSubject,
-    getPromptLayoutVariable,
-    (nodes, subject, layoutVariable) => {
-      if (
-        nodes.length === 0 ||
-        !subject ||
-        subject.entity === 'ego' ||
-        !layoutVariable
-      ) {
-        return [];
-      }
-
-      return nodes.filter((node) => {
-        const attributes = getEntityAttributes(node);
-        return subject.type === node.type && isNil(attributes[layoutVariable]);
-      });
+    getNetworkNodesForType,
+    getStageLayout,
+    (nodes, layout) => {
+      if (!layout) return [];
+      return nodes.filter((node) => isNil(getEntityAttributes(node)[layout]));
     },
   );

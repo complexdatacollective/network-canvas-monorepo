@@ -2,13 +2,14 @@
   - status:
     - heading "Does this person have a relationship with any of the people below?" [level=2]
   - button "Alice"
-  - button "Select all that apply, then click next":
-    - heading "Select all that apply, then click next" [level=3]
   - listbox "Target nodes":
     - option "Bob"
-  - navigation:
-    - button "Settings"
-    - button "Previous Step"
-    - progressbar "Progress indicator": x
-    - button "Next Step"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
+    - status
   - region "Interview notifications"

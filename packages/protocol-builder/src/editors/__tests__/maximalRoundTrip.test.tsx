@@ -1,15 +1,32 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { StageType } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  PEDIGREE_RELATIONSHIPS_TO_PARTICIPANT,
+  type StageType,
+} from '@codaco/protocol-validation';
 
 import { stageEditorRegistry } from '../../stageEditorRegistry.ts';
 import {
   loadFixtureStage,
   type FixtureStageId,
+  fixtureStageId,
+  fixtureTypeId,
+  fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
-import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
+import {
+  renderStageEditor,
+  type StageEditorHarness,
+} from '../../testing/renderStageEditor.tsx';
+import { testId, testVariableId } from '../../testing/testId.ts';
+import { openStageWording } from '../family-pedigree/__tests__/editorFixtures.ts';
+import {
+  addFamilyMemberVariables,
+  EVERY_PEDIGREE_WORD,
+  RELATIVES_NOT_RECORDED_VARIABLE,
+  RESEARCHER_TRACKER_TEXT,
+} from '../family-pedigree/__tests__/pedigreeFixtures.ts';
 import { schemaKeysFor } from './schemaKeys.ts';
 
 /** See each editor's own test for why the rich-text editor is stood in for. */
@@ -34,31 +51,42 @@ vi.mock('../../fields/RichTextField.tsx', () => ({
   ),
 }));
 
-const nodeFilter = {
+const PERSON = fixtureTypeId('node', 'person');
+const KNOWS = fixtureTypeId('edge', 'knows');
+const personVariable = (name: string) =>
+  fixtureVariableId({ entity: 'node', typeName: 'person' }, name);
+const knowsVariable = (name: string) =>
+  fixtureVariableId({ entity: 'edge', typeName: 'knows' }, name);
+const FM_OCCUPATION = testVariableId('fm_occupation');
+const RELATIVES_NOT_RECORDED = testVariableId('relativesNotRecorded');
+const HAS_HEART_DISEASE = testVariableId('has_heart_disease');
+const FM_RELATIONSHIP = testVariableId('fm_relationship');
+
+const nodeFilter = (name: string) => ({
   join: 'AND' as const,
   rules: [
     {
       type: 'node' as const,
-      id: 'rule-1',
-      options: { type: 'person', operator: 'EXISTS' as const },
+      id: testId(`rule-${name}`),
+      options: { type: PERSON, operator: 'EXISTS' as const },
     },
   ],
-};
+});
 
-const edgeFilter = {
+const edgeFilter = (name: string) => ({
   join: 'AND' as const,
   rules: [
     {
       type: 'edge' as const,
-      id: 'rule-2',
-      options: { type: 'knows', operator: 'EXISTS' as const },
+      id: testId(`rule-${name}`),
+      options: { type: KNOWS, operator: 'EXISTS' as const },
     },
   ],
-};
+});
 
 const skipLogic = {
   action: 'SHOW' as const,
-  filter: nodeFilter,
+  filter: nodeFilter('skip-logic'),
   destination: { type: 'finish' as const },
 };
 
@@ -66,6 +94,12 @@ type MaximalStage = Readonly<{
   /** Names the case, and is what a failure reports. */
   interfaceName: string;
   type: StageType;
+  /**
+   * The fixture stage this one stands in for, where opening it as a stage of
+   * its own would clash with that one: a second Family Pedigree may not
+   * manage the gender identity attribute the fixture's pedigree manages.
+   */
+  stageId?: string;
   /** Every key this interface's schema offers, filled in. */
   fields: SectionDoc;
   /**
@@ -76,6 +110,16 @@ type MaximalStage = Readonly<{
    * covers the sections that come after it.
    */
   settle?: () => Promise<unknown>;
+  /** Puts in place what the stage needs that the fixture protocol lacks. */
+  prepare?: (harness: StageEditorHarness) => void;
+  /** Opens what holds fields only while it is open, once the editor is up. */
+  reveal?: (harness: StageEditorHarness) => Promise<void>;
+  /**
+   * Keys the interface's schema has and its editor has no section for yet.
+   * They round-trip untouched, so a researcher cannot see or change them;
+   * naming one here is the way to say so rather than to claim it is owned.
+   */
+  unowned?: readonly string[];
 }>;
 
 const stageName = () => screen.findByRole('textbox', { name: 'Stage name' });
@@ -85,8 +129,8 @@ const stageName = () => screen.findByRole('textbox', { name: 'Stage name' });
  * the keys the fixture leaves out filled in here.
  *
  * The cases written out in full below came first and are kept that way: they
- * seed corners the fixture does not have at all. But writing nineteen of them
- * by hand would be nineteen more configurations to keep true, and the fixture
+ * seed corners the fixture does not have at all. But writing twenty of them
+ * by hand would be twenty more configurations to keep true, and the fixture
  * already holds one plausible configuration per interface that Architect's own
  * end-to-end suites drive. So the rest start from it and add only what it is
  * missing — which is a much shorter thing to read, and a much shorter thing to
@@ -101,10 +145,38 @@ const fixtureMaximal = (
   ...missingFromTheFixture,
 });
 
+/** The fixture narrative's presets, as plain objects to add a key to. */
+const narrativePresetsOfFixture = (): Record<string, unknown>[] => {
+  const presets = loadFixtureStage('narrative-1').fields.presets;
+  return Array.isArray(presets)
+    ? presets.flatMap((preset: unknown) =>
+        typeof preset === 'object' && preset !== null ? [{ ...preset }] : [],
+      )
+    : [];
+};
+
+/** The fixture's map options, as a plain object to add a key to. */
+const mapOptionsOfFixture = (): Record<string, unknown> => {
+  const options = loadFixtureStage('geospatial-1').fields.mapOptions;
+  return typeof options === 'object' && options !== null ? { ...options } : {};
+};
+
 /** What every stage may carry, and no fixture stage does. */
 const EVERY_STAGE = {
   interviewScript: 'Read this to the participant before you begin.',
   skipLogic,
+  // No text here tests it, so it too must survive a save as it was given.
+  conditions: {
+    [testId('condition/consented')]: {
+      rules: [
+        {
+          id: testId('consented-rule'),
+          type: 'ego',
+          options: { attribute: testVariableId('consent'), operator: 'EXISTS' },
+        },
+      ],
+    },
+  },
 };
 
 const MAXIMAL_STAGES: MaximalStage[] = [
@@ -112,25 +184,19 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'Information',
     type: 'Information',
     fields: {
-      label: 'Information',
-      title: 'Welcome',
+      label: { 'en-US': 'Information' },
+      content: {
+        'en-US': [
+          '# Welcome',
+          '',
+          'Welcome to this interview.',
+          '',
+          '![A map of the regions.](asset:rubberduck?size=large&align=start&autoplay=false&loop=false)',
+        ].join('\n'),
+      },
       interviewScript: 'Read this aloud.',
       skipLogic,
-      items: [
-        {
-          id: 'info-item-1',
-          type: 'text',
-          content: 'Welcome to this interview.',
-          description: 'The opening line.',
-        },
-        {
-          id: 'info-item-2',
-          type: 'asset',
-          content: 'geo_data',
-          description: 'A map of the regions.',
-          size: 'LARGE',
-        },
-      ],
+      conditions: EVERY_STAGE.conditions,
     },
     settle: stageName,
   },
@@ -138,17 +204,21 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'EgoForm',
     type: 'EgoForm',
     fields: {
-      label: 'Ego Form',
+      label: { 'en-US': 'Ego Form' },
       interviewScript: 'Ask about them.',
       skipLogic,
-      introductionPanel: { title: 'Introduction', text: 'A few questions.' },
+      conditions: EVERY_STAGE.conditions,
+      introductionPanel: {
+        title: { 'en-US': 'Introduction' },
+        text: { 'en-US': 'A few questions.' },
+      },
       form: {
         fields: [
           {
-            id: 'field-1',
-            variable: 'ego_name',
-            prompt: 'What is your name?',
-            hint: 'Your full name.',
+            id: testId('field-1'),
+            variable: fixtureVariableId('ego', 'ego_name'),
+            prompt: { 'en-US': 'What is your name?' },
+            hint: { 'en-US': 'Your full name.' },
             showValidationHints: true,
           },
         ],
@@ -160,19 +230,19 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'AlterForm',
     type: 'AlterForm',
     fields: {
-      label: 'Alter Form',
+      label: { 'en-US': 'Alter Form' },
       interviewScript: 'Ask about each person.',
       skipLogic,
-      filter: nodeFilter,
-      subject: { entity: 'node', type: 'person' },
-      introductionPanel: { title: 'Introduction', text: 'A few questions.' },
+      conditions: EVERY_STAGE.conditions,
+      filter: nodeFilter('stage'),
+      subject: { entity: 'node', types: [PERSON] },
       form: {
         fields: [
           {
-            id: 'field-1',
-            variable: 'relationship_to_ego',
-            prompt: 'Relationship?',
-            hint: 'How you know them.',
+            id: testId('field-1'),
+            variable: personVariable('relationship_to_ego'),
+            prompt: { 'en-US': 'Relationship?' },
+            hint: { 'en-US': 'How you know them.' },
             showValidationHints: true,
           },
         ],
@@ -184,19 +254,19 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'AlterEdgeForm',
     type: 'AlterEdgeForm',
     fields: {
-      label: 'Alter Edge Form',
+      label: { 'en-US': 'Alter Edge Form' },
       interviewScript: 'Ask about each relationship.',
       skipLogic,
-      filter: edgeFilter,
-      subject: { entity: 'edge', type: 'knows' },
-      introductionPanel: { title: 'Introduction', text: 'A few questions.' },
+      conditions: EVERY_STAGE.conditions,
+      filter: edgeFilter('stage'),
+      subject: { entity: 'edge', type: KNOWS },
       form: {
         fields: [
           {
-            id: 'field-1',
-            variable: 'edgeNotes',
-            prompt: 'Any notes?',
-            hint: 'Free text.',
+            id: testId('field-1'),
+            variable: knowsVariable('edgeNotes'),
+            prompt: { 'en-US': 'Any notes?' },
+            hint: { 'en-US': 'Free text.' },
             showValidationHints: true,
           },
         ],
@@ -208,50 +278,69 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'NameGenerator',
     type: 'NameGenerator',
     fields: {
-      label: 'Name Generator',
+      label: { 'en-US': 'Name Generator' },
       interviewScript: 'Guidance.',
       skipLogic,
-      subject: { entity: 'node', type: 'person' },
+      conditions: EVERY_STAGE.conditions,
+      subject: { entity: 'node', types: [PERSON] },
       form: {
-        title: 'Add a person',
+        title: { 'en-US': 'Add a person' },
         fields: [
           {
-            id: 'field-1',
-            variable: 'name',
-            prompt: 'What is their name?',
-            hint: 'Their first name.',
+            id: testId('field-1'),
+            variable: personVariable('name'),
+            prompt: { 'en-US': 'What is their name?' },
+            hint: { 'en-US': 'Their first name.' },
             showValidationHints: true,
           },
         ],
       },
       prompts: [
         {
-          id: 'p1',
-          text: 'Who are the people you know?',
-          additionalAttributes: [{ variable: 'flagged', value: true }],
+          id: testId('name-generator-prompt-1'),
+          text: { 'en-US': 'Who are the people you know?' },
+          additionalAttributes: [
+            {
+              id: testId('additional-attribute-1'),
+              variable: personVariable('flagged'),
+              value: true,
+            },
+          ],
         },
       ],
       panels: [
         {
-          id: 'panel-1',
-          title: 'People you named earlier',
+          id: testId('panel-1'),
+          title: { 'en-US': 'People you named earlier' },
           dataSource: 'existing',
-          filter: nodeFilter,
+          filter: nodeFilter('panel-1'),
         },
-        { id: 'panel-2', title: 'From the roster', dataSource: 'roster_data' },
+        {
+          id: testId('panel-2'),
+          title: { 'en-US': 'From the roster' },
+          dataSource: 'roster_data',
+        },
       ],
       behaviours: { minNodes: 1, maxNodes: 8 },
+      minNodesNotice: {
+        'en-US':
+          '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        'en-US':
+          'You have completed this task. Click the next arrow to continue.',
+      },
     },
     settle: () => screen.findByRole('textbox', { name: 'Form title' }),
   },
 ];
 
 /**
- * The other fourteen, from the fixture's own stages plus what they are
+ * The other fifteen, from the fixture's own stages plus what they are
  * missing.
  *
- * The gaps are not evenly spread. `filter` is absent from ten of the nineteen
- * fixture stages and `interviewScript`/`skipLogic` from all of them, so those
+ * The gaps are not evenly spread. `filter` is absent from ten of the fixture
+ * stages and `interviewScript`/`skipLogic` from all of them, so those
  * three are most of what is added here — and they are exactly the keys a
  * shared section owns, which is to say the keys an editor is most likely to
  * leave off its own section list and never notice.
@@ -262,15 +351,29 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     type: 'NameGeneratorQuickAdd',
     fields: fixtureMaximal('name-generator-quick-add-1', {
       ...EVERY_STAGE,
+      behaviours: { minNodes: 1, maxNodes: 6 },
       panels: [
         {
-          id: 'quick-add-panel-1',
-          title: 'People you named earlier',
+          id: testId('quick-add-panel-1'),
+          title: { 'en-US': 'People you named earlier' },
           dataSource: 'existing',
-          filter: nodeFilter,
+          filter: nodeFilter('quick-add-panel-1'),
+        },
+        // A panel reading a data file is what shows its error words.
+        {
+          id: testId('quick-add-panel-2'),
+          title: { 'en-US': 'From the roster' },
+          dataSource: 'roster_data',
         },
       ],
-      behaviours: { minNodes: 1, maxNodes: 6 },
+      minNodesNotice: {
+        'en-US':
+          '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        'en-US':
+          'You have completed this task. Click the next arrow to continue.',
+      },
     }),
   },
   {
@@ -279,11 +382,26 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     fields: fixtureMaximal('name-generator-roster-1', EVERY_STAGE),
   },
   {
+    interfaceName: 'LanguageChooser',
+    type: 'LanguageChooser',
+    fields: fixtureMaximal('language-chooser-1', EVERY_STAGE),
+  },
+  {
+    // Every stage may carry skip logic but this one: every route through the
+    // interview ends at a finish stage.
+    interfaceName: 'FinishSession',
+    type: 'FinishSession',
+    fields: fixtureMaximal('finish', {
+      interviewScript: EVERY_STAGE.interviewScript,
+      conditions: EVERY_STAGE.conditions,
+    }),
+  },
+  {
     interfaceName: 'Sociogram',
     type: 'Sociogram',
     fields: fixtureMaximal('sociogram-1', {
       ...EVERY_STAGE,
-      filter: nodeFilter,
+      filter: nodeFilter('stage'),
     }),
   },
   {
@@ -291,30 +409,40 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     type: 'NetworkComposer',
     fields: fixtureMaximal('network-composer-1', {
       ...EVERY_STAGE,
-      nodeForm: {
-        fields: [
-          {
-            id: 'composer-field-1',
-            variable: 'relationship_to_ego',
-            component: 'Text',
-            label: 'How you know them',
-            hint: 'In a word or two.',
-            showValidationHints: true,
-          },
-        ],
-      },
-      convexHullVariable: 'contactType',
-      behaviours: { automaticLayout: true },
-      edges: [
+      nodes: [
         {
-          id: 'composer-edge-1',
-          subject: { entity: 'edge', type: 'knows' },
+          id: testId('composer-node-1'),
+          subject: { entity: 'node', type: PERSON },
+          label: { 'en-US': 'Person' },
+          quickAdd: personVariable('composerName'),
           form: {
             fields: [
               {
-                id: 'composer-edge-field-1',
-                variable: 'closeness',
+                id: testId('composer-field-1'),
+                variable: personVariable('relationship_to_ego'),
+                component: 'Text',
+                label: { 'en-US': 'How you know them' },
+                hint: { 'en-US': 'In a word or two.' },
+                showValidationHints: true,
+              },
+            ],
+          },
+        },
+      ],
+      convexHullVariable: personVariable('contactType'),
+      behaviours: { automaticLayout: true },
+      edges: [
+        {
+          id: testId('composer-edge-1'),
+          subject: { entity: 'edge', type: KNOWS },
+          label: { en: 'Connection' },
+          form: {
+            fields: [
+              {
+                id: testId('composer-edge-field-1'),
+                variable: knowsVariable('closeness'),
                 component: 'LikertScale',
+                label: { 'en-US': 'How close are you?' },
               },
             ],
           },
@@ -327,7 +455,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     type: 'DyadCensus',
     fields: fixtureMaximal('dyad-census-1', {
       ...EVERY_STAGE,
-      filter: nodeFilter,
+      filter: nodeFilter('stage'),
     }),
   },
   {
@@ -335,7 +463,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     type: 'TieStrengthCensus',
     fields: fixtureMaximal('tie-strength-census-1', {
       ...EVERY_STAGE,
-      filter: nodeFilter,
+      filter: nodeFilter('stage'),
     }),
   },
   {
@@ -343,7 +471,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     type: 'OneToManyDyadCensus',
     fields: fixtureMaximal('one-to-many-dyad-census-1', {
       ...EVERY_STAGE,
-      filter: nodeFilter,
+      filter: nodeFilter('stage'),
     }),
   },
   {
@@ -351,7 +479,9 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     type: 'OrdinalBin',
     fields: fixtureMaximal('ordinal-bin-1', {
       ...EVERY_STAGE,
-      filter: nodeFilter,
+      filter: nodeFilter('stage'),
+      behaviours: { interactionMode: 'select', requireCompletePlacement: true },
+      unplacedNodesNotice: { 'en-US': 'Place everyone to continue.' },
     }),
   },
   {
@@ -359,15 +489,21 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     type: 'CategoricalBin',
     fields: fixtureMaximal('categorical-bin-1', {
       ...EVERY_STAGE,
-      filter: nodeFilter,
+      filter: nodeFilter('stage'),
+      behaviours: { interactionMode: 'select', requireCompletePlacement: true },
+      unplacedNodesNotice: { 'en-US': 'Place everyone to continue.' },
     }),
   },
   {
     interfaceName: 'Narrative',
     type: 'Narrative',
+    // A narrative has no filter of its own: each preset narrows the network
+    // for itself, so the first preset carries one.
     fields: fixtureMaximal('narrative-1', {
       ...EVERY_STAGE,
-      filter: nodeFilter,
+      presets: narrativePresetsOfFixture().map((preset, index) =>
+        index === 0 ? { ...preset, filter: nodeFilter('preset') } : preset,
+      ),
     }),
   },
   {
@@ -375,24 +511,75 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     type: 'Geospatial',
     fields: fixtureMaximal('geospatial-1', {
       ...EVERY_STAGE,
-      filter: nodeFilter,
+      filter: nodeFilter('stage'),
+      // Searching is offered.
+      mapOptions: {
+        ...mapOptionsOfFixture(),
+        allowSearch: true,
+      },
+      outsideAreasLabel: { 'en-US': 'Outside selectable areas' },
     }),
   },
   {
     interfaceName: 'FamilyPedigree',
     type: 'FamilyPedigree',
+    stageId: fixtureStageId('family-pedigree-1'),
+    reveal: (harness) => openStageWording(harness),
     fields: fixtureMaximal('family-pedigree-1', {
       ...EVERY_STAGE,
-      introScreen: {
-        items: [
+      nodeConfiguration: {
+        ...(loadFixtureStage('family-pedigree-1').fields
+          .nodeConfiguration as SectionDoc),
+        relationshipToParticipantAttribute: FM_RELATIONSHIP,
+      },
+      form: {
+        fields: [
           {
-            id: 'pedigree-intro-1',
-            type: 'text',
-            content: 'We are going to draw your family.',
+            id: testId('field-1'),
+            variable: FM_OCCUPATION,
+            prompt: { 'en-US': 'What do they do?' },
           },
         ],
       },
+      completeness: {
+        scope: 'thirdDegree',
+        enforcement: 'recommended',
+        relativesNotRecordedAttribute: RELATIVES_NOT_RECORDED,
+        ...RESEARCHER_TRACKER_TEXT,
+      },
+      framing: 'participantPreference',
+      wording: EVERY_PEDIGREE_WORD,
+      nominationPrompts: [
+        {
+          id: testId('nomination-1'),
+          text: { 'en-US': 'Who in your family has had heart disease?' },
+          attribute: HAS_HEART_DISEASE,
+          onlyForSexAssignedAtBirth: 'female',
+        },
+      ],
     }),
+    // Every attribute the fixture's person type carries is bound to one of the
+    // pedigree's own slots, so the attribute its extra field collects arrives
+    // the way a collaborator's would.
+    prepare: (harness) =>
+      addFamilyMemberVariables(harness, {
+        [FM_OCCUPATION]: {
+          name: 'fm_occupation',
+          type: 'text',
+          component: 'Text',
+        },
+        [RELATIVES_NOT_RECORDED]: RELATIVES_NOT_RECORDED_VARIABLE,
+        [HAS_HEART_DISEASE]: { name: 'has_heart_disease', type: 'boolean' },
+        [FM_RELATIONSHIP]: {
+          name: 'fm_relationship',
+          type: 'categorical',
+          options: PEDIGREE_RELATIONSHIPS_TO_PARTICIPANT.map((value) => ({
+            id: testId(`option/fm_relationship/${value}`),
+            value,
+            label: { 'en-US': value },
+          })),
+        },
+      }),
   },
   {
     interfaceName: 'NarrativePedigree',
@@ -400,6 +587,13 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     fields: fixtureMaximal('narrative-pedigree-1', {
       ...EVERY_STAGE,
       showAtRiskStatuses: true,
+      conditionText: {
+        selectCondition: { 'en-US': 'Select a condition' },
+        snapshotCondition: { 'en-US': '{title}: {condition}' },
+        snapshotInheritance: {
+          'en-US': '{title}: {condition} — inheritance for {name}',
+        },
+      },
     }),
   },
   {
@@ -466,20 +660,40 @@ describe('a maximal stage of each interface', () => {
 
   it.each(EVERY_MAXIMAL_STAGE)(
     '$interfaceName: is fully editable, and saves every key unchanged',
-    async ({ type, fields, settle }) => {
+    async ({
+      type,
+      stageId,
+      fields,
+      settle,
+      prepare,
+      reveal,
+      unowned = [],
+    }) => {
       // No registry passed: every interface is claimed by the package's own,
       // so the dispatcher finding the editor is part of what the case shows.
-      const harness = renderStageEditor({ stage: { type, fields } });
+      const harness = renderStageEditor({
+        stage: {
+          id: stageId ?? testId('stage-under-test'),
+          type,
+          fields,
+        },
+      });
+      prepare?.(harness);
       await (settle ?? stageName)();
       // Every section registers its fields on mount, and the outline is built
       // from what is registered — so a mount that has not filled the outline
       // has not finished registering.
       await waitFor(() => expect(harness.outline().length).toBeGreaterThan(2));
+      await reveal?.(harness);
 
-      // Nothing is excused: a maximal stage is the one case where every key
-      // the interface offers must be on screen, so an empty `unowned` is the
-      // whole claim about the outline.
-      await harness.roundTrip({ unowned: [] });
+      // Nothing is excused unless the case says so: a maximal stage is the one
+      // case where every key the interface offers must be on screen, so an
+      // empty `unowned` is the whole claim about the outline.
+      await harness.roundTrip({ unowned });
     },
+    // Editing every key of the largest interface (Family Pedigree, with its
+    // whole wording list) takes about 20 seconds on its own, the project's
+    // default limit, so a busy machine timed it out.
+    60_000,
   );
 });

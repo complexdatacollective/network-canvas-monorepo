@@ -8,7 +8,9 @@ import { formatAssetType } from '~/components/Assets/assetMetadataMessages';
 
 import DualLink from './DualLink';
 import EntityBadge from './EntityBadge';
+import { heldInterfaceText, INTERFACE_TEXT_ANCHOR } from './InterfaceText';
 import SummaryContext from './SummaryContext';
+import { DefaultLanguageText } from './SummaryText';
 const messages = defineMessages({
   numberedStage: {
     id: 'architect.presentation.numberedStage',
@@ -20,43 +22,55 @@ const messages = defineMessages({
     id: 'architect.protocolSummary.contents.contents',
     defaultMessage: 'Contents',
     description:
-      'Visible text in lib / ProtocolSummary / components / Contents.',
+      'Heading of the table of contents at the start of the printable protocol summary.',
   },
   stages: {
     id: 'architect.protocolSummary.contents.stages',
     defaultMessage: 'Stages',
     description:
-      'Visible text in lib / ProtocolSummary / components / Contents.',
+      "Group heading in the table of contents of the printable protocol summary, above the list of the protocol's timeline stages.",
   },
   codebook: {
     id: 'architect.protocolSummary.contents.codebook',
     defaultMessage: 'Codebook',
     description:
-      'Visible text in lib / ProtocolSummary / components / Contents.',
+      'Group heading in the table of contents of the printable protocol summary, above the links to the ego, node types and edge types of the codebook.',
   },
   ego: {
     id: 'architect.protocolSummary.contents.ego',
     defaultMessage: 'Ego',
     description:
-      'Visible text in lib / ProtocolSummary / components / Contents.',
+      'Entry in the table of contents of the printable protocol summary that links to the ego, the codebook entry for the interviewee, with its variables.',
   },
   nodeTypes: {
     id: 'architect.protocolSummary.contents.nodeTypes',
     defaultMessage: 'Node types',
     description:
-      'Visible text in lib / ProtocolSummary / components / Contents.',
+      "Sub-heading in the table of contents of the printable protocol summary, above the list of the codebook's node types.",
   },
   edgeTypes: {
     id: 'architect.protocolSummary.contents.edgeTypes',
     defaultMessage: 'Edge types',
     description:
-      'Visible text in lib / ProtocolSummary / components / Contents.',
+      "Sub-heading in the table of contents of the printable protocol summary, above the list of the codebook's edge types. Shown only when the protocol has edge types.",
+  },
+  layouts: {
+    id: 'architect.protocolSummary.contents.layouts',
+    defaultMessage: 'Layouts',
+    description:
+      'Sub-heading in the table of contents of the printable protocol summary in Architect, above the list of the layouts of the codebook. A layout is a named set of node positions. Shown only when the protocol has layouts. Read by the researcher and by anyone they share the printed summary with.',
+  },
+  interfaceText: {
+    id: 'architect.protocolSummary.contents.interfaceText',
+    defaultMessage: 'Interview wording',
+    description:
+      'Entry in the printable protocol summary’s contents that links to the section listing the words the interview itself shows, such as its buttons and messages, rather than text written for a stage or codebook entry.',
   },
   assets: {
     id: 'architect.protocolSummary.contents.assets',
     defaultMessage: 'Assets',
     description:
-      'Visible text in lib / ProtocolSummary / components / Contents.',
+      'Group heading in the table of contents of the printable protocol summary, above the list of uploaded resources grouped by kind. Shown only when the protocol has resources.',
   },
 });
 
@@ -71,10 +85,13 @@ const Contents = () => {
   const { protocol } = useContext(SummaryContext);
   const nodes = toPairs(protocol.codebook?.node ?? {});
   const edges = toPairs(protocol.codebook?.edge ?? {});
+  const layouts = toPairs(protocol.codebook?.layouts ?? {});
   const assets = groupBy(
     toPairs(protocol.assetManifest ?? {}),
     ([, asset]) => (asset as Asset).type,
   );
+  const showsInterfaceText =
+    heldInterfaceText(protocol.interfaceText).length > 0;
   return (
     <div>
       <Heading level="h1">{intl.formatMessage(messages.contents)}</Heading>
@@ -90,7 +107,13 @@ const Contents = () => {
                   <DualLink to={`#stage-${id}`}>
                     {intl.formatMessage(messages.numberedStage, {
                       position: index + 1,
-                      label,
+                      // A stage name may be one long word; it breaks rather
+                      // than widening the page.
+                      label: (
+                        <span className="wrap-anywhere">
+                          <DefaultLanguageText value={label} />
+                        </span>
+                      ),
                     })}
                   </DualLink>
                 </li>
@@ -131,6 +154,22 @@ const Contents = () => {
                 </ul>
               </>
             )}
+            {!isEmpty(layouts) && (
+              <>
+                <li className={headingClass}>
+                  {intl.formatMessage(messages.layouts)}
+                </li>
+                <ul>
+                  {layouts.map(([id, layout]) => (
+                    <li key={id}>
+                      <DualLink to={`#layout-${id}`}>
+                        <bdi>{layout.name}</bdi>
+                      </DualLink>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </ul>
           {!isEmpty(assets) && (
             <>
@@ -148,7 +187,7 @@ const Contents = () => {
                         {typeAssets.map(([id, asset]) => (
                           <li key={id}>
                             <DualLink to={`#asset-${id}`}>
-                              {(asset as Asset).name}
+                              <bdi>{(asset as Asset).name}</bdi>
                             </DualLink>
                           </li>
                         ))}
@@ -157,6 +196,13 @@ const Contents = () => {
                   ))}
               </ul>
             </>
+          )}
+          {showsInterfaceText && (
+            <li className={`list-none ${headingClass}`}>
+              <DualLink to={`#${INTERFACE_TEXT_ANCHOR}`}>
+                {intl.formatMessage(messages.interfaceText)}
+              </DualLink>
+            </li>
           )}
         </ol>
       </div>

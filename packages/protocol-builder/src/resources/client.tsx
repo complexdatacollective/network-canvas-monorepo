@@ -4,7 +4,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -17,6 +16,8 @@ import {
   type ProtocolBuilderAdapter,
 } from '../state/context.ts';
 import type { ResourcePromotion } from '../state/hooks.ts';
+import { useLatest } from '../state/useLatest.ts';
+import { withRosterCharacterMessage } from './components/rosterCharacters.ts';
 import { resourceFailureMessages } from './resourceMessages.ts';
 import {
   resourceFailure,
@@ -94,7 +95,8 @@ export type StagedResources = Readonly<{
   staged: readonly ResourceDescriptor[];
   /**
    * What the stage's submit carries so the host commits these resources in the
-   * section's own revision, or `undefined` when the edit staged nothing.
+   * section's own revision, or `undefined` when there is nothing to commit.
+   * Given `referenced`, only the staged resources it names are carried.
    *
    * There is no promoting of its own: the submit is the only place the bytes
    * and the section naming them become one revision, so a refused submit
@@ -102,9 +104,12 @@ export type StagedResources = Readonly<{
    * the next attempt. It carries no key of its own either: the write's
    * `requestId` is what a retry repeats.
    */
-  promotion(): ResourcePromotion | undefined;
-  /** Called when a submit carrying that promotion was written. */
-  promoted(): void;
+  promotion(referenced?: ReadonlySet<string>): ResourcePromotion | undefined;
+  /**
+   * Called when a submit carrying `promotion` was written: forgets the
+   * resources it committed. Whatever it left out is still staged.
+   */
+  promoted(promotion: ResourcePromotion | undefined): void;
   /** Drops everything staged in this edit — the cancel path. */
   discardAll(): Promise<ResourceResult<undefined>>;
 }>;
@@ -146,6 +151,14 @@ export function useStagedResources(): StagedResources {
   return staged;
 }
 
+/**
+ * The open edit's id, or `undefined` outside one. For readers that work with
+ * or without an edit, such as a preview that should also show staged files.
+ */
+export function useOpenEditId(): string | undefined {
+  return useContext(StagedResourcesContext)?.editId;
+}
+
 type ProviderProps = Readonly<{
   /**
    * Which edit this is, when the host wants to name it rather than let one be
@@ -185,8 +198,10 @@ export function ResourceClientProvider({
   const [minted] = useState(() => uuid());
   const editId = named ?? minted;
   const [staged, setStaged] = useState<readonly ResourceDescriptor[]>([]);
-  const leaving = useRef(new Set<string>());
-  const discarded = useRef(new Set<string>());
+  // Held in state rather than refs: they are never replaced, only mutated by
+  // the client, and the client is built from them while rendering.
+  const [leaving] = useState(() => new Set<string>());
+  const [discarded] = useState(() => new Set<string>());
 
   const editorClient = useMemo(
     () =>
@@ -195,10 +210,10 @@ export function ResourceClientProvider({
         protocolId,
         editId,
         setStaged,
-        leaving: leaving.current,
-        discarded: discarded.current,
+        leaving,
+        discarded,
       }),
-    [adapter, protocolId, editId],
+    [adapter, protocolId, editId, leaving, discarded],
   );
 
   const stagedResources = useMemo(
@@ -214,11 +229,11 @@ export function ResourceClientProvider({
   );
 
   // Whatever is still staged when the edit goes is what nothing saved: the
-  // researcher cancelled, or navigated away. Read through a ref so the effect
-  // runs once, at the end, over the resources staged by then.
-  const discardOnClose = useRef(stagedResources.discardAll);
-  discardOnClose.current = stagedResources.discardAll;
-  useEffect(() => () => void discardOnClose.current(), []);
+  // researcher cancelled, or navigated away. Read through a getter of the
+  // latest value so the effect runs once, at the end, over the resources
+  // staged by then.
+  const discardOnClose = useLatest(stagedResources.discardAll);
+  useEffect(() => () => void discardOnClose()(), [discardOnClose]);
 
   return (
     <ResourceClientContext value={editorClient}>
@@ -316,7 +331,12 @@ function buildResourceClient(deps: ClientDeps): ResourceClient {
             bytes: Redacted.make(request.bytes),
           },
         });
-        if (result.status !== 'ok') return result;
+        if (result.status !== 'ok') {
+          return {
+            ...result,
+            failure: withRosterCharacterMessage(result.failure),
+          };
+        }
         recordStaged(result.data.descriptor);
         return resourceOk(result.data.descriptor);
       }),
@@ -407,13 +427,15 @@ function buildStagedResources(deps: StagedDeps): StagedResources {
   return {
     editId,
     staged: deps.staged,
-    promotion: () => {
-      const resourceIds = deps.staged.map((descriptor) => descriptor.id);
+    promotion: (referenced) => {
+      const resourceIds = deps.staged
+        .map((descriptor) => descriptor.id)
+        .filter((id) => referenced === undefined || referenced.has(id));
       if (!Arr.isArrayNonEmpty(resourceIds)) return undefined;
       return { editId, resourceIds };
     },
-    promoted: () => {
-      for (const descriptor of deps.staged) forget(descriptor.id);
+    promoted: (promotion) => {
+      for (const resourceId of promotion?.resourceIds ?? []) forget(resourceId);
     },
     discardAll: () =>
       called(async () => {

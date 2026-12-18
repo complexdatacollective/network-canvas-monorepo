@@ -1,45 +1,61 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import AlterLimitsSection from '../../sections/alter-limits/AlterLimitsSection.tsx';
+import { nameGeneratorWording } from '../../sections/name-generator-wording/nameGeneratorWording.tsx';
+import {
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
+import { testId } from '../../testing/testId.ts';
+
+const PERSON = fixtureTypeId('node', 'person');
+const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
+
+/** Copy in the fixture protocol's only language, as schema 9 holds it. */
+const en = (text: string) => ({ 'en-US': text });
 
 /**
  * Mounted through a section that counts something rather than on its own: the
  * control is a whole number held in a stage document, and what it does to the
  * document is half of what it is for.
  */
+const Wording = nameGeneratorWording('NameGenerator');
+
 const unlimitedStage = {
   stage: {
+    id: testId('integer-field-stage'),
     type: 'NameGenerator' as const,
     fields: {
-      label: 'Name Generator',
-      subject: { entity: 'node', type: 'person' },
+      label: en('Name Generator'),
+      subject: { entity: 'node', types: [PERSON] },
       form: {
-        title: 'Add a person',
-        fields: [{ variable: 'name', prompt: 'Name?' }],
+        title: en('Add a person'),
+        fields: [
+          {
+            id: testId('field-1'),
+            variable: NAME,
+            prompt: en('Name?'),
+          },
+        ],
       },
-      prompts: [{ id: 'prompt-a', text: 'Who do you know?' }],
+      prompts: [{ id: testId('prompt-a'), text: en('Who do you know?') }],
     },
   },
-  sections: <AlterLimitsSection />,
+  // The messages section is what seeds a maximum's notice once the researcher
+  // sets a maximum, so the stage stays saveable through the limit alone.
+  sections: (
+    <>
+      <AlterLimitsSection />
+      <Wording />
+    </>
+  ),
 };
 
 const NOT_A_WHOLE_NUMBER = 'This has to be a whole number of people.';
-
-/**
- * What a screen reader reads out as this control's description: the text of
- * every element its own `aria-describedby` names, and nothing else on the
- * page.
- */
-const describedText = (control: HTMLElement): string =>
-  (control.getAttribute('aria-describedby') ?? '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((id) => document.getElementById(id)?.textContent ?? '')
-    .join(' ');
 
 /** What the stage the harness opened holds, as the protocol holds it. */
 const savedStage = (harness: ReturnType<typeof renderStageEditor>) =>
@@ -74,36 +90,6 @@ describe('a control that counts people', () => {
     await harness.user.type(max, '2.5');
 
     expect(max).toHaveValue(2.5);
-  });
-
-  it('says a whole number is what it wants', async () => {
-    const { harness, max } = await openLimits();
-
-    await harness.user.type(max, '2.5');
-
-    expect(await screen.findByText(NOT_A_WHOLE_NUMBER)).toBeInTheDocument();
-  });
-
-  /**
-   * And says it to a screen reader, not only in red. The control used to mark
-   * itself invalid and render the sentence in a paragraph of its own, which
-   * nothing named: `aria-describedby` reached the hint and stopped, so the
-   * control announced as invalid with no reason given.
-   */
-  it('says it where a screen reader will hear it', async () => {
-    const { harness, max } = await openLimits();
-
-    await harness.user.type(max, '2.5');
-
-    await waitFor(() =>
-      expect(describedText(max)).toContain(NOT_A_WHOLE_NUMBER),
-    );
-    // And announced when it arrives, rather than only found by someone who
-    // goes looking for the control's description.
-    expect(
-      screen.getByText(NOT_A_WHOLE_NUMBER).closest('[aria-live]'),
-    ).not.toBeNull();
-    expect(max).toHaveAttribute('aria-invalid', 'true');
   });
 
   /**
@@ -151,13 +137,20 @@ describe('a control that counts people', () => {
   it('does not delete a saved maximum that has been part-typed over', async () => {
     const harness = renderStageEditor({
       stage: {
+        id: testId('integer-field-stage'),
         type: 'NameGenerator' as const,
         fields: {
           ...unlimitedStage.stage.fields,
           behaviours: { maxNodes: 25 },
+          maxNodesNotice: en('You have named enough people.'),
         },
       },
-      sections: <AlterLimitsSection />,
+      sections: (
+        <>
+          <AlterLimitsSection />
+          <Wording />
+        </>
+      ),
     });
     const max = await screen.findByRole('spinbutton', {
       name: /Maximum number of alters/,

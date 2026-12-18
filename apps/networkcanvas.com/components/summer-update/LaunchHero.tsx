@@ -3,7 +3,7 @@
 import {
   motion,
   useAnimationControls,
-  useReducedMotion,
+  useInView,
   useScroll,
   useSpring,
   useTransform,
@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 
 import { SITE_NAVIGATION_SKIP_TARGET_ID } from '@codaco/fresco-ui/navigation/SiteNavigation.constants';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { Header } from '~/components/layout/Header';
@@ -41,11 +42,25 @@ function renderHeroApps(chunks: ReactNode) {
   );
 }
 
+// How many times a second the glow's colours turn. They take 13.5 seconds to
+// go round once, so each step is under two degrees; redrawing the text for
+// every screen refresh instead costs a repaint each time for no visible gain.
+const TEXT_GLOW_STEPS = Math.round(13.5 * 15);
+
 function HeroBrand({ children }: { children: ReactNode }) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
+  // The glow is a repainting animation, which a browser keeps running for an
+  // element scrolled out of view; so it is paused there, for the rest of the
+  // page's length.
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref);
 
   return (
-    <span data-homepage-weave-target className="inline-block overflow-visible">
+    <span
+      ref={ref}
+      data-homepage-weave-target
+      className="inline-block overflow-visible"
+    >
       <HeroEntrance
         as="span"
         phase="brand"
@@ -62,6 +77,8 @@ function HeroBrand({ children }: { children: ReactNode }) {
           animation: shouldReduceMotion
             ? undefined
             : 'var(--animate-text-glow)',
+          animationTimingFunction: `steps(${TEXT_GLOW_STEPS})`,
+          animationPlayState: inView ? 'running' : 'paused',
         }}
       >
         {children}
@@ -97,7 +114,7 @@ export function LaunchHero({ children }: { children?: ReactNode }) {
   const t = useTranslations('SummerUpdate.hero');
   const rootRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const entranceControls = useAnimationControls();
   const { scrollYProgress } = useScroll({
     target: frameRef,

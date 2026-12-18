@@ -1,21 +1,25 @@
+import { testVariableId } from '@codaco/protocol-builder/testing/testId';
+
 import { expect, test } from '../fixtures/architect-test.js';
+import { typeIdNamed, variableIdNamed } from '../helpers/codebook-ids.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
 import { assertBaselinesCommitted, makeCapture } from '../helpers/visual.js';
 import { Toolbar } from '../pageobjects/toolbar.js';
 
-// The summary cover prints "Document Created: <now>" from `new Date()` at
-// render time (Cover.tsx), and falls back to `DateTime.now()` when the
-// protocol has no lastModified — both would differ on every run (and can
+// The summary cover prints "Document Created: <now>" from the time it
+// mounted (Cover.tsx), and falls back to that same time when the protocol
+// has no lastModified — both would differ on every run (and can
 // even change line wrapping, shifting the whole page). Pin the page clock
 // so the visual baselines are deterministic. setFixedTime only fakes Date;
 // asynchronous validation and persistence continue normally.
 const FIXED_CLOCK = new Date('2026-01-01T12:00:00Z');
 
 /**
- * The printed document's own page structure. `SummaryPage.tsx` stamps
+ * The printed document's own page structure. `PrintedPage.tsx` stamps
  * `page-break-marker` on every element that begins a printed page — the cover,
- * the contents, each stage, each codebook entity, and the resource library —
+ * the contents, each stage, each codebook entity, the layouts, the resource
+ * library, and the interview wording —
  * so this is the document telling us where its sections are, not a selector
  * guessing.
  */
@@ -183,12 +187,18 @@ test(
       (protocol.codebook.ego ? 1 : 0) +
       Object.keys(protocol.codebook.node ?? {}).length +
       Object.keys(protocol.codebook.edge ?? {}).length;
-    // cover + contents + one per stage + one per codebook entity + resources
-    const expectedSections = 2 + protocol.stages.length + entityCount + 1;
+    // The codebook's layouts share one page, printed only when it has any.
+    const layoutPages =
+      Object.keys(protocol.codebook.layouts ?? {}).length > 0 ? 1 : 0;
+    // cover + contents + one per stage + one per codebook entity + the
+    // layouts + resources + the interview's shared text, which the summary
+    // lists as the interview shows it, so every protocol has it
+    const expectedSections =
+      2 + protocol.stages.length + entityCount + layoutPages + 1 + 1;
     await expect(sections).toHaveCount(expectedSections);
 
     // Each section names its own baseline: an `id` where the document has one
-    // (`stage-…`, `ego`, `entity-…`), otherwise its heading.
+    // (`stage-…`, `ego`, `entity-…`, `layouts`), otherwise its heading.
     const names = await sections.evaluateAll((elements) =>
       elements.map(
         (element) =>
@@ -200,7 +210,26 @@ test(
     expect(names.filter((name) => name === '')).toEqual([]);
     expect(new Set(names).size).toBe(names.length);
 
-    const baselines = names.map((name) => `summary-${sectionSlug(name)}`);
+    // Stage and entity section ids carry UUIDs, which say nothing to whoever
+    // reads a failure. A stage baseline is named by the stage's type and its
+    // position among the stages of that type, and an entity baseline by the
+    // entity type's name.
+    const sectionNames = new Map<string, string>();
+    const typeCounts = new Map<string, number>();
+    for (const stage of protocol.stages) {
+      const ordinal = (typeCounts.get(stage.type) ?? 0) + 1;
+      typeCounts.set(stage.type, ordinal);
+      const type = stage.type.replace(/([a-z])([A-Z])/g, '$1-$2');
+      sectionNames.set(`stage-${stage.id}`, `stage-${type}-${ordinal}`);
+    }
+    for (const types of [protocol.codebook.node, protocol.codebook.edge]) {
+      for (const [id, { name }] of Object.entries(types ?? {})) {
+        sectionNames.set(`entity-${id}`, `entity-${name}`);
+      }
+    }
+    const baselines = names.map(
+      (name) => `summary-${sectionSlug(sectionNames.get(name) ?? name)}`,
+    );
     // One actionable failure instead of one opaque "a snapshot doesn't exist"
     // per section. Derived from `names`, so it checks the exact set the loop
     // below is about to capture and a partial deletion fails too. See
@@ -282,10 +311,10 @@ test(
     // Each variable renders as an editable ConnectedVariablePill button whose
     // accessible name identifies the variable and the edit action
     // (VariablePill.tsx);
-    // `biologicalSex` is unique to the `person` node type in the fixture.
+    // `contactFreq` is unique to the `person` node type in the fixture.
     await expect(
       architectPage.getByRole('button', {
-        name: 'Edit attribute name: biologicalSex',
+        name: 'Edit attribute name: contactFreq',
         exact: true,
       }),
     ).toBeVisible();
@@ -352,7 +381,12 @@ test('names each stage once in the printable summary Used In column', async ({
   const { protocol, assets } = loadAllInterfacesFixture();
   await seed(protocol, { name: 'All Interfaces', assets });
   await architectPage.goto('/protocol/summary');
-  await expect(architectPage.getByText('Loading protocol...')).toHaveCount(0);
+  // Wait for the codebook table itself: the page renders after start-up has
+  // loaded the editor, which can finish after the navigation does, and the
+  // evaluate below reads the DOM once, without retrying.
+  await expect(
+    architectPage.locator('tbody tr[id^="variable-"]').first(),
+  ).toBeAttached();
 
   const usage = await architectPage.evaluate(() =>
     [...document.querySelectorAll('tbody tr[id^="variable-"]')].map((row) => {
@@ -369,14 +403,69 @@ test('names each stage once in the printable summary Used In column', async ({
   // Guard the guard: an empty table, or a table whose roster references never
   // arrived, would satisfy the de-duplication assertion vacuously.
   expect(usage.length).toBeGreaterThan(0);
-  expect(usage.find((row) => row.id === 'variable-age')?.links).toEqual([
-    '#stage-name-generator-roster-1',
+  const roster = protocol.stages.find(
+    (stage) => stage.type === 'NameGeneratorRoster',
+  );
+  if (!roster) throw new Error('Expected the NameGeneratorRoster fixture');
+  const ageId = variableIdNamed(
+    protocol,
+    { entity: 'node', typeName: 'person' },
+    'age',
+  );
+  expect(usage.find((row) => row.id === `variable-${ageId}`)?.links).toEqual([
+    `#stage-${roster.id}`,
   ]);
 
   const repeated = usage.filter(
     ({ links }) => new Set(links).size !== links.length,
   );
   expect(repeated).toEqual([]);
+});
+
+// One printed summary serves every reader of a translated protocol, so it
+// holds each text in every protocol language rather than offering a choice.
+test('prints each protocol text in every protocol language', async ({
+  architectPage,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  const stage = protocol.stages.find(
+    (candidate) => candidate.type === 'Information',
+  );
+  if (stage?.type !== 'Information') {
+    throw new Error('Expected the Information stage fixture');
+  }
+  const { defaultLocale } = protocol.localization;
+  protocol.localization = { defaultLocale, locales: [defaultLocale, 'fr'] };
+  stage.content = { ...stage.content, fr: '# Bienvenue' };
+  await seed(protocol, { name: 'Bilingual summary', assets });
+  await architectPage.goto('/protocol/summary');
+  await expect(architectPage.getByText('Loading protocol...')).toHaveCount(0);
+
+  await expect(architectPage.getByText('Summary language')).toHaveCount(0);
+
+  const cover = architectPage.locator(SECTION).first();
+  await expect(cover.getByRole('heading', { name: 'Languages' })).toBeVisible();
+  const coverLanguages = cover.getByRole('listitem');
+  await expect(coverLanguages).toHaveCount(2);
+  await expect(coverLanguages.filter({ hasText: 'Default' })).toHaveCount(1);
+
+  const section = architectPage.locator(`#stage-${stage.id}`);
+  await expect(
+    section.locator('[lang="fr"]').getByRole('heading', { name: 'Bienvenue' }),
+  ).toBeVisible();
+  await expect(
+    section
+      .locator(`[lang="${defaultLocale}"]`)
+      .getByRole('heading', { name: 'Welcome', exact: true }),
+  ).toBeVisible();
+  // The stage's name has no French translation, so the summary says which
+  // language participants using French see it in instead.
+  await expect(
+    section
+      .getByText(/^Not translated yet\. Participants see it in .+\.$/)
+      .first(),
+  ).toBeVisible();
 });
 
 test('lands keyboard focus on the destination heading of a Used In link', async ({
@@ -451,12 +540,14 @@ test('deletes a very long variable from a dialog that stays inside its box', asy
   architectPage,
   seed,
 }) => {
+  const LONG_VARIABLE_ID = testVariableId('long-name-variable');
   const LONG_NAME = `long_${'x'.repeat(240)}`;
   const { protocol, assets } = loadAllInterfacesFixture();
   const withLongVariable = structuredClone(protocol);
-  const personType = withLongVariable.codebook.node?.person;
+  const personTypeId = typeIdNamed(protocol, 'node', 'person');
+  const personType = withLongVariable.codebook.node?.[personTypeId];
   if (!personType?.variables) throw new Error('fixture lost its person type');
-  personType.variables['long-name-variable'] = {
+  personType.variables[LONG_VARIABLE_ID] = {
     name: LONG_NAME,
     type: 'text',
     component: 'Text',
@@ -511,11 +602,11 @@ test('deletes a very long variable from a dialog that stays inside its box', asy
   const stored = await readProtocolJson(
     architectPage,
     (current) =>
-      current.codebook.node?.person?.variables?.['long-name-variable'] ===
+      current.codebook.node?.[personTypeId]?.variables?.[LONG_VARIABLE_ID] ===
       undefined,
   );
   expect(
-    stored.codebook.node?.person?.variables?.['long-name-variable'],
+    stored.codebook.node?.[personTypeId]?.variables?.[LONG_VARIABLE_ID],
   ).toBeUndefined();
 });
 
@@ -533,19 +624,19 @@ for (const attributeType of ['Categorical', 'Ordinal']) {
       .first()
       .click();
     const dialog = architectPage.getByRole('dialog', {
-      name: 'Create New Attribute',
+      name: 'Create attribute',
     });
     await dialog
       .getByRole('textbox', { name: 'Attribute name' })
       .fill('closeness');
     const type = dialog.getByRole('combobox', { name: 'Attribute type' });
-    await type.click();
-    await architectPage
-      .getByRole('option', { name: attributeType, exact: true })
-      .click();
+    // A native select: choosing a value from script does not focus it the way
+    // a researcher's click does, so focus it first.
+    await type.focus();
+    await type.selectOption(attributeType);
 
     await expect(
-      dialog.getByRole('heading', { name: 'Allowed values' }),
+      dialog.getByRole('group', { name: 'Choice values' }),
     ).toBeInViewport();
     await expect(
       dialog.getByRole('button', { name: 'Create new option' }),

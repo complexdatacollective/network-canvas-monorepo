@@ -1,5 +1,8 @@
 import '@fontsource-variable/nunito';
 import '@fontsource-variable/inclusive-sans';
+// Text marked as Arabic. The shared rule loads only the Arabic subset, which
+// a browser fetches when a page shows Arabic, so it is not preloaded below.
+import '@codaco/tailwind-config/fonts/readex-pro.css';
 // Resolves to the same hashed URLs the CSS above references, for the preloads
 // below. Latin only: every site locale's glyphs are in that subset.
 import inclusiveSansLatin from '@fontsource-variable/inclusive-sans/files/inclusive-sans-latin-wght-normal.woff2';
@@ -19,8 +22,14 @@ import { preload } from 'react-dom';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
+import LocaleDirectionProvider from '@codaco/fresco-ui/LocaleDirectionProvider';
+import {
+  UNSUPPORTED_BROWSER_PAGE_LANGUAGE_ATTRIBUTE,
+  UNSUPPORTED_BROWSER_SCRIPT,
+} from '@codaco/shared-consts';
 import { PostHogClientProvider } from '~/components/Providers/posthog-provider';
 import { ThemeProvider } from '~/components/Providers/theme-provider';
+import { PageBackgroundVisibilityProvider } from '~/components/ui/pageBackgroundVisibility';
 import {
   getLocaleDirection,
   siteAppCatalogSource,
@@ -28,6 +37,7 @@ import {
 } from '~/lib/i18n/appLocales';
 import { getStaticLocaleParams } from '~/lib/i18n/locales';
 import { routing } from '~/lib/i18n/routing';
+import { websiteLocaleAlternates } from '~/lib/siteUrls';
 
 type LocaleLayoutProps = {
   children: ReactNode;
@@ -38,6 +48,9 @@ type LocaleMetadataProps = {
   params: Promise<{ locale: string }>;
 };
 
+// Runs in <head>, before React and so before AnimationProvider can exist: the
+// operating system is the only preference there is to read yet, and the site
+// never overrides it. scripts/buildtime/check-reduced-motion.mjs allows it.
 const entranceMotionScript = `document.documentElement.dataset.entranceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'enabled';`;
 
 export const generateStaticParams = getStaticLocaleParams;
@@ -64,18 +77,7 @@ export async function generateMetadata({
     },
     alternates: {
       canonical,
-      languages: {
-        'en-US': 'https://networkcanvas.com/en-US',
-        'en-GB': 'https://networkcanvas.com/en-GB',
-        'es': 'https://networkcanvas.com/es',
-        'zh-Hans': 'https://networkcanvas.com/zh-Hans',
-        'zh-Hant': 'https://networkcanvas.com/zh-Hant',
-        'de': 'https://networkcanvas.com/de',
-        'nl': 'https://networkcanvas.com/nl',
-        'pt-BR': 'https://networkcanvas.com/pt-BR',
-        'it': 'https://networkcanvas.com/it',
-        'fr': 'https://networkcanvas.com/fr',
-      },
+      languages: websiteLocaleAlternates(),
     },
     openGraph: {
       title: t('siteTitle'),
@@ -117,6 +119,12 @@ export default async function LocaleLayout({
       suppressHydrationWarning
     >
       <head>
+        <script
+          id="unsupported-browser"
+          {...{ [UNSUPPORTED_BROWSER_PAGE_LANGUAGE_ATTRIBUTE]: '' }}
+        >
+          {UNSUPPORTED_BROWSER_SCRIPT}
+        </script>
         <script id="entrance-motion">{entranceMotionScript}</script>
       </head>
       <body className="root overflow-x-hidden">
@@ -143,7 +151,11 @@ export default async function LocaleLayout({
                   manageDocument={false}
                   timeZone="UTC"
                 >
-                  {children}
+                  <LocaleDirectionProvider>
+                    <PageBackgroundVisibilityProvider>
+                      {children}
+                    </PageBackgroundVisibilityProvider>
+                  </LocaleDirectionProvider>
                 </AppI18nProvider>
               </NextIntlClientProvider>
             </ThemeProvider>

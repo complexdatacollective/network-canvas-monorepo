@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { getEntityAttributeReferenceDescriptor } from '../../schemas/8/entity-attribute-reference.ts';
+import { getEntityAttributeReferenceDescriptor } from '../../schemas/9/entity-attribute-reference.ts';
 import { CurrentProtocolSchema } from '../../schemas/index.ts';
 
 // Count every meta-tagged node reachable by the same traversal the extractor uses.
@@ -39,35 +39,59 @@ const countTagged = (
 };
 
 // Update this number deliberately when adding/removing a tagged field.
-// Merged total: main's NetworkComposer reference fields, plus this branch's
-// pedigree fields — biologicalSexVariable (NodeConfigSchema), gameteRoleVariable
-// (EdgeConfigSchema), and NarrativePedigree diseases[].variable — plus the two
-// node shape-mapping `variable` fields (discrete and breakpoints arms), plus
-// #1392's four existence-unchecked sites: the shared sort rule `property`
-// (SortRuleSchema, reached by every prompt-level sort order and the roster's
-// stage-level one) and the roster's three data-source column fields
+// Merged total: main's NetworkComposer reference fields, plus the pedigree's
+// person attributes (name, gender identity, sex assigned at birth, ego) and
+// relationship attributes (kind, gestational carrier, current partner) and
+// completeness attribute (relatives not recorded) and each nomination
+// prompt's boolean `variable` — and NarrativePedigree diseases[].attribute,
+// plus the two node shape-mapping `variable` fields (discrete and breakpoints arms), plus
+// #1392's existence-unchecked sites: the shared sort rule `property`
+// (SortRuleSchema, reached by every prompt-level sort order), the roster's
+// stage-level sort rule `property` (DataSourceSortOrderSchema, a column of the
+// roster's data source), and the roster's three data-source column fields
 // (cardOptions.additionalProperties[].variable,
 // sortOptions.sortableProperties[].variable, searchOptions.matchProperties[]).
+// It counts the Sociogram prompt highlight's per-type entry `variable`
+// (`highlightAttributeSchema`, the boolean a tap writes for that node type).
+// The per-prompt Sociogram highlight it replaced is no longer counted: that
+// was one tag instance, the `variable` of `sociogramHighlightSchema`'s loose
+// input shape (`highlightVariableReference`; the two narrowed union branches
+// behind its transform reused the same instance and were never counted), so
+// the total is unchanged.
+// The Sociogram, Narrative preset and Network Composer layout fields name a
+// layout (`layoutReference`), not an attribute, so they are not counted.
+// It counts the typed sort rule `property` (NodeTypeSortRuleSchema, a sort
+// key of the node type its rule names), reached by Sociogram prompts; the
+// shared sort rule stays in use by the bins.
+// A Narrative highlight entry's per-type `variable` (`highlightAttributeSchema`
+// without the writer usage, since a Narrative only shows it) replaced the
+// preset highlight's single `variable`, so the total is unchanged.
 // The value is verified against the runtime count computed below.
 const EXPECTED_TAGGED_FIELD_COUNT = 40;
 
 // Every slot an interface owns outright, and every slot whose OPTION SET it
-// owns. Both drive protocol-level rules and Architect's pickers/option
-// editors, so adding a structural slot without listing it here — or listing
-// one that no longer exists — fails.
+// owns, and every slot whose option LIST a stage manages. All drive
+// protocol-level rules and Architect's pickers/option editors, so adding a
+// structural slot without listing it here — or listing one that no longer
+// exists — fails.
 const EXPECTED_EXCLUSIVE_SLOTS = [
-  'familyPedigree.edgeConfig.gameteRoleVariable',
-  'familyPedigree.edgeConfig.isActiveVariable',
-  'familyPedigree.edgeConfig.isGestationalCarrierVariable',
-  'familyPedigree.edgeConfig.relationshipTypeVariable',
-  'familyPedigree.nodeConfig.egoVariable',
-  'familyPedigree.nodeConfig.relationshipVariable',
+  'familyPedigree.completeness.relativesNotRecordedAttribute',
+  'familyPedigree.edgeConfiguration.currentPartnerAttribute',
+  'familyPedigree.edgeConfiguration.gestationalCarrierAttribute',
+  'familyPedigree.edgeConfiguration.kindAttribute',
+  'familyPedigree.nodeConfiguration.egoAttribute',
+  'familyPedigree.nodeConfiguration.relationshipToParticipantAttribute',
 ];
 
 const EXPECTED_OWNED_OPTION_SETS = [
-  'biologicalSex',
-  'gameteRole',
-  'relationshipType',
+  'pedigreeRelationship',
+  'pedigreeRelationshipToParticipant',
+  'pedigreeRelativesNotRecorded',
+  'pedigreeSexAssignedAtBirth',
+];
+
+const EXPECTED_STAGE_MANAGED_OPTION_OWNERS = [
+  'the kinship words each option takes',
 ];
 
 // The descriptors themselves, by the same traversal as countTagged.
@@ -133,14 +157,21 @@ describe('entity-attribute reference coverage', () => {
     const unchecked = collectDescriptors(CurrentProtocolSchema).filter(
       (descriptor) => descriptor.existence === 'unchecked',
     );
-    // The shared sort rule `property`, and the roster's three column fields.
-    expect(unchecked).toHaveLength(4);
-    // Only the sort rule admits a magic key, and `'*'` is the only one.
+    // The shared sort rule `property`, the typed sort rule `property`, the
+    // roster's own sort rule `property`, and the roster's three column fields.
+    expect(unchecked).toHaveLength(6);
+    // Only the sort rules admit a magic key: `'*'` everywhere, and the node
+    // type key only in the typed sort rule of a stage showing several types.
     expect(
       unchecked
         .map((descriptor) => descriptor.ignoreValues)
         .filter((values) => values !== undefined),
-    ).toEqual([['*']]);
+    ).toEqual([['*'], ['*', '@type'], ['*']]);
+    // The roster's four name columns of its data source, which a migration
+    // renaming variables leaves as they are.
+    expect(
+      unchecked.filter((descriptor) => descriptor.dataSourceColumn),
+    ).toHaveLength(4);
   });
 
   it('declares exactly the expected interface-owned option sets', () => {
@@ -148,5 +179,25 @@ describe('entity-attribute reference coverage', () => {
       .map((descriptor) => descriptor.ownedOptions)
       .filter((set) => set !== undefined);
     expect([...new Set(sets)].toSorted()).toEqual(EXPECTED_OWNED_OPTION_SETS);
+  });
+
+  it('declares exactly the expected stage-managed option lists', () => {
+    const owners = collectDescriptors(CurrentProtocolSchema)
+      .map((descriptor) => descriptor.stageManagedOptions?.owner)
+      .filter((owner): owner is string => owner !== undefined);
+    expect([...new Set(owners)].toSorted()).toEqual(
+      EXPECTED_STAGE_MANAGED_OPTION_OWNERS,
+    );
+  });
+
+  // Managing a variable's options is not owning the variable: other stages
+  // stay free to write it, so no stage-managed slot may also be exclusive, and
+  // none may claim an interface-owned fixed option set.
+  it('keeps stage-managed options independent of exclusivity and fixed sets', () => {
+    for (const descriptor of collectDescriptors(CurrentProtocolSchema)) {
+      if (!descriptor.stageManagedOptions) continue;
+      expect(descriptor.exclusive).toBeUndefined();
+      expect(descriptor.ownedOptions).toBeUndefined();
+    }
   });
 });

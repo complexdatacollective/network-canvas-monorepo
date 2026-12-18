@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { Check } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
-import Button, { buttonVariants, IconButton } from './Button';
+import { buttonVariants, IconButton, Button } from './Button';
 
 describe('Button', () => {
   it('derives the raised edge from the selected button color', () => {
@@ -94,8 +94,8 @@ describe('Button', () => {
       'overflow-visible',
     );
     expect(label).toHaveClass(
-      'group-hover/link:bg-[length:var(--link-underline-active,100%_2px)]',
-      'group-focus-visible/link:bg-[length:var(--link-underline-active,100%_2px)]',
+      'group-hover/link:bg-size-(--link-underline-active,100%_2px)',
+      'group-focus-visible/link:bg-size-(--link-underline-active,100%_2px)',
     );
   });
 
@@ -123,7 +123,7 @@ describe('Button', () => {
     const button = screen.getByRole('button', { name: 'Disabled action' });
 
     expect(button).toBeDisabled();
-    expect(button).toHaveClass('ui-disabled:[&>span]:bg-[length:0%_2px]!');
+    expect(button).toHaveClass('ui-disabled:[&>span]:bg-size-[0%_2px]!');
   });
 
   it('excludes aria-disabled buttons from hover and press styling', () => {
@@ -161,8 +161,8 @@ describe('Button', () => {
     expect(link).not.toHaveAttribute('type');
     expect(link.firstElementChild).toBe(screen.getByTestId('slotted-icon'));
     expect(link.lastElementChild).toHaveClass(
-      'group-hover/link:bg-[length:var(--link-underline-active,100%_2px)]',
-      'group-focus-visible/link:bg-[length:var(--link-underline-active,100%_2px)]',
+      'group-hover/link:bg-size-(--link-underline-active,100%_2px)',
+      'group-focus-visible/link:bg-size-(--link-underline-active,100%_2px)',
     );
   });
 
@@ -196,6 +196,38 @@ describe('Button', () => {
         'aria-pressed:text-selected-contrast',
       );
     }
+  });
+
+  it('rings a default button in the surface text colour once its own text differs', () => {
+    render(
+      <>
+        <Button>Plain</Button>
+        <Button selected>Selected</Button>
+        <IconButton aria-label="Selected icon" selected icon={<Check />} />
+        <Button variant="default-inverted">Inverted</Button>
+        <Button color="primary" selected>
+          Primary
+        </Button>
+      </>,
+    );
+
+    for (const name of ['Plain', 'Selected', 'Selected icon']) {
+      expect(screen.getByRole('button', { name })).toHaveClass(
+        'aria-pressed:[--focus-color:var(--text)]',
+        'aria-expanded:[--focus-color:var(--text)]',
+      );
+    }
+    for (const name of ['Selected', 'Selected icon', 'Inverted']) {
+      expect(screen.getByRole('button', { name })).toHaveClass(
+        '[--focus-color:var(--text)]',
+      );
+    }
+    expect(screen.getByRole('button', { name: 'Plain' })).not.toHaveClass(
+      '[--focus-color:var(--text)]',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Primary' }).className,
+    ).not.toContain('--focus-color');
   });
 
   it('styles disclosure buttons from aria-expanded using selected colors', () => {
@@ -270,9 +302,8 @@ describe('Button', () => {
     );
   });
 
-  // `PresetSwitcher` tints its open trigger instead of taking the full-strength
-  // fill, and that trigger sits open for a whole stage — so a researcher hovers
-  // it constantly. Any fix that outranked the hover with a higher-specificity
+  // A call site may tint its open state instead of taking the full-strength
+  // fill. Any fix that outranked the hover with a higher-specificity
   // `hover:aria-expanded:bg-selected` would blow the tint back to full.
   it('leaves a call site quieter selected treatment unopposed on hover', () => {
     render(

@@ -14,7 +14,7 @@ import {
 import { useState, type MouseEvent } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
-import Button from '../Button';
+import { Button } from '../Button';
 import NavDrawer, { type NavDrawerProps } from './NavDrawer';
 import NavItem from './NavItem';
 import NavList, { NavListGroup } from './NavList';
@@ -106,9 +106,7 @@ const DrawerHost = ({
         Study overview
       </h1>
       <Button onClick={() => setOpen(true)}>{OPEN_LABEL}</Button>
-      <Button variant="outline" color="secondary">
-        Return to start screen
-      </Button>
+      <Button color="secondary">Return to start screen</Button>
       <p className="text-text/70 text-sm">
         Committed location: <code>{location}</code>
       </p>
@@ -350,9 +348,11 @@ export const StaysOpenWhenTheNavigationIsCancelled: Story = {
       within(dialog).getByRole('link', { name: 'Participants 84' }),
     );
 
-    await expect(
-      await screen.findByRole('dialog', { name: 'Study' }),
-    ).toBeVisible();
+    // The close on a committed navigation runs in an effect after the click,
+    // so a check made at once passes while the drawer is about to close.
+    // Give it time to be wrong.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await expect(screen.getByRole('dialog', { name: 'Study' })).toBeVisible();
   },
 };
 

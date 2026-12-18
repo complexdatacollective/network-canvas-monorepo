@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   attributeField,
+  attributeTrigger,
   createRowIn,
 } from '../../../testing/attributePicker.ts';
 import {
@@ -46,13 +47,14 @@ describe('the geospatial sections, read in Spanish', () => {
     // The outline reads its titles out of the same catalog, so a section named
     // in Spanish and listed in English would fail here rather than pass
     // halfway.
-    await waitFor(() => expect(harness.outline()).toHaveLength(5));
+    await waitFor(() => expect(harness.outline()).toHaveLength(6));
     expect(harness.outline().map((entry) => entry.title)).toEqual([
       'Acceso al mapa',
       'Capas del mapa',
       'Conjunto de preguntas',
       'Apariencia del mapa',
       'Posición inicial del mapa',
+      'Personalizar la redacción predeterminada',
     ]);
     expect(
       screen.getByRole('combobox', { name: 'Estilo de Mapbox' }),
@@ -133,16 +135,16 @@ describe('the geospatial sections, read in Spanish', () => {
     // would have nothing to choose and the picker would not be drawn at all.
     // A row's own pick is always offered back, which is the state that has
     // both controls on screen to be named.
-    await openPrompt(harness, 'Editar pregunta');
+    await openPrompt(harness, 'Edit pregunta');
 
     // The picker is a labelled field holding a trigger, so the label and the
     // words on the button are two separate translations and both are asserted.
     // This prompt already records a location attribute, which is the state the
     // trigger says "change" rather than "select" in.
     expect(
-      within(
+      attributeTrigger(
         attributeField('Atributo de ubicación', screen.getByRole('dialog')),
-      ).getByRole('button', { name: 'Cambiar atributo' }),
+      ),
     ).toBeInTheDocument();
     // Inventing one is offered from inside that window, on the term the
     // researcher typed, and in their language: the sections no longer carry a
@@ -151,8 +153,8 @@ describe('the geospatial sections, read in Spanish', () => {
       await createRowIn(
         harness.user,
         attributeField('Atributo de ubicación', screen.getByRole('dialog')),
-        'Busca o crea un atributo',
-        (term) => `Crear un atributo nuevo llamado «${term}».`,
+        'Find or create an attribute',
+        (term) => `Crear «${term}»`,
       ),
     ).not.toBeNull();
   });

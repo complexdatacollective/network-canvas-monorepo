@@ -1,0 +1,23 @@
+- main:
+  - toolbar "Network composer tools":
+    - group "Editing tools":
+      - button "Select" [pressed]
+      - button "Person"
+      - button "Draw edge"
+    - separator
+    - group "Layout tools":
+      - button "Automatic layout"
+    - separator
+    - group "History tools":
+      - button "Undo" [disabled]
+      - button "Redo" [disabled]
+  - application
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

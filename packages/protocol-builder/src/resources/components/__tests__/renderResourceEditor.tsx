@@ -2,7 +2,7 @@ import { render } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import {
   useStageEditorForm,
@@ -121,7 +121,10 @@ export function renderResourceEditor(
   }
 
   function CaptureResourceClient() {
-    resources.current = useResourceClient();
+    const client = useResourceClient();
+    useEffect(() => {
+      resources.current = client;
+    }, [client]);
     return null;
   }
 
@@ -132,7 +135,7 @@ export function renderResourceEditor(
           <CaptureResourceClient />
           <StageEditSession target={{ sectionId: STAGE_SECTION }}>
             <StageEditorShell {...(actions === undefined ? {} : { actions })}>
-              <BuilderSection title="Resources">
+              <BuilderSection sectionKey="form-fields" title="Resources">
                 <CaptureStore />
                 {children}
               </BuilderSection>

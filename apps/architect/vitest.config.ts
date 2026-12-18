@@ -16,7 +16,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   plugins: [
-    react(),
+    // Compiled, as the app is built.
+    react({ compiler: true }),
     // Register the virtual service-worker module for unit tests that import
     // AppUpdateProvider. The service worker is not built under Vitest.
     VitePWA({ registerType: 'prompt', injectRegister: false }),
@@ -26,6 +27,8 @@ export default defineConfig({
   },
   define: {
     __APP_VERSION__: JSON.stringify('0.0.0-test'),
+    // No Architect 8 is bundled under test; a test that needs one stubs it.
+    __ARCHITECT_V8__: 'null',
   },
   test: {
     globals: true,
@@ -101,6 +104,7 @@ export default defineConfig({
             '@codaco/fresco-ui > @codaco/app-i18n > react-intl/server',
             '@base-ui/react',
             '@base-ui/react/accordion',
+            '@base-ui/react/autocomplete',
             '@base-ui/react/checkbox',
             '@base-ui/react/collapsible',
             '@base-ui/react/combobox',
@@ -109,6 +113,8 @@ export default defineConfig({
             '@base-ui/react/menu',
             '@base-ui/react/popover',
             '@base-ui/react/progress',
+            '@base-ui/react/radio',
+            '@base-ui/react/radio-group',
             '@base-ui/react/slider',
             '@base-ui/react/switch',
             '@base-ui/react/toast',
@@ -116,6 +122,8 @@ export default defineConfig({
             '@base-ui/react/toggle-group',
             '@base-ui/react/toolbar',
             '@base-ui/react/tooltip',
+            // The protocol cards draw @codaco/art's blobs.
+            '@codaco/art > blobs/v2/animate',
             '@codaco/fresco-ui > @radix-ui/react-slot',
             '@codaco/fresco-ui > @tiptap/core',
             '@codaco/fresco-ui > @tiptap/extension-bullet-list',
@@ -125,6 +133,7 @@ export default defineConfig({
             '@codaco/fresco-ui > @tiptap/extension-placeholder',
             '@codaco/fresco-ui > @tiptap/pm/model',
             '@codaco/fresco-ui > @tiptap/pm/state',
+            '@codaco/fresco-ui > @tiptap/pm/view',
             '@codaco/fresco-ui > @tiptap/react',
             '@codaco/fresco-ui > @tiptap/starter-kit',
             '@codaco/fresco-ui > chromatic/isChromatic',
@@ -134,10 +143,9 @@ export default defineConfig({
             '@codaco/fresco-ui > nanoid',
             '@codaco/fresco-ui > react-best-merge-refs',
             '@codaco/fresco-ui > react-markdown',
-            '@codaco/fresco-ui > rehype-raw',
-            '@codaco/fresco-ui > rehype-sanitize',
-            '@codaco/fresco-ui > remark-gemoji',
+            '@codaco/fresco-ui > gemoji',
             '@codaco/fresco-ui > remark-gfm',
+            '@codaco/fresco-ui > saxes',
             '@codaco/fresco-ui > usehooks-ts',
             '@codaco/fresco-ui > zustand',
             '@codaco/fresco-ui > zustand/middleware',
@@ -145,8 +153,23 @@ export default defineConfig({
             '@codaco/fresco-ui > zustand/react/shallow',
             '@codaco/fresco-ui > zustand/shallow',
             '@codaco/fresco-ui > zustand/vanilla',
+            // `readRosterCsv` loads it with a dynamic import, which the
+            // scanner never follows.
+            '@codaco/protocol-validation > csvtojson',
+            // The markdown parser every reader of stored text uses
+            // (`markdownTree`), and what the migration from schema 8 reads
+            // legacy text with (`legacyMarkdownAsStandard`).
+            '@codaco/protocol-validation > decode-named-character-reference',
+            '@codaco/protocol-validation > gemoji',
+            '@codaco/protocol-validation > mdast-util-from-markdown',
+            '@codaco/protocol-validation > mdast-util-gfm-autolink-literal',
+            '@codaco/protocol-validation > mdast-util-to-markdown',
+            '@codaco/protocol-validation > micromark-extension-gfm-autolink-literal',
+            '@codaco/protocol-validation > micromark-util-decode-numeric-character-reference',
+            '@codaco/interview > @use-gesture/react',
             '@codaco/interview > concaveman',
             '@codaco/interview > html-to-image',
+            '@codaco/interview > intl-messageformat',
             '@codaco/interview > ohash',
             '@reduxjs/toolkit > immer',
             '@tanstack/react-table',

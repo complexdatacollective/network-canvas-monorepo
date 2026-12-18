@@ -80,17 +80,15 @@
   },
   "Grants": {
     "heading": "Grants Using Network Canvas",
-    "introduction": "We are proud to say Network Canvas is being actively used in a number of federally funded grants in the United States, across a diverse set of research contexts, institutions, and funding bodies.",
-    "previous": "Previous grant",
-    "next": "Next grant",
-    "show": "Show grant {number}"
+    "introduction": "We are proud to say Network Canvas is being actively used in a number of federally funded grants in the United States, across a diverse set of research contexts, institutions, and funding bodies."
   },
   "Publications": {
     "heading": "Recent Publications Using Network Canvas",
-    "carouselLabel": "Recent publications carousel",
-    "introduction": "The following are the 16 most recent publications utilizing Network Canvas. Browse the <all>full list of publications</all>.",
-    "submission": "If you would like to feature your publication, please let us know by posting in our community site <thread>thread</thread>.",
-    "thread": "thread"
+    "introduction": "Network Canvas has facilitated research across a variety of disciplines, among an emerging network of authors. The <strong>{count}</strong> most recent publications are shown here. This list is automatically updated when we find new publications that use the software.",
+    "viewAll": "View all {count, plural, one {# publication} other {# publications}}, with {authors, plural, one {# author} other {# authors}}",
+    "legendPublication": "Publication",
+    "legendAuthor": "Author",
+    "relatedLabel": "Publications that share an author with this one"
   },
   "PublicationsPage": {
     "metadata": {
@@ -233,8 +231,10 @@
       "DyadCensus": "Dyad Census",
       "EgoForm": "Ego Form",
       "FamilyPedigree": "Family Pedigree",
+      "FinishSession": "Finish Screen",
       "Geospatial": "Geospatial Interface",
       "Information": "Information",
+      "LanguageChooser": "Language Chooser",
       "NameGenerator": "Name Generator (using forms)",
       "NameGeneratorQuickAdd": "Name Generator (quick add)",
       "NameGeneratorRoster": "Name Generator for Roster Data",
@@ -275,8 +275,6 @@
       },
       "loading": "Preparing the preview…",
       "finishConfirmation": "This is a preview, so nothing is saved. Finishing ends this run of the protocol, and you can start it again afterwards.",
-      "finishedHeading": "Preview finished",
-      "finishedDescription": "The interview finished just as it would for a participant. Nothing was saved.",
       "restart": "Start the preview again",
       "backToProtocol": "Back to the protocol",
       "errorHeading": "This protocol can't be previewed",
@@ -336,7 +334,7 @@
       "bestFor": "Best for",
       "downloadVersion": "Download version {version}",
       "platformAccessibleName": "{platform} for {app}",
-      "schemaVersionInfo": "Architect Classic and Interviewer Classic support Schema 7 protocols. The browser-based Architect, Interviewer, and Fresco use Schema 8, which includes the latest features. Upgrading a protocol is one-way, so keep the original Schema 7 file if you still need the Classic apps.",
+      "schemaVersionInfo": "Architect Classic and Interviewer Classic support protocols that use an older schema. The browser-based Architect, Interviewer, and Fresco use the latest schema, which includes all the newest features. Upgrading a protocol is one-way, so keep a copy of the original file if you still need the Classic apps.",
       "schemaVersionLink": "Learn about schema versions"
     },
     "platforms": {
@@ -389,17 +387,17 @@
       },
       "architectClassic": {
         "status": "Classic · Maintenance mode",
-        "description": "Use only when your study must remain compatible with Interviewer Classic and schema 7.",
+        "description": "Use only when your study must remain compatible with Interviewer Classic and its older schema.",
         "bestFor": {
           "classicCompatibility": "An existing study that must remain compatible with Interviewer Classic",
-          "editWithoutMigration": "A schema 7 protocol that must continue to be edited without migration"
+          "editWithoutMigration": "A protocol on an older schema that must continue to be edited without migration"
         }
       },
       "interviewerClassic": {
         "status": "Classic · Existing studies",
-        "description": "For established schema 7 studies and offline desktop or tablet workflows. Maintained for compatibility and bug fixes.",
+        "description": "For established studies on an older schema, and offline desktop or tablet workflows. Maintained for compatibility and bug fixes.",
         "bestFor": {
-          "schema7Study": "An established study that depends on schema 7",
+          "schema7Study": "An established study that depends on an older schema",
           "desktopTablet": "Preserving an existing desktop or tablet workflow",
           "offlineCollection": "Studies requiring the older offline collection workflow"
         }

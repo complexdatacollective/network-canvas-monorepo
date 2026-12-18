@@ -18,7 +18,11 @@ import {
   type StoredSessionRow,
 } from '../recordCrypto';
 import { setSessionDek } from '../sessionKey';
-import type { StoredAsset, StoredProtocol, StoredSession } from '../types';
+import type {
+  StoredAsset,
+  StoredCurrentProtocol,
+  StoredSession,
+} from '../types';
 
 async function makeDek(): Promise<CryptoKey> {
   return crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
@@ -92,24 +96,6 @@ const networkWithPassThroughAttributes = {
   ],
 };
 
-const legacyStageMetadata = {
-  familyPedigree: {
-    isNetworkCommitted: true,
-    edges: [
-      {
-        id: 'edge-1',
-        from: 'n1',
-        to: 'n2',
-        attributes: {
-          unanswered: null,
-          ownUndefined: undefined,
-          answered: false,
-        },
-      },
-    ],
-  },
-};
-
 function makeSessionRow(networkValue: unknown): StoredSessionRow {
   return {
     ...session,
@@ -144,21 +130,22 @@ async function makeEncryptedSessionRow(
   };
 }
 
-const protocol: StoredProtocol = {
+const protocol: StoredCurrentProtocol = {
   id: 'h1',
   hash: 'h1',
   name: 'Study',
-  schemaVersion: 8,
+  schemaVersion: 9,
   importedAt: '2026-01-01T00:00:00.000Z',
   description: 'A study',
   codebook: { node: {}, edge: {}, ego: {} },
   // Minimal but structurally valid CurrentProtocol shape for a round-trip.
   protocol: {
     name: 'Study',
-    schemaVersion: 8,
+    schemaVersion: 9,
+    localization: { defaultLocale: 'en', locales: ['en'] },
     stages: [],
     codebook: { node: {}, edge: {}, ego: {} },
-  } as StoredProtocol['protocol'],
+  } as StoredCurrentProtocol['protocol'],
 };
 
 const blobAsset: StoredAsset = {
@@ -240,22 +227,6 @@ describe('recordCrypto — encrypted mode', () => {
     });
   });
 
-  it('normalizes nullish encrypted Family Pedigree metadata attributes', async () => {
-    const dek = await makeDek();
-    setSessionDek(dek);
-    const row = await makeEncryptedSessionRow(
-      legacyNetwork,
-      dek,
-      legacyStageMetadata,
-    );
-
-    const back = await decryptSession(row);
-
-    expect(back.stageMetadata?.familyPedigree).toMatchObject({
-      edges: [{ attributes: { answered: false } }],
-    });
-  });
-
   it('rejects invalid defined values in encrypted networks', async () => {
     const dek = await makeDek();
     setSessionDek(dek);
@@ -274,19 +245,7 @@ describe('recordCrypto — encrypted mode', () => {
   });
 
   it('rejects invalid plaintext and encrypted stage metadata', async () => {
-    const invalidStageMetadata = {
-      familyPedigree: {
-        isNetworkCommitted: true,
-        edges: [
-          {
-            id: 'edge-1',
-            from: 'n1',
-            to: 'n2',
-            attributes: { invalid: { nested: 'value' } },
-          },
-        ],
-      },
-    };
+    const invalidStageMetadata = { stage: { automaticLayout: 'yes' } };
     const plaintextRow = {
       ...makeSessionRow(network),
       stageMetadata: invalidStageMetadata,
@@ -325,10 +284,12 @@ describe('recordCrypto — encrypted mode', () => {
     expect(row._enc?.data).toBeDefined();
 
     const back = await decryptAsset(row);
-    expect(back.data).toBeInstanceOf(Blob);
-    const bytes = new Uint8Array(await (back.data as Blob).arrayBuffer());
+    const { data } = back;
+    if (!(data instanceof Blob))
+      throw new Error('decrypted data is not a Blob');
+    const bytes = new Uint8Array(await data.arrayBuffer());
     expect([...bytes]).toEqual([1, 2, 3, 4]);
-    expect((back.data as Blob).type).toBe('image/png');
+    expect(data.type).toBe('image/png');
   });
 
   it('round-trips a string asset', async () => {
@@ -414,19 +375,6 @@ describe('recordCrypto — none mode (passthrough)', () => {
     expect(back.network.nodes[0]?.attributes).toEqual({
       'name': 'Ada',
       'profile page': 'https://example.com/people/ada',
-    });
-  });
-
-  it('normalizes nullish plaintext Family Pedigree metadata attributes', async () => {
-    const row = {
-      ...makeSessionRow(legacyNetwork),
-      stageMetadata: legacyStageMetadata,
-    };
-
-    const back = await decryptSession(row);
-
-    expect(back.stageMetadata?.familyPedigree).toMatchObject({
-      edges: [{ attributes: { answered: false } }],
     });
   });
 

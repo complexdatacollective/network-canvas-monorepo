@@ -3,12 +3,15 @@
     - heading "Please add anyone you recognise." [level=2]
   - button "Available to add":
     - heading "Available to add" [level=3]
-  - listbox "Available Roster Nodes": There is nothing to add from this list.
+  - listbox "Available Roster Nodes"
   - slider "Resize panel and node list areas"
   - listbox "Added Nodes"
-  - navigation:
-    - button "Settings"
-    - button "Previous Step"
-    - progressbar "Progress indicator": x
-    - button "Next Step"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
+    - status: You can continue to the next step.
   - region "Interview notifications"

@@ -4,6 +4,8 @@
 // person, per-pair work once per pair, and filtered stages at half the
 // people, since a filter usually keeps a subset.
 
+import { SKETCH_LOCALE } from './rules.ts';
+
 export type Burden = {
   people: number;
   stages: number;
@@ -15,16 +17,27 @@ export type Burden = {
 type Fields = { fields?: unknown[] };
 type ProtocolStage = {
   type: string;
-  label?: string;
+  /** Localized, in Sketch's one language. */
+  label?: Partial<Record<string, string>>;
   filter?: unknown;
   form?: Fields;
-  nodeForm?: Fields;
+  nodes?: { form?: Fields }[];
   convexHullVariable?: string;
   prompts?: { highlight?: unknown; edges?: { create?: string } }[];
   presets?: unknown[];
   behaviours?: { automaticLayout?: boolean };
   edges?: { form?: Fields }[];
+  nodeConfiguration?: { genderIdentity?: unknown };
+  nominationPrompts?: unknown[];
 };
+
+// The stages come from compile(), which gives every one a type; the other
+// fields are optional and read defensively.
+const isProtocolStage = (s: unknown): s is ProtocolStage =>
+  typeof s === 'object' &&
+  s !== null &&
+  'type' in s &&
+  typeof s.type === 'string';
 
 export const DEFAULT_PEOPLE = 12;
 
@@ -118,7 +131,8 @@ const costOf = (s: ProtocolStage, n: number): Omit<StageCost, 'label'> => {
       );
       // putting each person in a group is one more answer about them
       const perPerson =
-        (s.nodeForm?.fields?.length ?? 0) + (s.convexHullVariable ? 1 : 0);
+        (s.nodes?.[0]?.form?.fields?.length ?? 0) +
+        (s.convexHullVariable ? 1 : 0);
       screens += 1;
       itemsPerPerson += perPerson;
       answers += n * (1 + perPerson) + tieAnswers;
@@ -127,6 +141,20 @@ const costOf = (s: ProtocolStage, n: number): Omit<StageCost, 'label'> => {
     case 'Narrative':
       screens += s.presets?.length ?? 1;
       break;
+    case 'FamilyPedigree': {
+      // each relative is added with their sex at birth, gender identity
+      // when asked, and the stage's form; each question about the family
+      // then takes one more screen
+      const perPerson =
+        1 +
+        (s.nodeConfiguration?.genderIdentity ? 1 : 0) +
+        (s.form?.fields?.length ?? 0);
+      const nominations = s.nominationPrompts?.length ?? 0;
+      screens += 1 + nominations;
+      itemsPerPerson += perPerson;
+      answers += n * (1 + perPerson) + nominations;
+      break;
+    }
     default:
       screens += 1;
   }
@@ -144,10 +172,15 @@ export const stageCosts = (
   people = DEFAULT_PEOPLE,
 ): StageCost[] => {
   const n = Math.max(1, Math.round(people));
-  return (protocol.stages as ProtocolStage[]).map((s) => ({
-    label: s.label ?? s.type,
-    ...costOf(s, n),
-  }));
+  return protocol.stages.map((s, i) => {
+    if (!isProtocolStage(s))
+      throw new Error(`stages[${i}] is not a stage with a string type.`);
+    return {
+      label:
+        s.label?.[SKETCH_LOCALE] ?? Object.values(s.label ?? {})[0] ?? s.type,
+      ...costOf(s, n),
+    };
+  });
 };
 
 export const estimateBurden = (

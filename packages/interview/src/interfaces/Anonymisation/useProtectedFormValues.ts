@@ -1,35 +1,64 @@
 'use client';
 
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { shallow } from 'zustand/shallow';
 
 import type { Variable } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
-  entityPrimaryKeyProperty,
   type NcEdge,
   type NcNode,
   type VariableValue,
 } from '@codaco/shared-consts';
 
 import {
-  type DecryptionScope,
   decryptInScope,
   type EncryptedValue,
-  getEncryptedValue,
-  isNumberArray,
-  readCachedPlaintext,
+  readCachedOutcome,
+  readEncryptedAttribute,
+  type UnreadableReason,
 } from './decryptionScope';
-import { isAttributeEncrypted } from './isAttributeEncrypted';
 import { useDecryptionScope } from './useDecryptionScope';
 import { usePassphrase } from './usePassphrase';
+import { useReportUnreadable } from './useReportUnreadable';
 
-type ProtectedFormValues =
-  | { status: 'ready'; values: Record<string, VariableValue> }
-  | { status: 'pending' }
-  | { status: 'locked'; reason: 'passphrase-needed' | 'passphrase-invalid' };
+/**
+ * Whether a locked question has a stored answer. The form shows a stand-in
+ * for an answer that is stored, and nothing for one that is not.
+ */
+export type LockedAnswer = 'answered' | 'unanswered';
 
-type ScopedEntity = { scope: DecryptionScope; entityId: string };
+/**
+ * The questions of a form whose stored answer cannot be shown or changed until
+ * the interview's key is in force, by variable.
+ */
+export type LockedAnswers = Readonly<Record<string, LockedAnswer>>;
+
+type ProtectedFormValues = {
+  /**
+   * The values the form starts from, with every encrypted answer decrypted.
+   * Locked and unavailable answers are left out.
+   */
+  values: Record<string, VariableValue>;
+  /**
+   * The questions whose stored answer can never be shown. Each is left out of
+   * `values`, and must be left as it is stored unless the participant gives a
+   * new answer.
+   */
+  unavailable: readonly string[];
+  /**
+   * The questions whose stored answer cannot be shown or changed yet: the
+   * key is not in force, or the answer is still being decrypted. Each must be
+   * left exactly as it is stored.
+   */
+  locked: LockedAnswers;
+  /**
+   * Whether a question is locked for want of the interview's key, rather
+   * than only while its answer is decrypted. Entering the passphrase unlocks
+   * it.
+   */
+  needsPassphrase: boolean;
+};
 
 const isNode = (entity: NcNode | NcEdge): entity is NcNode =>
   !('from' in entity);
@@ -49,16 +78,19 @@ function useSameWhileUnchanged<T extends object>(next: T): T {
 
 /**
  * The values a form editing `entity` should start from, with every encrypted
- * answer decrypted, or why the form must not be shown yet. With no `entity`
- * (a form for a new one) there is nothing to decrypt.
+ * answer decrypted, and which of its questions are locked. With no `entity`
+ * (a form for a new one) there is nothing to decrypt and nothing is locked.
  *
- * A form with an encrypted question is locked until a working passphrase is in
- * force, whether or not that question has been answered yet: without one its
- * stored answer cannot be shown, and a new answer could not be saved.
+ * Each question is judged on its own. A text question the codebook encrypts
+ * is locked until the interview's key is in force, whether or not it has been
+ * answered: without the key its stored answer cannot be shown, and a new
+ * answer could not be saved. So is an answer stored encrypted under a question the codebook
+ * no longer encrypts, until it can be shown, and an answer still being
+ * decrypted. An answer that can never be read is left out of the values,
+ * named in `unavailable`, and reported.
  *
- * A form already open under the passphrase in force stays open if that
- * passphrase is later found not to work, so answers being entered are kept;
- * saving them is refused, with the reason shown, until it is re-entered.
+ * The passphrase is asked for while any question is locked for want of the
+ * key; an answer that is only still being decrypted does not ask for it.
  */
 export function useProtectedFormValues(
   entity: NcNode | NcEdge | null,
@@ -66,55 +98,20 @@ export function useProtectedFormValues(
   variables: Record<string, Variable>,
 ): ProtectedFormValues {
   const scope = useDecryptionScope();
-  const {
-    passphraseInvalid,
-    requirePassphrase,
-    setPassphraseInvalid,
-    isEnabled,
-  } = usePassphrase();
-  const [, rerender] = useReducer((count: number) => count + 1, 0);
-  const [openedFor, setOpenedFor] = useState<ScopedEntity>();
-  const [failedFor, setFailedFor] = useState<ScopedEntity>();
+  const { requirePassphrase } = usePassphrase();
+  const reportUnreadable = useReportUnreadable();
 
-  const protectedFields = useMemo(
-    () =>
-      fields
-        .map((field) => field.variable)
-        .filter((variable) =>
-          isAttributeEncrypted(isEnabled, variables, variable),
-        ),
-    [fields, variables, isEnabled],
-  );
-
-  const encrypted = useMemo(() => {
+  const stored = useMemo(() => {
     if (!entity || !isNode(entity)) return [];
-    return protectedFields.flatMap(
-      (variable): { variable: string; value: EncryptedValue }[] => {
-        const value = getEncryptedValue(entity, variable, variables, isEnabled);
-        return value ? [{ variable, value }] : [];
-      },
-    );
-  }, [entity, protectedFields, variables, isEnabled]);
+    return fields.flatMap(({ variable }) => {
+      const attribute = readEncryptedAttribute(entity, variable, variables);
+      return attribute ? [{ variable, attribute }] : [];
+    });
+  }, [entity, fields, variables]);
 
-  const entityId = entity?.[entityPrimaryKeyProperty];
-  const isFor = (marker: ScopedEntity | undefined) =>
-    scope !== undefined &&
-    marker?.scope === scope &&
-    marker.entityId === entityId;
-
-  const locked =
-    entity !== null &&
-    protectedFields.length > 0 &&
-    (!scope || isFor(failedFor) || (passphraseInvalid && !isFor(openedFor)));
-
-  useEffect(() => {
-    if (locked) requirePassphrase();
-  }, [locked, requirePassphrase]);
-
+  const attributes = entity?.[entityAttributesProperty] ?? {};
   const values: Record<string, VariableValue> = {};
-  for (const [key, value] of Object.entries(
-    entity?.[entityAttributesProperty] ?? {},
-  )) {
+  for (const [key, value] of Object.entries(attributes)) {
     if (value !== null && value !== undefined) {
       Object.defineProperty(values, key, {
         configurable: true,
@@ -125,60 +122,101 @@ export function useProtectedFormValues(
     }
   }
 
-  // Ciphertext with no metadata to decrypt it can never be shown, and must
-  // not reach a form as if it were an answer.
-  for (const variable of protectedFields) {
-    if (isNumberArray(values[variable])) delete values[variable];
-  }
+  const locked: Record<string, LockedAnswer> = {};
+  const lock = (variable: string) => {
+    delete values[variable];
+    const value = Object.hasOwn(attributes, variable)
+      ? attributes[variable]
+      : undefined;
+    Object.defineProperty(locked, variable, {
+      configurable: true,
+      enumerable: true,
+      value: value === null || value === undefined ? 'unanswered' : 'answered',
+      writable: true,
+    });
+  };
 
-  // Plaintext is read from the passphrase's decryption scope on every render,
-  // so it is gone from these values as soon as that passphrase is.
-  let missing = false;
-  if (scope && !locked) {
-    for (const { variable, value } of encrypted) {
-      const plaintext = readCachedPlaintext(scope, value);
-      if (plaintext === undefined) {
-        missing = true;
-      } else {
-        values[variable] = plaintext;
+  // Without the key, a text question the codebook encrypts can be neither
+  // shown nor answered. Only text is encrypted when it is saved, so another
+  // kind of question the codebook marks is stored, and shown, as it is
+  // given. This includes a question whose stored answer can never be read:
+  // a new answer to it could not be saved without the key either, so it is
+  // shown as unavailable only once the key is in force.
+  if (entity !== null && !scope) {
+    for (const { variable } of fields) {
+      const variableDefinition = variables[variable];
+      if (variableDefinition?.encrypted && variableDefinition.type === 'text') {
+        lock(variable);
       }
     }
   }
 
-  useEffect(() => {
-    if (!scope || locked || !missing || entityId === undefined) return;
-
-    let current = true;
-    Promise.all(encrypted.map(({ value }) => decryptInScope(scope, value)))
-      .then(() => {
-        if (current) rerender();
-      })
-      .catch(() => {
-        if (!current) return;
-        setFailedFor({ scope, entityId });
-        setPassphraseInvalid(true);
-      });
-    return () => {
-      current = false;
-    };
-  }, [scope, locked, missing, encrypted, entityId, setPassphraseInvalid]);
-
-  const ready =
-    protectedFields.length > 0 && scope !== undefined && !locked && !missing;
-  useEffect(() => {
-    if (ready && scope && entityId !== undefined) {
-      setOpenedFor({ scope, entityId });
+  // Plaintext is read from the key's decryption scope on every render, so it
+  // is gone from these values as soon as that key is. Ciphertext never reaches
+  // the form as if it were an answer.
+  const pending: EncryptedValue[] = [];
+  const unreadable = new Set<UnreadableReason>();
+  const unavailable: string[] = [];
+  const markUnavailable = (variable: string) => {
+    if (!unavailable.includes(variable)) unavailable.push(variable);
+  };
+  for (const { variable, attribute } of stored) {
+    delete values[variable];
+    // An answer that can never be read is reported whether or not its
+    // question is locked.
+    if (attribute.status === 'unreadable') {
+      unreadable.add(attribute.reason);
+      if (!Object.hasOwn(locked, variable)) markUnavailable(variable);
+      continue;
     }
-  }, [ready, scope, entityId]);
+    if (Object.hasOwn(locked, variable)) continue;
+    if (!scope) {
+      lock(variable);
+      continue;
+    }
+    const outcome = readCachedOutcome(scope, attribute.value);
+    if (!outcome) {
+      // Still being decrypted: shown as locked until it is, so the form
+      // around it keeps whatever has been entered in its other questions.
+      pending.push(attribute.value);
+      lock(variable);
+    } else if (outcome.readable) {
+      values[variable] = outcome.plaintext;
+    } else {
+      unreadable.add('decryption-failed');
+      markUnavailable(variable);
+    }
+  }
+  const missing = pending.length > 0;
+  const needsPassphrase = !scope && Object.keys(locked).length > 0;
+
+  useEffect(() => {
+    if (needsPassphrase) requirePassphrase();
+  }, [needsPassphrase, requirePassphrase]);
+
+  // Runs after every commit, since outcomes arrive in the scope rather than
+  // through props; each reason is reported only once per interview.
+  useEffect(() => {
+    for (const reason of unreadable) reportUnreadable(reason);
+  });
+
+  useEffect(() => {
+    if (!scope || !missing) return;
+    for (const { attribute } of stored) {
+      if (attribute.status === 'encrypted') {
+        void decryptInScope(scope, attribute.value);
+      }
+    }
+  }, [scope, missing, stored]);
 
   const stableValues = useSameWhileUnchanged(values);
+  const stableUnavailable = useSameWhileUnchanged(unavailable);
+  const stableLocked = useSameWhileUnchanged<LockedAnswers>(locked);
 
-  if (locked) {
-    return {
-      status: 'locked',
-      reason: scope ? 'passphrase-invalid' : 'passphrase-needed',
-    };
-  }
-  if (missing) return { status: 'pending' };
-  return { status: 'ready', values: stableValues };
+  return {
+    values: stableValues,
+    unavailable: stableUnavailable,
+    locked: stableLocked,
+    needsPassphrase,
+  };
 }

@@ -1,5 +1,17 @@
 # @codaco/interviewer
 
+## 8.5.3
+
+### Bug fixes
+
+- On a Name Generator stage that has a maximum number of people and encrypts names, adding people quickly could go past the maximum while names were still being saved. Interviewer now counts the people still being saved, and holds back further adds until there is room. If the last place's save is refused, the quick-add field keeps what was typed.
+
+## 8.5.2
+
+### Bug fixes
+
+- Older protocols that failed to import with an "Unrecognized key: parameters" error now import. This happened when an attribute's type or input control had been changed in Architect Classic, which left behind settings the new attribute type cannot use. Importing the protocol now removes those settings.
+
 ## 8.5.1
 
 ### Bug fixes
@@ -82,7 +94,7 @@ These improvements to the interview are shared with Architect's Preview and Fres
     re-declaring one.
   - `Fiber.RuntimeFiber` collapsed into `Fiber.Fiber` in Effect 4, so the sink
     handle that `makeZipOutput` carries is typed `Fiber.Fiber<OutputResult,
-OutputError>`.
+    OutputError>`.
 
   Error classes are unchanged: they remain `Data.TaggedError`, so nothing in the
   package's public types pulls in Effect Schema.

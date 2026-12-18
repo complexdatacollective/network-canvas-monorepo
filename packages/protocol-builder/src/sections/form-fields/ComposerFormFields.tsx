@@ -1,10 +1,11 @@
+import { isEqual } from 'es-toolkit';
 import {
   createContext,
   type ReactNode,
-  type RefObject,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
 } from 'react';
@@ -19,13 +20,20 @@ import { Badge } from '@codaco/fresco-ui/Badge';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
-import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
-import type { Stage } from '@codaco/protocol-validation';
+import {
+  escapeMarkdownText,
+  type Stage,
+  ComposerFormFieldSchema,
+} from '@codaco/protocol-validation';
 
+import {
+  attributeAvailabilityMessages,
+  markListed,
+} from '../../codebook/attributeAvailability.ts';
 import {
   useCodebookSectionDocument,
   useCreateCodebookVariable,
@@ -60,6 +68,8 @@ import {
 import ComposerParametersField, {
   type ComposerParameters,
 } from '../../fields/ComposerParametersField.tsx';
+import { DynamicTextPreview } from '../../fields/DynamicTextPreview.tsx';
+import { LocalizedRichTextField } from '../../fields/LocalizedStringField.tsx';
 import VariablePickerField, {
   createdUnassigned,
   type CreateOptionOutcome,
@@ -72,7 +82,6 @@ import {
   RowList,
   RowListItem,
   rowId,
-  rowsOf,
   rowTemplate,
   type RowAsideProps,
   type RowEditorProps,
@@ -83,12 +92,22 @@ import {
   type RowValues,
 } from '../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
-import { useStageValue } from '../../form/stageFormHooks.ts';
+import {
+  asLocalizedString,
+  localizedFromText,
+} from '../../localization/localizedText.ts';
+import {
+  useLocalizedText,
+  useProtocolLocalization,
+} from '../../localization/ProtocolLocalization.tsx';
+import { markdownTextShapeAt } from '../../localization/textShape.ts';
+import { FormOfItsOwnContext } from '../../localization/useDynamicValueSite.ts';
 import {
   type CodebookSubject,
   variablesForSubject,
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
+import { useLatest } from '../../state/useLatest.ts';
 import AttributeCodebookControls, {
   useRowValue,
 } from '../AttributeCodebookControls.tsx';
@@ -97,7 +116,7 @@ import AttributeValueFields, {
 } from '../AttributeValueFields.tsx';
 import {
   COLLECTABLE_TYPES,
-  useSubjectVariableNames,
+  useSubjectVariableScope,
   useVariableChoices,
 } from '../canvas/codebookChoices.ts';
 import { asText } from '../canvas/rowValues.ts';
@@ -112,11 +131,19 @@ import {
   useInventingAttribute,
 } from './inventedAttribute.ts';
 
+const LABEL_SHAPE = markdownTextShapeAt(ComposerFormFieldSchema, ['label']);
+
+const HINT_SHAPE = markdownTextShapeAt(ComposerFormFieldSchema, ['hint']);
+
 const VARIABLE_FIELD = 'variable';
 const COMPONENT_FIELD = 'component';
 const PARAMETERS_FIELD = 'parameters';
 const LABEL_FIELD = 'label';
 const HINT_FIELD = 'hint';
+// Where a field's label and hint sit in its row, for the values they can
+// show (see `useDynamicValueSite`).
+const LABEL_PATH = [LABEL_FIELD];
+const HINT_PATH = [HINT_FIELD];
 const VALIDATION_HINTS_FIELD = 'showValidationHints';
 
 const isRecord = (value: unknown): value is ComposerParameters =>
@@ -137,8 +164,8 @@ const NO_RENDERED_VARIABLES: ReadonlySet<string> = new Set();
  *
  * The stage being edited is skipped whole: its saved copy is superseded by the
  * draft, whose forms the caller already accounts for, and within one composer
- * no two forms share a subject — the node form's is a node type and each edge
- * entry's type is unique.
+ * no two forms share a subject: each node entry's node type and each edge
+ * entry's edge type is unique.
  */
 const composerRenderedElsewhere = (
   stages: readonly Readonly<Stage>[],
@@ -153,13 +180,12 @@ const composerRenderedElsewhere = (
     if (stage.type !== 'NetworkComposer' || stage.id === editedStageId) {
       continue;
     }
-    if (
-      subject.entity === 'node' &&
-      stage.subject.type === subject.type &&
-      stage.nodeForm !== undefined
-    ) {
-      for (const field of stage.nodeForm.fields ?? []) {
-        rendered.add(field.variable);
+    if (subject.entity === 'node') {
+      for (const entry of stage.nodes) {
+        if (entry.subject.type !== subject.type) continue;
+        for (const field of entry.form?.fields ?? []) {
+          rendered.add(field.variable);
+        }
       }
     }
     if (subject.entity !== 'edge') continue;
@@ -194,12 +220,12 @@ type ComposerFormScope = Readonly<{
    * What the open row's picker names right now, for a codebook write to be
    * judged against when it answers.
    *
-   * A ref written on every render rather than state: the save reads it in the
-   * middle of an await, from a closure made before it, and an effect that has
-   * not run yet would answer with the previous render's row. The same seam
+   * Reported by the open row at every commit and held outside state: the save
+   * reads it in the middle of an await, from a closure made before it, and
+   * needs the row the researcher is looking at then. The same seam
    * `FormFieldsSection` reads its own row through, and for the same reason.
    */
-  rowUnderEdit: RefObject<string | undefined>;
+  reportRowUnderEdit: (variable: string | undefined) => void;
   /** The list as it stands now, so a row can see its own siblings. */
   rows: readonly RowValues[];
   /**
@@ -265,41 +291,6 @@ export type ComposerFormFieldsProps = Readonly<{
 }>;
 
 /**
- * The fields of one form a network composer shows, bound to a path of the
- * stage document.
- *
- * A composer's node form has a place of its own there — `nodeForm.fields` —
- * so it is an ordinary field of the stage form, validated and saved with it.
- */
-export function ComposerFormFieldsField({
-  name,
-  ...props
-}: ComposerFormFieldsProps & Readonly<{ name: string }>) {
-  const held = useStageValue(name);
-  const rows = useMemo(() => rowsOf(held), [held]);
-
-  return (
-    <ComposerFormRows {...props} name={name} rows={rows}>
-      <Field<typeof ArrayField<RowValues>>
-        name={name}
-        component={ArrayField}
-        label={props.label}
-        labelHidden={props.labelHidden}
-        hint={props.hint}
-        getId={rowId}
-        addButtonLabel={props.addButtonLabel}
-        itemLabel={messages.fieldNoun}
-        emptyStateMessage={props.emptyStateMessage}
-        itemComponent={RowListItem}
-        editorComponent={RowDialog}
-        itemTemplate={rowTemplate()}
-        sortable
-      />
-    </ComposerFormRows>
-  );
-}
-
-/**
  * The same list, driven by a value the caller holds.
  *
  * Each connection type's form has no path of its own that a field could own:
@@ -311,12 +302,15 @@ export function ComposerFormFieldsField({
  */
 export function ComposerFormFieldsControl({
   name,
+  entity,
   value,
   onChange,
   ...props
 }: ComposerFormFieldsProps &
   Readonly<{
     name: string;
+    /** Whether the form is a node entry's or a connection type's. */
+    entity: 'node' | 'edge';
     value: readonly RowValues[];
     onChange: (next: RowValues[]) => void;
   }>) {
@@ -326,25 +320,32 @@ export function ComposerFormFieldsControl({
   const { readOnly } = useStageEditorForm();
 
   return (
-    <ComposerFormRows {...props} name={name} rows={value}>
-      <UnconnectedField<typeof ArrayField<RowValues>>
-        name={name}
-        component={ArrayField}
-        label={props.label}
-        hint={props.hint}
-        value={[...value]}
-        onChange={(next) => onChange(next ?? [])}
-        readOnly={readOnly}
-        getId={rowId}
-        addButtonLabel={props.addButtonLabel}
-        itemLabel={messages.fieldNoun}
-        emptyStateMessage={props.emptyStateMessage}
-        itemComponent={RowListItem}
-        editorComponent={RowDialog}
-        itemTemplate={rowTemplate()}
-        sortable
-      />
-    </ComposerFormRows>
+    <FormOfItsOwnContext
+      value={{
+        entity,
+        type: props.subject?.entity === entity ? props.subject.type : undefined,
+      }}
+    >
+      <ComposerFormRows {...props} name={name} rows={value}>
+        <UnconnectedField<typeof ArrayField<RowValues>>
+          name={name}
+          component={ArrayField}
+          label={props.label}
+          hint={props.hint}
+          value={[...value]}
+          onChange={(next) => onChange(next ?? [])}
+          readOnly={readOnly}
+          getId={rowId}
+          addButtonLabel={props.addButtonLabel}
+          itemLabel={messages.fieldNoun}
+          emptyStateMessage={props.emptyStateMessage}
+          itemComponent={RowListItem}
+          editorComponent={RowDialog}
+          itemTemplate={rowTemplate()}
+          sortable
+        />
+      </ComposerFormRows>
+    </FormOfItsOwnContext>
   );
 }
 
@@ -397,12 +398,13 @@ function ComposerFormRows({
   // See `ComposerFormScope.rowUnderEdit`: the open row fills this in, and the
   // create below reads it when the codebook answers.
   const rowUnderEdit = useRef<string | undefined>(undefined);
+  const reportRowUnderEdit = useCallback((variable: string | undefined) => {
+    rowUnderEdit.current = variable;
+  }, []);
+  const readRowUnderEdit = useCallback(() => rowUnderEdit.current, []);
   const createVariable = useCreateCodebookVariable(subject);
   const setOptions = useSetVariableOptions();
-  const whereTheAnswerLands = useWhereTheAnswerLands(
-    subject,
-    () => rowUnderEdit.current,
-  );
+  const whereTheAnswerLands = useWhereTheAnswerLands(subject, readRowUnderEdit);
 
   /**
    * Writes the attribute this row is inventing, before the row that names it
@@ -676,9 +678,9 @@ function ComposerFormRows({
       rows,
       draftUnvalidated,
       renderedElsewhere,
-      rowUnderEdit,
+      reportRowUnderEdit,
     }),
-    [draftUnvalidated, renderedElsewhere, rows, subject],
+    [draftUnvalidated, renderedElsewhere, reportRowUnderEdit, rows, subject],
   );
 
   return (
@@ -758,8 +760,13 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
   const intl = useAppIntl();
   const protocolContext = useProtocolContext();
   const { readOnly } = useStageEditorForm();
-  const { subject, rows, draftUnvalidated, renderedElsewhere, rowUnderEdit } =
-    useComposerFormScope();
+  const {
+    subject,
+    rows,
+    draftUnvalidated,
+    renderedElsewhere,
+    reportRowUnderEdit,
+  } = useComposerFormScope();
   const setRowValue = useFormStore((state) => state.setFieldValue);
   const inventing = useInventingAttribute(item);
   const inventedName =
@@ -780,6 +787,7 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
   const offered = useVariableChoices({
     subject,
     types: COLLECTABLE_TYPES,
+    forFormField: true,
     // A form field collects its answer through the codebook's own rules, so it
     // may not take an attribute something else writes around them.
     writerClass: 'validated',
@@ -858,16 +866,22 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
   }, [chosen, editIndex, renderedElsewhere, rows]);
   const variableOptions = useMemo(
     () =>
-      offered.filter(
-        // The row's own pick is always offered back, whatever the filters say:
-        // a picker that dropped its value would blank the control and write
-        // the blank over the reference the researcher has to resolve.
-        (option) =>
-          option.value === chosen ||
-          (!siblingVariables.has(option.value) &&
-            !draftUnvalidated.has(option.value)),
+      // The row's own pick is never marked: the researcher has to be able to
+      // keep the reference while they resolve it.
+      markListed(
+        markListed(
+          offered,
+          draftUnvalidated,
+          intl.formatMessage(
+            attributeAvailabilityMessages.draftUnvalidatedHere,
+          ),
+          chosen,
+        ),
+        siblingVariables,
+        intl.formatMessage(attributeAvailabilityMessages.sameStageField),
+        chosen,
       ),
-    [chosen, draftUnvalidated, offered, siblingVariables],
+    [chosen, draftUnvalidated, intl, offered, siblingVariables],
   );
 
   /**
@@ -945,11 +959,14 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
     [attributeType, inventedName, inventing, variableOptions],
   );
 
-  // What every codebook write this row makes is about. Written on every render
-  // rather than from an effect, the way the shared form row keeps its own view
-  // of the row it is editing: a save reads this in the middle of an await, and
-  // an effect that has not run yet would answer with the previous render's row.
-  rowUnderEdit.current = chosen;
+  // What every codebook write this row makes is about. Reported at every
+  // commit, before the browser paints, the way the shared form row keeps its
+  // own view of the row it is editing: a save reads this in the middle of an
+  // await, so it has to be the row the researcher is looking at rather than a
+  // render that never reached the screen.
+  useLayoutEffect(() => {
+    reportRowUnderEdit(chosen);
+  }, [chosen, reportRowUnderEdit]);
 
   /**
    * The control follows the attribute.
@@ -1073,14 +1090,12 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
    * never replace the one registered on the first render. Read this way, the
    * rule judges the block against the control the row holds NOW.
    */
-  const judgeAgainst = useRef({ shape, inherited });
-  judgeAgainst.current = { shape, inherited };
+  const judgeAgainst = useLatest({ shape, inherited });
   const parametersValidation = useMemo(
     () => ({
       custom: messageRuleValidation([
         (value: unknown) => {
-          const { shape: liveShape, inherited: liveInherited } =
-            judgeAgainst.current;
+          const { shape: liveShape, inherited: liveInherited } = judgeAgainst();
           if (liveShape === null) return undefined;
           const issues = validateParameters(
             liveShape,
@@ -1092,7 +1107,7 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
         },
       ]),
     }),
-    [],
+    [judgeAgainst],
   );
 
   /**
@@ -1110,7 +1125,7 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
    * window is being told: the act the researcher asked for has happened as far
    * as this dialog is concerned, and the window closes on the name they typed.
    */
-  const namesInUse = useSubjectVariableNames(subject);
+  const nameScope = useSubjectVariableScope(subject);
   /**
    * Whether there is still a codebook section for the create to land in.
    *
@@ -1128,6 +1143,47 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
     [setRowValue],
   );
 
+  /**
+   * The caption starts as the attribute's name.
+   *
+   * The attribute's own label is plain text that is never translated, so the
+   * field carries a caption of its own, written as markdown that shows the name
+   * as written. A later pick moves a caption that is still empty, or still the
+   * previous attribute's name; one the researcher has written is theirs. A pick
+   * that names no attribute yet leaves the caption alone.
+   */
+  const localization = useProtocolLocalization();
+  const caption = useRowValue(LABEL_FIELD);
+  const attributeName =
+    chosen === NEW_VARIABLE
+      ? inventedName
+      : chosen === undefined
+        ? undefined
+        : variables[chosen]?.name;
+  const seenAttributeName = useRef(attributeName);
+  useEffect(() => {
+    const previous = seenAttributeName.current;
+    if (
+      localization === undefined ||
+      attributeName === undefined ||
+      attributeName.trim() === '' ||
+      previous === attributeName
+    ) {
+      return;
+    }
+    seenAttributeName.current = attributeName;
+    const captionFrom = (name: string) =>
+      localizedFromText(localization, escapeMarkdownText(name));
+    const current = asLocalizedString(caption);
+    if (
+      current !== undefined &&
+      (previous === undefined || !isEqual(current, captionFrom(previous)))
+    ) {
+      return;
+    }
+    setRowValue(LABEL_FIELD, captionFrom(attributeName));
+  }, [attributeName, caption, localization, setRowValue]);
+
   return (
     <>
       <Field<typeof VariablePickerField>
@@ -1144,7 +1200,10 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
         // offer an act whose whole content is that it cannot be done.
         {...(subject === undefined || !sectionIsLive
           ? {}
-          : { onCreateOption: invent, namesInUse })}
+          : {
+              onCreateOption: invent,
+              ...(nameScope === undefined ? {} : { nameScope }),
+            })}
       />
       <Field<typeof NativeSelectField>
         name={COMPONENT_FIELD}
@@ -1190,7 +1249,11 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
         variableId={chosen === '' ? undefined : chosen}
         revealWhenChosenIn={COMPONENT_FIELD}
         {...(inventing && attributeType !== undefined
-          ? { invented: attributeType, rowComponent: control }
+          ? {
+              invented: attributeType,
+              inventedName,
+              rowComponent: control,
+            }
           : {})}
       />
       {shape !== null && (
@@ -1214,21 +1277,28 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
           />
         </RevealWhenChosen>
       )}
-      <Field<typeof InputField>
+      <Field<typeof LocalizedRichTextField>
         name={LABEL_FIELD}
-        component={InputField}
+        component={LocalizedRichTextField}
+        shape={LABEL_SHAPE}
+        dynamicValues="formField"
+        fieldPath={LABEL_PATH}
         label={intl.formatMessage(messages.questionLabel)}
         hint={intl.formatMessage(messages.questionHint)}
         placeholder={intl.formatMessage(messages.questionPlaceholder)}
-        initialValue={asText(item[LABEL_FIELD])}
+        initialValue={asLocalizedString(item[LABEL_FIELD])}
+        required={intl.formatMessage(messages.questionRequired)}
       />
-      <Field<typeof InputField>
+      <Field<typeof LocalizedRichTextField>
         name={HINT_FIELD}
-        component={InputField}
+        component={LocalizedRichTextField}
+        shape={HINT_SHAPE}
+        dynamicValues="formField"
+        fieldPath={HINT_PATH}
         label={intl.formatMessage(messages.helpLabel)}
         hint={intl.formatMessage(messages.helpHint)}
         placeholder={intl.formatMessage(messages.helpPlaceholder)}
-        initialValue={asText(item[HINT_FIELD])}
+        initialValue={asLocalizedString(item[HINT_FIELD])}
       />
       <Field<typeof ToggleField>
         name={VALIDATION_HINTS_FIELD}
@@ -1272,7 +1342,9 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
 function ComposerFormFieldPreview({ item }: RowPreviewProps) {
   const intl = useAppIntl();
   const protocolContext = useProtocolContext();
+  const localize = useLocalizedText();
   const { subject } = useComposerFormScope();
+  const label = localize(item[LABEL_FIELD]);
   const variableId = asText(item[VARIABLE_FIELD]);
   const attribute =
     subject === undefined || variableId === undefined
@@ -1281,25 +1353,34 @@ function ComposerFormFieldPreview({ item }: RowPreviewProps) {
   const control = controlsForType(attribute?.type ?? '').find(
     ({ value }) => value === item[COMPONENT_FIELD],
   );
+  /*
+    The stored id where the codebook no longer defines the attribute, as every
+    other preview in this package names a reference it cannot resolve: "Empty
+    field" said the row asked for nothing, and a caption alone hides a
+    reference only the researcher can repair.
+  */
+  const lostAttribute =
+    variableId !== undefined && attribute === undefined
+      ? intl.formatMessage(messages.missingAttribute, {
+          attributeId: variableId,
+        })
+      : undefined;
+  const lostUnderCaption = lostAttribute !== undefined && label.text !== '';
 
   return (
     <div className="flex flex-col gap-2.5">
-      {/*
-        The stored id where the codebook no longer defines the attribute, as
-        every other preview in this package names a reference it cannot
-        resolve: "Empty field" said the row asked for nothing, when what it
-        asks for is a reference only the researcher can repair.
-      */}
-      <span>
-        {asText(item[LABEL_FIELD]) ??
-          attribute?.name ??
-          (variableId === undefined
-            ? intl.formatMessage(messages.emptyPreview)
-            : intl.formatMessage(messages.missingAttribute, {
-                attributeId: variableId,
-              }))}
-      </span>
-      {(attribute !== undefined || control !== undefined) && (
+      {label.text === '' ? (
+        <span>
+          {attribute?.name ??
+            lostAttribute ??
+            intl.formatMessage(messages.emptyPreview)}
+        </span>
+      ) : (
+        <DynamicTextPreview value={item[LABEL_FIELD]} />
+      )}
+      {(attribute !== undefined ||
+        control !== undefined ||
+        lostUnderCaption) && (
         <div className="flex flex-wrap gap-2.5">
           {/* A whole sentence rather than an assembled fragment: what reads
               naturally around an attribute's name is not the same in every
@@ -1311,6 +1392,7 @@ function ComposerFormFieldPreview({ item }: RowPreviewProps) {
               })}
             </Badge>
           )}
+          {lostUnderCaption && <Badge tone="warning">{lostAttribute}</Badge>}
           {/* The control's own name, not a sentence built round it. */}
           {control !== undefined && (
             <Badge>{intl.formatMessage(control.label)}</Badge>

@@ -2,26 +2,49 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
-import Button from '@codaco/fresco-ui/Button';
-import type { VariableOption } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { Button } from '@codaco/fresco-ui/Button';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
+import type { ProtocolLocalization } from '../../localization/localizedText.ts';
+import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import type { ProtocolBuilderProtocolContext } from '../../protocol-context.ts';
+import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
+import type { OptionSeed } from '../optionRowChoice.ts';
 import type { CodebookWriteOutcome } from '../writes.ts';
 import VariableEditor from './VariableEditor.tsx';
 
-const SUBJECT = { entity: 'node', type: 'person' } as const;
-const CONTEXT: ProtocolBuilderProtocolContext = {
+const PERSON = testTypeId('person');
+const SUBJECT = { entity: 'node', type: PERSON } as const;
+const CLOSENESS_ID = testVariableId('closeness');
+const CONSENT = testVariableId('consent');
+const MET = testVariableId('met');
+const RAPPORT = testVariableId('rapport');
+const PREFERENCE = testVariableId('preference');
+const NEW_ATTRIBUTE = testVariableId('newAttribute');
+
+const ENGLISH: ProtocolLocalization = { defaultLocale: 'en', locales: ['en'] };
+
+/** A protocol written in English and translated into Spanish. */
+const ENGLISH_AND_SPANISH: ProtocolLocalization = {
+  defaultLocale: 'en',
+  locales: ['en', 'es'],
+};
+
+const contextIn = (
+  localization: ProtocolLocalization,
+): ProtocolBuilderProtocolContext => ({
   codebook: { node: {}, edge: {} },
   assets: {},
   orderedStages: [],
   issues: [],
-};
-const LOCKED_OPTIONS: readonly VariableOption[] = [
-  { label: 'Woman', value: 'woman' },
-  { label: 'Man', value: 'man' },
-  { label: 'Another identity', value: 'another_identity' },
+  localization,
+});
+// The set an interface owns: the attribute created on it gives each its id.
+const LOCKED_OPTIONS: readonly OptionSeed[] = [
+  { label: { en: 'Woman' }, value: 'woman' },
+  { label: { en: 'Man' }, value: 'man' },
+  { label: { en: 'Another identity' }, value: 'another_identity' },
 ];
 
 /**
@@ -44,15 +67,15 @@ const CLOSENESS: SectionDoc = {
   name: 'closeness',
   type: 'ordinal',
   options: [
-    { label: 'Not close', value: 1 },
-    { label: 'Very close', value: 2 },
+    { id: testId('option/closeness/1'), label: { en: 'Not close' }, value: 1 },
+    { id: testId('option/closeness/2'), label: { en: 'Very close' }, value: 2 },
   ],
 };
 
 const SURFACES = {
   /** A choice list, which is what every earlier story here showed. */
   options: {
-    variableId: 'closeness',
+    variableId: CLOSENESS_ID,
     committed: CLOSENESS,
     draft: CLOSENESS,
   },
@@ -62,14 +85,14 @@ const SURFACES = {
    * cannot answer.
    */
   booleanAnswers: {
-    variableId: 'consent',
+    variableId: CONSENT,
     committed: {
       name: 'consent',
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'I agree', value: true },
-        { label: 'I do not agree', value: false, negative: true },
+        { label: { en: 'I agree' }, value: true },
+        { label: { en: 'I do not agree' }, value: false, negative: true },
       ],
     },
     draft: {
@@ -77,8 +100,8 @@ const SURFACES = {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'I agree', value: true },
-        { label: '', value: false, negative: true },
+        { label: { en: 'I agree' }, value: true },
+        { value: false, negative: true },
       ],
     },
   },
@@ -89,15 +112,15 @@ const SURFACES = {
    * than edited down to a pair.
    */
   heldAnswers: {
-    variableId: 'consent',
+    variableId: CONSENT,
     committed: {
       name: 'consent',
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'I agree', value: true },
-        { label: 'I do not agree', value: false, negative: true },
-        { label: 'I would rather not say', value: false },
+        { label: { en: 'I agree' }, value: true },
+        { label: { en: 'I do not agree' }, value: false, negative: true },
+        { label: { en: 'I would rather not say' }, value: false },
       ],
     },
     draft: {
@@ -105,9 +128,9 @@ const SURFACES = {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'I agree', value: true },
-        { label: 'I do not agree', value: false, negative: true },
-        { label: 'I would rather not say', value: false },
+        { label: { en: 'I agree' }, value: true },
+        { label: { en: 'I do not agree' }, value: false, negative: true },
+        { label: { en: 'I would rather not say' }, value: false },
       ],
     },
   },
@@ -118,14 +141,14 @@ const SURFACES = {
    * be. Shown and left alone for the same reason.
    */
   heldAnswerValues: {
-    variableId: 'consent',
+    variableId: CONSENT,
     committed: {
       name: 'consent',
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'I agree', value: true },
-        { label: 'I agree, with conditions', value: true },
+        { label: { en: 'I agree' }, value: true },
+        { label: { en: 'I agree, with conditions' }, value: true },
       ],
     },
     draft: {
@@ -133,14 +156,14 @@ const SURFACES = {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'I agree', value: true },
-        { label: 'I agree, with conditions', value: true },
+        { label: { en: 'I agree' }, value: true },
+        { label: { en: 'I agree, with conditions' }, value: true },
       ],
     },
   },
   /** A date field's resolution and the two dates it is bounded by, reversed. */
   dateSettings: {
-    variableId: 'met',
+    variableId: MET,
     committed: {
       name: 'met',
       type: 'datetime',
@@ -156,22 +179,29 @@ const SURFACES = {
   },
   /** The words at each end of a sliding scale, with the high end cleared. */
   scaleSettings: {
-    variableId: 'rapport',
+    variableId: RAPPORT,
     committed: {
       name: 'rapport',
       type: 'scalar',
       component: 'VisualAnalogScale',
-      parameters: { minLabel: 'Not at all close', maxLabel: 'Extremely close' },
+      parameters: {
+        minLabel: { en: 'Not at all close' },
+        maxLabel: { en: 'Extremely close' },
+      },
     },
     draft: {
       name: 'rapport',
       type: 'scalar',
       component: 'VisualAnalogScale',
-      parameters: { minLabel: 'Not at all close', maxLabel: '   ' },
+      parameters: {
+        minLabel: { en: 'Not at all close' },
+        maxLabel: { en: '   ' },
+      },
     },
   },
   /**
-   * A rule requiring three answers, left two to choose from.
+   * A rule requiring three answers, on an attribute whose third option the
+   * play removes.
    *
    * The refusal is written by the codebook schema's own contradiction
    * analyser, which the editor runs over the whole entity before it asks the
@@ -181,14 +211,26 @@ const SURFACES = {
    * than replacing it with the copy it keeps for a save that did not happen.
    */
   contradiction: {
-    variableId: 'preference',
+    variableId: PREFERENCE,
     committed: {
       name: 'preference',
       type: 'categorical',
       options: [
-        { label: 'Low', value: 'low' },
-        { label: 'Middle', value: 'middle' },
-        { label: 'High', value: 'high' },
+        {
+          id: testId('option/preference/low'),
+          label: { en: 'Low' },
+          value: 'low',
+        },
+        {
+          id: testId('option/preference/middle'),
+          label: { en: 'Middle' },
+          value: 'middle',
+        },
+        {
+          id: testId('option/preference/high'),
+          label: { en: 'High' },
+          value: 'high',
+        },
       ],
       validation: { minSelected: 3 },
     },
@@ -196,8 +238,21 @@ const SURFACES = {
       name: 'preference',
       type: 'categorical',
       options: [
-        { label: 'Low', value: 'low' },
-        { label: 'Middle', value: 'middle' },
+        {
+          id: testId('option/preference/low'),
+          label: { en: 'Low' },
+          value: 'low',
+        },
+        {
+          id: testId('option/preference/middle'),
+          label: { en: 'Middle' },
+          value: 'middle',
+        },
+        {
+          id: testId('option/preference/high'),
+          label: { en: 'High' },
+          value: 'high',
+        },
       ],
       validation: { minSelected: 3 },
     },
@@ -211,9 +266,18 @@ type DemoProps = Readonly<{
   surface: SurfaceName;
   locked: boolean;
   readOnly: boolean;
+  /** Whether the protocol is translated, which puts a language switch on every option label. */
+  translated: boolean;
 }>;
 
-function VariableEditorDemo({ mode, surface, locked, readOnly }: DemoProps) {
+function VariableEditorDemo({
+  mode,
+  surface,
+  locked,
+  readOnly,
+  translated,
+}: DemoProps) {
+  const localization = translated ? ENGLISH_AND_SPANISH : ENGLISH;
   const [openId, setOpenId] = useState(1);
   const [completedId, setCompletedId] = useState<string | null>(null);
   const held: SurfaceCase = SURFACES[surface];
@@ -226,11 +290,14 @@ function VariableEditorDemo({ mode, surface, locked, readOnly }: DemoProps) {
   // Every surface here is accepted by the host: the one story named for a
   // contradiction is refused by the editor's own analyser before a host is
   // reached. `VariableEditor.test.tsx` drives a host's refusal directly.
-  const answer = (): Promise<CodebookWriteOutcome> =>
-    Promise.resolve({
+  const [submissions, setSubmissions] = useState(0);
+  const answer = (): Promise<CodebookWriteOutcome> => {
+    setSubmissions((count) => count + 1);
+    return Promise.resolve({
       status: 'applied',
-      sectionId: sectionId({ kind: 'codebookNode', typeId: 'person' }),
+      sectionId: sectionId({ kind: 'codebookNode', typeId: PERSON }),
     });
+  };
   const common = {
     openId,
     subject: SUBJECT,
@@ -241,46 +308,52 @@ function VariableEditorDemo({ mode, surface, locked, readOnly }: DemoProps) {
   } as const;
 
   return (
-    <main className="mx-auto flex max-w-4xl flex-col gap-6 p-6">
-      <div className="flex items-center justify-between gap-4">
-        <p role="status" className="text-muted">
-          {completedId === null
-            ? 'No accepted edit yet.'
-            : `Accepted attribute id: ${completedId}`}
-        </p>
-        <Button
-          type="button"
-          color="default"
-          onClick={() => {
-            setCompletedId(null);
-            setOpenId((current) => current + 1);
-          }}
-        >
-          Start a fresh open
-        </Button>
-      </div>
-      {mode === 'create' ? (
-        <VariableEditor
-          {...common}
-          mode="create"
-          variableId="new-attribute"
-          initialDraft={{
-            name: locked ? 'biologicalSex' : '',
-            type: 'categorical',
-            options: [],
-          }}
-          protocolContext={CONTEXT}
-          lockedOptions={locked ? LOCKED_OPTIONS : null}
-        />
-      ) : (
-        <VariableEditor
-          {...common}
-          mode="update"
-          variableId={held.variableId}
-          initialDraft={held.draft}
-        />
-      )}
-    </main>
+    <ProtocolLocalizationProvider localization={localization}>
+      <main className="mx-auto flex max-w-4xl flex-col gap-6 p-6">
+        <div className="flex items-center justify-between gap-4">
+          <output aria-live="polite" className="text-muted">
+            {completedId === null
+              ? 'No accepted edit yet.'
+              : `Accepted attribute id: ${completedId}`}
+          </output>
+          <output className="text-muted">
+            {`Edits handed to the host: ${submissions}`}
+          </output>
+          <Button
+            type="button"
+            color="default"
+            onClick={() => {
+              setCompletedId(null);
+              setOpenId((current) => current + 1);
+            }}
+          >
+            Start a fresh open
+          </Button>
+        </div>
+        {mode === 'create' ? (
+          <VariableEditor
+            {...common}
+            mode="create"
+            variableId={NEW_ATTRIBUTE}
+            initialDraft={{
+              name: locked ? 'biologicalSex' : '',
+              type: 'categorical',
+              options: [],
+            }}
+            protocolContext={contextIn(localization)}
+            lockedOptions={locked ? LOCKED_OPTIONS : null}
+          />
+        ) : (
+          <VariableEditor
+            {...common}
+            mode="update"
+            layouts={undefined}
+            variableId={held.variableId}
+            initialDraft={held.draft}
+          />
+        )}
+      </main>
+    </ProtocolLocalizationProvider>
   );
 }
 
@@ -296,7 +369,13 @@ const meta = {
     },
   },
   tags: ['autodocs'],
-  args: { mode: 'create', surface: 'options', locked: false, readOnly: false },
+  args: {
+    mode: 'create',
+    surface: 'options',
+    locked: false,
+    readOnly: false,
+    translated: false,
+  },
 } satisfies Meta<typeof VariableEditorDemo>;
 
 export default meta;
@@ -313,10 +392,118 @@ type Story = StoryObj<typeof meta>;
  */
 const inEnglish = { globals: { appLocale: 'en' } };
 
+/** A custom property as it resolves on one element. */
+const resolved = (element: Element, property: string): string =>
+  getComputedStyle(element).getPropertyValue(property).trim();
+
+/**
+ * The destructive ink as each option field on a tinted row resolves it.
+ *
+ * The page's own destructive ink is too faint to read on the accent surface,
+ * so the row points `--destructive-ink` at the accent surface's own
+ * `--surface-accent-destructive`. An error on that row is boxed rather than
+ * drawn in the ink, so what is painted with it there is the required-field
+ * asterisk; `expectRequiredMarkInAccentInk` measures that paint.
+ */
+async function expectAccentInk(
+  canvasElement: HTMLElement,
+  fieldNames: readonly string[],
+): Promise<void> {
+  await expect(fieldNames.length).toBeGreaterThan(0);
+  const pageInk = resolved(canvasElement, '--destructive-ink');
+  for (const fieldName of fieldNames) {
+    const region = canvasElement.querySelector(
+      `[data-field-name="${fieldName}"] [aria-live]`,
+    );
+    if (region === null) {
+      throw new Error(`no error region for the field "${fieldName}"`);
+    }
+    const ink = resolved(region, '--destructive-ink');
+    await expect(ink).not.toBe('');
+    await expect(ink).toBe(resolved(region, '--surface-accent-destructive'));
+    await expect(ink).not.toBe(pageInk);
+    // The fill a destructive control paints with is the page's own: only the
+    // ink is redirected.
+    await expect(resolved(region, '--destructive')).toBe(
+      resolved(canvasElement, '--destructive'),
+    );
+  }
+}
+
+/** The colour `color` resolves to when it is set to this value beside `host`. */
+const paintedColour = (host: Element, color: string): string => {
+  const probe = document.createElement('span');
+  probe.style.color = color;
+  host.append(probe);
+  const painted = getComputedStyle(probe).color;
+  probe.remove();
+  return painted;
+};
+
+/**
+ * Each field's required-field asterisk, as it is painted, against probes
+ * painted with the accent surface's destructive ink and the page's own.
+ */
+async function expectRequiredMarkInAccentInk(
+  canvasElement: HTMLElement,
+  fieldNames: readonly string[],
+): Promise<void> {
+  const pageInk = paintedColour(canvasElement, 'var(--destructive-ink)');
+  for (const fieldName of fieldNames) {
+    const field = canvasElement.querySelector(
+      `[data-field-name="${fieldName}"]`,
+    );
+    if (field === null) throw new Error(`no field named "${fieldName}"`);
+    const marks = [...field.querySelectorAll('[aria-hidden="true"]')].filter(
+      (element) => element.textContent?.trim() === '*',
+    );
+    await expect(marks).toHaveLength(1);
+    for (const mark of marks) {
+      const accentInk = paintedColour(
+        field,
+        'var(--surface-accent-destructive)',
+      );
+      await expect(getComputedStyle(mark).color).toBe(accentInk);
+      await expect(accentInk).not.toBe(pageInk);
+    }
+  }
+}
+
 export const NewCategoricalVariable: Story = {};
 
+/**
+ * An attribute whose choices are already written. Each option field sits on
+ * a tinted row, and its required-field mark is drawn in the destructive ink
+ * that row can carry, while the button that removes the option keeps the
+ * page's destructive fill.
+ */
 export const ExistingVariable: Story = {
   args: { mode: 'update' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const removeButtons = await canvas.findAllByRole('button', {
+      name: /^Remove option \d+$/,
+    });
+    await expect(removeButtons).toHaveLength(2);
+    for (const button of removeButtons) {
+      await expect(resolved(button, '--destructive')).toBe(
+        resolved(canvasElement, '--destructive'),
+      );
+    }
+
+    await expectAccentInk(canvasElement, [
+      'option-1-label',
+      'option-1-value',
+      'option-2-label',
+      'option-2-value',
+    ]);
+    await expectRequiredMarkInAccentInk(canvasElement, [
+      'option-1-label',
+      'option-1-value',
+      'option-2-label',
+      'option-2-value',
+    ]);
+  },
 };
 
 export const InterfaceOwnedOptions: Story = {
@@ -325,6 +512,16 @@ export const InterfaceOwnedOptions: Story = {
 
 export const ReadOnly: Story = {
   args: { mode: 'update', readOnly: true },
+};
+
+/**
+ * An attribute in a protocol written in two languages. The labels of its
+ * options are written in each, through the language switch each option field
+ * carries, and a field with no Spanish yet says so. The attribute's own label
+ * is plain text, in no particular language.
+ */
+export const Translated: Story = {
+  args: { mode: 'update', translated: true },
 };
 
 /**
@@ -351,6 +548,11 @@ export const BooleanAnswers: Story = {
         'Write what this answer says, or clear both to offer Yes and No.',
       ),
     ).toBeVisible();
+
+    await expectAccentInk(canvasElement, [
+      'boolean-answer-true-label',
+      'boolean-answer-false-label',
+    ]);
   },
 };
 
@@ -438,9 +640,10 @@ export const ScaleSettings: Story = {
   ...inEnglish,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    // A markdown box rather than an input, so what it holds is its text.
     await expect(
       canvas.getByRole('textbox', { name: 'Minimum label' }),
-    ).toHaveValue('Not at all close');
+    ).toHaveTextContent('Not at all close');
 
     await userEvent.click(
       canvas.getByRole('button', { name: 'Save attribute' }),
@@ -463,12 +666,19 @@ export const ScaleSettings: Story = {
  * package's own copy for a save that did not happen, which is what the second
  * assertion is here to hold: "wait a moment and try again" is the wrong thing
  * to tell someone whose next save cannot succeed until they change something.
+ *
+ * The draft never leaves the editor: nothing is handed to the host or
+ * accepted, focus goes to the refusal, and the researcher can still fix it and
+ * save.
  */
 export const RefusedByContradiction: Story = {
   args: { mode: 'update', surface: 'contradiction' },
   ...inEnglish,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Remove option 3' }),
+    );
     await userEvent.click(
       canvas.getByRole('button', { name: 'Save attribute' }),
     );
@@ -478,5 +688,11 @@ export const RefusedByContradiction: Story = {
       'Attribute "preference": minSelected (3) is greater than the number of options (2)',
     );
     await expect(alert).not.toHaveTextContent('Wait a moment and try again');
+    await expect(alert).toHaveFocus();
+    await expect(canvas.getByText('No accepted edit yet.')).toBeVisible();
+    await expect(canvas.getByText('Edits handed to the host: 0')).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'Save attribute' }),
+    ).toBeEnabled();
   },
 };

@@ -1,6 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import { type Filter, stageSchema } from '@codaco/protocol-validation';
+import {
+  collectProtocolObjectIds,
+  isEntityTypeId,
+  isProtocolObjectId,
+  isVariableId,
+  PEDIGREE_DEFAULT_GENDER_IDENTITIES,
+  PEDIGREE_RELATIONSHIP_KIND_OPTIONS,
+  PEDIGREE_SEX_ASSIGNED_AT_BIRTH_OPTIONS,
+  stageSchema,
+  validateProtocol,
+  analyzeProtocolLocalization,
+  assetBlocksInMarkdown,
+  CurrentProtocolSchema,
+  dynamicMessageParts,
+  escapeMessageText,
+  type LocalizedString,
+  messageText,
+} from '@codaco/protocol-validation';
 import {
   NcNetworkSchema,
   entityAttributesProperty,
@@ -8,11 +25,62 @@ import {
   type NcNetwork,
 } from '@codaco/shared-consts';
 
+import { generateNetwork } from '../generateNetwork.ts';
 import { SyntheticDataConstraintError } from '../generateNetwork/constraints/error.ts';
 import {
   DEFAULT_SYNTHETIC_SEED,
   SyntheticInterview,
 } from '../SyntheticInterview.ts';
+import type {
+  AddStageInputFor,
+  FilterInput,
+  StageSubjectInput,
+} from '../types.ts';
+
+const anObjectId = expect.toSatisfy(isProtocolObjectId);
+
+/**
+ * Validates a built protocol against the current schema. The builder emits the
+ * interview payload's `id` and `assets` in place of a protocol file's `name`.
+ */
+function validateSynthetic(
+  protocol: ReturnType<SyntheticInterview['getProtocol']>,
+) {
+  const { id: _id, assets: _assets, ...file } = protocol;
+  return validateProtocol({
+    ...file,
+    name: 'Synthetic protocol',
+  } as unknown as Parameters<typeof validateProtocol>[0]);
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+/** The type of one variable of an entity type in a built codebook section. */
+function variableType(
+  entities: Record<string, unknown>,
+  entityType: string,
+  variable: string,
+) {
+  const definition = entities[entityType];
+  if (!isRecord(definition) || !isRecord(definition.variables))
+    return undefined;
+  const entry = definition.variables[variable];
+  return isRecord(entry) ? entry.type : undefined;
+}
+
+/** The type of one variable of the node type a built stage is about. */
+function subjectVariableType(
+  nodes: Record<string, unknown>,
+  stage: Record<string, unknown>,
+  variable: unknown,
+) {
+  const types = isRecord(stage.subject) ? stage.subject.types : undefined;
+  const subjectType = Array.isArray(types) ? types[0] : undefined;
+  return typeof subjectType === 'string' && typeof variable === 'string'
+    ? variableType(nodes, subjectType, variable)
+    : undefined;
+}
 
 describe('SyntheticInterview', () => {
   describe('determinism', () => {
@@ -90,22 +158,65 @@ describe('SyntheticInterview', () => {
       expect(nodeTypeIds).toHaveLength(1);
     });
 
-    it('auto-creates layout variable for Sociogram prompt', () => {
+    it('auto-creates a layout for a Sociogram', () => {
       const si = new SyntheticInterview();
       const stage = si.addStage('Sociogram');
       stage.addPrompt();
 
       const protocol = si.getProtocol();
-      const nodeTypeId = Object.keys(protocol.codebook.node)[0]!;
-      const nodeType = protocol.codebook.node[nodeTypeId] as Record<
-        string,
-        unknown
-      >;
-      const variables = nodeType.variables as Record<string, { type: string }>;
-      const layoutVars = Object.values(variables).filter(
-        (v) => v.type === 'layout',
-      );
-      expect(layoutVars).toHaveLength(1);
+      const stageConfig = protocol.stages[0] as Record<string, unknown>;
+      expect(Object.keys(protocol.codebook.layouts ?? {})).toEqual([
+        stageConfig.layout,
+      ]);
+    });
+
+    it('getNetwork writes positions for layouts', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const place = si.addNodeType({ name: 'Place' });
+      const layout = si.addLayout({ name: 'map' });
+      si.addStage('Sociogram', {
+        subject: { entity: 'node', types: [person.id] },
+        layout: layout.id,
+        initialNodes: { count: 2 },
+      });
+      si.addStage('NameGenerator', {
+        subject: { entity: 'node', types: [place.id] },
+        initialNodes: { count: 1 },
+      });
+
+      const nodes = si.getNetwork().nodes;
+      const positionOf = (type: string) =>
+        nodes
+          .filter((node) => node.type === type)
+          .map((node) => node[entityAttributesProperty][layout.id]);
+      expect(positionOf(person.id)).toEqual([
+        expect.objectContaining({ x: expect.any(Number) }),
+        expect.objectContaining({ y: expect.any(Number) }),
+      ]);
+      expect(positionOf(place.id)).toEqual([undefined]);
+    });
+
+    it('getNetwork writes positions for the layouts a Narrative preset shows', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const layout = si.addLayout({ name: 'story' });
+      si.addStage('NameGenerator', {
+        subject: { entity: 'node', types: [person.id] },
+        initialNodes: { count: 2 },
+      });
+      si.addStage('Narrative', {
+        subject: { entity: 'node', types: [person.id] },
+      }).addPreset({ layout: layout.id });
+
+      expect(
+        si
+          .getNetwork()
+          .nodes.map((node) => node[entityAttributesProperty][layout.id]),
+      ).toEqual([
+        expect.objectContaining({ x: expect.any(Number) }),
+        expect.objectContaining({ x: expect.any(Number) }),
+      ]);
     });
 
     it('auto-creates edge type for Sociogram prompt with edges.create=true', () => {
@@ -121,7 +232,7 @@ describe('SyntheticInterview', () => {
     it('auto-creates boolean variable for highlight=true', () => {
       const si = new SyntheticInterview();
       const stage = si.addStage('Sociogram');
-      stage.addPrompt({ highlight: { variable: true } });
+      stage.addPrompt({ highlight: [{ variable: true }] });
 
       const protocol = si.getProtocol();
       const nodeTypeId = Object.keys(protocol.codebook.node)[0]!;
@@ -199,6 +310,76 @@ describe('SyntheticInterview', () => {
       expect(variables[varRef.id]!.type).toBe('categorical');
       expect(variables[varRef.id]!.options).toHaveLength(4);
     });
+
+    it('keys every type and variable by a UUID, the same for the same seed and calls', () => {
+      const build = (seed: number) => {
+        const si = new SyntheticInterview(seed);
+        const person = si.addNodeType({ name: 'Person' });
+        const place = si.addNodeType({ name: 'Place' });
+        const knows = si.addEdgeType({ name: 'Knows' });
+        return {
+          person: person.id,
+          place: place.id,
+          knows: knows.id,
+          age: person.addVariable({ type: 'number', name: 'Age' }).id,
+          personCode: person.addVariable({ id: 'code', name: 'Code' }).id,
+          placeCode: place.addVariable({ id: 'code', name: 'Code' }).id,
+          since: knows.addVariable({ type: 'datetime', name: 'Since' }).id,
+          mood: si.addEgoVariable({ name: 'Mood' }).id,
+        };
+      };
+
+      const ids = build(7);
+      for (const id of [ids.person, ids.place, ids.knows]) {
+        expect(id).toSatisfy(isEntityTypeId);
+      }
+      for (const id of [
+        ids.age,
+        ids.personCode,
+        ids.placeCode,
+        ids.since,
+        ids.mood,
+      ]) {
+        expect(id).toSatisfy(isVariableId);
+      }
+      // A label the caller gives names the variable within its own type.
+      expect(ids.personCode).not.toBe(ids.placeCode);
+      expect(build(7)).toEqual(ids);
+      expect(build(8).person).not.toBe(ids.person);
+    });
+
+    it('creates an edge type that is directed and limits the node types it connects', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const place = si.addNodeType({ name: 'Place' });
+      const visits = si.addEdgeType({
+        name: 'Visits',
+        directed: true,
+        endpointRules: [{ sourceType: person.id, targetType: place.id }],
+      });
+      const knows = si.addEdgeType({ name: 'Knows' });
+
+      const { codebook } = si.getProtocol();
+      expect(codebook.edge?.[visits.id]).toEqual(
+        expect.objectContaining({
+          directed: true,
+          endpointRules: [{ sourceType: person.id, targetType: place.id }],
+        }),
+      );
+      expect(Object.keys(codebook.edge?.[knows.id] ?? {})).not.toEqual(
+        expect.arrayContaining(['directed']),
+      );
+      expect(Object.keys(codebook.edge?.[knows.id] ?? {})).not.toEqual(
+        expect.arrayContaining(['endpointRules']),
+      );
+    });
+
+    it('keeps a variable id the caller gives as a UUID', () => {
+      const si = new SyntheticInterview();
+      const nt = si.addNodeType();
+      const id = '0e1c9a52-4b7d-4c3e-8f21-6a5d3b9c7e10';
+      expect(nt.addVariable({ id, name: 'Kept' }).id).toBe(id);
+    });
   });
 
   describe('NameGenerator', () => {
@@ -268,12 +449,12 @@ describe('SyntheticInterview', () => {
 
       const protocol = si.getProtocol();
       const stageConfig = protocol.stages[0] as Record<string, unknown>;
-      const prompts = stageConfig.prompts as { text: string }[];
-      const panels = stageConfig.panels as { title: string }[];
+      const prompts = stageConfig.prompts as { text: LocalizedString }[];
+      const panels = stageConfig.panels as { title: LocalizedString }[];
       expect(prompts).toHaveLength(1);
-      expect(prompts[0]!.text).toBe('Name your friends');
+      expect(prompts[0]!.text).toEqual({ 'en-US': 'Name your friends' });
       expect(panels).toHaveLength(1);
-      expect(panels[0]!.title).toBe('Previous contacts');
+      expect(panels[0]!.title).toEqual({ 'en-US': 'Previous contacts' });
     });
 
     it('generates initial nodes', () => {
@@ -283,34 +464,208 @@ describe('SyntheticInterview', () => {
       const network = si.getNetwork();
       expect(network.nodes).toHaveLength(5);
     });
+
+    it('generates initial nodes from a count for each node type', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      si.addStage('NameGenerator', {
+        subject: { entity: 'node', types: [person.id] },
+        initialNodes: { count: { [person.id]: 3 } },
+      });
+
+      const network = si.getNetwork();
+      expect(network.nodes.map((node) => node.type)).toEqual([
+        person.id,
+        person.id,
+        person.id,
+      ]);
+    });
+
+    it('generates initial nodes for each type a stage lists, in the order it lists them', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const place = si.addNodeType({ name: 'Place' });
+      const subject = { entity: 'node' as const, types: [person.id, place.id] };
+      si.addStage('NameGenerator', {
+        subject,
+        initialNodes: { count: { [place.id]: 2, [person.id]: 1 } },
+      });
+
+      expect(si.getNetwork().nodes.map((node) => node.type)).toEqual([
+        person.id,
+        place.id,
+        place.id,
+      ]);
+    });
+
+    it('generates no initial nodes for a listed type the count leaves out', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const place = si.addNodeType({ name: 'Place' });
+      si.addStage('NameGenerator', {
+        subject: { entity: 'node', types: [person.id, place.id] },
+        initialNodes: { count: { [place.id]: 2 } },
+      });
+
+      expect(si.getNetwork().nodes.map((node) => node.type)).toEqual([
+        place.id,
+        place.id,
+      ]);
+    });
+
+    it('refuses a single count on a stage listing several node types', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const place = si.addNodeType({ name: 'Place' });
+      expect(() => {
+        si.addStage('NameGenerator', {
+          subject: { entity: 'node', types: [person.id, place.id] },
+          initialNodes: { count: 2 },
+        });
+        si.getNetwork();
+      }).toThrow('This stage builder works with exactly one node type');
+    });
+
+    it('refuses a count for a node type the stage does not list', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const place = si.addNodeType({ name: 'Place' });
+      expect(() =>
+        si.addStage('NameGenerator', {
+          subject: { entity: 'node', types: [person.id] },
+          initialNodes: { count: { [place.id]: 2 } },
+        }),
+      ).toThrow(`The stage does not list node type "${place.id}"`);
+    });
   });
 
   describe('Sociogram', () => {
-    it('creates prompts with layout, edges, and highlight', () => {
+    it('creates a positioning, a connect and a highlight prompt', () => {
       const si = new SyntheticInterview();
       const stage = si.addStage('Sociogram');
-      stage.addPrompt({
-        text: 'Place people',
-        edges: { create: true },
-        highlight: { variable: true },
-      });
+      stage.addPrompt({ text: 'Place people' });
+      stage.addPrompt({ text: 'Link people', edges: { create: true } });
+      stage.addPrompt({ text: 'Tap people', highlight: [{ variable: true }] });
 
       const protocol = si.getProtocol();
       const stageConfig = protocol.stages[0] as Record<string, unknown>;
       const prompts = stageConfig.prompts as {
-        text: string;
-        layout: { layoutVariable: string };
-        edges: { create: string; display: string[] };
-        highlight: { allowHighlighting: boolean; variable: string };
+        text: LocalizedString;
+        edges?: { create: string; display: string[] };
+        highlight?: { id: string; type: string; variable: string }[];
       }[];
-      expect(prompts).toHaveLength(1);
+      for (const prompt of prompts) expect(prompt).not.toHaveProperty('task');
 
-      const prompt = prompts[0]!;
-      expect(prompt.text).toBe('Place people');
-      expect(prompt.layout.layoutVariable).toBeTruthy();
-      expect(prompt.edges.create).toBeTruthy();
-      expect(prompt.highlight.allowHighlighting).toBe(true);
-      expect(prompt.highlight.variable).toBeTruthy();
+      const [position, connect, highlight] = prompts;
+      expect(position?.text).toEqual({ 'en-US': 'Place people' });
+      expect(position).not.toHaveProperty('edges');
+      expect(position).not.toHaveProperty('highlight');
+      expect(connect).not.toHaveProperty('highlight');
+      expect(highlight).not.toHaveProperty('edges');
+      const nodeVariableType = (variable: unknown) =>
+        subjectVariableType(protocol.codebook.node, stageConfig, variable);
+      expect(protocol.codebook.layouts?.[String(stageConfig.layout)]).toEqual({
+        name: 'sociogramLayout',
+      });
+      expect(Object.keys(protocol.codebook.edge)).toContain(
+        connect?.edges?.create,
+      );
+      const [entry] = highlight?.highlight ?? [];
+      expect(entry?.type).toBe(
+        (stageConfig.subject as { types: string[] }).types[0],
+      );
+      expect(nodeVariableType(entry?.variable)).toBe('boolean');
+    });
+
+    it('refuses a prompt that both connects and highlights', () => {
+      const si = new SyntheticInterview();
+      const stage = si.addStage('Sociogram');
+      expect(() =>
+        stage.addPrompt({
+          edges: { create: true },
+          highlight: [{ variable: true }],
+        }),
+      ).toThrow('A Sociogram prompt can highlight nodes or connect them');
+    });
+
+    it.each([
+      ['no create and no display', {}],
+      ['create turned off', { create: false }],
+      ['an empty display list', { display: [] }],
+    ])(
+      'leaves out an edges setting with %s, so the protocol is valid',
+      async (_description, edges) => {
+        const si = new SyntheticInterview();
+        const stage = si.addStage('Sociogram');
+        stage.addPrompt({ edges });
+
+        const protocol = si.getProtocol();
+        const [sociogram] = protocol.stages;
+        expect(sociogram?.type).toBe('Sociogram');
+        if (sociogram?.type !== 'Sociogram') return;
+        expect(sociogram.prompts[0]).not.toHaveProperty('edges');
+        const result = await validateSynthetic(protocol);
+        expect(result.error?.issues ?? []).toEqual([]);
+      },
+    );
+
+    it('writes allowPositioning only when it is false, and positions follow it', () => {
+      const si = new SyntheticInterview();
+      const names = si.addStage('NameGenerator', {
+        form: { fields: [{ component: 'Text' }] },
+        behaviours: { minNodes: 3, maxNodes: 3 },
+      });
+      names.addPrompt({ text: 'Name three people' });
+      const fixed = si.addStage('Sociogram', {
+        layout: si.addLayout({ name: 'fixed' }).id,
+      });
+      fixed.addPrompt({ highlight: [{}], allowPositioning: false });
+      fixed.addPrompt({ edges: { create: true }, allowPositioning: false });
+      const mixed = si.addStage('Sociogram', {
+        layout: si.addLayout({ name: 'mixed' }).id,
+      });
+      mixed.addPrompt({ edges: { create: true }, allowPositioning: false });
+      mixed.addPrompt({ highlight: [{}], allowPositioning: true });
+      mixed.addPrompt({});
+
+      const protocol = expectValid(si);
+      const [fixedStage, mixedStage] = protocol.stages.filter(
+        (stage) => stage.type === 'Sociogram',
+      );
+      if (
+        fixedStage?.type !== 'Sociogram' ||
+        mixedStage?.type !== 'Sociogram'
+      ) {
+        throw new Error('Expected two Sociogram stages');
+      }
+      expect(
+        fixedStage.prompts.map((prompt) => prompt.allowPositioning),
+      ).toEqual([false, false]);
+      expect(mixedStage.prompts[0]?.allowPositioning).toBe(false);
+      expect(mixedStage.prompts[1]).not.toHaveProperty('allowPositioning');
+      expect(mixedStage.prompts[2]).not.toHaveProperty('allowPositioning');
+
+      // Only the stage with a prompt that allows positioning places nodes,
+      // unless the layout is automatic.
+      const positionedIn = (
+        stages: typeof protocol.stages,
+        layout: string,
+      ): number =>
+        generateNetwork({
+          codebook: protocol.codebook,
+          stages,
+          seed: 1,
+        }).network.nodes.filter(
+          (node) => node[entityAttributesProperty][layout] != null,
+        ).length;
+      expect(positionedIn(protocol.stages, fixedStage.layout)).toBe(0);
+      expect(positionedIn(protocol.stages, mixedStage.layout)).toBe(3);
+      const automatic = protocol.stages.map((stage) =>
+        stage === fixedStage
+          ? { ...fixedStage, behaviours: { automaticLayout: true } }
+          : stage,
+      );
+      expect(positionedIn(automatic, fixedStage.layout)).toBe(3);
     });
 
     it('creates Sociogram with background options', () => {
@@ -352,18 +707,97 @@ describe('SyntheticInterview', () => {
       const protocol = si.getProtocol();
       const stageConfig = protocol.stages[0] as Record<string, unknown>;
       const presets = stageConfig.presets as {
-        label: string;
-        layoutVariable: string;
+        label: LocalizedString;
+        layout: string;
         groupVariable: string;
-        highlight: string[];
+        highlight: {
+          label: LocalizedString;
+          attributes: { type: string; variable: string }[];
+        }[];
       }[];
       expect(presets).toHaveLength(1);
 
       const preset = presets[0]!;
-      expect(preset.label).toBe('Full View');
-      expect(preset.layoutVariable).toBeTruthy();
-      expect(preset.groupVariable).toBeTruthy();
-      expect(preset.highlight).toHaveLength(1);
+      expect(preset.label).toEqual({ 'en-US': 'Full View' });
+      const nodeVariableType = (variable: unknown) =>
+        subjectVariableType(protocol.codebook.node, stageConfig, variable);
+      expect(Object.keys(protocol.codebook.layouts ?? {})).toEqual([
+        preset.layout,
+      ]);
+      expect(nodeVariableType(preset.groupVariable)).toBe('categorical');
+      expect(preset.highlight).toEqual([
+        {
+          id: anObjectId,
+          label: { 'en-US': 'Highlighted' },
+          attributes: [
+            {
+              id: anObjectId,
+              type: expect.any(String),
+              variable: expect.any(String),
+            },
+          ],
+        },
+      ]);
+      expect(
+        nodeVariableType(preset.highlight[0]!.attributes[0]!.variable),
+      ).toBe('boolean');
+    });
+
+    it("labels each highlight with its attribute's name, as copy in the default language", () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const close = person.addVariable({
+        type: 'boolean',
+        name: "Friend's {nickname}",
+      });
+      const stage = si.addStage('Narrative', {
+        subject: { entity: 'node', types: [person.id] },
+      });
+      stage.addPreset({
+        highlight: [{ attributes: [{ variable: close.id }] }],
+      });
+
+      const { stages } = expectValid(si);
+      const narrative = stages[0];
+      expect(narrative?.type === 'Narrative' && narrative.presets[0]).toEqual(
+        expect.objectContaining({
+          highlight: [
+            {
+              id: anObjectId,
+              label: { 'en-US': escapeMessageText("Friend's {nickname}") },
+              attributes: [
+                { id: anObjectId, type: person.id, variable: close.id },
+              ],
+            },
+          ],
+        }),
+      );
+    });
+
+    it('a Narrative preset highlight holds one attribute per stage type', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const place = si.addNodeType({ name: 'Place' });
+      const stage = si.addStage('Narrative', {
+        subject: { entity: 'node', types: [person.id, place.id] },
+      });
+      stage.addPreset({ highlight: [{ label: 'Important' }] });
+
+      const { codebook, stages } = expectValid(si);
+      const narrative = stages[0];
+      const [entry] =
+        (narrative?.type === 'Narrative' && narrative.presets[0]?.highlight) ||
+        [];
+      expect(entry?.label).toEqual({ 'en-US': 'Important' });
+      expect(entry?.attributes.map(({ type }) => type)).toEqual([
+        person.id,
+        place.id,
+      ]);
+      for (const { type, variable } of entry?.attributes ?? []) {
+        expect(codebook.node?.[type]?.variables?.[variable]?.type).toBe(
+          'boolean',
+        );
+      }
     });
 
     it('creates presets with explicit edge display', () => {
@@ -377,9 +811,11 @@ describe('SyntheticInterview', () => {
       const protocol = si.getProtocol();
       const stageConfig = protocol.stages[0] as Record<string, unknown>;
       const presets = stageConfig.presets as {
-        edges: { display: string[] };
+        edges: { display: { type: string; label: Record<string, string> }[] };
       }[];
-      expect(presets[0]!.edges.display).toEqual([et.id]);
+      expect(presets[0]!.edges.display).toEqual([
+        { id: anObjectId, type: et.id, label: { 'en-US': 'Friendship' } },
+      ]);
     });
 
     it('supports behaviours (freeDraw, allowRepositioning)', () => {
@@ -418,7 +854,7 @@ describe('SyntheticInterview', () => {
 
       si.addStage('Sociogram', {
         initialNodes: { count: 3 },
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
       });
 
       const network = si.getNetwork();
@@ -434,13 +870,13 @@ describe('SyntheticInterview', () => {
       const nt = si.addNodeType();
       const stage = si.addStage('Sociogram', {
         initialNodes: { count: 3 },
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
       });
 
       // Add variable after stage and nodes were created
       const varRef = nt.addVariable({ type: 'number', name: 'Score' });
 
-      // Also add a prompt that creates a layout variable
+      // Also add a prompt
       stage.addPrompt();
 
       const network = si.getNetwork();
@@ -481,7 +917,7 @@ describe('SyntheticInterview', () => {
       const nickname = nt.addVariable({ type: 'text', name: 'nickname' });
 
       const stage = si.addStage('Narrative', {
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
       });
       si.addManualNode(stage.id, nt.id, 'person-1', {
         [isEgo.id]: true,
@@ -510,7 +946,7 @@ describe('SyntheticInterview', () => {
       const nt = si.addNodeType();
       const flag = nt.addVariable({ type: 'boolean', name: 'flag' });
       const stage = si.addStage('Narrative', {
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
       });
 
       si.addManualNode(stage.id, nt.id, 'person-1', {
@@ -527,7 +963,7 @@ describe('SyntheticInterview', () => {
 
       si.addStage('Narrative', {
         initialNodes: { count: 1 },
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
       });
 
       const node = si.getNetwork().nodes[0]!;
@@ -547,7 +983,7 @@ describe('SyntheticInterview', () => {
 
       si.addStage('Narrative', {
         initialNodes: { count: 1 },
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
       });
 
       expect(
@@ -591,7 +1027,9 @@ describe('SyntheticInterview', () => {
       const payload = si.getInterviewPayload();
 
       expect(payload.network.nodes).toHaveLength(3);
-      expect(payload.protocol.codebook).toBeDefined();
+      expect(Object.keys(payload.protocol.codebook.node)).toEqual([
+        ...new Set(payload.network.nodes.map((node) => node.type)),
+      ]);
       expect(payload.protocol.name).toBe('Synthetic Protocol');
       expect(payload.startTime).toBeInstanceOf(Date);
       expect(payload.stageMetadata).toBeNull();
@@ -656,7 +1094,7 @@ describe('SyntheticInterview', () => {
       const si = new SyntheticInterview();
       const nt = si.addNodeType();
       const stage = si.addStage('NameGenerator', {
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
       });
       stage.addPrompt({ text: 'Prompt 1' });
       stage.addPrompt({ text: 'Prompt 2' });
@@ -685,10 +1123,16 @@ describe('SyntheticInterview', () => {
       const protocol = si.getProtocol();
       const stageConfig = protocol.stages[0] as Record<string, unknown>;
       expect(stageConfig.type).toBe('NameGeneratorQuickAdd');
-      expect(stageConfig.quickAdd).toBeTruthy();
-      const prompts = stageConfig.prompts as { text: string }[];
+      expect(
+        subjectVariableType(
+          protocol.codebook.node,
+          stageConfig,
+          stageConfig.quickAdd,
+        ),
+      ).toBe('text');
+      const prompts = stageConfig.prompts as { text: LocalizedString }[];
       expect(prompts).toHaveLength(1);
-      expect(prompts[0]!.text).toBe('Name your friends');
+      expect(prompts[0]!.text).toEqual({ 'en-US': 'Name your friends' });
     });
 
     it('supports panels', () => {
@@ -699,9 +1143,9 @@ describe('SyntheticInterview', () => {
 
       const protocol = si.getProtocol();
       const stageConfig = protocol.stages[0] as Record<string, unknown>;
-      const panels = stageConfig.panels as { title: string }[];
+      const panels = stageConfig.panels as { title: LocalizedString }[];
       expect(panels).toHaveLength(1);
-      expect(panels[0]!.title).toBe('Existing');
+      expect(panels[0]!.title).toEqual({ 'en-US': 'Existing' });
     });
   });
 
@@ -763,12 +1207,12 @@ describe('SyntheticInterview', () => {
       const prompts = stageConfig.prompts as {
         createEdge: string;
         edgeVariable: string;
-        negativeLabel: string;
+        negativeLabel: LocalizedString;
       }[];
       expect(prompts).toHaveLength(1);
       expect(prompts[0]!.createEdge).toBe(et.id);
       expect(prompts[0]!.edgeVariable).toBe(varRef.id);
-      expect(prompts[0]!.negativeLabel).toBe('No Friendship');
+      expect(prompts[0]!.negativeLabel).toEqual({ 'en-US': 'No Friendship' });
     });
 
     it('auto-creates edge type and variable when none provided', () => {
@@ -779,14 +1223,103 @@ describe('SyntheticInterview', () => {
       stage.addPrompt();
 
       const protocol = si.getProtocol();
-      const edgeTypeIds = Object.keys(protocol.codebook.edge);
-      expect(edgeTypeIds.length).toBeGreaterThanOrEqual(1);
+      const [stageConfig] = protocol.stages;
+      if (stageConfig?.type !== 'TieStrengthCensus') {
+        throw new Error('expected a TieStrengthCensus stage');
+      }
+      const [prompt] = stageConfig.prompts;
+      expect(
+        prompt &&
+          variableType(
+            protocol.codebook.edge,
+            prompt.createEdge,
+            prompt.edgeVariable,
+          ),
+      ).toBe('ordinal');
+    });
+  });
 
-      const edgeType = protocol.codebook.edge[edgeTypeIds[0]!] as Record<
-        string,
-        unknown
-      >;
-      expect(edgeType.variables).toBeDefined();
+  describe('census prompt node types', () => {
+    it('takes no stage subject for a census stage', () => {
+      expectTypeOf<{ subject: StageSubjectInput }>().toExtend<
+        AddStageInputFor<'Sociogram'>
+      >();
+      expectTypeOf<{ subject: StageSubjectInput }>().not.toExtend<
+        AddStageInputFor<'DyadCensus'>
+      >();
+      expectTypeOf<{ subject: StageSubjectInput }>().not.toExtend<
+        AddStageInputFor<'TieStrengthCensus'>
+      >();
+      expectTypeOf<{ subject: StageSubjectInput }>().not.toExtend<
+        AddStageInputFor<'OneToManyDyadCensus'>
+      >();
+    });
+
+    it('defaults a prompt to the first node type and leaves the stage without a subject', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const place = si.addNodeType({ name: 'Place' });
+      const dyad = si.addStage('DyadCensus', { initialNodes: { count: 3 } });
+      dyad.addPrompt();
+      dyad.addPrompt({ nodeTypes: [place.id, person.id] });
+      const tieStrength = si.addStage('TieStrengthCensus');
+      tieStrength.addPrompt();
+      tieStrength.addPrompt({ nodeTypes: [place.id] });
+
+      const [dyadConfig, tieStrengthConfig] = si.getProtocol().stages;
+      if (
+        dyadConfig?.type !== 'DyadCensus' ||
+        tieStrengthConfig?.type !== 'TieStrengthCensus'
+      ) {
+        throw new Error('expected a DyadCensus and a TieStrengthCensus stage');
+      }
+      expect('subject' in dyadConfig).toBe(false);
+      expect('subject' in tieStrengthConfig).toBe(false);
+      expect(dyadConfig.prompts.map((prompt) => prompt.nodeTypes)).toEqual([
+        [person.id],
+        [place.id, person.id],
+      ]);
+      expect(
+        tieStrengthConfig.prompts.map((prompt) => prompt.nodeTypes),
+      ).toEqual([[person.id], [place.id]]);
+      expectValid(si);
+    });
+
+    it('creates a node type for a prompt when the codebook has none', () => {
+      const si = new SyntheticInterview();
+      si.addStage('DyadCensus').addPrompt();
+      si.addStage('OneToManyDyadCensus').addPrompt();
+
+      const protocol = si.getProtocol();
+      const nodeTypeIds = Object.keys(protocol.codebook.node ?? {});
+      expect(nodeTypeIds).toHaveLength(1);
+      expect(protocol.stages.slice(0, 2)).toMatchObject([
+        { prompts: [{ nodeTypes: nodeTypeIds }] },
+        { prompts: [{ focalTypes: nodeTypeIds, listedTypes: nodeTypeIds }] },
+      ]);
+      expectValid(si);
+    });
+
+    it('creates initial nodes of the first node type, or of the types a count names', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const place = si.addNodeType({ name: 'Place' });
+      si.addStage('DyadCensus', { initialNodes: { count: 2 } });
+      si.addStage('TieStrengthCensus', {
+        initialNodes: { count: { [place.id]: 1, [person.id]: 1 } },
+      });
+
+      expect(si.getNetwork().nodes.map(({ type }) => type)).toEqual([
+        person.id,
+        person.id,
+        place.id,
+        person.id,
+      ]);
+      expect(() =>
+        si.addStage('OneToManyDyadCensus', {
+          initialNodes: { count: { unknown: 1 } },
+        }),
+      ).toThrow('The codebook has no node type "unknown"');
     });
   });
 
@@ -795,7 +1328,6 @@ describe('SyntheticInterview', () => {
       const si = new SyntheticInterview();
       const stage = si.addStage('AlterForm', {
         initialNodes: { count: 3 },
-        introductionPanel: { title: 'About each person' },
       });
       stage.addFormField({ component: 'Text', prompt: 'Nickname' });
       stage.addFormField({ component: 'Number', prompt: 'Age' });
@@ -803,12 +1335,44 @@ describe('SyntheticInterview', () => {
       const protocol = si.getProtocol();
       const stageConfig = protocol.stages[0] as Record<string, unknown>;
       expect(stageConfig.type).toBe('AlterForm');
-      expect(stageConfig.introductionPanel).toBeDefined();
+      expect(stageConfig).not.toHaveProperty('introductionPanel');
 
       const form = stageConfig.form as {
         fields: { variable: string; component: string }[];
       };
       expect(form.fields).toHaveLength(2);
+    });
+  });
+
+  describe('EgoForm', () => {
+    it('carries the introduction shown above the questions', () => {
+      const si = new SyntheticInterview();
+      const stage = si.addStage('EgoForm', {
+        introductionPanel: { title: 'Your details', text: 'A few questions.' },
+      });
+      stage.addFormField({ component: 'Text', prompt: 'Nickname' });
+
+      const stageConfig = si.getProtocol().stages[0] as Record<string, unknown>;
+      expect(stageConfig.introductionPanel).toEqual({
+        title: { 'en-US': 'Your details' },
+        text: { 'en-US': 'A few questions.' },
+      });
+      const form = stageConfig.form as Record<string, unknown>;
+      expect(form).not.toHaveProperty('title');
+      expect(form.fields).toHaveLength(1);
+    });
+
+    it('defaults the introduction title when none is given', () => {
+      const si = new SyntheticInterview();
+      si.addStage('EgoForm').addFormField({
+        component: 'Text',
+        prompt: 'Nickname',
+      });
+
+      expect(
+        (si.getProtocol().stages[0] as Record<string, unknown>)
+          .introductionPanel,
+      ).toEqual({ title: { 'en-US': 'About you' } });
     });
   });
 
@@ -820,7 +1384,7 @@ describe('SyntheticInterview', () => {
 
       si.addStage('NameGenerator', {
         initialNodes: { count: 3 },
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
       });
       si.addEdges(
         [
@@ -832,7 +1396,6 @@ describe('SyntheticInterview', () => {
 
       const stage = si.addStage('AlterEdgeForm', {
         subject: { entity: 'edge', type: et.id },
-        introductionPanel: { title: 'About each relationship' },
       });
       stage.addFormField({ component: 'RadioGroup', prompt: 'Closeness' });
 
@@ -848,12 +1411,9 @@ describe('SyntheticInterview', () => {
       };
       expect(form.fields).toHaveLength(1);
 
-      // Edge variable should be in codebook
-      const edgeCodebook = protocol.codebook.edge[et.id] as Record<
-        string,
-        unknown
-      >;
-      expect(edgeCodebook.variables).toBeDefined();
+      expect(
+        variableType(protocol.codebook.edge, et.id, form.fields[0]!.variable),
+      ).toBe('ordinal');
     });
   });
 
@@ -861,23 +1421,16 @@ describe('SyntheticInterview', () => {
     it('creates subjectless stage with explanationText', () => {
       const si = new SyntheticInterview();
       si.addStage('Anonymisation', {
-        explanationText: {
-          title: 'Protect Your Data',
-          body: 'Enter a passphrase.',
-        },
+        explanationText: '# Protect Your Data\n\nEnter a passphrase.',
       });
 
       const protocol = si.getProtocol();
       const stageConfig = protocol.stages[0] as Record<string, unknown>;
       expect(stageConfig.type).toBe('Anonymisation');
       expect(stageConfig.subject).toBeUndefined();
-
-      const explText = stageConfig.explanationText as {
-        title: string;
-        body: string;
-      };
-      expect(explText.title).toBe('Protect Your Data');
-      expect(explText.body).toBe('Enter a passphrase.');
+      expect(stageConfig.explanationText).toEqual({
+        'en-US': '# Protect Your Data\n\nEnter a passphrase.',
+      });
     });
 
     it('provides default explanationText', () => {
@@ -886,101 +1439,234 @@ describe('SyntheticInterview', () => {
 
       const protocol = si.getProtocol();
       const stageConfig = protocol.stages[0] as Record<string, unknown>;
-      const explText = stageConfig.explanationText as {
-        title: string;
-        body: string;
-      };
-      expect(explText.title).toBeTruthy();
-      expect(explText.body).toBeTruthy();
+      const explText = stageConfig.explanationText as LocalizedString;
+      expect(explText['en-US']).toMatch(/^# .+\n\n.+/);
     });
   });
 
   describe('FamilyPedigree', () => {
-    it('creates stage with new config structure', () => {
+    it('builds a valid stage with its person and family types and default prompt', async () => {
       const si = new SyntheticInterview();
-      const nt = si.addNodeType({ name: 'Person' });
-      const et = si.addEdgeType({ name: 'Family' });
-      const relVar = et.addVariable({
-        type: 'categorical',
-        name: 'Relationship',
-        options: [
-          { label: 'Parent', value: 'parent' },
-          { label: 'Child', value: 'child' },
-        ],
-      });
-      nt.addVariable({
-        type: 'categorical',
-        name: 'Sex',
-        options: [
-          { label: 'Male', value: 'male' },
-          { label: 'Female', value: 'female' },
-        ],
-      });
-      const nameVar = nt.addVariable({ type: 'text', name: 'Name' });
-      const egoVar = nt.addVariable({ type: 'boolean', name: 'Is Ego' });
-      const relToEgoVar = nt.addVariable({
-        type: 'text',
-        name: 'Rel to Ego',
-      });
-      const bioSexVar = nt.addVariable({
-        type: 'text',
-        name: 'Biological Sex',
-      });
-      const isActiveVar = et.addVariable({
-        type: 'boolean',
-        name: 'Is Active',
-      });
-      const isGestVar = et.addVariable({
-        type: 'boolean',
-        name: 'Is Gest Carrier',
-      });
-
-      const stage = si.addStage('FamilyPedigree', {
-        subject: { entity: 'node', type: nt.id },
-        initialNodes: { count: 3 },
-        nodeConfig: {
-          type: nt.id,
-          nodeLabelVariable: nameVar.id,
-          egoVariable: egoVar.id,
-          relationshipVariable: relToEgoVar.id,
-          biologicalSexVariable: bioSexVar.id,
-          form: [{ variable: nameVar.id, prompt: 'Name' }],
-        },
-        edgeConfig: {
-          type: et.id,
-          relationshipTypeVariable: relVar.id,
-          isActiveVariable: isActiveVar.id,
-          isGestationalCarrierVariable: isGestVar.id,
-        },
-        censusPrompt: 'Build your family pedigree',
-      });
-      stage.addDiseaseNominationStep({
-        text: 'Who has the disease?',
-        variable: 'hasDisease',
-      });
+      const stage = si.addStage('FamilyPedigree');
 
       const protocol = si.getProtocol();
-      const stageConfig = protocol.stages[0] as Record<string, unknown>;
-      expect(stageConfig.type).toBe('FamilyPedigree');
+      const result = await validateSynthetic(protocol);
+      expect(result.error?.issues ?? []).toEqual([]);
+      expect(result.success).toBe(true);
 
-      const nodeConfig = stageConfig.nodeConfig as Record<string, unknown>;
-      expect(nodeConfig.type).toBe(nt.id);
-      expect(nodeConfig.nodeLabelVariable).toBe(nameVar.id);
+      const config = protocol.stages[0] as unknown as Record<string, unknown>;
+      expect(config.type).toBe('FamilyPedigree');
+      expect(config.subject).toEqual({
+        entity: 'node',
+        types: [stage.personType],
+      });
+      expect(config.prompt).toEqual({ 'en-US': expect.any(String) });
+      expect(config.nodeConfiguration).toEqual({
+        nameAttribute: stage.name,
+        genderIdentity: {
+          attribute: stage.genderIdentity,
+          terms: [...PEDIGREE_DEFAULT_GENDER_IDENTITIES],
+        },
+        sexAssignedAtBirthAttribute: stage.sexAssignedAtBirth,
+        egoAttribute: stage.ego,
+      });
+      expect(config.edgeConfiguration).toEqual({
+        type: stage.edgeType,
+        kindAttribute: stage.kind,
+        gestationalCarrierAttribute: stage.gestationalCarrier,
+        currentPartnerAttribute: stage.currentPartner,
+      });
+      expect(config).not.toHaveProperty('form');
+      // The name question's words are Network Canvas's, which the interview
+      // shows for a stage that holds none.
+      expect(config.nodeConfiguration).not.toHaveProperty('nameField');
+    });
 
-      const edgeConfig = stageConfig.edgeConfig as Record<string, unknown>;
-      expect(edgeConfig.type).toBe(et.id);
-      expect(edgeConfig.relationshipTypeVariable).toBe(relVar.id);
-      expect(edgeConfig.isActiveVariable).toBe(isActiveVar.id);
+    it('seeds the gender identity variable with the six default options and gives the other owned variables exactly the interface options', () => {
+      const si = new SyntheticInterview();
+      const stage = si.addStage('FamilyPedigree');
+      const { codebook } = si.getProtocol();
 
-      expect(stageConfig.censusPrompt).toBe('Build your family pedigree');
-      expect(stageConfig.label).toBeDefined();
+      type Typed = Record<string, { variables: Record<string, unknown> }>;
+      const person = (codebook.node as Typed)[stage.personType]!.variables;
+      const family = (codebook.edge as Typed)[stage.edgeType]!.variables;
+      expect(person[stage.name]).toMatchObject({ type: 'text' });
+      expect(person[stage.ego]).toMatchObject({ type: 'boolean' });
+      expect(person[stage.genderIdentity!]).toMatchObject({
+        type: 'categorical',
+        options: PEDIGREE_DEFAULT_GENDER_IDENTITIES.map(({ value }) => ({
+          value,
+          label: { 'en-US': expect.any(String) },
+        })),
+      });
+      expect(person[stage.sexAssignedAtBirth]).toMatchObject({
+        type: 'categorical',
+        options: PEDIGREE_SEX_ASSIGNED_AT_BIRTH_OPTIONS.map(
+          ({ value, label }) => ({ value, label: { 'en-US': label } }),
+        ),
+      });
+      expect(family[stage.kind]).toMatchObject({
+        type: 'categorical',
+        options: PEDIGREE_RELATIONSHIP_KIND_OPTIONS.map(({ value, label }) => ({
+          value,
+          label: { 'en-US': label },
+        })),
+      });
+      expect(family[stage.gestationalCarrier]).toMatchObject({
+        type: 'boolean',
+      });
+      expect(family[stage.currentPartner]).toMatchObject({ type: 'boolean' });
+    });
 
-      const nomPrompts = stageConfig.nominationPrompts as {
-        text: string;
-        variable: string;
-      }[];
-      expect(nomPrompts).toHaveLength(1);
-      expect(nomPrompts[0]!.text).toBe('Who has the disease?');
+    it('takes researcher-defined gender identity options and the words each takes', async () => {
+      const si = new SyntheticInterview();
+      const stage = si.addStage('FamilyPedigree', {
+        genderIdentities: [
+          { value: 'transWoman', label: 'Trans woman', words: 'feminine' },
+          { value: 'agender', label: 'Agender', words: 'neutral' },
+        ],
+      });
+      const protocol = si.getProtocol();
+      const config = protocol.stages[0] as unknown as {
+        nodeConfiguration: { genderIdentity: { terms: unknown } };
+      };
+      expect(config.nodeConfiguration.genderIdentity.terms).toEqual([
+        { value: 'transWoman', words: 'feminine' },
+        { value: 'agender', words: 'neutral' },
+      ]);
+      type Typed = Record<string, { variables: Record<string, unknown> }>;
+      expect(
+        (protocol.codebook.node as Typed)[stage.personType]!.variables[
+          stage.genderIdentity!
+        ],
+      ).toMatchObject({
+        options: [
+          { value: 'transWoman', label: { 'en-US': 'Trans woman' } },
+          { value: 'agender', label: { 'en-US': 'Agender' } },
+        ],
+      });
+      const result = await validateSynthetic(protocol);
+      expect(result.error?.issues ?? []).toEqual([]);
+      expect(result.success).toBe(true);
+    });
+
+    it("keeps a stage's own wording and leaves the rest to Network Canvas", async () => {
+      const si = new SyntheticInterview();
+      si.addStage('FamilyPedigree', {
+        nameField: { prompt: 'What do you call them?' },
+        completeness: {
+          scope: 'firstDegree',
+          enforcement: 'recommended',
+          itemText: {
+            siblings: {
+              listItem:
+                '{isYou, select, true {Your brothers and sisters} other {{name}’s brothers and sisters}}',
+            },
+          },
+          recommendedNote: 'Next again skips these.',
+        },
+      });
+      const protocol = si.getProtocol();
+      const config = protocol.stages[0] as unknown as {
+        nodeConfiguration: { nameField: unknown };
+        completeness: {
+          itemText: Record<string, Record<string, unknown>>;
+          recommendedNote: unknown;
+        };
+      };
+      // The hint is Network Canvas's, which the interview shows for a stage
+      // that holds none.
+      expect(config.nodeConfiguration.nameField).toEqual({
+        prompt: { 'en-US': 'What do you call them?' },
+      });
+      // A message is written as given, its arguments intact.
+      expect(config.completeness.itemText.siblings!.listItem).toEqual({
+        'en-US':
+          '{isYou, select, true {Your brothers and sisters} other {{name}’s brothers and sisters}}',
+      });
+      // The rest of the checklist's words are Network Canvas's, so not held.
+      expect(config.completeness.itemText).toEqual({
+        siblings: { listItem: expect.any(Object) as unknown },
+      });
+      expect(config.completeness.recommendedNote).toEqual({
+        'en-US': 'Next again skips these.',
+      });
+      const result = await validateSynthetic(protocol);
+      expect(result.error?.issues ?? []).toEqual([]);
+      expect(result.success).toBe(true);
+    });
+
+    it('leaves gender identity out when the stage does not ask about it', async () => {
+      const si = new SyntheticInterview();
+      const stage = si.addStage('FamilyPedigree', {
+        askGenderIdentity: false,
+      });
+      const protocol = si.getProtocol();
+      expect(stage.genderIdentity).toBeUndefined();
+      const config = protocol.stages[0] as unknown as {
+        nodeConfiguration: Record<string, unknown>;
+      };
+      expect(config.nodeConfiguration).toEqual({
+        nameAttribute: stage.name,
+        sexAssignedAtBirthAttribute: stage.sexAssignedAtBirth,
+        egoAttribute: stage.ego,
+      });
+      // No gender identity variable is created either.
+      type Typed = Record<string, { variables: Record<string, unknown> }>;
+      const variables = (protocol.codebook.node as Typed)[stage.personType]!
+        .variables;
+      expect(Object.keys(variables)).toHaveLength(3);
+      const result = await validateSynthetic(protocol);
+      expect(result.error?.issues ?? []).toEqual([]);
+      expect(result.success).toBe(true);
+    });
+
+    it('reuses a supplied person type and adds researcher form fields', async () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Relative' });
+      const stage = si.addStage('FamilyPedigree', {
+        subject: { entity: 'node', types: [person.id] },
+        prompt: 'Draw your family',
+        form: {
+          fields: [{ component: 'Text', prompt: 'Occupation' }],
+        },
+      });
+      stage.addFormField({ component: 'Toggle', prompt: 'Deceased' });
+
+      const protocol = si.getProtocol();
+      expect(stage.personType).toBe(person.id);
+      const config = protocol.stages[0] as unknown as {
+        prompt: LocalizedString;
+        form: { fields: { prompt: LocalizedString }[] };
+      };
+      expect(config.prompt).toEqual({ 'en-US': 'Draw your family' });
+      expect(config.form.fields.map((field) => field.prompt)).toEqual([
+        { 'en-US': 'Occupation' },
+        { 'en-US': 'Deceased' },
+      ]);
+      expect(config.form).not.toHaveProperty('title');
+
+      const result = await validateSynthetic(protocol);
+      expect(result.error?.issues ?? []).toEqual([]);
+      expect(result.success).toBe(true);
+    });
+
+    it('seeds people and relationships a story writes onto it', () => {
+      const si = new SyntheticInterview();
+      const stage = si.addStage('FamilyPedigree', {
+        initialNodes: { count: 2 },
+      });
+      si.setNodeAttribute(0, stage.ego, true);
+      si.setNodeAttribute(1, stage.genderIdentity!, ['woman']);
+      si.addEdges([[1, 0]], stage.edgeType);
+      si.setEdgeAttribute(0, stage.kind, ['biological']);
+
+      const network = si.getNetwork();
+      expect(network.nodes).toHaveLength(2);
+      expect(network.edges).toHaveLength(1);
+      expect(network.edges[0]![entityAttributesProperty][stage.kind]).toEqual([
+        'biological',
+      ]);
     });
   });
 
@@ -1002,8 +1688,6 @@ describe('SyntheticInterview', () => {
         string,
         unknown
       >;
-      expect(edgeCodebook.variables).toBeDefined();
-
       const variables = edgeCodebook.variables as Record<
         string,
         { name: string; type: string }
@@ -1058,7 +1742,7 @@ describe('SyntheticInterview', () => {
       const edgeVariable = et.addVariable({ type: 'boolean', name: 'Flag' });
 
       si.addStage('NameGenerator', {
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
         initialNodes: { count: 2 },
       });
       si.addEdges([[0, 1]], et.id);
@@ -1117,11 +1801,22 @@ describe('SyntheticInterview', () => {
       const stageConfig = protocol.stages[0] as Record<string, unknown>;
 
       expect(stageConfig.type).toBe('NetworkComposer');
-      expect(stageConfig.quickAdd).toBeTruthy();
-      expect(stageConfig.layoutVariable).toBeTruthy();
 
-      const subject = stageConfig.subject as { entity: string; type: string };
-      expect(subject.entity).toBe('node');
+      const [entry] = stageConfig.nodes as {
+        subject: { entity: string; type: string };
+        quickAdd: string;
+      }[];
+      expect(entry?.subject.entity).toBe('node');
+      expect(
+        variableType(
+          protocol.codebook.node,
+          entry?.subject.type ?? '',
+          entry?.quickAdd ?? '',
+        ),
+      ).toBe('text');
+      expect(protocol.codebook.layouts?.[String(stageConfig.layout)]).toEqual({
+        name: 'composerLayout',
+      });
 
       const edges = stageConfig.edges as {
         id: string;
@@ -1139,16 +1834,12 @@ describe('SyntheticInterview', () => {
       const si = new SyntheticInterview(1);
       const nt = si.addNodeType({ name: 'Person' });
       const quickAddVar = nt.addVariable({ type: 'text', name: 'name' });
-      const layoutVar = nt.addVariable({
-        type: 'layout',
-        name: 'Composer Layout',
-      });
+      const layout = si.addLayout({ name: 'Composer_Layout' });
       const friendship = si.addEdgeType({ name: 'Friendship' });
 
       const stage = si.addStage('NetworkComposer', {
-        subject: { entity: 'node', type: nt.id },
-        quickAdd: quickAddVar.id,
-        layoutVariable: layoutVar.id,
+        nodes: [{ type: nt.id, quickAdd: quickAddVar.id }],
+        layout: layout.id,
         initialNodes: { count: 6 },
       });
       stage.addNodeFormField({ component: 'Number', label: 'Age' });
@@ -1165,46 +1856,101 @@ describe('SyntheticInterview', () => {
       expect(result.success).toBe(true);
     });
 
-    it('rejects duplicate edge subject types via the schema refinement', () => {
+    it('captions a field given no label with its variable name, as markdown that shows it as written', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const nickname = person.addVariable({
+        type: 'text',
+        name: 'nick_name',
+        component: 'Text',
+      });
+      const knows = si.addEdgeType({ name: 'Knows' });
+      const note = knows.addVariable({
+        type: 'text',
+        name: 'Note',
+        component: 'Text',
+      });
+      const stage = si.addStage('NetworkComposer', {
+        nodes: [{ type: person.id }],
+      });
+      stage.addNodeFormField({ variable: nickname.id, component: 'Text' });
+      stage.addEdgeType({
+        type: knows.id,
+        form: { fields: [{ variable: note.id, component: 'Text' }] },
+      });
+
+      const builtStage = si.getProtocol().stages[0];
+      if (builtStage?.type !== 'NetworkComposer') {
+        throw new Error('Expected a NetworkComposer stage');
+      }
+      expect(builtStage.nodes[0]?.form?.fields?.[0]?.label).toEqual({
+        'en-US': 'nick\\_name',
+      });
+      expect(builtStage.edges?.[0]?.form?.fields?.[0]?.label).toEqual({
+        'en-US': 'Note',
+      });
+      expect(stageSchema.safeParse(builtStage).success).toBe(true);
+    });
+
+    it('rejects duplicate edge subject types through the protocol schema', () => {
       const si = new SyntheticInterview(2);
       const friendship = si.addEdgeType({ name: 'Friendship' });
       const stage = si.addStage('NetworkComposer');
       stage.addEdgeType({ type: friendship.id });
       stage.addEdgeType({ type: friendship.id });
 
-      const builtStage = si.getProtocol().stages[0];
-      const result = stageSchema.safeParse(builtStage);
-      expect(result.success).toBe(false);
+      const { localization, schemaVersion, codebook, stages, interfaceText } =
+        si.getProtocol();
+      const result = CurrentProtocolSchema.safeParse({
+        name: 'Duplicate edge entries',
+        localization,
+        schemaVersion,
+        codebook,
+        stages,
+        interfaceText,
+      });
+      expect(
+        result.error?.issues.map(({ path, message }) => ({
+          path: path.join('.'),
+          message,
+        })),
+      ).toEqual([
+        {
+          path: 'stages.0.edges.1.subject.type',
+          message:
+            'Network Composer edge entries list edge type "Friendship" more than once.',
+        },
+      ]);
     });
 
-    it('omits nodeForm when no node form fields are added', () => {
+    it('omits a node entry’s form when no node form fields are added', () => {
       const si = new SyntheticInterview();
       const stage = si.addStage('NetworkComposer');
       stage.addEdgeType();
 
-      const stageConfig = si.getProtocol().stages[0] as Record<string, unknown>;
-      expect(stageConfig.nodeForm).toBeUndefined();
+      const builtStage = si.getProtocol().stages[0];
+      if (builtStage?.type !== 'NetworkComposer') {
+        throw new Error('Expected a NetworkComposer stage');
+      }
+      expect(builtStage.nodes).toHaveLength(1);
+      expect(builtStage.nodes[0]).not.toHaveProperty('form');
     });
 
     it('emits the component on a NetworkComposer node attribute field', () => {
       const si = new SyntheticInterview();
       const node = si.addNodeType({ name: 'person' });
       const stage = si.addStage('NetworkComposer', {
-        subject: { entity: 'node', type: node.id },
+        nodes: [{ type: node.id }],
       });
       stage.addNodeFormField({ component: 'Number', label: 'Age' });
       const payload = si.getInterviewPayload();
       const composer = payload.protocol.stages.find(
         (s) => s.type === 'NetworkComposer',
       );
-      expect((composer as Record<string, unknown>).nodeForm).toBeDefined();
-      expect(
-        (
-          (composer as Record<string, unknown>).nodeForm as {
-            fields: { component: string }[];
-          }
-        ).fields[0]?.component,
-      ).toBe('Number');
+      if (composer?.type !== 'NetworkComposer') {
+        throw new Error('Expected a NetworkComposer stage');
+      }
+      expect(composer.nodes[0]?.form?.fields?.[0]?.component).toBe('Number');
     });
 
     it('draws builder nodes inside a NetworkComposer field date window', () => {
@@ -1216,7 +1962,7 @@ describe('SyntheticInterview', () => {
         component: 'DatePicker',
       });
       const stage = si.addStage('NetworkComposer', {
-        subject: { entity: 'node', type: node.id },
+        nodes: [{ type: node.id }],
         initialNodes: { count: 3 },
       });
       stage.addNodeFormField({
@@ -1246,7 +1992,7 @@ describe('SyntheticInterview', () => {
         },
       });
       si.addStage('AlterForm', {
-        subject: { entity: 'node', type: node.id },
+        subject: { entity: 'node', types: [node.id] },
         form: {
           fields: [
             {
@@ -1258,7 +2004,7 @@ describe('SyntheticInterview', () => {
         },
       });
       const composer = si.addStage('NetworkComposer', {
-        subject: { entity: 'node', type: node.id },
+        nodes: [{ type: node.id }],
         initialNodes: { count: 1 },
       });
       composer.addNodeFormField({
@@ -1276,20 +2022,20 @@ describe('SyntheticInterview', () => {
       );
     });
 
-    it('rejects a non-node (edge) subject', () => {
+    it('rejects a stage subject, since node entries name the node types', () => {
       const si = new SyntheticInterview();
-      const friendship = si.addEdgeType({ name: 'Friendship' });
+      const person = si.addNodeType({ name: 'Person' });
       expect(() =>
         si.addStage('NetworkComposer', {
-          subject: { entity: 'edge', type: friendship.id },
+          subject: { entity: 'node', types: [person.id] },
         }),
-      ).toThrow(/node subject/);
+      ).toThrow(/names its node types in `nodes`/);
     });
   });
 });
 
 describe('e2e-matrix builder extensions', () => {
-  const filter: Filter = {
+  const filter: FilterInput = {
     join: 'AND',
     rules: [
       {
@@ -1300,17 +2046,23 @@ describe('e2e-matrix builder extensions', () => {
     ],
   };
 
+  // The filter as emitted: each rule given its own id.
+  const emittedFilter = {
+    ...filter,
+    rules: filter.rules.map((rule) => ({ ...rule, id: anObjectId })),
+  };
+
   it('emits skipLogic and stage-level filter on stage configs', () => {
     const synth = new SyntheticInterview();
     const person = synth.addNodeType({ name: 'Person' });
     synth.addStage('NameGenerator', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
       skipLogic: { action: 'SKIP', filter },
       filter,
     });
     const stage = synth.getProtocol().stages[0] as Record<string, unknown>;
-    expect(stage.skipLogic).toEqual({ action: 'SKIP', filter });
-    expect(stage.filter).toEqual(filter);
+    expect(stage.skipLogic).toEqual({ action: 'SKIP', filter: emittedFilter });
+    expect(stage.filter).toEqual(emittedFilter);
   });
 
   it('emits skipLogic destinations (stage and finish) on stage configs', () => {
@@ -1331,12 +2083,12 @@ describe('e2e-matrix builder extensions', () => {
     const stages = synth.getProtocol().stages;
     expect(stages[0]?.skipLogic).toEqual({
       action: 'SKIP',
-      filter,
+      filter: emittedFilter,
       destination: { type: 'stage', stageId: target.id },
     });
     expect(stages[1]?.skipLogic).toEqual({
       action: 'SKIP',
-      filter,
+      filter: emittedFilter,
       destination: { type: 'finish' },
     });
   });
@@ -1345,20 +2097,20 @@ describe('e2e-matrix builder extensions', () => {
     const synth = new SyntheticInterview();
     const person = synth.addNodeType({ name: 'Person' });
     const ng = synth.addStage('NameGenerator', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
     });
     ng.addPanel({ title: 'Filtered', dataSource: 'existing', filter });
     const stage = synth.getProtocol().stages[0] as {
       panels: { filter?: unknown }[];
     };
-    expect(stage.panels[0]?.filter).toEqual(filter);
+    expect(stage.panels[0]?.filter).toEqual(emittedFilter);
   });
 
   it('passes hint/showValidationHints/parameters through form fields', () => {
     const synth = new SyntheticInterview();
     const person = synth.addNodeType({ name: 'Person' });
     const af = synth.addStage('AlterForm', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
     });
     af.addFormField({
       component: 'Text',
@@ -1369,7 +2121,7 @@ describe('e2e-matrix builder extensions', () => {
     const stage = synth.getProtocol().stages[0] as {
       form: { fields: Record<string, unknown>[] };
     };
-    expect(stage.form.fields[0]?.hint).toBe('A helpful hint');
+    expect(stage.form.fields[0]?.hint).toEqual({ 'en-US': 'A helpful hint' });
     expect(stage.form.fields[0]?.showValidationHints).toBe(true);
   });
 
@@ -1377,7 +2129,7 @@ describe('e2e-matrix builder extensions', () => {
     const synth = new SyntheticInterview();
     const person = synth.addNodeType({ name: 'Person' });
     synth.addStage('AlterForm', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
       form: { title: 'Should be dropped', fields: [] },
     });
     const stage = synth.getProtocol().stages[0] as {
@@ -1390,7 +2142,7 @@ describe('e2e-matrix builder extensions', () => {
     const synth = new SyntheticInterview();
     const person = synth.addNodeType({ name: 'Person' });
     const soc = synth.addStage('Sociogram', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
     });
     soc.addPrompt({
       sortOrder: [{ property: 'name', direction: 'asc' }],
@@ -1399,20 +2151,150 @@ describe('e2e-matrix builder extensions', () => {
       prompts: { sortOrder?: unknown }[];
     };
     expect(stage.prompts[0]?.sortOrder).toEqual([
-      { property: 'name', direction: 'asc' },
+      { id: anObjectId, type: person.id, property: 'name', direction: 'asc' },
     ]);
   });
 
-  it('emits Anonymisation validation and protocol experiments', () => {
+  it('builds a Sociogram prompt that sorts and orders several node types', () => {
+    const synth = new SyntheticInterview();
+    const person = synth.addNodeType({ name: 'Person' });
+    const place = synth.addNodeType({ name: 'Place' });
+    const soc = synth.addStage('Sociogram', {
+      subject: { entity: 'node', types: [person.id, place.id] },
+      initialNodes: { count: { [person.id]: 2, [place.id]: 1 } },
+    });
+    soc.addPrompt({
+      sortOrder: [
+        { property: '@type', order: [place.id, person.id] },
+        { type: place.id, property: 'name', direction: 'desc' },
+        { property: '*', direction: 'asc' },
+      ],
+    });
+    // The rules by node type and by nomination order name no node type.
+    const stage = synth.getProtocol().stages[0] as {
+      prompts: { sortOrder?: unknown }[];
+    };
+    expect(stage.prompts[0]?.sortOrder).toEqual([
+      { id: anObjectId, property: '@type', order: [place.id, person.id] },
+      { id: anObjectId, type: place.id, property: 'name', direction: 'desc' },
+      { id: anObjectId, property: '*', direction: 'asc' },
+    ]);
+    expect(synth.getNetwork().nodes.map(({ type }) => type)).toEqual([
+      person.id,
+      person.id,
+      place.id,
+    ]);
+    expectValid(synth);
+  });
+
+  it('builds a One-to-Many prompt with a focal role and typed sort rules for several node types', () => {
+    const synth = new SyntheticInterview();
+    const person = synth.addNodeType({ name: 'Person' });
+    const place = synth.addNodeType({ name: 'Place' });
+    const visits = synth.addEdgeType({ name: 'Visits', directed: true });
+    const census = synth.addStage('OneToManyDyadCensus', {
+      initialNodes: { count: { [person.id]: 2, [place.id]: 1 } },
+    });
+    census.addPrompt({
+      createEdge: visits.id,
+      focalTypes: [place.id],
+      listedTypes: [place.id, person.id],
+      focalRole: 'target',
+      bucketSortOrder: [{ property: 'name', direction: 'asc' }],
+      binSortOrder: [
+        { property: '@type', order: [person.id, place.id] },
+        { type: person.id, property: 'name', direction: 'desc' },
+      ],
+    });
+    expect(synth.getProtocol().stages[0]).toMatchObject({
+      prompts: [
+        {
+          createEdge: visits.id,
+          focalTypes: [place.id],
+          listedTypes: [place.id, person.id],
+          focalRole: 'target',
+          bucketSortOrder: [
+            {
+              id: anObjectId,
+              type: place.id,
+              property: 'name',
+              direction: 'asc',
+            },
+          ],
+          binSortOrder: [
+            { id: anObjectId, property: '@type', order: [person.id, place.id] },
+            {
+              id: anObjectId,
+              type: person.id,
+              property: 'name',
+              direction: 'desc',
+            },
+          ],
+        },
+      ],
+    });
+    expectValid(synth);
+  });
+
+  it('defaults the node types of a One-to-Many prompt to those that the edge type connects', () => {
+    const synth = new SyntheticInterview();
+    const person = synth.addNodeType({ name: 'Person' });
+    const place = synth.addNodeType({ name: 'Place' });
+    const visits = synth.addEdgeType({
+      name: 'Visits',
+      directed: true,
+      endpointRules: [{ sourceType: person.id, targetType: place.id }],
+    });
+    const census = synth.addStage('OneToManyDyadCensus');
+    census.addPrompt({ createEdge: visits.id });
+    census.addPrompt({ createEdge: visits.id, focalRole: 'target' });
+    census.addPrompt({ createEdge: visits.id, listedTypes: [place.id] });
+    census.addPrompt({ createEdge: visits.id, focalTypes: [person.id] });
+    expect(synth.getProtocol().stages[0]).toMatchObject({
+      prompts: [
+        { focalTypes: [person.id], listedTypes: [place.id] },
+        {
+          focalTypes: [place.id],
+          listedTypes: [person.id],
+          focalRole: 'target',
+        },
+        { focalTypes: [person.id], listedTypes: [place.id] },
+        { focalTypes: [person.id], listedTypes: [place.id] },
+      ],
+    });
+    expectValid(synth);
+  });
+
+  it('gives a One-to-Many prompt a focal role only when its edge type is directed', () => {
+    const synth = new SyntheticInterview();
+    synth.addNodeType({ name: 'Person' });
+    const knows = synth.addEdgeType({ name: 'Knows' });
+    const census = synth.addStage('OneToManyDyadCensus');
+    census.addPrompt({ createEdge: knows.id, focalRole: 'target' });
+    const stage = synth.getProtocol().stages[0] as {
+      prompts: Record<string, unknown>[];
+    };
+    expect(stage.prompts[0]).not.toHaveProperty('focalRole');
+    expectValid(synth);
+  });
+
+  it('emits Anonymisation validation', () => {
     const synth = new SyntheticInterview();
     synth.addStage('Anonymisation', {
       validation: { minLength: 4, maxLength: 12 },
     });
-    synth.setExperiments({ encryptedVariables: true });
     const stage = synth.getProtocol().stages[0] as Record<string, unknown>;
     expect(stage.validation).toEqual({ minLength: 4, maxLength: 12 });
-    const payload = synth.getInterviewPayload();
-    expect(payload.protocol.experiments).toEqual({ encryptedVariables: true });
+  });
+
+  it('emits protocol experiments only once they are set', () => {
+    const synth = new SyntheticInterview();
+    expect(synth.getInterviewPayload().protocol).not.toHaveProperty(
+      'experiments',
+    );
+
+    synth.setExperiments({});
+    expect(synth.getInterviewPayload().protocol.experiments).toStrictEqual({});
   });
 
   it('passes additionalAttributes through NameGenerator-family prompts', () => {
@@ -1420,7 +2302,7 @@ describe('e2e-matrix builder extensions', () => {
     const person = synth.addNodeType({ name: 'Person' });
     const closeTie = person.addVariable({ type: 'boolean', name: 'closeTie' });
     const ng = synth.addStage('NameGenerator', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
     });
     ng.addPrompt({
       text: 'Who is close to you?',
@@ -1430,7 +2312,7 @@ describe('e2e-matrix builder extensions', () => {
       prompts: { additionalAttributes?: unknown }[];
     };
     expect(stage.prompts[0]?.additionalAttributes).toEqual([
-      { variable: closeTie.id, value: true },
+      { id: anObjectId, variable: closeTie.id, value: true },
     ]);
   });
 
@@ -1481,7 +2363,7 @@ describe('e2e-matrix builder extensions', () => {
     const synth = new SyntheticInterview();
     const person = synth.addNodeType({ name: 'Person' });
     synth.addStage('NameGenerator', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
       interviewScript: 'Ask the participant who they trust.',
     });
     const stage = synth.getProtocol().stages[0] as Record<string, unknown>;
@@ -1492,7 +2374,7 @@ describe('e2e-matrix builder extensions', () => {
     const synth = new SyntheticInterview();
     const person = synth.addNodeType({ name: 'Person' });
     const nc = synth.addStage('NetworkComposer', {
-      subject: { entity: 'node', type: person.id },
+      nodes: [{ type: person.id }],
     });
     nc.addNodeFormField({
       component: 'Text',
@@ -1500,11 +2382,13 @@ describe('e2e-matrix builder extensions', () => {
       hint: 'Enter age in years',
       showValidationHints: true,
     });
-    const stage = synth.getProtocol().stages[0] as {
-      nodeForm: { fields: Record<string, unknown>[] };
-    };
-    expect(stage.nodeForm.fields[0]?.hint).toBe('Enter age in years');
-    expect(stage.nodeForm.fields[0]?.showValidationHints).toBe(true);
+    const stage = synth.getProtocol().stages[0];
+    if (stage?.type !== 'NetworkComposer') {
+      throw new Error('Expected a NetworkComposer stage');
+    }
+    const [field] = stage.nodes[0]?.form?.fields ?? [];
+    expect(field?.hint).toEqual({ 'en-US': 'Enter age in years' });
+    expect(field?.showValidationHints).toBe(true);
   });
 });
 
@@ -1513,7 +2397,7 @@ describe('quickAdd variable reference', () => {
     const synth = new SyntheticInterview();
     const person = synth.addNodeType({ name: 'Person' });
     const stage = synth.addStage('NameGeneratorQuickAdd', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
     });
     stage.addPrompt();
     const config = synth.getProtocol().stages[0] as { quickAdd: string };
@@ -1524,23 +2408,417 @@ describe('quickAdd variable reference', () => {
   });
 });
 
-describe('addInformationStage items', () => {
-  it('emits explicit items and interviewScript verbatim', () => {
+describe('addInformationStage content', () => {
+  const contentOf = (synth: SyntheticInterview) =>
+    (
+      synth.getProtocol().stages[0] as {
+        content: Record<string, string>;
+        interviewScript?: string;
+      }
+    ).content;
+
+  it('writes the title as a heading and the text as the body, with the interviewScript verbatim', () => {
     const synth = new SyntheticInterview();
+    synth.setLocalization({ defaultLocale: 'en', locales: ['en'] });
     synth.addInformationStage({
       title: 'Media stage',
+      text: 'Hello',
       interviewScript: 'Internal note.',
-      items: [
-        { id: 'item-a', type: 'text', content: 'Hello' },
-        { id: 'item-b', type: 'asset', content: 'img-1', size: 'LARGE' },
-      ],
     });
     const stage = synth.getProtocol().stages[0] as {
-      items: { id: string; type: string }[];
       interviewScript?: string;
     };
-    expect(stage.items.map((i) => i.id)).toEqual(['item-a', 'item-b']);
+    expect(contentOf(synth)).toEqual({ en: '# Media stage\n\nHello' });
     expect(stage.interviewScript).toBe('Internal note.');
+  });
+
+  it('writes each block as an asset image after the text', () => {
+    const synth = new SyntheticInterview();
+    synth.setLocalization({ defaultLocale: 'en', locales: ['en'] });
+    synth.addInformationStage({
+      title: 'Media',
+      text: 'Look',
+      blocks: [
+        { assetId: 'img-1', description: 'A map', size: 'large' },
+        { assetId: 'vid-1', autoplay: false, loop: false, align: 'end' },
+      ],
+    });
+    expect(contentOf(synth).en).toBe(
+      '# Media\n\nLook\n\n![A map](asset:img-1?size=large)\n\n![](asset:vid-1?align=end&autoplay=false&loop=false)',
+    );
+  });
+
+  it('composes a page per language when the inputs are written per language', () => {
+    const synth = new SyntheticInterview();
+    synth.setLocalization({ defaultLocale: 'en', locales: ['en', 'fr'] });
+    synth.addInformationStage({
+      title: { en: 'Welcome', fr: 'Bienvenue' },
+      blocks: [{ assetId: 'img-1', description: { en: 'Map', fr: 'Carte' } }],
+    });
+    expect(contentOf(synth)).toEqual({
+      en: '# Welcome\n\n![Map](asset:img-1)',
+      fr: '# Bienvenue\n\n![Carte](asset:img-1)',
+    });
+  });
+
+  // Each part was once a text of its own, which a participant read in their
+  // language or, without a translation there, as the interview falls back.
+  // The page in each language is those parts as they were read there.
+  describe('a part without a translation reads as the interview falls back', () => {
+    const informationIn = (
+      localization: { defaultLocale: string; locales: string[] },
+      opts: Parameters<SyntheticInterview['addInformationStage']>[0],
+    ) => {
+      const synth = new SyntheticInterview();
+      synth.setLocalization(localization);
+      synth.addInformationStage(opts);
+      return contentOf(synth);
+    };
+    const EN_FR = { defaultLocale: 'en', locales: ['en', 'fr'] };
+
+    it('keeps text written once under a translated title', () => {
+      expect(
+        informationIn(EN_FR, {
+          title: { en: 'Welcome', fr: 'Bienvenue' },
+          text: 'Please read these instructions.',
+        }),
+      ).toEqual({
+        en: '# Welcome\n\nPlease read these instructions.',
+        fr: '# Bienvenue\n\nPlease read these instructions.',
+      });
+    });
+
+    it('keeps a title written once above translated text', () => {
+      expect(
+        informationIn(EN_FR, {
+          title: 'Welcome',
+          text: { en: 'Hello', fr: 'Bonjour' },
+        }),
+      ).toEqual({
+        en: '# Welcome\n\nHello',
+        fr: '# Welcome\n\nBonjour',
+      });
+    });
+
+    it('keeps a translated part missing one language in the default language', () => {
+      expect(
+        informationIn(EN_FR, {
+          title: { en: 'Welcome', fr: 'Bienvenue' },
+          text: { en: 'Hello' },
+        }),
+      ).toEqual({ en: '# Welcome\n\nHello', fr: '# Bienvenue\n\nHello' });
+    });
+
+    it('keeps a description written once, and one missing a language', () => {
+      expect(
+        informationIn(EN_FR, {
+          title: { en: 'Welcome', fr: 'Bienvenue' },
+          blocks: [
+            { assetId: 'img-1', description: 'A map' },
+            { assetId: 'img-2', description: { en: 'A tree' } },
+            { assetId: 'img-3' },
+          ],
+        }),
+      ).toEqual({
+        en: '# Welcome\n\n![A map](asset:img-1)\n\n![A tree](asset:img-2)\n\n![](asset:img-3)',
+        fr: '# Bienvenue\n\n![A map](asset:img-1)\n\n![A tree](asset:img-2)\n\n![](asset:img-3)',
+      });
+    });
+
+    it('keeps a translated description under a title written once', () => {
+      expect(
+        informationIn(EN_FR, {
+          title: 'Welcome',
+          blocks: [
+            { assetId: 'img-1', description: { en: 'Map', fr: 'Carte' } },
+          ],
+        }),
+      ).toEqual({
+        en: '# Welcome\n\n![Map](asset:img-1)',
+        fr: '# Welcome\n\n![Carte](asset:img-1)',
+      });
+    });
+
+    // The page is written in the languages a part is written in; a
+    // participant reading the default language falls back to it, as they
+    // fell back to the text.
+    it('writes a page only in the language a part alone is written in', () => {
+      expect(
+        informationIn(EN_FR, { title: 'Welcome', text: { fr: 'Bonjour' } }),
+      ).toEqual({ fr: '# Welcome\n\nBonjour' });
+    });
+
+    it("reads a part without a language in that language's closest relative", () => {
+      expect(
+        informationIn(
+          { defaultLocale: 'en', locales: ['en', 'fr', 'fr-CA'] },
+          {
+            title: { 'en': 'Welcome', 'fr-CA': 'Bienvenue' },
+            text: { en: 'Hello', fr: 'Bonjour' },
+          },
+        ),
+      ).toEqual({
+        'en': '# Welcome\n\nHello',
+        'fr': '# Bienvenue\n\nBonjour',
+        'fr-CA': '# Bienvenue\n\nBonjour',
+      });
+    });
+
+    it('writes no page in a language no part has', () => {
+      expect(
+        informationIn(
+          { defaultLocale: 'en', locales: ['en', 'fr', 'es'] },
+          { title: { en: 'Welcome', fr: 'Bienvenue' }, text: 'Hello' },
+        ),
+      ).toEqual({ en: '# Welcome\n\nHello', fr: '# Bienvenue\n\nHello' });
+    });
+
+    // Schema 9 holds no blank translation: it is left out, and the
+    // language falls back to another, as the migration does.
+    it('leaves out a translation that is blank', () => {
+      expect(
+        informationIn(EN_FR, {
+          title: { en: 'Welcome', fr: '  ' },
+          text: 'Hello',
+        }),
+      ).toEqual({ en: '# Welcome\n\nHello' });
+    });
+  });
+
+  // A part written per language is a message, and a participant is shown it
+  // with its values filled in, read as markdown. Its words are escaped to
+  // show as written; the values, versions and count it shows are left as
+  // they are. A part written as a string is the words as typed.
+  describe('a part shows its values, and its words as written', () => {
+    type Value = string | number;
+    // The page as the interview reads it for these values (see
+    // `dynamicMessageParts`): a number is a plural's count, any other value
+    // a select's case, and each is shown as its text.
+    const shown = (message: string, values: Record<string, Value> = {}) =>
+      dynamicMessageParts(message, 'en', (name) => {
+        const value = values[name];
+        if (value === undefined) return { missing: true };
+        return typeof value === 'number'
+          ? { missing: false, count: value }
+          : { missing: false, case: value };
+      })
+        .map((part) =>
+          typeof part === 'string' ? part : String(values[part.argument]),
+        )
+        .join('');
+    const page = (
+      opts: Parameters<SyntheticInterview['addInformationStage']>[0],
+    ) => {
+      const synth = new SyntheticInterview();
+      synth.setLocalization({ defaultLocale: 'en', locales: ['en'] });
+      synth.addInformationStage(opts);
+      return contentOf(synth).en ?? '';
+    };
+    // What a participant reads as a file's description: the image's
+    // alternative text, as the interview's markdown reads it.
+    const description = (message: string, values: Record<string, Value>) =>
+      assetBlocksInMarkdown(shown(message, values))[0]?.block.description;
+
+    const COUNT = '{count, plural, one {# item} other {# items}}';
+
+    it("shows a plural title's count as the number", () => {
+      const message = page({ title: { en: COUNT } });
+      expect(shown(message, { count: 1 })).toBe('# 1 item');
+      expect(shown(message, { count: 3 })).toBe('# 3 items');
+    });
+
+    it("escapes the words in a title's versions, and not its count", () => {
+      const message = page({
+        title: {
+          en: '{count, plural, one {# *new* item} other {# new_items <here>}}',
+        },
+      });
+      expect(shown(message, { count: 1 })).toBe('# 1 \\*new\\* item');
+      expect(shown(message, { count: 3 })).toBe('# 3 new\\_items &lt;here&gt;');
+    });
+
+    it("keeps a title's select and its values", () => {
+      const message = page({
+        title: {
+          en: 'Hi {name}: {relation, select, parent {*your* parent} other {someone}}',
+        },
+      });
+      expect(shown(message, { name: 'Ana', relation: 'parent' })).toBe(
+        '# Hi Ana: \\*your\\* parent',
+      );
+      expect(shown(message, { name: 'Ana', relation: 'friend' })).toBe(
+        '# Hi Ana: someone',
+      );
+    });
+
+    it("reads a title's quoted text as the words it quotes", () => {
+      expect(shown(page({ title: { en: "'<'tag> and ''quote''" } }))).toBe(
+        "# &lt;tag&gt; and 'quote'",
+      );
+      expect(shown(page({ title: { en: "Rock 'n' roll '{'live'}'" } }))).toBe(
+        "# Rock 'n' roll {live}",
+      );
+    });
+
+    it('escapes markdown in the words of a title', () => {
+      expect(shown(page({ title: { en: '1. *A*_b_ #\nnext' } }))).toBe(
+        '# 1\\. \\*A\\*\\_b\\_ \\# next',
+      );
+      // Standard markdown strikes nothing through, so a tilde is words.
+      expect(shown(page({ title: { en: '~{name}~' } }), { name: 'Ana' })).toBe(
+        '# ~Ana~',
+      );
+    });
+
+    it('does not let a run of # ending a title close the heading', () => {
+      expect(
+        shown(page({ title: { en: '{n, select, other {Chapter ##}}' } }), {
+          n: 'x',
+        }),
+      ).toBe('# Chapter \\##');
+      expect(shown(page({ title: { en: '#' } }))).toBe('# \\#');
+    });
+
+    it('shows a title written as a string as typed', () => {
+      expect(shown(page({ title: "Rock 'n' roll {live}" }))).toBe(
+        "# Rock 'n' roll {live}",
+      );
+      expect(shown(page({ title: 'Item #3 *x*' }))).toBe('# Item #3 \\*x\\*');
+      // Each `#` of a run that opens a line is escaped, as a run that a
+      // space follows is anywhere.
+      expect(shown(page({ title: '##' }))).toBe('# \\#\\#');
+    });
+
+    it('keeps the text as the markdown it is written in', () => {
+      const message = page({
+        title: 'T',
+        text: {
+          en: '{count, plural, one {# *new* item} other {# *new* items}}',
+        },
+      });
+      expect(shown(message, { count: 3 })).toBe('# T\n\n3 *new* items');
+      expect(shown(page({ title: 'T', text: '*Hi* {name}' }))).toBe(
+        '# T\n\n*Hi* {name}',
+      );
+    });
+
+    it("reads a description's quoted text as the words it quotes", () => {
+      const message = page({
+        title: 'T',
+        blocks: [
+          { assetId: 'img-1', description: { en: "'<'tag> [b] ''quote''" } },
+        ],
+      });
+      expect(description(message, {})).toBe("<tag> [b] 'quote'");
+    });
+
+    // Validation refuses a block whose description shows a value or chooses
+    // between versions, so no participant reads this one; the page keeps
+    // the message as written, for that to be reported of it.
+    it("keeps the values and count a description's message shows", () => {
+      const message = page({
+        title: 'T',
+        blocks: [
+          {
+            assetId: 'img-1',
+            description: {
+              en: '{count, plural, one {# photo} other {# photos}} of {place} [draft] \\ *x*',
+            },
+          },
+        ],
+      });
+      expect(description(message, { count: 1, place: 'Oslo' })).toBe(
+        '1 photo of Oslo [draft] \\ *x*',
+      );
+      expect(description(message, { count: 3, place: 'Oslo' })).toBe(
+        '3 photos of Oslo [draft] \\ *x*',
+      );
+    });
+
+    it('shows a description written as a string as typed', () => {
+      const message = page({
+        title: 'T',
+        blocks: [{ assetId: 'img-1', description: "A [b] c\\d {e} it's #1" }],
+      });
+      expect(description(message, {})).toBe("A [b] c\\d {e} it's #1");
+    });
+  });
+
+  // The title, the text and each file were once drawn apart, so what the
+  // text left open ended with it. In one page it would run on over the
+  // files below, as the Information migration closes it for.
+  describe('text that leaves something open', () => {
+    const page = (
+      opts: Parameters<SyntheticInterview['addInformationStage']>[0],
+    ) => {
+      const synth = new SyntheticInterview();
+      synth.setLocalization({ defaultLocale: 'en', locales: ['en'] });
+      synth.addInformationStage(opts);
+      return contentOf(synth).en ?? '';
+    };
+    // The files a participant is shown, as the interview's markdown reads
+    // the page: a file swallowed by a code block or a comment is not one.
+    const filesShown = (text: string | LocalizedString) =>
+      assetBlocksInMarkdown(
+        messageText(
+          page({
+            title: 'T',
+            text,
+            blocks: [{ assetId: 'photo', description: 'Map' }],
+          }),
+        ),
+      ).map(({ block }) => block);
+
+    it.each([
+      ['a code block fenced with backticks', '```\nExample'],
+      ['a code block with a longer fence', '````\nExample'],
+      ['a code block fenced with tildes', '~~~\nExample'],
+      ['an HTML comment', '<!-- note'],
+      ['a pre element', '<pre>\nkept as typed'],
+      ['a processing instruction', '<?php echo 1'],
+    ])('closes %s, so the file below it is still shown', (_what, text) => {
+      expect(filesShown(text)).toEqual([
+        { assetId: 'photo', description: 'Map' },
+      ]);
+    });
+
+    it('closes each language of text written per language', () => {
+      expect(filesShown({ en: '```\nExample' })).toEqual([
+        { assetId: 'photo', description: 'Map' },
+      ]);
+    });
+
+    // Raw HTML is shown as the characters typed, so an element it opens
+    // holds nothing below it, and no end is written for it.
+    it.each([
+      ['bold', 'Read <strong>this'],
+      ['a raw block', '<div>\n\nInside'],
+    ])(
+      'writes no end for %s the text left open before the file',
+      (_what, text) => {
+        expect(
+          page({
+            title: 'T',
+            text,
+            blocks: [{ assetId: 'photo' }],
+          }),
+        ).toBe(`# T\n\n${text}\n\n![](asset:photo)`);
+      },
+    );
+  });
+
+  it('takes the stage label as the heading of a page with nothing else', () => {
+    const synth = new SyntheticInterview();
+    synth.setLocalization({ defaultLocale: 'en', locales: ['en'] });
+    synth.addInformationStage({ title: ' ', text: ' ', label: 'Intro screen' });
+    expect(contentOf(synth)).toEqual({ en: '# Intro screen' });
+  });
+
+  it('writes text given as a string in the default language set after the stage is added', () => {
+    const synth = new SyntheticInterview();
+    synth.addInformationStage({ title: 'Bienvenue', text: 'Lisez ceci.' });
+    synth.setLocalization({ defaultLocale: 'fr', locales: ['fr'] });
+    expect(contentOf(synth)).toEqual({ fr: '# Bienvenue\n\nLisez ceci.' });
   });
 });
 
@@ -1564,7 +2842,7 @@ describe('validation rules on generated nodes', () => {
         validation: { sameAs: flagA.id },
       });
       si.addStage('Sociogram', {
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
         initialNodes: { count: 8 },
       });
 
@@ -1589,7 +2867,7 @@ describe('validation rules on generated nodes', () => {
         validation: { minValue: 0, maxValue: 100, greaterThanVariable: low.id },
       });
       si.addStage('Sociogram', {
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
         initialNodes: { count: 8 },
       });
 
@@ -1623,7 +2901,7 @@ describe('validation rules on generated nodes', () => {
         validation: { differentFrom: first.id },
       });
       si.addStage('Sociogram', {
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
         initialNodes: { count: 8 },
       });
 
@@ -1645,11 +2923,11 @@ describe('validation rules on generated nodes', () => {
       // Two stages, so the registry has to be shared across them rather than
       // reset per stage.
       si.addStage('Sociogram', {
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
         initialNodes: { count: 12 },
       });
       si.addStage('Narrative', {
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
         initialNodes: { count: 12 },
       });
 
@@ -1683,7 +2961,7 @@ describe('validation rules on generated nodes', () => {
       },
     });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count: 4 },
     });
     si.setNodeAttribute(0, anchor.id, 12);
@@ -1707,7 +2985,7 @@ describe('validation rules on generated nodes', () => {
       // for the draw — and the fixed node is the *last*, which a registry
       // populated as nodes are reached would not have seen in time.
       si.addStage('Sociogram', {
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
         initialNodes: { count: 2 },
       });
       si.setNodeAttribute(1, flag.id, true);
@@ -1728,7 +3006,7 @@ describe('validation rules on generated nodes', () => {
       validation: { unique: true },
     });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count: 2 },
     });
     si.setNodeAttribute(0, codeName.id, 'Raven');
@@ -1752,7 +3030,7 @@ describe('validation rules on generated nodes', () => {
       validation: { unique: true },
     });
     const stage = si.addStage('Narrative', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
     });
     si.addManualNode(stage.id, nt.id, 'person-1', { [codeName.id]: 'Raven' });
     si.addManualNode(stage.id, nt.id, 'person-2', { [codeName.id]: 'Raven' });
@@ -1776,7 +3054,7 @@ describe('validation rules on generated nodes', () => {
       validation: { sameAs: codeName.id },
     });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count: 2 },
     });
     si.setNodeAttribute(0, codeName.id, 'Raven');
@@ -1801,7 +3079,7 @@ describe('validation rules on generated nodes', () => {
       validation: { sameAs: codeName.id },
     });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count: 2 },
     });
     // Held equal, so they are issued from one slot: setting both spends a
@@ -1820,7 +3098,7 @@ describe('validation rules on generated nodes', () => {
     const nt = si.addNodeType();
     const label = nt.addVariable({ type: 'text', name: 'label' });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count: 2 },
     });
     si.setNodeAttribute(0, label.id, 'Raven');
@@ -1846,7 +3124,7 @@ describe('validation rules on generated nodes', () => {
       validation: { unique: true },
     });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count: 3 },
     });
 
@@ -1868,7 +3146,7 @@ describe('validation rules on generated nodes', () => {
       validation: { minValue: 0, maxValue: 100, sameAs: anchor.id },
     });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count: 1 },
     });
     // Held to one value and given two: the node can carry either, and both are
@@ -1896,7 +3174,7 @@ describe('validation rules on generated nodes', () => {
       validation: { minValue: 0, maxValue: 100, greaterThanVariable: low.id },
     });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count: 1 },
     });
     si.setNodeAttribute(0, low.id, 80);
@@ -1926,7 +3204,7 @@ describe('validation rules on generated nodes', () => {
       ],
     });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count: 1 },
     });
     si.setNodeAttribute(0, age.id, 5);
@@ -1949,7 +3227,7 @@ describe('validation rules on generated nodes', () => {
       validation: { minLength: 10, maxLength: 5 },
     });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count: 2 },
     });
 
@@ -1968,7 +3246,7 @@ describe('validation rules on generated nodes', () => {
       validation: { minValue: 50, maxValue: 10 },
     });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count: 1 },
     });
 
@@ -1984,7 +3262,7 @@ describe('validation rules on generated nodes', () => {
       validation: { required: true, maxSelected: 0 },
     });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count: 1 },
     });
 
@@ -2007,7 +3285,7 @@ describe('validation rules on generated nodes', () => {
       validation: { minValue: 20, maxValue: 30, sameAs: early.id },
     });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count: 1 },
     });
 
@@ -2032,7 +3310,7 @@ describe('validation rules on generated nodes', () => {
       validation: { minValue: 18, maxValue: 90, sameAs: anchor.id },
     });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count: 1 },
     });
     si.setNodeAttribute(0, anchor.id, 5);
@@ -2052,7 +3330,7 @@ describe('validation rules on generated nodes', () => {
       validation: { sameAs: flagA.id },
     });
     const stage = si.addStage('Narrative', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
     });
     si.addManualNode(stage.id, nt.id, 'person-1', { [flagA.id]: true });
 
@@ -2091,13 +3369,14 @@ describe('validation rules on generated nodes', () => {
       name: 'closeness',
       component: 'VisualAnalogScale',
     });
-    nt.addVariable({ type: 'layout', name: 'position' });
+    const position = si.addLayout({ name: 'position' });
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
+      layout: position.id,
       initialNodes: { count: 4 },
     });
 
-    const ids = si.getVariableIds(nt.id);
+    const ids = [...si.getVariableIds(nt.id), position.id];
     const byName = attributesOf(si.getNetwork()).map((attrs) =>
       Object.fromEntries(
         [
@@ -2176,7 +3455,7 @@ describe('validation rules on generated edges', () => {
   const twoNodes = (si: SyntheticInterview, count = 2) => {
     const nt = si.addNodeType();
     si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
+      subject: { entity: 'node', types: [nt.id] },
       initialNodes: { count },
     });
   };
@@ -2664,7 +3943,7 @@ describe('validation rules on the generated ego', () => {
       const et = si.addEdgeType();
       et.addVariable({ type: 'text', name: 'note' });
       si.addStage('Sociogram', {
-        subject: { entity: 'node', type: nt.id },
+        subject: { entity: 'node', types: [nt.id] },
         initialNodes: { count: 4 },
       });
       si.addEdges(
@@ -2742,5 +4021,509 @@ describe('validation rules on the generated ego', () => {
     const attrs = egoAttributesOf(si.getNetwork());
     expect(attrs).toHaveProperty(nickname.id);
     expect(typeof attrs[nickname.id]).toBe('string');
+  });
+});
+
+// The builder's output carries no protocol name, which the schema requires;
+// everything else that is parsed came from the builder.
+const expectValid = (synth: SyntheticInterview) => {
+  const { localization, schemaVersion, codebook, stages, interfaceText } =
+    synth.getProtocol();
+  const result = CurrentProtocolSchema.safeParse({
+    name: 'Localized protocol',
+    localization,
+    schemaVersion,
+    codebook,
+    stages,
+    interfaceText,
+  });
+  expect(result.error?.issues ?? []).toEqual([]);
+  if (!result.success) throw new Error('The built protocol is invalid');
+  return result.data;
+};
+
+describe('localization', () => {
+  it('declares en-US as the only language by default', () => {
+    const synth = new SyntheticInterview();
+    const stage = synth.addStage('NameGenerator', { label: 'Friends' });
+    stage.addPrompt({ text: 'Name your friends' });
+    stage.addFormField({ component: 'Text', prompt: 'Name' });
+
+    const protocol = expectValid(synth);
+    expect(protocol.localization).toEqual({
+      defaultLocale: 'en-US',
+      locales: ['en-US'],
+    });
+    expect(protocol.stages[0]?.label).toEqual({ 'en-US': 'Friends' });
+  });
+
+  it('escapes plain text into an ICU literal message', () => {
+    const synth = new SyntheticInterview();
+    const stage = synth.addStage('NameGenerator', {
+      label: "Don't skip {this}",
+    });
+    stage.addPrompt({ text: 'Who uses {curly} braces?' });
+    stage.addFormField({ component: 'Text', prompt: 'Name' });
+
+    const built = expectValid(synth).stages[0];
+    if (built?.type !== 'NameGenerator') {
+      throw new Error('Expected a NameGenerator stage');
+    }
+    expect(built.label).toEqual({ 'en-US': "Don't skip '{'this'}'" });
+    const text = built.prompts[0]?.text;
+    expect(text).toEqual({ 'en-US': "Who uses '{'curly'}' braces?" });
+    expect(messageText(text?.['en-US'] ?? '')).toBe('Who uses {curly} braces?');
+  });
+
+  it('writes plain text in a default language set after it was added', () => {
+    const synth = new SyntheticInterview();
+    const stage = synth.addStage('NameGenerator', { label: 'Amigos' });
+    stage.addPrompt({ text: 'Nombra a tus amigos' });
+    stage.addFormField({ component: 'Text', prompt: 'Nombre' });
+    synth.setLocalization({ defaultLocale: 'es', locales: ['es'] });
+
+    const protocol = expectValid(synth);
+    expect(protocol.localization).toEqual({
+      defaultLocale: 'es',
+      locales: ['es'],
+    });
+    expect(protocol.stages[0]?.label).toEqual({ es: 'Amigos' });
+  });
+
+  it('emits locale maps as written in a multi-language protocol', () => {
+    const synth = new SyntheticInterview();
+    synth.setLocalization({
+      defaultLocale: 'en-US',
+      locales: ['en-US', 'es', 'ar'],
+    });
+    const person = synth.addNodeType({
+      name: 'Person',
+    });
+    const closeness = person.addVariable({
+      name: 'closeness',
+      type: 'ordinal',
+      options: [
+        {
+          label: { 'en-US': 'Close', 'es': 'Cercano', 'ar': 'قريب' },
+          value: 1,
+        },
+        {
+          label: { 'en-US': 'Distant', 'es': 'Lejano', 'ar': 'بعيد' },
+          value: 2,
+        },
+      ],
+    });
+    const stage = synth.addStage('NameGenerator', {
+      subject: { entity: 'node', types: [person.id] },
+      label: { 'en-US': 'Friends', 'es': 'Amigos', 'ar': 'أصدقاء' },
+    });
+    stage.addPrompt({
+      text: {
+        'en-US': 'Name your friends',
+        'es': 'Nombra a tus amigos',
+        'ar': 'اذكر أصدقاءك',
+      },
+    });
+    stage.addFormField({
+      component: 'Text',
+      prompt: { 'en-US': 'Name', 'es': 'Nombre', 'ar': 'الاسم' },
+    });
+    // Plain text is written in the default language only.
+    stage.addPanel({ title: 'Previous contacts' });
+
+    const protocol = expectValid(synth);
+    expect(protocol.localization).toEqual({
+      defaultLocale: 'en-US',
+      locales: ['en-US', 'es', 'ar'],
+    });
+    const personType = protocol.codebook.node?.[person.id];
+    expect(personType?.variables?.[closeness.id]).toMatchObject({
+      options: [
+        {
+          label: { 'en-US': 'Close', 'es': 'Cercano', 'ar': 'قريب' },
+          value: 1,
+        },
+        {
+          label: { 'en-US': 'Distant', 'es': 'Lejano', 'ar': 'بعيد' },
+          value: 2,
+        },
+      ],
+    });
+
+    const built = protocol.stages[0];
+    if (built?.type !== 'NameGenerator') {
+      throw new Error('Expected a NameGenerator stage');
+    }
+    expect(built.prompts[0]?.text).toEqual({
+      'en-US': 'Name your friends',
+      'es': 'Nombra a tus amigos',
+      'ar': 'اذكر أصدقاءك',
+    });
+    expect(built.panels?.[0]?.title).toEqual({
+      'en-US': 'Previous contacts',
+    });
+
+    const missing = analyzeProtocolLocalization(protocol).filter((warning) =>
+      warning.path.includes('panels'),
+    );
+    expect(missing.map(({ locale }) => locale)).toEqual(['es', 'ar']);
+  });
+
+  it('names an auto-created variable from the default-language caption', () => {
+    const synth = new SyntheticInterview();
+    synth.setLocalization({ defaultLocale: 'es', locales: ['en-US', 'es'] });
+    const stage = synth.addStage('EgoForm', {
+      introductionPanel: { title: 'Sobre ti' },
+    });
+    stage.addFormField({
+      component: 'Text',
+      prompt: { 'en-US': 'Your nickname', 'es': "Tu apodo '{'casa'}'" },
+    });
+
+    const variables = expectValid(synth).codebook.ego?.variables ?? {};
+    expect(Object.values(variables).map(({ name }) => name)).toContain(
+      'Tu apodo {casa}',
+    );
+  });
+});
+
+describe('LanguageChooser stage', () => {
+  it('builds a subjectless stage', () => {
+    const synth = new SyntheticInterview();
+    synth.addStage('LanguageChooser');
+
+    const stage = expectValid(synth).stages[0];
+    expect(stage?.type).toBe('LanguageChooser');
+    expect(stage).not.toHaveProperty('subject');
+  });
+
+  it('adds nothing to the generated network', () => {
+    const synth = new SyntheticInterview();
+    synth.addStage('LanguageChooser');
+
+    const network = synth.getNetwork();
+    expect(network.nodes).toEqual([]);
+    expect(network.edges).toEqual([]);
+  });
+});
+
+describe('FinishSession stage', () => {
+  it('ends a protocol built without one at a finish stage with the supplied closing text', () => {
+    const synth = new SyntheticInterview();
+    synth.setLocalization({ defaultLocale: 'en', locales: ['en', 'es'] });
+    synth.addInformationStage({ title: 'Welcome' });
+
+    const { stages } = expectValid(synth);
+    expect(stages).toHaveLength(2);
+    expect(stages[1]).toEqual({
+      id: anObjectId,
+      type: 'FinishSession',
+      mode: 'confirmation',
+      label: { en: 'Finish Interview', es: 'Finalizar entrevista' },
+      content: {
+        en: '# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now.',
+        es: '# Finalizar entrevista\n\nHas llegado al final de la entrevista. Si estás conforme con la información que has introducido, puedes finalizar la entrevista ahora.',
+      },
+      finishedContent: {
+        en: '# Interview Finished\n\nThank you for participating!',
+        es: '# Entrevista finalizada\n\n¡Gracias por participar!',
+      },
+      // It holds none of the wording Network Canvas supplies for the stage
+      // (`finishLabel` and the like), which the interview shows.
+      outcome: 'completed',
+    });
+  });
+
+  it('writes its text under a default language with no supplied text', () => {
+    const synth = new SyntheticInterview();
+    synth.setLocalization({ defaultLocale: 'ja', locales: ['ja'] });
+
+    const stage = expectValid(synth).stages.at(-1);
+    expect(stage).toMatchObject({
+      type: 'FinishSession',
+      label: { ja: 'Finish Interview' },
+      content: {
+        ja: '# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now.',
+      },
+      finishedContent: {
+        ja: '# Interview Finished\n\nThank you for participating!',
+      },
+      // Network Canvas has no wording in Japanese, so the fixture writes it:
+      // a stand-in naming the text, since the words are the interview's.
+      finishLabel: { ja: 'finishLabel' },
+    });
+  });
+
+  it('keeps a finish stage the fixture adds, and adds no second one', () => {
+    const synth = new SyntheticInterview();
+    synth.addInformationStage({ title: 'Welcome' });
+    synth.addFinishSessionStage({
+      label: 'Not eligible',
+      content: '# Not eligible\n\nThank you for your time.',
+      outcome: 'ineligible',
+    });
+
+    const { stages } = expectValid(synth);
+    expect(stages).toHaveLength(2);
+    expect(stages[1]).toMatchObject({
+      type: 'FinishSession',
+      mode: 'confirmation',
+      label: { 'en-US': 'Not eligible' },
+      content: { 'en-US': '# Not eligible\n\nThank you for your time.' },
+      outcome: 'ineligible',
+    });
+  });
+
+  it('adds nothing to the generated network', () => {
+    const synth = new SyntheticInterview();
+    synth.addFinishSessionStage();
+
+    const network = synth.getNetwork();
+    expect(network.nodes).toEqual([]);
+    expect(network.edges).toEqual([]);
+  });
+});
+
+describe('SyntheticInterview stage wording', () => {
+  it('writes the wording a fixture gives a stage as plain text', () => {
+    const synth = new SyntheticInterview();
+    const person = synth.addNodeType({ name: 'Person' });
+    const nameVariable = person.addVariable({ type: 'text', name: 'fullName' });
+    synth
+      .addStage('NameGeneratorQuickAdd', {
+        subject: { entity: 'node', types: [person.id] },
+        quickAdd: nameVariable.id,
+        wording: { addNamePlaceholder: 'Type a name, then press {Enter}' },
+      })
+      .addPrompt({ text: 'Who do you know?' });
+
+    const { stages } = expectValid(synth);
+    expect(stages[0]).toMatchObject({
+      addNamePlaceholder: {
+        'en-US': escapeMessageText('Type a name, then press {Enter}'),
+      },
+    });
+  });
+
+  it('writes a Family Pedigree setting into its wording group, named with or without it', () => {
+    const synth = new SyntheticInterview();
+    synth.addStage('FamilyPedigree', {
+      wording: {
+        // The supplied title names the person, so a replacement must too; a
+        // string is literal text, so a message is given by language.
+        'panelTitle': { 'en-US': 'Relatives of {name}' },
+        'wording.biologicalParentLabel': 'Birth parent',
+      },
+    });
+
+    const { stages } = expectValid(synth);
+    expect(stages[0]).not.toHaveProperty('panelTitle');
+    expect(stages[0]).toMatchObject({
+      wording: {
+        panelTitle: { 'en-US': 'Relatives of {name}' },
+        biologicalParentLabel: { 'en-US': 'Birth parent' },
+      },
+    });
+  });
+
+  it('writes a dotted wording name inside its group and keeps the rest', () => {
+    const synth = new SyntheticInterview();
+    synth.addStage('FamilyPedigree', {
+      wording: { 'nodeConfiguration.nameField.hint': 'Their first name {now}' },
+    });
+
+    const { stages } = expectValid(synth);
+    expect(stages[0]).toMatchObject({
+      nodeConfiguration: {
+        nameField: {
+          hint: { 'en-US': escapeMessageText('Their first name {now}') },
+        },
+      },
+    });
+    // The prompt is Network Canvas's, which the interview shows.
+    expect(stages[0]).not.toHaveProperty('nodeConfiguration.nameField.prompt');
+  });
+});
+
+describe('SyntheticInterview interface text', () => {
+  it('holds a shared text worded the researcher’s way, and not the rest', () => {
+    const synth = new SyntheticInterview();
+    synth
+      .addStage('Sociogram', {
+        initialNodes: { count: 2 },
+        behaviours: { automaticLayout: true },
+      })
+      .addPrompt();
+    synth.setInterfaceText('buttons', 'pauseLayout', 'Hold still {now}');
+
+    const protocol = synth.getProtocol();
+    expect(protocol.interfaceText?.buttons).toEqual({
+      pauseLayout: { 'en-US': escapeMessageText('Hold still {now}') },
+    });
+  });
+
+  it('leaves out a shared text nothing in the protocol shows', () => {
+    const synth = new SyntheticInterview();
+    // Automatic layout off, so no pause button shows.
+    synth.addStage('Sociogram', { initialNodes: { count: 2 } }).addPrompt();
+    synth.setInterfaceText('buttons', 'pauseLayout', 'Hold still');
+
+    expect(synth.getProtocol().interfaceText).toBeUndefined();
+  });
+});
+
+describe('protocol object ids', () => {
+  const sharedFilter: FilterInput = {
+    rules: [
+      {
+        id: 'shared-rule',
+        type: 'ego',
+        options: { attribute: 'consent', operator: 'EXISTS' },
+      },
+    ],
+  };
+
+  // One of each object kind the builder gives an id, with a filter and row
+  // lists reused in several places.
+  const build = (seed?: number) => {
+    const si = new SyntheticInterview(seed);
+    const person = si.addNodeType({ name: 'Person' });
+    const close = person.addVariable({ type: 'boolean', name: 'close' });
+    const friendship = si.addEdgeType({ name: 'Friendship' });
+    const sort = [{ property: 'name', direction: 'asc' as const }];
+
+    for (let index = 0; index < 2; index += 1) {
+      const ng = si.addStage('NameGenerator', {
+        subject: { entity: 'node', types: [person.id] },
+        skipLogic: { action: 'SKIP', filter: sharedFilter },
+        filter: sharedFilter,
+      });
+      ng.addPrompt({
+        additionalAttributes: [{ variable: close.id, value: true }],
+      });
+      ng.addPanel({ filter: sharedFilter });
+      ng.addFormField({ component: 'Text' });
+    }
+    const sociogram = si.addStage('Sociogram', {
+      subject: { entity: 'node', types: [person.id] },
+    });
+    sociogram.addPrompt({ sortOrder: sort });
+    sociogram.addPrompt({ highlight: [{ variable: close.id }] });
+    si.addStage('Narrative', {
+      subject: { entity: 'node', types: [person.id] },
+    }).addPreset({
+      highlight: [{ attributes: [{ variable: close.id }] }],
+      edges: { display: [friendship.id] },
+      filter: sharedFilter,
+    });
+    si.addStage('NameGeneratorRoster', {
+      dataSource: 'externalData',
+      cardOptions: {
+        additionalProperties: [{ label: 'Name', variable: 'name' }],
+      },
+      sortOptions: {
+        sortOrder: sort,
+        sortableProperties: [{ variable: 'name', label: 'Name' }],
+      },
+    });
+    si.addStage('FamilyPedigree', {
+      nominationPrompts: [{ text: 'Who has the condition?' }],
+    });
+    si.addStage('NarrativePedigree', {
+      diseases: [
+        {
+          id: 'disease-1',
+          label: 'Condition',
+          color: 'node-color-seq-1',
+          attribute: close.id,
+          inheritancePattern: 'autosomal-dominant',
+        },
+      ],
+    });
+    si.addStage('NetworkComposer').addEdgeType({
+      form: { fields: [{ component: 'Text', label: 'Note' }] },
+    });
+    si.addInformationStage({ text: 'Thanks' });
+    return si.getProtocol();
+  };
+
+  it('gives every marked object a UUID that no other object in the protocol holds', () => {
+    const located = collectProtocolObjectIds(build());
+    expect(located.every(({ id }) => isProtocolObjectId(id))).toBe(true);
+    expect(new Set(located.map(({ id }) => id)).size).toBe(located.length);
+    expect(new Set(located.map(({ kind }) => kind))).toEqual(
+      new Set([
+        'stage',
+        'prompt',
+        'panel',
+        'formField',
+        'rule',
+        'sortRule',
+        'additionalAttribute',
+        'rosterCardProperty',
+        'rosterSortableProperty',
+        'narrativePreset',
+        'narrativePresetEdge',
+        'narrativePresetHighlight',
+        'highlightAttribute',
+        'disease',
+        'composerEdge',
+        'composerNode',
+        'option',
+      ]),
+    );
+  });
+
+  it('gives ids to the options of categorical and ordinal variables only, keeping any given', () => {
+    const si = new SyntheticInterview();
+    const nt = si.addNodeType();
+    const kind = nt.addVariable({
+      type: 'categorical',
+      name: 'kind',
+      options: [
+        { label: 'A', value: 'a' },
+        { id: '6f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', label: 'B', value: 'b' },
+      ],
+    });
+    const rating = nt.addVariable({ type: 'ordinal', name: 'rating' });
+    const flag = nt.addVariable({
+      type: 'boolean',
+      name: 'flag',
+      component: 'Boolean',
+      options: [
+        { label: 'Yes', value: true },
+        { label: 'No', value: false },
+      ],
+    });
+    si.addStage('Narrative', { subject: { entity: 'node', types: [nt.id] } });
+    const nodeType: unknown = si.getProtocol().codebook.node[nt.id];
+    const optionsOf = (id: string): Record<string, unknown>[] | undefined => {
+      if (!isRecord(nodeType) || !isRecord(nodeType.variables))
+        return undefined;
+      const variable = nodeType.variables[id];
+      if (!isRecord(variable) || !Array.isArray(variable.options)) {
+        return undefined;
+      }
+      return variable.options.filter(isRecord);
+    };
+
+    const kindOptions = optionsOf(kind.id);
+    expect(kindOptions?.[0]).toMatchObject({ id: anObjectId, value: 'a' });
+    expect(kindOptions?.[1]).toMatchObject({
+      id: '6f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+      value: 'b',
+    });
+    expect(
+      optionsOf(rating.id)?.every((o) => 'id' in o && isProtocolObjectId(o.id)),
+    ).toBe(true);
+    expect(optionsOf(flag.id)?.some((o) => 'id' in o)).toBe(false);
+  });
+
+  it('gives the same ids for the same seed and calls, and others for another seed', () => {
+    const ids = (seed?: number) =>
+      collectProtocolObjectIds(build(seed)).map(({ id }) => id);
+    expect(ids()).toEqual(ids());
+    const other = new Set(ids(7));
+    expect(ids().some((id) => other.has(id))).toBe(false);
   });
 });

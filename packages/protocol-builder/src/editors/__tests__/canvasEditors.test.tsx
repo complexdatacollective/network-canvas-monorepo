@@ -22,7 +22,11 @@ type CanvasEditorCase = Readonly<{
   editor: Partial<StageEditorRegistry>;
   /** The outline a researcher reads down the side of the stage, in order. */
   sections: readonly string[];
-  /** The top-level stage keys those sections have a field for. */
+  /**
+   * The top-level stage keys those sections have a field for, and
+   * `conditions`, which every stage editor registers for the "If"s its text
+   * may hold.
+   */
   ownedKeys: readonly string[];
 }>;
 
@@ -44,39 +48,9 @@ const CANVAS_EDITORS: CanvasEditorCase[] = [
     editor: sociogramStageEditor,
     sections: [
       'Node setup',
-      'Stage filter',
+      'Filter network',
+      'Layout',
       'Prompt collection',
-      'Background',
-      'Node layout',
-      'Skip logic',
-      'Interviewer guidance',
-    ],
-    ownedKeys: ['background', 'behaviours', 'label', 'prompts', 'subject'],
-  },
-  {
-    interfaceName: 'Narrative',
-    stageId: 'narrative-1',
-    editor: narrativeStageEditor,
-    sections: [
-      'Node setup',
-      'Stage filter',
-      'Visualization presets',
-      'Background',
-      'Narrative behaviors',
-      'Skip logic',
-      'Interviewer guidance',
-    ],
-    ownedKeys: ['background', 'behaviours', 'label', 'presets', 'subject'],
-  },
-  {
-    interfaceName: 'NetworkComposer',
-    stageId: 'network-composer-1',
-    editor: networkComposerStageEditor,
-    sections: [
-      'Node setup',
-      'Node configuration',
-      'Editable attributes',
-      'Edge configuration',
       'Background',
       'Skip logic',
       'Interviewer guidance',
@@ -84,12 +58,60 @@ const CANVAS_EDITORS: CanvasEditorCase[] = [
     ownedKeys: [
       'background',
       'behaviours',
+      'conditions',
+      'label',
+      'layout',
+      'prompts',
+      'subject',
+    ],
+  },
+  {
+    interfaceName: 'Narrative',
+    stageId: 'narrative-1',
+    editor: narrativeStageEditor,
+    sections: [
+      'Node setup',
+      'Visualization presets',
+      'Background',
+      'Narrative behaviors',
+      'Customize built-in wording',
+      'Skip logic',
+      'Interviewer guidance',
+    ],
+    ownedKeys: [
+      'attributesHeading',
+      'background',
+      'behaviours',
+      'conditions',
+      'groupsHeading',
+      'label',
+      'linksHeading',
+      'presets',
+      'subject',
+    ],
+  },
+  {
+    interfaceName: 'NetworkComposer',
+    stageId: 'network-composer-1',
+    editor: networkComposerStageEditor,
+    sections: [
+      'Canvas layout',
+      'Node configuration',
+      'Edge configuration',
+      'Customize built-in wording',
+      'Background',
+      'Skip logic',
+      'Interviewer guidance',
+    ],
+    ownedKeys: [
+      'background',
+      'behaviours',
+      'conditions',
       'convexHullVariable',
       'edges',
       'label',
-      'layoutVariable',
-      'quickAdd',
-      'subject',
+      'layout',
+      'nodes',
     ],
   },
   {
@@ -103,16 +125,24 @@ const CANVAS_EDITORS: CanvasEditorCase[] = [
     // questions are written.
     sections: [
       'Node setup',
-      'Stage filter',
+      'Filter network',
       'Map access',
       'Map layers',
       'Prompt collection',
       'Map appearance',
       'Map starting position',
+      'Customize built-in wording',
       'Skip logic',
       'Interviewer guidance',
     ],
-    ownedKeys: ['label', 'mapOptions', 'prompts', 'subject'],
+    ownedKeys: [
+      'conditions',
+      'label',
+      'mapOptions',
+      'outsideAreasLabel',
+      'prompts',
+      'subject',
+    ],
   },
   {
     interfaceName: 'NarrativePedigree',
@@ -125,10 +155,19 @@ const CANVAS_EDITORS: CanvasEditorCase[] = [
       'Pedigree source',
       'Disease mappings',
       'At-risk statuses',
+      'Customize built-in wording',
       'Skip logic',
       'Interviewer guidance',
     ],
-    ownedKeys: ['diseases', 'label', 'showAtRiskStatuses', 'sourceStageId'],
+    ownedKeys: [
+      'conditionText',
+      'conditions',
+      'diseases',
+      'label',
+      'saveSnapshot',
+      'showAtRiskStatuses',
+      'sourceStageId',
+    ],
   },
   {
     interfaceName: 'Anonymisation',
@@ -144,7 +183,7 @@ const CANVAS_EDITORS: CanvasEditorCase[] = [
       'Skip logic',
       'Interviewer guidance',
     ],
-    ownedKeys: ['explanationText', 'label', 'validation'],
+    ownedKeys: ['conditions', 'explanationText', 'label', 'validation'],
   },
 ];
 

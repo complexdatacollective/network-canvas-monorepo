@@ -1,0 +1,20 @@
+- main:
+  - status:
+    - heading "How often does this person visit this place?" [level=2]
+  - text: From Ada to Cafe
+  - button "Ada"
+  - button "Cafe"
+  - listbox "From Ada to Cafe How often does this person visit this place?":
+    - option "Weak"
+    - option "Moderate"
+    - option "Strong"
+    - option "Never"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

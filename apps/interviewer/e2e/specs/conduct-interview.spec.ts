@@ -1,5 +1,9 @@
-import type { Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
+import type { Page } from '@playwright/test';
+import JSZip from 'jszip';
+
+import { DB_NAME } from '../../src/lib/db/storageNames.js';
 import { expect, test } from '../fixtures/test.js';
 import {
   LEAN_E2E_PROTOCOL_NAME,
@@ -91,16 +95,20 @@ function readStoredNodeCount(
   sessionId: string,
 ): Promise<number | null> {
   return page.evaluate(
-    (id) =>
+    ({ id, dbName }) =>
       new Promise<number | null>((resolve, reject) => {
-        const req = indexedDB.open('interviewer');
-        req.onerror = () => reject(new Error('indexedDB.open failed'));
+        const req = indexedDB.open(dbName);
+        req.addEventListener('error', () =>
+          reject(new Error('indexedDB.open failed')),
+        );
         req.onsuccess = () => {
           const get = req.result
             .transaction('sessions', 'readonly')
             .objectStore('sessions')
             .get(id);
-          get.onerror = () => reject(new Error('sessions.get failed'));
+          get.addEventListener('error', () =>
+            reject(new Error('sessions.get failed')),
+          );
           get.onsuccess = () => {
             const row = get.result as
               | { network?: { nodes?: unknown[] } }
@@ -114,7 +122,73 @@ function readStoredNodeCount(
           };
         };
       }),
-    sessionId,
+    { id: sessionId, dbName: DB_NAME },
+  );
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+// The id of the finish stage in the protocol archive the test imports, found
+// by its type: stage ids are UUIDs the fixture's build assigns.
+async function finishStageIdOf(archivePath: string): Promise<string> {
+  const zip = await JSZip.loadAsync(readFileSync(archivePath));
+  const source = await zip.file('protocol.json')?.async('string');
+  const protocol: unknown = JSON.parse(source ?? 'null');
+  const stages: unknown[] =
+    isRecord(protocol) && Array.isArray(protocol.stages) ? protocol.stages : [];
+  const finish = stages.find(
+    (stage) => isRecord(stage) && stage.type === 'FinishSession',
+  );
+  return isRecord(finish) && typeof finish.id === 'string' ? finish.id : '';
+}
+
+type StoredFinish = {
+  finishedAt: string | null;
+  finishStageId: unknown;
+  finishOutcome: unknown;
+};
+
+// Reads the stored session's finish fields straight from IndexedDB. Vault mode
+// is 'none' in this suite, so they are plaintext on the row. Returns null only
+// when the row is absent; a failed read rejects.
+function readStoredFinish(
+  page: Page,
+  sessionId: string,
+): Promise<StoredFinish | null> {
+  return page.evaluate(
+    ({ id, dbName }) =>
+      new Promise<StoredFinish | null>((resolve, reject) => {
+        const req = indexedDB.open(dbName);
+        req.addEventListener('error', () =>
+          reject(new Error('indexedDB.open failed')),
+        );
+        req.onsuccess = () => {
+          const get = req.result
+            .transaction('sessions', 'readonly')
+            .objectStore('sessions')
+            .get(id);
+          get.addEventListener('error', () =>
+            reject(new Error('sessions.get failed')),
+          );
+          get.onsuccess = () => {
+            const row = get.result as
+              | {
+                  finishedAt: string | null;
+                  finishStageId?: unknown;
+                  finishOutcome?: unknown;
+                }
+              | undefined;
+            if (!row) return resolve(null);
+            resolve({
+              finishedAt: row.finishedAt,
+              finishStageId: row.finishStageId,
+              finishOutcome: row.finishOutcome,
+            });
+          };
+        };
+      }),
+    { id: sessionId, dbName: DB_NAME },
   );
 }
 
@@ -154,11 +228,11 @@ test.describe('conducting an interview', () => {
 
       // Stage 1: EgoForm.
       await interviewNav.fillEgoName('Ada');
-      // EgoForm exposes no data-stage-ready; readiness is signalled only by the
-      // next-button gaining the bg-success pulse once the form becomes valid.
-      // next()'s click auto-waits on the button's disabled state too, but this
-      // makes the readiness gate explicit.
-      await expect(page.getByTestId('next-button')).toHaveClass(/bg-success/);
+      // The baseline below shows the next-button's pulse, which appears with
+      // the ready-to-continue description on the same button.
+      await expect(page.getByTestId('next-button')).toHaveAccessibleDescription(
+        'You can continue to the next step.',
+      );
       await capture('interview-stage-ego');
       await interviewNav.next();
 
@@ -169,24 +243,57 @@ test.describe('conducting an interview', () => {
       await interviewNav.next();
 
       // Stage 3: Sociogram — placement/edges are exercised in the dedicated
-      // sociogram test below; here we simply advance to Finish. Nodes may
-      // remain unplaced in the drawer — the stage has no minNodes-placed
-      // behaviour.
+      // sociogram test below; here we pass its layout prompt and its connect
+      // prompt and advance to Finish. Nodes may remain unplaced in the
+      // drawer — the stage has no minNodes-placed behaviour.
       await capture('interview-stage-sociogram');
+      await interviewNav.nextPrompt('Link people who know each other.');
       await interviewNav.next();
 
       // FinishSession stage.
+      const sessionId = /\/interview\/([^/?#]+)/.exec(page.url())?.[1] ?? '';
       await interviewNav.finish();
 
-      // App renders InterviewComplete.
-      await expect(page.getByTestId('interview-complete')).toBeVisible();
+      // The interview shows its completed state in place: the finish stage's
+      // finished screen, no Finish button, and the app's Exit.
       await expect(
-        page.getByRole('heading', { name: 'Interview complete' }),
+        page.getByText('Thank you for participating!'),
       ).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Interview Finished' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Finish', exact: true }),
+      ).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(`/interview/${sessionId}$`));
+      // The finish is stored with the stage it happened at and its outcome.
+      const finishStageId = await finishStageIdOf(LEAN_E2E_PROTOCOL_PATH);
+      expect(finishStageId).not.toBe('');
+      await expect
+        .poll(() => readStoredFinish(page, sessionId))
+        .toEqual({
+          finishedAt: expect.any(String),
+          finishStageId,
+          finishOutcome: 'completed',
+        });
       await capture('interview-complete');
 
-      await page.getByTestId('interview-complete-exit').click();
+      await page.getByRole('button', { name: 'Exit', exact: true }).click();
       await expect(page).toHaveURL(/\/(data)?$/);
+
+      // Opening it again, without asking to review it, shows the same
+      // completed state.
+      await page.goto(`/interview/${sessionId}`);
+      await expect(
+        page.getByText('Thank you for participating!'),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Interview Finished' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Exit', exact: true }),
+      ).toBeVisible();
+      await expect(page.getByText('Read-only review')).toHaveCount(0);
     },
   );
 
@@ -213,9 +320,9 @@ test.describe('conducting an interview', () => {
       .poll(
         () =>
           page.evaluate(
-            (id) =>
+            ({ id, dbName }) =>
               new Promise<number | null>((resolve) => {
-                const req = indexedDB.open('interviewer');
+                const req = indexedDB.open(dbName);
                 req.onsuccess = () => {
                   const get = req.result
                     .transaction('sessions', 'readonly')
@@ -226,11 +333,11 @@ test.describe('conducting an interview', () => {
                       (get.result as { currentStep?: number } | undefined)
                         ?.currentStep ?? null,
                     );
-                  get.onerror = () => resolve(null);
+                  get.addEventListener('error', () => resolve(null));
                 };
-                req.onerror = () => resolve(null);
+                req.addEventListener('error', () => resolve(null));
               }),
-            sessionId,
+            { id: sessionId, dbName: DB_NAME },
           ),
         { timeout: 10_000 },
       )
@@ -262,7 +369,6 @@ test.describe('conducting an interview', () => {
 
     await interviewNav.next(); // Information -> EgoForm
     await interviewNav.fillEgoName('Ada');
-    await expect(page.getByTestId('next-button')).toHaveClass(/bg-success/);
     await interviewNav.next(); // EgoForm -> NameGeneratorQuickAdd
 
     await interviewNav.quickAddNode('LossProbe');
@@ -302,7 +408,6 @@ test.describe('conducting an interview', () => {
     await interviewNav.next(); // Information -> EgoForm
 
     await interviewNav.fillEgoName('Rosalind');
-    await expect(page.getByTestId('next-button')).toHaveClass(/bg-success/);
     await interviewNav.next(); // EgoForm -> NameGeneratorQuickAdd
 
     await interviewNav.quickAddNode('Alice');
@@ -326,6 +431,9 @@ test.describe('conducting an interview', () => {
 
     // Both alters are now placed; the drawer reports zero unplaced.
     await expect(page.getByText(/^0 unplaced$/)).toBeVisible();
+
+    // Edges are created on the stage's second prompt, which connects nodes.
+    await interviewNav.nextPrompt('Link people who know each other.');
 
     await expect.poll(() => getEdgeCount(page)).toBe(0);
     await connectNodes(page, 'Alice', 'Bob');

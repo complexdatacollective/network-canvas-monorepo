@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
+import { expect, userEvent, within } from 'storybook/test';
 
 import CheckboxGroupField from './CheckboxGroup';
 
@@ -185,6 +187,18 @@ export const ReadOnly: Story = {
     'defaultValue': ['option1'],
     'aria-label': 'ReadOnly Options',
   },
+  // The wrapping label must be pointer-inert as well as the control: a click
+  // on the label text is otherwise forwarded to the hidden native input.
+  play: async ({ canvasElement }) => {
+    const checkboxes = within(canvasElement).getAllByRole('checkbox');
+    await expect(checkboxes.length).toBeGreaterThan(0);
+    for (const checkbox of checkboxes) {
+      await expect(getComputedStyle(checkbox).pointerEvents).toBe('none');
+      const label = checkbox.closest('label');
+      if (!label) throw new Error('Expected each checkbox inside a label');
+      await expect(getComputedStyle(label).pointerEvents).toBe('none');
+    }
+  },
 };
 
 export const WithColumns: Story = {
@@ -360,5 +374,86 @@ export const NothingToTick: Story = {
         Nothing to choose from yet.
       </p>
     ),
+  },
+};
+
+const unrestrictedOptions = [
+  { value: 'close friend', label: 'close friend' },
+  { value: '朋友', label: '朋友' },
+  { value: 'école "A" [1]', label: 'école "A" [1]' },
+];
+
+function UnrestrictedOptionValuesField() {
+  const [value, setValue] = useState<(string | number)[]>([]);
+
+  return (
+    <CheckboxGroupField
+      name="unrestricted-values"
+      options={unrestrictedOptions}
+      value={value}
+      onChange={(next) => setValue(next ?? [])}
+      aria-label="Relationship"
+    />
+  );
+}
+
+/**
+ * Option values are whatever the researcher typed: spaces, punctuation and any
+ * script. Each option must still be a labelled checkbox with a valid id.
+ */
+export const UnrestrictedOptionValues: Story = {
+  args: {
+    name: 'unrestricted-values',
+    options: unrestrictedOptions,
+  },
+  render: () => <UnrestrictedOptionValuesField />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    for (const element of canvasElement.querySelectorAll('[id]')) {
+      await expect(element.id).not.toMatch(/\s/);
+    }
+
+    for (const { label } of unrestrictedOptions) {
+      await userEvent.click(canvas.getByText(label));
+      await expect(canvas.getByRole('checkbox', { name: label })).toBeChecked();
+    }
+  },
+};
+
+/**
+ * Protocol copy arrives as `PresentationalText`: each label renders on an
+ * element carrying the text's own `lang` and `dir`, so Arabic options lay out
+ * right-to-left inside a left-to-right page. A plain string label keeps the
+ * page's language.
+ */
+export const LocalizedLabels: Story = {
+  args: {
+    'name': 'localized',
+    'aria-label': 'Languages spoken at home',
+    'options': [
+      { value: 'arabic', label: { text: 'العربية', lang: 'ar', dir: 'rtl' } },
+      { value: 'farsi', label: { text: 'فارسی', lang: 'fa', dir: 'rtl' } },
+      { value: 'spanish', label: { text: 'Español', lang: 'es', dir: 'ltr' } },
+      { value: 'other', label: 'Another language' },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    const arabic = canvas.getByText('العربية');
+    await expect(arabic.closest('[lang]')).toHaveAttribute('lang', 'ar');
+    await expect(getComputedStyle(arabic).direction).toBe('rtl');
+    await expect(canvas.getByText('فارسی').closest('[lang]')).toHaveAttribute(
+      'lang',
+      'fa',
+    );
+    await expect(canvas.getByText('Another language').closest('[lang]')).toBe(
+      document.documentElement,
+    );
+
+    await expect(
+      canvas.getByRole('checkbox', { name: 'Español' }),
+    ).toBeInTheDocument();
   },
 };

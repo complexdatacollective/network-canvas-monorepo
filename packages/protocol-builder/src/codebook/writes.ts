@@ -1,25 +1,39 @@
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Redacted } from 'effect';
 import { useCallback } from 'react';
 import { v4 as uuid } from 'uuid';
 
 import type { ProtocolBuilderTag } from '@codaco/protocol-builder-core/contract';
 import type { Presence } from '@codaco/protocol-builder-core/contract/schemas';
-import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
+import {
+  contentHash,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  createEntityTypeId,
+  createVariableId,
+} from '@codaco/protocol-validation';
 
+import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
 import { attempt, type Refusal } from '../state/attempt.ts';
+import { readCreatedSection } from '../state/channel.ts';
+import type { CodebookRefusal } from '../state/codebookRefusal.ts';
 import {
   useProtocolBuilderContext,
   type ProtocolBuilderAdapter,
 } from '../state/context.ts';
+import { nonEmpty, type ResourcePromotion } from '../state/hooks.ts';
 import { useKeptRequestId, type KeptRequestId } from '../state/requestKey.ts';
 import {
-  codebookRefusalMessage,
-  type CodebookRefusal,
-} from './compoundFailureCopy.ts';
+  useStagedCodebookStore,
+  type StagedCodebookStore,
+} from '../state/stagedCodebook.ts';
+import { codebookRefusalMessage } from './compoundFailureCopy.ts';
+import { retiredShapeAssets } from './customShapes.ts';
 import {
   draftRefusalMessage,
   DuplicateVariableNameError,
@@ -48,6 +62,16 @@ import {
  */
 const nextRequestId = (): string => uuid();
 
+/** What a create needs to read the section it made into the cache. */
+type CreateDeps = Readonly<{
+  adapter: ProtocolBuilderAdapter;
+  queryClient: QueryClient;
+  protocolId: string;
+}>;
+
+/** Lays the change over the section document the host holds now. */
+type SectionUpdate = (authoritativeDocument: SectionDoc) => SectionDoc;
+
 /**
  * What became of a codebook change the researcher asked for.
  *
@@ -73,20 +97,19 @@ export type CodebookWriteOutcome =
       refusal: CodebookRefusal;
     }>;
 
-const refused = (refusal: CodebookRefusal): CodebookWriteOutcome => ({
+/** The outcome of a codebook change refused for `refusal`. */
+export const refusedWrite = (
+  refusal: CodebookRefusal,
+): CodebookWriteOutcome => ({
   status: 'refused',
   message: codebookRefusalMessage(refusal),
   refusal,
 });
 
-/** Every procedure can answer these two; anything else never reached a host. */
-const protocolRefusal = (
-  refusal: Refusal<ProtocolBuilderTag> | undefined,
-): CodebookRefusal => {
-  if (refusal?._tag === 'ProtocolNotFound') return { kind: 'protocolGone' };
-  if (refusal?._tag === 'SectionNotFound') return { kind: 'sectionGone' };
-  return { kind: 'unreachable' };
-};
+const promotionRefusal = (resourceId: string | undefined): CodebookRefusal =>
+  resourceId === undefined
+    ? { kind: 'promotionFailed' }
+    : { kind: 'promotionFailed', resourceId };
 
 const heldRefusal = (holder: Presence | undefined): CodebookRefusal =>
   holder === undefined
@@ -122,30 +145,52 @@ const blockedRefusal = (
   return holders.length === 0 ? { kind: 'held' } : { kind: 'held', holders };
 };
 
+/** Every procedure a codebook write calls. */
+type CodebookWriteTag = Extract<
+  ProtocolBuilderTag,
+  | 'AcquireLock'
+  | 'Submit'
+  | 'Create'
+  | 'RefactorDeleteVariable'
+  | 'RefactorSetEdgeTypeDirection'
+>;
+
 /**
- * Every way a compound refactor is refused, in the researcher's terms.
+ * Every way a host refuses a codebook write, in the researcher's terms.
  *
- * Both of the contract's refactor errors are answered here rather than falling
- * through to "could not be sent": a change refused because somebody is editing
- * and one refused because the protocol still names what would go are both
- * things the researcher can act on, and both were reported as a connection
- * problem while nothing offered a delete to reach them with.
+ * One switch for every procedure a write calls, so a refusal the contract
+ * gains does not type-check until it is placed here rather than falling
+ * through to "could not be sent" — which is how a change somebody else was
+ * holding up, and one the protocol still had references to, were once both
+ * reported. A procedure is only ever answered with the refusals its
+ * own contract declares (see `attempt`), so placing a refusal here for one
+ * procedure changes nothing for the others. `undefined` is a failure no
+ * contract declares: the call never reached a host that would answer it.
  */
-const refactorRefusal = (
-  refusal:
-    | Refusal<'RefactorDeleteVariable' | 'RefactorDeleteEntityType'>
-    | undefined,
+const writeRefusal = (
+  refusal: Refusal<CodebookWriteTag> | undefined,
 ): CodebookRefusal => {
-  if (refusal?._tag === 'SectionsLocked') {
-    return blockedRefusal(refusal.blocked);
+  if (refusal === undefined) return { kind: 'unreachable' };
+  switch (refusal._tag) {
+    case 'ProtocolNotFound':
+      return { kind: 'protocolGone' };
+    case 'SectionNotFound':
+      return { kind: 'sectionGone' };
+    case 'NotLockHolder':
+      return heldRefusal(refusal.holder);
+    case 'SectionsLocked':
+      return blockedRefusal(refusal.blocked);
+    case 'ReferencesRemain':
+      return { kind: 'referencesRemain', references: refusal.remaining.length };
+    case 'InvalidShape':
+      return { kind: 'invalidShape' };
+    case 'PromotionFailed':
+      return promotionRefusal(refusal.failure.resourceId);
+    case 'SectionExists':
+      return { kind: 'sectionCreatedElsewhere' };
   }
-  if (refusal?._tag === 'ReferencesRemain') {
-    return {
-      kind: 'referencesRemain',
-      references: refusal.remaining.length,
-    };
-  }
-  return protocolRefusal(refusal);
+  // Every refusal is placed above: a new one does not type-check here.
+  return refusal satisfies never;
 };
 
 /**
@@ -174,93 +219,169 @@ const builderRefusal = (error: unknown): CodebookWriteOutcome => {
       refusal: { kind: 'invalidShape' },
     };
   }
-  return refused({ kind: 'unexplained' });
+  return refusedWrite({ kind: 'unexplained' });
 };
 
 /**
- * Rewrites one existing codebook section under its own lock.
+ * Rewrites one existing section under its own lock.
  *
  * `next` is handed the document the host holds at the moment the lock is
- * taken, so a draft is laid over the codebook as it stands rather than over
+ * taken, so a draft is laid over the section as it stands rather than over
  * whatever the editor read when it opened. It may refuse the draft by
- * throwing, and that refusal is the researcher's.
+ * throwing, and that refusal is the researcher's. `whenMissing` answers for a
+ * section the protocol does not hold yet, when the caller can bring it into
+ * being.
+ */
+async function rewriteSection(
+  { adapter, protocolId }: Pick<CreateDeps, 'adapter' | 'protocolId'>,
+  id: ProtocolSectionId,
+  next: SectionUpdate,
+  whenMissing?: () => Promise<CodebookWriteOutcome>,
+  promote?: ResourcePromotion,
+): Promise<CodebookWriteOutcome> {
+  const acquired = await attempt(adapter, 'AcquireLock', {
+    protocolId,
+    sectionId: id,
+  });
+  if (!acquired.isSuccess) {
+    if (
+      whenMissing !== undefined &&
+      acquired.refusal?._tag === 'SectionNotFound'
+    ) {
+      return whenMissing();
+    }
+    if (acquired.refusal === undefined) {
+      // An acquire with no refusal on it never reached an answer: the
+      // socket dropped, and the host may well have granted the lock before
+      // it did. A host may renew the lease for as long as the tab is open,
+      // so a lock nobody knows about is one the section's collaborators
+      // wait out until the tab closes. Best effort, like every other
+      // release: a host that will not take it leaves nothing to act on.
+      await attempt(adapter, 'ReleaseLock', { protocolId, sectionId: id });
+    }
+    return refusedWrite(writeRefusal(acquired.refusal));
+  }
+  if (acquired.data.lock === 'readOnly') {
+    return refusedWrite(heldRefusal(acquired.data.holder));
+  }
+
+  try {
+    const authoritative = Redacted.value(acquired.data.document);
+    let document: SectionDoc;
+    try {
+      document = next(authoritative);
+    } catch (error: unknown) {
+      return builderRefusal(error);
+    }
+    // Worked out against the section as the lock hands it back, so an image
+    // is deleted only when this save is what stops the type using it.
+    const retired = retiredShapeAssets(authoritative, document);
+
+    const submitted = await attempt(adapter, 'Submit', {
+      protocolId,
+      requestId: nextRequestId(),
+      sectionId: id,
+      document: Redacted.make(document),
+      revision: acquired.data.revision,
+      ...(promote === undefined ? {} : { promote }),
+      ...(retired.length === 0 ? {} : { retire: nonEmpty(retired) }),
+    });
+    if (submitted.isSuccess) return { status: 'applied', sectionId: id };
+    return refusedWrite(writeRefusal(submitted.refusal));
+  } finally {
+    await attempt(adapter, 'ReleaseLock', { protocolId, sectionId: id });
+  }
+}
+
+/**
+ * Lays a codebook change over the open stage editor's draft rather than
+ * writing it (see `StagedCodebookStore`).
+ *
+ * Answered as a write is, so a caller cannot tell the two apart and need not:
+ * a change the builder refuses is refused in the same words, and one that is
+ * kept is `applied` — to the codebook the stage editor shows, which is the one
+ * its save will write.
+ */
+function stageCodebookChange(
+  store: StagedCodebookStore,
+  id: ProtocolSectionId,
+  next: SectionUpdate,
+  missing?: SectionDoc,
+): CodebookWriteOutcome {
+  let refusal: ReturnType<StagedCodebookStore['stage']>;
+  try {
+    refusal = store.stage(id, next, missing);
+  } catch (error: unknown) {
+    return builderRefusal(error);
+  }
+  if (refusal === 'readOnly') {
+    return {
+      status: 'refused',
+      message: READ_ONLY_MESSAGE,
+      refusal: { kind: 'held' },
+    };
+  }
+  if (refusal === 'gone') return refusedWrite({ kind: 'sectionGone' });
+  return { status: 'applied', sectionId: id };
+}
+
+/**
+ * Rewrites one existing codebook section under its own lock (see
+ * `rewriteSection`).
+ *
+ * Inside a stage editor the change is the stage's instead: it is kept with
+ * the stage's draft, saved with the stage and discarded with it (see
+ * `StagedCodebookStore`). Files imported for it are the stage edit's own, and
+ * are committed by the stage's save, so `promote` is not used there.
  */
 export function useCodebookSectionWrite(): (
   subject: CodebookSubject,
-  next: (authoritativeDocument: SectionDoc) => SectionDoc,
+  next: SectionUpdate,
+  /** Files imported while editing, committed in the same revision. */
+  promote?: ResourcePromotion,
 ) => Promise<CodebookWriteOutcome> {
   const { adapter, protocolId } = useProtocolBuilderContext();
+  const queryClient = useQueryClient();
+  const stagedCodebook = useStagedCodebookStore();
   // The participant's own section is CREATED by the first attribute, and a
   // create is the one write here a retry can be recognised as.
   const egoKey = useKeptRequestId();
 
   return useCallback(
-    async (subject, next) => {
-      const id = sectionIdForCodebookSubject(subject);
-      const acquired = await attempt(adapter, 'AcquireLock', {
-        protocolId,
-        sectionId: id,
-      });
-      if (!acquired.isSuccess) {
-        // The participant's own attributes are the one part of the codebook a
-        // protocol need not have yet: a researcher who has asked the
-        // participant nothing has no section to lock, and the first attribute
-        // is what brings it into being. `create` mints it and serialises the
-        // call, so the write that adds the attribute is also the write that
-        // creates the section — there is no empty section to write first.
-        if (
-          subject.entity === 'ego' &&
-          acquired.refusal?._tag === 'SectionNotFound'
-        ) {
-          return createEgoCodebook(adapter, protocolId, egoKey, next);
-        }
-        if (acquired.refusal === undefined) {
-          // An acquire with no refusal on it never reached an answer: the
-          // socket dropped, and the host may well have granted the lock before
-          // it did. Studio's lease is renewed for as long as the tab is there,
-          // so a lock nobody knows about is one the section's collaborators
-          // wait out until the tab closes. Best effort, like every other
-          // release: a host that will not take it leaves nothing to act on.
-          await attempt(adapter, 'ReleaseLock', { protocolId, sectionId: id });
-        }
-        return refused(protocolRefusal(acquired.refusal));
-      }
-      if (acquired.data.lock === 'readOnly') {
-        return refused(heldRefusal(acquired.data.holder));
-      }
-
-      try {
-        let document: SectionDoc;
-        try {
-          document = next(Redacted.value(acquired.data.document));
-        } catch (error: unknown) {
-          return builderRefusal(error);
-        }
-
-        const submitted = await attempt(adapter, 'Submit', {
-          protocolId,
-          requestId: nextRequestId(),
-          sectionId: id,
-          document: Redacted.make(document),
-          revision: acquired.data.revision,
-        });
-        if (submitted.isSuccess) return { status: 'applied', sectionId: id };
-        const { refusal } = submitted;
-        if (refusal?._tag === 'NotLockHolder') {
-          return refused(heldRefusal(refusal.holder));
-        }
-        if (refusal?._tag === 'SectionsLocked') {
-          return refused(blockedRefusal(refusal.blocked));
-        }
-        if (refusal?._tag === 'InvalidShape') {
-          return refused({ kind: 'invalidShape' });
-        }
-        return refused(protocolRefusal(refusal));
-      } finally {
-        await attempt(adapter, 'ReleaseLock', { protocolId, sectionId: id });
-      }
-    },
-    [adapter, egoKey, protocolId],
+    (subject, next, promote) =>
+      stagedCodebook !== undefined
+        ? Promise.resolve(
+            stageCodebookChange(
+              stagedCodebook,
+              sectionIdForCodebookSubject(subject),
+              next,
+              // The participant's section is the one a change may bring into
+              // being, as the write below does.
+              subject.entity === 'ego' ? {} : undefined,
+            ),
+          )
+        : rewriteSection(
+            { adapter, protocolId },
+            sectionIdForCodebookSubject(subject),
+            next,
+            // The participant's own attributes are the one part of the codebook a
+            // protocol need not have yet: a researcher who has asked the
+            // participant nothing has no section to lock, and the first attribute
+            // is what brings it into being. `create` mints it and serialises the
+            // call, so the write that adds the attribute is also the write that
+            // creates the section — there is no empty section to write first.
+            subject.entity === 'ego'
+              ? () =>
+                  createEgoCodebook(
+                    { adapter, queryClient, protocolId },
+                    egoKey,
+                    next,
+                    promote,
+                  )
+              : undefined,
+            promote,
+          ),
+    [adapter, egoKey, protocolId, queryClient, stagedCodebook],
   );
 }
 
@@ -275,10 +396,10 @@ export function useCodebookSectionWrite(): (
  * overwritten.
  */
 async function createEgoCodebook(
-  adapter: ProtocolBuilderAdapter,
-  protocolId: string,
+  deps: CreateDeps,
   egoKey: KeptRequestId,
-  next: (authoritativeDocument: SectionDoc) => SectionDoc,
+  next: SectionUpdate,
+  promote?: ResourcePromotion,
 ): Promise<CodebookWriteOutcome> {
   let document: SectionDoc;
   try {
@@ -286,48 +407,62 @@ async function createEgoCodebook(
   } catch (error: unknown) {
     return builderRefusal(error);
   }
+  const { adapter, protocolId } = deps;
   const requestId = egoKey.forAsk(contentHash(document));
   const created = await attempt(adapter, 'Create', {
     protocolId,
     requestId,
     kind: 'codebookEgo',
     document: Redacted.make(document),
+    ...(promote === undefined ? {} : { promote }),
   });
-  if (created.isSuccess || created.refusal !== undefined) {
-    egoKey.settled(requestId);
-  }
+  if (created.answered) egoKey.settled(requestId);
   if (created.isSuccess) {
+    await readCreatedSection(deps, created.data.sectionId);
     return { status: 'applied', sectionId: created.data.sectionId };
   }
-  const { refusal } = created;
-  if (refusal?._tag === 'InvalidShape') {
-    return refused({ kind: 'invalidShape' });
-  }
-  if (refusal?._tag === 'SectionsLocked') {
-    return refused(blockedRefusal(refusal.blocked));
-  }
-  if (refusal?._tag === 'SectionExists') {
-    return refused({ kind: 'sectionCreatedElsewhere' });
-  }
-  return refused(protocolRefusal(refusal));
+  return refusedWrite(writeRefusal(created.refusal));
 }
 
 /**
- * Creates a new node or edge type.
+ * Creates a new node or edge type, or a layout.
  *
  * The host mints the section and the type id inside it and serialises the
  * call, so there is no lock to take and nothing for the caller to reserve.
+ *
+ * Inside a stage editor the type is the stage's instead, as every codebook
+ * change made there is (see `StagedCodebookStore`): its id is minted here, it
+ * is kept with the stage's draft, and the stage's save creates it.
  */
 export function useCreateCodebookEntity(): (
-  entity: 'node' | 'edge',
+  entity: 'node' | 'edge' | 'layout',
   document: SectionDoc,
+  /** Files imported while editing, committed with the new section. */
+  promote?: ResourcePromotion,
 ) => Promise<CodebookWriteOutcome> {
   const { adapter, protocolId } = useProtocolBuilderContext();
+  const queryClient = useQueryClient();
   const createKey = useKeptRequestId();
+  const stagedCodebook = useStagedCodebookStore();
 
   return useCallback(
-    async (entity, document) => {
-      const kind = entity === 'node' ? 'codebookNode' : 'codebookEdge';
+    async (entity, document, promote) => {
+      const kind =
+        entity === 'node'
+          ? 'codebookNode'
+          : entity === 'edge'
+            ? 'codebookEdge'
+            : 'codebookLayout';
+      if (stagedCodebook !== undefined) {
+        return stageCodebookChange(
+          stagedCodebook,
+          kind === 'codebookLayout'
+            ? sectionId({ kind, layoutId: createVariableId() })
+            : sectionId({ kind, typeId: createEntityTypeId() }),
+          () => document,
+          {},
+        );
+      }
       // Kept while the answer is uncertain, so the researcher pressing Save
       // again on a dialog that reported "could not be sent" asks the host
       // about the write it may already have made rather than making a second
@@ -341,23 +476,29 @@ export function useCreateCodebookEntity(): (
         requestId,
         kind,
         document: Redacted.make(document),
+        ...(promote === undefined ? {} : { promote }),
       });
-      if (created.isSuccess || created.refusal !== undefined) {
-        createKey.settled(requestId);
-      }
+      if (created.answered) createKey.settled(requestId);
       if (created.isSuccess) {
+        // Read in before the caller is answered: what it does next is point
+        // the stage at the new type.
+        await readCreatedSection(
+          { adapter, queryClient, protocolId },
+          created.data.sectionId,
+        );
         return { status: 'applied', sectionId: created.data.sectionId };
       }
       const { refusal } = created;
-      if (refusal?._tag === 'InvalidShape') {
-        return refused({ kind: 'invalidShape' });
-      }
-      if (refusal?._tag === 'SectionsLocked') {
-        return refused(blockedRefusal(refusal.blocked));
-      }
-      return refused(protocolRefusal(refusal));
+      // A node or edge type's section is minted by the host, so no
+      // collaborator can have made it first, and the sentence for one that
+      // did is about the participant's own section.
+      return refusedWrite(
+        refusal?._tag === 'SectionExists'
+          ? { kind: 'unreachable' }
+          : writeRefusal(refusal),
+      );
     },
-    [adapter, createKey, protocolId],
+    [adapter, createKey, protocolId, queryClient, stagedCodebook],
   );
 }
 
@@ -387,36 +528,47 @@ export function useDeleteCodebookVariable(): (
           sectionId: sectionIdForCodebookSubject(subject),
         };
       }
-      return refused(refactorRefusal(removed.refusal));
+      return refusedWrite(writeRefusal(removed.refusal));
     },
     [adapter, protocolId],
   );
 }
 
-/** Removes an entity type, its section, and every reference to it. */
-export function useDeleteCodebookEntity(): (
-  entity: 'node' | 'edge',
-  typeId: string,
+/**
+ * Makes an edge type directed or undirected, with what that changes in the
+ * stages that use it (see `RefactorSetEdgeTypeDirection`), and writes the
+ * rest of the edge type as `document` describes it in the same change. The
+ * host takes every section it writes, or refuses naming who holds one.
+ *
+ * The one reference that stops it is a Family Pedigree drawing the type,
+ * which may only be undirected.
+ */
+export function useSetEdgeTypeDirection(): (
+  change: Readonly<{
+    edgeTypeId: string;
+    directed: boolean;
+    document: SectionDoc;
+  }>,
 ) => Promise<CodebookWriteOutcome> {
   const { adapter, protocolId } = useProtocolBuilderContext();
 
   return useCallback(
-    async (entity, typeId) => {
-      const removed = await attempt(adapter, 'RefactorDeleteEntityType', {
+    async ({ document, ...change }) => {
+      const written = await attempt(adapter, 'RefactorSetEdgeTypeDirection', {
         protocolId,
-        entity,
-        typeId,
+        ...change,
+        properties: Redacted.make(document),
       });
-      if (removed.isSuccess) {
-        return {
-          status: 'applied',
-          sectionId: sectionId({
-            kind: entity === 'node' ? 'codebookNode' : 'codebookEdge',
-            typeId,
-          }),
-        };
-      }
-      return refused(refactorRefusal(removed.refusal));
+      const section = sectionId({
+        kind: 'codebookEdge',
+        typeId: change.edgeTypeId,
+      });
+      if (written.isSuccess) return { status: 'applied', sectionId: section };
+      return refusedWrite(
+        written.refusal?._tag === 'ReferencesRemain'
+          ? { kind: 'edgeTypeBoundToPedigree' }
+          : writeRefusal(written.refusal),
+      );
     },
     [adapter, protocolId],
   );

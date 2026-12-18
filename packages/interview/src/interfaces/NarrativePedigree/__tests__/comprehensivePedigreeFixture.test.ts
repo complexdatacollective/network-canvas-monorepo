@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { CurrentProtocolSchema } from '@codaco/protocol-validation';
+import {
+  CurrentProtocolSchema,
+  type InheritancePattern,
+} from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -12,15 +15,9 @@ import { buildComprehensivePedigree } from '../comprehensivePedigreeFixture';
 // SyntheticInterview.getNetwork() fills any UNSET node attribute with a random
 // faker value for count-based nodes; the fixture seeds every person via
 // addManualNode (which leaves unset attributes neutral, boolean -> false) so ego
-// identity and disease status stay deterministic across seeds.
-const EGO_VAR = 'isEgo';
-const HD_VAR = 'hasHuntingtons';
-const CF_VAR = 'hasCysticFibrosis';
-const HAEM_VAR = 'hasHaemophilia';
-const XLH_VAR = 'hasHypophosphataemia';
-const YHL_VAR = 'hasYLinkedHearingLoss';
-const MITO_VAR = 'hasMitochondrialMyopathy';
-
+// identity and disease status stay deterministic across seeds. Attributes are
+// found by the Narrative Pedigree's disease ids and the Family Pedigree's
+// participant marker.
 const SEEDS = [1, 2, 3, 4];
 
 describe('pedigree demonstration protocols', () => {
@@ -31,12 +28,15 @@ describe('pedigree demonstration protocols', () => {
   ])(
     'validates the %s scenario against the current schema',
     async (_, interview) => {
-      const { schemaVersion, codebook, stages } = interview.getProtocol();
+      const { schemaVersion, localization, codebook, stages, interfaceText } =
+        interview.getProtocol();
       const result = await CurrentProtocolSchema.safeParseAsync({
         name: 'Pedigree demonstration',
         schemaVersion,
+        localization,
         codebook,
         stages,
+        interfaceText,
         assetManifest: {},
       });
       expect(result.success, JSON.stringify(result, null, 2)).toBe(true);
@@ -46,13 +46,39 @@ describe('pedigree demonstration protocols', () => {
 
 describe('comprehensive pedigree — deterministic synthetic data', () => {
   for (const seed of SEEDS) {
-    const persons = buildComprehensivePedigree(seed).getNetwork().nodes;
+    const si = buildComprehensivePedigree(seed);
+    const persons = si.getNetwork().nodes;
+    const { stages } = si.getProtocol();
+    const source = stages.find((stage) => stage.type === 'FamilyPedigree');
+    const narrative = stages.find(
+      (stage) => stage.type === 'NarrativePedigree',
+    );
+    const EGO_VAR =
+      source?.type === 'FamilyPedigree'
+        ? source.nodeConfiguration.egoAttribute
+        : '';
+    // Each condition in the fixture has its own inheritance pattern.
+    const attributeOf = (pattern: InheritancePattern) =>
+      (narrative?.type === 'NarrativePedigree'
+        ? narrative.diseases.find(
+            (candidate) => candidate.inheritancePattern === pattern,
+          )?.attribute
+        : undefined) ?? '';
+    const HD_VAR = attributeOf('autosomalDominant');
+    const CF_VAR = attributeOf('autosomalRecessive');
+    const HAEM_VAR = attributeOf('xLinkedRecessive');
+    const XLH_VAR = attributeOf('xLinkedDominant');
+    const YHL_VAR = attributeOf('yLinked');
+    const MITO_VAR = attributeOf('mitochondrial');
 
     const idsWith = (variable: string) =>
       persons
-        .filter((n) => n[entityAttributesProperty][variable] === true)
+        .filter(
+          (n) =>
+            variable !== '' && n[entityAttributesProperty][variable] === true,
+        )
         .map((n) => n[entityPrimaryKeyProperty])
-        .sort();
+        .toSorted();
 
     it(`seed ${seed}: exactly one ego`, () => {
       expect(idsWith(EGO_VAR)).toEqual(['ego']);

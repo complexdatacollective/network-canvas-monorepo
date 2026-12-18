@@ -6,7 +6,13 @@ import {
 
 import { expect } from '../fixtures/matrix-test.js';
 import { TieStrengthCensusFixture } from '../fixtures/tie-strength-census-fixture.js';
+import { e2eVariableId } from '../helpers/codebook-ids.js';
 import type { InterfaceScenarios } from './types.js';
+
+// The ids of the variables these scenarios name.
+const CLOSENESS = e2eVariableId('closeness');
+const LEVEL = e2eVariableId('level');
+const STRENGTH = e2eVariableId('strength');
 
 // Ordinal option set reused by most scenarios. Values seed the option-card
 // `data-value`s; labels seed the rendered card text.
@@ -23,11 +29,11 @@ const STRENGTH_OPTIONS = [
  *   its pairs come entirely from the seeded network; `buildSyntheticPayload`
  *   only installs the builder's nodes/edges when `seedNetwork` is true
  *   (synthetic-payload.ts:147-149), otherwise the interview starts empty and
- *   the stage FORCE-skips (TieStrengthCensus.tsx:234-237).
+ *   the stage has no pairs and navigation passes it.
  * - Edge attributes are keyed by the codebook variable id, and network
  *   entities use the `_uid`/`attributes` shared-consts keys — not literal
- *   `.id`/`.Strength`. Each edge variable is given an explicit kebab-case id so
- *   assertions can read it precisely (VariableNameSchema allows [a-z0-9._:-]).
+ *   `.id`/`.Strength`. Codebook ids are UUIDs, so each edge variable is given
+ *   a fixed id from `e2eVariableId` that the assertions can read.
  * - `addEdge`/`updateEdge` are async thunks, so post-mutation network reads are
  *   wrapped in `expect.poll` rather than read synchronously.
  * - The e2e host mounts Shell without stage navigation (App.tsx:151-161), so
@@ -40,12 +46,11 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
   interfaceType: 'TieStrengthCensus',
   scenarios: [
     {
-      id: 'intro-panel-and-first-selection',
+      id: 'opens-on-first-pair-and-first-selection',
       covers: [
         'id',
         'label',
         'interviewScript',
-        'introductionPanel',
         'prompts[].createEdge',
         'prompts[].text',
         'codebook.edge.variable.options',
@@ -56,10 +61,10 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
-          id: 'strength',
+          id: STRENGTH,
           name: 'Strength',
           type: 'ordinal',
           options: STRENGTH_OPTIONS,
@@ -68,16 +73,11 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
           label: 'Rate Relationships (menu)',
           interviewScript: 'Internal note: use a warm tone.',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', type: person.id },
-          introductionPanel: {
-            title: 'Rate Your Relationships',
-            text: 'You will be shown pairs of people from your network. For each pair, indicate the strength of their relationship.',
-          },
         });
         stage.addPrompt({
           text: 'How close are these two people?',
           createEdge: friendship.id,
-          edgeVariable: 'strength',
+          edgeVariable: STRENGTH,
           negativeLabel: 'Not close',
         });
         return synth;
@@ -85,10 +85,8 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       run: async ({ page, interview, protocol }) => {
         const tsc = new TieStrengthCensusFixture(page);
 
-        await expect(
-          page.getByRole('heading', { name: 'Rate Your Relationships' }),
-        ).toBeVisible();
-        await expect(page.getByRole('listbox')).toHaveCount(0);
+        // The stage opens directly on its first pair.
+        await tsc.waitForFirstPair();
         // label is menu-only config; interviewScript is authoring-only.
         await expect(page.getByText('Rate Relationships (menu)')).toHaveCount(
           0,
@@ -96,11 +94,6 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         await expect(
           page.getByText('Internal note: use a warm tone.'),
         ).toHaveCount(0);
-
-        const urlBefore = page.url();
-        await tsc.dismissIntro();
-        // The first Next dismisses the intro without advancing the URL step.
-        expect(page.url()).toBe(urlBefore);
 
         const options = page.getByRole('option');
         await expect(options).toHaveCount(4);
@@ -125,7 +118,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
 
         const network = await protocol.getNetworkState(interview.interviewId);
         const edge = network!.edges[0]!;
-        expect(edge[entityAttributesProperty].strength).toBe(2);
+        expect(edge[entityAttributesProperty][STRENGTH]).toBe(2);
         expect(edge.type).toBeTruthy();
 
         const fromNode = network!.nodes.find(
@@ -146,7 +139,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
     },
     {
       id: 'subject-type-scoping',
-      covers: ['subject.type'],
+      covers: ['prompts[].nodeTypes'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -155,7 +148,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const placeName = place.addVariable({ type: 'text', name: 'name' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
-          id: 'strength',
+          id: STRENGTH,
           name: 'Strength',
           type: 'ordinal',
           options: STRENGTH_OPTIONS,
@@ -163,16 +156,12 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const censusStage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', type: person.id },
-          introductionPanel: {
-            title: 'Rate Your Relationships',
-            text: 'Intro.',
-          },
         });
         censusStage.addPrompt({
           text: 'How close are these two people?',
           createEdge: friendship.id,
-          edgeVariable: 'strength',
+          nodeTypes: [person.id],
+          edgeVariable: STRENGTH,
           negativeLabel: 'Not close',
         });
         // Two Place nodes that must never be paired or connected.
@@ -184,19 +173,13 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         });
         synth.addInformationStage({
           title: 'Scoping Complete',
-          items: [
-            {
-              id: 'done-item',
-              type: 'text',
-              content: 'You have finished the census.',
-            },
-          ],
+          text: 'You have finished the census.',
         });
         return synth;
       },
       run: async ({ page, interview, protocol }) => {
         const tsc = new TieStrengthCensusFixture(page);
-        await tsc.dismissIntro();
+        await tsc.waitForFirstPair();
 
         const collected: [string, string][] = [];
         for (let i = 0; i < 3; i++) {
@@ -252,10 +235,10 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
-          id: 'strength',
+          id: STRENGTH,
           name: 'Strength',
           type: 'ordinal',
           options: [
@@ -265,7 +248,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
           ],
         });
         friendship.addVariable({
-          id: 'closeness',
+          id: CLOSENESS,
           name: 'Closeness',
           type: 'ordinal',
           options: [
@@ -277,33 +260,28 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const stage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', type: person.id },
-          introductionPanel: {
-            title: 'Rate Your Relationships',
-            text: 'Intro.',
-          },
         });
         stage.addPrompt({
           text: 'Prompt A text',
           createEdge: friendship.id,
-          edgeVariable: 'strength',
+          edgeVariable: STRENGTH,
           negativeLabel: 'No Friendship',
         });
         stage.addPrompt({
           text: 'Prompt B text',
           createEdge: friendship.id,
-          edgeVariable: 'closeness',
+          edgeVariable: CLOSENESS,
           negativeLabel: 'No Closeness',
         });
         synth.addInformationStage({
           title: 'Census Complete',
-          items: [{ id: 'done-item', type: 'text', content: 'All done.' }],
+          text: 'All done.',
         });
         return synth;
       },
       run: async ({ page, interview, protocol, stage }) => {
         const tsc = new TieStrengthCensusFixture(page);
-        await tsc.dismissIntro();
+        await tsc.waitForFirstPair();
         // One pip per prompt.
         await expect(page.locator('[data-active]')).toHaveCount(2);
 
@@ -333,7 +311,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const before = await protocol.getNetworkState(interview.interviewId);
         await page.getByTestId('next-button').click();
         await expect(
-          page.getByText('Please select a response before continuing.'),
+          page.getByText('You must answer this question before continuing.'),
         ).toBeVisible();
         const afterToast = await protocol.getNetworkState(
           interview.interviewId,
@@ -360,8 +338,8 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const network = await protocol.getNetworkState(interview.interviewId);
         // One Friendship edge per pair, each carrying BOTH prompt variables.
         for (const edge of network!.edges) {
-          expect(edge[entityAttributesProperty].strength).toBeDefined();
-          expect(edge[entityAttributesProperty].closeness).toBeDefined();
+          expect(edge[entityAttributesProperty][STRENGTH]).toBeDefined();
+          expect(edge[entityAttributesProperty][CLOSENESS]).toBeDefined();
         }
       },
     },
@@ -371,10 +349,10 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
-          id: 'strength',
+          id: STRENGTH,
           name: 'Strength',
           type: 'ordinal',
           options: STRENGTH_OPTIONS,
@@ -382,29 +360,24 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const stage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', type: person.id },
-          introductionPanel: {
-            title: 'Rate Your Relationships',
-            text: 'Intro.',
-          },
         });
         stage.addPrompt({
           text: 'How close are these two people?',
           createEdge: friendship.id,
-          edgeVariable: 'strength',
+          edgeVariable: STRENGTH,
           negativeLabel: 'Not close',
         });
         return synth;
       },
       run: async ({ page, interview, protocol }) => {
         const tsc = new TieStrengthCensusFixture(page);
-        await tsc.dismissIntro();
+        await tsc.waitForFirstPair();
         const pairLabelsBefore = await tsc.getPairLabels();
 
         await interview.nextButton.click();
 
         await expect(
-          page.getByText('Please select a response before continuing.'),
+          page.getByText('You must answer this question before continuing.'),
         ).toBeVisible();
         await expect.poll(() => tsc.getPairLabels()).toEqual(pairLabelsBefore);
 
@@ -423,10 +396,10 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
-          id: 'strength',
+          id: STRENGTH,
           name: 'Strength',
           type: 'ordinal',
           options: STRENGTH_OPTIONS,
@@ -434,23 +407,18 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const stage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', type: person.id },
-          introductionPanel: {
-            title: 'Rate Your Relationships',
-            text: 'Intro.',
-          },
         });
         stage.addPrompt({
           text: 'How close are these two people?',
           createEdge: friendship.id,
-          edgeVariable: 'strength',
+          edgeVariable: STRENGTH,
           negativeLabel: 'Not close',
         });
         return synth;
       },
       run: async ({ page, interview, protocol }) => {
         const tsc = new TieStrengthCensusFixture(page);
-        await tsc.dismissIntro();
+        await tsc.waitForFirstPair();
         const pair1Labels = await tsc.getPairLabels();
 
         await tsc.selectOption(2);
@@ -463,7 +431,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
           .toBe(1);
         let network = await protocol.getNetworkState(interview.interviewId);
         const edgeId = network!.edges[0]![entityPrimaryKeyProperty];
-        expect(network!.edges[0]![entityAttributesProperty].strength).toBe(2);
+        expect(network!.edges[0]![entityAttributesProperty][STRENGTH]).toBe(2);
 
         // Auto-advance fired on the real 350ms timer.
         await tsc.waitForPairChange(pair1Labels);
@@ -477,7 +445,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         await expect
           .poll(async () => {
             const net = await protocol.getNetworkState(interview.interviewId);
-            return net?.edges[0]?.[entityAttributesProperty].strength;
+            return net?.edges[0]?.[entityAttributesProperty][STRENGTH];
           })
           .toBe(3);
         network = await protocol.getNetworkState(interview.interviewId);
@@ -496,10 +464,10 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
-          id: 'strength',
+          id: STRENGTH,
           name: 'Strength',
           type: 'ordinal',
           options: STRENGTH_OPTIONS,
@@ -507,26 +475,21 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const stage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', type: person.id },
-          introductionPanel: {
-            title: 'Rate Your Relationships',
-            text: 'Intro.',
-          },
         });
         stage.addPrompt({
           text: 'How close are these two people?',
           createEdge: friendship.id,
-          edgeVariable: 'strength',
+          edgeVariable: STRENGTH,
           negativeLabel: 'Not close',
         });
         // Pre-seed an edge on pair 1 (nodes[0]-nodes[1]) with Strength = 3.
         synth.addEdges([[0, 1]], friendship.id);
-        synth.setEdgeAttribute(0, 'strength', 3);
+        synth.setEdgeAttribute(0, STRENGTH, 3);
         return synth;
       },
       run: async ({ page, interview, protocol }) => {
         const tsc = new TieStrengthCensusFixture(page);
-        await tsc.dismissIntro();
+        await tsc.waitForFirstPair();
         const pair1Labels = await tsc.getPairLabels();
 
         // Pre-selection reflects the seeded edge value and connector state.
@@ -573,20 +536,22 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         'stage-completion',
       ],
       slow: true,
+      currentStep: 1,
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addInformationStage({ title: 'Before the stage' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
-          id: 'strength',
+          id: STRENGTH,
           name: 'Strength',
           type: 'ordinal',
           options: STRENGTH_OPTIONS,
         });
         const trust = synth.addEdgeType({ name: 'Trust' });
         trust.addVariable({
-          id: 'level',
+          id: LEVEL,
           name: 'Level',
           type: 'ordinal',
           options: [
@@ -598,33 +563,28 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const stage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', type: person.id },
-          introductionPanel: {
-            title: 'Rate Your Relationships',
-            text: 'Intro.',
-          },
         });
         stage.addPrompt({
           text: 'Rate friendship strength',
           createEdge: friendship.id,
-          edgeVariable: 'strength',
+          edgeVariable: STRENGTH,
           negativeLabel: 'No Friendship',
         });
         stage.addPrompt({
           text: 'Rate trust level',
           createEdge: trust.id,
-          edgeVariable: 'level',
+          edgeVariable: LEVEL,
           negativeLabel: 'No Trust',
         });
         synth.addInformationStage({
           title: 'Census Complete',
-          items: [{ id: 'done-item', type: 'text', content: 'All done.' }],
+          text: 'All done.',
         });
         return synth;
       },
       run: async ({ page, interview, protocol, stage }) => {
         const tsc = new TieStrengthCensusFixture(page);
-        await tsc.dismissIntro();
+        await tsc.waitForFirstPair();
 
         // Prompt A forward pass.
         const pair1 = await tsc.getPairLabels();
@@ -659,14 +619,16 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         await expect.poll(() => tsc.getPairLabels()).toEqual(pair1);
         await expect(tsc.getOption(2)).toHaveAttribute('aria-selected', 'true');
 
-        // Back 4 -> intro.
+        // Back 4 -> leaves the stage for the one before it.
         await page.getByTestId('previous-button').click();
+        await expect(page).toHaveURL(/step=0/);
         await expect(
-          page.getByRole('heading', { name: 'Rate Your Relationships' }),
+          page.getByRole('heading', { name: 'Before the stage' }),
         ).toBeVisible();
 
-        // Re-advance forward through prompt A; every pair is already answered.
-        await tsc.dismissIntro();
+        // Re-enter and advance through prompt A; every pair is already answered.
+        await interview.next();
+        await tsc.waitForFirstPair();
         await expect.poll(() => tsc.getPairLabels()).toEqual(pair1);
         await page.getByTestId('next-button').click();
         await tsc.waitForPairChange(pair1);
@@ -720,23 +682,21 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
 
         // Friendship (strength): pair 1 = 2, pair 2 = 1, pair 3 declined.
         expect(
-          edgeBetween(p1a, p1b, 'strength')?.[entityAttributesProperty]
-            .strength,
+          edgeBetween(p1a, p1b, STRENGTH)?.[entityAttributesProperty][STRENGTH],
         ).toBe(2);
         expect(
-          edgeBetween(p2a, p2b, 'strength')?.[entityAttributesProperty]
-            .strength,
+          edgeBetween(p2a, p2b, STRENGTH)?.[entityAttributesProperty][STRENGTH],
         ).toBe(1);
-        expect(edgeBetween(p3a, p3b, 'strength')).toBeUndefined();
+        expect(edgeBetween(p3a, p3b, STRENGTH)).toBeUndefined();
 
         // Trust (level): pair 2 = 3, pair 3 = 1, pair 1 declined.
         expect(
-          edgeBetween(p2a, p2b, 'level')?.[entityAttributesProperty].level,
+          edgeBetween(p2a, p2b, LEVEL)?.[entityAttributesProperty][LEVEL],
         ).toBe(3);
         expect(
-          edgeBetween(p3a, p3b, 'level')?.[entityAttributesProperty].level,
+          edgeBetween(p3a, p3b, LEVEL)?.[entityAttributesProperty][LEVEL],
         ).toBe(1);
-        expect(edgeBetween(p1a, p1b, 'level')).toBeUndefined();
+        expect(edgeBetween(p1a, p1b, LEVEL)).toBeUndefined();
       },
     },
     {
@@ -746,13 +706,13 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({
           name: 'Friendship',
           color: 'edge-color-seq-3',
         });
         friendship.addVariable({
-          id: 'strength',
+          id: STRENGTH,
           name: 'Strength',
           type: 'ordinal',
           options: STRENGTH_OPTIONS,
@@ -760,27 +720,22 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const stage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', type: person.id },
-          introductionPanel: {
-            title: 'Rate Your Relationships',
-            text: 'Intro.',
-          },
         });
         stage.addPrompt({
           text: 'How close are these two people?',
           createEdge: friendship.id,
-          edgeVariable: 'strength',
+          edgeVariable: STRENGTH,
           negativeLabel: 'Not close',
         });
         // Seed pair 1's edge so the connector deterministically shows its edge
         // colour without racing the auto-advance timer.
         synth.addEdges([[0, 1]], friendship.id);
-        synth.setEdgeAttribute(0, 'strength', 2);
+        synth.setEdgeAttribute(0, STRENGTH, 2);
         return synth;
       },
       run: async ({ page }) => {
         const tsc = new TieStrengthCensusFixture(page);
-        await tsc.dismissIntro();
+        await tsc.waitForFirstPair();
 
         await expect(tsc.getOption(2)).toHaveAttribute('aria-selected', 'true');
         // edgeColorMap['edge-color-seq-3'] === '[--edge-color:var(--edge-3)]'.
@@ -794,10 +749,10 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
-          id: 'strength',
+          id: STRENGTH,
           name: 'Strength',
           type: 'ordinal',
           options: STRENGTH_OPTIONS,
@@ -806,23 +761,18 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
           label: 'Census menu label',
           interviewScript: 'Never rendered in the interview DOM.',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', type: person.id },
-          introductionPanel: {
-            title: 'Rate Your Relationships',
-            text: 'Intro.',
-          },
         });
         stage.addPrompt({
           text: 'How close are these two people?',
           createEdge: friendship.id,
-          edgeVariable: 'strength',
+          edgeVariable: STRENGTH,
           negativeLabel: 'Not close',
         });
         return synth;
       },
       run: async ({ page }) => {
         const tsc = new TieStrengthCensusFixture(page);
-        await tsc.dismissIntro();
+        await tsc.waitForFirstPair();
         await expect(tsc.listbox).toBeVisible();
 
         // The e2e host mounts Shell without stage navigation, so no stages
@@ -835,6 +785,156 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         await expect(
           page.getByText('Never rendered in the interview DOM.'),
         ).toHaveCount(0);
+      },
+    },
+
+    {
+      id: 'directed-two-step',
+      covers: ['directed-two-step'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const person = synth.addNodeType({ name: 'Person' });
+        const name = person.addVariable({ type: 'text', name: 'name' });
+        const advises = synth.addEdgeType({ name: 'Advises', directed: true });
+        advises.addVariable({
+          id: STRENGTH,
+          name: 'Strength',
+          type: 'ordinal',
+          options: STRENGTH_OPTIONS,
+        });
+        const knows = synth.addEdgeType({ name: 'Knows' });
+        knows.addVariable({
+          id: CLOSENESS,
+          name: 'Closeness',
+          type: 'ordinal',
+          options: STRENGTH_OPTIONS,
+        });
+        const stage = synth.addStage('TieStrengthCensus', {
+          label: 'Rate Relationships',
+        });
+        stage.addPrompt({
+          text: 'How strongly does the first person advise the second?',
+          createEdge: advises.id,
+          edgeVariable: STRENGTH,
+          negativeLabel: 'Not at all',
+        });
+        stage.addPrompt({
+          text: 'How close are these two people?',
+          createEdge: knows.id,
+          edgeVariable: CLOSENESS,
+          negativeLabel: 'Not close',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-ada', {
+          [name.id]: 'Ada',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-grace', {
+          [name.id]: 'Grace',
+        });
+        return synth;
+      },
+      run: async ({ page, interview, protocol, stage }) => {
+        const tsc = new TieStrengthCensusFixture(page);
+        const advice = async () =>
+          (await protocol.getNetworkState(interview.interviewId))?.edges
+            .filter((edge) => STRENGTH in edge[entityAttributesProperty])
+            .map((edge) => [
+              edge.from,
+              edge.to,
+              edge[entityAttributesProperty][STRENGTH],
+            ]);
+        await tsc.waitForFirstPair();
+
+        // One pair, asked once in each direction, back to back, each
+        // direction with a strength of its own.
+        await expect.poll(() => tsc.getPairLabels()).toEqual(['Ada', 'Grace']);
+        await tsc.selectOption(3);
+        await tsc.waitForPairChange(['Ada', 'Grace']);
+        await expect.poll(() => tsc.getPairLabels()).toEqual(['Grace', 'Ada']);
+        await tsc.selectOption(1);
+
+        await expect(
+          stage.getPrompt('How close are these two people?'),
+        ).toBeVisible();
+        await expect.poll(advice).toEqual([
+          ['p-ada', 'p-grace', 3],
+          ['p-grace', 'p-ada', 1],
+        ]);
+
+        // Declining one direction removes only that direction.
+        await page.getByTestId('previous-button').click();
+        await expect.poll(() => tsc.getPairLabels()).toEqual(['Grace', 'Ada']);
+        await expect(tsc.getOption(1)).toHaveAttribute('aria-selected', 'true');
+        await tsc.selectDecline('Not at all');
+        await expect.poll(advice).toEqual([['p-ada', 'p-grace', 3]]);
+      },
+    },
+    {
+      id: 'endpoint-rule-pairs',
+      covers: ['endpoint-rule-pairs'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const person = synth.addNodeType({ name: 'Person' });
+        const personName = person.addVariable({ type: 'text', name: 'name' });
+        const place = synth.addNodeType({ name: 'Place' });
+        const placeName = place.addVariable({ type: 'text', name: 'name' });
+        const visits = synth.addEdgeType({
+          name: 'Visits',
+          directed: true,
+          endpointRules: [{ sourceType: person.id, targetType: place.id }],
+        });
+        visits.addVariable({
+          id: STRENGTH,
+          name: 'Frequency',
+          type: 'ordinal',
+          options: STRENGTH_OPTIONS,
+        });
+        const stage = synth.addStage('TieStrengthCensus', {
+          label: 'Rate Relationships',
+        });
+        stage.addPrompt({
+          text: 'How often does this person visit this place?',
+          createEdge: visits.id,
+          nodeTypes: [person.id, place.id],
+          edgeVariable: STRENGTH,
+          negativeLabel: 'Never',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-ada', {
+          [personName.id]: 'Ada',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-grace', {
+          [personName.id]: 'Grace',
+        });
+        synth.addManualNode(stage.id, place.id, 'pl-cafe', {
+          [placeName.id]: 'Cafe',
+        });
+        synth.addInformationStage({ title: 'After the stage' });
+        return synth;
+      },
+      run: async ({ page, interview, protocol }) => {
+        const tsc = new TieStrengthCensusFixture(page);
+        await tsc.waitForFirstPair();
+
+        // Only a person may visit a place: two people are never asked about,
+        // and the place is never the first of a pair.
+        await expect.poll(() => tsc.getPairLabels()).toEqual(['Ada', 'Cafe']);
+        await tsc.selectOption(2);
+        await tsc.waitForPairChange(['Ada', 'Cafe']);
+        await expect.poll(() => tsc.getPairLabels()).toEqual(['Grace', 'Cafe']);
+        await tsc.selectDecline('Never');
+
+        await expect(
+          page.getByRole('heading', { name: 'After the stage' }),
+        ).toBeVisible();
+        const network = await protocol.getNetworkState(interview.interviewId);
+        expect(
+          network?.edges.map((edge) => [
+            edge.from,
+            edge.to,
+            edge[entityAttributesProperty][STRENGTH],
+          ]),
+        ).toEqual([['p-ada', 'pl-cafe', 2]]);
       },
     },
   ],

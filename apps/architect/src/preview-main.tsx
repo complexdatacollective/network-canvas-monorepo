@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 
 import '@codaco/tailwind-config/fonts/inclusive-sans.css';
 import '@codaco/tailwind-config/fonts/nunito.css';
+import '@codaco/tailwind-config/fonts/readex-pro.css';
 import { applyFreshLoadServiceWorkerUpdate } from '@codaco/fresco-ui/appUpdate/applyFreshLoadServiceWorkerUpdate';
 import { registerPwaBuildLease } from '@codaco/fresco-ui/appUpdate/registerPwaBuildLease';
 
@@ -12,7 +13,6 @@ import {
   PreviewDocumentMetadata,
 } from './i18n/documentMetadata';
 import { loadStartupLocale } from './i18n/imperative';
-import { getAppServiceWorkerContainer } from './utils/pwa';
 
 registerPwaBuildLease(__PWA_BUILD_ID__);
 
@@ -27,10 +27,7 @@ async function startPreview(): Promise<void> {
   // controlling worker. Complete the same pre-render handoff as the main app so
   // deferred preview chunks and offline fallbacks belong to that new shell.
   // Explicit no-reload mode keeps the popup on its original navigation.
-  await applyFreshLoadServiceWorkerUpdate({
-    reload: false,
-    serviceWorker: getAppServiceWorkerContainer(),
-  });
+  await applyFreshLoadServiceWorkerUpdate({ reload: false });
   await startupLocaleReady;
 
   const root = document.getElementById('root');

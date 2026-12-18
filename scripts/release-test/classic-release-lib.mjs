@@ -211,21 +211,23 @@ export async function launchElectron({ executablePath, userDataDir }) {
     timeout: 60_000,
   });
   await app.evaluate(({ app: electronApp, BrowserWindow }) => {
-    const unthrottle = (w) => w.webContents.setBackgroundThrottling(false);
-    BrowserWindow.getAllWindows().forEach(unthrottle);
-    electronApp.on('browser-window-created', (_, w) => unthrottle(w));
+    for (const w of BrowserWindow.getAllWindows()) {
+      w.webContents.setBackgroundThrottling(false);
+    }
+    electronApp.on('browser-window-created', (_, w) =>
+      w.webContents.setBackgroundThrottling(false),
+    );
   });
   await app.evaluate(({ dialog }) => {
     const queues = { open: [], save: [], message: [] };
     const log = [];
     globalThis.__rtDialogs = { queues, log };
     // Each dialog function takes an optional BrowserWindow before options.
-    const optionsOf = (args) => args[args.length - 1] ?? {};
     dialog.showOpenDialog = async (...args) => {
       const filePath = queues.open.shift();
       log.push({
         kind: 'open',
-        title: optionsOf(args).title ?? null,
+        title: args.at(-1)?.title ?? null,
         filePath,
       });
       return filePath
@@ -233,7 +235,7 @@ export async function launchElectron({ executablePath, userDataDir }) {
         : { canceled: true, filePaths: [] };
     };
     dialog.showSaveDialog = async (...args) => {
-      const options = optionsOf(args);
+      const options = args.at(-1) ?? {};
       const filePath = queues.save.shift();
       log.push({
         kind: 'save',
@@ -244,7 +246,7 @@ export async function launchElectron({ executablePath, userDataDir }) {
       return filePath ? { canceled: false, filePath } : { canceled: true };
     };
     dialog.showMessageBox = async (...args) => {
-      const options = optionsOf(args);
+      const options = args.at(-1) ?? {};
       const response = queues.message.length ? queues.message.shift() : 0;
       log.push({
         kind: 'message',
@@ -769,14 +771,14 @@ export async function inspectInterviewerExport(zipBuffer, expected) {
           n.querySelector(':scope > data[key="label"]')?.textContent ?? '',
         ]),
       );
-      const graphLabels = [...labelOf.values()].sort((a, b) =>
+      const graphLabels = [...labelOf.values()].toSorted((a, b) =>
         a.localeCompare(b),
       );
       add(
         'graphml nodes are the ones created',
         JSON.stringify(graphLabels) ===
           JSON.stringify(
-            [...expected.nodeNames].sort((a, b) => a.localeCompare(b)),
+            expected.nodeNames.toSorted((a, b) => a.localeCompare(b)),
           ),
         `got ${graphLabels.join(', ') || 'none'}`,
       );
@@ -787,11 +789,11 @@ export async function inspectInterviewerExport(zipBuffer, expected) {
               labelOf.get(e.getAttribute('source')),
               labelOf.get(e.getAttribute('target')),
             ]
-              .sort((a, b) => (a ?? '').localeCompare(b ?? ''))
+              .toSorted((a, b) => (a ?? '').localeCompare(b ?? ''))
               .join('–'),
         );
-        const want = [...expected.edgeBetween]
-          .sort((a, b) => a.localeCompare(b))
+        const want = expected.edgeBetween
+          .toSorted((a, b) => a.localeCompare(b))
           .join('–');
         add(
           `graphml has the ${want} edge`,
@@ -836,12 +838,14 @@ export async function inspectInterviewerExport(zipBuffer, expected) {
   let nodes = [];
   if (nodeFile) {
     nodes = parseCsv(await read(nodeFile));
-    const labels = nodes.map((n) => n.name).sort((a, b) => a.localeCompare(b));
+    const labels = nodes
+      .map((n) => n.name)
+      .toSorted((a, b) => a.localeCompare(b));
     add(
       'exported nodes are the ones created',
       JSON.stringify(labels) ===
         JSON.stringify(
-          [...expected.nodeNames].sort((a, b) => a.localeCompare(b)),
+          expected.nodeNames.toSorted((a, b) => a.localeCompare(b)),
         ),
       `got ${labels.join(', ') || 'none'}`,
     );
@@ -878,11 +882,11 @@ export async function inspectInterviewerExport(zipBuffer, expected) {
       const nameOf = new Map(nodes.map((n) => [n.nodeID, n.name]));
       const pairs = edges.map((e) =>
         [nameOf.get(e.from), nameOf.get(e.to)]
-          .sort((a, b) => (a ?? '').localeCompare(b ?? ''))
+          .toSorted((a, b) => (a ?? '').localeCompare(b ?? ''))
           .join('–'),
       );
-      const want = [...expected.edgeBetween]
-        .sort((a, b) => a.localeCompare(b))
+      const want = expected.edgeBetween
+        .toSorted((a, b) => a.localeCompare(b))
         .join('–');
       add(
         `the ${expected.edgeType} edge connects ${want}`,

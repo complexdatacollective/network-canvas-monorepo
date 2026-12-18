@@ -39,7 +39,11 @@ type FormEditorCase = Readonly<{
   editor: Partial<StageEditorRegistry>;
   /** Every section the editor lists, in the order it lists them. */
   sections: readonly string[];
-  /** The top-level stage keys those sections have a field for. */
+  /**
+   * The top-level stage keys those sections have a field for, and
+   * `conditions`, which every stage editor registers for the "If"s its text
+   * may hold.
+   */
   ownedKeys: readonly string[];
 }>;
 
@@ -57,8 +61,8 @@ const FORM_EDITORS: FormEditorCase[] = [
     interfaceName: 'Information',
     stageId: 'information-1',
     editor: informationStageEditor,
-    sections: ['Page content', 'Skip logic', 'Interviewer guidance'],
-    ownedKeys: ['items', 'label', 'title'],
+    sections: ['Content', 'Skip logic', 'Interviewer guidance'],
+    ownedKeys: ['conditions', 'content', 'label'],
   },
   {
     interfaceName: 'EgoForm',
@@ -70,7 +74,7 @@ const FORM_EDITORS: FormEditorCase[] = [
       'Skip logic',
       'Interviewer guidance',
     ],
-    ownedKeys: ['form', 'introductionPanel', 'label'],
+    ownedKeys: ['conditions', 'form', 'introductionPanel', 'label'],
   },
   {
     interfaceName: 'AlterForm',
@@ -78,13 +82,12 @@ const FORM_EDITORS: FormEditorCase[] = [
     editor: alterFormStageEditor,
     sections: [
       'Node setup',
-      'Stage filter',
-      'Task introduction',
+      'Filter network',
       'Form configuration',
       'Skip logic',
       'Interviewer guidance',
     ],
-    ownedKeys: ['form', 'introductionPanel', 'label', 'subject'],
+    ownedKeys: ['conditions', 'form', 'label', 'subject'],
   },
   {
     interfaceName: 'AlterEdgeForm',
@@ -92,13 +95,12 @@ const FORM_EDITORS: FormEditorCase[] = [
     editor: alterEdgeFormStageEditor,
     sections: [
       'Edge setup',
-      'Stage filter',
-      'Task introduction',
+      'Filter network',
       'Form configuration',
       'Skip logic',
       'Interviewer guidance',
     ],
-    ownedKeys: ['form', 'introductionPanel', 'label', 'subject'],
+    ownedKeys: ['conditions', 'form', 'label', 'subject'],
   },
 ];
 

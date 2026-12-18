@@ -2,6 +2,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import type { DyadCensusMetadataItem } from '@codaco/shared-consts';
 
+import { parsePairLabel } from './pair-label.js';
+
 // `window.__interviewStore` typing comes from Shell.tsx's global augmentation,
 // which is in this program because the e2e tsconfig resolves @codaco/interview
 // to the package source.
@@ -9,12 +11,12 @@ import type { DyadCensusMetadataItem } from '@codaco/shared-consts';
 /**
  * Fixture for DyadCensus stages.
  *
- * DyadCensus iterates through all unordered pairs of subject-type nodes with a
- * binary Yes/No BooleanField, one pair per screen, auto-advancing after each
- * answer. Changed answers retain a 350ms selection animation in normal
- * sessions and advance immediately when motion is disabled. Per-prompt answers
- * are NOT reflected in the shared network graph alone — read them from Redux
- * via `getStageMetadata(step)`.
+ * DyadCensus iterates through all unordered pairs of nodes of each prompt's
+ * node types with a binary Yes/No BooleanField, one pair per screen,
+ * auto-advancing after each answer. Changed answers retain a 350ms selection
+ * animation in normal sessions and advance immediately when motion is disabled.
+ * Per-prompt answers are NOT reflected in the shared network graph alone —
+ * read them from Redux via `getStageMetadata(step)`.
  *
  * Instantiate directly in a scenario: `new DyadCensusFixture(page)`.
  */
@@ -25,19 +27,11 @@ export class DyadCensusFixture {
     this.page = page;
   }
 
-  /** The introduction panel's h1 heading. Required on every DyadCensus stage. */
-  get introHeading(): Locator {
-    return this.page.getByRole('heading', { level: 1 });
-  }
-
   /**
-   * Dismiss the introduction panel. Unlike `InterviewFixture.dismissIntro()`
-   * (which waits for a `[data-stage-section="form"]` marker used by
-   * AlterForm/AlterEdgeForm), DyadCensus renders a BooleanField directly, so we
-   * wait for the first radio to become visible instead.
+   * Wait for the first pair's Yes/No choice. DyadCensus opens directly on its
+   * first pair and renders a BooleanField, so wait for the first radio.
    */
-  async dismissIntro(): Promise<void> {
-    await this.page.getByTestId('next-button').click();
+  async waitForFirstPair(): Promise<void> {
     await expect(this.page.getByRole('radio').first()).toBeVisible();
   }
 
@@ -62,14 +56,43 @@ export class DyadCensusFixture {
     await this.noOption.click();
   }
 
-  /** The two node buttons for the pair currently on screen, in DOM order. */
+  /**
+   * The two node buttons for the pair currently on screen, in DOM order: the
+   * header joined to the card that contains the answers.
+   */
   pairNodes(): Locator {
-    return this.page.locator('.w-md').getByRole('button');
+    return this.page.locator('[data-slide-header]').getByRole('button');
   }
 
   async getPairLabels(): Promise<[string, string]> {
     const texts = await this.pairNodes().allTextContents();
     return [texts[0] ?? '', texts[1] ?? ''];
+  }
+
+  /**
+   * The step on screen as its screen-reader label names it, in the order it
+   * asks: for a directed edge type each pair is asked once per direction, so
+   * the two steps of a pair show the same nodes and differ only here.
+   */
+  async getStep(): Promise<[string, string]> {
+    const text = await this.page
+      .locator('span.sr-only')
+      .filter({ hasText: / and |^From .+ to / })
+      .first()
+      .textContent();
+    return parsePairLabel(text?.trim() ?? '');
+  }
+
+  /** Settle-wait for the step on screen to be `expected`, in order. */
+  async waitForStep(expected: [string, string]): Promise<void> {
+    await expect
+      .poll(() => this.getStep(), { timeout: 2000 })
+      .toEqual(expected);
+  }
+
+  /** The arrowhead of the connection drawn for a directed step on screen. */
+  get arrowhead(): Locator {
+    return this.page.locator('[data-pair-arrowhead]');
   }
 
   getNode(label: string): Locator {
@@ -99,7 +122,7 @@ export class DyadCensusFixture {
 
   /** The animated edge connector between the two pair nodes. */
   get connector(): Locator {
-    return this.page.locator('div[class*="mx-[-1.5rem]"]').first();
+    return this.page.locator('[data-pair-edge]').first();
   }
 
   /** Pip dots shown only when the stage has more than one prompt. */

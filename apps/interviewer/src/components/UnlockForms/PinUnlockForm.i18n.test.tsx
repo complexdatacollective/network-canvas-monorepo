@@ -29,7 +29,7 @@ it('reformats a submitted PIN error without resubmitting and preserves focus for
   );
   const view = render(form('en'));
   await user.keyboard('00000000');
-  await expect(screen.findByText('Incorrect PIN.')).resolves.toBeVisible();
+  expect(await screen.findByText('Incorrect PIN.')).toBeVisible();
   expect(verifyPin).toHaveBeenCalledExactlyOnceWith('00000000');
   view.rerender(form('es'));
   await waitFor(() =>
@@ -39,7 +39,7 @@ it('reformats a submitted PIN error without resubmitting and preserves focus for
   expect(verifyPin).toHaveBeenCalledTimes(1);
   const segments = within(
     screen.getByTestId('segmented-code-pin'),
-  ).getAllByLabelText(/oculto/);
+  ).getAllByLabelText(/, hidden$/);
   expect(segments).toHaveLength(8);
   for (const segment of segments) expect(segment).toHaveValue('');
   expect(segments[0]).toHaveFocus();

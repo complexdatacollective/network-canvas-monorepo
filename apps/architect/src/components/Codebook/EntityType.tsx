@@ -1,97 +1,122 @@
-import { createElement, useCallback, useState } from 'react';
+import { createElement, useCallback, useMemo } from 'react';
 import { compose } from 'react-recompose';
-import { connect } from 'react-redux';
+import { connect, useSelector } from 'react-redux';
 import { Link } from 'wouter';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { type IntlShape, defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { Badge } from '@codaco/fresco-ui/Badge';
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import type { NodeShape } from '@codaco/fresco-ui/Node';
 import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import type { ColorReference } from '@codaco/protocol-validation';
+import {
+  type ColorReference,
+  getLayoutsOfNodeType,
+  type NodeDefinition,
+  type NodeShapeReference,
+} from '@codaco/protocol-validation';
 import { ensureError } from '@codaco/shared-consts';
-import NewVariableWindow from '~/components/NewVariableWindow/NewVariableWindow';
 import { useAppDispatch } from '~/ducks/hooks';
 import { deleteTypeAsync } from '~/ducks/modules/protocol/codebook';
 import type { RootState } from '~/ducks/store';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
+import { getProtocol } from '~/selectors/protocol';
+import scrollTo from '~/utils/scrollTo';
 
+import { layoutAnchorId } from './codebookLinks';
+import { DetailList, DetailRow } from './DetailList';
+import { edgeTypeConnections } from './edgeTypeConnections';
 import EntityIcon from './EntityIcon';
-import { filterEntityType } from './filterEntityType';
+import { filterEntityType, layoutMatchesFilter } from './filterEntityType';
 import { getEntityProperties } from './helpers';
 import Variables from './Variables';
 const messages = defineMessages({
   cannotDeleteType: {
     id: 'architect.codebook.entityType.cannotDeleteType',
     defaultMessage: 'Cannot delete type',
-    description: 'The title text in components / Codebook / EntityType.',
+    description:
+      'Title of the dialog shown when the researcher tries to delete a node type or edge type that stages still use.',
   },
   theCannotBeDeletedAsIt: {
     id: 'architect.codebook.entityType.theCannotBeDeletedAsIt',
     defaultMessage:
       'The {name} {entity, select, node {node} edge {edge} other {ego}} cannot be deleted as it is currently in use.',
-    description: 'Visible text in components / Codebook / EntityType.',
+    description:
+      'Body of the dialog explaining that a node type or edge type cannot be deleted because a stage uses it. name is the type name; entity is node, edge or ego and is followed by the word for the kind of type.',
   },
   oK: {
     id: 'architect.codebook.entityType.oK',
     defaultMessage: 'OK',
-    description: 'The label text in components / Codebook / EntityType.',
+    description: 'Button that dismisses the cannot-delete-type dialog.',
   },
   deleteType: {
     id: 'architect.codebook.entityType.deleteType',
     defaultMessage: 'Delete type',
-    description: 'The title text in components / Codebook / EntityType.',
+    description:
+      'Title of the dialog, and label of its destructive confirm button, for deleting a node type or edge type from the codebook. Delete is a verb.',
   },
   areYouSureYouWantTo: {
     id: 'architect.codebook.entityType.areYouSureYouWantTo',
     defaultMessage:
       'Are you sure you want to delete the {entity, select, node {node} edge {edge} other {ego}} type “{name}”? You can restore it with Undo while this protocol remains open.',
-    description: 'The description text in components / Codebook / EntityType.',
+    description:
+      'Body of the confirmation dialog for deleting a node type or edge type. entity is node, edge or ego, selecting the word before type; name is the type name, shown in quotation marks. Notes that Undo can restore it while the protocol stays open.',
   },
   type: {
     id: 'architect.codebook.entityType.type',
     defaultMessage:
       '{name} {entity, select, node {node} edge {edge} other {ego}} type',
-    description: 'The title text in components / Codebook / EntityType.',
+    description:
+      'Heading of one node type or edge type section on the Codebook page. name is the type name, for example Person; entity is node, edge or ego, selecting the word before type.',
   },
   notInUse: {
     id: 'architect.codebook.entityType.notInUse',
     defaultMessage: 'not in use',
-    description: 'Visible text in components / Codebook / EntityType.',
+    description:
+      'Warning badge after the "Used in" label on a node type or edge type section of the Codebook page, shown instead of the list of stages when no stage uses the type.',
   },
   usedIn: {
     id: 'architect.codebook.entityType.usedIn',
-    defaultMessage: 'used in:',
-    description: 'Visible text in components / Codebook / EntityType.',
+    defaultMessage: 'Used in',
+    description:
+      'Label before the list of stage links on a node type or edge type section of the Codebook page, introducing the stages that use the type. Shown beside the list, with no colon.',
   },
   editEntity: {
     id: 'architect.codebook.entityType.editEntity',
     defaultMessage: 'Edit entity',
-    description: 'Visible text in components / Codebook / EntityType.',
+    description:
+      'Button on a node type or edge type section of the Codebook page that opens the dialog for editing the type. Edit is a verb; entity means the node type or edge type.',
   },
   inUseInStageSRemove: {
     id: 'architect.codebook.entityType.inUseInStageSRemove',
     defaultMessage:
       '{value1, plural, one {In use in # stage — remove usages first} other {In use in # stages — remove usages first}}',
-    description: 'The title text in components / Codebook / EntityType.',
+    description:
+      'Tooltip on the disabled Delete button of a node type or edge type that stages use. value1 is the number of stages using the type; the researcher must remove those uses before deleting.',
   },
   deleteEntity: {
     id: 'architect.codebook.entityType.deleteEntity',
     defaultMessage: 'Delete entity',
-    description: 'The title text in components / Codebook / EntityType.',
+    description:
+      'Label and tooltip of the button on a node type or edge type section of the Codebook page that deletes the type. Delete is a verb; entity means the node type or edge type.',
+  },
+  layouts: {
+    id: 'architect.codebook.entityType.layouts',
+    defaultMessage: 'Layouts',
+    description:
+      'Label before the list of layouts on a node type section of the Codebook page of Architect, shown beside the list with no colon. A layout is a named set of node positions; a stage gives nodes of this type positions in each listed layout. Each layout links to its entry further down the page. Read by the researcher who designs the protocol.',
   },
   addAttribute: {
     id: 'architect.codebook.entityType.addAttribute',
     defaultMessage: 'Add attribute',
-    description: 'Visible text in components / Codebook / EntityType.',
+    description:
+      'Button on a node type or edge type section of the Codebook page that opens a window for adding a new variable (attribute) recorded for that type.',
   },
 });
 
-type Entity = 'node' | 'edge' | 'ego';
+export type Entity = 'node' | 'edge' | 'ego';
 type UsageItem = {
   id?: string;
   label: string;
@@ -104,29 +129,41 @@ type Variable = {
   usage: UsageItem[];
   usageString?: string;
 };
-type VariablesComponentProps = {
-  variables: Variable[];
-  entity: Entity;
-  type?: string;
-};
 // Props expected by the unwrapped component
 type EntityTypeProps = {
   entity: Entity;
   type: string;
   name: string;
   color: ColorReference;
-  shape?: NodeShape;
+  shape?: NodeShapeReference;
+  customShapes?: NodeDefinition['customShapes'];
   usage: UsageItem[];
   inUse?: boolean;
   search?: string;
   unusedOnly?: boolean;
-  onEditEntity?: (entity: string, type?: string) => void;
+  onEditEntity?: (entity: Entity, type?: string) => void;
+  onAddVariable?: (entity: Entity, type?: string) => void;
   variables?: Record<string, Variable>;
 };
+/**
+ * Brings a layout's entry into view below the sticky navigation bar, which a
+ * plain in-page link would leave it under, and moves focus to it so its
+ * title is announced.
+ */
+const followLayoutLink = (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const id = event.currentTarget.hash.slice(1);
+  const target = document.getElementById(id);
+  if (!target) return;
+  event.preventDefault();
+  scrollTo(target);
+  target.focus({ preventScroll: true });
+};
+
 const EntityType = ({
   name,
   color,
   shape,
+  customShapes,
   inUse = true,
   usage,
   entity,
@@ -135,15 +172,13 @@ const EntityType = ({
   search = '',
   unusedOnly = false,
   onEditEntity,
+  onAddVariable,
 }: EntityTypeProps) => {
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
   const readOnly = useProtocolReadOnly();
   const { confirm, openDialog } = useDialog();
-  const [showAddVariable, setShowAddVariable] = useState(false);
   const variableArray = Object.values(variables);
-  const VariablesTyped =
-    Variables as unknown as React.ComponentType<VariablesComponentProps>;
   // Apply the codebook's "Show unused only" / search filters at the variable
   // level (mirroring EgoType) so a type stays visible when it itself matches
   // or merely contains matching variables.
@@ -221,78 +256,145 @@ const EntityType = ({
       },
     });
   }, [confirm, dispatch, entity, inUse, name, openDialog, type]);
+  const protocol = useSelector(getProtocol);
+  const layouts = useMemo(
+    () =>
+      protocol && entity === 'node'
+        ? getLayoutsOfNodeType(protocol, type).map((id) => {
+            const layoutName = protocol.codebook.layouts?.[id]?.name ?? id;
+            return {
+              id,
+              layoutName,
+              // A stage places this type in the layout, so it is in use. Its
+              // entry further down the page is filtered by the same rule, so
+              // the link is dropped while the entry is not on the page.
+              listed: layoutMatchesFilter(
+                { name: layoutName, inUse: true },
+                { search, unusedOnly },
+              ),
+            };
+          })
+        : [],
+    [entity, protocol, search, type, unusedOnly],
+  );
+  const connections = useMemo(
+    () =>
+      protocol && entity === 'edge'
+        ? edgeTypeConnections(protocol.codebook, type, intl)
+        : undefined,
+    [entity, intl, protocol, type],
+  );
   if (!visible) {
     return null;
   }
-  const stages = usage.map(({ id, label }, index) => {
-    // If there is no id, don't create a link. This is the case for
-    // usages that are only present as validation options. Include the index
-    // in the key since validation labels can repeat (e.g. "unknown").
-    if (!id) {
-      return (
-        <Badge
-          key={`validation-${index}-${label}`}
-          className="wrap-break-word [--badge-color:var(--surface-3)]"
-        >
-          {label}
-        </Badge>
-      );
-    }
-    return (
-      <Link key={id} href={`/protocol/stage/${id}`}>
-        <Badge className="wrap-break-word [--badge-color:var(--surface-3)]">
-          {label}
-        </Badge>
-      </Link>
-    );
-  });
+  const stageBadgeClass = 'wrap-break-word [--badge-color:var(--surface-3)]';
   return (
     <Section
       title={intl.formatMessage(messages.type, { name: name, entity: entity })}
     >
-      <div className="flex items-center gap-5">
+      <div className="flex flex-wrap items-center gap-5">
         <div className="flex shrink-0 basis-19 items-center justify-center">
           <EntityIcon
             color={color}
             entity={entity}
             shape={shape}
+            customShapes={customShapes}
             size="small"
           />
         </div>
-        <div className="flex-1">
-          {!inUse && (
-            <Badge tone="warning" className="wrap-break-word">
-              {intl.formatMessage(messages.notInUse)}
-            </Badge>
+        <DetailList className="flex-[1_1_16rem]">
+          {(!inUse || usage.length > 0) && (
+            <DetailRow label={intl.formatMessage(messages.usedIn)}>
+              {inUse ? (
+                <ul className="flex flex-wrap items-center gap-1">
+                  {usage.map(({ id, label }, index) => (
+                    // Usages that are only present as validation options
+                    // have no stage to link to, and their labels can repeat
+                    // (e.g. "unknown"), so the index is part of the key.
+                    <li key={id ?? `validation-${index}-${label}`}>
+                      {id ? (
+                        <Link href={`/protocol/stage/${id}`}>
+                          <Badge className={stageBadgeClass}>{label}</Badge>
+                        </Link>
+                      ) : (
+                        <Badge className={stageBadgeClass}>{label}</Badge>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Badge tone="warning" className="wrap-break-word">
+                  {intl.formatMessage(messages.notInUse)}
+                </Badge>
+              )}
+            </DetailRow>
           )}
-          {inUse && (
-            <div className="flex flex-wrap items-center gap-1">
-              <span>{intl.formatMessage(messages.usedIn)}</span>
-              {stages}
-            </div>
+          {layouts.length > 0 && (
+            <DetailRow label={intl.formatMessage(messages.layouts)}>
+              <ul className="flex flex-wrap items-center gap-1">
+                {layouts.map(({ id, layoutName, listed }) => {
+                  const badge = (
+                    <Badge
+                      dir="auto"
+                      className="text-match-parent max-w-full min-w-0 wrap-anywhere [--badge-color:var(--surface-3)]"
+                    >
+                      {layoutName}
+                    </Badge>
+                  );
+                  return (
+                    <li key={id} className="max-w-full min-w-0">
+                      {listed ? (
+                        <a
+                          href={`#${layoutAnchorId(id)}`}
+                          aria-label={layoutName}
+                          className="max-w-full min-w-0"
+                          onClick={followLayoutLink}
+                        >
+                          {badge}
+                        </a>
+                      ) : (
+                        badge
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </DetailRow>
           )}
-        </div>
-        <Button onClick={handleEdit} color="primary" disabled={readOnly}>
-          {intl.formatMessage(messages.editEntity)}
-        </Button>
-        <span
-          title={
-            inUse
-              ? intl.formatMessage(messages.inUseInStageSRemove, {
-                  value1: usage.length,
-                })
-              : intl.formatMessage(messages.deleteEntity)
-          }
-          className="inline-block"
-        >
-          <Button
-            color="destructive"
-            onClick={handleDelete}
-            disabled={inUse || readOnly}
-          >
-            {intl.formatMessage(messages.deleteEntity)}
+          {connections && (
+            <>
+              <DetailRow label={connections.directionLabel}>
+                {connections.direction}
+              </DetailRow>
+              <DetailRow label={connections.connectionsLabel}>
+                {connections.connections}
+              </DetailRow>
+            </>
+          )}
+        </DetailList>
+        <div className="ms-auto flex shrink-0 gap-2">
+          <Button onClick={handleEdit} color="primary" disabled={readOnly}>
+            {intl.formatMessage(messages.editEntity)}
           </Button>
-        </span>
+          <span
+            title={
+              inUse
+                ? intl.formatMessage(messages.inUseInStageSRemove, {
+                    value1: usage.length,
+                  })
+                : intl.formatMessage(messages.deleteEntity)
+            }
+            className="inline-block"
+          >
+            <Button
+              color="destructive"
+              onClick={handleDelete}
+              disabled={inUse || readOnly}
+            >
+              {intl.formatMessage(messages.deleteEntity)}
+            </Button>
+          </span>
+        </div>
       </div>
       <div className="mt-5">
         <div className="flex justify-end">
@@ -300,26 +402,19 @@ const EntityType = ({
             color="primary"
             size="sm"
             disabled={readOnly}
-            onClick={() => setShowAddVariable(true)}
+            onClick={() => onAddVariable?.(entity, type)}
           >
             {intl.formatMessage(messages.addAttribute)}
           </Button>
         </div>
         {filteredVariables.length > 0 && (
-          <VariablesTyped
+          <Variables
             variables={filteredVariables}
             entity={entity}
             type={type}
           />
         )}
       </div>
-      <NewVariableWindow
-        show={showAddVariable}
-        entity={entity}
-        type={type}
-        onComplete={() => setShowAddVariable(false)}
-        onCancel={() => setShowAddVariable(false)}
-      />
     </Section>
   );
 };
@@ -340,7 +435,8 @@ type OwnProps = StateProps & {
   usage: UsageItem[];
   search?: string;
   unusedOnly?: boolean;
-  onEditEntity?: (entity: string, type?: string) => void;
+  onEditEntity?: (entity: Entity, type?: string) => void;
+  onAddVariable?: (entity: Entity, type?: string) => void;
 };
 const ConnectedEntityType = compose<
   EntityTypeProps,

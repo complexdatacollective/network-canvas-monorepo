@@ -10,18 +10,24 @@ import { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
+import { asEntityAttributeReference } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
+import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
+import { InterviewQueryClientProvider } from '../../../contexts/InterviewQueryClientProvider';
 import { StageMetadataContext } from '../../../contexts/StageMetadataContext';
 import { ContractProvider } from '../../../contract/context';
 import protocol from '../../../store/modules/protocol';
 import session from '../../../store/modules/session';
 import ui from '../../../store/modules/ui';
 import type { RegisterBeforeNext, StageProps } from '../../../types';
+import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import NetworkComposer from '../NetworkComposer';
 
 beforeAll(() => {
@@ -41,19 +47,31 @@ beforeAll(() => {
   }
 });
 
-const NODE_TYPE = 'person';
-const EDGE_TYPE = 'knows';
-const QUICK_ADD_VAR = 'var-quick-add';
-const LAYOUT_VAR = 'var-layout';
+const NODE_TYPE = testTypeId('person');
+const EDGE_TYPE = testTypeId('knows');
+const QUICK_ADD_VAR = testVariableId('var-quick-add');
+const LAYOUT_VAR = testVariableId('var-layout');
 
 const stage = {
-  id: 'nc1',
+  id: testId('nc1'),
   type: 'NetworkComposer' as const,
-  label: 'Network Composer',
-  subject: { entity: 'node' as const, type: NODE_TYPE },
-  layoutVariable: LAYOUT_VAR,
-  quickAdd: QUICK_ADD_VAR,
-  edges: [{ subject: { entity: 'edge' as const, type: EDGE_TYPE } }],
+  label: { en: 'Network Composer' },
+  layout: LAYOUT_VAR,
+  nodes: [
+    {
+      id: testId('node-entry'),
+      subject: { entity: 'node' as const, type: NODE_TYPE },
+      label: { en: 'Person' },
+      quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+    },
+  ],
+  edges: [
+    {
+      id: testId('edge-config'),
+      subject: { entity: 'edge' as const, type: EDGE_TYPE },
+      label: { en: 'Knows' },
+    },
+  ],
   background: {
     concentricCircles: 4,
     skewedTowardCenter: true,
@@ -68,7 +86,6 @@ const codebook = {
       shape: { default: 'circle' as const },
       variables: {
         [QUICK_ADD_VAR]: { name: 'name', type: 'text' },
-        [LAYOUT_VAR]: { name: 'position', type: 'layout' },
       },
     },
   },
@@ -79,6 +96,7 @@ const codebook = {
       variables: {},
     },
   },
+  layouts: { [LAYOUT_VAR]: { name: 'position' } },
   ego: { variables: {} },
 };
 
@@ -98,7 +116,8 @@ function makeStore(preloadedNodes: unknown[] = []) {
       protocol: {
         id: 'p',
         hash: 'h',
-        schemaVersion: 8,
+        schemaVersion: 9,
+        localization: { defaultLocale: 'en', locales: ['en'] },
         codebook,
         stages: [stage],
       } as never,
@@ -122,17 +141,28 @@ function renderInterface(preloadedNodes: unknown[] = []) {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <Provider store={store}>
-        <ContractProvider
-          onFinish={vi.fn()}
-          onRequestAsset={vi.fn()}
-          flags={{ isE2E: false, isDevelopment: false }}
-        >
-          <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-            <StageMetadataContext.Provider value={registerBeforeNext}>
-              {children}
-            </StageMetadataContext.Provider>
-          </CurrentStepProvider>
-        </ContractProvider>
+        <DndStoreProvider>
+          <InterviewQueryClientProvider protocolKey="test-protocol">
+            <ContractProvider
+              onFinish={vi.fn()}
+              onRequestAsset={vi.fn()}
+              flags={{ isE2E: false, isDevelopment: false }}
+            >
+              <CurrentStepProvider
+                currentStep={0}
+                onStepChange={() => undefined}
+              >
+                <StageMetadataContext.Provider value={registerBeforeNext}>
+                  <DialogProvider>
+                    <TestProtocolLocalization>
+                      {children}
+                    </TestProtocolLocalization>
+                  </DialogProvider>
+                </StageMetadataContext.Provider>
+              </CurrentStepProvider>
+            </ContractProvider>
+          </InterviewQueryClientProvider>
+        </DndStoreProvider>
       </Provider>
     );
   }
@@ -144,7 +174,7 @@ function renderInterface(preloadedNodes: unknown[] = []) {
 
 async function createNodeNamed(name: string) {
   act(() => {
-    fireEvent.click(screen.getByRole('button', { name: /add node/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Person' }));
   });
   const input = await screen.findByRole('textbox', { name: /name/i });
   await act(async () => {
@@ -333,7 +363,8 @@ describe('NetworkComposer keyboard delete (single-select edge)', () => {
         protocol: {
           id: 'p',
           hash: 'h',
-          schemaVersion: 8,
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
           codebook,
           stages: [stage],
         } as never,
@@ -357,17 +388,28 @@ describe('NetworkComposer keyboard delete (single-select edge)', () => {
     function Wrapper({ children }: { children: ReactNode }) {
       return (
         <Provider store={store}>
-          <ContractProvider
-            onFinish={vi.fn()}
-            onRequestAsset={vi.fn()}
-            flags={{ isE2E: false, isDevelopment: false }}
-          >
-            <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-              <StageMetadataContext.Provider value={registerBeforeNext}>
-                {children}
-              </StageMetadataContext.Provider>
-            </CurrentStepProvider>
-          </ContractProvider>
+          <DndStoreProvider>
+            <InterviewQueryClientProvider protocolKey="test-protocol">
+              <ContractProvider
+                onFinish={vi.fn()}
+                onRequestAsset={vi.fn()}
+                flags={{ isE2E: false, isDevelopment: false }}
+              >
+                <CurrentStepProvider
+                  currentStep={0}
+                  onStepChange={() => undefined}
+                >
+                  <StageMetadataContext.Provider value={registerBeforeNext}>
+                    <DialogProvider>
+                      <TestProtocolLocalization>
+                        {children}
+                      </TestProtocolLocalization>
+                    </DialogProvider>
+                  </StageMetadataContext.Provider>
+                </CurrentStepProvider>
+              </ContractProvider>
+            </InterviewQueryClientProvider>
+          </DndStoreProvider>
         </Provider>
       );
     }

@@ -1,37 +1,63 @@
-import { v4 as uuid } from 'uuid';
+import { Redacted } from 'effect';
+import type { z } from 'zod';
 
+import { interfaceTextWithUpdates } from '@codaco/interview/supplied-wording';
+import type { StageCodebookSection } from '@codaco/protocol-builder-core/contract/schemas';
+import { retirableAssets } from '@codaco/protocol-builder-core/retired-assets';
 import {
+  canonicalize,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
+  layoutReferences,
+  stageReferences,
+  type SectionReference,
+} from '@codaco/protocol-builder-core/sections/references';
+import {
+  parseSectionId,
+  sectionId,
+  type ProtocolSectionId,
+  type SectionRef,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  sectionShapeIssues,
+  SettingsSectionSchema,
+  StageOrderSectionSchema,
+  toSectionIssues,
+  type SectionIssue,
+} from '@codaco/protocol-builder-core/sections/validation';
+import { STAGE_ORDER_SECTION } from '@codaco/protocol-builder/host/protocolSections';
+import {
+  createEntityTypeId,
+  createProtocolObjectId,
   EdgeDefinitionSchema,
   EgoDefinitionSchema,
+  createVariableId,
+  isFinishSessionStage,
+  LayoutDefinitionSchema,
   NodeDefinitionSchema,
   stageSchema,
   type CurrentProtocol,
   type EntityDefinition,
+  type InterfaceTextUpdate,
 } from '@codaco/protocol-validation';
-import { canonicalize, type SectionDoc } from '@codaco/studio-sync/apply';
-import {
-  stageReferences,
-  type SectionReference,
-} from '@codaco/studio-sync/section-references';
-import {
-  SettingsSectionSchema,
-  StageOrderSectionSchema,
-  type SectionIssue,
-} from '@codaco/studio-sync/section-validation';
-import {
-  sectionId,
-  type ProtocolSectionId,
-  type SectionRef,
-} from '@codaco/studio-sync/taxonomy';
 import { actionCreators as protocolActionCreators } from '~/ducks/modules/activeProtocol';
 import { deleteAsset } from '~/ducks/modules/protocol/assetManifest';
 import {
   createEdgeAsync,
   createTypeAsync,
+  deleteLayout,
+  setLayout,
   updateTypeAsync,
 } from '~/ducks/modules/protocol/codebook';
-import { commitStage } from '~/ducks/modules/protocol/commitStage';
-import { actionCreators as stageActionCreators } from '~/ducks/modules/protocol/stages';
+import {
+  commitStage,
+  type CommittedCodebookSection,
+} from '~/ducks/modules/protocol/commitStage';
+import {
+  isLastFinishStage,
+  actionCreators as stageActionCreators,
+} from '~/ducks/modules/protocol/stages';
 import { getAssetManifest, getProtocol } from '~/selectors/protocol';
 
 import type { ArchitectStore } from './architectStore.ts';
@@ -59,25 +85,17 @@ export type CreatableSectionKind =
   | 'stage'
   | 'codebookNode'
   | 'codebookEdge'
-  | 'codebookEgo';
-
-type ParseFailure = Readonly<{
-  issues: ReadonlyArray<
-    Readonly<{ path: readonly PropertyKey[]; message: string }>
-  >;
-}>;
+  | 'codebookEgo'
+  | 'codebookLayout';
 
 function refuseParse(
-  error: ParseFailure,
+  schema: z.ZodType,
+  document: unknown,
+  error: z.ZodError,
 ): SectionWrite & { status: 'refused' } {
   return {
     status: 'refused',
-    issues: error.issues.map((issue) => ({
-      path: issue.path.map((part) =>
-        typeof part === 'symbol' ? String(part) : part,
-      ),
-      message: issue.message,
-    })),
+    issues: toSectionIssues(schema, document, error.issues),
   };
 }
 
@@ -133,14 +151,153 @@ async function writeEntityDefinition(
   return { status: 'written' };
 }
 
+/** The protocol's shared words, as a stage's save writes them. */
+type StageInterfaceText = NonNullable<CurrentProtocol['interfaceText']>;
+
+/**
+ * The protocol's shared words with the ones a saved stage brings in written
+ * over them, as the settings would hold them, or why the settings could not:
+ * what a stage's submit or create carries as `interfaceText`.
+ */
+export function stageInterfaceText(
+  store: ArchitectStore,
+  updates: readonly InterfaceTextUpdate[],
+):
+  | Readonly<{ status: 'written'; interfaceText: StageInterfaceText }>
+  | Readonly<{ status: 'refused'; issues: SectionIssue[] }> {
+  const schema = SettingsSectionSchema.shape.interfaceText;
+  const words = interfaceTextWithUpdates(
+    getProtocol(store.getState())?.interfaceText,
+    updates,
+  );
+  const parsed = schema.safeParse(words);
+  if (!parsed.success) {
+    const refused = refuseParse(schema, words, parsed.error);
+    return {
+      status: 'refused',
+      issues: refused.issues.map((issue) => ({
+        ...issue,
+        path: ['interfaceText', ...issue.path],
+      })),
+    };
+  }
+  return { status: 'written', interfaceText: parsed.data ?? {} };
+}
+
+/**
+ * The codebook sections a stage's save carries, parsed as the codebook holds
+ * them, or the first section that cannot be held: what a stage's submit or
+ * create carries as `codebook`. Nothing is written here.
+ */
+export function stageCodebook(sections: readonly StageCodebookSection[]):
+  | Readonly<{ status: 'written'; codebook: CommittedCodebookSection[] }>
+  | Readonly<{
+      status: 'refused';
+      sectionId: ProtocolSectionId;
+      issues: SectionIssue[];
+    }> {
+  const codebook: CommittedCodebookSection[] = [];
+  for (const { sectionId: id, document: redacted } of sections) {
+    const document = Redacted.value(redacted);
+    const ref = parseSectionId(id);
+    if (ref.kind === 'codebookNode') {
+      const parsed = NodeDefinitionSchema.safeParse(document);
+      if (!parsed.success) {
+        return {
+          ...refuseParse(NodeDefinitionSchema, document, parsed.error),
+          sectionId: id,
+        };
+      }
+      codebook.push({
+        entity: 'node',
+        type: ref.typeId,
+        definition: parsed.data,
+      });
+    } else if (ref.kind === 'codebookEdge') {
+      const parsed = EdgeDefinitionSchema.safeParse(document);
+      if (!parsed.success) {
+        return {
+          ...refuseParse(EdgeDefinitionSchema, document, parsed.error),
+          sectionId: id,
+        };
+      }
+      codebook.push({
+        entity: 'edge',
+        type: ref.typeId,
+        definition: parsed.data,
+      });
+    } else if (ref.kind === 'codebookEgo') {
+      const parsed = EgoDefinitionSchema.safeParse(document);
+      if (!parsed.success) {
+        return {
+          ...refuseParse(EgoDefinitionSchema, document, parsed.error),
+          sectionId: id,
+        };
+      }
+      codebook.push({ entity: 'ego', definition: parsed.data });
+    } else if (ref.kind === 'codebookLayout') {
+      const parsed = LayoutDefinitionSchema.safeParse(document);
+      if (!parsed.success) {
+        return {
+          ...refuseParse(LayoutDefinitionSchema, document, parsed.error),
+          sectionId: id,
+        };
+      }
+      codebook.push({
+        entity: 'layout',
+        layoutId: ref.layoutId,
+        definition: parsed.data,
+      });
+    } else {
+      return {
+        ...refuse('not a codebook section'),
+        sectionId: id,
+      };
+    }
+    // The document parsed, so what is left to refuse is the section's own
+    // identity: a type or layout id the client chose that is not a UUID.
+    const issues = sectionShapeIssues(id, document);
+    if (issues.length > 0) {
+      return { status: 'refused', sectionId: id, issues };
+    }
+  }
+  return { status: 'written', codebook };
+}
+
 function submitStage(
   store: ArchitectStore,
   stageId: string,
   document: SectionDoc,
+  interfaceText: StageInterfaceText | undefined,
+  codebook: readonly CommittedCodebookSection[] | undefined,
 ): SectionWrite {
   const parsed = stageSchema.safeParse(document);
-  if (!parsed.success) return refuseParse(parsed.error);
-  store.dispatch(commitStage({ stageId, stage: parsed.data }));
+  if (!parsed.success) return refuseParse(stageSchema, document, parsed.error);
+  // A protocol always ends at its finish stages, which sit together at the
+  // end, so a stage is never rewritten into one or out of one: either would
+  // leave a stage no participant could reach, or none to end at. The reducer
+  // would write either, and the protocol would then fail validation, so it is
+  // refused here.
+  const current = getProtocol(store.getState())?.stages.find(
+    ({ id }) => id === stageId,
+  );
+  if (
+    current !== undefined &&
+    isFinishSessionStage(current) !== isFinishSessionStage(parsed.data)
+  ) {
+    return refuse(
+      'A stage cannot be changed into the finish stage, or the finish stage into another kind of stage.',
+      ['type'],
+    );
+  }
+  store.dispatch(
+    commitStage({
+      stageId,
+      stage: parsed.data,
+      ...(interfaceText === undefined ? {} : { interfaceText }),
+      ...(codebook === undefined ? {} : { codebook }),
+    }),
+  );
   return { status: 'written' };
 }
 
@@ -149,15 +306,18 @@ function submitSettings(
   document: SectionDoc,
 ): SectionWrite {
   const parsed = SettingsSectionSchema.safeParse(document);
-  if (!parsed.success) return refuseParse(parsed.error);
-  // The optional three are named even when the document omits them: the
+  if (!parsed.success)
+    return refuseParse(SettingsSectionSchema, document, parsed.error);
+  // The optional ones are named even when the document omits them: the
   // section is written whole, so a key the researcher cleared has to reach the
   // merging reducer as `undefined` rather than simply be absent.
   const settings: Partial<CurrentProtocol> = {
     name: parsed.data.name,
     schemaVersion: parsed.data.schemaVersion,
     description: parsed.data.description,
+    localization: parsed.data.localization,
     experiments: parsed.data.experiments,
+    interfaceText: parsed.data.interfaceText,
     lastModified: parsed.data.lastModified,
   };
   store.dispatch(protocolActionCreators.updateProtocol(settings));
@@ -169,7 +329,8 @@ function submitStageOrder(
   document: SectionDoc,
 ): SectionWrite {
   const parsed = StageOrderSectionSchema.safeParse(document);
-  if (!parsed.success) return refuseParse(parsed.error);
+  if (!parsed.success)
+    return refuseParse(StageOrderSectionSchema, document, parsed.error);
   const current = (getProtocol(store.getState())?.stages ?? []).map(
     (stage) => stage.id,
   );
@@ -222,29 +383,78 @@ function submitAssets(
   return { status: 'written' };
 }
 
-/** Dispatches the reducer path that writes one section whole. */
+/** The newest point in the undo history, which changes when a write records one. */
+export const newestUndoStep = (store: ArchitectStore): string | undefined =>
+  store.getState().activeProtocol.timeline.at(-1)?.id;
+
+/**
+ * Deletes each retired resource that nothing in the protocol names now that
+ * the submit is written, through the action the Resource Library deletes with.
+ * A resource another edit has staged is in the manifest without being named
+ * yet, and is that edit's to keep or discard.
+ *
+ * The deletions join the undo step that the submit recorded after
+ * `stepBefore`, so one Undo restores the edit and its resources together. A
+ * submit that changed nothing else leaves the first deletion to record the
+ * step, and the rest join it.
+ */
+export function retireAssets(
+  store: ArchitectStore,
+  retire: readonly string[],
+  isStaged: (id: string) => boolean,
+  stepBefore: string | undefined,
+): void {
+  for (const id of retirableAssets(getProtocol(store.getState()), retire)) {
+    if (isStaged(id)) continue;
+    const deletion = deleteAsset(id);
+    store.dispatch(
+      newestUndoStep(store) === stepBefore
+        ? deletion
+        : { ...deletion, meta: { skipTimeline: true } },
+    );
+  }
+}
+
+/**
+ * Dispatches the reducer path that writes one section whole, with the shared
+ * words a stage brings in (`stageInterfaceText`) in the same dispatch.
+ */
 export function submitSection(
   store: ArchitectStore,
   ref: SectionRef,
   document: SectionDoc,
+  interfaceText?: StageInterfaceText,
+  codebook?: readonly CommittedCodebookSection[],
 ): SectionWrite | Promise<SectionWrite> {
   switch (ref.kind) {
     case 'stage':
-      return submitStage(store, ref.stageId, document);
+      return submitStage(store, ref.stageId, document, interfaceText, codebook);
     case 'codebookNode': {
       const parsed = NodeDefinitionSchema.safeParse(document);
-      if (!parsed.success) return refuseParse(parsed.error);
+      if (!parsed.success)
+        return refuseParse(NodeDefinitionSchema, document, parsed.error);
       return writeEntityDefinition(store, 'node', ref.typeId, parsed.data);
     }
     case 'codebookEdge': {
       const parsed = EdgeDefinitionSchema.safeParse(document);
-      if (!parsed.success) return refuseParse(parsed.error);
+      if (!parsed.success)
+        return refuseParse(EdgeDefinitionSchema, document, parsed.error);
       return writeEntityDefinition(store, 'edge', ref.typeId, parsed.data);
     }
     case 'codebookEgo': {
       const parsed = EgoDefinitionSchema.safeParse(document);
-      if (!parsed.success) return refuseParse(parsed.error);
+      if (!parsed.success)
+        return refuseParse(EgoDefinitionSchema, document, parsed.error);
       return writeEntityDefinition(store, 'ego', EGO_TYPE, parsed.data);
+    }
+    case 'codebookLayout': {
+      const parsed = LayoutDefinitionSchema.safeParse(document);
+      if (!parsed.success)
+        return refuseParse(LayoutDefinitionSchema, document, parsed.error);
+      store.dispatch(
+        setLayout({ layoutId: ref.layoutId, definition: parsed.data }),
+      );
+      return { status: 'written' };
     }
     case 'settings':
       return submitSettings(store, document);
@@ -252,6 +462,10 @@ export function submitSection(
       return submitStageOrder(store, document);
     case 'assets':
       return submitAssets(store, document);
+    default: {
+      const unhandled: never = ref;
+      throw new Error('Unhandled section kind', { cause: unhandled });
+    }
   }
 }
 
@@ -285,7 +499,49 @@ export async function deleteStageSection(
           stageId,
         );
   if (remaining.length > 0) return { status: 'referenced', remaining };
+  // The interview has to end at a finish stage, so the last one stays. The
+  // contract has no refusal of its own for that, and the stage order naming
+  // the stage is the reference that is not taken out, so it is the one the
+  // refusal names.
+  const stages = protocol?.stages ?? [];
+  if (isLastFinishStage(stages, stageId)) {
+    return {
+      status: 'referenced',
+      remaining: [
+        {
+          sectionId: STAGE_ORDER_SECTION,
+          path: ['stages', stages.findIndex(({ id }) => id === stageId)],
+        },
+      ],
+    };
+  }
   await store.dispatch(stageActionCreators.deleteStage(stageId)).unwrap();
+  return { status: 'deleted' };
+}
+
+/**
+ * Removes a layout from the codebook, refusing while anything names it.
+ *
+ * A Sociogram, a Network Composer or a Narrative preset that stores or shows
+ * positions in the layout refuses it, and so does a filter rule naming it.
+ * The in-memory host removes such a rule with the layout, but
+ * Architect's `deleteLayout` action writes the codebook alone, so the rule is
+ * named in the refusal for the researcher to remove.
+ */
+export function deleteLayoutSection(
+  store: ArchitectStore,
+  layoutId: string,
+): SectionDeletion {
+  const protocol = getProtocol(store.getState());
+  if (protocol !== null) {
+    const { stages, rules } = layoutReferences(
+      { protocol, stageIds: protocol.stages.map((stage) => stage.id) },
+      layoutId,
+    );
+    const remaining = [...stages, ...rules];
+    if (remaining.length > 0) return { status: 'referenced', remaining };
+  }
+  store.dispatch(deleteLayout({ layoutId }));
   return { status: 'deleted' };
 }
 
@@ -301,18 +557,26 @@ export async function createSection(
   kind: CreatableSectionKind,
   document: SectionDoc,
   position: number | undefined,
+  interfaceText?: StageInterfaceText,
+  codebook?: readonly CommittedCodebookSection[],
 ): Promise<SectionCreation> {
   if (kind === 'stage') {
-    const stageId = uuid();
+    const stageId = createProtocolObjectId();
     const target = sectionId({ kind, stageId });
-    const parsed = stageSchema.safeParse({ ...document, id: stageId });
+    const stage = { ...document, id: stageId };
+    const parsed = stageSchema.safeParse(stage);
     if (!parsed.success)
-      return { ...refuseParse(parsed.error), sectionId: target };
+      return {
+        ...refuseParse(stageSchema, stage, parsed.error),
+        sectionId: target,
+      };
     store.dispatch(
       commitStage({
         stageId: null,
         stage: parsed.data,
         ...(position === undefined ? {} : { index: position }),
+        ...(interfaceText === undefined ? {} : { interfaceText }),
+        ...(codebook === undefined ? {} : { codebook }),
       }),
     );
     return { status: 'created', sectionId: target };
@@ -328,18 +592,39 @@ export async function createSection(
     }
     const parsed = EgoDefinitionSchema.safeParse(document);
     if (!parsed.success)
-      return { ...refuseParse(parsed.error), sectionId: target };
+      return {
+        ...refuseParse(EgoDefinitionSchema, document, parsed.error),
+        sectionId: target,
+      };
     await writeEntityDefinition(store, 'ego', EGO_TYPE, parsed.data);
+    return { status: 'created', sectionId: target };
+  }
+
+  // A layout's id is a variable id: layouts and attributes share one
+  // namespace, since a node keeps its position in a layout under that id.
+  if (kind === 'codebookLayout') {
+    const layoutId = createVariableId();
+    const target = sectionId({ kind, layoutId });
+    const parsed = LayoutDefinitionSchema.safeParse(document);
+    if (!parsed.success)
+      return {
+        ...refuseParse(LayoutDefinitionSchema, document, parsed.error),
+        sectionId: target,
+      };
+    store.dispatch(setLayout({ layoutId, definition: parsed.data }));
     return { status: 'created', sectionId: target };
   }
 
   // The codebook thunks mint the type id themselves, so a refusal is named
   // with one this call would have taken — as the in-memory host's is.
-  const target = sectionId({ kind, typeId: uuid() });
+  const target = sectionId({ kind, typeId: createEntityTypeId() });
   if (kind === 'codebookNode') {
     const parsed = NodeDefinitionSchema.safeParse(document);
     if (!parsed.success)
-      return { ...refuseParse(parsed.error), sectionId: target };
+      return {
+        ...refuseParse(NodeDefinitionSchema, document, parsed.error),
+        sectionId: target,
+      };
     const created = await store
       .dispatch(createTypeAsync({ entity: 'node', configuration: parsed.data }))
       .unwrap();
@@ -351,7 +636,10 @@ export async function createSection(
 
   const parsed = EdgeDefinitionSchema.safeParse(document);
   if (!parsed.success)
-    return { ...refuseParse(parsed.error), sectionId: target };
+    return {
+      ...refuseParse(EdgeDefinitionSchema, document, parsed.error),
+      sectionId: target,
+    };
   const created = await store.dispatch(createEdgeAsync(parsed.data)).unwrap();
   return {
     status: 'created',

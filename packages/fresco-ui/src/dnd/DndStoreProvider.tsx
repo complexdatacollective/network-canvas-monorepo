@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, type ReactNode, useContext, useRef } from 'react';
+import { createContext, type ReactNode, useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from 'zustand';
 
@@ -16,11 +16,10 @@ type DndStoreProviderProps = {
 };
 
 export const DndStoreProvider = ({ children }: DndStoreProviderProps) => {
-  const storeRef = useRef<DndStoreApi | null>(null);
-  storeRef.current ??= createDndStore();
+  const [store] = useState(createDndStore);
 
   return (
-    <DndStoreContext.Provider value={storeRef.current}>
+    <DndStoreContext.Provider value={store}>
       {children}
       <DragPreview />
     </DndStoreContext.Provider>
@@ -68,7 +67,11 @@ function DragPreview() {
 
   return createPortal(
     <div
+      // A picture of what is dragged: the dragged element itself already
+      // carries its name, and a keyboard drag is announced.
+      aria-hidden
       style={previewStyles}
+      // oxlint-disable-next-line tailwindcss/enforce-logical -- the transform above moves this to the pointer, whose coordinates are measured from the left
       className="pointer-events-none fixed top-0 left-0 z-9999 select-none"
     >
       {dragPreview}

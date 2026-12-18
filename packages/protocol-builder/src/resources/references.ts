@@ -1,5 +1,5 @@
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { collectAssetReferences } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 export type StageResourceReference = Readonly<{
   /** Path from the stage document root to the field holding the id. */

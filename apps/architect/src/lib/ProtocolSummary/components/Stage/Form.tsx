@@ -3,12 +3,17 @@ import { useContext } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import Markdown from '~/components/Markdown';
+import type { LocalizedString } from '@codaco/protocol-validation';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
-import { getVariableMeta } from '../helpers';
+import { ControlName, getVariableMeta } from '../helpers';
 import MiniTable from '../MiniTable';
 import SummaryContext from '../SummaryContext';
+import {
+  SummaryMarkdown,
+  SummaryText,
+  useMultilingualSummary,
+} from '../SummaryText';
 import Variable from '../Variable';
 import SectionFrame from './SectionFrame';
 const messages = defineMessages({
@@ -16,29 +21,30 @@ const messages = defineMessages({
     id: 'architect.protocolSummary.stage.form.form',
     defaultMessage: 'Form',
     description:
-      'The title text in lib / ProtocolSummary / components / Stage / Form.',
+      "Section heading in the printable protocol summary, above the table of the fields of a stage's form.",
   },
   title: {
     id: 'architect.protocolSummary.stage.form.title',
     defaultMessage: 'Title: {value1}',
     description:
-      'Visible text in lib / ProtocolSummary / components / Stage / Form.',
+      "Heading in the printable protocol summary giving the title of a stage's form. value1 is the title as written in the protocol.",
   },
 });
 
 type FormFieldType = {
-  prompt: string;
+  prompt: LocalizedString;
   variable: string;
 };
 type FormProps = {
   form?: {
-    title?: string;
+    title?: LocalizedString;
     fields?: FormFieldType[];
   } | null;
 };
 const Form = ({ form = null }: FormProps) => {
   const intl = useAppIntl();
   const { index } = useContext(SummaryContext);
+  const multilingual = useMultilingualSummary();
   if (!form) {
     return null;
   }
@@ -47,8 +53,8 @@ const Form = ({ form = null }: FormProps) => {
       const meta = getVariableMeta(index, variable);
       return [
         <Variable key={`var-${variable}`} id={variable} />,
-        <span key={`comp-${variable}`}>{meta.component ?? ''}</span>,
-        <Markdown key={`prompt-${variable}`} label={prompt} />,
+        <ControlName key={`comp-${variable}`} component={meta.component} />,
+        <SummaryMarkdown key={`prompt-${variable}`} value={prompt} />,
       ];
     }) ?? [];
   return (
@@ -56,11 +62,25 @@ const Form = ({ form = null }: FormProps) => {
       title={intl.formatMessage(messages.form)}
       wrapperClassName="break-inside-avoid"
     >
-      {form.title && (
-        <Heading level="h4">
-          {intl.formatMessage(messages.title, { value1: form.title })}
-        </Heading>
-      )}
+      {form.title &&
+        (multilingual ? (
+          <MiniTable
+            rotated
+            wide
+            rows={[
+              [
+                intl.formatMessage(summaryMessages.title),
+                <SummaryText key="title" value={form.title} />,
+              ],
+            ]}
+          />
+        ) : (
+          <Heading level="h4">
+            {intl.formatMessage(messages.title, {
+              value1: <SummaryText value={form.title} />,
+            })}
+          </Heading>
+        ))}
       <MiniTable
         wide
         className="table-fixed [&_:is(th,td):nth-child(1)]:w-[40%] [&_:is(th,td):nth-child(2)]:w-[24%] [&_:is(th,td):nth-child(3)]:w-[36%]"

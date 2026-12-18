@@ -6,14 +6,15 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { testTypeId, testVariableId } from '../../../__tests__/testIds';
 import { isNodeSelected } from '../ComposerCanvas';
 
-const GROUP_VAR = 'affiliation';
+const GROUP_VAR = testVariableId('affiliation');
 
 const node = (attributes: Record<string, unknown> = {}): NcNode =>
   ({
     [entityPrimaryKeyProperty]: 'n1',
-    type: 'person',
+    type: testTypeId('person'),
     [entityAttributesProperty]: attributes,
   }) as unknown as NcNode;
 
@@ -32,7 +33,7 @@ describe('isNodeSelected', () => {
   });
 
   it('follows the pending edge source under the edge tool', () => {
-    const tool = { kind: 'edge' as const, edgeType: 'knows' };
+    const tool = { kind: 'edge' as const, edgeType: testTypeId('knows') };
     expect(isNodeSelected(node(), tool, noState)).toBe(false);
     expect(isNodeSelected(node(), tool, { ...noState, linking: true })).toBe(
       true,
@@ -73,6 +74,8 @@ describe('isNodeSelected', () => {
   it('reports nothing on under a tool that makes nodes no kind of toggle', () => {
     // The canvas also unwires activation under the add-node tool, so nodes are
     // announced as no kind of toggle rather than as unpressed ones.
-    expect(isNodeSelected(node(), { kind: 'addNode' }, noState)).toBe(false);
+    expect(
+      isNodeSelected(node(), { kind: 'addNode', entryId: 'entry-1' }, noState),
+    ).toBe(false);
   });
 });

@@ -2,8 +2,8 @@ import { type ReactNode, useState } from 'react';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import StageEditorShell from '../form/StageEditorShell.tsx';
 import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
@@ -89,6 +89,11 @@ export type FieldStoryHostProps = Readonly<{
    * story cannot hold still; the tests beside these stories drive that.
    */
   seedEdit?: (host: InMemoryHost) => void;
+  /**
+   * The bytes of assets that `seedEdit` adds to the protocol, keyed by the
+   * `source` filename of the asset entry that names them.
+   */
+  assetContent?: Readonly<Record<string, Blob>>;
 }>;
 
 /**
@@ -113,11 +118,15 @@ export function FieldStoryHost({
   readOnly = false,
   creating = false,
   seedEdit,
+  assetContent,
 }: FieldStoryHostProps) {
   const [saved, setSaved] = useState<SectionDoc | null>(null);
   const stage = sectionId({ kind: 'stage', stageId });
   const [host] = useState(() => {
-    const built = createInMemoryHost({ sections: fixtureProtocolSections() });
+    const built = createInMemoryHost({
+      sections: fixtureProtocolSections(),
+      ...(assetContent === undefined ? {} : { assetContent }),
+    });
     seedEdit?.(built);
     if (readOnly) built.store.acquire(stage, COLLABORATOR);
     return built;
@@ -154,7 +163,10 @@ export function FieldStoryHost({
                 {...(header === undefined ? {} : { header: () => header })}
               >
                 {children === undefined ? null : (
-                  <BuilderSection title={sectionTitle ?? 'This field'}>
+                  <BuilderSection
+                    sectionKey="form-fields"
+                    title={sectionTitle ?? 'This field'}
+                  >
                     {children}
                   </BuilderSection>
                 )}
@@ -166,11 +178,15 @@ export function FieldStoryHost({
                 did nothing look identical on screen, and a play function has
                 to be able to tell them apart.
               */}
-              <p role="status" aria-label="Save status">
+              <output
+                aria-live="polite"
+                aria-label="Save status"
+                className="block"
+              >
                 {saved === null
                   ? 'Nothing saved yet.'
                   : `Saved: ${JSON.stringify(saved)}`}
-              </p>
+              </output>
             </main>
           </StageEditSession>
         </ResourceClientProvider>

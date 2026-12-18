@@ -9,6 +9,7 @@ import {
   friendshipDesign,
   friendshipWording,
 } from '../design/__fixtures__/example.ts';
+import { sketchStageId } from '../design/objectIds.ts';
 import { runPipeline } from '../pipeline.ts';
 import { reply, scriptedAdapter, STUDY_SCREENING } from './fakes.ts';
 
@@ -18,7 +19,10 @@ vi.mock('@codaco/protocol-validation', async (importOriginal) => {
   return {
     ...actual,
     validateProtocol: async (protocol: { stages: { id: string }[] }) => {
-      const index = protocol.stages.findIndex((s) => s.id === 'wellbeing');
+      const ids = await import('../design/objectIds.ts');
+      const index = protocol.stages.findIndex(
+        (s) => s.id === ids.sketchStageId('wellbeing'),
+      );
       if (index === -1) return actual.validateProtocol(protocol as never);
       return {
         success: false,
@@ -31,10 +35,25 @@ vi.mock('@codaco/protocol-validation', async (importOriginal) => {
 });
 
 describe('salvage', () => {
-  // the review starts from the salvaged design and may return it unchanged
-  const salvaged = {
-    ...friendshipDesign,
-    stages: friendshipDesign.stages.filter((s) => s.id !== 'wellbeing'),
+  // the review edits the salvaged design
+  const welcome = friendshipDesign.stages.find((s) => s.id === 'welcome')!;
+  const critique = {
+    issues: [],
+    verdict: 'Fine.',
+    stages: [
+      {
+        action: 'replace',
+        afterStageId: '',
+        stage: { ...welcome, content: 'Welcome to the study.' },
+      },
+    ],
+    removeStageIds: [],
+    attributes: [],
+    removeAttributes: [],
+    relationships: [],
+    endings: [],
+    consentText: '',
+    rationaleNote: '',
   };
 
   it.each([
@@ -45,11 +64,8 @@ describe('salvage', () => {
     async (_, review) => {
       const { adapters } = scriptedAdapter({
         screening: [reply(STUDY_SCREENING)],
-        study_design: [
-          reply(friendshipDesign),
-          reply(friendshipDesign),
-          ...(review ? [reply(salvaged)] : []),
-        ],
+        study_design: [reply(friendshipDesign), reply(friendshipDesign)],
+        critique: review ? [reply(critique)] : [],
         wording: [reply(friendshipWording)],
       });
       const outcome = await runPipeline(
@@ -72,10 +88,12 @@ describe('salvage', () => {
       );
       const stages = outcome.result?.protocol.stages as {
         id: string;
-        items?: { content: string }[];
+        content?: { en: string };
       }[];
-      expect(stages.some((s) => s.id === 'wellbeing')).toBe(false);
-      expect(stages[0]?.items?.[0]?.content).toContain(message);
+      expect(stages.some((s) => s.id === sketchStageId('wellbeing'))).toBe(
+        false,
+      );
+      expect(stages[0]?.content?.en).toContain(message);
     },
   );
 });

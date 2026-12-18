@@ -1,8 +1,10 @@
 // Sketch is one page with a small state machine: describe → generating →
 // ready (or failed), with the compare flow running two jobs side by side.
 
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
+
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 
 import { getConfig } from './api/client.ts';
 import { EXAMPLES } from './lib/examples.ts';
@@ -57,6 +59,7 @@ const initialForm: DescribeForm = {
   questions: firstExample?.questions ?? [''],
   population: firstExample?.population ?? '',
   synopsis: firstExample?.synopsis ?? '',
+  administration: firstExample?.administration ?? null,
   picked: firstExample?.id ?? null,
   provider: 'anthropic',
   compare: false,
@@ -80,7 +83,7 @@ export const App = () => {
     useState<UnfinishedComparison | null>(null);
   // Once the researcher has moved between screens, each new screen takes focus.
   const [navigated, setNavigated] = useState(false);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -96,6 +99,7 @@ export const App = () => {
             ? { ...current, provider: fallback.provider }
             : current;
         });
+        return undefined;
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -108,6 +112,7 @@ export const App = () => {
         });
       });
     return () => controller.abort();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `configAttempt` is bumped by Retry to ask for the configuration again; its value is not needed
   }, [configAttempt]);
 
   const providers: ProviderConfig[] =

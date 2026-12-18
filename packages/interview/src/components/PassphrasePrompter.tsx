@@ -1,140 +1,180 @@
 'use client';
 
+import { KeyRound } from 'lucide-react';
 import {
-  AnimatePresence,
-  motion,
-  type Transition,
-  useWillChange,
-} from 'motion/react';
-import { useCallback, useEffect, useId, useState } from 'react';
+  type Ref,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 
-import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@codaco/fresco-ui/Tooltip';
-import { cx } from '@codaco/fresco-ui/utils/cva';
+import { AppMessage } from '@codaco/app-i18n/react';
+import { IconButton } from '@codaco/fresco-ui/Button';
 
 import { runtimeMessages as messages } from '../i18n/runtimeMessages';
 import { usePassphrase } from '../interfaces/Anonymisation/usePassphrase';
-import type { NavigationOrientation } from '../Shell';
+import {
+  dismissPassphrasePrompter,
+  passphrasePrompterDismissed,
+} from '../store/modules/ui';
+import { NoticeIcon } from '../toast/noticeIcons';
+import { useInterviewToast } from '../toast/useInterviewToast';
 import PassphraseOverlay from './PassphraseOverlay';
+import SessionControl from './SessionControl';
 
-const transition: Transition = {
-  type: 'spring',
-  stiffness: 400,
-  damping: 30,
-  delay: 0.1,
-};
+const PASSPHRASE_TOAST_ID = 'passphrase-prompter';
 
-type PassphrasePrompterProps = {
-  orientation: NavigationOrientation;
-  /** Placement and flex behaviour of the trigger within the navigation bar. */
-  className?: string;
-};
+/** The passphrase toast's icon: a key that turns in its lock and back. */
+export function PassphraseNoticeIcon() {
+  return (
+    <NoticeIcon
+      icon={KeyRound}
+      animate={{ rotate: [0, -50, -50, 0] }}
+      transition={{
+        duration: 1.1,
+        times: [0, 0.35, 0.65, 1],
+        ease: 'easeInOut',
+      }}
+    />
+  );
+}
 
-export default function PassphrasePrompter({
-  orientation,
-  className,
-}: PassphrasePrompterProps) {
-  const intl = useAppIntl();
-  const { showPassphrasePrompter, passphraseInvalid } = usePassphrase();
-  const [showPassphraseOverlay, setShowPassphraseOverlay] = useState(false);
-  const [showTooltip, setShowTooltip] = useState(false);
+/**
+ * The interview's passphrase prompter. While the screen needs the
+ * passphrase, a toast asks for it, and clicking the toast opens the dialog
+ * that takes it. Once the participant closes the toast, the key button beside
+ * Exit does the same. The toast comes back only when the participant tries to
+ * give an answer that needs the passphrase (`requirePassphrase` with
+ * `remind`).
+ */
+export function usePassphrasePrompter() {
+  const dispatch = useDispatch();
+  const { showPassphrasePrompter, passphraseChosen } = usePassphrase();
+  const dismissed = useSelector(passphrasePrompterDismissed);
+  const { showToast, closeToast } = useInterviewToast();
+  // Whether the open dialog chooses the interview's passphrase or asks for
+  // it, fixed when it opens so that it does not change while it closes.
+  const [overlay, setOverlay] = useState({ show: false, choosing: false });
   const descriptionId = useId();
 
-  const willChange = useWillChange();
+  // Closing the toast takes its focused close button away, so focus moves to
+  // the key button that replaces it, once: not when the key button appears
+  // again on a later screen.
+  const [keyButtonTakesFocus, setKeyButtonTakesFocus] = useState(false);
+  const keyButtonFocused = useCallback(() => setKeyButtonTakesFocus(false), []);
 
-  const closeOverlay = useCallback(() => setShowPassphraseOverlay(false), []);
+  const open = useCallback(
+    () => setOverlay({ show: true, choosing: !passphraseChosen }),
+    [passphraseChosen],
+  );
+  const close = useCallback(
+    () => setOverlay((current) => ({ ...current, show: false })),
+    [],
+  );
+
+  // The toast is added once each time it is shown, so its click reads the
+  // current `open`.
+  const openRef = useRef(open);
+  useLayoutEffect(() => {
+    openRef.current = open;
+  });
+
+  const toastShown = showPassphrasePrompter && !dismissed;
 
   useEffect(() => {
-    let timeout: ReturnType<typeof setTimeout> | null = null;
-    if (passphraseInvalid) {
-      timeout = setTimeout(() => {
-        setShowTooltip(true);
-      }, 500);
-    }
-
+    if (!toastShown) return undefined;
+    // The Shell's toast stack starts listening in an effect of its own, which
+    // runs after this one when both mount together, so the toast is added a
+    // moment later.
+    const timeout = setTimeout(() => {
+      showToast({
+        id: PASSPHRASE_TOAST_ID,
+        variant: 'warning',
+        icon: PassphraseNoticeIcon,
+        description: <AppMessage message={messages.protectedAnswersLocked} />,
+        timeout: 0,
+        onClick: () => openRef.current(),
+        onClose: () => {
+          setKeyButtonTakesFocus(true);
+          dispatch(dismissPassphrasePrompter());
+        },
+        testId: 'passphrase-banner',
+      });
+    }, 0);
     return () => {
-      if (timeout) {
-        clearTimeout(timeout);
-      }
+      clearTimeout(timeout);
+      closeToast(PASSPHRASE_TOAST_ID);
     };
-  }, [passphraseInvalid]);
+  }, [toastShown, showToast, closeToast, dispatch]);
 
-  const promptMessage = passphraseInvalid
-    ? messages.decryptRetry
-    : messages.passphraseNeeded;
+  return {
+    shown: showPassphrasePrompter,
+    keyShown: showPassphrasePrompter && dismissed,
+    keyButtonTakesFocus,
+    keyButtonFocused,
+    open,
+    descriptionId,
+    overlay: (
+      <>
+        {/* The key button's description, for screen readers. */}
+        <span id={descriptionId} hidden>
+          <AppMessage message={messages.protectedAnswersLocked} />
+        </span>
+        <PassphraseOverlay
+          show={overlay.show}
+          choosing={overlay.choosing}
+          onAccepted={close}
+          onClose={close}
+        />
+      </>
+    ),
+  };
+}
+
+type Prompter = ReturnType<typeof usePassphrasePrompter>;
+
+/**
+ * The session control that asks for the passphrase once its toast has been
+ * closed. Its dot says the screen still needs it.
+ */
+export function PassphraseKeyButton({
+  ref,
+  prompter,
+}: {
+  /** The shell's element, for `AnimatePresence`. */
+  ref?: Ref<HTMLDivElement>;
+  prompter: Prompter;
+}) {
+  const { keyButtonTakesFocus, keyButtonFocused } = prompter;
+  const focusOnMount = useCallback(
+    (element: HTMLButtonElement | null) => {
+      if (!element || !keyButtonTakesFocus) return;
+      keyButtonFocused();
+      element.focus();
+    },
+    [keyButtonTakesFocus, keyButtonFocused],
+  );
 
   return (
-    <>
-      <TooltipProvider>
-        <Tooltip open={showTooltip} onOpenChange={setShowTooltip}>
-          <AnimatePresence>
-            {showPassphrasePrompter && (
-              <TooltipTrigger
-                render={
-                  <motion.button
-                    type="button"
-                    aria-label={intl.formatMessage(messages.enterPassphrase)}
-                    aria-describedby={descriptionId}
-                    key="lock"
-                    layout
-                    className={cx(
-                      'bg-platinum focusable group flex aspect-square cursor-pointer items-center justify-center rounded-full',
-                      // Only the length along the bar is stated, so when the
-                      // bar shrinks that length the ratio keeps the button
-                      // round. Safari can collapse a flex item whose main
-                      // size comes from its ratio, so the ratio only ever
-                      // derives the cross size.
-                      orientation === 'vertical'
-                        ? 'h-[calc(4.8*var(--theme-root-size))]'
-                        : 'w-[calc(4.8*var(--theme-root-size))]',
-                      className,
-                    )}
-                    initial={{ scale: 0, opacity: 0 }}
-                    animate={{
-                      scale: 1,
-                      opacity: 1,
-                    }}
-                    exit={{ scale: 0, opacity: 0 }}
-                    transition={transition}
-                    style={{ willChange }}
-                    onClick={() => setShowPassphraseOverlay(true)}
-                  >
-                    <motion.span className="animate-shake scale-90 text-4xl transition-transform group-hover:scale-100">
-                      {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- Decorative status glyph; the button has a localized accessible name. */}
-                      {passphraseInvalid ? '⚠️' : '🔑'}
-                    </motion.span>
-                    {/* The tooltip opens only on hover or after a failed
-                        attempt, so screen readers get the same explanation as
-                        the button's description. */}
-                    <span id={descriptionId} hidden>
-                      <AppMessage message={promptMessage} />
-                    </span>
-                  </motion.button>
-                }
-              />
-            )}
-          </AnimatePresence>
-          {/* A visual echo of the button's description, so assistive
-              technology does not meet the same text twice. */}
-          <TooltipContent
-            aria-hidden="true"
-            side={orientation === 'vertical' ? 'right' : 'top'}
-            className="max-w-[min(var(--available-width),var(--container-md))]"
-          >
-            <AppMessage message={promptMessage} />
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-      <PassphraseOverlay
-        show={showPassphraseOverlay}
-        onAccepted={closeOverlay}
-        onClose={closeOverlay}
+    <SessionControl ref={ref}>
+      <IconButton
+        variant="text"
+        icon={<KeyRound />}
+        aria-label="Passphrase"
+        aria-describedby={prompter.descriptionId}
+        lang="en"
+        onClick={prompter.open}
+        ref={focusOnMount}
+        data-testid="passphrase-button"
       />
-    </>
+      <span
+        aria-hidden
+        className="bg-warning pointer-events-none absolute inset-e-0 top-0 size-3 rounded-full ring-2 ring-(--published-bg)"
+      />
+    </SessionControl>
   );
 }

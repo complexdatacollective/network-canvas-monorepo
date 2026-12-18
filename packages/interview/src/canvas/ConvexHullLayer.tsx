@@ -9,14 +9,21 @@ import type {
 } from '@codaco/protocol-validation';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
+import { compareAsText } from '../utils/compareCodeUnits';
 import { getGroupKeys } from './groupMembership';
 import type { CanvasStoreApi } from './useCanvasStore';
+
+// Hulls are coloured by option position, so an option's value is all a hull
+// reads from it.
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+type GroupOption = Pick<VariableOption, 'value'>;
 
 type ConvexHullLayerProps = {
   store: CanvasStoreApi;
   nodes: NcNode[];
   groupVariable: string;
-  categoricalOptions: VariableOption[];
+  categoricalOptions: readonly GroupOption[];
 };
 
 type GroupData = {
@@ -39,7 +46,7 @@ type GroupData = {
 function buildColorIndexResolver(
   nodes: NcNode[],
   groupVariable: string,
-  categoricalOptions: VariableOption[],
+  categoricalOptions: readonly GroupOption[],
 ): (value: VariableOptionValue) => number {
   const knownValues = new Set(categoricalOptions.map((opt) => opt.value));
 
@@ -51,9 +58,7 @@ function buildColorIndexResolver(
   }
 
   const extraIndex = new Map<VariableOptionValue, number>();
-  const sortedExtras = [...extraValues].toSorted((a, b) =>
-    String(a).localeCompare(String(b)),
-  );
+  const sortedExtras = [...extraValues].toSorted(compareAsText);
   sortedExtras.forEach((value, i) => {
     extraIndex.set(value, categoricalOptions.length + 1 + i);
   });
@@ -70,7 +75,7 @@ function buildColorIndexResolver(
 export function groupNodesByVariable(
   nodes: NcNode[],
   groupVariable: string,
-  categoricalOptions: VariableOption[],
+  categoricalOptions: readonly GroupOption[],
 ): Map<VariableOptionValue, GroupData> {
   const groups = new Map<VariableOptionValue, GroupData>();
   const resolveColorIndex = buildColorIndexResolver(
@@ -118,7 +123,7 @@ export default function ConvexHullLayer({
 
   useEffect(() => {
     const svg = svgRef.current;
-    if (!svg) return;
+    if (!svg) return undefined;
 
     // Clean up previous elements
     for (const el of elementsRef.current) {
@@ -133,15 +138,11 @@ export default function ConvexHullLayer({
     );
     groupsRef.current = groups;
 
-    const svgNS = svg.namespaceURI;
     const elementMap = new Map<VariableOptionValue, SVGElement>();
 
     for (const [value, group] of groups) {
       // Create a polygon for each group (will be updated to circle/ellipse as needed)
-      const el = document.createElementNS(
-        svgNS,
-        'polygon',
-      ) as SVGPolygonElement;
+      const el = document.createElementNS(SVG_NS, 'polygon');
       el.setAttribute('fill', `var(--cat-${group.colorIndex})`);
       el.setAttribute('stroke', `var(--cat-${group.colorIndex})`);
       el.setAttribute('opacity', '0.45');
@@ -208,15 +209,26 @@ export default function ConvexHullLayer({
           el.setAttribute('points', points);
         }
       }
-
-      rafRef.current = requestAnimationFrame(updateHulls);
     };
 
-    rafRef.current = requestAnimationFrame(updateHulls);
+    // Redraw when a position changes, at most once a frame, so a canvas where
+    // nothing moves does no work.
+    updateHulls();
+    const unsubscribe = store.subscribe(
+      (state) => state.positions,
+      () => {
+        rafRef.current ??= requestAnimationFrame(() => {
+          rafRef.current = null;
+          updateHulls();
+        });
+      },
+    );
 
     return () => {
+      unsubscribe();
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
       }
       for (const el of elementsRef.current) {
         if (el.parentNode === svg) svg.removeChild(el);

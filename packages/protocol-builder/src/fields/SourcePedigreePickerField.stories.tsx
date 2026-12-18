@@ -5,7 +5,7 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { narrativePedigreeMessages } from '../editors/narrative-pedigree/sections/narrativePedigreeMessages.ts';
 import { resolveSourceStages } from '../editors/narrative-pedigree/sections/sourceStage.ts';
@@ -15,10 +15,11 @@ import {
   useAskStageHasAnyValue,
   useStageValue,
 } from '../form/stageFormHooks.ts';
+import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../testing/host/createInMemoryHost.ts';
-import { fixtureStageIds } from '../testing/protocolFixture.ts';
+import { fixtureStageIds, fixtureStageId } from '../testing/protocolFixture.ts';
 import SourcePedigreePickerField, {
   type SourceChangeQuestion,
   type SourcePedigreeOption,
@@ -29,8 +30,14 @@ const SOURCE_FIELD = 'sourceStageId';
 /** The paths a change of source pedigree throws away, which is what it costs. */
 const DISEASES_FIELD = 'diseases';
 
-const STAGE = sectionId({ kind: 'stage', stageId: 'narrative-pedigree-1' });
-const PEDIGREE = sectionId({ kind: 'stage', stageId: 'family-pedigree-1' });
+const STAGE = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('narrative-pedigree-1'),
+});
+const PEDIGREE = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('family-pedigree-1'),
+});
 const STAGE_ORDER = sectionId({ kind: 'stageOrder' });
 
 /**
@@ -66,6 +73,7 @@ const SOURCE_CHANGE_QUESTION: SourceChangeQuestion = Object.freeze({
  */
 function SourcePedigreePicker() {
   const intl = useAppIntl();
+  const localize = useLocalizedText();
   const { identity } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const sourceStageId = useStageValue(SOURCE_FIELD);
@@ -83,22 +91,24 @@ function SourcePedigreePicker() {
       value: option.value,
       label: intl.formatMessage(narrativePedigreeMessages.sourceStageOption, {
         position: option.position,
-        stageLabel: option.label,
+        stageLabel: localize(option.label).text,
       }),
     }));
     if (problem === null || typeof sourceStageId !== 'string') return offered;
+    const chosenName =
+      chosenLabel === undefined ? '' : localize(chosenLabel).text;
     return [
       ...offered,
       {
         value: sourceStageId,
         label: intl.formatMessage(
           narrativePedigreeMessages.sourceUnusableOption,
-          { stageName: chosenLabel ?? sourceStageId },
+          { stageName: chosenName === '' ? sourceStageId : chosenName },
         ),
         disabled: true,
       },
     ];
-  }, [chosenLabel, intl, options, problem, sourceStageId]);
+  }, [chosenLabel, intl, localize, options, problem, sourceStageId]);
 
   // Asked of the same field a real section's reset discards, so the question
   // can neither appear over a change that costs nothing nor stay silent over
@@ -142,7 +152,9 @@ const sourceDeleted = (host: InMemoryHost) => {
   // a collaborator's deletion actually leaves rather than an order naming a
   // stage that is not there.
   host.store.applyAsCollaborator(STAGE_ORDER, {
-    stages: fixtureStageIds().filter((id) => id !== 'family-pedigree-1'),
+    stages: fixtureStageIds().filter(
+      (id) => id !== fixtureStageId('family-pedigree-1'),
+    ),
   });
 };
 
@@ -163,7 +175,7 @@ const meta = {
     },
   },
   args: {
-    stageId: 'narrative-pedigree-1',
+    stageId: fixtureStageId('narrative-pedigree-1'),
     sectionTitle: 'Pedigree source',
     children: <SourcePedigreePicker />,
   },
@@ -245,7 +257,7 @@ export const AgreeingToWhatTheChangeCosts: Story = {
 
     await userEvent.selectOptions(
       await canvas.findByRole('combobox', { name: SOURCE_LABEL }),
-      'family-pedigree-1',
+      fixtureStageId('family-pedigree-1'),
     );
 
     // The question is portalled out of the story root and makes the page
@@ -264,7 +276,9 @@ export const AgreeingToWhatTheChangeCosts: Story = {
     await waitFor(async () => {
       await expect(
         canvas.getByRole('status', { name: 'Save status' }),
-      ).toHaveTextContent('"sourceStageId":"family-pedigree-1"');
+      ).toHaveTextContent(
+        `"sourceStageId":"${fixtureStageId('family-pedigree-1')}"`,
+      );
     });
   },
 };
@@ -282,7 +296,7 @@ export const TheChangeCanBeDeclined: Story = {
 
     await userEvent.selectOptions(
       await canvas.findByRole('combobox', { name: SOURCE_LABEL }),
-      'family-pedigree-1',
+      fixtureStageId('family-pedigree-1'),
     );
     await confirmButton();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -314,7 +328,7 @@ export const APedigreeThatIsGone: Story = {
     await awaitPassiveEffects();
 
     const picker = await canvas.findByRole('combobox', { name: SOURCE_LABEL });
-    await expect(picker).toHaveValue('family-pedigree-1');
+    await expect(picker).toHaveValue(fixtureStageId('family-pedigree-1'));
     await expect(
       within(picker).getByRole('option', { name: /can no longer be used/ }),
     ).toBeDisabled();

@@ -1,40 +1,27 @@
-import { useRef, useCallback, useId } from 'react';
+import {
+  type ComponentProps,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { z } from 'zod/mini';
 
+import { commonMessages } from '@codaco/app-i18n/common';
 import {
   type IntlShape,
   createMessageError,
   defineMessages,
 } from '@codaco/app-i18n/messages';
-const makeNameLengthValidation = (
-  getIntl: () => IntlShape,
-): CustomFieldValidation => ({
-  schema: () =>
-    z.unknown().check(
-      z.superRefine((value, ctx) => {
-        if (typeof value !== 'string') return;
-        if (countGraphemes(value.trim()) <= PROTOCOL_NAME_MAX_LENGTH) return;
-        ctx.addIssue({
-          code: 'custom',
-          input: value,
-          message: getIntl().formatMessage(PROTOCOL_NAME_TOO_LONG_MESSAGE, {
-            max: PROTOCOL_NAME_MAX_LENGTH,
-          }),
-          path: [],
-        });
-      }),
-    ),
-  hint: '',
-});
-
-import { z } from 'zod/mini';
-
-import { commonMessages } from '@codaco/app-i18n/common';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
+import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import { FormWithoutProvider } from '@codaco/fresco-ui/form/Form';
+import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import FormStoreProvider from '@codaco/fresco-ui/form/store/formStoreProvider';
 import type {
   CustomFieldValidation,
@@ -42,56 +29,27 @@ import type {
   FormSubmissionResult,
 } from '@codaco/fresco-ui/form/store/types';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
+import useSelectOnFocus from '@codaco/fresco-ui/hooks/useSelectOnFocus';
+import {
+  type LocaleTag,
+  sortByLanguageName,
+} from '@codaco/protocol-validation';
+import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
+import {
+  describeLanguage,
+  getLanguageChoices,
+  matchLanguageChoice,
+} from '~/components/Localization/languageChoices';
+import {
+  chosenLanguages,
+  LanguagePicker,
+  languageOptionText,
+} from '~/components/Localization/LanguagePicker';
 import {
   PROTOCOL_NAME_MAX_LENGTH,
   PROTOCOL_NAME_TOO_LONG_MESSAGE,
 } from '~/config';
 import countGraphemes from '~/utils/countGraphemes';
-const remainingMessages = defineMessages({
-  protocolNameIsRequired: {
-    id: 'architect.remaining.newProtocolDialog.protocolNameIsRequired',
-    defaultMessage: 'Protocol name is required',
-    description: 'The required text in components / NewProtocolDialog.',
-  },
-});
-const messages = defineMessages({
-  createProtocol: {
-    id: 'architect.newProtocolDialog.createProtocol',
-    defaultMessage: 'Create Protocol',
-    description: 'Visible text in components / NewProtocolDialog.',
-  },
-  protocolName: {
-    id: 'architect.newProtocolDialog.protocolName',
-    defaultMessage: 'Protocol Name',
-    description: 'The label text in components / NewProtocolDialog.',
-  },
-  optionUseAShortRecognizableNameOf: {
-    id: 'architect.newProtocolDialog.useAShortRecognizableNameOf',
-    defaultMessage:
-      'Use a short, recognizable name of up to {PROTOCOL_NAME_MAX_LENGTH, number} characters. Include a version number or date when it helps distinguish drafts, but avoid long project notes.',
-    description:
-      'Hint for the new protocol name. PROTOCOL_NAME_MAX_LENGTH is the maximum number of user-perceived characters allowed in that name.',
-  },
-  enterANameForYourProtocol: {
-    id: 'architect.newProtocolDialog.enterANameForYourProtocol',
-    defaultMessage: 'Enter a name for your protocol...',
-    description: 'The placeholder text in components / NewProtocolDialog.',
-  },
-});
-const extraMessages = defineMessages({
-  title: {
-    id: 'architect.newProtocolDialog.title',
-    defaultMessage: 'Create New Protocol',
-    description: 'Researcher-facing Architect control or feedback.',
-  },
-});
-const finalMessages = defineMessages({
-  required: {
-    id: 'architect.final.components.NewProtocolDialog.required',
-    defaultMessage: 'Protocol name is required',
-    description: 'Researcher-facing Architect control or feedback.',
-  },
-});
 
 /**
  * The same cap the editor's own name control enforces, counted the same way.
@@ -111,29 +69,224 @@ const finalMessages = defineMessages({
  * `JSON.stringify` of the validation props. A function is dropped by
  * `JSON.stringify`, so the memo key stays a tiny constant; handing it a live
  * Zod object instead would serialise that object's internals on every render.
+ *
+ * The validation keeps the language its message is written in, and `setIntl`
+ * changes it, so one validation serves the dialog's whole lifetime.
  */
+const makeNameLengthValidation = (
+  initialIntl: IntlShape,
+): { custom: CustomFieldValidation; setIntl: (intl: IntlShape) => void } => {
+  let intl = initialIntl;
+  return {
+    custom: {
+      schema: () =>
+        z.unknown().check(
+          z.superRefine((value, ctx) => {
+            if (typeof value !== 'string') return;
+            // Counted as it will be saved: without the characters that XML
+            // cannot store, which the submit handler removes.
+            if (
+              countGraphemes(stripXmlIllegalCharacters(value).trim()) <=
+              PROTOCOL_NAME_MAX_LENGTH
+            ) {
+              return;
+            }
+            ctx.addIssue({
+              code: 'custom',
+              input: value,
+              message: intl.formatMessage(PROTOCOL_NAME_TOO_LONG_MESSAGE, {
+                max: PROTOCOL_NAME_MAX_LENGTH,
+              }),
+              path: [],
+            });
+          }),
+        ),
+      hint: '',
+    },
+    setIntl: (next) => {
+      intl = next;
+    },
+  };
+};
+
+const remainingMessages = defineMessages({
+  protocolNameIsRequired: {
+    id: 'architect.remaining.newProtocolDialog.protocolNameIsRequired',
+    defaultMessage: 'Protocol name is required',
+    description:
+      'Validation error below the protocol name field of the Create New Protocol dialog when the field is left empty.',
+  },
+});
+const messages = defineMessages({
+  createProtocol: {
+    id: 'architect.newProtocolDialog.createProtocol',
+    defaultMessage: 'Create Protocol',
+    description:
+      'Submit button of the Create New Protocol dialog; creates the protocol with the entered name.',
+  },
+  protocolName: {
+    id: 'architect.newProtocolDialog.protocolName',
+    defaultMessage: 'Protocol Name',
+    description:
+      'Label of the text field for the name of the new protocol in the Create New Protocol dialog.',
+  },
+  optionUseAShortRecognizableNameOf: {
+    id: 'architect.newProtocolDialog.useAShortRecognizableNameOf',
+    defaultMessage:
+      'Use a short, recognizable name of up to {PROTOCOL_NAME_MAX_LENGTH, number} characters. Include a version number or date when it helps distinguish drafts, but avoid long project notes.',
+    description:
+      'Hint for the new protocol name. PROTOCOL_NAME_MAX_LENGTH is the maximum number of user-perceived characters allowed in that name.',
+  },
+  enterANameForYourProtocol: {
+    id: 'architect.newProtocolDialog.enterANameForYourProtocol',
+    defaultMessage: 'Enter a name for your protocol...',
+    description:
+      'Placeholder inside the empty protocol name field of the Create New Protocol dialog.',
+  },
+});
+const extraMessages = defineMessages({
+  title: {
+    id: 'architect.newProtocolDialog.title',
+    defaultMessage: 'Create New Protocol',
+    description:
+      'Default title of the dialog for creating a protocol; callers may supply another title.',
+  },
+});
+const finalMessages = defineMessages({
+  required: {
+    id: 'architect.final.components.NewProtocolDialog.required',
+    defaultMessage: 'Protocol name is required',
+    description:
+      'Validation error below the protocol name field when the dialog is submitted with a blank or whitespace-only name.',
+  },
+});
+const languageMessages = defineMessages({
+  protocolLanguages: {
+    id: 'architect.newProtocolDialog.protocolLanguages',
+    defaultMessage: 'Protocol languages',
+    description:
+      'Label for the choice of the languages a new protocol is written in.',
+  },
+  protocolLanguagesHint: {
+    id: 'architect.newProtocolDialog.protocolLanguagesHint',
+    defaultMessage:
+      'The languages participants can take the interview in. You can change them later on the Languages page.',
+    description:
+      'Hint for the new protocol languages. "Languages page" is the protocol tab where languages are managed.',
+  },
+  defaultLanguage: {
+    id: 'architect.newProtocolDialog.defaultLanguage',
+    defaultMessage: 'Default language',
+    description:
+      'Label for the choice of which of the languages chosen for a new protocol is its default language.',
+  },
+  defaultLanguageHint: {
+    id: 'architect.newProtocolDialog.defaultLanguageHint',
+    defaultMessage:
+      'Participants start the interview in the default language when their browser lists none of the protocol’s languages.',
+    description: 'Hint for the default language of a new protocol.',
+  },
+});
+
+// The default is derived from the chosen languages rather than trusted as
+// stored: a field that unmounts keeps its value, so after the chosen languages
+// change the stored default may no longer be one of them.
+const pickDefaultLocale = (
+  chosen: readonly LocaleTag[],
+  stored: FieldValue,
+  preferred: LocaleTag,
+): LocaleTag | undefined =>
+  [stored, preferred].find(
+    (locale): locale is LocaleTag =>
+      typeof locale === 'string' && chosen.includes(locale),
+  ) ?? chosen[0];
+
+type DefaultLanguageSelectProps = ComponentProps<typeof NativeSelectField> & {
+  chosen: readonly LocaleTag[];
+  preferred: LocaleTag;
+};
+
+const DefaultLanguageSelect = ({
+  chosen,
+  preferred,
+  value,
+  ...props
+}: DefaultLanguageSelectProps) => (
+  <NativeSelectField
+    {...props}
+    value={pickDefaultLocale(chosen, value, preferred)}
+  />
+);
+
+const DefaultLanguageField = ({ preferred }: { preferred: LocaleTag }) => {
+  const intl = useAppIntl();
+  const values = useFormValue(['languages']);
+  const chosen = chosenLanguages(values);
+  if (chosen.length < 2) return null;
+  return (
+    <Field<typeof DefaultLanguageSelect>
+      name="defaultLocale"
+      label={intl.formatMessage(languageMessages.defaultLanguage)}
+      hint={intl.formatMessage(languageMessages.defaultLanguageHint)}
+      component={DefaultLanguageSelect}
+      options={sortByLanguageName(
+        chosen.map((locale) => describeLanguage(locale, intl.locale)),
+        (choice) => choice.name,
+        intl.locale,
+      ).map((choice) => ({
+        value: choice.locale,
+        label: languageOptionText(intl, choice),
+      }))}
+      chosen={chosen}
+      preferred={preferred}
+    />
+  );
+};
 
 type NewProtocolDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (values: { name: string }) => void;
   title?: string;
   initialName?: string;
-};
+} & (
+  | {
+      /** A blank protocol has no languages yet, so the dialog asks for them. */
+      chooseLanguages: true;
+      onSubmit: (values: {
+        name: string;
+        localization: { defaultLocale: LocaleTag; locales: LocaleTag[] };
+      }) => void;
+    }
+  | {
+      chooseLanguages?: false;
+      onSubmit: (values: { name: string }) => void;
+    }
+);
 
 const NewProtocolDialog = ({
   open,
   onOpenChange,
-  onSubmit,
   title,
   initialName = '',
+  ...submission
 }: NewProtocolDialogProps) => {
   const intl = useAppIntl();
+  // The language Architect is shown in, which the researcher most likely
+  // writes in too.
+  const preferredLocale = useMemo(
+    () => matchLanguageChoice(intl.locale),
+    [intl.locale],
+  );
   const formId = useId();
-  const intlRef = useRef(intl);
-  intlRef.current = intl;
-  const nameLengthValidation = useRef(
-    makeNameLengthValidation(() => intlRef.current),
+  const [nameLengthValidation] = useState(() => makeNameLengthValidation(intl));
+  useLayoutEffect(() => {
+    nameLengthValidation.setIntl(intl);
+  }, [nameLengthValidation, intl]);
+
+  // A template's name is a proposal: selected, so typing replaces it rather
+  // than landing inside it.
+  const selectProposedName = useSelectOnFocus<HTMLInputElement>(
+    (control) => initialName !== '' && control.value === initialName,
   );
 
   const handleOpenChange = useCallback(
@@ -143,7 +296,13 @@ const NewProtocolDialog = ({
 
   const handleSubmit = useCallback(
     (values: Record<string, FieldValue>): FormSubmissionResult => {
-      const name = typeof values.name === 'string' ? values.name.trim() : '';
+      // Schema 9 refuses a character that XML cannot store in a protocol's
+      // name. They are invisible, so they are removed rather than refused,
+      // and a name made only of them is empty.
+      const name =
+        typeof values.name === 'string'
+          ? stripXmlIllegalCharacters(values.name).trim()
+          : '';
 
       if (!name) {
         return {
@@ -154,10 +313,24 @@ const NewProtocolDialog = ({
         };
       }
 
-      onSubmit({ name });
+      if (!submission.chooseLanguages) {
+        submission.onSubmit({ name });
+        return { success: true };
+      }
+
+      // The languages field's own validation refuses an empty choice.
+      const locales = chosenLanguages(values);
+      const defaultLocale = pickDefaultLocale(
+        locales,
+        values.defaultLocale,
+        preferredLocale,
+      );
+      if (defaultLocale === undefined) return { success: false };
+
+      submission.onSubmit({ name, localization: { defaultLocale, locales } });
       return { success: true };
     },
-    [onSubmit],
+    [preferredLocale, submission],
   );
 
   return (
@@ -194,10 +367,23 @@ const NewProtocolDialog = ({
             required={intl.formatMessage(
               remainingMessages.protocolNameIsRequired,
             )}
-            custom={nameLengthValidation.current}
-            dir="auto"
+            custom={nameLengthValidation.custom}
             autoFocus
+            {...selectProposedName}
           />
+          {submission.chooseLanguages && (
+            <>
+              <LanguagePicker
+                label={intl.formatMessage(languageMessages.protocolLanguages)}
+                hint={intl.formatMessage(
+                  languageMessages.protocolLanguagesHint,
+                )}
+                choices={getLanguageChoices(intl.locale)}
+                initialValue={[preferredLocale]}
+              />
+              <DefaultLanguageField preferred={preferredLocale} />
+            </>
+          )}
         </FormWithoutProvider>
       </Dialog>
     </FormStoreProvider>

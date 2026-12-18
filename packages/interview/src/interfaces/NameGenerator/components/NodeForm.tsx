@@ -1,6 +1,6 @@
 'use client';
 import { Plus } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   useCallback,
   useEffect,
@@ -9,17 +9,19 @@ import {
   useState,
 } from 'react';
 
+import { commonMessages } from '@codaco/app-i18n/common';
 import { createMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import Form from '@codaco/fresco-ui/form/Form';
+import { formMessages } from '@codaco/fresco-ui/form/hooks/useForm';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import type {
   FormSubmissionResult,
   FormSubmitHandler,
 } from '@codaco/fresco-ui/form/store/types';
-import Icon, { type InterviewerIconName } from '@codaco/fresco-ui/Icon';
+import Icon, { isInterviewerIconName } from '@codaco/fresco-ui/Icon';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { Form as TForm } from '@codaco/protocol-validation';
 import {
@@ -35,26 +37,24 @@ import {
   actionIconClass,
   actionPlusBadgeVariants,
   actionPlusIconClass,
+  clusterActionBadgeClass,
+  clusterActionCircleClass,
+  clusterActionPlusIconClass,
 } from '../../../components/actionButtonVariants';
-import PassphraseRecovery from '../../../components/PassphraseRecovery';
+import { addButtonName } from '../../../components/addButtonName';
+import PassphraseEntry from '../../../components/PassphraseEntry';
+import { StageChrome } from '../../../components/StageChrome';
 import { useCurrentStep } from '../../../contexts/CurrentStepContext';
-import { formValuesToAttributePatch } from '../../../forms/formValuesToAttributePatch';
 import useProtocolForm from '../../../forms/useProtocolForm';
-import { savingNeedsPassphrase } from '../../../forms/useValidationNetwork';
 import { writeSubmissionResult } from '../../../forms/writeSubmissionResult';
 import { useCelebrate } from '../../../hooks/useCelebrate';
 import { useStageSelector } from '../../../hooks/useStageSelector';
-import { runtimeMessages } from '../../../i18n/runtimeMessages';
+import { LocalizedText } from '../../../localization/LocalizedText';
 import { getNodeIconName } from '../../../selectors/name-generator';
-import { getCodebookVariablesForSubjectType } from '../../../selectors/protocol';
 import { getPromptAdditionalAttributes } from '../../../selectors/session';
 import type { AttributePatch } from '../../../store/entityAttributePatch';
 import { updateNode as updateNodeAction } from '../../../store/modules/session';
 import { useAppDispatch } from '../../../store/store';
-import PassphraseNotice from '../../Anonymisation/PassphraseNotice';
-import { usePassphrase } from '../../Anonymisation/usePassphrase';
-import { useProtectedFormValues } from '../../Anonymisation/useProtectedFormValues';
-import { interfaceMessages } from '../../messages';
 
 type NodeFormProps = {
   selectedNode: NcNode | null;
@@ -90,7 +90,6 @@ const NodeForm = (props: NodeFormProps) => {
 
   const newNodeAttributes = useStageSelector(getPromptAdditionalAttributes);
   const icon = useStageSelector(getNodeIconName);
-  const variables = useStageSelector(getCodebookVariablesForSubjectType);
 
   const [show, setShow] = useState(false);
   // Leaving would be read as not saving while the save still lands, and a
@@ -150,68 +149,31 @@ const NodeForm = (props: NodeFormProps) => {
     onClose();
   }, [onClose, selectedNode, track]);
 
-  const variants = {
-    initial: { opacity: 0, y: '100%' },
-    animate: {
-      opacity: 1,
-      y: 0,
-    },
-  };
-
-  // An edited person's encrypted answers are decrypted before the form opens.
-  // Once their form has been shown, a passphrase that cannot read them only
-  // hides it, keeping what was entered until it can be shown, and saved,
-  // again; before then, the form does not open.
-  const editing = useProtectedFormValues(selectedNode, form.fields, variables);
-  const selectedNodeId = selectedNode?.[entityPrimaryKeyProperty];
-  const [shownFor, setShownFor] = useState<string>();
-  if (show && editing.status === 'ready' && shownFor !== selectedNodeId) {
-    setShownFor(selectedNodeId);
-  }
-  if (!show && shownFor !== undefined) {
-    setShownFor(undefined);
-  }
-  const editingShown =
-    selectedNodeId !== undefined && shownFor === selectedNodeId;
-  const editingHidden = editingShown && editing.status !== 'ready';
-  const editingLocked =
-    selectedNode !== null && editing.status === 'locked' && !editingShown;
-  useEffect(() => {
-    if (!editingLocked) return;
-    setShow(false);
-    onClose();
-  }, [editingLocked, onClose]);
-
-  const initialValues =
-    selectedNode && editing.status === 'ready' ? editing.values : undefined;
-
-  const { isEnabled } = usePassphrase();
-  const offersPassphrase = savingNeedsPassphrase(
-    variables,
-    form.fields.map((field) => field.variable),
-    isEnabled,
-    selectedNodeId,
-  );
-
-  const { fieldComponents, coerceValues } = useProtocolForm({
+  // An edited person's encrypted answers are decrypted for the form. Until
+  // the passphrase has been entered, or while they are still being decrypted,
+  // they are shown locked and the person's other answers can be changed.
+  const {
+    fieldComponents,
+    toAttributePatch,
+    passphraseNeeded,
+    lockedForPassphrase,
+  } = useProtocolForm({
     fields: form.fields,
     autoFocus: true,
-    initialValues,
     currentEntityId: selectedNode?.[entityPrimaryKeyProperty],
+    // A new person is created with the prompt's attributes, which the
+    // form's text can show while they are added.
+    newEntityAttributes: newNodeAttributes,
   });
 
   const handleSubmit: FormSubmitHandler = useCallback(
     async (values) => {
-      const patchResult = formValuesToAttributePatch(
-        coerceValues(values),
-        form.fields.map((field) => field.variable),
-        initialValues ?? {},
-      );
+      const patchResult = toAttributePatch(values);
 
       if (!patchResult.success) {
         return {
           success: false,
-          formErrors: [createMessageError(runtimeMessages.submissionFailed)],
+          formErrors: [createMessageError(formMessages.submitFailed)],
         };
       }
 
@@ -237,9 +199,7 @@ const NodeForm = (props: NodeFormProps) => {
       return { success: true };
     },
     [
-      coerceValues,
-      form.fields,
-      initialValues,
+      toAttributePatch,
       selectedNode,
       addNode,
       newNodeAttributes,
@@ -251,46 +211,45 @@ const NodeForm = (props: NodeFormProps) => {
 
   return (
     <>
-      <div className="pointer-events-none absolute right-0 bottom-0 z-10 h-48 w-xl bg-[radial-gradient(ellipse_at_bottom_right,oklch(from_var(--background)_calc(l-0.1)_c_h),transparent_70%)]" />
-      <AnimatePresence>
-        <motion.div
-          key="add-button"
-          className="absolute right-12 bottom-4 z-20"
-          variants={variants}
+      <StageChrome zone="clusterAction">
+        <button
+          key="add-person"
+          type="button"
+          onClick={() => setShow(true)}
+          disabled={disabled}
+          aria-label={addButtonName(icon)}
+          lang="en"
+          className="focusable relative block aspect-square size-20 rounded-full"
         >
-          <button
-            type="button"
-            onClick={() => setShow(true)}
-            disabled={disabled}
-            aria-label={intl.formatMessage(runtimeMessages.addPerson)}
-            className="focusable relative aspect-square size-28 rounded-full"
+          <motion.div
+            ref={circleRef}
+            data-toggle-circle
+            className={cx(
+              actionCircleVariants(),
+              clusterActionCircleClass,
+              'relative aspect-square transition-[background-color,filter] duration-300',
+              disabled ? 'cursor-not-allowed saturate-0' : 'cursor-pointer',
+            )}
+            style={{ backgroundColor: 'var(--primary)' }}
           >
-            <motion.div
-              ref={circleRef}
-              data-toggle-circle
-              className={cx(
-                actionCircleVariants(),
-                'relative aspect-square size-28 transition-[background-color,filter] duration-300',
-                disabled ? 'cursor-not-allowed saturate-0' : 'cursor-pointer',
+            <motion.div className="flex h-full items-center justify-center">
+              {isInterviewerIconName(icon) && (
+                <Icon name={icon} className={actionIconClass} aria-hidden />
               )}
-              style={{ backgroundColor: 'var(--primary)' }}
-            >
-              <motion.div className="flex h-full items-center justify-center">
-                <Icon
-                  name={icon as InterviewerIconName}
-                  className={actionIconClass}
-                />
-              </motion.div>
             </motion.div>
-            <motion.div className={actionPlusBadgeVariants()}>
-              <Plus className={actionPlusIconClass} />
-            </motion.div>
-          </button>
-        </motion.div>
-      </AnimatePresence>
+          </motion.div>
+          <motion.div
+            className={cx(actionPlusBadgeVariants(), clusterActionBadgeClass)}
+          >
+            <Plus
+              className={cx(actionPlusIconClass, clusterActionPlusIconClass)}
+            />
+          </motion.div>
+        </button>
+      </StageChrome>
       <Dialog
-        open={show && (editing.status === 'ready' || editingShown)}
-        title={form.title}
+        open={show}
+        title={<LocalizedText value={form.title} render={<span />} />}
         closeDialog={handleClose}
         dismissible={!submitting}
         footer={
@@ -298,11 +257,11 @@ const NodeForm = (props: NodeFormProps) => {
             key="submit"
             type="submit"
             form="node-form"
-            aria-label={intl.formatMessage(interfaceMessages.finished)}
+            aria-label={intl.formatMessage(commonMessages.done)}
             color="primary"
-            disabled={submitting || editingHidden}
+            disabled={submitting}
           >
-            {intl.formatMessage(interfaceMessages.finished)}
+            {intl.formatMessage(commonMessages.done)}
           </Button>
         }
       >
@@ -312,15 +271,9 @@ const NodeForm = (props: NodeFormProps) => {
           className="phone-landscape:min-w-sm desktop:min-w-md w-full"
         >
           <SubmittingObserver onChange={setSubmitting} />
-          {offersPassphrase && <PassphraseRecovery />}
-          {editingHidden && (
-            <PassphraseNotice
-              status={editing.status === 'pending' ? 'pending' : 'locked'}
-            />
-          )}
-          <div hidden={editingHidden} className="contents">
-            {fieldComponents}
-          </div>
+          {/* The navigation's prompter cannot be reached past the dialog. */}
+          <PassphraseEntry needed={passphraseNeeded || lockedForPassphrase} />
+          {fieldComponents}
         </Form>
       </Dialog>
     </>

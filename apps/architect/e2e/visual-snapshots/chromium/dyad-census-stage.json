@@ -1,20 +1,17 @@
 {
   "id": "id-1",
-  "introductionPanel": {
-    "text": "We would like to ask you about the people you know.",
-    "title": "Do They Know Each Other?"
+  "label": {
+    "en": "Do They Know Each Other?"
   },
-  "label": "Do They Know Each Other?",
   "prompts": [
     {
       "createEdge": "id-2",
       "id": "id-3",
-      "text": "Do they know each other?"
+      "nodeTypes": ["id-4"],
+      "text": {
+        "en": "Do they know each other?"
+      }
     }
   ],
-  "subject": {
-    "entity": "node",
-    "type": "id-4"
-  },
   "type": "DyadCensus"
 }

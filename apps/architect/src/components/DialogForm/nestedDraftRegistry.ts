@@ -1,4 +1,9 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 
 /**
  * The seam every guard that could destroy unsaved work consults for editors
@@ -23,8 +28,22 @@ type DirtyPredicate = () => boolean;
 
 const draftPredicates = new Map<symbol, DirtyPredicate>();
 
+/**
+ * The stage editor's own dialogs — a form field, a prompt, a rule — which
+ * protocol-builder draws and reports through `ProtocolBuilder`'s
+ * `dialogDraftRegistrar`. Counted when a guard asks whether leaving would lose
+ * work, and NOT as open nested editors: they live inside the stage editor,
+ * which the cross-tab lock already treats as open, and the import surface
+ * `hasOpenNestedEditor` picks
+ * is Architect's own editors' question.
+ */
+const stageDialogPredicates = new Map<symbol, DirtyPredicate>();
+
 export const hasDirtyNestedDraft = (): boolean => {
   for (const isDirty of draftPredicates.values()) {
+    if (isDirty()) return true;
+  }
+  for (const isDirty of stageDialogPredicates.values()) {
     if (isDirty()) return true;
   }
   return false;
@@ -44,9 +63,8 @@ export const hasDirtyNestedDraft = (): boolean => {
  *
  * And an open editor does not have to be dirty to be a hazard. It was seeded
  * from the editing buffer as it stood when it opened, and it goes on showing
- * those values after a reclaim replaces that buffer (pinned by
- * `Codebook/__tests__/EntityTypeDialog.bufferRefresh.test.tsx`) — so changing
- * one field and saving would write the rest of the older definition back over
+ * those values after a reclaim replaces that buffer — so changing one field
+ * and saving would write the rest of the older definition back over
  * what the other tab saved. Nothing about the editor says so on screen.
  */
 export const hasOpenNestedEditor = (): boolean => draftPredicates.size > 0;
@@ -107,7 +125,7 @@ let listenerAttached = false;
  * the app stays eligible for the back/forward cache.
  */
 const syncBeforeUnloadListener = () => {
-  const wanted = draftPredicates.size > 0;
+  const wanted = draftPredicates.size > 0 || stageDialogPredicates.size > 0;
   if (wanted === listenerAttached) return;
 
   if (wanted) {
@@ -118,7 +136,7 @@ const syncBeforeUnloadListener = () => {
   listenerAttached = wanted;
 };
 
-const registerNestedDraft = (isDirty: DirtyPredicate): (() => void) => {
+export const registerNestedDraft = (isDirty: DirtyPredicate): (() => void) => {
   const key = Symbol('nested-draft');
   draftPredicates.set(key, isDirty);
   syncBeforeUnloadListener();
@@ -132,16 +150,36 @@ const registerNestedDraft = (isDirty: DirtyPredicate): (() => void) => {
 };
 
 /**
+ * A protocol-builder dialog's draft, for `ProtocolBuilder`'s
+ * `dialogDraftRegistrar`. Answers with the way to forget it.
+ */
+export const registerStageDialogDraft = (
+  hasDraft: DirtyPredicate,
+): (() => void) => {
+  const key = Symbol('stage-dialog-draft');
+  stageDialogPredicates.set(key, hasDraft);
+  syncBeforeUnloadListener();
+
+  return () => {
+    stageDialogPredicates.delete(key);
+    syncBeforeUnloadListener();
+  };
+};
+
+/**
  * Registers `isDirty` for as long as `active` is true.
  *
  * `isDirty` is read through a ref, so a caller may pass a fresh closure every
  * render without churning the registration — and the predicate is always
  * evaluated at ASK time, never sampled, so it reflects the editor's live state
- * when a guard runs.
+ * when a guard runs. The ref is refreshed in a layout effect after every
+ * commit, so a guard never sees a closure older than the committed render.
  */
 export const useNestedDraft = (active: boolean, isDirty: DirtyPredicate) => {
   const isDirtyRef = useRef(isDirty);
-  isDirtyRef.current = isDirty;
+  useLayoutEffect(() => {
+    isDirtyRef.current = isDirty;
+  });
 
   useEffect(() => {
     if (!active) return undefined;

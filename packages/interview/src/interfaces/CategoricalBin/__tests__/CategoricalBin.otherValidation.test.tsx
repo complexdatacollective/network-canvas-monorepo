@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { useEffect } from 'react';
 import { Provider } from 'react-redux';
@@ -17,6 +18,7 @@ import { useDndStoreApi } from '@codaco/fresco-ui/dnd/DndStoreProvider';
 import {
   asEntityAttributeReference,
   type Codebook,
+  dynamicValueNameFor,
   type Validation,
 } from '@codaco/protocol-validation';
 import {
@@ -25,20 +27,27 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
 import type { ProtocolPayload } from '../../../contract/types';
-import { interviewCatalogSource } from '../../../i18n/catalog';
+import { StageDynamicValues } from '../../../dynamicValues/DynamicValueScope';
 import { InterviewI18nProvider } from '../../../i18n/InterviewI18nProvider';
 import protocol from '../../../store/modules/protocol';
 import session, { type SessionState } from '../../../store/modules/session';
 import ui from '../../../store/modules/ui';
 import type { StageProps } from '../../../types';
+import { TestInterviewAssets } from '../../__tests__/TestInterviewAssets';
+import {
+  suppliedInterfaceText,
+  TestProtocolLocalization,
+} from '../../__tests__/TestProtocolLocalization';
 import CategoricalBin from '../CategoricalBin';
 import { getCatBinDropTargetId } from '../components/CategoricalBinItem';
 
-const { celebrate, track } = vi.hoisted(() => ({
+const { celebrate, track, captureException } = vi.hoisted(() => ({
   celebrate: vi.fn(),
   track: vi.fn(),
+  captureException: vi.fn(),
 }));
 
 vi.mock('../../../hooks/useCelebrate', () => ({
@@ -47,6 +56,7 @@ vi.mock('../../../hooks/useCelebrate', () => ({
 
 vi.mock('../../../analytics/useTrack', () => ({
   useTrack: () => track,
+  useCaptureException: () => captureException,
 }));
 
 class StubResizeObserver {
@@ -114,26 +124,26 @@ beforeEach(() => {
   track.mockClear();
 });
 
-const NODE_TYPE = 'person';
-const CATEGORY_VARIABLE = 'category';
-const OTHER_VARIABLE = 'otherReason';
-const NOTE_VARIABLE = 'existingNote';
-const COLLIDING_SIBLING_VARIABLE = 'otherVariable';
-const STAGE_ID = 'categorical-bin-stage';
-const PROMPT_ID = 'prompt-1';
+const NODE_TYPE = testTypeId('person');
+const CATEGORY_VARIABLE = testVariableId('category');
+const OTHER_VARIABLE = testVariableId('otherReason');
+const NOTE_VARIABLE = testVariableId('existingNote');
+const SIBLING_VARIABLE = testVariableId('otherVariable');
+const STAGE_ID = testId('categorical-bin-stage');
+const PROMPT_ID = testId('prompt-1');
 const OTHER_PROMPT_TEXT = 'Please specify the other category';
 const RESERVED_NOTE_VALUE = 'reserved-value';
 // Only one categorical option is configured, so the bins array is
 // [category option, other bin] — the other bin is always index 1 here.
 const OTHER_BIN_INDEX = 1;
 
-function buildNode(): NcNode {
+function buildNode(id = 'node-1', note = RESERVED_NOTE_VALUE): NcNode {
   return {
-    [entityPrimaryKeyProperty]: 'node-1',
+    [entityPrimaryKeyProperty]: id,
     type: NODE_TYPE,
     [entityAttributesProperty]: {
-      [NOTE_VARIABLE]: RESERVED_NOTE_VALUE,
-      [COLLIDING_SIBLING_VARIABLE]: RESERVED_NOTE_VALUE,
+      [NOTE_VARIABLE]: note,
+      [SIBLING_VARIABLE]: note,
     },
   };
 }
@@ -165,7 +175,13 @@ function buildCodebook(
             // to [category option, other bin] with the "other" bin at index 1
             // as long as there is exactly one option — matching
             // OTHER_BIN_INDEX below.
-            options: [{ label: 'Family', value: 1 }],
+            options: [
+              {
+                id: testId('option family'),
+                label: { en: 'Family' },
+                value: 1,
+              },
+            ],
           },
           ...(omitOtherVariable
             ? {}
@@ -182,7 +198,7 @@ function buildCodebook(
             type: 'text',
             component: 'Text',
           },
-          [COLLIDING_SIBLING_VARIABLE]: {
+          [SIBLING_VARIABLE]: {
             name: 'Collision-prone sibling',
             type: 'text',
             component: 'Text',
@@ -201,23 +217,22 @@ function buildStage(otherVariable = OTHER_VARIABLE): CategoricalBinStage {
   return {
     id: STAGE_ID,
     type: 'CategoricalBin',
-    label: 'Categorise people',
-    subject: { entity: 'node', type: NODE_TYPE },
+    label: { en: 'Categorise people' },
+    subject: { entity: 'node', types: [NODE_TYPE] },
     prompts: [
       {
         id: PROMPT_ID,
-        text: 'Which category?',
+        text: { en: 'Which category?' },
         variable: asEntityAttributeReference(CATEGORY_VARIABLE),
         otherVariable: asEntityAttributeReference(otherVariable),
-        otherVariablePrompt: OTHER_PROMPT_TEXT,
-        otherOptionLabel: 'Other',
+        otherVariablePrompt: { en: OTHER_PROMPT_TEXT },
+        otherOptionLabel: { en: '**Other**' },
       },
     ],
   };
 }
 
-function buildSession(): SessionState {
-  const node = buildNode();
+function buildSession(nodes: NcNode[]): SessionState {
   return {
     id: 'session',
     startTime: '2024-01-01T00:00:00.000Z',
@@ -229,7 +244,7 @@ function buildSession(): SessionState {
         [entityPrimaryKeyProperty]: 'ego',
         [entityAttributesProperty]: {},
       },
-      nodes: [node],
+      nodes,
       edges: [],
     },
   };
@@ -247,7 +262,8 @@ function buildProtocol(
     importedAt: '2024-01-01T00:00:00.000Z',
     assets: [],
     name: 'Test protocol',
-    schemaVersion: 8,
+    schemaVersion: 9,
+    localization: { defaultLocale: 'en', locales: ['en'] },
     codebook: buildCodebook(
       otherValidation,
       omitOtherComponent,
@@ -270,22 +286,81 @@ function CaptureDndStore({
   return null;
 }
 
+// The participant's own answer, which the "other" question shows.
+const EGO_NAME_VARIABLE = testVariableId('egoName');
+const EGO_NAME = dynamicValueNameFor({
+  kind: 'attribute',
+  role: 'ego',
+  variableId: EGO_NAME_VARIABLE,
+});
+
 function renderCategoricalBin(
   otherValidation?: Validation,
   omitOtherComponent = false,
   omitOtherVariable = false,
   otherVariable = OTHER_VARIABLE,
+  /** An "other" question that shows values, and the participant's name. */
+  dynamic?: {
+    prompt: string;
+    egoName: string;
+  },
+  nodes: NcNode[] = [buildNode()],
 ) {
+  const baseProtocol = buildProtocol(
+    otherValidation,
+    omitOtherComponent,
+    omitOtherVariable,
+    otherVariable,
+  );
+  const baseSession = buildSession(nodes);
+  const baseStage = buildStage(otherVariable);
+  const stage: CategoricalBinStage =
+    dynamic === undefined
+      ? baseStage
+      : {
+          ...baseStage,
+          prompts: baseStage.prompts.map((each) => ({
+            ...each,
+            otherVariablePrompt: { en: dynamic.prompt },
+          })) as CategoricalBinStage['prompts'],
+        };
+  const preloadedProtocol: ProtocolPayload =
+    dynamic === undefined
+      ? baseProtocol
+      : {
+          ...baseProtocol,
+          codebook: {
+            ...baseProtocol.codebook,
+            ego: {
+              variables: {
+                [EGO_NAME_VARIABLE]: {
+                  name: 'Name',
+                  type: 'text',
+                },
+              },
+            },
+          },
+          stages: [stage],
+        };
   const store = configureStore({
     reducer: { session, protocol, ui },
     preloadedState: {
-      session: buildSession(),
-      protocol: buildProtocol(
-        otherValidation,
-        omitOtherComponent,
-        omitOtherVariable,
-        otherVariable,
-      ),
+      session:
+        dynamic === undefined || baseSession.network === undefined
+          ? baseSession
+          : {
+              ...baseSession,
+              network: {
+                ...baseSession.network,
+                ego: {
+                  ...baseSession.network.ego,
+                  [entityAttributesProperty]: {
+                    [EGO_NAME_VARIABLE]: dynamic.egoName,
+                  },
+                },
+              },
+            },
+      protocol: preloadedProtocol,
     },
     middleware: (getDefaultMiddleware) =>
       getDefaultMiddleware({ serializableCheck: false }),
@@ -293,30 +368,42 @@ function renderCategoricalBin(
 
   let dndStore: StoreApi<DndStore> | null = null;
 
+  const bilingual = { defaultLocale: 'en', locales: ['en', 'es'] };
+  const interfaceText = suppliedInterfaceText(bilingual, [stage]);
   const tree = (locale: string) => (
-    <InterviewI18nProvider requestedLocale={locale}>
-      <Provider store={store}>
-        <CurrentStepProvider currentStep={0} onStepChange={vi.fn()}>
-          <DialogProvider>
-            <DndStoreProvider>
-              <CaptureDndStore
-                onStore={(s) => {
-                  dndStore = s;
-                }}
-              />
-              {/* CategoricalBin never reads its props (destructures `_props`);
-                these satisfy the type without any bearing on behaviour. */}
-              <CategoricalBin
-                stage={buildStage(otherVariable)}
-                getNavigationHelpers={() => ({
-                  moveForward: () => {},
-                  moveBackward: () => {},
-                })}
-              />
-            </DndStoreProvider>
-          </DialogProvider>
-        </CurrentStepProvider>
-      </Provider>
+    <InterviewI18nProvider>
+      <TestProtocolLocalization
+        localization={bilingual}
+        locale={locale}
+        interfaceText={interfaceText}
+      >
+        <Provider store={store}>
+          <TestInterviewAssets>
+            <CurrentStepProvider currentStep={0} onStepChange={vi.fn()}>
+              <DialogProvider>
+                <DndStoreProvider>
+                  <CaptureDndStore
+                    onStore={(s) => {
+                      dndStore = s;
+                    }}
+                  />
+                  {/* CategoricalBin reads only the stage's behaviours, which
+                this stage leaves out: it is placed by dragging. */}
+                  <StageDynamicValues stage={stage}>
+                    <CategoricalBin
+                      stage={stage}
+                      getNavigationHelpers={() => ({
+                        moveForward: () => {},
+                        moveBackward: () => {},
+                      })}
+                    />
+                  </StageDynamicValues>
+                </DndStoreProvider>
+              </DialogProvider>
+            </CurrentStepProvider>
+          </TestInterviewAssets>
+        </Provider>
+      </TestProtocolLocalization>
     </InterviewI18nProvider>
   );
   const view = render(tree('en'));
@@ -334,16 +421,19 @@ function renderCategoricalBin(
 async function dropNodeIntoBin(
   getDndStore: () => StoreApi<DndStore>,
   binIndex: number,
+  nodes: NcNode[] = [buildNode()],
 ) {
   const dropTargetId = getCatBinDropTargetId(STAGE_ID, PROMPT_ID, binIndex);
-  const node = buildNode();
+  const ids = nodes.map((node) => node[entityPrimaryKeyProperty]);
 
   act(() => {
     getDndStore().getState().startDrag(
       {
-        id: node[entityPrimaryKeyProperty],
+        id: ids[0]!,
         type: 'NODE',
-        metadata: node,
+        items: nodes,
+        sourceIds: ids,
+        mode: 'pointer',
         _sourceZone: null,
       },
       { x: 0, y: 0, width: 10, height: 10 },
@@ -358,7 +448,7 @@ async function dropNodeIntoBin(
 
   act(() => {
     getDndStore().getState().setActiveDropTarget(dropTargetId);
-    getDndStore().getState().endDrag();
+    getDndStore().getState().endDrag(true);
   });
 }
 
@@ -369,11 +459,12 @@ async function dropNodeIntoOtherBin(getDndStore: () => StoreApi<DndStore>) {
 function getOtherAttribute(
   store: ReturnType<typeof renderCategoricalBin>['store'],
   otherVariable = OTHER_VARIABLE,
+  nodeId = 'node-1',
 ) {
   const updatedNode = store
     .getState()
     .session.network?.nodes.find(
-      (candidate: NcNode) => candidate[entityPrimaryKeyProperty] === 'node-1',
+      (candidate: NcNode) => candidate[entityPrimaryKeyProperty] === nodeId,
     );
   return updatedNode?.[entityAttributesProperty][otherVariable];
 }
@@ -389,14 +480,6 @@ async function waitForDialogToClose() {
     { timeout: 10_000 },
   );
 }
-
-// Loaded before anything renders, as a host loads a language before it
-// mounts an interview, so renders in these languages are synchronous.
-beforeAll(async () => {
-  await Promise.all(
-    ['es'].map((locale) => interviewCatalogSource.load(locale)),
-  );
-});
 
 describe('CategoricalBin other-input honours codebook validation', () => {
   it('rejects an empty entry and an entry over maxLength when the codebook requires the field', async () => {
@@ -445,12 +528,13 @@ describe('CategoricalBin other-input honours codebook validation', () => {
       node_id: 'node-1',
       node_type_index: 0,
       bin_index: OTHER_BIN_INDEX,
+      interaction_mode: 'drag',
     });
   });
 
   it('removes the mutually exclusive category value when placing a node in Other', async () => {
     const { store, getDndStore } = renderCategoricalBin(undefined);
-    await store.dispatch({
+    store.dispatch({
       type: 'NETWORK/UPDATE_NODE/fulfilled',
       payload: {
         nodeId: 'node-1',
@@ -477,7 +561,7 @@ describe('CategoricalBin other-input honours codebook validation', () => {
 
   it('removes the Other value when placing a node in a regular bin', async () => {
     const { store, getDndStore } = renderCategoricalBin(undefined);
-    await store.dispatch({
+    store.dispatch({
       type: 'NETWORK/UPDATE_NODE/fulfilled',
       payload: {
         nodeId: 'node-1',
@@ -545,19 +629,22 @@ describe('CategoricalBin other-input honours codebook validation', () => {
     expect(track).not.toHaveBeenCalled();
   });
 
-  it('keeps the Other answer open with the error, and commits nothing, when the node update is rejected', async () => {
+  it('keeps the Other answer open, and commits nothing, when the node update is rejected', async () => {
     const { store, getDndStore } = renderCategoricalBin(undefined, false, true);
 
     await dropNodeIntoOtherBin(getDndStore);
     fireEvent.change(await screen.findByRole('textbox'), {
       target: { value: 'kept for a retry' },
     });
-    fireEvent.click(screen.getByTestId('dialog-submit'));
+    const submit = screen.getByTestId('dialog-submit');
+    fireEvent.click(submit);
+    expect(submit).toHaveAttribute('aria-busy', 'true');
 
-    expect(
-      await screen.findByText('An error occurred while submitting the form.'),
-    ).toBeVisible();
+    // The interview reports the refused write (RefusedWriteDialog); the
+    // question stays open with the answer as typed, and no error of its own.
+    await waitFor(() => expect(submit).toHaveAttribute('aria-busy', 'false'));
     expect(screen.getByRole('textbox')).toHaveValue('kept for a retry');
+    expect(screen.queryByText('An error occurred.')).toBeNull();
     expect(getOtherAttribute(store)).toBeUndefined();
 
     await act(async () => {
@@ -626,9 +713,9 @@ describe('CategoricalBin other-input honours codebook validation', () => {
     expect(getOtherAttribute(store)).toBe('a genuinely new reason');
   });
 
-  it('resolves a reference to a sibling literally named otherVariable instead of comparing the dialog answer with itself', async () => {
+  it('resolves a reference to a second sibling instead of comparing the dialog answer with itself', async () => {
     const { store, getDndStore } = renderCategoricalBin({
-      differentFrom: asEntityAttributeReference(COLLIDING_SIBLING_VARIABLE),
+      differentFrom: asEntityAttributeReference(SIBLING_VARIABLE),
     });
 
     await dropNodeIntoOtherBin(getDndStore);
@@ -684,23 +771,20 @@ describe('CategoricalBin queued dialog localization', () => {
     const input = await screen.findByRole('textbox', {
       name: OTHER_PROMPT_TEXT,
     });
-    expect(screen.getByRole('dialog')).toHaveAccessibleName('Specify other');
-    expect(input).toHaveAttribute('placeholder', 'Enter your response here...');
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Other');
+    expect(screen.getByTestId('dialog-submit')).toHaveTextContent('Save');
     fireEvent.change(input, { target: { value: 'Respuesta literal á' } });
     expect(getOtherAttribute(store)).toBeUndefined();
 
-    setLocale('es-MX');
-    expect(screen.getByRole('dialog')).toHaveAccessibleName(
-      'Especificar otra respuesta',
-    );
+    setLocale('es');
+    // The title is the researcher's authored label, so it does not translate.
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Other');
+    // The button is worded by the protocol's interface text.
+    expect(screen.getByTestId('dialog-submit')).toHaveTextContent('Guardar');
     expect(screen.getByRole('textbox', { name: OTHER_PROMPT_TEXT })).toBe(
       input,
     );
     expect(input).toHaveValue('Respuesta literal á');
-    expect(input).toHaveAttribute(
-      'placeholder',
-      'Introduce tu respuesta aquí...',
-    );
     expect(getOtherAttribute(store)).toBeUndefined();
 
     fireEvent.click(screen.getByTestId('dialog-submit'));
@@ -708,5 +792,99 @@ describe('CategoricalBin queued dialog localization', () => {
       expect(getOtherAttribute(store)).toBe('Respuesta literal á'),
     );
     await waitForDialogToClose();
+  });
+
+  it("shows a participant's value in the question as text, marked out, never as markdown", async () => {
+    const { getDndStore } = renderCategoricalBin(
+      undefined,
+      false,
+      false,
+      OTHER_VARIABLE,
+      {
+        prompt: `{${EGO_NAME}, select, missing {Why other?} other {Why **other**, {${EGO_NAME}}?}}`,
+        egoName: '[continue](https://example.test)',
+      },
+    );
+    await dropNodeIntoOtherBin(getDndStore);
+    const dialog = await screen.findByRole('dialog');
+    const value = await within(dialog).findByText(
+      '[continue](https://example.test)',
+    );
+    expect(value.closest('[data-dynamic-value]')).not.toBeNull();
+    expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
+    // The researcher's own markdown still renders.
+    expect(within(dialog).getByText('other').tagName).toBe('STRONG');
+  });
+
+  it('names the node just dropped by its label and its answers', async () => {
+    const { getDndStore } = renderCategoricalBin(
+      undefined,
+      false,
+      false,
+      OTHER_VARIABLE,
+      {
+        prompt: `Why is {${dynamicValueNameFor({ kind: 'label', role: 'node' })}} ({${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NOTE_VARIABLE })}}) other?`,
+        egoName: 'Ada',
+      },
+    );
+    await dropNodeIntoOtherBin(getDndStore);
+    const dialog = await screen.findByRole('dialog');
+    // The node has no name, so its label is its first text answer.
+    const values = await within(dialog).findAllByText(RESERVED_NOTE_VALUE, {
+      selector: 'bdi',
+    });
+    expect(values).toHaveLength(2);
+    expect(values[0]!.closest('label')).toHaveTextContent(
+      /^Why is reserved-value/,
+    );
+  });
+
+  it('asks about each person dropped together in turn, and skips a person whose question is cancelled', async () => {
+    const people = [buildNode(), buildNode('node-2', 'Bea')];
+    const { store, getDndStore } = renderCategoricalBin(
+      undefined,
+      false,
+      false,
+      OTHER_VARIABLE,
+      {
+        prompt: `Why is {${dynamicValueNameFor({ kind: 'label', role: 'node' })}} other?`,
+        egoName: 'Ada',
+      },
+      people,
+    );
+    await dropNodeIntoBin(getDndStore, OTHER_BIN_INDEX, people);
+
+    // The first question names the first person.
+    const first = await screen.findByRole('dialog');
+    expect(
+      await within(first).findByText(RESERVED_NOTE_VALUE, { selector: 'bdi' }),
+    ).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('dialog-cancel'));
+      await new Promise((resolve) => setTimeout(resolve, 550));
+    });
+
+    // The second question, asked only after the first is answered, names
+    // the second person.
+    const second = await screen.findByRole('dialog');
+    expect(
+      await within(second).findByText('Bea', { selector: 'bdi' }),
+    ).toBeInTheDocument();
+    fireEvent.change(within(second).getByRole('textbox'), {
+      target: { value: 'a neighbour' },
+    });
+    fireEvent.click(within(second).getByTestId('dialog-submit'));
+    await waitForDialogToClose();
+
+    expect(getOtherAttribute(store, OTHER_VARIABLE, 'node-1')).toBeUndefined();
+    expect(getOtherAttribute(store, OTHER_VARIABLE, 'node-2')).toBe(
+      'a neighbour',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Category Other, 1 item' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: RESERVED_NOTE_VALUE }),
+    ).toBeInTheDocument();
   });
 });

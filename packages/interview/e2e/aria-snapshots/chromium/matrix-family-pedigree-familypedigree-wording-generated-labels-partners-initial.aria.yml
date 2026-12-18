@@ -1,0 +1,34 @@
+- main:
+  - status:
+    - heading "Add the members of your family." [level=4]
+  - button "Hide instructions" [expanded]
+  - region "Your family":
+    - button "Mother term - matrix check"
+    - button "Father term - matrix check"
+    - button "Tom"
+    - button "Sister term - matrix check ex of Tom - matrix check"
+    - button "You"
+    - button "Sister term - matrix check partnered with Sam - matrix check"
+    - button "Sam"
+  - toolbar "Family tree tools":
+    - group "What clicking a person does":
+      - button "Add and edit" [pressed]
+      - button "Connect"
+      - button "Disconnect"
+    - separator
+    - group "History tools":
+      - button "Undo" [disabled]
+      - button "Redo" [disabled]
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "View controls":
+      - button "Zoom out"
+      - button "Zoom in"
+      - button "Show the whole family"
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

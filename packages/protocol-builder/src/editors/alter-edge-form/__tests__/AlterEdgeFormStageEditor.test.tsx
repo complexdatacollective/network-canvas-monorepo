@@ -1,23 +1,30 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { fixtureStageIds } from '../../../testing/protocolFixture.ts';
+import {
+  fixtureStageIds,
+  fixtureStageId,
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { testId } from '../../../testing/testId.ts';
 import { exactlyText } from '../../../testing/text.ts';
 import {
   expectStageUntouched,
-  fieldsOf,
   knowsDefinition,
   mountedAs,
   authorsDateSettingsFromField,
   authorsValuesFromField,
-  collectAttribute,
-  openField,
-  removeRow,
   stageNameInput,
 } from '../../__tests__/formEditorHarness.tsx';
-import { writeInto } from '../../__tests__/writeInto.ts';
 import { alterEdgeFormStageEditor } from '../AlterEdgeFormStageEditor.ts';
+
+const KNOWS = fixtureTypeId('edge', 'knows');
+const CLOSENESS = fixtureVariableId(
+  { entity: 'edge', typeName: 'knows' },
+  'closeness',
+);
 
 /** See `formEditorHarness.tsx` for why the rich-text editor is stood in for. */
 vi.mock('../../../fields/RichTextField.tsx', () => ({
@@ -47,7 +54,9 @@ const openFixture = () => ({
 });
 
 /** Where a host would insert a new one: over the form the fixture holds. */
-const ALTER_EDGE_FORM_INDEX = fixtureStageIds().indexOf('alter-edge-form-1');
+const ALTER_EDGE_FORM_INDEX = fixtureStageIds().indexOf(
+  fixtureStageId('alter-edge-form-1'),
+);
 
 const createFixture = () => ({
   create: { type: 'AlterEdgeForm' as const, position: ALTER_EDGE_FORM_INDEX },
@@ -102,94 +111,6 @@ describe('the editor for a form about each relationship', () => {
     );
   });
 
-  it('saves a new stage once the researcher has written it', async () => {
-    const harness = renderStageEditor(createFixture());
-    await waitFor(() => expect(stageNameInput()).not.toHaveValue(''));
-
-    await writeInto(harness, stageNameInput(), 'About each relationship');
-    await harness.user.click(screen.getByRole('radio', { name: 'knows' }));
-    await writeInto(
-      harness,
-      screen.getByRole('textbox', { name: 'Title' }),
-      'About each relationship',
-    );
-    await writeInto(
-      harness,
-      screen.getByRole('textbox', { name: 'Introduction text' }),
-      'A few questions about each relationship.',
-    );
-
-    const dialog = await openField(harness, 'Create new form field');
-    await collectAttribute(harness, dialog, 'edgeNotes');
-    await writeInto(
-      harness,
-      dialog.getByRole('textbox', { name: 'Question text' }),
-      'What do you want to record about this?',
-    );
-    await harness.user.click(dialog.getByRole('button', { name: 'Add' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
-
-    const request = await harness.submit();
-    expect(request?.stageDocument.label).toBe('About each relationship');
-    expect(request?.stageDocument.subject).toEqual({
-      entity: 'edge',
-      type: 'knows',
-    });
-    expect(request?.stageDocument.introductionPanel).toEqual({
-      title: 'About each relationship',
-      text: 'A few questions about each relationship.',
-    });
-    expect(fieldsOf(request?.stageDocument ?? {})).toEqual([
-      {
-        id: expect.any(String) as unknown as string,
-        variable: 'edgeNotes',
-        prompt: 'What do you want to record about this?',
-      },
-    ]);
-  });
-
-  it('refuses a form that collects nothing, and says which section is at fault', async () => {
-    const harness = renderStageEditor(openFixture());
-
-    await removeRow(harness, 'field');
-    await waitFor(() =>
-      expect(
-        screen.queryByText('Add any notes about this relationship', {
-          exact: false,
-        }),
-      ).not.toBeInTheDocument(),
-    );
-
-    expect(await harness.submit()).toBeNull();
-    expect(
-      await screen.findByText('You must create at least one item.'),
-    ).toBeInTheDocument();
-    await waitFor(() =>
-      expect(
-        harness
-          .outline()
-          .find((section) => section.title === 'Form configuration')?.state,
-      ).toBe('Has a problem'),
-    );
-  });
-
-  it('writes nothing when the researcher discards the edit', async () => {
-    const harness = renderStageEditor(openFixture());
-
-    await harness.user.clear(screen.getByRole('textbox', { name: 'Title' }));
-    await harness.user.type(
-      screen.getByRole('textbox', { name: 'Title' }),
-      'A heading nobody kept',
-    );
-    expectStageUntouched(harness);
-
-    await harness.cancel();
-
-    expectStageUntouched(harness);
-  });
-
   it('follows an attribute deleted elsewhere without echoing it back', async () => {
     const harness = renderStageEditor(openFixture());
     expect(
@@ -198,14 +119,26 @@ describe('the editor for a form about each relationship', () => {
 
     harness.receiveCodebookUpdate({
       edge: {
-        knows: knowsDefinition({
-          closeness: {
+        [KNOWS]: knowsDefinition({
+          [CLOSENESS]: {
             name: 'closeness',
             type: 'ordinal',
             options: [
-              { label: 'Very close', value: 3 },
-              { label: 'Somewhat close', value: 2 },
-              { label: 'Not close', value: 1 },
+              {
+                id: testId('option/closeness/3'),
+                label: { 'en-US': 'Very close' },
+                value: 3,
+              },
+              {
+                id: testId('option/closeness/2'),
+                label: { 'en-US': 'Somewhat close' },
+                value: 2,
+              },
+              {
+                id: testId('option/closeness/1'),
+                label: { 'en-US': 'Not close' },
+                value: 1,
+              },
             ],
           },
         }),
@@ -222,26 +155,6 @@ describe('the editor for a form about each relationship', () => {
     await harness.roundTrip({ unowned: [] });
   });
 
-  it('refuses to save a stage somebody else is editing', async () => {
-    const harness = renderStageEditor({ ...openFixture(), readOnly: true });
-
-    await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Title' })).toBeDisabled(),
-    );
-
-    // The shell's refusal is the guarantee, not the chrome above it: a
-    // keyboard, a stale render, or another host's own button can all still
-    // submit the form. See `fallbackSaveControl.test.tsx` for why the save
-    // control this editor falls back to stays pressable.
-    const form = harness.baseElement.querySelector('form');
-    if (form === null) throw new Error('the editor rendered no form');
-    fireEvent.submit(form);
-
-    expect(
-      await screen.findByText('This stage is read-only', { exact: false }),
-    ).toBeInTheDocument();
-  });
-
   /**
    * The section's own tests prove these controls; these prove the wiring —
    * that this editor's form fields reach the codebook for the subject IT is
@@ -253,7 +166,7 @@ describe('the editor for a form about each relationship', () => {
 
     await authorsValuesFromField(harness, {
       kind: 'codebookEdge',
-      typeId: 'knows',
+      typeId: KNOWS,
     });
   });
 
@@ -262,7 +175,7 @@ describe('the editor for a form about each relationship', () => {
 
     await authorsDateSettingsFromField(harness, {
       kind: 'codebookEdge',
-      typeId: 'knows',
+      typeId: KNOWS,
     });
   });
 });

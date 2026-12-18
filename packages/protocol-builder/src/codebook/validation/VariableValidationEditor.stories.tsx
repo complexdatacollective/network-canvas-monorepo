@@ -2,16 +2,27 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, within } from 'storybook/test';
 
+import { testVariableId } from '../../testing/testId.ts';
 import type { ValidationMap } from '../variableValidation.ts';
 import VariableValidationEditor from './VariableValidationEditor.tsx';
 
+const AGE = testVariableId('age');
+const HEIGHT = testVariableId('height');
+const NICKNAME = testVariableId('nickname');
+
 const variables = {
-  age: { name: 'Age', type: 'number', component: 'Number' },
-  height: { name: 'Height', type: 'number', component: 'Number' },
-  nickname: { name: 'Nickname', type: 'text', component: 'Text' },
+  [AGE]: { name: 'Age', type: 'number', component: 'Number' },
+  [HEIGHT]: { name: 'Height', type: 'number', component: 'Number' },
+  [NICKNAME]: { name: 'Nickname', type: 'text', component: 'Text' },
 };
 
-function ValidationEditorProof({ seed }: Readonly<{ seed?: ValidationMap }>) {
+function ValidationEditorProof({
+  seed,
+  ruleHints,
+}: Readonly<{
+  seed?: ValidationMap;
+  ruleHints?: Readonly<Record<string, string>>;
+}>) {
   const [validation, setValidation] = useState<ValidationMap>(
     seed ?? { required: true, minValue: 0 },
   );
@@ -28,10 +39,11 @@ function ValidationEditorProof({ seed }: Readonly<{ seed?: ValidationMap }>) {
       <VariableValidationEditor
         entity="node"
         variableType="number"
-        currentVariableId="age"
+        currentVariableId={AGE}
         allVariables={variables}
         value={validation}
         onChange={setValidation}
+        {...(ruleHints === undefined ? {} : { ruleHints })}
       />
     </main>
   );
@@ -48,6 +60,27 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+/** The first fill painted behind a control, up to the group it sits in. */
+function paintedBehind(control: Element, group: Element): string | null {
+  let current = control.parentElement;
+  while (current !== null && current !== group) {
+    const fill = getComputedStyle(current).backgroundColor;
+    if (fill !== 'rgba(0, 0, 0, 0)' && fill !== 'transparent') return fill;
+    current = current.parentElement;
+  }
+  return null;
+}
+
+/** The colour `--rule-bg` paints as, resolved where the rows read it. */
+function fillOfRuleRows(group: Element): string {
+  const probe = document.createElement('div');
+  probe.style.backgroundColor = 'var(--rule-bg)';
+  group.append(probe);
+  const fill = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return fill;
+}
+
 /**
  * One rule on and one off in each of the three groups — the state the styling
  * is about.
@@ -62,7 +95,7 @@ export const Default: Story = {};
  */
 export const OneOnOneOffInEachGroup: Story = {
   args: {
-    seed: { required: true, minValue: 0, sameAs: 'height' },
+    seed: { required: true, minValue: 0, sameAs: HEIGHT },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -72,8 +105,8 @@ export const OneOnOneOffInEachGroup: Story = {
       'Limits',
       'Compare to another attribute',
     ]) {
-      const rows = within(canvas.getByRole('group', { name: group }));
-      const switches = rows.getAllByRole('switch');
+      const groupElement = canvas.getByRole('group', { name: group });
+      const switches = within(groupElement).getAllByRole('switch');
       const on = switches.filter(
         (control) => control.getAttribute('aria-checked') === 'true',
       );
@@ -86,10 +119,38 @@ export const OneOnOneOffInEachGroup: Story = {
       await expect(off.length).toBeGreaterThan(0);
 
       // The row carrying an enabled rule is filled; the row beside it is not.
-      // `--rule-bg` is the slate-blue Architect fills a live rule row with,
-      // and the nearest ancestor carrying it IS that row.
-      await expect(on[0]?.closest('[class*="bg-(--rule-bg)"]')).not.toBeNull();
-      await expect(off[0]?.closest('[class*="bg-(--rule-bg)"]')).toBeNull();
+      // `--rule-bg` is the slate-blue Architect fills a live rule row with.
+      const ruleFill = fillOfRuleRows(groupElement);
+      const [onSwitch] = on;
+      const [offSwitch] = off;
+      if (onSwitch === undefined || offSwitch === undefined) {
+        throw new Error(`the ${group} group lost a switch`);
+      }
+      await expect(paintedBehind(onSwitch, groupElement)).toBe(ruleFill);
+      await expect(paintedBehind(offSwitch, groupElement)).not.toBe(ruleFill);
     }
+  },
+};
+
+/**
+ * A host's own guidance beneath a rule, for something it knows about the rule
+ * that the editor cannot: the passphrase rules use it to say what minimum
+ * applies when none is set. It is read on the rule it names — switched on or
+ * off — and on no other row.
+ */
+export const GuidanceOnARule: Story = {
+  args: {
+    seed: { minValue: 0 },
+    ruleHints: { maxValue: 'Leave this off to allow any value.' },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(
+      canvas.getByRole('switch', { name: 'Maximum value' }),
+    ).toHaveAccessibleDescription('Leave this off to allow any value.');
+    await expect(
+      canvas.getByRole('switch', { name: 'Minimum value' }),
+    ).toHaveAccessibleDescription('');
   },
 };

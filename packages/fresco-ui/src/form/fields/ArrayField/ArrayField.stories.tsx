@@ -4,12 +4,14 @@ import { motion } from 'motion/react';
 import { useState } from 'react';
 import { action } from 'storybook/actions';
 import { useArgs } from 'storybook/preview-api';
+import { expect, within } from 'storybook/test';
 
 import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
 import { Button, IconButton, MotionButton } from '../../../Button';
 import Dialog from '../../../dialogs/Dialog';
+import Surface from '../../../layout/Surface';
 import { withDialogProvider } from '../../../storybook-support/withDialogProvider';
 import { cx } from '../../../utils/cva';
 import Field from '../../Field/Field';
@@ -109,7 +111,7 @@ function SimpleInlineItem({
         />
       )}
       <div className="flex-1">{item.label}</div>
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ms-auto flex items-center gap-1">
         <IconButton
           size="sm"
           variant="text"
@@ -209,6 +211,13 @@ immediately upon creation.
       control: 'number',
       description: 'Hide the add action after this many items are present',
     },
+    'density': {
+      control: 'inline-radio',
+      options: ['default', 'compact'],
+      description:
+        'Draw the rows with less padding and less space between them, for a list of short entries',
+      table: { defaultValue: { summary: 'default' } },
+    },
     'confirmDelete': {
       control: 'boolean',
       description: 'Show a confirmation dialog before deleting an item',
@@ -272,6 +281,10 @@ type Story = StoryObj<typeof meta>;
  * The SimpleInlineItem component handles both display and edit modes.
  */
 export const Default: Story = {
+  // Renders through Storybook's useArgs, which only Storybook's own render
+  // may call, so the mirror check cannot draw it afresh. The other stories
+  // here cover the same layout.
+  tags: ['!mirror'],
   args: {
     value: [],
     itemTemplate: () => ({ id: crypto.randomUUID(), label: '' }),
@@ -296,6 +309,10 @@ export const Default: Story = {
  * ArrayField with pre-populated items and sorting enabled.
  */
 export const WithInitialItems: Story = {
+  // Renders through Storybook's useArgs, which only Storybook's own render
+  // may call, so the mirror check cannot draw it afresh. The other stories
+  // here cover the same layout.
+  tags: ['!mirror'],
   args: {
     value: sampleItems,
     sortable: true,
@@ -321,6 +338,10 @@ export const WithInitialItems: Story = {
  * The add action is removed once the configured item limit is reached.
  */
 export const MaximumItems: Story = {
+  // Renders through Storybook's useArgs, which only Storybook's own render
+  // may call, so the mirror check cannot draw it afresh. The other stories
+  // here cover the same layout.
+  tags: ['!mirror'],
   args: {
     value: sampleItems.slice(0, 2),
     maxItems: 2,
@@ -469,7 +490,7 @@ function TagInlineItem({
       <motion.div layout className="flex-1">
         {item.label}
       </motion.div>
-      <motion.div layout className="ml-auto flex items-center gap-1">
+      <motion.div layout className="ms-auto flex items-center gap-1">
         <IconButton
           size="sm"
           variant="text"
@@ -619,7 +640,7 @@ function ContactDisplayItem({
           <span className="text-sm text-current/50">{item.phone}</span>
         )}
       </div>
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ms-auto flex items-center gap-1">
         <IconButton
           size="sm"
           variant="text"
@@ -913,6 +934,77 @@ For simple lists where items are added with default values:
   },
 };
 
+function OrderedValueItem({
+  item,
+  isSortable,
+  dragControls,
+  index,
+  itemCount,
+  onMove,
+  disabled,
+}: ArrayFieldItemProps<SimpleItemType>) {
+  return (
+    <div className="flex w-full items-center gap-2">
+      {isSortable && (
+        <ArrayFieldDragHandle
+          dragControls={dragControls}
+          index={index}
+          itemCount={itemCount}
+          onMove={onMove}
+          disabled={disabled}
+          label={`Move ${item.label ?? ''}`}
+        />
+      )}
+      <span className="flex-1">{item.label}</span>
+    </div>
+  );
+}
+
+const orderedValues: SimpleItemType[] = [
+  { id: '1', label: 'Family Member' },
+  { id: '2', label: 'Friends' },
+  { id: '3', label: 'Work Colleague' },
+  { id: '4', label: 'School' },
+];
+
+/**
+ * A compact list puts a fixed set of short entries in order, such as the
+ * options of an attribute in a sort rule. Its rows have less padding and sit
+ * closer together, and each drag handle is a 24 px wide target of its own.
+ */
+export const Compact: Story = {
+  render: function Render() {
+    const [items, setItems] = useState(orderedValues);
+    return (
+      <ArrayField<SimpleItemType>
+        sortable
+        density="compact"
+        maxItems={items.length}
+        confirmDelete={false}
+        aria-label="Order of values"
+        value={items}
+        onChange={(newValue) => {
+          setItems(newValue ?? []);
+          action('onChange')(newValue);
+        }}
+        getId={(item) => item.id}
+        itemComponent={OrderedValueItem}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const handle = await canvas.findByRole('button', {
+      name: 'Move Family Member',
+    });
+    const { width, height } = handle.getBoundingClientRect();
+    await expect(width).toBeGreaterThanOrEqual(24);
+    await expect(height).toBeGreaterThanOrEqual(24);
+    const row = handle.closest('li');
+    await expect(row?.getBoundingClientRect().height ?? 0).toBeLessThan(48);
+  },
+};
+
 /**
  * Always editing - used for situations such as configuration lists.
  * The item component always shows editing UI without needing to call onEdit.
@@ -1019,6 +1111,10 @@ The key difference from inline editing:
  * Performance test with many items.
  */
 export const ManyItems: Story = {
+  // Renders through Storybook's useArgs, which only Storybook's own render
+  // may call, so the mirror check cannot draw it afresh. The other stories
+  // here cover the same layout.
+  tags: ['!mirror'],
   args: {
     sortable: true,
     value: Array.from({ length: 20 }, (_, i) => ({
@@ -1106,6 +1202,60 @@ with no word for its rows can honestly say.
 };
 
 /**
+ * A host sending focus to one row, as a problem about the item in it does.
+ */
+export const FocusedRow: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: `
+**Finding a row**
+
+With \`getId\`, each row carries its item's id as \`data-item-id\`, so a host
+can find the row an item is drawn in however the list has been reordered.
+A row is not in the tab order. When a host focuses it (making it focusable
+with \`tabindex="-1"\` for the purpose), the row shows the focus ring however
+the researcher arrived, a click included.
+        `,
+      },
+    },
+  },
+  render: function Render() {
+    const [prompts, setPrompts] = useState<SimpleItemType[]>([
+      { id: 'first', label: 'Who do you turn to for advice?' },
+      { id: 'second', label: 'Who have you spent time with recently?' },
+      { id: 'third', label: 'Who do you work with?' },
+    ]);
+
+    return (
+      <ArrayField<SimpleItemType>
+        sortable
+        itemLabel={promptLabel}
+        addButtonLabel="Add prompt"
+        value={prompts}
+        onChange={(newValue) => setPrompts(newValue ?? [])}
+        getId={(item) => item.id}
+        itemComponent={SimpleInlineItem}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const row = canvasElement.querySelector<HTMLElement>(
+      '[data-item-id="second"]',
+    );
+    await expect(row).not.toBeNull();
+    row?.setAttribute('tabindex', '-1');
+    row?.focus();
+    await expect(row).toHaveFocus();
+    await expect(
+      within(row ?? canvasElement).getByText(
+        'Who have you spent time with recently?',
+      ),
+    ).toBeInTheDocument();
+  },
+};
+
+/**
  * A list whose every field is answered in the row dialog passes no
  * `itemTemplate`: adding opens the editor on an empty row.
  */
@@ -1143,5 +1293,58 @@ empty object instead.
         editorComponent={ContactDialogEditor}
       />
     );
+  },
+};
+
+function NestedSurfaceItem({ item }: ArrayFieldItemProps<SimpleItemType>) {
+  return (
+    <Surface noContainer data-testid="nested-surface">
+      {item?.label}
+    </Surface>
+  );
+}
+
+/**
+ * Each row is an accent Surface, so a Surface an item renders inside it
+ * steps one level up the accent ladder rather than restarting it.
+ */
+export const NestedSurfaces: Story = {
+  render: () => (
+    <ArrayField<SimpleItemType>
+      value={sampleItems}
+      onChange={action('onChange')}
+      itemComponent={NestedSurfaceItem}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const backgroundOf = (className: string) => {
+      const probe = document.createElement('span');
+      probe.className = className;
+      canvasElement.append(probe);
+      const { backgroundColor } = getComputedStyle(probe);
+      probe.remove();
+      return backgroundColor;
+    };
+    const accent = backgroundOf('bg-surface-accent');
+    const accentRaised = backgroundOf('bg-surface-accent-1');
+    await expect(accent).not.toBe(accentRaised);
+
+    const nestedSurfaces = await canvas.findAllByTestId('nested-surface');
+    await expect(nestedSurfaces).toHaveLength(sampleItems.length);
+    for (const nested of nestedSurfaces) {
+      const row = nested.closest('li');
+      if (!row) throw new Error('Expected each item inside a list row');
+      const rowStyle = getComputedStyle(row);
+      const nestedStyle = getComputedStyle(nested);
+      await expect(rowStyle.getPropertyValue('--surface-depth').trim()).toBe(
+        '0',
+      );
+      await expect(nestedStyle.getPropertyValue('--surface-depth').trim()).toBe(
+        '1',
+      );
+      await expect(rowStyle.backgroundColor).toBe(accent);
+      await expect(nestedStyle.backgroundColor).toBe(accentRaised);
+    }
   },
 };

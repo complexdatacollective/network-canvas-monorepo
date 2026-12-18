@@ -1,0 +1,16 @@
+- main:
+  - status:
+    - heading "Who does Alice know?" [level=2]
+  - button "Alice"
+  - listbox "Target nodes":
+    - option "Carol"
+    - option "Bob"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

@@ -21,8 +21,8 @@ import session, {
   restoreNode,
 } from '../../store/modules/session';
 import ui, {
-  setPassphrase,
-  setPassphraseInvalid,
+  encryptionUnlocked,
+  passphraseRejected,
 } from '../../store/modules/ui';
 import { AnalyticsContext } from '../AnalyticsContext';
 import {
@@ -182,8 +182,8 @@ describe('the analytics event catalogue', () => {
         currentStep: 1,
       }),
     );
-    store.dispatch(setPassphrase('a passphrase'));
-    store.dispatch(setPassphraseInvalid(true));
+    store.dispatch(encryptionUnlocked('a-scope'));
+    store.dispatch(passphraseRejected());
 
     const captured = client.capture.mock.calls.map(([name, properties]) =>
       decodeWire(String(name), properties),
@@ -267,8 +267,6 @@ describe('the analytics event catalogue', () => {
     );
     expect(
       [
-        { feature: 'locale-load', locale: 'pt-BR' },
-        { feature: 'locale-load' },
         { feature: 'information-media', media_kind: 'video' },
         {
           feature: 'stage-error-boundary',
@@ -277,10 +275,11 @@ describe('the analytics event catalogue', () => {
         },
         { feature: 'stage-error-boundary', is_offline: true },
         { feature: 'external-data' },
+        { feature: 'custom-shapes' },
         { feature: 'geospatial-map-init' },
       ].map((properties) => decode(properties)._tag),
-    ).toEqual(Array.from({ length: 7 }, () => 'Some'));
-    expect(decode({ feature: 'locale-load', locale: 'Jane Doe' })._tag).toBe(
+    ).toEqual(Array.from({ length: 6 }, () => 'Some'));
+    expect(decode({ feature: 'external-data', name: 'Jane Doe' })._tag).toBe(
       'None',
     );
   });

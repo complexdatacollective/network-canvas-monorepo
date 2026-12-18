@@ -1,12 +1,14 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { parsePairLabel } from './pair-label.js';
+
 /**
  * Fixture for TieStrengthCensus stages.
  *
- * Iterates every unique unordered pair of subject-type nodes, once per prompt,
- * offering an ordinal "tie strength" choice plus a decline option. Changed
- * answers retain a 350ms selection animation in normal sessions and advance
- * immediately when motion is disabled.
+ * Iterates every unique unordered pair of nodes of each prompt's node types,
+ * once per prompt, offering an ordinal "tie strength" choice plus a decline
+ * option. Changed answers retain a 350ms selection animation in normal
+ * sessions and advance immediately when motion is disabled.
  *
  * Scenarios instantiate this directly (the shared StageFixture only carries a
  * placeholder), so the class is self-contained around a Page.
@@ -23,13 +25,8 @@ export class TieStrengthCensusFixture {
     return this.page.getByRole('listbox');
   }
 
-  /**
-   * Dismiss the introduction panel. The first Next does not advance the URL
-   * step (TieStrengthCensus.tsx:238-239), so wait for the listbox instead of a
-   * step change.
-   */
-  async dismissIntro(): Promise<void> {
-    await this.page.getByTestId('next-button').click();
+  /** Wait for the first pair's options. The stage opens directly on it. */
+  async waitForFirstPair(): Promise<void> {
     await expect(this.listbox).toBeVisible();
   }
 
@@ -53,19 +50,21 @@ export class TieStrengthCensusFixture {
     await this.getDeclineOption(negativeLabel).click();
   }
 
-  /** Screen-reader-only pair label, "<from> and <to>" (Pair.tsx:78-82). */
+  /**
+   * Screen-reader-only pair label: "<from> and <to>", or "From <source> to
+   * <target>" for a directed edge type, whose census asks each direction as a
+   * step of its own.
+   */
   get pairLabel(): Locator {
     return this.page
       .locator('span.sr-only')
-      .filter({ hasText: ' and ' })
+      .filter({ hasText: / and |^From .+ to / })
       .first();
   }
 
   /** The two node names for the pair currently on screen, in DOM order. */
   async getPairLabels(): Promise<[string, string]> {
-    const text = (await this.pairLabel.textContent())?.trim() ?? '';
-    const [from, to] = text.split(' and ').map((s) => s.trim());
-    return [from ?? '', to ?? ''];
+    return parsePairLabel((await this.pairLabel.textContent())?.trim() ?? '');
   }
 
   /**
@@ -79,9 +78,9 @@ export class TieStrengthCensusFixture {
       .not.toEqual(previousLabels);
   }
 
-  /** The Pair connector div carrying the edge-color class (Pair.tsx:84-93). */
+  /** The line between the pair's two nodes, which carries the edge color. */
   get connector(): Locator {
-    return this.page.locator('div[class*="mx-\\[-1\\.5rem\\]"]');
+    return this.page.locator('[data-pair-edge]');
   }
 
   /** True once the connector's showEdge animation has committed (Pair.tsx:39-42,92). */

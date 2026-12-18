@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useRef } from 'react';
+import { type RefObject, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -34,19 +34,52 @@ function Probe({
   lineHeight?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { ref, stepIndex, isTruncated } = useFitText<HTMLSpanElement>({
-    steps,
-    containerRef,
-    watch: text,
-    enabled,
-  });
+  const { ref, stepIndex, isTruncated, fittedWatch } =
+    useFitText<HTMLSpanElement>({
+      steps,
+      containerRef,
+      watch: text,
+      enabled,
+    });
 
   return (
     <div ref={containerRef}>
       <span ref={ref} style={lineHeight ? { fontSize, lineHeight } : undefined}>
         {text}
       </span>
+      <output
+        data-testid="state"
+        data-fitted={String(fittedWatch)}
+      >{`${stepIndex}:${isTruncated}`}</output>
+    </div>
+  );
+}
+
+// The text fitted inside a box its parent renders, as a bin's label is.
+function FittedInParent({
+  containerRef,
+}: {
+  containerRef: RefObject<HTMLDivElement | null>;
+}) {
+  const { ref, stepIndex, isTruncated } = useFitText<HTMLSpanElement>({
+    steps: STEPS,
+    containerRef,
+    watch: 'label',
+  });
+
+  return (
+    <>
+      <span ref={ref}>label</span>
       <output data-testid="state">{`${stepIndex}:${isTruncated}`}</output>
+    </>
+  );
+}
+
+function ParentBox() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={containerRef} data-testid="container">
+      <FittedInParent containerRef={containerRef} />
     </div>
   );
 }
@@ -57,6 +90,18 @@ beforeEach(installLabelMetrics);
 afterEach(uninstallLabelMetrics);
 
 describe('useFitText', () => {
+  it('reports which text the current rung was measured for', async () => {
+    const { rerender } = render(<Probe text="short" />);
+    await waitFor(() =>
+      expect(screen.getByTestId('state').dataset.fitted).toBe('short'),
+    );
+
+    rerender(<Probe text="other" />);
+    await waitFor(() =>
+      expect(screen.getByTestId('state').dataset.fitted).toBe('other'),
+    );
+  });
+
   it('keeps the largest rung when the text already fits', async () => {
     render(<Probe text={'a'.repeat(30)} />);
     await waitFor(() => expect(state()).toBe('0:false'));
@@ -118,6 +163,96 @@ describe('useFitText', () => {
     fireEvent.resize(window);
 
     await waitFor(() => expect(state()).toBe('1:false'));
+  });
+
+  describe('when its container resizes', () => {
+    // The shared setup's ResizeObserver fires once per element and cannot be
+    // driven, so swap in one that records what is being watched and fires only
+    // when the test says so.
+    type Watcher = { callback: ResizeObserverCallback; targets: Set<Element> };
+    let watchers: Watcher[] = [];
+    const originalResizeObserver = globalThis.ResizeObserver;
+
+    beforeEach(() => {
+      watchers = [];
+      globalThis.ResizeObserver = class implements ResizeObserver {
+        private watcher: Watcher;
+
+        constructor(callback: ResizeObserverCallback) {
+          this.watcher = { callback, targets: new Set() };
+          watchers.push(this.watcher);
+        }
+
+        observe(target: Element) {
+          this.watcher.targets.add(target);
+        }
+
+        unobserve(target: Element) {
+          this.watcher.targets.delete(target);
+        }
+
+        disconnect() {
+          this.watcher.targets.clear();
+        }
+      };
+    });
+
+    afterEach(() => {
+      globalThis.ResizeObserver = originalResizeObserver;
+    });
+
+    const reportResize = (target: Element) => {
+      const watching = watchers.filter((watcher) =>
+        watcher.targets.has(target),
+      );
+      if (watching.length === 0) {
+        throw new Error(
+          'Nothing is observing the container, so the text keeps a size it no longer fits.',
+        );
+      }
+      for (const watcher of watching) {
+        watcher.callback(
+          [{ target } as ResizeObserverEntry],
+          {} as ResizeObserver,
+        );
+      }
+    };
+
+    it('re-fits when a container its parent renders shrinks', async () => {
+      // React attaches a parent's ref only after the layout effects beneath it
+      // have run, so the container is not there yet when the text first fits.
+      // The text still has to hear about the box shrinking afterwards.
+      uninstallLabelMetrics();
+      let containerHasShrunk = false;
+      Object.defineProperty(HTMLSpanElement.prototype, 'clientWidth', {
+        configurable: true,
+        get: () => 100,
+      });
+      Object.defineProperty(HTMLSpanElement.prototype, 'scrollWidth', {
+        configurable: true,
+        get(this: HTMLElement) {
+          return containerHasShrunk && this.className.includes('text-base')
+            ? 101
+            : 100;
+        },
+      });
+      Object.defineProperty(HTMLSpanElement.prototype, 'clientHeight', {
+        configurable: true,
+        get: () => 20,
+      });
+      Object.defineProperty(HTMLSpanElement.prototype, 'scrollHeight', {
+        configurable: true,
+        get: () => 20,
+      });
+
+      render(<ParentBox />);
+      await waitFor(() => expect(state()).toBe('0:false'));
+
+      containerHasShrunk = true;
+      reportResize(screen.getByTestId('container'));
+
+      await waitFor(() => expect(state()).toBe('1:false'));
+    });
   });
 
   it('still reports truncation for a single-rung ladder', async () => {
@@ -349,5 +484,75 @@ describe('useFitText', () => {
       'text-xs',
       'line-clamp-4',
     );
+  });
+
+  describe('overflow', () => {
+    let textHeight = 60;
+    const prototypes = [HTMLSpanElement.prototype, HTMLDivElement.prototype];
+
+    beforeEach(() => {
+      uninstallLabelMetrics();
+      textHeight = 60;
+      const define = (
+        prototype: HTMLElement,
+        metric: string,
+        get: () => number,
+      ) => {
+        Object.defineProperty(prototype, metric, { configurable: true, get });
+      };
+      // The text fits its own box, which has no height limit and so reaches
+      // below the 40px container.
+      for (const metric of ['clientWidth', 'scrollWidth']) {
+        define(HTMLSpanElement.prototype, metric, () => 100);
+      }
+      for (const metric of ['clientHeight', 'scrollHeight', 'offsetHeight']) {
+        define(HTMLSpanElement.prototype, metric, () => textHeight);
+      }
+      define(HTMLDivElement.prototype, 'clientHeight', () => 40);
+    });
+
+    afterEach(() => {
+      for (const prototype of prototypes) {
+        for (const metric of [
+          'clientWidth',
+          'scrollWidth',
+          'clientHeight',
+          'scrollHeight',
+          'offsetHeight',
+        ]) {
+          Reflect.deleteProperty(prototype, metric);
+        }
+      }
+    });
+
+    function OverflowProbe({ text }: { text: string }) {
+      const containerRef = useRef<HTMLDivElement>(null);
+      const { ref, overflow } = useFitText<HTMLSpanElement>({
+        steps: SINGLE_STEP,
+        containerRef,
+        watch: text,
+      });
+      return (
+        <div ref={containerRef} style={{ height: '40px' }}>
+          <span ref={ref}>{text}</span>
+          <output data-testid="overflow">{overflow}</output>
+        </div>
+      );
+    }
+
+    const overflow = () => screen.getByTestId('overflow').textContent;
+
+    it('reports how far the text reaches below its container', async () => {
+      render(<OverflowProbe text="tall" />);
+      await waitFor(() => expect(overflow()).toBe('0.5'));
+    });
+
+    it('reports none once the text is back inside its container', async () => {
+      const { rerender } = render(<OverflowProbe text="tall" />);
+      await waitFor(() => expect(overflow()).toBe('0.5'));
+      textHeight = 30;
+      rerender(<OverflowProbe text="short" />);
+      await waitFor(() => expect(overflow()).toBe('0'));
+    });
   });
 });

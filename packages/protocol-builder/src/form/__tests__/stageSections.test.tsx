@@ -5,14 +5,16 @@ import { describe, expect, it, vi } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
+import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import type {
   StageEditorActions,
   StageSectionsStore,
 } from '../../stage-editor-contract.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
+import { testId } from '../../testing/testId.ts';
 import { REQUIRED } from '../requiredField.ts';
 import { focusStageSection } from '../stageSections.ts';
 
@@ -20,8 +22,8 @@ import { focusStageSection } from '../stageSections.ts';
  * The seam this file is about: what a HOST is handed, read exactly where a
  * host is handed it.
  *
- * The package draws no list of the sections — Architect and Studio own where
- * one belongs on their own pages — so what is left to test here is the store
+ * The package draws no list of the sections — each host owns where one
+ * belongs on its own pages — so what is left to test here is the store
  * itself: that it says what is true of the form, that its identity holds still
  * however often the editor re-renders, and that it says so again whenever
  * something that could change an answer changes.
@@ -50,10 +52,11 @@ function captureSections() {
   };
 }
 
+const en = (text: string) => ({ 'en-US': text });
+
 const initialFields: SectionDoc = {
-  label: 'Welcome',
-  title: 'Welcome to the study',
-  items: [],
+  label: en('Welcome'),
+  content: en('Welcome to the study'),
 };
 
 /**
@@ -64,13 +67,12 @@ const initialFields: SectionDoc = {
 const JudgesItselfInvalid = (() => {
   const [invalid, setInvalid] = useState(false);
   return (
-    <button
-      type="button"
+    <input
+      type="checkbox"
+      aria-label="Refuse my own value"
       aria-invalid={invalid ? true : undefined}
-      onClick={() => setInvalid(true)}
-    >
-      Refuse my own value
-    </button>
+      onChange={() => setInvalid(true)}
+    />
   );
 }) as ComponentType<Record<string, unknown>>;
 
@@ -89,15 +91,18 @@ function Revealable({ children }: Readonly<{ children: ReactNode }>) {
 
 const twoSections = (
   <>
-    <BuilderSection title="Page content">
+    <BuilderSection sectionKey="page-content" title="Page content">
       <Field
-        name="title"
+        name="content"
         label="Page heading"
-        component={InputField}
+        component={LocalizedInputField}
         required={REQUIRED}
       />
     </BuilderSection>
-    <BuilderSection title="Interviewer guidance">
+    <BuilderSection
+      sectionKey="interviewer-guidance"
+      title="Interviewer guidance"
+    >
       <Field name="interviewScript" label="Script" component={InputField} />
     </BuilderSection>
   </>
@@ -106,7 +111,11 @@ const twoSections = (
 function renderEditor(sections: ReactNode, fields: SectionDoc = initialFields) {
   const probe = captureSections();
   const harness = renderStageEditor({
-    stage: { type: 'Information', fields },
+    stage: {
+      id: testId('stage-sections-stage'),
+      type: 'Information',
+      fields,
+    },
     sections,
     actions: probe.actions,
     submitLabel: SUBMIT_LABEL,
@@ -134,9 +143,9 @@ describe('the sections a stage editor publishes to its host', () => {
 
   it('tells a subscriber when a control judges itself invalid', async () => {
     const { harness, probe } = renderEditor(
-      <BuilderSection title="Page content">
+      <BuilderSection sectionKey="page-content" title="Page content">
         <Field
-          name="title"
+          name="content"
           label="Page heading"
           component={JudgesItselfInvalid}
         />
@@ -149,7 +158,7 @@ describe('the sections a stage editor publishes to its host', () => {
     const unsubscribe = probe.store().subscribe(notified);
 
     await harness.user.click(
-      screen.getByRole('button', { name: 'Refuse my own value' }),
+      screen.getByRole('checkbox', { name: 'Refuse my own value' }),
     );
 
     // The form was told nothing: the flip is read off the page, so the store
@@ -163,11 +172,18 @@ describe('the sections a stage editor publishes to its host', () => {
   it('tells a subscriber when a section arrives on the page', async () => {
     const { harness, probe } = renderEditor(
       <>
-        <BuilderSection title="Page content">
-          <Field name="title" label="Page heading" component={InputField} />
+        <BuilderSection sectionKey="page-content" title="Page content">
+          <Field
+            name="content"
+            label="Page heading"
+            component={LocalizedInputField}
+          />
         </BuilderSection>
         <Revealable>
-          <BuilderSection title="Interviewer guidance">
+          <BuilderSection
+            sectionKey="interviewer-guidance"
+            title="Interviewer guidance"
+          >
             <Field
               name="interviewScript"
               label="Script"
@@ -200,9 +216,7 @@ describe('the sections a stage editor publishes to its host', () => {
 
   it('tells a subscriber when the form’s own errors change', async () => {
     const { harness, probe } = renderEditor(twoSections, {
-      label: 'Welcome',
-      title: '',
-      items: [],
+      label: en('Welcome'),
     });
     await waitFor(() => expect(probe.store().getSnapshot()).toHaveLength(2));
     expect(probe.store().getSnapshot()[0]?.status).toBe('incomplete');

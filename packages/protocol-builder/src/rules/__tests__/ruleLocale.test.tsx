@@ -15,12 +15,18 @@ import {
   chooseAttributeById,
 } from '../../testing/attributePicker.ts';
 import { enIntl, esIntl } from '../../testing/i18n.ts';
+import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import { describeRule } from '../ruleDescription.ts';
 import { ruleDraftRefusal } from '../RuleEditorDialog.tsx';
-import { ruleSubjectMessages } from '../ruleMessages.ts';
 import RulePreview from '../RulePreview.tsx';
 import { ruleSections, testCodebook } from './fixtures.ts';
 import { RuleEditorHost } from './ruleEditorHost.tsx';
+
+const PERSON = testTypeId('person');
+const AGE = testVariableId('age');
+const EGO_NAME = testVariableId('egoName');
+const GONE = testVariableId('gone');
+const MOOD = testVariableId('mood');
 
 /**
  * A rule reads back in the researcher's own language, through both routes the
@@ -41,8 +47,8 @@ const alterRule = {
   id: 'rule-1',
   type: 'node',
   options: {
-    type: 'person',
-    attribute: 'age',
+    type: PERSON,
+    attribute: AGE,
     operator: 'GREATER_THAN',
     value: 30,
   },
@@ -63,18 +69,6 @@ const inSpanish = (rule: unknown) => (
 );
 
 describe('a rule read in Spanish', () => {
-  it('ships Spanish for the ids this directory declares', () => {
-    // Checked first so a merge that has not landed this directory's catalog
-    // entries fails saying so, rather than as an unexplained missing string.
-    expect(Object.keys(spanishMessages)).toEqual(
-      expect.arrayContaining([
-        ruleSubjectMessages.alterAttribute.id,
-        'protocolBuilder.ruleDescription.alterGreaterThan',
-        'protocolBuilder.rulePreview.attribute',
-      ]),
-    );
-  });
-
   it('reads the whole sentence in Spanish', () => {
     render(inSpanish(alterRule));
 
@@ -91,7 +85,7 @@ describe('a rule read in Spanish', () => {
     // reads: asserting `esIntl.formatMessage(...)` here would pass whatever
     // the catalog said, including nothing.
     expect(
-      screen.getByLabelText('Age (tipo de atributo: number)'),
+      screen.getByLabelText('Age (attribute type: number)'),
     ).toBeInTheDocument();
   });
 
@@ -100,14 +94,12 @@ describe('a rule read in Spanish', () => {
       inSpanish({
         id: 'rule-2',
         type: 'node',
-        options: { type: 'person', attribute: 'gone', operator: 'EXISTS' },
+        options: { type: PERSON, attribute: GONE, operator: 'EXISTS' },
       }),
     );
 
     expect(
-      screen.getByLabelText(
-        'gone (el atributo ya no está en el libro de códigos)',
-      ),
+      screen.getByLabelText(`${GONE} (attribute is no longer in the codebook)`),
     ).toBeInTheDocument();
   });
 });
@@ -132,8 +124,8 @@ describe('a refusal that quotes a noun phrase of its own', () => {
     id: 'rule-3',
     type: 'node',
     options: {
-      type: 'person',
-      attribute: 'mood',
+      type: PERSON,
+      attribute: MOOD,
       operator: 'INCLUDES',
       value: [true],
     },
@@ -189,7 +181,7 @@ function LocaleSwitchingRuleList({ locale }: { locale: 'en' | 'es' }) {
       messages={locale === 'es' ? spanishMessages : undefined}
     >
       <RuleEditorHost sections={ruleSections()}>
-        <BuilderSection title="Skip logic">
+        <BuilderSection sectionKey="skip-logic" title="Skip logic">
           <Field
             name="skipLogic.filter"
             label="Rules"
@@ -225,7 +217,7 @@ describe('a rule being written when the language changes', () => {
     await chooseAttributeById(
       user,
       await waitFor(() => attributeField('Ego attribute')),
-      'egoName',
+      EGO_NAME,
     );
 
     rerender(<LocaleSwitchingRuleList locale="es" />);

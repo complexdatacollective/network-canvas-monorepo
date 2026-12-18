@@ -17,10 +17,9 @@ import {
 } from 'vitest';
 
 import { useAppIntl, useAppLocale } from '@codaco/app-i18n/react';
+import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Form from '@codaco/fresco-ui/form/Form';
-import { InterviewI18nProvider } from '@codaco/interview';
-import ArchitectField from '~/components/Form/ArchitectField';
 import { VARIABLE_TYPES } from '~/config/variables';
 import { architectCatalogSource } from '~/locales/catalogs';
 
@@ -45,23 +44,17 @@ function Harness() {
       <button onClick={() => setLocale('en-GB')}>British</button>
       <button onClick={() => setLocale(null)}>Automatic</button>
       <Form onSubmit={() => ({ success: true })}>
-        <ArchitectField
+        <Field
           name="name"
           label="Authored identifier"
           component={InputField}
           initialValue="Research_1"
-          validation={{ maxLength: 3 }}
+          maxLength={3}
         />
         <button type="submit">Validate</button>
       </Form>
-      <InterviewI18nProvider requestedLocale={intl.locale}>
-        <PreviewProbe />
-      </InterviewI18nProvider>
     </>
   );
-}
-function PreviewProbe() {
-  return <output data-testid="preview-locale">{useAppIntl().locale}</output>;
 }
 
 // The provider shows a language once its catalog has loaded. Loading these
@@ -101,7 +94,6 @@ describe('Architect device language', () => {
     expect(screen.getByTestId('label')).toHaveTextContent('Número');
     expect(document.documentElement).toHaveAttribute('lang', 'es');
     expect(document.documentElement).toHaveAttribute('dir', 'ltr');
-    expect(screen.getByTestId('preview-locale')).toHaveTextContent('es');
   });
 
   it('switches existing labels and validation errors, preserves authored values, and persists through remount', async () => {
@@ -112,24 +104,18 @@ describe('Architect device language', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Validate' }));
     expect(
-      await screen.findByText('Too long. Enter at most 3 characters.'),
+      await screen.findByText('Enter at most 3 characters.'),
     ).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Spanish' }));
     expect(screen.getByTestId('label')).toHaveTextContent('Número');
     expect(
-      await screen.findByText(
-        'El texto es demasiado largo. Introduce como máximo 3 caracteres.',
-      ),
+      await screen.findByText('Introduce como máximo 3 caracteres.'),
     ).toBeVisible();
     expect(
-      screen.queryByText('Too long. Enter at most 3 characters.'),
+      screen.queryByText('Enter at most 3 characters.'),
     ).not.toBeInTheDocument();
     expect(screen.getByLabelText('Authored identifier')).toHaveValue(
       'Research_1',
-    );
-    // The interview follows once its own Spanish catalog has loaded.
-    await waitFor(() =>
-      expect(screen.getByTestId('preview-locale')).toHaveTextContent('es'),
     );
     expect(localStorage.getItem(ARCHITECT_LOCALE_KEY)).toBe('es');
     view.unmount();
@@ -211,7 +197,8 @@ it('uses the switched researcher locale for a later thunk failure without changi
   store.dispatch(
     setActiveProtocol({
       name: 'Research_Name',
-      schemaVersion: 8,
+      schemaVersion: 9,
+      localization: { defaultLocale: 'en', locales: ['en'] },
       stages: [],
       codebook: {},
     }),
@@ -227,9 +214,6 @@ it('uses the switched researcher locale for a later thunk failure without changi
 
   fireEvent.click(screen.getByRole('button', { name: 'Spanish' }));
   expect(getArchitectIntl().locale).toBe('es');
-  await waitFor(() =>
-    expect(screen.getByTestId('preview-locale')).toHaveTextContent('es'),
-  );
   const result = await store
     .dispatch(openLibraryProtocol({ id: 'missing_authored_id' }))
     .unwrap();

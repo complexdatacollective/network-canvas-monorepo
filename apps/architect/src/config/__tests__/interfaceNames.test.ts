@@ -6,6 +6,10 @@ import { getInterfaceTypes } from '~/components/Screens/NewStageScreen/interface
 
 const stageTypes = Object.keys(INTERFACE_NAMES) as StageType[];
 
+// A protocol may end with several finish stages, so the New Stage screen
+// offers every stage type, the finish stage included.
+const offeredStageTypes = stageTypes;
+
 /**
  * The map itself lives in `@codaco/protocol-builder`, which owns interface
  * metadata for every host. What stays here is the part only Architect can
@@ -21,6 +25,7 @@ describe('INTERFACE_NAMES in Architect', () => {
    * title stops matching fails here.
    */
   it('is the only source of the New Stage screen titles', () => {
+    expect(stageTypes.length).toBeGreaterThan(0);
     for (const option of getInterfaceTypes()) {
       expect(option.title).toBe(INTERFACE_NAMES[option.type]);
     }
@@ -28,31 +33,6 @@ describe('INTERFACE_NAMES in Architect', () => {
       getInterfaceTypes()
         .map((option) => option.type)
         .toSorted(),
-    ).toEqual([...stageTypes].toSorted());
-  });
-
-  /**
-   * Every Architect surface that names an interface, agreeing on one string
-   * per type — asserted together rather than pairwise, because the defect was
-   * never one surface being wrong, it was two of them each being internally
-   * consistent and different from each other. The editor's own name for an
-   * interface is the package's now, and reads the same map.
-   */
-  it('is one name per interface across every surface that shows one', () => {
-    const optionTitles = new Map(
-      getInterfaceTypes().map((option) => [option.type, option.title]),
-    );
-
-    for (const stageType of stageTypes) {
-      const namesShown = new Set([
-        INTERFACE_NAMES[stageType],
-        optionTitles.get(stageType),
-      ]);
-
-      expect({ stageType, namesShown: [...namesShown] }).toEqual({
-        stageType,
-        namesShown: [INTERFACE_NAMES[stageType]],
-      });
-    }
+    ).toEqual([...offeredStageTypes].toSorted());
   });
 });

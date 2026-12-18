@@ -16,7 +16,7 @@ export const smallSizeVariants = cva({
 });
 
 // Scale-specific Slider Variants (for VisualAnalogScale and LikertScale)
-// Uses base-ui slider which sets --slider-thumb-position CSS custom property
+// Base UI's slider places the thumb itself, from the start edge of the track.
 export const sliderRootVariants = cva({
   base: cx('relative flex w-full touch-none items-center select-none'),
   variants: {
@@ -61,13 +61,13 @@ export const sliderTrackVariants = cva({
 
 const sliderThumbOwnVariants = cva({
   base: cx(
-    // Positioning - base-ui sets --slider-thumb-position
+    // Base UI sets the thumb's position along the track inline, from the
+    // start edge, and the translate that centres it on that point.
     'absolute top-1/2 aspect-square -translate-1/2',
-    'left-(--slider-thumb-position)',
     // Appearance
     'block rounded-full',
     // focusable-within: the nested <input type="range"> receives focus, not the div
-    'focusable-within outline-primary',
+    'focusable-within [--focus-color:var(--primary)]',
     'transition-colors duration-200',
   ),
   variants: {
@@ -310,15 +310,30 @@ export const inertReadOnlyVariants = cva({
 //      variants are applied to *is itself* focusable, e.g. Base UI's
 //      `Select.Trigger` renders a <button> with these classes applied directly.
 //      No-op for wrapper <div>s around inputs since they aren't tabbable.
+const keyboardFocusRing = cx(
+  'has-[input:focus-visible,textarea:focus-visible,select:focus-visible]:focus-styles focus-visible:focus-styles outline-(--focus-color,currentColor)',
+  // Safari builds a date or time input out of separate fields for the day,
+  // the month and so on, and puts focus on those. The input itself then
+  // matches `:focus` and never `:focus-visible`, however focus reached it, so
+  // the selector above leaves it with no ring. These inputs take typing, and
+  // an input that takes typing rings however it was focused (a text input
+  // rings on a click too), so `:focus` is the right test for them.
+  'has-[input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]):focus]:focus-styles',
+);
+
 export const interactiveStateVariants = cva({
   base: cx('transition-colors duration-200'),
   variants: {
     state: {
+      // A disabled control takes no focus, so it has no ring.
       disabled: cx('focus-within:border-input-contrast/50'),
+      // A read-only control does take focus, and shows it by darkening its
+      // border rather than with the ring.
       readOnly: cx('focus-within:border-input-contrast/70'),
-      invalid: '',
-      normal:
-        'has-[input:focus-visible,textarea:focus-visible,select:focus-visible]:focus-styles focus-visible:focus-styles outline-(--focus-color,currentColor)',
+      // The red border says the value is wrong, not which field the keyboard
+      // is in, so an invalid control rings exactly as a valid one does.
+      invalid: keyboardFocusRing,
+      normal: keyboardFocusRing,
     },
   },
   defaultVariants: {
@@ -419,7 +434,15 @@ export const controlLabelVariants = cva({
 export const dropdownItemVariants = cva({
   base: cx(
     'flex cursor-pointer items-center gap-2 rounded-sm px-4 py-2',
-    'transition-colors outline-none select-none',
+    // A small gap between adjacent items, so neighbouring selected or checked
+    // items, which share a solid background, still read as separate rows.
+    // Set on the item rather than its list so every menu, select and combobox
+    // gets the same spacing.
+    '[:is([role^=menuitem],[role=option])+&]:mt-1',
+    // No colour transition: the highlight follows the pointer and the arrow
+    // keys, and an eased fill trails behind them — the row the pointer has
+    // left still shows its fill while the next one is only starting to.
+    'outline-none select-none',
     // Hover / highlighted / open: subtle translucent background
     'not-data-selected:not-data-checked:hover:bg-surface-1 not-data-selected:not-data-checked:hover:text-surface-1-contrast',
     'not-data-selected:not-data-checked:data-highlighted:bg-surface-1 not-data-selected:not-data-checked:data-highlighted:text-surface-1-contrast',
@@ -446,7 +469,7 @@ export const nativeSelectVariants = cva({
     'appearance-none border-none bg-transparent bg-none p-0 outline-none focus:ring-0',
     'disabled:bg-transparent', // Prevent browser default disabled background from overriding wrapper
     'bg-no-repeat',
-    'bg-[length:1.2em_1.2em]',
+    'bg-size-[1.2em_1.2em]',
     // The chevron belongs at the inline end, on the same edge as the padding
     // that reserves room for it. `background-position` has no logical
     // keywords, so that edge is two physical declarations rather than one
@@ -459,4 +482,16 @@ export const nativeSelectVariants = cva({
     "in-[.scheme-dark]:bg-[url('data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23f8fafc%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m6%209%206%206%206-6%22%2F%3E%3C%2Fsvg%3E')]",
     'pe-[1.5em]', // Inline-end padding keeps text clear of the dropdown arrow
   ),
+});
+
+// The width of the border of a floating surface, such as a toolbar, a popover
+// or a dialog. Surface's `floating` variant uses it, which gives the
+// interview's toolbar its border. The interview's notices and its session
+// controls (Exit, Display options and the passphrase key) use it too, so that
+// they and the toolbar beside them always have a border of the same width. Each
+// sets its own border colour or keeps the theme's outline colour. The width is
+// also given as `--floating-border-width`, for anything drawn against the
+// border, such as a popup's arrow.
+export const floatingBorderVariants = cva({
+  base: 'border-(length:--floating-border-width) [--floating-border-width:2px]',
 });

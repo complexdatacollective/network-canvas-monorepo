@@ -392,10 +392,13 @@ async function androidPlatform() {
   };
 }
 
+async function simctl(...a) {
+  return (
+    await execFile('xcrun', ['simctl', ...a], { maxBuffer: 64 * 1024 * 1024 })
+  ).stdout;
+}
+
 async function iosPlatform() {
-  const simctl = async (...a) =>
-    (await execFile('xcrun', ['simctl', ...a], { maxBuffer: 64 * 1024 * 1024 }))
-      .stdout;
   const booted = JSON.parse(await simctl('list', 'devices', 'booted', '-j'));
   const udid = args.device ?? Object.values(booted.devices).flat()[0]?.udid;
   if (!udid)
@@ -1030,8 +1033,11 @@ try {
   platformHandle = await factory();
   run.onCleanup(() => platformHandle.close());
   if (args.phase === 'verify-imports') {
-    await importProtocols(platformHandle, run.step, null, () =>
-      platformHandle.driver.eval(STATE),
+    await importProtocols(
+      platformHandle,
+      (name, body) => run.step(name, body),
+      null,
+      () => platformHandle.driver.eval(STATE),
     );
   } else {
     await journey(platformHandle);

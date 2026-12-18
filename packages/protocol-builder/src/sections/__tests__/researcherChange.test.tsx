@@ -3,12 +3,18 @@ import { describe, expect, it, vi } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import { fixtureMessage } from '../../testing/i18n.ts';
+import { fixtureTypeId } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import BuilderSection, { type SectionCapability } from '../BuilderSection.tsx';
 import { useOnResearcherChange } from '../researcherChange.ts';
+
+const PERSON = fixtureTypeId('node', 'person');
+
+/** Copy in the fixture protocol's only language, as schema 9 holds it. */
+const en = (text: string) => ({ 'en-US': text });
 
 /**
  * A roster stage whose card details were configured against a data file the
@@ -19,11 +25,11 @@ import { useOnResearcherChange } from '../researcherChange.ts';
  * details describing the file that is gone are exactly what it invalidates.
  */
 const rosterFields: SectionDoc = {
-  label: 'People you know',
-  subject: { entity: 'node', type: 'person' },
-  prompts: [{ id: 'prompt-1', text: 'Pick someone you know' }],
+  label: en('People you know'),
+  subject: { entity: 'node', types: [PERSON] },
+  prompts: [{ id: 'prompt-1', text: en('Pick someone you know') }],
   cardOptions: {
-    additionalProperties: [{ label: 'Nickname', variable: 'nickname' }],
+    additionalProperties: [{ label: en('Nickname'), variable: 'nickname' }],
   },
 };
 
@@ -77,7 +83,7 @@ const pickTheRosterFile = async (
 };
 
 const rosterFileSection = (
-  <BuilderSection title="Roster file">
+  <BuilderSection sectionKey="roster-source" title="Roster file">
     <Field<typeof RosterFilePicker>
       name="dataSource"
       label="Roster file"
@@ -133,7 +139,10 @@ describe('a value the researcher changed', () => {
     await pickTheRosterFile(harness.user);
 
     await waitFor(() => {
-      expect(onResearcherChange).toHaveBeenCalledWith('roster-file-1');
+      expect(onResearcherChange).toHaveBeenCalledWith(
+        'roster-file-1',
+        undefined,
+      );
     });
     expect(onResearcherChange).toHaveBeenCalledTimes(1);
   });
@@ -152,6 +161,7 @@ describe('a capability whose prerequisite starts absent', () => {
         <>
           {rosterFileSection}
           <BuilderSection
+            sectionKey="card-display"
             title="Card display"
             capability={cardOptionsCapability}
             resetOn="dataSource"

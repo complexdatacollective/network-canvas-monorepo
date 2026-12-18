@@ -3,12 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runExport } from '../exportSessions';
 import type { ExportWorkerMessage, ExportWorkerStart } from '../exportWorker';
 
-const getSessionsByIds = vi.fn();
+const getSessionsForExport = vi.fn();
 const getProtocolsByHashes = vi.fn();
 const runPipelineWithData = vi.fn();
 
 vi.mock('~/lib/db/api', () => ({
-  getSessionsByIds: (...args: unknown[]) => getSessionsByIds(...args),
+  getSessionsForExport: (...args: unknown[]) => getSessionsForExport(...args),
   getProtocolsByHashes: (...args: unknown[]) => getProtocolsByHashes(...args),
 }));
 
@@ -17,7 +17,7 @@ vi.mock('../exportPipelineRunner', () => ({
 }));
 
 function seedDb() {
-  getSessionsByIds.mockResolvedValue([
+  getSessionsForExport.mockResolvedValue([
     {
       id: 's1',
       caseId: 'case-1',
@@ -25,10 +25,17 @@ function seedDb() {
       finishedAt: 1722776400000,
       network: { nodes: [], edges: [], ego: {} },
       protocolHash: 'hash-1',
+      finishStageId: 'finish-ineligible',
+      finishOutcome: 'ineligible',
     },
   ]);
   getProtocolsByHashes.mockResolvedValue([
-    { hash: 'hash-1', name: 'Protocol', codebook: {} },
+    {
+      hash: 'hash-1',
+      name: 'Protocol',
+      codebook: {},
+      protocol: { stages: [] },
+    },
   ]);
 }
 
@@ -46,14 +53,13 @@ const exportOptions = {
 
 // Stands in for the export worker: captures the start message and lets tests
 // drive the reply protocol.
-class FakeWorker {
+class FakeWorker extends EventTarget {
   static instances: FakeWorker[] = [];
-  onmessage: ((message: { data: ExportWorkerMessage }) => void) | null = null;
-  onerror: ((event: { message: string }) => void) | null = null;
   posted: ExportWorkerStart[] = [];
   terminated = false;
 
   constructor() {
+    super();
     FakeWorker.instances.push(this);
   }
 
@@ -66,7 +72,7 @@ class FakeWorker {
   }
 
   reply(message: ExportWorkerMessage) {
-    this.onmessage?.({ data: message });
+    this.dispatchEvent(new MessageEvent('message', { data: message }));
   }
 }
 
@@ -98,6 +104,9 @@ describe('runExport via the export worker', () => {
     if (!start) throw new Error('start message not posted');
     expect(start.type).toBe('start');
     expect(start.data.sessions.map((s) => s.id)).toEqual(['s1']);
+    expect(start.data.sessions.map((s) => s.finishOutcome)).toEqual([
+      'ineligible',
+    ]);
     expect(Object.keys(start.data.protocols)).toEqual(['hash-1']);
 
     worker.reply({
@@ -115,6 +124,7 @@ describe('runExport via the export worker', () => {
         status: 'success',
         successfulExports: [],
         failedExports: [],
+        warnings: [],
         output: {},
       },
       blob,
@@ -126,6 +136,323 @@ describe('runExport via the export worker', () => {
     expect(run.fileName).toBe('export.zip');
     expect(worker.terminated).toBe(true);
     expect(runPipelineWithData).not.toHaveBeenCalled();
+  });
+
+  it('exports a schema 8 interview with its protocol’s codebook as collected', async () => {
+    const schema8Codebook = {
+      node: {
+        person: {
+          name: 'Person',
+          color: 'node-color-seq-1',
+          variables: { nickname: { name: 'nickname', type: 'text' } },
+        },
+      },
+    };
+    getSessionsForExport.mockResolvedValue([
+      {
+        id: 's8',
+        caseId: 'case-8',
+        startedAt: 1722772800000,
+        finishedAt: 1722776400000,
+        network: { nodes: [], edges: [], ego: {} },
+        protocolHash: 'hash-8',
+      },
+    ]);
+    getProtocolsByHashes.mockResolvedValue([
+      {
+        hash: 'hash-8',
+        name: 'Schema 8 Protocol',
+        schemaVersion: 8,
+        codebook: schema8Codebook,
+      },
+    ]);
+    vi.stubGlobal('Worker', FakeWorker);
+
+    const exportPromise = runExport({
+      options: exportOptions,
+      sessionIds: ['s8'],
+      onEvent: vi.fn(),
+    });
+    await vi.waitFor(() => {
+      expect(FakeWorker.instances[0]?.posted).toHaveLength(1);
+    });
+    const worker = FakeWorker.instances[0];
+    const start = worker?.posted[0];
+    if (!worker || !start) throw new Error('start message not posted');
+
+    expect(start.data.sessions).toEqual([
+      expect.objectContaining({ id: 's8', finishOutcome: null }),
+    ]);
+    expect(start.data.protocols['hash-8']).toEqual({
+      hash: 'hash-8',
+      name: 'Schema 8 Protocol',
+      codebook: schema8Codebook,
+      layoutNodeTypes: {},
+    });
+
+    worker.reply({ type: 'error', message: 'stop', stack: 'Error: stop' });
+    await expect(exportPromise).rejects.toThrow('stop');
+  });
+
+  it('schema 8 export through Interviewer hands node layouts over as layouts and drops ego and edge ones', async () => {
+    const position = {
+      name: 'position',
+      type: 'layout',
+    };
+    const nickname = { name: 'nickname', type: 'text' };
+    getSessionsForExport.mockResolvedValue([
+      {
+        id: 's8',
+        caseId: 'case-8',
+        startedAt: 1722772800000,
+        finishedAt: 1722776400000,
+        network: { nodes: [], edges: [], ego: {} },
+        protocolHash: 'hash-8',
+      },
+    ]);
+    getProtocolsByHashes.mockResolvedValue([
+      {
+        hash: 'hash-8',
+        name: 'Schema 8 Protocol',
+        schemaVersion: 8,
+        codebook: {
+          ego: {
+            variables: {
+              egoSpot: { name: 'egoSpot', type: 'layout' },
+              nickname,
+            },
+          },
+          edge: {
+            knows: {
+              name: 'Knows',
+              variables: {
+                edgeSpot: { name: 'edgeSpot', type: 'layout' },
+                nickname,
+              },
+            },
+            likes: { name: 'Likes' },
+          },
+          node: {
+            person: { name: 'Person', variables: { nickname, position } },
+            place: { name: 'Place', variables: { position } },
+            pet: { name: 'Pet' },
+          },
+        },
+      },
+    ]);
+    vi.stubGlobal('Worker', FakeWorker);
+
+    void runExport({
+      options: exportOptions,
+      sessionIds: ['s8'],
+    }).catch(() => {});
+    await vi.waitFor(() => {
+      expect(FakeWorker.instances[0]?.posted).toHaveLength(1);
+    });
+
+    // The exporter has no layout variable type: each schema 8 node layout
+    // variable is handed over as a layout of the node types that declared it,
+    // and an ego or edge one, which no stage could place, is dropped.
+    expect(
+      FakeWorker.instances[0]?.posted[0]?.data.protocols['hash-8'],
+    ).toEqual({
+      hash: 'hash-8',
+      name: 'Schema 8 Protocol',
+      codebook: {
+        ego: { variables: { nickname } },
+        edge: {
+          knows: { name: 'Knows', variables: { nickname } },
+          likes: { name: 'Likes' },
+        },
+        node: {
+          person: { name: 'Person', variables: { nickname } },
+          place: { name: 'Place', variables: {} },
+          pet: { name: 'Pet' },
+        },
+        layouts: { position: { name: 'position' } },
+      },
+      layoutNodeTypes: { position: ['person', 'place'] },
+    });
+  });
+
+  it('schema 8 export through Interviewer hands every edge type over as undirected with no endpoint rules', async () => {
+    getSessionsForExport.mockResolvedValue([
+      {
+        id: 's8',
+        caseId: 'case-8',
+        startedAt: 1722772800000,
+        finishedAt: 1722776400000,
+        network: { nodes: [], edges: [], ego: {} },
+        protocolHash: 'hash-8',
+      },
+    ]);
+    // Schema 8 edge types accepted any key, so a hand-edited file can carry
+    // the two that make a schema 9 edge type directed or limit its endpoints.
+    getProtocolsByHashes.mockResolvedValue([
+      {
+        hash: 'hash-8',
+        name: 'Schema 8 Protocol',
+        schemaVersion: 8,
+        codebook: {
+          edge: {
+            follows: {
+              name: 'Follows',
+              color: 'edge-color-seq-1',
+              directed: true,
+              endpointRules: [{ sourceType: 'person', targetType: 'person' }],
+            },
+            likes: { name: 'Likes' },
+          },
+          node: { person: { name: 'Person' } },
+        },
+      },
+    ]);
+    vi.stubGlobal('Worker', FakeWorker);
+
+    void runExport({
+      options: exportOptions,
+      sessionIds: ['s8'],
+    }).catch(() => {});
+    await vi.waitFor(() => {
+      expect(FakeWorker.instances[0]?.posted).toHaveLength(1);
+    });
+
+    expect(
+      FakeWorker.instances[0]?.posted[0]?.data.protocols['hash-8'],
+    ).toEqual({
+      hash: 'hash-8',
+      name: 'Schema 8 Protocol',
+      codebook: {
+        edge: {
+          follows: { name: 'Follows', color: 'edge-color-seq-1' },
+          likes: { name: 'Likes' },
+        },
+        node: { person: { name: 'Person' } },
+      },
+      layoutNodeTypes: {},
+    });
+  });
+
+  it('schema 9 export through Interviewer gives each layout the node types its stages place in it', async () => {
+    getSessionsForExport.mockResolvedValue([
+      {
+        id: 's9',
+        caseId: 'case-9',
+        startedAt: 1722772800000,
+        finishedAt: 1722776400000,
+        network: { nodes: [], edges: [], ego: {} },
+        protocolHash: 'hash-9',
+      },
+    ]);
+    const codebook = {
+      node: { person: { name: 'Person' }, place: { name: 'Place' } },
+      layouts: { map: { name: 'map' }, spare: { name: 'spare' } },
+    };
+    getProtocolsByHashes.mockResolvedValue([
+      {
+        hash: 'hash-9',
+        name: 'Schema 9 Protocol',
+        codebook,
+        protocol: {
+          stages: [
+            {
+              id: 'sociogram',
+              type: 'Sociogram',
+              label: 'Sociogram',
+              subject: { entity: 'node', types: ['person'] },
+              layout: 'map',
+              prompts: [{ id: 'place', text: 'Place people' }],
+            },
+            {
+              id: 'narrative',
+              type: 'Narrative',
+              label: 'Narrative',
+              subject: { entity: 'node', types: ['place'] },
+              presets: [{ id: 'preset', label: 'Preset', layout: 'spare' }],
+            },
+          ],
+        },
+      },
+    ]);
+    vi.stubGlobal('Worker', FakeWorker);
+
+    void runExport({
+      options: exportOptions,
+      sessionIds: ['s9'],
+    }).catch(() => {});
+    await vi.waitFor(() => {
+      expect(FakeWorker.instances[0]?.posted).toHaveLength(1);
+    });
+
+    // A Narrative preset only reads its layout, so it gives Place no
+    // position there.
+    expect(
+      FakeWorker.instances[0]?.posted[0]?.data.protocols['hash-9'],
+    ).toEqual({
+      hash: 'hash-9',
+      name: 'Schema 9 Protocol',
+      codebook,
+      layoutNodeTypes: { map: ['person'], spare: [] },
+    });
+  });
+
+  it("exports each session's finish outcome, and none it did not record", async () => {
+    const network = { nodes: [], edges: [], ego: {} };
+    getSessionsForExport.mockResolvedValue([
+      {
+        id: 'recorded',
+        caseId: 'case-1',
+        startedAt: 1722772800000,
+        finishedAt: 1722776400000,
+        network,
+        protocolHash: 'hash-1',
+        finishStageId: 'finish-terminated',
+        finishOutcome: 'terminated',
+      },
+      {
+        // Finished before outcomes were recorded: not backfilled.
+        id: 'unrecorded',
+        caseId: 'case-2',
+        startedAt: 1722772800000,
+        finishedAt: 1722776400000,
+        network,
+        protocolHash: 'hash-1',
+      },
+      {
+        id: 'unfinished',
+        caseId: 'case-3',
+        startedAt: 1722772800000,
+        finishedAt: null,
+        network,
+        protocolHash: 'hash-1',
+      },
+    ]);
+    getProtocolsByHashes.mockResolvedValue([
+      {
+        hash: 'hash-1',
+        name: 'Protocol',
+        codebook: {},
+        protocol: { stages: [] },
+      },
+    ]);
+    vi.stubGlobal('Worker', FakeWorker);
+
+    void runExport({
+      options: exportOptions,
+      sessionIds: ['recorded', 'unrecorded', 'unfinished'],
+    }).catch(() => {});
+    await vi.waitFor(() => {
+      expect(FakeWorker.instances[0]?.posted).toHaveLength(1);
+    });
+
+    const start = FakeWorker.instances[0]?.posted[0];
+    expect(
+      start?.data.sessions.map(({ id, finishOutcome }) => [id, finishOutcome]),
+    ).toEqual([
+      ['recorded', 'terminated'],
+      ['unrecorded', null],
+      ['unfinished', null],
+    ]);
   });
 
   it('rejects with the worker-reported error, preserving the stack', async () => {
@@ -187,7 +514,7 @@ describe('runExport via the export worker', () => {
       }),
     ).rejects.toThrow('Export was cancelled');
 
-    expect(getSessionsByIds).not.toHaveBeenCalled();
+    expect(getSessionsForExport).not.toHaveBeenCalled();
     expect(getProtocolsByHashes).not.toHaveBeenCalled();
     expect(FakeWorker.instances).toHaveLength(0);
   });
@@ -195,7 +522,7 @@ describe('runExport via the export worker', () => {
   it('aborting during the session read stops before the protocol read', async () => {
     const controller = new AbortController();
     // Cancel lands while the session read is in flight.
-    getSessionsByIds.mockImplementation(() => {
+    getSessionsForExport.mockImplementation(() => {
       controller.abort();
       return Promise.resolve([
         {
@@ -230,6 +557,7 @@ describe('runExport via the export worker', () => {
         status: 'success',
         successfulExports: [],
         failedExports: [],
+        warnings: [],
         output: {},
       },
       blob: new Blob(['zip']),

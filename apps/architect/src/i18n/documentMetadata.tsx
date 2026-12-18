@@ -4,7 +4,7 @@ import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
-import { getArchitectIntl } from './imperative';
+import { getArchitectIntl, startupLocale } from './imperative';
 import { architectLocales } from './locales';
 
 const messages = defineMessages({
@@ -16,11 +16,15 @@ const messages = defineMessages({
   },
 });
 
-function updateDocument(intl: IntlShape, preview: boolean) {
-  document.documentElement.lang = intl.locale;
+function setDocumentLanguage(locale: string) {
+  document.documentElement.lang = locale;
   document.documentElement.dir =
-    architectLocales.find((entry) => entry.locale === intl.locale)?.direction ??
+    architectLocales.find((entry) => entry.locale === locale)?.direction ??
     'ltr';
+}
+
+function updateDocument(intl: IntlShape, preview: boolean) {
+  setDocumentLanguage(intl.locale);
   document.title = preview
     ? intl.formatMessage(messages.previewTitle)
     : 'Architect';
@@ -28,6 +32,11 @@ function updateDocument(intl: IntlShape, preview: boolean) {
   if (loaderMessage) {
     loaderMessage.textContent = intl.formatMessage(commonMessages.loading);
   }
+}
+
+/** The startup language on <html>, before its catalog loads. */
+export function declareStartupDocumentLanguage() {
+  setDocumentLanguage(startupLocale);
 }
 
 /**

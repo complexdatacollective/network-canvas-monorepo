@@ -7,7 +7,12 @@ import { configure } from 'storybook/test';
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 
 import './preview.css';
-import { globalTypes, initialGlobals, withAppI18n } from './i18n.ts';
+import {
+  globalTypes,
+  initialGlobals,
+  mirrorAddon,
+  withAppI18n,
+} from './i18n.ts';
 
 /**
  * How long a play function's `waitFor`/`findBy*` may poll before giving up.
@@ -28,11 +33,37 @@ import { globalTypes, initialGlobals, withAppI18n } from './i18n.ts';
 configure({ asyncUtilTimeout: 10_000 });
 
 export default definePreview({
-  addons: [addonDocs(), addonA11y(), addonVitest()],
+  // Every story is checked right to left after its play function (see
+  // `mirrorAddon` in @codaco/storybook-config, first in `addons` so it runs
+  // after the accessibility audit); a story that is not a layout in the
+  // reading direction opts out with the `!mirror` tag and says why.
+  tags: ['mirror'],
+  addons: [mirrorAddon, addonDocs(), addonA11y(), addonVitest()],
   parameters: {
     // Every rule axe ships, at error level: no rule is turned off here, and a
     // story that opens a dialog is checked with the dialog open.
-    a11y: { test: 'error' },
+    a11y: {
+      test: 'error',
+      /**
+       * A Base UI popup that is open puts focus guards around itself: spans
+       * that are hidden from assistive technology and take focus only to pass
+       * it on, which is how Tab walks into and out of the popup in order.
+       * axe reads each as a hidden element that can be focused. They are the
+       * library's, not a control of ours, so the rule passes over them and
+       * still reads every other hidden element (its own selector is
+       * `[aria-hidden="true"]`). Whether a guard is there when the audit runs
+       * is a matter of a frame, which made a story that ends with a popup
+       * open (a selected block's settings) fail now and then.
+       */
+      config: {
+        rules: [
+          {
+            id: 'aria-hidden-focus',
+            selector: '[aria-hidden="true"]:not([data-base-ui-focus-guard])',
+          },
+        ],
+      },
+    },
     layout: 'fullscreen',
   },
   decorators: [

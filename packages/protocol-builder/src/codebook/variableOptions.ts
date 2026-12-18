@@ -1,5 +1,18 @@
+import { isEqual } from 'es-toolkit';
+
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
-import { ComponentTypes, VariableTypes } from '@codaco/protocol-validation';
+import {
+  ComponentTypes,
+  findDuplicateOptionLabels,
+  type LocalizedString,
+  VariableTypes,
+} from '@codaco/protocol-validation';
+
+import { isOptionLabelEmpty } from '../form/arrayFields/optionCompleteness.ts';
+import {
+  asLocalizedString,
+  type ProtocolLocalization,
+} from '../localization/localizedText.ts';
 
 const messages = defineMessages({
   unnamedAnswer: {
@@ -64,9 +77,12 @@ export const optionsShapeFor = (
   return component === ComponentTypes.Toggle ? null : 'boolean';
 };
 
-/** One of the two answers a boolean offers, as the schema holds it. */
+/**
+ * One of the two answers a boolean offers, as the schema holds it — except
+ * that an answer nobody has written words for yet holds no label at all.
+ */
 export type BooleanAnswer = Readonly<{
-  label: string;
+  label?: LocalizedString;
   value: boolean;
   /** Shown in red when the participant selects it. */
   negative?: boolean;
@@ -83,8 +99,9 @@ const readBooleanAnswer = (
   fallbackValue: boolean,
 ): BooleanAnswer => {
   const held = isRecord(option) ? option : {};
+  const label = asLocalizedString(held.label);
   return {
-    label: typeof held.label === 'string' ? held.label : '',
+    ...(label === undefined ? {} : { label }),
     value: typeof held.value === 'boolean' ? held.value : fallbackValue,
     ...(typeof held.negative === 'boolean' ? { negative: held.negative } : {}),
   };
@@ -155,7 +172,7 @@ const holdsEditableBooleanAnswers = (options: unknown): boolean =>
 /**
  * Every answer this attribute holds, for an editor that can only show them.
  *
- * Read the way the pair is read — a label of nothing where none was written,
+ * Read the way the pair is read — no label where none was written,
  * the recorded boolean as the protocol holds it — but positionally faithful
  * and never repaired: this is what the participant meets, not something being
  * edited.
@@ -190,9 +207,29 @@ export const readBooleanAnswers = (options: unknown): BooleanAnswers => {
   return [readBooleanAnswer(held[0], true), readBooleanAnswer(held[1], false)];
 };
 
+/** Whether this answer has no words in any language. */
+const isUnnamed = (answer: BooleanAnswer): boolean =>
+  isOptionLabelEmpty(answer.label);
+
 /** Whether neither of these two answers has been given any words. */
 const namesNoAnswer = (answers: BooleanAnswers): boolean =>
-  answers.every((answer) => answer.label.trim() === '');
+  answers.every(isUnnamed);
+
+/**
+ * Whether the two answers read the same in some language a participant can
+ * see: `@codaco/protocol-validation`'s `findDuplicateOptionLabels`, the rule
+ * the protocol schema holds every attribute's options to — see
+ * `validateBooleanAnswers`.
+ */
+const repeatsWords = (
+  first: BooleanAnswer,
+  second: BooleanAnswer,
+  localization: ProtocolLocalization | undefined,
+): boolean =>
+  findDuplicateOptionLabels(
+    [{ label: first.label }, { label: second.label }],
+    localization,
+  ).length > 0;
 
 /**
  * Whether these two answers are, entry for entry, the pair already stored.
@@ -219,7 +256,7 @@ const isThePairAlreadyStored = (
     const other = held[index];
     return (
       other !== undefined &&
-      answer.label === other.label &&
+      isEqual(answer.label, other.label) &&
       answer.value === other.value &&
       answer.negative === other.negative
     );
@@ -314,25 +351,21 @@ export type BooleanAnswerIssues = Readonly<Record<number, readonly string[]>>;
 /**
  * What is wrong with these two answers, per answer.
  *
- * One named and the other blank is the case the schema accepts (`label` is any
- * string) and a participant cannot answer: a control with one button they can
+ * One named and the other blank is the case the schema accepts (a translation
+ * may be any string) and a participant cannot answer: a control with one button they can
  * read and one they cannot. Reported against the answer that is blank rather
  * than against the pair, so the researcher is told which of the two to write.
  *
- * Both named the same words is the same failure by the other route, and the
- * schema accepts it for the same reason — `booleanOptionsSchema.label` is a
- * bare `z.string()`, and nothing downstream compares the two. It is reported
+ * Both named the same words is the same failure by the other route. The rule
+ * is the protocol schema's for every attribute's options,
+ * `findDuplicateOptionLabels`, which Architect's translation table asks too:
+ * the two are compared in each of the protocol's languages as a participant
+ * reads them there, falling back where one has no translation, after trimming
+ * and regardless of case. It is reported
  * against the SECOND answer, which is the one repeating what the first already
  * says, and only when the first has no complaint of its own: a blank beside a
  * named one is not a repetition, and telling the researcher both at once about
  * the same pair would be telling them to do two contradictory things.
- *
- * Judged after trimming and CASE-SENSITIVELY, unlike the uniqueness rule on a
- * categorical attribute's options. The harm here is the participant's, not the
- * export's: the two labels are rendered exactly as they were typed, so "Yes"
- * and "yes" are two buttons that can be told apart, while "Yes" and "Yes " are
- * one button written twice. A categorical option's label is compared
- * case-insensitively because its VALUE becomes a key.
  *
  * Naming neither is not a refusal: it is the answer that offers Yes and No,
  * and it is the state an attribute already storing a blank pair opens in —
@@ -350,18 +383,19 @@ export type BooleanAnswerIssues = Readonly<Record<number, readonly string[]>>;
  */
 export const validateBooleanAnswers = (
   options: unknown,
+  localization?: ProtocolLocalization,
 ): BooleanAnswerIssues => {
   if (!holdsEditableBooleanAnswers(options)) return {};
   const written = readBooleanAnswers(options);
   if (namesNoAnswer(written)) return {};
   const issues: Record<number, string[]> = {};
   written.forEach((answer, index) => {
-    if (answer.label.trim() === '') {
+    if (isUnnamed(answer)) {
       issues[index] = [createMessageError(messages.unnamedAnswer)];
     }
   });
   const [first, second] = written;
-  if (issues[1] === undefined && first.label.trim() === second.label.trim()) {
+  if (issues[1] === undefined && repeatsWords(first, second, localization)) {
     issues[1] = [createMessageError(messages.repeatedAnswer)];
   }
   return issues;

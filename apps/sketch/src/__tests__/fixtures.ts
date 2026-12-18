@@ -17,7 +17,8 @@ export const stepsAt = (doneCount: number): JobStep[] =>
 export const sampleResult = (): JobResult => ({
   protocol: {
     name: 'Friendship and Wellbeing',
-    schemaVersion: 8,
+    schemaVersion: 9,
+    localization: { defaultLocale: 'en', locales: ['en'] },
     stages: [],
     codebook: {},
     assetManifest: {
@@ -122,3 +123,11 @@ export const describeCall = (input: unknown, init?: RequestInit) => ({
     typeof input === 'string' ? input : input instanceof URL ? input.href : '',
   method: init?.method ?? 'GET',
 });
+
+// The text of a request body a test double was handed.
+export const requestBodyText = (init: RequestInit | undefined): string => {
+  const body = init?.body;
+  if (typeof body === 'string') return body;
+  if (ArrayBuffer.isView(body)) return new TextDecoder().decode(body);
+  return '';
+};

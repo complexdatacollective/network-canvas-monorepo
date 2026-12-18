@@ -22,6 +22,10 @@ if [ -z "$PW_VERSION" ]; then
   echo "Error: could not determine @playwright/test version from pnpm-lock.yaml" >&2
   exit 1
 fi
+# The tag is not immutable: Playwright republishes it when the image moves to a
+# newer Node.js, and Node 26 no longer bundles corepack. The container installs
+# corepack under /usr/local (clear of the image's own /usr/bin/yarn) when the
+# image lacks it, so pnpm stays the packageManager pin.
 IMAGE="mcr.microsoft.com/playwright:v${PW_VERSION}-noble"
 
 if ! docker info >/dev/null 2>&1; then
@@ -65,12 +69,17 @@ for arg in "$@"; do
   FORWARDED_ARGS="${FORWARDED_ARGS} $(printf '%q' "$arg")"
 done
 
+# ARCHITECT_SKIP_LEGACY_V8=true leaves the pinned Architect 8 out of the build
+# under test, so its worker's background download takes no part in the run.
+# The specs that follow a protocol out to /v8/ build their own copy with a stub
+# there (e2e/fixtures/legacy-architect.ts).
 # shellcheck disable=SC2086 # PLATFORM_FLAG intentionally word-splits
 docker run --rm \
   ${PLATFORM_FLAG} \
   -e CI=true \
   -e VITE_DISABLE_ANALYTICS=true \
   -e VITE_DISABLE_ANIMATIONS=true \
+  -e ARCHITECT_SKIP_LEGACY_V8=true \
   -v "$(pwd)":/workspace \
   -v "${VOLUME}":/workspace/node_modules \
   -v "${TURBO_VOLUME}":/workspace/.turbo/cache \
@@ -78,6 +87,7 @@ docker run --rm \
   -w /workspace \
   "${IMAGE}" \
   sh -c "set -e \
+    && (command -v corepack >/dev/null 2>&1 || npm install --global --prefix /usr/local corepack@0.36.0) \
     && corepack enable \
     && pnpm install --filter '@codaco/architect...' --frozen-lockfile \
     && pnpm turbo run build --filter=@codaco/architect \

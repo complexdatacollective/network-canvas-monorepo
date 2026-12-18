@@ -3,13 +3,12 @@ import { expect, type Locator, type Page } from '@playwright/test';
 /**
  * Fixture for OneToManyDyadCensus stages.
  *
- * Shows one "source"/focal node (a plain button, className="z-10", no
- * role="option" since it has no onClick — OneToManyDyadCensus.tsx:192-200)
- * and a grid of "target" nodes rendered inside NodeList id="dyad-census-targets"
- * (role="option" each, since they do have onClick — OneToManyDyadCensus.tsx:213-223).
- * Clicking a target toggles an edge to the current focal node
- * (OneToManyDyadCensus.tsx:140-152); selection state is reflected via
- * data-node-selected (Node.tsx:319) scoped to the prompt's createEdge type.
+ * Shows one "source"/focal node (a plain button with no role="option") in
+ * the header joined to the card (`data-slide-header`), and a grid of
+ * "target" nodes rendered inside NodeList id="dyad-census-targets"
+ * (role="option" each). Clicking a target toggles an edge to the current
+ * focal node; selection state is reflected via data-node-selected (Node.tsx)
+ * scoped to the prompt's createEdge type.
  *
  * Owned by the OneToManyDyadCensus matrix scenarios; instantiated directly in
  * each scenario's run() rather than hung off StageFixture.
@@ -21,16 +20,16 @@ export class OneToManyDyadCensusFixture {
     this.page = page;
   }
 
-  /** The current focal node — a button with no role="option" override. */
+  /** The current focal node: the button in the header joined to the card. */
   getSourceNode(): Locator {
-    return this.page.locator('button.z-10');
+    return this.page.locator('[data-slide-header] button');
   }
 
   /**
    * The focal node's visible label (its aria-label).
    *
-   * Reads the last matching z-10 button so a brief popLayout overlap during
-   * a focal transition (old node still exiting) resolves to the entering node
+   * Reads the last matching button so a brief overlap during a focal
+   * transition (old node still leaving) resolves to the entering node
    * instead of throwing a strict-mode violation.
    */
   async getSourceLabel(): Promise<string> {

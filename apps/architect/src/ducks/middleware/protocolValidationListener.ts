@@ -5,11 +5,11 @@ import {
   type UnknownAction,
 } from '@reduxjs/toolkit';
 import { v4 as uuid } from 'uuid';
+import { navigate } from 'wouter/use-browser-location';
 
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { ensureError } from '@codaco/shared-consts';
 import { getProtocol, getTimelineLocus } from '~/selectors/protocol';
-import { navigateApp } from '~/utils/appBase';
 import { disarmInMemoryUnloadGuard } from '~/utils/beforeUnloadGuard';
 import { beginProtocolCommit } from '~/utils/criticalOperation';
 import { enqueueProtocolValidationDialogEvent } from '~/utils/protocolValidationDialogQueue';
@@ -40,6 +40,7 @@ export const protocolValidationListenerMiddleware = createListenerMiddleware();
 type AppStartListening = TypedStartListening<RootState, AppDispatch>;
 type AppListenerApi = ListenerEffectAPI<RootState, AppDispatch>;
 const startAppListening =
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Redux Toolkit's documented typed-listener pattern: createListenerMiddleware cannot name RootState and AppDispatch itself, as the store's types are built from this middleware
   protocolValidationListenerMiddleware.startListening as AppStartListening;
 
 type KnownValidState = {
@@ -134,7 +135,7 @@ const openInvalidDialog = (
       invalidDialogId = null;
       latestInvalidSession = null;
       listenerApi.dispatch(timelineActions.jump(lastValidState.locusId));
-      navigateApp('/protocol');
+      navigate('/protocol');
     },
     onReturnToStart: () => {
       if (invalidDialogId !== dialogId) return;

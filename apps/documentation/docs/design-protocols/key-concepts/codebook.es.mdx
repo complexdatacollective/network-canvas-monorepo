@@ -1,0 +1,154 @@
+---
+title: Libro de códigos
+navOrder: 5
+translatedFrom: b55b0c2737bf8251b8c1c55ba3b060db5fae593d
+---
+
+<Definition>
+  El libro de códigos es una vista centralizada de Architect que muestra todos
+  los tipos de entidad y todos los atributos definidos en tu protocolo, y te ayuda a
+  mantener la coherencia y a planificar el análisis de los datos.
+</Definition>
+
+## Detalles {#details}
+
+El libro de códigos del protocolo ofrece una visión general de todas las entidades y todos los atributos definidos en tu protocolo. Esta vista centralizada te ayuda a garantizar la coherencia entre las etapas y facilita la planificación del análisis de los datos antes de poner en marcha tu entrevista.
+
+Architect construye el libro de códigos automáticamente a medida que creas atributos en tu protocolo. La forma de abrirlo depende de la versión de Architect que uses:
+
+- En **Architect Classic**, haz clic en el botón **Manage codebook** (gestionar el libro de códigos) de la parte superior de un archivo de protocolo.
+- En **Architect**, abre la página **Libro de códigos** desde la barra de navegación de la parte superior del editor.
+
+![Al hacer clic en el botón Manage codebook de Architect Classic se abre la vista del libro de códigos](/assets/img/key-concepts/codebook/manage-codebook.png)
+
+![En Architect, el libro de códigos es una página propia que se abre desde el enlace Libro de códigos de la barra de navegación superior](/assets/img/architect/codebook-web.png)
+
+## Tipos de entidad {#entity-types}
+
+El libro de códigos organiza las entidades por tipo de entidad, es decir, el ego (la persona entrevistada), los nodos y los vínculos, y organiza los atributos por entidad. Puedes editar los tipos de nodo y de vínculo desde el libro de códigos con el botón **Editar entidad**. Cada tipo de nodo y de vínculo indica las etapas en las que se usa, y puedes ir a cualquiera de esas etapas haciendo clic en el nombre de la etapa, en el apartado «Se utiliza en».
+
+![Una vista del libro de códigos en Architect](/assets/img/key-concepts/codebook/codebook.png)
+
+En las dos versiones de Architect puedes personalizar el nombre y el color de un tipo de entidad. En los tipos de nodo, Architect va más allá y también te permite establecer la forma y el icono que representan al nodo en todas las interfaces.
+
+En Architect, cada nuevo tipo de nodo o de vínculo empieza con el siguiente color de la paleta, de modo que cada tipo que añades se distingue del anterior. El icono de un tipo de nodo se elige en una lista con búsqueda de los iconos de Network Canvas seguidos del conjunto de iconos Lucide: escribe unas pocas letras del nombre de un icono (por ejemplo, «user plus») y elígelo entre los iconos que se muestran.
+
+### Forma predeterminada de los nodos {#default-node-shape}
+
+![Edición de un tipo de nodo en Architect, donde puedes establecer su forma y su icono, además de su nombre y su color](/assets/img/architect/edit-node-type-web.png)
+
+Cada tipo de nodo tiene una forma predeterminada: círculo, cuadrado o rombo. Si no se ha configurado ninguna asignación, todos los nodos de ese tipo usan la forma predeterminada.
+
+En un protocolo del esquema 9 también puedes añadir a un tipo de nodo formas propias a partir de archivos SVG, y usarlas en cualquier lugar donde elegirías una forma integrada. Consulta [Usar formas de nodo personalizadas](/es/design-protocols/tutorials/custom-node-shapes).
+
+### Asignar la forma según un atributo de nodo {#mapping-a-node-variable-to-shape}
+
+En Architect también puedes hacer que la forma de un tipo de nodo sea **dinámica**, para que los nodos de un mismo tipo cambien de forma según el valor de un atributo. Architect llama **atributo** a cada definición del libro de códigos (esta documentación a menudo la llama variable), y lo que se guarda en cada nodo concreto es el valor de ese atributo.
+
+Para configurar una asignación:
+
+1. Edita el tipo de nodo y elige su forma predeterminada.
+2. Activa **Asignar formas según un atributo**.
+3. Selecciona uno de los atributos del tipo de nodo.
+4. Asigna formas a los valores que deben sustituir a la forma predeterminada.
+
+La forma de un tipo de nodo solo se puede asignar a partir de un atributo cada vez. Según el atributo que elijas, la asignación funciona de una de estas dos maneras:
+
+- En los atributos **categóricos**, **ordinales** o **booleanos**, asignas una forma a cada valor discreto. Los valores que dejes sin asignar usan la forma predeterminada.
+- En los atributos **numéricos** o **escalares**, defines hasta dos **umbrales** numéricos. Los valores inferiores al primer umbral usan la forma predeterminada, y cada umbral establece la forma que se usa para los valores iguales o superiores al suyo.
+
+Las formas disponibles son las mismas que para la forma predeterminada: círculo, cuadrado y rombo, seguidas de las [formas personalizadas](/es/design-protocols/tutorials/custom-node-shapes) que hayas añadido al tipo de nodo. Cada una, incluida la predeterminada, se elige haciendo clic en su muestra, que se dibuja con el color del propio tipo de nodo. Architect señala los valores que siguen sin asignar y que usarán la forma predeterminada, y no guarda una asignación para un atributo numérico o escalar hasta que hayas añadido al menos un umbral.
+
+#### Ejemplo booleano: personas y lugares {#boolean-example-people-and-places}
+
+Imagina un tipo de nodo que contiene tanto personas como lugares, que se distinguen mediante un atributo booleano llamado `is_person`. Para mostrar las personas como círculos y los lugares como cuadrados:
+
+1. Elige **Cuadrado** como forma predeterminada.
+2. Activa **Asignar formas según un atributo** y selecciona `is_person`.
+3. Asigna **Círculo** a **Verdadero**.
+4. Deja **Falso** sin asignar para que use el cuadrado predeterminado.
+
+| Valor de `is_person` | Forma resultante             |
+| -------------------- | ---------------------------- |
+| `true`               | Círculo                      |
+| `false`              | Cuadrado (la predeterminada) |
+| Sin registrar        | Cuadrado (la predeterminada) |
+
+<TipBox>
+
+La forma predeterminada también se usa cuando el atributo seleccionado no se ha registrado. Si un valor desconocido debe verse de forma distinta a un lugar, elige Rombo como forma predeterminada y, después, asigna expresamente Círculo a Verdadero y Cuadrado a Falso.
+
+</TipBox>
+
+![La asignación de formas de is_person asigna Círculo a Verdadero y deja Falso sin asignar para que use la forma predeterminada](/assets/img/architect/node-shape-variable-mapping.jpg)
+
+<AppOnly app="current">
+
+### Tipos de vínculo dirigidos {#directed-edge-types}
+
+En un protocolo del esquema 9, un tipo de vínculo puede ser **Dirigido**. Lo estableces en la sección **Dirección y conexiones** del editor del tipo de vínculo. Un vínculo de un tipo dirigido va de un nodo, su origen, a otro, su destino, como «da consejos a». Dos vínculos del mismo tipo dirigido pueden unir los mismos dos nodos en direcciones opuestas, y cada uno es un vínculo distinto, con sus propios atributos. Un vínculo de un tipo no dirigido, como «tiene amistad con», no tiene dirección, y dos nodos solo pueden estar unidos por un único vínculo de ese tipo. Los tipos de vínculo son no dirigidos salvo que los conviertas en dirigidos, y todos los tipos de vínculo de un protocolo actualizado desde una versión anterior del esquema son no dirigidos.
+
+Las etapas que crean vínculos preguntan por separado por cada dirección de un tipo dirigido, y los lienzos dibujan un vínculo dirigido con una punta de flecha en su destino. Consulta las páginas de las interfaces [«Sociograma»](/es/design-protocols/interface-documentation/sociogram), [«Censo de díadas»](/es/design-protocols/interface-documentation/dyad-census) y [«Censo de díadas de uno a muchos»](/es/design-protocols/interface-documentation/one-to-many-dyad-census) para más detalles.
+
+Si alguna etapa usa el tipo de vínculo, Architect te pide que confirmes el cambio, con **Convertir en dirigido** o **Convertir en no dirigido**, y enumera las etapas a las que afecta. Cuando conviertes un tipo de vínculo en no dirigido, las conexiones permitidas que nombran los mismos dos tipos de nodo en orden inverso se fusionan en una sola, y el ajuste **Vínculos creados por esta pregunta** se elimina de las preguntas de todas las etapas [«Censo de díadas de uno a muchos»](/es/design-protocols/interface-documentation/one-to-many-dyad-census) que crean vínculos de ese tipo. Una pregunta que tenía el valor **De los nodos de la lista al nodo focal** pasa entonces a crear vínculos sin dirección. Una etapa [«Genealogía familiar»](/es/design-protocols/interface-documentation/family-pedigree) necesita un tipo de vínculo no dirigido, así que Architect no te deja convertir un tipo de vínculo en dirigido mientras lo usa una etapa «Genealogía familiar».
+
+Antes de recoger datos, decide si cada tipo de vínculo es dirigido, y no lo cambies después. Las entrevistas que se realizaron antes del cambio conservan sus vínculos tal como se registraron.
+
+### Conexiones permitidas {#allowed-connections}
+
+En un protocolo del esquema 9, un tipo de vínculo puede indicar, en **Conexiones permitidas**, los pares de tipos de nodo que sus vínculos pueden conectar. Añade un par con **Añadir conexión**. En un tipo de vínculo dirigido, cada par nombra el tipo de nodo del origen, en **Desde**, y el tipo de nodo del destino, en **Hacia**. En un tipo de vínculo no dirigido, cada par se escribe **Entre** un tipo de nodo **y** otro, y el orden no importa. Un par puede nombrar dos veces el mismo tipo de nodo, lo que permite vínculos entre dos nodos de ese tipo.
+
+Un tipo de vínculo sin conexiones permitidas, que se muestra como **Cualquier par de tipos de nodo**, puede conectar nodos de cualquier tipo. Ningún tipo de vínculo de un protocolo actualizado desde una versión anterior del esquema tiene conexiones permitidas.
+
+Las etapas que crean vínculos usan las conexiones permitidas para decidir qué nodos se pueden conectar, y Architect rechaza una etapa que crea vínculos de un tipo que no permite ningún par de los tipos de nodo de la etapa. Del mismo modo, Architect no guarda las conexiones permitidas si dejan a una etapa que crea vínculos de ese tipo sin ningún par de nodos que pueda conectar. No se puede eliminar un tipo de nodo que un tipo de vínculo incluye en sus conexiones permitidas. Architect muestra «Este tipo de nodo se usa en las conexiones permitidas del tipo de vínculo» y el nombre del tipo de vínculo. Quita primero el tipo de nodo de esas conexiones.
+
+</AppOnly>
+
+## Atributos {#variables}
+
+Cada atributo muestra su nombre, su tipo, su [control de entrada](/es/design-protocols/key-concepts/input-controls) y dónde se usa. Igual que con los tipos de entidad, puedes ir a cualquiera de las etapas en las que se usa un atributo haciendo clic en el nombre de esa etapa, en el apartado «Se utiliza en».
+
+![Tanto los tipos de entidad como los atributos indican en qué etapas se usan.](/assets/img/key-concepts/codebook/used-in.png)
+
+En Architect, los atributos se renombran aquí, y no en el editor de una etapa: haz clic en el nombre del atributo, escribe el nombre nuevo y haz clic en **Guardar cambios**. Consulta [Modificar variables](/es/design-protocols/key-concepts/variables#modifying-variables).
+
+En Architect, los cambios que haces en el libro de códigos desde el editor de una etapa (como crear un atributo o modificar sus opciones de respuesta o sus reglas de validación) se guardan en el libro de códigos de inmediato. Cancelar los cambios en la etapa no los deshace, porque un atributo pertenece a todas las etapas que lo usan.
+
+Si un atributo está definido pero deja de usarse, aparece en el libro de códigos marcado como **sin usar**. Solo se pueden eliminar del libro de códigos los atributos que no se usan. Los tipos de entidad tampoco se pueden eliminar a menos que no se usen en el protocolo.
+
+![En la vista del libro de códigos se pueden eliminar los atributos marcados como «sin usar» y los tipos de entidad que no se usan.](/assets/img/key-concepts/codebook/unused-variables.png)
+
+<AppOnly app="current">
+
+## Disposiciones {#layouts}
+
+En un protocolo del esquema 9, las posiciones de los nodos se guardan en **disposiciones**. Una disposición es un conjunto de posiciones de nodos que tiene un nombre. Una etapa «Sociograma» o «Compositor de redes» coloca los nodos en la disposición que nombra, y una etapa «Sociograma» o «Compositor de redes» posterior, o una vista predefinida de una etapa «Narrativa», que nombre la misma disposición muestra los nodos donde se colocaron. Un nodo puede tener posiciones en varias disposiciones. Para crear una disposición, escribe un nombre nuevo en el selector de disposición de una etapa «Sociograma» o «Compositor de redes». Cada disposición necesita un nombre que no tenga ninguna otra disposición ni ningún atributo de nodo. En los datos exportados, los nombres de las columnas se forman a partir del nombre de cada disposición, como `<name>_x` y `<name>_y`, así que Architect también rechaza un nombre de disposición que daría a una de estas columnas el mismo nombre que una columna de otra disposición o de un atributo de nodo.
+
+La sección **Disposiciones** del libro de códigos muestra cada disposición con:
+
+- **Se crea en**: las etapas «Sociograma» y «Compositor de redes» que colocan nodos en ella;
+- **Se muestra en**: las etapas que muestran sus posiciones, como las vistas predefinidas de una etapa «Narrativa»;
+- **Se aplica a**: los tipos de nodo que tienen posiciones en ella;
+- **Etapas con reglas que la mencionan**: las etapas con un filtro, lógica de salto o una condición que nombra la disposición. Estas reglas proceden de protocolos actualizados desde una versión anterior del esquema. Consulta [Filtrado de la red](/es/design-protocols/key-concepts/network-filtering#filters-on-stages-with-several-node-types).
+
+Una disposición que ninguna etapa ni ninguna regla usa se marca como **sin usar** y se puede eliminar con **Eliminar disposición**. Cada tipo de nodo también muestra las disposiciones que tienen posiciones para ese tipo.
+
+Si una etapa muestra posiciones de una disposición en la que ninguna etapa coloca nodos de alguno de sus tipos de nodo, Architect muestra en la línea de tiempo la advertencia «Hay nodos que ninguna etapa coloca en una disposición». Esos nodos solo se muestran si una lista predefinida les da posiciones en la disposición.
+
+Cuando un protocolo se actualiza al esquema 9, cada atributo de disposición pasa a ser una disposición con el mismo nombre, y los atributos de disposición de varios tipos de nodo que comparten un mismo id pasan a ser una sola disposición. Si ese nombre coincide con el nombre de otra disposición o de un atributo de nodo, o con alguna de las columnas de exportación de estos, se le añade el nombre del tipo de nodo, seguido de un número si ese nombre también está ocupado. Las columnas de exportación de esa disposición cambian de nombre en consecuencia. En los datos exportados, cada disposición aparece como dos columnas con su nombre y los sufijos `_x` y `_y` (consulta [Disposición](/es/analyze-data/data-dictionary#layout)).
+
+</AppOnly>
+
+## Recursos de red {#network-assets}
+
+Los libros de códigos también contienen un resumen de los recursos de red cuando se han incluido [datos de red externos](/es/design-protocols/key-concepts/resources/#network) en un protocolo. La fila de encabezado de los datos de red se usa como nombres de las variables, y el libro de códigos enumera estos nombres de variable como resumen de cada recurso de red externo.
+
+![Un resumen de las variables de un archivo de red externo.](/assets/img/key-concepts/codebook/network-data.png)
+
+## Conceptos relacionados {#related-concepts}
+
+- [Variables](/es/design-protocols/key-concepts/variables): conoce los tipos de variable y su configuración
+- [Controles de entrada](/es/design-protocols/key-concepts/input-controls): elige los controles adecuados para tus variables
+- [Recursos](/es/design-protocols/key-concepts/resources): importa archivos de datos externos, incluidas las listas predefinidas con datos de red
+- [Formularios](/es/design-protocols/key-concepts/forms): crea formularios con los atributos de tu libro de códigos
+- [Interfaces](/es/design-protocols/key-concepts/interfaces): conoce las interfaces que usan atributos del libro de códigos

@@ -34,7 +34,10 @@ them.
 - **When you end a turn** (main agent and subagents alike) the packages you
   changed and their dependents are typechecked through turbo (cached, so
   unchanged packages cost nothing; a turn that changed nothing is skipped);
-  failures come back as an instruction to fix them before finishing.
+  failures come back as an instruction to fix them before finishing. Turbo
+  runs two packages at a time, and typechecks from all worktrees take turns
+  through a lock in the git common directory, so a stop may wait for another
+  session's check.
 - **On commit** `lint-staged` formats and lints the staged files and blocks
   the commit on lint errors.
 - **On push** `knip` runs once and blocks the push on unused files, exports,
@@ -166,18 +169,19 @@ edge.
   `simplifying-release-notes` skill; the same job refuses a head whose
   bumped apps still carry generated notes.
 - **Separately gated products** are Documentation, networkcanvas.com, and
-  Studio. Documentation and Website keep independent stable-semver release PRs,
-  production deploys, and Git tags. The Studio lane covers all four Studio
-  workspace packages (`@codaco/studio-web`, `@codaco/studio-api`,
-  `@codaco/studio-contract`, `@codaco/studio-sync`); its release PR records versions
-  and changelogs only — Studio has no automated production deploy lane yet.
+  the protocol review Worker. Documentation and Website keep
+  independent stable-semver release PRs, production deploys, and Git tags. The
+  protocol review Worker (`@codaco/protocol-review-worker`, the service behind
+  Architect's automated protocol review) does the same: merging its "Release
+  Protocol Review Worker" PR deploys it to Cloudflare with Wrangler
+  (`apps-release-protocol-review`) and tags the version. Nothing else deploys
+  it, and its credentials live in the `protocol-review-worker` GitHub
+  environment; see `workers/protocol-review/README.md`, "Releasing".
 - **One release lane per changeset.** A normal-lane changeset may combine
-  libraries, Architect, Background Creator, Interviewer, and Fresco. A Studio
-  changeset may combine the Studio packages. Never mix Documentation, Website,
-  or Studio with the normal lane or with another gated lane; the
-  `pnpm check:changesets` guard rejects it.
-- See the `creating-a-changeset` skill and
-  `docs/superpowers/specs/2026-08-03-stable-app-release-design.md`.
+  libraries, Architect, Background Creator, Interviewer, and Fresco. Never mix
+  Documentation, Website, or the protocol review Worker with the normal lane
+  or with another gated lane; the `pnpm check:changesets` guard rejects it.
+- See the `creating-a-changeset` skill.
 
 #### Hotfix releases for Architect, Interviewer and Fresco
 
@@ -272,6 +276,15 @@ Network Canvas uses a protocol-based system where:
 3. The `@codaco/interview` runtime executes them in Interviewer or another host.
 4. Completed interview data can be transformed by `@codaco/network-exporters`.
 
+### Schema versions and migration
+
+- **Stored interviews are never rewritten by a protocol migration**, in any
+  app. Fresco and Interviewer do not upgrade stored protocols either.
+- **A protocol migration need not be deterministic.** Migrating one file twice
+  may give different results (for example different object ids).
+- **Data in an unreleased schema version is development data.** Change an
+  unreleased schema in place, with no handling for existing documents.
+
 ## Development Guidelines
 
 Before adding code for any feature, fix, or refactor, search for the existing package, module, helper, component, or pattern. Prefer reuse, composition, or a focused extension over a parallel implementation. If nothing fits, state what you checked and why the new code belongs in its chosen package.
@@ -284,10 +297,41 @@ protocol's localization — invoke the `verifying-translations` skill before
 committing it.** Every translation must pass adversarial reverse translation
 before it is accepted; stamping a catalog is not verification.
 
+**Before writing or editing English text that a person will read —
+documentation, website content, interface copy and messages, release notes, or
+a README, in any app, package or website — invoke the
+`writing-user-facing-text` skill.** Its rules always apply:
+
+- Keep the words that standard written English uses, in the usual order and an
+  ordinary tense. Write "Problems reported by Architect" (or "Problems that
+  Architect reports"), not "Problems Architect reports".
+- Use the standard term and never coin a phrase. Write "Wording for singular or
+  plural numbers", not "Wording that agrees with a number".
+- Say the concrete thing. Write "during the interview", not "in the
+  interview's own wording".
+- Do not make "the interview" the subject that acts. Write "the label that the
+  node would be given during the interview", not "the label the interview
+  would give the node".
+- Call a string a "string". Never call it "a text", and do not use "text" as
+  its name. Use "translatable string" or "localized string" only where the
+  sentence is about translation.
+- Do not use "holds" for "contains". Write "the protocol contains the wording",
+  not "the protocol holds the wording".
+
+**If a skill that this file names is not in your skill list, read
+`.agents/skills/<name>/SKILL.md` directly and follow it. Never skip it.** A
+worktree session lists skills from the main checkout, which can be older than
+the worktree.
+
 ### Code Standards
 
 - **NO `any` types** - explicitly forbidden, always use proper TypeScript typing
 - **No barrel files** - avoid index.js/ts except in exceptional circumstances
+- **Edge type fields**: read an edge type's `directed` and `endpointRules`
+  only through the helpers in
+  `packages/protocol-validation/src/utils/edgeTypeRules.ts`. The permanent
+  guard `scripts/invariants/edge-type-field-readers.test.mjs` fails on any
+  other read; see "Reading edge types" in `packages/protocol-validation/README.md`.
 - **Workspace dependencies**: Use `workspace:^` for internal `@codaco/*`
   dependencies used by multiple packages, or tooling dependencies. Use regular
   versioning for app-specific dependencies. Prefer `workspace:^` over

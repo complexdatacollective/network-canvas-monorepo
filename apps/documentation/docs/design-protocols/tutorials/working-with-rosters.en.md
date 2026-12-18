@@ -70,27 +70,70 @@ The comma-separated values format is more of a loose set of conventions than a s
 - The remaining columns represent additional variables. For example, there could be a column for "club_member", "age", "profile page", etc... These variables can be useful when initially displaying a roster in an interview. They are also 'passed through' so that any data export from Network Canvas that includes these roster items as nodes will also include these columns as variables.
 - Since CSVs use commas to separate columns, this means that if you want to have a column with a comma, such as an additional column for city and country (e.g., "Toronto, Canada") then the CSV needs to wrap `Toronto, Canada` inside of quotations so that it knows that it is a literal comma and not a column separator.
 - Fortunately, if you edit a table of data in a spreadsheet program such as Microsoft Office or OpenOffice Calc, when you export that spreadsheet as a CSV it takes care of the issues with quotes and commas for you. We therefore do not recommend creating CSVs in programs like TextEdit or Notepad since they do not manage these small formatting issues.
-- Even if the CSV is valid, it might be confusing for Network Canvas if there are certain characters in the column names. These are variable names and so they should follow the conventions of Network Canvas broadly:
-- Start variable names with letters.
-- Only use simple latin letters (A-Z, a-z) alongside numbers and underscore for variable names. So for example, `género` (gender in Spanish) would not parse correctly whereas `genero` would. You can use non-latin characters in the rest of the data, so you do not need to reformat the name "Verónica" as long as it is data and not a variable name.
-- Network Canvas is not always strict about upper case and lower case. You should avoid having two column names with equivalent letters in different cases, such as `Name` and `name` as the program may not always detect the difference.
+- Blank lines are ignored, so an empty line between rows or at the end of the file does no harm.
+- Even if the CSV is valid, some characters can't be used in it. The column headings become variable names, so they follow nearly the same rules as any other variable name. See [Column headings](#column-headings) and [Values](#values) below.
 
 Note: We expect the first column to be the name of the roster item with a column called `name`. However, these items do not need to be people. Recall that ontological flexibility is one of the design principles of Network Canvas. Thus, you could augment a study with a roster of words representing emotions, concepts, books, places, etc...
 
+#### Column headings
+
+Column headings can be written in any language and can include spaces and punctuation, so `género` (gender in Spanish), `club member` and `年龄` all work. As with any variable name, a heading:
+
+- can't start or end with a space
+- can't contain tabs, line breaks, or other invisible control characters
+
+See [What a name can contain](/en/design-protocols/key-concepts/variables#what-a-name-can-contain) for the full rules. When you type a variable name, Architect removes any spaces from its start and end for you. It can't do this for a heading in your file, because the interview reads each heading from the file as it is, and a heading with a space at either end would never match a variable. So Architect refuses that heading instead. In practice:
+
+- **Spaces around a heading.** Network Canvas ignores spaces before and after a heading that isn't in quotation marks, so these headings work. A heading in quotation marks keeps its spaces, so one written as `" age"` in the file is refused.
+- **Accented letters.** Some programs, especially on macOS, store an accented letter such as `é` as two characters: a plain `e` followed by an accent. Architect accepts a heading saved either way, and the column still matches a variable with the same name. It refuses a file with two headings that are the same name written these two ways, because only one of the two columns could fill that variable.
+- **Empty headings.** A column with an empty heading is named after its position, such as `field3` for the third column. Give every column a heading, and delete any empty columns at the end of the sheet.
+
+Avoid two headings that differ only in capitalization, such as `Name` and `name`: Architect treats variable names that differ only in capitalization as the same name, so the two columns are easy to confuse.
+
+Architect Classic is stricter. If you use it, start each heading with a letter, and use only the letters A–Z and a–z, numbers, and underscores. For example, `género` won't work in Architect Classic, but `genero` will.
+
+#### Values
+
+The values in your roster can be any text, in any language, so you do not need to reformat a name like "Verónica" or "王芳". A cell can contain commas, quotation marks, tabs and line breaks, as long as the cell is wrapped in quotation marks (spreadsheet programs do this for you when they save a CSV file).
+
+A cell can't contain other invisible control characters. They can't be stored in exported GraphML files, so Architect refuses a roster that contains them. See [If Architect refuses your roster](#if-architect-refuses-your-roster).
+
+#### If Architect refuses your roster
+
+Architect checks a roster when you add it to your protocol, and explains what it found if it can't use the file. The most common problems are:
+
+- **A column heading can't be used as a variable name.** Look for a heading in quotation marks that starts or ends with a space, or one that spans two lines because a new line was typed inside the heading cell. Fix the heading in your spreadsheet and save the CSV file again.
+- **The file contains a character that can't be used.** This is an invisible control character, in a cell or in a heading. These characters can't be seen, and usually arrive in text pasted from other software, such as a PDF, a word processor, or a database export.
+- **Some rows have a different number of columns.** Make each row match the header row. This usually means a value containing a comma was not wrapped in quotation marks, or the header row has an extra comma at the end.
+
+When a file contains a character that can't be used, the message says where Architect found it first, and how many other places have the same problem. Because the character is invisible, the message names it by its Unicode code point, such as U+0007:
+
+> Row 5 of the “notes” column contains a character that can’t be used (U+0007). Delete it from the file, then import the file again. The same problem appears in 2 other places in the file.
+
+Rows are numbered the way a spreadsheet numbers them, with the header row as row 1, so you can go straight to the row in your spreadsheet. A character in a heading is reported by the column's number, counting from 1 on the left. In a JSON roster, the message names the node by its position in the file's list of nodes, counting from 1, and the attribute that contains the character. If the character stops the file from being read at all, the message gives the line of the file instead.
+
+To remove invisible control characters, open the file in a spreadsheet program and use its `CLEAN` function, which Microsoft Excel, Google Sheets and LibreOffice Calc all provide:
+
+1. In an empty column, enter `=CLEAN(C2)`, replacing `C2` with the cell that Architect named.
+2. Copy the result, and use **Paste Special** to paste it over the original cell as values only.
+3. Delete the extra column, and save the file as CSV again.
+
+`CLEAN` also removes any tabs and line breaks from the cell. If Architect still refuses the file, delete the cell's contents and type them again by hand.
+
 ## Adding the roster to a Network Canvas Interview
 
-Once you are satisfied with your roster, you can add it to a Network Canvas protocol from within Architect. Choose the version of Architect you are using below — the screenshots and version-specific notes update to match.
+Once you are satisfied with your roster, you can add it to a Network Canvas protocol from within Architect. Choose the version of Architect that you are using below — the screenshots and version-specific notes update to match.
 
 <AppSwitch>
   <AppOption label="Architect" icon="globe"></AppOption>
   <AppOption label="Architect Classic" icon="desktop"></AppOption>
 </AppSwitch>
 
-You can add the roster through the [Resource Library](/en/design-protocols/key-concepts/resources), which is available from the protocol overview screen of any protocol you are editing.
+You can add the roster through the [Resource Library](/en/design-protocols/key-concepts/resources), which is available from the protocol overview screen of any protocol that you are editing.
 
 <AppOnly app="current">
 
-In Architect, your protocol — including any roster resources you add — is saved automatically in your browser's [library](/en/design-protocols/saving-and-backing-up) as you work, and the roster is embedded into the `.netcanvas` file when you download the protocol.
+In Architect, your protocol — including any roster resources that you add — is saved automatically in your browser's [library](/en/design-protocols/saving-and-backing-up) as you work, and the roster is embedded into the `.netcanvas` file when you download the protocol.
 
 </AppOnly>
 
@@ -152,6 +195,12 @@ Since a roster might have a large number of people to scan, you can also enable 
 
 Finally, you can permit participants to search through the roster items using a search box. Selecting name and keeping the accuracy low means that people can find others by typing characters close to the person's name if not exactly.
 
+<AppOnly app="current">
+
+In a protocol written in more than one language (see [Translating Your Protocol](/en/design-protocols/tutorials/translating-your-protocol)), the labels given to card details and sort options are translated like any other translatable string, but the roster's values are not. A roster is a resource, and its contents are the same in every language. Where participants will read values from the roster, such as occupations or course titles, check that participants using each of the protocol's languages will understand them.
+
+</AppOnly>
+
 ### Prompting for a roster item
 
 Much like in other name generator interfaces, in order to select roster items the interface needs a prompt. This could be as simple as "Please select the people you know" however, we strongly encourage researchers to consider using common prompts or ones that relate carefully to a research question. You can use multiple prompts on the same interface.
@@ -160,7 +209,7 @@ Much like in other name generator interfaces, in order to select roster items th
 
 ## Considering additional prompt variables: What is an alter pool?
 
-A roster item can only be added to the interview once (or more strictly, once per node type per interview). This is consequential if you have multiple prompts that are not mutually exclusive. For example, imagine asking people to nominate classmates they study with. Then with a second prompt one might ask about classmates they knew before this current year. What about someone who is both? This is where we can think conceptually of an 'alter pool' and then draw upon this alter pool across prompts.
+A roster item can only be added to the interview once (or more strictly, once per node type per interview). This is consequential if you have multiple prompts that are not mutually exclusive. For example, imagine asking people to nominate classmates that they study with. Then with a second prompt one might ask about classmates that they knew before this current year. What about someone who is both? This is where we can think conceptually of an 'alter pool' and then draw upon this alter pool across prompts.
 
 In order to manage cases where alters could qualify for multiple prompts, it is useful to do two things:
 
@@ -181,7 +230,7 @@ Below is an example of such a screen in Interviewer Classic, with some of the Si
 
 </AppOnly>
 
-We recommend that you add all the nodes you can to the alter pool _before_ adding additional details so that you can add these details to _all_ the nominated nodes rather than zigzagging through the protocol. This is because all stages draw from the same alter pool if they use that type of node. Imagine the following scenario: the participant adds nodes on stage 3, adds some detail on stage 4 such as how close ego is to alter, and then adds more nodes on stage 5. These newly added nodes will be available if you go back to stage 4. Also note that the roster list does not change once it is in Interviewer. So all the data that you add about a node from a roster will be available when you export your case, but it will not be associated with that roster item in subsequent interview cases.
+We recommend that you add all the nodes that you can to the alter pool _before_ adding additional details so that you can add these details to _all_ the nominated nodes rather than zigzagging through the protocol. This is because all stages draw from the same alter pool if they use that type of node. Imagine the following scenario: the participant adds nodes on stage 3, adds some detail on stage 4 such as how close ego is to alter, and then adds more nodes on stage 5. These newly added nodes will be available if you go back to stage 4. Also note that the roster list does not change once it is in Interviewer. So all the data that you add about a node from a roster will be available when you export your case, but it will not be associated with that roster item in subsequent interview cases.
 
 ## How large is too large for a roster?
 
@@ -197,7 +246,7 @@ Imagine you have a roster with two people named Kwame. One is Kwame Kenyatta and
 
 Internally, the program will have assigned each of these nodes a unique UUID, but the respondent will not be able to determine which is which.
 
-Potential solution: When importing a roster, Network Canvas does not check that the name column contains only unique items. However, you can do this when you are preparing your roster. One way to do this is to highlight the entire column in Excel or Calc and select the menu item (in Excel) "Data" - "Table Tools" - "Remove duplicates". If your list has become shorter you have duplicates you should have removed. One way to manage this is to create a new name variable that is a composite of first and last names. This can be done by hand or by using a formula in Excel.
+Potential solution: When importing a roster, Network Canvas does not check that the name column contains only unique items. However, you can do this when you are preparing your roster. One way to do this is to copy the name column to a blank sheet, select it, and choose "Data" - "Data Tools" - "Remove Duplicates" in Excel (in Calc, choose "Data" - "More Filters" - "Standard Filter" and tick "No duplications"). If the copied list becomes shorter, some names appear more than once. Don't delete the repeats from your roster, because two different people can share a name. Instead, make each name unique. One way to do this is to create a new name variable that is a composite of first and last names. This can be done by hand or by using a formula in Excel.
 
 We do not recommend editing the name in Network Canvas after it has been created both for technical reasons but also because you run the risk of not being able to tell that this is the same Kwame or Kwame_Nk from the roster when comparing across people. Recall that with a roster we typically want to merge data across participants to see who nominates whom.
 

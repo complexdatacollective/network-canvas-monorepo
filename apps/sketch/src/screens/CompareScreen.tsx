@@ -1,3 +1,4 @@
+import { Progress } from '@base-ui/react/progress';
 import { useEffect, useEffectEvent, useState } from 'react';
 
 import { sendPreference } from '../api/client.ts';
@@ -181,13 +182,13 @@ const RunCard = ({
           </dl>
           <div className="text-ink-muted -mt-2 text-sm">
             {result.attempts <= 1 ? (
-              <p className="m-0">Passed schema 8 validation with no retry.</p>
+              <p className="m-0">Passed schema 9 validation with no retry.</p>
             ) : (
               <>
                 <p className="m-0">
                   {result.fixedIssues.length > 0
                     ? `Fixed ${plural(result.fixedIssues.length, 'validation issue', 'validation issues')}, then passed:`
-                    : 'Revised once, then passed schema 8 validation.'}
+                    : 'Revised once, then passed schema 9 validation.'}
                 </p>
                 {result.fixedIssues.length > 0 && (
                   <ul className="m-0 mt-1 flex list-disc flex-col gap-0.5 pl-5">
@@ -245,19 +246,16 @@ const RunCard = ({
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-2">
-            <div
-              role="progressbar"
+            <Progress.Root
+              value={progress.percent}
               aria-label={`${provider.label} progress`}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress.percent}
               className="bg-paper-track h-2.5 overflow-hidden rounded-full"
             >
-              <div
-                className="bg-sea-green h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none"
-                style={{ width: `${progress.percent}%` }}
-              />
-            </div>
+              <Progress.Track className="h-full">
+                {/* Base UI sets the indicator's width from the value. */}
+                <Progress.Indicator className="bg-sea-green h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none" />
+              </Progress.Track>
+            </Progress.Root>
             <div className="text-ink-muted flex justify-between text-sm">
               <span>
                 Step {progress.current} of {steps.length}
@@ -271,6 +269,9 @@ const RunCard = ({
     </article>
   );
 };
+
+const running = (run: JobRun) =>
+  run.jobId !== null && !isJobFinished(run.job) ? run.jobId : null;
 
 export const CompareScreen = ({
   description,
@@ -325,28 +326,22 @@ export const CompareScreen = ({
     resumeJobId: resumeIds.openai ?? null,
   });
 
-  const running = (run: JobRun) =>
-    run.jobId !== null && !isJobFinished(run.job) ? run.jobId : null;
   const runningAnthropic = running(anthropicLive);
   const runningOpenai = running(openaiLive);
   // While either side runs, both sides' jobs are kept, so coming back
   // restores a finished side instead of paying for it again.
   const jobOf = (provider: Provider, live: JobRun) =>
     seed && seeded === provider ? seed.job.id : live.jobId;
-  const reportUnfinished = useEffectEvent(() => {
+  const reportUnfinished = useEffectEvent((eitherRunning: boolean) => {
     const jobIds: UnfinishedComparison['jobIds'] = {};
     const anthropicJob = jobOf('anthropic', anthropicLive);
     const openaiJob = jobOf('openai', openaiLive);
     if (anthropicJob) jobIds.anthropic = anthropicJob;
     if (openaiJob) jobIds.openai = openaiJob;
-    onUnfinished(
-      runningAnthropic || runningOpenai
-        ? { description, comparisonId, jobIds }
-        : null,
-    );
+    onUnfinished(eitherRunning ? { description, comparisonId, jobIds } : null);
   });
   useEffect(() => {
-    reportUnfinished();
+    reportUnfinished(runningAnthropic !== null || runningOpenai !== null);
   }, [runningAnthropic, runningOpenai]);
   const seedRun = (provider: Provider, live: JobRun): JobRun =>
     seed && seeded === provider

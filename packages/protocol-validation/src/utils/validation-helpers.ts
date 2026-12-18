@@ -1,19 +1,17 @@
-import type { z } from 'zod';
-
+import type { ResolvedSubject } from '../schemas/9/common/subjects.ts';
 import type {
   Codebook,
   EntityDefinition,
   FilterRule,
-  StageSubject,
   Variable,
-} from '../schemas/8/schema.ts';
+} from '../schemas/9/schema.ts';
 
 /**
  * Check if an entity (node/edge type) exists in the codebook
  */
 export const entityExists = (
   codebook: Codebook,
-  subject: StageSubject,
+  subject: ResolvedSubject,
 ): boolean => {
   if (subject.entity === 'ego') {
     return codebook.ego !== undefined;
@@ -35,7 +33,7 @@ export const entityExists = (
  */
 export const getVariablesForSubject = (
   codebook: Codebook,
-  subject: StageSubject,
+  subject: ResolvedSubject,
 ): Record<string, Variable> => {
   if (subject.entity === 'ego') {
     return codebook.ego?.variables || {};
@@ -57,7 +55,7 @@ export const getVariablesForSubject = (
  */
 export const variableExists = (
   codebook: Codebook,
-  subject: StageSubject,
+  subject: ResolvedSubject,
   variableName: string,
 ): boolean => {
   const variables = getVariablesForSubject(codebook, subject);
@@ -69,7 +67,7 @@ export const variableExists = (
  */
 export const variableHasType = (
   codebook: Codebook,
-  subject: StageSubject,
+  subject: ResolvedSubject,
   variableName: string,
   expectedType: string,
 ): boolean => {
@@ -77,41 +75,6 @@ export const variableHasType = (
   const variable = variables[variableName];
   return variable?.type === expectedType;
 };
-
-/**
- * Check for duplicate IDs in array of objects with id property
- */
-export const findDuplicateId = <T extends { id: string }>(
-  items: T[],
-): string | null => {
-  const seen = new Set<string>();
-  for (const item of items) {
-    if (seen.has(item.id)) {
-      return item.id;
-    }
-    seen.add(item.id);
-  }
-  return null;
-};
-
-/**
- * A `superRefine` callback that flags duplicate `id`s in an array of content
- * items. Shared by the Information stage and the FamilyPedigree intro screen,
- * which validate their own (separate) item schemas with the same rule.
- * `label` names the collection in the error message.
- */
-export const duplicateIdRefinement =
-  (label: string) =>
-  (items: { id: string }[], ctx: z.RefinementCtx): void => {
-    const duplicateItemId = findDuplicateId(items);
-    if (duplicateItemId) {
-      ctx.addIssue({
-        code: 'custom' as const,
-        message: `${label} contain duplicate ID "${duplicateItemId}"`,
-        path: [],
-      });
-    }
-  };
 
 const findDuplicate = (
   values: string[],
@@ -151,14 +114,6 @@ export const findDuplicateName = (names: string[]): string | null =>
   findDuplicate(names, (name) => name);
 
 /**
- * The first exactly-repeated value in an array — for IDENTIFIERS (codebook
- * keys, type ids), where two spellings are two different things and no folding
- * may be applied.
- */
-export const findDuplicateValue = (values: string[]): string | null =>
-  findDuplicate(values, (value) => value);
-
-/**
  * Get all entity names from codebook for duplicate checking
  */
 export const getAllEntityNames = (codebook: Codebook): string[] => {
@@ -196,7 +151,7 @@ export const filterRuleEntityExists = (
     return codebook.ego !== undefined;
   }
 
-  return Boolean(codebook[rule.type]?.[rule.options.type || '']);
+  return Object.hasOwn(codebook[rule.type] ?? {}, rule.options.type ?? '');
 };
 
 /**
@@ -209,11 +164,43 @@ export const filterRuleAttributeExists = (
   if (!('attribute' in rule.options) || !rule.options.attribute) return true; // No attribute to check
 
   if (rule.type === 'ego') {
-    return Boolean(codebook.ego?.variables?.[rule.options.attribute]);
+    return Object.hasOwn(codebook.ego?.variables ?? {}, rule.options.attribute);
+  }
+
+  // A node rule may name a layout, which a node of any type can hold a
+  // position in.
+  if (
+    rule.type === 'node' &&
+    Object.hasOwn(codebook.layouts ?? {}, rule.options.attribute)
+  ) {
+    return true;
+  }
+
+  const entityTypes = codebook[rule.type] ?? {};
+  const typeId = rule.options.type ?? '';
+  const entity = Object.hasOwn(entityTypes, typeId)
+    ? entityTypes[typeId]
+    : undefined;
+  return Object.hasOwn(entity?.variables ?? {}, rule.options.attribute);
+};
+
+/**
+ * The codebook definition of a filter rule's attribute. Undefined if the rule
+ * names no attribute or the variable doesn't exist.
+ */
+export const getFilterRuleVariable = (
+  rule: FilterRule,
+  codebook: Codebook,
+): Variable | undefined => {
+  if (!('attribute' in rule.options) || !rule.options.attribute)
+    return undefined;
+
+  if (rule.type === 'ego') {
+    return codebook.ego?.variables?.[rule.options.attribute];
   }
 
   const entity = codebook[rule.type]?.[rule.options.type || ''];
-  return Boolean(entity?.variables?.[rule.options.attribute]);
+  return entity?.variables?.[rule.options.attribute];
 };
 
 /**
@@ -223,28 +210,14 @@ export const filterRuleAttributeExists = (
 export const getFilterRuleVariableType = (
   rule: FilterRule,
   codebook: Codebook,
-): string | undefined => {
-  if (!('attribute' in rule.options) || !rule.options.attribute)
-    return undefined;
-
-  let variable: Variable | undefined;
-
-  if (rule.type === 'ego') {
-    variable = codebook.ego?.variables?.[rule.options.attribute];
-  } else {
-    const entity = codebook[rule.type]?.[rule.options.type || ''];
-    variable = entity?.variables?.[rule.options.attribute];
-  }
-
-  return variable?.type;
-};
+): string | undefined => getFilterRuleVariable(rule, codebook)?.type;
 
 /**
  * Create validation error message with context
  */
 export const createValidationMessage = (
   baseMessage: string,
-  context?: { subject?: StageSubject; variable?: string; entity?: string },
+  context?: { subject?: ResolvedSubject; variable?: string; entity?: string },
 ) => {
   let message = baseMessage;
 

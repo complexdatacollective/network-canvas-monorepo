@@ -3,11 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { act } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { getLocaleMetadata } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
+import { testId } from '../../__tests__/testIds';
 import { createDebouncedSyncHandler } from '../../contract/debouncedSync';
 import type { InterviewPayload } from '../../contract/types';
 import Shell from '../../Shell';
@@ -46,6 +48,7 @@ const payload = {
     finishTime: null,
     exportTime: null,
     lastUpdated: '2026-01-01T00:00:00.000Z',
+    localeOptions: [getLocaleMetadata('en')],
     network: {
       ego: {
         [entityPrimaryKeyProperty]: 'ego-1',
@@ -60,7 +63,8 @@ const payload = {
     hash: 'protocol-hash',
     importedAt: '2026-01-01T00:00:00.000Z',
     name: 'Exit-flush protocol',
-    schemaVersion: 8,
+    schemaVersion: 9,
+    localization: { defaultLocale: 'en', locales: ['en'] },
     codebook: {
       ego: { variables: {} },
       node: {},
@@ -69,11 +73,10 @@ const payload = {
     assets: [],
     stages: [
       {
-        id: 'only-stage',
+        id: testId('only-stage'),
         type: 'Information',
-        label: 'Only stage',
-        title: 'Only stage',
-        items: [],
+        label: { en: 'Only stage' },
+        content: { en: '# Only stage' },
       },
     ],
   },
@@ -103,6 +106,7 @@ describe('Navigation exit flush', () => {
       <Shell
         payload={payload}
         onSync={onSync}
+        requestedLocales={[]}
         onFinish={() => Promise.resolve()}
         onRequestAsset={() => Promise.resolve('')}
         analytics={{ installationId: 'test', hostApp: 'test' }}
@@ -138,10 +142,9 @@ describe('Navigation exit flush', () => {
     });
 
     const user = userEvent.setup();
-    await user.click(screen.getByTestId('settings-button'));
-    await user.click(await screen.findByTestId('exit-button'));
+    await user.click(screen.getByTestId('exit-button'));
     const dialog = await screen.findByRole('dialog', {
-      name: 'Exit this interview?',
+      name: 'Exit interview',
     });
     await user.click(
       await within(dialog).findByRole('button', { name: 'Exit interview' }),

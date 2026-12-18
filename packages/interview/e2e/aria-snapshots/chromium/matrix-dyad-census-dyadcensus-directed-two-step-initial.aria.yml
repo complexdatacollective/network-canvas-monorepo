@@ -1,0 +1,18 @@
+- main:
+  - status:
+    - heading "Does the first person admire the second?" [level=2]
+  - text: From Ada to Grace
+  - button "Ada"
+  - button "Grace"
+  - radiogroup "From Ada to Grace Does the first person admire the second?":
+    - radio "Yes"
+    - radio "No"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

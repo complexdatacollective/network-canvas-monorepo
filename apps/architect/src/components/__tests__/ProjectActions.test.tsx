@@ -105,7 +105,8 @@ vi.mock('~/utils/protocolLibrary', () => ({
 
 const protocol: CurrentProtocol = {
   name: 'Test',
-  schemaVersion: 8,
+  schemaVersion: 9,
+  localization: { defaultLocale: 'en', locales: ['en'] },
   stages: [],
   codebook: {
     node: {},
@@ -148,6 +149,13 @@ const wrap = (store: TestStore) => {
       <ActionToolbarProvider>{children}</ActionToolbarProvider>
     </Provider>
   );
+};
+
+// Download and Send to Interviewer live in the Export menu, which renders its
+// items only while open.
+const chooseExportItem = async (name: RegExp) => {
+  fireEvent.click(screen.getByRole('button', { name: /^export$/i }));
+  fireEvent.click(await screen.findByRole('menuitem', { name }));
 };
 
 describe('<ProjectActions />', () => {
@@ -239,7 +247,7 @@ describe('<ProjectActions />', () => {
       id: 'protocol-1',
       name: 'Test',
       protocol,
-      schemaVersion: 8,
+      schemaVersion: 9,
       createdAt: Date.now(),
       updatedAt: Date.now(),
       sourceRef: { kind: 'sample', id: 'sample' },
@@ -267,7 +275,7 @@ describe('<ProjectActions />', () => {
     expect(screen.queryByRole('button', { name: /undo/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /redo/i })).toBeNull();
     expect(
-      screen.getByRole('button', { name: /^download$/i }),
+      screen.getByRole('button', { name: /^export$/i }),
     ).toBeInTheDocument();
   });
 
@@ -310,28 +318,26 @@ describe('<ProjectActions />', () => {
     ).toContainElement(screen.getByRole('button', { name: /undo/i }));
   });
 
-  it('keeps the Download action filled on hover', () => {
+  it('offers Download, then Send to Interviewer, from the Export menu', async () => {
     const store = createTestStore();
     render(<ProjectActions />, { wrapper: wrap(store) });
 
-    const downloadButton = screen.getByRole('button', { name: /^download$/i });
-    expect(downloadButton).toHaveClass('bg-sea-green');
-    expect(downloadButton).toHaveClass('text-white');
-    expect(downloadButton).not.toHaveClass(
-      'hover:enabled:bg-(--component-text)',
-    );
+    fireEvent.click(screen.getByRole('button', { name: /^export$/i }));
+    const menu = await screen.findByRole('menu');
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Download', 'Send to Interviewer']);
   });
 
-  it('transitions Download → Downloading... → Downloaded during export flow', async () => {
+  it('shows Downloading... then Downloaded on the Export button during a download', async () => {
     const store = createTestStore();
     exportUnwrap.mockResolvedValueOnce({ skippedAssets: [] });
 
     render(<ProjectActions />, { wrapper: wrap(store) });
 
-    const downloadButton = screen.getByRole('button', { name: /^download$/i });
-    expect(downloadButton).toHaveTextContent(/download/i);
-
-    fireEvent.click(downloadButton);
+    await chooseExportItem(/^download$/i);
 
     await waitFor(() => {
       expect(
@@ -362,7 +368,7 @@ describe('<ProjectActions />', () => {
 
     render(<ProjectActions mode="locked" />, { wrapper: wrap(store) });
 
-    fireEvent.click(screen.getByRole('button', { name: /^download$/i }));
+    await chooseExportItem(/^download$/i);
 
     await waitFor(() => {
       expect(exportNetcanvasMock).toHaveBeenCalledTimes(1);
@@ -391,7 +397,7 @@ describe('<ProjectActions />', () => {
 
     render(<ProjectActions />, { wrapper: wrap(store) });
 
-    fireEvent.click(screen.getByRole('button', { name: /^download$/i }));
+    await chooseExportItem(/^download$/i);
 
     await waitFor(() => {
       expect(exportNetcanvasMock).toHaveBeenCalledTimes(1);
@@ -410,22 +416,22 @@ describe('<ProjectActions />', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/');
   });
 
-  it.each(['/protocol/assets', '/protocol/codebook', '/protocol/summary'])(
-    'returns from %s to the timeline',
-    (route) => {
-      mockLocation.mockReturnValue(route);
-      const store = createTestStore();
-      render(<ProjectActions />, { wrapper: wrap(store) });
+  it.each([
+    '/protocol/assets',
+    '/protocol/codebook',
+    '/protocol/localization',
+    '/protocol/summary',
+  ])('returns from %s to the timeline', (route) => {
+    mockLocation.mockReturnValue(route);
+    const store = createTestStore();
+    render(<ProjectActions />, { wrapper: wrap(store) });
 
-      fireEvent.click(
-        screen.getByRole('button', { name: /Return to Stages/i }),
-      );
-      expect(mockNavigate).toHaveBeenCalledWith('/protocol');
-      expect(
-        screen.queryByRole('button', { name: /return to start screen/i }),
-      ).toBeNull();
-    },
-  );
+    fireEvent.click(screen.getByRole('button', { name: /Return to Stages/i }));
+    expect(mockNavigate).toHaveBeenCalledWith('/protocol');
+    expect(
+      screen.queryByRole('button', { name: /return to start screen/i }),
+    ).toBeNull();
+  });
 
   it('hides save-to-source outside source authoring mode', () => {
     const store = createTestStore();
@@ -442,7 +448,7 @@ describe('<ProjectActions />', () => {
       id: 'protocol-1',
       name: 'Test',
       protocol,
-      schemaVersion: 8,
+      schemaVersion: 9,
       createdAt: Date.now(),
       updatedAt: Date.now(),
       sourceRef: { kind: 'sample', id: 'sample' },

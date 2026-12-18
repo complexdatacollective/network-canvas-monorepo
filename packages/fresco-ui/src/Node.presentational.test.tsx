@@ -106,4 +106,62 @@ describe('a presentational Node', () => {
 
     expect(onClick).not.toHaveBeenCalled();
   });
+
+  it('keeps a hold from also activating the control around it', async () => {
+    const onClick = vi.fn();
+    render(
+      <button type="button" onClick={onClick}>
+        <Node label={CLIPPED_LABEL} presentational />
+      </button>,
+    );
+    await act(async () => {});
+    const outer = screen.getByRole('button');
+    const chip = outer.firstElementChild!;
+
+    fireEvent.pointerDown(chip, { button: 0, clientX: 0, clientY: 0 });
+    await settle(PAST_HOLD);
+    await waitFor(() => expect(getPopup()).not.toBeNull());
+    fireEvent.pointerUp(window);
+    // Released beside the node, the click lands on the control itself.
+    fireEvent.click(outer);
+    expect(onClick).not.toHaveBeenCalled();
+
+    // A tap on the node is still a tap on the control.
+    await settle(0);
+    fireEvent.pointerDown(chip, { button: 0, clientX: 0, clientY: 0 });
+    fireEvent.pointerUp(window);
+    fireEvent.click(chip);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+});
+
+const customShapeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 4 L95 42 L95 96 L5 96 L5 42 Z" fill="var(--node-color)"/><rect id="label-area" x="16" y="46" width="68" height="40" fill="#ffffff"/></svg>`;
+
+describe('a disabled Node', () => {
+  it('a disabled custom shape is dimmed and ignores pointer and keyboard activation', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <Node
+        label="Robin"
+        shape={{ svg: customShapeSvg }}
+        onClick={onClick}
+        disabled
+      />,
+    );
+    await act(async () => {});
+
+    const node = screen.getByRole('button', { name: 'Robin' });
+    expect(node.querySelector('svg[data-node-shape-artwork]')).not.toBeNull();
+    expect(node).toBeDisabled();
+    expect(node).toHaveClass('saturate-50');
+
+    await user.click(node);
+    node.focus();
+    await user.keyboard('{Enter}{ }');
+    fireEvent.click(node);
+
+    expect(onClick).not.toHaveBeenCalled();
+    expect(node).not.toHaveFocus();
+  });
 });

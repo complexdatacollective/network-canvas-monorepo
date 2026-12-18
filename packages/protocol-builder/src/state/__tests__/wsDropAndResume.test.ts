@@ -1,15 +1,16 @@
-import { Redacted } from 'effect';
+import { Redacted, Schema } from 'effect';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';
 import {
   createWebSocketHost,
   type WebSocketHost,
 } from '../../testing/host/websocketHost.ts';
+import { fixtureStageId } from '../../testing/protocolFixture.ts';
 import { streamProtocolEvents } from '../channel.ts';
 
 /** A fresh idempotency key: every write below is its own intent. */
@@ -17,8 +18,16 @@ let writes = 0;
 const nextRequestId = (): string => `write-${++writes}`;
 
 const FIXTURE: Record<string, unknown> = allInterfaces;
-const INFORMATION = sectionId({ kind: 'stage', stageId: 'information-1' });
-const EGO_FORM = sectionId({ kind: 'stage', stageId: 'ego-form-1' });
+const INFORMATION = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('information-1'),
+});
+const EGO_FORM = sectionId({
+  kind: 'stage',
+  stageId: fixtureStageId('ego-form-1'),
+});
+
+const isEnglishLabel = Schema.is(Schema.Struct({ 'en-US': Schema.String }));
 
 const WRITER = {
   sessionId: 'writer-session',
@@ -59,13 +68,11 @@ describe('a protocol stream over a socket that drops mid-stream', () => {
       if (event.type !== 'revision') return;
       if (event.sectionId !== INFORMATION) return;
       revisions.push(event.revision.sequence);
-      labels.push(
-        String(
-          event.document === undefined
-            ? undefined
-            : Redacted.value(event.document).label,
-        ),
-      );
+      const label =
+        event.document === undefined
+          ? undefined
+          : Redacted.value(event.document).label;
+      if (isEnglishLabel(label)) labels.push(label['en-US']);
     };
     const channel = streamProtocolEvents(
       adapter,
@@ -84,7 +91,10 @@ describe('a protocol stream over a socket that drops mid-stream', () => {
         protocolId: host.protocolId,
         requestId: nextRequestId(),
         sectionId: INFORMATION,
-        document: Redacted.make({ ...Redacted.value(held.document), label }),
+        document: Redacted.make({
+          ...Redacted.value(held.document),
+          label: { 'en-US': label },
+        }),
         revision: held.revision,
       });
     };
@@ -113,7 +123,7 @@ describe('a protocol stream over a socket that drops mid-stream', () => {
       'during-2',
       'after-1',
     ]);
-    expect(revisions).toEqual([...revisions].sort((a, b) => (a < b ? -1 : 1)));
+    expect(revisions).toEqual(revisions.toSorted((a, b) => (a < b ? -1 : 1)));
     expect(new Set(revisions).size).toBe(revisions.length);
   });
 
@@ -133,14 +143,12 @@ describe('a protocol stream over a socket that drops mid-stream', () => {
       adapter,
       host.protocolId,
       (event) => {
-        if (event.type === 'revision')
-          labels.push(
-            String(
-              event.document === undefined
-                ? undefined
-                : Redacted.value(event.document).label,
-            ),
-          );
+        if (event.type !== 'revision') return;
+        const label =
+          event.document === undefined
+            ? undefined
+            : Redacted.value(event.document).label;
+        if (isEnglishLabel(label)) labels.push(label['en-US']);
       },
       controller.signal,
     );
@@ -157,7 +165,10 @@ describe('a protocol stream over a socket that drops mid-stream', () => {
         protocolId: host.protocolId,
         requestId: nextRequestId(),
         sectionId: EGO_FORM,
-        document: Redacted.make({ ...Redacted.value(other.document), label }),
+        document: Redacted.make({
+          ...Redacted.value(other.document),
+          label: { 'en-US': label },
+        }),
         revision: other.revision,
       });
     };
@@ -179,7 +190,7 @@ describe('a protocol stream over a socket that drops mid-stream', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: 'Saved after the drop',
+        label: { 'en-US': 'Saved after the drop' },
       }),
       revision: held.revision,
     });

@@ -1,4 +1,10 @@
-import { type ReactNode, useCallback, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useState,
+} from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import type { MessageDescriptor } from '@codaco/app-i18n/messages';
@@ -6,6 +12,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import Section from '@codaco/fresco-ui/Section';
 
+import { SectionHeaderActionContext } from '../form/sectionHeaderAction.ts';
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import {
   useDiscardStageValues,
@@ -13,6 +20,7 @@ import {
 } from '../form/stageFormHooks.ts';
 import { useOutlineSection } from '../form/useOutlineSection.ts';
 import { useOnResearcherChange } from './researcherChange.ts';
+import type { SectionKey } from './sectionKeys.ts';
 
 /**
  * An optional capability the researcher switches on and off.
@@ -50,6 +58,13 @@ export type SectionCapability = Readonly<{
 }>;
 
 export type BuilderSectionProps = Readonly<{
+  /**
+   * What this section IS, as a stable name that does not change with its
+   * wording or its language. See `SectionKey`. Registered with the outline,
+   * handed to the host's header action, and carried on the section's element
+   * as `data-section-key`.
+   */
+  sectionKey: SectionKey;
   title: string;
   description?: ReactNode;
   /**
@@ -59,6 +74,14 @@ export type BuilderSectionProps = Readonly<{
    */
   disabled?: boolean;
   capability?: SectionCapability;
+  /**
+   * Opens a capability switched ON although it holds nothing yet, for a
+   * capability a new stage is expected to use. Anything required inside it
+   * then has to be filled in before the stage can be saved, exactly as a
+   * section that is always on. The researcher can still switch it off, which
+   * leaves nothing behind. Read once, when the section mounts.
+   */
+  startOn?: boolean;
   /**
    * The stage path holding the thing this capability's values only mean
    * anything against — a roster's data file, say, at `dataSource`.
@@ -99,6 +122,20 @@ export type BuilderSectionProps = Readonly<{
    * which is the outcome this prop exists to prevent.
    */
   resetOn?: string;
+  /**
+   * A section the researcher may switch off without the stage losing
+   * anything, unlike a capability: switching it off puts back what the stage
+   * holds when the section is not used, such as Network Canvas's own wording
+   * (see `StageWordingSection`). `startOn` is read once, when the section
+   * mounts. `switchOff` does the putting back, asking first if it would lose
+   * the researcher's work, and answers whether it did. `owns` names the
+   * fields the section shows when it is on (see below).
+   */
+  optional?: Readonly<{
+    startOn: boolean;
+    switchOff: () => boolean | Promise<boolean>;
+    owns: readonly string[];
+  }>;
   children: ReactNode;
 }>;
 
@@ -117,11 +154,14 @@ const NO_FIELDS: readonly string[] = Object.freeze([]);
  * editor is not showing.
  */
 export default function BuilderSection({
+  sectionKey,
   title,
   description,
   disabled = false,
   capability,
+  startOn = false,
   resetOn,
+  optional,
   children,
 }: BuilderSectionProps) {
   const { readOnly } = useStageEditorForm();
@@ -129,7 +169,9 @@ export default function BuilderSection({
   const { confirm } = useDialog();
   const discardStageValues = useDiscardStageValues();
   const configured = useStageHasAnyValue(capability?.fields ?? NO_FIELDS);
-  const [switchedOn, setSwitchedOn] = useState(configured);
+  const [switchedOn, setSwitchedOn] = useState(
+    configured || startOn || optional?.startOn === true,
+  );
   // Holding a value is itself proof the capability is on, which is what keeps
   // this mirror of Fresco's Section in step with it rather than drifting.
   const enabled = switchedOn || configured;
@@ -139,6 +181,7 @@ export default function BuilderSection({
   // saying "switched off" against all of them would tell a spectator the
   // opposite of what is true.
   const { sectionId } = useOutlineSection(
+    sectionKey,
     title,
     // The prerequisite is asked about first. A section waiting on a choice the
     // researcher has not made cannot be switched on at all, so saying it is
@@ -146,7 +189,7 @@ export default function BuilderSection({
     // differently depending only on whether the section already held content.
     disabled
       ? 'unavailable'
-      : capability !== undefined && !enabled
+      : (capability !== undefined || optional !== undefined) && !enabled
         ? 'switchedOff'
         : 'available',
   );
@@ -155,6 +198,12 @@ export default function BuilderSection({
     async (open: boolean) => {
       if (open) {
         setSwitchedOn(true);
+        return true;
+      }
+
+      if (optional !== undefined) {
+        if (!(await optional.switchOff())) return false;
+        setSwitchedOn(false);
         return true;
       }
 
@@ -202,7 +251,7 @@ export default function BuilderSection({
       setSwitchedOn(false);
       return true;
     },
-    [capability, configured, confirm, discardStageValues, intl],
+    [capability, configured, confirm, discardStageValues, intl, optional],
   );
 
   // Only on the RESEARCHER changing it — `useOnResearcherChange` is what tells
@@ -232,14 +281,29 @@ export default function BuilderSection({
   });
 
   const body = children;
+  const headerAction = useContext(SectionHeaderActionContext)?.({
+    key: sectionKey,
+    title,
+  });
 
-  if (capability === undefined) {
+  // Fresco's `Section` takes an id but passes no other attribute through, so
+  // the key is written onto the element it identifies. Every render, not once:
+  // the panel is remounted when a reset changes `resetGeneration`, and the new
+  // element has to carry the key before it is painted.
+  useLayoutEffect(() => {
+    document
+      .getElementById(sectionId)
+      ?.setAttribute('data-section-key', sectionKey);
+  });
+
+  if (capability === undefined && optional === undefined) {
     return (
       <Section
         id={sectionId}
         title={title}
         description={description}
         disabled={isDisabled}
+        headerAction={headerAction}
       >
         {body}
       </Section>
@@ -247,25 +311,38 @@ export default function BuilderSection({
   }
 
   return (
-    <Section
-      key={resetGeneration}
-      id={sectionId}
-      title={title}
-      description={description}
-      disabled={isDisabled}
-      toggleable
-      /**
-       * `Section` reads this when it mounts, and again whenever the form is
-       * restored from an authoritative draft. Both times the question is the
-       * same one the outline answers — is this capability on — so it is
-       * answered with the same value. Reading `configured` alone would close a
-       * capability the researcher had switched on and not yet filled in,
-       * every time anything else in the stage moved.
-       */
-      defaultOpen={enabled}
-      onOpenChange={requestOpenChange}
-    >
-      {body}
-    </Section>
+    <>
+      {/*
+        A switched-off optional section still owns its fields, which hold
+        Network Canvas's wording and appear when it is switched on. Named here,
+        inertly, because its closed body mounts none of them.
+      */}
+      {optional !== undefined &&
+        !enabled &&
+        optional.owns.map((path) => (
+          <template key={path} data-owned-field-path={path} />
+        ))}
+      <Section
+        key={resetGeneration}
+        id={sectionId}
+        title={title}
+        description={description}
+        disabled={isDisabled}
+        headerAction={headerAction}
+        toggleable
+        /**
+         * `Section` reads this when it mounts, and again whenever the form is
+         * restored from an authoritative draft. Both times the question is the
+         * same one the outline answers — is this capability on — so it is
+         * answered with the same value. Reading `configured` alone would close a
+         * capability the researcher had switched on and not yet filled in,
+         * every time anything else in the stage moved.
+         */
+        defaultOpen={enabled}
+        onOpenChange={requestOpenChange}
+      >
+        {body}
+      </Section>
+    </>
   );
 }

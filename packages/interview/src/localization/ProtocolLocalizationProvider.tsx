@@ -1,0 +1,514 @@
+'use client';
+
+import { invariant } from 'es-toolkit';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
+
+import { useAppIntl } from '@codaco/app-i18n/react';
+import { ContentLocaleProvider } from '@codaco/fresco-ui/form/ContentLocale';
+import { messages as booleanFieldMessages } from '@codaco/fresco-ui/form/fields/Boolean';
+import { getMarkdownLabelText } from '@codaco/fresco-ui/RenderMarkdown';
+import {
+  dynamicMessageParts,
+  type DynamicValueState,
+  type LocaleMetadata,
+  type LocaleTag,
+  type LocalizationDeclaration,
+  type LocalizedString,
+  resolveAddedText,
+  type ResolvedLocalizedString,
+  resolveLocalizedString,
+  resolveProtocolLocale,
+  selectProtocolLocale,
+  sortByLanguageName,
+} from '@codaco/protocol-validation';
+
+import { useDynamicValueSources } from '../dynamicValues/DynamicValueScope';
+import {
+  type DynamicTextPart,
+  type DynamicValueFormatters,
+  type DynamicValueSources,
+  resolveDynamicText,
+} from '../dynamicValues/resolveDynamicText';
+import { contentFormatFor, resolveContentLocale } from './contentFormat';
+import {
+  createLocalizedMessageFormatter,
+  type LocalizedMessageFormatter,
+  type LocalizedMessageValues,
+} from './messageFormatter';
+
+/**
+ * `resolveLocalizedString`, reading text with no translation in any of the
+ * protocol's languages as empty rather than as an error. Only a protocol still
+ * being written holds such text: wording Network Canvas supplies, in a
+ * language it has none in, before the researcher writes it, which Architect
+ * previews. A protocol like that cannot be downloaded, so no participant
+ * meets it.
+ */
+const resolveText = (
+  value: LocalizedString,
+  localization: LocalizationDeclaration,
+  resolutionOrder: readonly [LocaleTag, ...string[]],
+): ResolvedLocalizedString =>
+  localization.locales.some((locale) => Object.hasOwn(value, locale))
+    ? resolveLocalizedString(value, localization, resolutionOrder)
+    : {
+        text: '',
+        locale: resolutionOrder[0],
+        selectedLocale: resolutionOrder[0],
+        usedFallback: true,
+        matchedBy: 'any',
+      };
+
+type ProtocolLocalizationState = Readonly<{
+  locale: LocaleTag;
+  /** The interview language, then the browser's: the order text falls back in. */
+  resolutionOrder: readonly [LocaleTag, ...string[]];
+  metadata: LocaleMetadata;
+  options: readonly LocaleMetadata[];
+  setLocale: (locale: LocaleTag) => void;
+  localization: LocalizationDeclaration;
+  format: LocalizedMessageFormatter;
+}>;
+
+const ProtocolLocalizationContext =
+  createContext<ProtocolLocalizationState | null>(null);
+
+const useProtocolLocalizationState = () => {
+  const state = useContext(ProtocolLocalizationContext);
+  invariant(
+    state,
+    'Protocol localization is only available inside a ProtocolLocalizationProvider',
+  );
+  return state;
+};
+
+/** The options describe each declared locale once, in any order. */
+function assertOptionsMatchDeclaration(
+  localization: LocalizationDeclaration,
+  localeOptions: readonly LocaleMetadata[],
+) {
+  const described = new Set(localeOptions.map((option) => option.locale));
+  const matches =
+    localeOptions.length === localization.locales.length &&
+    described.size === localeOptions.length &&
+    localization.locales.every((locale) => described.has(locale));
+  if (!matches) {
+    throw new Error(
+      `localeOptions must describe each of the protocol's declared locales once (declared: ${localization.locales.join(', ')}; received: ${localeOptions.map((option) => option.locale).join(', ')}). Derive them with getLocaleMetadata.`,
+    );
+  }
+}
+
+/**
+ * Decides which language the interview shows, for all of its text, from the
+ * languages the protocol declares: the participant's stated preference when
+ * there is one (made on a Language Chooser stage, or stated by the host),
+ * otherwise the first of the browser's languages the protocol declares,
+ * otherwise the protocol's default. This is the interview's only language
+ * negotiation: the protocol's interface text stands in for the interview's
+ * built-in messages (see `InterfaceTextOverlay`). Without a
+ * stated preference the choice is made afresh on every load. A text with no
+ * translation in that language falls back to the browser's other languages,
+ * then to the protocol's default (see `resolveLocalizedString`).
+ *
+ * Labels and directions come from the host's `localeOptions`, never from
+ * `Intl.DisplayNames` here: display names vary between JavaScript runtimes, so
+ * deriving them again would make a server render and its hydration disagree.
+ */
+export function ProtocolLocalizationProvider({
+  localization,
+  localeOptions,
+  requestedLocales,
+  localePreference,
+  onLocalePreferenceChange,
+  children,
+}: {
+  localization: LocalizationDeclaration;
+  localeOptions: readonly LocaleMetadata[];
+  requestedLocales: readonly string[];
+  /** The participant's stated preference, or null to follow the browser. */
+  localePreference: LocaleTag | null;
+  onLocalePreferenceChange: (locale: LocaleTag) => void;
+  children: ReactNode;
+}) {
+  // The interview's one language choice: the participant's stated preference
+  // first, then the browser's languages.
+  const locale = useMemo(
+    () =>
+      resolveProtocolLocale(localePreference, requestedLocales, localization),
+    [localePreference, requestedLocales, localization],
+  );
+
+  const options = useMemo(() => {
+    assertOptionsMatchDeclaration(localization, localeOptions);
+    return sortByLanguageName(localeOptions, (option) => option.label, locale);
+  }, [localization, localeOptions, locale]);
+
+  // A stated preference only chooses the interview language: the browser's
+  // languages still come next for text that has no translation in it.
+  const resolutionOrder = useMemo(
+    (): readonly [LocaleTag, ...string[]] => [locale, ...requestedLocales],
+    [locale, requestedLocales],
+  );
+
+  const metadata = options.find((option) => option.locale === locale);
+  invariant(metadata, `No locale option describes "${locale}"`);
+
+  const setLocale = useCallback(
+    (next: LocaleTag) => {
+      invariant(
+        localization.locales.includes(next),
+        `"${next}" is not one of the protocol's declared locales`,
+      );
+      onLocalePreferenceChange(next);
+    },
+    [localization, onLocalePreferenceChange],
+  );
+
+  const [format] = useState(createLocalizedMessageFormatter);
+
+  const value = useMemo(
+    () => ({
+      locale,
+      resolutionOrder,
+      metadata,
+      options,
+      setLocale,
+      localization,
+      format,
+    }),
+    [
+      locale,
+      resolutionOrder,
+      metadata,
+      options,
+      setLocale,
+      localization,
+      format,
+    ],
+  );
+
+  return (
+    <ProtocolLocalizationContext.Provider value={value}>
+      <ContentLocaleProvider locale={locale}>{children}</ContentLocaleProvider>
+    </ProtocolLocalizationContext.Provider>
+  );
+}
+
+/**
+ * The language the interview shows, its presentation metadata, every
+ * declared locale's metadata in alphabetical order of its name, collated for
+ * the interview's language, and a setter that records the participant's
+ * stated preference.
+ */
+export function useProtocolLocale(): Readonly<{
+  locale: LocaleTag;
+  metadata: LocaleMetadata;
+  options: readonly LocaleMetadata[];
+  setLocale: (locale: LocaleTag) => void;
+}> {
+  const { locale, metadata, options, setLocale } =
+    useProtocolLocalizationState();
+  return useMemo(
+    () => ({ locale, metadata, options, setLocale }),
+    [locale, metadata, options, setLocale],
+  );
+}
+
+/**
+ * The languages the protocol declares, for working out what Network Canvas
+ * words in them (see `useStageWording`).
+ */
+export function useProtocolLocalization(): LocalizationDeclaration {
+  return useProtocolLocalizationState().localization;
+}
+
+/**
+ * The participant's languages, most preferred first: the interview language,
+ * then the browser's. Text Network Canvas does not take from the protocol,
+ * such as a map's place names, is matched against them.
+ */
+export function useProtocolLanguageOrder(): readonly [LocaleTag, ...string[]] {
+  return useProtocolLocalizationState().resolutionOrder;
+}
+
+/**
+ * The language the protocol's own values are written for, to format and
+ * alphabetise them in: the protocol language the interview shows. Participant
+ * and protocol data sit among the protocol's text, so a participant reading
+ * Hungarian gets Hungarian number formats and Hungarian alphabetical order.
+ * The form fields inside the interview follow it too (see
+ * `ContentLocaleProvider`); only the built-in text screen readers read stays
+ * in English.
+ *
+ * Outside a `ProtocolLocalizationProvider` (a component shown on its own) it is
+ * the interface language.
+ */
+export function useContentLocale(): string {
+  const interfaceLocale = useAppIntl().locale;
+  const protocolLocale = useContext(ProtocolLocalizationContext)?.locale;
+  return resolveContentLocale(protocolLocale, interfaceLocale);
+}
+
+/**
+ * The language the interview shows, best fitted to the languages a host
+ * translates its own text into, for host text shown inside the Shell: a
+ * protocol in es-MX gets a host's es. `fallback` when none fits.
+ */
+export function useContentLocaleIn<const T extends string>(
+  supported: readonly T[],
+  fallback: T,
+): T {
+  const fitted = selectProtocolLocale([useContentLocale()], {
+    locales: supported,
+    defaultLocale: fallback,
+  });
+  return supported.find((locale) => locale === fitted) ?? fallback;
+}
+
+/**
+ * Protocol-authored text as the interview shows it. Where the text shows
+ * dynamic values, `text` is the natural sentence with each value written in,
+ * and `parts` says where each value sits, for a renderer that marks them out.
+ */
+export type ResolvedProtocolText = ResolvedLocalizedString &
+  Readonly<{ parts?: readonly DynamicTextPart[] }>;
+
+/**
+ * Resolves protocol-authored strings for the interview language, falling back
+ * to the browser's other languages, then to the protocol's default. `text` is
+ * the formatted message, in the locale the text is actually written in.
+ *
+ * Inside a stage, text that shows the stage's dynamic values reads the
+ * version its values choose, with the values written in the interview
+ * language (see `resolveDynamicText`). The result is never stored: it is
+ * resolved afresh against the live interview each time.
+ */
+export function useResolveLocalizedString(): (
+  value: LocalizedString,
+) => ResolvedProtocolText {
+  const sources = useDynamicValueSources();
+  const resolveIn = useResolveLocalizedStringIn();
+  return useCallback(
+    (value: LocalizedString) => resolveIn(value, sources),
+    [resolveIn, sources],
+  );
+}
+
+/**
+ * `useResolveLocalizedString` with the dynamic values given rather than read
+ * where it is called, for text resolved for somewhere else: a dialog about
+ * one node, opened from an event (see `withDynamicValueEntities`).
+ */
+export function useResolveLocalizedStringIn(): (
+  value: LocalizedString,
+  sources: DynamicValueSources | null,
+) => ResolvedProtocolText {
+  const resolve = useResolveLocalizedStringWhereLocalized();
+  invariant(
+    resolve,
+    'Protocol localization is only available inside a ProtocolLocalizationProvider',
+  );
+  return resolve;
+}
+
+/**
+ * `useResolveLocalizedStringIn`, or null outside a
+ * `ProtocolLocalizationProvider`: for something shown both inside an
+ * interview and on its own, such as a node, which then shows what it would
+ * without the protocol's text.
+ */
+export function useResolveLocalizedStringWhereLocalized():
+  | ((
+      value: LocalizedString,
+      sources: DynamicValueSources | null,
+    ) => ResolvedProtocolText)
+  | null {
+  const state = useContext(ProtocolLocalizationContext);
+  const intl = useAppIntl();
+  return useMemo(() => {
+    if (state === null) return null;
+    const { localization, resolutionOrder, format, locale } = state;
+    return (value: LocalizedString, sources: DynamicValueSources | null) => {
+      const resolved = resolveText(value, localization, resolutionOrder);
+      if (sources !== null) {
+        const formatters: DynamicValueFormatters = {
+          format: contentFormatFor(locale),
+          resolveLabel: (label) => {
+            const option = resolveText(label, localization, resolutionOrder);
+            // An option's label is markdown; a value is only ever text.
+            return getMarkdownLabelText(format(option.locale, option.text));
+          },
+          booleanWords: {
+            yes: intl.formatMessage(booleanFieldMessages.yes),
+            no: intl.formatMessage(booleanFieldMessages.no),
+          },
+        };
+        const dynamic = resolveDynamicText(
+          resolved.text,
+          resolved.locale,
+          sources,
+          formatters,
+        );
+        if (dynamic !== undefined) {
+          return { ...resolved, text: dynamic.text, parts: dynamic.parts };
+        }
+      }
+      return { ...resolved, text: format(resolved.locale, resolved.text) };
+    };
+  }, [state, intl]);
+}
+
+export function useLocalizedString(
+  value: LocalizedString,
+): ResolvedProtocolText {
+  const resolve = useResolveLocalizedString();
+  return useMemo(() => resolve(value), [resolve, value]);
+}
+
+/**
+ * `useLocalizedString` for a setting the stage shows only under some
+ * configurations (see `StageWording`): its text, or undefined where the
+ * stage does not show it.
+ */
+export function useOptionalLocalizedText(
+  value: LocalizedString | undefined,
+): string | undefined {
+  const resolve = useResolveLocalizedString();
+  return useMemo(
+    () => (value === undefined ? undefined : resolve(value).text),
+    [resolve, value],
+  );
+}
+
+/**
+ * `useResolveLocalizedString` for a localized message (see
+ * `localizedMessage`): the translation is chosen the same way, then
+ * formatted with `values` in the language it is written in, so its plural
+ * rules are that language's.
+ */
+export function useResolveLocalizedMessage(): (
+  value: LocalizedString,
+  values: LocalizedMessageValues,
+) => ResolvedLocalizedString {
+  const { localization, resolutionOrder, format } =
+    useProtocolLocalizationState();
+  return useCallback(
+    (value: LocalizedString, values: LocalizedMessageValues) => {
+      const resolved = resolveText(value, localization, resolutionOrder);
+      return {
+        ...resolved,
+        text: format(resolved.locale, resolved.text, values),
+      };
+    },
+    [localization, resolutionOrder, format],
+  );
+}
+
+/**
+ * `useResolveLocalizedMessage` for text a correction added to the interview,
+ * which no protocol holds: `wording` is Network Canvas's own, by the language
+ * it is written in, and the language shown is the first the participant
+ * would be shown that it has wording in, or else the protocol's fallback
+ * language (see `resolveAddedText`). Undefined where there is none to show.
+ */
+export function useResolveAddedText(): (
+  wording: Readonly<Record<LocaleTag, string>>,
+  values: LocalizedMessageValues,
+) => Readonly<{ text: string; locale: LocaleTag }> | undefined {
+  const { localization, resolutionOrder, format } =
+    useProtocolLocalizationState();
+  return useCallback(
+    (wording: Readonly<Record<LocaleTag, string>>, values) => {
+      const resolved = resolveAddedText(wording, localization, resolutionOrder);
+      return resolved === undefined
+        ? undefined
+        : {
+            locale: resolved.locale,
+            text: format(resolved.locale, resolved.text, values),
+          };
+    },
+    [localization, resolutionOrder, format],
+  );
+}
+
+/**
+ * The values a message's parts are made with: a value shown as it is, a
+ * number, or a list of values, shown joined as the language joins a list
+ * ("Ava, Ben and Cal"), each item a value of its own.
+ */
+export type LocalizedMessagePartValues = Readonly<
+  Record<string, string | number | readonly string[]>
+>;
+
+/**
+ * A message held in `locale`, with each value it shows kept apart from
+ * its words, so that it can be marked out as a value the interview filled
+ * in. A select or plural is decided by the value it is on; a number a plural
+ * shows is written as the language writes numbers, among the words.
+ */
+export const localizedMessageParts = (
+  message: string,
+  locale: LocaleTag,
+  values: LocalizedMessagePartValues,
+): readonly DynamicTextPart[] => {
+  const stateOf = (name: string): DynamicValueState => {
+    const shown = values[name];
+    if (shown === undefined) return { missing: true };
+    if (typeof shown === 'number') return { missing: false, count: shown };
+    return typeof shown === 'string'
+      ? { missing: false, case: shown }
+      : { missing: false };
+  };
+  const { formatNumber } = contentFormatFor(locale);
+  const lists = new Intl.ListFormat(locale, {
+    type: 'conjunction',
+    style: 'long',
+  });
+  return dynamicMessageParts(message, locale, stateOf).flatMap(
+    (part): DynamicTextPart[] => {
+      if (typeof part === 'string') return [part];
+      const shown = values[part.argument];
+      if (typeof shown === 'number') return [formatNumber(shown)];
+      if (shown === undefined || typeof shown === 'string') {
+        return [{ name: part.argument, text: shown ?? '' }];
+      }
+      return lists
+        .formatToParts(shown)
+        .map((item) =>
+          item.type === 'element'
+            ? { name: part.argument, text: item.value }
+            : item.value,
+        );
+    },
+  );
+};
+
+/**
+ * `useResolveLocalizedMessage`, with each value the message shows kept apart
+ * from its words (see `localizedMessageParts`).
+ */
+export function useResolveLocalizedMessageParts(): (
+  value: LocalizedString,
+  values: LocalizedMessagePartValues,
+) => readonly DynamicTextPart[] {
+  const { localization, resolutionOrder } = useProtocolLocalizationState();
+  return useCallback(
+    (value: LocalizedString, values: LocalizedMessagePartValues) => {
+      const { text, locale } = resolveText(
+        value,
+        localization,
+        resolutionOrder,
+      );
+      return localizedMessageParts(text, locale, values);
+    },
+    [localization, resolutionOrder],
+  );
+}

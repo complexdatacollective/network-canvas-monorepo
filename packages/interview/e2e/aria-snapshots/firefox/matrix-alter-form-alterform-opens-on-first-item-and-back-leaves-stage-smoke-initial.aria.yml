@@ -1,0 +1,13 @@
+- main:
+  - button "Ada"
+  - text: Nickname
+  - textbox "Nickname": Ada
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
+    - status: You can continue to the next step.
+  - region "Interview notifications"

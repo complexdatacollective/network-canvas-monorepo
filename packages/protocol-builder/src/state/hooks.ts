@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { Redacted } from 'effect';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
   Presence,
@@ -17,20 +17,39 @@ import type {
   SectionHolderSchema,
   SectionIssueSchema,
 } from '@codaco/protocol-builder-core/contract/schemas';
-import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import type {
+  InterfaceTextUpdate,
+  NodeShapeReference,
+} from '@codaco/protocol-validation';
 
+import {
+  type CustomShapes,
+  isNodeShapeReference,
+  readCustomShapes,
+} from '../codebook/customShapes.ts';
+import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
 import { attempt } from './attempt.ts';
 import {
   lockQueryKey,
   useProtocolBuilderContext,
   type LockState,
 } from './context.ts';
+import { useProtocolSections } from './protocolContext.ts';
 import { useKeptRequestId } from './requestKey.ts';
+import { useStagedCodebook } from './stagedCodebook.ts';
+import {
+  readSavedCodebook,
+  codebookPayload,
+  retirePayload,
+  stageAskHash,
+  type CodebookSave,
+} from './stagedCodebookSave.ts';
 
 export type SectionAtRevision = Readonly<{
   document: SectionDoc;
@@ -91,7 +110,9 @@ export type EntityTypeSummary = Readonly<{
   name: string;
   color?: string;
   /** How a node of this type is drawn. Node types only; edges have no shape. */
-  shape?: string;
+  shape?: NodeShapeReference;
+  /** The type's own shapes, which `shape` may name. */
+  customShapes?: CustomShapes;
 }>;
 
 /** Every node or edge type in the codebook, for a picker's options. */
@@ -107,7 +128,7 @@ export function useEntityTypes(
     (candidate) => parseSectionId(candidate).kind === kind,
   );
 
-  return useQueries({
+  const stored = useQueries({
     queries: ids.map((id) => ({
       ...adapter.rpcQuery('GetSection', { protocolId, sectionId: id }),
       select: (section: CachedSection): EntityTypeSummary =>
@@ -118,29 +139,69 @@ export function useEntityTypes(
         result.data === undefined ? [] : [result.data],
       ),
   });
+
+  // With the open stage editor's codebook changes over them: a type the
+  // researcher invented in the editor is one its pickers offer, and a type
+  // they renamed is offered by its new name.
+  const sections = useProtocolSections();
+  const staged = useStagedCodebook();
+  return useMemo(() => {
+    const changed = Object.keys(staged)
+      .map((key) => sectionId(parseSectionId(key)))
+      .filter((id) => parseSectionId(id).kind === kind);
+    if (changed.length === 0) return stored;
+    const summaries: EntityTypeSummary[] = [];
+    for (const summary of stored) {
+      const id = sectionId({ kind, typeId: summary.id });
+      if (!changed.includes(id)) {
+        summaries.push(summary);
+        continue;
+      }
+      const document = sections[id];
+      if (document !== undefined) {
+        summaries.push(entityTypeSummary(id, document));
+      }
+    }
+    for (const id of changed) {
+      if (ids.includes(id)) continue;
+      const document = sections[id];
+      if (document !== undefined) {
+        summaries.push(entityTypeSummary(id, document));
+      }
+    }
+    return summaries;
+  }, [ids, kind, sections, staged, stored]);
 }
 
 export type StageSummary = Readonly<{
   id: string;
   type: string;
+  /** The stage's name in the editing language, or the one it falls back to. */
   label: string;
+}>;
+
+type StoredStageSummary = Readonly<{
+  id: string;
+  type: string;
+  label: unknown;
 }>;
 
 /** The protocol's stages in order, for a destination picker or a heading. */
 export function useStageIndex(): readonly StageSummary[] {
   const { protocolId, adapter } = useProtocolBuilderContext();
+  const localize = useLocalizedText();
   const stageIds = useSection(STAGE_ORDER, (section) =>
     stageIdsOf(section.document),
   );
   const ids = stageIds ?? [];
 
-  return useQueries({
+  const stored = useQueries({
     queries: ids.map((id) => ({
       ...adapter.rpcQuery('GetSection', {
         protocolId,
         sectionId: sectionId({ kind: 'stage', stageId: id }),
       }),
-      select: (section: CachedSection): StageSummary =>
+      select: (section: CachedSection): StoredStageSummary =>
         stageSummary(id, Redacted.value(section.document)),
     })),
     combine: (results) =>
@@ -148,6 +209,16 @@ export function useStageIndex(): readonly StageSummary[] {
         result.data === undefined ? [] : [result.data],
       ),
   });
+
+  return useMemo(
+    () =>
+      stored.map((stage) => ({
+        id: stage.id,
+        type: stage.type,
+        label: localize(stage.label).text,
+      })),
+    [localize, stored],
+  );
 }
 
 /**
@@ -187,9 +258,9 @@ export function useProtocolRevision(): bigint | undefined {
  * Reads the whole protocol again from the host.
  *
  * For a write made through a surface of the host's OWN, beside this contract:
- * Studio's `protocols.addInformationStage` and `protocols.moveStage` advance
- * the draft without publishing a revision, so nothing about them reaches the
- * channel and this is the only way the cache learns what they wrote. A change
+ * a host procedure that adds or moves a stage can advance the draft without
+ * publishing a revision, so nothing about it reaches the channel and this is
+ * the only way the cache learns what it wrote. A change
  * made through this contract arrives on the channel and needs none of it.
  *
  * The list is read first and awaited, so a section the write ADDED is one the
@@ -227,8 +298,18 @@ export type SubmitResult =
     }>
   | Readonly<{ status: 'notLockHolder'; holder?: Presence }>
   | Readonly<{ status: 'sectionsLocked'; blocked: readonly SectionHolder[] }>
-  | Readonly<{ status: 'invalidShape'; issues: readonly SectionIssue[] }>
-  | Readonly<{ status: 'promotionFailed'; failure: ResourceFailure }>;
+  | Readonly<{
+      status: 'invalidShape';
+      /** The section the host could not hold: the stage, or one it carried. */
+      sectionId: ProtocolSectionId;
+      issues: readonly SectionIssue[];
+    }>
+  | Readonly<{ status: 'promotionFailed'; failure: ResourceFailure }>
+  /**
+   * No answer came: the host may or may not have written the section, and the
+   * same save asked again is how to find out (see `attempt`'s `answered`).
+   */
+  | Readonly<{ status: 'unanswered' }>;
 
 /**
  * Whether this editor may write: `pending` until the host has answered the
@@ -248,9 +329,16 @@ export type SectionMutation = Readonly<{
   revision: Revision | undefined;
   access: SectionAccess;
   holder: Presence | undefined;
+  /**
+   * Writes the section whole, with the staged files it names and, for a
+   * stage, the shared words it brings in (the contract's `interfaceText`) and
+   * the codebook sections changed with it (the contract's `codebook`).
+   */
   submit(
     document: SectionDoc,
     promote?: ResourcePromotion,
+    interfaceText?: readonly InterfaceTextUpdate[],
+    codebook?: CodebookSave,
   ): Promise<SubmitResult>;
   release(): void;
 }>;
@@ -268,6 +356,19 @@ export function useSectionMutation(id: ProtocolSectionId): SectionMutation {
   const { adapter, protocolId } = useProtocolBuilderContext();
   const queryClient = useQueryClient();
   const [access, setAccess] = useState<SectionAccess>('pending');
+  // Nothing has been answered for a section yet, whatever the last one this
+  // editor was pointed at said. Reset during the render that sees the editor
+  // pointed somewhere else, rather than from the effect that acquires: an
+  // effect would draw one frame of the new section under the old one's access.
+  const [acquiringFor, setAcquiringFor] = useState({ adapter, protocolId, id });
+  if (
+    acquiringFor.adapter !== adapter ||
+    acquiringFor.protocolId !== protocolId ||
+    acquiringFor.id !== id
+  ) {
+    setAcquiringFor({ adapter, protocolId, id });
+    setAccess('pending');
+  }
   // A fault the acquire's success handler threw, which is a bug in this hook
   // rather than anything the host did. Re-thrown from render below, where the
   // nearest error boundary takes it, because the alternative is telling the
@@ -309,9 +410,6 @@ export function useSectionMutation(id: ProtocolSectionId): SectionMutation {
     wanted.current = id;
     // The save an id was kept for was of the section this editor is leaving.
     saveKey.forget();
-    // Nothing has been answered for this section yet, whatever the last one
-    // this editor was pointed at said.
-    setAccess('pending');
     void adapter.rpcCall('AcquireLock', { protocolId, sectionId: id }).then(
       (result) => {
         if (acquisition.current !== mine) {
@@ -324,13 +422,13 @@ export function useSectionMutation(id: ProtocolSectionId): SectionMutation {
           if (wanted.current !== id && result.lock === 'held') {
             void attempt(adapter, 'ReleaseLock', { protocolId, sectionId: id });
           }
-          return;
+          return undefined;
         }
         if (released.current) {
           // Acquired after unmount: hand it straight back rather than holding a
           // lock no editor is behind.
           void attempt(adapter, 'ReleaseLock', { protocolId, sectionId: id });
-          return;
+          return undefined;
         }
         try {
           // Written only once this acquire is known to be the one this editor
@@ -362,6 +460,7 @@ export function useSectionMutation(id: ProtocolSectionId): SectionMutation {
         } catch (error: unknown) {
           setHandlerFault({ error });
         }
+        return undefined;
       },
       // The acquire's own rejection, as the second argument rather than a
       // `then` chained after the success handler: chained, it would also catch
@@ -385,6 +484,8 @@ export function useSectionMutation(id: ProtocolSectionId): SectionMutation {
     async (
       document: SectionDoc,
       promote?: ResourcePromotion,
+      interfaceText?: readonly InterfaceTextUpdate[],
+      codebook?: CodebookSave,
     ): Promise<SubmitResult> => {
       if (section === undefined) {
         throw new Error(`section ${id} was submitted before it was read`);
@@ -394,7 +495,18 @@ export function useSectionMutation(id: ProtocolSectionId): SectionMutation {
       // written again. Per save rather than per edit: the next save is a
       // different document, and an id shared with the last one would be
       // answered with the revision that one wrote.
-      const requestId = saveKey.forAsk(contentHash(document));
+      // The words travel with the document, so a save of the same stage with
+      // different words is a different ask.
+      // So do the codebook changes made with it.
+      const words =
+        interfaceText === undefined || interfaceText.length === 0
+          ? undefined
+          : nonEmpty(interfaceText);
+      const changes = codebookPayload(codebook);
+      const retire = retirePayload(codebook);
+      const requestId = saveKey.forAsk(
+        stageAskHash(document, words, codebook?.staged),
+      );
       const submitted = await attempt(adapter, 'Submit', {
         protocolId,
         requestId,
@@ -402,57 +514,71 @@ export function useSectionMutation(id: ProtocolSectionId): SectionMutation {
         document: Redacted.make(document),
         revision: section.revision,
         ...(promote === undefined ? {} : { promote }),
+        ...(words === undefined ? {} : { interfaceText: words }),
+        ...(changes === undefined ? {} : { codebook: changes }),
+        ...(retire === undefined ? {} : { retire }),
       });
-      if (submitted.isSuccess || submitted.refusal !== undefined) {
-        saveKey.settled(requestId);
-      }
+      if (submitted.answered) saveKey.settled(requestId);
       if (submitted.isSuccess) {
         const { data } = submitted;
+        await readSavedCodebook(queryClient, adapter, protocolId, codebook);
         return {
           status: 'written',
           revision: data.revision,
           ...(data.promoted === undefined ? {} : { promoted: data.promoted }),
         };
       }
+      if (!submitted.answered) return { status: 'unanswered' };
       const { refusal } = submitted;
-      if (refusal?._tag === 'NotLockHolder') {
-        // The section is somebody else's now, and nothing here re-acquires it:
-        // the editor above discards the draft it could not write, and this is
-        // what stops the form it puts back from being editable. Left
-        // `editing`, every later save is refused the same way and discards
-        // another round of work — the same loss, over and over, with the
-        // editor still saying it may write.
-        setAccess('readOnly');
-        // The refusal already names the holder, so the read-only editor can
-        // say whose section it is without waiting for a lock event — and a
-        // host whose locks are always granted never sends one.
-        //
-        // Naming NOBODY is an answer as well, and the cache has to take it:
-        // that is a lease that ran out with no one taking the section, which
-        // publishes no lock event at all (the acquire that TAKES one publishes
-        // its own). What the cache still holds is this editor's own presence,
-        // from the event its own acquire published — so left alone, the
-        // read-only form it puts back tells the researcher that they are the
-        // one editing the stage they have just been refused.
-        queryClient.setQueryData<LockState>(
-          lockQueryKey(protocolId, id),
-          refusal.holder === undefined ? {} : { holder: refusal.holder },
-        );
-        return {
-          status: 'notLockHolder',
-          ...(refusal.holder === undefined ? {} : { holder: refusal.holder }),
-        };
+      if (refusal === undefined) {
+        throw new Error(`submit of ${id} was turned away by the host`);
       }
-      if (refusal?._tag === 'SectionsLocked') {
-        return { status: 'sectionsLocked', blocked: refusal.blocked };
+      switch (refusal._tag) {
+        case 'NotLockHolder': {
+          // The section is somebody else's now, and nothing here re-acquires it:
+          // the editor above discards the draft it could not write, and this is
+          // what stops the form it puts back from being editable. Left
+          // `editing`, every later save is refused the same way and discards
+          // another round of work — the same loss, over and over, with the
+          // editor still saying it may write.
+          setAccess('readOnly');
+          // The refusal already names the holder, so the read-only editor can
+          // say whose section it is without waiting for a lock event — and a
+          // host whose locks are always granted never sends one.
+          //
+          // Naming NOBODY is an answer as well, and the cache has to take it:
+          // that is a lease that ran out with no one taking the section, which
+          // publishes no lock event at all (the acquire that TAKES one publishes
+          // its own). What the cache still holds is this editor's own presence,
+          // from the event its own acquire published — so left alone, the
+          // read-only form it puts back tells the researcher that they are the
+          // one editing the stage they have just been refused.
+          queryClient.setQueryData<LockState>(
+            lockQueryKey(protocolId, id),
+            refusal.holder === undefined ? {} : { holder: refusal.holder },
+          );
+          return {
+            status: 'notLockHolder',
+            ...(refusal.holder === undefined ? {} : { holder: refusal.holder }),
+          };
+        }
+        case 'SectionsLocked':
+          return { status: 'sectionsLocked', blocked: refusal.blocked };
+        case 'InvalidShape':
+          return {
+            status: 'invalidShape',
+            sectionId: refusal.sectionId,
+            issues: refusal.issues,
+          };
+        case 'PromotionFailed':
+          return { status: 'promotionFailed', failure: refusal.failure };
+        case 'ProtocolNotFound':
+        case 'SectionNotFound':
+          // The protocol or the stage has gone, so no save of it can land.
+          throw refusal;
       }
-      if (refusal?._tag === 'InvalidShape') {
-        return { status: 'invalidShape', issues: refusal.issues };
-      }
-      if (refusal?._tag === 'PromotionFailed') {
-        return { status: 'promotionFailed', failure: refusal.failure };
-      }
-      throw refusal ?? new Error(`submit of ${id} failed`);
+      // Every refusal is placed above: a new one does not type-check here.
+      return refusal satisfies never;
     },
     [adapter, protocolId, id, queryClient, saveKey, section],
   );
@@ -483,23 +609,25 @@ function entityTypeSummary(
       ? ref.typeId
       : id;
   const shape = document.shape;
-  const defaultShape =
+  const storedDefault =
     shape !== null && typeof shape === 'object' && 'default' in shape
       ? shape.default
       : undefined;
+  const customShapes = readCustomShapes(document.customShapes);
   return {
     id: typeId,
     name: typeof document.name === 'string' ? document.name : typeId,
     ...(typeof document.color === 'string' ? { color: document.color } : {}),
-    ...(typeof defaultShape === 'string' ? { shape: defaultShape } : {}),
+    ...(isNodeShapeReference(storedDefault) ? { shape: storedDefault } : {}),
+    ...(customShapes === undefined ? {} : { customShapes }),
   };
 }
 
-function stageSummary(id: string, document: SectionDoc): StageSummary {
+function stageSummary(id: string, document: SectionDoc): StoredStageSummary {
   return {
     id,
     type: typeof document.type === 'string' ? document.type : '',
-    label: typeof document.label === 'string' ? document.label : '',
+    label: document.label,
   };
 }
 
@@ -508,4 +636,14 @@ function stageIdsOf(document: SectionDoc): string[] {
   return Array.isArray(stages)
     ? stages.filter((entry): entry is string => typeof entry === 'string')
     : [];
+}
+
+/**
+ * The contract takes the words a stage brings in as a non-empty list, which
+ * a caller has already checked `updates` is.
+ */
+export function nonEmpty<T>(updates: readonly T[]): readonly [T, ...T[]] {
+  const [first, ...rest] = updates;
+  if (first === undefined) throw new Error('expected at least one update');
+  return [first, ...rest];
 }

@@ -5,31 +5,57 @@ import { describe, expect, it } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import FieldNamespace from '@codaco/fresco-ui/form/FieldNamespace';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
+import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
+import { testId } from '../../testing/testId.ts';
+
+const en = (text: string) => ({ 'en-US': text });
 
 const renderField = (fields: SectionDoc, children: ReactNode) =>
   renderStageEditor({
-    stage: { type: 'Information', fields },
-    sections: <BuilderSection title="Introduction">{children}</BuilderSection>,
+    stage: {
+      id: testId('field-seeding-stage'),
+      type: 'Information',
+      fields,
+    },
+    sections: (
+      <BuilderSection sectionKey="introduction" title="Introduction">
+        {children}
+      </BuilderSection>
+    ),
   });
 
 describe('a field seeded from the document the form was handed', () => {
   it('seeds a field from the path it is really registered under', async () => {
-    renderField(
-      { label: 'Welcome', introductionPanel: { title: 'Before we start' } },
-      <FieldNamespace prefix="introductionPanel">
-        <Field name="title" label="Panel title" component={InputField} />
-      </FieldNamespace>,
-    );
+    renderStageEditor({
+      stage: {
+        type: 'EgoForm',
+        fields: {
+          label: en('About you'),
+          form: { title: en('Before we start') },
+        },
+      },
+      sections: (
+        <BuilderSection sectionKey="introduction" title="Introduction">
+          <FieldNamespace prefix="form">
+            <Field
+              name="title"
+              label="Form title"
+              component={LocalizedInputField}
+            />
+          </FieldNamespace>
+        </BuilderSection>
+      ),
+    });
 
     // The namespace is part of where this field lives. Reading the opened
     // document from the root instead would start the control blank and then
     // save that blank over what the author wrote.
     await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Panel title' })).toHaveValue(
+      expect(screen.getByRole('textbox', { name: 'Form title' })).toHaveValue(
         'Before we start',
       ),
     );
@@ -38,7 +64,7 @@ describe('a field seeded from the document the form was handed', () => {
   it('treats an opaque name as one key rather than a route', async () => {
     renderField(
       {
-        label: 'Welcome',
+        label: en('Welcome'),
         // A protocol-authored variable id, which may contain a dot and is not
         // a path into anything.
         attributes: { 'person.age': 'seeded' },
@@ -123,7 +149,7 @@ const SetBounds = (({
 describe('a field mounting beneath overlapping fields', () => {
   it('starts from the opened document rather than a parked edit beneath a mounted container', async () => {
     const harness = renderField(
-      { label: 'Welcome', settings: { bounds: { min: 'one' } } },
+      { label: en('Welcome'), settings: { bounds: { min: 'one' } } },
       <>
         <Field name="settings" label="Settings" component={ValueOutput} />
         <Collapsible label="bounds">
@@ -161,24 +187,41 @@ describe('a field mounting beneath overlapping fields', () => {
   });
 });
 
-/** A control that replaces the whole list it is registered at. */
+/**
+ * A skip logic holding one rule, written the way a stage holds it. The rule
+ * names an ego attribute the fixture protocol's codebook really has, so a
+ * stage holding it is one the protocol would take.
+ */
+const skipLogicOf = (value: string) => ({
+  action: 'SHOW',
+  filter: {
+    rules: [
+      {
+        type: 'ego',
+        id: testId('rule-1'),
+        options: {
+          operator: 'CONTAINS',
+          attribute: '3377af3f-3c79-41da-9b0b-6570fb519b93',
+          value,
+        },
+      },
+    ],
+  },
+});
+
+/** A control that replaces the whole skip logic it is registered at. */
 const SetItems = (({
   onChange,
 }: Readonly<{ onChange?: (value: unknown) => void }>) => (
-  <button
-    type="button"
-    onClick={() =>
-      onChange?.([{ id: 'item-1', type: 'text', content: 'Rewritten' }])
-    }
-  >
-    Rewrite the items
+  <button type="button" onClick={() => onChange?.(skipLogicOf('Rewritten'))}>
+    Rewrite the rule
   </button>
 )) as ComponentType<Record<string, unknown>>;
 
 const SEEDED_ITEMS: SectionDoc = {
-  label: 'Welcome',
-  title: 'Welcome to the study',
-  items: [{ id: 'item-1', type: 'text', content: 'As it was seeded' }],
+  label: en('Welcome'),
+  content: en('Welcome to the study'),
+  skipLogic: skipLogicOf('As it was seeded'),
 };
 
 /**
@@ -195,12 +238,12 @@ const SEEDED_ITEMS: SectionDoc = {
 describe('a field mounting beneath a container holding an unsaved edit', () => {
   const overlappingItems = (
     <>
-      <Field name="items" label="Page items" component={SetItems} />
-      <Disclosure label="Show the first item">
+      <Field name="skipLogic" label="Skip logic" component={SetItems} />
+      <Disclosure label="Show the rule's value">
         <Field
-          name="items[0].content"
+          name="skipLogic.filter.rules[0].options.value"
           nameMode="path"
-          label="First item"
+          label="Rule value"
           component={InputField}
         />
       </Disclosure>
@@ -209,40 +252,46 @@ describe('a field mounting beneath a container holding an unsaved edit', () => {
 
   it('shows the edit rather than the value it replaced', async () => {
     const harness = renderStageEditor({
-      stage: { type: 'Information', fields: SEEDED_ITEMS },
+      stage: {
+        id: testId('field-seeding-stage'),
+        type: 'Information',
+        fields: SEEDED_ITEMS,
+      },
       sections: overlappingItems,
     });
 
     await harness.user.click(
-      await harness.findByRole('button', { name: 'Rewrite the items' }),
+      await harness.findByRole('button', { name: 'Rewrite the rule' }),
     );
     await harness.user.click(
-      harness.getByRole('button', { name: 'Show the first item' }),
+      harness.getByRole('button', { name: "Show the rule's value" }),
     );
 
     expect(
-      await harness.findByRole('textbox', { name: 'First item' }),
+      await harness.findByRole('textbox', { name: 'Rule value' }),
     ).toHaveValue('Rewritten');
   });
 
   it('does not write the replaced draft back over it on save', async () => {
     const harness = renderStageEditor({
-      stage: { type: 'Information', fields: SEEDED_ITEMS },
+      stage: {
+        id: testId('field-seeding-stage'),
+        type: 'Information',
+        fields: SEEDED_ITEMS,
+      },
       sections: overlappingItems,
     });
 
     await harness.user.click(
-      await harness.findByRole('button', { name: 'Rewrite the items' }),
+      await harness.findByRole('button', { name: 'Rewrite the rule' }),
     );
     await harness.user.click(
-      harness.getByRole('button', { name: 'Show the first item' }),
+      harness.getByRole('button', { name: "Show the rule's value" }),
     );
-    await harness.findByRole('textbox', { name: 'First item' });
+    await harness.findByRole('textbox', { name: 'Rule value' });
 
     const request = await harness.submit();
 
-    expect(request?.stageDocument.items).toEqual([
-      { id: 'item-1', type: 'text', content: 'Rewritten' },
-    ]);
+    expect(request?.stageDocument.skipLogic).toEqual(skipLogicOf('Rewritten'));
   });
 });

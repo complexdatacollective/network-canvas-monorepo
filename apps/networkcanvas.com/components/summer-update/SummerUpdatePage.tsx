@@ -1,12 +1,7 @@
 'use client';
 
 import { ExternalLink } from 'lucide-react';
-import {
-  AnimatePresence,
-  LayoutGroup,
-  motion,
-  useReducedMotion,
-} from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useTranslations } from 'next-intl';
 import Image from 'next/image';
 import { Fragment, type ReactNode, useState } from 'react';
@@ -16,9 +11,11 @@ import { Badge } from '@codaco/fresco-ui/Badge';
 import Definition from '@codaco/fresco-ui/Definition';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import InterfacePicture from '@codaco/interface-images/InterfacePicture';
+import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 import { Footer } from '~/components/layout/Footer';
 import { Reveal } from '~/components/ui/Reveal';
 import { cn } from '~/lib/cn';
@@ -151,7 +148,7 @@ function renderCommunityLink(chunks: ReactNode) {
   return (
     <NativeLink
       className="[--link:var(--color-sea-serpent)]"
-      href="https://community.networkcanvas.com/"
+      href={COMMUNITY_FORUM_URL}
     >
       {chunks}
     </NativeLink>
@@ -190,7 +187,7 @@ export function SummerUpdatePage() {
     interviewer: t('features.groups.interviewer'),
     fresco: t('features.groups.fresco'),
   };
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = usePrefersReducedMotion();
   const [selectedInterface, setSelectedInterface] = useState(0);
   const [selectedCompatibilityRow, setSelectedCompatibilityRow] = useState<
     number | null
@@ -852,7 +849,7 @@ export function SummerUpdatePage() {
                                 },
                               )}
                               aria-pressed={selectedCompatibilityRow === index}
-                              className="focusable col-span-4 grid grid-cols-4 items-center gap-4 text-left"
+                              className="focusable col-span-4 grid grid-cols-4 items-center gap-4 text-start"
                               onClick={() => setSelectedCompatibilityRow(index)}
                             >
                               <span
@@ -875,7 +872,7 @@ export function SummerUpdatePage() {
                               <StatusChip status={row.schema8} />
                             </button>
                             {hasClassicAppDefinition ? (
-                              <span className="text-text absolute inset-y-0 left-6 z-10 flex items-center font-bold">
+                              <span className="text-text absolute inset-y-0 inset-s-6 z-10 flex items-center font-bold">
                                 {renderCompatibilityAppName(row.id, row.app)}
                                 {' '}
                                 {row.version ? (

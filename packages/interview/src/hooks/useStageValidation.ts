@@ -1,13 +1,12 @@
 'use client';
 
-import { type ReactNode, useContext, useEffect, useRef } from 'react';
-
-import type { ToastVariant } from '@codaco/fresco-ui/Toast';
+import { useContext, useEffect, useLayoutEffect, useRef } from 'react';
 
 import type { StageValidationKind } from '../analytics/events';
 import { useTrack } from '../analytics/useTrack';
 import { StageMetadataContext } from '../contexts/StageMetadataContext';
-import { useInterviewToast } from '../toast/useInterviewToast';
+import type { InterviewNoticeContent } from '../toast/InterviewNotice';
+import { useNavigationHints } from '../toast/useNavigationHints';
 import type { Direction, NavigationIntent } from '../types';
 
 type StageConstraint = {
@@ -19,11 +18,11 @@ type StageConstraint = {
    * Never a rendered message.
    */
   kind?: StageValidationKind;
-  toast: {
-    description: string | ReactNode;
-    variant: ToastVariant;
-    anchor: 'forward' | 'backward';
-    icon?: ReactNode;
+  /**
+   * Shown on the button that the participant pressed while the constraint
+   * is not met, and closed once it is met.
+   */
+  hint: Pick<InterviewNoticeContent, 'description' | 'variant' | 'icon'> & {
     timeout?: number;
   };
 };
@@ -32,46 +31,58 @@ type UseStageValidationOptions = {
   constraints: StageConstraint[];
 };
 
+/**
+ * Keeps the participant on the stage while any of its constraints is not
+ * met, with a hint on Back or Next that says why.
+ */
 function useStageValidation({ constraints }: UseStageValidationOptions) {
   const registerBeforeNext = useContext(StageMetadataContext);
-  const { showToast, closeToast } = useInterviewToast();
+  const { showHint, closeHint } = useNavigationHints();
   const track = useTrack();
 
   const constraintsRef = useRef(constraints);
-  constraintsRef.current = constraints;
+  useLayoutEffect(() => {
+    constraintsRef.current = constraints;
+  });
 
-  // Track active constraint toasts: constraint index -> toast ID
-  const activeToastsRef = useRef(new Map<number, string>());
+  // The hint shown for each constraint: constraint index -> hint id
+  const activeHintsRef = useRef(new Map<number, string>());
   // Track previous isMet values for auto-close
   const prevIsMetRef = useRef<boolean[]>([]);
 
-  // Auto-close toasts when constraints transition from unmet -> met
+  // Close hints when their constraints go from unmet to met
   useEffect(() => {
     const prevValues = prevIsMetRef.current;
-    const activeToasts = activeToastsRef.current;
+    const activeHints = activeHintsRef.current;
 
     constraints.forEach((constraint, index) => {
       if (constraint.isMet && prevValues[index] === false) {
-        const toastId = activeToasts.get(index);
-        if (toastId) {
-          closeToast(toastId);
-          activeToasts.delete(index);
+        const hintId = activeHints.get(index);
+        if (hintId) {
+          closeHint(hintId);
+          activeHints.delete(index);
         }
       }
     });
 
     prevIsMetRef.current = constraints.map((c) => c.isMet);
-  }, [constraints, closeToast]);
+  }, [constraints, closeHint]);
+
+  // A stage with nothing to check registers no handler: navigation treats any
+  // registered handler as a reason to keep Next live at a review's end.
+  const hasConstraints = constraints.length > 0;
 
   // Register the keyed beforeNext handler
   useEffect(() => {
+    if (!hasConstraints) return undefined;
+
     const handler = (direction: Direction, intent: NavigationIntent) => {
       if (intent === 'jump') {
         return true;
       }
 
       const currentConstraints = constraintsRef.current;
-      const activeToasts = activeToastsRef.current;
+      const activeHints = activeHintsRef.current;
 
       for (let i = 0; i < currentConstraints.length; i++) {
         const constraint = currentConstraints[i]!;
@@ -84,15 +95,17 @@ function useStageValidation({ constraints }: UseStageValidationOptions) {
             direction,
           });
 
-          if (!activeToasts.has(i)) {
-            const toastId = showToast({
-              ...constraint.toast,
+          if (!activeHints.has(i)) {
+            const hintId = showHint({
+              ...constraint.hint,
+              // On the button that was pressed.
+              target: direction === 'forwards' ? 'forward' : 'backward',
               onRemove: () => {
-                activeToasts.delete(i);
+                activeHints.delete(i);
               },
             });
 
-            activeToasts.set(i, toastId);
+            activeHints.set(i, hintId);
           }
 
           return false;
@@ -104,19 +117,19 @@ function useStageValidation({ constraints }: UseStageValidationOptions) {
 
     registerBeforeNext('stageValidation', handler);
 
-    const activeToasts = activeToastsRef.current;
+    const activeHints = activeHintsRef.current;
 
     return () => {
       registerBeforeNext('stageValidation', null);
 
-      for (const toastId of activeToasts.values()) {
-        closeToast(toastId);
+      for (const hintId of activeHints.values()) {
+        closeHint(hintId);
       }
-      activeToasts.clear();
+      activeHints.clear();
     };
-  }, [registerBeforeNext, showToast, closeToast, track]);
+  }, [hasConstraints, registerBeforeNext, showHint, closeHint, track]);
 
-  return { showToast, closeToast };
+  return { showHint, closeHint };
 }
 
 export default useStageValidation;

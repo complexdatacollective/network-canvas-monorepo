@@ -1,0 +1,1253 @@
+{
+  "name": "Fresco Release Test (schema 9)",
+  "description": "Purpose-built schema 9 protocol for the Fresco release test. It is conducted on every run and shaped around what schema 9 added: a language chooser, text that shows dynamic values, a bin that keeps the participant until everyone is placed, a stage with nobody to show, the redesigned Family Pedigree with names encrypted by the participant’s passphrase, and two finish stages that end the interview differently. Generated with SyntheticInterview; see apps/fresco/release-test/scripts/schema9-interview-lane.mjs.",
+  "schemaVersion": 9,
+  "localization": {
+    "defaultLocale": "en",
+    "locales": ["en", "es"]
+  },
+  "codebook": {
+    "node": {
+      "f37ad799-bba7-537b-ada5-60eac0036ea1": {
+        "name": "Person",
+        "color": "node-color-seq-1",
+        "icon": "add-a-person",
+        "shape": {
+          "default": "circle"
+        },
+        "variables": {
+          "8222e1d1-28e5-561e-9033-242194ec9dfb": {
+            "name": "name",
+            "type": "text",
+            "validation": {
+              "required": true
+            }
+          },
+          "82ee67e8-c1c2-5f68-868d-efb95113e814": {
+            "name": "hours",
+            "type": "number",
+            "component": "Number"
+          },
+          "e24ee7e4-5169-5d77-894f-ecd5479d12ec": {
+            "name": "context",
+            "type": "categorical",
+            "options": [
+              {
+                "id": "b7289c97-60b8-5788-b990-07661b1ba01f",
+                "label": {
+                  "en": "Work",
+                  "es": "Trabajo"
+                },
+                "value": "work"
+              },
+              {
+                "id": "413acdfc-a242-5363-a690-1f5abf772d2e",
+                "label": {
+                  "en": "Family",
+                  "es": "Familia"
+                },
+                "value": "family"
+              },
+              {
+                "id": "e51f3267-49ed-524d-b58f-c7e76ba219dd",
+                "label": {
+                  "en": "Neighbourhood",
+                  "es": "Barrio"
+                },
+                "value": "neighbourhood"
+              }
+            ]
+          },
+          "5cb9386e-0dec-5594-b877-04f5f9b13a75": {
+            "name": "closeness",
+            "type": "ordinal",
+            "options": [
+              {
+                "id": "3e3e4cc3-62a9-5817-8a1f-10cf25331043",
+                "label": {
+                  "en": "Close",
+                  "es": "Cercano"
+                },
+                "value": 1
+              },
+              {
+                "id": "8c449c91-556a-5db4-8dff-abe2b34dcb04",
+                "label": {
+                  "en": "Not close",
+                  "es": "No cercano"
+                },
+                "value": 2
+              }
+            ]
+          },
+          "61017b9f-2b03-58a6-aa37-91e911dd0a17": {
+            "name": "is_pet",
+            "type": "boolean"
+          }
+        }
+      },
+      "4b00deb4-c117-56d8-b086-8e6fe6c802c1": {
+        "name": "Relative",
+        "color": "node-color-seq-2",
+        "icon": "add-a-person",
+        "shape": {
+          "default": "circle"
+        },
+        "variables": {
+          "26a55385-accf-5488-b140-cc715535d19e": {
+            "name": "name",
+            "type": "text",
+            "encrypted": true
+          },
+          "8b070246-416f-5ecf-8a3d-d03be490d607": {
+            "name": "genderIdentity",
+            "type": "categorical",
+            "options": [
+              {
+                "id": "c018ef12-f719-541b-ab4d-f273f977fb29",
+                "value": "woman",
+                "label": {
+                  "en": "Woman",
+                  "es": "Mujer"
+                }
+              },
+              {
+                "id": "a099df44-2a50-5e3f-a3d5-547a10f27d81",
+                "value": "man",
+                "label": {
+                  "en": "Man",
+                  "es": "Hombre"
+                }
+              },
+              {
+                "id": "0784d673-5d3a-55e9-aa62-a76b539f578f",
+                "value": "nonBinary",
+                "label": {
+                  "en": "Non-binary",
+                  "es": "No binario"
+                }
+              },
+              {
+                "id": "a6b3bc6e-3d28-53dc-93af-d8b842b24020",
+                "value": "differentIdentity",
+                "label": {
+                  "en": "A different identity",
+                  "es": "Otra identidad"
+                }
+              },
+              {
+                "id": "5b58f563-2c6b-53a5-b1af-dd6c5c775bbd",
+                "value": "unknown",
+                "label": {
+                  "en": "Don’t know",
+                  "es": "No lo sé"
+                }
+              },
+              {
+                "id": "7fe5e886-010f-506e-a04f-c2f01184f3a0",
+                "value": "preferNotToSay",
+                "label": {
+                  "en": "Prefer not to say",
+                  "es": "Prefiero no decirlo"
+                }
+              }
+            ]
+          },
+          "fead4aa4-e6d1-51ce-a907-d92150e1ec56": {
+            "name": "sexAssignedAtBirth",
+            "type": "categorical",
+            "options": [
+              {
+                "id": "18ac3e1f-5180-5075-a273-04608adb4831",
+                "value": "female",
+                "label": {
+                  "en": "Female",
+                  "es": "Femenino"
+                }
+              },
+              {
+                "id": "a94e202c-7532-5bea-bd6a-1b3baf088167",
+                "value": "male",
+                "label": {
+                  "en": "Male",
+                  "es": "Masculino"
+                }
+              },
+              {
+                "id": "0c7637a3-6850-5431-9953-7f5aa18e387d",
+                "value": "intersex",
+                "label": {
+                  "en": "Intersex",
+                  "es": "Intersexual"
+                }
+              },
+              {
+                "id": "d86dd2ba-eb4d-5334-ae72-7c180724c278",
+                "value": "unknown",
+                "label": {
+                  "en": "Don’t know",
+                  "es": "No lo sé"
+                }
+              },
+              {
+                "id": "21c9d67f-b0d0-522c-b10b-70149f3a6f6f",
+                "value": "preferNotToSay",
+                "label": {
+                  "en": "Prefer not to say",
+                  "es": "Prefiero no decirlo"
+                }
+              }
+            ]
+          },
+          "64f47678-a046-5566-979f-2984c4650f72": {
+            "name": "isEgo",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "edge": {
+      "18503667-c4e7-5b58-a196-fc90813a0d96": {
+        "name": "Family",
+        "color": "edge-color-seq-1",
+        "variables": {
+          "ea2ffb06-1ebf-59e8-8976-5764835e477b": {
+            "name": "kind",
+            "type": "categorical",
+            "options": [
+              {
+                "id": "a120b986-ec7d-5144-88cc-399be83335d6",
+                "value": "partner",
+                "label": {
+                  "en": "Partner",
+                  "es": "Pareja"
+                }
+              },
+              {
+                "id": "39850206-df66-5b22-b710-d5b7d5a4815d",
+                "value": "biological",
+                "label": {
+                  "en": "Biological parent",
+                  "es": "Progenitor biológico"
+                }
+              },
+              {
+                "id": "f194fe5e-3086-500a-b9a0-97ae598a9daa",
+                "value": "adoptive",
+                "label": {
+                  "en": "Adoptive parent",
+                  "es": "Progenitor adoptivo"
+                }
+              },
+              {
+                "id": "4153dab8-fbce-593f-8774-7bd0f61991c3",
+                "value": "social",
+                "label": {
+                  "en": "Step or social parent",
+                  "es": "Padrastro, madrastra o progenitor social"
+                }
+              },
+              {
+                "id": "215b9519-ee23-5ff9-9d23-1676bc42989c",
+                "value": "donor",
+                "label": {
+                  "en": "Egg or sperm donor",
+                  "es": "Donante de óvulos o esperma"
+                }
+              },
+              {
+                "id": "18ec0591-adc6-5c9c-93a2-468057582453",
+                "value": "surrogate",
+                "label": {
+                  "en": "Surrogate",
+                  "es": "Gestante subrogada"
+                }
+              },
+              {
+                "id": "ff0fdc9b-4e97-590b-98d4-152de45a4ef6",
+                "value": "identicalTwin",
+                "label": {
+                  "en": "Identical twin",
+                  "es": "Gemelo idéntico"
+                }
+              },
+              {
+                "id": "d4145124-d456-507e-b887-db26f7127a4d",
+                "value": "fraternalTwin",
+                "label": {
+                  "en": "Fraternal twin",
+                  "es": "Mellizo"
+                }
+              },
+              {
+                "id": "9c386213-f1ba-562c-a02d-fa59e2cefaa0",
+                "value": "unknownZygosityTwin",
+                "label": {
+                  "en": "Twin, not known if identical",
+                  "es": "Gemelo, sin saber si idéntico"
+                }
+              }
+            ]
+          },
+          "003854c0-4c1b-545c-9ead-c968a3ff51a2": {
+            "name": "gestationalCarrier",
+            "type": "boolean"
+          },
+          "959b623c-21c3-5300-b7f2-63e2cf1af34f": {
+            "name": "currentPartner",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "ego": {
+      "variables": {
+        "da7d8d07-b30e-5f7b-80fb-7ee2cd9c6ad0": {
+          "name": "ego_name",
+          "type": "text",
+          "component": "Text",
+          "validation": {
+            "required": true
+          }
+        },
+        "e9f21876-b930-52ca-bf9e-7f7a4d4d1e39": {
+          "name": "consent",
+          "type": "boolean",
+          "component": "Boolean",
+          "options": [
+            {
+              "label": {
+                "en": "Yes, I agree",
+                "es": "Sí, acepto"
+              },
+              "value": true
+            },
+            {
+              "label": {
+                "en": "No, I do not agree",
+                "es": "No, no acepto"
+              },
+              "value": false,
+              "negative": true
+            }
+          ],
+          "validation": {
+            "required": true
+          }
+        }
+      }
+    }
+  },
+  "stages": [
+    {
+      "id": "832fa593-e307-55cf-823f-3b4c5647aa26",
+      "type": "LanguageChooser",
+      "label": {
+        "en": "Language",
+        "es": "Idioma"
+      },
+      "title": {
+        "en": "Choose a language",
+        "es": "Elige un idioma"
+      }
+    },
+    {
+      "id": "322c897b-0762-57f6-93f2-9d44699ca338",
+      "type": "Information",
+      "label": {
+        "en": "Welcome",
+        "es": "Bienvenida"
+      },
+      "content": {
+        "en": "# Welcome\n\nThis interview was started on {now}.",
+        "es": "# Bienvenida\n\nEsta entrevista se empezó el {now}."
+      }
+    },
+    {
+      "id": "4badd6ae-28a8-5573-861e-121d5a911938",
+      "type": "EgoForm",
+      "label": {
+        "en": "About you",
+        "es": "Sobre ti"
+      },
+      "introductionPanel": {
+        "title": {
+          "en": "About you",
+          "es": "Sobre ti"
+        }
+      },
+      "form": {
+        "fields": [
+          {
+            "id": "064c0dfc-10e5-541f-9b70-b9119ade6af4",
+            "variable": "da7d8d07-b30e-5f7b-80fb-7ee2cd9c6ad0",
+            "prompt": {
+              "en": "What is your name?",
+              "es": "¿Cómo te llamas?"
+            }
+          },
+          {
+            "id": "5f97e59f-07d3-5078-85da-184308ed8000",
+            "variable": "e9f21876-b930-52ca-bf9e-7f7a4d4d1e39",
+            "prompt": {
+              "en": "Do you agree to take part?",
+              "es": "¿Aceptas participar?"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "03c4c152-a167-5d56-bddf-e89e0d52ad6a",
+      "type": "Anonymisation",
+      "label": {
+        "en": "Privacy",
+        "es": "Privacidad"
+      },
+      "skipLogic": {
+        "action": "SKIP",
+        "filter": {
+          "rules": [
+            {
+              "id": "1f257cad-8470-5de7-bc47-12f402814165",
+              "type": "ego",
+              "options": {
+                "attribute": "e9f21876-b930-52ca-bf9e-7f7a4d4d1e39",
+                "operator": "EXACTLY",
+                "value": false
+              }
+            }
+          ]
+        },
+        "destination": {
+          "type": "stage",
+          "stageId": "1dd347f7-e4ba-5467-9778-03c9bc9ea149"
+        }
+      },
+      "explanationText": {
+        "en": "# Protect your family’s names\n\nChoose a passphrase. The names of your family are encrypted with it, so nobody but you can read them.",
+        "es": "# Protege los nombres de tu familia\n\nElige una frase de contraseña. Los nombres de tu familia se cifran con ella, para que nadie más que tú pueda leerlos."
+      }
+    },
+    {
+      "id": "01aad786-e3ec-5e11-ad7e-a912239cbb5d",
+      "type": "Information",
+      "label": {
+        "en": "Greeting",
+        "es": "Saludo"
+      },
+      "content": {
+        "en": "# {ego_da7d8d07_b30e_5f7b_80fb_7ee2cd9c6ad0, select, missing {Hello} other {Hello, {ego_da7d8d07_b30e_5f7b_80fb_7ee2cd9c6ad0}}}\n\nThank you{ego_da7d8d07_b30e_5f7b_80fb_7ee2cd9c6ad0, select, missing {.} other {, {ego_da7d8d07_b30e_5f7b_80fb_7ee2cd9c6ad0}.}} Next, tell us about the people you know.",
+        "es": "# {ego_da7d8d07_b30e_5f7b_80fb_7ee2cd9c6ad0, select, missing {Hola} other {Hola, {ego_da7d8d07_b30e_5f7b_80fb_7ee2cd9c6ad0}}}\n\nGracias{ego_da7d8d07_b30e_5f7b_80fb_7ee2cd9c6ad0, select, missing {.} other {, {ego_da7d8d07_b30e_5f7b_80fb_7ee2cd9c6ad0}.}} Ahora, háblanos de las personas que conoces."
+      }
+    },
+    {
+      "id": "3f242aec-7da7-5aab-b3e6-7066cceec574",
+      "type": "NameGeneratorQuickAdd",
+      "label": {
+        "en": "People",
+        "es": "Personas"
+      },
+      "subject": {
+        "entity": "node",
+        "types": ["f37ad799-bba7-537b-ada5-60eac0036ea1"]
+      },
+      "prompts": [
+        {
+          "id": "d233145b-85c1-5a6b-9d47-27c38bca3589",
+          "text": {
+            "en": "Who are the people you know?",
+            "es": "¿Quiénes son las personas que conoces?"
+          }
+        }
+      ],
+      "quickAdd": "8222e1d1-28e5-561e-9033-242194ec9dfb",
+      "addNamePlaceholder": {
+        "en": "Type a name, then press Enter",
+        "es": "Escribe un nombre y pulsa Intro"
+      }
+    },
+    {
+      "id": "34ae9efa-7037-504c-a629-30283860c2fe",
+      "type": "AlterForm",
+      "label": {
+        "en": "About each person",
+        "es": "Sobre cada persona"
+      },
+      "subject": {
+        "entity": "node",
+        "types": ["f37ad799-bba7-537b-ada5-60eac0036ea1"]
+      },
+      "form": {
+        "fields": [
+          {
+            "id": "498b3f9b-7894-5b47-93af-b5f7a0f7e4ee",
+            "variable": "82ee67e8-c1c2-5f68-868d-efb95113e814",
+            "prompt": {
+              "en": "How many hours a week do you spend with {node_label}?",
+              "es": "¿Cuántas horas a la semana pasas con {node_label}?"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "6c7da068-e884-5ae8-ad55-632d0f1fad78",
+      "type": "CategoricalBin",
+      "label": {
+        "en": "Context",
+        "es": "Contexto"
+      },
+      "subject": {
+        "entity": "node",
+        "types": ["f37ad799-bba7-537b-ada5-60eac0036ea1"]
+      },
+      "prompts": [
+        {
+          "id": "1efee686-9932-5eae-bcc3-3f49ce985fec",
+          "text": {
+            "en": "Where do you know each person from?",
+            "es": "¿De dónde conoces a cada persona?"
+          },
+          "variable": "e24ee7e4-5169-5d77-894f-ecd5479d12ec"
+        }
+      ],
+      "behaviours": {
+        "interactionMode": "select",
+        "requireCompletePlacement": true
+      },
+      "unplacedNodesNotice": {
+        "en": "You must place every item before you can continue.",
+        "es": "Debes colocar todos los elementos antes de continuar."
+      }
+    },
+    {
+      "id": "84550fb5-ea3b-5f8d-acda-684677280003",
+      "type": "OrdinalBin",
+      "label": {
+        "en": "Pets",
+        "es": "Mascotas"
+      },
+      "filter": {
+        "rules": [
+          {
+            "id": "daf582f0-c1b5-5f58-aaa6-46ef71f5b96f",
+            "type": "node",
+            "options": {
+              "type": "f37ad799-bba7-537b-ada5-60eac0036ea1",
+              "attribute": "61017b9f-2b03-58a6-aa37-91e911dd0a17",
+              "operator": "EXACTLY",
+              "value": true
+            }
+          }
+        ]
+      },
+      "subject": {
+        "entity": "node",
+        "types": ["f37ad799-bba7-537b-ada5-60eac0036ea1"]
+      },
+      "prompts": [
+        {
+          "id": "673a7e0f-1a35-5931-9fbe-4ac8a62b54e2",
+          "text": {
+            "en": "How close are you to each pet?",
+            "es": "¿Qué tan cercano eres a cada mascota?"
+          },
+          "variable": "5cb9386e-0dec-5594-b877-04f5f9b13a75",
+          "color": "ord-color-seq-1"
+        }
+      ]
+    },
+    {
+      "id": "58c739fd-59d7-5a5b-992d-91ced6827f0f",
+      "type": "FamilyPedigree",
+      "label": {
+        "en": "Family",
+        "es": "Familia"
+      },
+      "subject": {
+        "entity": "node",
+        "types": ["4b00deb4-c117-56d8-b086-8e6fe6c802c1"]
+      },
+      "prompt": {
+        "en": "Add the members of your family.",
+        "es": "Añade a los miembros de tu familia."
+      },
+      "nodeConfiguration": {
+        "nameAttribute": "26a55385-accf-5488-b140-cc715535d19e",
+        "genderIdentity": {
+          "attribute": "8b070246-416f-5ecf-8a3d-d03be490d607",
+          "terms": [
+            {
+              "value": "woman",
+              "words": "feminine"
+            },
+            {
+              "value": "man",
+              "words": "masculine"
+            },
+            {
+              "value": "nonBinary",
+              "words": "neutral"
+            },
+            {
+              "value": "differentIdentity",
+              "words": "neutral"
+            },
+            {
+              "value": "unknown",
+              "words": "unknown"
+            },
+            {
+              "value": "preferNotToSay",
+              "words": "neutral"
+            }
+          ]
+        },
+        "sexAssignedAtBirthAttribute": "fead4aa4-e6d1-51ce-a907-d92150e1ec56",
+        "egoAttribute": "64f47678-a046-5566-979f-2984c4650f72",
+        "nameField": {
+          "prompt": {
+            "en": "Name (optional)",
+            "es": "Nombre (opcional)"
+          },
+          "hint": {
+            "en": "A first name or nickname is fine. If you don’t know it, leave this blank and they will be shown by how they are related to you.",
+            "es": "Basta con un nombre o un apodo. Si no lo sabes, deja este campo vacío y se mostrará según su parentesco contigo."
+          }
+        }
+      },
+      "edgeConfiguration": {
+        "type": "18503667-c4e7-5b58-a196-fc90813a0d96",
+        "kindAttribute": "ea2ffb06-1ebf-59e8-8976-5764835e477b",
+        "gestationalCarrierAttribute": "003854c0-4c1b-545c-9ead-c968a3ff51a2",
+        "currentPartnerAttribute": "959b623c-21c3-5300-b7f2-63e2cf1af34f"
+      },
+      "wording": {
+        "alsoParentOfLabel": {
+          "en": "Are they also the parent of…",
+          "es": "¿También es progenitor de…?"
+        },
+        "biologicalParentBoth": {
+          "en": "{firstIsYou, select, true {Both you and {second}} other {Both {first} and {second}}}",
+          "es": "{firstIsYou, select, true {Tanto tú como {second}} other {Tanto {first} como {second}}}"
+        },
+        "biologicalParentHint": {
+          "en": "A parent who is not a biological parent is added as a step or social parent.",
+          "es": "Un progenitor que no sea biológico se añade como padrastro, madrastra o progenitor social."
+        },
+        "biologicalParentLabel": {
+          "en": "Who is the child’s biological parent?",
+          "es": "¿Quién es el progenitor biológico del hijo/a?"
+        },
+        "carriedSiblingsPregnancyLabel": {
+          "en": "{single, select, true {{isYou, select, true {Was this parent pregnant with you?} other {Was this parent pregnant with {name}?}}} other {Was this parent pregnant with each of the {count} people chosen above who have nobody recorded as having carried them?}}",
+          "es": "{single, select, true {{isYou, select, true {¿Fue este progenitor quien te gestó?} other {¿Fue este progenitor quien gestó a {name}?}}} other {¿Fue este progenitor quien gestó a cada una de las {count} personas elegidas arriba que aún no tienen a nadie registrado como gestante?}}"
+        },
+        "carrierLabel": {
+          "en": "Who carried the pregnancy?",
+          "es": "¿Quién llevó el embarazo?"
+        },
+        "carrierUnknown": {
+          "en": "Someone else, or I don’t know",
+          "es": "Otra persona, o no lo sé"
+        },
+        "changeWouldCutOff": {
+          "en": "{count, plural, one {This would leave {names} outside your family tree, because it removes their only connection to you. Connect them to someone else in your family first.} other {This would leave {names} outside your family tree, because it removes their only connection to you. Connect them to someone else in your family first.}}",
+          "es": "{count, plural, one {Esto dejaría a {names} fuera de tu árbol familiar, porque elimina su única conexión contigo. Primero conecta a esa persona con otra persona de tu familia.} other {Esto dejaría a {names} fuera de tu árbol familiar, porque elimina su única conexión contigo. Primero conecta a esas personas con otra persona de tu familia.}}"
+        },
+        "childKindAdoptive": {
+          "en": "An adopted child",
+          "es": "Un hijo/a adoptivo/a"
+        },
+        "childKindBiological": {
+          "en": "A biological child",
+          "es": "Un hijo/a biológico/a"
+        },
+        "childKindDonor": {
+          "en": "{isYou, select, true {A child conceived with an egg or sperm you donated} other {A child conceived with an egg or sperm they donated}}",
+          "es": "{isYou, select, true {Un hijo o hija concebido con un óvulo o esperma que donaste} other {Un hijo o hija concebido con un óvulo o esperma que donaron}}"
+        },
+        "childKindLabel": {
+          "en": "Is this child…",
+          "es": "Este hijo/a es…"
+        },
+        "childKindSocial": {
+          "en": "{isYou, select, true {A step-child or other child you raise} other {A step-child or other child they raise}}",
+          "es": "{isYou, select, true {Un hijastro/a u otro hijo/a que crías} other {Un hijastro/a u otro hijo/a que crían}}"
+        },
+        "childKindSurrogate": {
+          "en": "{isYou, select, true {A child you carried as a surrogate} other {A child they carried as a surrogate}}",
+          "es": "{isYou, select, true {Un hijo o hija que gestaste como gestante subrogada} other {Un hijo o hija que gestaron como gestante subrogada}}"
+        },
+        "connectParent": {
+          "en": "{parentIsYou, select, true {You are a parent of {child}} other {{childIsYou, select, true {{parent} is your parent} other {{parent} is a parent of {child}}}}}",
+          "es": "{parentIsYou, select, true {Eres progenitor de {child}} other {{childIsYou, select, true {{parent} es tu progenitor} other {{parent} es progenitor de {child}}}}}"
+        },
+        "connectPartners": {
+          "en": "{current, select, true {{firstIsYou, select, true {You and {second} are partners} other {{first} and {second} are partners}}} other {{firstIsYou, select, true {You and {second} were partners} other {{first} and {second} were partners}}}}",
+          "es": "{current, select, true {{firstIsYou, select, true {{second} es tu pareja} other {{first} y {second} son pareja}}} other {{firstIsYou, select, true {{second} fue tu pareja} other {{first} y {second} fueron pareja}}}}"
+        },
+        "connectQuestion": {
+          "en": "{firstIsYou, select, true {How are you and {second} related?} other {How are {first} and {second} related?}}",
+          "es": "{firstIsYou, select, true {¿Qué relación tienes con {second}?} other {¿Qué relación hay entre {first} y {second}?}}"
+        },
+        "disconnectConfirmDescription": {
+          "en": "Both people stay in your family tree. Only the connection between them is removed.",
+          "es": "Ambas personas siguen en tu árbol familiar. Solo se quita la conexión entre ellas."
+        },
+        "disconnectConfirmTitle": {
+          "en": "{firstIsYou, select, true {Remove the connection between you and {second}?} other {Remove the connection between {first} and {second}?}}",
+          "es": "{firstIsYou, select, true {¿Quitar la conexión entre tú y {second}?} other {¿Quitar la conexión entre {first} y {second}?}}"
+        },
+        "disconnectWouldCutOff": {
+          "en": "{count, plural, one {Removing this connection would leave {names} outside your family tree. Connect them to someone else in your family first.} other {Removing this connection would leave {names} outside your family tree. Connect them to someone else in your family first.}}",
+          "es": "{count, plural, one {Si quitas esta conexión, {names} quedaría fuera de tu árbol familiar. Primero conecta a esa persona con otra persona de tu familia.} other {Si quitas esta conexión, {names} quedarían fuera de tu árbol familiar. Primero conecta a esas personas con otra persona de tu familia.}}"
+        },
+        "disconnectStandIn": {
+          "en": "{childIsYou, select, true {{standIn} stands in for a parent of yours who has not been added yet, so this connection cannot be removed. Add that parent to you instead, and they will take this place.} other {{standIn} stands in for a parent of {child} who has not been added yet, so this connection cannot be removed. Add that parent to {child} instead, and they will take this place.}}",
+          "es": "{childIsYou, select, true {{standIn} ocupa el lugar de uno de tus progenitores que aún no se ha añadido, así que esta conexión no se puede eliminar. En su lugar, añade a ese progenitor para ti y ocupará este lugar.} other {{standIn} ocupa el lugar de un progenitor de {child} que aún no se ha añadido, así que esta conexión no se puede eliminar. En su lugar, añade a ese progenitor para {child} y ocupará este lugar.}}"
+        },
+        "genderIdentityLabel": {
+          "en": "Gender identity",
+          "es": "Identidad de género"
+        },
+        "generatedLabelOf": {
+          "en": "{relation, select, partner {{isYou, select, true {{term} (your partner)} other {{term} (partner of {name})}}} formerPartner {{isYou, select, true {{term} (your former partner)} other {{term} (former partner of {name})}}} parent {{isYou, select, true {{term} (your parent)} other {{term} (parent of {name})}}} sibling {{isYou, select, true {{term} (your sibling)} other {{term} (sibling of {name})}}} owner {{owner}’s {term}} other {{isYou, select, true {{term} (your child)} other {{term} (child of {name})}}}}",
+          "es": "{relation, select, partner {{isYou, select, true {{term} (tu pareja)} other {{term} (pareja de {name})}}} formerPartner {{isYou, select, true {{term} (tu expareja)} other {{term} (expareja de {name})}}} parent {{isYou, select, true {{term} (tu progenitor)} other {{term} (progenitor de {name})}}} sibling {{isYou, select, true {{term} (tu hermano/a)} other {{term} (hermano/a de {name})}}} owner {{term} de {owner}} other {{isYou, select, true {{term} (tu hijo/a)} other {{term} (hijo/a de {name})}}}}"
+        },
+        "otherParentBiologicalLabel": {
+          "en": "{otherIsYou, select, true {Are you the child’s biological parent?} other {Is {other} the child’s biological parent?}}",
+          "es": "{otherIsYou, select, true {¿Eres el progenitor biológico del hijo/a?} other {¿Es {other} el progenitor biológico del hijo/a?}}"
+        },
+        "otherParentLabel": {
+          "en": "Who is the child’s other parent?",
+          "es": "¿Quién es el otro progenitor del hijo/a?"
+        },
+        "otherParentNone": {
+          "en": "No other parent",
+          "es": "Ningún otro progenitor"
+        },
+        "otherParentUnknown": {
+          "en": "Someone not shown yet",
+          "es": "Alguien que aún no aparece"
+        },
+        "panelTitle": {
+          "en": "{relation, select, edit {{isYou, select, true {About you} other {About {name}}}} parent {{isYou, select, true {Add your parent} other {Add a parent of {name}}}} sibling {{isYou, select, true {Add your sibling} other {Add a sibling of {name}}}} partner {{isYou, select, true {Add your partner} other {Add a partner of {name}}}} other {{isYou, select, true {Add your child} other {Add a child of {name}}}}}",
+          "es": "{relation, select, edit {{isYou, select, true {Sobre ti} other {Sobre {name}}}} parent {{isYou, select, true {Añadir tu progenitor} other {Añadir un progenitor de {name}}}} sibling {{isYou, select, true {Añadir tu hermano/a} other {Añadir un hermano/a de {name}}}} partner {{isYou, select, true {Añadir tu pareja} other {Añadir una pareja de {name}}}} other {{isYou, select, true {Añadir tu hijo/a} other {Añadir un hijo/a de {name}}}}}"
+        },
+        "parentCarriedLabel": {
+          "en": "{named, select, true {{parentIsYou, select, true {Did you carry the pregnancy?} other {Did {parent} carry the pregnancy?}}} other {Did this parent carry the pregnancy?}}",
+          "es": "{named, select, true {{parentIsYou, select, true {¿Llevaste tú el embarazo?} other {¿Llevó {parent} el embarazo?}}} other {¿Fue este progenitor quien llevó el embarazo?}}"
+        },
+        "parentKindCarrier": {
+          "en": "{parentKind} (carried the pregnancy)",
+          "es": "{parentKind} (llevó el embarazo)"
+        },
+        "parentKindLabel": {
+          "en": "What kind of parent are they?",
+          "es": "¿Qué tipo de progenitor es?"
+        },
+        "parentLinkKindLabel": {
+          "en": "{parentIsYou, select, true {What kind of parent are you to {child}?} other {{personIsYou, select, true {What kind of parent is {parent} to you?} other {What kind of parent is {parent} to {child}?}}}}",
+          "es": "{parentIsYou, select, true {¿Cómo definirías tu relación con {child}?} other {{personIsYou, select, true {¿Cómo definirías la relación de {parent} contigo?} other {¿Cómo definirías la relación de {parent} con {child}?}}}}"
+        },
+        "carrierReplaced": {
+          "en": "{who, select, carrierIsYou {Choosing {answer} means you will no longer be recorded as having carried {child}, as only one person carries a pregnancy.} childIsYou {Choosing {answer} means {carrier} will no longer be recorded as having carried you, as only one person carries a pregnancy.} other {Choosing {answer} means {carrier} will no longer be recorded as having carried {child}, as only one person carries a pregnancy.}}",
+          "es": "{who, select, carrierIsYou {Si eliges {answer}, ya no constará que llevaste el embarazo del que nació {child}, porque solo una persona lleva cada embarazo.} childIsYou {Si eliges {answer}, ya no constará que {carrier} llevó el embarazo del que naciste, porque solo una persona lleva cada embarazo.} other {Si eliges {answer}, ya no constará que {carrier} llevó el embarazo del que nació {child}, porque solo una persona lleva cada embarazo.}}"
+        },
+        "geneticParentReplaced": {
+          "en": "{who, select, parentIsYou {Choosing {answer} means you will no longer be recorded as a biological parent of {child}. You will be asked what kind of parent you are to {child} instead.} childIsYou {Choosing {answer} means {parent} will no longer be recorded as your biological parent. You will be asked what kind of parent {parent} is to you instead.} other {Choosing {answer} means {parent} will no longer be recorded as a biological parent of {child}. You will be asked what kind of parent {parent} is to {child} instead.}}",
+          "es": "{who, select, parentIsYou {Si eliges {answer}, ya no constarás como progenitor biológico de {child}. En lugar de eso, se te preguntará cómo definirías tu relación con {child}.} childIsYou {Si eliges {answer}, {parent} ya no constará como tu progenitor biológico. En lugar de eso, se te preguntará cómo definirías la relación de {parent} contigo.} other {Si eliges {answer}, {parent} ya no constará como progenitor biológico de {child}. En lugar de eso, se te preguntará cómo definirías la relación de {parent} con {child}.}}"
+        },
+        "identicalTwinSharesParents": {
+          "en": "{who, select, personIsYou {Choosing {answer} records the same biological parents and donors for you and {twin}.} twinIsYou {Choosing {answer} records the same biological parents and donors for {name} and you.} other {Choosing {answer} records the same biological parents and donors for {name} and {twin}.}}",
+          "es": "{who, select, personIsYou {Si eliges {answer}, se registrarán los mismos progenitores biológicos y donantes para ti y para {twin}.} twinIsYou {Si eliges {answer}, se registrarán los mismos progenitores biológicos y donantes para {name} y para ti.} other {Si eliges {answer}, se registrarán los mismos progenitores biológicos y donantes para {name} y {twin}.}}"
+        },
+        "parentPartnerLabel": {
+          "en": "Are they the partner of another parent?",
+          "es": "¿Es pareja de otro progenitor?"
+        },
+        "placeholderParentsNote": {
+          "en": "{shared, select, eggParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the egg parent, and is given a sperm parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the mother, and is given a biological father of their own.}}} spermParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the sperm parent, and is given an egg parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the father, and is given a biological mother of their own.}}} other {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later, so the family tree can show these siblings together.} other {A biological mother and a biological father will be added for you to fill in later, so the family tree can show these siblings together.}}}}",
+          "es": "{shared, select, eggParent {{framing, select, gamete {Se añadirán un progenitor de óvulo y un progenitor de esperma para que los completes más tarde. El hermano o hermana comparte el progenitor de óvulo y recibe un progenitor de esperma propio.} other {Se añadirán una madre biológica y un padre biológico para que los completes más tarde. El hermano o hermana comparte la madre y recibe un padre biológico propio.}}} spermParent {{framing, select, gamete {Se añadirán un progenitor de óvulo y un progenitor de esperma para que los completes más tarde. El hermano o hermana comparte el progenitor de esperma y recibe un progenitor de óvulo propio.} other {Se añadirán una madre biológica y un padre biológico para que los completes más tarde. El hermano o hermana comparte el padre y recibe una madre biológica propia.}}} other {{framing, select, gamete {Se añadirán un progenitor de óvulo y un progenitor de esperma para que los completes más tarde, de modo que el árbol familiar pueda mostrar juntos a estos hermanos.} other {Se añadirán una madre biológica y un padre biológico para que los completes más tarde, de modo que el árbol familiar pueda mostrar juntos a estos hermanos.}}}}"
+        },
+        "relativeTerm": {
+          "en": "{term, select, mother {Mother} father {Father} parent {Parent} eggParent {Egg parent} spermParent {Sperm parent} biologicalMother {Bio­logical mother} biologicalFather {Bio­logical father} adoptiveMother {Adoptive mother} adoptiveFather {Adoptive father} adoptiveParent {Adoptive parent} stepmother {Step­mother} stepfather {Step­father} stepparent {Step-parent} eggDonor {Egg donor} spermDonor {Sperm donor} donor {Donor} surrogate {Surro­gate} daughter {Daughter} son {Son} child {Child} stepdaughter {Step­daughter} stepson {Stepson} stepchild {Stepchild} donorConceivedChild {Donor-conceived child} surrogacyChild {Surro­gacy child} sister {Sister} brother {Brother} sibling {Sibling} halfSister {Half-sister} halfBrother {Half-brother} halfSibling {Half-sibling} adoptiveSister {Adoptive sister} adoptiveBrother {Adoptive brother} adoptiveSibling {Adoptive sibling} stepsister {Step­sister} stepbrother {Step­brother} stepsibling {Step-sibling} partner {Partner} formerPartner {Former partner} grandmother {Grand­mother} grandfather {Grand­father} grandparent {Grand­parent} maternalGrandmother {Maternal grand­mother} maternalGrandfather {Maternal grand­father} maternalGrandparent {Maternal grand­parent} paternalGrandmother {Paternal grand­mother} paternalGrandfather {Paternal grand­father} paternalGrandparent {Paternal grand­parent} greatGrandmother {Great-grand­mother} greatGrandfather {Great-grand­father} greatGrandparent {Great-grand­parent} stepGrandmother {Step-grand­mother} stepGrandfather {Step-grand­father} stepGrandparent {Step-grand­parent} granddaughter {Grand­daughter} grandson {Grandson} grandchild {Grand­child} greatGranddaughter {Great-grand­daughter} greatGrandson {Great-grandson} greatGrandchild {Great-grand­child} aunt {Aunt} uncle {Uncle} maternalAunt {Maternal aunt} maternalUncle {Maternal uncle} paternalAunt {Paternal aunt} paternalUncle {Paternal uncle} parentsSibling {Parent’s sibling} greatAunt {Great-aunt} greatUncle {Great-uncle} grandparentsSibling {Grand­parent’s sibling} niece {Niece} nephew {Nephew} siblingsChild {Sibling’s child} cousin {Cousin} motherInLaw {Mother-in-law} fatherInLaw {Father-in-law} parentInLaw {Parent-in-law} sisterInLaw {Sister-in-law} brotherInLaw {Brother-in-law} siblingInLaw {Sibling-in-law} daughterInLaw {Daugh­ter-in-law} sonInLaw {Son-in-law} childInLaw {Child-in-law} other {Relative}}",
+          "es": "{term, select, mother {Madre} father {Padre} parent {Progeni­tor} eggParent {Progeni­tor de óvulo} spermParent {Progeni­tor de esperma} biologicalMother {Madre bio­lógica} biologicalFather {Padre bio­lógico} adoptiveMother {Madre adoptiva} adoptiveFather {Padre adoptivo} adoptiveParent {Progeni­tor adoptivo} stepmother {Madrastra} stepfather {Padrastro} stepparent {Padrastro/madrastra} eggDonor {Donante de óvulos} spermDonor {Donante de esperma} donor {Donante} surrogate {Gestante subrogada} daughter {Hija} son {Hijo} child {Hijo/a} stepdaughter {Hijastra} stepson {Hijastro} stepchild {Hijastro/a} donorConceivedChild {Hijo/a por donación} surrogacyChild {Hijo/a por gestación subrogada} sister {Hermana} brother {Hermano} sibling {Hermano/a} halfSister {Media hermana} halfBrother {Medio hermano} halfSibling {Medio/a hermano/a} adoptiveSister {Hermana adoptiva} adoptiveBrother {Hermano adoptivo} adoptiveSibling {Hermano/a adoptivo/a} stepsister {Herma­nastra} stepbrother {Herma­nastro} stepsibling {Herma­nastro/a} partner {Pareja} formerPartner {Expareja} grandmother {Abuela} grandfather {Abuelo} grandparent {Abuelo/a} maternalGrandmother {Abuela materna} maternalGrandfather {Abuelo materno} maternalGrandparent {Abuelo/a materno/a} paternalGrandmother {Abuela paterna} paternalGrandfather {Abuelo paterno} paternalGrandparent {Abuelo/a paterno/a} greatGrandmother {Bisabuela} greatGrandfather {Bisabuelo} greatGrandparent {Bisabuelo/a} stepGrandmother {Abue­lastra} stepGrandfather {Abue­lastro} stepGrandparent {Abue­lastro/a} granddaughter {Nieta} grandson {Nieto} grandchild {Nieto/a} greatGranddaughter {Bisnieta} greatGrandson {Bisnieto} greatGrandchild {Bisnieto/a} aunt {Tía} uncle {Tío} maternalAunt {Tía materna} maternalUncle {Tío materno} paternalAunt {Tía paterna} paternalUncle {Tío paterno} parentsSibling {Tío/a} greatAunt {Tía abuela} greatUncle {Tío abuelo} grandparentsSibling {Tío/a abuelo/a} niece {Sobrina} nephew {Sobrino} siblingsChild {Sobrino/a} cousin {Primo/a} motherInLaw {Suegra} fatherInLaw {Suegro} parentInLaw {Suegro/a} sisterInLaw {Cuñada} brotherInLaw {Cuñado} siblingInLaw {Cuñado/a} daughterInLaw {Nuera} sonInLaw {Yerno} childInLaw {Yerno/nuera} other {Pariente}}"
+        },
+        "removeConfirmDescription": {
+          "en": "{hasOthers, select, true {They will be removed from your family tree, along with their connections to other people. {count, plural, one {{names} is connected to you only through them, so will be removed too.} other {{names} are connected to you only through them, so will be removed too.}}} other {They will be removed from your family tree, along with their connections to other people.}}",
+          "es": "{hasOthers, select, true {Se quitará de tu árbol familiar, junto con sus conexiones con otras personas. {count, plural, one {La única conexión entre {names} y tú pasa por esta persona, así que también se quitará.} other {La única conexión entre {names} y tú pasa por esta persona, así que también se quitarán.}}} other {Se quitará de tu árbol familiar, junto con sus conexiones con otras personas.}}"
+        },
+        "removeConfirmTitle": {
+          "en": "Remove {name}?",
+          "es": "¿Quitar a {name}?"
+        },
+        "sexAssignedAtBirthLabel": {
+          "en": "Sex assigned at birth",
+          "es": "Sexo asignado al nacer"
+        },
+        "sexChangeClearsCoParentSex": {
+          "en": "{who, select, personIsYou {You and {coParent} are both genetic parents of {children}, and {coParent} is also recorded as {sex} at birth. Nobody has two genetic parents of the same sex at birth, so if you save, the sex at birth of {coParent} will be cleared for you to answer again.} childIsYou {This person and {coParent} are both your genetic parents, and {coParent} is also recorded as {sex} at birth. Nobody has two genetic parents of the same sex at birth, so if you save, the sex at birth of {coParent} will be cleared for you to answer again.} coParentIsYou {You and this person are both genetic parents of {children}, and you are also recorded as {sex} at birth. Nobody has two genetic parents of the same sex at birth, so if you save, your own sex at birth will be cleared for you to answer again.} other {This person and {coParent} are both genetic parents of {children}, and {coParent} is also recorded as {sex} at birth. Nobody has two genetic parents of the same sex at birth, so if you save, the sex at birth of {coParent} will be cleared for you to answer again.}}",
+          "es": "{who, select, personIsYou {Tú y {coParent} son progenitores genéticos de {children}, y {coParent} también consta como {sex} al nacer. Nadie tiene dos progenitores genéticos del mismo sexo al nacer, así que, si guardas, se borrará el sexo al nacer de {coParent} para que vuelvas a responderlo.} childIsYou {Esta persona y {coParent} son tus progenitores genéticos, y {coParent} también consta como {sex} al nacer. Nadie tiene dos progenitores genéticos del mismo sexo al nacer, así que, si guardas, se borrará el sexo al nacer de {coParent} para que vuelvas a responderlo.} coParentIsYou {Tú y esta persona son progenitores genéticos de {children}, y tú también constas como {sex} al nacer. Nadie tiene dos progenitores genéticos del mismo sexo al nacer, así que, si guardas, se borrará tu propio sexo al nacer para que vuelvas a responderlo.} other {Esta persona y {coParent} son progenitores genéticos de {children}, y {coParent} también consta como {sex} al nacer. Nadie tiene dos progenitores genéticos del mismo sexo al nacer, así que, si guardas, se borrará el sexo al nacer de {coParent} para que vuelvas a responderlo.}}"
+        },
+        "sexChangeEndsCarrying": {
+          "en": "{who, select, personIsYou {You are recorded as having carried {children}, and nobody recorded as {sex} at birth can carry a pregnancy. If you save, you will no longer be recorded as having carried {children}.} childIsYou {This person is recorded as having carried you, and nobody recorded as {sex} at birth can carry a pregnancy. If you save, they will no longer be recorded as having carried you.} other {This person is recorded as having carried {children}, and nobody recorded as {sex} at birth can carry a pregnancy. If you save, they will no longer be recorded as having carried {children}.}}",
+          "es": "{who, select, personIsYou {Consta que gestaste a {children}, y nadie registrado como {sex} al nacer puede llevar un embarazo. Si guardas, dejará de constar que gestaste a {children}.} childIsYou {Consta que esta persona te gestó, y nadie registrado como {sex} al nacer puede llevar un embarazo. Si guardas, dejará de constar que esta persona te gestó.} other {Consta que esta persona gestó a {children}, y nadie registrado como {sex} al nacer puede llevar un embarazo. Si guardas, dejará de constar que esta persona gestó a {children}.}}"
+        },
+        "sharedDonorsLabel": {
+          "en": "{isYou, select, true {{hasSurrogate, select, true {Do they share any of your donors, or the surrogate who carried you?} other {Do they share any of your donors?}}} other {{hasSurrogate, select, true {Do they share any donors with {name}, or the surrogate who carried {name}?} other {Do they share any donors with {name}?}}}}",
+          "es": "{isYou, select, true {{hasSurrogate, select, true {¿Comparte alguno de tus donantes, o la gestante subrogada que llevó tu embarazo?} other {¿Comparte alguno de tus donantes?}}} other {{hasSurrogate, select, true {¿Comparte alguno de los donantes de {name}, o la gestante subrogada que llevó su embarazo?} other {¿Comparte alguno de los donantes de {name}?}}}}"
+        },
+        "sharedParentCountBoth": {
+          "en": "Both parents",
+          "es": "Ambos progenitores"
+        },
+        "sharedParentCountLabel": {
+          "en": "{isYou, select, true {Which parents do they share with you?} other {Which parents do they share with {name}?}}",
+          "es": "{isYou, select, true {¿Qué progenitores comparte contigo?} other {¿Qué progenitores comparte con {name}?}}"
+        },
+        "sharedParentEggOnly": {
+          "en": "{parent, select, egg {{framing, select, gamete {Only the egg parent} other {Only the biological mother}}} other {{framing, select, gamete {Only the sperm parent} other {Only the biological father}}}}",
+          "es": "{parent, select, egg {{framing, select, gamete {Solo el progenitor de óvulo} other {Solo la madre biológica}}} other {{framing, select, gamete {Solo el progenitor de esperma} other {Solo el padre biológico}}}}"
+        },
+        "sharedParentsNotSibling": {
+          "en": "{isYou, select, true {Someone who shares only {chosen} with you is not your sibling. Choose a parent you both share as well, or add them as a child of their own parent instead.} other {Someone who shares only {chosen} with {name} is not their sibling. Choose a parent they both share as well, or add them as a child of their own parent instead.}}",
+          "es": "{isYou, select, true {Alguien que solo comparte {chosen} contigo no es tu hermano o hermana. Elige también un progenitor que compartan, o añade a esta persona como hijo o hija de su propio progenitor.} other {Alguien que solo comparte {chosen} con {name} no es su hermano o hermana. Elige también un progenitor que compartan, o añade a esta persona como hijo o hija de su propio progenitor.}}"
+        },
+        "sharedSurrogateLabel": {
+          "en": "{isYou, select, true {Did the surrogate who carried you carry them too?} other {Did the surrogate who carried {name} carry them too?}}",
+          "es": "{isYou, select, true {¿La gestante subrogada que llevó tu embarazo también llevó el suyo?} other {¿La gestante subrogada que llevó el embarazo de {name} también llevó el suyo?}}"
+        },
+        "siblingBiologicalParentLabel": {
+          "en": "Which of them is the sibling’s biological parent?",
+          "es": "¿Cuál de ellos es el progenitor biológico de este hermano o hermana?"
+        },
+        "siblingKindLabel": {
+          "en": "To the parents they share, are they…",
+          "es": "Para los progenitores que comparten, es…"
+        },
+        "siblingOtherBiologicalParentLabel": {
+          "en": "Which of them is the sibling’s other biological parent?",
+          "es": "¿Cuál de ellos es el otro progenitor biológico de este hermano o hermana?"
+        },
+        "siblingTwinFraternal": {
+          "en": "Yes, fraternal (non-identical) twins",
+          "es": "Sí, mellizos (no idénticos)"
+        },
+        "siblingTwinHint": {
+          "en": "Answer yes for triplets and other multiple births too.",
+          "es": "Responde que sí también en el caso de trillizos y otros partos múltiples."
+        },
+        "siblingTwinIdentical": {
+          "en": "Yes, identical twins",
+          "es": "Sí, gemelos idénticos"
+        },
+        "siblingTwinLabel": {
+          "en": "{isYou, select, true {Are they your twin?} other {Are they a twin of {name}?}}",
+          "es": "{isYou, select, true {¿Es tu gemelo o gemela?} other {¿Es gemelo o gemela de {name}?}}"
+        },
+        "siblingTwinNo": {
+          "en": "No",
+          "es": "No"
+        },
+        "siblingTwinUnknown": {
+          "en": "Yes, but I don’t know if they are identical",
+          "es": "Sí, pero no sé si son idénticos"
+        },
+        "standInPlaceTaken": {
+          "en": "{anchorIsYou, select, true {{count, plural, one {{names} has the same unnamed parent as you, so this person becomes their parent too.} other {{names} have the same unnamed parent as you, so this person becomes their parent too.}}} other {{count, plural, one {{names} has the same unnamed parent as {anchor}, so this person becomes their parent too.} other {{names} have the same unnamed parent as {anchor}, so this person becomes their parent too.}}}}",
+          "es": "{anchorIsYou, select, true {{count, plural, one {{names} tiene el mismo progenitor sin nombre que tú, así que esta persona también pasa a ser su progenitor.} other {{names} tienen el mismo progenitor sin nombre que tú, así que esta persona también pasa a ser su progenitor.}}} other {{count, plural, one {{names} tiene el mismo progenitor sin nombre que {anchor}, así que esta persona también pasa a ser su progenitor.} other {{names} tienen el mismo progenitor sin nombre que {anchor}, así que esta persona también pasa a ser su progenitor.}}}}"
+        },
+        "stillTogetherLabel": {
+          "en": "{named, select, true {{personIsYou, select, true {Are you still together with {partner}?} other {{partnerIsYou, select, true {Are you still together?} other {Are they still together with {partner}?}}}}} other {Are they still together?}}",
+          "es": "{named, select, true {{personIsYou, select, true {¿Sigues siendo pareja de {partner}?} other {{partnerIsYou, select, true {¿Sigue siendo tu pareja?} other {¿Esta persona sigue siendo pareja de {partner}?}}}}} other {¿Siguen siendo pareja?}}"
+        },
+        "twinsHint": {
+          "en": "Include triplets and other multiple births.",
+          "es": "Incluye también trillizos y otros partos múltiples."
+        },
+        "twinsLabel": {
+          "en": "{isYou, select, true {Are any of these siblings your twins?} other {Are any of these siblings twins with {name}?}}",
+          "es": "{isYou, select, true {¿Cuáles de tus hermanos, si alguno, son tus gemelos o mellizos?} other {¿Cuáles de los hermanos de {name}, si alguno, son sus gemelos o mellizos?}}"
+        },
+        "twinZygosityLabel": {
+          "en": "{who, select, personIsYou {Are you and {twin} identical twins?} twinIsYou {Are {name} and you identical twins?} other {Are {name} and {twin} identical twins?}}",
+          "es": "{who, select, personIsYou {¿Tú y {twin} son gemelos idénticos?} twinIsYou {¿{name} y tú son gemelos idénticos?} other {¿{name} y {twin} son gemelos idénticos?}}"
+        },
+        "unavailableAncestor": {
+          "en": "{who, select, parentIsYou {You cannot be a parent of {child}, who is already one of your ancestors.} childIsYou {{parent} cannot be your parent, because you are already one of their ancestors.} other {{parent} cannot be a parent of {child}, who is already one of their ancestors.}}",
+          "es": "{who, select, parentIsYou {No puedes ser progenitor/a de {child}, que ya es uno de tus antepasados.} childIsYou {{parent} no puede ser tu progenitor/a, porque ya eres uno de sus antepasados.} other {{parent} no puede ser progenitor/a de {child}, que ya es uno de sus antepasados.}}"
+        },
+        "unavailableBothSameSex": {
+          "en": "{firstIsYou, select, true {{count, plural, one {{answers} is unavailable because you and {second} are both recorded as {sex} at birth, so you cannot both be the child’s genetic parents. To choose it, first change one of your sexes at birth.} other {{answers} are unavailable because you and {second} are both recorded as {sex} at birth, so you cannot both be the child’s genetic parents. To choose one, first change one of your sexes at birth.}}} other {{count, plural, one {{answers} is unavailable because {first} and {second} are both recorded as {sex} at birth, so they cannot both be the child’s genetic parents. To choose it, first change the sex at birth of one of them.} other {{answers} are unavailable because {first} and {second} are both recorded as {sex} at birth, so they cannot both be the child’s genetic parents. To choose one, first change the sex at birth of one of them.}}}}",
+          "es": "{firstIsYou, select, true {{count, plural, one {{answers} no está disponible porque tú y {second} constáis como {sex} al nacer, así que no podéis ser ambos los progenitores genéticos del hijo/a. Para elegirla, primero cambia el sexo al nacer de uno de vosotros.} other {{answers} no están disponibles porque tú y {second} constáis como {sex} al nacer, así que no podéis ser ambos los progenitores genéticos del hijo/a. Para elegir una, primero cambia el sexo al nacer de uno de vosotros.}}} other {{count, plural, one {{answers} no está disponible porque {first} y {second} constan como {sex} al nacer, así que no pueden ser ambos los progenitores genéticos del hijo/a. Para elegirla, primero cambia el sexo al nacer de uno de ellos.} other {{answers} no están disponibles porque {first} y {second} constan como {sex} al nacer, así que no pueden ser ambos los progenitores genéticos del hijo/a. Para elegir una, primero cambia el sexo al nacer de uno de ellos.}}}}"
+        },
+        "unavailableCannotCarry": {
+          "en": "{who, select, you {{count, plural, one {{answers} is unavailable because you are recorded as {sex} at birth, so you cannot have carried a pregnancy. To choose it, first change your sex at birth.} other {{answers} are unavailable because you are recorded as {sex} at birth, so you cannot have carried a pregnancy. To choose one, first change your sex at birth.}}} this {{count, plural, one {{answers} is unavailable because this person is recorded as {sex} at birth, so they cannot have carried a pregnancy. To choose it, first change their sex at birth.} other {{answers} are unavailable because this person is recorded as {sex} at birth, so they cannot have carried a pregnancy. To choose one, first change their sex at birth.}}} other {{count, plural, one {{answers} is unavailable because {name} is recorded as {sex} at birth, so they cannot have carried a pregnancy. To choose it, first change their sex at birth.} other {{answers} are unavailable because {name} is recorded as {sex} at birth, so they cannot have carried a pregnancy. To choose one, first change their sex at birth.}}}}",
+          "es": "{who, select, you {{count, plural, one {{answers} no está disponible porque constas como {sex} al nacer, así que no puedes haber llevado un embarazo. Para elegirla, primero cambia tu sexo al nacer.} other {{answers} no están disponibles porque constas como {sex} al nacer, así que no puedes haber llevado un embarazo. Para elegir una, primero cambia tu sexo al nacer.}}} this {{count, plural, one {{answers} no está disponible porque esta persona consta como {sex} al nacer, así que no puede haber llevado un embarazo. Para elegirla, primero cambia su sexo al nacer.} other {{answers} no están disponibles porque esta persona consta como {sex} al nacer, así que no puede haber llevado un embarazo. Para elegir una, primero cambia su sexo al nacer.}}} other {{count, plural, one {{answers} no está disponible porque {name} consta como {sex} al nacer, así que no puede haber llevado un embarazo. Para elegirla, primero cambia su sexo al nacer.} other {{answers} no están disponibles porque {name} consta como {sex} al nacer, así que no puede haber llevado un embarazo. Para elegir una, primero cambia su sexo al nacer.}}}}"
+        },
+        "unavailableCarried": {
+          "en": "{who, select, personIsYou {{sex} is unavailable because you are recorded as having carried {children}, and nobody recorded as {sex} at birth can carry a pregnancy. To choose it, first change how you are connected to {children}.} childIsYou {{sex} is unavailable because this person is recorded as having carried you, and nobody recorded as {sex} at birth can carry a pregnancy. To choose it, first change how they are connected to you.} other {{sex} is unavailable because this person is recorded as having carried {children}, and nobody recorded as {sex} at birth can carry a pregnancy. To choose it, first change how they are connected to {children}.}}",
+          "es": "{who, select, personIsYou {{sex} no está disponible porque consta que llevaste el embarazo de {children}, y nadie registrado como {sex} al nacer puede llevar un embarazo. Para elegirla, primero cambia tu conexión con {children}.} childIsYou {{sex} no está disponible porque consta que esta persona llevó tu embarazo, y nadie registrado como {sex} al nacer puede llevar un embarazo. Para elegirla, primero cambia su conexión contigo.} other {{sex} no está disponible porque consta que esta persona llevó el embarazo de {children}, y nadie registrado como {sex} al nacer puede llevar un embarazo. Para elegirla, primero cambia su conexión con {children}.}}"
+        },
+        "unavailableCarrierRecorded": {
+          "en": "{who, select, carrierIsYou {{count, plural, one {{answers} is unavailable because you are recorded as having carried {child}, and only one person carries a pregnancy. To choose it, first change how you are connected to {child}.} other {{answers} are unavailable because you are recorded as having carried {child}, and only one person carries a pregnancy. To choose one, first change how you are connected to {child}.}}} childIsYou {{count, plural, one {{answers} is unavailable because {carrier} is recorded as having carried you, and only one person carries a pregnancy. To choose it, first change how {carrier} is connected to you.} other {{answers} are unavailable because {carrier} is recorded as having carried you, and only one person carries a pregnancy. To choose one, first change how {carrier} is connected to you.}}} other {{count, plural, one {{answers} is unavailable because {carrier} is recorded as having carried {child}, and only one person carries a pregnancy. To choose it, first change how {carrier} is connected to {child}.} other {{answers} are unavailable because {carrier} is recorded as having carried {child}, and only one person carries a pregnancy. To choose one, first change how {carrier} is connected to {child}.}}}}",
+          "es": "{who, select, carrierIsYou {{count, plural, one {{answers} no está disponible porque consta que llevaste el embarazo de {child}, y solo una persona lleva cada embarazo. Para elegirla, primero cambia tu conexión con {child}.} other {{answers} no están disponibles porque consta que llevaste el embarazo de {child}, y solo una persona lleva cada embarazo. Para elegir una, primero cambia tu conexión con {child}.}}} childIsYou {{count, plural, one {{answers} no está disponible porque consta que {carrier} llevó tu embarazo, y solo una persona lleva cada embarazo. Para elegirla, primero cambia la conexión de {carrier} contigo.} other {{answers} no están disponibles porque consta que {carrier} llevó tu embarazo, y solo una persona lleva cada embarazo. Para elegir una, primero cambia la conexión de {carrier} contigo.}}} other {{count, plural, one {{answers} no está disponible porque consta que {carrier} llevó el embarazo de {child}, y solo una persona lleva cada embarazo. Para elegirla, primero cambia la conexión de {carrier} con {child}.} other {{answers} no están disponibles porque consta que {carrier} llevó el embarazo de {child}, y solo una persona lleva cada embarazo. Para elegir una, primero cambia la conexión de {carrier} con {child}.}}}}"
+        },
+        "unavailableGeneticParentsFull": {
+          "en": "{who, select, childIsYou {{count, plural, one {{answers} is unavailable because you already have two genetic parents recorded, {first} and {second}. To choose it, first change how one of them is connected to you.} other {{answers} are unavailable because you already have two genetic parents recorded, {first} and {second}. To choose one, first change how one of them is connected to you.}}} includesYou {{count, plural, one {{answers} is unavailable because {child} already has two genetic parents recorded, you and {second}. To choose it, first change how one of you is connected to {child}.} other {{answers} are unavailable because {child} already has two genetic parents recorded, you and {second}. To choose one, first change how one of you is connected to {child}.}}} other {{count, plural, one {{answers} is unavailable because {child} already has two genetic parents recorded, {first} and {second}. To choose it, first change how one of them is connected to {child}.} other {{answers} are unavailable because {child} already has two genetic parents recorded, {first} and {second}. To choose one, first change how one of them is connected to {child}.}}}}",
+          "es": "{who, select, childIsYou {{count, plural, one {{answers} no está disponible porque ya tienes dos progenitores genéticos registrados, {first} y {second}. Para elegirla, primero cambia la conexión de uno de ellos contigo.} other {{answers} no están disponibles porque ya tienes dos progenitores genéticos registrados, {first} y {second}. Para elegir una, primero cambia la conexión de uno de ellos contigo.}}} includesYou {{count, plural, one {{answers} no está disponible porque {child} ya tiene dos progenitores genéticos registrados, tú y {second}. Para elegirla, primero cambia la conexión de uno de vosotros con {child}.} other {{answers} no están disponibles porque {child} ya tiene dos progenitores genéticos registrados, tú y {second}. Para elegir una, primero cambia la conexión de uno de vosotros con {child}.}}} other {{count, plural, one {{answers} no está disponible porque {child} ya tiene dos progenitores genéticos registrados, {first} y {second}. Para elegirla, primero cambia la conexión de uno de ellos con {child}.} other {{answers} no están disponibles porque {child} ya tiene dos progenitores genéticos registrados, {first} y {second}. Para elegir una, primero cambia la conexión de uno de ellos con {child}.}}}}"
+        },
+        "unavailableSameSexGeneticParent": {
+          "en": "{who, select, coParentIsYou {{count, plural, one {{answers} is unavailable because you are recorded as {sex} at birth and are a genetic parent of {child}, who cannot have two genetic parents of the same sex at birth. To choose it, first change your sex at birth or how you are connected to {child}.} other {{answers} are unavailable because you are recorded as {sex} at birth and are a genetic parent of {child}, who cannot have two genetic parents of the same sex at birth. To choose one, first change your sex at birth or how you are connected to {child}.}}} childIsYou {{count, plural, one {{answers} is unavailable because {coParent}, your genetic parent, is recorded as {sex} at birth, and you cannot have two genetic parents of the same sex at birth. To choose it, first change the sex at birth of {coParent} or how they are connected to you.} other {{answers} are unavailable because {coParent}, your genetic parent, is recorded as {sex} at birth, and you cannot have two genetic parents of the same sex at birth. To choose one, first change the sex at birth of {coParent} or how they are connected to you.}}} other {{count, plural, one {{answers} is unavailable because {coParent}, a genetic parent of {child}, is recorded as {sex} at birth, and {child} cannot have two genetic parents of the same sex at birth. To choose it, first change the sex at birth of {coParent} or how they are connected to {child}.} other {{answers} are unavailable because {coParent}, a genetic parent of {child}, is recorded as {sex} at birth, and {child} cannot have two genetic parents of the same sex at birth. To choose one, first change the sex at birth of {coParent} or how they are connected to {child}.}}}}",
+          "es": "{who, select, coParentIsYou {{count, plural, one {{answers} no está disponible porque constas como {sex} al nacer y eres progenitor/a genético/a de {child}, que no puede tener dos progenitores genéticos del mismo sexo al nacer. Para elegirla, primero cambia tu sexo al nacer o tu conexión con {child}.} other {{answers} no están disponibles porque constas como {sex} al nacer y eres progenitor/a genético/a de {child}, que no puede tener dos progenitores genéticos del mismo sexo al nacer. Para elegir una, primero cambia tu sexo al nacer o tu conexión con {child}.}}} childIsYou {{count, plural, one {{answers} no está disponible porque {coParent}, tu progenitor/a genético/a, consta como {sex} al nacer, y no puedes tener dos progenitores genéticos del mismo sexo al nacer. Para elegirla, primero cambia el sexo al nacer de {coParent} o su conexión contigo.} other {{answers} no están disponibles porque {coParent}, tu progenitor/a genético/a, consta como {sex} al nacer, y no puedes tener dos progenitores genéticos del mismo sexo al nacer. Para elegir una, primero cambia el sexo al nacer de {coParent} o su conexión contigo.}}} other {{count, plural, one {{answers} no está disponible porque {coParent}, progenitor/a genético/a de {child}, consta como {sex} al nacer, y {child} no puede tener dos progenitores genéticos del mismo sexo al nacer. Para elegirla, primero cambia el sexo al nacer de {coParent} o su conexión con {child}.} other {{answers} no están disponibles porque {coParent}, progenitor/a genético/a de {child}, consta como {sex} al nacer, y {child} no puede tener dos progenitores genéticos del mismo sexo al nacer. Para elegir una, primero cambia el sexo al nacer de {coParent} o su conexión con {child}.}}}}"
+        },
+        "zygosityFraternal": {
+          "en": "No, fraternal (non-identical)",
+          "es": "No, mellizos (no idénticos)"
+        },
+        "zygosityIdentical": {
+          "en": "Yes, identical",
+          "es": "Sí, idénticos"
+        },
+        "you": {
+          "en": "You",
+          "es": "Tú"
+        }
+      }
+    },
+    {
+      "id": "2b5cce6a-7754-5f9f-9304-e21f4dd86f8d",
+      "type": "FinishSession",
+      "label": {
+        "en": "Finish Interview",
+        "es": "Finalizar entrevista"
+      },
+      "content": {
+        "en": "# Finish Interview\n\nYou have reached the end of the interview.",
+        "es": "# Finalizar entrevista\n\nHas llegado al final de la entrevista."
+      },
+      "mode": "confirmation",
+      "finishedContent": {
+        "en": "# Interview Finished\n\nThank you for taking part.",
+        "es": "# Entrevista finalizada\n\nGracias por participar."
+      },
+      "outcome": "completed",
+      "finishLabel": {
+        "en": "Finish",
+        "es": "Finalizar"
+      },
+      "finishConfirmation": {
+        "en": "Are you sure you want to finish the interview?",
+        "es": "¿Seguro que quieres finalizar la entrevista?"
+      },
+      "finishFailed": {
+        "en": "The interview could not be finished. Please try again. If the problem continues, contact the study organizer.",
+        "es": "No se pudo finalizar la entrevista. Inténtalo de nuevo. Si el problema continúa, ponte en contacto con la persona que organiza el estudio."
+      }
+    },
+    {
+      "id": "1dd347f7-e4ba-5467-9778-03c9bc9ea149",
+      "type": "FinishSession",
+      "label": {
+        "en": "Not taking part",
+        "es": "No participa"
+      },
+      "content": {
+        "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now.",
+        "es": "# Finalizar entrevista\n\nHas llegado al final de la entrevista. Si estás conforme con la información que has introducido, puedes finalizar la entrevista ahora."
+      },
+      "mode": "automatic",
+      "finishedContent": {
+        "en": "# You chose not to take part\n\nThank you for your time.",
+        "es": "# Elegiste no participar\n\nGracias por tu tiempo."
+      },
+      "outcome": "terminated",
+      "finishLabel": {
+        "en": "Finish",
+        "es": "Finalizar"
+      },
+      "finishConfirmation": {
+        "en": "Are you sure you want to finish the interview?",
+        "es": "¿Seguro que quieres finalizar la entrevista?"
+      },
+      "finishFailed": {
+        "en": "The interview could not be finished. Please try again. If the problem continues, contact the study organizer.",
+        "es": "No se pudo finalizar la entrevista. Inténtalo de nuevo. Si el problema continúa, ponte en contacto con la persona que organiza el estudio."
+      }
+    }
+  ],
+  "interfaceText": {
+    "navigation": {
+      "exitInterview": {
+        "en": "Exit interview",
+        "es": "Salir de la entrevista"
+      },
+      "exitInterviewDescription": {
+        "en": "Your answers so far will be saved and you can continue later.",
+        "es": "Tus respuestas hasta ahora se guardarán y podrás continuar más adelante."
+      },
+      "back": {
+        "en": "Back",
+        "es": "Volver"
+      },
+      "continue": {
+        "en": "Continue",
+        "es": "Continuar"
+      },
+      "exitFailed": {
+        "en": "Your answers could not be saved, so the interview has not been closed. Please try again. If the problem continues, contact the study organizer.",
+        "es": "No se pudieron guardar tus respuestas, así que la entrevista no se ha cerrado. Inténtalo de nuevo. Si el problema continúa, ponte en contacto con la persona que organiza el estudio."
+      }
+    },
+    "interviewer": {
+      "exitReview": {
+        "en": "Exit review",
+        "es": "Salir de la revisión"
+      },
+      "exitReviewTitle": {
+        "en": "Exit this review?",
+        "es": "¿Salir de esta revisión?"
+      },
+      "exitReviewDescription": {
+        "en": "Changes made during this review will not be saved.",
+        "es": "Los cambios realizados durante esta revisión no se guardarán."
+      },
+      "showScreenTitle": {
+        "en": "Show this screen?",
+        "es": "¿Mostrar esta pantalla?"
+      },
+      "hiddenScreenDescription": {
+        "en": "This screen is hidden based on the answers given so far. Do you want to show it anyway?",
+        "es": "Esta pantalla está oculta según las respuestas dadas hasta ahora. ¿Quieres mostrarla de todos modos?"
+      },
+      "outsidePathDescription": {
+        "en": "This screen is outside the current interview path based on the answers given so far. Do you want to show it anyway?",
+        "es": "Esta pantalla queda fuera del recorrido actual de la entrevista según las respuestas dadas hasta ahora. ¿Quieres mostrarla de todos modos?"
+      },
+      "showScreen": {
+        "en": "Show screen",
+        "es": "Mostrar pantalla"
+      }
+    },
+    "buttons": {
+      "cancel": {
+        "en": "Cancel",
+        "es": "Cancelar"
+      },
+      "delete": {
+        "en": "Delete",
+        "es": "Eliminar"
+      },
+      "yes": {
+        "en": "Yes",
+        "es": "Sí"
+      },
+      "no": {
+        "en": "No",
+        "es": "No"
+      },
+      "save": {
+        "en": "Save",
+        "es": "Guardar"
+      },
+      "dontKnow": {
+        "en": "Don’t know",
+        "es": "No lo sé"
+      },
+      "copy": {
+        "en": "Copy",
+        "es": "Copiar"
+      },
+      "copied": {
+        "en": "Copied",
+        "es": "Copiado"
+      },
+      "zoomOut": {
+        "en": "Zoom out",
+        "es": "Alejar"
+      },
+      "zoomIn": {
+        "en": "Zoom in",
+        "es": "Acercar"
+      },
+      "undo": {
+        "en": "Undo",
+        "es": "Deshacer"
+      },
+      "redo": {
+        "en": "Redo",
+        "es": "Rehacer"
+      },
+      "skip": {
+        "en": "Skip",
+        "es": "Omitir"
+      }
+    },
+    "messages": {
+      "stageError": {
+        "en": "There was an error with the interview software, and this task could not be displayed. Some tasks, such as maps, need an internet connection, so check your connection and then try refreshing the page. If the problem persists, please contact the study organizer and send them the debug information, which you can copy with the button below. You may be able to continue your interview by clicking the next button.",
+        "es": "Se produjo un error en el programa de la entrevista y no se pudo mostrar esta tarea. Algunas tareas, como los mapas, necesitan conexión a internet, así que comprueba tu conexión y después prueba a actualizar la página. Si el problema persiste, ponte en contacto con la persona que organiza el estudio y envíale la información de diagnóstico, que puedes copiar con el botón de abajo. Es posible que puedas continuar la entrevista pulsando la flecha de avance."
+      },
+      "error": {
+        "en": "An error occurred.",
+        "es": "Se ha producido un error."
+      },
+      "unnamed": {
+        "en": "Unnamed",
+        "es": "Sin nombre"
+      }
+    },
+    "search": {
+      "searchLabel": {
+        "en": "Search",
+        "es": "Buscar"
+      },
+      "searchNoMatch": {
+        "en": "Nothing matched your search term.",
+        "es": "No hay resultados que coincidan con tu búsqueda."
+      }
+    },
+    "passphrase": {
+      "passphrase": {
+        "en": "Passphrase",
+        "es": "Frase de contraseña"
+      },
+      "choosePassphraseHelp": {
+        "en": "Some answers on this screen are protected by a passphrase. Keep it safe: you will need it to see or change these answers later, and it cannot be recovered if it is forgotten.",
+        "es": "Algunas respuestas de esta pantalla están protegidas por una frase de contraseña. Guárdala en un lugar seguro: la necesitarás para ver o cambiar estas respuestas más adelante, y no se puede recuperar si la olvidas."
+      },
+      "passphraseIncorrect": {
+        "en": "This passphrase does not match the one used earlier in this interview. Check it and try again.",
+        "es": "Esta frase de contraseña no coincide con la que se usó antes en esta entrevista. Compruébala e inténtalo de nuevo."
+      },
+      "protectedAnswersLocked": {
+        "en": "Some answers here are protected by your passphrase. Enter your passphrase to see and change them.",
+        "es": "Algunas respuestas de aquí están protegidas por tu frase de contraseña. Introduce tu frase de contraseña para verlas y cambiarlas."
+      },
+      "protectedAnswersNotSaved": {
+        "en": "Your answers have not been saved. Enter your passphrase, then try again.",
+        "es": "Tus respuestas no se han guardado. Introduce tu frase de contraseña y vuelve a intentarlo."
+      },
+      "answerUnavailable": {
+        "en": "Answer unavailable",
+        "es": "Respuesta no disponible"
+      },
+      "answerUnavailableKept": {
+        "en": "This answer was saved earlier but cannot be shown here. Entering a new answer will replace it, so leave the field empty to keep the earlier answer.",
+        "es": "Esta respuesta se guardó antes, pero no se puede mostrar aquí. Si introduces una nueva respuesta, sustituirá a esta; deja el campo vacío para conservar la respuesta anterior."
+      },
+      "confirmPassphrase": {
+        "en": "Confirm Passphrase",
+        "es": "Confirmar frase de contraseña"
+      },
+      "passphraseAccepted": {
+        "en": "Passphrase accepted! Click \"Next\" to continue.",
+        "es": "¡Frase de contraseña aceptada! Pulsa la flecha de avance para continuar."
+      },
+      "passwordPlaceholder": {
+        "en": "Enter password",
+        "es": "Introduce la contraseña"
+      }
+    },
+    "forms": {
+      "discardChangesTitle": {
+        "en": "Discard changes?",
+        "es": "¿Descartar los cambios?"
+      },
+      "discardChangesDescription": {
+        "en": "Do you want to discard your changes?",
+        "es": "¿Quieres descartar los cambios?"
+      }
+    },
+    "validation": {
+      "required": {
+        "en": "You must answer this question before continuing.",
+        "es": "Debes responder a esta pregunta antes de continuar."
+      },
+      "minLength": {
+        "en": "{min, plural, one {Enter at least # character.} other {Enter at least # characters.}}",
+        "es": "{min, plural, one {Introduce al menos # carácter.} other {Introduce al menos # caracteres.}}"
+      },
+      "sameAs": {
+        "en": "{hasLabel, select, true {Your answer must be the same as your answer to ''{label}''.} other {Your answer must be the same as your earlier answer.}}",
+        "es": "{hasLabel, select, true {Tu respuesta debe ser igual a tu respuesta a {label}.} other {Tu respuesta debe ser igual a la anterior.}}"
+      }
+    },
+    "familyTreeView": {
+      "zoomOutDescription": {
+        "en": "Make your family tree smaller, to see more of it at once.",
+        "es": "Aleja la vista para ver más de tu árbol familiar a la vez."
+      },
+      "zoomInDescription": {
+        "en": "Make your family tree bigger, to see part of it more closely.",
+        "es": "Acerca la vista para ver una parte de tu árbol familiar con más detalle."
+      },
+      "showWholeFamily": {
+        "en": "Show the whole family",
+        "es": "Mostrar toda la familia"
+      },
+      "showWholeFamilyDescription": {
+        "en": "Fit your whole family tree on the screen.",
+        "es": "Ajusta la vista para que todo tu árbol familiar quepa en la pantalla."
+      }
+    },
+    "familyPedigree": {
+      "pointerTool": {
+        "en": "Add and edit",
+        "es": "Añadir y editar"
+      },
+      "pointerToolDescription": {
+        "en": "Select a family member to edit their details or add their relatives.",
+        "es": "Selecciona a un familiar para editar sus datos o añadirle familiares."
+      },
+      "connectTool": {
+        "en": "Connect",
+        "es": "Conectar"
+      },
+      "connectToolDescription": {
+        "en": "Select two family members to connect them and say how they are related.",
+        "es": "Selecciona a dos familiares para conectarlos e indicar qué relación hay entre ellos."
+      },
+      "connectHint": {
+        "en": "Select a person, then select another to connect them.",
+        "es": "Selecciona una persona y luego otra para conectarlas."
+      },
+      "disconnectTool": {
+        "en": "Disconnect",
+        "es": "Desconectar"
+      },
+      "disconnectToolDescription": {
+        "en": "Select two connected family members to remove the connection between them.",
+        "es": "Selecciona a dos familiares conectados para eliminar la conexión entre ellos."
+      },
+      "disconnectHint": {
+        "en": "Select a person, then select someone they are connected to, to remove that connection.",
+        "es": "Selecciona una persona y luego alguien con quien esté conectada para quitar esa conexión."
+      },
+      "undoDescription": {
+        "en": "Undo your last change to your family tree.",
+        "es": "Deshaz el último cambio que hiciste en tu árbol familiar."
+      },
+      "redoDescription": {
+        "en": "Bring back the change you undid.",
+        "es": "Vuelve a hacer el cambio que deshiciste."
+      }
+    },
+    "categoricalBin": {
+      "placeHere": {
+        "en": "Place here",
+        "es": "Colocar aquí"
+      }
+    },
+    "quickAdd": {
+      "quickAddHint": {
+        "en": "Press Enter when you are finished.",
+        "es": "Pulsa Intro cuando hayas terminado."
+      }
+    }
+  },
+  "lastModified": "2026-10-15T00:00:00.000Z"
+}

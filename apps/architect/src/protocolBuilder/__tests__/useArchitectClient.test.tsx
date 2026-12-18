@@ -4,12 +4,13 @@ import { Redacted } from 'effect';
 import { StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { fixtureStageId } from '@codaco/protocol-builder/testing/protocolFixture';
 import {
   CurrentProtocolSchema,
   type ExtractedAsset,
 } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
@@ -26,9 +27,14 @@ vi.mock('~/utils/assetUtils', async (importOriginal) => ({
     Promise.resolve({ persisted: true }),
 }));
 
+const INFORMATION_STAGE_ID = fixtureStageId('information-1');
+
 const PROTOCOL_ID = 'library-row-1';
 const EDIT = 'edit-1';
-const INFORMATION = sectionId({ kind: 'stage', stageId: 'information-1' });
+const INFORMATION = sectionId({ kind: 'stage', stageId: INFORMATION_STAGE_ID });
+
+/** The language the all-interfaces protocol is written in. */
+const FIXTURE_LANGUAGE = 'en-US';
 
 const openStore = (): ArchitectStore => {
   const store = configureStore({ reducer: rootReducer });
@@ -39,8 +45,8 @@ const openStore = (): ArchitectStore => {
 
 const stageLabel = (store: ArchitectStore): string | undefined =>
   getProtocol(store.getState())?.stages.find(
-    (stage) => stage.id === 'information-1',
-  )?.label;
+    (stage) => stage.id === INFORMATION_STAGE_ID,
+  )?.label[FIXTURE_LANGUAGE];
 
 describe('useArchitectClient', () => {
   it('keeps one working client through StrictMode, and disposes it on unmount', async () => {
@@ -62,7 +68,7 @@ describe('useArchitectClient', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: 'Edited under StrictMode',
+        label: { [FIXTURE_LANGUAGE]: 'Edited under StrictMode' },
       }),
       revision: held.revision,
     });
@@ -106,7 +112,7 @@ describe('useArchitectClient', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: 'Written to the second store',
+        label: { [FIXTURE_LANGUAGE]: 'Written to the second store' },
       }),
       revision: held.revision,
     });
@@ -153,7 +159,7 @@ describe('useArchitectClient', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: 'Names the photograph',
+        label: { [FIXTURE_LANGUAGE]: 'Names the photograph' },
       }),
       revision: held.revision,
       promote: { editId: EDIT, resourceIds: [resourceId] },

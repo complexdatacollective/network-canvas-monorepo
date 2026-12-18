@@ -20,6 +20,7 @@ import { usePortalContainer } from '../../PortalContainer';
 import { ScrollArea } from '../../ScrollArea';
 import { dropdownItemVariants } from '../../styles/controlVariants';
 import type { CreateFormFieldProps } from '../Field/types';
+import { useFormFeedback } from '../FormFeedbackListener';
 import { getInputState } from '../utils/getInputState';
 import { comboboxTriggerVariants } from './Combobox/shared';
 import InputField from './InputField';
@@ -129,6 +130,7 @@ export default function IconPicker({
 }: IconPickerProps) {
   const intl = useAppIntl();
   const [query, setQuery] = useState('');
+  const { onOptionToggle } = useFormFeedback();
   const {
     open: isOpen,
     onOpenChange,
@@ -177,6 +179,14 @@ export default function IconPicker({
         })
       : undefined;
 
+  // `Field` names the control through `aria-labelledby`; a caller using it
+  // standalone names it with `aria-label` instead. Both are forwarded, and the
+  // `${id}-label` guess applies only when neither was given — a labelledby
+  // pointing at nothing would otherwise beat a perfectly good `aria-label`.
+  const labelledBy =
+    ariaLabelledBy ??
+    (ariaLabel === undefined && id !== undefined ? `${id}-label` : undefined);
+
   return (
     <Combobox.Root<InterviewerIconName>
       value={selectedName}
@@ -185,7 +195,10 @@ export default function IconPicker({
       itemToStringValue={(item) => item}
       inputValue={query}
       onValueChange={(nextValue) => {
-        if (nextValue && !disabled && !readOnly) onChange?.(nextValue);
+        if (nextValue && !disabled && !readOnly) {
+          onChange?.(nextValue);
+          if (nextValue !== value) onOptionToggle(true);
+        }
       }}
       onInputValueChange={setQuery}
       open={isOpen}
@@ -198,18 +211,8 @@ export default function IconPicker({
         onKeyDown={onTriggerKeyDown}
         onBlur={onBlur}
         onFocus={onFocus}
-        // `Field` names the control through `aria-labelledby`; a caller using
-        // it standalone names it with `aria-label` instead. Both are
-        // forwarded, and the `${id}-label` guess applies only when neither
-        // was given — a labelledby pointing at nothing would otherwise beat a
-        // perfectly good `aria-label`.
         aria-label={ariaLabel}
-        aria-labelledby={
-          ariaLabelledBy ??
-          (ariaLabel === undefined && id !== undefined
-            ? `${id}-label`
-            : undefined)
-        }
+        aria-labelledby={labelledBy}
         aria-describedby={ariaDescribedBy}
         aria-invalid={ariaInvalid || undefined}
         aria-required={ariaRequired || required || undefined}
@@ -225,7 +228,7 @@ export default function IconPicker({
         })}
       >
         {selectedName === undefined ? (
-          <span className="text-input-contrast/50 min-w-0 flex-1 truncate text-left italic">
+          <span className="text-input-contrast/50 min-w-0 flex-1 truncate text-start italic">
             {intl.formatMessage(messages.selectAnIcon)}
           </span>
         ) : (
@@ -233,7 +236,7 @@ export default function IconPicker({
             <span className="flex size-6 shrink-0 items-center justify-center">
               <Icon name={selectedName} className="size-6" aria-hidden />
             </span>
-            <span className="min-w-0 flex-1 truncate text-left">
+            <span className="min-w-0 flex-1 truncate text-start">
               {selectedName}
             </span>
           </>
@@ -253,7 +256,12 @@ export default function IconPicker({
 
       <Combobox.Portal container={portalContainer ?? undefined}>
         <Combobox.Positioner align="start" sideOffset={10} className="z-3000">
+          {/* The popup is a `role="dialog"` holding the search box and list, so
+              it takes the field's name: a dialog with none is announced as
+              nothing. */}
           <Combobox.Popup
+            aria-label={ariaLabel}
+            aria-labelledby={labelledBy}
             render={
               <Surface
                 floating
@@ -268,6 +276,7 @@ export default function IconPicker({
               placeholder={intl.formatMessage(messages.searchIcons)}
               render={({ onChange: renderOnChange, ...renderProps }) => {
                 const inputFieldProps =
+                  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Base UI's input render props are native input props that InputField accepts at runtime; only the declared types differ
                   renderProps as unknown as ComponentPropsWithRef<
                     typeof InputField
                   >;
@@ -288,9 +297,7 @@ export default function IconPicker({
             </Combobox.Empty>
             <Combobox.List
               className="max-h-72 overflow-hidden has-data-empty:hidden"
-              render={
-                <ScrollArea viewportClassName="flex flex-col gap-1 px-2" />
-              }
+              render={<ScrollArea viewportClassName="flex flex-col px-2" />}
             >
               {visibleIcons.map((iconName) => (
                 <Combobox.Item

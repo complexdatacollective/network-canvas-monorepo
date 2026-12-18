@@ -1,14 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // --- Module mocks (must appear before imports that use them) ---
 
@@ -31,7 +23,10 @@ const SIDEWAYS = {
   place_formatted: 'Chicago, Illinois',
 };
 
-const mockSuggest = vi.fn<(query: string) => Promise<SuggestResult>>();
+const mockSuggest =
+  vi.fn<
+    (query: string, options?: { language?: string }) => Promise<SuggestResult>
+  >();
 const mockRetrieve = vi.fn<
   () => Promise<{
     features: { geometry: { type: string; coordinates: number[] } }[];
@@ -44,7 +39,8 @@ vi.mock('@mapbox/search-js-react', () => ({
 
 // Make the debounce synchronous so a typed query reaches `suggest` without
 // fake timers fighting userEvent's own scheduling.
-vi.mock('es-toolkit', () => ({
+vi.mock('es-toolkit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('es-toolkit')>()),
   debounce: (fn: (...args: unknown[]) => unknown) => {
     const wrapped = (...args: unknown[]) => fn(...args);
     wrapped.cancel = vi.fn();
@@ -54,8 +50,13 @@ vi.mock('es-toolkit', () => ({
 
 import type { Map as MapboxMap } from 'mapbox-gl/esm';
 
-import { interviewCatalogSource } from '../../../i18n/catalog';
+import { SegmentedToolbar } from '@codaco/fresco-ui/SegmentedToolbar';
+
 import { InterviewI18nProvider } from '../../../i18n/InterviewI18nProvider';
+import {
+  suppliedInterfaceText,
+  TestProtocolLocalization,
+} from '../../__tests__/TestProtocolLocalization';
 import GeospatialSearch from '../GeospatialSearch';
 
 // jsdom has neither, and fresco-ui's Collection/ScrollArea construct both on
@@ -77,16 +78,18 @@ const flyTo = vi.fn();
 const mockMap = { flyTo } as unknown as MapboxMap;
 
 /**
- * Renders the search beside a control that follows it in the tab order, the
- * way `Geospatial.tsx` puts the zoom toolbar after the search panel.
+ * Renders the search in a toolbar, as `Geospatial.tsx` does, followed by a
+ * control that comes after it in the tab order.
  */
 const setup = () => {
   const user = userEvent.setup();
   const view = render(
-    <>
-      <GeospatialSearch accessToken="test-token" map={mockMap} />
+    <TestProtocolLocalization>
+      <SegmentedToolbar aria-label="Map controls">
+        <GeospatialSearch accessToken="test-token" map={mockMap} />
+      </SegmentedToolbar>
       <button type="button">Zoom In</button>
-    </>,
+    </TestProtocolLocalization>,
   );
 
   return {
@@ -109,14 +112,6 @@ const openAndSearch = async (
   return input;
 };
 
-// Loaded before anything renders, as a host loads a language before it
-// mounts an interview, so renders in these languages are synchronous.
-beforeAll(async () => {
-  await Promise.all(
-    ['es', 'en-GB'].map((locale) => interviewCatalogSource.load(locale)),
-  );
-});
-
 describe('GeospatialSearch', () => {
   beforeEach(() => {
     vi.stubGlobal('ResizeObserver', MockResizeObserver);
@@ -135,13 +130,24 @@ describe('GeospatialSearch', () => {
   });
 
   describe('live built-in locale', () => {
+    const bilingual = { defaultLocale: 'en', locales: ['en', 'es'] };
+    const interfaceText = suppliedInterfaceText(bilingual);
     const localizedTree = (locale: string) => (
-      <InterviewI18nProvider requestedLocale={locale}>
-        <GeospatialSearch accessToken="test-token" map={mockMap} />
+      <InterviewI18nProvider>
+        <TestProtocolLocalization
+          localization={bilingual}
+          locale={locale}
+          interfaceText={interfaceText}
+        >
+          <SegmentedToolbar aria-label="Map controls">
+            <GeospatialSearch accessToken="test-token" map={mockMap} />
+          </SegmentedToolbar>
+        </TestProtocolLocalization>
       </InterviewI18nProvider>
     );
 
-    it('keeps a pending place selection and announces its outcome in the current language', async () => {
+    // What it announces is read by screen readers only, so it stays English.
+    it('keeps a pending place selection across a change of language, and announces its outcome', async () => {
       let completeRetrieve: (
         value: Awaited<ReturnType<typeof mockRetrieve>>,
       ) => void = () => {
@@ -161,8 +167,8 @@ describe('GeospatialSearch', () => {
       await user.click(options[0]!);
       expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
-      view.rerender(localizedTree('es-MX'));
-      expect(screen.getByRole('button', { name: 'Buscar ubicación' })).toBe(
+      view.rerender(localizedTree('es'));
+      expect(screen.getByRole('button', { name: 'Search location' })).toBe(
         toggle,
       );
       completeRetrieve({
@@ -170,9 +176,7 @@ describe('GeospatialSearch', () => {
       });
       const status = screen.getByTestId('geospatial-search-status');
       await waitFor(() =>
-        expect(status.textContent).toBe(
-          'El mapa se ha desplazado a Sidetrack.',
-        ),
+        expect(status.textContent).toBe('Map moved to Sidetrack.'),
       );
       expect(flyTo).toHaveBeenCalledExactlyOnceWith({
         center: [-87.6, 41.9],
@@ -180,12 +184,12 @@ describe('GeospatialSearch', () => {
       });
       expect(mockRetrieve).toHaveBeenCalledTimes(1);
 
-      view.rerender(localizedTree('en-GB'));
+      view.rerender(localizedTree('en'));
       expect(status.textContent).toBe('Map moved to Sidetrack.');
       expect(flyTo).toHaveBeenCalledTimes(1);
     });
 
-    it('relocalizes a completed failure while retaining the existing query and search outcome', async () => {
+    it('words a failure in the new language, and keeps the query, across a change of language', async () => {
       mockSuggest.mockRejectedValue(new Error('offline'));
       const user = userEvent.setup();
       const view = render(localizedTree('en'));
@@ -200,19 +204,24 @@ describe('GeospatialSearch', () => {
           'Search could not be completed. Try again in a moment.',
         ),
       );
-      const searchCount = mockSuggest.mock.calls.length;
 
+      // The protocol holds no wording of its own for a failed search, so the
+      // interview shows Network Canvas's, in each language. The search box's
+      // own label is interface text the protocol holds, in Spanish too.
       view.rerender(localizedTree('es'));
       expect(screen.getByRole('combobox')).toBe(input);
       expect(input).toHaveValue('Sidetrack');
-      expect(input).toHaveAttribute('placeholder', 'Busca un lugar...');
+      expect(input).toHaveAttribute('placeholder', 'Buscar');
+      // Search Box is asked again, in the new language, and fails again.
+      await waitFor(() =>
+        expect(
+          screen.getByRole('listbox', { name: 'Search suggestions' }),
+        ).toHaveTextContent('No se pudo completar la búsqueda.'),
+      );
       expect(status.textContent).toBe(
         'No se pudo completar la búsqueda. Vuelve a intentarlo en un momento.',
       );
-      expect(
-        screen.getByRole('listbox', { name: 'Sugerencias de búsqueda' }),
-      ).toHaveTextContent('No se pudo completar la búsqueda.');
-      expect(mockSuggest).toHaveBeenCalledTimes(searchCount);
+      expect(mockSuggest.mock.lastCall?.[1]?.language).toBe('es');
       expect(flyTo).not.toHaveBeenCalled();
     });
   });
@@ -395,7 +404,7 @@ describe('GeospatialSearch', () => {
 
       await waitFor(() =>
         expect(status()).toHaveTextContent(
-          'That place could not be loaded. Try another search.',
+          'Search could not be completed. Try again in a moment.',
         ),
       );
       expect(flyTo).not.toHaveBeenCalled();
@@ -417,7 +426,7 @@ describe('GeospatialSearch', () => {
 
       await waitFor(() =>
         expect(status()).toHaveTextContent(
-          'That place could not be loaded. Try another search.',
+          'Search could not be completed. Try again in a moment.',
         ),
       );
       expect(flyTo).not.toHaveBeenCalled();
@@ -448,7 +457,9 @@ describe('GeospatialSearch', () => {
       expect(empty).toHaveTextContent(
         'Search could not be completed. Try again in a moment.',
       );
-      expect(status()).not.toHaveTextContent('Nothing matched your search.');
+      expect(status()).not.toHaveTextContent(
+        'Nothing matched your search term.',
+      );
       consoleError.mockRestore();
     });
 
@@ -459,9 +470,9 @@ describe('GeospatialSearch', () => {
       await openAndSearch(user, toggle, 'zzzqqq');
 
       const empty = await screen.findByTestId('geospatial-search-empty');
-      expect(empty).toHaveTextContent('Nothing matched your search.');
+      expect(empty).toHaveTextContent('Nothing matched your search term.');
       await waitFor(() =>
-        expect(status()).toHaveTextContent('Nothing matched your search.'),
+        expect(status()).toHaveTextContent('Nothing matched your search term.'),
       );
     });
   });

@@ -1,22 +1,36 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { MotionConfig, MotionGlobalConfig } from 'motion/react';
+import { useState } from 'react';
 import { Provider } from 'react-redux';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
-import type { TitlelessForm } from '@codaco/protocol-validation';
+import type { FormSubmissionResult } from '@codaco/fresco-ui/form/store/types';
+import {
+  asEntityAttributeReference,
+  type TitlelessForm,
+} from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
 import { StageMetadataProvider } from '../../../contexts/StageMetadataContext';
 import useInterviewNavigation from '../../../hooks/useInterviewNavigation';
 import protocol from '../../../store/modules/protocol';
 import session from '../../../store/modules/session';
 import ui from '../../../store/modules/ui';
+import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import SlidesForm from '../SlidesForm';
 
 class StubResizeObserver {
@@ -54,39 +68,53 @@ beforeAll(() => {
   vi.stubGlobal('IntersectionObserver', ImmediateIntersectionObserver);
 });
 
+const PERSON_TYPE = testTypeId('person');
+const NAME_VAR = testVariableId('name');
+const CLOSENESS_VAR = testVariableId('closeness');
+
 const form: TitlelessForm = {
-  fields: [{ variable: 'name' as never, prompt: 'Person name' }],
+  fields: [
+    {
+      id: testId('field-1'),
+      variable: asEntityAttributeReference(NAME_VAR),
+      prompt: { en: 'Person name' },
+    },
+  ],
 };
 
 const person: NcNode = {
   [entityPrimaryKeyProperty]: 'person-1',
-  type: 'person',
-  [entityAttributesProperty]: { name: 'Ada' },
+  type: PERSON_TYPE,
+  [entityAttributesProperty]: { [NAME_VAR]: 'Ada' },
 };
 
 const secondPerson: NcNode = {
   [entityPrimaryKeyProperty]: 'person-2',
-  type: 'person',
-  [entityAttributesProperty]: { name: 'Grace' },
+  type: PERSON_TYPE,
+  [entityAttributesProperty]: { [NAME_VAR]: 'Grace' },
 };
 
 const namelessPerson: NcNode = {
   [entityPrimaryKeyProperty]: 'person-3',
-  type: 'person',
-  [entityAttributesProperty]: { name: '' },
+  type: PERSON_TYPE,
+  [entityAttributesProperty]: { [NAME_VAR]: '' },
+};
+
+const personType = {
+  name: 'Person',
+  color: 'node-color-seq-1',
+  shape: { default: 'circle' },
+  variables: {
+    [NAME_VAR]: {
+      name: 'Name',
+      type: 'text',
+      component: 'Text',
+    },
+  },
 };
 
 const codebook = {
-  node: {
-    person: {
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {
-        name: { name: 'Name', type: 'text', component: 'Text' },
-      },
-    },
-  },
+  node: { [PERSON_TYPE]: personType },
   edge: {},
   ego: { variables: {} },
 };
@@ -94,10 +122,10 @@ const codebook = {
 const requiredNameCodebook = {
   ...codebook,
   node: {
-    person: {
-      ...codebook.node.person,
+    [PERSON_TYPE]: {
+      ...personType,
       variables: {
-        name: {
+        [NAME_VAR]: {
           name: 'Name',
           type: 'text',
           component: 'Text',
@@ -124,15 +152,16 @@ describe('SlidesForm navigation ownership', () => {
         protocol: {
           id: 'protocol',
           hash: 'hash',
-          schemaVersion: 8,
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
           codebook: {
             node: {
-              person: {
+              [PERSON_TYPE]: {
                 name: 'Person',
                 color: 'node-color-seq-1',
                 shape: { default: 'circle' },
                 variables: {
-                  name: {
+                  [NAME_VAR]: {
                     name: 'Name',
                     type: 'text',
                     component: 'Text',
@@ -147,9 +176,8 @@ describe('SlidesForm navigation ownership', () => {
             {
               id: 'hidden-alter-form',
               type: 'AlterForm',
-              label: 'Hidden form',
-              subject: { entity: 'node', type: 'person' },
-              introductionPanel: { title: 'About this person', text: '' },
+              label: { en: 'Hidden form' },
+              subject: { entity: 'node', types: [PERSON_TYPE] },
               form,
               skipLogic: {
                 action: 'SKIP',
@@ -159,9 +187,8 @@ describe('SlidesForm navigation ownership', () => {
             {
               id: 'next-screen',
               type: 'Information',
-              label: 'Next screen',
-              title: 'Next screen',
-              items: [],
+              label: { en: 'Next screen' },
+              content: { en: '# Next screen' },
             },
           ],
         } as never,
@@ -181,7 +208,7 @@ describe('SlidesForm navigation ownership', () => {
               <SlidesForm
                 form={form}
                 items={[person]}
-                subject={{ entity: 'node', type: 'person' }}
+                subject={{ entity: 'node', type: PERSON_TYPE }}
                 updateItem={vi.fn().mockResolvedValue({ success: true })}
                 moveForward={navigation.moveForward}
                 renderHeader={() => <span>Person header</span>}
@@ -194,13 +221,15 @@ describe('SlidesForm navigation ownership', () => {
     }
 
     render(
-      <Provider store={store}>
-        <CurrentStepProvider currentStep={0} onStepChange={onStepChange}>
-          <DialogProvider>
-            <OverrideHarness />
-          </DialogProvider>
-        </CurrentStepProvider>
-      </Provider>,
+      <TestProtocolLocalization>
+        <Provider store={store}>
+          <CurrentStepProvider currentStep={0} onStepChange={onStepChange}>
+            <DialogProvider>
+              <OverrideHarness />
+            </DialogProvider>
+          </CurrentStepProvider>
+        </Provider>
+      </TestProtocolLocalization>,
     );
 
     expect(screen.getByTestId('overridden-slides-form')).toBeVisible();
@@ -227,23 +256,22 @@ describe('SlidesForm navigation ownership', () => {
         protocol: {
           id: 'protocol',
           hash: 'hash',
-          schemaVersion: 8,
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
           codebook,
           stages: [
             {
               id: 'alter-form',
               type: 'AlterForm',
-              label: 'Alter form',
-              subject: { entity: 'node', type: 'person' },
-              introductionPanel: { title: 'About this person', text: '' },
+              label: { en: 'Alter form' },
+              subject: { entity: 'node', types: [PERSON_TYPE] },
               form,
             },
             {
               id: 'next-screen',
               type: 'Information',
-              label: 'Next screen',
-              title: 'Next screen',
-              items: [],
+              label: { en: 'Next screen' },
+              content: { en: '# Next screen' },
             },
           ],
         } as never,
@@ -263,7 +291,7 @@ describe('SlidesForm navigation ownership', () => {
           <SlidesForm
             form={form}
             items={[person, secondPerson]}
-            subject={{ entity: 'node', type: 'person' }}
+            subject={{ entity: 'node', type: PERSON_TYPE }}
             updateItem={vi.fn().mockResolvedValue({ success: true })}
             moveForward={navigation.moveForward}
             renderHeader={() => <span>Person header</span>}
@@ -274,13 +302,15 @@ describe('SlidesForm navigation ownership', () => {
     }
 
     render(
-      <Provider store={store}>
-        <CurrentStepProvider currentStep={0} onStepChange={onStepChange}>
-          <DialogProvider>
-            <JumpHarness />
-          </DialogProvider>
-        </CurrentStepProvider>
-      </Provider>,
+      <TestProtocolLocalization>
+        <Provider store={store}>
+          <CurrentStepProvider currentStep={0} onStepChange={onStepChange}>
+            <DialogProvider>
+              <JumpHarness />
+            </DialogProvider>
+          </CurrentStepProvider>
+        </Provider>
+      </TestProtocolLocalization>,
     );
 
     expect(
@@ -312,23 +342,22 @@ describe('SlidesForm navigation ownership', () => {
         protocol: {
           id: 'protocol',
           hash: 'hash',
-          schemaVersion: 8,
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
           codebook: requiredNameCodebook,
           stages: [
             {
               id: 'alter-form',
               type: 'AlterForm',
-              label: 'Alter form',
-              subject: { entity: 'node', type: 'person' },
-              introductionPanel: { title: 'About this person', text: '' },
+              label: { en: 'Alter form' },
+              subject: { entity: 'node', types: [PERSON_TYPE] },
               form,
             },
             {
               id: 'next-screen',
               type: 'Information',
-              label: 'Next screen',
-              title: 'Next screen',
-              items: [],
+              label: { en: 'Next screen' },
+              content: { en: '# Next screen' },
             },
           ],
         } as never,
@@ -348,7 +377,7 @@ describe('SlidesForm navigation ownership', () => {
           <SlidesForm
             form={form}
             items={[namelessPerson]}
-            subject={{ entity: 'node', type: 'person' }}
+            subject={{ entity: 'node', type: PERSON_TYPE }}
             updateItem={vi.fn().mockResolvedValue({ success: true })}
             moveForward={navigation.moveForward}
             renderHeader={() => <span>Person header</span>}
@@ -359,13 +388,15 @@ describe('SlidesForm navigation ownership', () => {
     }
 
     render(
-      <Provider store={store}>
-        <CurrentStepProvider currentStep={0} onStepChange={onStepChange}>
-          <DialogProvider>
-            <JumpHarness />
-          </DialogProvider>
-        </CurrentStepProvider>
-      </Provider>,
+      <TestProtocolLocalization>
+        <Provider store={store}>
+          <CurrentStepProvider currentStep={0} onStepChange={onStepChange}>
+            <DialogProvider>
+              <JumpHarness />
+            </DialogProvider>
+          </CurrentStepProvider>
+        </Provider>
+      </TestProtocolLocalization>,
     );
 
     expect(
@@ -399,23 +430,22 @@ describe('SlidesForm navigation ownership', () => {
         protocol: {
           id: 'protocol',
           hash: 'hash',
-          schemaVersion: 8,
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
           codebook: requiredNameCodebook,
           stages: [
             {
               id: 'alter-form',
               type: 'AlterForm',
-              label: 'Alter form',
-              subject: { entity: 'node', type: 'person' },
-              introductionPanel: { title: 'About this person', text: '' },
+              label: { en: 'Alter form' },
+              subject: { entity: 'node', types: [PERSON_TYPE] },
               form,
             },
             {
               id: 'next-screen',
               type: 'Information',
-              label: 'Next screen',
-              title: 'Next screen',
-              items: [],
+              label: { en: 'Next screen' },
+              content: { en: '# Next screen' },
             },
           ],
         } as never,
@@ -435,7 +465,7 @@ describe('SlidesForm navigation ownership', () => {
           <SlidesForm
             form={form}
             items={[namelessPerson]}
-            subject={{ entity: 'node', type: 'person' }}
+            subject={{ entity: 'node', type: PERSON_TYPE }}
             updateItem={vi.fn().mockResolvedValue({ success: true })}
             moveForward={navigation.moveForward}
             renderHeader={() => <span>Person header</span>}
@@ -446,19 +476,23 @@ describe('SlidesForm navigation ownership', () => {
     }
 
     render(
-      <Provider store={store}>
-        <CurrentStepProvider currentStep={0} onStepChange={onStepChange}>
-          <DialogProvider>
-            <JumpHarness />
-          </DialogProvider>
-        </CurrentStepProvider>
-      </Provider>,
+      <TestProtocolLocalization>
+        <Provider store={store}>
+          <CurrentStepProvider currentStep={0} onStepChange={onStepChange}>
+            <DialogProvider>
+              <JumpHarness />
+            </DialogProvider>
+          </CurrentStepProvider>
+        </Provider>
+      </TestProtocolLocalization>,
     );
 
     // This person starts without a name, and the name is required — so the
     // form is invalid before and after, and only the dirty test decides
     // whether the participant is stopped.
-    const field = await screen.findByRole('textbox', { name: 'Person name' });
+    const field = await screen.findByRole('textbox', {
+      name: 'Person name',
+    });
     fireEvent.change(field, { target: { value: 'Ada' } });
     await screen.findByDisplayValue('Ada');
     fireEvent.change(field, { target: { value: '' } });
@@ -468,9 +502,7 @@ describe('SlidesForm navigation ownership', () => {
       await goToStage?.(1);
     });
 
-    expect(
-      screen.queryByRole('button', { name: 'Discard changes' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Yes' })).toBeNull();
     expect(onStepChange).toHaveBeenCalledWith(1, expect.anything());
   });
 
@@ -489,23 +521,22 @@ describe('SlidesForm navigation ownership', () => {
         protocol: {
           id: 'protocol',
           hash: 'hash',
-          schemaVersion: 8,
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
           codebook: requiredNameCodebook,
           stages: [
             {
               id: 'alter-form',
               type: 'AlterForm',
-              label: 'Alter form',
-              subject: { entity: 'node', type: 'person' },
-              introductionPanel: { title: 'About this person', text: '' },
+              label: { en: 'Alter form' },
+              subject: { entity: 'node', types: [PERSON_TYPE] },
               form,
             },
             {
               id: 'next-screen',
               type: 'Information',
-              label: 'Next screen',
-              title: 'Next screen',
-              items: [],
+              label: { en: 'Next screen' },
+              content: { en: '# Next screen' },
             },
           ],
         } as never,
@@ -525,7 +556,7 @@ describe('SlidesForm navigation ownership', () => {
           <SlidesForm
             form={form}
             items={[person]}
-            subject={{ entity: 'node', type: 'person' }}
+            subject={{ entity: 'node', type: PERSON_TYPE }}
             updateItem={vi.fn().mockResolvedValue({ success: true })}
             moveForward={navigation.moveForward}
             renderHeader={() => <span>Person header</span>}
@@ -536,16 +567,20 @@ describe('SlidesForm navigation ownership', () => {
     }
 
     render(
-      <Provider store={store}>
-        <CurrentStepProvider currentStep={0} onStepChange={onStepChange}>
-          <DialogProvider>
-            <JumpHarness />
-          </DialogProvider>
-        </CurrentStepProvider>
-      </Provider>,
+      <TestProtocolLocalization>
+        <Provider store={store}>
+          <CurrentStepProvider currentStep={0} onStepChange={onStepChange}>
+            <DialogProvider>
+              <JumpHarness />
+            </DialogProvider>
+          </CurrentStepProvider>
+        </Provider>
+      </TestProtocolLocalization>,
     );
 
-    const field = await screen.findByRole('textbox', { name: 'Person name' });
+    const field = await screen.findByRole('textbox', {
+      name: 'Person name',
+    });
     fireEvent.change(field, { target: { value: '' } });
     await screen.findByDisplayValue('');
 
@@ -556,7 +591,7 @@ describe('SlidesForm navigation ownership', () => {
     });
 
     const keepChanges = await screen.findByRole('button', {
-      name: 'Keep changes',
+      name: 'Cancel',
     });
     await act(async () => {
       fireEvent.click(keepChanges);
@@ -581,23 +616,22 @@ describe('SlidesForm navigation ownership', () => {
         protocol: {
           id: 'protocol',
           hash: 'hash',
-          schemaVersion: 8,
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
           codebook: requiredNameCodebook,
           stages: [
             {
               id: 'alter-form',
               type: 'AlterForm',
-              label: 'Alter form',
-              subject: { entity: 'node', type: 'person' },
-              introductionPanel: { title: 'About this person', text: '' },
+              label: { en: 'Alter form' },
+              subject: { entity: 'node', types: [PERSON_TYPE] },
               form,
             },
             {
               id: 'next-screen',
               type: 'Information',
-              label: 'Next screen',
-              title: 'Next screen',
-              items: [],
+              label: { en: 'Next screen' },
+              content: { en: '# Next screen' },
             },
           ],
         } as never,
@@ -617,7 +651,7 @@ describe('SlidesForm navigation ownership', () => {
           <SlidesForm
             form={form}
             items={[person]}
-            subject={{ entity: 'node', type: 'person' }}
+            subject={{ entity: 'node', type: PERSON_TYPE }}
             updateItem={vi.fn().mockResolvedValue({ success: true })}
             moveForward={navigation.moveForward}
             renderHeader={() => <span>Person header</span>}
@@ -628,16 +662,20 @@ describe('SlidesForm navigation ownership', () => {
     }
 
     render(
-      <Provider store={store}>
-        <CurrentStepProvider currentStep={0} onStepChange={onStepChange}>
-          <DialogProvider>
-            <JumpHarness />
-          </DialogProvider>
-        </CurrentStepProvider>
-      </Provider>,
+      <TestProtocolLocalization>
+        <Provider store={store}>
+          <CurrentStepProvider currentStep={0} onStepChange={onStepChange}>
+            <DialogProvider>
+              <JumpHarness />
+            </DialogProvider>
+          </CurrentStepProvider>
+        </Provider>
+      </TestProtocolLocalization>,
     );
 
-    const field = await screen.findByRole('textbox', { name: 'Person name' });
+    const field = await screen.findByRole('textbox', {
+      name: 'Person name',
+    });
     fireEvent.change(field, { target: { value: '' } });
     await screen.findByDisplayValue('');
 
@@ -648,7 +686,7 @@ describe('SlidesForm navigation ownership', () => {
     });
 
     const discardChanges = await screen.findByRole('button', {
-      name: 'Discard changes',
+      name: 'Yes',
     });
     await act(async () => {
       fireEvent.click(discardChanges);
@@ -656,5 +694,423 @@ describe('SlidesForm navigation ownership', () => {
     });
 
     expect(onStepChange).toHaveBeenCalledWith(1, expect.anything());
+  });
+});
+
+describe('SlidesForm going back from the first slide', () => {
+  function renderFirstSlide() {
+    const store = configureStore({
+      reducer: { session, protocol, ui },
+      preloadedState: {
+        session: {
+          id: 'session',
+          network: {
+            ego: { [entityAttributesProperty]: {} },
+            nodes: [person, secondPerson],
+            edges: [],
+          },
+        } as never,
+        protocol: {
+          id: 'protocol',
+          hash: 'hash',
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
+          codebook: requiredNameCodebook,
+          stages: [
+            {
+              id: 'previous-screen',
+              type: 'Information',
+              label: { en: 'Previous screen' },
+              content: { en: '# Previous screen' },
+            },
+            {
+              id: 'alter-form',
+              type: 'AlterForm',
+              label: { en: 'Alter form' },
+              subject: { entity: 'node', types: [PERSON_TYPE] },
+              form,
+            },
+          ],
+        } as never,
+      },
+      middleware: (getDefaultMiddleware) =>
+        getDefaultMiddleware({ serializableCheck: false }),
+    });
+    const onStepChange = vi.fn();
+    const updateItem = vi.fn().mockResolvedValue({ success: true });
+    let moveBackward: (() => Promise<void>) | undefined;
+
+    function BackHarness() {
+      const navigation = useInterviewNavigation(1);
+      moveBackward = navigation.moveBackward;
+
+      return (
+        <StageMetadataProvider value={navigation.registerBeforeNext}>
+          <SlidesForm
+            form={form}
+            items={[person, secondPerson]}
+            subject={{ entity: 'node', type: PERSON_TYPE }}
+            updateItem={updateItem}
+            moveForward={navigation.moveForward}
+            renderHeader={() => <span>Person header</span>}
+            form_kind="alter"
+          />
+        </StageMetadataProvider>
+      );
+    }
+
+    render(
+      <TestProtocolLocalization>
+        <Provider store={store}>
+          <CurrentStepProvider currentStep={1} onStepChange={onStepChange}>
+            <DialogProvider>
+              <BackHarness />
+            </DialogProvider>
+          </CurrentStepProvider>
+        </Provider>
+      </TestProtocolLocalization>,
+    );
+
+    return { onStepChange, updateItem, back: () => moveBackward?.() };
+  }
+
+  it('saves the answers before leaving the stage', async () => {
+    const { onStepChange, updateItem, back } = renderFirstSlide();
+
+    const field = await screen.findByRole('textbox', {
+      name: 'Person name',
+    });
+    fireEvent.change(field, { target: { value: 'Ada Lovelace' } });
+    await screen.findByDisplayValue('Ada Lovelace');
+
+    await act(async () => {
+      await back();
+    });
+
+    expect(updateItem).toHaveBeenCalledWith('person-1', expect.anything());
+    expect(onStepChange).toHaveBeenCalledWith(0, expect.anything());
+  });
+
+  it('asks before discarding answers that cannot be saved, and stays when they are kept', async () => {
+    const { onStepChange, updateItem, back } = renderFirstSlide();
+
+    const field = await screen.findByRole('textbox', {
+      name: 'Person name',
+    });
+    fireEvent.change(field, { target: { value: '' } });
+    await screen.findByDisplayValue('');
+
+    let leaving: Promise<void> | undefined;
+    await act(async () => {
+      leaving = back();
+      await Promise.resolve();
+    });
+
+    const keepChanges = await screen.findByRole('button', {
+      name: 'Cancel',
+    });
+    await act(async () => {
+      fireEvent.click(keepChanges);
+      await leaving;
+    });
+
+    expect(onStepChange).not.toHaveBeenCalled();
+    expect(updateItem).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Person name' })).toHaveValue(
+      '',
+    );
+  });
+});
+
+describe('SlidesForm moving on from a complete form', () => {
+  const closenessForm: TitlelessForm = {
+    fields: [
+      {
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(CLOSENESS_VAR),
+        prompt: { en: 'How close?' },
+      },
+    ],
+  };
+
+  // A person's answers can be given, and Next moves on, once they arrive.
+  const waitForAnswersToArrive = () =>
+    waitFor(() =>
+      expect(
+        screen.getByRole('radio', { name: 'Very close' }).closest('[inert]'),
+      ).toBeNull(),
+    );
+
+  function renderClosenessSlides(
+    nodes: NcNode[],
+    saveTakes = 0,
+    headerPlacement: 'top' | 'start' = 'top',
+  ) {
+    const store = configureStore({
+      reducer: { session, protocol, ui },
+      preloadedState: {
+        session: {
+          id: 'session',
+          network: {
+            ego: { [entityAttributesProperty]: {} },
+            nodes,
+            edges: [],
+          },
+        } as never,
+        protocol: {
+          id: 'protocol',
+          hash: 'hash',
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
+          codebook: {
+            ...codebook,
+            node: {
+              [PERSON_TYPE]: {
+                ...personType,
+                variables: {
+                  [CLOSENESS_VAR]: {
+                    name: 'Closeness',
+                    type: 'ordinal',
+                    component: 'RadioGroup',
+                    options: [
+                      { label: { en: 'Not close' }, value: 1 },
+                      { label: { en: 'Very close' }, value: 2 },
+                    ],
+                  },
+                },
+              },
+            },
+          },
+          stages: [
+            {
+              id: 'alter-form',
+              type: 'AlterForm',
+              label: { en: 'Alter form' },
+              subject: { entity: 'node', types: [PERSON_TYPE] },
+              form: closenessForm,
+            },
+            {
+              id: 'next-screen',
+              type: 'Information',
+              label: { en: 'Next screen' },
+              content: { en: '# Next screen' },
+            },
+          ],
+        } as never,
+      },
+      middleware: (getDefaultMiddleware) =>
+        getDefaultMiddleware({ serializableCheck: false }),
+    });
+    const updateItem = vi.fn(
+      () =>
+        new Promise<FormSubmissionResult>((resolve) =>
+          setTimeout(() => resolve({ success: true }), saveTakes),
+        ),
+    );
+    const onStepChange = vi.fn();
+    let next: (() => Promise<void>) | undefined;
+    let reduceMotion: ((reduce: boolean) => void) | undefined;
+
+    function Harness() {
+      const navigation = useInterviewNavigation(0);
+      next = navigation.moveForward;
+      const [reduced, setReduced] = useState(false);
+      reduceMotion = setReduced;
+      return (
+        <MotionConfig reducedMotion={reduced ? 'always' : 'never'}>
+          <StageMetadataProvider value={navigation.registerBeforeNext}>
+            <SlidesForm
+              form={closenessForm}
+              items={nodes}
+              subject={{ entity: 'node', type: PERSON_TYPE }}
+              updateItem={updateItem}
+              moveForward={navigation.moveForward}
+              renderHeader={(item) => (
+                <span data-testid="slide-header">
+                  {item[entityPrimaryKeyProperty]}
+                </span>
+              )}
+              headerPlacement={headerPlacement}
+              form_kind="alter"
+            />
+          </StageMetadataProvider>
+        </MotionConfig>
+      );
+    }
+
+    render(
+      <TestProtocolLocalization>
+        <Provider store={store}>
+          <CurrentStepProvider currentStep={0} onStepChange={onStepChange}>
+            <DialogProvider>
+              <Harness />
+            </DialogProvider>
+          </CurrentStepProvider>
+        </Provider>
+      </TestProtocolLocalization>,
+    );
+
+    return {
+      updateItem,
+      onStepChange,
+      next: () => next?.(),
+      reduceMotion: (reduce: boolean) => reduceMotion?.(reduce),
+    };
+  }
+
+  const unanswered = (id: string): NcNode => ({
+    [entityPrimaryKeyProperty]: id,
+    type: PERSON_TYPE,
+    [entityAttributesProperty]: {},
+  });
+
+  it('saves the answers and shows the next person once the form is answered', async () => {
+    const { updateItem } = renderClosenessSlides([
+      unanswered('person-1'),
+      unanswered('person-2'),
+    ]);
+
+    fireEvent.click(await screen.findByRole('radio', { name: 'Very close' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('slide-header')).toHaveTextContent('person-2'),
+    );
+    expect(updateItem).toHaveBeenCalledWith('person-1', expect.anything());
+  });
+
+  it('hands the focus to the next person once it has moved on', async () => {
+    renderClosenessSlides([unanswered('person-1'), unanswered('person-2')]);
+
+    fireEvent.click(await screen.findByRole('radio', { name: 'Very close' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('slide-header')).toHaveTextContent('person-2'),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'Not close' })).toHaveFocus(),
+    );
+  });
+
+  it('moves on once when Next is pressed during the pause', async () => {
+    // Saving outlasts the pause, so the form completes while Next is still
+    // saving it.
+    const { updateItem, onStepChange, next } = renderClosenessSlides(
+      [unanswered('person-1'), unanswered('person-2'), unanswered('person-3')],
+      600,
+    );
+
+    fireEvent.click(await screen.findByRole('radio', { name: 'Very close' }));
+    await act(async () => {
+      await next();
+      // Long enough for the save to finish, so a second move on would have
+      // been made.
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    });
+
+    expect(screen.getByTestId('slide-header')).toHaveTextContent('person-2');
+    expect(updateItem).toHaveBeenCalledTimes(1);
+    expect(onStepChange).not.toHaveBeenCalled();
+  });
+
+  it('stays on the person when an answer already given is changed', async () => {
+    const { updateItem } = renderClosenessSlides([
+      {
+        ...unanswered('person-1'),
+        [entityAttributesProperty]: { [CLOSENESS_VAR]: 1 },
+      },
+      unanswered('person-2'),
+    ]);
+
+    fireEvent.click(await screen.findByRole('radio', { name: 'Very close' }));
+    // Longer than the pause before the form moves on by itself.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+
+    expect(screen.getByTestId('slide-header')).toHaveTextContent('person-1');
+    expect(updateItem).not.toHaveBeenCalled();
+  });
+
+  it('waits for the first person to arrive before Next moves on', async () => {
+    // Joined to the form, the first person's answers appear 400 ms in. Tests
+    // skip animation, which makes the arrival instant.
+    const skipped = MotionGlobalConfig.skipAnimations;
+    MotionGlobalConfig.skipAnimations = false;
+    onTestFinished(() => {
+      MotionGlobalConfig.skipAnimations = skipped;
+    });
+    const { updateItem, onStepChange, next } = renderClosenessSlides(
+      [
+        {
+          ...unanswered('person-1'),
+          [entityAttributesProperty]: { [CLOSENESS_VAR]: 1 },
+        },
+        unanswered('person-2'),
+      ],
+      0,
+      'start',
+    );
+
+    await act(async () => {
+      await next();
+    });
+    expect(screen.getAllByTestId('slide-header').at(-1)).toHaveTextContent(
+      'person-1',
+    );
+    expect(updateItem).not.toHaveBeenCalled();
+
+    await waitForAnswersToArrive();
+    await act(async () => {
+      await next();
+    });
+    await waitFor(() =>
+      expect(screen.getAllByTestId('slide-header').at(-1)).toHaveTextContent(
+        'person-2',
+      ),
+    );
+    expect(onStepChange).not.toHaveBeenCalled();
+  });
+
+  it('settles a move between people when reduced motion is switched during it', async () => {
+    const skipped = MotionGlobalConfig.skipAnimations;
+    MotionGlobalConfig.skipAnimations = false;
+    onTestFinished(() => {
+      MotionGlobalConfig.skipAnimations = skipped;
+    });
+    const { onStepChange, next, reduceMotion } = renderClosenessSlides(
+      [
+        {
+          ...unanswered('person-1'),
+          [entityAttributesProperty]: { [CLOSENESS_VAR]: 1 },
+        },
+        {
+          ...unanswered('person-2'),
+          [entityAttributesProperty]: { [CLOSENESS_VAR]: 1 },
+        },
+      ],
+      0,
+      'start',
+    );
+
+    await waitForAnswersToArrive();
+    await act(async () => {
+      await next();
+    });
+    // Partway to the second person.
+    act(() => reduceMotion(true));
+
+    await waitFor(
+      () => {
+        expect(screen.getAllByTestId('slide-header').at(-1)).toHaveTextContent(
+          'person-2',
+        );
+        expect(
+          screen.getByRole('radio', { name: 'Very close' }).closest('[inert]'),
+        ).toBeNull();
+      },
+      { timeout: 2000 },
+    );
+    await act(async () => {
+      await next();
+    });
+    expect(onStepChange).toHaveBeenCalled();
   });
 });

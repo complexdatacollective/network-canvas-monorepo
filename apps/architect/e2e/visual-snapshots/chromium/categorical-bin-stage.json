@@ -1,16 +1,20 @@
 {
   "id": "id-1",
-  "label": "Group These",
+  "label": {
+    "en": "Group These"
+  },
   "prompts": [
     {
       "id": "id-2",
-      "text": "Group these",
+      "text": {
+        "en": "Group these"
+      },
       "variable": "id-3"
     }
   ],
   "subject": {
     "entity": "node",
-    "type": "id-4"
+    "types": ["id-4"]
   },
   "type": "CategoricalBin"
 }

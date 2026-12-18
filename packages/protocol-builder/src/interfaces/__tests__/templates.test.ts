@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
+import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
 import { stageSchema } from '@codaco/protocol-validation';
 
 import { STAGE_TYPES } from '../../stage-types.ts';
-import { getInterfaceTemplate } from '../templates.ts';
+import { testId } from '../../testing/testId.ts';
+import { getInterfaceTemplate, newStageFields } from '../templates.ts';
+
+/**
+ * The words a Family Pedigree holds only while a configuration asks for them:
+ * the wording question and its control, and the gender identity question.
+ */
+const CONFIGURATION_WORDS = [
+  'framingChoiceDescription',
+  'framingChoiceTitle',
+  'framingControlLabel',
+  'genderIdentityLabel',
+];
 
 describe('getInterfaceTemplate', () => {
   it('answers with a template object for every stage type', () => {
@@ -35,7 +48,7 @@ describe('getInterfaceTemplate', () => {
    * `automaticLayout: false` as equivalent to the key being absent precisely
    * because the template seeds `true`.
    */
-  it('seeds the layout and consideration behaviours their interfaces are designed around', () => {
+  it('seeds the layout behaviours their interfaces are designed around', () => {
     expect(getInterfaceTemplate('Narrative')).toEqual({
       behaviours: { allowRepositioning: true, automaticLayout: true },
       background: { concentricCircles: 4, skewedTowardCenter: false },
@@ -43,9 +56,6 @@ describe('getInterfaceTemplate', () => {
     expect(getInterfaceTemplate('NetworkComposer')).toEqual({
       behaviours: { automaticLayout: true },
       background: { concentricCircles: 4, skewedTowardCenter: false },
-    });
-    expect(getInterfaceTemplate('OneToManyDyadCensus')).toEqual({
-      behaviours: { removeAfterConsideration: true },
     });
   });
 
@@ -68,27 +78,31 @@ describe('getInterfaceTemplate', () => {
     }
   });
 
-  it('seeds the pedigree interfaces with their framing, boundaries and intro copy', () => {
-    const familyPedigree = getInterfaceTemplate('FamilyPedigree');
-    expect(familyPedigree.framing).toEqual({ mode: 'fixed', value: 'gamete' });
-    expect(familyPedigree.boundaries).toEqual({
-      requireGrandparents: 'off',
-      requireChildrenContributors: 'off',
-    });
-    // The intro screen is a content list, so assert its shape rather than
-    // restating the researcher-facing copy here.
-    expect(familyPedigree.introScreen).toMatchObject({
-      items: [{ id: 'intro-text', type: 'text' }],
-    });
-    const introItems = (
-      familyPedigree.introScreen as { items: { content: string }[] }
-    ).items;
-    expect(introItems[0]?.content.trim()).not.toBe('');
+  /**
+   * The prompt is the researcher's wording to the participant, so a new
+   * pedigree stage starts without one and cannot be saved until it has one.
+   */
+  it('leaves the family pedigree prompt for the researcher to write', () => {
+    expect(getInterfaceTemplate('FamilyPedigree')).not.toHaveProperty('prompt');
+    expect(getInterfaceTemplate('FamilyPedigree')).toEqual({});
+  });
 
+  /**
+   * A narrative pedigree starts reading no pedigree and drawing no disease,
+   * with the probabilistic markers off until a researcher asks for them.
+   */
+  it('starts a narrative pedigree with no source, no diseases, and the at-risk markers off', () => {
     expect(getInterfaceTemplate('NarrativePedigree')).toEqual({
       sourceStageId: '',
       diseases: [],
       showAtRiskStatuses: false,
+    });
+  });
+
+  it('starts a finish screen as completed, asking participants to confirm', () => {
+    expect(getInterfaceTemplate('FinishSession')).toEqual({
+      mode: 'confirmation',
+      outcome: 'completed',
     });
   });
 });
@@ -107,46 +121,58 @@ describe('getInterfaceTemplate', () => {
  *
  * Written down because the alternative is discovering the same fact one
  * interface at a time, which is how `AlterForm`'s empty template came to look
- * like a defect rather than like the eighteen beside it. If a template ever
+ * like a defect rather than like the nineteen beside it. If a template ever
  * does start covering one of these, this list is what says so.
  */
 const STILL_NEEDED: Readonly<Record<string, readonly string[]>> = {
-  AlterEdgeForm: ['form', 'introductionPanel', 'subject'],
-  AlterForm: ['form', 'introductionPanel', 'subject'],
+  AlterEdgeForm: ['form', 'subject'],
+  AlterForm: ['form', 'subject'],
   Anonymisation: ['explanationText'],
   CategoricalBin: ['prompts', 'subject'],
-  DyadCensus: ['introductionPanel', 'prompts', 'subject'],
+  DyadCensus: ['prompts'],
   EgoForm: ['form', 'introductionPanel'],
-  FamilyPedigree: ['censusPrompt', 'edgeConfig', 'nodeConfig'],
+  FamilyPedigree: [
+    'edgeConfiguration',
+    'nodeConfiguration',
+    'prompt',
+    'subject',
+  ],
+  // Its closing and finished text are supplied with a new stage, in each of
+  // the protocol's languages that has them, so a name is all it needs.
+  FinishSession: [],
   Geospatial: ['mapOptions', 'prompts', 'subject'],
-  Information: ['items', 'title'],
+  Information: ['content'],
+  // Its choices are the protocol's own languages and its heading is supplied,
+  // so a name is all it needs.
+  LanguageChooser: [],
   NameGenerator: ['form', 'prompts', 'subject'],
   NameGeneratorQuickAdd: ['prompts', 'quickAdd', 'subject'],
   NameGeneratorRoster: ['dataSource', 'prompts', 'subject'],
   Narrative: ['presets', 'subject'],
-  // Its template DOES set `diseases: []`, and the schema wants at least one —
-  // so this key is present and still refused, which is a different thing from
-  // the absences above and worth being able to tell apart.
   NarrativePedigree: ['diseases'],
-  NetworkComposer: ['layoutVariable', 'quickAdd', 'subject'],
-  OneToManyDyadCensus: ['prompts', 'subject'],
+  NetworkComposer: ['layout', 'nodes'],
+  OneToManyDyadCensus: ['prompts'],
   OrdinalBin: ['prompts', 'subject'],
-  Sociogram: ['prompts', 'subject'],
-  TieStrengthCensus: ['introductionPanel', 'prompts', 'subject'],
+  Sociogram: ['layout', 'prompts', 'subject'],
+  TieStrengthCensus: ['prompts'],
 };
 
+/** An English protocol, which every supplied wording is written in. */
+const ENGLISH = { defaultLocale: 'en', locales: ['en'] };
+
 /**
- * A new stage of `type`, exactly as a stage editor mounts one, plus a name.
+ * A new stage of `type` in an English protocol, exactly as a stage editor
+ * mounts one, plus a name.
  *
- * `CreatingStage` mounts its form on `{ ...getInterfaceTemplate(type) }` and
+ * `CreatingStage` mounts its form on `newStageFields(type, localization)` and
  * submits it through `stageDocument`, which stamps the identity — so this is
  * that composition with nothing in between.
  */
 const newStage = (type: (typeof STAGE_TYPES)[number]) => ({
-  ...getInterfaceTemplate(type),
+  ...newStageFields(type, ENGLISH),
   type,
-  id: 'stage-1',
-  label: 'A new stage',
+  id: testId('stage-1'),
+  label: { en: 'A new stage' },
 });
 
 /** The top-level properties the schema refuses, in a stable order. */
@@ -166,13 +192,104 @@ const refusedProperties = (
 
 describe('a new stage given nothing but a name', () => {
   /**
-   * A new stage holds its interface's template under its own type, and
-   * nothing else: the template is the only thing a create seeds the form
-   * with, so what a researcher's new stage holds is what this map says.
+   * A new stage holds its interface's template under its own type, and,
+   * where Network Canvas supplies the wording of a setting, that wording:
+   * nothing else seeds the form, so what a researcher's new stage holds is
+   * what the template map says, plus a roster's panel title, a family
+   * pedigree's name question, a language chooser's heading and a finish
+   * screen's finishing words. A
+   * pedigree's list wording arrives with its completeness requirement, which a
+   * new stage does not have. The messages a stage shows a participant are
+   * supplied too, where the stage's configuration needs them: a quick-add
+   * placeholder always, a roster's messages for its list, and a map's label
+   * for places outside its areas always.
    */
   it.each(STAGE_TYPES)('is the %s template under its stage type', (type) => {
     const { id: _id, label: _label, ...seeded } = newStage(type);
-    expect(seeded).toEqual({ ...getInterfaceTemplate(type), type });
+    expect(seeded).toEqual({
+      ...getInterfaceTemplate(type),
+      ...(type === 'NameGeneratorRoster'
+        ? {
+            panelTitle: { en: 'Available to add' },
+            allAddedNotice: {
+              en: 'There is nothing left to add from this list.',
+            },
+            unnamedLabel: { en: 'Unnamed {count}' },
+          }
+        : {}),
+      ...(type === 'NameGeneratorQuickAdd'
+        ? { addNamePlaceholder: { en: 'Type a name, then press Enter' } }
+        : {}),
+      ...(type === 'Geospatial'
+        ? {
+            outsideAreasLabel: { en: 'Outside Selectable Areas' },
+          }
+        : {}),
+      ...(type === 'LanguageChooser'
+        ? { title: { en: 'Choose a language' } }
+        : {}),
+      ...(type === 'FinishSession'
+        ? {
+            content: {
+              en: '# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now.',
+            },
+            finishedContent: {
+              en: '# Interview Finished\n\nThank you for participating!',
+            },
+            finishLabel: { en: 'Finish' },
+            finishConfirmation: {
+              en: 'Are you sure you want to finish the interview?',
+            },
+            finishFailed: {
+              en: 'The interview could not be finished. Please try again. If the problem continues, contact the study organizer.',
+            },
+          }
+        : {}),
+      ...(type === 'FamilyPedigree'
+        ? {
+            nodeConfiguration: {
+              nameField: {
+                prompt: { en: 'Name (optional)' },
+                hint: { en: expect.stringContaining('first name') },
+              },
+            },
+            // The words a new stage starts with: all but those a configuration
+            // asks for, which a new stage does not yet have.
+            wording: Object.fromEntries(
+              Object.entries(familyPedigreeWordingIn(['en'])).filter(
+                ([key]) => !CONFIGURATION_WORDS.includes(key),
+              ),
+            ),
+          }
+        : {}),
+      ...(type === 'NarrativePedigree'
+        ? {
+            saveSnapshot: { en: 'Save snapshot' },
+            conditionText: {
+              selectCondition: { en: 'Select a condition' },
+              snapshotCondition: { en: '{title}: {condition}' },
+              snapshotInheritance: {
+                en: '{title}: {condition} — inheritance for {name}',
+              },
+            },
+          }
+        : {}),
+      type,
+    });
+  });
+
+  /**
+   * The wording is supplied only in the protocol's languages Network Canvas
+   * has it in exactly, so a default language it has no wording for is left
+   * for the researcher to write.
+   */
+  it('writes a roster’s panel title only in the protocol’s languages Network Canvas has it in', () => {
+    expect(
+      newStageFields('NameGeneratorRoster', {
+        defaultLocale: 'hu',
+        locales: ['hu', 'fr', 'ja'],
+      }).panelTitle,
+    ).toEqual({ fr: 'Éléments disponibles' });
   });
 
   it.each(STAGE_TYPES)('still needs the listed properties on %s', (type) => {
@@ -181,15 +298,18 @@ describe('a new stage given nothing but a name', () => {
 
   /**
    * Stated once, plainly, because it is what a reader of the list above would
-   * otherwise have to work out by scanning it. The day an interface can be
-   * saved straight from its template, this fails and someone reads the list.
+   * otherwise have to work out by scanning it. The day another interface can
+   * be saved straight from its template, this fails and someone reads the
+   * list. The language chooser and the finish screen are the exceptions: the
+   * first has nothing to configure beyond its name, and the second starts
+   * with the closing and finished text Network Canvas supplies.
    */
-  it('is not a saveable stage for any interface', () => {
+  it('is a saveable stage only for the language chooser and the finish screen', () => {
     const saveable = STAGE_TYPES.filter(
       (type) => stageSchema.safeParse(newStage(type)).success,
     );
 
-    expect(saveable).toEqual([]);
+    expect(saveable).toEqual(['FinishSession', 'LanguageChooser']);
   });
 
   /**

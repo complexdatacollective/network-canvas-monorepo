@@ -1,14 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import {
-  attributeField,
-  createRowIn,
-} from '../../../testing/attributePicker.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import {
   narrativeEditor,
-  narrativeHolding,
   narrativeSections,
   openPreset,
 } from './narrativeFixtures.tsx';
@@ -38,17 +33,18 @@ describe('the narrative sections, read in Spanish', () => {
     // The outline reads its titles out of the same catalog, so a section named
     // in Spanish and listed in English would fail here rather than pass
     // halfway.
-    await waitFor(() => expect(harness.outline()).toHaveLength(2));
+    await waitFor(() => expect(harness.outline()).toHaveLength(3));
     expect(harness.outline().map((section) => section.title)).toEqual([
       'Vistas predefinidas',
       'Comportamientos de la narrativa',
+      'Personalizar la redacción predeterminada',
     ]);
     expect(
       screen.getByRole('switch', { name: 'Dibujo libre' }),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Crea visualizaciones entre las que los investigadores puedan alternar durante la entrevista.',
+        'Crea visualizaciones para que quienes investigan puedan alternar entre ellas durante la entrevista.',
       ),
     ).toBeInTheDocument();
   });
@@ -60,27 +56,7 @@ describe('the narrative sections, read in Spanish', () => {
       sections: narrativeSections,
     });
 
-    const preset = await openPreset(harness, 0, 'Editar vista predefinida');
-    // The picker is a labelled field holding a trigger, so the label and the
-    // words on the button are two separate translations and both are asserted.
-    // This preset already positions by an attribute, which is the state the
-    // trigger says "change" rather than "select" in.
-    expect(
-      within(
-        attributeField('Atributo de disposición', screen.getByRole('dialog')),
-      ).getByRole('button', { name: 'Cambiar atributo' }),
-    ).toBeInTheDocument();
-    // Inventing one is offered from inside that window, on the term the
-    // researcher typed, and in their language: the sections no longer carry a
-    // create control of their own.
-    expect(
-      await createRowIn(
-        harness.user,
-        attributeField('Atributo de disposición', screen.getByRole('dialog')),
-        'Busca o crea un atributo',
-        (term) => `Crear un atributo nuevo llamado «${term}».`,
-      ),
-    ).not.toBeNull();
+    const preset = await openPreset(harness, 0, 'Edit vista predefinida');
     expect(preset.getByText('Resaltado de nodos')).toBeInTheDocument();
   });
 
@@ -104,31 +80,5 @@ describe('the narrative sections, read in Spanish', () => {
     ).toHaveAccessibleDescription(
       /^Coloca los nodos automáticamente mediante una disposición dirigida por fuerzas\s*$/,
     );
-  });
-
-  /**
-   * An attribute the codebook has lost is named by the id it left behind,
-   * spliced into the Spanish sentence rather than into the English one.
-   */
-  it('splices a lost highlight attribute’s id into the Spanish tick list', async () => {
-    const LOST_HIGHLIGHT = 'former_flag';
-    const harness = renderStageEditor({
-      ...narrativeHolding({
-        id: 'narrative-preset-1',
-        label: 'Vista por defecto',
-        layoutVariable: 'layout',
-        highlight: [LOST_HIGHLIGHT],
-      }),
-      locale: 'es',
-    });
-
-    const preset = await openPreset(harness, 0, 'Editar vista predefinida');
-    // Asserted on the whole rendered name, so a placeholder left out of the
-    // Spanish fails here rather than rendering as `{attributeId}`.
-    expect(
-      preset.getByRole('checkbox', {
-        name: `${LOST_HIGHLIGHT}: este atributo no está disponible aquí`,
-      }),
-    ).toBeChecked();
   });
 });

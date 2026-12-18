@@ -11,7 +11,11 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { testTypeId, testVariableId } from '../../../__tests__/testIds';
 import QuickNodeForm from './QuickNodeForm';
+
+const PERSON_TYPE = testTypeId('person');
+const NAME_VAR = testVariableId('name');
 
 // `component` on the "name" variable here is incidental, not required:
 // QuickNodeForm derives validation directly from the codebook variable
@@ -21,13 +25,13 @@ const mockProtocol = {
   id: 'test-protocol',
   codebook: {
     node: {
-      person: {
+      [PERSON_TYPE]: {
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
         icon: 'add-a-person',
         variables: {
-          name: {
+          [NAME_VAR]: {
             name: 'Name',
             type: 'text',
             component: 'Text',
@@ -41,23 +45,22 @@ const mockProtocol = {
     {
       id: 'stage-1',
       type: 'NameGenerator',
-      label: 'Name Generator',
+      label: { en: 'Name Generator' },
       subject: {
         entity: 'node',
-        type: 'person',
+        types: [PERSON_TYPE],
       },
       prompts: [
         {
           id: 'prompt-1',
-          text: 'Name the people in your network',
-          additionalAttributes: [{ variable: 'closeness', value: 5 }],
+          text: { en: 'Name the people in your network' },
+          additionalAttributes: [
+            { variable: testVariableId('closeness'), value: 5 },
+          ],
         },
       ],
     },
   ],
-  experiments: {
-    encryptedVariables: false,
-  },
   assets: [],
 };
 
@@ -80,9 +83,6 @@ const createMockStore = () => {
     codebook: mockProtocol.codebook,
     stages: mockProtocol.stages,
     assets: [],
-    experiments: {
-      encryptedVariables: false,
-    },
   };
 
   const mockSessionState = {
@@ -91,9 +91,9 @@ const createMockStore = () => {
   };
 
   const mockUiState = {
-    passphrase: null as string | null,
-    passphraseInvalid: false,
+    encryptionKeyId: null,
     showPassphrasePrompter: false,
+    passphrasePrompterDismissed: false,
   };
 
   return configureStore({
@@ -128,6 +128,9 @@ const meta: Meta<typeof QuickNodeForm> = {
   decorators: [ReduxDecorator],
   parameters: {
     layout: 'centered',
+  },
+  args: {
+    placeholder: { en: 'Type a name, then press Enter' },
   },
   argTypes: {
     disabled: {
@@ -208,7 +211,7 @@ function QuickNodeFormWrapper(
 export const Default: Story = {
   args: {
     disabled: false,
-    targetVariable: 'name',
+    targetVariable: NAME_VAR,
   },
   render: (args) => <QuickNodeFormWrapper {...args} />,
   parameters: {
@@ -224,7 +227,7 @@ export const Default: Story = {
 export const Disabled: Story = {
   args: {
     disabled: true,
-    targetVariable: 'name',
+    targetVariable: NAME_VAR,
   },
   render: (args) => <QuickNodeFormWrapper {...args} />,
   parameters: {
@@ -239,7 +242,7 @@ export const Disabled: Story = {
 export const AddNodeFlow: Story = {
   args: {
     disabled: false,
-    targetVariable: 'name',
+    targetVariable: NAME_VAR,
   },
   render: (args) => <QuickNodeFormWrapper {...args} />,
   parameters: {
@@ -255,7 +258,7 @@ export const AddNodeFlow: Story = {
 export const DisabledState: Story = {
   args: {
     disabled: true,
-    targetVariable: 'name',
+    targetVariable: NAME_VAR,
   },
   render: (args) => <QuickNodeFormWrapper {...args} />,
   parameters: {
@@ -270,7 +273,7 @@ export const DisabledState: Story = {
 export const RequiredEntry: Story = {
   args: {
     disabled: false,
-    targetVariable: 'name',
+    targetVariable: NAME_VAR,
   },
   render: (args) => <QuickNodeFormWrapper {...args} />,
   parameters: {

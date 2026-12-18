@@ -3,9 +3,9 @@ import { Effect, Schema } from 'effect';
 import type { SuccessOf } from '@codaco/effect-query/types';
 import type { ProtocolBuilderRpcs } from '@codaco/protocol-builder-core/contract';
 import { ResourceDescriptorSchema } from '@codaco/protocol-builder-core/contract/schemas';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { StageType } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import type { ProtocolBuilderAdapter } from '../../../state/context.ts';
 import {
@@ -13,9 +13,11 @@ import {
   type HandlerOverrides,
   type InMemoryHost,
 } from '../../../testing/host/createInMemoryHost.ts';
+import { testId, testTypeId } from '../../../testing/testId.ts';
 import type { ResourceKind } from '../../types.ts';
 
-export const STAGE_SECTION = sectionId({ kind: 'stage', stageId: 'stage-1' });
+const STAGE_ID = testId('resource-host-stage');
+export const STAGE_SECTION = sectionId({ kind: 'stage', stageId: STAGE_ID });
 const ASSETS_SECTION = sectionId({ kind: 'assets' });
 
 /**
@@ -54,9 +56,8 @@ function sequentialIds(prefix = 'staged-resource'): () => string {
  * was never attempted.
  */
 const DEFAULT_INFORMATION_FIELDS: SectionDoc = {
-  label: 'Welcome',
-  title: 'Welcome',
-  items: [],
+  label: { 'en-US': 'Welcome' },
+  content: { 'en-US': 'Welcome' },
 };
 
 export type ResourceHostSeed = Readonly<{
@@ -68,6 +69,8 @@ export type ResourceHostSeed = Readonly<{
   resources?: readonly CommittedResource[];
   /** Ids the host mints for staged resources and created sections. */
   nextId?: () => string;
+  /** Properties added to the seeded person node type. */
+  person?: SectionDoc;
 }>;
 
 /**
@@ -100,20 +103,22 @@ export function createResourceHost(seed: ResourceHostSeed = {}): InMemoryHost {
     sections: {
       [sectionId({ kind: 'settings' })]: {
         name: 'Resource fields',
-        schemaVersion: 8,
+        schemaVersion: 9,
+        localization: { defaultLocale: 'en-US', locales: ['en-US'] },
       },
-      [sectionId({ kind: 'stageOrder' })]: { stages: ['stage-1'] },
+      [sectionId({ kind: 'stageOrder' })]: { stages: [STAGE_ID] },
       [STAGE_SECTION]: {
-        id: 'stage-1',
+        id: STAGE_ID,
         type: seed.stageType ?? 'Information',
         ...(seed.fields ?? DEFAULT_INFORMATION_FIELDS),
       },
       [ASSETS_SECTION]: assets,
-      [sectionId({ kind: 'codebookNode', typeId: 'person' })]: {
+      [sectionId({ kind: 'codebookNode', typeId: testTypeId('person') })]: {
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
         variables: {},
+        ...seed.person,
       },
     },
   });

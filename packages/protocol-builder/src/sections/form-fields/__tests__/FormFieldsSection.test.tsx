@@ -1,14 +1,22 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+  type BoundFunctions,
+  type queries,
+  act,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { Effect } from 'effect';
-import { type ComponentProps, useEffect, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
-import { parseSectionId, sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { isVariableId } from '@codaco/protocol-validation';
 
 import {
   buildVariableRoleMap,
-  excludeUnvalidatedUses,
+  hasUnvalidatedUse,
   variableRoleConflicts,
 } from '../../../codebook/variableRoles.ts';
 import { draftAdditionalAttributeVariableIds } from '../../../codebook/variableValidation.ts';
@@ -19,15 +27,81 @@ import {
   chooseAttributeById,
   inventAttribute,
   offeredAttributes,
+  unavailableReason,
   openAttributePicker,
 } from '../../../testing/attributePicker.ts';
 import { fixtureMessage } from '../../../testing/i18n.ts';
-import { loadFixtureStage } from '../../../testing/protocolFixture.ts';
+import { MINTED_ID } from '../../../testing/mintedId.ts';
+import {
+  loadFixtureStage,
+  fixtureStageId,
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { testId, testVariableId } from '../../../testing/testId.ts';
 import { exactlyText } from '../../../testing/text.ts';
 import type { SectionCapability } from '../../BuilderSection.tsx';
 import FormFieldsSection from '../FormFieldsSection.tsx';
 
+const NOTES = testVariableId('notes');
+const NICKNAME = testVariableId('nickname');
+const PERSON = fixtureTypeId('node', 'person');
+const SEAT = testVariableId('seat');
+const RELATIONSHIP_TO_EGO = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'relationship_to_ego',
+);
+const COMPOSER_NAME = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'composerName',
+);
+const FLAGGED = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'flagged',
+);
+const HIGHLIGHTED = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'highlighted',
+);
+const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
+const FM_NAME = fixtureVariableId(
+  { entity: 'node', typeName: 'family member' },
+  'fm_name',
+);
+const EDGE_NOTES = fixtureVariableId(
+  { entity: 'edge', typeName: 'knows' },
+  'edgeNotes',
+);
+const EGO_NAME = fixtureVariableId('ego', 'ego_name');
+const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
+const LOCATION = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'location',
+);
+
+/** The ids of the objects an array in a fixture stage holds, in order. */
+const idsIn = (rows: unknown): string[] =>
+  Array.isArray(rows)
+    ? rows.flatMap((row: unknown) => {
+        const id: unknown =
+          typeof row === 'object' && row !== null
+            ? Reflect.get(row, 'id')
+            : undefined;
+        return typeof id === 'string' ? [id] : [];
+      })
+    : [];
+
+const fixtureFormFieldIds = (handle: 'alter-form-1'): string[] => {
+  const { form } = loadFixtureStage(handle).fields;
+  return idsIn(
+    typeof form === 'object' && form !== null
+      ? Reflect.get(form, 'fields')
+      : undefined,
+  );
+};
+
+const ALTER_FORM_FIELD_IDS = fixtureFormFieldIds('alter-form-1');
 /**
  * The question and hint are rich-text editors, and their editing surface
  * cannot be driven in jsdom: ProseMirror places the caret through
@@ -57,6 +131,9 @@ vi.mock('../../fields/RichTextField.tsx', () => ({
   ),
 }));
 
+/** Copy in the fixture protocol's only language, as schema 9 holds it. */
+const en = (text: string) => ({ 'en-US': text });
+
 /**
  * A row's open editor: the queries scoped to it, and the element itself.
  *
@@ -68,7 +145,7 @@ vi.mock('../../fields/RichTextField.tsx', () => ({
  * reached through the shared picker helpers, which find it by the mark the
  * spotlight puts on its own popup.
  */
-type RowDialog = ReturnType<typeof within> & { element: HTMLElement };
+type RowDialog = BoundFunctions<typeof queries> & { element: HTMLElement };
 
 const rowDialog = (element: HTMLElement): RowDialog =>
   Object.assign(within(element), { element });
@@ -177,18 +254,26 @@ const fieldsOf = (
 };
 
 /**
- * A saved form collecting an attribute that holds a position rather than an
- * answer. Nothing in the editor can author this — the picker filters those
+ * A saved form collecting an attribute that is answered on a map rather than
+ * in a form. Nothing in the editor can author this — the picker filters those
  * attributes out — so it stands for the protocol that arrives already holding
  * one.
  */
 const COLLECTS_A_POSITION = {
-  id: 'collects-a-position',
+  id: testId('collects-a-position'),
   type: 'AlterForm',
   fields: {
     ...loadFixtureStage('alter-form-1').fields,
-    label: 'Where everyone sits',
-    form: { fields: [{ variable: 'layout', prompt: 'Where do they sit?' }] },
+    label: en('Where everyone sits'),
+    form: {
+      fields: [
+        {
+          id: testId('field-1'),
+          variable: LOCATION,
+          prompt: en('Where do they sit?'),
+        },
+      ],
+    },
   },
 } as const;
 
@@ -204,12 +289,25 @@ const asRecord = (value: unknown): Record<string, unknown> =>
     ? (value as Record<string, unknown>)
     : {};
 
-/** The person type exactly as the protocol holds it right now. */
+/**
+ * The person type as the EDITOR shows it right now: the protocol's, with the
+ * stage's own unsaved codebook changes laid over it. Everything a researcher
+ * changes inside a stage editor is part of that stage's draft, so this is where
+ * an edit is seen before the stage is saved.
+ */
 const personDocument = (harness: ReturnType<typeof renderStageEditor>) =>
-  asRecord(harness.hostCodebook().node?.person);
+  asRecord(harness.editorCodebook().node?.[PERSON]);
 
 const personVariables = (harness: ReturnType<typeof renderStageEditor>) =>
   asRecord(personDocument(harness).variables);
+
+/**
+ * The person type's attributes as the PROTOCOL holds them: what a stage save
+ * has written, and what a collaborator's change is made from.
+ */
+const protocolPersonVariables = (
+  harness: ReturnType<typeof renderStageEditor>,
+) => asRecord(asRecord(harness.hostCodebook().node?.[PERSON]).variables);
 
 /** The attribute the protocol holds under this researcher-facing name. */
 const savedAttribute = (
@@ -223,7 +321,7 @@ const savedAttribute = (
 describe('the fields a form collects', () => {
   it('shows what an alter form collects, and saves it unchanged', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -232,16 +330,16 @@ describe('the fields a form collects', () => {
         exact: false,
       }),
     ).toBeInTheDocument();
-    // The stage's name, the type it collects about, and the screen shown
-    // before it belong to sections this mount does not include.
+    // The stage's name and the type it collects about belong to sections
+    // this mount does not include.
     await harness.roundTrip({
-      unowned: ['subject', 'introductionPanel'],
+      unowned: ['subject'],
     });
   });
 
   it('records the question the researcher rewrote', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -256,24 +354,26 @@ describe('the fields a form collects', () => {
 
     const fields = fieldsOf(await harness.submit());
     expect(fields[0]).toEqual({
-      variable: 'relationship_to_ego',
-      prompt: 'How do you know this person?',
+      id: ALTER_FORM_FIELD_IDS[0],
+      variable: RELATIONSHIP_TO_EGO,
+      prompt: en('How do you know this person?'),
     });
     // The field the researcher did not touch is still exactly as it was.
     expect(fields[1]).toEqual({
-      variable: 'flagged',
-      prompt: 'Does this person have this attribute?',
+      id: ALTER_FORM_FIELD_IDS[1],
+      variable: FLAGGED,
+      prompt: en('Does this person have this attribute?'),
     });
   });
 
   it('binds a new field to the attribute the researcher chose', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
     const dialog = await openField(harness, 'Create new form field');
-    await chooseAttributeById(harness.user, attributePicker(dialog), 'age');
+    await chooseAttributeById(harness.user, attributePicker(dialog), AGE);
     await harness.user.type(
       dialog.getByRole('textbox', { name: 'Question text' }),
       'How old are they?',
@@ -287,8 +387,94 @@ describe('the fields a form collects', () => {
     // removal is committed as the operation it was.
     expect(fieldsOf(await harness.submit()).at(-1)).toEqual({
       id: expect.any(String) as unknown as string,
-      variable: 'age',
-      prompt: 'How old are they?',
+      variable: AGE,
+      prompt: en('How old are they?'),
+    });
+  });
+
+  it('refuses to save a stage holding a field whose question is only spaces', async () => {
+    const harness = renderStageEditor({
+      stage: {
+        id: fixtureStageId('alter-form-1'),
+        type: 'AlterForm',
+        fields: {
+          ...loadFixtureStage('alter-form-1').fields,
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: RELATIONSHIP_TO_EGO,
+                prompt: { en: '   ' },
+              },
+            ],
+          },
+        },
+      },
+      sections: <FormFieldsSection subject="node" />,
+    });
+
+    expect(await harness.submit()).toBeNull();
+    expect(
+      screen.getByText(
+        'Every field needs both an attribute and a question. Open the incomplete field and finish it.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  describe('a question of nothing but spaces', () => {
+    const REFUSAL = 'Write the question this field asks.';
+
+    it('is refused when a new field is added, and the dialog stays open', async () => {
+      const harness = renderStageEditor({
+        stageId: fixtureStageId('alter-form-1'),
+        sections: <FormFieldsSection subject="node" />,
+      });
+
+      const dialog = await openField(harness, 'Create new form field');
+      await chooseAttributeById(harness.user, attributePicker(dialog), AGE);
+      await harness.user.type(
+        dialog.getByRole('textbox', { name: 'Question text' }),
+        '   ',
+      );
+      await harness.user.click(dialog.getByRole('button', { name: 'Add' }));
+
+      expect(await dialog.findByText(REFUSAL)).toBeVisible();
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+
+      await harness.user.click(dialog.getByRole('button', { name: 'Cancel' }));
+      await harness.user.click(
+        await screen.findByRole('button', { name: 'Discard changes' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryAllByRole('dialog')).toHaveLength(0),
+      );
+      expect(fieldsOf(await harness.submit())).toHaveLength(2);
+    });
+
+    it('is refused when a field is rewritten, and the field keeps its question', async () => {
+      const harness = renderStageEditor({
+        stageId: fixtureStageId('alter-form-1'),
+        sections: <FormFieldsSection subject="node" />,
+      });
+
+      const asSeeded = fieldsOf(await harness.submit())[0];
+      const dialog = await openField(harness, 'Edit field');
+      const question = dialog.getByRole('textbox', { name: 'Question text' });
+      await harness.user.clear(question);
+      await harness.user.type(question, '   ');
+      await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+
+      expect(await dialog.findByText(REFUSAL)).toBeVisible();
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+
+      await harness.user.click(dialog.getByRole('button', { name: 'Cancel' }));
+      await harness.user.click(
+        await screen.findByRole('button', { name: 'Discard changes' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryAllByRole('dialog')).toHaveLength(0),
+      );
+      expect(fieldsOf(await harness.submit())[0]).toEqual(asSeeded);
     });
   });
 
@@ -302,7 +488,7 @@ describe('the fields a form collects', () => {
    */
   it('does not offer an attribute this form or another stage already writes', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -312,9 +498,21 @@ describe('the fields a form collects', () => {
       attributePicker(dialog),
     );
 
-    expect(offered).toContain('age');
-    expect(offered).not.toContain('highlighted');
-    expect(offered).not.toContain('flagged');
+    expect(offered).toContain(AGE);
+    expect(offered).not.toContain(HIGHLIGHTED);
+    expect(offered).not.toContain(FLAGGED);
+    expect(
+      await unavailableReason(
+        harness.user,
+        attributePicker(dialog),
+        HIGHLIGHTED,
+      ),
+    ).toBe(
+      'The “Sociogram” stage sets this attribute without validation, so it cannot also be collected here.',
+    );
+    expect(
+      await unavailableReason(harness.user, attributePicker(dialog), FLAGGED),
+    ).toBe('Another field on this stage already uses this attribute.');
   });
 
   /**
@@ -327,18 +525,23 @@ describe('the fields a form collects', () => {
   it('refuses to save a form that collects one attribute twice', async () => {
     const harness = renderStageEditor({
       stage: {
-        id: 'repeats-an-attribute',
+        id: testId('repeats-an-attribute'),
         type: 'AlterForm',
         fields: {
-          label: 'Alter form',
-          subject: { entity: 'node', type: 'person' },
+          label: en('Alter form'),
+          subject: { entity: 'node', types: [PERSON] },
           form: {
             fields: [
               {
-                variable: 'relationship_to_ego',
-                prompt: 'How do you know them?',
+                id: testId('field-1'),
+                variable: RELATIONSHIP_TO_EGO,
+                prompt: en('How do you know them?'),
               },
-              { variable: 'relationship_to_ego', prompt: 'And how else?' },
+              {
+                id: testId('field-2'),
+                variable: RELATIONSHIP_TO_EGO,
+                prompt: en('And how else?'),
+              },
             ],
           },
         },
@@ -361,7 +564,7 @@ describe('the fields a form collects', () => {
    */
   it('refuses to save a form with no fields left', async () => {
     const harness = renderStageEditor({
-      stageId: 'ego-form-1',
+      stageId: fixtureStageId('ego-form-1'),
       sections: <FormFieldsSection subject="ego" />,
     });
 
@@ -385,14 +588,14 @@ describe('the fields a form collects', () => {
 
   it("collects the participant's own attributes on an ego form, with no title to author", async () => {
     const harness = renderStageEditor({
-      stageId: 'ego-form-1',
+      stageId: fixtureStageId('ego-form-1'),
       sections: <FormFieldsSection subject="ego" />,
     });
 
     const dialog = await openField(harness, 'Edit field');
     expect(
       await offeredAttributes(harness.user, attributePicker(dialog)),
-    ).toContain('ego_name');
+    ).toContain(EGO_NAME);
     await harness.user.click(dialog.getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
@@ -401,14 +604,14 @@ describe('the fields a form collects', () => {
     expect(
       screen.queryByRole('textbox', { name: 'Form title' }),
     ).not.toBeInTheDocument();
-    // An ego form has no subject to own; its name and its introduction screen
+    // An ego form has no subject to own; its name and its introduction panel
     // belong to sections this mount does not include.
     await harness.roundTrip({ unowned: ['introductionPanel'] });
   });
 
   it('offers to invent the first attribute the participant has', async () => {
     const harness = renderStageEditor({
-      stageId: 'ego-form-1',
+      stageId: fixtureStageId('ego-form-1'),
       sections: <FormFieldsSection subject="ego" />,
     });
     await harness.opened();
@@ -433,7 +636,7 @@ describe('the fields a form collects', () => {
 
   it("collects a relationship's attributes on an alter edge form", async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-edge-form-1',
+      stageId: fixtureStageId('alter-edge-form-1'),
       sections: <FormFieldsSection subject="edge" />,
     });
 
@@ -444,28 +647,29 @@ describe('the fields a form collects', () => {
       harness.user,
       attributePicker(dialog),
     );
-    expect(offered).toContain('edgeNotes');
-    expect(offered).not.toContain('name');
+    expect(offered).toContain(EDGE_NOTES);
+    expect(offered).not.toContain(NAME);
     await harness.user.click(dialog.getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
     );
 
-    // The stage's name, the relationship it collects about, and the screen
-    // shown before it belong to sections this mount does not include.
+    // The stage's name and the relationship it collects about belong to
+    // sections this mount does not include.
     await harness.roundTrip({
-      unowned: ['subject', 'introductionPanel'],
+      unowned: ['subject'],
     });
   });
 
   it("authors the heading shown above a name generator's form, and needs one", async () => {
     const harness = renderStageEditor({
-      stageId: 'name-generator-1',
+      stageId: fixtureStageId('name-generator-1'),
       sections: <FormFieldsSection subject="node" hasTitle />,
     });
 
+    // A rich-text editor rather than an input: it shows its text.
     const title = await screen.findByRole('textbox', { name: 'Form title' });
-    expect(title).toHaveValue('Add a person');
+    expect(title.textContent).toBe('Add a person');
 
     await harness.user.clear(title);
     expect(await harness.submit()).toBeNull();
@@ -473,7 +677,7 @@ describe('the fields a form collects', () => {
     await harness.user.type(title, 'Add someone you know');
     const request = await harness.submit();
     expect(request?.stageDocument.form).toMatchObject({
-      title: 'Add someone you know',
+      title: en('Add someone you know'),
     });
   });
 
@@ -484,7 +688,7 @@ describe('the fields a form collects', () => {
    */
   it('keeps both fields whole when they are reordered', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -496,12 +700,13 @@ describe('the fields a form collects', () => {
 
     const fields = fieldsOf(await harness.submit());
     expect(fields.map((field) => field.variable)).toEqual([
-      'flagged',
-      'relationship_to_ego',
+      FLAGGED,
+      RELATIONSHIP_TO_EGO,
     ]);
     expect(fields[1]).toEqual({
-      variable: 'relationship_to_ego',
-      prompt: "What is this person's relationship to you?",
+      id: ALTER_FORM_FIELD_IDS[0],
+      variable: RELATIONSHIP_TO_EGO,
+      prompt: en("What is this person's relationship to you?"),
     });
   });
 
@@ -512,25 +717,33 @@ describe('the fields a form collects', () => {
    */
   it('offers an attribute another session added, and does not save over it', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
     harness.receiveCodebookUpdate({
       node: {
-        person: {
+        [PERSON]: {
           name: 'person',
           color: 'node-color-seq-1',
           icon: 'add-a-person',
           shape: { default: 'circle' },
           variables: {
-            relationship_to_ego: {
+            [RELATIONSHIP_TO_EGO]: {
               name: 'relationship_to_ego',
               type: 'text',
               component: 'Text',
             },
-            flagged: { name: 'flagged', type: 'boolean', component: 'Boolean' },
-            nickname: { name: 'nickname', type: 'text', component: 'Text' },
+            [FLAGGED]: {
+              name: 'flagged',
+              type: 'boolean',
+              component: 'Boolean',
+            },
+            [NICKNAME]: {
+              name: 'nickname',
+              type: 'text',
+              component: 'Text',
+            },
           },
         },
       },
@@ -539,14 +752,14 @@ describe('the fields a form collects', () => {
     const dialog = await openField(harness, 'Create new form field');
     expect(
       await offeredAttributes(harness.user, attributePicker(dialog)),
-    ).toContain('nickname');
+    ).toContain(NICKNAME);
 
     await harness.user.click(dialog.getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
     );
     expect(await harness.submit()).not.toBeNull();
-    expect(asRecord(personVariables(harness).nickname)).toEqual({
+    expect(asRecord(personVariables(harness)[NICKNAME])).toEqual({
       name: 'nickname',
       type: 'text',
       component: 'Text',
@@ -561,7 +774,7 @@ describe('the fields a form collects', () => {
    */
   it('creates the attribute a field invents, and binds the field to it', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -569,21 +782,52 @@ describe('the fields a form collects', () => {
 
     const created = inventedNickname(harness);
     expect(created?.[1]).toMatchObject({ name: 'nickname', type: 'text' });
+    // The stage's draft holds it; the protocol does not until the stage is
+    // saved.
+    expect(
+      protocolPersonVariables(harness)[created?.[0] ?? ''],
+    ).toBeUndefined();
 
     expect(fieldsOf(await harness.submit()).at(-1)).toEqual({
       id: expect.any(String) as unknown as string,
       variable: created?.[0],
-      prompt: 'What do people call them?',
+      prompt: en('What do people call them?'),
     });
+    // Saved in the same revision as the field that names it.
+    expect(protocolPersonVariables(harness)[created?.[0] ?? '']).toMatchObject({
+      name: 'nickname',
+      type: 'text',
+    });
+  });
+
+  /**
+   * Cancelling the stage drops the attribute the stage was holding: the
+   * protocol never hears of it.
+   */
+  it('discards the attribute a field invents when the stage is cancelled', async () => {
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('alter-form-1'),
+      sections: <FormFieldsSection subject="node" />,
+    });
+
+    await inventNickname(harness);
+    expect(inventedNickname(harness)).toBeDefined();
+
+    await harness.cancel();
+    expect(
+      Object.values(protocolPersonVariables(harness)).some(
+        (variable) => asRecord(variable).name === 'nickname',
+      ),
+    ).toBe(false);
   });
 
   /**
    * The same invention, from a stage the researcher is still CREATING.
    *
-   * The codebook write takes the codebook section's own lock and knows nothing
-   * about the stage, so it lands whether or not the interview holds one yet —
-   * and the row that names it is committed with the stage the create finally
-   * writes.
+   * The codebook change is part of the stage's draft and knows nothing about
+   * whether the interview holds the stage yet — so it is made whether or not
+   * it does, and the create that finally writes the stage writes it in the
+   * same revision as the row that names it.
    */
   it('creates the attribute a field invents while the stage itself is being created', async () => {
     const harness = renderStageEditor({
@@ -596,7 +840,7 @@ describe('the fields a form collects', () => {
         // researcher could finish yet.
         fields: {
           ...loadFixtureStage('alter-form-1').fields,
-          label: 'New alter form',
+          label: en('New alter form'),
           form: { fields: [] },
         },
       },
@@ -610,13 +854,17 @@ describe('the fields a form collects', () => {
     expect(fieldsOf(await harness.submit()).at(-1)).toEqual({
       id: expect.any(String) as unknown as string,
       variable: created?.[0],
-      prompt: 'What do people call them?',
+      prompt: en('What do people call them?'),
+    });
+    expect(protocolPersonVariables(harness)[created?.[0] ?? '']).toMatchObject({
+      name: 'nickname',
+      type: 'text',
     });
   });
 
   /**
-   * A field bound to an attribute no control can collect — `layout` records
-   * where a node was dropped rather than an answer. The picker never offers
+   * A field bound to an attribute no form control can collect — `location`
+   * is answered on a map rather than in a form. The picker never offers
    * one, so this is the protocol that arrives already holding one: an import,
    * a hand-edited file, an attribute a collaborator retyped.
    *
@@ -670,7 +918,7 @@ describe('the fields a form collects', () => {
     await chooseAttributeById(
       harness.user,
       attributePicker(dialog),
-      'relationship_to_ego',
+      RELATIONSHIP_TO_EGO,
     );
 
     expect(dialog.queryByText(NO_WAY_TO_ANSWER)).toBeNull();
@@ -682,7 +930,11 @@ describe('the fields a form collects', () => {
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
     );
     expect(fieldsOf(await harness.submit())).toEqual([
-      { variable: 'relationship_to_ego', prompt: 'Where do they sit?' },
+      {
+        id: testId('field-1'),
+        variable: RELATIONSHIP_TO_EGO,
+        prompt: en('Where do they sit?'),
+      },
     ]);
   });
 });
@@ -694,7 +946,7 @@ describe('the fields a form collects', () => {
 describe('a spectator and the fields a form collects', () => {
   it('offers no way to add, edit or remove a field', async () => {
     renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       readOnly: true,
       sections: <FormFieldsSection subject="node" />,
     });
@@ -721,7 +973,7 @@ describe('a spectator and the fields a form collects', () => {
    */
   it('does not open a row dialog when a spectator clicks Edit', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       readOnly: true,
       sections: <FormFieldsSection subject="node" />,
     });
@@ -749,29 +1001,43 @@ describe('a spectator and the fields a form collects', () => {
  * researcher did nor what they can do next. So the words on the field are the
  * authored ones, exactly as they are in the codebook's own editors.
  */
-describe('a codebook write a field needs, refused', () => {
-  it('names the colleague who is holding the type', async () => {
+describe('a codebook change a field needs, refused', () => {
+  /**
+   * Nothing is locked while the stage is edited: the codebook changes a field
+   * makes are the stage's own draft. A colleague holding the type is met when
+   * the stage is SAVED, which is refused naming them — and the draft, the
+   * attribute included, is kept so the save can be asked for again.
+   */
+  it('refuses the stage save naming the colleague who is holding the type, and keeps the draft', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       heldSections: [
         {
-          sectionId: sectionId({ kind: 'codebookNode', typeId: 'person' }),
+          sectionId: sectionId({ kind: 'codebookNode', typeId: PERSON }),
           displayName: 'Priya Raman',
         },
       ],
       sections: <FormFieldsSection subject="node" />,
     });
 
-    const dialog = await addInventedNickname(harness);
+    await inventNickname(harness);
+    // The attribute is created in the draft at once, the colleague
+    // notwithstanding: there is nothing to refuse until the stage is saved.
+    expect(inventedNickname(harness)).toBeDefined();
 
-    // On the picker, which is the control the invented attribute was named
-    // from and the only one on this surface that is about its existence.
+    expect(await harness.submit()).toBeNull();
     expect(
-      await within(attributePicker(dialog)).findByText(
+      await screen.findByText(
         'Priya Raman is currently editing a section needed for this change.',
       ),
     ).toBeInTheDocument();
-    expect(inventedNickname(harness)).toBeUndefined();
+    // Kept, and still the stage's alone: the protocol holds nothing of it.
+    expect(inventedNickname(harness)).toBeDefined();
+    expect(
+      Object.values(
+        asRecord(asRecord(harness.hostCodebook().node?.[PERSON]).variables),
+      ).some((variable) => asRecord(variable).name === 'nickname'),
+    ).toBe(false);
   });
 
   /**
@@ -785,9 +1051,9 @@ describe('a codebook write a field needs, refused', () => {
    * before anything is asked of the codebook, and says what is wrong with the
    * name while the researcher is still looking at it.
    */
-  it('refuses a name the codebook cannot store before asking for it', async () => {
+  it('refuses a name that would write an export column another attribute writes before asking for it', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -797,16 +1063,21 @@ describe('a codebook write a field needs, refused', () => {
       attributePicker(dialog),
     );
     await harness.user.type(
-      within(pickerWindow).getByRole('searchbox', {
+      within(pickerWindow).getByRole('combobox', {
         name: 'Find or create an attribute',
       }),
-      'first name',
+      'contactType_call',
     );
 
+    // `contactType` is a categorical attribute with an option `call`, which
+    // the export writes to a column of exactly this name.
     const refused = within(pickerWindow).getByRole('option', {
-      name: 'Cannot create attribute named “first name”: only letters, numbers and the symbols ._-: can be used in a name',
+      name: 'An attribute cannot be named “contactType_call”',
     });
     expect(refused).toHaveAttribute('aria-disabled', 'true');
+    expect(refused).toHaveAccessibleDescription(
+      'The export already has a column called “contactType_call” for option “call” of the attribute “contactType”. Choose a different name.',
+    );
 
     await harness.user.click(refused);
 
@@ -814,21 +1085,153 @@ describe('a codebook write a field needs, refused', () => {
     // and nothing was asked of the codebook — so nothing was answered in the
     // schema's own words either.
     expect(
-      within(pickerWindow).getByRole('searchbox', {
+      within(pickerWindow).getByRole('combobox', {
         name: 'Find or create an attribute',
       }),
-    ).toHaveValue('first name');
+    ).toHaveValue('contactType_call');
     expect(
       Object.values(personVariables(harness)).some(
-        (variable) => Reflect.get(asRecord(variable), 'name') === 'first name',
+        (variable) =>
+          Reflect.get(asRecord(variable), 'name') === 'contactType_call',
       ),
     ).toBe(false);
     expect(screen.queryByText('the variable draft is invalid')).toBeNull();
   });
 
-  it('control: a name made of the symbols the rule allows is created', async () => {
+  it.each([
+    ['seating', 'the codebook already has a layout called that'],
+    [
+      'seating_x',
+      'The export already has a column called “seating_x” for the positions in the layout “seating”. Choose a different name.',
+    ],
+  ])(
+    'refuses a new node attribute named %s beside the layout “seating”',
+    async (name, reason) => {
+      const harness = renderStageEditor({
+        stageId: fixtureStageId('alter-form-1'),
+        sections: <FormFieldsSection subject="node" />,
+      });
+      harness.receiveCodebookUpdate({
+        layouts: { [testVariableId('seating layout')]: { name: 'seating' } },
+      });
+
+      const dialog = await openField(harness, 'Create new form field');
+      const pickerWindow = await openAttributePicker(
+        harness.user,
+        attributePicker(dialog),
+      );
+      await harness.user.type(
+        within(pickerWindow).getByRole('combobox', {
+          name: 'Find or create an attribute',
+        }),
+        name,
+      );
+
+      const refused = within(pickerWindow).getByRole('option', {
+        name: `An attribute cannot be named “${name}”`,
+      });
+      expect(refused).toHaveAttribute('aria-disabled', 'true');
+      expect(refused).toHaveAccessibleDescription(reason);
+    },
+  );
+
+  it('refuses an option value whose column is a position column of a layout', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
+      sections: <FormFieldsSection subject="node" />,
+    });
+    harness.receiveCodebookUpdate({
+      layouts: { [testVariableId('seat_ing layout')]: { name: 'seat_ing' } },
+    });
+
+    const dialog = await openField(harness, 'Create new form field');
+    await inventThroughThePicker(harness, dialog, 'seat');
+    await harness.user.selectOptions(
+      await dialog.findByRole('combobox', { name: 'Input control' }),
+      'CheckboxGroup',
+    );
+    await addInlineValue(harness, 'Ing', 'ing_x');
+    await addInlineValue(harness, 'Row', 'row');
+    await harness.user.type(
+      dialog.getByRole('textbox', { name: 'Question text' }),
+      'Where do you sit?',
+    );
+    await harness.user.click(dialog.getByRole('button', { name: 'Add' }));
+
+    // Said on the answers, by the inline rule: a create the codebook refuses
+    // is filed on the attribute picker instead.
+    const refusal =
+      'Option “ing_x” of “seat” would be exported to a column called “seat_ing_x”, but the export already has a column called “seat_ing_x” for the positions in the layout “seat_ing”. Change the option value or the attribute name.';
+    expect(
+      await within(attributeField('Choice values', dialog.element)).findByText(
+        refusal,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(attributePicker(dialog)).queryByText(refusal),
+    ).not.toBeInTheDocument();
+    expect(savedAttribute(harness, 'seat')).toBeUndefined();
+  });
+
+  it('refuses an option value of a chosen attribute whose column is a position column of a layout', async () => {
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('alter-form-1'),
+      sections: <FormFieldsSection subject="node" />,
+    });
+    const person = asRecord(
+      harness.protocolSections()[`codebook:node:${PERSON}`],
+    );
+    harness.receiveCodebookUpdate({
+      node: {
+        [PERSON]: {
+          ...person,
+          variables: {
+            ...asRecord(person.variables),
+            [SEAT]: {
+              name: 'seat',
+              type: 'categorical',
+              component: 'CheckboxGroup',
+              options: [
+                { id: testId('seat-row'), label: en('Row'), value: 'row' },
+                {
+                  id: testId('seat-aisle'),
+                  label: en('Aisle'),
+                  value: 'aisle',
+                },
+              ],
+            },
+          },
+        },
+      },
+      layouts: { [testVariableId('seat_ing layout')]: { name: 'seat_ing' } },
+    });
+
+    const dialog = await openField(harness, 'Create new form field');
+    await chooseAttributeById(harness.user, attributePicker(dialog), SEAT);
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new option' }),
+    );
+    await harness.user.type(
+      await screen.findByRole('textbox', { name: 'Label' }),
+      'Ing',
+    );
+    await harness.user.type(
+      screen.getByRole('textbox', { name: 'Value' }),
+      'ing_x',
+    );
+
+    // Said on the value while it is typed, so the attribute's own name and the
+    // layout's columns are what the row is judged against.
+    expect(
+      within(attributeField('Choice values', dialog.element)).getByText(
+        'Option “ing_x” of “seat” would be exported to a column called “seat_ing_x”, but the export already has a column called “seat_ing_x” for the positions in the layout “seat_ing”. Change the option value or the attribute name.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('control: a name that clashes with no export column is created', async () => {
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -845,16 +1248,16 @@ describe('a codebook write a field needs, refused', () => {
   });
 
   /**
-   * The other codebook write a field makes: recording the control an EXISTING
-   * attribute is collected with. It is refused the same ways and reads the
-   * same, on the control that caused it.
+   * The other codebook change a field makes: recording the control an EXISTING
+   * attribute is collected with. It is held in the draft like the first, and
+   * refused the same way — by the stage save, naming the holder.
    */
-  it('names the colleague who is holding the type when a control is chosen', async () => {
+  it('refuses the stage save naming the colleague who is holding the type when a control is chosen', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       heldSections: [
         {
-          sectionId: sectionId({ kind: 'codebookNode', typeId: 'person' }),
+          sectionId: sectionId({ kind: 'codebookNode', typeId: PERSON }),
           displayName: 'Priya Raman',
         },
       ],
@@ -863,20 +1266,28 @@ describe('a codebook write a field needs, refused', () => {
 
     const dialog = await openField(harness, 'Create new form field');
     // An attribute the codebook records no control for, so settling one here
-    // is a codebook write rather than a repeat of what it already says.
-    await chooseAttributeById(harness.user, attributePicker(dialog), 'age');
+    // is a codebook change rather than a repeat of what it already says.
+    await chooseAttributeById(harness.user, attributePicker(dialog), AGE);
     await dialog.findByRole('combobox', { name: 'Input control' });
     await harness.user.type(
       dialog.getByRole('textbox', { name: 'Question text' }),
       'How old are they?',
     );
     await harness.user.click(dialog.getByRole('button', { name: 'Add' }));
+    await waitFor(() =>
+      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
+    );
+    // Held: the row is saved, and nothing has been asked of the colleague's
+    // section yet.
+    expect(Object.keys(harness.stagedCodebook())).not.toHaveLength(0);
 
+    expect(await harness.submit()).toBeNull();
     expect(
-      await dialog.findByText(
+      await screen.findByText(
         'Priya Raman is currently editing a section needed for this change.',
       ),
     ).toBeInTheDocument();
+    expect(Object.keys(harness.stagedCodebook())).not.toHaveLength(0);
   });
 });
 
@@ -890,47 +1301,61 @@ describe('a codebook write a field needs, refused', () => {
  * protocol.
  */
 const STAMPING_NAME_GENERATOR = {
-  id: 'stamps-an-attribute-it-also-asks-about',
+  id: testId('stamps-an-attribute-it-also-asks-about'),
   type: 'NameGenerator' as const,
   fields: {
-    label: 'Name generator',
-    subject: { entity: 'node', type: 'person' },
+    label: en('Name generator'),
+    subject: { entity: 'node', types: [PERSON] },
     form: {
-      title: 'Add a person',
-      fields: [{ variable: 'name', prompt: "What is this person's name?" }],
+      title: en('Add a person'),
+      fields: [
+        {
+          id: testId('field-1'),
+          variable: NAME,
+          prompt: en("What is this person's name?"),
+        },
+      ],
     },
     prompts: [
       {
-        id: 'name-generator-prompt-1',
-        text: 'Who are the people you know?',
-        additionalAttributes: [{ variable: 'flagged', value: true }],
+        id: testId('name-generator-prompt-1'),
+        text: en('Who are the people you know?'),
+        additionalAttributes: [
+          {
+            id: testId('stamps-flagged'),
+            variable: FLAGGED,
+            value: true,
+          },
+        ],
       },
     ],
   },
 };
 
-const PERSON = { entity: 'node', type: 'person' } as const;
+const PERSON_SUBJECT = { entity: 'node', type: PERSON } as const;
 
 /**
  * What the picker asks the role map, in the role map's own terms.
  *
- * `AttributePicker` filters its pool through exactly this call, so a pool of
- * one attribute answers "would this attribute have been offered?" without
- * standing anything in for the section.
+ * `AttributePicker` marks its pool through exactly this question, so one
+ * attribute answers "would this attribute have been offered?" without standing
+ * anything in for the section.
  */
 const offeredByRoleMap = (
   sections: Readonly<Record<string, Record<string, unknown>>>,
   variableId: string,
   excludedStageId?: string,
 ): string[] =>
-  excludeUnvalidatedUses(
+  hasUnvalidatedUse(
     buildVariableRoleMap(
       protocolContextFromSections(sections),
       excludedStageId,
     ),
-    PERSON,
-    [{ value: variableId }],
-  ).map((option) => option.value);
+    PERSON_SUBJECT,
+    variableId,
+  )
+    ? []
+    : [variableId];
 
 /**
  * The stage being edited is part of the protocol its form is checked against.
@@ -956,8 +1381,8 @@ describe('an attribute the open stage itself writes unvalidated', () => {
     );
 
     // Not the empty picker: everything else about this subject is still there.
-    expect(offered).toContain('age');
-    expect(offered).not.toContain('flagged');
+    expect(offered).toContain(AGE);
+    expect(offered).not.toContain(FLAGGED);
   });
 
   it('would have been offered while the role map excluded the open stage', async () => {
@@ -970,26 +1395,26 @@ describe('an attribute the open stage itself writes unvalidated', () => {
     // The protocol the mounted section reads, exactly as the host holds it.
     const sections = harness.protocolSections();
 
-    expect(offeredByRoleMap(sections, 'flagged')).toEqual([]);
+    expect(offeredByRoleMap(sections, FLAGGED)).toEqual([]);
     // The stamp is the only unvalidated write of `flagged` in the protocol, so
     // excluding the stage it lives in leaves the attribute looking free — and
     // the researcher would have authored a stage the schema refuses to save.
-    expect(offeredByRoleMap(sections, 'flagged', harness.seeded.id)).toEqual([
-      'flagged',
+    expect(offeredByRoleMap(sections, FLAGGED, harness.seeded.id)).toEqual([
+      FLAGGED,
     ]);
   });
 });
 
 /** The same name generator, with nothing stamped on the nodes it adds yet. */
 const UNSTAMPED_NAME_GENERATOR = {
-  id: 'binds-a-slot-while-the-form-is-open',
+  id: testId('binds-a-slot-while-the-form-is-open'),
   type: 'NameGenerator' as const,
   fields: {
     ...STAMPING_NAME_GENERATOR.fields,
     prompts: [
       {
-        id: 'name-generator-prompt-1',
-        text: 'Who are the people you know?',
+        id: testId('name-generator-prompt-1'),
+        text: en('Who are the people you know?'),
       },
     ],
   },
@@ -1002,7 +1427,26 @@ const STAMPED_PROMPTS = STAMPING_NAME_GENERATOR.fields.prompts;
 const UNSTAMPED_PROMPTS = UNSTAMPED_NAME_GENERATOR.fields.prompts;
 
 /** Lets a test bind or unbind the slot from outside, past the row dialog. */
-type SlotBinder = { bind?: () => void; unbind?: () => void };
+type SlotBinder = {
+  /** The control reports how to bind and unbind, once it is mounted. */
+  offer: (binds: { bind: () => void; unbind: () => void }) => void;
+  bind: () => void;
+  unbind: () => void;
+};
+
+const makeSlotBinder = (): SlotBinder => {
+  let held: { bind: () => void; unbind: () => void } = {
+    bind: () => undefined,
+    unbind: () => undefined,
+  };
+  return {
+    offer: (binds) => {
+      held = binds;
+    },
+    bind: () => held.bind(),
+    unbind: () => held.unbind(),
+  };
+};
 
 /**
  * The stage's prompts, as a control of the stage form.
@@ -1023,8 +1467,10 @@ function PromptsControl({
   handle: SlotBinder;
 }>) {
   useEffect(() => {
-    handle.bind = () => onChange?.(STAMPED_PROMPTS);
-    handle.unbind = () => onChange?.(UNSTAMPED_PROMPTS);
+    handle.offer({
+      bind: () => onChange?.(STAMPED_PROMPTS),
+      unbind: () => onChange?.(UNSTAMPED_PROMPTS),
+    });
   }, [handle, onChange]);
 
   return null;
@@ -1081,7 +1527,7 @@ function FormBesideItsSlots({ handle }: Readonly<{ handle: SlotBinder }>) {
  */
 describe('an attribute the open stage’s DRAFT writes unvalidated', () => {
   it('stops being offered the moment the slot is bound', async () => {
-    const handle: SlotBinder = {};
+    const handle = makeSlotBinder();
     const harness = renderStageEditor({
       stage: UNSTAMPED_NAME_GENERATOR,
       sections: <FormBesideItsSlots handle={handle} />,
@@ -1091,13 +1537,13 @@ describe('an attribute the open stage’s DRAFT writes unvalidated', () => {
     const before = await openField(harness, 'Create new form field');
     expect(
       await offeredAttributes(harness.user, attributePicker(before)),
-    ).toContain('flagged');
+    ).toContain(FLAGGED);
     await harness.user.click(before.getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
     );
 
-    act(() => handle.bind?.());
+    act(() => handle.bind());
 
     const after = await openField(harness, 'Create new form field');
     const offered = await offeredAttributes(
@@ -1105,8 +1551,13 @@ describe('an attribute the open stage’s DRAFT writes unvalidated', () => {
       attributePicker(after),
     );
     // Not the empty picker: everything else about this subject is still there.
-    expect(offered).toContain('age');
-    expect(offered).not.toContain('flagged');
+    expect(offered).toContain(AGE);
+    expect(offered).not.toContain(FLAGGED);
+    expect(
+      await unavailableReason(harness.user, attributePicker(after), FLAGGED),
+    ).toBe(
+      'Another field on this stage sets this attribute without validation, so it cannot also be collected here.',
+    );
   });
 
   /**
@@ -1121,7 +1572,7 @@ describe('an attribute the open stage’s DRAFT writes unvalidated', () => {
    * close it and open it again.
    */
   it('is offered again once the slot the stage saved is unbound', async () => {
-    const handle: SlotBinder = {};
+    const handle = makeSlotBinder();
     const harness = renderStageEditor({
       stage: STAMPING_NAME_GENERATOR,
       sections: <FormBesideItsSlots handle={handle} />,
@@ -1130,22 +1581,22 @@ describe('an attribute the open stage’s DRAFT writes unvalidated', () => {
     const before = await openField(harness, 'Create new form field');
     expect(
       await offeredAttributes(harness.user, attributePicker(before)),
-    ).not.toContain('flagged');
+    ).not.toContain(FLAGGED);
     await harness.user.click(before.getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
     );
 
-    act(() => handle.unbind?.());
+    act(() => handle.unbind());
 
     const after = await openField(harness, 'Create new form field');
     expect(
       await offeredAttributes(harness.user, attributePicker(after)),
-    ).toContain('flagged');
+    ).toContain(FLAGGED);
 
     // And the save-time gate asks the same question of the same two sources,
     // so the row it now offers is a row that commits.
-    await chooseAttributeById(harness.user, attributePicker(after), 'flagged');
+    await chooseAttributeById(harness.user, attributePicker(after), FLAGGED);
     await harness.user.type(
       after.getByRole('textbox', { name: 'Question text' }),
       'Are they flagged?',
@@ -1163,20 +1614,20 @@ describe('an attribute the open stage’s DRAFT writes unvalidated', () => {
    * to be told which of their own two edits contradicts the other.
    */
   it('refuses a row that was picked before the slot was bound, and says where', async () => {
-    const handle: SlotBinder = {};
+    const handle = makeSlotBinder();
     const harness = renderStageEditor({
       stage: UNSTAMPED_NAME_GENERATOR,
       sections: <FormBesideItsSlots handle={handle} />,
     });
 
     const dialog = await openField(harness, 'Create new form field');
-    await chooseAttributeById(harness.user, attributePicker(dialog), 'flagged');
+    await chooseAttributeById(harness.user, attributePicker(dialog), FLAGGED);
     await harness.user.type(
       dialog.getByRole('textbox', { name: 'Question text' }),
       'Are they flagged?',
     );
 
-    act(() => handle.bind?.());
+    act(() => handle.bind());
     await harness.user.click(dialog.getByRole('button', { name: 'Add' }));
 
     expect(
@@ -1195,7 +1646,7 @@ describe('an attribute the open stage’s DRAFT writes unvalidated', () => {
    * contradiction the picker exists to prevent.
    */
   it('is offered and accepted while the section reads only the saved protocol', async () => {
-    const handle: SlotBinder = {};
+    const handle = makeSlotBinder();
     const harness = renderStageEditor({
       stage: UNSTAMPED_NAME_GENERATOR,
       sections: (
@@ -1207,13 +1658,13 @@ describe('an attribute the open stage’s DRAFT writes unvalidated', () => {
     });
     await screen.findByRole('button', { name: 'Create new form field' });
 
-    act(() => handle.bind?.());
+    act(() => handle.bind());
 
     const dialog = await openField(harness, 'Create new form field');
     expect(
       await offeredAttributes(harness.user, attributePicker(dialog)),
-    ).toContain('flagged');
-    await chooseAttributeById(harness.user, attributePicker(dialog), 'flagged');
+    ).toContain(FLAGGED);
+    await chooseAttributeById(harness.user, attributePicker(dialog), FLAGGED);
     await harness.user.type(
       dialog.getByRole('textbox', { name: 'Question text' }),
       'Are they flagged?',
@@ -1240,7 +1691,7 @@ describe('an attribute the open stage’s DRAFT writes unvalidated', () => {
       (stage) => stage.id === harness.seeded.id,
     );
     const conflict = variableRoleConflicts(saved).find(
-      (candidate) => candidate.variableId === 'flagged',
+      (candidate) => candidate.variableId === FLAGGED,
     );
 
     expect(conflict?.validated.map((hit) => hit.stageIndex)).toContain(here);
@@ -1249,192 +1700,60 @@ describe('an attribute the open stage’s DRAFT writes unvalidated', () => {
 });
 
 /**
- * A Family Pedigree keeps its family-member form at `nodeConfig.form` and
- * names the node type it collects into at `nodeConfig.type` — which the schema
- * says in its own terms, as
- * `withStageSubjectResolution({ from: 'stagePath', path: ['nodeConfig', 'type'] })`.
- * The same section serves it, pointed at both.
+ * A form the researcher may switch off: a Family Pedigree's additional person
+ * fields. The schema accepts a pedigree with no `form` at all, but not one
+ * holding an empty list, so switching the capability off removes the whole
+ * `form`, and while it is on the form still needs a field.
  */
-/**
- * `unknown` rather than a list, because the protocol is not typed by the time
- * it reaches this section: what an import or a migration left at
- * `nodeConfig.form` is whatever it is, and a seed that could only be a list
- * could not ask the section what it says about the rest.
- */
-const pedigreeHoldingForm = (form: unknown) => {
+const pedigreeHoldingForm = (fields: unknown) => {
   const pedigree = loadFixtureStage('family-pedigree-1');
   return {
     id: pedigree.id,
     type: pedigree.type,
-    fields: {
-      ...pedigree.fields,
-      nodeConfig: { ...asRecord(pedigree.fields.nodeConfig), form },
-    },
+    fields: { ...pedigree.fields, form: { fields } },
   };
 };
 
-const pedigreeForm = (
-  request: Awaited<ReturnType<ReturnType<typeof renderStageEditor>['submit']>>,
-): unknown => asRecord(request?.stageDocument.nodeConfig).form;
-
-/**
- * The pedigree's family-member form, and nothing else.
- *
- * Deliberately alone. A section pointed at a nested path owns that path and
- * only that path: the other five things a pedigree keeps on its node
- * configuration are edited by sections this test does not mount, and a save
- * from here must leave them exactly where it found them. This file used to
- * mount a stand-in for them, because a mounted field replaced its whole
- * top-level key.
- */
-const familyMemberForm = (
-  props: Partial<ComponentProps<typeof FormFieldsSection>> = {},
-) => (
-  <FormFieldsSection
-    subject="node"
-    fieldsPath="nodeConfig.form"
-    subjectTypePath="nodeConfig.type"
-    {...props}
-  />
-);
-
-const FAMILY_MEMBER_FORM: SectionCapability = {
-  fields: ['nodeConfig.form'],
+const PERSON_FORM: SectionCapability = {
+  fields: ['form'],
   confirmClear: {
-    title: fixtureMessage('Ask nothing about each family member?'),
+    title: fixtureMessage('Ask nothing more about each family member?'),
     description: fixtureMessage(
-      'The questions this pedigree asks about each family member will be forgotten.',
+      'The extra questions this pedigree asks about each family member will be forgotten.',
     ),
-    confirmLabel: fixtureMessage('Ask nothing'),
+    confirmLabel: fixtureMessage('Ask nothing more'),
   },
 };
 
-describe('a form the stage keeps somewhere other than `form.fields`', () => {
-  it('reads and writes the list at `fieldsPath`', async () => {
+const personForm = (
+  <FormFieldsSection subject="node" capability={PERSON_FORM} />
+);
+
+describe('a form the researcher may switch off', () => {
+  it('opens switched off on a stage with no form, and saves it without one', async () => {
     const harness = renderStageEditor({
-      stage: pedigreeHoldingForm([
-        { variable: 'fm_name', prompt: 'What is their name?' },
-      ]),
-      sections: familyMemberForm(),
+      stageId: fixtureStageId('family-pedigree-1'),
+      sections: personForm,
     });
 
-    // The seeded field is on screen, so the list was read from `nodeConfig.form`
-    // rather than from an absent `form.fields`.
-    expect(
-      await screen.findByText('What is their name?', { exact: false }),
-    ).toBeInTheDocument();
-
-    const dialog = await openField(harness, 'Edit field');
-    const question = dialog.getByRole('textbox', { name: 'Question text' });
-    await harness.user.clear(question);
-    await harness.user.type(question, 'What do people call them?');
-    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
-    );
-
-    // A bare array, which is the shape `FormFieldArraySchema` describes — the
-    // rewritten field went back where the seeded one came from, and nothing was
-    // written to `form.fields`.
-    expect(pedigreeForm(await harness.submit())).toEqual([
-      { variable: 'fm_name', prompt: 'What do people call them?' },
-    ]);
-  });
-
-  it('draws its picker from the type named at `subjectTypePath`', async () => {
-    const harness = renderStageEditor({
-      stage: pedigreeHoldingForm([]),
-      sections: familyMemberForm({ optional: true }),
-    });
-
-    const dialog = await openField(harness, 'Create new form field');
-    const offered = await offeredAttributes(
-      harness.user,
-      attributePicker(dialog),
-    );
-
-    // A family member's attributes, not a person's: `nodeConfig.type` is the
-    // only place this interface says which codebook the form collects into,
-    // and a section that went looking for `subject` would have found nothing.
-    expect(offered).toContain('fm_name');
-    expect(offered).not.toContain('relationship_to_ego');
-    expect(offered).not.toContain('name');
-    // Derived from the tree the participant draws, in this very stage, so the
-    // whole-protocol role map refuses them here.
-    expect(offered).not.toContain('is_ego');
-    expect(offered).not.toContain('fm_relationship_to_ego');
-    expect(offered).not.toContain('biologicalSex');
-  });
-
-  it('accepts a form emptied down to nothing when it is optional', async () => {
-    const harness = renderStageEditor({
-      stage: pedigreeHoldingForm([
-        { variable: 'fm_name', prompt: 'What is their name?' },
-      ]),
-      sections: familyMemberForm({ optional: true }),
-    });
-
-    // Twice: the row's own control asks, and the confirmation says what goes.
-    await harness.user.click(
-      await screen.findByRole('button', { name: 'Delete field' }),
-    );
-    await harness.user.click(
-      await screen.findByRole('button', { name: 'Delete field' }),
-    );
     await waitFor(() =>
       expect(
-        screen.queryByRole('button', { name: 'Edit field' }),
-      ).not.toBeInTheDocument(),
+        harness
+          .outline()
+          .find((section) => section.title === 'Form configuration')?.state,
+      ).toBe('Switched off'),
     );
-
-    // `FormFieldArraySchema.optional()` rather than `FormSchema.fields.min(1)`:
-    // a pedigree that asks nothing about each family member is a real protocol,
-    // so "add at least one field" must not be applied to it.
-    expect(pedigreeForm(await harness.submit())).toEqual([]);
-    expect(
-      screen.queryByText('You must create at least one item.'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('leaves the rest of the node configuration to the sections that own it', async () => {
-    const seeded = pedigreeHoldingForm([
-      { variable: 'fm_name', prompt: 'What is their name?' },
-    ]);
-    const harness = renderStageEditor({
-      stage: seeded,
-      sections: familyMemberForm(),
-    });
-
-    const dialog = await openField(harness, 'Edit field');
-    const question = dialog.getByRole('textbox', { name: 'Question text' });
-    await harness.user.clear(question);
-    await harness.user.type(question, 'What do people call them?');
-    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
-    );
-
-    // Nothing here edits the node type or the four variable slots, and a save
-    // that dropped them would leave the pedigree unable to draw a tree — the
-    // same loss as deleting a top-level key no section renders, one level down.
-    // Only the form moved.
-    expect(
-      asRecord((await harness.submit())?.stageDocument.nodeConfig),
-    ).toEqual({
-      ...asRecord(seeded.fields.nodeConfig),
-      form: [{ variable: 'fm_name', prompt: 'What do people call them?' }],
-    });
+    const request = await harness.submit();
+    expect(request).not.toBeNull();
+    expect(Object.hasOwn(request?.stageDocument ?? {}, 'form')).toBe(false);
   });
 
   it('asks in the owning interface’s words before switching the form off', async () => {
     const harness = renderStageEditor({
       stage: pedigreeHoldingForm([
-        { variable: 'fm_name', prompt: 'What is their name?' },
+        { variable: FM_NAME, prompt: en('What is their name?') },
       ]),
-      sections: familyMemberForm({
-        optional: true,
-        capability: FAMILY_MEMBER_FORM,
-      }),
+      sections: personForm,
     });
 
     // Seeded with a form, so the capability opens switched on.
@@ -1445,10 +1764,10 @@ describe('a form the stage keeps somewhere other than `form.fields`', () => {
 
     await harness.user.click(toggle);
     expect(
-      await screen.findByText('Ask nothing about each family member?'),
+      await screen.findByText('Ask nothing more about each family member?'),
     ).toBeInTheDocument();
     await harness.user.click(
-      screen.getByRole('button', { name: 'Ask nothing' }),
+      screen.getByRole('button', { name: 'Ask nothing more' }),
     );
 
     await waitFor(() =>
@@ -1459,12 +1778,26 @@ describe('a form the stage keeps somewhere other than `form.fields`', () => {
       ).toBe('Switched off'),
     );
 
-    // Absent, which is how the schema spells "this pedigree asks nothing about
-    // each family member" — not an empty list left behind by a closed section.
+    // Absent, which is how the schema spells "this pedigree asks nothing more
+    // about each family member" — not an empty list left behind.
     const request = await harness.submit();
+    expect(Object.hasOwn(request?.stageDocument ?? {}, 'form')).toBe(false);
+  });
+
+  it('asks for a first field while it is switched on', async () => {
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('family-pedigree-1'),
+      sections: personForm,
+    });
+
+    await harness.user.click(
+      await screen.findByRole('switch', { name: 'Form configuration' }),
+    );
+
+    expect(await harness.submit()).toBeNull();
     expect(
-      Object.hasOwn(asRecord(request?.stageDocument.nodeConfig), 'form'),
-    ).toBe(false);
+      await screen.findByText('You must create at least one item.'),
+    ).toBeInTheDocument();
   });
 });
 
@@ -1571,11 +1904,15 @@ const collectNotesInATextArea = (
 ) => {
   harness.receiveCodebookUpdate({
     node: {
-      person: {
+      [PERSON]: {
         ...personDocument(harness),
         variables: {
-          ...personVariables(harness),
-          notes: { name: 'notes', type: 'text', component: 'TextArea' },
+          ...protocolPersonVariables(harness),
+          [NOTES]: {
+            name: 'notes',
+            type: 'text',
+            component: 'TextArea',
+          },
         },
       },
     },
@@ -1583,10 +1920,10 @@ const collectNotesInATextArea = (
 };
 
 /** The id the seeded categorical attribute below is filed under. */
-const SEEDED_CONTACT_SETTING = 'seeded-contact-setting';
+const SEEDED_CONTACT_SETTING = testVariableId('seeded-contact-setting');
 
 /** What a collaborator adds to the same type while an editor is open on it. */
-const COLLABORATORS_ATTRIBUTE = 'collaborators-attribute';
+const COLLABORATORS_ATTRIBUTE = testVariableId('collaborators-attribute');
 
 /** What a collaborator renames an open editor's attribute to, mid-save. */
 const COLLABORATORS_RENAME = 'renamedByACollaborator';
@@ -1615,10 +1952,10 @@ const seedContactSetting = (
 ): string => {
   harness.receiveCodebookUpdate({
     node: {
-      person: {
+      [PERSON]: {
         ...personDocument(harness),
         variables: {
-          ...personVariables(harness),
+          ...protocolPersonVariables(harness),
           [SEEDED_CONTACT_SETTING]: {
             name: 'contact_setting',
             type: 'categorical',
@@ -1629,8 +1966,16 @@ const seedContactSetting = (
             // the person's attributes rather than complain about this one.
             component: 'CheckboxGroup',
             options: [
-              { label: 'At home', value: 'home' },
-              { label: 'At work', value: 'work' },
+              {
+                id: testId('option/contact_setting/home'),
+                label: en('At home'),
+                value: 'home',
+              },
+              {
+                id: testId('option/contact_setting/work'),
+                label: en('At work'),
+                value: 'work',
+              },
             ],
           },
         },
@@ -1641,7 +1986,7 @@ const seedContactSetting = (
 };
 
 /** The id the seeded date attribute below is filed under. */
-const SEEDED_MET_ON = 'seeded-met-on';
+const SEEDED_MET_ON = testVariableId('seeded-met-on');
 
 /**
  * A date attribute already in the protocol, collected with the plain picker.
@@ -1662,10 +2007,10 @@ const seedDateAttribute = (
 ): string => {
   harness.receiveCodebookUpdate({
     node: {
-      person: {
+      [PERSON]: {
         ...personDocument(harness),
         variables: {
-          ...personVariables(harness),
+          ...protocolPersonVariables(harness),
           [SEEDED_MET_ON]: {
             name: 'met_on',
             type: 'datetime',
@@ -1719,7 +2064,7 @@ const addFieldCollecting = async (
 describe('the codebook an attribute a form field collects lives in', () => {
   it('creates a categorical attribute with the values it will offer', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -1729,14 +2074,14 @@ describe('the codebook an attribute a form field collects lives in', () => {
     expect(created[1]).toMatchObject({
       type: 'categorical',
       options: [
-        { label: 'At home', value: 'home' },
-        { label: 'At work', value: 'work' },
+        { id: MINTED_ID, label: en('At home'), value: 'home' },
+        { id: MINTED_ID, label: en('At work'), value: 'work' },
       ],
     });
 
     expect(fieldsOf(await harness.submit()).at(-1)).toMatchObject({
       variable: created[0],
-      prompt: 'Where do you usually meet?',
+      prompt: en('Where do you usually meet?'),
     });
   });
 
@@ -1757,7 +2102,7 @@ describe('the codebook an attribute a form field collects lives in', () => {
    */
   it('writes the control the row chose onto what it collects, with the field', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -1788,7 +2133,7 @@ describe('the codebook an attribute a form field collects lives in', () => {
     expect(fieldsOf(await harness.submit()).at(-1)).toEqual({
       id: expect.any(String) as unknown as string,
       variable: variableId,
-      prompt: 'Where do you usually meet?',
+      prompt: en('Where do you usually meet?'),
     });
   });
 
@@ -1803,24 +2148,28 @@ describe('the codebook an attribute a form field collects lives in', () => {
    */
   it('leaves the codebook untouched when only the question changed', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
-    const person = sectionId({ kind: 'codebookNode', typeId: 'person' });
+    const person = sectionId({ kind: 'codebookNode', typeId: PERSON });
     const before = harness.host.store.read(person);
 
     const dialog = await openField(harness, 'Edit field');
     const question = dialog.getByRole('textbox', { name: 'Question text' });
-    await harness.user.clear(question);
-    await harness.user.type(question, 'How do you know them?');
+    // Replace the question in one edit rather than clearing it first: the
+    // emptied value can come back to the editor after the next keystroke has
+    // landed and take that keystroke with it.
+    await harness.user.click(question);
+    await harness.user.keyboard('{Control>}a{/Control}How do you know them?');
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
     );
 
     expect(fieldsOf(await harness.submit())[0]).toEqual({
-      variable: 'relationship_to_ego',
-      prompt: 'How do you know them?',
+      id: ALTER_FORM_FIELD_IDS[0],
+      variable: RELATIONSHIP_TO_EGO,
+      prompt: en('How do you know them?'),
     });
     expect(harness.host.store.read(person)).toEqual(before);
   });
@@ -1844,7 +2193,7 @@ describe('the codebook an attribute a form field collects lives in', () => {
    */
   it('puts the dialog’s controls in Architect’s own sections, in order', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -1916,16 +2265,16 @@ describe('the codebook an attribute a form field collects lives in', () => {
    */
   it('shows a read-only attribute’s values instead of offering them', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
     harness.receiveCodebookUpdate({
       node: {
-        person: {
+        [PERSON]: {
           ...personDocument(harness),
           variables: {
-            ...personVariables(harness),
+            ...protocolPersonVariables(harness),
             [SEEDED_CONTACT_SETTING]: {
               name: 'contact_setting',
               type: 'categorical',
@@ -1935,8 +2284,16 @@ describe('the codebook an attribute a form field collects lives in', () => {
               component: 'CheckboxGroup',
               readOnly: true,
               options: [
-                { label: 'At home', value: 'home' },
-                { label: 'At work', value: 'work' },
+                {
+                  id: testId('option/contact_setting/home'),
+                  label: en('At home'),
+                  value: 'home',
+                },
+                {
+                  id: testId('option/contact_setting/work'),
+                  label: en('At work'),
+                  value: 'work',
+                },
               ],
             },
           },
@@ -1965,15 +2322,16 @@ describe('the codebook an attribute a form field collects lives in', () => {
   });
 
   /**
-   * A write the codebook section will not take leaves the row open with the
-   * reason on the list the researcher typed, which is the thing to correct.
+   * Values typed into the row are the stage's draft once the row is saved; a
+   * colleague holding the type stops the STAGE save, naming them, and nothing
+   * is lost: the values stay in the draft for the next attempt.
    */
-  it('keeps the row open when the values cannot be written', async () => {
+  it('keeps the values in the draft when the stage save is refused for the type being held', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       heldSections: [
         {
-          sectionId: sectionId({ kind: 'codebookNode', typeId: 'person' }),
+          sectionId: sectionId({ kind: 'codebookNode', typeId: PERSON }),
           displayName: 'Priya Raman',
         },
       ],
@@ -1994,17 +2352,26 @@ describe('the codebook an attribute a form field collects lives in', () => {
       'Where do you usually meet?',
     );
     await harness.user.click(dialog.getByRole('button', { name: 'Add' }));
+    await waitFor(() =>
+      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
+    );
+    expect(asRecord(personVariables(harness)[variableId]).options).toHaveLength(
+      3,
+    );
 
-    // Said where the values were typed, with the row still holding them.
+    expect(await harness.submit()).toBeNull();
     expect(
-      await dialog.findByText(
+      await screen.findByText(
         'Priya Raman is currently editing a section needed for this change.',
       ),
     ).toBeInTheDocument();
-    expect(dialog.getByRole('button', { name: 'Edit option 3' })).toBeVisible();
+    // Kept in the draft, and out of the protocol.
     expect(asRecord(personVariables(harness)[variableId]).options).toHaveLength(
-      2,
+      3,
     );
+    expect(
+      asRecord(protocolPersonVariables(harness)[variableId]).options,
+    ).toHaveLength(2);
   });
 
   /**
@@ -2012,9 +2379,9 @@ describe('the codebook an attribute a form field collects lives in', () => {
    * unchanged list must not be a change a collaborator has to merge.
    */
   it('writes nothing when the values were left alone', async () => {
-    const person = sectionId({ kind: 'codebookNode', typeId: 'person' });
+    const person = sectionId({ kind: 'codebookNode', typeId: PERSON });
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -2046,7 +2413,7 @@ describe('the codebook an attribute a form field collects lives in', () => {
 
   it('changes the values an attribute already offers', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -2074,27 +2441,34 @@ describe('the codebook an attribute a form field collects lives in', () => {
       ).toHaveLength(3),
     );
     expect(asRecord(personVariables(harness)[variableId]).options).toEqual([
-      { label: 'At home', value: 'home' },
-      { label: 'At work', value: 'work' },
-      { label: 'Somewhere else', value: 'elsewhere' },
+      {
+        id: testId('option/contact_setting/home'),
+        label: en('At home'),
+        value: 'home',
+      },
+      {
+        id: testId('option/contact_setting/work'),
+        label: en('At work'),
+        value: 'work',
+      },
+      { id: MINTED_ID, label: en('Somewhere else'), value: 'elsewhere' },
     ]);
   });
 
   /**
-   * And a save from that editor writes the attribute it was opened on, not the
-   * codebook as this tab last saw it.
+   * And a stage save writes the attribute the editor changed, not the codebook
+   * as this tab last saw it.
    *
-   * The editor assembles the whole section — every attribute of the type, as
-   * of the render the researcher pressed Save in — while the write takes the
-   * section's lock only afterwards. A collaborator who wrote in between is in
-   * the document the lock hands back and not in this editor's copy, so
-   * submitting that copy whole deletes their attribute with nothing on either
-   * screen to say it happened.
+   * The stage holds the whole section as of the render the researcher edited
+   * in, while the save takes the section's lock only afterwards. A
+   * collaborator who wrote in between is in the document the lock hands back
+   * and not in the held copy, so submitting that copy whole would delete their
+   * attribute with nothing on either screen to say it happened.
    */
   it('keeps an attribute a collaborator added while the values editor was open', async () => {
-    const person = sectionId({ kind: 'codebookNode', typeId: 'person' });
+    const person = sectionId({ kind: 'codebookNode', typeId: PERSON });
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
       adapter: (host) => {
         let raced = false;
@@ -2146,28 +2520,39 @@ describe('the codebook an attribute a form field collects lives in', () => {
         asRecord(personVariables(harness)[variableId]).options,
       ).toHaveLength(3),
     );
+    // The researcher's change is the stage's draft until the stage is saved,
+    // and the save merges it over the codebook AS IT STANDS THEN. A
+    // collaborator who wrote in between is not in the draft, and must not be
+    // deleted by it.
+    expect(
+      protocolPersonVariables(harness)[COLLABORATORS_ATTRIBUTE],
+    ).toBeUndefined();
+    expect(await harness.submit()).not.toBeNull();
     // The researcher's own change landed, and the collaborator's is still
     // there beside it.
     expect(
-      asRecord(personVariables(harness)[COLLABORATORS_ATTRIBUTE]).name,
+      asRecord(protocolPersonVariables(harness)[variableId]).options,
+    ).toHaveLength(3);
+    expect(
+      asRecord(protocolPersonVariables(harness)[COLLABORATORS_ATTRIBUTE]).name,
     ).toBe('metThrough');
   });
 
   /**
-   * And a save from one of those editors writes the properties that editor
-   * set, not the whole attribute as it read it.
+   * And a stage save writes the properties the editor set, not the whole
+   * attribute as it read it.
    *
-   * An attribute is one record written through three surfaces — its values,
-   * its input control, its rules — and each of them assembles the record it
-   * submits before the write takes the section's lock. So a rules save
-   * carrying the whole record puts back the name the attribute had when the
-   * rules editor last rendered, undoing a rename a collaborator made in
-   * between from a surface that offers no name field at all.
+   * An attribute is one record changed through three surfaces — its values,
+   * its input control, its rules — and the stage holds what each of them set
+   * before the save takes the section's lock. So a save carrying the whole
+   * record would put back the name the attribute had when the rules editor
+   * last rendered, undoing a rename a collaborator made in between from a
+   * surface that offers no name field at all.
    */
   it('keeps a rename a collaborator made while the rules editor was open', async () => {
-    const person = sectionId({ kind: 'codebookNode', typeId: 'person' });
+    const person = sectionId({ kind: 'codebookNode', typeId: PERSON });
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
       adapter: (host) => {
         let raced = false;
@@ -2184,8 +2569,8 @@ describe('the codebook an attribute a form field collects lives in', () => {
               ...current,
               variables: {
                 ...variables,
-                relationship_to_ego: {
-                  ...asRecord(variables.relationship_to_ego),
+                [RELATIONSHIP_TO_EGO]: {
+                  ...asRecord(variables[RELATIONSHIP_TO_EGO]),
                   name: COLLABORATORS_RENAME,
                 },
               },
@@ -2210,15 +2595,29 @@ describe('the codebook an attribute a form field collects lives in', () => {
     await waitFor(() =>
       expect(
         asRecord(
-          asRecord(personVariables(harness).relationship_to_ego).validation,
+          asRecord(personVariables(harness)[RELATIONSHIP_TO_EGO]).validation,
         ).required,
       ).toBe(true),
     );
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
+    );
+
+    // The rename arrives while the stage is saving: the draft is the
+    // researcher's rule alone, laid over whatever the attribute is by then.
+    expect(await harness.submit()).not.toBeNull();
     // The rules the researcher set are there, and the attribute is still
     // called what the collaborator renamed it to.
-    expect(asRecord(personVariables(harness).relationship_to_ego).name).toBe(
-      COLLABORATORS_RENAME,
-    );
+    expect(
+      asRecord(
+        asRecord(protocolPersonVariables(harness)[RELATIONSHIP_TO_EGO])
+          .validation,
+      ).required,
+    ).toBe(true);
+    expect(
+      asRecord(protocolPersonVariables(harness)[RELATIONSHIP_TO_EGO]).name,
+    ).toBe(COLLABORATORS_RENAME);
   });
 
   /**
@@ -2235,7 +2634,7 @@ describe('the codebook an attribute a form field collects lives in', () => {
    */
   it('sets what a date field accepts, on the attribute it collects', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -2278,7 +2677,7 @@ describe('the codebook an attribute a form field collects lives in', () => {
    */
   it('offers the settings of the control the row is showing, not the saved one', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -2326,7 +2725,7 @@ describe('the codebook an attribute a form field collects lives in', () => {
    */
   it('sets the rules an answer to this field must satisfy', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -2341,7 +2740,7 @@ describe('the codebook an attribute a form field collects lives in', () => {
     await waitFor(() =>
       expect(
         asRecord(
-          asRecord(personVariables(harness).relationship_to_ego).validation,
+          asRecord(personVariables(harness)[RELATIONSHIP_TO_EGO]).validation,
         ).required,
       ).toBe(true),
     );
@@ -2356,7 +2755,7 @@ describe('the codebook an attribute a form field collects lives in', () => {
    */
   it('changes what the two answers of a boolean field say', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -2367,13 +2766,13 @@ describe('the codebook an attribute a form field collects lives in', () => {
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
     );
 
-    expect(asRecord(personVariables(harness).flagged)).toEqual({
+    expect(asRecord(personVariables(harness)[FLAGGED])).toEqual({
       name: 'flagged',
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Yes, definitely', value: true },
-        { label: 'No, not at all', value: false },
+        { label: en('Yes, definitely'), value: true },
+        { label: en('No, not at all'), value: false },
       ],
     });
   });
@@ -2388,7 +2787,7 @@ describe('the codebook an attribute a form field collects lives in', () => {
    */
   it('drops the answers a toggle cannot show when the field changes control', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -2409,7 +2808,7 @@ describe('the codebook an attribute a form field collects lives in', () => {
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
     );
 
-    expect(asRecord(personVariables(harness).flagged)).toEqual({
+    expect(asRecord(personVariables(harness)[FLAGGED])).toEqual({
       name: 'flagged',
       type: 'boolean',
       component: 'Toggle',
@@ -2418,7 +2817,7 @@ describe('the codebook an attribute a form field collects lives in', () => {
 
   it('keeps the values typed for an invented attribute when the control moves to another list', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -2452,15 +2851,15 @@ describe('the codebook an attribute a form field collects lives in', () => {
     expect(created).toMatchObject({
       type: 'ordinal',
       options: [
-        { label: 'At home', value: 'home' },
-        { label: 'At work', value: 'work' },
+        { id: MINTED_ID, label: en('At home'), value: 'home' },
+        { id: MINTED_ID, label: en('At work'), value: 'work' },
       ],
     });
   });
 
   it('refuses a row that invents a categorical attribute without its values', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -2539,7 +2938,7 @@ describe('switching the input control on a configured attribute', () => {
 
   it('control: switches while the attribute has no settings', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
     const variableId = await collectADateField(harness);
@@ -2553,7 +2952,7 @@ describe('switching the input control on a configured attribute', () => {
 
   it('takes the old control’s settings with it', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
     const variableId = await collectADateField(harness, { type: 'year' });
@@ -2569,7 +2968,7 @@ describe('switching the input control on a configured attribute', () => {
 
   it('shows the settings the attribute holds, and keeps them when the row is saved untouched', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
     const variableId = await collectADateField(harness, { type: 'year' });
@@ -2609,14 +3008,14 @@ describe('rebinding a form field to another attribute', () => {
 
   it('shows the newly chosen attribute’s own control, in both directions', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
     collectNotesInATextArea(harness);
 
     const dialog = await openField(harness, 'Create new form field');
 
-    await chooseAttributeById(harness.user, attributePicker(dialog), 'notes');
+    await chooseAttributeById(harness.user, attributePicker(dialog), NOTES);
     expect(
       await dialog.findByRole('combobox', { name: 'Input control' }),
     ).toHaveValue('TextArea');
@@ -2624,24 +3023,24 @@ describe('rebinding a form field to another attribute', () => {
     // Both attributes are text, so both offer the same two controls and the
     // field is never unmounted between them: whatever the control says now is
     // what the row will write to `name`.
-    await chooseAttributeById(harness.user, attributePicker(dialog), 'name');
+    await chooseAttributeById(harness.user, attributePicker(dialog), NAME);
     await waitFor(() => expect(inputControl(dialog)).toHaveValue('Text'));
 
-    await chooseAttributeById(harness.user, attributePicker(dialog), 'notes');
+    await chooseAttributeById(harness.user, attributePicker(dialog), NOTES);
     await waitFor(() => expect(inputControl(dialog)).toHaveValue('TextArea'));
   });
 
   it('does not rewrite the newly chosen attribute’s control in the codebook', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
     collectNotesInATextArea(harness);
 
     const dialog = await openField(harness, 'Create new form field');
-    await chooseAttributeById(harness.user, attributePicker(dialog), 'notes');
+    await chooseAttributeById(harness.user, attributePicker(dialog), NOTES);
     await dialog.findByRole('combobox', { name: 'Input control' });
-    await chooseAttributeById(harness.user, attributePicker(dialog), 'name');
+    await chooseAttributeById(harness.user, attributePicker(dialog), NAME);
     await harness.user.type(
       dialog.getByRole('textbox', { name: 'Question text' }),
       'What are they called?',
@@ -2653,8 +3052,10 @@ describe('rebinding a form field to another attribute', () => {
 
     // The researcher never touched the control, so nothing about how either
     // attribute is collected may have changed.
-    expect(asRecord(personVariables(harness).name).component).toBe('Text');
-    expect(asRecord(personVariables(harness).notes).component).toBe('TextArea');
+    expect(asRecord(personVariables(harness)[NAME]).component).toBe('Text');
+    expect(asRecord(personVariables(harness)[NOTES]).component).toBe(
+      'TextArea',
+    );
   });
 
   /**
@@ -2665,7 +3066,7 @@ describe('rebinding a form field to another attribute', () => {
    */
   it('makes the invented attribute the kind its input control collects, whichever control it ends on', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -2722,12 +3123,14 @@ describe('a control the collaborator changed under an open row', () => {
   ) => {
     harness.receiveCodebookUpdate({
       node: {
-        person: {
+        [PERSON]: {
           ...personDocument(harness),
           variables: {
-            ...personVariables(harness),
-            relationship_to_ego: {
-              ...asRecord(personVariables(harness).relationship_to_ego),
+            ...protocolPersonVariables(harness),
+            [RELATIONSHIP_TO_EGO]: {
+              ...asRecord(
+                protocolPersonVariables(harness)[RELATIONSHIP_TO_EGO],
+              ),
               component,
             },
           },
@@ -2741,7 +3144,7 @@ describe('a control the collaborator changed under an open row', () => {
 
   it('shows the new control, and saving the row leaves it alone', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -2764,7 +3167,7 @@ describe('a control the collaborator changed under an open row', () => {
     );
 
     expect(
-      asRecord(personVariables(harness).relationship_to_ego).component,
+      asRecord(personVariables(harness)[RELATIONSHIP_TO_EGO]).component,
     ).toBe('TextArea');
   });
 
@@ -2776,7 +3179,7 @@ describe('a control the collaborator changed under an open row', () => {
    */
   it('keeps the control the researcher chose, whatever the codebook does next', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -2798,7 +3201,7 @@ describe('a control the collaborator changed under an open row', () => {
     );
 
     expect(
-      asRecord(personVariables(harness).relationship_to_ego).component,
+      asRecord(personVariables(harness)[RELATIONSHIP_TO_EGO]).component,
     ).toBe('TextArea');
   });
 });
@@ -2807,12 +3210,12 @@ describe('a row whose codebook section goes', () => {
   const deleteThePersonType = (
     harness: ReturnType<typeof renderStageEditor>,
   ) => {
-    harness.receiveCodebookUpdate({ node: { person: null } });
+    harness.receiveCodebookUpdate({ node: { [PERSON]: null } });
   };
 
   it('takes the validation section down with the codebook it writes to', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -2842,29 +3245,25 @@ describe('a row whose codebook section goes', () => {
 });
 
 /**
- * A protocol whose codebook happens to hold the id the picker's create option
- * is spelled with.
+ * An attribute offered beside the picker's create option.
  *
- * Attribute record keys are the researcher's, not this package's:
- * `VariableNameSchema` accepts letters, digits and `._:-`, and the uuids this
- * section mints are only what IT creates — an imported protocol, or one
- * written by hand, may key an attribute anything that regex allows. So the
- * create option's value has to be something no attribute can ever be called,
- * or the picker offers two options with one value and choosing the real
- * attribute reads as a request to invent one.
+ * Attribute record keys are UUIDs (`VariableIdSchema`), whoever wrote the
+ * protocol. The create option's value is deliberately not one, so the picker
+ * never offers two options with one value, and choosing the real attribute
+ * can never read as a request to invent one.
  */
-describe('an attribute id that collides with the create option', () => {
-  const COLLIDING_ID = '__create_new_attribute__';
+describe('an attribute offered beside the create option', () => {
+  const COLLIDING_ID = testVariableId('given_name_attribute');
 
   const giveThePersonThatAttribute = (
     harness: ReturnType<typeof renderStageEditor>,
   ) => {
     harness.receiveCodebookUpdate({
       node: {
-        person: {
+        [PERSON]: {
           ...personDocument(harness),
           variables: {
-            ...personVariables(harness),
+            ...protocolPersonVariables(harness),
             [COLLIDING_ID]: {
               name: 'nickname',
               type: 'text',
@@ -2878,7 +3277,7 @@ describe('an attribute id that collides with the create option', () => {
 
   it('offers it once, as itself', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
     giveThePersonThatAttribute(harness);
@@ -2900,15 +3299,15 @@ describe('an attribute id that collides with the create option', () => {
       harness.user,
       attributePicker(dialog),
     );
-    expect(
-      whileInventing.filter((value) => !/^[a-zA-Z0-9._:-]+$/.test(value)),
-    ).toHaveLength(1);
+    expect(whileInventing.filter((value) => !isVariableId(value))).toHaveLength(
+      1,
+    );
     expect(whileInventing).toContain(COLLIDING_ID);
   });
 
   it('binds the field to it rather than inventing a second one', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
     giveThePersonThatAttribute(harness);
@@ -2944,7 +3343,7 @@ describe('an attribute id that collides with the create option', () => {
     expect(fieldsOf(await harness.submit()).at(-1)).toEqual({
       id: expect.any(String) as unknown as string,
       variable: COLLIDING_ID,
-      prompt: 'What do people call them?',
+      prompt: en('What do people call them?'),
     });
     expect(Object.keys(personVariables(harness))).toHaveLength(before);
   });
@@ -2967,9 +3366,10 @@ describe('an attribute that stops being collectable under an open row', () => {
     harness: ReturnType<typeof renderStageEditor>,
     variableId: string,
   ) => {
-    const { [variableId]: _removed, ...variables } = personVariables(harness);
+    const { [variableId]: _removed, ...variables } =
+      protocolPersonVariables(harness);
     harness.receiveCodebookUpdate({
-      node: { person: { ...personDocument(harness), variables } },
+      node: { [PERSON]: { ...personDocument(harness), variables } },
     });
   };
 
@@ -2984,7 +3384,7 @@ describe('an attribute that stops being collectable under an open row', () => {
 
   it('says so when a collaborator deletes it', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -2994,7 +3394,7 @@ describe('an attribute that stops being collectable under an open row', () => {
       await dialog.findByRole('combobox', { name: 'Input control' }),
     ).toBeInTheDocument();
 
-    deleteFromTheCodebook(harness, 'relationship_to_ego');
+    deleteFromTheCodebook(harness, RELATIONSHIP_TO_EGO);
 
     await expectTheSaveWithheld(dialog);
     // Pressed anyway — `aria-disabled` announces, it does not prevent — and
@@ -3006,23 +3406,24 @@ describe('an attribute that stops being collectable under an open row', () => {
 
   it('says so when a collaborator changes what it records', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
     const dialog = await openField(harness, 'Edit field');
     await dialog.findByRole('combobox', { name: 'Input control' });
 
-    // A position rather than an answer, so no control can collect it.
+    // Answered on a map rather than in a form, so no form control can
+    // collect it.
     harness.receiveCodebookUpdate({
       node: {
-        person: {
+        [PERSON]: {
           ...personDocument(harness),
           variables: {
-            ...personVariables(harness),
-            relationship_to_ego: {
+            ...protocolPersonVariables(harness),
+            [RELATIONSHIP_TO_EGO]: {
               name: 'relationship_to_ego',
-              type: 'layout',
+              type: 'location',
             },
           },
         },
@@ -3042,16 +3443,16 @@ describe('an attribute that stops being collectable under an open row', () => {
    */
   it('gives the save back when the row is bound somewhere else', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
     const dialog = await openField(harness, 'Edit field');
     await dialog.findByRole('combobox', { name: 'Input control' });
-    deleteFromTheCodebook(harness, 'relationship_to_ego');
+    deleteFromTheCodebook(harness, RELATIONSHIP_TO_EGO);
     await dialog.findByText(NO_WAY_TO_ANSWER);
 
-    await chooseAttributeById(harness.user, attributePicker(dialog), 'name');
+    await chooseAttributeById(harness.user, attributePicker(dialog), NAME);
     await waitFor(() =>
       expect(dialog.queryByText(NO_WAY_TO_ANSWER)).toBeNull(),
     );
@@ -3062,10 +3463,15 @@ describe('an attribute that stops being collectable under an open row', () => {
 
     expect(fieldsOf(await harness.submit())).toEqual([
       {
-        variable: 'name',
-        prompt: "What is this person's relationship to you?",
+        id: ALTER_FORM_FIELD_IDS[0],
+        variable: NAME,
+        prompt: en("What is this person's relationship to you?"),
       },
-      { variable: 'flagged', prompt: 'Does this person have this attribute?' },
+      {
+        id: ALTER_FORM_FIELD_IDS[1],
+        variable: FLAGGED,
+        prompt: en('Does this person have this attribute?'),
+      },
     ]);
   });
 });
@@ -3083,13 +3489,17 @@ describe('an attribute that stops being collectable under an open row', () => {
  */
 describe('a form whose list holds something that is not a field', () => {
   const WITH_A_MALFORMED_ENTRY = {
-    id: 'alter-form-1',
+    id: fixtureStageId('alter-form-1'),
     type: 'AlterForm',
     fields: {
       ...loadFixtureStage('alter-form-1').fields,
       form: {
         fields: [
-          { variable: 'relationship_to_ego', prompt: 'How do you know them?' },
+          {
+            id: testId('field-1'),
+            variable: RELATIONSHIP_TO_EGO,
+            prompt: en('How do you know them?'),
+          },
           null,
         ],
       },
@@ -3113,45 +3523,18 @@ describe('a form whose list holds something that is not a field', () => {
  * Worse than a single unshowable entry, and from the same protocols: the
  * shared list has no entries at all to turn into rows, so the researcher is
  * looking at a form that reports itself finished while the schema refuses the
- * stage. `FormFieldArraySchema.optional()` spells "this pedigree asks nothing
- * about each family member" as an ABSENT value and only that, so `undefined`
- * is the one thing here that means absence — a string or an object left at
- * `nodeConfig.form` is malformed, and gets the sentence a `null` row gets.
+ * stage. A string or an object left where the list belongs is malformed, and
+ * gets the sentence a `null` row gets.
  */
 describe('a form whose list is not a list', () => {
-  it('says so when an optional form holds a string', async () => {
-    const harness = renderStageEditor({
-      stage: pedigreeHoldingForm('fm_name'),
-      sections: familyMemberForm({ optional: true }),
-    });
-
-    expect(await harness.submit()).toBeNull();
-    expect(screen.getByText(NOT_A_FIELD)).toBeInTheDocument();
-  });
-
-  it('says so when an optional form holds an object', async () => {
-    const harness = renderStageEditor({
-      // The `form.fields` shape the three form stages use, written one level
-      // too high — which is what a hand-edit or a half-applied migration
-      // leaves behind here.
-      stage: pedigreeHoldingForm({
-        fields: [{ variable: 'fm_name', prompt: 'What is their name?' }],
-      }),
-      sections: familyMemberForm({ optional: true }),
-    });
-
-    expect(await harness.submit()).toBeNull();
-    expect(screen.getByText(NOT_A_FIELD)).toBeInTheDocument();
-  });
-
   it('says so of a required form too, rather than asking for a first field', async () => {
     const harness = renderStageEditor({
       stage: {
-        id: 'alter-form-1',
+        id: fixtureStageId('alter-form-1'),
         type: 'AlterForm',
         fields: {
           ...loadFixtureStage('alter-form-1').fields,
-          form: { fields: 'relationship_to_ego' },
+          form: { fields: RELATIONSHIP_TO_EGO },
         },
       },
       sections: <FormFieldsSection subject="node" />,
@@ -3165,22 +3548,6 @@ describe('a form whose list is not a list', () => {
     expect(
       screen.queryByText('You must create at least one item.'),
     ).not.toBeInTheDocument();
-  });
-
-  it('still accepts an optional form that holds nothing at all', async () => {
-    // The fixture pedigree asks nothing about each family member: its
-    // `nodeConfig` has no `form` key, which is the shape the schema calls
-    // absent.
-    const pedigree = loadFixtureStage('family-pedigree-1');
-    const harness = renderStageEditor({
-      stage: pedigree,
-      sections: familyMemberForm({ optional: true }),
-    });
-
-    const request = await harness.submit();
-    expect(request).not.toBeNull();
-    expect(pedigreeForm(request)).toBeUndefined();
-    expect(screen.queryByText(NOT_A_FIELD)).not.toBeInTheDocument();
   });
 });
 
@@ -3209,7 +3576,7 @@ describe('a stored field the schema refuses for its own shape', () => {
     harness.outline().map(({ title, state }) => `${title}${state}`);
 
   const alterFormHolding = (fields: readonly Record<string, unknown>[]) => ({
-    id: 'alter-form-1',
+    id: fixtureStageId('alter-form-1'),
     type: 'AlterForm' as const,
     fields: {
       ...loadFixtureStage('alter-form-1').fields,
@@ -3219,14 +3586,16 @@ describe('a stored field the schema refuses for its own shape', () => {
 
   /** A field of the fixture's own form, plus a key no form field has. */
   const CARRIES_AN_UNKNOWN_KEY = {
-    variable: 'flagged',
-    prompt: 'Does this person have this attribute?',
+    id: testId('field-2'),
+    variable: FLAGGED,
+    prompt: en('Does this person have this attribute?'),
     notAThing: 'left behind by a half-applied migration',
   };
 
   const RELATIONSHIP = {
-    variable: 'relationship_to_ego',
-    prompt: 'What is this person’s relationship to you?',
+    id: testId('field-1'),
+    variable: RELATIONSHIP_TO_EGO,
+    prompt: en('What is this person’s relationship to you?'),
   };
 
   it('names the fault on this section rather than on the stage', async () => {
@@ -3372,7 +3741,7 @@ describe('the answers a boolean a field is inventing offers', () => {
 
   it('writes both answers with the create, from the row that asked for them', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3405,8 +3774,8 @@ describe('the answers a boolean a field is inventing offers', () => {
       type: 'boolean',
       component: 'Boolean',
       options: [
-        { label: 'Nearby', value: true },
-        { label: 'Further away', value: false },
+        { label: en('Nearby'), value: true },
+        { label: en('Further away'), value: false },
       ],
     });
   });
@@ -3420,7 +3789,7 @@ describe('the answers a boolean a field is inventing offers', () => {
    */
   it('writes which answer is styled as the negative one', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3451,8 +3820,8 @@ describe('the answers a boolean a field is inventing offers', () => {
     });
     expect(created[1]).toMatchObject({
       options: [
-        { label: 'Nearby', value: true },
-        { label: 'Further away', value: false, negative: true },
+        { label: en('Nearby'), value: true },
+        { label: en('Further away'), value: false, negative: true },
       ],
     });
   });
@@ -3464,7 +3833,7 @@ describe('the answers a boolean a field is inventing offers', () => {
    */
   it('writes no answers at all when the researcher named neither', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3499,7 +3868,7 @@ describe('the answers a boolean a field is inventing offers', () => {
    */
   it('offers no answers for a kind that is not a yes-or-no question', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3517,7 +3886,7 @@ describe('the answers a boolean a field is inventing offers', () => {
    */
   it('offers no answers once the control is a toggle', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3565,7 +3934,7 @@ describe('rules for the attribute a field is inventing', () => {
 
   it('offers them before the attribute exists, and writes them with it', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3606,13 +3975,13 @@ describe('rules for the attribute a field is inventing', () => {
     expect(fieldsOf(await harness.submit()).at(-1)).toEqual({
       id: expect.any(String) as unknown as string,
       variable: created?.[0],
-      prompt: 'What do people call them?',
+      prompt: en('What do people call them?'),
     });
   });
 
   it('offers rules for an attribute whose answers are a list', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3642,7 +4011,7 @@ describe('rules for the attribute a field is inventing', () => {
    */
   it('drops a rule the new kind of answer cannot take, and says which', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3699,7 +4068,7 @@ describe('rules for the attribute a field is inventing', () => {
    */
   it('writes a comparison rule the row has just been given', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3714,7 +4083,7 @@ describe('rules for the attribute a field is inventing', () => {
     );
     await harness.user.selectOptions(
       screen.getByRole('combobox', { name: 'Same as another attribute' }),
-      'composerName',
+      COMPOSER_NAME,
     );
 
     // And nothing is said about a change of kind the researcher never made.
@@ -3735,7 +4104,7 @@ describe('rules for the attribute a field is inventing', () => {
       name: 'nickname',
       type: 'text',
       component: 'Text',
-      validation: { sameAs: 'composerName' },
+      validation: { sameAs: COMPOSER_NAME },
     });
   });
 
@@ -3749,7 +4118,7 @@ describe('rules for the attribute a field is inventing', () => {
    */
   it('takes the notice down once the rules editor has saved, and names the newest loss', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3806,7 +4175,7 @@ describe('rules for the attribute a field is inventing', () => {
    */
   it('leaves the notice standing through a change of kind that drops nothing', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3867,7 +4236,7 @@ describe('rules for the attribute a field is inventing', () => {
    */
   it('takes the notice down when the row picks an attribute instead', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3889,7 +4258,7 @@ describe('rules for the attribute a field is inventing', () => {
       ),
     ).toBeInTheDocument();
 
-    await chooseAttributeById(harness.user, attributePicker(dialog), 'age');
+    await chooseAttributeById(harness.user, attributePicker(dialog), AGE);
     expect(collectedAttributeName(dialog, 'age')).toBeInTheDocument();
     await waitFor(() =>
       expect(
@@ -3900,7 +4269,7 @@ describe('rules for the attribute a field is inventing', () => {
 
   it('carries the rules written for a list of answers into its create', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3929,8 +4298,8 @@ describe('rules for the attribute a field is inventing', () => {
       component: 'CheckboxGroup',
       validation: { required: true },
       options: [
-        { label: 'At home', value: 'home' },
-        { label: 'At work', value: 'work' },
+        { id: MINTED_ID, label: en('At home'), value: 'home' },
+        { id: MINTED_ID, label: en('At work'), value: 'work' },
       ],
     });
   });
@@ -3938,7 +4307,7 @@ describe('rules for the attribute a field is inventing', () => {
   /** And a row that has not chosen a control has no kind, so it has no rules. */
   it('offers none until the input control is chosen', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3969,7 +4338,7 @@ describe('inventing an attribute whose control takes settings', () => {
 
   it('shows a visual analog scale’s end labels inline', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -3995,7 +4364,7 @@ describe('inventing an attribute whose control takes settings', () => {
 
   it('writes both labels onto the attribute, and binds the field to it', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -4030,20 +4399,20 @@ describe('inventing an attribute whose control takes settings', () => {
       type: 'scalar',
       component: 'VisualAnalogScale',
       parameters: {
-        minLabel: 'Not at all close',
-        maxLabel: 'As close as can be',
+        minLabel: en('Not at all close'),
+        maxLabel: en('As close as can be'),
       },
     });
     expect(fieldsOf(await harness.submit()).at(-1)).toEqual({
       id: expect.any(String) as unknown as string,
       variable: created?.[0],
-      prompt: 'How close are you?',
+      prompt: en('How close are you?'),
     });
   });
 
   it('refuses a scale whose end labels are missing', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -4068,7 +4437,7 @@ describe('inventing an attribute whose control takes settings', () => {
 
   it('shows a relative date picker’s anchor and window inline, and creates the attribute with them', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -4106,9 +4475,10 @@ describe('inventing an attribute whose control takes settings', () => {
 
 describe('a row whose attribute is deleted', () => {
   const deleteFlagged = (harness: ReturnType<typeof renderStageEditor>) => {
-    const { flagged: _removed, ...variables } = personVariables(harness);
+    const { [FLAGGED]: _removed, ...variables } =
+      protocolPersonVariables(harness);
     harness.receiveCodebookUpdate({
-      node: { person: { ...personDocument(harness), variables } },
+      node: { [PERSON]: { ...personDocument(harness), variables } },
     });
   };
 
@@ -4120,7 +4490,7 @@ describe('a row whose attribute is deleted', () => {
    */
   it('takes the validation section down with the attribute it rules', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -4137,91 +4507,6 @@ describe('a row whose attribute is deleted', () => {
         'This attribute is no longer in the codebook, so these changes cannot be saved.',
       ),
     ).toBeNull();
-  });
-});
-
-/**
- * A dismissal while a nested codebook editor's save is in flight.
- *
- * The write outlives the dialog: the handler awaiting it stays alive, so a
- * refusal is never shown to anybody and a success still runs `onComplete` —
- * silently binding the row to an attribute the researcher watched no editor
- * finish. `SubjectSection`'s create dialog already withholds every way out
- * until the codebook answers, and these three are the same act.
- */
-describe('dismissing a codebook editor while its save is in flight', () => {
-  /**
-   * Holds every codebook write open at the host, and hands back the release.
-   *
-   * A codebook edit takes the section's own lock before it writes anything, so
-   * a lock the host has not answered yet holds the whole round trip — which is
-   * the only way to put anything in the window between the press and the
-   * answer. Held at the store rather than at the client, which is a proxy and
-   * has no property to replace.
-   *
-   * Only the codebook's own sections: the stage's acquire runs through the
-   * same method, and a stage whose acquire is never answered is an editor
-   * nobody may write to, which has no codebook dialog to open in the first
-   * place.
-   */
-  const holdCodebookWrites = (
-    harness: ReturnType<typeof renderStageEditor>,
-  ) => {
-    const { store } = harness.host;
-    const acquire = store.acquire.bind(store);
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const delayed = async (...args: Parameters<typeof acquire>) => {
-      const [id] = args;
-      if (!parseSectionId(id).kind.startsWith('codebook')) {
-        return acquire(...args);
-      }
-      await held;
-      return acquire(...args);
-    };
-    vi.spyOn(store, 'acquire').mockImplementation(
-      delayed as unknown as typeof acquire,
-    );
-    return () => {
-      release();
-    };
-  };
-
-  /**
-   * The nested validation section has no dialog of its own to escape, so what
-   * a held write must not do is take the rule off the screen: the switch the
-   * researcher moved stays where they left it, and the write lands when the
-   * host finally answers.
-   */
-  it('keeps a rule on screen while its write is still with the host', async () => {
-    const harness = renderStageEditor({
-      stageId: 'alter-form-1',
-      sections: <FormFieldsSection subject="node" />,
-    });
-    const release = holdCodebookWrites(harness);
-
-    const dialog = await openField(harness, 'Edit field');
-    await harness.user.click(
-      dialog.getByRole('switch', { name: 'Validation' }),
-    );
-    await harness.user.click(
-      await dialog.findByRole('switch', { name: 'Required answer' }),
-    );
-
-    expect(
-      dialog.getByRole('switch', { name: 'Required answer' }),
-    ).toBeChecked();
-
-    release();
-    await waitFor(() =>
-      expect(
-        asRecord(
-          asRecord(personVariables(harness).relationship_to_ego).validation,
-        ).required,
-      ).toBe(true),
-    );
   });
 });
 
@@ -4335,8 +4620,8 @@ describe('the control a row saves for the attribute it finally collects', () => 
       name: 'the newly bound attribute’s own, after a rebinding',
       route: async (harness, dialog) => {
         await chooseAControlForTheSeededAttribute(harness, dialog);
-        await chooseAttribute(harness, dialog, 'notes');
-        return () => 'notes';
+        await chooseAttribute(harness, dialog, NOTES);
+        return () => NOTES;
       },
       saves: 'TextArea',
     },
@@ -4418,8 +4703,8 @@ describe('the control a row saves for the attribute it finally collects', () => 
           'CheckboxGroup',
         );
         await addInlineValue(harness, 'At home', 'home');
-        await chooseAttribute(harness, dialog, 'notes');
-        return () => 'notes';
+        await chooseAttribute(harness, dialog, NOTES);
+        return () => NOTES;
       },
       saves: 'TextArea',
     },
@@ -4428,12 +4713,12 @@ describe('the control a row saves for the attribute it finally collects', () => 
   /** How the two seeded attributes are collected before any of this runs. */
   const SEEDED = {
     [SEEDED_CONTACT_SETTING]: 'CheckboxGroup',
-    notes: 'TextArea',
+    [NOTES]: 'TextArea',
   } as const;
 
   it.each(ROUTES)('$name', async ({ route, saves }) => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
     seedContactSetting(harness);
@@ -4483,7 +4768,7 @@ describe('the control a row saves for the attribute it finally collects', () => 
  * anything, and the trial answer going nowhere near what the row commits.
  */
 describe('the live preview beside a form field’s settings', () => {
-  const FOLLOW_UP = 'seeded-follow-up';
+  const FOLLOW_UP = testVariableId('seeded-follow-up');
   const QUESTION = 'Should we follow up?';
 
   /**
@@ -4498,10 +4783,10 @@ describe('the live preview beside a form field’s settings', () => {
   const seedFollowUp = (harness: ReturnType<typeof renderStageEditor>) => {
     harness.receiveCodebookUpdate({
       node: {
-        person: {
+        [PERSON]: {
           ...personDocument(harness),
           variables: {
-            ...personVariables(harness),
+            ...protocolPersonVariables(harness),
             [FOLLOW_UP]: {
               name: 'follow_up',
               type: 'boolean',
@@ -4523,7 +4808,7 @@ describe('the live preview beside a form field’s settings', () => {
 
   it('offers the fields and the preview as two named regions', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -4540,7 +4825,7 @@ describe('the live preview beside a form field’s settings', () => {
 
   it('shows the question in the preview as it is typed, and commits nothing', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 
@@ -4569,13 +4854,13 @@ describe('the live preview beside a form field’s settings', () => {
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
     );
     expect(fieldsOf(await harness.submit())).not.toContainEqual(
-      expect.objectContaining({ prompt: QUESTION }),
+      expect.objectContaining({ prompt: en(QUESTION) }),
     );
   });
 
   it('previews the control the researcher chooses, as they choose it', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
     const dialog = await collectFollowUp(harness);
@@ -4598,7 +4883,7 @@ describe('the live preview beside a form field’s settings', () => {
 
   it('follows the answers the row is authoring for the attribute', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
     const dialog = await collectFollowUp(harness);
@@ -4634,7 +4919,7 @@ describe('the live preview beside a form field’s settings', () => {
 
   it('keeps a trial answer out of the row it commits', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
     const dialog = await collectFollowUp(harness);
@@ -4662,7 +4947,7 @@ describe('the live preview beside a form field’s settings', () => {
     // would not see it.
     const saved = fieldsOf(await harness.submit()).at(-1) ?? {};
     expect(Object.keys(saved).toSorted()).toEqual(['id', 'prompt', 'variable']);
-    expect(saved).toMatchObject({ variable: FOLLOW_UP, prompt: QUESTION });
+    expect(saved).toMatchObject({ variable: FOLLOW_UP, prompt: en(QUESTION) });
   });
 
   /**
@@ -4678,7 +4963,7 @@ describe('the live preview beside a form field’s settings', () => {
    */
   it('previews an attribute the picker’s create row is inventing, and then the one it created', async () => {
     const harness = renderStageEditor({
-      stageId: 'alter-form-1',
+      stageId: fixtureStageId('alter-form-1'),
       sections: <FormFieldsSection subject="node" />,
     });
 

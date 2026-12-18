@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { useDragControls } from 'motion/react';
+import { DragControls, useDragControls } from 'motion/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -54,6 +54,20 @@ function FormHarness({ onSubmit }: { onSubmit: () => void }) {
   );
 }
 
+/** Drag controls that report a drag start instead of starting one. */
+class SpyDragControls extends DragControls {
+  private readonly onStart: (event: React.PointerEvent) => void;
+
+  constructor(onStart: (event: React.PointerEvent) => void) {
+    super();
+    this.onStart = onStart;
+  }
+
+  override start(event: React.PointerEvent | PointerEvent) {
+    this.onStart(event as React.PointerEvent);
+  }
+}
+
 function DisabledHarness({
   onMove,
   dragStart,
@@ -61,8 +75,7 @@ function DisabledHarness({
   onMove: (targetIndex: number) => void | boolean;
   dragStart: (event: React.PointerEvent) => void;
 }) {
-  const dragControls = useDragControls();
-  dragControls.start = dragStart;
+  const [dragControls] = useState(() => new SpyDragControls(dragStart));
 
   return (
     <ArrayFieldDragHandle
@@ -108,15 +121,17 @@ describe('ArrayFieldDragHandle', () => {
     handle().focus();
     fireEvent.keyDown(handle(), { key: 'ArrowDown' });
 
-    const elsewhere = screen.getByRole('button', { name: 'Somewhere else' });
-    elsewhere.focus();
+    // Focus is then lost (on the page body), which is the one place a claim
+    // still standing would take it back from: one the user put elsewhere is
+    // left alone either way.
+    handle().blur();
     // Something unrelated now moves the item. Without the disarm the refused
     // press is still waiting, and focus is yanked back onto the handle here.
     fireEvent.click(screen.getByRole('button', { name: 'Shift the item' }));
 
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    expect(elsewhere).toHaveFocus();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('does not ask for a move that would run off either end', () => {

@@ -1,16 +1,18 @@
 import { SyntheticInterview } from '@codaco/protocol-utilities';
-import type { ComponentType } from '@codaco/protocol-validation';
+import {
+  type ComponentType,
+  createConditionId,
+  createProtocolObjectId,
+  dynamicValueNameFor,
+} from '@codaco/protocol-validation';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { expect } from '../fixtures/matrix-test.js';
 import type { InterfaceScenarios } from './types.js';
 
-// Every EgoForm renders `introductionPanel.title`/`.text` unconditionally
-// (EgoForm.tsx:215-218), so each stage below supplies one.
-const INTRO = {
-  title: 'About you',
-  text: 'Please answer the questions below.',
-};
+// Every EgoForm renders its `introductionPanel` above its questions; stages
+// that do not set one get the SyntheticInterview default title.
+const INTRODUCTION = { title: 'About you' };
 
 // Variable ids that build() creates and run() needs. `build`/`run` live in
 // separate object-literal closures, so the id is stashed on a module-scoped
@@ -83,9 +85,8 @@ export const egoFormScenarios: InterfaceScenarios = {
             text: '## Section\n- item one',
           },
         });
-        // Auto-created variables would take the prompt as their codebook name,
-        // which violates VariableNameSchema (no spaces/`?`), so give each field
-        // an explicit variable with a clean name.
+        // Give each field an explicit variable with a clean name rather than
+        // one derived from its prompt.
         const nameVar = synth.addEgoVariable({
           type: 'text',
           component: 'Text',
@@ -121,7 +122,7 @@ export const egoFormScenarios: InterfaceScenarios = {
       },
       run: async ({ page, stage }) => {
         // introductionPanel renders as real markdown elements, not raw
-        // `##`/`-` text (EgoForm.tsx:215-218, ALLOWED_MARKDOWN_SECTION_TAGS).
+        // `##`/`-` text (ALLOWED_MARKDOWN_SECTION_TAGS).
         await expect(
           page.getByRole('heading', { level: 1, name: 'About You' }),
         ).toBeVisible();
@@ -180,10 +181,7 @@ export const egoFormScenarios: InterfaceScenarios = {
       build: () => {
         const synth = new SyntheticInterview();
         const stage = synth.addStage('EgoForm', {
-          introductionPanel: {
-            title: 'About You',
-            text: 'Answer every question below.',
-          },
+          introductionPanel: { title: 'About You' },
         });
 
         const textVar = synth.addEgoVariable({
@@ -452,7 +450,9 @@ export const egoFormScenarios: InterfaceScenarios = {
       ],
       build: () => {
         const synth = new SyntheticInterview();
-        const stage = synth.addStage('EgoForm', { introductionPanel: INTRO });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
 
         // 7 ordinal options (> 6) turns on the columns layout
         // (useProtocolForm.tsx:268-276).
@@ -538,7 +538,9 @@ export const egoFormScenarios: InterfaceScenarios = {
       ],
       build: () => {
         const synth = new SyntheticInterview();
-        const stage = synth.addStage('EgoForm', { introductionPanel: INTRO });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
 
         const nameVar = synth.addEgoVariable({
           type: 'text',
@@ -579,7 +581,7 @@ export const egoFormScenarios: InterfaceScenarios = {
       run: async ({ page, interview, protocol }) => {
         // Pulse is driven by form validity: a required-empty field registers
         // invalid (formStore.ts:138), so no pulse before any input.
-        expect(await interview.nextButtonHasPulse()).toBe(false);
+        await interview.expectNotReadyToContinue();
 
         const nameError = page.getByTestId(`${requiredNameVarId}-field-error`);
 
@@ -593,9 +595,7 @@ export const egoFormScenarios: InterfaceScenarios = {
         // Filling the (now-blurred) field validates on change → form valid →
         // pulse appears (EgoForm.tsx:192-199).
         await page.getByLabel('Name?').fill('Ada');
-        await expect
-          .poll(async () => interview.nextButtonHasPulse())
-          .toBe(true);
+        await interview.expectReadyToContinue();
 
         await interview.next();
         await expect(page).toHaveURL(/step=1/);
@@ -616,7 +616,9 @@ export const egoFormScenarios: InterfaceScenarios = {
       covers: ['validation.minLength/maxLength'],
       build: () => {
         const synth = new SyntheticInterview();
-        const stage = synth.addStage('EgoForm', { introductionPanel: INTRO });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
         const textVar = synth.addEgoVariable({
           type: 'text',
           component: 'Text',
@@ -662,7 +664,9 @@ export const egoFormScenarios: InterfaceScenarios = {
       covers: ['validation.minValue/maxValue'],
       build: () => {
         const synth = new SyntheticInterview();
-        const stage = synth.addStage('EgoForm', { introductionPanel: INTRO });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
         const numberVar = synth.addEgoVariable({
           type: 'number',
           component: 'Number',
@@ -705,7 +709,9 @@ export const egoFormScenarios: InterfaceScenarios = {
       covers: ['validation.minSelected/maxSelected'],
       build: () => {
         const synth = new SyntheticInterview();
-        const stage = synth.addStage('EgoForm', { introductionPanel: INTRO });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
         const checkboxVar = synth.addEgoVariable({
           type: 'categorical',
           component: 'CheckboxGroup',
@@ -758,7 +764,9 @@ export const egoFormScenarios: InterfaceScenarios = {
       covers: ['validation.sameAs', 'validation.differentFrom'],
       build: () => {
         const synth = new SyntheticInterview();
-        const stage = synth.addStage('EgoForm', { introductionPanel: INTRO });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
 
         // Not `required` on purpose: a required field's label text carries a
         // trailing " *", which would break the exact getByLabel below.
@@ -857,7 +865,9 @@ export const egoFormScenarios: InterfaceScenarios = {
       covers: ['validation.greaterThanVariable-family'],
       build: () => {
         const synth = new SyntheticInterview();
-        const stage = synth.addStage('EgoForm', { introductionPanel: INTRO });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
 
         const startVar = synth.addEgoVariable({
           type: 'number',
@@ -926,7 +936,9 @@ export const egoFormScenarios: InterfaceScenarios = {
       covers: ['invalid-submit-focuses-first-invalid-control'],
       build: () => {
         const synth = new SyntheticInterview();
-        const stage = synth.addStage('EgoForm', { introductionPanel: INTRO });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
         focusFamilyVarIds = {};
 
         const families: {
@@ -1091,7 +1103,9 @@ export const egoFormScenarios: InterfaceScenarios = {
       covers: ['required-boolean-renders-as-unselected-choice'],
       build: () => {
         const synth = new SyntheticInterview();
-        const stage = synth.addStage('EgoForm', { introductionPanel: INTRO });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
 
         const booleanVar = synth.addEgoVariable({
           type: 'boolean',
@@ -1181,7 +1195,9 @@ export const egoFormScenarios: InterfaceScenarios = {
       covers: ['comparison-copy-uses-authored-prompt'],
       build: () => {
         const synth = new SyntheticInterview();
-        const stage = synth.addStage('EgoForm', { introductionPanel: INTRO });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
 
         const targetVar = synth.addEgoVariable({
           type: 'number',
@@ -1249,7 +1265,9 @@ export const egoFormScenarios: InterfaceScenarios = {
       ],
       build: () => {
         const synth = new SyntheticInterview();
-        const stage = synth.addStage('EgoForm', { introductionPanel: INTRO });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
 
         const nameVar = synth.addEgoVariable({
           type: 'text',
@@ -1300,7 +1318,9 @@ export const egoFormScenarios: InterfaceScenarios = {
       ],
       build: () => {
         const synth = new SyntheticInterview();
-        const stage = synth.addStage('EgoForm', { introductionPanel: INTRO });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
         // anchor 2026-07-01, before 30 days, after 0 → valid window is
         // 2026-06-01 .. 2026-07-01. useProtocolForm pre-computes these into
         // Field-level min/max validators (useProtocolForm.tsx:323-341).
@@ -1358,10 +1378,7 @@ export const egoFormScenarios: InterfaceScenarios = {
         });
         prePopNameVarId = nameVar.id;
         const stage = synth.addStage('EgoForm', {
-          introductionPanel: {
-            title: 'About You',
-            text: 'Please confirm your details.',
-          },
+          introductionPanel: { title: 'About You' },
         });
         stage.addFormField({
           variable: nameVar.id,
@@ -1378,7 +1395,7 @@ export const egoFormScenarios: InterfaceScenarios = {
           synth.getNetwork().ego[entityAttributesProperty][prePopNameVarId];
         if (typeof seeded !== 'string' || seeded === '') {
           throw new Error(
-            `Expected the generated network to answer ego variable "${prePopNameVarId}", got ${String(seeded)}`,
+            `Expected the generated network to answer ego variable "${prePopNameVarId}", got ${JSON.stringify(seeded)}`,
           );
         }
         prePopSeededName = seeded;
@@ -1424,7 +1441,9 @@ export const egoFormScenarios: InterfaceScenarios = {
           title: 'Before',
           text: 'Placeholder stage so Back has somewhere to land.',
         });
-        const stage = synth.addStage('EgoForm', { introductionPanel: INTRO });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
         const ageVar = synth.addEgoVariable({
           type: 'number',
           component: 'Number',
@@ -1462,7 +1481,7 @@ export const egoFormScenarios: InterfaceScenarios = {
 
         await page.getByTestId('previous-button').click();
         await expect(dialog.getByText('Discard changes?')).toBeVisible();
-        await page.getByTestId('dialog-primary').click(); // "Discard changes"
+        await page.getByTestId('dialog-primary').click(); // "Yes"
         await expect(dialog).toBeHidden();
         // moved back to the Information stage; discarded value never persisted
         await expect(
@@ -1483,9 +1502,7 @@ export const egoFormScenarios: InterfaceScenarios = {
         await freshAge.blur();
         // Wait for the field to validate as valid (pulse appears) so beforeNext
         // sees a valid form and autosubmits instead of prompting.
-        await expect
-          .poll(async () => interview.nextButtonHasPulse())
-          .toBe(true);
+        await interview.expectReadyToContinue();
         await page.getByTestId('previous-button').click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(
@@ -1509,10 +1526,7 @@ export const egoFormScenarios: InterfaceScenarios = {
       build: () => {
         const synth = new SyntheticInterview();
         const stage = synth.addStage('EgoForm', {
-          introductionPanel: {
-            title: 'About You',
-            text: 'This form has enough fields to overflow the viewport.',
-          },
+          introductionPanel: { title: 'About You' },
         });
         // Enough fields to overflow the viewport, so the nudge is armed at all
         // (useScrolledToBottom latches immediately on a form that fits).
@@ -1570,16 +1584,14 @@ export const egoFormScenarios: InterfaceScenarios = {
       id: 'scroll-nudge-inactivity',
       covers: [
         'scroll-nudge-15s-inactivity',
-        'scroll-nudge-never-obscures-content',
+        'scroll-nudge-floats-without-resizing-form',
+        'scroll-nudge-gives-way-on-scroll',
       ],
       slow: true,
       build: () => {
         const synth = new SyntheticInterview();
         const stage = synth.addStage('EgoForm', {
-          introductionPanel: {
-            title: 'About You',
-            text: 'This form has enough fields to overflow the viewport.',
-          },
+          introductionPanel: { title: 'About You' },
         });
         // Enough fields to overflow the viewport so the scroll sentinel does
         // not intersect on mount (which would latch hasScrolledToBottom and
@@ -1650,44 +1662,64 @@ export const egoFormScenarios: InterfaceScenarios = {
         ).toBeVisible();
 
         // The nudge is a button whose accessible name comes from its heading
-        // text (the chevrons are aria-hidden).
+        // text (the icon is aria-hidden).
         const nudge = page.getByRole('button', {
           name: 'Scroll to see more questions',
         });
         await expect(nudge).toBeHidden();
 
-        await page.clock.fastForward('00:15'); // 15s — EgoForm.tsx:83
-        await expect(nudge).toBeVisible();
-
-        // Issue #1385: the callout used to float over the bottom of the scroll
-        // region and covered whatever happened to be there. It now takes its
-        // own row below the scroller, so nothing can be underneath it — at the
-        // top of the form or part-way down it.
-        const overlappedText = async () => {
-          const box = await nudge.boundingBox();
-          if (!box) throw new Error('Scroll guidance has no box to measure');
-          const candidates = await page
-            .locator('main label, main [data-testid$="-field-error"]')
-            .all();
-          const hits: string[] = [];
-          for (const candidate of candidates) {
-            if (!(await candidate.isVisible())) continue;
-            const rect = await candidate.boundingBox();
-            if (!rect) continue;
-            const overlaps =
-              rect.x < box.x + box.width &&
-              rect.x + rect.width > box.x &&
-              rect.y < box.y + box.height &&
-              rect.y + rect.height > box.y;
-            if (overlaps) hits.push((await candidate.textContent()) ?? '');
-          }
-          return hits;
+        // The callout floats over the scroll region. It must not take space
+        // from it: a scroller that shrinks when the callout appears moves its
+        // scrollbar and its bottom fade.
+        const heading = page.getByRole('heading', {
+          level: 1,
+          name: 'About You',
+        });
+        const scroller = page.locator('.scroll-area-viewport', {
+          has: heading,
+        });
+        const scrollerHeight = async () => {
+          const box = await scroller.boundingBox();
+          if (!box) throw new Error('Scroll region has no box to measure');
+          return box.height;
         };
+        const heightWithoutNudge = await scrollerHeight();
 
-        expect(await overlappedText()).toEqual([]);
-        await page.mouse.wheel(0, 400);
-        expect(await overlappedText()).toEqual([]);
-        await page.mouse.wheel(0, -400);
+        await page.clock.fastForward('00:15'); // 15s — EgoForm.tsx
+        await expect(nudge).toBeVisible();
+        expect(await scrollerHeight()).toBe(heightWithoutNudge);
+
+        // Floating, it covers the bottom of the viewport, so it gives way as
+        // soon as the participant scrolls, and returns after another 15s of
+        // inactivity while there is still more to see.
+        // `mouse.wheel` returns before the scroll it starts has finished, and
+        // its scroll events arrive on real frames, not on the fake clock. Wait
+        // until the position stops changing, so that every scroll event has
+        // landed before the clock moves on.
+        const scrolled = async (deltaY: number) => {
+          await page.mouse.wheel(0, deltaY);
+          let last: number | undefined;
+          await expect
+            .poll(async () => {
+              const top = await scroller.evaluate((el) => el.scrollTop);
+              const settled = top === last;
+              last = top;
+              return settled;
+            })
+            .toBe(true);
+        };
+        await heading.hover();
+        await scrolled(200);
+        await expect(nudge).toBeHidden();
+
+        // A scroll while it is hidden restarts the wait too, so it does not
+        // appear 15s after the first scroll if the participant kept scrolling.
+        await page.clock.fastForward('00:10');
+        await scrolled(-100);
+        await page.clock.fastForward('00:10');
+        await expect(nudge).toBeHidden();
+        await page.clock.fastForward('00:05');
+        await expect(nudge).toBeVisible();
 
         // Clicking scrolls to the bottom; the sentinel intersects and
         // hasScrolledToBottom latches permanently (useScrolledToBottom.ts:21-48),
@@ -1696,6 +1728,139 @@ export const egoFormScenarios: InterfaceScenarios = {
         await expect(nudge).toBeHidden();
         await page.clock.fastForward('00:15');
         await expect(nudge).toBeHidden();
+      },
+    },
+
+    {
+      id: 'dynamic-values-follow-live-answers',
+      covers: ['dynamicValues'],
+      build: () => {
+        const synth = new SyntheticInterview();
+        const nameVar = synth.addEgoVariable({
+          type: 'text',
+          component: 'Text',
+          name: 'name',
+        });
+        const ageVar = synth.addEgoVariable({
+          type: 'number',
+          component: 'Number',
+          name: 'age',
+        });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
+        const name = dynamicValueNameFor({
+          kind: 'attribute',
+          role: 'ego',
+          variableId: nameVar.id,
+        });
+        stage.addFormField({
+          variable: nameVar.id,
+          component: 'Text',
+          prompt: 'What is your name?',
+        });
+        stage.addFormField({
+          variable: ageVar.id,
+          component: 'Number',
+          prompt: {
+            'en-US': `{${name}, select, missing {How old are you?} other {How old are you, {${name}}?}}`,
+          },
+        });
+        return synth;
+      },
+      run: async ({ page }) => {
+        const name = page.getByRole('textbox', { name: 'What is your name?' });
+
+        // A later question shows the earlier answer as it is typed, marked
+        // out, and read as part of the question.
+        await name.fill('Ada');
+        await expect(
+          page.getByRole('spinbutton', { name: 'How old are you, Ada?' }),
+        ).toBeVisible();
+        await expect(
+          page.locator('[data-dynamic-value]', { hasText: 'Ada' }),
+        ).toBeVisible();
+
+        // Clearing the answer shows the version written for a missing value.
+        await name.fill('');
+        await expect(
+          page.getByRole('spinbutton', { name: 'How old are you?' }),
+        ).toBeVisible();
+        await expect(page.locator('[data-dynamic-value]')).toHaveCount(0);
+      },
+    },
+
+    {
+      id: 'conditions-follow-live-answers',
+      covers: ['conditions'],
+      build: () => {
+        const synth = new SyntheticInterview();
+        const ageVar = synth.addEgoVariable({
+          type: 'number',
+          component: 'Number',
+          name: 'age',
+        });
+        const schoolVar = synth.addEgoVariable({
+          type: 'text',
+          component: 'Text',
+          name: 'school',
+        });
+        const stage = synth.addStage('EgoForm', {
+          introductionPanel: INTRODUCTION,
+        });
+        // An "If" on a rule about the participant: under 18, or anyone else.
+        const minor = createConditionId();
+        stage.stageEntry.conditions = {
+          [minor]: {
+            rules: [
+              {
+                id: createProtocolObjectId(),
+                type: 'ego',
+                options: {
+                  attribute: ageVar.id,
+                  operator: 'LESS_THAN',
+                  value: 18,
+                },
+              },
+            ],
+          },
+        };
+        const minorName = dynamicValueNameFor({
+          kind: 'condition',
+          conditionId: minor,
+        });
+        stage.addFormField({
+          variable: ageVar.id,
+          component: 'Number',
+          prompt: 'How old are you?',
+        });
+        stage.addFormField({
+          variable: schoolVar.id,
+          component: 'Text',
+          prompt: {
+            'en-US': `{${minorName}, select, true {Which school do you go to?} other {Where did you go to school?}}`,
+          },
+        });
+        return synth;
+      },
+      run: async ({ page }) => {
+        const age = page.getByRole('spinbutton', { name: 'How old are you?' });
+
+        // Unanswered, the rule is not met: the wording for everyone else.
+        await expect(
+          page.getByRole('textbox', { name: 'Where did you go to school?' }),
+        ).toBeVisible();
+
+        // The later question follows the earlier answer as it is typed.
+        await age.fill('12');
+        await expect(
+          page.getByRole('textbox', { name: 'Which school do you go to?' }),
+        ).toBeVisible();
+
+        await age.fill('40');
+        await expect(
+          page.getByRole('textbox', { name: 'Where did you go to school?' }),
+        ).toBeVisible();
       },
     },
   ],

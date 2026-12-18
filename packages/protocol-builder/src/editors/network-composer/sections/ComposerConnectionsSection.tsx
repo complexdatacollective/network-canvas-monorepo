@@ -7,7 +7,9 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import Section from '@codaco/fresco-ui/Section';
 
+import type { EdgeRulesCodebook } from '../../../codebook/edgeTypeDraft.ts';
 import { EntitySubjectPickerField } from '../../../fields/EntityTypePickerField.tsx';
+import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
 import {
   RowDialog,
   RowList,
@@ -22,17 +24,26 @@ import {
   type RowValues,
 } from '../../../form/rowDialog.tsx';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
+import {
+  asLocalizedString,
+  localizedFromText,
+} from '../../../localization/localizedText.ts';
+import { useProtocolLocalization } from '../../../localization/ProtocolLocalization.tsx';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { canvasMessages } from '../../../sections/canvas/canvasMessages.ts';
 import { asNestedText } from '../../../sections/canvas/rowValues.ts';
 import { composerFormFieldMessages } from '../../../sections/form-fields/composerFormFieldMessages.ts';
 import { ComposerFormFieldsControl } from '../../../sections/form-fields/ComposerFormFields.tsx';
+import { useEdgeTypeConnectionsReason } from '../../../sections/useEdgeTypeConnectionsReason.ts';
+import { useStageNodeTypes } from '../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
+import { useLatest } from '../../../state/useLatest.ts';
 import { composerMessages as messages } from './composerMessages.ts';
 import { useSetStageValue } from './useSetStageValue.ts';
 
 const EDGES_FIELD = 'edges';
 const SUBJECT_FIELD = 'subject';
+const LABEL_FIELD = 'label';
 
 /** The connection type one entry stands for, however tolerantly it arrived. */
 const typeOf = (entry: RowValues): string | undefined =>
@@ -90,6 +101,8 @@ export default function ComposerConnectionsSection() {
   const intl = useAppIntl();
   const held = useStageValue(EDGES_FIELD);
   const entries = useMemo(() => rowsOf(held), [held]);
+  const protocolContext = useProtocolContext();
+  const localization = useProtocolLocalization();
   /**
    * How many questions the last re-point took away, for the notice below, and
    * WHICH re-point took them.
@@ -133,9 +146,34 @@ export default function ComposerConnectionsSection() {
   const rowList = useMemo<RowListConfig>(
     () => ({
       ...CONNECTION_ROWS,
-      beforeSave: (row: RowValues, context: RowSaveContext): RowSaveOutcome => {
-        const type = typeOf(row);
-        if (type === undefined) return { row };
+      beforeSave: (
+        submitted: RowValues,
+        context: RowSaveContext,
+      ): RowSaveOutcome => {
+        const type = typeOf(submitted);
+        if (type === undefined) return { row: submitted };
+        // A label left empty is written from the type's name: participants
+        // pick the connection by these words, and the researcher may never
+        // word them separately. So is one the researcher left as it was while
+        // pointing the entry at another type, because those words named the
+        // old type.
+        const typeName = protocolContext.codebook.edge?.[type]?.name;
+        const repointedLabel =
+          typeOf(context.openedOn) !== type &&
+          JSON.stringify(submitted[LABEL_FIELD]) ===
+            JSON.stringify(context.openedOn[LABEL_FIELD]);
+        const keepsLabel =
+          !repointedLabel &&
+          asLocalizedString(submitted[LABEL_FIELD]) !== undefined;
+        const { [LABEL_FIELD]: _label, ...unlabelled } = submitted;
+        const row = keepsLabel
+          ? submitted
+          : localization === undefined || typeName === undefined
+            ? unlabelled
+            : {
+                ...unlabelled,
+                [LABEL_FIELD]: localizedFromText(localization, typeName),
+              };
         const taken = entries.some(
           (sibling, index) =>
             index !== context.editIndex && typeOf(sibling) === type,
@@ -161,11 +199,12 @@ export default function ComposerConnectionsSection() {
         return { row: repointed };
       },
     }),
-    [entries, intl],
+    [entries, intl, localization, protocolContext],
   );
 
   return (
     <BuilderSection
+      sectionKey="composer-connections"
       title={intl.formatMessage(messages.connectionsTitle)}
       description={intl.formatMessage(messages.connectionsDescription)}
     >
@@ -197,7 +236,7 @@ export default function ComposerConnectionsSection() {
             its own content is not reliably announced. The `Alert` inside it is
             presentational because its `info` variant is a `role="status"` of its
             own, and a second polite region inside this one is announced twice. */}
-        <div role="status" aria-live="polite">
+        <output aria-live="polite" className="block">
           {dropped.questions > 0 && (
             <Alert
               key={dropped.act}
@@ -212,7 +251,7 @@ export default function ComposerConnectionsSection() {
               </AlertDescription>
             </Alert>
           )}
-        </div>
+        </output>
       </Section>
       <ConnectionForms entries={entries} />
     </BuilderSection>
@@ -220,9 +259,10 @@ export default function ComposerConnectionsSection() {
 }
 
 /**
- * One kind of connection the participant may draw.
+ * One kind of connection the participant may draw, and the words participants
+ * choose it by.
  *
- * The type alone: what the connection RECORDS is asked below the list, because
+ * What the connection RECORDS is asked below the list, because
  * each form is a list of its own and a list inside a row dialog would be a
  * dialog inside a dialog.
  *
@@ -235,16 +275,32 @@ export default function ComposerConnectionsSection() {
  */
 function ComposerConnectionFields() {
   const intl = useAppIntl();
+  const nodeTypes = useStageNodeTypes();
+  // Only connection types that some pair of the stage's node types may be
+  // joined by can be chosen. Asked through the latest value, because a field
+  // memoises its props on a JSON of them, which drops functions.
+  const unavailableReason = useLatest(useEdgeTypeConnectionsReason(nodeTypes));
 
   return (
-    <Field<typeof EntitySubjectPickerField>
-      name={SUBJECT_FIELD}
-      component={EntitySubjectPickerField}
-      entityType="edge"
-      label={intl.formatMessage(messages.connectionTypeLabel)}
-      hint={intl.formatMessage(messages.connectionTypeHint)}
-      required={intl.formatMessage(messages.connectionTypeRequired)}
-    />
+    <>
+      <Field<typeof EntitySubjectPickerField>
+        name={SUBJECT_FIELD}
+        component={EntitySubjectPickerField}
+        entityType="edge"
+        label={intl.formatMessage(messages.connectionTypeLabel)}
+        hint={intl.formatMessage(messages.connectionTypeHint)}
+        required={intl.formatMessage(messages.connectionTypeRequired)}
+        unavailableReason={(edgeType: string, codebook: EdgeRulesCodebook) =>
+          unavailableReason()(edgeType, codebook)
+        }
+      />
+      <Field<typeof LocalizedInputField>
+        name={LABEL_FIELD}
+        component={LocalizedInputField}
+        label={intl.formatMessage(messages.connectionLabelLabel)}
+        hint={intl.formatMessage(messages.connectionLabelHint)}
+      />
+    </>
   );
 }
 
@@ -261,7 +317,11 @@ function ComposerConnectionPreview({ item }: RowPreviewProps) {
   }
 
   return (
-    <Badge tone={definition ? 'neutral' : 'warning'}>
+    <Badge
+      tone={definition ? 'neutral' : 'warning'}
+      dir={definition ? 'auto' : undefined}
+      className={definition ? 'text-match-parent' : undefined}
+    >
       {definition?.name ??
         // The type the entry still names and the codebook no longer defines.
         // Shown rather than hidden, for the reason every dangling reference in
@@ -316,6 +376,7 @@ function ConnectionForms({
 
   return (
     <BuilderSection
+      sectionKey="composer-connection-forms"
       title={intl.formatMessage(messages.connectionFormsTitle)}
       description={intl.formatMessage(messages.connectionFormsDescription)}
     >
@@ -329,6 +390,7 @@ function ConnectionForms({
             // same id, and a duplicate key would make their identity unstable.
             key={type}
             name={`connection-form-${type}`}
+            entity="edge"
             subject={{ entity: 'edge', type }}
             value={fieldsOf(entry)}
             onChange={(fields) => writeFields(type, fields)}

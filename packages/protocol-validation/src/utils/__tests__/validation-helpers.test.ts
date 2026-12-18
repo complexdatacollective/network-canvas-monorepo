@@ -7,9 +7,7 @@ import {
   entityExists,
   filterRuleAttributeExists,
   filterRuleEntityExists,
-  findDuplicateId,
   findDuplicateName,
-  findDuplicateValue,
   getAllEntityNames,
   getFilterRuleVariableType,
   getVariableNames,
@@ -253,47 +251,6 @@ describe('Validation Helpers', () => {
     });
   });
 
-  describe('findDuplicateId', () => {
-    it('returns null for array with unique IDs', () => {
-      const items = [{ id: 'item1' }, { id: 'item2' }, { id: 'item3' }];
-      const result = findDuplicateId(items);
-      expect(result).toBeNull();
-    });
-
-    it('returns first duplicate ID found', () => {
-      const items = [
-        { id: 'item1' },
-        { id: 'item2' },
-        { id: 'item1' }, // Duplicate
-      ];
-      const result = findDuplicateId(items);
-      expect(result).toBe('item1');
-    });
-
-    it('returns first duplicate when multiple duplicates exist', () => {
-      const items = [
-        { id: 'item1' },
-        { id: 'item2' },
-        { id: 'item1' }, // First duplicate
-        { id: 'item3' },
-        { id: 'item2' }, // Second duplicate
-      ];
-      const result = findDuplicateId(items);
-      expect(result).toBe('item1');
-    });
-
-    it('returns null for empty array', () => {
-      const result = findDuplicateId([]);
-      expect(result).toBeNull();
-    });
-
-    it('returns null for single item', () => {
-      const items = [{ id: 'item1' }];
-      const result = findDuplicateId(items);
-      expect(result).toBeNull();
-    });
-  });
-
   describe('findDuplicateName', () => {
     it('returns null for array with unique names', () => {
       const names = ['name1', 'name2', 'name3'];
@@ -333,17 +290,6 @@ describe('Validation Helpers', () => {
     // The rule it does still enforce.
     it('catches an exact repeat', () => {
       expect(findDuplicateName(['Gender', 'Age', 'Gender'])).toBe('Gender');
-    });
-  });
-
-  describe('findDuplicateValue', () => {
-    it('returns the first exactly-repeated value', () => {
-      expect(findDuplicateValue(['a', 'b', 'a'])).toBe('a');
-    });
-
-    // Identifiers are compared exactly: two spellings are two different keys.
-    it('does not fold case', () => {
-      expect(findDuplicateValue(['Type', 'type'])).toBeNull();
     });
   });
 
@@ -465,6 +411,37 @@ describe('Validation Helpers', () => {
   });
 
   describe('filterRuleAttributeExists', () => {
+    it('returns true for a node rule naming a layout, on any node type', () => {
+      for (const type of ['person', 'colleague']) {
+        const rule = {
+          id: 'rule1',
+          type: 'node' as const,
+          options: {
+            type,
+            attribute: 'layoutPosition',
+            operator: 'EXISTS' as const,
+          },
+        };
+        expect({
+          type,
+          exists: filterRuleAttributeExists(rule, codebook),
+        }).toEqual({ type, exists: true });
+      }
+    });
+
+    it('returns false for an edge rule naming a layout', () => {
+      const rule = {
+        id: 'rule1',
+        type: 'edge' as const,
+        options: {
+          type: 'knows',
+          attribute: 'layoutPosition',
+          operator: 'EXISTS' as const,
+        },
+      };
+      expect(filterRuleAttributeExists(rule, codebook)).toBe(false);
+    });
+
     it('returns true when no attribute is specified', () => {
       const rule = {
         id: 'rule1',

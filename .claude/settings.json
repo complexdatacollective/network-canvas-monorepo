@@ -10,6 +10,15 @@
             "statusMessage": "Setting up the Network Canvas workspace"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel 2>/dev/null || printf '%s' \"$CLAUDE_PROJECT_DIR\")\"/scripts/agent-hooks/session-start.mjs",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -43,7 +52,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/agent-hooks/stop-check.mjs",
-            "timeout": 300,
+            "timeout": 600,
             "statusMessage": "Typechecking changed packages and running knip"
           }
         ]
@@ -55,7 +64,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/agent-hooks/stop-check.mjs",
-            "timeout": 300,
+            "timeout": 600,
             "statusMessage": "Typechecking changed packages and running knip"
           }
         ]

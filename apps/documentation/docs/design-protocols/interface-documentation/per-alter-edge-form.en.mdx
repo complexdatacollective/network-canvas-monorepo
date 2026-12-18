@@ -11,7 +11,7 @@ navOrder: 15
 
 </InterfaceSummary>
 
-The Per Alter Edge Form is an _edge interpreter_ interface that collects attribute data on the edges, or relationships, between nodes in a participant's network. When using the Per Alter Edge Form, participants review an introductory screen that describes the tasks on the stage and then complete a [form](../key-concepts/forms) for each edge they previously defined between pairs of alters within their network. These forms are customizable and can include one or multiple fields to collect specific edge attribute data.
+The Per Alter Edge Form is an _edge interpreter_ interface that collects attribute data on the edges, or relationships, between nodes in a participant's network. When using the Per Alter Edge Form, participants complete a [form](../key-concepts/forms) for each edge that they previously defined between pairs of alters within their network. These forms are customizable and can include one or multiple fields to collect specific edge attribute data.
 
 ## Configuring Per Alter Edge Form
 
@@ -20,13 +20,19 @@ specified type.
 
 ![](/assets/img/interface-documentation/per-edge-form/architect-edge-type.png)
 
-The introduction screen is shown before any matching edges and can be used to introduce the task.
+Each edge will be assigned variables using a configurable [form](../key-concepts/forms).
 
-![](/assets/img/interface-documentation/per-edge-form/architect-intro.png)
+![Form fields can be re-ordered by dragging, and deleted with the delete button beside each field](/assets/img/interface-documentation/per-edge-form/architect-form.png)
 
-Each edge will be assigned variable using a configurable [form](../key-concepts/forms).
+<AppOnly app="current">
 
-![Form fields can be re-ordered by dragging, and deleted by clicking the right hand 'x'](/assets/img/interface-documentation/per-edge-form/architect-form.png)
+### Edges between nodes of different types
+
+In a schema 9 protocol, the two nodes at the ends of an edge can be of different types, and each is drawn in its own type's style. For a [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types) edge type, the source is drawn first and the target second, with an arrowhead at the target. When edges run in both directions between two nodes, their two forms are shown one after the other.
+
+The [piped text](/en/design-protocols/key-concepts/piped-text) roles for the two ends of an edge mean the source and the target of a directed edge. For an undirected edge they mean the two ends in the order in which the edge was created.
+
+</AppOnly>
 
 ### Best Practices
 
@@ -38,7 +44,7 @@ Use this Interface as a simple way to systematically collect data on edges.
 
 <GoodPractice>
 
-Use the introductory panel to orient participants to the tasks within the form they will complete for each edge.
+Place an [Information](../interface-documentation/information) stage before this Interface to orient participants to the tasks within the form that they will complete for each edge.
 
 </GoodPractice>
 

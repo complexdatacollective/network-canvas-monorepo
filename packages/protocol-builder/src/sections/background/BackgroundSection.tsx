@@ -1,5 +1,4 @@
 import {
-  type ComponentType,
   forwardRef,
   type ReactNode,
   useCallback,
@@ -36,9 +35,7 @@ const IMAGE_FIELD = 'background.image';
  * The picker takes an open prop bag from the field wrapper, as every resource
  * field in the package does; `kind` is what says which resources it offers.
  */
-const ResourcePicker = AssetPickerField as ComponentType<
-  Record<string, unknown>
->;
+const ResourcePicker = AssetPickerField;
 
 /**
  * The two backgrounds a canvas can have, and they are mutually exclusive: the
@@ -97,6 +94,13 @@ const messages = defineMessages({
     defaultMessage: 'Number of concentric circles',
     description:
       'Label of the box holding how many rings are drawn behind the nodes.',
+  },
+  backgroundCirclesHint: {
+    id: 'protocolBuilder.networkCanvas.backgroundCirclesHint',
+    defaultMessage:
+      'How many rings to draw behind the nodes. Enter 0 for a background with no rings.',
+    description:
+      'Guidance beside the number-of-circles box in the Background section of a Sociogram stage in Architect, read by the researcher. The rings are drawn one inside another behind the nodes; zero is allowed.',
   },
   backgroundCirclesWholeNumber: {
     id: 'protocolBuilder.networkCanvas.backgroundCirclesWholeNumber',
@@ -266,6 +270,7 @@ export default function BackgroundSection() {
 
   return (
     <BuilderSection
+      sectionKey="background"
       title={intl.formatMessage(messages.backgroundTitle)}
       description={intl.formatMessage(messages.backgroundDescription)}
     >
@@ -286,8 +291,10 @@ export default function BackgroundSection() {
             component={IntegerFieldControl}
             className="w-36"
             label={intl.formatMessage(messages.backgroundCirclesLabel)}
+            hint={intl.formatMessage(messages.backgroundCirclesHint)}
             required={REQUIRED}
             {...circlesValidation}
+            inline
           />
           <Field<typeof SkewToggleField>
             name={SKEW_FIELD}

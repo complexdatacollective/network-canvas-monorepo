@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { useContext, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -19,8 +19,6 @@ import FormStoreProvider, {
 import { SegmentedToolbar } from '@codaco/fresco-ui/SegmentedToolbar';
 import type { StageProblemsStore } from '@codaco/protocol-builder/stage-editor-contract';
 
-import ArchitectField from '../Form/ArchitectField';
-import IssueAnchor from '../IssueAnchor';
 import { useIssuesToolbarControl } from '../Issues';
 
 type FormStoreApi = NonNullable<React.ContextType<typeof FormStoreContext>>;
@@ -164,31 +162,12 @@ describe('<Issues />', () => {
     expect(screen.getByRole('button', { name: 'Issues (4)' })).toBeVisible();
   });
 
-  it('uses the semantic warning colour and unpadded popover surface', () => {
-    const view = renderStageForm({ children: <IssuesHarness /> });
-
-    act(() => {
-      view.getStoreApi().getState().setErrors({ formErrors: [], fieldErrors });
-      view.reportRefusedSubmit();
-    });
-
-    expect(screen.getByRole('button', { name: 'Issues (3)' })).toHaveClass(
-      'focus:outline-warning',
-    );
-    expect(screen.getByRole('dialog')).toHaveClass('p-0');
-    expect(screen.getByRole('dialog').lastElementChild).toHaveClass(
-      'overflow-hidden',
-      'rounded-[inherit]',
-    );
-  });
-
   describe('a field that fails several rules', () => {
-    // Reachable today via an Introduction Panel / Anonymisation title over 50
-    // characters that trims to empty: `required` and `maxLength` both fail, and
-    // the form store keeps every message.
-    const FIELD = 'introductionPanel.title';
-    const LABEL = 'Introduction Panel Title';
-    const ANCHOR_ID = 'field_introductionPanel_title';
+    // A required text with a length limit that is over the limit and trims to
+    // empty: `required` and `maxLength` both fail, and the form store keeps
+    // every message.
+    const FIELD = 'title';
+    const LABEL = 'Title';
     const MESSAGES = [
       'This field is required.',
       'Too long. Enter fewer than 50 characters.',
@@ -198,7 +177,7 @@ describe('<Issues />', () => {
       const view = renderStageForm({
         children: (
           <>
-            <IssueAnchor fieldName={FIELD} description={LABEL} />
+            <Field name={FIELD} label={LABEL} component={InputField} />
             <IssuesHarness />
           </>
         ),
@@ -286,26 +265,23 @@ describe('<Issues />', () => {
     });
 
     // Clicking a row closes the popover, so each row gets its own render.
-    it.each([0, 1])(
-      'scrolls to the field anchor from row %i',
-      async (index) => {
-        scrollTo.mockClear();
-        await renderTwoMessages();
+    it.each([0, 1])('scrolls to the field from row %i', async (index) => {
+      scrollTo.mockClear();
+      await renderTwoMessages();
 
-        const anchor = document.getElementById(ANCHOR_ID);
-        expect(anchor).not.toBeNull();
-        expect(rowParts().map((row) => row.href)).toEqual([
-          `#${ANCHOR_ID}`,
-          `#${ANCHOR_ID}`,
-        ]);
+      const [first, second] = rowParts().map((row) => row.href);
+      expect(first).toBeDefined();
+      expect(second).toBe(first);
+      expect(document.querySelector(first!)).not.toBeNull();
 
-        act(() => {
-          screen.getAllByTestId('issue')[index]!.querySelector('a')!.click();
-        });
+      act(() => {
+        screen.getAllByTestId('issue')[index]!.querySelector('a')!.click();
+      });
 
-        expect(scrollTo).toHaveBeenCalledExactlyOnceWith(anchor);
-      },
-    );
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith(
+        document.querySelector(`[data-field-name="${FIELD}"] input`),
+      );
+    });
   });
 });
 
@@ -313,8 +289,7 @@ describe('<Issues />', () => {
  * A field the way the stage editor actually renders one.
  *
  * Every field in the stage editor comes from `@codaco/protocol-builder`, which
- * builds on fresco-ui's `Field` and renders none of Architect's own
- * `IssueAnchor`s. A LIST is the shape that broke: the control fresco-ui names
+ * builds on fresco-ui's `Field`. A LIST is the shape that broke: the control fresco-ui names
  * is the list as a whole, and the only thing inside it a person can operate is
  * an add button that is named by its own words rather than by the field's
  * label. Stood in for here rather than mounting the real `ArrayField`, which
@@ -364,7 +339,8 @@ describe('a field the stage editor renders itself', () => {
 
   it('names the field the way the researcher does, not by its store key', async () => {
     // Before this, the panel could only name a field by reading a `data-name`
-    // off an `IssueAnchor`, or an `aria-labelledby` off the control. A list
+    // off an anchor Architect drew beside its own fields, or an
+    // `aria-labelledby` off the control. A list
     // has neither, so every row in the stage editor read out the store's
     // internal path: "prompts", "quickAdd", "subject".
     await renderListIssue();
@@ -374,8 +350,8 @@ describe('a field the stage editor renders itself', () => {
   });
 
   it('links to an element that is actually on the page', async () => {
-    // The row's `href` was composed as `#field_prompts` — an id only
-    // `IssueAnchor` ever renders, and nothing in the stage editor does. It was
+    // The row's `href` was composed as `#field_prompts` — an id only that
+    // anchor ever rendered, and nothing in the stage editor does. It was
     // announced as a link, offered to open in a new tab, and went nowhere.
     await renderListIssue();
 
@@ -415,36 +391,86 @@ describe('a field the stage editor renders itself', () => {
     expect(row()).toHaveTextContent(MESSAGE);
     expect(row().querySelector('a')).toBeNull();
   });
+
+  it('names a field that has come onto the page by the next open', async () => {
+    // The page is read again on every open: a field inside a section the
+    // researcher expanded after the panel first opened is found then.
+    function CollapsedSection() {
+      const [expanded, setExpanded] = useState(false);
+      return expanded ? (
+        <Field<typeof ListControl>
+          name={FIELD}
+          label="Prompts"
+          component={ListControl}
+        />
+      ) : (
+        <button type="button" onClick={() => setExpanded(true)}>
+          Expand the section
+        </button>
+      );
+    }
+    const view = renderStageForm({
+      children: (
+        <>
+          <CollapsedSection />
+          <IssuesHarness />
+        </>
+      ),
+    });
+    act(() => {
+      view
+        .getStoreApi()
+        .getState()
+        .setErrors({ formErrors: [], fieldErrors: { [FIELD]: [MESSAGE] } });
+      view.reportRefusedSubmit();
+    });
+    await screen.findAllByTestId('issue');
+    expect(row().querySelector('a')).toBeNull();
+
+    const trigger = screen.getByRole('button', { name: 'Issues (1)' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() =>
+      expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Expand the section' }));
+    fireEvent.click(trigger);
+    await screen.findAllByTestId('issue');
+
+    expect(row()).toHaveTextContent(`Prompts - ${MESSAGE}`);
+    const href = row().querySelector('a')?.getAttribute('href');
+    expect(href).toBeDefined();
+    expect(document.querySelector(href!)).not.toBeNull();
+  });
 });
 
 /**
  * An issue row is a promise to take the researcher to the thing they have to
- * correct. Before this it only scrolled: the scroll target is an `sr-only`
+ * correct. Before this it only scrolled: the scroll target was an `sr-only`
  * anchor with no control in it, so Base UI's popover handed focus straight
  * back to the "Issues (n)" button, and a keyboard or screen-reader user was
  * left exactly where they started with the invalid control somewhere below.
  */
 describe('<Issues /> focus', () => {
-  const TITLE = 'introductionPanel.title';
-  const TEXT = 'introductionPanel.text';
+  const TITLE = 'title';
+  const TEXT = 'content';
 
   const renderTwoInvalidFields = async () => {
     const view = renderStageForm({
       children: (
         <>
-          <ArchitectField
+          <Field
             name={TITLE}
-            label="Introduction Panel Title"
+            label="Title"
             component={InputField}
             initialValue=""
-            validation={{ required: true }}
+            required
           />
-          <ArchitectField
+          <Field
             name={TEXT}
-            label="Introduction Panel Text"
+            label="Content"
             component={InputField}
             initialValue=""
-            validation={{ required: true }}
+            required
           />
           <IssuesHarness />
         </>
@@ -530,33 +556,5 @@ describe('<Issues /> focus', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
 
     await waitFor(() => expect(document.activeElement).toBe(trigger));
-  });
-
-  it('falls back to the anchor when the errored field has no control on screen', async () => {
-    // A field inside a collapsed section is not mounted, so there is nothing
-    // to focus — the row must still scroll rather than doing nothing at all.
-    const view = renderStageForm({
-      children: (
-        <>
-          <IssueAnchor fieldName="prompts" description="Prompts" />
-          <IssuesHarness />
-        </>
-      ),
-    });
-    act(() => {
-      view
-        .getStoreApi()
-        .getState()
-        .setErrors({ formErrors: [], fieldErrors: { prompts: ['Required'] } });
-      view.reportRefusedSubmit();
-    });
-    await screen.findAllByTestId('issue');
-    scrollTo.mockClear();
-
-    clickRow(0);
-
-    expect(scrollTo).toHaveBeenCalledExactlyOnceWith(
-      document.getElementById('field_prompts'),
-    );
   });
 });

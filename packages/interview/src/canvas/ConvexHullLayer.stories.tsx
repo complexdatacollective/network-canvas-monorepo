@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   entityAttributesProperty,
@@ -7,15 +7,21 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { testTypeId, testVariableId } from '../__tests__/testIds';
 import ConvexHullLayer from './ConvexHullLayer';
 import { createCanvasStore } from './useCanvasStore';
+
+const PERSON = testTypeId('person');
+const NAME = testVariableId('name');
+const GROUP = testVariableId('group');
+const LAYOUT = testVariableId('layout');
 
 type CategoricalValue = string | number | boolean;
 
 const CATEGORICAL_OPTIONS = [
-  { value: 'group-a', label: 'Group A' },
-  { value: 'group-b', label: 'Group B' },
-  { value: 'group-c', label: 'Group C' },
+  { value: 'group-a', label: { en: 'Group A' } },
+  { value: 'group-b', label: { en: 'Group B' } },
+  { value: 'group-c', label: { en: 'Group C' } },
 ];
 
 function makeNode(
@@ -28,11 +34,11 @@ function makeNode(
   return {
     [entityPrimaryKeyProperty]: id,
     [entityAttributesProperty]: {
-      name,
-      group,
-      layout: { x, y },
+      [NAME]: name,
+      [GROUP]: group,
+      [LAYOUT]: { x, y },
     },
-    type: 'person',
+    type: PERSON,
     promptIDs: [],
     stageId: 'stage-1',
   };
@@ -63,11 +69,10 @@ const NODES_FEW: NcNode[] = [
  * rendering ConvexHullLayer inside an SVG-compatible container.
  */
 function ConvexHullLayerWrapper({ nodes }: { nodes: NcNode[] }) {
-  const storeRef = useRef(createCanvasStore());
-  const store = storeRef.current;
+  const [store] = useState(() => createCanvasStore());
 
   useEffect(() => {
-    store.getState().syncFromNodes(nodes, 'layout');
+    store.getState().syncFromNodes(nodes, LAYOUT);
   }, [nodes, store]);
 
   return (
@@ -75,14 +80,14 @@ function ConvexHullLayerWrapper({ nodes }: { nodes: NcNode[] }) {
       <ConvexHullLayer
         store={store}
         nodes={nodes}
-        groupVariable="group"
+        groupVariable={GROUP}
         categoricalOptions={CATEGORICAL_OPTIONS}
       />
       {/* Render node dots for visual reference */}
       {nodes.map((node) => {
         const attrs = node[entityAttributesProperty];
-        const pos = attrs.layout as { x: number; y: number };
-        const raw = attrs.group;
+        const pos = attrs[LAYOUT] as { x: number; y: number };
+        const raw = attrs[GROUP];
         const firstValue = Array.isArray(raw) ? raw[0] : raw;
         const colorIndex =
           CATEGORICAL_OPTIONS.findIndex((o) => o.value === firstValue) + 1;
@@ -108,7 +113,10 @@ const meta: Meta<typeof ConvexHullLayer> = {
   parameters: {
     layout: 'centered',
   },
-  tags: ['autodocs'],
+  // Hulls and the points they enclose are drawn by canvas coordinates, the
+  // same in either reading direction: the right-to-left mirror check does
+  // not apply.
+  tags: ['autodocs', '!mirror'],
 };
 
 export default meta;

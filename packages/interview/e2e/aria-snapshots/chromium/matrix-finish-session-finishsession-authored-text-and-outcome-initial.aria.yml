@@ -1,0 +1,19 @@
+- main:
+  - heading "All done" [level=1]:
+    - text: ""
+    - emphasis: done
+  - paragraph:
+    - text: Thank you for
+    - strong: taking part
+    - text: .
+  - paragraph: You may now close this window.
+  - button "Finish"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step" [disabled]
+    - status
+  - region "Interview notifications"

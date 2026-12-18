@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
-import Button from '@codaco/fresco-ui/Button';
+import { Button } from '@codaco/fresco-ui/Button';
 import { useDialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
@@ -177,6 +177,7 @@ export default function MapViewField({
   };
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- focus and blur bubble up from the coordinate controls inside; the fieldset only reports them to the form and is not itself operated
     <fieldset
       id={id}
       data-name={name}
@@ -212,12 +213,8 @@ export default function MapViewField({
             // field's "Increase value" is the same name on both halves of the
             // pair and on the zoom beside them.
             stepperLabels={{
-              increase: intl.formatMessage(
-                geospatialMessages.longitudeIncrease,
-              ),
-              decrease: intl.formatMessage(
-                geospatialMessages.longitudeDecrease,
-              ),
+              increase: 'Increase longitude',
+              decrease: 'Decrease longitude',
             }}
           />
         </div>
@@ -233,8 +230,8 @@ export default function MapViewField({
             aria-invalid={ariaInvalid}
             onChange={(next) => setCoordinate(1, next)}
             stepperLabels={{
-              increase: intl.formatMessage(geospatialMessages.latitudeIncrease),
-              decrease: intl.formatMessage(geospatialMessages.latitudeDecrease),
+              increase: 'Increase latitude',
+              decrease: 'Decrease latitude',
             }}
           />
         </div>

@@ -9,11 +9,12 @@ import {
   asEntityAttributeReference,
   type Codebook,
   type Stage,
-  type StageSubject,
+  type ResolvedSubject,
   type Variable,
   type VariableOptions,
   type Variables,
 } from '@codaco/protocol-validation';
+import { validateNetworkAgainstEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -22,8 +23,20 @@ import {
   type VariableValue,
 } from '@codaco/shared-consts';
 
+import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { buildDatePickerBoundProps } from '../buildDatePickerBoundProps';
 import { buildFieldValidationProps } from '../buildFieldValidationProps';
+
+const PERSON = testTypeId('person');
+const TOKEN = testTypeId('token');
+const FRIEND = testTypeId('friend');
+const BINNED = testTypeId('binned');
+const ROSTER_PERSON = testTypeId('rosterPerson');
+const ROSTER_PINNED = testTypeId('rosterPinned');
+const NARROW = testTypeId('narrow');
+const ROSTER_YEAR = testVariableId('rosterYear');
+const ROSTER_DAY = testVariableId('rosterDay');
+const PINNED_AGE = testVariableId('pinnedAge');
 
 /**
  * Pinned so generation and validation resolve RelativeDatePicker windows
@@ -33,10 +46,36 @@ import { buildFieldValidationProps } from '../buildFieldValidationProps';
 const today = todayYmd();
 
 /**
+ * Every network these tests generate must also keep its edges within the
+ * codebook's edge type rules: no self-loops, no duplicate edges, and only the
+ * endpoint types each edge type allows.
+ */
+function generateEndpointConformingNetwork(
+  params: Parameters<typeof generateNetwork>[0],
+) {
+  const result = generateNetwork(params);
+  expect(
+    validateNetworkAgainstEndpointRules(result.network, params.codebook),
+  ).toEqual([]);
+  return result;
+}
+
+/**
  * The schema's own constructor for the branded string a variable-reference rule
  * carries. Aliased because the fixtures below use it on every such rule.
  */
-const ref = asEntityAttributeReference;
+const ref = (label: string) =>
+  asEntityAttributeReference(testVariableId(label));
+
+/** A fixture's variables, keyed by the test id of each readable key. */
+function keyedVariables(variables: Variables): Variables {
+  return Object.fromEntries(
+    Object.entries(variables).map(([label, variable]) => [
+      testVariableId(label),
+      variable,
+    ]),
+  );
+}
 
 /**
  * The interview seeds its form store from entity attributes with
@@ -62,7 +101,7 @@ function toFormValues(
 async function validateAttribute(options: {
   codebook: Codebook;
   network: NcNetwork;
-  subject: StageSubject;
+  subject: ResolvedSubject;
   variableId: string;
   variable: Variable;
   formValues: Record<string, FieldValue>;
@@ -116,7 +155,7 @@ async function validateAttribute(options: {
  * A validation rule is a form-field mechanism: the interview enforces one only
  * where `useProtocolForm` builds a field for the variable. Interaction-driven
  * stages write attributes without a field — a binning stage assigns its prompt
- * variable by drag, a Sociogram writes a layout variable by drop — so this set
+ * variable by drag, a Sociogram writes a position in its layout by drop — so this set
  * is what a conformance assertion is entitled to check.
  */
 type FormScope = {
@@ -139,14 +178,16 @@ function collectFormScope(stageList: Stage[]): FormScope {
   const scope: FormScope = { ego: new Set(), node: new Map(), edge: new Map() };
 
   for (const stage of stageList) {
-    // NetworkComposer keeps its field lists on the stage rather than under a
-    // `form` key: one for the node inspector, one per drawable edge type.
+    // NetworkComposer keeps its field lists in its entries rather than under
+    // a `form` key: one per node entry, one per drawable edge type.
     if (stage.type === 'NetworkComposer') {
-      addScopedVariables(
-        scope.node,
-        stage.subject.type,
-        (stage.nodeForm?.fields ?? []).map((field) => field.variable),
-      );
+      for (const entry of stage.nodes) {
+        addScopedVariables(
+          scope.node,
+          entry.subject.type,
+          (entry.form?.fields ?? []).map((field) => field.variable),
+        );
+      }
       for (const edge of stage.edges ?? []) {
         addScopedVariables(
           scope.edge,
@@ -157,7 +198,7 @@ function collectFormScope(stageList: Stage[]): FormScope {
       continue;
     }
 
-    if (!('form' in stage)) continue;
+    if (!('form' in stage) || !stage.form) continue;
     const variables = stage.form.fields.map((field) => field.variable);
 
     if (stage.type === 'EgoForm') {
@@ -166,7 +207,9 @@ function collectFormScope(stageList: Stage[]): FormScope {
     }
 
     if (stage.subject.entity === 'node') {
-      addScopedVariables(scope.node, stage.subject.type, variables);
+      for (const nodeType of stage.subject.types) {
+        addScopedVariables(scope.node, nodeType, variables);
+      }
     } else {
       addScopedVariables(scope.edge, stage.subject.type, variables);
     }
@@ -219,7 +262,7 @@ async function collectFailures(
   const failures: string[] = [];
 
   const checkEntity = async (
-    subject: StageSubject,
+    subject: ResolvedSubject,
     variables: Variables,
     scoped: Set<string> | undefined,
     attributes: Record<string, VariableValue>,
@@ -282,37 +325,82 @@ async function collectFailures(
 }
 
 /**
- * Form fields for every variable a form can render. Layout and location
- * variables have no participant-facing control, so no form lists them.
+ * Form fields for every variable a form can render. Location variables have
+ * no participant-facing control, so no form lists them.
  */
 function formFields(variables: Variables): { variable: string }[] {
   return Object.entries(variables)
-    .filter(
-      ([, variable]) =>
-        variable.type !== 'layout' && variable.type !== 'location',
-    )
+    .filter(([, variable]) => variable.type !== 'location')
     .map(([variableId]) => ({ variable: variableId }));
 }
 
 const FOUR_OPTIONS: VariableOptions = [
-  { label: 'Work', value: 'work' },
-  { label: 'Home', value: 'home' },
-  { label: 'School', value: 'school' },
-  { label: 'Sport', value: 'sport' },
+  {
+    id: testId('syntheticDataConformance option 1'),
+    label: { en: 'Work' },
+    value: 'work',
+  },
+  {
+    id: testId('syntheticDataConformance option 2'),
+    label: { en: 'Home' },
+    value: 'home',
+  },
+  {
+    id: testId('syntheticDataConformance option 3'),
+    label: { en: 'School' },
+    value: 'school',
+  },
+  {
+    id: testId('syntheticDataConformance option 4'),
+    label: { en: 'Sport' },
+    value: 'sport',
+  },
 ];
 
 const THREE_OPTIONS: VariableOptions = [
-  { label: 'Low', value: 1 },
-  { label: 'Mid', value: 2 },
-  { label: 'High', value: 3 },
+  {
+    id: testId('syntheticDataConformance option 5'),
+    label: { en: 'Low' },
+    value: 1,
+  },
+  {
+    id: testId('syntheticDataConformance option 6'),
+    label: { en: 'Mid' },
+    value: 2,
+  },
+  {
+    id: testId('syntheticDataConformance option 7'),
+    label: { en: 'High' },
+    value: 3,
+  },
 ];
 
 const FIVE_OPTIONS: VariableOptions = [
-  { label: 'Never', value: 1 },
-  { label: 'Rarely', value: 2 },
-  { label: 'Sometimes', value: 3 },
-  { label: 'Often', value: 4 },
-  { label: 'Always', value: 5 },
+  {
+    id: testId('syntheticDataConformance option 8'),
+    label: { en: 'Never' },
+    value: 1,
+  },
+  {
+    id: testId('syntheticDataConformance option 9'),
+    label: { en: 'Rarely' },
+    value: 2,
+  },
+  {
+    id: testId('syntheticDataConformance option 10'),
+    label: { en: 'Sometimes' },
+    value: 3,
+  },
+  {
+    id: testId('syntheticDataConformance option 11'),
+    label: { en: 'Often' },
+    value: 4,
+  },
+  {
+    id: testId('syntheticDataConformance option 12'),
+    label: { en: 'Always' },
+    value: 5,
+  },
 ];
 
 const MONTH_PARAMETERS = {
@@ -324,10 +412,10 @@ const MONTH_PARAMETERS = {
 /**
  * Every (variable type, validation rule) pair the ego entity may legally
  * declare, per the per-type `.pick()` lists in
- * `protocol-validation/src/schemas/8/variables/variable.ts`. Ego cannot declare
+ * `protocol-validation/src/schemas/9/variables/variable.ts`. Ego cannot declare
  * `unique`, which the node fixtures below cover instead.
  */
-const egoVariables: Variables = {
+const egoVariables: Variables = keyedVariables({
   egoName: {
     name: 'Name',
     type: 'text',
@@ -653,13 +741,13 @@ const egoVariables: Variables = {
     options: FOUR_OPTIONS,
     validation: { required: true, differentFrom: ref('egoContexts') },
   },
-};
+});
 
 /**
  * `unique` for every type that accepts it and can hold six distinct values,
  * alongside the rest of the rule set on a node subject.
  */
-const personVariables: Variables = {
+const personVariables: Variables = keyedVariables({
   personName: {
     name: 'Person name',
     type: 'text',
@@ -764,16 +852,18 @@ const personVariables: Variables = {
     options: THREE_OPTIONS,
     validation: { required: true },
   },
-  personLayout: { name: 'Person layout', type: 'layout' },
-  personPlace: { name: 'Person place', type: 'location' },
-};
+  personPlace: {
+    name: 'Person place',
+    type: 'location',
+  },
+});
 
 /**
  * `unique` on the types whose value space is too small for six entities:
  * boolean holds two values and this ordinal four, so the stage that creates
  * them is capped at two nodes.
  */
-const tokenVariables: Variables = {
+const tokenVariables: Variables = keyedVariables({
   tokenFlag: {
     name: 'Token flag',
     type: 'boolean',
@@ -807,9 +897,9 @@ const tokenVariables: Variables = {
     options: FOUR_OPTIONS,
     validation: { required: true, differentFrom: ref('tokenRank') },
   },
-};
+});
 
-const friendVariables: Variables = {
+const friendVariables: Variables = keyedVariables({
   edgeLabel: {
     name: 'Edge label',
     type: 'text',
@@ -867,18 +957,19 @@ const friendVariables: Variables = {
     options: THREE_OPTIONS,
     validation: { required: true, minSelected: 1, maxSelected: 2 },
   },
-};
+});
 
 const codebook: Codebook = {
   ego: { variables: egoVariables },
+  layouts: { [testVariableId('personLayout')]: { name: 'Person layout' } },
   node: {
-    person: {
+    [PERSON]: {
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: personVariables,
     },
-    token: {
+    [TOKEN]: {
       name: 'Token',
       color: 'node-color-seq-2',
       shape: { default: 'square' },
@@ -886,7 +977,7 @@ const codebook: Codebook = {
     },
   },
   edge: {
-    friend: {
+    [FRIEND]: {
       name: 'Friend',
       color: 'edge-color-seq-1',
       variables: friendVariables,
@@ -895,8 +986,8 @@ const codebook: Codebook = {
 };
 
 // Stage literals are deliberately partial: generation reads only the fields
-// below, and spelling out every author-facing field (introduction panels, form
-// titles, prompt colours) would bury what each fixture is actually exercising.
+// below, and spelling out every author-facing field (form titles, prompt
+// colours) would bury what each fixture is actually exercising.
 //
 // Every rule-bearing variable above sits in one of these forms, because a
 // variable no form renders is a variable the interview never validates. The
@@ -906,32 +997,51 @@ const stages = [
   {
     id: 'stage-ego',
     type: 'EgoForm',
-    label: 'About you',
+    label: { en: 'About you' },
     form: { fields: formFields(egoVariables) },
   },
   {
     id: 'stage-people',
     type: 'NameGenerator',
-    label: 'People',
-    subject: { entity: 'node', type: 'person' },
-    prompts: [{ id: 'p1', text: 'Name people' }],
-    form: { title: 'About this person', fields: formFields(personVariables) },
+    minNodesNotice: {
+      en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+    },
+    maxNodesNotice: {
+      en: 'You have completed this task. Click the next arrow to continue.',
+    },
+    label: { en: 'People' },
+    subject: { entity: 'node', types: [PERSON] },
+    prompts: [{ id: 'p1', text: { en: 'Name people' } }],
+    form: {
+      title: { en: 'About this person' },
+      fields: formFields(personVariables),
+    },
     behaviours: { minNodes: 6, maxNodes: 6 },
   },
   {
     id: 'stage-tokens',
     type: 'NameGenerator',
-    label: 'Tokens',
-    subject: { entity: 'node', type: 'token' },
-    prompts: [{ id: 'p2', text: 'Name tokens' }],
-    form: { title: 'About this token', fields: formFields(tokenVariables) },
+    minNodesNotice: {
+      en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+    },
+    maxNodesNotice: {
+      en: 'You have completed this task. Click the next arrow to continue.',
+    },
+    label: { en: 'Tokens' },
+    subject: { entity: 'node', types: [TOKEN] },
+    prompts: [{ id: 'p2', text: { en: 'Name tokens' } }],
+    form: {
+      title: { en: 'About this token' },
+      fields: formFields(tokenVariables),
+    },
     behaviours: { minNodes: 2, maxNodes: 2 },
   },
   {
     id: 'stage-sociogram',
     type: 'Sociogram',
-    label: 'Connections',
-    subject: { entity: 'node', type: 'person' },
+    label: { en: 'Connections' },
+    subject: { entity: 'node', types: [PERSON] },
+    layout: testVariableId('personLayout'),
     // Two edge-creating prompts over the same six people: each prompt draws
     // its own per-pair probability and rolls every pair against it, so a
     // second pass is a second, independent chance for a pair the first pass
@@ -939,25 +1049,24 @@ const stages = [
     // at some seeds (weakness 1 in the review), which leaves `unique` on an
     // edge variable with no peer to collide with.
     prompts: [
+      { id: 'p3-place', text: { en: 'Place people' } },
       {
         id: 'p3',
-        text: 'Connect people',
-        layout: { layoutVariable: 'personLayout' },
-        edges: { create: 'friend' },
+        text: { en: 'Connect people' },
+        edges: { create: FRIEND },
       },
       {
         id: 'p3b',
-        text: 'Connect people again',
-        layout: { layoutVariable: 'personLayout' },
-        edges: { create: 'friend' },
+        text: { en: 'Connect people again' },
+        edges: { create: FRIEND },
       },
     ],
   },
   {
     id: 'stage-connections',
     type: 'AlterEdgeForm',
-    label: 'About connections',
-    subject: { entity: 'edge', type: 'friend' },
+    label: { en: 'About connections' },
+    subject: { entity: 'edge', type: FRIEND },
     form: { fields: formFields(friendVariables) },
   },
 ] as unknown as Stage[];
@@ -990,15 +1099,15 @@ describe('synthetic data conformance', () => {
     };
 
     check(egoVariables, scope.ego, 'ego');
-    check(personVariables, scope.node.get('person'), 'person');
-    check(tokenVariables, scope.node.get('token'), 'token');
-    check(friendVariables, scope.edge.get('friend'), 'friend');
+    check(personVariables, scope.node.get(PERSON), 'person');
+    check(tokenVariables, scope.node.get(TOKEN), 'token');
+    check(friendVariables, scope.edge.get(FRIEND), 'friend');
 
     expect(unchecked).toEqual([]);
 
     // Seed chosen so the draw produces multiple edges (see the >= 2 guard
     // below); re-scan candidate seeds if generator draw order changes again.
-    const { network } = generateNetwork({
+    const { network } = generateEndpointConformingNetwork({
       seed: 13,
       codebook,
       stages,
@@ -1009,19 +1118,17 @@ describe('synthetic data conformance', () => {
   });
 
   it('generates values that pass the real form validators for every legal rule', async () => {
-    const { network } = generateNetwork({
+    const { network } = generateEndpointConformingNetwork({
       seed: 13,
       codebook,
       stages,
       config: { today },
     });
 
-    expect(network.nodes.filter((node) => node.type === 'person')).toHaveLength(
+    expect(network.nodes.filter((node) => node.type === PERSON)).toHaveLength(
       6,
     );
-    expect(network.nodes.filter((node) => node.type === 'token')).toHaveLength(
-      2,
-    );
+    expect(network.nodes.filter((node) => node.type === TOKEN)).toHaveLength(2);
     // >= 2, not just > 0: a single edge leaves `unique` on an edge variable
     // with no peer to collide with, so it would pass trivially rather than
     // being exercised (weakness 1 in the review). The Sociogram stage above
@@ -1035,7 +1142,7 @@ describe('synthetic data conformance', () => {
     const failures: string[] = [];
 
     for (let seed = 1; seed <= 10; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook,
         stages,
@@ -1072,7 +1179,7 @@ describe('synthetic data conformance', () => {
  * variable out of a bin prompt is a protocol-authoring decision. The test below
  * therefore measures the hazard rather than asserting it away.
  */
-const hazardVariables: Variables = {
+const hazardVariables: Variables = keyedVariables({
   binBand: {
     name: 'Bin band',
     type: 'ordinal',
@@ -1094,11 +1201,11 @@ const hazardVariables: Variables = {
     options: FOUR_OPTIONS,
     validation: { required: true, minSelected: 2, maxSelected: 3 },
   },
-};
+});
 
 const hazardCodebook: Codebook = {
   node: {
-    binned: {
+    [BINNED]: {
       name: 'Binned',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -1110,10 +1217,19 @@ const hazardCodebook: Codebook = {
 const hazardFormStage = {
   id: 'stage-binned',
   type: 'NameGenerator',
-  label: 'Binned people',
-  subject: { entity: 'node', type: 'binned' },
-  prompts: [{ id: 'p1', text: 'Name people' }],
-  form: { title: 'About this person', fields: formFields(hazardVariables) },
+  minNodesNotice: {
+    en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+  },
+  maxNodesNotice: {
+    en: 'You have completed this task. Click the next arrow to continue.',
+  },
+  label: { en: 'Binned people' },
+  subject: { entity: 'node', types: [BINNED] },
+  prompts: [{ id: 'p1', text: { en: 'Name people' } }],
+  form: {
+    title: { en: 'About this person' },
+    fields: formFields(hazardVariables),
+  },
   behaviours: { minNodes: 8, maxNodes: 8 },
 };
 
@@ -1124,16 +1240,24 @@ const hazardFormAndBinStages = [
   {
     id: 'stage-ordinal-bin',
     type: 'OrdinalBin',
-    label: 'Ordinal bin',
-    subject: { entity: 'node', type: 'binned' },
-    prompts: [{ id: 'p2', text: 'Sort', variable: 'binRank' }],
+    label: { en: 'Ordinal bin' },
+    subject: { entity: 'node', types: [BINNED] },
+    prompts: [
+      { id: 'p2', text: { en: 'Sort' }, variable: testVariableId('binRank') },
+    ],
   },
   {
     id: 'stage-categorical-bin',
     type: 'CategoricalBin',
-    label: 'Categorical bin',
-    subject: { entity: 'node', type: 'binned' },
-    prompts: [{ id: 'p3', text: 'Sort', variable: 'binContexts' }],
+    label: { en: 'Categorical bin' },
+    subject: { entity: 'node', types: [BINNED] },
+    prompts: [
+      {
+        id: 'p3',
+        text: { en: 'Sort' },
+        variable: testVariableId('binContexts'),
+      },
+    ],
   },
 ] as unknown as Stage[];
 
@@ -1148,7 +1272,7 @@ async function measureHazard(stageList: Stage[]): Promise<HazardMeasurement> {
   const measurement: HazardMeasurement = { nodes: 0, violatingNodes: 0 };
 
   for (let seed = 1; seed <= 10; seed++) {
-    const { network } = generateNetwork({
+    const { network } = generateEndpointConformingNetwork({
       seed,
       codebook: hazardCodebook,
       stages: stageList,
@@ -1202,7 +1326,7 @@ describe('a variable used by both a form and a binning stage', () => {
   // bin stage that sorts no node into a bin is not the interaction it stands
   // for. Every subject node still holds a value of each prompt's variable.
   it('sorts every subject node into a bin', () => {
-    const { network } = generateNetwork({
+    const { network } = generateEndpointConformingNetwork({
       seed: 1,
       codebook: hazardCodebook,
       stages: hazardFormAndBinStages,
@@ -1216,11 +1340,10 @@ describe('a variable used by both a form and a binning stage', () => {
 
     for (const node of network.nodes) {
       const attributes = node[entityAttributesProperty];
-      expect(ordinalValues).toContain(attributes.binRank);
-      expect(Array.isArray(attributes.binContexts)).toBe(true);
-      for (const value of Array.isArray(attributes.binContexts)
-        ? attributes.binContexts
-        : []) {
+      expect(ordinalValues).toContain(attributes[testVariableId('binRank')]);
+      const contexts = attributes[testVariableId('binContexts')];
+      expect(Array.isArray(contexts)).toBe(true);
+      for (const value of Array.isArray(contexts) ? contexts : []) {
         expect(categoricalValues).toContain(value);
       }
     }
@@ -1242,7 +1365,7 @@ describe('a variable used by both a form and a binning stage', () => {
  * counterpart. A run that cannot find one is generation's failure, not the
  * fixture's.
  */
-const crossResolutionVariables: Variables = {
+const crossResolutionVariables: Variables = keyedVariables({
   xrMonth: {
     name: 'Start month',
     type: 'datetime',
@@ -1360,7 +1483,7 @@ const crossResolutionVariables: Variables = {
     parameters: { type: 'full', min: '2010-01-01', max: '2010-12-01' },
     validation: { greaterThanVariable: ref('xrTightMonth') },
   },
-};
+});
 
 const crossResolutionCodebook: Codebook = {
   ego: { variables: crossResolutionVariables },
@@ -1370,7 +1493,7 @@ const crossResolutionStages = [
   {
     id: 'stage-cross-resolution',
     type: 'EgoForm',
-    label: 'Dates',
+    label: { en: 'Dates' },
     form: { fields: formFields(crossResolutionVariables) },
   },
 ] as unknown as Stage[];
@@ -1385,7 +1508,7 @@ function shown(value: VariableValue | undefined): string {
  * names the assignment rather than only the rule it broke.
  */
 async function crossResolutionFailures(seed: number): Promise<string[]> {
-  const { network } = generateNetwork({
+  const { network } = generateEndpointConformingNetwork({
     seed,
     codebook: crossResolutionCodebook,
     stages: crossResolutionStages,
@@ -1412,9 +1535,9 @@ async function crossResolutionFailures(seed: number): Promise<string[]> {
       ...messages.map(
         (message) =>
           `seed ${seed}: ${variableId}=${shown(attributes[variableId])} ` +
-          `(against xrMonth=${shown(attributes.xrMonth)}, ` +
-          `xrDay=${shown(attributes.xrDay)}, ` +
-          `xrYear=${shown(attributes.xrYear)}): ${message}`,
+          `(against xrMonth=${shown(attributes[testVariableId('xrMonth')])}, ` +
+          `xrDay=${shown(attributes[testVariableId('xrDay')])}, ` +
+          `xrYear=${shown(attributes[testVariableId('xrYear')])}): ${message}`,
       ),
     );
   }
@@ -1457,7 +1580,7 @@ describe('date comparators across picker resolutions', () => {
 
     const wrong: string[] = [];
     for (let seed = 1; seed <= 25; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: crossResolutionCodebook,
         stages: crossResolutionStages,
@@ -1465,10 +1588,10 @@ describe('date comparators across picker resolutions', () => {
       });
       const attributes = network.ego[entityAttributesProperty];
 
-      for (const [variableId, shape] of Object.entries(shapes)) {
-        const value = attributes[variableId];
+      for (const [label, shape] of Object.entries(shapes)) {
+        const value = attributes[testVariableId(label)];
         if (typeof value !== 'string' || !shape.test(value)) {
-          wrong.push(`seed ${seed}: ${variableId}=${shown(value)}`);
+          wrong.push(`seed ${seed}: ${label}=${shown(value)}`);
         }
       }
     }
@@ -1500,7 +1623,7 @@ describe('date comparators across picker resolutions', () => {
  * later month that year would satisfy the same truncating validator without
  * ever being an option the control rendered.
  */
-const coarseBoundVariables: Variables = {
+const coarseBoundVariables: Variables = keyedVariables({
   coarseFullDate: {
     name: 'Coarse full date',
     type: 'datetime',
@@ -1515,7 +1638,7 @@ const coarseBoundVariables: Variables = {
     parameters: { type: 'month', min: '2020', max: '2021' },
     validation: { required: true },
   },
-};
+});
 
 const coarseBoundCodebook: Codebook = {
   ego: { variables: coarseBoundVariables },
@@ -1525,7 +1648,7 @@ const coarseBoundStages = [
   {
     id: 'stage-coarse-bound',
     type: 'EgoForm',
-    label: 'Coarse dates',
+    label: { en: 'Coarse dates' },
     form: { fields: formFields(coarseBoundVariables) },
   },
 ] as unknown as Stage[];
@@ -1535,7 +1658,7 @@ describe('a DatePicker bound coarser than its own picker resolution', () => {
     const failures: string[] = [];
 
     for (let seed = 1; seed <= 25; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: coarseBoundCodebook,
         stages: coarseBoundStages,
@@ -1561,7 +1684,7 @@ describe('a DatePicker bound coarser than its own picker resolution', () => {
     const wrong: string[] = [];
 
     for (let seed = 1; seed <= 25; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: coarseBoundCodebook,
         stages: coarseBoundStages,
@@ -1569,7 +1692,7 @@ describe('a DatePicker bound coarser than its own picker resolution', () => {
       });
       const attributes = network.ego[entityAttributesProperty];
 
-      const fullDate = attributes.coarseFullDate;
+      const fullDate = attributes[testVariableId('coarseFullDate')];
       if (
         typeof fullDate !== 'string' ||
         !/^\d{4}-\d{2}-\d{2}$/.test(fullDate) ||
@@ -1579,7 +1702,7 @@ describe('a DatePicker bound coarser than its own picker resolution', () => {
         wrong.push(`seed ${seed}: coarseFullDate=${shown(fullDate)}`);
       }
 
-      const monthDate = attributes.coarseMonthDate;
+      const monthDate = attributes[testVariableId('coarseMonthDate')];
       if (
         typeof monthDate !== 'string' ||
         !/^\d{4}-\d{2}$/.test(monthDate) ||
@@ -1608,7 +1731,7 @@ describe('a DatePicker bound coarser than its own picker resolution', () => {
  * counterpart's period and three clear it, so a run can fill the stage only by
  * passing the first three over.
  */
-const rosterDateVariables: Variables = {
+const rosterDateVariables: Variables = keyedVariables({
   rosterYear: {
     name: 'Started',
     type: 'datetime',
@@ -1622,11 +1745,11 @@ const rosterDateVariables: Variables = {
     parameters: { type: 'full', min: '2000-01-01', max: '2030-12-31' },
     validation: { greaterThanVariable: ref('rosterYear') },
   },
-};
+});
 
 const rosterDateCodebook: Codebook = {
   node: {
-    rosterPerson: {
+    [ROSTER_PERSON]: {
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -1639,11 +1762,20 @@ const rosterDateStages = [
   {
     id: 'stage-roster-dates',
     type: 'NameGeneratorRoster',
-    label: 'People',
-    subject: { entity: 'node', type: 'rosterPerson' },
-    prompts: [{ id: 'p1', text: 'Pick people' }],
+    allAddedNotice: { en: 'There is nothing left to add from this list.' },
+    unnamedLabel: { en: 'Unnamed {count}' },
+    minNodesNotice: {
+      en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+    },
+    maxNodesNotice: {
+      en: 'You have completed this task. Click the next arrow to continue.',
+    },
+    panelTitle: { en: 'Available to add' },
+    label: { en: 'People' },
+    subject: { entity: 'node', types: [ROSTER_PERSON] },
+    prompts: [{ id: 'p1', text: { en: 'Pick people' } }],
     form: {
-      title: 'About this person',
+      title: { en: 'About this person' },
       fields: formFields(rosterDateVariables),
     },
     behaviours: { minNodes: 3, maxNodes: 3 },
@@ -1653,15 +1785,15 @@ const rosterDateStages = [
 /** The rows the stage draws from, rebuilt per seed so no run mutates another's. */
 function rosterDateRows(): NcNode[] {
   return [
-    { rosterYear: '2020', rosterDay: '2020-01-01' },
-    { rosterYear: '2020', rosterDay: '2020-01-02' },
-    { rosterYear: '2021', rosterDay: '2021-01-01' },
-    { rosterYear: '2021', rosterDay: '2021-06-30' },
-    { rosterYear: '2022', rosterDay: '2022-01-01' },
-    { rosterYear: '2022', rosterDay: '2022-12-31' },
+    { [ROSTER_YEAR]: '2020', [ROSTER_DAY]: '2020-01-01' },
+    { [ROSTER_YEAR]: '2020', [ROSTER_DAY]: '2020-01-02' },
+    { [ROSTER_YEAR]: '2021', [ROSTER_DAY]: '2021-01-01' },
+    { [ROSTER_YEAR]: '2021', [ROSTER_DAY]: '2021-06-30' },
+    { [ROSTER_YEAR]: '2022', [ROSTER_DAY]: '2022-01-01' },
+    { [ROSTER_YEAR]: '2022', [ROSTER_DAY]: '2022-12-31' },
   ].map((attributes, index) => ({
     [entityPrimaryKeyProperty]: `roster-${index}`,
-    type: 'rosterPerson',
+    type: ROSTER_PERSON,
     [entityAttributesProperty]: { ...attributes },
   }));
 }
@@ -1681,7 +1813,7 @@ function rosterDateRows(): NcNode[] {
  * Two of the four rows below leave the draw somewhere to go and two do not, so
  * a run can fill the stage only by passing the second pair over.
  */
-const rosterPinVariables: Variables = {
+const rosterPinVariables: Variables = keyedVariables({
   pinnedAge: {
     name: 'Pinned age',
     type: 'number',
@@ -1699,11 +1831,11 @@ const rosterPinVariables: Variables = {
       greaterThanVariable: ref('pinnedAge'),
     },
   },
-};
+});
 
 const rosterPinCodebook: Codebook = {
   node: {
-    rosterPinned: {
+    [ROSTER_PINNED]: {
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -1716,11 +1848,20 @@ const rosterPinStages = [
   {
     id: 'stage-roster-pins',
     type: 'NameGeneratorRoster',
-    label: 'People',
-    subject: { entity: 'node', type: 'rosterPinned' },
-    prompts: [{ id: 'p1', text: 'Pick people' }],
+    allAddedNotice: { en: 'There is nothing left to add from this list.' },
+    unnamedLabel: { en: 'Unnamed {count}' },
+    minNodesNotice: {
+      en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+    },
+    maxNodesNotice: {
+      en: 'You have completed this task. Click the next arrow to continue.',
+    },
+    panelTitle: { en: 'Available to add' },
+    label: { en: 'People' },
+    subject: { entity: 'node', types: [ROSTER_PINNED] },
+    prompts: [{ id: 'p1', text: { en: 'Pick people' } }],
     form: {
-      title: 'About this person',
+      title: { en: 'About this person' },
       fields: formFields(rosterPinVariables),
     },
     behaviours: { minNodes: 2, maxNodes: 2 },
@@ -1730,13 +1871,13 @@ const rosterPinStages = [
 /** The rows the stage draws from, rebuilt per seed so no run mutates another's. */
 function rosterPinRows(): NcNode[] {
   return [
-    { pinnedAge: 1 },
-    { pinnedAge: 0 },
-    { pinnedAge: 1 },
-    { pinnedAge: 0 },
+    { [PINNED_AGE]: 1 },
+    { [PINNED_AGE]: 0 },
+    { [PINNED_AGE]: 1 },
+    { [PINNED_AGE]: 0 },
   ].map((attributes, index) => ({
     [entityPrimaryKeyProperty]: `roster-pin-${index}`,
-    type: 'rosterPinned',
+    type: ROSTER_PINNED,
     [entityAttributesProperty]: { ...attributes },
   }));
 }
@@ -1746,7 +1887,7 @@ describe('a roster pinning one end of a comparator', () => {
     const failures: string[] = [];
 
     for (let seed = 1; seed <= 25; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: rosterPinCodebook,
         stages: rosterPinStages,
@@ -1774,7 +1915,7 @@ describe('a roster pinning one end of a comparator', () => {
     const wrong: string[] = [];
 
     for (let seed = 1; seed <= 25; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: rosterPinCodebook,
         stages: rosterPinStages,
@@ -1783,7 +1924,9 @@ describe('a roster pinning one end of a comparator', () => {
       });
 
       const drawn = network.nodes
-        .map((node) => shown(node[entityAttributesProperty].pinnedAge))
+        .map((node) =>
+          shown(node[entityAttributesProperty][testVariableId('pinnedAge')]),
+        )
         .toSorted()
         .join(', ');
 
@@ -1807,7 +1950,7 @@ describe('a roster pinning one end of a comparator', () => {
  * that admitted a value outside the bounds would put invalid data in front of a
  * participant — which is what this file's validator stack is here to catch.
  */
-const narrowVariables: Variables = {
+const narrowVariables: Variables = keyedVariables({
   narrowPair: {
     name: 'Narrow pair',
     type: 'number',
@@ -1836,11 +1979,11 @@ const narrowVariables: Variables = {
       differentFrom: ref('narrowGrid'),
     },
   },
-};
+});
 
 const narrowCodebook: Codebook = {
   node: {
-    narrow: {
+    [NARROW]: {
       name: 'Narrow',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -1853,10 +1996,19 @@ const narrowStages = [
   {
     id: 'stage-narrow',
     type: 'NameGenerator',
-    label: 'Narrow people',
-    subject: { entity: 'node', type: 'narrow' },
-    prompts: [{ id: 'p1', text: 'Name people' }],
-    form: { title: 'About this person', fields: formFields(narrowVariables) },
+    minNodesNotice: {
+      en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+    },
+    maxNodesNotice: {
+      en: 'You have completed this task. Click the next arrow to continue.',
+    },
+    label: { en: 'Narrow people' },
+    subject: { entity: 'node', types: [NARROW] },
+    prompts: [{ id: 'p1', text: { en: 'Name people' } }],
+    form: {
+      title: { en: 'About this person' },
+      fields: formFields(narrowVariables),
+    },
     behaviours: { minNodes: 2, maxNodes: 2 },
   },
 ] as unknown as Stage[];
@@ -1866,7 +2018,7 @@ describe('a number range too narrow to hold a whole value', () => {
     const failures: string[] = [];
 
     for (let seed = 1; seed <= 50; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: narrowCodebook,
         stages: narrowStages,
@@ -1878,7 +2030,7 @@ describe('a number range too narrow to hold a whole value', () => {
       }
 
       const pairs = network.nodes.map(
-        (node) => node[entityAttributesProperty].narrowPair,
+        (node) => node[entityAttributesProperty][testVariableId('narrowPair')],
       );
       if (new Set(pairs).size !== pairs.length) {
         failures.push(`seed ${seed}: repeated ${JSON.stringify(pairs)}`);
@@ -1900,7 +2052,7 @@ describe('a roster fixing both ends of a cross-resolution comparator', () => {
     const failures: string[] = [];
 
     for (let seed = 1; seed <= 25; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: rosterDateCodebook,
         stages: rosterDateStages,
@@ -1929,7 +2081,7 @@ describe('a roster fixing both ends of a cross-resolution comparator', () => {
     const wrong: string[] = [];
 
     for (let seed = 1; seed <= 25; seed++) {
-      const { network } = generateNetwork({
+      const { network } = generateEndpointConformingNetwork({
         seed,
         codebook: rosterDateCodebook,
         stages: rosterDateStages,
@@ -1938,7 +2090,9 @@ describe('a roster fixing both ends of a cross-resolution comparator', () => {
       });
 
       const drawn = network.nodes
-        .map((node) => shown(node[entityAttributesProperty].rosterDay))
+        .map((node) =>
+          shown(node[entityAttributesProperty][testVariableId('rosterDay')]),
+        )
         .toSorted()
         .join(', ');
       const expected = ['"2020-01-02"', '"2021-06-30"', '"2022-12-31"'].join(
@@ -1949,5 +2103,137 @@ describe('a roster fixing both ends of a cross-resolution comparator', () => {
     }
 
     expect(wrong).toEqual([]);
+  });
+});
+
+const RULED_PERSON = testTypeId('ruledPerson');
+const RULED_VENUE = testTypeId('ruledVenue');
+const VISITS = testTypeId('visits');
+const RULED_LAYOUT = testVariableId('ruledLayout');
+const RULED_PEOPLE = 3;
+const RULED_VENUES = 2;
+
+const ruledCodebook: Codebook = {
+  layouts: { [RULED_LAYOUT]: { name: 'People and venues' } },
+  node: {
+    [RULED_PERSON]: {
+      name: 'Person',
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+    },
+    [RULED_VENUE]: {
+      name: 'Venue',
+      color: 'node-color-seq-2',
+      shape: { default: 'square' },
+    },
+  },
+  edge: {
+    [VISITS]: {
+      name: 'Visits',
+      color: 'edge-color-seq-1',
+      directed: true,
+      endpointRules: [
+        { sourceType: RULED_PERSON, targetType: RULED_VENUE },
+        { sourceType: RULED_PERSON, targetType: RULED_PERSON },
+      ],
+    },
+  },
+};
+
+// People and venues are both named, then paired by a census and a Sociogram
+// that take both types. Every ordered pair of them is a candidate, and only
+// the pairs from a person to a venue or to another person may be joined.
+const ruledStages = [
+  {
+    id: 'stage-ruled-people',
+    type: 'NameGenerator',
+    label: { en: 'People' },
+    subject: { entity: 'node', types: [RULED_PERSON] },
+    prompts: [{ id: 'rp1', text: { en: 'Name people' } }],
+    behaviours: { minNodes: RULED_PEOPLE, maxNodes: RULED_PEOPLE },
+  },
+  {
+    id: 'stage-ruled-venues',
+    type: 'NameGenerator',
+    label: { en: 'Venues' },
+    subject: { entity: 'node', types: [RULED_VENUE] },
+    prompts: [{ id: 'rp2', text: { en: 'Name venues' } }],
+    behaviours: { minNodes: RULED_VENUES, maxNodes: RULED_VENUES },
+  },
+  {
+    id: 'stage-ruled-census',
+    type: 'DyadCensus',
+    label: { en: 'Visits' },
+    prompts: [
+      {
+        id: 'rc1',
+        text: { en: 'Visits?' },
+        createEdge: VISITS,
+        nodeTypes: [RULED_PERSON, RULED_VENUE],
+      },
+    ],
+  },
+  {
+    id: 'stage-ruled-sociogram',
+    type: 'Sociogram',
+    label: { en: 'Visits again' },
+    subject: { entity: 'node', types: [RULED_PERSON, RULED_VENUE] },
+    layout: RULED_LAYOUT,
+    behaviours: { automaticLayout: true },
+    prompts: [
+      {
+        id: 'rs1',
+        text: { en: 'Who visits where?' },
+        edges: { create: VISITS },
+      },
+    ],
+  },
+] as unknown as Stage[];
+
+describe('a directed edge type with an endpoint rule', () => {
+  const [people, venues, census, sociogram] = ruledStages;
+  const visitCounts = (stagesToRun: Stage[]) => {
+    const counts: number[] = [];
+    for (let seed = 1; seed <= 10; seed++) {
+      const { network } = generateEndpointConformingNetwork({
+        seed,
+        codebook: ruledCodebook,
+        stages: stagesToRun,
+        config: {
+          today,
+          censusEdgeProbability: { min: 1, max: 1 },
+          sociogramEdgeProbability: { min: 1, max: 1 },
+        },
+      });
+      counts.push(network.edges.filter((edge) => edge.type === VISITS).length);
+    }
+    return counts;
+  };
+  const EVERY_ALLOWED_PAIR = Array.from(
+    { length: 10 },
+    () => RULED_PEOPLE * RULED_VENUES + RULED_PEOPLE * (RULED_PEOPLE - 1),
+  );
+
+  // With every pair joined, the only thing keeping the network within the
+  // rules is the generator itself: a venue to person or venue to venue edge
+  // fails the wrapper's check, and a lost direction between two people or a
+  // doubled pair changes the count. Each stage runs on its own, because a
+  // later stage reuses the edges an earlier one drew, so a stage that drew
+  // too few would be hidden by the other.
+  it.each([
+    ['census', census],
+    ['Sociogram', sociogram],
+  ])(
+    'joins each person to every venue and to every other person, each way, and nothing else, on a %s',
+    (_, pairing) => {
+      if (!people || !venues || !pairing) throw new Error('No ruled stages');
+      expect(visitCounts([people, venues, pairing])).toEqual(
+        EVERY_ALLOWED_PAIR,
+      );
+    },
+  );
+
+  it('draws no more on a census and a Sociogram together than on either', () => {
+    expect(visitCounts(ruledStages)).toEqual(EVERY_ALLOWED_PAIR);
   });
 });

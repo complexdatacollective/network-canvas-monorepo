@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { loadCatalog } from '@codaco/app-i18n/locales';
-import { createAppIntl } from '@codaco/app-i18n/messages';
-
-import { interviewCatalogLoaders } from '../../../locales/catalogs';
-import { getMapboxLocale, updateMapboxControlLocale } from '../mapboxLocale';
+import { getMapboxLocale, markMapboxControlNames } from '../mapboxLocale';
 
 function makeMapControls() {
   const container = document.createElement('div');
@@ -18,6 +14,7 @@ function makeMapControls() {
   button.className = 'mapboxgl-ctrl-attrib-button';
   button.setAttribute('aria-label', 'Toggle attribution');
   button.setAttribute('aria-expanded', 'true');
+  button.title = 'Toggle attribution';
   const icon = document.createElement('span');
   icon.className = 'mapboxgl-ctrl-icon';
   icon.title = 'Toggle attribution';
@@ -38,33 +35,29 @@ function makeMapControls() {
   };
 }
 
-describe('native Mapbox control localization', () => {
-  it('supplies Spanish control labels at construction and updates the same DOM on a live switch', async () => {
-    const es = createAppIntl({
-      locale: 'es',
-      messages: await loadCatalog('es', interviewCatalogLoaders),
+// The map's control names are read by screen readers only, so the interview
+// gives them in English, marks them English, and shows none of them.
+describe('native Mapbox control names', () => {
+  it('supplies English control labels at construction', () => {
+    expect(getMapboxLocale()).toEqual({
+      'Map.Title': 'Map',
+      'LogoControl.Title': 'Mapbox homepage',
+      'AttributionControl.ToggleAttribution': 'Toggle attribution',
     });
-    expect(getMapboxLocale(es)).toEqual({
-      'Map.Title': 'Mapa',
-      'LogoControl.Title': 'Página de inicio de Mapbox',
-      'AttributionControl.ToggleAttribution': 'Mostrar u ocultar los créditos',
-    });
+  });
+
+  it('marks the named controls English and removes the attribution tooltip', () => {
     const map = makeMapControls();
-    updateMapboxControlLocale(map, es);
-    expect(map.canvas).toHaveAccessibleName('Mapa');
-    expect(map.logo).toHaveAccessibleName('Página de inicio de Mapbox');
-    expect(map.button).toHaveAccessibleName('Mostrar u ocultar los créditos');
-    expect(map.icon.title).toBe('Mostrar u ocultar los créditos');
-    expect(map.container.children).toHaveLength(4);
-    expect(map.container.firstChild).toBe(map.canvas);
-    expect(map.logo.href).toBe('https://www.mapbox.com/');
+    markMapboxControlNames(map);
+    expect(map.canvas).toHaveAttribute('lang', 'en');
+    expect(map.logo).toHaveAttribute('lang', 'en');
+    expect(map.button).toHaveAttribute('lang', 'en');
+    expect(map.button).not.toHaveAttribute('title');
+    expect(map.icon).not.toHaveAttribute('title');
+    expect(map.button).toHaveAccessibleName('Toggle attribution');
+    // The credits are the map's sources, in their own words: left unmarked.
+    expect(map.credits).not.toHaveAttribute('lang');
     expect(map.credits.textContent).toBe('© Authored map source / Mapbox');
     expect(map.button).toHaveAttribute('aria-expanded', 'true');
-
-    updateMapboxControlLocale(map, createAppIntl({ locale: 'en-GB' }));
-    expect(map.canvas).toHaveAccessibleName('Map');
-    expect(map.logo).toHaveAccessibleName('Mapbox homepage');
-    expect(map.button).toHaveAccessibleName('Toggle attribution');
-    expect(map.icon.title).toBe('Toggle attribution');
   });
 });

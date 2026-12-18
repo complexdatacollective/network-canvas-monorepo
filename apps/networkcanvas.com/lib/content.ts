@@ -4,6 +4,7 @@
  * destinations as the original Framer site.
  */
 
+import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 import type { Variant } from '~/components/ui/DeviceMockup';
 import { webDestinations } from '~/lib/getStarted';
 import { documentationUrl } from '~/lib/siteUrls';
@@ -11,7 +12,7 @@ import { documentationUrl } from '~/lib/siteUrls';
 export const contactEmail = 'info@networkcanvas.com';
 
 export const externalLinks = {
-  community: 'https://community.networkcanvas.com/',
+  community: COMMUNITY_FORUM_URL,
   documentation: documentationUrl(),
   github: 'https://github.com/complexdatacollective',
   twitter: 'https://twitter.com/networkcanvas?lang=en',
@@ -20,8 +21,7 @@ export const externalLinks = {
   publications: documentationUrl(
     '/en/get-started/project-information/citing-the-software',
   ),
-  shareYourWork:
-    'https://community.networkcanvas.com/t/share-your-work-using-network-canvas/149',
+  shareYourWork: `${COMMUNITY_FORUM_URL}t/share-your-work-using-network-canvas/149`,
   collaboration: documentationUrl(
     '/en/get-started/project-information/requests-for-collaboration',
   ),
@@ -118,11 +118,24 @@ export const scientificAdvisors = [
   'Brian Mustanski',
 ];
 
+// In the order the Institutions section shows them.
 export const institutions = [
-  { name: 'University of Oxford', logo: '/images/logos/oxford.png' },
-  { name: 'Northwestern University', logo: '/images/logos/northwestern.svg' },
-  { name: 'Complex Data Collective', logo: '/images/logos/codaco.png' },
-];
+  {
+    id: 'northwestern',
+    name: 'Northwestern University',
+    logo: '/images/logos/northwestern.svg',
+  },
+  {
+    id: 'oxford',
+    name: 'University of Oxford',
+    logo: '/images/logos/oxford.png',
+  },
+  {
+    id: 'codaco',
+    name: 'Complex Data Collective',
+    logo: '/images/logos/codaco.png',
+  },
+] as const;
 
 export const footerLinks = [
   { id: 'privacy', href: externalLinks.privacy },

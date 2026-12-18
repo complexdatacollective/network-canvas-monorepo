@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import BooleanField from './Boolean';
 
@@ -36,7 +37,7 @@ const meta: Meta<StoryArgs> = {
       table: {
         type: {
           summary:
-            'Array<{ label: string; value: boolean; negative?: boolean }>',
+            'Array<{ label: PresentationalText; value: boolean; negative?: boolean }>',
         },
         defaultValue: {
           summary:
@@ -152,6 +153,51 @@ export const NegativeOption: Story = {
     ],
   },
   render: renderField,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const themeColor = (className: string) => {
+      const probe = document.createElement('span');
+      probe.className = className;
+      canvasElement.append(probe);
+      const { color } = getComputedStyle(probe);
+      probe.remove();
+      return color;
+    };
+    const indicatorOf = (radio: HTMLElement) => {
+      const svg = radio.querySelector('svg');
+      if (!svg) throw new Error('Expected the option to render an indicator');
+      return svg;
+    };
+    const destructive = themeColor('text-destructive');
+    const primary = themeColor('text-primary');
+    await expect(destructive).not.toBe(primary);
+
+    const no = canvas.getByRole('radio', { name: 'No' });
+    const yes = canvas.getByRole('radio', { name: 'Yes' });
+
+    await waitFor(() =>
+      expect(getComputedStyle(no).borderTopColor).toBe(destructive),
+    );
+    await expect(getComputedStyle(indicatorOf(no)).color).toBe(destructive);
+    await expect(getComputedStyle(yes).borderTopColor).not.toBe(destructive);
+
+    await userEvent.click(yes);
+    await waitFor(() =>
+      expect(getComputedStyle(yes).borderTopColor).toBe(primary),
+    );
+    await expect(getComputedStyle(no).borderTopColor).not.toBe(destructive);
+    await expect(getComputedStyle(indicatorOf(no)).color).toBe(primary);
+
+    // End where the story starts, on the destructive state it exists to show.
+    await userEvent.click(no);
+    await waitFor(() =>
+      expect(getComputedStyle(no).borderTopColor).toBe(destructive),
+    );
+    await expect(getComputedStyle(indicatorOf(no)).color).toBe(destructive);
+    await waitFor(() =>
+      expect(getComputedStyle(yes).borderTopColor).not.toBe(primary),
+    );
+  },
 };
 
 export const NegativeOptionWithLongLabels: Story = {
@@ -176,4 +222,41 @@ export const NegativeOptionWithLongLabels: Story = {
     ],
   },
   render: renderField,
+};
+
+export const LocalizedLabels: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "Protocol copy arrives as `PresentationalText`: the field's own label and each option label render on an element carrying the text's `lang` and `dir`, so Arabic copy lays out right-to-left inside a left-to-right page.",
+      },
+    },
+  },
+  args: {
+    label: { text: 'هل توافق على المشاركة؟', lang: 'ar', dir: 'rtl' },
+    options: [
+      { label: { text: 'نعم', lang: 'ar', dir: 'rtl' }, value: true },
+      {
+        label: { text: 'لا', lang: 'ar', dir: 'rtl' },
+        value: false,
+        negative: true,
+      },
+    ],
+  },
+  render: renderField,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    const group = canvas.getByRole('radiogroup', {
+      name: 'هل توافق على المشاركة؟',
+    });
+    await expect(group).toBeInTheDocument();
+    const yes = canvas.getByText('نعم');
+    await expect(yes.closest('[lang]')).toHaveAttribute('lang', 'ar');
+    await expect(getComputedStyle(yes).direction).toBe('rtl');
+
+    await userEvent.click(canvas.getByRole('radio', { name: 'لا' }));
+    await expect(canvas.getByRole('radio', { name: 'لا' })).toBeChecked();
+  },
 };

@@ -320,9 +320,16 @@ export const geospatialMessages = defineMessages({
   promptVariableEmptyState: {
     id: 'protocolBuilder.geospatial.promptVariableEmptyState',
     defaultMessage:
-      'No location attribute is free for this prompt. Create one to record where the participant chooses.',
+      'This type has no attributes yet. Create a Location attribute to record where the participant chooses.',
     description:
-      'Shown in place of the location-attribute control when there is nothing for this prompt to choose: the node or edge type the stage works with has no attribute that can hold a place, or every one it has is already recorded by another prompt on this stage. "Type" is the kind of network member the stage is about.',
+      'Shown under the location-attribute control when the node type that the stage works with has no attributes at all in the codebook. "Type" is the kind of network member the stage is about. Location is the name of the kind of attribute that holds a place, as the codebook editor names it.',
+  },
+  promptVariableRecordedElsewhere: {
+    id: 'protocolBuilder.geospatial.promptVariableRecordedElsewhere',
+    defaultMessage:
+      'Prompt {promptNumber} on this stage already records its answer in this attribute.',
+    description:
+      'Shown under an attribute in the list of the location-attribute control, when another prompt of the same geospatial stage already stores the participant’s chosen area in it, so the later answer would replace the earlier one. promptNumber is that prompt’s position in the stage’s list of prompts, starting at 1. A prompt is one question a participant is asked; a stage is one step of an interview.',
   },
   createAttributeLabel: {
     id: 'protocolBuilder.geospatial.createAttributeLabel',
@@ -378,12 +385,6 @@ export const geospatialMessages = defineMessages({
     description:
       'Refusal shown under the recorded-property control when a researcher saves while the chosen map layer is still being read. Nothing is wrong with what they chose: the check simply cannot be made until the layer arrives, and saying so is what stops a property the layer may not have from being saved unchecked.',
   },
-  propertyLoading: {
-    id: 'protocolBuilder.geospatial.propertyLoading',
-    defaultMessage: 'Reading the map layer.',
-    description:
-      'Announced to screen readers only, while the chosen GeoJSON layer is being fetched and parsed to find out which properties it offers. Never shown on screen.',
-  },
   propertyRetryLabel: {
     id: 'protocolBuilder.geospatial.propertyRetryLabel',
     defaultMessage: 'Try reading the map layer again',
@@ -403,42 +404,6 @@ export const geospatialMessages = defineMessages({
     description:
       'Label of the control holding the north-south half of the map’s starting centre.',
   },
-  longitudeIncrease: {
-    id: 'protocolBuilder.geospatial.longitudeIncrease',
-    defaultMessage: 'Increase longitude',
-    description:
-      'Accessible name of the button that steps the longitude up by one. Named for its own coordinate: a screen reader announces a button by its name alone, and three numbers describe one starting view, so a shared "Increase value" would be six buttons nobody could tell apart.',
-  },
-  longitudeDecrease: {
-    id: 'protocolBuilder.geospatial.longitudeDecrease',
-    defaultMessage: 'Decrease longitude',
-    description:
-      'Accessible name of the button that steps the longitude down by one.',
-  },
-  latitudeIncrease: {
-    id: 'protocolBuilder.geospatial.latitudeIncrease',
-    defaultMessage: 'Increase latitude',
-    description:
-      'Accessible name of the button that steps the latitude up by one.',
-  },
-  latitudeDecrease: {
-    id: 'protocolBuilder.geospatial.latitudeDecrease',
-    defaultMessage: 'Decrease latitude',
-    description:
-      'Accessible name of the button that steps the latitude down by one.',
-  },
-  zoomIncrease: {
-    id: 'protocolBuilder.geospatial.zoomIncrease',
-    defaultMessage: 'Increase zoom',
-    description:
-      'Accessible name of the button that steps the starting zoom up by one. Named for the number it moves, for the same reason as the two coordinate steppers beside it.',
-  },
-  zoomDecrease: {
-    id: 'protocolBuilder.geospatial.zoomDecrease',
-    defaultMessage: 'Decrease zoom',
-    description:
-      'Accessible name of the button that steps the starting zoom down by one.',
-  },
   openPreviewLabel: {
     id: 'protocolBuilder.geospatial.openPreviewLabel',
     defaultMessage: 'Set the starting view on a map',
@@ -452,12 +417,6 @@ export const geospatialMessages = defineMessages({
       'Pan and zoom to the view participants should see when the map first opens.',
     description:
       'Guidance at the top of the dialog that sets a stage’s starting view by moving a real map. Panning is dragging the map to move it.',
-  },
-  previewLoading: {
-    id: 'protocolBuilder.geospatial.previewLoading',
-    defaultMessage: 'Loading the map.',
-    description:
-      'Announced to screen readers only, while the host is asked for the API key the map is drawn with. Never shown on screen.',
   },
   previewMissingKey: {
     id: 'protocolBuilder.geospatial.previewMissingKey',
@@ -491,12 +450,6 @@ export const geospatialMessages = defineMessages({
     defaultMessage: 'Use this view',
     description:
       'Button that takes the centre and zoom the researcher has panned the map to and stores them as the stage’s starting view. Offered only once the map is readable and has actually been moved.',
-  },
-  previewMapLabel: {
-    id: 'protocolBuilder.geospatial.previewMapLabel',
-    defaultMessage: 'Interactive map',
-    description:
-      'Accessible name of the region holding the pannable map inside the starting-view dialog, so it is reachable and identifiable without sight of it.',
   },
 
   centerIncomplete: {

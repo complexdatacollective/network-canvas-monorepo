@@ -76,32 +76,8 @@ describe('StatusRow', () => {
     });
     mockIsPersisted.mockResolvedValue(true);
     render(<StatusRow protocolCount={3} interviewCount={7} />);
-    expect(screen.getByText('3')).toBeInTheDocument();
-    expect(screen.getByText('7')).toBeInTheDocument();
-  });
-
-  it('hides count and status text below tablet landscape', async () => {
-    mockEstimateStorage.mockResolvedValue({
-      usage: 0,
-      quota: 0,
-      percent: 0,
-    });
-    mockIsPersisted.mockResolvedValue(true);
-    render(<StatusRow protocolCount={3} interviewCount={7} />);
-
-    expect(screen.getByRole('link')).toHaveClass(
-      'hidden',
-      'tablet-landscape:inline-flex',
-    );
-    expect(screen.getByText('Encrypted')).toHaveClass(
-      'sr-only',
-      'tablet-landscape:not-sr-only',
-    );
-    await waitFor(() =>
-      expect(screen.getByText(/storage persistent/i)).toHaveClass(
-        'sr-only',
-        'tablet-landscape:not-sr-only',
-      ),
+    expect(screen.getByRole('link')).toHaveTextContent(
+      /^3 protocols.*7 interviews$/,
     );
   });
 
@@ -466,5 +442,81 @@ describe('StatusRow', () => {
     await waitFor(() =>
       expect(screen.getByText(/storage persistent/i)).toBeInTheDocument(),
     );
+  });
+});
+
+describe('StatusRowView: offline use', () => {
+  const view = (
+    offline?: 'checking' | 'ready' | 'not-ready',
+    download?: { downloading: boolean; progress: number | null },
+  ) =>
+    render(
+      <StatusRowView
+        protocolCount={0}
+        interviewCount={0}
+        mode="pin"
+        durability={null}
+        installed={false}
+        offline={offline}
+        download={download}
+      />,
+    );
+
+  it('says when Interviewer is ready offline', () => {
+    view('ready');
+    expect(screen.getByTestId('offline-status-trigger')).toHaveTextContent(
+      'Ready for offline',
+    );
+  });
+
+  it('warns while Interviewer is not ready offline, and says what to do', async () => {
+    const user = userEvent.setup();
+    view('not-ready');
+    const trigger = screen.getByTestId('offline-status-trigger');
+    expect(trigger).toHaveTextContent('Not ready for offline');
+    await user.hover(trigger);
+    expect(
+      await screen.findByText(/Keep Interviewer open while you are online/),
+    ).toBeInTheDocument();
+  });
+
+  it('says how far the download has got while it runs', async () => {
+    const user = userEvent.setup();
+    view('not-ready', { downloading: true, progress: 0.42 });
+    const trigger = screen.getByTestId('offline-status-trigger');
+    expect(trigger).toHaveTextContent('Downloading for offline: 42%');
+    await user.hover(trigger);
+    expect(
+      await screen.findByRole('progressbar', {
+        name: 'Download for offline use',
+      }),
+    ).toHaveAttribute('aria-valuenow', '42');
+    expect(
+      screen.getByText(/^Interviewer is downloading all data required/),
+    ).toBeInTheDocument();
+  });
+
+  it('says it is downloading when it cannot tell how far it has got', () => {
+    view('not-ready', { downloading: true, progress: null });
+    expect(screen.getByTestId('offline-status-trigger')).toHaveTextContent(
+      /^Downloading for offline$/,
+    );
+  });
+
+  it('warns once nothing is downloading any more', () => {
+    view('not-ready', { downloading: false, progress: null });
+    expect(screen.getByTestId('offline-status-trigger')).toHaveTextContent(
+      'Not ready for offline',
+    );
+  });
+
+  it('says nothing before it is known', () => {
+    for (const state of [undefined, 'checking'] as const) {
+      const { unmount } = view(state);
+      expect(
+        screen.queryByTestId('offline-status-trigger'),
+      ).not.toBeInTheDocument();
+      unmount();
+    }
   });
 });

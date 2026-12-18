@@ -1,11 +1,37 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useRef, useState } from 'react';
+import { type ComponentProps, useRef, useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
+import { useDragSource } from './dnd/useDragSource';
 import { useFitText } from './hooks/useFitText';
-import Node, { labelVariants, NodeColors } from './Node';
+import Node, { labelVariants, NodeColors, type NodeShapeProp } from './Node';
+import {
+  canvasSupportsColorSpace,
+  contrastRatio,
+} from './storybook-support/colorContrast';
+import { withDndStoreProvider } from './storybook-support/withDndStoreProvider';
 import Heading from './typography/Heading';
 import Paragraph from './typography/Paragraph';
+
+/**
+ * A node made a drag source in the way that a host makes one: the props of the
+ * drag source are spread onto the node, and the two share one gesture
+ * recognizer.
+ */
+function DraggableNode({
+  onDragEnd,
+  ...props
+}: ComponentProps<typeof Node> & {
+  onDragEnd?: (result: { cancelled: boolean }) => void;
+}) {
+  const label = props.label ?? 'Node';
+  const { dragProps } = useDragSource({
+    payload: () => ({ type: 'person', items: [{ label }] }),
+    announcedName: label,
+    onDragEnd,
+  });
+  return <Node {...props} {...dragProps} />;
+}
 
 const meta: Meta<typeof Node> = {
   title: 'Components/Node',
@@ -27,22 +53,23 @@ Nodes represent people, places, organizations, or other entities in social netwo
 - **Disabled**: Desaturated, no pointer events
 
 ## Gestures
-The node is the single gesture recognizer for its own pointer sequence. The
-handlers you declare say which gestures exist, and the node classifies each
-gesture as exactly one of them and renders every visual consequence itself:
-- **onClick**: taps and keyboard activation — pointer cursor, press animation,
-  a tab stop, and \`aria-pressed\` from \`selected\`. The handler receives
-  \`details.source\` ('pointer' | 'keyboard').
-- **onLongPress**: a press held still — the filling hold indicator. Fires in
-  addition to the built-in clipped-label reveal.
-- **onDragStart / onDragMove / onDragEnd**: movement past the drag threshold —
-  grab/grabbing cursor, pointer capture, \`aria-grabbed\`, touch-action none.
-  Hosts implement the effects (where the node moves, what the payload is).
+Each element has one gesture recognizer, which classifies every pointer
+sequence on it as exactly one gesture. The node takes part in the recognizer of
+its own element:
+- **onClick**: taps and keyboard activation. The node shows a pointer cursor and
+  the press animation, takes a tab stop, and sets \`aria-pressed\` from
+  \`selected\`. The handler receives \`details.source\` ('pointer' | 'keyboard').
+- **onLongPress**: a press held still, shown by the filling hold indicator. It
+  fires in addition to the built-in reveal of a clipped label.
+- **Dragging**: spread the props of a drag source (\`useDragSource\`) onto the
+  node. The drag source joins the same recognizer, so movement past the drag
+  distance is a drag. The node shows a grab cursor, and a grabbing cursor and
+  \`data-dragging\` while it is dragged. A drag source also gives the node a
+  tab stop, because Ctrl+D picks it up from the keyboard.
 
 A gesture is never two things at once: a drag is not also a tap, a hold is not
-also a tap, and a drag withdraws a hold's result. External drag systems
-(\`useDragSource\`) may still compose their own pointer handlers; the node
-treats their movement as theirs and only withdraws its own hold.
+also a tap, and a drag withdraws what a hold revealed. The node draws the only
+hold feedback, inside its shape, even when it is a drag source.
 
 ## Labels
 Labels are fitted to the node: the type size steps down the scale until the name
@@ -77,9 +104,10 @@ that would follow it is withdrawn.
     shape: {
       control: 'select',
       options: ['circle', 'square', 'diamond'],
-      description: 'Shape of the node.',
+      description:
+        'Shape of the node: a built-in shape, or `{ svg }` for a custom shape drawn from validated SVG artwork (see the Custom shape stories).',
       table: {
-        type: { summary: "'circle' | 'square' | 'diamond'" },
+        type: { summary: "'circle' | 'square' | 'diamond' | { svg: string }" },
         defaultValue: { summary: 'circle' },
       },
     },
@@ -222,10 +250,12 @@ export const ShapesAtAllSizes: Story = {
           <div className="flex items-end gap-6">
             {(['circle', 'square', 'diamond'] as const).map((shape) => (
               <div key={shape} className="flex flex-col items-center gap-2">
+                {/* Size samples, not controls: nothing here can be pressed. */}
                 <Node
                   size={size}
                   shape={shape}
                   label={size === 'xxs' ? '' : shape}
+                  presentational
                 />
                 <span className="text-xs text-current/70">{shape}</span>
               </div>
@@ -274,6 +304,72 @@ export const Colors: Story = {
           'Colors are defined in the theme and can be customized per-protocol. The focus ring color matches the node color.',
       },
     },
+  },
+};
+
+export const InterviewColors: Story = {
+  globals: { theme: 'interview' },
+  render: () => (
+    <div className="grid grid-cols-4 gap-6">
+      {NodeColors.filter((c) => c !== 'custom').map((color, i) => (
+        <div
+          key={color}
+          data-node-swatch={color}
+          className="flex flex-col items-center gap-2"
+        >
+          <Node color={color} label={`Color ${i + 1}`} />
+          <span className="text-xs text-current/70">{i + 1}</span>
+        </div>
+      ))}
+    </div>
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Every node color on the interview background. White labels reach 4.5:1 and the lighter half of every node reaches 3:1 against the background, on sRGB and P3 displays.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const swatches = [
+      ...canvasElement.querySelectorAll<HTMLElement>('[data-node-swatch]'),
+    ];
+    await expect(swatches).toHaveLength(8);
+
+    const colorSpaces = (['srgb', 'display-p3'] as const).filter(
+      canvasSupportsColorSpace,
+    );
+    await expect(colorSpaces).toContain('srgb');
+
+    const resolve = (host: Element, declaration: string) => {
+      const probe = host.appendChild(document.createElement('div'));
+      probe.style.display = 'none';
+      probe.style.backgroundColor = declaration;
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return color;
+    };
+
+    for (const swatch of swatches) {
+      const node = swatch.firstElementChild;
+      if (!node) throw new Error('A swatch renders no node.');
+
+      const base = resolve(node, 'var(--base)');
+      const label = getComputedStyle(node).color;
+      const background = resolve(swatch, 'var(--background)');
+      await expect(base).not.toBe('rgba(0, 0, 0, 0)');
+      await expect(background).not.toBe('rgba(0, 0, 0, 0)');
+
+      for (const colorSpace of colorSpaces) {
+        await expect(
+          contrastRatio(label, base, colorSpace),
+        ).toBeGreaterThanOrEqual(4.5);
+        await expect(
+          contrastRatio(base, background, colorSpace),
+        ).toBeGreaterThanOrEqual(3);
+      }
+    }
   },
 };
 
@@ -489,14 +585,21 @@ export const LongLabels: Story = {
       const bounds = node.getBoundingClientRect();
       await expect(Math.abs(bounds.width - bounds.height)).toBeLessThan(1);
 
-      const accessibleLabel = node.getAttribute('aria-label');
-      const visibleLabel = within(node).getByText(accessibleLabel ?? '');
+      // Found by its own direction rather than its text: a label that needed
+      // breaking carries invisible break points in its text.
+      const visibleLabel = node.querySelector('span[dir="auto"]');
+      if (!visibleLabel) throw new Error('node label not rendered');
+      await expect(visibleLabel.textContent?.replaceAll(SOFT_HYPHEN, '')).toBe(
+        node.getAttribute('aria-label'),
+      );
 
       // Which rung the label fitted to — and whether that rung concedes to
       // hyphenation or emergency breaking — varies by label and environment;
       // the invariants are that every rung clamps and none may spill out of
       // the node.
-      await expect(visibleLabel.className).toMatch(/line-clamp-\d/);
+      await expect(
+        getComputedStyle(visibleLabel).getPropertyValue('-webkit-line-clamp'),
+      ).toMatch(/^\d+$/);
       const labelBounds = visibleLabel.getBoundingClientRect();
       await expect(labelBounds.height).toBeLessThanOrEqual(bounds.height);
       await expect(labelBounds.width).toBeLessThanOrEqual(bounds.width);
@@ -517,6 +620,7 @@ export const LongLabels: Story = {
  * Declared gestures decide cursor, animation, and focusability.
  */
 export const DeclaredGestures: Story = {
+  decorators: [withDndStoreProvider],
   render: () => (
     <div className="flex flex-col gap-8">
       <div>
@@ -531,17 +635,13 @@ export const DeclaredGestures: Story = {
       </div>
       <div>
         <Heading level="h3" margin="none" className="mb-2 text-sm font-medium">
-          With drag handlers (Draggable)
+          A drag source (Draggable)
         </Heading>
         <Paragraph margin="none" className="mb-4 text-xs text-current/70">
-          Declaring onDragStart makes the node draggable: grab cursor, pointer
-          capture, and aria-grabbed while dragging.
+          The props of a drag source make the node draggable: a grab cursor, a
+          tab stop for Ctrl+D, and data-dragging while it is dragged.
         </Paragraph>
-        <Node
-          label="Draggable"
-          onDragStart={() => undefined}
-          color="node-color-seq-2"
-        />
+        <DraggableNode label="Draggable" color="node-color-seq-2" />
       </div>
       <div>
         <Heading level="h3" margin="none" className="mb-2 text-sm font-medium">
@@ -551,9 +651,8 @@ export const DeclaredGestures: Story = {
           The recognizer decides which fires: a still release taps, movement
           drags — never both.
         </Paragraph>
-        <Node
+        <DraggableNode
           label="Both"
-          onDragStart={() => undefined}
           // eslint-disable-next-line no-console
           onClick={() => console.log('clicked')}
           color="node-color-seq-3"
@@ -574,15 +673,14 @@ export const DeclaredGestures: Story = {
     const canvas = within(canvasElement);
 
     // Focusable exactly when focus does something for a keyboard user.
-    // Activation earns a tab stop; a pointer-only drag with no keyboard
-    // handler would be a dead control under focus, so it earns none — hosts
-    // that supply keyboard equivalents (as the canvas does) earn it back.
+    // Activation earns a tab stop, and so does a drag source, which Ctrl+D
+    // picks up. A node that only displays something earns none.
     await expect(
       canvas.getByRole('button', { name: 'Clickable' }).tabIndex,
     ).toBe(0);
     await expect(
       canvas.getByRole('button', { name: 'Draggable' }).tabIndex,
-    ).toBe(-1);
+    ).toBe(0);
     await expect(canvas.getByRole('button', { name: 'Both' }).tabIndex).toBe(0);
     await expect(canvas.getByRole('button', { name: 'Display' }).tabIndex).toBe(
       -1,
@@ -595,11 +693,11 @@ export const DeclaredGestures: Story = {
         story: `
 Declared handlers decide the visuals:
 - **onClick**: pointer cursor + press animation + tab stop
-- **onDragStart/Move/End**: grab cursor, grabbing while dragging, \`aria-grabbed\`
+- **A drag source** (\`useDragSource\`): grab cursor, grabbing while dragging, \`data-dragging\`, and a tab stop for Ctrl+D
 - **Both**: the recognizer classifies each gesture as exactly one of them
 - **Neither**: default cursor, no animation, out of the tab order (display only)
 
-A \`style.cursor\` override still wins, for external drag systems like \`useDragSource\` that compose their own pointer handlers.
+The drag source sets the cursor through \`style.cursor\`, which the node uses in place of its own.
         `,
       },
     },
@@ -847,8 +945,10 @@ readable in full without any interaction.
 
 Words are never broken while a smaller size could fit them whole. A word no
 size can hold is hyphenated at a point the reader expects (using the
-hyphenation dictionary for the node's language), and only a word hyphenation
-cannot segment is broken arbitrarily as a last resort.
+hyphenation dictionary for the node's language, and invisible break points
+marked in long names, which browsers will not hyphenate from a dictionary
+because they are capitalised), and only a word with no such point is broken
+arbitrarily as a last resort, into even pieces rather than a stranded letter.
 
 The smallest rung is deliberately a floor: below it a name stops being legible
 at arm's length on a tablet, which is worse than clipping it.
@@ -856,6 +956,125 @@ at arm's length on a tablet, which is worse than clipping it.
       },
     },
   },
+};
+
+const SOFT_HYPHEN = '\u00AD';
+
+/**
+ * The text of each rendered line of an element, read from real layout: the
+ * character boxes are grouped by the line they sit on. Soft hyphens and
+ * spaces are left out, because a hyphen that is drawn at a line end is not
+ * part of the name.
+ */
+function renderedLines(element: HTMLElement): string[] {
+  const text = element.firstChild;
+  if (text?.nodeType !== window.Node.TEXT_NODE) return [];
+  const data = text.textContent ?? '';
+  const range = document.createRange();
+  const lines: string[] = [];
+  let currentTop: number | undefined;
+  for (let index = 0; index < data.length; index += 1) {
+    const character = data.charAt(index);
+    if (character === SOFT_HYPHEN || /\s/.test(character)) continue;
+    range.setStart(text, index);
+    range.setEnd(text, index + 1);
+    // A character that starts a line after a drawn hyphen also reports the
+    // hyphen's box, so its own box is the last one.
+    const boxes = range.getClientRects();
+    const top = Math.round(boxes[boxes.length - 1]?.top ?? 0);
+    if (currentTop === undefined || Math.abs(top - currentTop) > 3) {
+      lines.push('');
+      currentTop = top;
+    }
+    lines[lines.length - 1] += character;
+  }
+  return lines;
+}
+
+const generatedLabel = 'Theo\u2019s bio\u00ADlogical mother';
+const capitalisedNames = [
+  'Subramanian',
+  'Bartholomew',
+  'Fernandez',
+  'Hyphenation',
+  'Wolfeschlegelstein',
+] as const;
+/** One node per label and size; the accessible name carries the size. */
+function WordBreakingNodes({ labels }: { labels: readonly string[] }) {
+  return (
+    <div className="flex flex-wrap gap-8 p-8">
+      {labels.flatMap((label, index) =>
+        (['sm', 'md'] as const).map((size) => (
+          <Node
+            key={`${label}-${size}`}
+            label={label}
+            ariaLabel={`${label.replaceAll(SOFT_HYPHEN, '')} (${size})`}
+            lang="en"
+            size={size}
+            color={
+              `node-color-seq-${(index % 8) + 1}` as (typeof NodeColors)[number]
+            }
+          />
+        )),
+      )}
+    </div>
+  );
+}
+
+const fittedLabelOf = (
+  canvasElement: HTMLElement,
+  name: string,
+  size: 'sm' | 'md',
+) =>
+  within(canvasElement)
+    .getByRole('button', { name: `${name} (${size})` })
+    .querySelector<HTMLElement>('span[class*="line-clamp"]')!;
+
+/**
+ * A soft hyphen in a generated label ("bio\u00ADlogical") is only a place the
+ * word MAY break. A rung that can still hold the word whole must not use it,
+ * so the fitter steps down instead of breaking "biological" at the first line.
+ */
+export const SoftHyphenFitsWhole: Story = {
+  render: () => <WordBreakingNodes labels={[generatedLabel]} />,
+  play: async ({ canvasElement }) => {
+    for (const size of ['sm', 'md'] as const) {
+      await waitFor(() => {
+        const lines = renderedLines(
+          fittedLabelOf(canvasElement, 'Theo\u2019s biological mother', size),
+        );
+        expect(lines.some((line) => line.includes('biological'))).toBe(true);
+      });
+    }
+  },
+  parameters: { layout: 'padded', chromatic: { disableSnapshot: true } },
+};
+
+/**
+ * Browsers decline to hyphenate a capitalised word, which is nearly every
+ * name, so a name that no size can hold whole used to be broken at an
+ * arbitrary character, leaving a lone letter on a line. It now breaks at
+ * syllable points, never within three letters of either end, and the typed
+ * letters are never changed.
+ */
+export const CapitalisedNamesBreakReadably: Story = {
+  render: () => <WordBreakingNodes labels={capitalisedNames} />,
+  play: async ({ canvasElement }) => {
+    for (const name of capitalisedNames) {
+      for (const size of ['sm', 'md'] as const) {
+        await waitFor(() => {
+          const label = fittedLabelOf(canvasElement, name, size);
+          expect(label.textContent?.replaceAll(SOFT_HYPHEN, '')).toBe(name);
+          const lines = renderedLines(label);
+          expect(lines.join('')).toBe(name);
+          for (const line of lines) {
+            expect(line.length).toBeGreaterThanOrEqual(3);
+          }
+        });
+      }
+    }
+  },
+  parameters: { layout: 'padded', chromatic: { disableSnapshot: true } },
 };
 
 /**
@@ -980,16 +1199,16 @@ reader users and is hidden from them.
  * The recognizer classifies every gesture as exactly one thing.
  */
 export const GestureClassification: Story = {
+  decorators: [withDndStoreProvider],
   render: function GestureClassificationRender() {
     const [counts, setCounts] = useState({ clicks: 0, drags: 0, holds: 0 });
     return (
       <div className="flex flex-col items-center gap-4 p-16">
-        <Node
+        <DraggableNode
           label="Gesture"
           onClick={() => setCounts((c) => ({ ...c, clicks: c.clicks + 1 }))}
           onLongPress={() => setCounts((c) => ({ ...c, holds: c.holds + 1 }))}
-          onDragStart={() => setCounts((c) => ({ ...c, drags: c.drags + 1 }))}
-          onDragEnd={() => undefined}
+          onDragEnd={() => setCounts((c) => ({ ...c, drags: c.drags + 1 }))}
         />
         <output data-testid="gesture-log" className="text-sm">
           {`clicks:${counts.clicks} drags:${counts.drags} holds:${counts.holds}`}
@@ -1079,41 +1298,34 @@ const upFrom = (pointerId: number, x = 100, y = 100) =>
  * The visual and semantic states a drag moves through.
  */
 export const DragStates: Story = {
+  decorators: [withDndStoreProvider],
   render: () => (
     <div className="p-16">
-      <Node
-        label="Drag me"
-        onDragStart={fn()}
-        onDragMove={fn()}
-        onDragEnd={fn()}
-      />
+      <DraggableNode label="Drag me" onDragEnd={fn()} />
     </div>
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const node = canvas.getByRole('button', { name: 'Drag me' });
 
-    // At rest: draggable means grab cursor and not grabbed. A pointer-only
-    // drag earns no tab stop — a keyboard user could do nothing with it; a
-    // host supplying keyboard handlers (as the canvas does) earns one.
+    // At rest: a drag source has a grab cursor, and a tab stop, because
+    // Ctrl+D picks it up from the keyboard.
     await expect(getComputedStyle(node).cursor).toBe('grab');
-    await expect(node.tabIndex).toBe(-1);
-    await expect(node).toHaveAttribute('aria-grabbed', 'false');
+    await expect(node.tabIndex).toBe(0);
+    await expect(node).not.toHaveAttribute('data-dragging');
 
-    // Mid-drag: grabbing cursor, aria-grabbed, and the dragging data state.
+    // Mid-drag: grabbing cursor and the dragging data state.
     downOn(node, 7);
     moveTo(7, 160, 100);
     await waitFor(() => {
-      expect(node).toHaveAttribute('aria-grabbed', 'true');
-      expect(node).toHaveAttribute('data-node-dragging');
+      expect(node).toHaveAttribute('data-dragging');
       expect(getComputedStyle(node).cursor).toBe('grabbing');
     });
 
     // Released: everything returns to rest.
     upFrom(7, 160, 100);
     await waitFor(() => {
-      expect(node).toHaveAttribute('aria-grabbed', 'false');
-      expect(node).not.toHaveAttribute('data-node-dragging');
+      expect(node).not.toHaveAttribute('data-dragging');
       expect(getComputedStyle(node).cursor).toBe('grab');
     });
   },
@@ -1123,7 +1335,7 @@ export const DragStates: Story = {
     docs: {
       description: {
         story:
-          'Declaring drag handlers makes the node render its own drag states: grab cursor at rest, grabbing plus `aria-grabbed` while the drag is live, and back to rest on release.',
+          'A drag source spread onto the node sets its drag states: a grab cursor at rest, a grabbing cursor and `data-dragging` while the drag is under way, and back to rest on release.',
       },
     },
   },
@@ -1133,14 +1345,10 @@ export const DragStates: Story = {
  * A hold hands off to a drag: indicator withdrawn, label withdrawn, drag live.
  */
 export const HoldToDragHandoff: Story = {
+  decorators: [withDndStoreProvider],
   render: () => (
     <div className="p-24">
-      <Node
-        label={beyondAnyFit.label}
-        onClick={fn()}
-        onDragStart={fn()}
-        onDragEnd={fn()}
-      />
+      <DraggableNode label={beyondAnyFit.label} onClick={fn()} />
     </div>
   ),
   play: async ({ canvasElement }) => {
@@ -1165,11 +1373,11 @@ export const HoldToDragHandoff: Story = {
     moveTo(3, 170, 100);
     await waitFor(() => {
       expect(openPopup()).toBeNull();
-      expect(node).toHaveAttribute('data-node-dragging');
+      expect(node).toHaveAttribute('data-dragging');
     });
 
     upFrom(3, 170, 100);
-    await waitFor(() => expect(node).not.toHaveAttribute('data-node-dragging'));
+    await waitFor(() => expect(node).not.toHaveAttribute('data-dragging'));
   },
   parameters: {
     layout: 'padded',
@@ -1279,4 +1487,437 @@ handlers.
       },
     },
   },
+};
+
+// Artwork tinted by the node's own colour: a house whose label sits inside it.
+const themedHouseSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--node-color)"/><stop offset="1" stop-color="var(--node-color-dark)"/></linearGradient></defs><path d="M50 4 L95 42 L95 90 Q95 96 89 96 L11 96 Q5 96 5 90 L5 42 Z" fill="url(#shade)"/><rect id="label-area" x="16" y="46" width="68" height="40" fill="#ffffff"/></svg>`;
+
+// Artwork with fixed colours of its own and its label below the picture.
+const illustratedTreeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="44" y="40" width="12" height="30" rx="2" fill="#8b5a2b"/><circle cx="50" cy="32" r="26" fill="#3f9b4f"/><circle cx="41" cy="25" r="8" fill="#5cbf6b"/><rect id="label-area" x="4" y="73" width="92" height="25" fill="var(--text)"/></svg>`;
+
+// A wider-than-tall picture, fitted into the square box.
+const speechBubbleSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><path d="M40 70 L34 96 L66 70 Z" fill="var(--node-color-dark)"/><rect x="4" y="6" width="152" height="68" rx="22" fill="var(--node-color)" stroke="var(--node-color-dark)" stroke-width="4"/><rect id="label-area" x="18" y="14" width="124" height="52" fill="#ffffff"/></svg>`;
+
+// No label area, so the label takes the central region in the theme's text
+// colour; `currentColor` is the node colour.
+const starSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 1.5l3.2 6.6 7.3 1-5.3 5.1 1.3 7.2L12 18 5.5 21.4l1.3-7.2L1.5 9.1l7.3-1z" fill="currentColor" stroke="var(--node-color-dark)" stroke-width="0.6" stroke-linejoin="round"/></svg>`;
+
+const customShapeSamples: ReadonlyArray<{
+  caption: string;
+  shape: NodeShapeProp;
+}> = [
+  { caption: 'Themed, label inside', shape: { svg: themedHouseSvg } },
+  { caption: 'Fixed colours, label below', shape: { svg: illustratedTreeSvg } },
+  { caption: 'Wide viewBox', shape: { svg: speechBubbleSvg } },
+  { caption: 'No label area', shape: { svg: starSvg } },
+];
+
+// The eight theme colours, in order; `custom` is last and never reached.
+const sequenceColor = (index: number) => NodeColors[index % 8];
+
+const nodeSizes = ['xxs', 'xs', 'sm', 'md', 'lg'] as const;
+
+const customShapeDocs = `
+A node type can draw its nodes with researcher-supplied SVG artwork. Pass
+\`shape={{ svg }}\` with the stored, validated SVG text. The artwork is parsed
+once per distinct SVG and rendered as React elements (never as markup), fitted
+inside the node's square box. Ids inside the artwork are namespaced per node,
+so two nodes sharing a gradient id never collide.
+
+Artwork reads the node's colour through \`var(--node-color)\` (and
+\`--node-color-dark\`, \`--node-color-seq-1…8\`, plus the theme's \`--text\`,
+\`--background\`, \`--surface\`, \`--primary\`, \`--accent\` and
+\`--selected\`); artwork that uses no tokens keeps its own colours. A rect with
+\`id="label-area"\` places the label, and its fill is the label colour.
+
+Selected, linking, highlighted, hold and focus states are drawn on a rounded
+rectangle around the artwork, with the corner radius a square node uses.
+`;
+
+/**
+ * Custom SVG artwork, themed by the node colour, at every size.
+ */
+export const CustomShapes: Story = {
+  render: () => (
+    <div className="flex flex-col gap-10">
+      <div className="grid grid-cols-4 gap-6">
+        {NodeColors.filter((c) => c !== 'custom').map((color, i) => (
+          <div key={color} className="flex flex-col items-center gap-2">
+            <Node
+              color={color}
+              shape={{ svg: themedHouseSvg }}
+              label={`Home ${i + 1}`}
+            />
+            <span className="text-xs text-current/70">{i + 1}</span>
+          </div>
+        ))}
+      </div>
+      {customShapeSamples.map(({ caption, shape }, index) => (
+        <section key={caption} className="flex flex-col gap-3">
+          <Heading level="h3" margin="none" className="text-base">
+            {caption}
+          </Heading>
+          <div className="flex items-end gap-6">
+            {nodeSizes.map((size) => (
+              <div key={size} className="flex flex-col items-center gap-2">
+                <Node
+                  size={size}
+                  shape={shape}
+                  label={size === 'xxs' ? '' : 'Robin'}
+                  ariaLabel="Robin"
+                  color={sequenceColor(index + 1)}
+                />
+                <span className="text-xs text-current/70">{size}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    for (const node of within(canvasElement).getAllByRole('button')) {
+      const artwork = node.querySelector('svg[data-node-shape-artwork]');
+      await expect(artwork).not.toBeNull();
+      const labelArea = node.querySelector<HTMLElement>(
+        '[data-node-label-area]',
+      )!;
+      const box = node.getBoundingClientRect();
+      const area = labelArea.getBoundingClientRect();
+      // The label box stays inside the node box at every size.
+      await expect(area.left).toBeGreaterThanOrEqual(box.left - 0.5);
+      await expect(area.right).toBeLessThanOrEqual(box.right + 0.5);
+      await expect(area.top).toBeGreaterThanOrEqual(box.top - 0.5);
+      await expect(area.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
+    }
+  },
+  parameters: {
+    layout: 'padded',
+    docs: { description: { story: customShapeDocs } },
+  },
+};
+
+function CustomShapeStateGrid({
+  onClick,
+}: {
+  onClick?: ComponentProps<typeof Node>['onClick'];
+}) {
+  const states = [
+    { caption: 'Default', props: {} },
+    { caption: 'Selected', props: { selected: true } },
+    { caption: 'Linking', props: { linking: true } },
+    { caption: 'Highlighted', props: { highlighted: true } },
+    { caption: 'Selected + linking', props: { selected: true, linking: true } },
+    { caption: 'Loading', props: { loading: true } },
+    { caption: 'Disabled', props: { disabled: true } },
+  ] as const;
+  return (
+    <div className="flex flex-col gap-10 p-8">
+      {customShapeSamples.slice(0, 3).map(({ caption, shape }, index) => (
+        <section key={caption} className="flex flex-col gap-3">
+          <Heading level="h3" margin="none" className="text-base">
+            {caption}
+          </Heading>
+          <div className="flex flex-wrap items-center gap-10">
+            {states.map((state) => (
+              <div
+                key={state.caption}
+                className="flex flex-col items-center gap-3"
+              >
+                <Node
+                  label={state.caption}
+                  shape={shape}
+                  color={sequenceColor(index)}
+                  onClick={onClick}
+                  {...state.props}
+                />
+                <span className="text-xs text-current/70">{state.caption}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Every visual state on custom artwork: the rings follow a rounded rectangle.
+ */
+export const CustomShapeStates: Story = {
+  args: { onClick: fn() },
+  render: ({ onClick }) => <CustomShapeStateGrid onClick={onClick} />,
+  // A disabled node on custom artwork is dimmed and takes no tap or key.
+  play: async ({ args, canvasElement }) => {
+    const disabledNodes = within(canvasElement).getAllByRole('button', {
+      name: 'Disabled',
+    });
+    await expect(disabledNodes).toHaveLength(3);
+    for (const node of disabledNodes) {
+      await expect(
+        node.querySelector('svg[data-node-shape-artwork]'),
+      ).not.toBeNull();
+      await expect(node).toBeDisabled();
+      await expect(getComputedStyle(node).filter).toContain('saturate(0.5)');
+      await userEvent.click(node, { pointerEventsCheck: 0 });
+      node.focus();
+      await userEvent.keyboard('{Enter}');
+    }
+    await expect(args.onClick).not.toHaveBeenCalled();
+    const [defaultNode] = within(canvasElement).getAllByRole('button', {
+      name: 'Default',
+    });
+    await userEvent.click(defaultNode!);
+    await expect(args.onClick).toHaveBeenCalledTimes(1);
+  },
+  parameters: {
+    layout: 'padded',
+    chromatic: { pauseAnimationAtEnd: true },
+    docs: {
+      description: {
+        story:
+          'Selected, linking and highlighted rings, the loading spinner and disabled desaturation on custom artwork. The rings are drawn on the rounded rectangle around the artwork, not on its outline.',
+      },
+    },
+  },
+};
+
+// Artwork drawn in greys alone, as line art would be: it has no colour for a
+// desaturating filter to take away.
+const greyscaleHouseSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 4 L96 42 L96 90 Q96 96 90 96 L10 96 Q4 96 4 90 L4 42 Z" fill="#444444" stroke="#111111" stroke-width="4"/><rect id="label-area" x="14" y="44" width="72" height="44" fill="#ffffff"/></svg>`;
+
+const disabledShapeSamples: ReadonlyArray<{
+  caption: string;
+  shape: NodeShapeProp;
+}> = [
+  { caption: 'Circle', shape: 'circle' },
+  { caption: 'Square', shape: 'square' },
+  { caption: 'Themed artwork', shape: { svg: themedHouseSvg } },
+  { caption: 'Greyscale artwork', shape: { svg: greyscaleHouseSvg } },
+];
+
+/**
+ * A disabled node is desaturated and shows the not-allowed cursor whatever its
+ * shape, including artwork with no colour of its own.
+ */
+export const DisabledAcrossShapes: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-center gap-10 p-8">
+      {disabledShapeSamples.map(({ caption, shape }) => (
+        <Node
+          key={caption}
+          label={caption}
+          shape={shape}
+          disabled
+          color="node-color-seq-2"
+        />
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const nodes = within(canvasElement).getAllByRole('button');
+    await expect(nodes).toHaveLength(4);
+    const [circle, ...others] = nodes;
+    const reference = getComputedStyle(circle!);
+    for (const node of nodes) {
+      const style = getComputedStyle(node);
+      await expect(node).toBeDisabled();
+      await expect(style.filter).toBe('saturate(0.5)');
+      await expect(style.opacity).toBe('1');
+      await expect(style.cursor).toBe('not-allowed');
+      await expect(style.pointerEvents).toBe('auto');
+      await expect(style.filter).toBe(reference.filter);
+    }
+    // The artwork is drawn inside the node, so the filter reaches it.
+    for (const node of others.slice(1)) {
+      await expect(
+        node.querySelector('svg[data-node-shape-artwork]'),
+      ).not.toBeNull();
+    }
+  },
+  parameters: {
+    layout: 'padded',
+    chromatic: { pauseAnimationAtEnd: true },
+  },
+};
+
+/**
+ * Custom artwork on the dark interview theme, in every state and size.
+ */
+export const CustomShapesInterview: Story = {
+  globals: { theme: 'interview' },
+  render: () => (
+    <div className="flex flex-col gap-6">
+      <CustomShapeStateGrid />
+      <div className="flex flex-wrap items-end gap-6 p-8">
+        {customShapeSamples.map(({ caption, shape }) =>
+          nodeSizes.map((size) => (
+            <Node
+              key={`${caption}-${size}`}
+              size={size}
+              shape={shape}
+              label={size === 'xxs' ? '' : 'Robin'}
+              ariaLabel="Robin"
+            />
+          )),
+        )}
+      </div>
+    </div>
+  ),
+  parameters: {
+    layout: 'padded',
+    chromatic: { pauseAnimationAtEnd: true },
+  },
+};
+
+const platedPetSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="36" r="28" fill="var(--node-color)" stroke="var(--node-color-dark)" stroke-width="3"/><circle cx="41" cy="32" r="3" fill="#2b2340"/><circle cx="59" cy="32" r="3" fill="#2b2340"/><rect id="label-plate" x="10" y="62" width="80" height="32" rx="9" fill="#ffffff" stroke="#2b2340" stroke-width="3"/><rect id="label-area" x="16" y="64" width="68" height="28" fill="#2b2340"/></svg>`;
+
+const growingLabels = [
+  'Jo',
+  'Auntie Priya',
+  'The big park by the river',
+  'The blanket grandad gave me when I was a baby',
+  'Everything I can remember about our old house in Lagos',
+] as const;
+
+/**
+ * An artwork whose label sits on a rect with the id `label-plate` gives a
+ * long name more room: once no size of type fits the label area, the plate is
+ * drawn taller, downwards, to hold up to the smallest size's line limit. A
+ * name longer than that ends in an ellipsis and is read by pressing and
+ * holding.
+ */
+export const CustomShapeGrowingLabelPlate: Story = {
+  render: () => (
+    <div className="flex flex-col gap-16">
+      {(['sm', 'md', 'lg'] as const).map((size) => (
+        <div key={size} className="flex flex-wrap items-start gap-8">
+          {growingLabels.map((label) => (
+            <Node
+              key={label}
+              label={label}
+              size={size}
+              shape={{ svg: platedPetSvg }}
+              color="node-color-seq-5"
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const plateHeight = (node: HTMLElement) =>
+      Number(
+        node.querySelector('rect[id$="label-plate"]')?.getAttribute('height'),
+      );
+    for (const node of canvas.getAllByRole('button', { name: 'Jo' })) {
+      await expect(plateHeight(node)).toBe(32);
+    }
+    for (const node of canvas.getAllByRole('button', {
+      name: growingLabels[3],
+    })) {
+      await waitFor(async () => {
+        await expect(plateHeight(node)).toBeGreaterThan(32);
+        const plate = node
+          .querySelector('rect[id$="label-plate"]')!
+          .getBoundingClientRect();
+        const text = node
+          .querySelector('span[class*="line-clamp"]')!
+          .getBoundingClientRect();
+        // The taller plate holds every line of the label.
+        await expect(text.bottom).toBeLessThanOrEqual(plate.bottom + 0.5);
+      });
+    }
+  },
+  parameters: { layout: 'padded' },
+};
+
+const customLongLabels = [
+  'Alexandra Müller-Lüdenscheidt',
+  'Alexandria Montgomery-Fitzgerald von Habsburg III of Great Britain and Ireland',
+] as const;
+
+/**
+ * Long names step down the type scale inside the label area, and a name that
+ * still does not fit can be read by pressing and holding.
+ */
+export const CustomShapeLongLabels: Story = {
+  render: () => (
+    <div className="flex flex-col gap-10">
+      {(['sm', 'md', 'lg'] as const).map((size) => (
+        <section key={size} className="flex flex-col gap-3">
+          <Heading level="h3" margin="none" className="text-base">
+            {size}
+          </Heading>
+          <div className="flex flex-wrap items-end gap-8">
+            {customShapeSamples.map(({ caption, shape }) =>
+              customLongLabels.map((label) => (
+                <Node
+                  key={`${caption}-${label}`}
+                  label={label}
+                  lang="de"
+                  size={size}
+                  shape={shape}
+                  color="node-color-seq-5"
+                />
+              )),
+            )}
+          </div>
+        </section>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    for (const node of within(canvasElement).getAllByRole('button')) {
+      const labelArea = node.querySelector<HTMLElement>(
+        '[data-node-label-area]',
+      )!;
+      const label = labelArea.querySelector<HTMLElement>(
+        'span[class*="line-clamp"]',
+      )!;
+      await waitFor(async () => {
+        const area = labelArea.getBoundingClientRect();
+        const text = label.getBoundingClientRect();
+        // The label never spills out of the artwork's label area.
+        await expect(text.height).toBeLessThanOrEqual(area.height + 0.5);
+        await expect(text.width).toBeLessThanOrEqual(area.width + 0.5);
+      });
+    }
+  },
+  parameters: { layout: 'padded' },
+};
+
+/**
+ * A custom-shaped node as inert content inside another control.
+ */
+export const CustomShapePresentational: Story = {
+  render: () => (
+    <div className="flex flex-col items-start gap-6 p-16">
+      <button
+        type="button"
+        className="focusable bg-surface-1 text-surface-1-contrast flex items-center gap-4 rounded px-5 py-2.5"
+        onClick={fn()}
+      >
+        <Node
+          label="home"
+          size="xs"
+          shape={{ svg: themedHouseSvg }}
+          presentational
+        />
+        <span>where home is exactly equal to Rented</span>
+      </button>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement).getByRole('button');
+    await expect(
+      card.querySelectorAll('button, [role="button"], [tabindex], div'),
+    ).toHaveLength(0);
+    await expect(card.querySelector('svg')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+  },
+  parameters: { layout: 'padded' },
 };

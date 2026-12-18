@@ -4,19 +4,21 @@
     "skewedTowardCenter": false
   },
   "id": "id-1",
-  "label": "Draw Your Network",
+  "label": {
+    "en": "Draw Your Network"
+  },
+  "layout": "id-2",
   "prompts": [
     {
-      "id": "id-2",
-      "layout": {
-        "layoutVariable": "id-3"
-      },
-      "text": "Place them"
+      "id": "id-3",
+      "text": {
+        "en": "Place them"
+      }
     }
   ],
   "subject": {
     "entity": "node",
-    "type": "id-4"
+    "types": ["id-4"]
   },
   "type": "Sociogram"
 }

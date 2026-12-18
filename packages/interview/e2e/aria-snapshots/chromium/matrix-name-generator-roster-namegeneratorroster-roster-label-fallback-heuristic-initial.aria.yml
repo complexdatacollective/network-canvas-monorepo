@@ -8,13 +8,16 @@
       - heading "Alice Smith" [level=4]
     - option "Bob Jones":
       - heading "Bob Jones" [level=4]
-    - option "Unnamed Person 3":
-      - heading "Unnamed Person 3" [level=4]
+    - option "Person number 3 - matrix check":
+      - heading "Person number 3 - matrix check" [level=4]
   - slider "Resize panel and node list areas"
   - listbox "Added Nodes"
-  - navigation:
-    - button "Settings"
-    - button "Previous Step" [disabled]
-    - progressbar "Progress indicator": x
-    - button "Next Step"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status: You can continue to the next step.
   - region "Interview notifications"

@@ -40,33 +40,33 @@ const messages = defineMessages({
   deleteAttribute: {
     id: 'architect.codebook.variables.deleteAttribute',
     defaultMessage: 'Delete attribute',
-    description: 'The title text in components / Codebook / Variables.',
+    description:
+      'Title of the dialog, and label of its destructive confirm button, for deleting a codebook variable (attribute) from a node type, edge type or ego. Delete is a verb.',
   },
   areYouSureYouWantTo: {
     id: 'architect.codebook.variables.areYouSureYouWantTo',
     defaultMessage:
       'Are you sure you want to delete the attribute “{name}”? You can restore it with Undo while this protocol remains open.',
-    description: 'The description text in components / Codebook / Variables.',
+    description:
+      'Body of the confirmation dialog for deleting a codebook variable (attribute). name is the variable name, shown in quotation marks. Notes that Undo can restore it while the protocol stays open.',
   },
   name: {
     id: 'architect.codebook.variables.name',
     defaultMessage: 'Name',
-    description: 'The title text in components / Codebook / Variables.',
+    description:
+      'Column header of the codebook variables table, above the variable names. Clicking it sorts the table.',
   },
   usedIn: {
     id: 'architect.codebook.variables.usedIn',
     defaultMessage: 'Used In',
-    description: 'The title text in components / Codebook / Variables.',
-  },
-  actions: {
-    id: 'architect.codebook.variables.actions',
-    defaultMessage: 'Actions',
-    description: 'Visible text in components / Codebook / Variables.',
+    description:
+      'Column header of the codebook variables table, above the stages that use each variable. Clicking it sorts the table.',
   },
   noAttributes: {
     id: 'architect.codebook.variables.noAttributes',
     defaultMessage: 'No attributes.',
-    description: 'The emptyText text in components / Codebook / Variables.',
+    description:
+      'Message shown in place of the rows of the codebook variables table when the node type, edge type or ego has no variables (attributes).',
   },
 });
 
@@ -142,18 +142,18 @@ const UsageCell = ({ row }: CellContext<DataTableFeatures, Variable>) => (
   <UsageColumn inUse={row.original.inUse} usage={row.original.usage} />
 );
 
-const ActionsHeader = () => {
-  const intl = useAppIntl();
-  return (
-    <span className="sr-only">{intl.formatMessage(messages.actions)}</span>
-  );
-};
+const ActionsHeader = () => (
+  <span className="sr-only" lang="en">
+    {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
+    {'Actions'}
+  </span>
+);
 
 /**
  * The actions cell is the one renderer that has to close over a value the
- * parent owns (`handleDelete`), so it is built by a module-scope factory the
- * parent's `columns` memo calls: the component type then changes only when
- * that callback does, instead of on every render.
+ * parent owns (`handleDelete`), so it is built by a module-scope
+ * factory the parent's `columns` memo calls: the component type then changes
+ * only when those callbacks do, instead of on every render.
  */
 const createActionsCell =
   (onDelete: (id: string) => void) =>
@@ -279,6 +279,7 @@ const Variables = ({ variables = [], entity, type }: VariablesProps) => {
     <div className="@container mt-7">
       <DataTable
         table={table}
+        aria-label="Attributes"
         showPagination={false}
         emptyText={intl.formatMessage(messages.noAttributes)}
       />
@@ -287,6 +288,6 @@ const Variables = ({ variables = [], entity, type }: VariablesProps) => {
 };
 
 const normalizeSortValue = (value: unknown) =>
-  typeof value === 'string' ? value.toUpperCase() : String(value ?? '');
+  typeof value === 'string' ? value.toUpperCase() : '';
 
 export default Variables;

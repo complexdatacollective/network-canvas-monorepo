@@ -13,8 +13,10 @@ import {
   inputControlVariants,
   stateVariants,
 } from '../../styles/controlVariants';
+import { type CSSVariablesStyle } from '../../utils/cssVariables';
 import { cva, cx } from '../../utils/cva';
 import type { CreateFormFieldProps } from '../Field/types';
+import { useFormFeedback } from '../FormFeedbackListener';
 import { getInputState } from '../utils/getInputState';
 
 const messages = defineMessages({
@@ -128,7 +130,7 @@ const hueMessages = defineMessages({
  * Every position each colour sequence defines, named after the hue the theme
  * resolves it to.
  *
- * Not invented: `--node-1` is `oklch(var(--neon-coral))` in
+ * Not invented: `--node-1` is derived from `--neon-coral` in
  * `tooling/tailwind/fresco/themes/default.css`, so the first node swatch IS
  * Neon Coral. `ColorPicker.test.tsx` reads that stylesheet and fails if a
  * sequence is reordered underneath these names — a swatch announcing the wrong
@@ -224,6 +226,10 @@ export function resolveSwatchColor(value: string): string {
   return `var(--${sequence}${value.slice(prefix.length)})`;
 }
 
+const swatchStyle = (value: string): CSSVariablesStyle => ({
+  '--swatch-color': resolveSwatchColor(value),
+});
+
 export type ColorSwatchOption = {
   /**
    * The value stored when this swatch is chosen, and the colour the swatch
@@ -308,6 +314,7 @@ export default function ColorPickerField({
 }: ColorPickerFieldProps) {
   const intl = useAppIntl();
   const isRequired = required || Boolean(ariaRequired);
+  const { onOptionToggle } = useFormFeedback();
 
   return (
     <RadioGroup
@@ -315,7 +322,10 @@ export default function ColorPickerField({
       name={name}
       value={value ?? ''}
       onValueChange={(nextValue) => {
-        if (!readOnly && typeof nextValue === 'string') onChange?.(nextValue);
+        if (!readOnly && typeof nextValue === 'string') {
+          onChange?.(nextValue);
+          onOptionToggle(true);
+        }
       }}
       disabled={disabled}
       readOnly={readOnly}
@@ -368,7 +378,7 @@ export default function ColorPickerField({
             'transition-transform duration-150 ease-out motion-reduce:transition-none',
             !disabled && !readOnly && 'hover:scale-110',
             'bg-input [--swatch-check:color-mix(in_oklab,var(--input-contrast)_60%,transparent)]',
-            '[background-image:conic-gradient(var(--swatch-check)_0_25%,transparent_0_50%,var(--swatch-check)_0_75%,transparent_0)]',
+            'bg-[conic-gradient(var(--swatch-check)_0_25%,transparent_0_50%,var(--swatch-check)_0_75%,transparent_0)]',
             'bg-size-[--spacing(3)_--spacing(3)]',
           )}
         >
@@ -426,11 +436,7 @@ export default function ColorPickerField({
                     'outline-selected outline-4 outline-offset-2',
                   readOnly && 'pointer-events-none',
                 )}
-                style={
-                  {
-                    '--swatch-color': resolveSwatchColor(option.value),
-                  } as React.CSSProperties
-                }
+                style={swatchStyle(option.value)}
               />
             )}
           />

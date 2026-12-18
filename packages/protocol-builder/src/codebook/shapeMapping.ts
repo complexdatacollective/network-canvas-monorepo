@@ -2,11 +2,18 @@ import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import {
   asEntityAttributeReference,
+  type LocalizedString,
   NodeShapes,
   type NodeDefinition,
   type NodeShape,
+  type NodeShapeReference,
   type VariableType,
+  VariableTypes,
 } from '@codaco/protocol-validation';
+
+import { asLocalizedString } from '../localization/localizedText.ts';
+import { typeNameOf } from './attributeAvailability.ts';
+import { isNodeShapeReference } from './customShapes.ts';
 
 type ShapeMapping = NonNullable<NodeDefinition['shape']['dynamic']>;
 type DiscreteShapeMapping = Extract<ShapeMapping, { type: 'discrete' }>;
@@ -28,8 +35,8 @@ export type ShapeMappingDraft = Partial<
 > & { type?: ShapeMappingType };
 
 /** One answer a discrete mapping can give a shape to. */
-export type ShapeMappingOption = Readonly<{
-  label: string;
+type ShapeMappingOption = Readonly<{
+  label: LocalizedString;
   value: DiscreteShapeMapEntry['value'];
 }>;
 
@@ -41,11 +48,16 @@ export type ShapeMappingVariable = Readonly<{
   validation?: Readonly<{ minValue?: number; maxValue?: number }>;
 }>;
 
-/** An eligible attribute, as the picker lists it. */
+/**
+ * One of the type's attributes, as the picker lists it: one a shape cannot
+ * follow carries the sentence saying why.
+ */
 export type ShapeMappingVariableOption = Readonly<{
   value: string;
   label: string;
   type: VariableType;
+  unavailableReason?: string;
+  unavailableForType?: boolean;
 }>;
 
 const messages = defineMessages({
@@ -67,6 +79,12 @@ const messages = defineMessages({
     defaultMessage: 'Thresholds must increase in value, with no duplicates.',
     description:
       'Refusal shown under the shape mapping when its thresholds do not rise. A threshold is the value at which the shape changes.',
+  },
+  attributeNotForShapes: {
+    id: 'protocolBuilder.codebookEntity.shapeMappingAttributeNotForShapes',
+    defaultMessage: 'Node shapes cannot be based on {typeName} attributes.',
+    description:
+      'Shown under an attribute in the attribute list of the node type editor’s shape mapping, when the attribute is a kind that a shape cannot follow. Shapes follow Boolean, Categorical, Ordinal, Number and Scalar attributes. typeName is the translated name of the attribute’s kind, such as Text, Date or Layout, as the codebook editor names it.',
   },
 });
 
@@ -151,15 +169,16 @@ const readOptions = (
   value: unknown,
 ): readonly ShapeMappingOption[] | undefined => {
   if (!Array.isArray(value)) return undefined;
-  const options = value.flatMap((entry) =>
-    isRecord(entry) &&
-    typeof entry.label === 'string' &&
-    isOptionValue(entry.value)
-      ? [{ label: entry.label, value: entry.value }]
-      : [],
-  );
+  const options = value.flatMap((entry) => {
+    if (!isRecord(entry) || !isOptionValue(entry.value)) return [];
+    const label = asLocalizedString(entry.label);
+    return label === undefined ? [] : [{ label, value: entry.value }];
+  });
   return options.length === 0 ? undefined : options;
 };
+
+const isVariableType = (value: unknown): value is VariableType =>
+  typeof value === 'string' && Object.hasOwn(VariableTypes, value);
 
 const readNumber = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
@@ -179,7 +198,7 @@ export const shapeMappingVariables = (
     Object.entries(variables).flatMap(([id, variable]) => {
       if (!isRecord(variable)) return [];
       const { name, type } = variable;
-      if (typeof name !== 'string' || typeof type !== 'string') return [];
+      if (typeof name !== 'string' || !isVariableType(type)) return [];
       const validation = isRecord(variable.validation)
         ? variable.validation
         : {};
@@ -191,7 +210,7 @@ export const shapeMappingVariables = (
           id,
           {
             name,
-            type: type as VariableType,
+            type,
             ...(options === undefined ? {} : { options }),
             validation: {
               ...(minValue === undefined ? {} : { minValue }),
@@ -204,14 +223,27 @@ export const shapeMappingVariables = (
   );
 };
 
-/** The attributes a shape can follow, in the order the codebook holds them. */
+/**
+ * Every attribute of the type, in the order the codebook holds them, each one
+ * a shape cannot follow marked with the reason.
+ */
 export const eligibleShapeVariables = (
   variables: Readonly<Record<string, ShapeMappingVariable>>,
+  intl: Pick<IntlShape, 'formatMessage'>,
 ): ShapeMappingVariableOption[] =>
-  Object.entries(variables).flatMap(([id, variable]) =>
+  Object.entries(variables).map(([id, variable]) =>
     isEligible(variable.type)
-      ? [{ value: id, label: variable.name, type: variable.type }]
-      : [],
+      ? { value: id, label: variable.name, type: variable.type }
+      : {
+          value: id,
+          label: variable.name,
+          type: variable.type,
+          unavailableReason: intl.formatMessage(
+            messages.attributeNotForShapes,
+            { typeName: typeNameOf(intl, variable.type) },
+          ),
+          unavailableForType: true,
+        },
   );
 
 /**
@@ -232,14 +264,16 @@ export const shapeMappingDraft = (value: unknown): ShapeMappingDraft => {
   }
   if (Array.isArray(value.map)) {
     draft.map = value.map.flatMap((entry) =>
-      isRecord(entry) && isOptionValue(entry.value) && isNodeShape(entry.shape)
+      isRecord(entry) &&
+      isOptionValue(entry.value) &&
+      isNodeShapeReference(entry.shape)
         ? [{ value: entry.value, shape: entry.shape }]
         : [],
     );
   }
   if (Array.isArray(value.thresholds)) {
     draft.thresholds = value.thresholds.flatMap((entry) => {
-      if (!isRecord(entry) || !isNodeShape(entry.shape)) return [];
+      if (!isRecord(entry) || !isNodeShapeReference(entry.shape)) return [];
       const threshold = readNumber(entry.value);
       return threshold === undefined
         ? []
@@ -282,14 +316,14 @@ const sameValue = (
 export const shapeForValue = (
   mapping: ShapeMappingDraft,
   value: DiscreteShapeMapEntry['value'],
-): NodeShape | undefined =>
+): NodeShapeReference | undefined =>
   mapping.map?.find((entry) => sameValue(entry.value, value))?.shape;
 
 /** The mapping with one of the attribute's answers given a shape. */
 export const withDiscreteShape = (
   mapping: ShapeMappingDraft,
   value: DiscreteShapeMapEntry['value'],
-  shape: NodeShape,
+  shape: NodeShapeReference,
 ): ShapeMappingDraft => {
   const map = mapping.map ?? [];
   const existing = map.findIndex((entry) => sameValue(entry.value, value));
