@@ -1,5 +1,47 @@
 # @codaco/documentation
 
+## 0.11.0
+
+### Minor Changes
+
+- A new page, **Reviewing a Protocol with Your Own Model**, explains how to have
+  Architect's experimental Automated Protocol Review written by a model you run
+  yourself or that your institution provides: what the endpoint needs, how to set
+  up Ollama and LM Studio, what happens to your data, and what to check when a
+  review does not start.
+- Each article now ends with "Did you get what you needed from this article?".
+  Readers can answer Yes or No and, if they want, add a comment. The Yes or No is
+  recorded as soon as it is pressed, whether or not anything is written. Answers
+  go to the team through the site's analytics, so we can see which articles need
+  work. Once a reader sends a comment, the prompt thanks them.
+- The documentation describes schema 9's directed edge types, allowed
+  connections and layouts, the tasks on Sociogram prompts, and the stages that
+  can show several node types. The export pages explain how directed edges are
+  written, and that NetworkX and igraph cannot read the direction of an edge
+  from a GraphML file, so the CSV edge lists are the files to use for a protocol
+  with a directed edge type. The pages on network filtering, skip logic and piped
+  text say what schema 9 leaves unchanged on stages with several node types.
+  The One-To-Many Dyad Census page describes the focal node types of a prompt,
+  how the direction of a prompt's edges follows from the edge type's allowed
+  connections, and the setting of each prompt that removes a node from the list
+  after its turn.
+
+### Patch Changes
+
+- The Using Custom Node Shapes tutorial now describes how to add a custom shape from the Shape field with "Add custom shape", how to rename or delete shapes with "Edit custom shapes", and that the image of a deleted shape is deleted from the protocol when the node type is saved, unless another part of the protocol uses it.
+- The Interviewer articles about configuring devices and using Interviewer, in English, Spanish and French, now describe the floating interview controls: **Exit interview** and **Display options** (text size, and language when the protocol has more than one) in the top corner, the back and next arrows in a toolbar in the bottom corner, the list of stages opening from the list button between those arrows, and a green progress bar across the top of the screen. The screenshot of the old settings menu is replaced with one of the Display options panel. The Spanish article now quotes the list button's screen-reader name in English, as the app announces it.
+
+  The screenshot of a Language Chooser stage in preview, used in the protocol-building and translation tutorials, the Language Chooser article and the Preview mode article, is retaken to show the new controls.
+
+- The Family Pedigree and Narrative Pedigree articles describe where the prompt and the stage's tools now appear: the prompt in a card that the participant can move or minimize, the tools in a vertical toolbar at the side of the screen, and the zoom buttons in the bottom corner. Their screenshots show the new layout.
+- The Family Pedigree and Narrative Pedigree articles now say that the Symbols choice and changes to wording shared by every stage of a kind are saved with the stage and discarded if you cancel the stage, instead of being saved straight away. The Narrative Pedigree article also explains that the attribute list for a disease shows the person type's other attributes under **Not available here**, and that the nomination prompt for a disease is added to the source stage.
+- The Piped Text and Family Pedigree articles, in English, Spanish and French, now quote Architect's new wording for piped text. The insert menu entry for a number is now "Wording for singular or plural numbers", and the dialog that sets the rules of an If is titled "When should this wording be shown?". The table of reasons why a value cannot be used quotes the validation messages as they are now written, such as "This string cannot use …" in place of "This text cannot use …".
+- The Data Export article no longer describes a warning about characters removed from a protocol's own names, because exports no longer give it. It explains that the export removes these characters from a schema 8 protocol's names and option values without a warning. The Protocol Schema Information article explains that upgrading a protocol to schema 9 removes them from the protocol's name and from the names of node types, edge types and variables.
+- The wording of the documentation is corrected on every page other than the Piped Text article, which was corrected earlier. Sentences that omitted words such as "that" now include them. A string that can be translated is now called a "translatable string" or a "localized string" and is no longer called "a text". "Contains", "stores" or "includes" replaces "holds". Sentences that described what "the interview" does now say what is shown during the interview. In Translating Your Protocol, the headings "Words Network Canvas supplies", "Changing the language your text is recorded as" and "Choosing which texts and languages to show" are now "Words supplied by Network Canvas", "Changing the language in which your text is recorded" and "Choosing which translatable strings and languages to show". Links to these sections still work. Pages that quote an interface label that was reworded now quote the new label, and the group of built-in wording that was called "interview text" is now called "interview wording". Updated in English, Spanish and French.
+- The Workflows page under Planning a Study no longer reports an error when it loads. The table of workflows was placed inside a paragraph, which made the page that the browser built differ from the one the site expected. The page is fixed in English, Spanish and French.
+- The browser questions in the Fresco, IT, Interviewer and Architect FAQs now give the minimum versions: Chrome and Edge 119, Firefox 128, and Safari 16.4 (iOS and iPadOS 16.4 on an iPhone or iPad). In an older browser, the documentation site now shows a message asking you to update your browser, instead of an error.
+- The animated headings, paragraphs and workflow navigation now use the same springs as the apps.
+
 ## 0.10.1
 
 ### Patch Changes
