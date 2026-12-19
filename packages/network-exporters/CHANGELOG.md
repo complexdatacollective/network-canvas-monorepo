@@ -1,5 +1,298 @@
 # @codaco/network-exporters
 
+## 5.0.0
+
+### Major Changes
+
+- c058462: The screen that ends an interview is now part of the protocol. Researchers can
+  write what participants read before and after they finish, translate it like
+  the rest of the protocol, and choose how an interview that ends there is
+  recorded: completed, ineligible, or ended early. That outcome is saved with each
+  interview and exported. A finish stage either waits for participants to confirm
+  or finishes the interview as soon as they reach it, and a protocol can end with
+  several, such as a separate ending for participants who are not eligible.
+
+  **Protocols (`@codaco/protocol-validation`)**
+
+  - Schema 9 adds the `FinishSession` stage type, with a stage name, a `mode`
+    of `confirmation` or `automatic`, the closing screen's Markdown (`content`,
+    heading included, shown only in `confirmation` mode), the finished screen's
+    Markdown (`finishedContent`), the Finish button label, confirmation question
+    and failure message, and an `outcome` of `completed`, `ineligible` or
+    `terminated`. It has no skip logic.
+  - Every schema 9 protocol must end with a finish stage, and may end with
+    several. Validation refuses a protocol with no stages, one whose last stage
+    is not a finish stage, and any other stage after the first finish stage.
+    `findTimelineStructureProblems` reports the same problems for a list of
+    stages without validating the stages themselves.
+  - The v8 to v9 migration appends a finish stage in `confirmation` mode, with
+    a UUID id, outcome `completed`, and the text that participants have always seen there, in English under the protocol's default
+    language. Its notes say so.
+  - A finish stage's name and text may have no translation at all while a
+    protocol is being written, so a protocol in a language Network Canvas has no
+    closing text for starts without any. `validateProtocol` still refuses a
+    protocol whose finish stage has no finished text, or no closing text in
+    `confirmation` mode, in its default language, with the issue code `finish_stage_text_missing`
+    (`FINISH_STAGE_TEXT_MISSING`) naming what is missing. An editor passes
+    `{ draft: true }` to allow it while the protocol is written.
+    `findFinishStageTextProblems` reports the same problem without validating.
+    Text made only of spaces or invisible characters counts as missing, and a
+    translation of a finish stage's name or text that is given at all
+    must not be blank, in any language and in a draft too.
+  - `createDefaultFinishSessionStage`, `defaultFinishSessionText`,
+    `defaultFinishSessionFields`, `hasDefaultFinishSessionText` and
+    `withDefaultFinishSessionTranslation` supply that text in English, German,
+    Spanish, French, Hungarian, Italian, Dutch, Brazilian Portuguese, and
+    Simplified and Traditional Chinese.
+
+  **Interview runtime (`@codaco/interview`)**
+
+  - In `confirmation` mode the finish stage shows its closing text and a Finish
+    button, which asks participants to confirm; once the interview is finished
+    it shows the finished text. If finishing fails, the closing text comes back
+    with an error toast. Participants can go back until they finish.
+  - In `automatic` mode the interview finishes as soon as the stage is shown,
+    and participants then see the finished text. They can't go back. If
+    finishing fails they see the error with a button to try again.
+  - No finish stage lets participants move forward. Finishing records which
+    finish stage the interview ended at and its outcome.
+  - **Breaking:** `onFinish` is now called as
+    `onFinish(interviewId, { stageId, outcome }, signal)`. Hosts store both
+    values and pass `finishStageId` back in `SessionPayload` when they reopen the
+    interview.
+  - A finished interview opens in its completed state: the finished text of
+    the finish stage it ended at, with no way back into the interview. A host can add its own actions to it with
+    the new `completedActions` prop. Review mode stops before the finish stage,
+    and the stages menu no longer lists finish stages. A review of a protocol
+    with nothing before its finish stage shows that stage's text read-only,
+    with an **Exit review** button when the host passes `onExit`.
+  - A host that lets a finished interview be changed passes the new
+    `openFinishedAsActive` Shell prop. The interview then opens at its stages
+    rather than in its completed state.
+  - A finish stage with no text, which only an Architect preview of a protocol
+    still being written can have, shows the Finish button alone.
+  - `generateNetwork` leaves a completed synthetic interview on the finish
+    stage its route reached, rather than one step past the last stage, and
+    Fresco and Interviewer record that stage and its outcome.
+  - Progress is 100% on every finish stage, not only the last one.
+  - Skip logic that skips to the finish goes to the first finish stage after the
+    stage that owns the rule. Skip logic can also name a later finish stage.
+
+  **Exports (`@codaco/network-exporters`, `@codaco/shared-consts`)**
+
+  - Each interview's outcome is exported: CSV ego files have a
+    `networkCanvasFinishOutcome` column after `COMMIT_HASH`, and
+    GraphML graphs an `nc:finishOutcome` attribute. **Breaking:**
+    `InterviewExportInput` requires `finishOutcome`; pass `null` for an interview with no recorded
+    outcome, whose CSV cell is then empty and whose GraphML attribute is left
+    out. A variable exported under the column's name is renamed
+    `networkCanvasFinishOutcome_2`, with a `'column-renamed'` warning.
+
+  **Architect**
+
+  - A new protocol starts with a finish stage, in each of its languages that
+    Network Canvas has text for. The Finish Screen has its own editor, for its
+    mode, closing and finished text, and outcome. More Finish Screens can be
+    added from the New Stage chooser, and a skip rule can end the interview at
+    any of them.
+  - A protocol whose finish stage is missing text in its default
+    language — a new protocol in a language Network Canvas has no text for, or
+    text a researcher cleared — can be edited, saved and reopened, but not
+    downloaded. The stage list says so, with a link to the finish stage's
+    editor, and every download is refused with the same explanation.
+  - Finish stages stay together at the end of the timeline: they can be
+    reordered among themselves, but dragging one above the first finish stage,
+    or another stage below it, stops at that point. A protocol's only finish
+    stage can't be deleted. New stages are added before the finish stages.
+  - Adding a language fills in the finish stage's text in that language while
+    it is still the text Network Canvas supplied.
+  - Finishing a preview shows the interview's completed state, with a button to
+    start the preview again. The protocol summary prints the finish stage.
+
+  **Interviewer**
+
+  - A finished interview shows its completed state, with an **Exit** button. The
+    outcome and finish stage are saved with the session (encrypted when the
+    vault is on) and exported.
+
+  **Fresco**
+
+  - The `/interview/finished` page is gone: a finished interview's link shows
+    its completed state, including to a participant who returns to it. That
+    page is sent without the interview's answers or the protocol's resources,
+    and nothing on it is saved back to the interview.
+  - With **Freeze Completed Interviews** off, a researcher who opens a finished
+    interview can still change it, as before. With it on, they see the completed
+    state.
+  - Each interview's finish stage and outcome are stored and exported, and
+    included in the interview API. Interviews finished before this upgrade have
+    no outcome.
+  - The finish request must name a finish stage of the interview's protocol and
+    its outcome.
+  - The cookie that limits a participant to one interview per protocol now holds
+    the finished interview's id. The browser no longer lets scripts read it, and
+    it is sent only over HTTPS when the session cookie is (in production, unless
+    `COOKIE_SECURE` says otherwise).
+  - The dashboard's progress counts the finish stage as a stage.
+
+### Minor Changes
+
+- c512d27: Add Arabic (`ar`), the first right-to-left language, to the shared language
+  list and translate every shared catalog into it: the common controls, the
+  components, the export and protocol messages, and the protocol upgrade notes.
+  An app that lists `ar` among its languages now gets these in Arabic, laid out
+  right to left. No app lists it yet.
+
+  The Arabic is Modern Standard Arabic, checked by reverse translation and not
+  yet reviewed by a native speaker. Its terminology is recorded in
+  `packages/app-i18n/glossary/ar.md`.
+
+- 151e511: Exports handle names in any script without losing data, and report what they
+  had to change to do so.
+
+  `ExportReturn` has a new `warnings: ExportWarning[]` field. `ExportWarning`,
+  from `@codaco/network-exporters/output`, is a union on `kind`:
+
+  - `'xml-illegal-characters'`: a session's answers held characters XML 1.0 can't
+    carry, and they were removed from its GraphML files only. Carries
+    `sessionId`, `caseId`, `variables` and `caseIdChanged`.
+  - `'column-renamed'`: two columns in one file would have shared a name, so the
+    later one was written as `renamedTo`. Carries `protocolName`, `format`,
+    `entity`, `entityTypeName`, `variable` and `column`.
+
+  `exportWarningKey` and `uniqueExportWarnings` identify and de-duplicate
+  warnings. `formatExportWarnings(intl, warnings)`, from
+  `@codaco/network-exporters/messages`, groups them into localized
+  `ExportWarningGroup`s (`kind`, `title`, `description`, `items`) ready to show.
+
+  What the exports now do:
+
+  - Export file names keep the entity type's name in any script. Only
+    `/ \ : * ? " < > |`, control characters and trailing dots and spaces are
+    removed, a name Windows reserves (`CON`, `NUL`, ...) is prefixed with `_`,
+    and a name is cut to fit 255 bytes. Names that would be equal ignoring case
+    and Unicode normalization, or that lost their type name when cut, get the
+    type's codebook ID as a `_<typeId>` suffix (an ID longer than 64 bytes is
+    replaced by a digest of it, so the name still fits). Before, every character other
+    than `[A-Za-z0-9_]` was stripped, so a type named `Close-Friend` now exports
+    to `..._Close-Friend.csv` rather than `..._CloseFriend.csv`, and types whose
+    names collided wrote over each other.
+  - The zip output (`@codaco/network-exporters/layers/ZipOutput`) refuses an
+    entry whose name matches an earlier one ignoring case and Unicode
+    normalization, and fails the export instead of writing the duplicate.
+  - Columns that would share a name in one file, as a CSV header or a GraphML
+    `attr.name`, are renamed `_2`, `_3`, ... in codebook order, with a
+    `'column-renamed'` warning. Built-in columns keep their names. Before, CSV
+    merged them and one variable's values were lost. The protocol editors refuse
+    such names in new protocols, so this mostly applies to older ones.
+  - GraphML `attr.name` is an XML name token, so a character it can't hold (a
+    space, `(`, `/`, ...) is replaced with `_`, and the name as written is kept
+    in the key's `<desc>`. This replacement and the CSV apostrophe below are
+    `toGraphMLAttrName` and `neutralizeCsvFormula` from `@codaco/shared-consts`,
+    which the editors' clash check uses too.
+  - Characters XML 1.0 forbids (C0 controls other than tab, line feed and
+    carriage return, unpaired surrogates, U+FFFE and U+FFFF) are stripped from
+    the finished GraphML document. Removing them from an answer or a case ID
+    gives an `'xml-illegal-characters'` warning. Removing them from the
+    protocol's own names gives none: schema 9 refuses them there, so only an
+    older protocol can still contain them. CSV output keeps the data unchanged.
+  - CSV header cells keep the formula-guard apostrophe, since a name can now
+    begin with `=`, `+`, `-` or `@`. Headers are compared as written, apostrophe
+    included, so a variable named `=total` and one named `'=total` are renamed
+    apart rather than sharing a column.
+  - Variables, attributes and entity types whose IDs are `Object.prototype` keys
+    (`constructor`, `toString`, ...) are looked up as own properties, so their
+    values are exported instead of being dropped or read from the prototype.
+
+- 1c6f90a: Schema 9 adds directed edge types, allowed connections between node types,
+  layouts, and stages that show several node types.
+
+  - An edge type can set `directed: true`. Two edges of a directed type can join
+    the same two nodes in opposite directions. An edge type can also list
+    `endpointRules`, the pairs of node types that its edges can connect; for an
+    undirected type the order of each pair does not matter.
+  - Node positions are stored in `codebook.layouts` instead of in variables of
+    type `layout`, which schema 9 no longer allows. A Sociogram names one
+    `layout` for all of its prompts, each Narrative preset names the layout that
+    it shows, and a Network Composer names the layout that it sets.
+  - A stage's node subject is now `{ entity: 'node', types: [...] }`. The
+    Sociogram and Narrative accept several node types; other stages accept one.
+    A Network Composer has no subject, and lists the node types that
+    participants can add in `nodes` entries.
+  - A Dyad Census, Tie-Strength Census or One-to-Many Dyad Census stage has no
+    subject. Each Dyad Census and Tie-Strength Census prompt lists the node
+    types that it asks about in `nodeTypes`, so the prompts of one stage can
+    ask about different node types. In `@codaco/protocol-utilities`,
+    `SyntheticInterview.addStage` no longer accepts `subject` for these stages.
+    When a prompt given to it names no node types, it uses the first node type
+    in the codebook.
+  - Every Sociogram prompt lets participants position nodes, and can also let
+    them highlight nodes (`highlight`) or connect them (`edges.create`), but
+    not both. Highlight attributes name their node type. A Sociogram or
+    One-to-Many Dyad Census prompt has one list of sort rules, applied in
+    order: a rule about an attribute names its node type, a rule by nomination
+    order names no node type, and a rule with `property: '@type'` and an
+    `order` of node types sorts nodes by their node type. On these stages and
+    on the bin stages, a rule about a categorical or ordinal attribute can give
+    an `order` of the attribute's values instead of a direction.
+  - A One-to-Many Dyad Census prompt names its connection explicitly.
+    `focalTypes` lists the node types whose nodes take turns as the focal node,
+    and `listedTypes` lists the node types that the participant selects from;
+    each list has at least one node type. On a directed type,
+    `focalRole: 'target'` makes every focal node the target of the edges that
+    the prompt asks about, and without it every focal node is the source. An
+    undirected type has no ends, so the setting changes nothing there.
+    `getFocalNodeTypes` and `oneToManyRepeatsPairs` in
+    `@codaco/protocol-validation/edge-type-rules` answer which node types can be
+    focal and whether the prompt can ask about the same pair twice, which is
+    the only case where `removeAfterConsideration` matters. Validation reports
+    a focal or listed type that the edge type does not connect to any type on
+    the other list. `findUnworkableOneToManyTypes` finds the stages that a
+    change to an edge type would leave with such a prompt.
+  - The setting that removes a node from the list after its turn as the focal
+    node moves from the One-to-Many Dyad Census stage's
+    `behaviours.removeAfterConsideration` to each prompt's
+    `removeAfterConsideration`, which is absent when nodes stay in the list.
+    Migration from schema 8 copies the stage's setting into each prompt.
+  - Migration from schema 8 turns subjects into one-element lists (on a census
+    stage, into each prompt's node types), layout
+    variables into layouts, a Sociogram prompt's edge creation or highlighting
+    into `edges.create` or `highlight` (splitting a Sociogram whose prompts used
+    different layout variables into consecutive stages), and
+    a Network Composer's node type into its first node entry. Edge types stay
+    undirected with no allowed connections. A layout whose name, or whose
+    `_x`/`_y` export columns, would clash with another layout or a node
+    variable is renamed to `<name>_<node type name>`, followed by a number if
+    needed, so its export columns are renamed too.
+  - `@codaco/protocol-validation/edge-type-rules` exports the helpers that
+    answer every question about direction and allowed connections, including
+    `validateNetworkAgainstEndpointRules` for a network asset.
+  - `@codaco/shared-consts` adds the `@codaco/shared-consts/edge-identity`
+    subpath, and `findLayoutExportColumnConflicts` for the export columns of
+    layouts.
+  - Exports: in GraphML, each edge of a directed type carries
+    `directed="true"` in a graph that stays declared undirected. Each layout is
+    exported as `<name>_x` and `<name>_y` columns in CSV, and as `<name>_X` and
+    `<name>_Y` in GraphML. Allowed connections are not exported.
+  - Synthetic interviews generate directed edges, edges that follow allowed
+    connections, and positions in layouts.
+  - The bundled sample and development protocols use directed edge types,
+    allowed connections, layouts and stages with several node types.
+
+### Patch Changes
+
+- 01189fd: Clearer German, Spanish, French, Italian, Dutch, Brazilian Portuguese and
+  Chinese wording for the schema 9 text. Every translation added since the last
+  release was checked by blind back-translation and adversarial review, and
+  fixed where it read differently from the English: participant messages now
+  use the polite form throughout in Chinese, the pedigree uses the same words
+  for relatives in the editor as in the interview, and several labels no longer
+  read two ways.
+- Updated dependencies ([0aee4be](https://github.com/complexdatacollective/network-canvas-monorepo/commit/0aee4be0be8a8efe379ea249b47b6ca754702d21), [f3ea5aa](https://github.com/complexdatacollective/network-canvas-monorepo/commit/f3ea5aa19510c9649b37bb55783259e6884c386c), [3ce654b](https://github.com/complexdatacollective/network-canvas-monorepo/commit/3ce654bb87605cc8f273c5034eca3d08165e6a8f), [2c391db](https://github.com/complexdatacollective/network-canvas-monorepo/commit/2c391db98702a99edecba552d5d4d74015ba06a5), [9fdb4ff](https://github.com/complexdatacollective/network-canvas-monorepo/commit/9fdb4ff704487d4178d6ad5470e5440c056ebd55), [dbe200d](https://github.com/complexdatacollective/network-canvas-monorepo/commit/dbe200d929c68fa361a292ef043b3511c290c1e2), [15155f3](https://github.com/complexdatacollective/network-canvas-monorepo/commit/15155f30295aadbf41691556a7251685b392ee52), [9f851e6](https://github.com/complexdatacollective/network-canvas-monorepo/commit/9f851e634613886b43064e63d8ef8298658e6ea1), [c512d27](https://github.com/complexdatacollective/network-canvas-monorepo/commit/c512d27443dcb5ce025d2bfa4d5f7364ee8c8483), [a2c78b7](https://github.com/complexdatacollective/network-canvas-monorepo/commit/a2c78b76dd606d7c57bcf827776a4594fdcff521), [4de3f45](https://github.com/complexdatacollective/network-canvas-monorepo/commit/4de3f45c1ecc06799211c41c1d72cee8fce7aa10), [22a05bd](https://github.com/complexdatacollective/network-canvas-monorepo/commit/22a05bd3791fb5bf42355ae59959c650b2e63da0), [3d7bcc6](https://github.com/complexdatacollective/network-canvas-monorepo/commit/3d7bcc6e0f461d0c8526b5528cd1b32f59277f4c), [19e728a](https://github.com/complexdatacollective/network-canvas-monorepo/commit/19e728aebcbf13881af7e2166ac58aee78cfb815), [7d8e136](https://github.com/complexdatacollective/network-canvas-monorepo/commit/7d8e13644eaf7da31b7c2192c4faad0b7104bc10), [8b35658](https://github.com/complexdatacollective/network-canvas-monorepo/commit/8b35658a427674b37ae8fada8c4f38f6b0689b16), [8884dec](https://github.com/complexdatacollective/network-canvas-monorepo/commit/8884dec06e921f61be7ea36b5c1c81384c302d82), [716e3d7](https://github.com/complexdatacollective/network-canvas-monorepo/commit/716e3d75854022d1becf9d207eb2b159ead8185a), [dfcee00](https://github.com/complexdatacollective/network-canvas-monorepo/commit/dfcee00beb5a93d6e8ef0bea602d266091c6c5d7), [381f32b](https://github.com/complexdatacollective/network-canvas-monorepo/commit/381f32b03b6de59ee0cd5171ac17fcb818f9c09e), [80decb0](https://github.com/complexdatacollective/network-canvas-monorepo/commit/80decb060a59d10ce7fa4f500bfd48cdf9da97f4), [8d6c0af](https://github.com/complexdatacollective/network-canvas-monorepo/commit/8d6c0af4148f117a4884ec841e931341c3b310f7), [9c1aeff](https://github.com/complexdatacollective/network-canvas-monorepo/commit/9c1aeff40eca424c3ed29d3f98ff6b6b4e1a4c74), [e749c06](https://github.com/complexdatacollective/network-canvas-monorepo/commit/e749c06db7d8ee60d34a06d232ebbe33b4a38ba0), [2ff161c](https://github.com/complexdatacollective/network-canvas-monorepo/commit/2ff161cd71741a8405cef57ac08aa5b5b8ac9fd0), [d37caeb](https://github.com/complexdatacollective/network-canvas-monorepo/commit/d37caeb88177c822197e0088d21d1a2270976cbb), [2729855](https://github.com/complexdatacollective/network-canvas-monorepo/commit/2729855a94c6a71f68283236ddb3c5810f1b6638), [43ffe6f](https://github.com/complexdatacollective/network-canvas-monorepo/commit/43ffe6f1680658ff475ed51bc924557f282afbd8), [c058462](https://github.com/complexdatacollective/network-canvas-monorepo/commit/c0584624345133246137fb4effff9920fce288ff), [e19212d](https://github.com/complexdatacollective/network-canvas-monorepo/commit/e19212d927ad92bf8866c1ea5a513628676419cf), [1432069](https://github.com/complexdatacollective/network-canvas-monorepo/commit/14320697db5c21da818bd474ab18737d7b22d36a), [f4cad80](https://github.com/complexdatacollective/network-canvas-monorepo/commit/f4cad806b54119bf7b9af03a650762b7802b780c), [db8a2af](https://github.com/complexdatacollective/network-canvas-monorepo/commit/db8a2afe52bcd4eebf3240b0aab2fee13a33a77a), [dfc350b](https://github.com/complexdatacollective/network-canvas-monorepo/commit/dfc350b80e0a953c8ddd26507d21a7209d86072f), [2408129](https://github.com/complexdatacollective/network-canvas-monorepo/commit/2408129ceb43de2d91a0365e966cffa462afc6d0), [7fa80c2](https://github.com/complexdatacollective/network-canvas-monorepo/commit/7fa80c26ae731b2919033c33299eea5f7785695a), [630410b](https://github.com/complexdatacollective/network-canvas-monorepo/commit/630410bedccb59e3ea94d866a3234a98abd3a78c), [1d2b623](https://github.com/complexdatacollective/network-canvas-monorepo/commit/1d2b623e77327a01bd2e1462d288ecab5b82c23d), [ba494e6](https://github.com/complexdatacollective/network-canvas-monorepo/commit/ba494e679b3f0f39e61a8c040cee6c259a419b5d), [b864df6](https://github.com/complexdatacollective/network-canvas-monorepo/commit/b864df670b86c3a94214fa232a1b0ea09f2789b6), [cbf2a84](https://github.com/complexdatacollective/network-canvas-monorepo/commit/cbf2a84605fdefaaab11a7395f889906e6ad5073), [e71256e](https://github.com/complexdatacollective/network-canvas-monorepo/commit/e71256e0716c38ca6da345259fd433c87e9bb2cd), [9f8cdca](https://github.com/complexdatacollective/network-canvas-monorepo/commit/9f8cdca05af6967e306493ef04cffdb62e447f97), [e31a3c9](https://github.com/complexdatacollective/network-canvas-monorepo/commit/e31a3c97a48d8c10c6b788957c68a5d4073a7512), [ab9a884](https://github.com/complexdatacollective/network-canvas-monorepo/commit/ab9a884c73208b942a19c2e032b079e8b3f6ae98), [f8bf0c3](https://github.com/complexdatacollective/network-canvas-monorepo/commit/f8bf0c3baec102c837f3a50e79ea7ad71e7c62ad), [0e9243e](https://github.com/complexdatacollective/network-canvas-monorepo/commit/0e9243e5bd375df66f625ae1c94b62c891def082), [0336cf4](https://github.com/complexdatacollective/network-canvas-monorepo/commit/0336cf4696df7e3c6f8bbd4a7416cf87f9a46676), [6cc9d9d](https://github.com/complexdatacollective/network-canvas-monorepo/commit/6cc9d9de66924da47480cbf3405ac84cd16cc367), [72b189a](https://github.com/complexdatacollective/network-canvas-monorepo/commit/72b189ae35ec66ae2cafb99ff0fe47686c72ace8), [965a657](https://github.com/complexdatacollective/network-canvas-monorepo/commit/965a657ed8aca7d06419bbccf3b3923ab438217c), [649f178](https://github.com/complexdatacollective/network-canvas-monorepo/commit/649f178d9c6b7841b87655207618d1863109d43c), [151e511](https://github.com/complexdatacollective/network-canvas-monorepo/commit/151e511823d3cf083db2d2bb8e98c740cb9c657d), [8f36131](https://github.com/complexdatacollective/network-canvas-monorepo/commit/8f361313103c14f74a6324d385405fab9a04fff4), [43acfe0](https://github.com/complexdatacollective/network-canvas-monorepo/commit/43acfe075af1876a75051b288b72fc728a2ee0c4), [08d76d8](https://github.com/complexdatacollective/network-canvas-monorepo/commit/08d76d8da691c536eecbb252b7f1960a79321216), [7bc3d43](https://github.com/complexdatacollective/network-canvas-monorepo/commit/7bc3d437143887b29bdafe5d880fa4a251416621), [f1a4324](https://github.com/complexdatacollective/network-canvas-monorepo/commit/f1a43241cd9a604a20727e6c6b1c1b808133a7a2), [c68530b](https://github.com/complexdatacollective/network-canvas-monorepo/commit/c68530b55e361f0276f08155f7fbef70c3422883), [1c6f90a](https://github.com/complexdatacollective/network-canvas-monorepo/commit/1c6f90ac37c19923002e02f9de411678ec3bd645), [40ff4e9](https://github.com/complexdatacollective/network-canvas-monorepo/commit/40ff4e93fbd889bddf42d094e2c3a063c5955816), [83dc891](https://github.com/complexdatacollective/network-canvas-monorepo/commit/83dc891289d0ea3ea2fc0632216bf1fadb0efc8f), [01189fd](https://github.com/complexdatacollective/network-canvas-monorepo/commit/01189fdde1a68bb8d6e53bf1e855917c39a06b21), [21c0963](https://github.com/complexdatacollective/network-canvas-monorepo/commit/21c09634e067532645eb813ffaa247cfb117c259), [069c9d0](https://github.com/complexdatacollective/network-canvas-monorepo/commit/069c9d0dad52cd17743bbb7e0ac748a9bc113c0b), [cad7309](https://github.com/complexdatacollective/network-canvas-monorepo/commit/cad7309fa78cb2609416f1f445fdc4ad8ffcf226), [e0d2994](https://github.com/complexdatacollective/network-canvas-monorepo/commit/e0d2994b35fed99290c56989b53b15167106d752), [20cd773](https://github.com/complexdatacollective/network-canvas-monorepo/commit/20cd773b0ef51a9a8bcf4896205216e9a6f68727), [74763f9](https://github.com/complexdatacollective/network-canvas-monorepo/commit/74763f9d56744ce4eb74489832439f40fff2ae8f), [5f835c7](https://github.com/complexdatacollective/network-canvas-monorepo/commit/5f835c7222e9c469b570ec35f7f73b5404b9dced), [adeffb0](https://github.com/complexdatacollective/network-canvas-monorepo/commit/adeffb0b18f3d8bec9d520f539262fc55dd9f314), [89c11a9](https://github.com/complexdatacollective/network-canvas-monorepo/commit/89c11a9001a40bffa0c723a267b2669c54e51416), [6e89119](https://github.com/complexdatacollective/network-canvas-monorepo/commit/6e89119c4da3ecc0319b213961507a37431a415a), [6079888](https://github.com/complexdatacollective/network-canvas-monorepo/commit/6079888937a32353bda1ccba451bc38f8755b19c))
+  - @codaco/protocol-validation@16.0.0
+  - @codaco/shared-consts@7.0.0
+  - @codaco/app-i18n@0.4.0
+
 ## 4.0.0
 
 ### Major Changes
