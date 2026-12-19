@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { test } from 'vitest';
+
+import { extractObjectLiteral, readCoverage } from './release-line-harness.mjs';
 
 // Offline tests for the verdict logic of the Interviewer release smoke-test
 // workflow (.claude/workflows/interviewer-release-test.js). The workflow body
@@ -81,6 +84,33 @@ const PREFLIGHT = {
   notes: '',
 };
 const PINS = { expectedVersion: '9.9.9', expectedCommit: 'c'.repeat(40) };
+const RELEASE_REF_8 = '@codaco/interviewer@8.5.2';
+const HOTFIX_8 = { hotfix: true, releaseRef: RELEASE_REF_8 };
+const HOTFIX_PINS_8 = {
+  ...HOTFIX_8,
+  expectedVersion: '8.5.3',
+  expectedCommit: 'c'.repeat(40),
+};
+const LINE_8_CHECKS = {
+  'protocol-management': 9,
+  'conduct-offline': 6,
+  'session-management': 8,
+  'data-export': 7,
+  'security-vault': 10,
+  'pwa-offline': 10,
+  'settings-and-chrome': 9,
+};
+// What release-line-harness.mjs prints for the 8.5.2 tag.
+const HARNESS_8 = {
+  ok: true,
+  app: 'interviewer',
+  ref: RELEASE_REF_8,
+  refCommit: 'a'.repeat(40),
+  line: 8,
+  harnessRoot: '/tmp/x/harness',
+  harnessChanges: [],
+  coverage: { expectedChecks: LINE_8_CHECKS },
+};
 
 const EXPECTED_CHECKS = {
   'protocol-management': 9,
@@ -116,7 +146,10 @@ const mkChecks = (n, { failAt = [], skipAt = [], skipCodes = {} } = {}) =>
 // unless a fixture overrides it.
 function makeAgent(journeyResults, verifyResults = {}, evidenceResult) {
   return async (prompt, opts) => {
-    if (opts.label === 'preflight') return PREFLIGHT;
+    if (opts.label === 'preflight')
+      return prompt.includes('release-line-harness.mjs')
+        ? { ...PREFLIGHT, version: '8.5.3', harness: HARNESS_8 }
+        : PREFLIGHT;
     if (opts.label === 'verify:evidence') {
       if (evidenceResult !== undefined) return evidenceResult;
       return {
@@ -1518,7 +1551,7 @@ test('structured skip codes gate schema-skew to hotfix runs', async () => {
   assert.equal(mainline.verdict, 'INCOMPLETE');
   const hotfix = await run(makeAgent(skew, {}, evidence), {
     journeys: ['protocol-management'],
-    hotfix: true,
+    ...HOTFIX_8,
   });
   assert.equal(hotfix.verdict, 'PASS');
   // Asset-unobtainable skips stay permitted in both modes.
@@ -1569,7 +1602,7 @@ test('structured skip codes gate schema-skew to hotfix runs', async () => {
       {},
       evidence,
     ),
-    { journeys: ['protocol-management'], hotfix: true },
+    { journeys: ['protocol-management'], ...HOTFIX_8 },
   );
   assert.equal(mixed.verdict, 'INCOMPLETE');
   // args.hotfix is strictly boolean — a truthy non-boolean must fail the
@@ -1578,6 +1611,7 @@ test('structured skip codes gate schema-skew to hotfix runs', async () => {
     run(makeAgent(skew, {}, evidence), {
       journeys: ['protocol-management'],
       hotfix: 'false',
+      releaseRef: RELEASE_REF_8,
     }),
     /boolean/,
   );
@@ -1853,5 +1887,318 @@ test("the walkers read the app's own database and never create one", async () =>
   assert.ok(
     !source.includes('database "interviewer-v9"'),
     'the release-test prompts must name the one shared database',
+  );
+});
+
+const LINE_8_KEYS = Object.keys(LINE_8_CHECKS);
+const lineJourneyResults = (keys) =>
+  Object.fromEntries(keys.map((k) => [k, journey(k)]));
+
+const capturing = (agentImpl) => {
+  const prompts = {};
+  const labels = [];
+  return {
+    prompts,
+    labels,
+    agent: async (prompt, opts) => {
+      labels.push(opts.label);
+      prompts[opts.label] = prompt;
+      return agentImpl(prompt, opts);
+    },
+  };
+};
+
+test('a hotfix run names the release tag it was cut from', async () => {
+  const agentImpl = makeAgent(lineJourneyResults(LINE_8_KEYS));
+  await assert.rejects(run(agentImpl, { hotfix: true }), /go together/);
+  await assert.rejects(
+    run(agentImpl, { releaseRef: RELEASE_REF_8 }),
+    /go together/,
+  );
+  for (const releaseRef of [
+    'fresco@4.3.3',
+    '@codaco/interviewer@8.5',
+    "@codaco/interviewer@8.5.2'; rm -rf /",
+    'v8.5.2',
+  ])
+    await assert.rejects(
+      run(agentImpl, { hotfix: true, releaseRef }),
+      /Interviewer release tag/,
+      releaseRef,
+    );
+  await assert.rejects(
+    run(agentImpl, { ...HOTFIX_PINS_8, expectedVersion: '9.0.1' }),
+    /not on the release line/,
+  );
+});
+
+test('a line 8 hotfix runs that line’s journeys and names the rest not applicable', async () => {
+  const { agent, labels } = capturing(
+    makeAgent(lineJourneyResults(LINE_8_KEYS)),
+  );
+  const res = await run(agent, HOTFIX_PINS_8);
+  assert.deepEqual(
+    labels
+      .filter((l) => l.startsWith('journey:'))
+      .map((l) => l.slice(8))
+      .toSorted((a, b) => a.localeCompare(b)),
+    [...LINE_8_KEYS].toSorted((a, b) => a.localeCompare(b)),
+  );
+  assert.equal(res.verdict, 'PASS');
+  assert.equal(res.coverage, 'full');
+  assert.equal(res.certifying, true);
+  assert.deepEqual(res.releaseLine.notApplicable, [
+    'schema8-interviewer8',
+    'language-negotiation',
+    'offline-readiness',
+  ]);
+  assert.equal(res.releaseLine.ref, RELEASE_REF_8);
+  assert.equal(res.releaseLine.refCommit, HARNESS_8.refCommit);
+  assert.match(res.summaryMarkdown, /Not applicable on this line/);
+  // A journey the line never ran cannot be asked for on that line.
+  await assert.rejects(
+    run(makeAgent(lineJourneyResults(LINE_8_KEYS)), {
+      ...HOTFIX_PINS_8,
+      journeys: ['offline-readiness'],
+    }),
+    /not part of the Interviewer 8 release line/,
+  );
+  // A line subset is partial against the line, never certifying.
+  const subset = await run(makeAgent(lineJourneyResults(['pwa-offline'])), {
+    ...HOTFIX_PINS_8,
+    journeys: ['pwa-offline'],
+  });
+  assert.equal(subset.coverage, 'partial');
+  assert.equal(subset.certifying, false);
+  // A main-line run still runs every journey and names no release line.
+  const mainline = await run(
+    makeAgent(lineJourneyResults(Object.keys(EXPECTED_CHECKS))),
+    PINS,
+  );
+  assert.equal(mainline.verdict, 'PASS');
+  assert.equal(mainline.journeys.length, Object.keys(EXPECTED_CHECKS).length);
+  assert.equal(mainline.releaseLine, null);
+});
+
+test('a hotfix run is blocked unless its harness is exactly the line’s', async () => {
+  const blockedWith = async (harness, pattern, args = HOTFIX_PINS_8) => {
+    const base = makeAgent(lineJourneyResults(LINE_8_KEYS));
+    const res = await run(
+      (prompt, opts) =>
+        opts.label === 'preflight'
+          ? {
+              ...PREFLIGHT,
+              version: args.expectedVersion,
+              ...(harness === undefined ? {} : { harness }),
+            }
+          : base(prompt, opts),
+      args,
+    );
+    assert.equal(res.verdict, 'BLOCKED', String(pattern));
+    assert.ok(
+      res.preflightFailures.some((f) => pattern.test(f)),
+      `${pattern} not in ${JSON.stringify(res.preflightFailures)}`,
+    );
+  };
+  const without = (key) =>
+    Object.fromEntries(
+      Object.entries(LINE_8_CHECKS).filter(([k]) => k !== key),
+    );
+  await blockedWith(undefined, /did not report the release-line harness/);
+  await blockedWith(
+    { ok: false, error: 'tag missing' },
+    /could not be staged: tag missing/,
+  );
+  await blockedWith(
+    { ...HARNESS_8, ref: '@codaco/interviewer@8.5.1' },
+    /but this run names/,
+  );
+  await blockedWith({ ...HARNESS_8, refCommit: 'unknown' }, /no commit/);
+  await blockedWith({ ...HARNESS_8, line: 9 }, /release line 9/);
+  await blockedWith(
+    { ...HARNESS_8, harnessRoot: '/tmp/r' },
+    /not in this run's work directory/,
+  );
+  await blockedWith(
+    {
+      ...HARNESS_8,
+      harnessChanges: [['scripts', 'release-test', 'x.mjs'].join('/')],
+    },
+    /differs from .*x\.mjs/,
+  );
+  await blockedWith(
+    {
+      ...HARNESS_8,
+      coverage: {
+        expectedChecks: { ...LINE_8_CHECKS, 'schema8-interviewer8': 7 },
+      },
+    },
+    /ran schema8-interviewer8, which this run would not/,
+  );
+  await blockedWith(
+    { ...HARNESS_8, coverage: { expectedChecks: without('pwa-offline') } },
+    /pwa-offline, which that line's own release test never ran/,
+  );
+  await blockedWith(
+    {
+      ...HARNESS_8,
+      coverage: {
+        expectedChecks: { ...LINE_8_CHECKS, 'conduct-offline': 5 },
+      },
+    },
+    /conduct-offline: .* numbers 5 checks/,
+  );
+  await blockedWith({ ...HARNESS_8, coverage: {} }, /no expectedChecks table/);
+  await blockedWith(
+    { ...HARNESS_8, coverage: { expectedChecks: 'protocol-management' } },
+    /no expectedChecks table/,
+  );
+  // A line with no profile is main's own line: its tag must have run every
+  // journey main runs.
+  const line9 = {
+    hotfix: true,
+    releaseRef: '@codaco/interviewer@9.0.0',
+    expectedVersion: '9.0.1',
+    expectedCommit: 'c'.repeat(40),
+  };
+  await blockedWith(
+    { ...HARNESS_8, ref: line9.releaseRef, line: 9 },
+    /schema8-interviewer8, language-negotiation, offline-readiness, which that line's own release test never ran/,
+    line9,
+  );
+  // A hotfix tree without the build-info stamp says what it is missing.
+  const base = makeAgent(lineJourneyResults(LINE_8_KEYS));
+  const unstamped = await run(
+    (prompt, opts) =>
+      opts.label === 'preflight'
+        ? {
+            ...PREFLIGHT,
+            version: '8.5.3',
+            commit: 'unknown',
+            harness: HARNESS_8,
+          }
+        : base(prompt, opts),
+    HOTFIX_PINS_8,
+  );
+  assert.equal(unstamped.verdict, 'BLOCKED');
+  assert.ok(
+    unstamped.preflightFailures.some((f) =>
+      f.includes('scripts/release/write-build-info.mjs'),
+    ),
+  );
+});
+
+test('walker journeys run from the staged harness on a hotfix run', async () => {
+  const hotfix = capturing(makeAgent(lineJourneyResults(LINE_8_KEYS)));
+  await run(hotfix.agent, HOTFIX_PINS_8);
+  assert.match(
+    hotfix.prompts.preflight,
+    /release-line-harness\.mjs --app interviewer --ref '@codaco\/interviewer@8\.5\.2' --stage <workDir>\/harness/,
+  );
+  for (const key of ['conduct-offline', 'security-vault']) {
+    const prompt = hotfix.prompts[`journey:${key}`];
+    assert.match(
+      prompt,
+      /cd \/tmp\/x\/harness && node scripts\/release-test\//,
+    );
+    assert.doesNotMatch(prompt, /cd \/tmp\/r && node scripts\/release-test\//);
+  }
+  const mainline = capturing(
+    makeAgent(lineJourneyResults(Object.keys(EXPECTED_CHECKS))),
+  );
+  await run(mainline.agent, PINS);
+  assert.doesNotMatch(mainline.prompts.preflight, /release-line-harness/);
+  for (const key of [
+    'conduct-offline',
+    'security-vault',
+    'schema8-interviewer8',
+    'language-negotiation',
+    'offline-readiness',
+  ])
+    assert.match(
+      mainline.prompts[`journey:${key}`],
+      /cd \/tmp\/r && node scripts\/release-test\//,
+    );
+});
+
+const gitShow = (spec) => {
+  try {
+    return execFileSync('git', ['show', spec], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch {
+    throw new Error(
+      `${spec} is not in this clone — these tests read the released line's own harness; run git fetch origin --tags`,
+    );
+  }
+};
+
+test('the Interviewer 8 profile is exactly the 8.5.2 release test’s journeys', () => {
+  const profile = readCoverage(
+    'interviewer',
+    `const expectedChecks = ${extractObjectLiteral(source, 'releaseLineJourneys')};`,
+  ).expectedChecks;
+  const own = readCoverage(
+    'interviewer',
+    gitShow(`${RELEASE_REF_8}:.claude/workflows/interviewer-release-test.js`),
+  ).expectedChecks;
+  assert.deepEqual(
+    [...profile['8']].toSorted((a, b) => a.localeCompare(b)),
+    Object.keys(own).toSorted((a, b) => a.localeCompare(b)),
+  );
+  for (const key of profile['8'])
+    assert.equal(own[key], EXPECTED_CHECKS[key], key);
+  assert.deepEqual(own, LINE_8_CHECKS);
+});
+
+const stepsOf = (walker) =>
+  new Set(
+    [...walker.matchAll(/record\(\s*'([a-z0-9-]+)'/g)]
+      .map((m) => m[1])
+      .filter((step) => !['setup', 'watchdog', 'walk'].includes(step)),
+  );
+
+test('the line 8 prompts name the steps the 8.5.2 walkers record', async () => {
+  const hotfix = capturing(makeAgent(lineJourneyResults(LINE_8_KEYS)));
+  await run(hotfix.agent, HOTFIX_PINS_8);
+  const prompt = hotfix.prompts['journey:conduct-offline'];
+  const lineSteps = stepsOf(
+    gitShow(
+      `${RELEASE_REF_8}:scripts/release-test/interviewer-release-smoke-walker.mjs`,
+    ),
+  );
+  assert.ok(lineSteps.size >= 12, `found only ${lineSteps.size} steps`);
+  for (const step of lineSteps)
+    assert.ok(prompt.includes(`"${step}"`), `line 8 prompt omits ${step}`);
+  const mainSteps = stepsOf(
+    readFileSync(
+      path.join(
+        repoRoot,
+        'scripts/release-test/interviewer-release-smoke-walker.mjs',
+      ),
+      'utf8',
+    ),
+  );
+  const mainOnly = [...mainSteps].filter((step) => !lineSteps.has(step));
+  assert.ok(mainOnly.length > 0);
+  for (const step of mainOnly)
+    assert.ok(
+      !prompt.includes(`"${step}"`),
+      `line 8 prompt demands ${step}, which the 8.5.2 walker never records`,
+    );
+  assert.match(
+    hotfix.prompts['journey:session-management'],
+    /confirm "Exit this interview\?"/,
+  );
+  const mainline = capturing(
+    makeAgent(lineJourneyResults(Object.keys(EXPECTED_CHECKS))),
+  );
+  await run(mainline.agent, PINS);
+  assert.match(
+    mainline.prompts['journey:session-management'],
+    /confirm dialog "Exit interview"/,
   );
 });
