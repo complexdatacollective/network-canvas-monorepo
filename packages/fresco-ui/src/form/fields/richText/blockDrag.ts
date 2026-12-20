@@ -40,6 +40,18 @@ export const showBlockDrag = (view: EditorView, drag: BlockDrag | null) => {
 export const endBlockDrag = (tr: Transaction): Transaction =>
   tr.setMeta(BLOCK_DRAG, null);
 
+/** The properties that decide where the browser breaks a line of text. */
+const LINE_BREAKING_PROPERTIES = [
+  'white-space-collapse',
+  'text-wrap-mode',
+  'text-wrap-style',
+  'overflow-wrap',
+  'word-break',
+  'line-break',
+  'hyphens',
+  'tab-size',
+] as const;
+
 /**
  * What a block looks like where it would go: a copy of it as it is drawn,
  * faded, with nothing in it to reach, to read out or to hear (its tab, its
@@ -50,6 +62,21 @@ export const endBlockDrag = (tr: Transaction): Transaction =>
 export const copyOfBlock = (element: HTMLElement): HTMLElement => {
   const copy = element.cloneNode(true);
   if (!(copy instanceof HTMLElement)) return document.createElement('div');
+  // Its lines break where the block's do. Where the browser breaks a line
+  // depends on properties inherited from what is round the block (the
+  // editor keeps spaces as typed, and `text-pretty` is not applied to text
+  // whose spaces are kept), and the copy may be drawn somewhere else, so
+  // each element of the copy takes those properties from its original.
+  const originals = [element, ...element.querySelectorAll('*')];
+  const copies = [copy, ...copy.querySelectorAll('*')];
+  originals.forEach((original, index) => {
+    const each = copies[index];
+    if (!(each instanceof HTMLElement)) return;
+    const drawn = getComputedStyle(original);
+    for (const property of LINE_BREAKING_PROPERTIES) {
+      each.style.setProperty(property, drawn.getPropertyValue(property));
+    }
+  });
   copy.style.removeProperty('display');
   copy.classList.remove('ProseMirror-selectednode');
   for (const drawnOver of copy.querySelectorAll(
@@ -67,13 +94,6 @@ export const copyOfBlock = (element: HTMLElement): HTMLElement => {
   }
   for (const each of [copy, ...copy.querySelectorAll('[contenteditable]')]) {
     each.setAttribute('contenteditable', 'false');
-  }
-  // Its lines break where the block's do: the browser balances the lines of
-  // text that is not being edited (`text-pretty`), and not of text that is.
-  for (const each of [copy, ...copy.querySelectorAll('*')]) {
-    if (each instanceof HTMLElement) {
-      each.style.setProperty('text-wrap-style', 'auto');
-    }
   }
   copy.setAttribute('aria-hidden', 'true');
   copy.inert = true;

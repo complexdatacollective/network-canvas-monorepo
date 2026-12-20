@@ -2352,11 +2352,19 @@ export const TextPickedUpOnACard: Story = {
     // text's top.
     await expect(copied.left).toBeCloseTo(to.x, 0);
     await expect(copied.top - to.y).toBeCloseTo(original.top - from.y, 0);
-    // Its lines break where the block's do: not balanced, as text that is
-    // not being edited otherwise is.
-    for (const each of [copy, ...copy.querySelectorAll('*')]) {
-      await expect(getComputedStyle(each).textWrapStyle).toBe('auto');
-    }
+    // Its lines break where the block's do: each element of the copy is
+    // wrapped as its original is.
+    const originals = [block, ...block.querySelectorAll('*')];
+    const copies = [copy, ...copy.querySelectorAll('*')];
+    const wrapping = (each: Element) => {
+      const drawn = getComputedStyle(each);
+      return [
+        drawn.whiteSpaceCollapse,
+        drawn.textWrapMode,
+        drawn.textWrapStyle,
+      ];
+    };
+    await expect(copies.map(wrapping)).toEqual(originals.map(wrapping));
     await expect(lineStarts(copy)).toEqual(breaks);
 
     page.dispatchEvent(
