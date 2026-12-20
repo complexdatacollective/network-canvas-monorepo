@@ -1,7 +1,7 @@
 ---
 title: Etiquetado de nodos
 navOrder: 13
-translatedFrom: b6c2df5a2b0acfb696a2682c6981f4de123eb453
+translatedFrom: c49905a76c2f13f4a4315910fba84816d83f5e37
 ---
 
 ## La Etiqueta {#the-label}
@@ -26,7 +26,7 @@ Si el atributo que encuentra la etiqueta predeterminada está [cifrado](/es/desi
 
 ### La etiqueta predeterminada en otros idiomas {#the-default-label-in-other-languages}
 
-La palabra «Node» de la etiqueta predeterminada forma parte de la redacción que aporta Network Canvas. En los idiomas para los que Network Canvas aporta su propia redacción, la etiqueta predeterminada muestra la traducción de esta palabra en lugar de «Node». En cualquier otro idioma, escribe la traducción en la [tabla de traducciones](/es/design-protocols/tutorials/translating-your-protocol#interview-text), en el mensaje **Etiqueta predeterminada de los nodos** de la redacción de la entrevista. Un cambio en ese mensaje se aplica a todos los tipos de nodo que usan la etiqueta predeterminada. Consulta [Palabras que aporta Network Canvas](/es/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies).
+La palabra «Nodo» de la etiqueta predeterminada forma parte de la redacción que aporta Network Canvas. Durante la entrevista, esta palabra se muestra en el idioma de la persona participante si Network Canvas incluye redacción integrada para ese idioma. Para cualquier otro idioma, traduce la redacción de la etiqueta predeterminada en la [tabla de traducciones](/es/design-protocols/tutorials/translating-your-protocol#interview-text), donde figura como el mensaje **Etiqueta predeterminada de los nodos**, entre los mensajes de la redacción de la entrevista. Un cambio en ese mensaje se aplica a todos los tipos de nodo que usan la etiqueta predeterminada. Mientras esa redacción no esté traducida, las personas participantes que usan ese idioma ven la palabra en otro de los idiomas del protocolo. Consulta [Palabras que aporta Network Canvas](/es/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies).
 
 ## Cambiar la Etiqueta {#changing-the-label}
 

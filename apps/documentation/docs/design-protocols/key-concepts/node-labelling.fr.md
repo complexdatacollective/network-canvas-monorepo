@@ -1,7 +1,7 @@
 ---
 title: Libellés des nœuds
 navOrder: 13
-translatedFrom: b6c2df5a2b0acfb696a2682c6981f4de123eb453
+translatedFrom: c49905a76c2f13f4a4315910fba84816d83f5e37
 ---
 
 ## Le Libellé {#the-label}
@@ -26,7 +26,7 @@ Si l’attribut que trouve le libellé par défaut est [chiffré](/fr/design-pro
 
 ### Le libellé par défaut dans d’autres langues {#the-default-label-in-other-languages}
 
-Le mot « Nœud » du libellé par défaut fait partie des formulations fournies par Network Canvas. Dans les langues pour lesquelles Network Canvas fournit ces formulations, le libellé par défaut affiche la traduction de ce mot à la place de « Nœud ». Dans toute autre langue, saisissez la traduction de ce mot dans le [tableau des traductions](/fr/design-protocols/tutorials/translating-your-protocol#interview-text), où elle correspond au message **Libellé de nœud par défaut** de la formulation de l’entretien. Une modification de ce message s’applique à tous les types de nœuds qui utilisent le libellé par défaut. Voir [Formulations fournies par Network Canvas](/fr/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies).
+Le mot « Nœud » du libellé par défaut est une formulation fournie par Network Canvas. Pendant l’entretien, ce mot s’affiche dans la langue de la personne participante si Network Canvas fournit une formulation intégrée pour cette langue. Pour toute autre langue, traduisez la formulation du libellé par défaut dans le [tableau des traductions](/fr/design-protocols/tutorials/translating-your-protocol#interview-text), où elle correspond au message **Libellé de nœud par défaut** du groupe **Formulation de l’entretien**. Une modification de ce message s’applique à tous les types de nœuds qui utilisent le libellé par défaut. Tant que la formulation n’est pas traduite, les personnes participantes qui utilisent cette langue voient le mot dans l’une des autres langues du protocole. Voir [Formulations fournies par Network Canvas](/fr/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies).
 
 ## Modifier le Libellé {#changing-the-label}
 
