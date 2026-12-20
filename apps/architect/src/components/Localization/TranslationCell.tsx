@@ -15,9 +15,10 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import {
   RICH_TEXT_COVERED_TOP,
   type RichTextAssetBlocks,
-  type RichTextOutsideHistory,
+  type RichTextOutsideValue,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useFormFieldScope } from '@codaco/fresco-ui/form/store/formStoreProvider';
+import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 import {
   markdownElementsFor,
   RenderMarkdown,
@@ -87,6 +88,7 @@ import { cx } from '~/utils/cva';
 
 import { useStablePath } from './cellNames';
 import { formVariables } from './formTranslations';
+import { describeLanguage } from './languageChoices';
 import {
   findRow,
   cellMessage,
@@ -118,6 +120,20 @@ import { useLanguageName } from './useLanguageName';
  */
 const UNTRANSLATED_VERSIONS = 'Some versions are not translated yet.';
 
+/**
+ * The description of an empty cell whose wording participants see in
+ * another language (`language`, its English name). Read only by a screen
+ * reader, so English, as `UNTRANSLATED_VERSIONS` is: a sighted user sees the
+ * cell's "Shown in …" tag.
+ */
+const notTranslatedDescription = (
+  language: string,
+  unlessBrowserLists: boolean,
+) =>
+  unlessBrowserLists
+    ? `Not translated yet. Participants see it in ${language}, unless their browser also lists a language that has a translation.`
+    : `Not translated yet. Participants see it in ${language}.`;
+
 const messages = defineMessages({
   shownIn: {
     id: 'architect.localization.translationTable.shownIn',
@@ -130,19 +146,6 @@ const messages = defineMessages({
     defaultMessage: 'Shown in {language}*',
     description:
       'Tag in an empty cell of the translation table, under the wording participants see instead of the missing translation, when they may see another language instead. The asterisk refers to a note below the table explaining that the participant’s browser can list a language that has a translation. language is the language of the wording shown.',
-  },
-  notTranslated: {
-    id: 'architect.localization.translationTable.notTranslated',
-    defaultMessage: 'Not translated yet. Participants see it in {language}.',
-    description:
-      'Screen-reader description of an empty cell of the translation table, when participants see a closely related language instead, such as Brazilian Portuguese for European Portuguese. language is that language.',
-  },
-  notTranslatedUnlessBrowserLists: {
-    id: 'architect.localization.translationTable.notTranslatedUnlessBrowserLists',
-    defaultMessage:
-      'Not translated yet. Participants see it in {language}, unless their browser also lists a language that has a translation.',
-    description:
-      'Screen-reader description of an empty cell of the translation table. Participants see the wording in another language their web browser lists, when it has a translation in one, and otherwise in language: the protocol’s default language, or failing that another of its languages.',
   },
   formFieldTextsInRows: {
     id: 'architect.localization.translationTable.formFieldTextsInRows',
@@ -452,11 +455,11 @@ const DynamicSummary = ({
  */
 const SuppliedWordingTag = () => {
   const intl = useAppIntl();
+  const interfaceLanguage = useInterfaceLanguage();
   return (
     <p className="px-3 pb-2">
       <span
-        lang={intl.locale}
-        dir="auto"
+        {...interfaceLanguage}
         data-supplied-wording=""
         className="text-match-parent rounded-sm bg-current/8 px-1.5 text-xs leading-5 text-current/80"
       >
@@ -472,8 +475,9 @@ const SuppliedWordingTag = () => {
  */
 const UntranslatedVersion = () => {
   const intl = useAppIntl();
+  const interfaceLanguage = useInterfaceLanguage();
   return (
-    <span lang={intl.locale} dir="auto" className="text-match-parent">
+    <span {...interfaceLanguage} className="text-match-parent">
       {intl.formatMessage(messages.versionNotTranslated)}
     </span>
   );
@@ -497,6 +501,7 @@ const Fallback = ({
   blockFrames?: boolean;
 }) => {
   const intl = useAppIntl();
+  const interfaceLanguage = useInterfaceLanguage();
   const languageName = useLanguageName();
   const shown = fallbackFor(value, locale, localization);
 
@@ -504,14 +509,17 @@ const Fallback = ({
     return (
       <p
         id={id}
-        lang={intl.locale}
         className={cx(
           CELL_TEXT_CLASSES,
           blockFrames && BLOCK_FRAMES_PADDING,
           'pointer-events-none col-start-1 row-start-1 text-current/60 italic',
         )}
       >
-        {intl.formatMessage(messages.noTranslation)}
+        {/* Laid out as the cell's text is, in the cell's language; the
+            note itself is in Architect's. */}
+        <span {...interfaceLanguage}>
+          {intl.formatMessage(messages.noTranslation)}
+        </span>
       </p>
     );
   }
@@ -560,8 +568,7 @@ const Fallback = ({
         <>
           {starting === undefined && (
             <span
-              lang={intl.locale}
-              dir="auto"
+              {...interfaceLanguage}
               aria-hidden
               className="text-match-parent max-w-full rounded-sm bg-current/8 px-1.5 text-xs leading-5 text-current/80"
             >
@@ -573,12 +580,10 @@ const Fallback = ({
               )}
             </span>
           )}
-          <span lang={intl.locale} className="sr-only">
-            {intl.formatMessage(
-              unlessBrowserLists
-                ? messages.notTranslatedUnlessBrowserLists
-                : messages.notTranslated,
-              { language },
+          <span lang="en" className="sr-only">
+            {notTranslatedDescription(
+              describeLanguage(shown.lang, 'en').name,
+              unlessBrowserLists,
             )}
           </span>
         </>
@@ -589,13 +594,12 @@ const Fallback = ({
 
 /** Why the cell's text cannot be saved, in Architect's language. */
 const ProblemNote = ({ id, children }: { id: string; children: string }) => {
-  const intl = useAppIntl();
+  const interfaceLanguage = useInterfaceLanguage();
   return (
     <output
       id={id}
       aria-live="polite"
-      lang={intl.locale}
-      dir="auto"
+      {...interfaceLanguage}
       className="text-destructive-ink text-match-parent block px-3 pb-2 text-sm"
     >
       {children}
@@ -1280,8 +1284,8 @@ const conditionSubjectOf = (stage: Stage): ConditionSubject => {
  * conditions as the stage editor does: its logic blocks can test new rules
  * (see `useDefinitionsInTable`). `locale` is the language of the cell whose
  * editor writes them, which keeps the change as one of its own, unsaved
- * until the table is saved, and a step of the editor's undo history
- * (`history`, see `useCellLogicHistory`); without it they are only read.
+ * until the table is saved, and a step of the editor's undo history (see
+ * `useCellLogicHistory`); without it they are only read.
  *
  * Built-in wording can also show its contextual attributes (`contextual`),
  * some of which it must show. Interface text belongs to no stage: it shows
@@ -1295,22 +1299,23 @@ const useDynamicSite = (
 ): Readonly<{
   site: DynamicMessageSite;
   owner: EditorOwner | null;
-  history: RichTextOutsideHistory | undefined;
 }> => {
   const protocol = useAppSelector(getProtocol);
   const stablePath = useStablePath(path);
   const history = useCellLogicHistory(path, locale);
   const definitions = useDefinitionsInTable(
     ownerOfTextPath(path),
-    locale === undefined ? undefined : { path, locale, history },
+    locale === undefined ? undefined : { path, locale },
   );
   const conditions = definitions?.conditions;
   const functions = definitions?.functions;
   const interfaceText = site === 'interfaceText';
   const owner = useMemo(
     () =>
-      interfaceText ? null : cellEditorOwner(stablePath, conditions, functions),
-    [interfaceText, stablePath, conditions, functions],
+      interfaceText
+        ? null
+        : cellEditorOwner(stablePath, conditions, functions, history),
+    [interfaceText, stablePath, conditions, functions, history],
   );
   const messageSite = useMemo((): DynamicMessageSite => {
     if (interfaceText) {
@@ -1380,22 +1385,24 @@ const useDynamicSite = (
     conditions,
     functions,
   ]);
-  return { site: messageSite, owner, history };
+  return { site: messageSite, owner };
 };
 
 /**
  * The owner of the text of a cell, for its editor (`EditorOwnerContext`): the
  * stage, or the codebook entity type whose definition the text is, with the
  * conditions and uses of functions as the table holds them, and how the
- * cell writes them (see `useDefinitionsInTable`). Where they are only read
- * (the editor in a pill's popover), it has no `writeDefinitions`, so that
- * only the wording of its logic can be changed. Null where there is no
- * owner.
+ * cell writes them (see `useDefinitionsInTable`), each write a step of the
+ * cell's undo history (`history`, see `useCellLogicHistory`). Where they are
+ * only read (the editor in a pill's popover), it has no `writeDefinitions`,
+ * so that only the wording of its logic can be changed. Null where there is
+ * no owner.
  */
 const cellEditorOwner = (
   path: TranslationRow['path'],
   conditions: DefinitionsInTable | undefined,
   functions: DefinitionsInTable | undefined,
+  history: RichTextOutsideValue | undefined,
 ): EditorOwner | null => {
   if (conditions === undefined || functions === undefined) return null;
   const setConditions = conditions.set;
@@ -1441,6 +1448,7 @@ const cellEditorOwner = (
             setFunctions(next.functions);
           }
         },
+        ...(history !== undefined && { history }),
       }),
   };
 };
@@ -1478,10 +1486,10 @@ const CellFieldSummary = ({
 /** Below the text of a form: where its fields' questions are translated. */
 const FormTextNote = () => {
   const intl = useAppIntl();
+  const interfaceLanguage = useInterfaceLanguage();
   return (
     <p
-      lang={intl.locale}
-      dir="auto"
+      {...interfaceLanguage}
       className="text-match-parent px-3 pb-2 text-sm text-current/70"
     >
       {intl.formatMessage(messages.formFieldTextsInRows)}
@@ -1515,11 +1523,7 @@ const FormContentCell = ({
 }: TranslationCellProps & { formPath: TranslationRow['path'] }) => {
   const { row, locale, localization, labelledBy } = props;
   const protocol = useAppSelector(getProtocol);
-  const { site, owner, history } = useDynamicSite(
-    row.path,
-    'formField',
-    locale,
-  );
+  const { site, owner } = useDynamicSite(row.path, 'formField', locale);
   // The levels of heading that the form's declaration allows, as the stage
   // editor offers them.
   const { topHeadingLevel } = textFieldPropsFor(row);
@@ -1611,7 +1615,6 @@ const FormContentCell = ({
             {...(topHeadingLevel !== undefined && { topHeadingLevel })}
             variables={variables}
             editing={{ kind: 'translation' }}
-            {...(history !== undefined && { outsideHistory: history })}
           />
         </EditorOwnerContext>
       )}
@@ -1642,7 +1645,6 @@ const AS_WRITTEN: CellWording = {
 const DynamicTextCell = ({
   site,
   owner,
-  logicHistory,
   wording = AS_WRITTEN,
   shape,
   marksSupplied = false,
@@ -1651,12 +1653,6 @@ const DynamicTextCell = ({
   Readonly<{
     site: DynamicMessageSite;
     owner: EditorOwner | null;
-    /**
-     * The history of the logic that the cell changes, which its editor's
-     * undo history takes in (see `useCellLogicHistory`); absent where the
-     * cell changes no logic.
-     */
-    logicHistory?: RichTextOutsideHistory | undefined;
     wording?: CellWording;
     /** How the text's field declares it (see `RichTextCell`). */
     shape: Readonly<{
@@ -1756,9 +1752,6 @@ const DynamicTextCell = ({
             site={site}
             showsProblems={false}
             className={CELL_EDITOR_CLASSES}
-            {...(logicHistory !== undefined && {
-              outsideHistory: logicHistory,
-            })}
           />
         </EditorOwnerContext>
       )}
@@ -1771,7 +1764,7 @@ const DynamicCell = ({
   dynamicValues,
   ...props
 }: TranslationCellProps & { dynamicValues: DynamicValueSite }) => {
-  const { site, owner, history } = useDynamicSite(
+  const { site, owner } = useDynamicSite(
     props.row.path,
     dynamicValues,
     props.locale,
@@ -1782,7 +1775,6 @@ const DynamicCell = ({
       {...props}
       site={site}
       owner={owner}
-      logicHistory={history}
       shape={textFieldPropsFor(props.row)}
     />
   );

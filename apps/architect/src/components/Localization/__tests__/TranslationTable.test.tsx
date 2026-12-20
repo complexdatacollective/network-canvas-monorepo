@@ -80,8 +80,10 @@ const trilingual: CurrentProtocol = {
   ],
 };
 
-const renderTable = (protocol: CurrentProtocol = trilingual) =>
-  renderTranslationTable(protocol);
+const renderTable = (
+  protocol: CurrentProtocol = trilingual,
+  options?: Parameters<typeof renderTranslationTable>[1],
+) => renderTranslationTable(protocol, options);
 
 type Rendered = RenderedTable;
 
@@ -597,6 +599,50 @@ describe('TranslationTable', () => {
     expect(english).toHaveAccessibleDescription(
       `Not translated into any language. ${ONLY_ENGLISH}`,
     );
+  });
+
+  it('says that a string is not translated in Architect’s language and direction, in a column of another', async () => {
+    const { user } = renderTable({
+      ...trilingual,
+      localization: { defaultLocale: 'ar', locales: ['ar', 'en'] },
+      stages: [
+        {
+          id: createProtocolObjectId(),
+          type: 'Information',
+          label: { ar: 'مرحبا' },
+          content: { ar: 'اقرأ هذا أولا' },
+        },
+      ],
+    });
+
+    await user.clear(await openPlainCell(user, '1', 'Stage name', 'Arabic'));
+    await user.keyboard('{Escape}');
+    const arabic = await closedCellOnceLeft(
+      cellName('1', 'Stage name', 'Arabic'),
+    );
+    const cell = tableCellOf(arabic);
+    expect(cell).toHaveAttribute('dir', 'rtl');
+    // English, left to right, so that its full stop stays at its end.
+    const note = within(cell).getByText('Not translated into any language.');
+    expect(note.closest('[lang]')).toHaveAttribute('lang', 'en');
+    expect(note.closest('[dir]')).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('describes an empty cell to a screen reader in English, whatever Architect’s language is', async () => {
+    renderTable(trilingual, { interfaceLocale: 'ar' });
+    // Named in Arabic, Architect's language, which sets the stage's number
+    // and name, and each step of the row's name, apart from the words around
+    // them.
+    const frenchTitle = await closedCellOnceLeft(
+      /Stage 1.*⁨Stage name⁩ الفرنسية$/,
+    );
+    const description = within(tableCellOf(frenchTitle)).getByText(
+      /^Not translated yet\./,
+    );
+    expect(description).toHaveTextContent(
+      'Not translated yet. Participants see it in English, unless their browser also lists a language that has a translation.',
+    );
+    expect(description).toHaveAttribute('lang', 'en');
   });
 
   it('refuses to save while a cell cannot be saved, and takes focus to it', async () => {

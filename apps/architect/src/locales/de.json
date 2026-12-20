@@ -469,8 +469,6 @@
   "architect.localization.translationTable.noMatches": "Nichts entspricht Ihrer Suche.",
   "architect.localization.translationTable.noTexts": "Dieses Protokoll enthält noch nichts, was Teilnehmende lesen könnten.",
   "architect.localization.translationTable.noTranslation": "In keine Sprache übersetzt.",
-  "architect.localization.translationTable.notTranslated": "Noch nicht übersetzt. Teilnehmende sehen es auf {language}.",
-  "architect.localization.translationTable.notTranslatedUnlessBrowserLists": "Noch nicht übersetzt. Teilnehmende sehen es auf {language}, es sei denn, ihr Browser nennt auch eine Sprache, in der es eine Übersetzung gibt.",
   "architect.localization.translationTable.notUsed": "In der Sprache „{language}“ nicht verwendet",
   "architect.localization.translationTable.onlyTranslation": "Dies ist die einzige Übersetzung, und sie liegt auf {language} vor. Fügen Sie eine Übersetzung in einer anderen Sprache hinzu, bevor Sie sie leeren.",
   "architect.localization.translationTable.problemInNamedPlace": "Es wurde nichts gespeichert, weil diese Übersetzungen an folgender Stelle zu einem Problem führen würden: {place}, „{name}“. Details: {details}",

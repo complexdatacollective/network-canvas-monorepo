@@ -46,13 +46,22 @@ const storedValue = (
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- dataFileAnswer returns a value of the attribute's type (a number, a Boolean, option values) or the file's own text, which are all attribute values
   dataFileAnswer(variable, value, kind) as AttributeValue | undefined;
 
-const fileExtension = (fileName: string) => fileName.split('.').pop();
+/**
+ * The kind of a data file, as the interview reads it: a file whose name ends
+ * in `.csv` is a CSV file, and any other a JSON network (`loadExternalData`).
+ */
+export const dataFileKindOfName = (fileName: string): 'csv' | 'json' =>
+  fileName.split('.').pop() === 'csv' ? 'csv' : 'json';
 
 /**
  * The answers of nodes made from a data file, typed by the attributes that the
  * column mapping stored them in (`storedValue`). A value that its attribute
  * cannot store is left out, so one bad cell never stops the roster from
  * loading.
+ *
+ * A categorical attribute that columns are mapped to the options of has the
+ * options that they select (`applyColumnMapping`), which are its own option
+ * values, so its answer is kept as it is.
  *
  * A position is stored on a node under the id of a layout in the codebook's
  * `layouts`, beside its variables, so a value stored under a layout's id is
@@ -67,7 +76,7 @@ export const withCodebookTypes = (
   variables: Variables | undefined,
   layouts?: Layouts,
 ): NcNode[] => {
-  const kind = fileExtension(sourceFile) === 'csv' ? 'csv' : 'json';
+  const kind = dataFileKindOfName(sourceFile);
   return nodes.map((node) => {
     const attributes = Object.fromEntries(
       Object.entries(node[entityAttributesProperty]).flatMap(([key, value]) => {

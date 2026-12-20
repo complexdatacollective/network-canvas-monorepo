@@ -1150,6 +1150,7 @@
   "protocolBuilder.logic.ifNotWordingDescription": "Une version de la formulation lorsque les règles que vous définissez ne sont pas satisfaites, et une autre version dans le cas contraire.",
   "protocolBuilder.logic.ifWordingDescription": "Une version de la formulation lorsque les règles que vous définissez sont satisfaites, et une autre version dans le cas contraire.",
   "protocolBuilder.logic.logicLabel": "Logique",
+  "protocolBuilder.logic.logicOnAttribute": "{logic} : {attribute}",
   "protocolBuilder.logic.noAnswersOrCasesUnavailable": "Aucun attribut catégoriel, ordinal ou booléen, ni aucun attribut contextuel comportant des cas, ne peut être utilisé ici.",
   "protocolBuilder.logic.noNumbersUnavailable": "Aucun attribut numérique ne peut être utilisé ici.",
   "protocolBuilder.logic.noRulesUnavailable": "Les règles ne peuvent pas être utilisées ici, car il n’y a aucune personne participante, aucun nœud ni aucun lien auxquels les appliquer.",

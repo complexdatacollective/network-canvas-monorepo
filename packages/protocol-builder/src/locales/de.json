@@ -1150,6 +1150,7 @@
   "protocolBuilder.logic.ifNotWordingDescription": "Eine Variante des Wortlauts, wenn die von Ihnen festgelegten Regeln nicht erfüllt sind, und andernfalls eine andere Variante.",
   "protocolBuilder.logic.ifWordingDescription": "Eine Variante des Wortlauts, wenn die von Ihnen festgelegten Regeln erfüllt sind, und andernfalls eine andere Variante.",
   "protocolBuilder.logic.logicLabel": "Logik",
+  "protocolBuilder.logic.logicOnAttribute": "{logic}: {attribute}",
   "protocolBuilder.logic.noAnswersOrCasesUnavailable": "Hier kann weder ein kategoriales, ordinales oder boolesches Attribut noch ein Kontextattribut mit Fällen verwendet werden.",
   "protocolBuilder.logic.noNumbersUnavailable": "Hier kann kein Zahlenattribut verwendet werden.",
   "protocolBuilder.logic.noRulesUnavailable": "Hier können keine Regeln verwendet werden, weil es keine teilnehmende Person, keinen Knoten und keine Kante gibt, die sie prüfen könnten.",

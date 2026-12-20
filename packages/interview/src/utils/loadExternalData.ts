@@ -4,6 +4,7 @@ import { hash } from 'ohash';
 import {
   type Codebook,
   dataFileAnswer,
+  dataFileOptionColumnsAnswer,
   type NodeDefinition,
   readRosterCsv,
 } from '@codaco/protocol-validation';
@@ -139,22 +140,33 @@ export default loadExternalData;
 
 /**
  * Which column of a data file is stored in which attribute of the node type
- * that a stage creates (the stage's or the panel's `columnMapping`). A column
- * with no entry is not stored.
+ * that a stage creates (the stage's or the panel's `columnMapping`), or in
+ * which option of a categorical attribute (`option`). A column with no entry
+ * is not stored.
  */
 export type ColumnMappingEntries = readonly Readonly<{
   column: string;
   variable: string;
+  option?: string | number;
 }>[];
 
 /**
- * The layouts of the codebook, and the names that the node type gives them
- * for its data files (`rosterLayoutNames`), by which a data file's columns
- * give positions.
+ * What a data file's rows are read with, beside the mapping:
+ *
+ * - the layouts of the codebook, and the names that the node type gives them
+ *   for its data files (`rosterLayoutNames`), by which a data file's columns
+ *   give positions;
+ * - the node type's attributes (`variables`) and the kind of file (`kind`),
+ *   by which the columns mapped to the options of a categorical attribute
+ *   give its answer (`dataFileOptionColumnsAnswer`). Without the attributes,
+ *   such columns give nothing, and without the kind, the file is read as a
+ *   JSON network, whose true and false are Booleans.
  */
-export type LayoutColumns = Readonly<{
+type DataFileReading = Readonly<{
   layouts?: Codebook['layouts'];
   rosterLayoutNames?: NodeDefinition['rosterLayoutNames'];
+  variables?: NodeDefinition['variables'];
+  kind?: 'csv' | 'json';
 }>;
 
 type LayoutColumn = Readonly<{ layoutId: string; axis?: 'x' | 'y' }>;
@@ -169,7 +181,7 @@ type LayoutColumn = Readonly<{ layoutId: string; axis?: 'x' | 'y' }>;
  * written elsewhere may spell the same text decomposed.
  */
 const layoutColumnOf = (
-  { layouts, rosterLayoutNames }: LayoutColumns,
+  { layouts, rosterLayoutNames }: DataFileReading,
   heading: string,
 ): LayoutColumn | undefined => {
   if (layouts === undefined) return undefined;
@@ -197,6 +209,13 @@ const coordinateOf = (value: unknown): number | undefined => {
   return typeof number === 'number' ? number : undefined;
 };
 
+/** Refuses a mapping that maps two columns to one place (`target`). */
+const refuseColumns = (earlier: string, column: string, target: string) => {
+  throw new Error(
+    `The data file columns ${JSON.stringify(earlier)} and ${JSON.stringify(column)} are both mapped to ${target}.`,
+  );
+};
+
 /**
  * A node for each row of a data file, carrying only the columns that the
  * mapping names, each stored under the attribute it is mapped to, and the
@@ -206,26 +225,99 @@ const coordinateOf = (value: unknown): number | undefined => {
  * does not declare. A column that the mapping names is never read as a
  * position.
  *
+ * The columns mapped to the options of one categorical attribute give it one
+ * answer: the options whose columns are true (`dataFileOptionColumnsAnswer`).
+ *
  * Two columns mapped to one attribute are refused, because keeping either would
- * silently drop the other column's values, and so are two columns that give
- * the same position, or the same coordinate of one.
+ * silently drop the other column's values, and so are a column mapped to an
+ * attribute together with columns mapped to its options, two columns mapped to
+ * one option, and two columns that give the same position, or the same
+ * coordinate of one.
  */
 export const applyColumnMapping = (
   mapping: ColumnMappingEntries,
   subjectType: string,
-  layoutColumns: LayoutColumns = {},
+  reading: DataFileReading = {},
 ) => {
   const columnByVariable = new Map<string, string>();
-  for (const { column, variable } of mapping) {
+  const optionColumnsByVariable = new Map<
+    string,
+    { column: string; option: string | number }[]
+  >();
+  for (const { column, variable, option } of mapping) {
     const earlier = columnByVariable.get(variable);
+    const optionColumns = optionColumnsByVariable.get(variable);
+    if (option === undefined) {
+      if (earlier !== undefined && earlier !== column) {
+        refuseColumns(
+          earlier,
+          column,
+          `the attribute ${JSON.stringify(variable)}`,
+        );
+      }
+      const [first] = optionColumns ?? [];
+      if (first !== undefined && first.column !== column) {
+        refuseColumns(
+          first.column,
+          column,
+          `the attribute ${JSON.stringify(variable)} and its options`,
+        );
+      }
+      columnByVariable.set(variable, column);
+      continue;
+    }
     if (earlier !== undefined && earlier !== column) {
-      throw new Error(
-        `The data file columns ${JSON.stringify(earlier)} and ${JSON.stringify(column)} are both mapped to the attribute ${JSON.stringify(variable)}.`,
+      refuseColumns(
+        earlier,
+        column,
+        `the attribute ${JSON.stringify(variable)} and its options`,
       );
     }
-    columnByVariable.set(variable, column);
+    const same = optionColumns?.find(
+      (candidate) => String(candidate.option) === String(option),
+    );
+    if (same !== undefined && same.column !== column) {
+      refuseColumns(
+        same.column,
+        column,
+        `the option ${JSON.stringify(option)} of the attribute ${JSON.stringify(variable)}`,
+      );
+    }
+    optionColumnsByVariable.set(variable, [
+      ...(optionColumns ?? []),
+      { column, option },
+    ]);
   }
-  const mappedColumns = new Set(columnByVariable.values());
+  const mappedColumns = new Set([
+    ...columnByVariable.values(),
+    ...[...optionColumnsByVariable.values()].flatMap((columns) =>
+      columns.map(({ column }) => column),
+    ),
+  ]);
+  const { variables, kind = 'json' } = reading;
+
+  // The answer that a row's option columns give each attribute.
+  const optionAnswersOf = (
+    row: NcNode[EntityAttributesProperty],
+  ): [string, VariableValue][] =>
+    [...optionColumnsByVariable].flatMap(([variable, columns]) => {
+      const target =
+        variables !== undefined && Object.hasOwn(variables, variable)
+          ? variables[variable]
+          : undefined;
+      if (target === undefined) return [];
+      const answer = dataFileOptionColumnsAnswer(
+        target,
+        columns.map(({ column, option }) => ({
+          option,
+          value: Object.hasOwn(row, column) ? row[column] : undefined,
+        })),
+        kind,
+      );
+      return answer === undefined
+        ? []
+        : [[variable, VariableValueSchema.parse(answer)]];
+    });
 
   // The positions that a row's unmapped columns give, by layout id.
   const positionsOf = (
@@ -236,7 +328,7 @@ export const applyColumnMapping = (
     const coordinates = new Map<string, { x?: number; y?: number }>();
     for (const [heading, value] of Object.entries(row)) {
       if (mappedColumns.has(heading)) continue;
-      const layoutColumn = layoutColumnOf(layoutColumns, heading);
+      const layoutColumn = layoutColumnOf(reading, heading);
       if (layoutColumn === undefined) continue;
       const { layoutId, axis } = layoutColumn;
       const key = axis === undefined ? layoutId : `${layoutId}_${axis}`;
@@ -288,6 +380,7 @@ export const applyColumnMapping = (
         const value = Object.hasOwn(row, column) ? row[column] : undefined;
         return value === undefined ? [] : [[variable, value] as const];
       }),
+      ...optionAnswersOf(row),
     ]);
 
     return {

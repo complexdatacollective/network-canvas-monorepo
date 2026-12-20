@@ -218,29 +218,20 @@ export const ProblemsOnceTheRulesAreChanged: Story = {
     ).toBeVisible();
     await expect(settings.queryByText(noRules)).toBeNull();
 
+    // Deleted without asking first, as the editor's Undo takes it back.
     await userEvent.click(
       settings.getByRole('button', { name: /^Delete rule:/ }),
-    );
-    // Asked first; the settings stay open behind the question.
-    await userEvent.click(
-      within(
-        await within(canvasElement.ownerDocument.body).findByRole('dialog', {
-          name: 'Are you sure?',
-        }),
-      ).getByRole('button', { name: 'Delete' }),
     );
     await expect(await settings.findByText(noRules)).toBeVisible();
     // Only the “If”, whose rules were changed.
     await expect(settings.getAllByText(noRules)).toHaveLength(1);
-    // The question has gone, and focus is back in the settings: on the
-    // button that adds a rule to the “If”, which has no rules left.
-    await waitFor(() =>
-      expect(
-        within(canvasElement.ownerDocument.body).queryByRole('dialog', {
-          name: 'Are you sure?',
-        }),
-      ).toBeNull(),
-    );
+    await expect(
+      within(canvasElement.ownerDocument.body).queryByRole('dialog', {
+        name: 'Are you sure?',
+      }),
+    ).toBeNull();
+    // Focus stays in the settings: on the button that adds a rule to the
+    // “If”, which has no rules left.
     const [addToIf] = settings.getAllByRole('button', { name: 'Add new rule' });
     await waitFor(() =>
       expect(canvasElement.ownerDocument.activeElement).toBe(addToIf),

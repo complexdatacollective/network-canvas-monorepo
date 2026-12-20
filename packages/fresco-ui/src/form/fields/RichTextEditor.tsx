@@ -49,6 +49,7 @@ import {
   useEditorState,
 } from '@tiptap/react';
 import { StarterKit } from '@tiptap/starter-kit';
+import { isEqual } from 'es-toolkit';
 import {
   Check,
   Image,
@@ -562,11 +563,21 @@ class FieldEditorHistory implements SharedHistory {
 /**
  * A value that a field's text goes with but that is kept outside its
  * document, such as the conditions that the text's logic tests, as the host
- * writes it (`RichTextOutsideHistory`).
+ * reads and writes it (`RichTextOutsideHistory`).
  */
 export type RichTextOutsideValue = Readonly<{
-  /** Writes `value`, as Undo or Redo takes a change back or makes it again. */
-  write: (value: unknown) => void;
+  /**
+   * The value as it is now, read before and after each change
+   * (`RichTextOutsideHistory.change`): what a step of the history puts back,
+   * and what it makes again. A write must be read at once.
+   */
+  read: () => unknown;
+  /**
+   * Writes `to`, as Undo or Redo takes a change back or makes it again: the
+   * step's change from `from` to `to`, which a host whose value others also
+   * change can write as that change alone.
+   */
+  write: (to: unknown, from: unknown) => void;
   /**
    * Read as the field's editor is created, as `historyStart` is: the value
    * that the history starts from and the value now, where they differ. The
@@ -629,12 +640,12 @@ const isOutsideChangeOnly = (tr: Transaction) =>
  * within the field, one step of the field's undo history, as an edit of its
  * text is: Undo in the field's toolbar or by its keys takes it back, and Redo
  * makes it again. The host makes one for the value, gives it to one field as
- * its `outsideHistory`, and makes each change to the value with `change`.
+ * its `outsideHistory`, and makes each change to the value through `change`.
  *
  * A change made in the same event as an edit of the document (logic put in
  * with its new condition, say) is the same step as that edit, whichever was
- * made first. A change made while the field has no editor is written, with
- * no history to keep it.
+ * made first. A change made while the field has no editor is made, with no
+ * history to keep it.
  */
 export class RichTextOutsideHistory {
   private editor: Editor | null = null;
@@ -658,9 +669,16 @@ export class RichTextOutsideHistory {
     if (this.editor === editor) this.editor = null;
   }
 
-  /** Writes `to` as the value, which was `from`, as one step of the history. */
-  change(from: unknown, to: unknown) {
-    this.value.write(to);
+  /**
+   * Runs `write`, which changes the value, and makes the change one step of
+   * the history: the value as it was read before `write` and as it is read
+   * after it. A write that leaves the value as it was is no step.
+   */
+  change(write: () => void) {
+    const from = this.value.read();
+    write();
+    const to = this.value.read();
+    if (isEqual(from, to)) return;
     if (this.editor === null || this.editor.isDestroyed) return;
     if (this.pending.length === 0) queueMicrotask(() => this.record());
     this.pending.push({ from, to });
@@ -688,7 +706,7 @@ export class RichTextOutsideHistory {
         (step): step is OutsideChangeStep =>
           step instanceof OutsideChangeStep && step.history === this,
       );
-      for (const step of written) this.value.write(step.to);
+      for (const step of written) this.value.write(step.to, step.from);
       return;
     }
     if (

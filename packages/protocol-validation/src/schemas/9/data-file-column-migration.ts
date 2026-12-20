@@ -8,6 +8,7 @@ import {
   MigrationResourceError,
   type MigrationResourcePlace,
 } from '../../migration/errors.ts';
+import { dataFileOptionValue } from '../../utils/dataFileAnswers.ts';
 import {
   commonColumnType,
   type DataFileColumn,
@@ -35,10 +36,28 @@ export type DataFileColumns = Readonly<
 >;
 
 /**
- * One column of a data file and the attribute that it is stored in, as a
- * column mapping (`ColumnMappingSchema`) stores it before validation.
+ * One column of a data file and the attribute that it is stored in, or the
+ * option of a categorical attribute that it is mapped to, as a column mapping
+ * (`ColumnMappingSchema`) stores it before validation.
  */
-type MappedColumn = { column: string; variable: string };
+type MappedColumn = {
+  column: string;
+  variable: string;
+  option?: string | number;
+};
+
+/**
+ * How the columns of a data file are mapped (`mapping`), and the attribute
+ * that each column that the roster's settings can name gives
+ * (`settingTargets`): each column mapped to a whole attribute, and each
+ * column that the file does not have whose attribute the file gives by the
+ * columns of its options. A column mapped to an option is not listed, as
+ * schema 8 stored no attribute under its heading.
+ */
+type ColumnsMapping = Readonly<{
+  mapping: MappedColumn[];
+  settingTargets: ReadonlyMap<string, string>;
+}>;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -444,6 +463,119 @@ const schema8LayoutColumn = (
 };
 
 /**
+ * A heading of a data file that gave schema 8 one option of a categorical
+ * attribute: the attribute's key, and the option's value in schema 9.
+ */
+type OptionColumn = Readonly<{ key: string; option: string | number }>;
+
+/** Whether the rest of a heading is the end of a coordinate's heading. */
+const isCoordinate = (text: string) => text === 'x' || text === 'y';
+
+const optionsOf = (variable: unknown): { value: string | number }[] => {
+  if (!isRecord(variable) || !Array.isArray(variable.options)) return [];
+  return variable.options.flatMap((option: unknown) =>
+    isRecord(option) &&
+    (typeof option.value === 'string' || typeof option.value === 'number')
+      ? [{ value: option.value }]
+      : [],
+  );
+};
+
+/**
+ * The option of a categorical attribute of the node type that a column of a
+ * CSV file selected in schema 8 (`OptionColumn`), or `undefined` for a column
+ * that selected none. `variables` are the node type's schema 8 attributes,
+ * without those that the migration created, and `names` are their schema 8
+ * names.
+ *
+ * Schema 8 read such a column, which the network exporter writes for each
+ * option of a categorical attribute, as true or false for the option: a
+ * heading `<name>_<option>` or `<key>_<option>`, where `<name>` is the schema
+ * 8 name of a categorical attribute, compared in NFC, and `<key>` its key.
+ * Only a heading that matched no attribute by its key or name was read this
+ * way. Schema 8 read it (`getParentKeyByNameValue`):
+ *
+ * - Not at all when the heading ends in `_x` or `_y` and the rest of it is
+ *   the name of an attribute of any type, compared in NFC. Schema 8 read such
+ *   a heading as a coordinate of that attribute before it looked for an
+ *   option, and a coordinate of an attribute that is not a layout gave
+ *   nothing. The heading is tested, not the option that it resolves to, so
+ *   an option `x` that a heading spells `x ` is still read.
+ * - By the attribute's name first, trying every underscore of the heading as
+ *   the end of the name, as a name and an option may both contain one. The
+ *   first attribute with that name and an option that the rest names
+ *   (`dataFileOptionValue`) ends the search. Only when that attribute is
+ *   categorical is the column read as its option: schema 8 renamed a heading
+ *   for an ordinal attribute's option too, and then stored it as it was.
+ * - Otherwise by the attribute's key, the heading up to its first
+ *   underscore, with the rest naming the option. The rest `x` or `y` is not
+ *   read, as schema 8 read `<key>_x` and `<key>_y` as coordinates.
+ *
+ * Only a CSV file was read this way (`getVariableTypeReplacements`): a JSON
+ * network's attributes are already typed, so a JSON network's `<name>_<option>`
+ * attribute was kept as an attribute, which the migration maps as any other
+ * column.
+ *
+ * The rest of a heading that names none of the attribute's options selected
+ * that text in schema 8, as if it were an option. Schema 9 cannot store an
+ * answer that is not an option, so such a column is not read as an option.
+ * It is an ordinary column, which gets an attribute of its own, as every
+ * column that matches no attribute does, and its values are kept there.
+ *
+ * Schema 8 did not read an option by the name of an attribute whose key
+ * contains an underscore, because it looked the attribute up again by the
+ * heading up to its first underscore. Such a column is read as an option
+ * too, as `schema8LayoutColumn` reads a coordinate by such a key.
+ */
+const schema8OptionColumn = (
+  variables: Record<string, unknown>,
+  names: Record<string, { name: string }>,
+  column: string,
+): OptionColumn | undefined => {
+  const isCategorical = (key: string) =>
+    Object.hasOwn(variables, key) &&
+    isRecord(variables[key]) &&
+    variables[key].type === 'categorical';
+  const named = Object.entries(names);
+  const nameMatch = (text: string) => {
+    const target = text.normalize('NFC');
+    return named.find(([, { name }]) => name.normalize('NFC') === target)?.[0];
+  };
+
+  if (
+    (column.endsWith('_x') || column.endsWith('_y')) &&
+    nameMatch(column.slice(0, -2)) !== undefined
+  ) {
+    return undefined;
+  }
+
+  for (
+    let index = column.indexOf('_');
+    index !== -1;
+    index = column.indexOf('_', index + 1)
+  ) {
+    const name = column.slice(0, index);
+    const text = column.slice(index + 1).normalize('NFC');
+    if (name === '' || text === '') continue;
+    const key = nameMatch(name);
+    if (key === undefined) continue;
+    const option = dataFileOptionValue(optionsOf(variables[key]), text);
+    if (option === undefined || typeof option === 'boolean') continue;
+    return isCategorical(key) ? { key, option } : undefined;
+  }
+
+  const index = column.indexOf('_');
+  if (index === -1) return undefined;
+  const key = column.slice(0, index);
+  const text = column.slice(index + 1);
+  if (!isCategorical(key) || isCoordinate(text)) return undefined;
+  const option = dataFileOptionValue(optionsOf(variables[key]), text);
+  return option === undefined || typeof option === 'boolean'
+    ? undefined
+    : { key, option };
+};
+
+/**
  * Refuses the migration (`MigrationResourceError`) when the columns of the
  * data file `file` that gave positions in schema 8 (`readings`, by heading)
  * cannot give the same positions in schema 9:
@@ -707,8 +839,8 @@ const schema8VariablesOf = (
 /**
  * The mapping of `columns` of the data file `assetId` onto the attributes of
  * `definition`, the node type `type`, creating an attribute for each column
- * that matches none. `typeOf` gives the type inferred for each column, or
- * none for a column that the file does not have.
+ * that matches none (`ColumnsMapping`). `typeOf` gives the type inferred for
+ * each column, or none for a column that the file does not have.
  *
  * A column that gave a layout's position in schema 8 (`schema8LayoutColumn`)
  * is left unmapped, so that the interview still reads it as that position,
@@ -718,13 +850,31 @@ const schema8VariablesOf = (
  * schema 8 read them (`refuseLayoutColumnClashes`).
  *
  * Any other column matches an attribute as `matchColumnsToVariables` matches
- * them: by the attribute's id, or else by its name in schema 8. A column that
- * matches an encrypted attribute is left unmapped, because a data file is
- * stored without encryption. Every other column that matches nothing gets a
- * new attribute named after its heading (`newVariableName`), whose id names
- * the file, the node type and the column, so a second stage reading the same
- * file for the same node type maps the column to the same attribute. A
- * heading that cannot be a name is left unmapped.
+ * them: by the attribute's id, or else by its name in schema 8. A column of a
+ * CSV file that matches no attribute of schema 8 but selected an option of a
+ * categorical attribute in schema 8 (`schema8OptionColumn`) is mapped to that
+ * option. A column that the file does not have is not read as an option, as
+ * it selects nothing. A column that matches an encrypted attribute, or an
+ * option of one, is left unmapped, because a data file is stored without
+ * encryption. Every other column that matches nothing gets a new attribute
+ * named after its heading (`newVariableName`), whose id names the file, the
+ * node type and the column, so a second stage reading the same file for the
+ * same node type maps the column to the same attribute. A heading that cannot
+ * be a name is left unmapped.
+ *
+ * Schema 9 cannot map one column to an attribute and others to its options,
+ * or two columns to one option, so where schema 8 read both, one is read as
+ * schema 8 read it and the other is an ordinary column, which gets a new
+ * attribute:
+ *
+ * - A column of the file that matches an attribute is mapped to it, and the
+ *   columns of its options are ordinary columns. A column that the file does
+ *   not have, which a setting or a filter rule names, is not mapped when the
+ *   file has columns for the attribute's options: the attribute is stored on
+ *   the rows by those columns, and a setting that names the column names the
+ *   attribute (`settingTargets`).
+ * - The first column for an option is mapped to it, and a later column for
+ *   the same option is an ordinary column.
  *
  * A column of another file whose heading is the name of a new attribute is
  * mapped to it too, so `created` records, for each new attribute, the type
@@ -738,16 +888,20 @@ const mapColumns = (
   definition: Record<string, unknown>,
   columns: readonly string[],
   typeOf: (column: string) => ColumnType,
-): MappedColumn[] => {
+): ColumnsMapping => {
   const { protocol, created, schema8Names } = migration;
   if (!isRecord(definition.variables)) definition.variables = {};
   const variables = definition.variables;
-  if (!isRecord(variables)) return [];
+  if (!isRecord(variables)) return { mapping: [], settingTargets: new Map() };
   const schema8Variables = schema8VariablesOf(definition, created);
   const schema8VariableNames = namedVariables(schema8Variables, (variable) =>
     schema8NameOf(variable, schema8Names),
   );
   const csv = schema8ReadsCsv(protocol, assetId);
+  const isEncrypted = (id: string) => {
+    const variable = variables[id];
+    return isRecord(variable) && variable.encrypted === true;
+  };
 
   const matched = matchColumnsToVariables(
     columns,
@@ -755,10 +909,23 @@ const mapColumns = (
       schema8NameOf(variable, schema8Names),
     ),
   );
+  const matchOf = (column: string) =>
+    Object.hasOwn(matched, column) ? matched[column] : undefined;
+  // A match of an attribute that the migration created for another file
+  // comes after the rule for options, which schema 8 applied to a heading
+  // that no attribute of its own matched.
+  const schema8MatchOf = (column: string) => {
+    const match = matchOf(column);
+    if (match === undefined) return undefined;
+    const variable = variables[match];
+    return isRecord(variable) && created.has(variable) ? undefined : match;
+  };
   const taken = new Set(Object.values(matched));
   const mapping: MappedColumn[] = [];
+  const settingTargets = new Map<string, string>();
   const map = (column: string, id: string) => {
     mapping.push({ column, variable: id });
+    settingTargets.set(column, id);
     const variable = variables[id];
     if (isRecord(variable) && created.has(variable)) {
       created.set(
@@ -769,25 +936,72 @@ const mapColumns = (
   };
 
   const layoutColumns = new Map<string, LayoutColumn>();
+  const layoutOf = (column: string) =>
+    schema8LayoutColumn(schema8Variables, schema8VariableNames, column, csv);
+
+  // The columns of the file that selected an option in schema 8, without
+  // those that schema 9 cannot map to it: the attribute has a column of the
+  // file mapped to it whole, or an earlier column for the option.
+  const wholeInFile = new Set(
+    columns.flatMap((column) => {
+      const match = schema8MatchOf(column);
+      return match !== undefined &&
+        typeOf(column) !== undefined &&
+        layoutOf(column) === undefined
+        ? [match]
+        : [];
+    }),
+  );
+  const optionColumns = new Map<string, OptionColumn>();
+  const optionsTaken = new Set<string>();
   for (const column of columns) {
-    const layout = schema8LayoutColumn(
+    if (
+      !csv ||
+      typeOf(column) === undefined ||
+      layoutOf(column) !== undefined ||
+      schema8MatchOf(column) !== undefined
+    ) {
+      continue;
+    }
+    const option = schema8OptionColumn(
       schema8Variables,
       schema8VariableNames,
       column,
-      csv,
     );
+    if (option === undefined || wholeInFile.has(option.key)) continue;
+    const optionKey = JSON.stringify([option.key, String(option.option)]);
+    if (optionsTaken.has(optionKey)) continue;
+    optionsTaken.add(optionKey);
+    optionColumns.set(column, option);
+  }
+  const optionAttributes = new Set(
+    [...optionColumns.values()].map(({ key }) => key),
+  );
+
+  for (const column of columns) {
+    const layout = layoutOf(column);
     if (layout !== undefined) {
       // Only a column that the file has gives a position.
       if (typeOf(column) !== undefined) layoutColumns.set(column, layout);
       continue;
     }
 
-    const match = Object.hasOwn(matched, column) ? matched[column] : undefined;
-    if (match !== undefined) {
-      const variable = variables[match];
-      if (!(isRecord(variable) && variable.encrypted === true)) {
-        map(column, match);
+    const option = optionColumns.get(column);
+    if (option !== undefined) {
+      if (!isEncrypted(option.key)) {
+        mapping.push({ column, variable: option.key, option: option.option });
       }
+      continue;
+    }
+
+    const match = matchOf(column);
+    if (match !== undefined) {
+      if (isEncrypted(match)) continue;
+      if (optionAttributes.has(match) && typeOf(column) === undefined) {
+        settingTargets.set(column, match);
+        continue;
+      }
+      map(column, match);
       continue;
     }
 
@@ -820,7 +1034,7 @@ const mapColumns = (
       ),
     ),
   );
-  return mapping;
+  return { mapping, settingTargets };
 };
 
 /**
@@ -868,6 +1082,11 @@ const stageNameOf = (stage: Record<string, unknown>) =>
  * refused where it could not be read as the same position
  * (`refuseLayoutColumnClashes`).
  *
+ * A column of a CSV file that selected an option of a categorical attribute
+ * in schema 8, such as `Category_friend`, which the network exporter writes
+ * for each option, is mapped to that option (`schema8OptionColumn`), so the
+ * attribute's answer is still every option whose column is true.
+ *
  * A column whose heading matches an attribute that the codebook declares is
  * mapped to it whatever its values. Schema 8 read such a column by the
  * attribute's type, and the migration does not change a declared type. A
@@ -876,7 +1095,9 @@ const stageNameOf = (stage: Record<string, unknown>) =>
  * edited.
  *
  * A roster's card, sort and search settings named headings in schema 8. Each
- * now names the attribute that its column is mapped to. A column that a
+ * now names the attribute that its column is mapped to. A setting that names
+ * a column mapped to an option is removed: schema 8 stored nothing under that
+ * heading, so the setting named nothing. A column that a
  * setting names is mapped even when the file does not have it, so that the
  * setting still names an attribute. A setting item whose column cannot be
  * mapped (`dropUnmappedSettings`) is removed.
@@ -935,7 +1156,7 @@ export const mapDataFileColumns = (
       );
       const sites = rosterSettingSites(stage);
       const named = sites.map(({ value }) => value);
-      const mapping = mapColumns(
+      const { mapping, settingTargets } = mapColumns(
         migration,
         stage.dataSource,
         type,
@@ -944,12 +1165,9 @@ export const mapDataFileColumns = (
         (column) => supplied.get(column),
       );
       stage.columnMapping = mapping;
-      const variableOf = new Map(
-        mapping.map(({ column, variable }) => [column, variable]),
-      );
-      dropUnmappedSettings(stage, (column) => variableOf.has(column));
+      dropUnmappedSettings(stage, (column) => settingTargets.has(column));
       for (const site of rosterSettingSites(stage)) {
-        const variable = variableOf.get(site.value);
+        const variable = settingTargets.get(site.value);
         if (variable !== undefined) site.write(variable);
       }
     }
@@ -974,7 +1192,7 @@ export const mapDataFileColumns = (
         },
       );
       const named = filterRuleColumns(panel, type, definition, schema8Names);
-      const mapping = mapColumns(
+      const { mapping } = mapColumns(
         migration,
         panel.dataSource,
         type,

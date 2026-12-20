@@ -14,6 +14,7 @@ import {
   type RichTextVersionsHandle,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { Popover } from '@codaco/fresco-ui/Popover';
+import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 
 import type { ConditionDraft } from '../../localization/conditionText.ts';
 import { inlineLogicMetaOf } from '../../localization/messageDocument.ts';
@@ -187,7 +188,7 @@ function InlineLogicSettings({
         versionKey={key}
         // Read only by a screen reader, so English (see `@codaco/app-i18n`),
         // with the case's heading as it is shown.
-        aria-label={`Show: ${headingOf(key)}`}
+        aria-label={`Show: ${presentationalTextValue(headingOf(key))}`}
         placeholder={intl.formatMessage(messages.nothingShown)}
         insertTools={SHOW_FIELD_TOOLS}
       />

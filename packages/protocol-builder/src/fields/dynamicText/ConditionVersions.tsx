@@ -4,6 +4,11 @@ import type { ReactNode } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
+import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
+import {
+  type PresentationalText,
+  presentationalTextValue,
+} from '@codaco/fresco-ui/PresentationalText';
 
 import type { ConditionDraft } from '../../localization/conditionText.ts';
 import type { ConditionVersionMeta } from '../../localization/messageDocument.ts';
@@ -78,7 +83,7 @@ type ConditionVersionsProps = Readonly<{
    * and then what `content` draws, the version that it shows.
    */
   cases?: Readonly<{
-    heading: (conditionVersion: ConditionVersionMeta) => string;
+    heading: (conditionVersion: ConditionVersionMeta) => PresentationalText;
     content: (conditionVersion: ConditionVersionMeta) => ReactNode;
   }>;
 }>;
@@ -88,8 +93,32 @@ export const LOGIC_CASE_CLASSES =
   'border-outline not-last:mb-4 rounded-sm border p-4';
 
 /** The heading of one case of logic whose versions are written in its settings. */
-export function LogicCaseHeading({ children }: Readonly<{ children: string }>) {
-  return <p className="text-info mb-3 text-sm font-bold">{children}</p>;
+export function LogicCaseHeading({
+  children,
+}: Readonly<{ children: PresentationalText }>) {
+  return (
+    <p className="text-info mb-3 text-sm font-bold">
+      <VersionLabel label={children} />
+    </p>
+  );
+}
+
+/**
+ * What a version of logic is called, drawn among words in another language
+ * (the protocol's text, or the settings of its logic): the interface's words
+ * in the interface's language, and an answer (an option's label) in the
+ * language that the protocol words it in.
+ */
+export function VersionLabel({
+  label,
+  className,
+}: Readonly<{ label: PresentationalText; className?: string }>) {
+  const language = useInterfaceLanguage(label);
+  return (
+    <span {...language} className={className}>
+      {presentationalTextValue(label)}
+    </span>
+  );
 }
 
 /**

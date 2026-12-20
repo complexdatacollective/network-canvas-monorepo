@@ -11,7 +11,7 @@ import { z } from 'zod/mini';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { RichTextOutsideHistory } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import type { RichTextOutsideValue } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import type {
@@ -46,6 +46,7 @@ import {
 } from './cellNames';
 import { fieldsLeftOut, formFieldsAt, formVariables } from './formTranslations';
 import { readCellLogic } from './logicEdits';
+import { quotedAttributeMessage } from './quotedAttribute';
 import {
   findRow,
   isBlankTranslation,
@@ -231,8 +232,10 @@ const fieldsLeftOutOf = (
     intl.formatMessage(messages.fieldLeftOut, {
       count: leftOut.length,
       attributes: intl.formatList(
-        leftOut.map(
-          ({ variable }) => `“${variables[variable]?.name ?? variable}”`,
+        leftOut.map(({ variable }) =>
+          intl.formatMessage(quotedAttributeMessage, {
+            attribute: variables[variable]?.name ?? variable,
+          }),
         ),
         { type: 'conjunction' },
       ),
@@ -650,26 +653,30 @@ const useFieldValues = (
 };
 
 /**
- * The history of the logic that the cell of `path` in `locale` changes, for
- * the cell's editor (its `outsideHistory`): each change that the
- * editor makes to its owner's conditions and uses of functions is a step of
- * the editor's undo history, as an edit of its text is, so Undo and Redo in
- * the cell's toolbar take it back and make it again. Opened again on a
- * change that is not saved yet, the editor's first Undo takes the logic back
- * to the protocol's with the text.
+ * How the undo history of the editor of the cell of `path` in `locale`
+ * reads and writes the logic that the cell changes (the cell owner's
+ * `history`, see `useDefinitionsHistory`): each change that the editor makes
+ * to its owner's conditions and uses of functions is a step of the editor's
+ * history, as an edit of its text is, so Undo and Redo in the cell's toolbar
+ * take it back and make it again. A step puts back the cell's logic as it
+ * was, with the text that the cell contains then. Opened again on a change
+ * that is not saved yet, the editor's first Undo takes the logic back to the
+ * protocol's with the text.
  */
 export const useCellLogicHistory = (
   path: TextPath,
   /** Undefined where the logic is only read: there is no history. */
   locale: LocaleTag | undefined,
-): RichTextOutsideHistory | undefined => {
+): RichTextOutsideValue | undefined => {
   const formStore = useTableForm();
   const name =
     locale === undefined ? undefined : translationFieldName(path, locale);
   return useMemo(() => {
     if (name === undefined) return undefined;
-    return new RichTextOutsideHistory({
-      // The cell's logic, written with the text that it holds now.
+    return {
+      read: () =>
+        readCellValue(formStore.getState().getFieldState(name)?.value).logic,
+      // The cell's logic, written with the text that it contains now.
       write: (value) => {
         const state = formStore.getState();
         if (!state.fields.has(name)) return;
@@ -684,7 +691,7 @@ export const useCellLogicHistory = (
         const to = readCellValue(held.value).logic;
         return isEqual(from, to) ? undefined : { from, to };
       },
-    });
+    };
   }, [formStore, name]);
 };
 
@@ -699,15 +706,10 @@ export const useCellLogicHistory = (
 export const useDefinitionsInTable = (
   owner: TextOwnerPath | undefined,
   /**
-   * The cell whose editor writes them, which keeps the change, and the
-   * history of its logic (`useCellLogicHistory`) where its editor keeps one.
-   * Undefined where they are only read.
+   * The cell whose editor writes them, which keeps the change. Undefined
+   * where they are only read.
    */
-  cell?: Readonly<{
-    path: TextPath;
-    locale: LocaleTag;
-    history?: RichTextOutsideHistory;
-  }>,
+  cell?: Readonly<{ path: TextPath; locale: LocaleTag }>,
 ):
   | Readonly<{
       conditions: DefinitionsInTable;
@@ -722,7 +724,6 @@ export const useDefinitionsInTable = (
   const stableOwner = useStablePath(owner);
   const cellPath = useStablePath(cell?.path);
   const cellLocale = cell?.locale;
-  const history = cell?.history;
   const names = useMemo(() => {
     if (stableOwner === undefined || protocol === null) return [];
     const paths = ownerTextPaths(
@@ -760,14 +761,10 @@ export const useDefinitionsInTable = (
       const name = translationFieldName(cellPath, cellLocale);
       const state = formStore.getState();
       const was = readCellValue(state.getFieldState(name)?.value);
-      if (history !== undefined) {
-        if (!isEqual(was.logic, logic)) history.change(was.logic, logic);
-        return;
-      }
       state.setFieldValue(name, cellValue(was.text, logic));
       recheckLeftCells(formStore);
     },
-    [appStore, cellLocale, cellPath, formStore, history, words],
+    [appStore, cellLocale, cellPath, formStore, words],
   );
 
   return useMemo(() => {

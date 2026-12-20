@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { JSONContent } from '@tiptap/react';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { RichTextCommands } from '../richText/insertTools';
@@ -11,6 +11,28 @@ const paragraph = (text: string): JSONContent => ({
   type: 'doc',
   content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
 });
+
+/**
+ * The rule that the host keeps outside the document, as a store keeps it: a
+ * write is read at once.
+ */
+const ruleStore = (initial: string) => {
+  let rule = initial;
+  const listeners = new Set<() => void>();
+  return {
+    read: () => rule,
+    write: (next: string) => {
+      rule = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+};
 
 type HostProps = Readonly<{
   /** The rule the host holds outside the document as it opens. */
@@ -34,26 +56,24 @@ const Host = ({
   const [value, setValue] = useState<JSONContent | undefined>(
     paragraph('Hello'),
   );
-  const [rule, setRule] = useState(initialRule);
-  const ruleRef = useRef(rule);
-  useLayoutEffect(() => {
-    ruleRef.current = rule;
-  });
+  const [store] = useState(() => ruleStore(initialRule));
+  const rule = useSyncExternalStore(store.subscribe, store.read);
   const commands = useRef<RichTextCommands>(null);
   const history = useMemo(
     () =>
       new RichTextOutsideHistory({
+        read: store.read,
         write: (next) => {
-          if (typeof next === 'string') setRule(next);
+          if (typeof next === 'string') store.write(next);
         },
         historyStart: () =>
           savedRule === undefined || savedRule === initialRule
             ? undefined
             : { from: savedRule, to: initialRule },
       }),
-    [initialRule, savedRule],
+    [store, initialRule, savedRule],
   );
-  const changeRule = (next: string) => history.change(ruleRef.current, next);
+  const changeRule = (next: string) => history.change(() => store.write(next));
   return (
     <>
       <p data-testid="rule">{rule}</p>
@@ -168,6 +188,15 @@ describe('a value kept outside the document (RichTextOutsideHistory)', () => {
     expect(editor).toHaveTextContent('Hello!');
     await user.click(undo());
     expect(editor).toHaveTextContent(/^Hello$/);
+  });
+
+  it('makes no step of a change that leaves the rule as it was', async () => {
+    const { user } = await renderHost({ rule: 'Alex' });
+
+    await user.click(screen.getByRole('button', { name: 'Change the rule' }));
+
+    expect(ruleShown()).toHaveTextContent('Alex');
+    expect(undo()).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('starts the history of an editor opened on an unsaved change from the value saved', async () => {

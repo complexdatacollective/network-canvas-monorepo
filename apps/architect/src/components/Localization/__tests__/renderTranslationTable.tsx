@@ -5,6 +5,8 @@ import { type ContextType, useContext } from 'react';
 import { Provider } from 'react-redux';
 import { expect, vi } from 'vitest';
 
+import { defineAppLocales } from '@codaco/app-i18n/locales';
+import { AppI18nProvider } from '@codaco/app-i18n/react';
 import FormStoreProvider, {
   FormStoreContext,
 } from '@codaco/fresco-ui/form/store/formStoreProvider';
@@ -16,12 +18,22 @@ import TranslationTable from '../TranslationTable';
 
 type TableForm = NonNullable<ContextType<typeof FormStoreContext>>;
 
+/** English and Arabic, for a table drawn in an interface of either. */
+const INTERFACE_LOCALES = defineAppLocales([
+  { locale: 'en', label: 'English', direction: 'ltr' },
+  { locale: 'ar', label: 'العربية', direction: 'rtl' },
+]);
+
 /**
  * Mounts the translation table over a copy of `protocol`, as the
  * Localization page does: in its own form, with the protocol as the active
- * one.
+ * one. With `interfaceLocale`, Architect's interface is in that language
+ * (without its catalog, so its words stay English).
  */
-export const renderTranslationTable = (protocol: CurrentProtocol) => {
+export const renderTranslationTable = (
+  protocol: CurrentProtocol,
+  { interfaceLocale }: Readonly<{ interfaceLocale?: 'en' | 'ar' }> = {},
+) => {
   const store = configureStore({
     reducer: rootReducer,
     middleware: (getDefaultMiddleware) =>
@@ -35,13 +47,26 @@ export const renderTranslationTable = (protocol: CurrentProtocol) => {
     if (form && !forms.includes(form)) forms.push(form);
     return null;
   };
-  render(
+  const table = (
     <Provider store={store}>
       <FormStoreProvider>
         <FormProbe />
         <TranslationTable onSaved={onSaved} onCancel={vi.fn()} />
       </FormStoreProvider>
-    </Provider>,
+    </Provider>
+  );
+  render(
+    interfaceLocale === undefined ? (
+      table
+    ) : (
+      <AppI18nProvider
+        locale={interfaceLocale}
+        locales={INTERFACE_LOCALES}
+        manageDocument={false}
+      >
+        {table}
+      </AppI18nProvider>
+    ),
   );
   /** The table's form, which holds each edited cell's text. */
   const form = () => {

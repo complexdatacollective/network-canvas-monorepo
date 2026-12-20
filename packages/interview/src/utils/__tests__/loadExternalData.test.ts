@@ -8,7 +8,7 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { testTypeId, testVariableId } from '../../__tests__/testIds';
+import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import loadExternalData, { applyColumnMapping } from '../loadExternalData';
 
 const PERSON = testTypeId('person');
@@ -407,6 +407,100 @@ describe('applyColumnMapping columns', () => {
       ),
     ).toThrow(
       `The data file columns ${JSON.stringify('Café')} and ${JSON.stringify('cafe')} are both mapped to the attribute ${JSON.stringify(CAFE)}.`,
+    );
+  });
+});
+
+describe('applyColumnMapping columns mapped to options', () => {
+  const CATEGORY = 'category-id';
+  const variables = {
+    [CATEGORY]: {
+      name: 'Category',
+      type: 'categorical' as const,
+      options: [
+        {
+          id: testId('loadExternalData option friend'),
+          label: { en: 'Friend' },
+          value: 'friend',
+        },
+        {
+          id: testId('loadExternalData option family'),
+          label: { en: 'Family' },
+          value: 'family',
+        },
+      ],
+    },
+  };
+  const optionMapping = [
+    { column: 'Category_family', variable: CATEGORY, option: 'family' },
+    { column: 'Category_friend', variable: CATEGORY, option: 'friend' },
+  ];
+  const read = (
+    attributes: Record<string, string | boolean>,
+    kind: 'csv' | 'json' = 'csv',
+    mapping = optionMapping,
+  ) =>
+    applyColumnMapping(mapping, PERSON, { variables, kind })(
+      { [entityAttributesProperty]: attributes },
+      0,
+    )[entityAttributesProperty];
+
+  it('stores the options whose columns are true, in the order of the options', () => {
+    expect(read({ Category_family: 'TRUE', Category_friend: 'true' })).toEqual({
+      [CATEGORY]: ['friend', 'family'],
+    });
+    expect(read({ Category_family: 'false', Category_friend: 'True' })).toEqual(
+      { [CATEGORY]: ['friend'] },
+    );
+  });
+
+  it('stores nothing when no column is true', () => {
+    expect(read({ Category_family: 'false', Category_friend: '' })).toEqual({});
+  });
+
+  it("reads a JSON network's Booleans", () => {
+    expect(
+      read({ Category_family: true, Category_friend: 'true' }, 'json'),
+    ).toEqual({ [CATEGORY]: ['family'] });
+  });
+
+  it('reads no option column as a position', () => {
+    expect(
+      applyColumnMapping(
+        [{ column: 'Spot_x', variable: CATEGORY, option: 'friend' }],
+        PERSON,
+        {
+          variables,
+          kind: 'csv',
+          layouts: { spot: { name: 'Spot' } },
+        },
+      )({ [entityAttributesProperty]: { Spot_x: 'true' } }, 0)[
+        entityAttributesProperty
+      ],
+    ).toEqual({ [CATEGORY]: ['friend'] });
+  });
+
+  it.each([
+    [
+      'a column mapped to the attribute and one mapped to its option',
+      [
+        { column: 'Category', variable: CATEGORY },
+        { column: 'Category_friend', variable: CATEGORY, option: 'friend' },
+      ],
+      `the attribute ${JSON.stringify(CATEGORY)} and its options`,
+    ],
+    [
+      'two columns mapped to one option',
+      [
+        { column: 'Category_friend', variable: CATEGORY, option: 'friend' },
+        { column: 'Friend', variable: CATEGORY, option: 'friend' },
+      ],
+      `the option ${JSON.stringify('friend')} of the attribute ${JSON.stringify(CATEGORY)}`,
+    ],
+  ])('refuses %s', (_case, mapping, target) => {
+    const [first, second] = mapping;
+    expect(() => applyColumnMapping(mapping, PERSON, { variables })).toThrow(
+      `The data file columns ${JSON.stringify(first?.column)} and ${JSON.stringify(second?.column)} are both mapped to ${target}.`,
     );
   });
 });

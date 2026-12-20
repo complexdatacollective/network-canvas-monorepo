@@ -155,6 +155,11 @@ export type RuleSetFieldProps = CreateFormFieldProps<
      * of logic, inside its settings, where each rule is one line.
      */
     density?: ArrayFieldDensity;
+    /**
+     * Whether a rule is deleted only once the researcher confirms it
+     * (`RuleList`).
+     */
+    confirmDelete?: boolean;
   }
 >;
 
@@ -195,6 +200,7 @@ function RuleSetControl({
   targetLabels,
   joinLabel,
   density = 'default',
+  confirmDelete = true,
   disabled = false,
   readOnly = false,
   'aria-labelledby': ariaLabelledBy,
@@ -284,6 +290,7 @@ function RuleSetControl({
         disabled={disabled}
         readOnly={readOnly}
         density={density}
+        confirmDelete={confirmDelete}
       />
 
       {rules.length > 1 && (

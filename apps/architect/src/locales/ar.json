@@ -469,8 +469,6 @@
   "architect.localization.translationTable.noMatches": "لا شيء يطابق بحثك.",
   "architect.localization.translationTable.noTexts": "لا يحتوي هذا البروتوكول بعد على ما يقرؤه المشاركون.",
   "architect.localization.translationTable.noTranslation": "غير مترجم إلى أي لغة.",
-  "architect.localization.translationTable.notTranslated": "لا توجد ترجمة بعد. يرى المشاركون النص بلغة {language}.",
-  "architect.localization.translationTable.notTranslatedUnlessBrowserLists": "لا توجد ترجمة بعد. يرى المشاركون النص بلغة {language}، ما لم يُدرج متصفحهم أيضًا لغة لها ترجمة.",
   "architect.localization.translationTable.notUsed": "غير مستخدمة في لغة {language}",
   "architect.localization.translationTable.onlyTranslation": "هذه هي الترجمة الوحيدة، وهي بلغة {language}. أضف ترجمة بلغة أخرى قبل مسحها.",
   "architect.localization.translationTable.problemInNamedPlace": "كان حفظ هذه الترجمات سيؤدي إلى مشكلة في {place}، «{name}»، لذا لم يُحفظ شيء. التفاصيل: {details}",

@@ -17,7 +17,11 @@ import {
 import { Link, useSearchParams } from 'wouter';
 
 import { commonMessages } from '@codaco/app-i18n/common';
-import { defineMessages } from '@codaco/app-i18n/messages';
+import {
+  defineMessages,
+  joinNameSteps,
+  withoutIsolates,
+} from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import { Button, IconButton } from '@codaco/fresco-ui/Button';
@@ -254,8 +258,6 @@ type ShownGroup = {
 /** A group with the number of the first row in it, counted across groups. */
 type NumberedGroup = ShownGroup & { firstRow: number };
 
-const NAME_SEPARATOR = ' › ';
-
 const renderMuted = (chunks: ReactNode[]) => (
   <span className="text-current/70">{chunks}</span>
 );
@@ -335,7 +337,7 @@ const describeGroups = (
         return {
           key: pathKey(row.path),
           row,
-          name: steps.join(NAME_SEPARATOR),
+          name: joinNameSteps(intl, steps),
           rawName: raw,
         };
       }),
@@ -696,7 +698,10 @@ const TranslationTableContent = ({
         group.detail ?? '',
         row.name,
         ...visible.map((locale) => translationText(row.row.value, locale)),
-      ].some((text) => text.toLocaleLowerCase(intl.locale).includes(needle));
+      ].some((text) =>
+        // The isolates around a name are not typed, so they are not searched.
+        withoutIsolates(text).toLocaleLowerCase(intl.locale).includes(needle),
+      );
     const passesFilter = (row: ShownRow) => {
       switch (filter.kind) {
         case 'all':

@@ -4,6 +4,7 @@ import {
   type RichTextVersionsAttributes,
   type RichTextVersionsChange,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
   type LocaleTag,
   pluralCategoriesOf,
@@ -111,7 +112,7 @@ export const inlineLogicChange = (
     label: labels.logicLabel(meta),
     versions: keys.map((key) => ({
       key,
-      label: labels.versionLabel(meta, key),
+      label: presentationalTextValue(labels.versionLabel(meta, key)),
     })),
   };
 };

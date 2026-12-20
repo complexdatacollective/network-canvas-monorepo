@@ -469,8 +469,6 @@
   "architect.localization.translationTable.noMatches": "沒有符合搜尋條件的內容。",
   "architect.localization.translationTable.noTexts": "此協定尚無供參與者閱讀的內容。",
   "architect.localization.translationTable.noTranslation": "尚未翻譯成任何語言。",
-  "architect.localization.translationTable.notTranslated": "尚未翻譯。參與者會看到 {language} 版本。",
-  "architect.localization.translationTable.notTranslatedUnlessBrowserLists": "尚未翻譯。參與者會看到 {language} 版本，除非其瀏覽器也列出了一種有翻譯的語言。",
   "architect.localization.translationTable.notUsed": "{language} 中未使用",
   "architect.localization.translationTable.onlyTranslation": "這是唯一的翻譯，語言為 {language}。請先新增另一種語言的翻譯，再清除。",
   "architect.localization.translationTable.problemInNamedPlace": "未儲存任何內容，因為儲存這些翻譯會使以下位置出現問題：{place}「{name}」。詳細資料：{details}",

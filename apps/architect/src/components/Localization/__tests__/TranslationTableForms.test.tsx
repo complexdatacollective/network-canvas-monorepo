@@ -785,3 +785,56 @@ describe('the headings that the text of a form offers in the translation table',
     ]);
   });
 });
+
+describe('a form whose attribute is named in Arabic, in an English interface', () => {
+  const FSI = '\u2068';
+  const PDI = '\u2069';
+  // Its full stop belongs at the end of the Arabic name, on its left.
+  const ARABIC_AGE = 'العمر.';
+  const arabicAge = (() => {
+    const copy = structuredClone(protocol);
+    const age = copy.codebook.ego?.variables?.age;
+    if (age === undefined) throw new Error('The form asks for an age.');
+    age.name = ARABIC_AGE;
+    return copy;
+  })();
+
+  const rowNames = () =>
+    screen.getAllByRole('rowheader').map((header) => header.textContent);
+
+  it('isolates the name in the name of its row, which the search finds without the isolates', async () => {
+    const { user } = renderTable(arabicAge);
+
+    // Each step keeps its own direction, so the full stop is drawn at the
+    // end of the Arabic name rather than at its start.
+    expect(rowNames()).toContain(`Form › ${FSI}${ARABIC_AGE}${PDI} › Question`);
+    // What is typed does not contain the isolates, even across steps.
+    await user.type(
+      screen.getByRole('searchbox', { name: 'Search translations' }),
+      `form › ${ARABIC_AGE} › question`,
+    );
+    await waitFor(() =>
+      expect(rowNames()).toEqual([
+        'Stage 1 · About you · Ego Form',
+        `Form › ${FSI}${ARABIC_AGE}${PDI} › Question`,
+      ]),
+    );
+  });
+
+  it('isolates the name inside its quotation marks where a cell says that its field is left out', async () => {
+    const { user } = renderTable(arabicAge);
+    await openFormText(user, 'English');
+
+    // Only the English text contains the age field.
+    await user.keyboard('{Control>}a{/Control}{Delete}');
+    await leaveCell(user);
+
+    expect(
+      await within(formCell('en')).findByText(
+        (text) =>
+          text.startsWith('The field that collects') &&
+          text.includes(`“${FSI}${ARABIC_AGE}${PDI}”`),
+      ),
+    ).toBeVisible();
+  });
+});

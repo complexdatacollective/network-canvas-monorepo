@@ -5,6 +5,10 @@ import type {
   RichTextVersionsAttributes,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import {
+  type PresentationalText,
+  presentationalTextValue,
+} from '@codaco/fresco-ui/PresentationalText';
+import {
   assetBlocksInMarkdown,
   type ContentLogic,
   type ContentNode,
@@ -78,7 +82,11 @@ export type FieldText = Readonly<{
  */
 export type InlineLogicLabels = Readonly<{
   logicLabel: (meta: InlineLogicMeta) => string;
-  versionLabel: (meta: InlineLogicMeta, key: string) => string;
+  /**
+   * An answer is the option's label in its own language; the rest are the
+   * interface's words.
+   */
+  versionLabel: (meta: InlineLogicMeta, key: string) => PresentationalText;
 }>;
 
 type MessageDocumentOptions = Readonly<{
@@ -836,7 +844,10 @@ const inlineLogicElement = (
     label: labels?.logicLabel(meta) ?? '',
     versions: versions.map((version) => ({
       key: version.key,
-      label: labels?.versionLabel(meta, version.key) ?? version.key,
+      label:
+        labels === undefined
+          ? version.key
+          : presentationalTextValue(labels.versionLabel(meta, version.key)),
       content: versionLine(
         inlineLevelOf(version.content, reading),
         reading.format,

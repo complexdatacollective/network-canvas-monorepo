@@ -4,6 +4,7 @@ import {
   columnCanBeStoredIn,
   dataFileAnswer,
   dataFileColumnValues,
+  dataFileOptionColumnsAnswer,
   dataFilePosition,
 } from '../dataFileAnswers.ts';
 
@@ -175,5 +176,106 @@ describe('columnCanBeStoredIn', () => {
         options: options('a'),
       }),
     ).toBe(true);
+  });
+});
+
+describe('a column mapped to one option of a categorical attribute', () => {
+  const category = {
+    type: 'categorical',
+    options: options('friend', 'family', 1),
+  };
+  const column = (values: unknown[], kind: 'csv' | 'json' = 'csv') =>
+    dataFileColumnValues(values, kind);
+
+  it('selects the option of each column that is true, in the order of the options, each once', () => {
+    expect(
+      dataFileOptionColumnsAnswer(
+        category,
+        [
+          { option: 'family', value: 'TRUE' },
+          { option: 'friend', value: ' true ' },
+          { option: 'family', value: 'true' },
+          { option: '1', value: 'false' },
+        ],
+        'csv',
+      ),
+    ).toEqual(['friend', 'family']);
+  });
+
+  it("gives the attribute's own option value, compared as option values are", () => {
+    expect(
+      dataFileOptionColumnsAnswer(
+        category,
+        [{ option: '1', value: 'true' }],
+        'csv',
+      ),
+    ).toEqual([1]);
+  });
+
+  it('gives no answer when no column is true, as an empty list of options is no answer', () => {
+    expect(
+      dataFileOptionColumnsAnswer(
+        category,
+        [
+          { option: 'friend', value: 'false' },
+          { option: 'family', value: '' },
+          { option: 1, value: 'yes' },
+        ],
+        'csv',
+      ),
+    ).toBeUndefined();
+  });
+
+  it('reads a JSON network’s Booleans, and not text that says true', () => {
+    expect(
+      dataFileOptionColumnsAnswer(
+        category,
+        [
+          { option: 'friend', value: true },
+          { option: 'family', value: 'true' },
+        ],
+        'json',
+      ),
+    ).toEqual(['friend']);
+  });
+
+  it('selects nothing for an option that the attribute does not have, or for an attribute that is not categorical', () => {
+    expect(
+      dataFileOptionColumnsAnswer(
+        category,
+        [{ option: 'enemy', value: 'true' }],
+        'csv',
+      ),
+    ).toBeUndefined();
+    expect(
+      dataFileOptionColumnsAnswer(
+        { type: 'ordinal', options: options('friend') },
+        [{ option: 'friend', value: 'true' }],
+        'csv',
+      ),
+    ).toBeUndefined();
+  });
+
+  it('can store only a column whose every value is true or false, in an option that a categorical attribute has', () => {
+    const flags = column(['true', 'FALSE', '']);
+    expect(columnCanBeStoredIn(flags, category, 'friend')).toBe(true);
+    expect(columnCanBeStoredIn(flags, category, '1')).toBe(true);
+    expect(
+      columnCanBeStoredIn(column(['true', 'yes']), category, 'friend'),
+    ).toBe(false);
+    expect(columnCanBeStoredIn(flags, category, 'enemy')).toBe(false);
+    expect(
+      columnCanBeStoredIn(
+        flags,
+        { type: 'ordinal', options: options('friend') },
+        'friend',
+      ),
+    ).toBe(false);
+    expect(
+      columnCanBeStoredIn(column([true, false], 'json'), category, 'friend'),
+    ).toBe(true);
+    expect(
+      columnCanBeStoredIn(column(['true'], 'json'), category, 'friend'),
+    ).toBe(false);
   });
 });

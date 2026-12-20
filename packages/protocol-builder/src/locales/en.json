@@ -4603,6 +4603,10 @@
     "defaultMessage": "Logic",
     "description": "Label of the control where a researcher chooses how a dynamic attribute or a logic block chooses which version to show: by rules, by the answer to an attribute, or by a number."
   },
+  "protocolBuilder.logic.logicOnAttribute": {
+    "defaultMessage": "{logic}: {attribute}",
+    "description": "Heading of a logic block whose logic chooses by an attribute. The same heading is used in the printable summary, where inline logic is listed with each of its versions. logic is the name of the logic, such as “Different content for each answer” or “Content for singular or plural numbers”. attribute is the attribute that the logic chooses by, drawn as a pill with its name."
+  },
   "protocolBuilder.logic.noAnswersOrCasesUnavailable": {
     "defaultMessage": "No categorical, ordinal or Boolean attribute, and no contextual attribute with cases, can be used here.",
     "description": "Why the logic that gives one version for each answer cannot be chosen: no attribute with a fixed set of answers, and no contextual attribute with cases (a value that Network Canvas supplies, such as whether a person is the participant), is available where the text is shown."

@@ -670,7 +670,9 @@ export {
 export {
   columnCanBeStoredIn,
   dataFileAnswer,
+  dataFileOptionColumnsAnswer,
   dataFilePosition,
+  hasDataFileOption,
 } from './utils/dataFileAnswers.ts';
 export {
   collectMigrationResources,

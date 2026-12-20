@@ -2,6 +2,7 @@ import { useContext } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import type { LocalizedString } from '@codaco/protocol-validation';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
@@ -74,6 +75,9 @@ type FormProps = {
  */
 const FieldSummary = ({ field }: Readonly<{ field: FormFieldType }>) => {
   const intl = useAppIntl();
+  // The field is described in the summary's own words, inside a translation
+  // in its own language.
+  const interfaceLanguage = useInterfaceLanguage();
   const { index } = useContext(SummaryContext);
   const locale = useTranslationLocale();
   const meta = getVariableMeta(index, field.variable);
@@ -84,7 +88,7 @@ const FieldSummary = ({ field }: Readonly<{ field: FormFieldType }>) => {
       <SummaryLineIn value={value} locale={locale} />
     );
   return (
-    <div lang={intl.locale} data-field-summary={field.id}>
+    <div {...interfaceLanguage} data-field-summary={field.id}>
       <MiniTable
         rotated
         wide

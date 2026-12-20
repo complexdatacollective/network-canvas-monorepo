@@ -1150,6 +1150,7 @@
   "protocolBuilder.logic.ifNotWordingDescription": "One version of the wording when the rules that you set are not met, and another version otherwise.",
   "protocolBuilder.logic.ifWordingDescription": "One version of the wording when the rules that you set are met, and another version otherwise.",
   "protocolBuilder.logic.logicLabel": "Logic",
+  "protocolBuilder.logic.logicOnAttribute": "{logic}: {attribute}",
   "protocolBuilder.logic.noAnswersOrCasesUnavailable": "No categorical, ordinal or Boolean attribute, and no contextual attribute with cases, can be used here.",
   "protocolBuilder.logic.noNumbersUnavailable": "No number attribute can be used here.",
   "protocolBuilder.logic.noRulesUnavailable": "Rules cannot be used here, because there is no participant, node or edge for them to test.",

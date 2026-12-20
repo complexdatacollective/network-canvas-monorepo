@@ -135,6 +135,7 @@ export function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
       className="px-4 pt-3 last:pb-4"
     >
       {blocks !== null && (
+        // The label says its own language (`RichTextLogicBlocks.BranchLabel`).
         <div contentEditable={false} className="mb-1.5 select-none">
           <blocks.BranchLabel
             blockMeta={block?.attrs.meta as unknown}

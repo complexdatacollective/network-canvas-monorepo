@@ -401,10 +401,15 @@ export type FormContentInput = (blocks: FormDocumentBlocks) => TextInput;
 
 /**
  * Which columns of a data file a stage or panel stores on the nodes it
- * creates, and the attribute (by id) each is stored in (see `ColumnMapping`
+ * creates, and the attribute (by id) each is stored in, or the option of a
+ * categorical attribute that it is mapped to (`option`; see `ColumnMapping`
  * in `@codaco/protocol-validation`). A column with no entry is not stored.
  */
-export type ColumnMappingInput = { column: string; variable: string }[];
+export type ColumnMappingInput = {
+  column: string;
+  variable: string;
+  option?: string | number;
+}[];
 
 export type PanelEntry = {
   id: string;

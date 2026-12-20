@@ -2,7 +2,7 @@
 title: Trabajar con listas predefinidas
 wip: false
 navOrder: 2
-translatedFrom: b7402146cb9287f59856372f04abd31050625ad8
+translatedFrom: 6993dff776c6833951bfbe24c183a8b0fcd089c7
 ---
 
 <SummaryCard duration="30 minutos">
@@ -183,6 +183,7 @@ Después de seleccionar la lista predefinida, la sección **Columnas del archivo
 Al seleccionar un archivo, cada columna cuyo encabezado es el nombre de un atributo del tipo de nodo se asigna automáticamente a ese atributo y se marca como **Emparejada por nombre**. Para cada una de las demás columnas, abre la lista desplegable de su fila y elige una de estas opciones:
 
 - un atributo que el tipo de nodo ya tiene. No se puede elegir un atributo al que ya esté asignada otra columna, ni tampoco un atributo cifrado, porque el archivo de datos se guarda sin cifrar.
+- una opción de un atributo categórico, que aparece en la lista desplegable debajo del atributo y se muestra como el nombre del atributo seguido de la etiqueta de la opción, por ejemplo «Category › Friend». Las opciones solo aparecen en la lista desplegable de una columna en la que cada celda contiene `true` o `false` (sin distinguir entre mayúsculas y minúsculas) o está vacía. Cuando el valor de la columna para un nodo es `true`, la opción se selecciona para ese nodo. Cuando hay varias columnas asignadas a opciones de un mismo atributo, la respuesta que se guarda en cada nodo contiene todas las opciones cuya columna tiene el valor `true` para ese nodo. No se puede elegir una opción a la que ya esté asignada otra columna. Mientras haya alguna columna asignada a una opción de un atributo, no se puede elegir el propio atributo para otra columna, y mientras haya una columna asignada al atributo, no se pueden elegir sus opciones.
 - **Crear un nuevo atributo llamado** seguido del encabezado de la columna. El tipo del nuevo atributo se deduce de los valores de la columna. Los valores vacíos se ignoran. Si todos los valores que no están vacíos son números, el tipo es Número. Si todos esos valores son fechas (AAAA-MM-DD), o todos son meses (AAAA-MM), el tipo es Fecha. En cualquier otro caso, incluido cuando todos los valores están vacíos, el tipo es Texto. Después aparece un control **Tipo** junto al nuevo atributo, donde puedes elegir otro tipo.
 - **Dejar esta columna sin asignar**.
 

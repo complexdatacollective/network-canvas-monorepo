@@ -2,7 +2,7 @@
 title: Utiliser des données de liste
 wip: false
 navOrder: 2
-translatedFrom: b7402146cb9287f59856372f04abd31050625ad8
+translatedFrom: 6993dff776c6833951bfbe24c183a8b0fcd089c7
 ---
 
 <SummaryCard duration="30 minutes">
@@ -181,6 +181,7 @@ Une fois la liste sélectionnée, la section **Colonnes du fichier de données**
 Lorsque vous sélectionnez un fichier, chaque colonne dont l’en-tête est le nom d’un attribut du type de nœud est associée automatiquement à cet attribut, et porte la mention **Associée d’après le nom**. Pour chacune des autres colonnes, ouvrez le menu déroulant de sa ligne et choisissez l’une des options suivantes :
 
 - un attribut que le type de nœud a déjà. Il n’est pas possible de choisir un attribut auquel une autre colonne est déjà associée, ni un attribut chiffré, car le fichier de données est stocké sans chiffrement.
+- une option d’un attribut catégoriel, proposée dans le menu déroulant, où elle figure en dessous de l’attribut et se présente comme le nom de l’attribut suivi du libellé de l’option, par exemple « Category › Friend ». Les options n’apparaissent que pour une colonne dont chaque valeur est vide ou vaut `true` ou `false` (sans distinction entre majuscules et minuscules). Lorsque la valeur de la colonne pour un nœud est `true`, l’option est sélectionnée pour ce nœud. Lorsque plusieurs colonnes sont associées à des options d’un même attribut, la réponse stockée sur chaque nœud contient toutes les options dont la colonne a la valeur `true` pour ce nœud. Il n’est pas possible de choisir une option à laquelle une autre colonne est déjà associée. Tant qu’au moins une colonne est associée à une option d’un attribut, il n’est pas possible de choisir l’attribut lui-même pour une autre colonne, et tant qu’une colonne est associée à l’attribut, il n’est pas possible de choisir les options de cet attribut.
 - **Créer un nouvel attribut nommé** suivi de l’en-tête de la colonne. Le type du nouvel attribut est déduit des valeurs de la colonne. Les valeurs vides sont ignorées. Si toutes les valeurs non vides sont des nombres, le type est Nombre. Si toutes ces valeurs sont des dates (AAAA-MM-JJ), ou si toutes sont des mois (AAAA-MM), le type est Date. Sinon, y compris lorsque toutes les valeurs sont vides, le type est Texte. Une commande **Type** apparaît alors à côté du nouvel attribut : vous pouvez y choisir un autre type.
 - **Ne pas associer cette colonne**.
 

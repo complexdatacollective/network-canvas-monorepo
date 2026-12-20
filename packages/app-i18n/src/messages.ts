@@ -17,7 +17,11 @@ import type {
 import { textDirectionOf } from '@codaco/shared-consts';
 import type { TextDirection } from '@codaco/shared-consts';
 
-import { isolateArguments, isolatedArgumentNames } from './bidi.ts';
+import {
+  isolateArguments,
+  isolatedArgumentNames,
+  isolatedText,
+} from './bidi.ts';
 import type { CatalogMessages } from './locales.ts';
 
 /**
@@ -59,6 +63,32 @@ export {
   withoutIsolates,
 } from './bidi.ts';
 export type { MessageErrorValues } from './messageErrors.ts';
+
+/**
+ * Words that are put among the words of `intl`'s language without being a
+ * value of a message, isolated as a message isolates its values (see
+ * `createAppIntl`): an item of a list that `intl.formatList` joins, or a part
+ * of a sentence that is joined to the others. A name or a label that someone
+ * wrote, in the language of a protocol, then keeps its own direction, so its
+ * punctuation stays at its own end, and the words around it keep theirs.
+ *
+ * The direction is the one of `intl`'s language, as `createAppIntl` takes it
+ * by default.
+ */
+export const isolateValue = (intl: IntlShape, value: string): string =>
+  isolatedText(value, textDirectionOf(intl.locale));
+
+/**
+ * The steps of a path to something joined into one name, as in
+ * "Stage 2 › Prompt 1 › Text". Each step is isolated as `isolateValue`
+ * isolates it, because a step can be a name that someone wrote in the
+ * language of a protocol, such as an attribute's name, and the separators
+ * between the steps are not words of either language.
+ */
+export const joinNameSteps = (
+  intl: IntlShape,
+  steps: readonly string[],
+): string => steps.map((step) => isolateValue(intl, step)).join(' › ');
 
 export type AppIntlErrorHandler = NonNullable<IntlConfig['onError']>;
 

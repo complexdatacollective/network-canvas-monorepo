@@ -1150,6 +1150,7 @@
   "protocolBuilder.logic.ifNotWordingDescription": "不符合您設定的規則時使用一個措辭版本，否則使用另一個版本。",
   "protocolBuilder.logic.ifWordingDescription": "符合您設定的規則時使用一個措辭版本，否則使用另一個版本。",
   "protocolBuilder.logic.logicLabel": "邏輯",
+  "protocolBuilder.logic.logicOnAttribute": "{logic}：{attribute}",
   "protocolBuilder.logic.noAnswersOrCasesUnavailable": "此處沒有可用的類別、順序或布林值屬性，也沒有具有情況的情境屬性。",
   "protocolBuilder.logic.noNumbersUnavailable": "此處沒有可用的數字屬性。",
   "protocolBuilder.logic.noRulesUnavailable": "此處無法使用規則，因為沒有可供規則檢查的參與者、節點或關係。",

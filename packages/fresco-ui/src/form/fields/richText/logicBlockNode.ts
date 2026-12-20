@@ -125,7 +125,12 @@ export type RichTextLogicBranchLabelProps = Readonly<{
 export type RichTextLogicBlocks = Readonly<{
   /** Draws a logic block: everything in it other than its branches. */
   View: ComponentType<RichTextLogicBlockViewProps>;
-  /** The label at the top of each branch ("If: …", "Otherwise"). */
+  /**
+   * The label at the top of each branch ("If: …", "Otherwise"). It is drawn
+   * in the text, so it says its own language and direction: the interface's
+   * for the interface's words, or that of words from the protocol, such as
+   * an answer's label (`interfaceLanguage`).
+   */
   BranchLabel: ComponentType<RichTextLogicBranchLabelProps>;
   /** Shown in a branch that shows nothing, such as “Nothing is shown.” */
   emptyBranchText: string;

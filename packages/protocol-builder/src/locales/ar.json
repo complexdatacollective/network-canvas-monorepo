@@ -1150,6 +1150,7 @@
   "protocolBuilder.logic.ifNotWordingDescription": "صياغة عندما لا تتحقق القواعد التي تحددها، وصياغة أخرى في غير ذلك.",
   "protocolBuilder.logic.ifWordingDescription": "صياغة عندما تتحقق القواعد التي تحددها، وصياغة أخرى في غير ذلك.",
   "protocolBuilder.logic.logicLabel": "المنطق",
+  "protocolBuilder.logic.logicOnAttribute": "{logic}: {attribute}",
   "protocolBuilder.logic.noAnswersOrCasesUnavailable": "لا يمكن هنا استخدام أي سمة فئوية أو ترتيبية أو منطقية، ولا أي سمة سياقية لها حالات.",
   "protocolBuilder.logic.noNumbersUnavailable": "لا يمكن هنا استخدام أي سمة رقمية.",
   "protocolBuilder.logic.noRulesUnavailable": "لا يمكن استخدام القواعد هنا، لأنه لا يوجد مشارك أو عقدة أو رابطة يمكن أن تختبرها القواعد.",

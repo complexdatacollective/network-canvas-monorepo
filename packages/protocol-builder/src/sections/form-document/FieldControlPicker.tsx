@@ -8,6 +8,7 @@ import {
   useBlockShowsChrome,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
+import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 import type { Variable } from '@codaco/protocol-validation';
 
 import { VariableKindMark } from '../../fields/VariablePill.tsx';
@@ -71,6 +72,9 @@ export function FieldControlButton({
   onPress: () => void;
 }>) {
   const intl = useAppIntl();
+  // The name shown is in the interface's words, drawn in the form's text in
+  // the language being edited.
+  const interfaceLanguage = useInterfaceLanguage();
   const shelf = useBlockShelfOpener();
   const reachable = useBlockShowsChrome();
   const prefixId = useId();
@@ -114,7 +118,9 @@ export function FieldControlButton({
           {englishControlName(current)}
         </span>
       ) : (
-        <span id={nameId}>{visibleName}</span>
+        <span id={nameId} {...interfaceLanguage}>
+          {visibleName}
+        </span>
       )}
     </button>
   );

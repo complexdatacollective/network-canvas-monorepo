@@ -1201,7 +1201,14 @@ export default function ArrayField<T extends Record<string, unknown>>({
           finalFocus: () => surviving(internalId, position - 1),
         });
       } else {
+        // The row's Delete control goes with the row, so focus goes where a
+        // confirmed deletion sends it.
+        const trigger = deleteTriggerElements.get(internalId);
+        const hadFocus =
+          trigger !== undefined &&
+          trigger.ownerDocument.activeElement === trigger;
         removeAndAnnounce();
+        if (hadFocus) surviving(internalId, position - 1)?.focus();
       }
     },
     [
@@ -1209,6 +1216,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
       confirm,
       confirmedItemCount,
       confirmDelete,
+      deleteTriggerElements,
       isDraft,
       isInteractionDisabled,
       itemLabel,

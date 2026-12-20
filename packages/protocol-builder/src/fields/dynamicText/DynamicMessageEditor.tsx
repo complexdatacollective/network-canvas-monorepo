@@ -17,7 +17,6 @@ import RichTextEditorField, {
   type RichTextInlineValues,
   type RichTextInsertState,
   type RichTextVersion,
-  type RichTextOutsideHistory,
   type RichTextVersionsHandle,
   LogicIcon,
   ToolbarButton,
@@ -159,12 +158,6 @@ type DynamicMessageEditorProps = Readonly<{
    */
   historyStart?: string;
   /**
-   * The value kept outside the text whose changes, made from within this
-   * editor, are steps of its undo history (see the rich text editor's
-   * `outsideHistory`). Only this editor's own field takes it.
-   */
-  outsideHistory?: RichTextOutsideHistory;
-  /**
    * Whether the toolbar offers emoji, and typing `:` suggests them, as the
    * rich text editor's `emojiMenu` says. Offered by default.
    */
@@ -296,7 +289,6 @@ export function DynamicMessageEditor({
   message,
   onMessageChange,
   historyStart,
-  outsideHistory,
   emojiMenu = true,
   locale,
   site,
@@ -335,16 +327,19 @@ export function DynamicMessageEditor({
   const [putInLogic, setPutInLogic] = useState<PutInLogic | null>(null);
   const [openValue, setOpenValue] = useState<OpenValue | null>(null);
 
-  const { environment, naming, choices, pillLabelsKey } = useEditorEnvironment({
-    site,
-    locale,
-    readOnly,
-    disabled,
-    formFieldVariable:
-      fields === undefined
-        ? undefined
-        : (fieldId: string) => fields.fieldText(fieldId)?.variable,
-  });
+  // A rule changed from this editor is a step of its own undo history,
+  // which only its own field takes in (`useDefinitionsHistory`).
+  const { environment, naming, choices, pillLabelsKey, outsideHistory } =
+    useEditorEnvironment({
+      site,
+      locale,
+      readOnly,
+      disabled,
+      formFieldVariable:
+        fields === undefined
+          ? undefined
+          : (fieldId: string) => fields.fieldText(fieldId)?.variable,
+    });
   const conditionValues = environment.conditions.values;
   const writesConditions = environment.conditions.writes;
   const { setPendingLogicBlock } = environment;

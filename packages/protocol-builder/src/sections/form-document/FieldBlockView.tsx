@@ -24,6 +24,7 @@ import {
   type RichTextFieldBlockViewProps,
   useBlockShelfOpener,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 import { Skeleton } from '@codaco/fresco-ui/Skeleton';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { protocolFieldLayout } from '@codaco/interview';
@@ -249,6 +250,9 @@ function FieldPill({
 }>) {
   const intl = useAppIntl();
   const shelf = useBlockShelfOpener();
+  // A pill that says what the field lacks is in the interface's words,
+  // drawn in the form's text in the language being edited.
+  const interfaceLanguage = useInterfaceLanguage();
   if (needsAttribute) {
     return (
       <button
@@ -270,6 +274,7 @@ function FieldPill({
         {indeterminate ? (
           <VariablePill
             name={intl.formatMessage(messages.chooseAttribute)}
+            {...interfaceLanguage}
             size="sm"
             dashed
             className="group-hover/pill:border-current/60 group-hover/pill:*:text-current"
@@ -277,6 +282,7 @@ function FieldPill({
         ) : (
           <VariablePill
             name={intl.formatMessage(messages.missingAttribute)}
+            {...interfaceLanguage}
             size="sm"
             missing
             className="group-hover/pill:outline-2 group-hover/pill:outline-offset-2 group-hover/pill:outline-current/25"
@@ -287,7 +293,12 @@ function FieldPill({
   }
   const drawn = (
     <VariablePill
-      name={variable?.name ?? intl.formatMessage(messages.missingAttribute)}
+      {...(variable === undefined
+        ? {
+            name: intl.formatMessage(messages.missingAttribute),
+            ...interfaceLanguage,
+          }
+        : { name: variable.name })}
       size="sm"
       missing={missing}
       {...(variable === undefined

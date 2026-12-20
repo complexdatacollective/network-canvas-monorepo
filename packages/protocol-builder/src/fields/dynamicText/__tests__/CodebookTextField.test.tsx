@@ -37,7 +37,13 @@ const renderField = (
   {
     label = 'default',
     editing = EDITED,
-  }: Readonly<{ label?: unknown; editing?: string }> = {},
+    conditions,
+  }: Readonly<{
+    label?: unknown;
+    editing?: string;
+    /** The type's conditions, which the text's logic tests. */
+    conditions?: Readonly<Record<string, unknown>>;
+  }> = {},
 ) => {
   const held: Held = { current: {} };
   function Host() {
@@ -52,6 +58,12 @@ const renderField = (
         [SHOWS_EDITED]: { name: 'Shows edited', text: { en: `{${edited}}` } },
         [UNRELATED]: { name: 'Unrelated', text: { en: 'Hello' } },
       },
+      // A type whose rules are described, as a node type has them.
+      ...(conditions !== undefined && {
+        conditions,
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+      }),
     });
     useEffect(() => {
       held.current = entityDefinition;
@@ -201,5 +213,59 @@ describe('CodebookTextField', () => {
     expect(
       within(list).getByRole('option', { name: /^Label/ }),
     ).toBeInTheDocument();
+  });
+
+  it('takes back a rule changed in the settings of its logic with its Undo, and makes it again with its Redo', async () => {
+    const NAMED = testId('condition/named');
+    const rule = (key: string, operator: string) => ({
+      id: testId(`rule/${key}`),
+      type: 'node',
+      options: { type: 'person', attribute: NAME, operator },
+    });
+    const HAS_NAME = rule('has-name', 'EXISTS');
+    const HAS_NO_NAME = rule('has-no-name', 'NOT_EXISTS');
+    const named = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: NAMED,
+    });
+    const { user, held } = renderField(
+      { en: `{${named}, select, true {Pal} other {Friend}}` },
+      {
+        conditions: {
+          [NAMED]: { join: 'OR', rules: [HAS_NAME, HAS_NO_NAME] },
+        },
+      },
+    );
+    const rulesHeld = () =>
+      (held.current.conditions as Record<string, { rules: unknown[] }>)[NAMED]
+        ?.rules;
+    const editor = await screen.findByRole('textbox', { name: 'Value' });
+    const logic = await waitFor(() => {
+      const found = editor.querySelector<HTMLElement>('[data-versions-pill]');
+      if (found === null) throw new Error('The text shows no inline logic.');
+      return found;
+    });
+    await user.click(logic);
+    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    const [, second] = within(settings).getAllByRole('button', {
+      name: /^Delete rule:/,
+    });
+    if (second === undefined) throw new Error('The logic has one rule.');
+    // Without asking first, as Undo takes it back.
+    await user.click(second);
+    await waitFor(() => expect(rulesHeld()).toEqual([HAS_NAME]));
+    expect(screen.queryByRole('dialog', { name: 'Are you sure?' })).toBeNull();
+    if (screen.queryByRole('dialog', { name: 'Logic' }) !== null) {
+      await user.keyboard('{Escape}');
+    }
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    await waitFor(() => expect(undo).toHaveAttribute('aria-disabled', 'false'));
+
+    await user.click(undo);
+    await waitFor(() => expect(rulesHeld()).toEqual([HAS_NAME, HAS_NO_NAME]));
+    expect(editor).toHaveTextContent('Pal');
+
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+    await waitFor(() => expect(rulesHeld()).toEqual([HAS_NAME]));
   });
 });

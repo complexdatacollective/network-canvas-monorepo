@@ -469,8 +469,6 @@
   "architect.localization.translationTable.noMatches": "没有与搜索匹配的内容。",
   "architect.localization.translationTable.noTexts": "此协议尚无供参与者阅读的内容。",
   "architect.localization.translationTable.noTranslation": "尚未翻译成任何语言。",
-  "architect.localization.translationTable.notTranslated": "尚未翻译。参与者会看到 {language} 版本。",
-  "architect.localization.translationTable.notTranslatedUnlessBrowserLists": "尚未翻译。参与者会看到 {language} 版本，除非其浏览器还列出了一种有翻译的语言。",
   "architect.localization.translationTable.notUsed": "未在 {language} 中使用",
   "architect.localization.translationTable.onlyTranslation": "这是唯一的翻译，语言为 {language}。请先添加另一种语言的翻译，再清除。",
   "architect.localization.translationTable.problemInNamedPlace": "未保存任何内容，因为保存这些翻译会导致以下位置出现问题：{place}（“{name}”）。详情：{details}",

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Variables } from '@codaco/protocol-validation';
 
+import { testId } from '../../../testing/testId.ts';
 import {
   automaticColumnMapping,
   columnsWithUnstorableValues,
@@ -16,6 +17,22 @@ const variables: Variables = {
   'age-id': { name: 'age', type: 'number' },
   'pupil-id': { name: 'pupil_id', type: 'text' },
   'secret-id': { name: 'secret', type: 'text', encrypted: true },
+  'category-id': {
+    name: 'Category',
+    type: 'categorical',
+    options: [
+      {
+        id: testId('columnMappingRules option friend'),
+        label: { en: 'Friend' },
+        value: 'friend',
+      },
+      {
+        id: testId('columnMappingRules option one'),
+        label: { en: 'One' },
+        value: 1,
+      },
+    ],
+  },
 };
 
 describe('automaticColumnMapping', () => {
@@ -81,6 +98,18 @@ describe('mappingForReplacedFile', () => {
     ).toEqual([{ column: 'full_name', variable: 'name-id' }]);
   });
 
+  it('maps no new column to an attribute whose options kept entries use', () => {
+    expect(
+      mappingForReplacedFile(
+        [{ column: 'is_friend', variable: 'category-id', option: 'friend' }],
+        ['Category', 'is_friend'],
+        variables,
+      ),
+    ).toEqual([
+      { column: 'is_friend', variable: 'category-id', option: 'friend' },
+    ]);
+  });
+
   it('drops an entry whose attribute was deleted or encrypted', () => {
     expect(
       mappingForReplacedFile(
@@ -110,6 +139,21 @@ describe('withMappableTargets', () => {
   });
 });
 
+describe('withMappableTargets with options', () => {
+  it('keeps a column mapped to an option, and drops one whose option the attribute no longer has', () => {
+    const mapping = [
+      { column: 'is_friend', variable: 'category-id', option: 'friend' },
+      { column: 'is_one', variable: 'category-id', option: '1' },
+      { column: 'is_enemy', variable: 'category-id', option: 'enemy' },
+      { column: 'is_old', variable: 'age-id', option: 'old' },
+    ];
+    expect(withMappableTargets(mapping, variables)).toEqual([
+      { column: 'is_friend', variable: 'category-id', option: 'friend' },
+      { column: 'is_one', variable: 'category-id', option: '1' },
+    ]);
+  });
+});
+
 describe('missingColumns', () => {
   it('names the columns that the mapping has and the file does not', () => {
     expect(
@@ -133,6 +177,20 @@ describe('readColumnMapping', () => {
       ]),
     ).toEqual([{ column: 'name', variable: 'name-id' }]);
     expect(readColumnMapping(undefined)).toBeUndefined();
+  });
+
+  it('keeps the option that a column is mapped to', () => {
+    expect(
+      readColumnMapping([
+        { column: 'is_friend', variable: 'category-id', option: 'friend' },
+        { column: 'is_one', variable: 'category-id', option: 1 },
+        { column: 'other', variable: 'category-id', option: true },
+      ]),
+    ).toEqual([
+      { column: 'is_friend', variable: 'category-id', option: 'friend' },
+      { column: 'is_one', variable: 'category-id', option: 1 },
+      { column: 'other', variable: 'category-id' },
+    ]);
   });
 });
 
@@ -165,6 +223,19 @@ describe('columnsWithUnstorableValues', () => {
         variables,
       ),
     ).toEqual(['nickname']);
+  });
+
+  it('names a column mapped to an option unless all of its values are true or false', () => {
+    expect(
+      columnsWithUnstorableValues(
+        [
+          { column: 'is_friend', variable: 'category-id', option: 'friend' },
+          { column: 'friendly', variable: 'category-id', option: 'friend' },
+        ],
+        [column('is_friend', ['boolean']), column('friendly', [], ['friend'])],
+        variables,
+      ),
+    ).toEqual(['friendly']);
   });
 
   it('leaves out an entry whose column or attribute does not exist', () => {

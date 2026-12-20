@@ -19,6 +19,7 @@ const NAME = 'name-id';
 const AGE = 'age-id';
 const SECRET = 'secret-id';
 const UNMAPPED = 'unmapped-id';
+const CATEGORY = 'category-id';
 
 const codebook = {
   node: {
@@ -30,6 +31,14 @@ const codebook = {
         [AGE]: { name: 'age', type: 'number' },
         [SECRET]: { name: 'secret', type: 'text', encrypted: true },
         [UNMAPPED]: { name: 'nickname', type: 'text' },
+        [CATEGORY]: {
+          name: 'category',
+          type: 'categorical',
+          options: [
+            { id: 'opt-friend', label: { en: 'Friend' }, value: 'friend' },
+            { id: 'opt-one', label: { en: 'One' }, value: 1 },
+          ],
+        },
       },
     },
   },
@@ -151,6 +160,146 @@ describe('ColumnMappingSchema', () => {
           'The columns "Name" and "Full name" are mapped to the same attribute. Map only one column to each attribute.',
       },
     ]);
+  });
+});
+
+describe('a column mapped to an option of a categorical attribute', () => {
+  it('accepts columns mapped to different options of one attribute', () => {
+    expect(
+      messages(
+        ColumnMappingSchema.safeParse([
+          { column: 'Category_friend', variable: CATEGORY, option: 'friend' },
+          { column: 'Category_1', variable: CATEGORY, option: 1 },
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('refuses an option that is not an option value', () => {
+    expect(
+      ColumnMappingSchema.safeParse([
+        { column: 'Category_x', variable: CATEGORY, option: true },
+      ]).success,
+    ).toBe(false);
+    expect(
+      ColumnMappingSchema.safeParse([
+        { column: 'Category_x', variable: CATEGORY, option: 1.5 },
+      ]).success,
+    ).toBe(false);
+  });
+
+  it('refuses two columns mapped to the same option, compared as option values are', () => {
+    expect(
+      messages(
+        ColumnMappingSchema.safeParse([
+          { column: 'Category_1', variable: CATEGORY, option: 1 },
+          { column: 'Category one', variable: CATEGORY, option: '1' },
+        ]),
+      ),
+    ).toEqual([
+      {
+        path: '1.option',
+        message:
+          'The columns "Category_1" and "Category one" are mapped to the same option of an attribute. Map only one column to each option.',
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      'before',
+      [
+        { column: 'Category', variable: CATEGORY },
+        { column: 'Category_friend', variable: CATEGORY, option: 'friend' },
+      ],
+    ],
+    [
+      'after',
+      [
+        { column: 'Category_friend', variable: CATEGORY, option: 'friend' },
+        { column: 'Category', variable: CATEGORY },
+      ],
+    ],
+  ])(
+    'refuses a column mapped to the whole attribute %s columns mapped to its options',
+    (_order, mapping) => {
+      expect(messages(ColumnMappingSchema.safeParse(mapping))).toEqual([
+        {
+          path: '1.variable',
+          message:
+            'The column "Category" is mapped to an attribute, and the column "Category_friend" is mapped to one of the options of the same attribute. Map one column to the attribute, or map columns to its options, but not both.',
+        },
+      ]);
+    },
+  );
+
+  it('refuses an option of an attribute that is not categorical, and an option that the attribute does not have', () => {
+    expect(
+      findColumnMappingProblems(
+        protocolWith([
+          roster({
+            columnMapping: [
+              { column: 'Name', variable: NAME, option: 'Ada' },
+              { column: 'Category_enemy', variable: CATEGORY, option: 'enemy' },
+              {
+                column: 'Category_friend',
+                variable: CATEGORY,
+                option: 'friend',
+              },
+              { column: 'Category_1', variable: CATEGORY, option: '1' },
+            ],
+          }),
+        ]),
+      ),
+    ).toEqual([
+      {
+        path: ['stages', 0, 'columnMapping', 0, 'option'],
+        message:
+          'The column "Name" is mapped to an option of the attribute "name", which is not a categorical attribute. Only the options of a categorical attribute can have columns mapped to them. Map the column to the whole attribute, or choose a categorical attribute.',
+      },
+      {
+        path: ['stages', 0, 'columnMapping', 1, 'option'],
+        message:
+          'The column "Category_enemy" is mapped to the option "enemy" of the attribute "category", which has no such option. Choose one of the options of the attribute.',
+      },
+    ]);
+  });
+
+  it('counts an attribute whose options have columns mapped to them as mapped, for roster settings, panel filters and stageMapsColumnTo', () => {
+    const optionMapping = [
+      { column: 'Name', variable: NAME },
+      { column: 'Category_friend', variable: CATEGORY, option: 'friend' },
+    ];
+    const stages = [
+      roster({
+        columnMapping: optionMapping,
+        searchOptions: { fuzziness: 0.5, matchProperties: [CATEGORY] },
+      }),
+      nameGenerator([
+        panel({
+          columnMapping: optionMapping,
+          filter: {
+            join: 'AND',
+            rules: [
+              {
+                id: testId('r1'),
+                type: 'node',
+                options: {
+                  type: 'person',
+                  attribute: CATEGORY,
+                  operator: 'INCLUDES',
+                  value: ['friend'],
+                },
+              },
+            ],
+          },
+        }),
+      ]),
+    ];
+    expect(findColumnMappingProblems(protocolWith(stages))).toEqual([]);
+    expect(
+      stages.map((stage) => stageMapsColumnTo(stage, 'person', CATEGORY)),
+    ).toEqual([true, true]);
   });
 });
 

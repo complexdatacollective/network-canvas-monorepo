@@ -469,8 +469,6 @@
   "architect.localization.translationTable.noMatches": "Nessun risultato per la ricerca.",
   "architect.localization.translationTable.noTexts": "Questo protocollo non contiene ancora nulla che le persone partecipanti possano leggere.",
   "architect.localization.translationTable.noTranslation": "Non tradotto in nessuna lingua.",
-  "architect.localization.translationTable.notTranslated": "Non ancora tradotto. Le persone partecipanti lo vedono nella lingua «{language}».",
-  "architect.localization.translationTable.notTranslatedUnlessBrowserLists": "Non ancora tradotto. Le persone partecipanti lo vedono nella lingua «{language}», a meno che il loro browser non indichi anche una lingua in cui esiste una traduzione.",
   "architect.localization.translationTable.notUsed": "Non usato in {language}",
   "architect.localization.translationTable.onlyTranslation": "Questa è l’unica traduzione ed è in {language}. Aggiungi una traduzione in un’altra lingua prima di cancellarla.",
   "architect.localization.translationTable.problemInNamedPlace": "Non è stato salvato nulla, perché salvare queste traduzioni lascerebbe un problema in {place}, «{name}». Dettagli: {details}",

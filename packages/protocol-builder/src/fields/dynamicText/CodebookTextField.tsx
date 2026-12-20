@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 
 import { formatMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -22,6 +22,7 @@ import {
   type CodebookDefinitionSlot,
   CodebookDefinitionSlotContext,
 } from './codebookDefinitionSlot.ts';
+import { textDefinitionsHistory } from './definitionsHistory.ts';
 import { DynamicMessageEditor } from './DynamicMessageEditor.tsx';
 import {
   type EditorOwner,
@@ -145,6 +146,29 @@ export function CodebookTextField({
     }),
     [entityDefinition.conditions, entityDefinition.functions],
   );
+  // The definitions as this field last wrote them, or as they are drawn
+  // since: the editor's undo history reads a write at once, before the host
+  // draws it (`textDefinitionsHistory`).
+  const [written] = useState(() => {
+    let held = definitions;
+    return {
+      read: () => held,
+      hold: (next: TextDefinitions) => {
+        held = next;
+      },
+    };
+  });
+  useLayoutEffect(() => {
+    written.hold(definitions);
+  }, [written, definitions]);
+  const readDefinitions = written.read;
+  const writeDefinitions = useCallback(
+    (next: TextDefinitions) => {
+      written.hold(next);
+      onDefinitionsChange(() => next);
+    },
+    [written, onDefinitionsChange],
+  );
 
   const context = useMemo(
     (): DynamicValueSiteContext =>
@@ -191,7 +215,17 @@ export function CodebookTextField({
         definition: definitionKey,
       },
       definitions,
-      ...(!readOnly && !disabled && { writeDefinitions: onDefinitionsChange }),
+      ...(!readOnly &&
+        !disabled && {
+          writeDefinitions: (update) =>
+            writeDefinitions(update(readDefinitions())),
+          // A rule changed from the text's editor is a step of its undo
+          // history.
+          history: textDefinitionsHistory({
+            read: readDefinitions,
+            write: writeDefinitions,
+          }),
+        }),
     }),
     [
       entity,
@@ -200,7 +234,8 @@ export function CodebookTextField({
       definitions,
       readOnly,
       disabled,
-      onDefinitionsChange,
+      readDefinitions,
+      writeDefinitions,
     ],
   );
 

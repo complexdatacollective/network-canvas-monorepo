@@ -19,6 +19,7 @@ import {
   stageDynamicValueContext,
 } from '@codaco/protocol-validation';
 
+import { textDefinitionsHistory } from '../fields/dynamicText/definitionsHistory.ts';
 import type {
   EditorOwner,
   TextDefinitions,
@@ -164,9 +165,11 @@ const NO_DEFINITIONS: Readonly<Record<string, unknown>> = Object.freeze({});
 /**
  * The open stage as the owner of its text (`EditorOwner`): the conditions
  * and the uses of functions that the stage declares, and how to write them
- * on the stage. A row dialog that closes without saving puts them back
- * (`useReleaseRowConditions`). `StageEditorShell` gives it to every text
- * editor of the stage.
+ * on the stage. A change made from a text's editor is a step of that
+ * editor's undo history, which puts back only what the change changed
+ * (`textDefinitionsHistory`). A row dialog that closes without saving puts
+ * them back (`useReleaseRowConditions`). `StageEditorShell` gives it to every
+ * text editor of the stage.
  */
 export function useStageTextOwner(): EditorOwner {
   const { storeApi, liveDraft, readOnly } = useStageEditorForm();
@@ -178,34 +181,38 @@ export function useStageTextOwner(): EditorOwner {
       functions: isRecord(rawFunctions) ? rawFunctions : NO_DEFINITIONS,
     };
     if (readOnly) return { owner: { kind: 'stage' }, definitions };
+    // Read as they are now, not as this render saw them: two writes in one
+    // event build on each other.
+    const read = (): TextDefinitions => {
+      const fields = stageFieldsOf(liveDraft());
+      const held = (path: string) => {
+        const value = fields[path];
+        return isRecord(value) ? value : NO_DEFINITIONS;
+      };
+      return {
+        conditions: held(CONDITIONS_PATH),
+        functions: held(FUNCTIONS_PATH),
+      };
+    };
+    const write = (next: TextDefinitions) => {
+      const current = read();
+      const state = storeApi.getState();
+      for (const [path, before, after] of [
+        [CONDITIONS_PATH, current.conditions, next.conditions],
+        [FUNCTIONS_PATH, current.functions, next.functions],
+      ] as const) {
+        if (isEqual(before, after)) continue;
+        state.setFieldValue(
+          path,
+          Object.keys(after).length === 0 ? undefined : after,
+        );
+      }
+    };
     return {
       owner: { kind: 'stage' },
       definitions,
-      writeDefinitions: (update) => {
-        // Read as they are now, not as this render saw them: two writes in
-        // one event build on each other.
-        const fields = stageFieldsOf(liveDraft());
-        const read = (path: string) => {
-          const held = fields[path];
-          return isRecord(held) ? held : NO_DEFINITIONS;
-        };
-        const current: TextDefinitions = {
-          conditions: read(CONDITIONS_PATH),
-          functions: read(FUNCTIONS_PATH),
-        };
-        const next = update(current);
-        const state = storeApi.getState();
-        for (const [path, before, after] of [
-          [CONDITIONS_PATH, current.conditions, next.conditions],
-          [FUNCTIONS_PATH, current.functions, next.functions],
-        ] as const) {
-          if (isEqual(before, after)) continue;
-          state.setFieldValue(
-            path,
-            Object.keys(after).length === 0 ? undefined : after,
-          );
-        }
-      },
+      writeDefinitions: (update) => write(update(read())),
+      history: textDefinitionsHistory({ read, write }),
     };
   }, [rawConditions, rawFunctions, readOnly, liveDraft, storeApi]);
 }

@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 
+import type { RichTextOutsideValue } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import type {
   Codebook,
   DynamicValueRole,
@@ -75,6 +76,14 @@ export type EditorOwner = Readonly<{
   writeDefinitions?: (
     update: (current: TextDefinitions) => TextDefinitions,
   ) => void;
+  /**
+   * What a write of the definitions changes, as the undo history of the
+   * editor that made it reads and writes it: each write that an editor
+   * beneath makes is then one step of that editor's history, which its Undo
+   * takes back with the text as it was (`useDefinitionsHistory`). Absent
+   * where a write is no step of any history.
+   */
+  history?: RichTextOutsideValue;
 }>;
 
 export const EditorOwnerContext = createContext<EditorOwner | null>(null);

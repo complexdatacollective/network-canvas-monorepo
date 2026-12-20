@@ -13,7 +13,7 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { withCodebookTypes } from '../utils/externalData';
+import { dataFileKindOfName, withCodebookTypes } from '../utils/externalData';
 import loadExternalData, {
   applyColumnMapping,
   type ColumnMappingEntries,
@@ -74,23 +74,24 @@ export async function parseExternalNetworkAsset({
   columnMapping: ColumnMappingEntries | undefined;
 }): Promise<NcNode[]> {
   const { nodes } = await loadExternalData(sourceFileName, url);
+  const variables = codebook[subject.entity]?.[subject.type]?.variables;
   const mapped = nodes.map(
-    applyColumnMapping(
-      columnMapping ?? [],
-      subject.type,
+    applyColumnMapping(columnMapping ?? [], subject.type, {
+      variables,
+      kind: dataFileKindOfName(sourceFileName),
       // Only a node has a position.
-      subject.entity === 'node'
+      ...(subject.entity === 'node'
         ? {
             layouts: codebook.layouts,
             rosterLayoutNames: codebook.node?.[subject.type]?.rosterLayoutNames,
           }
-        : {},
-    ),
+        : {}),
+    }),
   );
   const typedData = withCodebookTypes(
     sourceFileName,
     mapped,
-    codebook[subject.entity]?.[subject.type]?.variables,
+    variables,
     subject.entity === 'node' ? codebook.layouts : undefined,
   );
 

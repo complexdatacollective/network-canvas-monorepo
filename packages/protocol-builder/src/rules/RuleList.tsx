@@ -428,6 +428,12 @@ export type RuleListProps = Readonly<{
    * rule to order. For the rules of logic, inside its settings.
    */
   density?: ArrayFieldDensity;
+  /**
+   * Whether a rule is deleted only once the researcher confirms it. Off
+   * where Undo takes the deletion back, such as the rules of logic in a
+   * text editor, whose deletion is a step of the editor's undo history.
+   */
+  confirmDelete?: boolean;
 }>;
 
 const createEmptyRule = rowTemplate<RuleDraft>();
@@ -514,6 +520,7 @@ function RuleListBody({
   disabled = false,
   readOnly = false,
   density = 'default',
+  confirmDelete = true,
   shapeSvgs,
 }: RuleListProps & Readonly<{ shapeSvgs: RuleListBinding['shapeSvgs'] }>) {
   const intl = useAppIntl();
@@ -559,6 +566,7 @@ function RuleListBody({
             ? { density }
             : { itemClasses: 'elevation-low' })}
           sortable
+          confirmDelete={confirmDelete}
           disabled={disabled}
           readOnly={readOnly}
           aria-invalid={hasError}

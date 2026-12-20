@@ -8,7 +8,6 @@ import {
   type RichTextCommands,
   type RichTextFieldBlocks,
   type RichTextInsertState,
-  type RichTextOutsideHistory,
   ToolbarButton,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import {
@@ -150,12 +149,6 @@ type FormDocumentEditorProps = Readonly<{
    * opens on a change that is not saved yet: the first Undo puts it back.
    */
   historyStart?: string;
-  /**
-   * The value kept outside the text whose changes, made from within this
-   * editor, are steps of its undo history (see the rich text editor's
-   * `outsideHistory`). Only this editor's own field takes it.
-   */
-  outsideHistory?: RichTextOutsideHistory;
   /** The form's documents in every language. */
   content: LocalizedString;
   /** The form's fields in every language. */
@@ -203,7 +196,6 @@ export function FormDocumentEditor({
   message,
   onMessageChange,
   historyStart,
-  outsideHistory,
   content,
   fields,
   locale,
@@ -478,7 +470,6 @@ export function FormDocumentEditor({
         message={message}
         onMessageChange={onMessageChange}
         {...(historyStart !== undefined && { historyStart })}
-        {...(outsideHistory !== undefined && { outsideHistory })}
         locale={locale}
         site={site}
         showsProblems={showsProblems}

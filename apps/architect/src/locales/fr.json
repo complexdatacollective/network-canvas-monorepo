@@ -469,8 +469,6 @@
   "architect.localization.translationTable.noMatches": "Rien ne correspond à votre recherche.",
   "architect.localization.translationTable.noTexts": "Ce protocole ne contient pas encore de contenu à lire pour les personnes participantes.",
   "architect.localization.translationTable.noTranslation": "Ce texte n’est traduit dans aucune langue.",
-  "architect.localization.translationTable.notTranslated": "Pas encore traduit. Les personnes participantes le voient dans la langue « {language} ».",
-  "architect.localization.translationTable.notTranslatedUnlessBrowserLists": "Pas encore traduit. Les personnes participantes le voient dans la langue « {language} », sauf si leur navigateur indique aussi une langue dans laquelle une traduction existe.",
   "architect.localization.translationTable.notUsed": "Non utilisé en {language}",
   "architect.localization.translationTable.onlyTranslation": "C’est la seule traduction, et elle est en {language}. Ajoutez une traduction dans une autre langue avant de l’effacer.",
   "architect.localization.translationTable.problemInNamedPlace": "Rien n’a été enregistré, car l’enregistrement de ces traductions laisserait subsister un problème à l’endroit suivant : {place}, « {name} ». Détails : {details}",

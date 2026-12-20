@@ -1,13 +1,21 @@
 import { z } from 'zod';
 
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
+import {
+  categoricalOptionValueSchema,
+  optionValueKey,
+} from '../variables/variable.ts';
 import { resolveSubjectValue } from './subjects.ts';
 
 type Path = (string | number)[];
 
 type ColumnMappingProblem = { path: Path; message: string };
 
-type ColumnMappingEntry = Readonly<{ column: string; variable: string }>;
+type ColumnMappingEntry = Readonly<{
+  column: string;
+  variable: string;
+  option?: string | number;
+}>;
 
 /**
  * Which columns of a data file a stage keeps, and the attribute of the stage's
@@ -20,27 +28,47 @@ type ColumnMappingEntry = Readonly<{ column: string; variable: string }>;
  * type discards the mapping with the rest of what named the old type's
  * attributes.
  *
- * A heading such as `<name>_x` or `<name>_<option>` is an ordinary heading:
- * a column maps to one attribute, never to part of one.
+ * With `option`, the column is mapped to one option of `variable`, which is
+ * a categorical attribute, rather than to the whole attribute: the column
+ * holds true or false for each row, and true selects the option. Several
+ * columns can be mapped to the options of one attribute, each to a different
+ * option, and the attribute's answer is every option that they select
+ * (`dataFileOptionColumnsAnswer`). This is how the network exporter writes a
+ * categorical attribute to a CSV file: a column such as `Category_friend` for
+ * each option. A column mapped to the whole attribute cannot be combined with
+ * columns mapped to its options. That the attribute is categorical and has
+ * the option is checked where the codebook is known
+ * (`findColumnMappingProblems`).
+ *
+ * The heading does not decide any of this: a heading such as `<name>_x` or
+ * `<name>_<option>` is an ordinary heading, which the mapping can map to
+ * anything.
  */
 const ColumnMappingEntrySchema = z.strictObject({
   column: z.string().min(1),
   variable: entityAttributeReference({ subject: 'stageSubject' }),
+  option: categoricalOptionValueSchema.optional(),
 });
 
 /**
- * What is wrong with a mapping on its own: a column mapped more than once, or
- * an attribute that more than one column is mapped to. Either way, one value
- * of a row would overwrite another when a node is created.
+ * What is wrong with a mapping on its own: a column mapped more than once, an
+ * attribute that more than one column is mapped to, an option that more than
+ * one column is mapped to, or an attribute that one column is mapped to while
+ * other columns are mapped to its options. Each way, one value of a row would
+ * overwrite another when a node is created.
  */
 const columnMappingIssues = (
   mapping: readonly ColumnMappingEntry[],
 ): ColumnMappingProblem[] => {
   const problems: ColumnMappingProblem[] = [];
   const firstColumnByHeading = new Map<string, number>();
-  const firstColumnByVariable = new Map<string, string>();
+  // The first column mapped to each whole attribute, to one of its options,
+  // and to each option, by attribute (and option).
+  const wholeColumnByVariable = new Map<string, string>();
+  const optionColumnByVariable = new Map<string, string>();
+  const columnByOption = new Map<string, string>();
 
-  mapping.forEach(({ column, variable }, index) => {
+  mapping.forEach(({ column, variable, option }, index) => {
     if (firstColumnByHeading.has(column)) {
       problems.push({
         path: [index, 'column'],
@@ -50,19 +78,54 @@ const columnMappingIssues = (
       firstColumnByHeading.set(column, index);
     }
 
-    const earlier = firstColumnByVariable.get(variable);
-    if (earlier !== undefined && earlier !== column) {
+    const earlierWhole = wholeColumnByVariable.get(variable);
+    const earlierOption = optionColumnByVariable.get(variable);
+    if (option === undefined) {
+      if (earlierWhole !== undefined && earlierWhole !== column) {
+        problems.push({
+          path: [index, 'variable'],
+          message: `The columns "${earlierWhole}" and "${column}" are mapped to the same attribute. Map only one column to each attribute.`,
+        });
+      } else if (earlierOption !== undefined && earlierOption !== column) {
+        problems.push({
+          path: [index, 'variable'],
+          message: wholeAndOptionMessage(column, earlierOption),
+        });
+      }
+      if (earlierWhole === undefined) {
+        wholeColumnByVariable.set(variable, column);
+      }
+      return;
+    }
+
+    const optionKey = JSON.stringify([variable, optionValueKey(option)]);
+    const earlierSame = columnByOption.get(optionKey);
+    if (earlierWhole !== undefined && earlierWhole !== column) {
       problems.push({
         path: [index, 'variable'],
-        message: `The columns "${earlier}" and "${column}" are mapped to the same attribute. Map only one column to each attribute.`,
+        message: wholeAndOptionMessage(earlierWhole, column),
       });
-    } else if (earlier === undefined) {
-      firstColumnByVariable.set(variable, column);
+    } else if (earlierSame !== undefined && earlierSame !== column) {
+      problems.push({
+        path: [index, 'option'],
+        message: `The columns "${earlierSame}" and "${column}" are mapped to the same option of an attribute. Map only one column to each option.`,
+      });
+    }
+    if (earlierSame === undefined) columnByOption.set(optionKey, column);
+    if (earlierOption === undefined) {
+      optionColumnByVariable.set(variable, column);
     }
   });
 
   return problems;
 };
+
+/**
+ * The problem of a mapping that maps `whole` to an attribute and `part` to
+ * one of that attribute's options.
+ */
+const wholeAndOptionMessage = (whole: string, part: string) =>
+  `The column "${whole}" is mapped to an attribute, and the column "${part}" is mapped to one of the options of the same attribute. Map one column to the attribute, or map columns to its options, but not both.`;
 
 /**
  * A stage's column mapping. It is required on a Name Generator Roster stage
@@ -98,13 +161,21 @@ const ownRecord = (
 
 const entriesOf = (value: unknown): ColumnMappingEntry[] =>
   Array.isArray(value)
-    ? value.flatMap((entry: unknown) =>
-        isRecord(entry) &&
-        typeof entry.column === 'string' &&
-        typeof entry.variable === 'string'
-          ? [{ column: entry.column, variable: entry.variable }]
-          : [],
-      )
+    ? value.flatMap((entry: unknown): ColumnMappingEntry[] => {
+        if (
+          !isRecord(entry) ||
+          typeof entry.column !== 'string' ||
+          typeof entry.variable !== 'string'
+        ) {
+          return [];
+        }
+        const { column, variable, option } = entry;
+        return [
+          typeof option === 'string' || typeof option === 'number'
+            ? { column, variable, option }
+            : { column, variable },
+        ];
+      })
     : [];
 
 const variablesOfStageSubject = (
@@ -182,7 +253,8 @@ const stageColumnMappings = (stage: unknown): DataFileColumnMapping[] => {
 
 /**
  * Whether a column of a data file that `stage` reads is stored in the
- * attribute `variableId` of the node type `nodeType`.
+ * attribute `variableId` of the node type `nodeType`: mapped to the whole
+ * attribute, or to one of its options.
  */
 export const stageMapsColumnTo = (
   stage: unknown,
@@ -218,6 +290,49 @@ const findEncryptedTargets = (
         ]
       : [],
   );
+
+/**
+ * A column mapped to an option (`option`) of an attribute that has no such
+ * option: an attribute that is not categorical, or a categorical attribute
+ * none of whose options has that value. Option values are compared as the
+ * schema compares them (`optionValueKey`), so `1` and `"1"` are one option.
+ *
+ * An attribute that does not exist is left to reference validation.
+ */
+const findMissingOptionTargets = (
+  mapping: readonly ColumnMappingEntry[],
+  variables: Record<string, unknown> | undefined,
+  path: Path,
+): ColumnMappingProblem[] =>
+  mapping.flatMap(({ column, variable, option }, index) => {
+    const definition = ownRecord(variables, variable);
+    if (option === undefined || definition === undefined) return [];
+    const name = nameOf(variables, variable);
+    if (definition.type !== 'categorical') {
+      return [
+        {
+          path: [...path, index, 'option'],
+          message: `The column "${column}" is mapped to an option of the attribute "${name}", which is not a categorical attribute. Only the options of a categorical attribute can have columns mapped to them. Map the column to the whole attribute, or choose a categorical attribute.`,
+        },
+      ];
+    }
+    const options = Array.isArray(definition.options) ? definition.options : [];
+    const found = options.some(
+      (candidate: unknown) =>
+        isRecord(candidate) &&
+        (typeof candidate.value === 'string' ||
+          typeof candidate.value === 'number') &&
+        optionValueKey(candidate.value) === optionValueKey(option),
+    );
+    return found
+      ? []
+      : [
+          {
+            path: [...path, index, 'option'],
+            message: `The column "${column}" is mapped to the option "${String(option)}" of the attribute "${name}", which has no such option. Choose one of the options of the attribute.`,
+          },
+        ];
+  });
 
 /**
  * The rules of a side panel's filter that name an attribute of the stage's
@@ -333,12 +448,15 @@ const rosterSettingVariables = (
 
 /**
  * What is wrong with the column mappings of a protocol, as far as it needs the
- * codebook to tell: a column mapped to an encrypted attribute, and a setting
+ * codebook to tell: a column mapped to an encrypted attribute, a column
+ * mapped to an option that its attribute does not have
+ * (`findMissingOptionTargets`), and a setting
  * that reads the rows of a data file but names an attribute that no column is
  * mapped to: on a roster stage, a card, sort or search setting, and on a side
  * panel that lists a data file, a rule of its filter. Such an attribute is
  * never stored on the rows, so the setting would have nothing to show and the
- * rule would never match.
+ * rule would never match. An attribute whose options have columns mapped to
+ * them is stored on the rows, as much as one that a column is mapped to.
  *
  * A roster without a mapping is refused by its schema, so its settings are
  * not checked here as well. A setting that names an attribute that does not
@@ -363,6 +481,10 @@ export const findColumnMappingProblems = (
     )) {
       problems.push(
         ...findEncryptedTargets(entries, variables, [...stagePath, ...path]),
+        ...findMissingOptionTargets(entries, variables, [
+          ...stagePath,
+          ...path,
+        ]),
       );
 
       if (panel !== undefined) {

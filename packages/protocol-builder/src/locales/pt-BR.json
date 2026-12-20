@@ -1150,6 +1150,7 @@
   "protocolBuilder.logic.ifNotWordingDescription": "Uma versão da redação quando as regras que você definir não forem atendidas e outra versão nos demais casos.",
   "protocolBuilder.logic.ifWordingDescription": "Uma versão da redação quando as regras que você definir forem atendidas e outra versão nos demais casos.",
   "protocolBuilder.logic.logicLabel": "Lógica",
+  "protocolBuilder.logic.logicOnAttribute": "{logic}: {attribute}",
   "protocolBuilder.logic.noAnswersOrCasesUnavailable": "Nenhum atributo categórico, ordinal ou booleano, nem nenhum atributo contextual com casos, pode ser usado aqui.",
   "protocolBuilder.logic.noNumbersUnavailable": "Nenhum atributo do tipo Número pode ser usado aqui.",
   "protocolBuilder.logic.noRulesUnavailable": "Não é possível usar regras aqui, porque não há pessoa participante, nó nem laço para elas testarem.",

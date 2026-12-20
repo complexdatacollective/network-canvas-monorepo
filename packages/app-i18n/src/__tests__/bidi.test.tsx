@@ -7,6 +7,7 @@ import { ecosystemLocales, pseudoAppLocales } from '../locales.ts';
 import {
   createAppIntl,
   FIRST_STRONG_ISOLATE as FSI,
+  isolateValue,
   POP_DIRECTIONAL_ISOLATE as PDI,
   withoutBidiFormatting,
 } from '../messages.ts';
@@ -157,6 +158,20 @@ describe('bidi isolation of interpolated values', () => {
     expect(intl.formatMessage(other, { name: 'x' })).toBe(
       `Other ${isolated('x')}`,
     );
+  });
+
+  it('isolates words joined outside a message as a message isolates its values', () => {
+    const english = createAppIntl({ locale: 'en' });
+    const arabic = createAppIntl({ locale: 'ar' });
+    const label = 'شخصيا، كل يوم.';
+
+    expect(
+      english.formatList([isolateValue(english, label), 'Ann!'], {
+        type: 'conjunction',
+      }),
+    ).toBe(`${isolated(label)} and Ann!`);
+    expect(isolateValue(arabic, 'Ann!')).toBe(isolated('Ann!'));
+    expect(isolateValue(arabic, '')).toBe('');
   });
 
   it('isolates values under the right-to-left pseudo-locale', () => {

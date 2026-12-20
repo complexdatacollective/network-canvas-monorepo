@@ -469,8 +469,6 @@
   "architect.localization.translationTable.noMatches": "Niets komt overeen met je zoekopdracht.",
   "architect.localization.translationTable.noTexts": "Dit protocol heeft nog niets wat deelnemers kunnen lezen.",
   "architect.localization.translationTable.noTranslation": "In geen enkele taal vertaald.",
-  "architect.localization.translationTable.notTranslated": "Nog niet vertaald. Deelnemers zien het in het {language}.",
-  "architect.localization.translationTable.notTranslatedUnlessBrowserLists": "Nog niet vertaald. Deelnemers zien het in het {language}, tenzij hun browser ook een taal opgeeft waarin een vertaling bestaat.",
   "architect.localization.translationTable.notUsed": "Niet gebruikt in het {language}",
   "architect.localization.translationTable.onlyTranslation": "Dit is de enige vertaling, en die is in het {language}. Voeg een vertaling in een andere taal toe voordat je die wist.",
   "architect.localization.translationTable.problemInNamedPlace": "Er is niets opgeslagen, omdat deze vertalingen een probleem zouden veroorzaken in {place}, “{name}”. Details: {details}",

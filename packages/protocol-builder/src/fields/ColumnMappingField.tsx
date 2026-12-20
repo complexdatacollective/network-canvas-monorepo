@@ -2,7 +2,7 @@ import { Select } from '@base-ui/react/select';
 import { Ban, Check, ChevronsUpDown, Plus } from 'lucide-react';
 import { type ReactNode, useCallback, useId, useMemo, useState } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
+import { defineMessages, joinNameSteps } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { Badge } from '@codaco/fresco-ui/Badge';
@@ -32,6 +32,7 @@ import { normalizeForComparison } from '@codaco/shared-consts';
 
 import type { CodebookSubject } from '../codebook/editing.ts';
 import { variableTypeLabel } from '../codebook/variableTypeLabels.ts';
+import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
 import { variablesForSubject } from '../protocol-context.ts';
 import type { DataFileColumn } from '../resources/types.ts';
 import {
@@ -185,6 +186,44 @@ const columnMappingMessages = defineMessages({
 
 const UNMAPPED = 'column-mapping:unmapped';
 const CREATE = 'column-mapping:create';
+const OPTION = 'column-mapping:option:';
+
+/**
+ * What a column is stored in: an attribute, or one option of a categorical
+ * attribute (`option`).
+ */
+type MappingTarget = Readonly<{ variable: string; option?: string | number }>;
+
+/** The value of the list item that maps a column to `target`. */
+const targetValue = ({ variable, option }: MappingTarget): string =>
+  option === undefined
+    ? variable
+    : `${OPTION}${JSON.stringify([variable, option])}`;
+
+/** The target that a list item's value names (`targetValue`). */
+const targetOf = (value: string): MappingTarget => {
+  if (!value.startsWith(OPTION)) return { variable: value };
+  const parsed: unknown = JSON.parse(value.slice(OPTION.length));
+  if (
+    Array.isArray(parsed) &&
+    typeof parsed[0] === 'string' &&
+    (typeof parsed[1] === 'string' || typeof parsed[1] === 'number')
+  ) {
+    return { variable: parsed[0], option: parsed[1] };
+  }
+  return { variable: value };
+};
+
+/** What a mapping entry stores its column in. */
+const targetOfEntry = ({
+  variable,
+  option,
+}: ColumnMappingEntry): MappingTarget =>
+  option === undefined ? { variable } : { variable, option };
+
+/** One option and an attribute, as one key. Option values compare as text. */
+const optionKey = (variable: string, option: string | number) =>
+  JSON.stringify([variable, String(option)]);
 
 const CODE = {
   code: (chunks: ReactNode[]) => (
@@ -260,8 +299,53 @@ export type ColumnMappingFieldProps = CreateFormFieldProps<
 >;
 
 type Row =
-  | Readonly<{ kind: 'column'; column: DataFileColumn; variable?: string }>
-  | Readonly<{ kind: 'missing'; heading: string; variable: string }>;
+  | Readonly<{ kind: 'column'; column: DataFileColumn; target?: MappingTarget }>
+  | Readonly<{ kind: 'missing'; heading: string; target: MappingTarget }>;
+
+/**
+ * Which columns the mapping stores in each attribute and option, in the order
+ * of the mapping: the columns mapped to each whole attribute, the columns
+ * mapped to any of the options of each attribute, and the columns mapped to
+ * each option (`optionKey`). Every column is kept, so a row can name a column
+ * other than its own whichever of them it is.
+ */
+type MappingUse = Readonly<{
+  whole: ReadonlyMap<string, readonly string[]>;
+  anyOption: ReadonlyMap<string, readonly string[]>;
+  option: ReadonlyMap<string, readonly string[]>;
+}>;
+
+/**
+ * The name of an attribute, or of one of its options, as a pill shows it. An
+ * option is named after its attribute, as in "Category › Friend", joined in the
+ * same way as the steps of a name elsewhere in the builder.
+ */
+const useTargetName = (
+  variables: Readonly<Record<string, Readonly<Variable>>>,
+) => {
+  const intl = useAppIntl();
+  const localize = useLocalizedText();
+  return useCallback(
+    ({ variable, option }: MappingTarget): string | undefined => {
+      const held = Object.hasOwn(variables, variable)
+        ? variables[variable]
+        : undefined;
+      if (held === undefined) return undefined;
+      if (option === undefined) return held.name;
+      const found =
+        held.type === 'categorical'
+          ? held.options.find(({ value }) => String(value) === String(option))
+          : undefined;
+      const label =
+        found === undefined ? '' : localize(found.label).text.trim();
+      return joinNameSteps(intl, [
+        held.name,
+        label === '' ? String(option) : label,
+      ]);
+    },
+    [intl, localize, variables],
+  );
+};
 
 /**
  * The table that maps each column of a data file to an attribute of the
@@ -278,6 +362,11 @@ type Row =
  * attribute that can store every one of its values (`columnCanBeStoredIn`):
  * a row whose attribute cannot is marked, and the field's rule refuses the
  * mapping until another attribute is chosen.
+ *
+ * A column of true and false values can instead be stored in one option of a
+ * categorical attribute, listed under the attribute as "Category › Friend":
+ * true selects the option. Each option stores one column at most, and an
+ * attribute stores either one column or columns for its options, not both.
  *
  * A row whose column the data file does not have (the file was replaced by
  * one without it) is marked, and can be removed; the field's rule refuses the
@@ -324,19 +413,20 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
     const byColumn = new Map(mapping.map((entry) => [entry.column, entry]));
     const inFile = new Set(columns.map(({ heading }) => heading));
     return [
-      ...columns.map((column): Row => ({
-        kind: 'column',
-        column,
-        ...(byColumn.has(column.heading)
-          ? { variable: byColumn.get(column.heading)?.variable }
-          : {}),
-      })),
+      ...columns.map((column): Row => {
+        const entry = byColumn.get(column.heading);
+        return {
+          kind: 'column',
+          column,
+          ...(entry === undefined ? {} : { target: targetOfEntry(entry) }),
+        };
+      }),
       ...mapping
         .filter(({ column }) => !inFile.has(column))
-        .map(({ column, variable }): Row => ({
+        .map((entry): Row => ({
           kind: 'missing',
-          heading: column,
-          variable,
+          heading: entry.column,
+          target: targetOfEntry(entry),
         })),
     ];
   }, [columns, mapping]);
@@ -349,9 +439,9 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
   );
 
   const assign = useCallback(
-    (heading: string, variable: string | undefined) => {
+    (heading: string, target: MappingTarget | undefined) => {
       const others = mapping.filter(({ column }) => column !== heading);
-      if (variable === undefined) {
+      if (target === undefined) {
         write(others);
         return;
       }
@@ -360,7 +450,7 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
         (columns ?? []).map(({ heading: name }, index) => [name, index]),
       );
       write(
-        [...others, { column: heading, variable }].toSorted(
+        [...others, { column: heading, ...target }].toSorted(
           (first, second) =>
             (order.get(first.column) ?? Number.MAX_SAFE_INTEGER) -
             (order.get(second.column) ?? Number.MAX_SAFE_INTEGER),
@@ -370,10 +460,23 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
     [columns, mapping, write],
   );
 
-  const columnOf = useMemo(
-    () => new Map(mapping.map(({ column, variable }) => [variable, column])),
-    [mapping],
-  );
+  const use = useMemo<MappingUse>(() => {
+    const whole = new Map<string, string[]>();
+    const anyOption = new Map<string, string[]>();
+    const option = new Map<string, string[]>();
+    const add = (map: Map<string, string[]>, key: string, column: string) => {
+      map.set(key, [...(map.get(key) ?? []), column]);
+    };
+    for (const entry of mapping) {
+      if (entry.option === undefined) {
+        add(whole, entry.variable, entry.column);
+        continue;
+      }
+      add(anyOption, entry.variable, entry.column);
+      add(option, optionKey(entry.variable, entry.option), entry.column);
+    }
+    return { whole, anyOption, option };
+  }, [mapping]);
 
   // While the data file is unread there is no table, but a save made then
   // can be refused (`useColumnMappingRule`), so the field is still there to
@@ -389,16 +492,21 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
   }
 
   const mappedCount = rows.filter(
-    (row) => row.kind === 'column' && row.variable !== undefined,
+    (row) => row.kind === 'column' && row.target !== undefined,
   ).length;
   // An attribute created for a column is named after its heading, but was
   // not matched: its row says "New attribute", and so does the count.
   const matchedCount = rows.filter(
     (row) =>
       row.kind === 'column' &&
-      row.variable !== undefined &&
-      !created.has(row.variable) &&
-      matchesHeading(row.column.heading, row.variable, variables[row.variable]),
+      row.target !== undefined &&
+      row.target.option === undefined &&
+      !created.has(row.target.variable) &&
+      matchesHeading(
+        row.column.heading,
+        row.target.variable,
+        variables[row.target.variable],
+      ),
   ).length;
   const attributeHeading =
     typeName === undefined
@@ -466,16 +574,19 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
                   <ColumnRow
                     key={`column:${row.column.heading}`}
                     column={row.column}
-                    variable={row.variable}
+                    target={row.target}
                     variables={variables}
                     groupLabel={attributesGroup}
-                    columnOf={columnOf}
+                    use={use}
                     isNew={
-                      row.variable !== undefined && created.has(row.variable)
+                      row.target !== undefined &&
+                      row.target.option === undefined &&
+                      created.has(row.target.variable)
                     }
                     typeCanChange={
-                      row.variable !== undefined &&
-                      typeCanChange(row.variable, row.column.heading)
+                      row.target !== undefined &&
+                      row.target.option === undefined &&
+                      typeCanChange(row.target.variable, row.column.heading)
                     }
                     subject={subject}
                     locked={locked}
@@ -487,7 +598,7 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
                   <MissingColumnRow
                     key={`missing:${row.heading}`}
                     heading={row.heading}
-                    variable={row.variable}
+                    target={row.target}
                     variables={variables}
                     locked={locked}
                     invalid={invalid}
@@ -554,11 +665,11 @@ function HeadingCell({
 
 type ColumnRowProps = Readonly<{
   column: DataFileColumn;
-  variable: string | undefined;
+  target: MappingTarget | undefined;
   variables: Readonly<Record<string, Readonly<Variable>>>;
   /** The heading of the group of attributes in the row's list. */
   groupLabel: string | undefined;
-  columnOf: ReadonlyMap<string, string>;
+  use: MappingUse;
   /** Whether the attribute was created while the stage is being edited. */
   isNew: boolean;
   /**
@@ -574,21 +685,21 @@ type ColumnRowProps = Readonly<{
    */
   invalid: boolean;
   labelledBy: string;
-  onAssign: (heading: string, variable: string | undefined) => void;
+  onAssign: (heading: string, target: MappingTarget | undefined) => void;
 }>;
 
 /**
- * One column of the data file, and the attribute that stores it. An
- * attribute that cannot store all of the column's values
- * (`columnCanBeStoredIn`) is marked, with the reason under its control; the
- * field's rule refuses the mapping until another attribute is chosen.
+ * One column of the data file, and the attribute, or the option of an
+ * attribute, that stores it. A target that cannot store all of the column's
+ * values (`columnCanBeStoredIn`) is marked, with the reason under its
+ * control; the field's rule refuses the mapping until another is chosen.
  */
 function ColumnRow({
   column,
-  variable,
+  target,
   variables,
   groupLabel,
-  columnOf,
+  use,
   isNew,
   typeCanChange,
   subject,
@@ -606,11 +717,16 @@ function ColumnRow({
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const { heading } = column;
+  const variable = target?.variable;
   const held = variable === undefined ? undefined : variables[variable];
   const unstorable =
-    held !== undefined && !columnCanBeStoredIn(column, held)
+    held !== undefined && !columnCanBeStoredIn(column, held, target?.option)
       ? intl.formatMessage(columnMappingMessages.unstorableValues, {
-          type: UNSTORABLE_KIND[held.type],
+          // An option stores only true and false.
+          type:
+            target?.option === undefined
+              ? UNSTORABLE_KIND[held.type]
+              : 'boolean',
         })
       : undefined;
 
@@ -629,7 +745,7 @@ function ColumnRow({
       return;
     }
     if (next !== CREATE) {
-      onAssign(heading, next);
+      onAssign(heading, targetOf(next));
       return;
     }
     setBusy(true);
@@ -639,7 +755,7 @@ function ColumnRow({
       setRefusal(outcome.message);
       return;
     }
-    onAssign(heading, outcome.variableId);
+    onAssign(heading, { variable: outcome.variableId });
   };
 
   const changeType = async (type: ColumnAttributeType) => {
@@ -686,7 +802,8 @@ function ColumnRow({
         icon={<Check aria-hidden className="size-3" />}
       >
         {intl.formatMessage(
-          matchesHeading(heading, variable, held)
+          target?.option === undefined &&
+            matchesHeading(heading, variable, held)
             ? columnMappingMessages.matchedByName
             : columnMappingMessages.mapped,
         )}
@@ -716,10 +833,10 @@ function ColumnRow({
           <div className="w-0 max-w-full min-w-40 shrink grow basis-[max-content]">
             <ColumnAttributeSelect
               column={column}
-              variable={variable}
+              target={target}
               variables={variables}
               groupLabel={groupLabel}
-              columnOf={columnOf}
+              use={use}
               offerCreate={subject !== undefined && !nameTaken}
               disabled={locked || busy}
               labelledBy={`${labelledBy} ${headingId}`}
@@ -787,14 +904,14 @@ function ColumnRow({
 /** A row whose column the data file does not have. */
 function MissingColumnRow({
   heading,
-  variable,
+  target,
   variables,
   locked,
   invalid,
   onRemove,
 }: Readonly<{
   heading: string;
-  variable: string;
+  target: MappingTarget;
   variables: Readonly<Record<string, Readonly<Variable>>>;
   locked: boolean;
   /**
@@ -806,14 +923,15 @@ function MissingColumnRow({
 }>) {
   const intl = useAppIntl();
   const headingId = useId();
-  const held = variables[variable];
+  const targetName = useTargetName(variables);
+  const held = variables[target.variable];
   return (
     <TableRow data-column={heading} aria-invalid={invalid}>
       <HeadingCell id={headingId} heading={heading} />
       <TableCell className="w-auto ps-3">
         <div className="flex flex-wrap items-center gap-3">
           <VariablePill
-            name={held?.name ?? variable}
+            name={targetName(target) ?? target.variable}
             {...(held === undefined ? { missing: true } : { kind: held.type })}
             size="md"
           />
@@ -841,10 +959,10 @@ function MissingColumnRow({
 
 type ColumnAttributeSelectProps = Readonly<{
   column: DataFileColumn;
-  variable: string | undefined;
+  target: MappingTarget | undefined;
   variables: Readonly<Record<string, Readonly<Variable>>>;
   groupLabel: string | undefined;
-  columnOf: ReadonlyMap<string, string>;
+  use: MappingUse;
   offerCreate: boolean;
   disabled: boolean;
   labelledBy: string;
@@ -855,6 +973,15 @@ type ColumnAttributeSelectProps = Readonly<{
   onChoose: (value: string) => void;
 }>;
 
+/** One item of the list of attributes: an attribute, or one of its options. */
+type TargetItem = Readonly<{
+  target: MappingTarget;
+  attribute: Readonly<Variable>;
+  name: string;
+  /** Why the item cannot be chosen, or nothing when it can. */
+  reason: ReactNode;
+}>;
+
 /**
  * The attribute that stores one column: none, a new one named after the
  * column's heading, or one of the node type's attributes. An attribute that
@@ -862,15 +989,21 @@ type ColumnAttributeSelectProps = Readonly<{
  * the column's values (`columnCanBeStoredIn`), is listed and cannot be
  * chosen, with the reason beside it.
  *
+ * A column whose values are all true or false can also be stored in one
+ * option of a categorical attribute: each option is listed after its
+ * attribute, as "Category › Friend". An option that another column is stored
+ * in cannot be chosen, and neither can the attribute while columns are stored
+ * in its options, nor its options while a column is stored in the attribute.
+ *
  * A select rather than the attribute picker, because the two choices before
  * the attributes are not attributes, and the picker lists only attributes.
  */
 function ColumnAttributeSelect({
   column,
-  variable,
+  target,
   variables,
   groupLabel,
-  columnOf,
+  use,
   offerCreate,
   disabled,
   labelledBy,
@@ -882,20 +1015,103 @@ function ColumnAttributeSelect({
   const intl = useAppIntl();
   const portalContainer = usePortalContainer();
   const reasonPrefix = useId();
+  const targetName = useTargetName(variables);
+  const variable = target?.variable;
   const held = variable === undefined ? undefined : variables[variable];
-  const attributes = useMemo(
-    () =>
-      Object.entries(variables).toSorted(([, first], [, second]) =>
+  const value = target === undefined ? UNMAPPED : targetValue(target);
+  const items = useMemo((): TargetItem[] => {
+    // The first of `users` that is another column than this row's.
+    const usedBy = (users: readonly string[] | undefined) => {
+      const other = users?.find((user) => user !== heading);
+      return other === undefined
+        ? undefined
+        : intl.formatMessage(columnMappingMessages.usedByColumn, {
+            column: other,
+            ...CODE,
+          });
+    };
+    const cannotStore = (
+      itemTarget: MappingTarget,
+      attribute: Readonly<Variable>,
+    ) =>
+      // The target that the column is stored in now stays choosable, so the
+      // row can be left as it is while its reason is shown under the control.
+      targetValue(itemTarget) !== value &&
+      !columnCanBeStoredIn(column, attribute, itemTarget.option)
+        ? intl.formatMessage(columnMappingMessages.unstorableValues, {
+            type:
+              itemTarget.option === undefined
+                ? UNSTORABLE_KIND[attribute.type]
+                : 'boolean',
+          })
+        : undefined;
+    const encrypted = intl.formatMessage(columnMappingMessages.encrypted);
+    // Options are offered for a column of true and false values, and for the
+    // attribute whose option the column is stored in now.
+    const offersOptions = column.storableTypes.includes('boolean');
+
+    return Object.entries(variables)
+      .toSorted(([, first], [, second]) =>
         first.name.localeCompare(second.name, intl.locale),
-      ),
-    [intl.locale, variables],
-  );
+      )
+      .flatMap(([id, attribute]): TargetItem[] => {
+        const whole: TargetItem = {
+          target: { variable: id },
+          attribute,
+          name: attribute.name,
+          reason:
+            attribute.encrypted === true
+              ? encrypted
+              : (usedBy(use.whole.get(id)) ??
+                usedBy(use.anyOption.get(id)) ??
+                cannotStore({ variable: id }, attribute)),
+        };
+        if (
+          attribute.type !== 'categorical' ||
+          !(offersOptions || (id === variable && target?.option !== undefined))
+        ) {
+          return [whole];
+        }
+        const options = attribute.options.flatMap(
+          ({ value: option }): TargetItem[] => {
+            if (typeof option !== 'string' && typeof option !== 'number') {
+              return [];
+            }
+            const optionTarget = { variable: id, option };
+            return [
+              {
+                target: optionTarget,
+                attribute,
+                name: targetName(optionTarget) ?? attribute.name,
+                reason:
+                  attribute.encrypted === true
+                    ? encrypted
+                    : (usedBy(use.whole.get(id)) ??
+                      usedBy(use.option.get(optionKey(id, option))) ??
+                      cannotStore(optionTarget, attribute)),
+              },
+            ];
+          },
+        );
+        return [whole, ...options];
+      });
+  }, [
+    column,
+    heading,
+    intl,
+    target,
+    targetName,
+    use,
+    value,
+    variable,
+    variables,
+  ]);
 
   return (
     <Select.Root
-      value={variable ?? UNMAPPED}
+      value={value}
       onValueChange={(next) => {
-        if (typeof next === 'string' && next !== (variable ?? UNMAPPED)) {
+        if (typeof next === 'string' && next !== value) {
           onChoose(next);
         }
       }}
@@ -912,13 +1128,13 @@ function ColumnAttributeSelect({
       >
         <Select.Value className="min-w-0 flex-1 truncate text-start">
           {() =>
-            variable === undefined ? (
+            target === undefined ? (
               <span className="text-input-contrast/70 italic">
                 {intl.formatMessage(columnMappingMessages.notMapped)}
               </span>
             ) : (
               <VariablePill
-                name={held?.name ?? variable}
+                name={targetName(target) ?? target.variable}
                 {...(held === undefined
                   ? { missing: true }
                   : { kind: held.type })}
@@ -975,69 +1191,62 @@ function ColumnAttributeSelect({
                   </span>
                 </Select.Item>
               )}
-              {attributes.length > 0 && (
+              {items.length > 0 && (
                 <Select.Group>
                   {groupLabel !== undefined && (
                     <Select.GroupLabel className="px-4 pt-3 pb-1 text-sm font-bold text-current/70">
                       {groupLabel}
                     </Select.GroupLabel>
                   )}
-                  {attributes.map(([id, attribute]) => {
-                    const usedBy = columnOf.get(id);
-                    const reason =
-                      attribute.encrypted === true
-                        ? intl.formatMessage(columnMappingMessages.encrypted)
-                        : usedBy !== undefined && usedBy !== heading
-                          ? intl.formatMessage(
-                              columnMappingMessages.usedByColumn,
-                              { column: usedBy, ...CODE },
-                            )
-                          : // The attribute that the column is stored in now
-                            // stays choosable, so the row can be left as it is
-                            // while its reason is shown under the control.
-                            id !== variable &&
-                              !columnCanBeStoredIn(column, attribute)
-                            ? intl.formatMessage(
-                                columnMappingMessages.unstorableValues,
-                                { type: UNSTORABLE_KIND[attribute.type] },
-                              )
-                            : undefined;
-                    const reasonId = `${reasonPrefix}-${id}`;
-                    return (
-                      <Select.Item
-                        key={id}
-                        value={id}
-                        disabled={reason !== undefined}
-                        // Only the attribute is dimmed: the reason beside it
-                        // stays readable.
-                        className={dropdownItemVariants({
-                          disabledDims: 'name',
-                        })}
-                        {...(reason === undefined
-                          ? {}
-                          : { 'aria-describedby': reasonId })}
-                      >
-                        <Select.ItemText className="shrink-0" data-option-name>
-                          <VariablePill
-                            name={attribute.name}
-                            kind={attribute.type}
-                            size="sm"
-                          />
-                        </Select.ItemText>
-                        {reason !== undefined && (
-                          <span
-                            id={reasonId}
-                            className="text-sm whitespace-normal text-current/70"
+                  {items.map(
+                    (
+                      { target: itemTarget, attribute, name, reason },
+                      index,
+                    ) => {
+                      const itemValue = targetValue(itemTarget);
+                      const reasonId = `${reasonPrefix}-${index}`;
+                      return (
+                        <Select.Item
+                          key={itemValue}
+                          value={itemValue}
+                          disabled={reason !== undefined}
+                          // Only the attribute is dimmed: the reason beside it
+                          // stays readable.
+                          className={dropdownItemVariants({
+                            disabledDims: 'name',
+                          })}
+                          {...(reason === undefined
+                            ? {}
+                            : { 'aria-describedby': reasonId })}
+                        >
+                          <Select.ItemText
+                            className="shrink-0"
+                            data-option-name
                           >
-                            {reason}
-                          </span>
-                        )}
-                        <Select.ItemIndicator className="ms-auto">
-                          <Check aria-hidden className="h-[1.2em] w-[1.2em]" />
-                        </Select.ItemIndicator>
-                      </Select.Item>
-                    );
-                  })}
+                            <VariablePill
+                              name={name}
+                              kind={attribute.type}
+                              size="sm"
+                            />
+                          </Select.ItemText>
+                          {reason !== undefined && (
+                            <span
+                              id={reasonId}
+                              className="text-sm whitespace-normal text-current/70"
+                            >
+                              {reason}
+                            </span>
+                          )}
+                          <Select.ItemIndicator className="ms-auto">
+                            <Check
+                              aria-hidden
+                              className="h-[1.2em] w-[1.2em]"
+                            />
+                          </Select.ItemIndicator>
+                        </Select.Item>
+                      );
+                    },
+                  )}
                 </Select.Group>
               )}
             </Select.List>

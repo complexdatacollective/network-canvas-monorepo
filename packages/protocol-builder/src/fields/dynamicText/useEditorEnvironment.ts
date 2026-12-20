@@ -1,6 +1,7 @@
 import { useContext, useMemo, useState } from 'react';
 
 import { useAppDirection, useAppIntl } from '@codaco/app-i18n/react';
+import type { RichTextOutsideHistory } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
   type ConditionRole,
@@ -26,6 +27,7 @@ import { resolveTranslation } from '../../localization/localizedText.ts';
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
 import type { ConditionScope } from '../../rules/ConditionRulesControl.tsx';
 import { functionRuleReadingOf } from '../../rules/ruleCodebookSource.ts';
+import { useDefinitionsHistory } from './definitionsHistory.ts';
 import {
   type DynamicTextEnvironment,
   type EditorEntity,
@@ -130,6 +132,12 @@ export type EditorEnvironmentState = Readonly<{
    * open.
    */
   pillLabelsKey: string;
+  /**
+   * The history of the owner's definitions that this editor's field takes
+   * in (its `outsideHistory`), where the owner keeps one: see
+   * `useDefinitionsHistory`.
+   */
+  outsideHistory: RichTextOutsideHistory | undefined;
 }>;
 
 /**
@@ -164,8 +172,12 @@ export function useEditorEnvironment({
   const ownerOnlyRead =
     givenOwner !== null && givenOwner.writeDefinitions === undefined;
   const editable = !readOnly && disabled !== true;
-  const writeDefinitions =
-    readOnly || disabled === true ? undefined : givenOwner?.writeDefinitions;
+  // Each write is a step of this editor's undo history, where the owner
+  // keeps one (`useDefinitionsHistory`).
+  const definitionsHistory = useDefinitionsHistory(givenOwner, editable);
+  const writeDefinitions = editable
+    ? (definitionsHistory?.writeDefinitions ?? givenOwner?.writeDefinitions)
+    : undefined;
   const setConditions =
     readOnly || ownerOnlyRead
       ? undefined
@@ -185,15 +197,16 @@ export function useEditorEnvironment({
   const [pendingLogicBlock, setPendingLogicBlock] =
     useState<HTMLElement | null>(null);
 
-  const labelText = (label: unknown): string =>
+  const labelTranslation = (label: unknown) =>
     label === undefined
-      ? ''
-      : resolveTranslation(label, localization, locale).text;
+      ? { text: '' }
+      : resolveTranslation(label, localization, locale);
+  const labelText = (label: unknown): string => labelTranslation(label).text;
   const naming = namingFor(intl, {
     context,
     codebook,
     conditions: conditionValues,
-    labelText,
+    labelText: labelTranslation,
     interfaceLanguage: { lang: intl.locale, dir: appDirection },
   });
   const offered = dynamicValueChoices(context);
@@ -231,6 +244,8 @@ export function useEditorEnvironment({
     allowEgoRules,
     participantRoles,
     functionRules,
+    // Where the conditions are written through this editor's undo history.
+    undoable: definitionsHistory !== null,
   };
   const sentenceOf = (condition: ConditionDraft): string =>
     conditionSentence(condition, {
@@ -304,5 +319,11 @@ export function useEditorEnvironment({
     [locale, intl.locale, appDirection, choices, naming, context],
   );
 
-  return { environment, naming, choices, pillLabelsKey };
+  return {
+    environment,
+    naming,
+    choices,
+    pillLabelsKey,
+    outsideHistory: definitionsHistory?.history,
+  };
 }

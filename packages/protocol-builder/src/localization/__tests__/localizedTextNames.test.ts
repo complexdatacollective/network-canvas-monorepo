@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import {
+  FIRST_STRONG_ISOLATE,
+  POP_DIRECTIONAL_ISOLATE,
+} from '@codaco/app-i18n/messages';
+import {
   collectLocalizedStrings,
   type CurrentProtocol,
   CurrentProtocolSchema,
@@ -960,6 +964,63 @@ describe('nameLocalizedText', () => {
       key: '["presets",0,"highlight",0,"label"]',
       label: 'Label for “Flag for follow-up”',
     });
+  });
+
+  it('isolates each Arabic attribute name that a Narrative highlight label is named by, in an English interface', () => {
+    const several = structuredClone(protocol);
+    const narrative = stageAt('Narrative');
+    setAt(several, [...narrative, 'subject'], {
+      entity: 'node',
+      types: [PERSON, FAMILY_MEMBER],
+    });
+    // Each name ends in a full stop, which an English sentence would draw at
+    // the start of the Arabic words if the name were not isolated.
+    const flagged = 'للمتابعة.';
+    const unrecorded = 'أقارب غير مسجلين.';
+    setAt(
+      several,
+      ['codebook', 'node', PERSON, 'variables', FLAGGED, 'name'],
+      flagged,
+    );
+    setAt(
+      several,
+      [
+        'codebook',
+        'node',
+        FAMILY_MEMBER,
+        'variables',
+        RELATIVES_NOT_RECORDED,
+        'name',
+      ],
+      unrecorded,
+    );
+    setAt(
+      several,
+      [...narrative, 'presets', 0, 'highlight', 0, 'attributes'],
+      [
+        { id: testId('highlight-person'), type: PERSON, variable: FLAGGED },
+        {
+          id: testId('highlight-family-member'),
+          type: FAMILY_MEMBER,
+          variable: RELATIVES_NOT_RECORDED,
+        },
+      ],
+    );
+    const isolated = (words: string) =>
+      `${FIRST_STRONG_ISOLATE}${words}${POP_DIRECTIONAL_ISOLATE}`;
+    expect(
+      nameLocalizedText(enIntl, several, [
+        ...narrative,
+        'presets',
+        0,
+        'highlight',
+        0,
+        'label',
+      ])?.at(-1)?.label,
+    ).toBe(
+      // The message isolates the list too, as it isolates every value.
+      `Label for “${isolated(`${isolated(flagged)} and ${isolated(unrecorded)}`)}”`,
+    );
   });
 
   it('names a Narrative edge legend label by the edge type it draws', () => {

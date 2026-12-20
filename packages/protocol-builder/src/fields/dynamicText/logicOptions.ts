@@ -1,3 +1,5 @@
+import type { ReactElement, ReactNode } from 'react';
+
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
@@ -124,6 +126,12 @@ export const logicMessages = defineMessages({
     description:
       'Why the logic for singular or plural numbers cannot be chosen: no number attribute is available where the text is shown.',
   },
+  logicOnAttribute: {
+    id: 'protocolBuilder.logic.logicOnAttribute',
+    defaultMessage: '{logic}: {attribute}',
+    description:
+      'Heading of a logic block whose logic chooses by an attribute. The same heading is used in the printable summary, where inline logic is listed with each of its versions. logic is the name of the logic, such as “Different content for each answer” or “Content for singular or plural numbers”. attribute is the attribute that the logic chooses by, drawn as a pill with its name.',
+  },
   emptyBranch: {
     id: 'protocolBuilder.logicBlock.emptyBranch',
     defaultMessage: 'Nothing is shown.',
@@ -157,6 +165,24 @@ export const logicOptionLabel = (
           : logicMessages.numberContent,
       );
   }
+};
+
+/**
+ * What a logic block's heading says: the name of its logic (as the Logic
+ * control calls it) and, for logic that chooses by an attribute, the
+ * attribute's pill after it, both in one message, so that a translation
+ * places them and the punctuation between them.
+ */
+export const logicHeading = (
+  intl: IntlShape,
+  option: LogicOption,
+  subject: LogicSubject,
+  attribute: ReactElement | null,
+): ReactNode => {
+  const logic = logicOptionLabel(intl, option, subject);
+  return attribute === null
+    ? logic
+    : intl.formatMessage(logicMessages.logicOnAttribute, { logic, attribute });
 };
 
 /** The sentence under the Logic control that explains `option`. */

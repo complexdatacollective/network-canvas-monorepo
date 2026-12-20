@@ -1597,7 +1597,7 @@
   },
   "architect.localization.languageActions.quotedAttribute": {
     "defaultMessage": "“{attribute}”",
-    "description": "The name of an attribute in quotation marks, in the list of attributes whose fields are deleted when a language is removed. attribute is the name of the attribute."
+    "description": "The name of an attribute in quotation marks, in a list of attributes in a sentence: the attributes whose fields are deleted when a language is removed, or the attributes whose fields are no longer in the form in any language. attribute is the name of the attribute."
   },
   "architect.localization.languageActions.removeConfirm": {
     "defaultMessage": "Remove language",
@@ -1878,14 +1878,6 @@
   "architect.localization.translationTable.noTranslation": {
     "defaultMessage": "Not translated into any language.",
     "description": "Shown in an empty cell of the translation table when the localized string has no translation in any of the protocol’s languages."
-  },
-  "architect.localization.translationTable.notTranslated": {
-    "defaultMessage": "Not translated yet. Participants see it in {language}.",
-    "description": "Screen-reader description of an empty cell of the translation table, when participants see a closely related language instead, such as Brazilian Portuguese for European Portuguese. language is that language."
-  },
-  "architect.localization.translationTable.notTranslatedUnlessBrowserLists": {
-    "defaultMessage": "Not translated yet. Participants see it in {language}, unless their browser also lists a language that has a translation.",
-    "description": "Screen-reader description of an empty cell of the translation table. Participants see the wording in another language their web browser lists, when it has a translation in one, and otherwise in language: the protocol’s default language, or failing that another of its languages."
   },
   "architect.localization.translationTable.notUsed": {
     "defaultMessage": "Not used in {language}",

@@ -10,6 +10,7 @@ import {
   columnCanBeStoredIn,
   findAttributeCandidates,
   type FunctionUse,
+  hasDataFileOption,
   matchColumnsToVariables,
   nodeLabelDefinition,
   type Variables,
@@ -37,8 +38,16 @@ import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useStagedCodebook } from '../../state/stagedCodebook.ts';
 import { useLatest } from '../../state/useLatest.ts';
 
-/** One column of a data file and the attribute that it is stored in. */
-export type ColumnMappingEntry = Readonly<{ column: string; variable: string }>;
+/**
+ * One column of a data file and the attribute that it is stored in, or the
+ * option of a categorical attribute that it is mapped to (`option`): such a
+ * column holds true or false, and true selects the option.
+ */
+export type ColumnMappingEntry = Readonly<{
+  column: string;
+  variable: string;
+  option?: string | number;
+}>;
 
 const messages = defineMessages({
   missingColumns: {
@@ -89,13 +98,21 @@ export const readColumnMapping = (
   value: unknown,
 ): ColumnMappingEntry[] | undefined =>
   Array.isArray(value)
-    ? value.flatMap((entry: unknown) =>
-        isRecord(entry) &&
-        typeof entry.column === 'string' &&
-        typeof entry.variable === 'string'
-          ? [{ column: entry.column, variable: entry.variable }]
-          : [],
-      )
+    ? value.flatMap((entry: unknown): ColumnMappingEntry[] => {
+        if (
+          !isRecord(entry) ||
+          typeof entry.column !== 'string' ||
+          typeof entry.variable !== 'string'
+        ) {
+          return [];
+        }
+        const { column, variable, option } = entry;
+        return [
+          typeof option === 'string' || typeof option === 'number'
+            ? { column, variable, option }
+            : { column, variable },
+        ];
+      })
     : undefined;
 
 /**
@@ -147,14 +164,22 @@ export const automaticColumnMapping = (
 /**
  * The entries of a mapping whose attribute can still store a column: an
  * entry naming an attribute that has been deleted or encrypted is dropped,
- * because there is nothing left for its column to be stored in.
+ * because there is nothing left for its column to be stored in, and so is an
+ * entry naming an option that its attribute no longer has.
  */
 export const withMappableTargets = (
   mapping: readonly ColumnMappingEntry[],
   variables: Readonly<Variables>,
 ): ColumnMappingEntry[] => {
   const mappable = mappableVariables(variables);
-  return mapping.filter(({ variable }) => Object.hasOwn(mappable, variable));
+  return mapping.filter(({ variable, option }) => {
+    if (!Object.hasOwn(mappable, variable)) return false;
+    const target = variables[variable];
+    return (
+      option === undefined ||
+      (target !== undefined && hasDataFileOption(target, option))
+    );
+  });
 };
 
 /**
@@ -200,7 +225,8 @@ export const mappingForReplacedFile = (
 /**
  * The columns of a mapping whose attribute cannot store every one of their
  * values (`columnCanBeStoredIn`), such as a column of names mapped to a
- * number attribute. An entry whose column the file does not have, or whose
+ * number attribute, or to an option of a categorical attribute, which stores
+ * only true and false. An entry whose column the file does not have, or whose
  * attribute does not exist, is not judged here.
  */
 export const columnsWithUnstorableValues = (
@@ -209,14 +235,14 @@ export const columnsWithUnstorableValues = (
   variables: Readonly<Variables>,
 ): string[] => {
   const byHeading = new Map(columns.map((column) => [column.heading, column]));
-  return mapping.flatMap(({ column, variable }) => {
+  return mapping.flatMap(({ column, variable, option }) => {
     const read = byHeading.get(column);
     const target = Object.hasOwn(variables, variable)
       ? variables[variable]
       : undefined;
     return read !== undefined &&
       target !== undefined &&
-      !columnCanBeStoredIn(read, target)
+      !columnCanBeStoredIn(read, target, option)
       ? [column]
       : [];
   });

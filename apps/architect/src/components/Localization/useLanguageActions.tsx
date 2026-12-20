@@ -37,6 +37,7 @@ import { getProtocol } from '~/selectors/protocol';
 
 import { getLanguageChoices } from './languageChoices';
 import { chosenLanguages, LanguagePicker } from './LanguagePicker';
+import { quotedAttributeMessage } from './quotedAttribute';
 import { useBaseLanguageOffer } from './useBaseLanguageOffer';
 import { useLanguageName } from './useLanguageName';
 
@@ -125,12 +126,6 @@ const messages = defineMessages({
       '{fieldCount, plural, one {The field that collects {attributes} on the “{stage}” stage is only in the {language} form, so it will be removed.} other {The fields that collect {attributes} on the “{stage}” stage are only in the {language} form, so they will be removed.}}',
     description:
       'One sentence in the confirmation before a language is removed, for one stage whose form has fields that are only in the form in that language. fieldCount is how many of the stage’s fields are removed; attributes is a list of the names of the attributes that those fields collect, each in quotation marks, such as “age” and “gender”; stage is the name of the stage; language is the language name.',
-  },
-  quotedAttribute: {
-    id: 'architect.localization.languageActions.quotedAttribute',
-    defaultMessage: '“{attribute}”',
-    description:
-      'The name of an attribute in quotation marks, in the list of attributes whose fields are deleted when a language is removed. attribute is the name of the attribute.',
   },
   removeConfirm: {
     id: 'architect.localization.languageActions.removeConfirm',
@@ -458,7 +453,7 @@ export const useLanguageActions = (
                       fieldCount: fields.length,
                       attributes: intl.formatList(
                         fields.map((field) =>
-                          intl.formatMessage(messages.quotedAttribute, {
+                          intl.formatMessage(quotedAttributeMessage, {
                             attribute:
                               attributeName(field.variable) ?? field.fieldId,
                           }),

@@ -7,7 +7,10 @@ import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import CheckboxGroupField from '@codaco/fresco-ui/form/fields/CheckboxGroup';
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
-import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
+import {
+  type PresentationalText,
+  presentationalTextValue,
+} from '@codaco/fresco-ui/PresentationalText';
 
 import {
   asConditionDraft,
@@ -245,7 +248,7 @@ const attributeOptionsFor = (
  */
 type LogicCases = Readonly<{
   keys: readonly string[];
-  heading: (key: string) => string;
+  heading: (key: string) => PresentationalText;
   content: (key: string) => ReactNode;
 }>;
 
@@ -370,10 +373,9 @@ export function LogicSettingsControls({
           choices.find((choice) => choice.name === state.value)?.options ?? []
         ).map((option) => ({
           value: option.caseKey,
-          label: presentationalTextValue(
+          label:
             environment.naming.answerLabel(state.value ?? '', option.caseKey) ??
-              option.caseKey,
-          ),
+            option.caseKey,
         }))
       : [];
 

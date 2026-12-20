@@ -1,4 +1,5 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import type { PresentationalText } from '@codaco/fresco-ui/PresentationalText';
 import {
   isPluralCategory,
   type LocaleTag,
@@ -159,7 +160,10 @@ export type VersionLabelSources = ConditionLabelSources &
 
 /**
  * What a branch of a logic block is called: its rules, an answer, “If not
- * known”, “Any other answer”, or the numbers it is for.
+ * known”, “Any other answer”, or the numbers it is for. An answer is the
+ * option's label as the protocol words it, in its own language; the rest
+ * are the interface's words (`interfaceLanguage` draws each in its
+ * language).
  */
 export const logicVersionLabel = (
   sources: VersionLabelSources,
@@ -167,7 +171,7 @@ export const logicVersionLabel = (
   key: string,
   conditionVersion: ConditionVersionMeta | undefined,
   versionIndex: number,
-): string => {
+): PresentationalText => {
   const { intl, naming, locale } = sources;
   if (key === MISSING_VERSION)
     return intl.formatMessage(versionLabelMessages.missing);
@@ -193,7 +197,8 @@ export const logicVersionLabel = (
  * What a version of inline logic is called, as its heading in the logic's
  * settings: “If”, “Else if”, “Otherwise”, an answer, “If not known”, “Any
  * other answer”, or the numbers it is for. The rules themselves are shown
- * beside the heading, so it does not repeat them.
+ * beside the heading, so it does not repeat them. An answer is in its own
+ * language, as `logicVersionLabel` says.
  */
 const inlineLogicVersionLabel = (
   {
@@ -203,7 +208,7 @@ const inlineLogicVersionLabel = (
   }: Pick<VersionLabelSources, 'intl' | 'naming' | 'locale'>,
   meta: InlineLogicMeta,
   key: string,
-): string => {
+): PresentationalText => {
   if (key === MISSING_VERSION) {
     return intl.formatMessage(versionLabelMessages.missing);
   }

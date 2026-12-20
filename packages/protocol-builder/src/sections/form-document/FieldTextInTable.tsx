@@ -1,4 +1,5 @@
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { LocaleTag, LocalizedString } from '@codaco/protocol-validation';
@@ -43,6 +44,7 @@ export function FieldTextInTable({
   site,
 }: FieldTextInTableProps) {
   const intl = useAppIntl();
+  const interfaceLanguage = useInterfaceLanguage();
   const shown = (value: LocalizedString | undefined) => {
     const resolved = resolveTranslation(value, localization, locale);
     if (resolved.text === '' || resolved.lang === undefined) return null;
@@ -68,7 +70,7 @@ export function FieldTextInTable({
     <div className="flex flex-col select-none" data-field-text-in-table="">
       <div className={FIELD_LABEL_CLASSES} data-field-question="">
         {questionShown ?? (
-          <span lang={intl.locale} className="text-current/60 italic">
+          <span {...interfaceLanguage} className="text-current/60 italic">
             {intl.formatMessage(messages.tableLabelPlaceholder)}
           </span>
         )}

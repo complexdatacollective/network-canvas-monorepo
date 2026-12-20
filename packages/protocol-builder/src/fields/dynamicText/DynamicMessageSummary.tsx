@@ -14,6 +14,7 @@ import {
   InlineLogicTogetherRun,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
+import type { PresentationalText } from '@codaco/fresco-ui/PresentationalText';
 import {
   markdownElementsFor,
   RenderMarkdown,
@@ -52,10 +53,11 @@ import {
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
 import { functionRuleReadingOf } from '../../rules/ruleCodebookSource.ts';
 import { VariablePill, type VariablePillProps } from '../VariablePill.tsx';
+import { VersionLabel } from './ConditionVersions.tsx';
 import {
   logicMessages,
   type LogicSubject,
-  logicOptionLabel,
+  logicHeading,
 } from './logicOptions.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
 import { namingFor } from './valueNaming.ts';
@@ -355,7 +357,7 @@ export function MessageNodesSummary({
    * message, or of one version of it: that set is written out, one labelled
    * line for each version. Without this, every set is a pill.
    */
-  versionLabel?: (node: MessageSwitch, key: string) => string;
+  versionLabel?: (node: MessageSwitch, key: string) => PresentationalText;
   /**
    * Whether the text is researcher text, whose sets of versions among words
    * are inline logic (`readInlineLogic`), each drawn as the pill of its
@@ -365,7 +367,6 @@ export function MessageNodesSummary({
 }>) {
   const elements = multiline ? blockMarkdown : LABEL_MARKDOWN;
   const allowedElements = [...elements.allowedElements, 'span'];
-  const labelLanguage = useInterfaceLanguage();
   const logicOf = (piece: MessageSwitch) =>
     inlineLogic ? readInlineLogic(piece) : undefined;
 
@@ -396,13 +397,10 @@ export function MessageNodesSummary({
                 data-version-summary={version.key}
                 className="flex flex-col"
               >
-                {/* The interface's words, inside the protocol's text. */}
-                <span
-                  {...labelLanguage}
+                <VersionLabel
+                  label={versionLabel(whole, version.key)}
                   className="text-xs font-semibold text-current/70"
-                >
-                  {versionLabel(whole, version.key)}
-                </span>
+                />
                 <span
                   className={
                     wholeSwitch(version.nodes)
@@ -624,15 +622,15 @@ export function DynamicMessageSummary({
   const appDirection = useAppDirection();
   const { context } = site;
   const conditionValues = site.conditions?.values ?? {};
-  const labelText = (label: unknown): string =>
+  const labelTranslation = (label: unknown) =>
     label === undefined
-      ? ''
-      : resolveTranslation(label, localization, locale).text;
+      ? { text: '' }
+      : resolveTranslation(label, localization, locale);
   const naming = namingFor(intl, {
     context,
     codebook: site.conditions?.codebook,
     conditions: conditionValues,
-    labelText,
+    labelText: labelTranslation,
     interfaceLanguage: { lang: intl.locale, dir: appDirection },
   });
   const valuePill = (argument: string) => naming.pillFor(argument);
@@ -743,12 +741,17 @@ export function DynamicMessageSummary({
                 {...labelLanguage}
                 className="text-xs font-semibold text-current/70"
               >
-                {logicOptionLabel(intl, option, logicChooses)}
-                {(meta.kind === 'answers' || meta.kind === 'number') && (
-                  <>
-                    {': '}
-                    <VariablePill {...valuePill(meta.value)} size="inline" />
-                  </>
+                {logicHeading(
+                  intl,
+                  option,
+                  logicChooses,
+                  meta.kind === 'answers' || meta.kind === 'number' ? (
+                    <VariablePill
+                      key="attribute"
+                      {...valuePill(meta.value)}
+                      size="inline"
+                    />
+                  ) : null,
                 )}
               </span>
               {branchesOfLogic(node.logic).map((branch) => {
@@ -759,11 +762,8 @@ export function DynamicMessageSummary({
                     data-branch-summary={branch.key}
                     className="flex flex-col"
                   >
-                    <span
-                      {...labelLanguage}
-                      className="text-info text-xs font-semibold"
-                    >
-                      {logicVersionLabel(
+                    <VersionLabel
+                      label={logicVersionLabel(
                         {
                           intl,
                           naming,
@@ -777,7 +777,8 @@ export function DynamicMessageSummary({
                         branch.meta ?? undefined,
                         Math.max(rowIndex, 0),
                       )}
-                    </span>
+                      className="text-info text-xs font-semibold"
+                    />
                     <div className="min-w-0">
                       {isEmptyContent(branch.content)
                         ? emptyVersion(branchPath(within, branch.key))

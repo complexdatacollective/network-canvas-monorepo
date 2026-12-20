@@ -122,8 +122,11 @@ const asOptionName = (text: string) =>
  * exact match comes first; then the value's text is compared in NFC, so text
  * spelled decomposed still finds the option, and then as an option name, so
  * text an option was renamed from still finds it.
+ *
+ * Schema 8 read the option of a `<attribute>_<option>` heading by the same
+ * rule, so the 8→9 migration reads one with it as well.
  */
-const dataFileOptionValue = (
+export const dataFileOptionValue = (
   options: readonly Readonly<{ value: DataFileOptionValue }>[],
   item: DataFileOptionValue,
 ): DataFileOptionValue | undefined => {
@@ -161,7 +164,9 @@ const dataFileOptionValue = (
  *
  * The interview stores a data file's values with this rule, and Architect
  * maps a column only to an attribute that can store every one of its values
- * (`columnCanBeStoredIn`), so both read a value the same way.
+ * (`columnCanBeStoredIn`), so both read a value the same way. A column mapped
+ * to one option of a categorical attribute is read with
+ * `dataFileOptionColumnsAnswer` instead.
  */
 export const dataFileAnswer = (
   target: DataFileTarget,
@@ -200,6 +205,63 @@ export const dataFileAnswer = (
     default:
       return value;
   }
+};
+
+/** Whether two option values are one value, as the schema compares them. */
+const isSameOption = (
+  first: DataFileOptionValue,
+  second: DataFileOptionValue,
+): boolean => String(first) === String(second);
+
+/**
+ * Whether `target` is a categorical attribute with the option `option`, so
+ * that a column can be mapped to that option. Option values are compared as
+ * the schema compares them, so `1` and `"1"` are one option.
+ */
+export const hasDataFileOption = (
+  target: DataFileTarget,
+  option: DataFileOptionValue,
+): boolean =>
+  target.type === 'categorical' &&
+  (target.options ?? []).some(({ value }) => isSameOption(value, option));
+
+/**
+ * The value of one column of a row that is mapped to one option of a
+ * categorical attribute.
+ */
+export type DataFileOptionCell = Readonly<{
+  option: DataFileOptionValue;
+  value: unknown;
+}>;
+
+/**
+ * The answer that the columns of one row mapped to options of the categorical
+ * attribute `target` give it, or `undefined` when they give none. Each such
+ * column holds true or false, as a Boolean attribute stores them
+ * (`dataFileAnswer`): a JSON Boolean, or, in a CSV file, the text `true` or
+ * `false` in any letter case. True selects the column's option; false, an
+ * empty cell, or any other value selects nothing. The answer is the options
+ * selected, each once, in the order of the attribute's options. A row that
+ * selects no option gives no answer, as an empty list of options is no
+ * answer. An option that the attribute does not have selects nothing.
+ *
+ * This is how the network exporter writes a categorical attribute to a CSV
+ * file: one column for each option, such as `Category_friend`, holding true or
+ * false.
+ */
+export const dataFileOptionColumnsAnswer = (
+  target: DataFileTarget,
+  cells: readonly DataFileOptionCell[],
+  kind: DataFileKind,
+): DataFileOptionValue[] | undefined => {
+  if (target.type !== 'categorical') return undefined;
+  const selected = cells.flatMap(({ option, value }) =>
+    dataFileAnswer({ type: 'boolean' }, value, kind) === true ? [option] : [],
+  );
+  const answer = (target.options ?? []).flatMap(({ value }) =>
+    selected.some((option) => isSameOption(option, value)) ? [value] : [],
+  );
+  return answer.length === 0 ? undefined : answer;
 };
 
 /**
@@ -282,11 +344,23 @@ export const dataFileColumnValues = (
  * any value; a categorical or ordinal attribute stores a column whose every
  * value names one of its options; the other types store a column whose
  * values convert to their type (`dataFileAnswer`).
+ *
+ * With `option`, whether the column can be mapped to that one option of the
+ * attribute (`dataFileOptionColumnsAnswer`): only an option of a categorical
+ * attribute can store a column, and only a column whose every value is true
+ * or false, as a Boolean attribute stores them.
  */
 export const columnCanBeStoredIn = (
   column: DataFileColumnValues,
   target: DataFileTarget,
+  option?: DataFileOptionValue,
 ): boolean => {
+  if (option !== undefined) {
+    return (
+      hasDataFileOption(target, option) &&
+      column.storableTypes.includes('boolean')
+    );
+  }
   if (target.type === 'categorical' || target.type === 'ordinal') {
     const options = target.options ?? [];
     return (

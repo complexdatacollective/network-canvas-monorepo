@@ -1,4 +1,8 @@
-import { createAppIntl, defineMessages } from '@codaco/app-i18n/messages';
+import {
+  createAppIntl,
+  defineMessages,
+  isolateValue,
+} from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import {
   type Codebook,
@@ -861,7 +865,9 @@ const describeFunctionRule = (
     operator: Object.freeze({ id: operatorId, text }),
     operand,
     columns: false,
-    text: [text, ...items.map(String)].filter((part) => part !== '').join(' '),
+    text: [text, operandText(items, intl)]
+      .filter((part) => part !== '')
+      .join(' '),
     problems: Object.freeze(problems),
   });
 };
@@ -1549,9 +1555,14 @@ function sentence(
 ): string {
   const entity = parts.entity?.label ?? '';
   const attribute = parts.attribute?.label;
+  // A message isolates the names that it is given; a type's name that is
+  // the whole subject is joined to the comparison here, so it is isolated
+  // here. The participant is the interface's own word.
   const subject =
     attribute === undefined
-      ? entity
+      ? parts.entity?.kind === 'ego'
+        ? entity
+        : isolateValue(intl, entity)
       : intl.formatMessage(
           ruleSubjectMessage({
             isEgo: parts.isEgo,
@@ -1565,14 +1576,21 @@ function sentence(
   const sentenceParts = [
     subject,
     parts.operator.text,
-    // The operands themselves are stored values, not copy: a comma-separated
-    // run of them is what the preview draws beside the comparison.
-    parts.operand === undefined
-      ? ''
-      : parts.operand.items.map(String).join(', '),
+    parts.operand === undefined ? '' : operandText(parts.operand.items, intl),
   ];
   return sentenceParts.filter((part) => part !== '').join(' ');
 }
+
+/**
+ * A rule's operands, as its sentence ends with them: a comma-separated run,
+ * as the preview draws them beside the comparison. The operands themselves
+ * are stored values and option labels, not copy, so each is isolated from
+ * the words around it.
+ */
+const operandText = (
+  items: readonly (string | number)[],
+  intl: IntlShape,
+): string => items.map((item) => isolateValue(intl, String(item))).join(', ');
 
 /**
  * Everything that can be wrong with a rule, in the words the ROW says it.

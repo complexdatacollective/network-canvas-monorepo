@@ -723,6 +723,53 @@ describe('Protocol Summary form text', () => {
       within(inBranch as HTMLElement).getByText('Input control'),
     ).toBeInTheDocument();
   });
+
+  it('describes a field of a form written right to left in the summary’s own language and direction', () => {
+    const arabicProtocol = {
+      ...formProtocol,
+      localization: { defaultLocale: 'ar', locales: ['ar'] },
+    } as unknown as CurrentProtocol;
+    render(
+      <SummaryContext.Provider
+        value={{
+          protocol: arabicProtocol,
+          protocolName: arabicProtocol.name,
+          index,
+        }}
+      >
+        <Stage
+          id="ego-form"
+          label={{ ar: 'وضعك' }}
+          stageNumber={2}
+          type="EgoForm"
+          configuration={{
+            form: {
+              content: {
+                ar: ['يرجى الإجابة.', fieldBlockMarkdown(EMPLOYER_FIELD)].join(
+                  '\n\n',
+                ),
+              },
+              fields: [
+                {
+                  id: EMPLOYER_FIELD,
+                  variable: EMPLOYER,
+                  prompt: { ar: 'من هو صاحب عملك؟' },
+                },
+              ],
+            },
+          }}
+        />
+      </SummaryContext.Provider>,
+    );
+
+    const question = screen.getByText('يرجى الإجابة.');
+    expect(question.closest('[dir]')).toHaveAttribute('dir', 'rtl');
+    // The words that describe the field are the summary's, in English.
+    const described = screen.getByText('Input control');
+    expect(described.closest('[data-field-summary]')).not.toBeNull();
+    expect(described.closest('[lang]')).toHaveAttribute('lang', 'en');
+    expect(described.closest('[dir]')).toHaveAttribute('dir', 'ltr');
+  });
 });
 
 describe('Protocol Summary text that reads by a number answer', () => {

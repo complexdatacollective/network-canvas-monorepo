@@ -1203,6 +1203,76 @@ describe('a data file of a schema 8 protocol, read after the migration', () => {
     expect(attributeNamed(migrated, THING, 'Position')).toBe(THING_POSITION);
     expect(attributes).toEqual({ [THING_POSITION]: 'Shelf' });
   });
+
+  // The network exporter writes a categorical attribute to a CSV file as one
+  // column for each option, holding true or false, and schema 8 read the
+  // columns back as the attribute's answer.
+  describe("the columns of a categorical attribute's options", () => {
+    const CATEGORY = testVariableId('v8 category');
+    const withCategory = () =>
+      person({
+        [CATEGORY]: {
+          name: 'Category',
+          type: 'categorical',
+          options: [
+            { label: 'Friend', value: 'friend' },
+            { label: 'Family', value: 'family' },
+          ],
+        },
+      });
+
+    it.each<[string, string]>([
+      ['in a roster', 'roster'],
+      ['in a side panel', 'panel'],
+    ])(
+      'are read as the options whose columns are true, %s',
+      async (_case, place) => {
+        const { attributes } = await readAfterMigration({
+          types: { [PERSON]: withCategory() },
+          place: place === 'roster' ? 'roster' : 'panel',
+          file: 'people.csv',
+          data: 'Name,Category_friend,Category_family\nAda,true,FALSE\n',
+        });
+        expect(attributes).toEqual({
+          [PERSON_NAME]: 'Ada',
+          [CATEGORY]: ['friend'],
+        });
+      },
+    );
+
+    it('are read by the key of the attribute, in the order of its options', async () => {
+      const { attributes } = await readAfterMigration({
+        types: { [PERSON]: withCategory() },
+        file: 'people.csv',
+        data: `Name,${CATEGORY}_family,${CATEGORY}_friend\nAda,True,true\n`,
+      });
+      expect(attributes).toEqual({
+        [PERSON_NAME]: 'Ada',
+        [CATEGORY]: ['friend', 'family'],
+      });
+    });
+
+    it('give no answer when none is true', async () => {
+      const { attributes } = await readAfterMigration({
+        types: { [PERSON]: withCategory() },
+        file: 'people.csv',
+        data: 'Name,Category_friend,Category_family\nAda,false,\n',
+      });
+      expect(attributes).toEqual({ [PERSON_NAME]: 'Ada' });
+    });
+
+    it('are kept as attributes of their own in a JSON network, as schema 8 kept them', async () => {
+      const { migrated, attributes } = await readAfterMigration({
+        types: { [PERSON]: withCategory() },
+        file: 'people.json',
+        data: jsonRow({ Name: 'Ada', Category_friend: true }),
+      });
+      expect(attributes).toEqual({
+        [PERSON_NAME]: 'Ada',
+        [attributeNamed(migrated, PERSON, 'Category_friend')]: true,
+      });
+    });
+  });
 });
 
 describe('collectRosterExternalData', () => {

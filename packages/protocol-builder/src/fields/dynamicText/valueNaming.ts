@@ -140,14 +140,24 @@ const codebookVariable = (
   return undefined;
 };
 
+/** A translatable string as it is read, with its language where known. */
+type LabelTranslation = Readonly<{
+  text: string;
+  lang?: string;
+  dir?: 'ltr' | 'rtl';
+}>;
+
 /** What the names in a text are looked up in. */
 type NamingSources = Readonly<{
   context: DynamicValueSiteContext;
   codebook?: Readonly<Codebook> | undefined;
   /** The conditions declared beside the text, by id. */
   conditions?: Readonly<Record<string, unknown>> | undefined;
-  /** A translatable string in the language being read. */
-  labelText?: (label: unknown) => string;
+  /**
+   * A translatable string in the language being read, with that language
+   * and its direction where the string has a translation.
+   */
+  labelText?: (label: unknown) => LabelTranslation;
   /**
    * The interface's language and direction, which a pill named in the
    * interface's own words (“Today’s date”) is read in. Without it, pills
@@ -172,14 +182,17 @@ export type ValueNaming = Readonly<{
    * what a case of a contextual value is called. Undefined for a key that
    * chooses no option.
    */
-  answerLabel: (argument: string, key: string) => string | undefined;
+  answerLabel: (
+    argument: string,
+    key: string,
+  ) => PresentationalText | undefined;
   /**
    * What the version of logic on `argument` for any other answer is called,
    * where the value says: for a Boolean contextual value, its `false` case
    * (built-in wording gives `true` and any other value); for a categorical
    * one, its `other` case. Undefined for any other value.
    */
-  otherAnswerLabel: (argument: string) => string | undefined;
+  otherAnswerLabel: (argument: string) => PresentationalText | undefined;
   /** The attribute a value name refers to, at this place or in the codebook. */
   variableOf: (name: string) => Record<string, unknown> | undefined;
   /** The pill the editor draws for a value name. */
@@ -256,7 +269,16 @@ export const namingFor = (
       ? atSite
       : codebookVariable(sources.codebook, parsed.variableId);
   };
-  const wordingText = (wording: unknown) => sources.labelText?.(wording) ?? '';
+  // An option's label as the protocol words it, in the language that it is
+  // read in, or the researcher's own words where nobody recorded one.
+  const optionLabel = (label: unknown): PresentationalText | undefined => {
+    const read = sources.labelText?.(label);
+    const text = optionLabelText(read?.text ?? '');
+    if (text === '') return undefined;
+    return read?.lang !== undefined && read.dir !== undefined
+      ? { text, lang: read.lang, dir: read.dir }
+      : { text, dir: 'auto' };
+  };
   const functionUseOf = (id: string): FunctionUse | undefined => {
     const functions = sources.context.functions;
     return functions !== undefined && Object.hasOwn(functions, id)
@@ -366,7 +388,10 @@ export const namingFor = (
             );
     }
   };
-  const answerLabel = (argument: string, key: string): string | undefined => {
+  const answerLabel = (
+    argument: string,
+    key: string,
+  ): PresentationalText | undefined => {
     const contextual = contextualEntryOf(argument);
     if (contextual !== undefined) {
       return contextualCaseLabel(intl, contextual.value, key);
@@ -379,10 +404,8 @@ export const namingFor = (
       const option = options.find(
         (each) => isRecord(each) && each.value === (key === TRUE_CASE),
       );
-      const text = isRecord(option)
-        ? optionLabelText(wordingText(option.label))
-        : '';
-      if (text !== '') return text;
+      const label = isRecord(option) ? optionLabel(option.label) : undefined;
+      if (label !== undefined) return label;
       return intl.formatMessage(
         key === TRUE_CASE ? valueNamingMessages.yes : valueNamingMessages.no,
       );
@@ -399,10 +422,13 @@ export const namingFor = (
     if (!isRecord(option)) {
       return intl.formatMessage(valueNamingMessages.deletedOption);
     }
-    const text = optionLabelText(wordingText(option.label));
-    return text !== '' ? text : String(option.value);
+    return (
+      optionLabel(option.label) ?? { text: String(option.value), dir: 'auto' }
+    );
   };
-  const otherAnswerLabel = (argument: string): string | undefined => {
+  const otherAnswerLabel = (
+    argument: string,
+  ): PresentationalText | undefined => {
     const entry = contextualEntryOf(argument);
     if (entry === undefined) return undefined;
     const { type } = CONTEXTUAL_VALUES[entry.value];

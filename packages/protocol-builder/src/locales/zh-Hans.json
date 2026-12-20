@@ -1150,6 +1150,7 @@
   "protocolBuilder.logic.ifNotWordingDescription": "不满足您设置的规则时使用一个版本的措辞，否则使用另一个版本。",
   "protocolBuilder.logic.ifWordingDescription": "满足您设置的规则时使用一个版本的措辞，否则使用另一个版本。",
   "protocolBuilder.logic.logicLabel": "逻辑",
+  "protocolBuilder.logic.logicOnAttribute": "{logic}：{attribute}",
   "protocolBuilder.logic.noAnswersOrCasesUnavailable": "此处无法使用任何分类、有序或布尔属性，也无法使用任何带有情况的情境属性。",
   "protocolBuilder.logic.noNumbersUnavailable": "此处无法使用任何数字属性。",
   "protocolBuilder.logic.noRulesUnavailable": "此处无法使用规则，因为没有可供规则检查的参与者、节点或关系。",

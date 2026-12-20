@@ -7,6 +7,7 @@ import { migrateProtocol } from '../../../migration/migrate-protocol.ts';
 import {
   columnCanBeStoredIn,
   dataFileAnswer,
+  dataFileOptionColumnsAnswer,
 } from '../../../utils/dataFileAnswers.ts';
 import {
   collectDataFileColumns,
@@ -1169,5 +1170,478 @@ describe('columns of several data files that are mapped to one new attribute', (
       { file: 'second', column: 'Age', variable: 'age' },
     ]);
     expect(createdAttribute(protocol)).toEqual({ name: 'Age', type: 'number' });
+  });
+});
+
+// The network exporter writes a categorical attribute to a CSV file as one
+// column for each option, such as `Category_friend`, holding true or false.
+// Schema 8 read such columns back as the attribute's answer.
+describe('columns that gave the options of a categorical attribute in schema 8', () => {
+  type Entry = { column: string; variable: string; option?: string | number };
+
+  /**
+   * The complete fixture, whose roster reads `roster.csv` for the node type
+   * `person`, with its `category` attribute ("Category", options `friend` and
+   * `family`), migrated by a host that read `csv` as the roster's file.
+   */
+  const migrateWithRoster = async (
+    csv: string,
+    prepare: (document: Record<string, unknown>) => void = () => undefined,
+  ) => {
+    const document = schema8();
+    prepare(document);
+    const source = valueAt(document, ['assetManifest', 'roster', 'source']);
+    const dataFileColumns = await collectDataFileColumns(document, [
+      { id: 'roster', name: String(source), data: csv },
+    ]);
+    return migrate(document, dataFileColumns);
+  };
+
+  const mappingOf = (stage: Record<string, unknown>) =>
+    stage.columnMapping as Entry[];
+
+  /** The answer that the mapping gives `category` for one row. */
+  const categoryAnswer = (
+    migrated: unknown,
+    row: Record<string, string>,
+    kind: 'csv' | 'json' = 'csv',
+  ) =>
+    dataFileOptionColumnsAnswer(
+      recordAt(personVariables(migrated), ['category']) as {
+        type: string;
+        options: { value: string | number }[];
+      },
+      mappingOf(roster(migrated)).flatMap(({ column, variable, option }) =>
+        variable === 'category' && option !== undefined
+          ? [{ option, value: row[column] }]
+          : [],
+      ),
+      kind,
+    );
+
+  it('maps each such column of the complete fixture to its option, and the roster reads Category as the options whose columns are true', async () => {
+    const migrated = await migrateWithRoster(
+      'name,Category_friend,Category_family\nAda,true,false\nBo,FALSE,True\nCy,,\n',
+    );
+
+    const mapping = [
+      { column: 'name', variable: 'name' },
+      { column: 'Category_friend', variable: 'category', option: 'friend' },
+      { column: 'Category_family', variable: 'category', option: 'family' },
+    ];
+    expect(mappingOf(roster(migrated))).toEqual(mapping);
+    expect(mappingOf(externalPanel(migrated))).toEqual(mapping);
+    // No attribute is created for either column.
+    expect(
+      Object.values(personVariables(migrated)).filter(
+        (variable) =>
+          isRecord(variable) &&
+          typeof variable.name === 'string' &&
+          variable.name.startsWith('Category_'),
+      ),
+    ).toEqual([]);
+
+    expect(
+      categoryAnswer(migrated, {
+        Category_friend: 'true',
+        Category_family: 'false',
+      }),
+    ).toEqual(['friend']);
+    expect(
+      categoryAnswer(migrated, {
+        Category_friend: 'FALSE',
+        Category_family: 'True',
+      }),
+    ).toEqual(['family']);
+    expect(
+      categoryAnswer(migrated, { Category_friend: '', Category_family: '' }),
+    ).toBeUndefined();
+  });
+
+  it('gives the options in the order of the attribute, each once, whatever the order of the columns', async () => {
+    const migrated = await migrateWithRoster(
+      'Category_family,Category_friend\ntrue,true\n',
+    );
+    expect(
+      categoryAnswer(migrated, {
+        Category_family: 'true',
+        Category_friend: 'true',
+      }),
+    ).toEqual(['friend', 'family']);
+  });
+
+  it('follows the codebook ids that the migration gives, and the result validates', async () => {
+    const document = schema8();
+    const dataFileColumns = await collectDataFileColumns(document, [
+      {
+        id: 'roster',
+        name: 'roster.csv',
+        data: 'name,Category_friend\nAda,true\n',
+      },
+    ]);
+    const migrated = migrateProtocol(document, 9, {
+      suppliedAssetIds: everyFile(document),
+      dataFileColumns,
+    });
+    expect(ProtocolSchemaV9.safeParse(migrated).success).toBe(true);
+    const [, entry] = mappingOf(roster(migrated));
+    expect(entry).toEqual({
+      column: 'Category_friend',
+      variable: expect.toSatisfy(isVariableId),
+      option: 'friend',
+    });
+  });
+
+  it.each([
+    ['the name of the attribute', 'Category_friend'],
+    ['the key of the attribute', 'category_friend'],
+    ['option text that an option was renamed from', 'Category_friend '],
+  ])('reads a column by %s', async (_case, heading) => {
+    const migrated = await migrateWithRoster(
+      `name,${JSON.stringify(heading)}\nAda,true\n`,
+    );
+    expect(mappingOf(roster(migrated))).toContainEqual({
+      column: heading,
+      variable: 'category',
+      option: 'friend',
+    });
+  });
+
+  it('reads option text spelled decomposed as the option', async () => {
+    const heading = 'Category_cafe\u0301';
+    const migrated = await migrateWithRoster(
+      `name,${heading}\nAda,true\n`,
+      (document) => {
+        const category = recordAt(document, [
+          'codebook',
+          'node',
+          'person',
+          'variables',
+          'category',
+        ]);
+        (category.options as unknown[]).push({
+          label: 'Café',
+          value: 'caf\u00E9',
+        });
+      },
+    );
+    expect(mappingOf(roster(migrated))).toContainEqual({
+      column: heading,
+      variable: 'category',
+      option: 'caf\u00E9',
+    });
+  });
+
+  it('reads an option of an attribute whose name or option contains an underscore, trying each underscore', async () => {
+    const migrated = await migrateWithRoster(
+      'name,Close_kin_best_friend\nAda,true\n',
+      (document) => {
+        const variables = recordAt(document, [
+          'codebook',
+          'node',
+          'person',
+          'variables',
+        ]);
+        variables.closeKin = {
+          name: 'Close_kin',
+          type: 'categorical',
+          options: [
+            { label: 'Best friend', value: 'best_friend' },
+            { label: 'Cousin', value: 'cousin' },
+          ],
+        };
+      },
+    );
+    expect(mappingOf(roster(migrated))).toContainEqual({
+      column: 'Close_kin_best_friend',
+      variable: 'closeKin',
+      option: 'best_friend',
+    });
+  });
+
+  it('reads no such column of a JSON network, as schema 8 kept its attribute as it was', async () => {
+    const migrated = await migrateWithRoster(
+      JSON.stringify({
+        nodes: [{ attributes: { name: 'Ada', Category_friend: true } }],
+      }),
+      (document) => {
+        recordAt(document, ['assetManifest', 'roster']).source = 'roster.json';
+      },
+    );
+    const entry = mappingOf(roster(migrated)).find(
+      ({ column }) => column === 'Category_friend',
+    );
+    expect(entry).toEqual({
+      column: 'Category_friend',
+      variable: expect.not.stringMatching(/^category$/),
+    });
+    expect(personVariables(migrated)[String(entry?.variable)]).toMatchObject({
+      name: 'Category_friend',
+    });
+  });
+
+  // Schema 8 selected the text as if it were an option; schema 9 stores only
+  // the attribute's options, so the column keeps its values in an attribute
+  // of its own, as any column that matches no attribute does.
+  it('gives a column whose option text names no option an attribute of its own', async () => {
+    const migrated = await migrateWithRoster('name,Category_enemy\nAda,true\n');
+    const entry = mappingOf(roster(migrated)).find(
+      ({ column }) => column === 'Category_enemy',
+    );
+    expect(entry?.option).toBeUndefined();
+    expect(personVariables(migrated)[String(entry?.variable)]).toEqual({
+      name: 'Category_enemy',
+      type: 'text',
+    });
+  });
+
+  // Schema 8 read a heading that ends in `_x` or `_y` as a coordinate.
+  it.each(['Category_x', 'category_x'])(
+    'reads no option whose value is x or y, in %s',
+    async (heading) => {
+      const migrated = await migrateWithRoster(
+        `name,${heading}\nAda,true\n`,
+        (document) => {
+          const category = recordAt(document, [
+            'codebook',
+            'node',
+            'person',
+            'variables',
+            'category',
+          ]);
+          (category.options as unknown[]).push({ label: 'X', value: 'x' });
+        },
+      );
+      const entry = mappingOf(roster(migrated)).find(
+        ({ column }) => column === heading,
+      );
+      expect(entry?.option).toBeUndefined();
+      expect(entry?.variable).not.toBe('category');
+    },
+  );
+
+  const personVariablesOf = (document: Record<string, unknown>) =>
+    recordAt(document, ['codebook', 'node', 'person', 'variables']);
+
+  /** The entry of the roster's mapping for `heading`. */
+  const entryFor = (migrated: unknown, heading: string) =>
+    mappingOf(roster(migrated)).find(({ column }) => column === heading);
+
+  // Schema 8 read `Status_on_x` as the `_x` coordinate of the attribute named
+  // `Status_on` before it looked for an option, and stored the cell as it was.
+  it('reads no option from a heading that ends in _x or _y after the name of an attribute of any type', async () => {
+    const migrated = await migrateWithRoster(
+      'name,Status_on_x\nAda,true\n',
+      (document) => {
+        const variables = personVariablesOf(document);
+        variables.statusOn = { name: 'Status_on', type: 'text' };
+        variables.status = {
+          name: 'Status',
+          type: 'categorical',
+          options: [
+            { label: 'On', value: 'on_x' },
+            { label: 'Off', value: 'off' },
+          ],
+        };
+      },
+    );
+    const entry = entryFor(migrated, 'Status_on_x');
+    expect(entry?.option).toBeUndefined();
+    expect(entry?.variable).not.toBe('status');
+  });
+
+  // The heading `Category_x ` does not end in `_x`, so schema 8 read it as the
+  // option `x `, which the migration renames to `x`.
+  it('reads an option x that a heading spells with a space after it', async () => {
+    const heading = 'Category_x ';
+    const migrated = await migrateWithRoster(
+      `name,${JSON.stringify(heading)}\nAda,true\n`,
+      (document) => {
+        const category = recordAt(personVariablesOf(document), ['category']);
+        (category.options as unknown[]).push({ label: 'X', value: 'x ' });
+      },
+    );
+    expect(entryFor(migrated, heading)).toEqual({
+      column: heading,
+      variable: 'category',
+      option: 'x',
+    });
+  });
+
+  // Schema 8 renamed `Rank_top_tier` for the option `top_tier` of the ordinal
+  // attribute "Rank", the first attribute that the heading names with one of
+  // its options, and stored the cell as it was.
+  it('reads no option when the first attribute that the heading names with one of its options is not categorical', async () => {
+    const migrated = await migrateWithRoster(
+      'name,Rank_top_tier\nAda,true\n',
+      (document) => {
+        const variables = personVariablesOf(document);
+        variables.rank = {
+          name: 'Rank',
+          type: 'ordinal',
+          options: [
+            { label: 'Top tier', value: 'top_tier' },
+            { label: 'Low tier', value: 'low_tier' },
+          ],
+        };
+        variables.rankTop = {
+          name: 'Rank_top',
+          type: 'categorical',
+          options: [
+            { label: 'Tier', value: 'tier' },
+            { label: 'Rung', value: 'rung' },
+          ],
+        };
+      },
+    );
+    const entry = entryFor(migrated, 'Rank_top_tier');
+    expect(entry?.option).toBeUndefined();
+    expect(entry?.variable).not.toBe('rankTop');
+  });
+
+  it('matches a heading that is the name of an attribute before reading it as an option', async () => {
+    const migrated = await migrateWithRoster(
+      'name,Category_friend\nAda,yes\n',
+      (document) => {
+        recordAt(document, ['codebook', 'node', 'person', 'variables']).cf = {
+          name: 'Category_friend',
+          type: 'text',
+        };
+      },
+    );
+    expect(mappingOf(roster(migrated))).toContainEqual({
+      column: 'Category_friend',
+      variable: 'cf',
+    });
+  });
+
+  // Schema 9 encrypts only text attributes, so a protocol with an encrypted
+  // categorical attribute does not migrate; the rule is still that no column
+  // is mapped to an encrypted attribute.
+  it('leaves a column for an option of an encrypted attribute unmapped, as the file is stored without encryption', () => {
+    const protocol = {
+      assetManifest: { file: { id: 'file', source: 'file.csv' } },
+      codebook: {
+        node: {
+          person: {
+            name: 'Person',
+            variables: {
+              category: {
+                name: 'Category',
+                type: 'categorical',
+                encrypted: true,
+                options: [
+                  { label: 'Friend', value: 'friend' },
+                  { label: 'Family', value: 'family' },
+                ],
+              },
+            },
+          },
+        },
+      },
+      stages: [
+        {
+          type: 'NameGeneratorRoster',
+          subject: { entity: 'node', type: 'person' },
+          dataSource: 'file',
+        },
+      ],
+    };
+    mapDataFileColumns(protocol, { file: textColumns('Category_friend') });
+    expect(valueAt(protocol, ['stages', 0, 'columnMapping'])).toEqual([]);
+  });
+
+  it('maps a column of the file that matches the whole attribute, and gives the columns of its options attributes of their own', async () => {
+    const migrated = await migrateWithRoster(
+      'name,Category,Category_friend\nAda,"[""friend""]",true\n',
+    );
+    const mapping = mappingOf(roster(migrated));
+    expect(mapping).toContainEqual({
+      column: 'Category',
+      variable: 'category',
+    });
+    const entry = mapping.find(({ column }) => column === 'Category_friend');
+    expect(entry?.option).toBeUndefined();
+    expect(entry?.variable).not.toBe('category');
+  });
+
+  it('maps the first column for an option, and gives a later one an attribute of its own', async () => {
+    const migrated = await migrateWithRoster(
+      'name,Category_friend,category_friend\nAda,true,false\n',
+    );
+    const mapping = mappingOf(roster(migrated));
+    expect(mapping).toContainEqual({
+      column: 'Category_friend',
+      variable: 'category',
+      option: 'friend',
+    });
+    const later = mapping.find(({ column }) => column === 'category_friend');
+    expect(later?.option).toBeUndefined();
+    expect(later?.variable).not.toBe('category');
+  });
+
+  it('points a roster setting that names the attribute at it without mapping the missing column, and removes a setting that names an option column', async () => {
+    const migrated = await migrateWithRoster(
+      'name,Category_friend,Category_family\nAda,true,false\n',
+      (document) => {
+        const stage = stageNamed(document, 'roster');
+        stage.cardOptions = {
+          additionalProperties: [
+            { label: 'Category', variable: 'Category' },
+            { label: 'Friend', variable: 'Category_friend' },
+          ],
+        };
+        stage.searchOptions = {
+          fuzziness: 0.5,
+          matchProperties: ['Category_family'],
+        };
+      },
+    );
+    const migratedRoster = roster(migrated);
+    expect(mappingOf(migratedRoster).map(({ column }) => column)).toEqual([
+      'name',
+      'Category_friend',
+      'Category_family',
+    ]);
+    expect(
+      valueAt(migratedRoster, ['cardOptions', 'additionalProperties']),
+    ).toEqual([expect.objectContaining({ variable: 'category' })]);
+    expect(migratedRoster.searchOptions).toBeUndefined();
+  });
+
+  it("keeps a side panel's filter rule about the attribute, which the columns of its options store", async () => {
+    const migrated = await migrateWithRoster(
+      'name,Category_friend\nAda,true\n',
+      (document) => {
+        const panels = valueAt(stageNamed(document, 'nameGenerator'), [
+          'panels',
+        ]) as Record<string, unknown>[];
+        const panel = panels.find(({ dataSource }) => dataSource === 'roster');
+        if (panel === undefined) throw new Error('No roster panel');
+        panel.filter = {
+          join: 'AND',
+          rules: [
+            {
+              id: 'rule-category',
+              type: 'node',
+              options: {
+                type: 'person',
+                attribute: 'category',
+                operator: 'INCLUDES',
+                value: ['friend'],
+              },
+            },
+          ],
+        };
+      },
+    );
+    const panel = externalPanel(migrated);
+    expect(mappingOf(panel)).toEqual([
+      { column: 'name', variable: 'name' },
+      { column: 'Category_friend', variable: 'category', option: 'friend' },
+    ]);
+    expect(valueAt(panel, ['filter', 'rules', 0, 'options', 'attribute'])).toBe(
+      'category',
+    );
   });
 });

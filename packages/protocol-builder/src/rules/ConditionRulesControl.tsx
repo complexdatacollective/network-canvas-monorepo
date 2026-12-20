@@ -111,6 +111,12 @@ export type ConditionScope = Readonly<{
    * absent, no rule compares a function.
    */
   functionRules?: FunctionRuleSource;
+  /**
+   * Whether a change to the rules is a step of the undo history of the text
+   * editor that they belong to, which its Undo takes back: a rule is then
+   * deleted without asking first.
+   */
+  undoable?: boolean;
 }>;
 
 const aboutOf = (
@@ -222,6 +228,7 @@ export function ConditionRulesControl({
   allowEgoRules,
   participantRoles,
   functionRules,
+  undoable = false,
 }: ConditionRulesControlProps) {
   const intl = useAppIntl();
   const about = aboutOf(condition.about, aboutChoices);
@@ -267,6 +274,7 @@ export function ConditionRulesControl({
             joinLabel={intl.formatMessage(messages.match)}
             // One line for each rule, as the settings of logic are narrow.
             density="compact"
+            confirmDelete={!undoable}
             readOnly={readOnly}
             value={
               condition.rules.length === 0

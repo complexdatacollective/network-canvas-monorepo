@@ -1150,6 +1150,7 @@
   "protocolBuilder.logic.ifNotWordingDescription": "Eén versie van de formulering wanneer niet aan de regels die je instelt wordt voldaan, en anders een andere versie.",
   "protocolBuilder.logic.ifWordingDescription": "Eén versie van de formulering wanneer aan de regels die je instelt wordt voldaan, en anders een andere versie.",
   "protocolBuilder.logic.logicLabel": "Logica",
+  "protocolBuilder.logic.logicOnAttribute": "{logic}: {attribute}",
   "protocolBuilder.logic.noAnswersOrCasesUnavailable": "Hier kan geen categorisch, ordinaal of booleaans attribuut worden gebruikt, en ook geen contextattribuut met gevallen.",
   "protocolBuilder.logic.noNumbersUnavailable": "Hier kan geen numeriek attribuut worden gebruikt.",
   "protocolBuilder.logic.noRulesUnavailable": "Hier kunnen geen regels worden gebruikt, omdat er geen deelnemer, knooppunt of relatie is waarop ze iets kunnen toetsen.",

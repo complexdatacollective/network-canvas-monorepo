@@ -15,6 +15,7 @@ import {
   type RichTextLogicBlockViewProps,
   type RichTextLogicBranchLabelProps,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 
 import { useLanguageNaming } from '../../localization/LanguageNaming.tsx';
 import {
@@ -23,6 +24,7 @@ import {
 } from '../../localization/messageDocument.ts';
 import { type TakeOut, takeOutNow } from '../takeOutOnClose.ts';
 import { VariablePill } from '../VariablePill.tsx';
+import { VersionLabel } from './ConditionVersions.tsx';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import {
   caseKeysOf,
@@ -35,7 +37,7 @@ import {
   LogicBlockSettings,
   useLogicBlockRemoval,
 } from './LogicBlockPopover.tsx';
-import { logicMessages, logicOptionLabel } from './logicOptions.ts';
+import { logicHeading, logicMessages } from './logicOptions.ts';
 import { logicWithoutRules } from './LogicSettingsControls.tsx';
 import { logicVersionLabel } from './versionLabels.ts';
 
@@ -80,6 +82,9 @@ function LogicBlockView({
   const environment = useDynamicTextEnvironment();
   const { pendingLogicBlock, setPendingLogicBlock } = environment;
   const { name: languageName } = useLanguageNaming();
+  // The block's heading and buttons are in the interface's words, drawn in
+  // text in the language being edited.
+  const interfaceLanguage = useInterfaceLanguage();
   const [open, setOpen] = useState(false);
   // Counts the openings of the settings, so that each starts afresh.
   const [openings, setOpenings] = useState(0);
@@ -195,6 +200,7 @@ function LogicBlockView({
           onto the next line.
         */}
         <div
+          {...interfaceLanguage}
           contentEditable={false}
           data-logic-block-heading=""
           className="bg-info/10 border-info/40 flex items-center gap-2 border-b border-dashed px-4 py-2 text-sm select-none"
@@ -204,12 +210,15 @@ function LogicBlockView({
             {intl.formatMessage(logicBlockMessages.title)}
           </span>
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
-            <span>
-              {logicOptionLabel(intl, state.option, 'content')}
-              {pill === null ? '' : ':'}
-            </span>
-            {pill !== null && (
-              <span className="max-w-full min-w-0 shrink-0">{pill}</span>
+            {logicHeading(
+              intl,
+              state.option,
+              'content',
+              pill === null ? null : (
+                <span key="attribute" className="max-w-full min-w-0 shrink-0">
+                  {pill}
+                </span>
+              ),
             )}
           </span>
         </div>
@@ -231,7 +240,11 @@ function LogicBlockView({
         </BlockShelf>
         {content}
         {changesLogic && missingAnswers.length > 0 && (
-          <div contentEditable={false} className="px-3 pb-2 select-none">
+          <div
+            {...interfaceLanguage}
+            contentEditable={false}
+            className="px-3 pb-2 select-none"
+          >
             <Button
               size="sm"
               variant="text"
@@ -243,7 +256,11 @@ function LogicBlockView({
           </div>
         )}
         {changesLogic && missingNumbers.length > 0 && (
-          <div contentEditable={false} className="px-3 pb-2 select-none">
+          <div
+            {...interfaceLanguage}
+            contentEditable={false}
+            className="px-3 pb-2 select-none"
+          >
             <Button
               size="sm"
               variant="text"
@@ -294,7 +311,7 @@ function LogicBranchLabel({
     conditionVersion,
     index,
   );
-  return <span className="text-info text-sm font-bold">{label}</span>;
+  return <VersionLabel label={label} className="text-info text-sm font-bold" />;
 }
 
 /** The logic blocks of researcher text, for `RichTextEditorField`. */

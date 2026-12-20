@@ -27,6 +27,7 @@ const PERSON: CodebookSubject = {
 const NAME = fixtureVariableId(PERSON_TYPE, 'name');
 const AGE = fixtureVariableId(PERSON_TYPE, 'age');
 const COMPOSER_NAME = fixtureVariableId(PERSON_TYPE, 'composerName');
+const CONTACT_TYPE = fixtureVariableId(PERSON_TYPE, 'contactType');
 
 /** A data file with a `name` column and then an `age` column. */
 const COLUMNS: readonly DataFileColumn[] = [
@@ -74,6 +75,29 @@ const WITH_TEXT_COLUMNS: readonly DataFileColumn[] = [
       'beto.hernandez@example.org',
       'zed@example.org',
     ],
+  },
+];
+
+/**
+ * The file with a column of true and false values for two of the options of
+ * the categorical attribute `contactType`: "In person" and "Phone or video
+ * call".
+ */
+const WITH_OPTION_COLUMNS: readonly DataFileColumn[] = [
+  COLUMNS[0] as DataFileColumn,
+  {
+    heading: 'met_in_person',
+    inferredType: { type: 'text' },
+    sampleValues: ['true', 'false', 'TRUE'],
+    storableTypes: ['boolean'],
+    optionValues: ['true', 'false', 'TRUE'],
+  },
+  {
+    heading: 'called',
+    inferredType: { type: 'text' },
+    sampleValues: ['false', 'true'],
+    storableTypes: ['boolean'],
+    optionValues: ['false', 'true'],
   },
 ];
 
@@ -444,5 +468,188 @@ export const FitsAWideSection: Story = {
     await expectTableFits(canvasElement);
     await expect(await typeIsBeside(canvasElement, 'age')).toBe(true);
     await expect(await typeIsBeside(canvasElement, 'nickname')).toBe(false);
+  },
+};
+
+/**
+ * Columns of true and false values mapped to the options of a categorical
+ * attribute. A column whose values are all true or false can be stored in
+ * one option, listed after its attribute as "contactType › In person". An
+ * option that another column is stored in cannot be chosen, and neither can
+ * the attribute itself while columns are stored in its options. A column of
+ * names is not offered the options.
+ */
+export const ColumnsMappedToOptions: Story = {
+  args: {
+    children: (
+      <Mapping
+        columns={WITH_OPTION_COLUMNS}
+        initialValue={[
+          { column: 'name', variable: NAME },
+          {
+            column: 'met_in_person',
+            variable: CONTACT_TYPE,
+            option: 'in_person',
+          },
+        ]}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+
+    const mapped = await rowOf(canvasElement, 'met_in_person');
+    await expect(statusOf(mapped)).toBe('Mapped');
+    const [held] = within(mapped).getAllByRole('combobox');
+    await expect(held).toHaveTextContent('contactType › In person');
+    await expect(statusOf(await rowOf(canvasElement, 'called'))).toBe(
+      'Not included',
+    );
+
+    const [attribute] = within(
+      await rowOf(canvasElement, 'called'),
+    ).getAllByRole('combobox');
+    if (attribute === undefined) throw new Error('The row has no list.');
+    await userEvent.click(attribute);
+    const list = within(document.body);
+    const used = 'Already used by the met_in_person column';
+    const inPerson = await list.findByRole('option', {
+      name: /^contactType › In person/,
+    });
+    await expect(inPerson).toHaveAttribute('aria-disabled', 'true');
+    await expect(inPerson).toHaveAccessibleDescription(used);
+    const whole = list.getByRole('option', { name: /^contactType(?! ›)/ });
+    await expect(whole).toHaveAttribute('aria-disabled', 'true');
+    await expect(whole).toHaveAccessibleDescription(used);
+    const call = list.getByRole('option', {
+      name: /^contactType › Phone or video call/,
+    });
+    await expect(call).not.toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(call);
+
+    await waitFor(async () =>
+      expect(statusOf(await rowOf(canvasElement, 'called'))).toBe('Mapped'),
+    );
+    const [chosen] = within(await rowOf(canvasElement, 'called')).getAllByRole(
+      'combobox',
+    );
+    await expect(chosen).toHaveTextContent('contactType › Phone or video call');
+
+    // A column of names cannot be stored in an option.
+    const [names] = within(await rowOf(canvasElement, 'name')).getAllByRole(
+      'combobox',
+    );
+    if (names === undefined) throw new Error('The row has no list.');
+    await userEvent.click(names);
+    await list.findByRole('option', { name: /^contactType/ });
+    await expect(
+      list.queryAllByRole('option', { name: /^contactType ›/ }),
+    ).toEqual([]);
+    await userEvent.keyboard('{Escape}');
+  },
+};
+
+/**
+ * Two columns mapped to options of `contactType`, the first of them a column
+ * with no values, which any attribute could store. In the first column's row
+ * the whole attribute cannot be chosen, because the second column is still
+ * mapped to one of its options.
+ */
+export const TheWholeAttributeFromTheFirstOptionColumn: Story = {
+  args: {
+    children: (
+      <Mapping
+        columns={[
+          COLUMNS[0] as DataFileColumn,
+          {
+            heading: 'blank',
+            inferredType: { type: 'text' },
+            sampleValues: [],
+            storableTypes: ['number', 'scalar', 'boolean', 'datetime'],
+            optionValues: [],
+          },
+          WITH_OPTION_COLUMNS[2] as DataFileColumn,
+        ]}
+        initialValue={[
+          { column: 'name', variable: NAME },
+          { column: 'blank', variable: CONTACT_TYPE, option: 'in_person' },
+          { column: 'called', variable: CONTACT_TYPE, option: 'call' },
+        ]}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+
+    const [attribute] = within(
+      await rowOf(canvasElement, 'blank'),
+    ).getAllByRole('combobox');
+    if (attribute === undefined) throw new Error('The row has no list.');
+    await expect(attribute).toHaveTextContent('contactType › In person');
+    await userEvent.click(attribute);
+    const whole = await within(document.body).findByRole('option', {
+      name: /^contactType(?! ›)/,
+    });
+    await expect(whole).toHaveAttribute('aria-disabled', 'true');
+    await expect(whole).toHaveAccessibleDescription(
+      'Already used by the called column',
+    );
+    await userEvent.keyboard('{Escape}');
+  },
+};
+
+/**
+ * A column mapped to an option, after the data file was replaced by one whose
+ * column has values other than true and false: the row says that the values
+ * cannot be stored, and why.
+ */
+export const AnOptionColumnThatIsNotTrueOrFalse: Story = {
+  args: {
+    children: (
+      <Mapping
+        columns={WITH_TEXT_COLUMNS}
+        initialValue={[
+          { column: 'name', variable: NAME },
+          { column: 'nickname', variable: CONTACT_TYPE, option: 'call' },
+        ]}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+
+    const row = await rowOf(canvasElement, 'nickname');
+    await expect(statusOf(row)).toBe('Cannot be stored');
+    const [attribute] = within(row).getAllByRole('combobox');
+    await expect(attribute).toHaveTextContent(
+      'contactType › Phone or video call',
+    );
+    await expect(attribute).toHaveAccessibleDescription(
+      'Some values in this column are not Boolean values (true or false).',
+    );
+  },
+};
+
+/**
+ * A column mapped to an option that the data file no longer has: its row
+ * names the attribute and the option, and Remove takes it out of the mapping.
+ */
+export const AnOptionColumnTheFileNoLongerHas: Story = {
+  args: {
+    children: (
+      <Mapping
+        initialValue={[
+          { column: 'name', variable: NAME },
+          { column: 'texted', variable: CONTACT_TYPE, option: 'text' },
+        ]}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+
+    const missing = await rowOf(canvasElement, 'texted');
+    await expect(statusOf(missing)).toContain('Not in the data file');
+    await expect(missing).toHaveTextContent('contactType › Text or messaging');
   },
 };
