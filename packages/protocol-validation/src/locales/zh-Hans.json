@@ -11,7 +11,7 @@
   "protocolValidation.contradiction.strictComparatorCycle": "{variables} 的比较条件形成了一个任何值都无法满足的循环。请更改某个比较条件以打破循环。",
   "protocolValidation.file.cannotUpgrade": "此协议由某个 Network Canvas 版本创建，无法从该版本迁移。请先在创建此协议时所用的 Network Canvas 版本中打开此协议，并在该版本中保存。",
   "protocolValidation.file.damagedJson": "此协议的内容已损坏，无法读取。请尝试使用备份或最初下载的副本。",
-  "protocolValidation.file.dataFileUnreadable": "(select arms unchanged) …}}在此文件可以读取之前，无法将协议迁移到当前版本。请在创建该协议的 Architect 版本中，将此文件替换为可以作为 CSV 文件或 JSON 网络文件读取的文件，然后重新打开该协议。此设备上的内容未做任何更改。",
+  "protocolValidation.file.dataFileUnreadable": "{place, select, stage {阶段“{stage}”使用了数据文件“{file}”，该文件无法作为 CSV 文件或 JSON 网络文件读取。} titledPanel {阶段“{stage}”中的侧边面板“{panel}”使用了数据文件“{file}”，该文件无法作为 CSV 文件或 JSON 网络文件读取。} other {阶段“{stage}”中的一个侧边面板使用了数据文件“{file}”，该文件无法作为 CSV 文件或 JSON 网络文件读取。}}在此文件可以读取之前，无法将协议迁移到当前版本。请在创建该协议的 Architect 版本中，将此文件替换为可以作为 CSV 文件或 JSON 网络文件读取的文件，然后重新打开该协议。此设备上的内容未做任何更改。",
   "protocolValidation.file.inflationLimit": "此协议文件解压后的数据量超出了可安全打开的范围。该文件可能已损坏或含有恶意内容。",
   "protocolValidation.file.invalidAsset": "此协议中的某个资源的描述方式无法被当前版本识别，因此无法打开该协议。",
   "protocolValidation.file.invalidBeforeUpgrade": "此协议未通过创建它的版本所规定的检查，因此无法迁移。",
