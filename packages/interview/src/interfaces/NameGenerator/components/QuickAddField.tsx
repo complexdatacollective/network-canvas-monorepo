@@ -125,6 +125,9 @@ export default function QuickAddField({
   const pathOperations = useFormStore((state) => state.pathOperations);
   const resetFormField = useFormStore((state) => state.resetField);
   const wasSubmittingRef = useRef(false);
+  // Set while the field's own name is being added and, if that add is
+  // refused, until the field is enabled again.
+  const keepOpenRef = useRef(false);
   const explicitSuccessPendingRef = useRef(false);
   const previousSuccessfulSubmissionCountRef = useRef(
     successfulSubmissionCount,
@@ -144,6 +147,7 @@ export default function QuickAddField({
     } else {
       resetFormField(targetVariable);
     }
+    keepOpenRef.current = false;
     setSubmissionCount((count) => count + 1);
     setShowErrors(false);
     celebrate();
@@ -166,6 +170,9 @@ export default function QuickAddField({
   // validation errors on failed submission attempts. Standalone consumers
   // (stories and focused tests) fall back to observing the submitting state.
   useEffect(() => {
+    if (isFormSubmitting && !wasSubmittingRef.current) {
+      keepOpenRef.current = true;
+    }
     // Detect transition from submitting to not submitting
     if (wasSubmittingRef.current && !isFormSubmitting) {
       if (explicitSuccessPendingRef.current) {
@@ -244,12 +251,25 @@ export default function QuickAddField({
     ? resolveNodeShape(nodeTypeDefinition, newNodeAttributes, shapeSvgs)
     : 'circle';
 
-  // Close form when disabled
+  // Close form when disabled. A name being added can itself disable the field
+  // (it takes the stage's last place), so the field closes only once that add
+  // has succeeded. If it is refused, the field stays open with the name in it,
+  // and takes focus back once it is enabled.
   useEffect(() => {
-    if (disabled) {
+    if (isFormSubmitting) return;
+    if (!disabled) {
+      if (keepOpenRef.current) {
+        keepOpenRef.current = false;
+        if (document.activeElement === document.body) {
+          inputRef.current?.focus();
+        }
+      }
+      return;
+    }
+    if (!keepOpenRef.current) {
       setChecked(false);
     }
-  }, [disabled]);
+  }, [disabled, isFormSubmitting, submissionCount]);
 
   useEffect(() => {
     // Show a usage hint after 5s if the user hasn't pressed Enter yet.

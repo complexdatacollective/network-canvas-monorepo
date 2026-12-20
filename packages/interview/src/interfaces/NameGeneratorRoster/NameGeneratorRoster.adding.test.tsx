@@ -129,8 +129,10 @@ const stage: StageProps<'NameGeneratorRoster'>['stage'] = {
 };
 
 /** Renders the roster in a new interview. */
-function renderRoster() {
-  const store = createEncryptionStore([], [stage], variables);
+function renderRoster(
+  rosterStage: StageProps<'NameGeneratorRoster'>['stage'] = stage,
+) {
+  const store = createEncryptionStore([], [rosterStage], variables);
 
   render(
     <InterviewI18nProvider>
@@ -140,7 +142,7 @@ function renderRoster() {
             <CurrentStepProvider currentStep={0} onStepChange={vi.fn()}>
               <DndStoreProvider>
                 <NameGeneratorRoster
-                  stage={stage}
+                  stage={rosterStage}
                   getNavigationHelpers={() => ({
                     moveForward: () => {},
                     moveBackward: () => {},
@@ -264,5 +266,75 @@ describe('NameGeneratorRoster while a dropped person is being added', () => {
     expect(refused).toHaveBeenCalledTimes(1);
     expect(toast).not.toHaveBeenCalled();
     stopListening();
+  });
+});
+
+describe('NameGeneratorRoster with a maximum, while an add is under way', () => {
+  const stageOfOne = { ...stage, behaviours: { maxNodes: 1 } };
+
+  const addedIds = (store: ReturnType<typeof renderRoster>['store']) =>
+    store
+      .getState()
+      .session.network.nodes.map(
+        (node: NcNode) => node[entityPrimaryKeyProperty],
+      );
+
+  it('lets no one else be dragged in, or dropped, until the add finishes', async () => {
+    external.rosterPeople = [aliceRow, bobRow];
+    const { store, draggable, startDroppingAlice } = renderRoster(stageOfOne);
+    const [alice, bob] = roster.items;
+    if (!alice || !bob) throw new Error('The roster lists Alice and Bob');
+
+    startDroppingAlice(alice);
+
+    expect(store.getState().session.network.nodes).toEqual([]);
+    expect(draggable()).toEqual([]);
+
+    // A drag of Bob that began before Alice was dropped, ending on the list.
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await dropOnAddedList?.([bob.data]);
+    });
+
+    expect(taken).toBe(false);
+    await store.writesSettled();
+    expect(addedIds(store)).toEqual(['roster-alice']);
+  });
+
+  it('adds only as many of the people dropped together as the maximum allows', async () => {
+    external.rosterPeople = [aliceRow, bobRow];
+    const { store } = renderRoster(stageOfOne);
+
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await dropOnAddedList?.(roster.items.map((item) => item.data));
+    });
+
+    expect(taken).toBe(true);
+    expect(addedIds(store)).toEqual(['roster-alice']);
+  });
+
+  it('refuses a drop made through a list rendered before the last add finished', async () => {
+    external.rosterPeople = [aliceRow, bobRow];
+    const { store } = renderRoster(stageOfOne);
+    const [alice, bob] = roster.items;
+    if (!alice || !bob) throw new Error('The roster lists Alice and Bob');
+    // A drop target registered before Alice was added, which a drag already
+    // under way still delivers its drop to.
+    const dropOnEarlierList = dropOnAddedList;
+
+    await act(async () => {
+      await dropOnEarlierList?.([alice.data]);
+    });
+    expect(addedIds(store)).toEqual(['roster-alice']);
+
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await dropOnEarlierList?.([bob.data]);
+    });
+
+    expect(taken).toBe(false);
+    await store.writesSettled();
+    expect(addedIds(store)).toEqual(['roster-alice']);
   });
 });

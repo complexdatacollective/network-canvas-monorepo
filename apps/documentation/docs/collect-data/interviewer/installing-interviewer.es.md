@@ -3,7 +3,7 @@ title: Instalar Interviewer
 navOrder: 1
 toc: true
 date: 5th October 2026
-translatedFrom: b7a1ac81479e33d5610a3a5fa8d4a1618ed15176
+translatedFrom: 21f86f9eb17566c34de4e2c7df70ca9730f600ab
 ---
 
 Interviewer ejecuta tus protocolos de Network Canvas y recopila datos sobre el terreno. Para usarlo no necesitas ninguna de las otras aplicaciones de Network Canvas.
@@ -21,7 +21,7 @@ El rendimiento de la entrevista depende del dispositivo en el que ejecutes Inter
 
 ### Navegadores compatibles {#supported-browsers}
 
-Interviewer es compatible con las versiones más recientes de Chrome, Safari y Firefox. Como Interviewer está desarrollado sobre la misma plataforma que Fresco, los navegadores compatibles son los mismos para ambas aplicaciones. En concreto, no son compatibles Internet Explorer ni Edge Legacy.
+Interviewer es compatible con Chrome 119 o posterior, Edge 119 o posterior, Firefox 128 o posterior y Safari 16.4 o posterior. En un iPhone o un iPad, todos los navegadores usan el motor de Safari, por lo que el dispositivo necesita iOS o iPadOS 16.4 o posterior. En un navegador más antiguo, Interviewer muestra un mensaje que indica que hay que actualizar el navegador. Como Interviewer está desarrollado sobre la misma plataforma que Fresco, los navegadores compatibles son los mismos para ambas aplicaciones. En concreto, no son compatibles Internet Explorer ni Edge Legacy.
 
 ## Instalar Interviewer Classic {#installing-interviewer-classic}
 

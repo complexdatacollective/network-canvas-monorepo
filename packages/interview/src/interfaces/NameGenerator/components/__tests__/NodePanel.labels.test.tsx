@@ -145,7 +145,7 @@ describe('NodePanel with rows of a data file', () => {
                   <motion.div initial="initial" animate="animate">
                     <NodePanel
                       panelConfig={panelConfig}
-                      disableDragging={false}
+                      isNodeDisabled={() => false}
                       panelNumber={0}
                       minimize={false}
                       onDrop={vi.fn()}

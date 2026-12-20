@@ -162,11 +162,11 @@ export function handleNameGenerators(
  * (`assignGivenValue`).
  *
  * A person counts towards the stage's `maxNodes` once they are on one of its
- * prompts. Once the stage has `maxNodes` people, the interview lets nobody
- * be added from a panel (`disableAddNew` in NameGenerator), not even a person
- * who is already on another of its prompts, so no more people are added from
- * the panels from then on. As in the interview, the limit is the stage's own
- * `maxNodes`: a stage that sets none has no limit here, whatever the
+ * prompts. Once the stage has `maxNodes` people, the interview holds back
+ * only the people new to the stage (`isPanelNodeDisabled` in NameGenerator):
+ * a person who is already on another of its prompts does not raise the count,
+ * so they can still be added. As in the interview, the limit is the stage's
+ * own `maxNodes`: a stage that sets none has no limit here, whatever the
  * generation config's nodeCount.
  * Returns how many people were put on one of the stage's prompts for the
  * first time.
@@ -206,9 +206,9 @@ function addFromNetworkPanels(
   // The people are taken in the order that the network has them, as the
   // panel lists them.
   for (const node of draft.nodes) {
-    if (stageNodeCount + added >= maxNodes) break;
     if (!listed.has(node[entityPrimaryKeyProperty])) continue;
     const onStage = (node.promptIDs ?? []).some((id) => promptIds.has(id));
+    if (!onStage && stageNodeCount + added >= maxNodes) continue;
     if (
       ctx.valueGen.randomFloat(0, 1) >= ctx.config.networkPanelAddProbability
     ) {

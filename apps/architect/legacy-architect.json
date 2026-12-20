@@ -1,8 +1,8 @@
 {
   "v8": {
-    "version": "8.5.0",
-    "url": "https://github.com/complexdatacollective/network-canvas-monorepo/releases/download/%40codaco/architect%408.5.0/architect-v8-dist.tgz",
-    "sha256": "c4d45e6f976ff919ab9a16882f1f10ae6f3708196c901822ecbb24f8f54a13e4",
+    "version": "8.5.3",
+    "url": "https://github.com/complexdatacollective/network-canvas-monorepo/releases/download/%40codaco/architect%408.5.3/architect-v8-dist.tgz",
+    "sha256": "f3f06665fcea1c3d0b0fdfeae75f8172caad7a4f5a3bd16602aed4ace6875718",
     "cachePrefix": "architect-v8-"
   }
 }

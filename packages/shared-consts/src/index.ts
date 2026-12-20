@@ -23,5 +23,6 @@ export * from './site-urls.ts';
 export * from './stage-metadata.ts';
 export * from './text-direction.ts';
 export * from './unanswered.ts';
+export * from './unsupported-browser.ts';
 export * from './variables.ts';
 export * from './xml-characters.ts';

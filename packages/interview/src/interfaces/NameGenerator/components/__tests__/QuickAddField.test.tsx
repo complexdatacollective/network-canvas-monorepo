@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -266,6 +267,122 @@ describe('QuickAddField', () => {
         'aria-pressed',
         'false',
       ),
+    );
+  });
+  describe('when the name being added fills the last place', () => {
+    // The stage counts the add while it is under way, so the field is
+    // disabled from the moment the name is submitted until the add settles.
+    // As in QuickNodeForm, the form reports its successful adds. The stage's
+    // own updates can reach the field before or after the form reports that
+    // the submission is over; in a browser they arrive after it.
+    function LastPlace({
+      finished,
+      outcome,
+      stageUpdates,
+    }: {
+      finished: Promise<void>;
+      outcome: 'added' | 'refused';
+      stageUpdates: 'before' | 'after';
+    }) {
+      const [full, setFull] = useState(false);
+      const [successes, setSuccesses] = useState(0);
+      const update = (apply: () => void) => {
+        if (stageUpdates === 'before') apply();
+        else setTimeout(apply, 20);
+      };
+      return (
+        <Form
+          onSubmit={async () => {
+            setFull(true);
+            await finished;
+            if (outcome === 'refused') {
+              update(() => setFull(false));
+              return { success: false };
+            }
+            update(() => setSuccesses((count) => count + 1));
+            return { success: true };
+          }}
+        >
+          <QuickAddField
+            hint={HINT}
+            name="name"
+            placeholder="Type a name"
+            disabled={full}
+            successfulSubmissionCount={successes}
+          />
+        </Form>
+      );
+    }
+
+    it.each(['before', 'after'] as const)(
+      'keeps the field open, with the name and focus, if the add is refused (stage updated %s the submission ends)',
+      async (stageUpdates) => {
+        const deferred = createDeferred();
+        renderField(
+          <LastPlace
+            finished={deferred.promise}
+            outcome="refused"
+            stageUpdates={stageUpdates}
+          />,
+        );
+
+        const input = await openField();
+        await userEvent.type(input, 'Alice');
+        fireEvent.submit(input.closest('form')!);
+        await waitFor(() => expect(input).toBeDisabled());
+        // Browsers take focus from a control that becomes disabled, which
+        // jsdom does not.
+        const elsewhere = document.body.appendChild(
+          document.createElement('button'),
+        );
+        act(() => elsewhere.focus());
+        elsewhere.remove();
+        expect(document.activeElement).toBe(document.body);
+
+        deferred.resolve();
+
+        await waitFor(() =>
+          expect(screen.getByTestId('quick-add-input')).not.toBeDisabled(),
+        );
+        expect(screen.getByTestId('quick-add-toggle')).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        expect(screen.getByTestId('quick-add-input')).toHaveValue('Alice');
+        expect(screen.getByTestId('quick-add-input')).toHaveFocus();
+      },
+    );
+
+    it.each(['before', 'after'] as const)(
+      'closes once the add succeeds (stage updated %s the submission ends)',
+      async (stageUpdates) => {
+        const deferred = createDeferred();
+        renderField(
+          <LastPlace
+            finished={deferred.promise}
+            outcome="added"
+            stageUpdates={stageUpdates}
+          />,
+        );
+
+        const input = await openField();
+        await userEvent.type(input, 'Alice');
+        fireEvent.submit(input.closest('form')!);
+        await waitFor(() => expect(input).toBeDisabled());
+        expect(screen.getByTestId('quick-add-toggle')).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+
+        deferred.resolve();
+
+        await waitFor(() =>
+          expect(screen.getByTestId('quick-add-toggle')).toHaveAttribute(
+            'aria-pressed',
+            'false',
+          ),
+        );
+      },
     );
   });
 });

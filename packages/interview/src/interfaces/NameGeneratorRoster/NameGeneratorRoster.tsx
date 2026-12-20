@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useStore } from 'react-redux';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { useAppIntl, AppMessage } from '@codaco/app-i18n/react';
@@ -76,7 +77,7 @@ import {
 } from '../../selectors/session';
 import type { DropSound } from '../../sounds/InteractionSounds';
 import { addNode, deleteNode } from '../../store/modules/session';
-import { useAppDispatch } from '../../store/store';
+import { type RootState, useAppDispatch } from '../../store/store';
 import { requireSingleStageNodeType } from '../../utils/stageNodeType';
 import { interfaceMessages } from '../messages';
 import { promptListDropSound } from '../promptListDrop';
@@ -152,7 +153,8 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   const isPortrait = useMediaQuery('(max-aspect-ratio: 3/4)');
 
   const dispatch = useAppDispatch();
-  const { currentStep } = useCurrentStep();
+  const store = useStore<RootState>();
+  const { currentStep, displayedStep } = useCurrentStep();
 
   const newNodeAttributes = useStageSelector(getPromptAdditionalAttributes);
   const nodesForPrompt = useStageSelector(getNetworkNodesForPrompt);
@@ -236,7 +238,7 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
     [sortOptions, nodeVariables, resolve],
   );
 
-  const { maxNodesReached } = useNodeLimits({
+  useNodeLimits({
     stageNodeCount,
     minNodes,
     maxNodes,
@@ -287,8 +289,19 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   // Adds the people dropped on the list for the prompt, one after another.
   // Resolves whether anyone was added.
   const handleAddNodes = async (nodes: readonly NcNode[]) => {
+    // People whose add is under way count toward the stage's maximum, so
+    // drops made while an add is being saved cannot take it past the limit.
+    // The count is read from the store rather than the render, so it includes
+    // adds that finished since this handler was rendered.
     let added = false;
     for (const node of nodes) {
+      if (
+        getStageNodeCount(store.getState(), displayedStep) +
+          addingRef.current.size >=
+        maxNodes
+      ) {
+        break;
+      }
       added = (await addRosterNode(node)) || added;
     }
     return added;
@@ -312,12 +325,14 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
       return true;
     }
 
-    if (maxNodesReached) {
+    // Adds under way count toward the maximum, so no one else can be dragged
+    // in while they finish.
+    if (stageNodeCount + adding.size >= maxNodes) {
       return true;
     }
 
     return false;
-  }, [maxNodesReached, itemsStatus]);
+  }, [stageNodeCount, adding, maxNodes, itemsStatus]);
 
   // --- Exclude added items, and those being added, from source panel ---
   const filteredItems = useMemo(() => {

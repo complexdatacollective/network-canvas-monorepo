@@ -1,5 +1,12 @@
 # networkcanvas.com
 
+## 0.11.5
+
+### Patch Changes
+
+- On the Brazilian Portuguese Summer 2026 update page, the Family Pedigree interface card now uses the same term for nomination as the apps ("perguntas de indicação sobre doenças") when it describes the optional step that asks which relatives have a disease. The card previously used "nomeação", which reads as giving something a name or appointing someone.
+- In a browser too old for the site, such as Chrome before version 119, the website now shows a message asking you to update your browser, instead of an error. The message is in the language of the page you opened.
+
 ## 0.11.4
 
 ### Patch Changes

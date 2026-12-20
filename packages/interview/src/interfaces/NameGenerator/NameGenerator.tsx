@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from 'react-redux';
 
 import { ResizableFlexPanel } from '@codaco/fresco-ui/ResizableFlexPanel';
 import type { Form, LocalizedString } from '@codaco/protocol-validation';
@@ -30,6 +31,7 @@ import { useStageWording } from '../../localization/useStageWording';
 import { getCodebookVariablesForSubjectType } from '../../selectors/protocol';
 import {
   getNetworkNodesForPrompt,
+  getNetworkNodesForType,
   getPromptAdditionalAttributes,
   getStageNodeCount,
 } from '../../selectors/session';
@@ -38,7 +40,7 @@ import {
   addNodeToPrompt as addNodeToPromptAction,
   deleteNode as deleteNodeAction,
 } from '../../store/modules/session';
-import { useAppDispatch } from '../../store/store';
+import { type RootState, useAppDispatch } from '../../store/store';
 import type { StageProps } from '../../types';
 import { requireSingleStageNodeType } from '../../utils/stageNodeType';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
@@ -89,7 +91,15 @@ const NameGenerator = (props: NameGeneratorProps) => {
   );
 
   const dispatch = useAppDispatch();
-  const { currentStep } = useCurrentStep();
+  const store = useStore<RootState>();
+  const { currentStep, displayedStep } = useCurrentStep();
+
+  // How many new people are being added. Protecting their answers can take a
+  // while, and until they are in the network they still count toward the
+  // stage's maximum. The ref answers a drop straight away; the state
+  // re-renders.
+  const addingRef = useRef(0);
+  const [addingCount, setAddingCount] = useState(0);
 
   const { fields: formFields } = useFormDocument(form ?? undefined);
 
@@ -152,8 +162,10 @@ const NameGenerator = (props: NameGeneratorProps) => {
       options?: {
         modelData?: { [entityPrimaryKeyProperty]: NcNode[EntityPrimaryKey] };
       },
-    ) =>
-      dispatch(
+    ) => {
+      addingRef.current += 1;
+      setAddingCount(addingRef.current);
+      return dispatch(
         addNodeAction({
           type: nodeType,
           attributeData: attributes,
@@ -163,7 +175,11 @@ const NameGenerator = (props: NameGeneratorProps) => {
           modelData: options?.modelData,
           currentStep,
         }),
-      ),
+      ).finally(() => {
+        addingRef.current -= 1;
+        setAddingCount(addingRef.current);
+      });
+    },
     [dispatch, nodeType, codebookForNodeType, currentStep],
   );
 
@@ -173,7 +189,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
     [dispatchAddNode],
   );
 
-  const { maxNodesReached } = useNodeLimits({
+  useNodeLimits({
     stageNodeCount,
     minNodes,
     maxNodes,
@@ -181,6 +197,39 @@ const NameGenerator = (props: NameGeneratorProps) => {
     maxNodesNotice: wording.shown('maxNodesNotice'),
     isLastPrompt,
   });
+
+  // People still being added count toward the maximum, so no one else can be
+  // added while they finish.
+  const maxNodesReached = stageNodeCount + addingCount >= maxNodes;
+
+  // Whether a person already counts toward the stage, as `getStageNodeCount`
+  // counts: on any of its prompts. Adding them to this prompt does not raise
+  // the count, so the maximum never holds them back.
+  const stagePromptIds = useMemo(
+    () => new Set<string>(stage.prompts.map((prompt) => prompt.id)),
+    [stage.prompts],
+  );
+  const countsTowardStage = useCallback(
+    (node: NcNode) =>
+      (node.promptIDs ?? []).some((promptId) => stagePromptIds.has(promptId)),
+    [stagePromptIds],
+  );
+
+  // Read from the store rather than the render, so a drop sees the people it
+  // has already added.
+  const alreadyCounted = (id: NcNode[EntityPrimaryKey]) =>
+    getNetworkNodesForType(store.getState(), displayedStep).some(
+      (networkNode) =>
+        networkNode[entityPrimaryKeyProperty] === id &&
+        countsTowardStage(networkNode),
+    );
+
+  // At the maximum only people new to the stage are held back in the panels.
+  const isPanelNodeDisabled = useCallback(
+    (node: NcNode) =>
+      encryptionLocked || (maxNodesReached && !countsTowardStage(node)),
+    [encryptionLocked, maxNodesReached, countsTowardStage],
+  );
 
   // The attributes of a person dropped from a panel: one from a panel's data
   // file carries the attributes that the panel's column mapping stores.
@@ -214,6 +263,17 @@ const NameGenerator = (props: NameGeneratorProps) => {
 
     let added = false;
     for (const node of nodes) {
+      // Only someone the stage does not count yet can take it past its
+      // maximum. Read from the store rather than the render, so the people
+      // this drop has already added, and those still being added, count.
+      if (
+        !alreadyCounted(node[entityPrimaryKeyProperty]) &&
+        getStageNodeCount(store.getState(), displayedStep) +
+          addingRef.current >=
+          maxNodes
+      ) {
+        continue;
+      }
       if (isNetworkNode(node)) {
         added =
           writeSucceeded(
@@ -298,7 +358,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
             {/* The bottom start corner is empty, so the panels run to the
                 bottom of the screen. */}
             <NodePanels
-              disableAddNew={maxNodesReached || encryptionLocked}
+              isNodeDisabled={isPanelNodeDisabled}
               onOpenChange={setIsPanelsOpen}
               animationKey={promptIndex}
             />

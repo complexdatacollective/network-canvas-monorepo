@@ -195,10 +195,11 @@ describe('a Name Generator panel that lists the interview network', () => {
     }
   });
 
-  it('adds nobody from the panel once the stage has maxNodes people, even someone who is on another of its prompts', () => {
-    // The interview disables every panel once the stage has `maxNodes`
-    // people (`disableAddNew` in NameGenerator), so nobody can be dragged
-    // from a panel, not even a person who is on another of its prompts.
+  it('still adds people who are on another of its prompts once the stage has maxNodes people', () => {
+    // Once the stage has `maxNodes` people, the interview holds back only the
+    // people new to the stage (`isPanelNodeDisabled` in NameGenerator). A
+    // person on another of its prompts does not raise the count, so they can
+    // still be dragged from a panel.
     const LATER_PROMPT = 'prompt-later';
     const stage = {
       id: 'stage-full',
@@ -232,10 +233,11 @@ describe('a Name Generator panel that lists the interview network', () => {
         seed,
         config: { networkPanelAddProbability: 1 },
       }).network;
+      expect(nodes).toHaveLength(2);
       expect(nodes.filter((node) => isOn(node, PANEL_PROMPT))).toHaveLength(2);
       for (const node of nodes) {
-        expect(isOn(node, LATER_PROMPT)).toBe(false);
-        expect(node[entityAttributesProperty][MET]).toBeUndefined();
+        expect(isOn(node, LATER_PROMPT)).toBe(true);
+        expect(node[entityAttributesProperty][MET]).toBe(true);
       }
     }
   });
