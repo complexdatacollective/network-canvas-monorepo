@@ -12,6 +12,7 @@ import {
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { testId, testVariableId } from '../../__tests__/testIds';
+import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
 import { StageMetadataContext } from '../../contexts/StageMetadataContext';
 import { StageDynamicValues } from '../../dynamicValues/DynamicValueScope';
 import { TestProtocolLocalization } from '../../interfaces/__tests__/TestProtocolLocalization';
@@ -102,11 +103,13 @@ const noticeShown = (minNodesNotice: LocalizedString, minNodes: number) => {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <TestProtocolLocalization>
       <Provider store={reduxStore}>
-        <StageDynamicValues stage={stage}>
-          <StageMetadataContext.Provider value={register}>
-            {children}
-          </StageMetadataContext.Provider>
-        </StageDynamicValues>
+        <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
+          <StageDynamicValues stage={stage}>
+            <StageMetadataContext.Provider value={register}>
+              {children}
+            </StageMetadataContext.Provider>
+          </StageDynamicValues>
+        </CurrentStepProvider>
       </Provider>
     </TestProtocolLocalization>
   );
@@ -124,6 +127,56 @@ const noticeShown = (minNodesNotice: LocalizedString, minNodes: number) => {
   expect(registered.handler?.('forwards', 'step')).toBe(false);
   return showHint.mock.calls.at(-1)?.[0].description;
 };
+
+/** The hook's results, rendered in a stage with no one in it yet. */
+const limitsWith = (options: {
+  stageNodeCount: number;
+  maxNodes: number;
+  adding: number;
+  readAdding: () => number;
+}) => {
+  const reduxStore = store();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <TestProtocolLocalization>
+      <Provider store={reduxStore}>
+        <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
+          <StageDynamicValues stage={stage}>{children}</StageDynamicValues>
+        </CurrentStepProvider>
+      </Provider>
+    </TestProtocolLocalization>
+  );
+  return renderHook(
+    () => useNodeLimits({ ...options, minNodes: 0, isLastPrompt: true }),
+    { wrapper },
+  ).result.current;
+};
+
+describe('the maximum, with people still being added', () => {
+  it('is full once the people being added would reach it, while the notice waits for the network', () => {
+    const limits = limitsWith({
+      stageNodeCount: 1,
+      maxNodes: 2,
+      adding: 1,
+      readAdding: () => 1,
+    });
+    expect(limits.isFull).toBe(true);
+    expect(limits.maxNodesReached).toBe(false);
+  });
+
+  it('has room for another person only while the people being added now leave some', () => {
+    let addingNow = 0;
+    const { hasRoom } = limitsWith({
+      stageNodeCount: 0,
+      maxNodes: 1,
+      adding: 0,
+      readAdding: () => addingNow,
+    });
+    expect(hasRoom()).toBe(true);
+    // Read when it is asked, not when the stage last rendered.
+    addingNow = 1;
+    expect(hasRoom()).toBe(false);
+  });
+});
 
 describe('useNodeLimits', () => {
   beforeEach(() => {

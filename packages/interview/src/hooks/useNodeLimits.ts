@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { useStore } from 'react-redux';
 
 import type {
   ContextualValuesOf,
@@ -9,7 +10,10 @@ import type {
   MIN_NODES_BINDING,
 } from '@codaco/protocol-validation';
 
+import { useCurrentStep } from '../contexts/CurrentStepContext';
 import { useResolveLocalizedString } from '../localization/ProtocolLocalizationProvider';
+import { getStageNodeCount } from '../selectors/session';
+import type { RootState } from '../store/store';
 import useReadyForNextStage from './useReadyForNextStage';
 import { useStageSubjectName } from './useStageSubjectName';
 import useStageValidation from './useStageValidation';
@@ -25,7 +29,18 @@ type UseNodeLimitsOptions = {
   minNodesNotice?: LocalizedString;
   maxNodesNotice?: LocalizedString;
   isLastPrompt: boolean;
+  /**
+   * How many people are being added: their answers can take a while to
+   * save, and until they are in the network they still count toward the
+   * maximum. `adding` is the number the stage last rendered with, and
+   * `readAdding` reads it as it is now, for a drop that adds several people
+   * one after another.
+   */
+  adding?: number;
+  readAdding?: () => number;
 };
+
+const NONE_ADDING = () => 0;
 
 function useNodeLimits({
   stageNodeCount,
@@ -34,8 +49,12 @@ function useNodeLimits({
   minNodesNotice,
   maxNodesNotice,
   isLastPrompt,
+  adding = 0,
+  readAdding = NONE_ADDING,
 }: UseNodeLimitsOptions) {
   const resolve = useResolveLocalizedString();
+  const store = useStore<RootState>();
+  const { displayedStep } = useCurrentStep();
   const subject = useStageSubjectName();
 
   const maxNodesReached = stageNodeCount >= maxNodes;
@@ -110,7 +129,22 @@ function useNodeLimits({
     updateReady(minNodesMet || maxNodesReached);
   }, [minNodesMet, maxNodesReached, updateReady]);
 
-  return { maxNodesReached, minNodesMet };
+  // The maximum's notice and whether the participant may move on follow the
+  // people who are in the network. No one else may be added while the
+  // people being added would take the stage to its maximum.
+  const isFull = stageNodeCount + adding >= maxNodes;
+
+  // Whether one more person can be added now. Read from the store rather
+  // than the render, so it counts the people that a drop has added so far,
+  // and those still being added.
+  const hasRoom = useCallback(
+    () =>
+      getStageNodeCount(store.getState(), displayedStep) + readAdding() <
+      maxNodes,
+    [store, displayedStep, readAdding, maxNodes],
+  );
+
+  return { maxNodesReached, minNodesMet, isFull, hasRoom };
 }
 
 export default useNodeLimits;

@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useStore } from 'react-redux';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { useAppIntl, AppMessage } from '@codaco/app-i18n/react';
@@ -77,7 +76,7 @@ import {
 } from '../../selectors/session';
 import type { DropSound } from '../../sounds/InteractionSounds';
 import { addNode, deleteNode } from '../../store/modules/session';
-import { type RootState, useAppDispatch } from '../../store/store';
+import { useAppDispatch } from '../../store/store';
 import { requireSingleStageNodeType } from '../../utils/stageNodeType';
 import { interfaceMessages } from '../messages';
 import { promptListDropSound } from '../promptListDrop';
@@ -153,8 +152,7 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   const isPortrait = useMediaQuery('(max-aspect-ratio: 3/4)');
 
   const dispatch = useAppDispatch();
-  const store = useStore<RootState>();
-  const { currentStep, displayedStep } = useCurrentStep();
+  const { currentStep } = useCurrentStep();
 
   const newNodeAttributes = useStageSelector(getPromptAdditionalAttributes);
   const nodesForPrompt = useStageSelector(getNetworkNodesForPrompt);
@@ -238,21 +236,24 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
     [sortOptions, nodeVariables, resolve],
   );
 
-  useNodeLimits({
-    stageNodeCount,
-    minNodes,
-    maxNodes,
-    minNodesNotice: wording.shown('minNodesNotice'),
-    maxNodesNotice: wording.shown('maxNodesNotice'),
-    isLastPrompt,
-  });
-
   // The people whose add is under way. Protecting their answers can take a
   // while, so they leave the roster as soon as they are dropped rather than
   // once they are in the network, and a second drop of the same card is
   // ignored. The ref answers a drop straight away; the state re-renders.
   const addingRef = useRef(new Set<string>());
   const [adding, setAdding] = useState<ReadonlySet<string>>(() => new Set());
+
+  const readAdding = useCallback(() => addingRef.current.size, []);
+  const { isFull, hasRoom } = useNodeLimits({
+    stageNodeCount,
+    minNodes,
+    maxNodes,
+    minNodesNotice: wording.shown('minNodesNotice'),
+    maxNodesNotice: wording.shown('maxNodesNotice'),
+    isLastPrompt,
+    adding: adding.size,
+    readAdding,
+  });
 
   // Adds a person from the roster. Resolves whether the person was added: an
   // add that repeats one under way, or whose write is refused, adds nobody.
@@ -289,19 +290,9 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   // Adds the people dropped on the list for the prompt, one after another.
   // Resolves whether anyone was added.
   const handleAddNodes = async (nodes: readonly NcNode[]) => {
-    // People whose add is under way count toward the stage's maximum, so
-    // drops made while an add is being saved cannot take it past the limit.
-    // The count is read from the store rather than the render, so it includes
-    // adds that finished since this handler was rendered.
     let added = false;
     for (const node of nodes) {
-      if (
-        getStageNodeCount(store.getState(), displayedStep) +
-          addingRef.current.size >=
-        maxNodes
-      ) {
-        break;
-      }
+      if (!hasRoom()) break;
       added = (await addRosterNode(node)) || added;
     }
     return added;
@@ -327,12 +318,8 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
 
     // Adds under way count toward the maximum, so no one else can be dragged
     // in while they finish.
-    if (stageNodeCount + adding.size >= maxNodes) {
-      return true;
-    }
-
-    return false;
-  }, [stageNodeCount, adding, maxNodes, itemsStatus]);
+    return isFull;
+  }, [isFull, itemsStatus]);
 
   // --- Exclude added items, and those being added, from source panel ---
   const filteredItems = useMemo(() => {

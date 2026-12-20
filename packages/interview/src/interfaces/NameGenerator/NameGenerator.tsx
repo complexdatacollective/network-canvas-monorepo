@@ -189,18 +189,17 @@ const NameGenerator = (props: NameGeneratorProps) => {
     [dispatchAddNode],
   );
 
-  useNodeLimits({
+  const readAdding = useCallback(() => addingRef.current, []);
+  const { isFull, hasRoom } = useNodeLimits({
     stageNodeCount,
     minNodes,
     maxNodes,
     minNodesNotice: wording.shown('minNodesNotice'),
     maxNodesNotice: wording.shown('maxNodesNotice'),
     isLastPrompt,
+    adding: addingCount,
+    readAdding,
   });
-
-  // People still being added count toward the maximum, so no one else can be
-  // added while they finish.
-  const maxNodesReached = stageNodeCount + addingCount >= maxNodes;
 
   // Whether a person already counts toward the stage, as `getStageNodeCount`
   // counts: on any of its prompts. Adding them to this prompt does not raise
@@ -226,9 +225,8 @@ const NameGenerator = (props: NameGeneratorProps) => {
 
   // At the maximum only people new to the stage are held back in the panels.
   const isPanelNodeDisabled = useCallback(
-    (node: NcNode) =>
-      encryptionLocked || (maxNodesReached && !countsTowardStage(node)),
-    [encryptionLocked, maxNodesReached, countsTowardStage],
+    (node: NcNode) => encryptionLocked || (isFull && !countsTowardStage(node)),
+    [encryptionLocked, isFull, countsTowardStage],
   );
 
   // The attributes of a person dropped from a panel: one from a panel's data
@@ -264,14 +262,8 @@ const NameGenerator = (props: NameGeneratorProps) => {
     let added = false;
     for (const node of nodes) {
       // Only someone the stage does not count yet can take it past its
-      // maximum. Read from the store rather than the render, so the people
-      // this drop has already added, and those still being added, count.
-      if (
-        !alreadyCounted(node[entityPrimaryKeyProperty]) &&
-        getStageNodeCount(store.getState(), displayedStep) +
-          addingRef.current >=
-          maxNodes
-      ) {
+      // maximum.
+      if (!alreadyCounted(node[entityPrimaryKeyProperty]) && !hasRoom()) {
         continue;
       }
       if (isNetworkNode(node)) {
@@ -393,13 +385,13 @@ const NameGenerator = (props: NameGeneratorProps) => {
           <NodeForm
             selectedNode={selectedNode}
             form={form}
-            disabled={maxNodesReached || encryptionLocked}
+            disabled={isFull || encryptionLocked}
             onClose={clearSelectedNode}
             addNode={addNode}
           />
         ) : (
           <QuickNodeForm
-            disabled={maxNodesReached || encryptionLocked}
+            disabled={isFull || encryptionLocked}
             targetVariable={quickAdd!}
             placeholder={addNamePlaceholder!}
             addNode={addNode}
