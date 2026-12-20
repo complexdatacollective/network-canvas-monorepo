@@ -191,7 +191,7 @@ describe('the validation-error dialog', () => {
       within(dialog).getByRole('heading', { name: 'Failed to Open Protocol' }),
     ).toBeVisible();
     expect(dialog).toHaveTextContent(
-      'In the version of Architect the protocol was made with, correct each problem listed, then open the protocol again.',
+      'In the version of Architect that was used to make the protocol, correct each problem listed, then open the protocol again.',
     );
     expect(dialog).not.toHaveTextContent('due to validation errors');
     expect(within(dialog).getByText(problem)).toBeVisible();
