@@ -110,7 +110,11 @@ export const AddingAShape: Story = {
     await userEvent.click(
       await dialog.findByRole('button', { name: 'school.svg' }),
     );
-    await userEvent.click(dialog.getByRole('button', { name: 'Add shape' }));
+    // Choosing the image starts a check of it. The naming step and its button
+    // appear only when the check succeeds.
+    await userEvent.click(
+      await dialog.findByRole('button', { name: 'Add shape' }),
+    );
 
     await expect(
       await canvas.findByRole('radio', { name: 'Select shape school' }),

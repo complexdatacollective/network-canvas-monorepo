@@ -210,6 +210,13 @@ export const AnIncompleteFunctionIsTakenBack: Story = {
       menu.getByRole('option', { name: /^Initials \(attribute\)/ }),
     );
     await body.findByRole('listbox', { name: 'Choose a value' });
+    // The menu is drawn before it takes the keyboard: an Escape sent sooner
+    // would go to the pill's slot and leave the pill with the menu open.
+    await waitFor(() =>
+      expect(
+        body.getByRole('combobox', { name: 'Find a value' }),
+      ).toHaveFocus(),
+    );
 
     // Escape closes the menu, and a second Escape leaves the pill.
     await userEvent.keyboard('{Escape}');

@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { TiptapEditorHTMLElement } from '@tiptap/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { inlineValuesFor } from '../../../testing/inlineValues';
@@ -634,6 +635,28 @@ const nextFrames = () =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
   });
 
+/**
+ * Puts ProseMirror's caret at the start of `block`, where a click on it puts
+ * the caret under jsdom.
+ *
+ * Not by a click, when a toolbar control has just been used: the control
+ * takes focus from the field, and its command gives focus back on the next
+ * frame. ProseMirror then writes its own selection back to the page 20 ms
+ * later, unless it has read a newer one by then (`handlers.focus` in
+ * prosemirror-view). It reads the caret of a click only from jsdom's
+ * `selectionchange`, which jsdom dispatches from a task of its own. When a
+ * runner stalls, a click made within those 20 ms has its caret overwritten
+ * by the line that the control acted on, and the next control acts on that
+ * line again.
+ */
+const putCaretAtStart = (field: HTMLElement, block: HTMLElement) => {
+  const { editor } = field as TiptapEditorHTMLElement;
+  if (editor === undefined) throw new Error('The field has no editor.');
+  act(() => {
+    editor.commands.setTextSelection(editor.view.posAtDOM(block, 0));
+  });
+};
+
 describe('what the toolbar puts in', () => {
   it('is scrolled to the middle of the page: a rule, a heading, a list', async () => {
     const field = renderField({
@@ -652,15 +675,17 @@ describe('what the toolbar puts in', () => {
       // The rule itself, not the line after it that the caret moves to.
       expect(watch.centred()[0]).toBe(within(editor).getByRole('separator'));
 
-      await field.user.click(within(editor).getByText('World'));
+      putCaretAtStart(editor, within(editor).getByText('World'));
       await field.user.click(textStyle());
       await field.user.click(
         await screen.findByRole('menuitemradio', { name: 'Heading 2' }),
       );
       await waitFor(() => expect(watch.centred()).toHaveLength(2));
       expect(watch.centred()[1]?.tagName).toBe('H2');
+      expect(watch.centred()[1]).toHaveTextContent('World');
 
-      await field.user.click(within(editor).getByText('Hello'));
+      putCaretAtStart(editor, within(editor).getByText('Hello'));
+      expect(textStyle()).toHaveAccessibleName('Text style: Paragraph');
       await field.user.click(
         toolbar().getByRole('button', { name: 'Bullet list' }),
       );

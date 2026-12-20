@@ -3107,6 +3107,11 @@ export const ShelfOpensWithoutScrolling: Story = {
     await settledAt(box);
     const scrolled = page.scrollTop;
     const near = await open();
+    // The shelf shows its first row a frame after it has opened, by a smooth
+    // scroll, which can start after the shelf has already settled: wait for
+    // the page to move, and then for the scroll to end.
+    await waitFor(() => expect(page.scrollTop - scrolled).toBeGreaterThan(0));
+    await settledAt(near);
     const firstRow = near.querySelector('[data-block-shelf-rows] > *');
     if (firstRow === null) throw new Error('No row');
     // How far below the picture the bottom of the first row is.

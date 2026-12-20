@@ -109,6 +109,12 @@ const fieldBlocks = (editor: HTMLElement) =>
  * Presses a field's question as a pointer does: the caret is put in it as
  * the press goes down, before the editor reads it, as jsdom places no caret
  * for a press.
+ *
+ * The editor also reads what is under the pointer, which jsdom cannot
+ * place: it is told that the question is. Otherwise it reads a press more
+ * than half a second after the last one (as on a loaded machine) as a press
+ * at the start of the form, before the first field, and moves the selection
+ * out of the new field, which closes its list.
  */
 const pressQuestion = async (
   harness: ReturnType<typeof renderStageEditor>,
@@ -122,11 +128,14 @@ const pressQuestion = async (
     range.collapse(true);
     selection?.addRange(range);
   };
+  const original = document.elementFromPoint.bind(document);
+  document.elementFromPoint = () => question;
   document.addEventListener('click', caretInQuestion, { capture: true });
   try {
     await harness.user.click(question);
   } finally {
     document.removeEventListener('click', caretInQuestion, { capture: true });
+    document.elementFromPoint = original;
   }
 };
 
