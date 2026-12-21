@@ -190,7 +190,11 @@ function MotionListItem({
   return <li {...props}>{children}</li>;
 }
 
-vi.mock('motion/react', () => ({
+vi.mock('motion/react', async (importOriginal) => ({
+  // Exports the test does not control, such as the config that Fresco UI
+  // components read, come from the real module.
+  ...(await importOriginal<typeof import('motion/react')>()),
+  animate: vi.fn(),
   AnimatePresence: ({ children }: { children: ReactNode }) => children,
   LayoutGroup: ({ children }: { children: ReactNode }) => children,
   motion: {

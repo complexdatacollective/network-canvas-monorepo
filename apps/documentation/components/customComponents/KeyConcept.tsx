@@ -9,7 +9,7 @@ type KeyConceptProps = {
 
 const KeyConcept = ({ children, title }: KeyConceptProps) => {
   return (
-    <Alert variant="accent" appearance="soft">
+    <Alert variant="accent">
       <AlertTitle>{title}</AlertTitle>
       {children}
     </Alert>

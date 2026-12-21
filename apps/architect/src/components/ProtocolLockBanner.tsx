@@ -180,19 +180,14 @@ const ProtocolLockBanner = () => {
     <Alert
       ref={bannerRef}
       tabIndex={-1}
-      variant={readOnly ? 'info' : 'warning'}
-      density="compact"
-      className="border-outline my-0 shrink-0 rounded-none! border-x-0 border-t-0 border-b px-7 py-2.5 shadow-none!"
+      variant="warning"
+      fullWidth
+      className="shrink-0 px-6 py-2"
     >
       <AlertDescription className="flex items-center justify-between gap-5 text-sm">
         <span>{message}</span>
         {action ? (
-          <Button
-            size="sm"
-            color="warning"
-            className="bg-warning-contrast text-warning shrink-0"
-            onClick={action.onClick}
-          >
+          <Button size="sm" className="shrink-0" onClick={action.onClick}>
             {action.label}
           </Button>
         ) : null}

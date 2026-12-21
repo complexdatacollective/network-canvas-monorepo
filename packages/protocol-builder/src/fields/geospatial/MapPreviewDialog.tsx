@@ -214,7 +214,7 @@ export default function MapPreviewDialog({
         )}
 
         {missingKey && (
-          <Alert variant="warning" density="compact">
+          <Alert variant="warning">
             <AlertDescription>
               {intl.formatMessage(geospatialMessages.previewMissingKey)}
             </AlertDescription>
@@ -222,7 +222,7 @@ export default function MapPreviewDialog({
         )}
 
         {keyUnreadable && (
-          <Alert variant="warning" density="compact">
+          <Alert variant="warning">
             <AlertDescription>
               {intl.formatMessage(geospatialMessages.previewUnreadableKey)}
             </AlertDescription>
@@ -241,7 +241,7 @@ export default function MapPreviewDialog({
         )}
 
         {status === 'error' && accessToken !== undefined && (
-          <Alert variant="warning" density="compact">
+          <Alert variant="warning">
             <AlertDescription>
               {intl.formatMessage(geospatialMessages.previewLoadFailure)}
             </AlertDescription>

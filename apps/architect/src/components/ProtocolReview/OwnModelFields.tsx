@@ -265,14 +265,14 @@ export default function OwnModelFields() {
           </Paragraph>
         )}
         {test.status === 'ok' && (
-          <Alert variant="success" density="compact" className="my-0">
+          <Alert variant="success" className="my-0">
             <AlertDescription>
               {intl.formatMessage(messages.testOk)}
             </AlertDescription>
           </Alert>
         )}
         {failure !== null && (
-          <Alert variant="warning" density="compact" className="my-0">
+          <Alert variant="warning" className="my-0">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <AlertTitle>{failure.title}</AlertTitle>
               <AlertDescription className="text-sm">

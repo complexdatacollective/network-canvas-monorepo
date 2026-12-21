@@ -122,19 +122,14 @@ const ReviewComment = ({
   return (
     <div className="border-outline flex flex-col gap-3 border-t px-6 py-4">
       {refused && (
-        <Alert variant="warning" density="compact" className="my-0">
+        <Alert variant="warning" className="my-0">
           <AlertDescription className="text-sm">
             {intl.formatMessage(messages.commentRefused)}
           </AlertDescription>
         </Alert>
       )}
       {failed && draft !== null && (
-        <Alert
-          key={failures}
-          variant="destructive"
-          density="compact"
-          className="my-0"
-        >
+        <Alert key={failures} variant="destructive" className="my-0">
           <AlertDescription className="text-sm">
             {intl.formatMessage(messages.commentFailed)}
           </AlertDescription>
