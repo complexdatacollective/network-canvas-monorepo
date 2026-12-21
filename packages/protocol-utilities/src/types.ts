@@ -41,9 +41,8 @@ export type LocalizationInput = {
   defaultLocale: LocaleTag;
   locales: readonly LocaleTag[];
   /**
-   * The protocol's fallback language, which a protocol names when Network
-   * Canvas has no wording in its default language (`needsFallbackLanguage`
-   * in `@codaco/protocol-validation`). The built protocol names it as given:
+   * The protocol's fallback language, which a protocol names when it needs
+   * one (`needsFallbackLanguage` in `@codaco/protocol-validation`). The built protocol names it as given:
    * a fixture in such a language without one is a protocol still being
    * written.
    */

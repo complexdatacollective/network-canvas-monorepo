@@ -200,9 +200,9 @@ export const stageAfterLanguageChange = <
  * whose only translation the change removed is no longer held, rather than
  * held with no translation.
  *
- * The protocol's fallback language follows its default language: it is kept
- * while the default language is one Network Canvas has no wording in, and
- * goes when one it has wording in becomes the default
+ * The protocol's fallback language follows its languages: it is kept while
+ * the protocol needs one, and goes when a language Network Canvas has
+ * wording in becomes the default, or a closely related one is added
  * (`withFallbackLanguage`). None is chosen for the researcher, so a protocol
  * that comes to need one has none until they choose it.
  */
@@ -603,9 +603,9 @@ export const setDefaultLocale = (
 /**
  * Names the protocol's fallback language: the language the interview shows
  * its own text in when it has that text in none of the languages a
- * participant would otherwise be shown. Only a protocol whose default
- * language Network Canvas has no wording in names one, and only a language
- * Network Canvas has wording in can be it (`needsFallbackLanguage`). No text
+ * participant would otherwise be shown. Only a protocol that needs one
+ * names one, and only a language Network Canvas has wording in can be it
+ * (`needsFallbackLanguage`). No text
  * changes.
  */
 export const setFallbackLocale = (
@@ -613,7 +613,7 @@ export const setFallbackLocale = (
   locale: LocaleTag,
 ): LocaleOperationResult => {
   if (
-    !needsFallbackLanguage(protocol.localization.defaultLocale) ||
+    !needsFallbackLanguage(protocol.localization) ||
     !isFallbackLanguageChoice(locale)
   ) {
     return fail('not-fallback-choice');

@@ -83,7 +83,12 @@ export const buildProtocol = async (
     compiled.protocol as VersionedProtocol,
     // A language Network Canvas has no wording in leaves its own text in
     // English for the researcher to translate in Architect: a draft.
-    { draft: needsFallbackLanguage(normalized.language || 'en') },
+    {
+      draft: needsFallbackLanguage({
+        defaultLocale: normalized.language || 'en',
+        locales: [normalized.language || 'en'],
+      }),
+    },
   );
   return {
     ...compiled,

@@ -172,7 +172,12 @@ describe('mutation fuzzer', () => {
             compiled++;
             const result = await validateProtocol(
               protocol as VersionedProtocol,
-              { draft: needsFallbackLanguage(design.language || 'en') },
+              {
+                draft: needsFallbackLanguage({
+                  defaultLocale: design.language || 'en',
+                  locales: [design.language || 'en'],
+                }),
+              },
             );
             if (!result.success)
               failures.push(

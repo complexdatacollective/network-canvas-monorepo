@@ -29,16 +29,37 @@ describe('which protocols name a fallback language', () => {
   it.each(['en', 'en-US', 'pt', 'zh-TW'])(
     'is none whose default language Network Canvas has wording in (%s)',
     (defaultLocale) => {
-      expect(needsFallbackLanguage(defaultLocale)).toBe(false);
+      expect(
+        needsFallbackLanguage({ defaultLocale, locales: [defaultLocale] }),
+      ).toBe(false);
     },
   );
 
   // A regional variant Network Canvas does not write is not a language it has
-  // wording in, even beside the language it belongs to.
+  // wording in.
   it.each(['sw', 'es-MX', 'en-GB', 'ja'])(
-    'is every one whose default language it has none in (%s)',
+    'is every one whose languages it has no wording for (%s)',
     (defaultLocale) => {
-      expect(needsFallbackLanguage(defaultLocale)).toBe(true);
+      expect(
+        needsFallbackLanguage({ defaultLocale, locales: [defaultLocale] }),
+      ).toBe(true);
+    },
+  );
+
+  // Its readers are shown the related language, so the fallback language
+  // would never be read.
+  it.each([
+    ['en-GB', 'en'],
+    ['es-MX', 'es'],
+  ])(
+    'is none whose default language (%s) has a related language it has wording in beside it (%s)',
+    (defaultLocale, related) => {
+      expect(
+        needsFallbackLanguage({
+          defaultLocale,
+          locales: [defaultLocale, related],
+        }),
+      ).toBe(false);
     },
   );
 });

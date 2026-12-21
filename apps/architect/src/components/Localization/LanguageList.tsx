@@ -278,7 +278,7 @@ export const ProtocolLanguages = ({ draft }: ProtocolLanguagesProps) => {
       )}
       {/* Shown with a single language too: a protocol written only in a
           language Network Canvas has no wording in needs one as well. */}
-      {needsFallbackLanguage(defaultLocale) && (
+      {needsFallbackLanguage({ defaultLocale, locales }) && (
         <UnconnectedField
           name="fallback-language"
           label={intl.formatMessage(messages.fallbackLanguage)}
