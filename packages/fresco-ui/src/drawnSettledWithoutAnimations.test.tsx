@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { withAnimationsEnabled } from '@codaco/vitest-config/modern/with-animations-enabled';
 
+import { AnimationProvider } from './AnimationProvider';
 import { Collection } from './collection/components/Collection';
 import { ListLayout } from './collection/layout/ListLayout';
 import { DataTableFloatingBar } from './DataTable/DataTableFloatingBar';
@@ -248,6 +249,22 @@ describe('with animations enabled', () => {
   it('a popover still starts transparent and fades in', () =>
     withAnimationsEnabled(() => {
       render(<OpenPopover />);
+      expect(
+        screen.getByRole('dialog', { name: 'Filter sessions' }).style.opacity,
+      ).toBe('0');
+    }));
+
+  /**
+   * Turning animations off is not the same as asking for reduced motion: a
+   * person who asks for less motion keeps the fade, which moves nothing.
+   */
+  it('a popover still fades in for a person who asks for reduced motion', () =>
+    withAnimationsEnabled(() => {
+      render(
+        <AnimationProvider reducedMotion="always">
+          <OpenPopover />
+        </AnimationProvider>,
+      );
       expect(
         screen.getByRole('dialog', { name: 'Filter sessions' }).style.opacity,
       ).toBe('0');
