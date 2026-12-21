@@ -1,12 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, screen, userEvent, waitFor } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { withToastProvider } from '../storybook-support/withToastProvider';
 import FeedbackDialog, { FeedbackFormScope } from './FeedbackDialog';
 
 const documentation = `
 The feedback control shared by Architect, Interviewer and Fresco: a button
-that opens a dialog where the person chooses who should see their feedback.
+that opens a form in a popover attached to it, where the person chooses who
+should see their feedback. Escape, or a click outside the popover, closes it,
+and the draft is kept for the next time it opens.
 
 - **Community forum** (the default) asks for a title, and opens the forum's
   new-topic composer in a new tab, in the Feedback & Feature Requests section
@@ -17,7 +19,7 @@ that opens a dialog where the person chooses who should see their feedback.
   reaches that limit sooner, because each of its characters takes six or more
   characters of the link.
 - **Our team** sends it privately through \`onSubmit\`, with an optional email
-  for a reply. Once it has been sent, the dialog closes and a notification
+  for a reply. Once it has been sent, the popover closes and a notification
   thanks the person.
 
 The text box takes lists and bold or italic text, sent as markdown. The next
@@ -38,7 +40,7 @@ import { appFeedbackSurvey } from '@codaco/shared-consts';
   Send is disabled while the feedback is empty. A returned promise is awaited: if it
   rejects, the form stays with what the user wrote, under a line saying it
   could not be sent.
-- **\`onShown\`** — called each time the dialog opens.
+- **\`onShown\`** — called each time the popover opens.
 - **\`maxLength\`** — the most characters the feedback may run to, as markdown.
 - **\`display\`** — \`label\` (the default) shows "Feedback" beside the icon;
   \`icon\` renders an \`IconButton\` named "Feedback", with a tooltip.
@@ -104,7 +106,7 @@ export const Open: Story = {
 export const HostTrigger: Story = {
   args: {
     renderTrigger: (
-      // Named by the label the dialog puts inside it.
+      // Named by the label the control puts inside it.
       // oxlint-disable-next-line jsx-a11y/control-has-associated-label
       <button
         type="button"
@@ -116,7 +118,7 @@ export const HostTrigger: Story = {
 
 export const SendsFeedback: Story = {
   play: async ({ args, canvas, step }) => {
-    await step('Open the dialog', async () => {
+    await step('Open the form', async () => {
       await userEvent.click(canvas.getByRole('button', { name: 'Feedback' }));
       await expect(args.onShown).toHaveBeenCalledOnce();
     });
@@ -137,7 +139,7 @@ export const SendsFeedback: Story = {
       await expect(send).toBeEnabled();
     });
 
-    await step('Sending closes the dialog and says thanks', async () => {
+    await step('Sending closes the popover and says thanks', async () => {
       await userEvent.type(
         screen.getByRole('textbox', { name: /^Email/ }),
         'someone@example.org',
@@ -171,6 +173,94 @@ export const SendsFeedback: Story = {
       await expect(screen.getByRole('textbox', { name: /^Email/ })).toHaveValue(
         '',
       );
+    });
+  },
+};
+
+/**
+ * Architect's control: the icon alone, in the bottom corner at the start edge
+ * of the window. The form opens in a popover attached to the button, with the
+ * "Who should see it?" switch beside its label and no Cancel button.
+ */
+export const InArchitect: Story = {
+  args: {
+    display: 'icon',
+    variant: 'default',
+    color: 'info',
+    size: 'md',
+    className: 'elevation-medium',
+  },
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <div className="relative h-[48rem]">
+        <div className="absolute inset-s-4 bottom-5">
+          <Story />
+        </div>
+      </div>
+    ),
+  ],
+  play: async ({ args, canvas, step }) => {
+    const trigger = canvas.getByRole('button', { name: 'Feedback' });
+
+    await step('The button shows its icon and no text', async () => {
+      await expect(trigger).toHaveTextContent(/^$/);
+      await expect(trigger.querySelector('svg')).not.toBeNull();
+    });
+
+    await step('The form opens attached to the button', async () => {
+      await userEvent.click(trigger);
+      const form = await screen.findByRole('dialog', {
+        name: 'Share feedback',
+      });
+      await expect(args.onShown).toHaveBeenCalledOnce();
+      await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      // Above the button, which sits at the bottom of the window, and close
+      // to it: the popover's arrow spans the gap between them.
+      await waitFor(() => {
+        const button = trigger.getBoundingClientRect();
+        const box = form.getBoundingClientRect();
+        expect(box.bottom).toBeLessThanOrEqual(button.top);
+        expect(button.top - box.bottom).toBeLessThan(24);
+      });
+    });
+
+    const popup = screen.getByRole('dialog', { name: 'Share feedback' });
+
+    await step('"Who should see it?" sits beside its label', async () => {
+      const group = within(popup).getByRole('group', {
+        name: 'Who should see it?',
+      });
+      const label = within(popup).getByText('Who should see it?');
+      const labelBox = label.getBoundingClientRect();
+      const groupBox = group.getBoundingClientRect();
+      await expect(
+        labelBox.right <= groupBox.left || groupBox.right <= labelBox.left,
+      ).toBe(true);
+    });
+
+    await step('There is no Cancel button', async () => {
+      await expect(
+        within(popup).queryByRole('button', { name: 'Cancel' }),
+      ).not.toBeInTheDocument();
+    });
+
+    await step('Escape closes it and keeps the draft', async () => {
+      await userEvent.type(
+        within(popup).getByRole('textbox', { name: 'Post title' }),
+        'Dark theme',
+      );
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Share feedback' }),
+        ).not.toBeInTheDocument(),
+      );
+      await expect(trigger).toHaveFocus();
+      await userEvent.click(trigger);
+      await expect(
+        await screen.findByRole('textbox', { name: 'Post title' }),
+      ).toHaveValue('Dark theme');
     });
   },
 };

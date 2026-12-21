@@ -15,7 +15,6 @@ import {
   type ReactNode,
   type SyntheticEvent,
   useContext,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -24,13 +23,11 @@ import type { ZodMiniType } from 'zod/mini';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 
-import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 
 import { Button, type ButtonProps, IconButton } from '../Button';
-import Dialog from '../dialogs/Dialog';
 import UnconnectedField from '../form/Field/UnconnectedField';
 import InputField from '../form/fields/InputField';
 import RichTextEditorField from '../form/fields/RichTextEditor';
@@ -38,9 +35,17 @@ import FormErrors from '../form/FormErrors';
 import { formMessages } from '../form/hooks/useForm';
 import { validations } from '../form/validation/functions';
 import { NativeLink } from '../NativeLink';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from '../Popover';
 import SegmentedSwitcherField from '../SegmentedSwitcher/SegmentedSwitcherField';
 import { useToast } from '../Toast';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../Tooltip';
+import Heading from '../typography/Heading';
+import Paragraph from '../typography/Paragraph';
 import { FORUM_TOPIC_URL_MAX_LENGTH, forumTopicUrl } from './communityForum';
 import { feedbackMarkdown } from './feedbackMarkdown';
 
@@ -55,39 +60,39 @@ const messages = defineMessages({
     id: 'frescoUi.feedbackDialog.title',
     defaultMessage: 'Share feedback',
     description:
-      'Title of the dialog in which the user writes feedback about the application, sent privately to the Network Canvas team or posted publicly on the community forum.',
+      'Title of the popup in which the user writes feedback about the application, sent privately to the Network Canvas team or posted publicly on the community forum.',
   },
   description: {
     id: 'frescoUi.feedbackDialog.description',
     defaultMessage:
       'This project depends on ideas and feedback from our users. If you have a suggestion for how the software could be improved, please share it with us. Thank you for your time!',
     description:
-      'Text under the title of the feedback dialog, inviting the user to suggest how the Network Canvas software could be improved. "This project" is Network Canvas; "our users" are the researchers who use it.',
+      'Text under the title of the feedback form, inviting the user to suggest how the Network Canvas software could be improved. "This project" is Network Canvas; "our users" are the researchers who use it.',
   },
   audienceLabel: {
     id: 'frescoUi.feedbackDialog.audienceLabel',
     defaultMessage: 'Who should see it?',
     description:
-      'Label of the switch in the feedback dialog between sending the feedback privately to the Network Canvas team and posting it publicly on the community forum.',
+      'Label of the switch in the feedback form between sending the feedback privately to the Network Canvas team and posting it publicly on the community forum.',
   },
   audienceHint: {
     id: 'frescoUi.feedbackDialog.audienceHint',
     defaultMessage:
       'Post on the <link>community forum</link> to report a problem, suggest an idea, or get help from other researchers. If you’d rather not post publicly, you can send your feedback privately to our team instead. The forum opens in a new tab with a draft of your post. Posting it needs a forum account.',
     description:
-      'Hint under the "Who should see it?" switch in the feedback dialog, shown whichever option is chosen. It explains the two choices: posting the feedback publicly on the Network Canvas community forum, a discussion website for researchers who use the software, or sending it privately to the Network Canvas team. The last two sentences say what happens when the user posts on the forum: a new browser tab opens on the forum with their post already filled in, and they need an account on the forum to publish it. The words inside <link> link to the forum, opening it in a new tab.',
+      'Hint under the "Who should see it?" switch in the feedback form, shown whichever option is chosen. It explains the two choices: posting the feedback publicly on the Network Canvas community forum, a discussion website for researchers who use the software, or sending it privately to the Network Canvas team. The last two sentences say what happens when the user posts on the forum: a new browser tab opens on the forum with their post already filled in, and they need an account on the forum to publish it. The words inside <link> link to the forum, opening it in a new tab.',
   },
   audienceTeam: {
     id: 'frescoUi.feedbackDialog.audienceTeam',
     defaultMessage: 'Our team',
     description:
-      'Option in the feedback dialog: the feedback goes privately to the Network Canvas team. "Our" is the team that makes the application.',
+      'Option in the feedback form: the feedback goes privately to the Network Canvas team. "Our" is the team that makes the application.',
   },
   audienceForum: {
     id: 'frescoUi.feedbackDialog.audienceForum',
     defaultMessage: 'Community forum',
     description:
-      'Option in the feedback dialog: the feedback is posted publicly on the Network Canvas community forum.',
+      'Option in the feedback form: the feedback is posted publicly on the Network Canvas community forum.',
   },
   postTitleLabel: {
     id: 'frescoUi.feedbackDialog.postTitleLabel',
@@ -110,51 +115,51 @@ const messages = defineMessages({
     id: 'frescoUi.feedbackDialog.feedbackLabel',
     defaultMessage: 'Your feedback',
     description:
-      'Label of the large text box in the feedback dialog where the user writes feedback for the Network Canvas team. It can hold lists and bold or italic text.',
+      'Label of the large text box in the feedback form where the user writes feedback for the Network Canvas team. It can hold lists and bold or italic text.',
   },
   postLabel: {
     id: 'frescoUi.feedbackDialog.postLabel',
     defaultMessage: 'Your post',
     description:
-      'Label of the large text box in the feedback dialog, when the user is posting on the community forum, where they write the body of their forum post. It can hold lists and bold or italic text.',
+      'Label of the large text box in the feedback form, when the user is posting on the community forum, where they write the body of their forum post. It can hold lists and bold or italic text.',
   },
   emailLabel: {
     id: 'frescoUi.feedbackDialog.emailLabel',
     defaultMessage: 'Email',
     description:
-      'Label of the field in the feedback dialog, shown when the feedback goes privately to the Network Canvas team, where the user may leave their email address so that the team can contact them. The field may be left empty.',
+      'Label of the field in the feedback form, shown when the feedback goes privately to the Network Canvas team, where the user may leave their email address so that the team can contact them. The field may be left empty.',
   },
   emailHint: {
     id: 'frescoUi.feedbackDialog.emailHint',
     defaultMessage:
       'If you would like us to contact you about your feedback, please provide your email address. Anonymous feedback is also welcome.',
     description:
-      'Hint under the email field in the feedback dialog. "Us" is the Network Canvas team. The field may be left empty: without an email address the team cannot tell who sent the feedback.',
+      'Hint under the email field in the feedback form. "Us" is the Network Canvas team. The field may be left empty: without an email address the team cannot tell who sent the feedback.',
   },
   postTooLongForForum: {
     id: 'frescoUi.feedbackDialog.postTooLongForForum',
     defaultMessage:
       'Your post is too long to send to the forum. Shorten it, or send it privately to our team instead.',
     description:
-      'Error under the text box in the feedback dialog, shown when the user is posting on the community forum and the title and post together are too long for the forum to open as a draft in a new tab. Text in some languages, such as Arabic or Chinese, reaches this limit sooner. "Our team" is the Network Canvas team; the user can switch the dialog to send the feedback to the team privately, which has no such limit.',
+      'Error under the text box in the feedback form, shown when the user is posting on the community forum and the title and post together are too long for the forum to open as a draft in a new tab. Text in some languages, such as Arabic or Chinese, reaches this limit sooner. "Our team" is the Network Canvas team; the user can switch the form to send the feedback to the team privately, which has no such limit.',
   },
   send: {
     id: 'frescoUi.feedbackDialog.send',
     defaultMessage: 'Send to our team',
     description:
-      'Button in the feedback dialog that sends the feedback privately to the Network Canvas team.',
+      'Button in the feedback form that sends the feedback privately to the Network Canvas team.',
   },
   continueOnForum: {
     id: 'frescoUi.feedbackDialog.continueOnForum',
     defaultMessage: 'Continue on the forum',
     description:
-      'Button in the feedback dialog that opens the community forum in a new tab, with the feedback filled in as a new topic for the user to post.',
+      'Button in the feedback form that opens the community forum in a new tab, with the feedback filled in as a new topic for the user to post.',
   },
   thanks: {
     id: 'frescoUi.feedbackDialog.thanks',
     defaultMessage: 'Thanks for your feedback. It has been sent to our team.',
     description:
-      'Notification shown once the feedback has been sent to the Network Canvas team. The feedback dialog closes when it appears.',
+      'Notification shown once the feedback has been sent to the Network Canvas team. The feedback form closes when it appears.',
   },
 });
 
@@ -196,7 +201,7 @@ type FeedbackForm = {
   emailChecked: boolean;
   status: Status;
   /**
-   * Set once a send succeeds. The form is emptied after the dialog has
+   * Set once a send succeeds. The form is emptied after the popover has
    * finished closing, so it does not turn empty while it is still on screen.
    */
   sent: boolean;
@@ -247,8 +252,6 @@ export type FeedbackResponse = {
 };
 
 type TriggerElementProps = {
-  'onClick'?: () => void;
-  'aria-haspopup'?: 'dialog';
   'aria-label'?: string;
   'lang'?: string;
   'children'?: ReactNode;
@@ -261,7 +264,7 @@ export type FeedbackDialogProps = {
    * with what the user wrote, under a line saying it could not be sent.
    */
   onSubmit: (response: FeedbackResponse) => void | Promise<void>;
-  /** Called each time the dialog opens. */
+  /** Called each time the form opens. */
   onShown?: () => void;
   /** The most characters the feedback may run to, counted as markdown. */
   maxLength?: number;
@@ -290,9 +293,12 @@ export type FeedbackDialogProps = {
 type FeedbackTriggerProps = Pick<
   FeedbackDialogProps,
   'display' | 'variant' | 'color' | 'size' | 'className' | 'renderTrigger'
-> & { onOpen: () => void };
+>;
 
-/** The button that opens the dialog, named in a tooltip when icon-only. */
+/**
+ * The button that opens the form, which the popover is attached to. It is
+ * named in a tooltip when icon-only.
+ */
 function FeedbackTrigger({
   display,
   variant,
@@ -300,17 +306,14 @@ function FeedbackTrigger({
   size,
   className,
   renderTrigger,
-  onOpen,
 }: FeedbackTriggerProps) {
   const intl = useAppIntl();
   const label = intl.formatMessage(messages.trigger);
   const icon = <MessageSquareText aria-hidden />;
-  const opens = { 'onClick': onOpen, 'aria-haspopup': 'dialog' } as const;
 
   if (display !== 'icon') {
-    return renderTrigger ? (
+    const trigger = renderTrigger ? (
       cloneElement(renderTrigger, {
-        ...opens,
         children: (
           <>
             {icon}
@@ -320,7 +323,6 @@ function FeedbackTrigger({
       })
     ) : (
       <Button
-        {...opens}
         variant={variant}
         color={color}
         size={size}
@@ -330,9 +332,10 @@ function FeedbackTrigger({
         {label}
       </Button>
     );
+    return <PopoverTrigger render={trigger} />;
   }
 
-  const named = { ...opens, 'aria-label': TRIGGER_NAME, 'lang': 'en' };
+  const named = { 'aria-label': TRIGGER_NAME, 'lang': 'en' };
   const trigger = renderTrigger ? (
     cloneElement(renderTrigger, { ...named, children: icon })
   ) : (
@@ -348,7 +351,7 @@ function FeedbackTrigger({
 
   return (
     <Tooltip>
-      <TooltipTrigger render={trigger} />
+      <TooltipTrigger render={<PopoverTrigger render={trigger} />} />
       <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>
   );
@@ -371,7 +374,8 @@ function ForumLink({ href, children }: { href: string; children: ReactNode }) {
 }
 
 /**
- * A button that opens a dialog for feedback about the app. It opens on the
+ * A button that opens a form for feedback about the app, in a popover attached
+ * to the button. It opens on the
  * community forum as a new topic in the Feedback & Feature Requests section for
  * the person to post, unless they switch it to go privately to the team, with
  * an optional email for a reply.
@@ -391,7 +395,6 @@ export default function FeedbackDialog({
   defaultOpen = false,
 }: FeedbackDialogProps) {
   const intl = useAppIntl();
-  const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const { add: addToast } = useToast();
   const [open, setOpen] = useState(defaultOpen);
@@ -450,13 +453,14 @@ export default function FeedbackDialog({
     }));
   };
 
-  const openDialog = () => {
-    // Also here, for a dialog opened again before it finished closing.
-    resetIfSent();
-    setOpen(true);
-    onShown?.();
+  const handleOpenChange = (next: boolean) => {
+    if (next) {
+      // Also here, for a form opened again before it finished closing.
+      resetIfSent();
+      onShown?.();
+    }
+    setOpen(next);
   };
-  const close = () => setOpen(false);
 
   const handleSubmit = async (event: SyntheticEvent) => {
     event.preventDefault();
@@ -467,7 +471,7 @@ export default function FeedbackDialog({
       await onSubmit(
         address === '' ? { feedback } : { feedback, email: address },
       );
-      // The form keeps its sending state until the dialog has closed.
+      // The form keeps its sending state until the popover has closed.
       form.setState({ sent: true });
       setOpen(false);
       addToast({
@@ -479,34 +483,31 @@ export default function FeedbackDialog({
     }
   };
 
-  const footer = (
-    <>
-      <Button onClick={close}>
-        {intl.formatMessage(commonMessages.cancel)}
+  const action =
+    toForum && hasFeedback && !feedbackError ? (
+      <ForumLink href={forumUrl}>
+        {intl.formatMessage(messages.continueOnForum)}
+      </ForumLink>
+    ) : (
+      <Button
+        type="submit"
+        color="primary"
+        disabled={!hasFeedback || sending || toForum}
+        icon={toForum ? <ExternalLink aria-hidden /> : <Send aria-hidden />}
+        iconPosition="right"
+      >
+        {intl.formatMessage(toForum ? messages.continueOnForum : messages.send)}
       </Button>
-      {toForum && hasFeedback && !feedbackError ? (
-        <ForumLink href={forumUrl}>
-          {intl.formatMessage(messages.continueOnForum)}
-        </ForumLink>
-      ) : (
-        <Button
-          type="submit"
-          form={formId}
-          color="primary"
-          disabled={!hasFeedback || sending || toForum}
-          icon={toForum ? <ExternalLink aria-hidden /> : <Send aria-hidden />}
-          iconPosition="right"
-        >
-          {intl.formatMessage(
-            toForum ? messages.continueOnForum : messages.send,
-          )}
-        </Button>
-      )}
-    </>
-  );
+    );
 
   return (
-    <>
+    <Popover
+      open={open}
+      onOpenChange={handleOpenChange}
+      onOpenChangeComplete={(isOpen) => {
+        if (!isOpen) resetIfSent();
+      }}
+    >
       <FeedbackTrigger
         display={display}
         variant={variant}
@@ -514,23 +515,20 @@ export default function FeedbackDialog({
         size={size}
         className={className}
         renderTrigger={renderTrigger}
-        onOpen={openDialog}
       />
-      <Dialog
-        open={open}
-        closeDialog={close}
+      <PopoverContent
         initialFocus={() =>
           formRef.current?.querySelector<HTMLElement>('[contenteditable]') ??
-          null
+          true
         }
-        title={intl.formatMessage(messages.title)}
-        description={intl.formatMessage(messages.description)}
-        footer={footer}
-        onExitComplete={resetIfSent}
+        className="max-h-(--available-height) w-[min(36rem,var(--available-width))] overflow-y-auto"
       >
+        <PopoverTitle render={<Heading level="h2" margin="none" />}>
+          {intl.formatMessage(messages.title)}
+        </PopoverTitle>
+        <Paragraph>{intl.formatMessage(messages.description)}</Paragraph>
         <form
           ref={formRef}
-          id={formId}
           noValidate
           onSubmit={(event) => void handleSubmit(event)}
           className="flex flex-col"
@@ -545,6 +543,7 @@ export default function FeedbackDialog({
               />
             }
             component={SegmentedSwitcherField<Audience>}
+            inline
             size="sm"
             value={draft.audience}
             onChange={(audience) => audience && update({ audience })}
@@ -617,8 +616,9 @@ export default function FeedbackDialog({
               errors={[intl.formatMessage(formMessages.submitFailed)]}
             />
           )}
+          <div className="flex justify-end">{action}</div>
         </form>
-      </Dialog>
-    </>
+      </PopoverContent>
+    </Popover>
   );
 }
