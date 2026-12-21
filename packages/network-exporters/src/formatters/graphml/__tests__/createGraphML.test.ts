@@ -21,7 +21,6 @@ import {
   sessionStartTimeProperty,
 } from '@codaco/shared-consts';
 
-import { suppliedWording } from '../../../__tests__/suppliedWordingFixture';
 import {
   testOptionId,
   testTypeId,
@@ -55,7 +54,7 @@ const buildXML = async (
 ) => {
   const xmlString = await graphMLGenerator(
     network,
-    { codebook, suppliedWording },
+    { codebook },
     options,
     () => undefined,
   );

@@ -23,7 +23,7 @@ import { Output } from '../services/Output';
 import { ProtocolRepository } from '../services/ProtocolRepository';
 import type * as GetFormatterModule from '../utils/getFormatter';
 import { runRecordedExport } from './exportHarness';
-import { currentProtocolWording } from './suppliedWordingFixture';
+import { currentProtocolLanguages } from './protocolLanguagesFixture';
 import { testTypeId, testVariableId } from './testIds';
 
 const mockFormatters = vi.hoisted(() => ({ failAttributeList: true }));
@@ -58,7 +58,7 @@ const protocol = (hash: string): ProtocolExportInput => ({
   name: `Protocol ${hash}`,
   codebook: { node: {}, edge: {} },
   layoutNodeTypes: {},
-  ...currentProtocolWording,
+  ...currentProtocolLanguages,
 });
 
 const recordingOutput = () => {
@@ -354,7 +354,7 @@ describe('exportPipeline', () => {
             },
           },
           layoutNodeTypes: {},
-          ...currentProtocolWording,
+          ...currentProtocolLanguages,
         },
       );
     } finally {

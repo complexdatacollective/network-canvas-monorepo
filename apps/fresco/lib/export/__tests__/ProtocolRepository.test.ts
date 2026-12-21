@@ -1,9 +1,9 @@
 import { Effect } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
-import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import { DatabaseError } from '@codaco/network-exporters/errors';
 import { ProtocolRepository } from '@codaco/network-exporters/services/ProtocolRepository';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation';
 
 const { mockFindMany } = vi.hoisted(() => ({ mockFindMany: vi.fn() }));
 
@@ -49,27 +49,14 @@ describe('PrismaProtocolRepository', () => {
   });
 
   // GraphML labels each node with its Label in the protocol's default
-  // language, as the protocol words it.
-  it("hands over a schema 9 protocol's languages, its own wording and Network Canvas's wording", async () => {
+  // language.
+  it("hands over a schema 9 protocol's languages", async () => {
     const localization = { defaultLocale: 'fr', locales: ['en', 'fr'] };
-    const interfaceText = {
-      messages: {
-        defaultNodeLabel: {
-          fr: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Personne {number}}}}}',
-        },
-      },
-    };
-    mockFindMany.mockResolvedValue([
-      row(emptyCodebook, { localization, interfaceText }),
-    ]);
+    mockFindMany.mockResolvedValue([row(emptyCodebook, { localization })]);
 
     const protocols = await Effect.runPromise(getProtocols);
 
-    expect(protocols['protocol-hash']).toMatchObject({
-      localization,
-      interfaceText,
-      suppliedWording: SUPPLIED_WORDING,
-    });
+    expect(protocols['protocol-hash']).toMatchObject({ localization });
   });
 
   it('gives each layout the node types its stages place in it', async () => {
@@ -78,12 +65,11 @@ describe('PrismaProtocolRepository', () => {
     const unused = '00000000-0000-4000-8000-000000000003';
     const codebook = {
       node: {
-        [person]: {
+        [person]: withDefaultNodeLabel({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
-          label: 'default',
-        },
+        }),
       },
       layouts: {
         [closeness]: { name: 'closeness' },
@@ -130,10 +116,7 @@ describe('PrismaProtocolRepository', () => {
 
   it.each([
     ['languages that do not parse', { localization: { locales: 'en' } }],
-    [
-      'wording that does not parse',
-      { interfaceText: { messages: { defaultNodeLabel: 'Node' } } },
-    ],
+    ['wording that does not parse', { interfaceText: { messages: 'Node' } }],
   ])('fails the export with a typed error for %s', async (_case, extra) => {
     mockFindMany.mockResolvedValue([row(emptyCodebook, extra)]);
 

@@ -6,7 +6,7 @@ import {
   entitySecureAttributesMeta,
 } from '@codaco/shared-consts';
 
-import { currentProtocolWording } from '../../__tests__/suppliedWordingFixture';
+import { currentProtocolLanguages } from '../../__tests__/protocolLanguagesFixture';
 import { testTypeId, testVariableId } from '../../__tests__/testIds';
 import { DatabaseError } from '../../errors';
 import type { InterviewExportInput, ProtocolExportInput } from '../../input';
@@ -37,7 +37,7 @@ const protocol = (hash: string): ProtocolExportInput => ({
   name: `Protocol ${hash}`,
   codebook: { node: {}, edge: {} },
   layoutNodeTypes: {},
-  ...currentProtocolWording,
+  ...currentProtocolLanguages,
 });
 
 const mkRepo = (mapping: Record<string, ProtocolExportInput>) =>

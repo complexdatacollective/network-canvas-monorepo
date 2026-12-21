@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
-
 import { runExport } from '../exportSessions';
 import type { ExportWorkerMessage, ExportWorkerStart } from '../exportWorker';
 
@@ -204,18 +202,11 @@ describe('runExport via the export worker', () => {
     await expect(exportPromise).rejects.toThrow('stop');
   });
 
-  it("hands the worker a schema 9 protocol's languages and wording, which labels its nodes", async () => {
+  it("hands the worker a schema 9 protocol's languages, which its nodes are labelled in", async () => {
     seedDb();
     const localization = { defaultLocale: 'fr', locales: ['en', 'fr'] };
-    const interfaceText = {
-      messages: {
-        defaultNodeLabel: {
-          fr: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Personne {number}}}}}',
-        },
-      },
-    };
     getProtocolsByHashes.mockResolvedValue([
-      currentProtocolRow({ localization, interfaceText }),
+      currentProtocolRow({ localization }),
     ]);
     vi.stubGlobal('Worker', FakeWorker);
 
@@ -233,8 +224,6 @@ describe('runExport via the export worker', () => {
       codebook: {},
       layoutNodeTypes: {},
       localization,
-      interfaceText,
-      suppliedWording: SUPPLIED_WORDING,
     });
     // What is posted to a worker must survive structured cloning.
     expect(structuredClone(start?.data)).toEqual(start?.data);
@@ -444,7 +433,6 @@ describe('runExport via the export worker', () => {
       codebook,
       layoutNodeTypes: { map: ['person'], spare: [] },
       localization: { defaultLocale: 'en', locales: ['en'] },
-      suppliedWording: SUPPLIED_WORDING,
     });
   });
 

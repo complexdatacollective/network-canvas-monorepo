@@ -12,7 +12,7 @@ import type { InterviewExportInput } from '../input';
 import type { ExportOptions } from '../options';
 import type { ExportWarning } from '../output';
 import { runRecordedExport } from './exportHarness';
-import { currentProtocolWording } from './suppliedWordingFixture';
+import { currentProtocolLanguages } from './protocolLanguagesFixture';
 import { testVariableId } from './testIds';
 
 const options: ExportOptions = {
@@ -114,7 +114,7 @@ describe('an export of sessions that ended in different ways', () => {
         name: 'Outcome',
         codebook,
         layoutNodeTypes: {},
-        ...currentProtocolWording,
+        ...currentProtocolLanguages,
       },
     );
     files = run.files;

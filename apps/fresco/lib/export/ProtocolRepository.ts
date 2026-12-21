@@ -1,6 +1,5 @@
 import { Effect, Layer } from 'effect';
 
-import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import { DatabaseError } from '@codaco/network-exporters/errors';
 import { type ProtocolExportInput } from '@codaco/network-exporters/input';
 import { ProtocolRepository } from '@codaco/network-exporters/services/ProtocolRepository';
@@ -40,7 +39,7 @@ export const PrismaProtocolRepository = Layer.succeed(ProtocolRepository, {
           });
         }
 
-        const { codebook, localization, interfaceText } = stored.data;
+        const { codebook, localization } = stored.data;
         result[row.hash] = {
           hash: row.hash,
           name: row.name,
@@ -50,9 +49,7 @@ export const PrismaProtocolRepository = Layer.succeed(ProtocolRepository, {
               ([layoutId, usage]) => [layoutId, usage.nodeTypes],
             ),
           ),
-          suppliedWording: SUPPLIED_WORDING,
           localization,
-          ...(interfaceText !== undefined && { interfaceText }),
         };
       }
       return result;

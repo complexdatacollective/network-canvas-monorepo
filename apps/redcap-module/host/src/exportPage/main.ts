@@ -15,7 +15,6 @@
  */
 import { unzipSync } from 'fflate';
 
-import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 // Interviewer's own runner: the same code path as Interviewer's Export dialog.
 import { runPipelineWithData } from '@codaco/interviewer/src/lib/export/exportPipelineRunner';
 import type {
@@ -277,10 +276,6 @@ async function exportVersion(
         ]),
       ),
       localization: protocol.localization,
-      ...(protocol.interfaceText !== undefined && {
-        interfaceText: protocol.interfaceText,
-      }),
-      suppliedWording: SUPPLIED_WORDING,
     },
     withheld,
     hashesMatch: schemaVersion === CURRENT_SCHEMA_VERSION,

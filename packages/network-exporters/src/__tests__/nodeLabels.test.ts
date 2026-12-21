@@ -3,9 +3,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type Codebook,
+  DEFAULT_NODE_LABEL_WORDING,
   dynamicValueNameFor,
 } from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  nodeTypeFixture,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -15,11 +19,9 @@ import {
 import type {
   CurrentProtocolExportInput,
   InterviewExportInput,
-  ProtocolExportInput,
 } from '../input';
 import type { ExportOptions } from '../options';
 import { runRecordedExport } from './exportHarness';
-import { suppliedWording } from './suppliedWordingFixture';
 import { testObjectId, testTypeId, testVariableId } from './testIds';
 
 const options: ExportOptions = {
@@ -79,10 +81,7 @@ const interview: InterviewExportInput = {
 };
 
 type LabelInputs = Partial<
-  Pick<
-    CurrentProtocolExportInput,
-    'codebook' | 'localization' | 'interfaceText' | 'suppliedWording'
-  >
+  Pick<CurrentProtocolExportInput, 'codebook' | 'localization'>
 >;
 
 /**
@@ -93,20 +92,15 @@ const exportOf = async (
   protocol: LabelInputs,
   exported: InterviewExportInput = interview,
 ) => {
-  const input = {
+  const input: CurrentProtocolExportInput = {
     hash: 'protocol-1',
     name: 'Study',
     codebook,
+    layoutNodeTypes: {},
     localization: { defaultLocale: 'en', locales: ['en'] },
     ...protocol,
   };
-  const { files, result } = await runRecordedExport(
-    options,
-    [exported],
-    // A host written in JavaScript can leave out what the type requires.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the export is given exactly what such a host would give it
-    input as ProtocolExportInput,
-  );
+  const { files, result } = await runRecordedExport(options, [exported], input);
   const [graphml] = [...files.values()];
   if (graphml === undefined) throw new Error('No GraphML file was written');
   const document = new DOMParser().parseFromString(
@@ -132,9 +126,23 @@ const exportedLabels = async (
   exported: InterviewExportInput = interview,
 ) => (await exportOf(protocol, exported)).labels;
 
+// The starting Label in English and French, as a node type that was created
+// in a protocol with both languages stores it.
+const bilingualCodebook: Codebook = {
+  node: Object.fromEntries(
+    Object.entries(codebook.node ?? {}).map(([type, definition]) => [
+      type,
+      withDefaultNodeLabel(definition, {
+        en: DEFAULT_NODE_LABEL_WORDING.en,
+        fr: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Nœud {number}}}}}',
+      }),
+    ]),
+  ),
+};
+
 describe('the GraphML label an export writes for each node', () => {
   it('numbers each node among the nodes of its type, in the order they were added', async () => {
-    expect(await exportedLabels({ suppliedWording })).toEqual({
+    expect(await exportedLabels({})).toEqual({
       'person-1': 'Ada',
       'place-1': 'Node 1',
       'person-2': 'Node 2',
@@ -142,70 +150,44 @@ describe('the GraphML label an export writes for each node', () => {
     });
   });
 
-  it("is in the protocol's default language, worded as the protocol words it", async () => {
+  it("is in the protocol's default language", async () => {
     expect(
       await exportedLabels({
+        codebook: bilingualCodebook,
         localization: { defaultLocale: 'fr', locales: ['en', 'fr'] },
-        suppliedWording,
       }),
     ).toMatchObject({ 'place-1': 'Nœud 1', 'person-2': 'Nœud 2' });
     expect(
       await exportedLabels({
-        localization: { defaultLocale: 'fr', locales: ['en', 'fr'] },
-        interfaceText: {
-          messages: {
-            defaultNodeLabel: {
-              en: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Person {number}}}}}',
-              fr: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Personne {number}}}}}',
-            },
-          },
-        },
-        suppliedWording,
+        codebook: bilingualCodebook,
+        localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
       }),
-    ).toMatchObject({ 'place-1': 'Personne 1', 'person-2': 'Personne 2' });
+    ).toMatchObject({ 'place-1': 'Node 1', 'person-2': 'Node 2' });
   });
 
-  // With neither the protocol's wording of the default Label nor Network
-  // Canvas's, the default Label has no words to show. The type requires the
-  // wording, but a host written in JavaScript can leave it out, and is told.
-  it('is not written for a node whose Label has no words, and the export warns of it', async () => {
-    const { labels, warnings } = await exportOf({});
+  it('is not written for a node whose Label comes out blank', async () => {
+    const { labels, warnings } = await exportOf({
+      codebook: {
+        node: {
+          [PERSON]: {
+            ...nodeTypeFixture({
+              variables: { [NAME]: { name: 'name', type: 'text' } },
+            }),
+            label: {
+              en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NAME })}}`,
+            },
+          },
+          [PLACE]: nodeTypeFixture({ name: 'Place' }),
+        },
+      },
+    });
     expect(labels).toEqual({
-      'person-1': null,
-      'place-1': null,
+      'person-1': 'Ada',
+      'place-1': 'Node 1',
       'person-2': null,
       'person-3': null,
     });
-    expect(warnings).toEqual([
-      {
-        kind: 'node-label-unworded',
-        protocolName: 'Study',
-        nodeTypeName: 'Person',
-      },
-      {
-        kind: 'node-label-unworded',
-        protocolName: 'Study',
-        nodeTypeName: 'Place',
-      },
-    ]);
-  });
-
-  it('gives no warning when the protocol words the default Label itself', async () => {
-    const { labels, warnings } = await exportOf({
-      interfaceText: {
-        messages: {
-          defaultNodeLabel: {
-            en: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Person {number}}}}}',
-          },
-        },
-      },
-    });
-    expect(labels).toMatchObject({ 'person-1': 'Ada', 'place-1': 'Person 1' });
     expect(warnings).toEqual([]);
-  });
-
-  it('gives no warning when Network Canvas words the default Label', async () => {
-    expect((await exportOf({ suppliedWording })).warnings).toEqual([]);
   });
 });
 
@@ -301,17 +283,14 @@ describe('a GraphML label that chooses its words by the edges of the node', () =
   };
 
   it('is read with the edges that join the node to others in the interview', async () => {
-    expect(
-      await exportedLabels(
-        { codebook: edgeCodebook, suppliedWording },
-        connected,
-      ),
-    ).toEqual({
-      'person-1': 'Connected, close, two, most',
-      'person-2': 'Connected, close, not two, not most',
-      'person-3': 'Connected, not close, not two, not most',
-      'person-4': 'Isolated, not close, not two, not most',
-    });
+    expect(await exportedLabels({ codebook: edgeCodebook }, connected)).toEqual(
+      {
+        'person-1': 'Connected, close, two, most',
+        'person-2': 'Connected, close, not two, not most',
+        'person-3': 'Connected, not close, not two, not most',
+        'person-4': 'Isolated, not close, not two, not most',
+      },
+    );
   });
 });
 
@@ -344,12 +323,9 @@ describe("a GraphML label that shows Today's date", () => {
     const before = process.env.TZ;
     process.env.TZ = timeZone;
     try {
-      return (
-        await exportedLabels(
-          { codebook: datedCodebook, suppliedWording },
-          lateEvening,
-        )
-      )['person-1'];
+      return (await exportedLabels({ codebook: datedCodebook }, lateEvening))[
+        'person-1'
+      ];
     } finally {
       // Assigning undefined to process.env stores the string 'undefined'.
       if (before === undefined) delete process.env.TZ;

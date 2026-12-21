@@ -87,33 +87,19 @@ async function graphMLGenerator(
     network.sessionVariables[sessionFinishTimeProperty] ??
     network.sessionVariables[sessionStartTimeProperty];
   const interviewDate = utcCalendarDate(interviewTime);
-  const unworded = new Set<string>();
   const generateDataElements = getDataElementGenerator(
     codebook,
     exportOptions,
     keyIds,
-    nodeLabeller(
-      protocol,
-      {
-        nodes: network.nodes,
-        edges: network.edges,
-        ...(interviewDate !== undefined && { interviewDate }),
-      },
-      (nodeTypeName) => unworded.add(nodeTypeName),
-    ),
+    nodeLabeller(protocol, {
+      nodes: network.nodes,
+      edges: network.edges,
+      ...(interviewDate !== undefined && { interviewDate }),
+    }),
   );
   graphElement.appendChild(generateDataElements(network.ego));
   graphElement.appendChild(generateDataElements(network.nodes));
   graphElement.appendChild(generateDataElements(network.edges));
-
-  // Without wording for the default Label, its nodes have no label.
-  for (const nodeTypeName of unworded) {
-    reportWarning({
-      kind: 'node-label-unworded',
-      protocolName: protocolNameText,
-      nodeTypeName,
-    });
-  }
 
   // Characters XML 1.0 cannot hold would make the whole file unreadable, so
   // they are removed wherever they are. A change to what a participant or

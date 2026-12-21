@@ -1,9 +1,7 @@
 import type {
   Codebook,
   FinishOutcome,
-  InterfaceText,
   LocalizationDeclaration,
-  SuppliedWordingCatalogues,
 } from '@codaco/protocol-validation';
 import type {
   NcEdge,
@@ -103,27 +101,12 @@ export type Schema8ProtocolExportInput = ExportedProtocolIdentity & {
 /**
  * A protocol of the current schema. GraphML labels each node with its type's
  * Label in the protocol's default language, so the export needs the
- * protocol's languages and wording, and Network Canvas's own wording, which
- * words the default Label. Without Network Canvas's wording, a node whose
- * type uses the default Label has no label (and the export warns of it,
- * `node-label-unworded`) unless the protocol rewords the default Label.
+ * protocol's languages.
  */
 export type CurrentProtocolExportInput = ExportedProtocolIdentity & {
   schemaVersion?: undefined;
   /** The protocol's languages. */
   localization: LocalizationDeclaration;
-  /**
-   * The protocol's own wording of Network Canvas's text (`interfaceText`),
-   * which may reword the default Label (`messages.defaultNodeLabel`).
-   */
-  interfaceText?: InterfaceText;
-  /**
-   * Network Canvas's wording in each language it supplies
-   * (`@codaco/interview/supplied-wording`'s `SUPPLIED_WORDING`), for the
-   * default Label of a node type where the protocol does not reword it.
-   * Catalogues rather than a function, so the input can be sent to a worker.
-   */
-  suppliedWording: SuppliedWordingCatalogues;
 };
 
 export type ProtocolExportInput =

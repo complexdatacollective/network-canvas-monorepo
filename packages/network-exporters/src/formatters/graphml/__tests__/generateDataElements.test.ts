@@ -3,10 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
   asEntityAttributeReference,
   type Codebook,
+  DEFAULT_NODE_LABEL_WORDING,
   dynamicValueNameFor,
   type NodeDefinition,
 } from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  nodeTypeFixture,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   egoProperty,
   entityAttributesProperty,
@@ -15,7 +19,6 @@ import {
   nodeExportIDProperty,
 } from '@codaco/shared-consts';
 
-import { suppliedWording } from '../../../__tests__/suppliedWordingFixture';
 import {
   testObjectId,
   testTypeId,
@@ -97,11 +100,11 @@ const labelsOf = async (
 };
 
 describe('GraphML node labels', () => {
-  it("writes the node type's default Label: a name, else 'Node' and the node's number among the nodes of its type", async () => {
+  it("writes the starting Label: a name, else 'Node' and the node's number among the nodes of its type", async () => {
     expect(
       await labelsOf(
         [node('1', { [NAME]: 'Alice' }), node('2', {}), node('3', {})],
-        { codebook: personCodebook(), suppliedWording },
+        { codebook: personCodebook() },
       ),
     ).toEqual(['Alice', 'Node 2', 'Node 3']);
   });
@@ -120,7 +123,7 @@ describe('GraphML node labels', () => {
           node('2', { [NICKNAME]: 'Bee' }),
           node('3', {}),
         ],
-        { codebook, suppliedWording },
+        { codebook },
       ),
     ).toEqual(['Bea', 'Bee', 'Node 3']);
     expect(
@@ -128,7 +131,6 @@ describe('GraphML node labels', () => {
         codebook: personCodebook({
           variables: { [NICKNAME]: { name: 'alias', type: 'text' } },
         }),
-        suppliedWording,
       }),
     ).toEqual(['Node 1']);
   });
@@ -152,7 +154,7 @@ describe('GraphML node labels', () => {
           node('3', { [NICKNAME]: 'Bee' }),
           node('4', { [NAME]: 'Ada', [LABEL]: 'Cousin' }),
         ],
-        { codebook, suppliedWording },
+        { codebook },
       ),
     ).toEqual(['Cousin', 'Partner', 'Node 3', 'Ada']);
   });
@@ -173,25 +175,31 @@ describe('GraphML node labels', () => {
     ).toEqual(['Personne Bee']);
     expect(
       await labelsOf([node('1', {}), node('2', {})], {
-        codebook: personCodebook(),
+        codebook: codebookWith(
+          withDefaultNodeLabel(
+            nodeTypeFixture({ variables: personVariables() }),
+            {
+              en: DEFAULT_NODE_LABEL_WORDING.en,
+              fr: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Nœud {number}}}}}',
+            },
+          ),
+        ),
         localization: { defaultLocale: 'fr', locales: ['en', 'fr'] },
-        suppliedWording,
       }),
     ).toEqual(['Nœud 1', 'Nœud 2']);
   });
 
-  it("writes the protocol's own wording of the default Label, without its bold and italics", async () => {
+  it("writes the node type's own wording of the starting Label, without its bold and italics", async () => {
     expect(
       await labelsOf([node('1', { [NAME]: 'Alice' }), node('2', {})], {
-        codebook: personCodebook(),
-        interfaceText: {
-          messages: {
-            defaultNodeLabel: {
+        codebook: codebookWith(
+          withDefaultNodeLabel(
+            nodeTypeFixture({ variables: personVariables() }),
+            {
               en: '{hasName, select, true {*{name}*} other {{hasLabel, select, true {{label}} other {Person **{number}**}}}}',
             },
-          },
-        },
-        suppliedWording,
+          ),
+        ),
       }),
     ).toEqual(['Alice', 'Person 2']);
   });
@@ -266,14 +274,8 @@ describe('GraphML node labels', () => {
     expect(
       await labelsOf([node('1', { [NAME]: 'Alice' }), node('2', {})], {
         codebook,
-        suppliedWording,
       }),
     ).toEqual([null, null]);
-    // Without Network Canvas's wording, the default Label has no words
-    // either.
-    expect(
-      await labelsOf([node('1', {})], { codebook: personCodebook() }),
-    ).toEqual([null]);
   });
 
   describe('of a schema 8 node type, which has no Label, as before schema 9', () => {
@@ -350,7 +352,6 @@ describe('GraphML node labels', () => {
     expect(
       await labelsOf([encrypted], {
         codebook: personCodebook({ variables: personVariables(true) }),
-        suppliedWording,
       }),
     ).toEqual(['Encrypted']);
   });
@@ -382,7 +383,6 @@ describe('GraphML node labels', () => {
     expect(
       await labelsOf([encrypted], {
         codebook: personCodebook(),
-        suppliedWording,
       }),
     ).toEqual(['Encrypted']);
   });
@@ -391,7 +391,6 @@ describe('GraphML node labels', () => {
     expect(
       await labelsOf([node('1', { [NAME]: 'Alice' })], {
         codebook: personCodebook({ variables: personVariables(true) }),
-        suppliedWording,
       }),
     ).toEqual(['Alice']);
   });
@@ -405,7 +404,6 @@ describe('GraphML node labels', () => {
     expect(
       await labelsOf([plaintext], {
         codebook: personCodebook({ variables: personVariables(true) }),
-        suppliedWording,
       }),
     ).toEqual(['Alice']);
   });

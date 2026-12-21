@@ -8,16 +8,12 @@ import {
   evaluateNodeLabel,
 } from '@codaco/network-query/label-reading';
 import type {
-  InterfaceText,
   LocaleTag,
   LocalizationDeclaration,
   LocalizedString,
-  SuppliedWordingCatalogues,
 } from '@codaco/protocol-validation';
 import {
-  defaultNodeLabelMessage,
   inlineMarkdownText,
-  isDefaultNodeLabel,
   resolveLocalizedString,
 } from '@codaco/protocol-validation/label-reading';
 import { entityAttributesProperty, type NcNode } from '@codaco/shared-consts';
@@ -31,13 +27,11 @@ import { ENCRYPTED_LABEL, schema8NodeLabel } from './schema8NodeLabel';
 /**
  * What of a protocol a node's GraphML label is read from: its codebook (with
  * each layout's node types, for the layout columns), and for a current
- * protocol its languages and wording (`ProtocolExportInput`).
+ * protocol its languages (`ProtocolExportInput`).
  */
 export type LabelledProtocol = Readonly<{
   codebook: ExportCodebook;
   localization?: LocalizationDeclaration;
-  interfaceText?: InterfaceText;
-  suppliedWording?: SuppliedWordingCatalogues;
 }>;
 
 /** The languages of a protocol whose export input names none. */
@@ -121,7 +115,6 @@ const translationOf = (
  * shows a Boolean answer without its own labels.
  */
 const formattersFor = (
-  protocol: LabelledProtocol,
   localization: LocalizationDeclaration,
   locale: LocaleTag,
 ): DynamicValueFormatters => {
@@ -142,13 +135,6 @@ const formattersFor = (
         : { message: shown.text, locale: shown.locale };
     },
     encryptedValue: () => ENCRYPTED_LABEL,
-    defaultNodeLabel: (textLocale) =>
-      defaultNodeLabelMessage({
-        interfaceText: protocol.interfaceText,
-        localization,
-        suppliedWording: protocol.suppliedWording,
-        locale: textLocale,
-      }),
   };
 };
 
@@ -162,10 +148,6 @@ const formattersFor = (
  * Label, which only a schema 8 codebook lacks, is labelled as it was before
  * schema 9 (`schema8NodeLabel`), because a schema 8 interview is exported as
  * it was collected.
- *
- * A node whose type uses the default Label, read where neither the protocol
- * nor Network Canvas's wording (`suppliedWording`) words it, has no label,
- * and its type's name is passed to `reportUnworded`.
  */
 export const nodeLabeller = (
   protocol: LabelledProtocol,
@@ -179,13 +161,10 @@ export const nodeLabeller = (
      */
     interviewDate?: string;
   }>,
-  reportUnworded: (nodeTypeName: string) => void = () => undefined,
 ): ((node: NcNode) => string | undefined) => {
   const localization = protocol.localization ?? ENGLISH_ONLY;
   const locale = localization.defaultLocale;
-  const formatters = formattersFor(protocol, localization, locale);
-  const defaultLabelUnworded =
-    formatters.defaultNodeLabel(locale) === undefined;
+  const formatters = formattersFor(localization, locale);
   const index = createNetworkIndex(network.nodes);
   const connectivity = buildConnectivityIndex(
     network.nodes,
@@ -197,9 +176,6 @@ export const nodeLabeller = (
     const definition = getOwn(codebook.node, node.type);
     if (definition?.label === undefined) {
       return schema8NodeLabel(definition, node);
-    }
-    if (defaultLabelUnworded && isDefaultNodeLabel(definition)) {
-      reportUnworded(definition.name);
     }
     const { variables } = definition;
     const reading = evaluateNodeLabel({

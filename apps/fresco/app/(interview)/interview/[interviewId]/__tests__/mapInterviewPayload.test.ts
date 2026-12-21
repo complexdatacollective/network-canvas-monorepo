@@ -6,6 +6,8 @@ import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-s
 import {
   dynamicValueNameFor,
   validateProtocol,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 import {
   encryptedNetwork,
@@ -937,13 +939,13 @@ describe('mapInterviewForViewer', () => {
           node: {
             [PERSON]: {
               name: 'person',
-              label: 'default',
+              ...defaultNodeLabel(englishNodeLabelWording()),
               color: 'node-color-seq-1',
               shape: { default: 'circle' },
             },
             [PLACE]: {
               name: 'place',
-              label: 'default',
+              ...defaultNodeLabel(englishNodeLabelWording()),
               color: 'node-color-seq-1',
               shape: { default: 'circle' },
             },
@@ -1021,7 +1023,7 @@ describe('mapInterviewForViewer', () => {
           node: {
             [PERSON]: {
               name: 'person',
-              label: 'default',
+              ...defaultNodeLabel(englishNodeLabelWording()),
               color: 'node-color-seq-1',
               shape: { default: 'circle' },
             },
@@ -1063,7 +1065,7 @@ describe('mapInterviewForViewer', () => {
     });
     const nodeType = (name: string) => ({
       name,
-      label: 'default',
+      ...defaultNodeLabel(englishNodeLabelWording()),
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
     });

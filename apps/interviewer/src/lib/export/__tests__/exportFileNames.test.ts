@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import type { InterviewExportInput } from '@codaco/network-exporters/input';
 import type { ExportOptions } from '@codaco/network-exporters/options';
 import type { Codebook } from '@codaco/protocol-validation';
@@ -81,7 +80,6 @@ describe('runPipelineWithData with entity types whose names collide as file name
             codebook,
             layoutNodeTypes: {},
             localization: { defaultLocale: 'en', locales: ['en'] },
-            suppliedWording: SUPPLIED_WORDING,
           },
         },
       },

@@ -17,7 +17,7 @@ import type { InterviewExportInput } from '../input';
 import type { ExportOptions } from '../options';
 import type { ExportWarning } from '../output';
 import { runRecordedExport } from './exportHarness';
-import { currentProtocolWording } from './suppliedWordingFixture';
+import { currentProtocolLanguages } from './protocolLanguagesFixture';
 import { testOptionId, testTypeId, testVariableId } from './testIds';
 
 // Built from code points so that no control character sits in this source.
@@ -213,7 +213,7 @@ const runExport = (
     name: `Protocol${control}`,
     codebook,
     layoutNodeTypes: {},
-    ...currentProtocolWording,
+    ...currentProtocolLanguages,
   });
 
 describe('GraphML files for answers holding characters XML cannot store', () => {

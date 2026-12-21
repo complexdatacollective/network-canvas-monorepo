@@ -19,7 +19,7 @@ import { parseCsvRecord } from '../formatters/__tests__/namesFixture';
 import type { InterviewExportInput } from '../input';
 import type { ExportOptions } from '../options';
 import { runRecordedExport } from './exportHarness';
-import { currentProtocolWording } from './suppliedWordingFixture';
+import { currentProtocolLanguages } from './protocolLanguagesFixture';
 import { testOptionId, testTypeId, testVariableId } from './testIds';
 
 const options: ExportOptions = {
@@ -199,7 +199,7 @@ describe.each([
       name: 'Secure protocol',
       codebook,
       layoutNodeTypes: {},
-      ...currentProtocolWording,
+      ...currentProtocolLanguages,
     });
     files = run.files;
     failedExports = run.result.failedExports;
@@ -417,7 +417,7 @@ describe('an export of values whose storage, not the codebook, says they are enc
       name: 'Secure protocol',
       codebook: recordedCodebook,
       layoutNodeTypes: {},
-      ...currentProtocolWording,
+      ...currentProtocolLanguages,
     });
     files = run.files;
     failedExports = run.result.failedExports;

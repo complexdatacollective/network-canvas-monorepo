@@ -1,4 +1,3 @@
-import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import type { ExportEvent } from '@codaco/network-exporters/events';
 import type {
   InterviewExportInput,
@@ -65,15 +64,12 @@ async function fetchExportInputs(
  * collected (`schema8ExportInput`): it has no Labels, so the exporter labels
  * its nodes as they were labelled before schema 9, from the codebook alone.
  * GraphML labels each node of a current protocol with its type's Label, in
- * the protocol's default language, as the protocol words it, so a current
- * protocol hands over its languages, its own wording of Network Canvas's text
- * and Network Canvas's wording, which words the default Label; the wording as
- * catalogues rather than a function, because the input is posted to the
- * export worker. Its stages say which node types have each layout.
+ * the protocol's default language, so a current protocol hands over its
+ * languages. Its stages say which node types have each layout.
  */
 function exportedProtocol(protocol: StoredProtocol): ProtocolExportInput {
   if (protocol.schemaVersion === 8) return schema8ExportInput(protocol);
-  const { localization, interfaceText, stages } = protocol.protocol;
+  const { localization, stages } = protocol.protocol;
   return {
     hash: protocol.hash,
     name: protocol.name,
@@ -84,8 +80,6 @@ function exportedProtocol(protocol: StoredProtocol): ProtocolExportInput {
       ).map(([layoutId, usage]) => [layoutId, usage.nodeTypes]),
     ),
     localization,
-    ...(interfaceText !== undefined && { interfaceText }),
-    suppliedWording: SUPPLIED_WORDING,
   };
 }
 

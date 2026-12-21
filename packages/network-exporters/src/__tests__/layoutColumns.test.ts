@@ -12,7 +12,7 @@ import { parseCsvRecord } from '../formatters/__tests__/namesFixture';
 import type { ExportCodebook, InterviewExportInput } from '../input';
 import type { ExportOptions } from '../options';
 import { runRecordedExport } from './exportHarness';
-import { currentProtocolWording } from './suppliedWordingFixture';
+import { currentProtocolLanguages } from './protocolLanguagesFixture';
 import { testTypeId, testVariableId } from './testIds';
 
 const options: ExportOptions = {
@@ -77,7 +77,7 @@ describe('an export of a layout no node holds a position in', () => {
       name: 'Layouts',
       codebook,
       layoutNodeTypes: { [layoutId]: [personType] },
-      ...currentProtocolWording,
+      ...currentProtocolLanguages,
     });
 
     const [headerRow = ''] = fileEndingWith(files, 'Person.csv').split('\r\n');
