@@ -6,6 +6,8 @@ import {
   dynamicValueNameFor,
   type LocalizedString,
   type Variable,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -23,7 +25,7 @@ import {
 import { useResolveLocalizedString } from '../../localization/ProtocolLocalizationProvider';
 import { DynamicValueEntity, StageDynamicValues } from '../DynamicValueScope';
 
-// A node type with no name or label attribute, so its default Label is
+// A node type with no name or label attribute, so its starting Label is
 // "Node <number>".
 const AGE = testVariableId('age');
 const VARIABLES: Record<string, Variable> = {
@@ -56,7 +58,7 @@ function Text({ value }: { value: LocalizedString }) {
 function renderOnNode(text: string) {
   const store = createEncryptionStore([NODE], alterFormStages, VARIABLES, {
     personType: {
-      label: 'default',
+      ...defaultNodeLabel(englishNodeLabelWording()),
       dynamicAttributes: {
         [REGARDING]: { name: 'Regarding', text: { en: `{${nodeLabel}}` } },
       },
@@ -86,9 +88,9 @@ describe('the network a stage’s text is given', () => {
     expect(screen.getByTestId('text')).toHaveTextContent(/^Regarding Node 1$/);
   });
 
-  it('gives a dynamic attribute that shows a default Label the Node number that it reads', () => {
+  it('gives a dynamic attribute that shows the starting Label the Node number that it reads', () => {
     // Nothing on the stage or in the codebook declares Node number: only the
-    // default Label's fixed definitions read it.
+    // starting Label's fixed definitions read it.
     renderOnNode(`Regarding {${regarding}}`);
     expect(screen.getByTestId('text')).toHaveTextContent(/^Regarding Node 1$/);
   });

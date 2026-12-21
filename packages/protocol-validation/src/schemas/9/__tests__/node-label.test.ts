@@ -8,6 +8,10 @@ import {
 import { CONTENT_DOCUMENT_PROBLEMS } from '../../../localization/contentDocumentProblems.ts';
 import { ConditionSchema } from '../conditions.ts';
 import {
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from '../default-node-label.ts';
+import {
   dynamicValueNameFor,
   optionCaseKey,
   parseDynamicValueName,
@@ -131,8 +135,10 @@ describe('a node type’s Label', () => {
     ]);
   });
 
-  it('may be the default Label', () => {
-    expect(personProblems({ label: 'default' })).toEqual([]);
+  it('may be the starting Label', () => {
+    expect(personProblems(defaultNodeLabel(englishNodeLabelWording()))).toEqual(
+      [],
+    );
   });
 
   it('may choose its words with inline logic, by an attribute and by a condition of the type', () => {

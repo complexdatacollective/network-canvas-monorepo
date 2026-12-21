@@ -29,7 +29,10 @@ import {
   mapDataFileColumns,
   type Schema8Names,
 } from './data-file-column-migration.ts';
-import { withDefaultNodeLabel } from './default-node-label.ts';
+import {
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from './default-node-label.ts';
 import {
   migrateFamilyPedigreeStages,
   migrateNarrativePedigreeStages,
@@ -1484,20 +1487,37 @@ const containerAt = (
 };
 
 /**
- * Every node type in schema 9 has a Label, which names each node of the type
- * wherever the interview shows one. Schema 8 had no Label of any kind (the
- * interview chose an attribute to show by itself), so each node type gets the
- * default Label (`withDefaultNodeLabel`), including any type that an earlier
- * step created. Nothing in schema 8 text becomes logic: `localizeSite`
- * escapes each schema 8 string, so text that looks like ICU syntax is shown
- * as written.
+ * Every node type in schema 9 has a Label, the built-in dynamic attribute
+ * that names each node of the type wherever the interview shows one. Schema
+ * 8 had no Label of any kind (the interview chose an attribute to show by
+ * itself), so each node type is given the starting Label in English, the
+ * language that the migrated protocol is recorded in
+ * (`defaultNodeLabel`, see `default-node-label.ts`), including any type that
+ * an earlier step created: it shows the node's name or label where one of
+ * its Text attributes has one, and its number otherwise, as the schema 8
+ * interview did. Its conditions and functions are added to the node type's
+ * own. Nothing in schema 8 text becomes logic: `localizeSite` escapes each
+ * schema 8 string, so text that looks like ICU syntax is shown as written.
  */
 const addDefaultNodeLabels = (codebook: unknown) => {
   if (!isRecord(codebook) || !isRecord(codebook.node)) return;
   for (const [type, definition] of Object.entries(codebook.node)) {
-    if (isRecord(definition)) {
-      codebook.node[type] = withDefaultNodeLabel(definition);
-    }
+    if (!isRecord(definition)) continue;
+    const { label, conditions, functions } = defaultNodeLabel(
+      englishNodeLabelWording(DEFAULT_LOCALE),
+    );
+    codebook.node[type] = {
+      ...definition,
+      label,
+      conditions: {
+        ...(isRecord(definition.conditions) ? definition.conditions : {}),
+        ...conditions,
+      },
+      functions: {
+        ...(isRecord(definition.functions) ? definition.functions : {}),
+        ...functions,
+      },
+    };
   }
 };
 

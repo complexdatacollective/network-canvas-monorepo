@@ -27,6 +27,7 @@ import {
   type ContextualBinding,
   findBuiltInWordingProblems,
   hasSuppliedWording,
+  englishNodeLabelWording,
   isVariableId,
   messageText,
   NODE_TYPE_SORT_KEY,
@@ -190,7 +191,7 @@ type NodeTypeHandle = {
    * the Label's text reads (`NodeLabelInput`).
    */
   setLabel: (label: NodeLabelInput) => void;
-  /** Gives the type the default Label again, which every type starts with. */
+  /** Gives the type the starting Label again, which every type starts with. */
   setDefaultLabel: () => void;
   setShape: (shape: NodeTypeEntry['shape']) => void;
   /** The custom shapes a shape may name as `custom:<shape id>`. */
@@ -3191,12 +3192,17 @@ export class SyntheticInterview {
         ...(entry.customShapes ? { customShapes: entry.customShapes } : {}),
         variables,
       };
-      // A node type is labelled by the default Label unless it was given
-      // its own.
+      // A node type is given the starting Label unless it was given its
+      // own. Written in English in the default language, as the finish
+      // stage's text is: this package cannot read the interview's
+      // catalogues.
       const { label } = entry;
       node[id] =
         label === undefined
-          ? withDefaultNodeLabel(definition)
+          ? withDefaultNodeLabel(
+              definition,
+              englishNodeLabelWording(this.localization.defaultLocale),
+            )
           : {
               ...definition,
               label: this.localized(label.text),

@@ -25,7 +25,6 @@ const formattersIn = (locale: string): DynamicValueFormatters => ({
     return { message: found?.[1] ?? '', locale: found?.[0] ?? locale };
   },
   encryptedValue: () => '🔒',
-  defaultNodeLabel: () => undefined,
 });
 
 /**

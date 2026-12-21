@@ -6,13 +6,12 @@ import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.
 import {
   CodebookDynamicAttributeSchema,
   codebookDefinitionsOf,
+  CodebookTextSchema,
   codebookTextOf,
   dynamicAttributeMayShow,
   dynamicAttributesShownBy,
   dynamicAttributeValueNames,
-  isDefaultNodeLabel,
   LABEL_DEFINITION_KEY,
-  LabelSchema,
 } from '../dynamic-attributes.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import { PERSON, protocolWithDefinitions } from './codebookFixtures.ts';
@@ -41,47 +40,39 @@ const initials = dynamicValueNameFor({ kind: 'function', id: INITIALS });
 const known = dynamicValueNameFor({ kind: 'condition', conditionId: KNOWN });
 
 describe('a node type’s Label', () => {
-  it('is the default Label, or text of its own', () => {
-    expect(LabelSchema.parse('default')).toBe('default');
-    expect(LabelSchema.parse({ en: `**{${NICKNAME}}** 🌟` })).toEqual({
+  it('is text of its own', () => {
+    expect(CodebookTextSchema.parse({ en: `**{${NICKNAME}}** 🌟` })).toEqual({
       en: `**{${NICKNAME}}** 🌟`,
     });
-    expect(LabelSchema.safeParse('custom').success).toBe(false);
+    expect(CodebookTextSchema.safeParse('default').success).toBe(false);
+    expect(CodebookTextSchema.safeParse('custom').success).toBe(false);
   });
 
   it('is one line of text, which may contain inline logic', () => {
     expect(
-      LabelSchema.safeParse({
+      CodebookTextSchema.safeParse({
         en: `{${known}, select, true {{${NICKNAME}}} other {Someone}}`,
       }).success,
     ).toBe(true);
     expect(
-      parseIssues(LabelSchema.safeParse({ en: 'Some\none' })).map(
+      parseIssues(CodebookTextSchema.safeParse({ en: 'Some\none' })).map(
         ({ message }) => message,
       ),
     ).toContain('This wording cannot contain a line break.');
     expect(
-      parseIssues(LabelSchema.safeParse({ en: ' ' })).map(
+      parseIssues(CodebookTextSchema.safeParse({ en: ' ' })).map(
         ({ message }) => message,
       ),
     ).toContain('This wording cannot be blank.');
   });
 
-  it('is the default when it is absent or `default`', () => {
-    expect(isDefaultNodeLabel({})).toBe(true);
-    expect(isDefaultNodeLabel({ label: 'default' })).toBe(true);
-    expect(isDefaultNodeLabel({ label: { en: 'Someone' } })).toBe(false);
-    expect(isDefaultNodeLabel(undefined)).toBe(true);
-  });
-
-  it('is found as text only when it is the node type’s own', () => {
+  it('is found as text', () => {
     const texts = (label: unknown) =>
       collectLocalizedStrings(
         protocolWithDefinitions({ person: { label } }),
       ).filter(
         ({ path }) => path.join('.') === `codebook.node.${PERSON}.label`,
       );
-    expect(texts('default')).toEqual([]);
     expect(texts({ en: 'Someone' })).toMatchObject([
       {
         value: { en: 'Someone' },
@@ -156,7 +147,6 @@ describe('the definitions of one codebook entity type', () => {
       en: 'they',
     });
     expect(codebookTextOf({ en: 'Someone' })).toEqual({ en: 'Someone' });
-    expect(codebookTextOf('default')).toEqual({});
     expect(codebookTextOf(undefined)).toEqual({});
   });
 
@@ -173,8 +163,6 @@ describe('the definitions of one codebook entity type', () => {
       NICKNAME,
       initials,
     ]);
-    // The default Label reads nothing of its node type's own.
-    expect(dynamicAttributeValueNames('default')).toEqual([]);
   });
 
   it('show each other by the role of their own entity, and through the parameters of their functions', () => {

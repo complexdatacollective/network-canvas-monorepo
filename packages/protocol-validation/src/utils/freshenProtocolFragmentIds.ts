@@ -89,8 +89,8 @@ const renamedFunctionName = (
  *
  * The conditions and functions of a codebook entity type are unique only
  * within it, and are named only by its own text: they keep their keys, and
- * so does its text. Every node type's own Label made from the default Label
- * has the same ones (`customNodeLabelFromDefault`).
+ * so does its text. Every node type created with the starting Label has the
+ * same ones (`withDefaultNodeLabel`).
  */
 export const freshenProtocolFragmentIds = <T>(
   fragment: T,

@@ -1,10 +1,6 @@
-import type {
-  LocaleTag,
-  LocalizationDeclaration,
-} from '../../localization/localeTag.ts';
-import { resolveLocalizedString } from '../../localization/resolveLocalizedString.ts';
+import type { LocaleTag } from '../../localization/localeTag.ts';
 import type { Conditions } from './conditions.ts';
-import { DEFAULT_LABEL, type Label } from './dynamic-attributes.ts';
+import type { Label } from './dynamic-attributes.ts';
 import {
   type DynamicValueName,
   dynamicValueNameFor,
@@ -12,35 +8,38 @@ import {
 import { rewriteDynamicValueReferences } from './dynamic-values.ts';
 import type { Functions } from './functions.ts';
 import { heldTranslations, type LocalizedString } from './localized-string.ts';
-import { suppliedWordingFrom } from './protocol-wording.ts';
 import type { SuppliedWordingCatalogues } from './supplied-stage-setting.ts';
-
-export { isDefaultNodeLabel } from './dynamic-attributes.ts';
+import {
+  type LanguageChange,
+  type SuppliedTextIn,
+  suppliedNameWordingFor,
+  suppliedTextAfterLanguageChange,
+} from './supplied-text.ts';
 
 /**
- * The default Label: how a node type that uses it (`label: 'default'`, see
- * `isDefaultNodeLabel`) labels each of its nodes. It is one line of text with
+ * The starting Label: the text that every new node type, and every node type
+ * that the 8→9 migration creates, is given as its Label, which the researcher
+ * then edits as any other dynamic attribute. It is one line of text with
  * inline logic:
  *
  * > If Find attribute (name) has an answer, show it; else if Find attribute
  * > (label) has an answer, show it; otherwise `Node {Node number}`.
  *
  * It names no attribute, so it never needs updating as attributes are
- * created, renamed or deleted. Its text is Network Canvas's wording: the
- * interface text `defaultNodeLabel` (in the `messages` group), worded by the
- * interview's message `interview.runtime.defaultNodeLabel`, which a protocol
- * stores only where its author rewords it (`interfaceText.messages`), and
- * must word in its default language where Network Canvas supplies no wording
- * there. Nothing of it is stored on a node type.
+ * created, renamed or deleted. Its wording is Network Canvas's: the
+ * interview's message `interview.runtime.defaultNodeLabel`
+ * (`DEFAULT_NODE_LABEL_WORDING`), in each language that Network Canvas
+ * supplies (`defaultNodeLabelWording`). It is copied into the node type when
+ * the type is created (`withDefaultNodeLabel`), and the node type owns it from
+ * then on: a later change to Network Canvas's wording does not reach it.
  *
  * Its wording names what it shows by five arguments of its own (`hasName`,
  * `name`, `hasLabel`, `label`, `number`), so that translators read it as
  * any other message. Each is bound to a fixed definition here
  * (`DEFAULT_NODE_LABEL`): two conditions and three uses of functions with
- * fixed ids, which every node type that uses the default Label reads.
- * `defaultNodeLabelText` writes the wording with the names of those
- * definitions, as any text of a node type names its own, so that the
- * default is read as any other Label is.
+ * fixed ids, which are copied into the node type's own conditions and
+ * functions with it. `defaultNodeLabelText` writes the wording with the
+ * names of those definitions, as any text of a node type names its own.
  */
 
 const FIND_NAME_FUNCTION = '5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9';
@@ -51,13 +50,18 @@ const LABEL_CONDITION = 'b27f13a1-9d95-439c-b264-496862833946';
 const NAME_RULE = 'b0ee20b4-aecc-4ef7-a29b-7d74015764cf';
 const LABEL_RULE = '7a177bee-d650-4c2b-a359-0d49c4da18b7';
 
-/** The interface text that words the default Label, and its group. */
-export const DEFAULT_NODE_LABEL_INTERFACE_TEXT = {
-  group: 'messages',
-  key: 'defaultNodeLabel',
+/**
+ * The interview message that words the starting Label, and its English
+ * wording, which creators of node types that have no catalogues to hand (the
+ * 8→9 migration, which records every protocol in English, and test
+ * protocols) copy. The interview's English catalogue holds the same text.
+ */
+export const DEFAULT_NODE_LABEL_WORDING = {
+  id: 'interview.runtime.defaultNodeLabel',
+  en: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Node {number}}}}}',
 } as const;
 
-/** The arguments that the wording of the default Label uses. */
+/** The arguments that the wording of the starting Label uses. */
 export type DefaultNodeLabelArgument =
   | 'hasName'
   | 'name'
@@ -65,14 +69,13 @@ export type DefaultNodeLabelArgument =
   | 'label'
   | 'number';
 
-/** The fixed definitions that the default Label reads. */
+/** The fixed definitions that the starting Label reads. */
 export type DefaultNodeLabelDefinitions = Readonly<{
   conditions: Conditions;
   functions: Functions;
 }>;
-
 /**
- * The fixed definitions of the default Label: the conditions "Find
+ * The fixed definitions of the starting Label: the conditions "Find
  * attribute (name) has an answer" and "Find attribute (label) has an
  * answer", the uses of Find attribute that they compare, and Node number;
  * and the name by which a protocol's text names each of the arguments that
@@ -132,34 +135,12 @@ export const DEFAULT_NODE_LABEL: DefaultNodeLabelDefinitions &
   },
 };
 
-/** The fixed definitions of the default Label, newly made each time. */
+/** The fixed definitions of the starting Label, newly made each time. */
 const defaultDefinitions = (): DefaultNodeLabelDefinitions =>
   structuredClone({
     conditions: DEFAULT_NODE_LABEL.conditions,
     functions: DEFAULT_NODE_LABEL.functions,
   });
-
-/**
- * `definition` with the default Label (`label: 'default'`). Nothing else is
- * changed: the conditions and functions that its own Label read stay until
- * a save leaves out those that nothing uses (`withoutUnusedTextDefinitions`).
- * What every creator of a node type, and the 8→9 migration, writes a node
- * type's Label with.
- */
-export const withDefaultNodeLabel = <D extends object>(
-  definition: D,
-): Omit<D, 'label'> & Readonly<{ label: typeof DEFAULT_LABEL }> => ({
-  ...definition,
-  label: DEFAULT_LABEL,
-});
-
-/**
- * The value names that the default Label reads: the names of its fixed
- * definitions (`DEFAULT_NODE_LABEL`). What a plan of what a node's Label
- * reads, or a check of what is used, counts for a node type that uses it.
- */
-export const defaultNodeLabelValueNames = (): readonly DynamicValueName[] =>
-  Object.values(DEFAULT_NODE_LABEL.argumentNames);
 
 const isDefaultNodeLabelArgument = (
   name: string,
@@ -167,13 +148,12 @@ const isDefaultNodeLabelArgument = (
   Object.hasOwn(DEFAULT_NODE_LABEL.argumentNames, name);
 
 /**
- * A wording of the default Label (Network Canvas's, or a protocol's
- * rewording) with its five arguments named as a protocol's text names the
- * definitions that they are bound to (`DEFAULT_NODE_LABEL.argumentNames`):
- * `{hasName, select, true {{name}} …}` becomes
- * `{condition_<id>, select, true {{function_<id>}} …}`. Every other part of
- * the message is kept as it is written. A message that does not parse is
- * returned as it was.
+ * A wording of the starting Label with its five arguments named as a
+ * protocol's text names the definitions that they are bound to
+ * (`DEFAULT_NODE_LABEL.argumentNames`): `{hasName, select, true {{name}} …}`
+ * becomes `{condition_<id>, select, true {{function_<id>}} …}`. Every other
+ * part of the message is kept as it is written. A message that does not
+ * parse is returned as it was.
  */
 export const defaultNodeLabelText = (message: string): string =>
   rewriteDynamicValueReferences(message, {
@@ -183,81 +163,132 @@ export const defaultNodeLabelText = (message: string): string =>
         : undefined,
   });
 
-const wordingSources = new WeakMap<
-  SuppliedWordingCatalogues,
-  ReturnType<typeof suppliedWordingFrom>
->();
-
-const wordingFrom = (catalogues: SuppliedWordingCatalogues) => {
-  let source = wordingSources.get(catalogues);
-  if (source === undefined) {
-    source = suppliedWordingFrom(catalogues);
-    wordingSources.set(catalogues, source);
+/**
+ * Network Canvas's wording of the starting Label in each of `locales` that
+ * it has wording for, as the interview's catalogues hold it: the language
+ * itself, or for a regional variant that has none of its own, the supplied
+ * language that it belongs to (`suppliedNameWordingFor`), as British English
+ * is given the English wording. A language that Network Canvas does not
+ * supply has none: the researcher writes the Label in it.
+ */
+export const defaultNodeLabelWording = (
+  catalogues: SuppliedWordingCatalogues,
+  locales: readonly LocaleTag[],
+): Readonly<Record<LocaleTag, string>> => {
+  const table: Record<LocaleTag, string> = {};
+  for (const [language, catalogue] of Object.entries(catalogues)) {
+    const message = catalogue[DEFAULT_NODE_LABEL_WORDING.id];
+    if (message !== undefined) table[language] = message;
   }
-  return source;
-};
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** The protocol's own rewording of the default Label, read leniently. */
-const rewordingIn = (interfaceText: unknown): LocalizedString => {
-  const { group, key } = DEFAULT_NODE_LABEL_INTERFACE_TEXT;
-  const entries = isRecord(interfaceText) ? interfaceText[group] : undefined;
-  return heldTranslations(isRecord(entries) ? entries[key] : undefined);
+  return Object.fromEntries(
+    locales.flatMap((locale) => {
+      const message = suppliedNameWordingFor(table, locale);
+      return message === undefined ? [] : [[locale, message] as const];
+    }),
+  );
 };
 
 /**
- * The wording of the default Label that a participant reading `locale` is
- * shown, written with the names of its fixed definitions
- * (`defaultNodeLabelText`), and the language that it is in: the protocol's
- * own rewording (`interfaceText.messages.defaultNodeLabel`), else Network
- * Canvas's wording (`suppliedWording`, the interview's catalogues), falling
- * back as any text of the protocol does; else Network Canvas's wording in
- * the protocol's fallback language. Undefined where there is none, as there
- * is with no catalogues to hand and no rewording.
+ * The starting Label in English, for a creator of node types that has no
+ * catalogues to hand and writes a protocol in English (`locale`, `en` unless
+ * given).
  */
-export const defaultNodeLabelMessage = ({
-  interfaceText,
-  localization,
-  suppliedWording,
-  locale,
-}: Readonly<{
-  interfaceText: unknown;
-  localization: LocalizationDeclaration;
-  suppliedWording: SuppliedWordingCatalogues | undefined;
-  locale: LocaleTag;
-}>): Readonly<{ message: string; locale: LocaleTag }> | undefined => {
-  const { group, key } = DEFAULT_NODE_LABEL_INTERFACE_TEXT;
-  const shown =
-    suppliedWording === undefined
-      ? rewordingIn(interfaceText)
-      : (wordingFrom(suppliedWording).interfaceTextShown(
-          interfaceText,
-          group,
-          key,
-          localization,
-        ) ?? rewordingIn(interfaceText));
-  if (localization.locales.some((tag) => Object.hasOwn(shown, tag))) {
-    const resolved = resolveLocalizedString(shown, localization, [locale]);
-    return {
-      message: defaultNodeLabelText(resolved.text),
-      locale: resolved.locale,
-    };
-  }
-  const { fallbackLocale } = localization;
-  if (suppliedWording === undefined || fallbackLocale === undefined) {
-    return undefined;
-  }
-  const supplied = wordingFrom(suppliedWording).interfaceTextShown(
-    undefined,
-    group,
-    key,
-    { defaultLocale: fallbackLocale, locales: [fallbackLocale] },
-  )?.[fallbackLocale];
-  return supplied === undefined
-    ? undefined
-    : { message: defaultNodeLabelText(supplied), locale: fallbackLocale };
+export const englishNodeLabelWording = (
+  locale: LocaleTag = 'en',
+): Readonly<Record<LocaleTag, string>> => ({
+  [locale]: DEFAULT_NODE_LABEL_WORDING.en,
+});
+
+/**
+ * The starting Label (see the top of this module): `wording`, the starting
+ * Label's wording in each language (`defaultNodeLabelWording`), written with
+ * the names of the fixed definitions (`defaultNodeLabelText`), and those
+ * definitions.
+ */
+export const defaultNodeLabel = (
+  wording: Readonly<Record<LocaleTag, string>>,
+): Readonly<{ label: LocalizedString }> & DefaultNodeLabelDefinitions => ({
+  label: Object.fromEntries(
+    Object.entries(wording).map(([locale, message]) => [
+      locale,
+      defaultNodeLabelText(message),
+    ]),
+  ),
+  ...defaultDefinitions(),
+});
+
+/**
+ * `definition` with the starting Label (`defaultNodeLabel(wording)`) as its
+ * Label, and the fixed definitions that it reads added to its own conditions
+ * and functions. What every creator of a node type writes a node type's
+ * Label with. `wording` is the English wording unless given
+ * (`englishNodeLabelWording`), for creators that have no catalogues to hand
+ * and write a protocol in English.
+ */
+export const withDefaultNodeLabel = <D extends object>(
+  definition: D,
+  wording: Readonly<Record<LocaleTag, string>> = englishNodeLabelWording(),
+): Omit<D, 'label' | 'conditions' | 'functions'> &
+  Readonly<{ label: LocalizedString }> &
+  DefaultNodeLabelDefinitions => {
+  const { label, conditions, functions } = defaultNodeLabel(wording);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a node type being created has its own conditions and functions, where it has any, as `Conditions` and `Functions`.
+  const own = definition as Readonly<{
+    conditions?: Conditions;
+    functions?: Functions;
+  }>;
+  return {
+    ...definition,
+    label,
+    conditions: { ...own.conditions, ...conditions },
+    functions: { ...own.functions, ...functions },
+  };
+};
+
+/**
+ * A node type's Label after a change to the protocol's languages, with the
+ * conditions and functions that it then reads, or `undefined` where nothing
+ * changes. Each language the protocol did not have gains the starting Label
+ * as Network Canvas words it there (`catalogues`), where the Label has no
+ * translation in it, even where the researcher has reworded the Label in
+ * another language; the starting Label in a language whose tag was corrected
+ * becomes the starting Label in the corrected language
+ * (`suppliedTextAfterLanguageChange`). No translation is overwritten. Where
+ * the Label then contains the starting Label in any language, the fixed
+ * definitions that it reads are added to the node type's own, keeping any
+ * that the node type already has.
+ */
+export const nodeLabelAfterLanguageChange = (
+  definition: NodeLabelOwner,
+  catalogues: SuppliedWordingCatalogues,
+  change: LanguageChange,
+):
+  | (Readonly<{ label: LocalizedString }> & DefaultNodeLabelDefinitions)
+  | undefined => {
+  const supplied: SuppliedTextIn = (locale) => {
+    const message = defaultNodeLabelWording(catalogues, [locale])[locale];
+    return message === undefined ? undefined : defaultNodeLabelText(message);
+  };
+  const held = heldTranslations(definition.label);
+  const label = suppliedTextAfterLanguageChange(held, supplied, change);
+  const own = {
+    conditions: definition.conditions ?? {},
+    functions: definition.functions ?? {},
+  };
+  const readsStartingLabel = Object.entries(label).some(
+    ([locale, text]) => text === supplied(locale),
+  );
+  const fixed = readsStartingLabel
+    ? defaultDefinitions()
+    : { conditions: {}, functions: {} };
+  const conditions = { ...fixed.conditions, ...own.conditions };
+  const functions = { ...fixed.functions, ...own.functions };
+  const unchanged =
+    Object.keys(label).length === Object.keys(held).length &&
+    Object.entries(label).every(([locale, text]) => held[locale] === text) &&
+    Object.keys(conditions).length === Object.keys(own.conditions).length &&
+    Object.keys(functions).length === Object.keys(own.functions).length;
+  return unchanged ? undefined : { label, conditions, functions };
 };
 
 /** What of a node type its Label is read from. */
@@ -268,56 +299,22 @@ type NodeLabelOwner = Readonly<{
 }>;
 
 /**
- * What labels the nodes of a node type: the one lookup that every reader of
- * a node's Label uses.
- * - `default`: the default Label, with the fixed definitions that it reads
- *   (`DEFAULT_NODE_LABEL`); its text is `defaultNodeLabelMessage`'s.
- * - `custom`: the researcher's own Label, its text in each language, and
- *   the node type's own conditions and functions, which it reads.
+ * What labels the nodes of a node type: its Label's text in each language,
+ * and the node type's own conditions and functions, which it reads. The one
+ * lookup that every reader of a node's Label uses. A node type read
+ * leniently, as one that the codebook does not describe, has no text.
  */
-export type NodeLabelDefinition =
-  | (Readonly<{ kind: 'default' }> & DefaultNodeLabelDefinitions)
-  | Readonly<{
-      kind: 'custom';
-      text: LocalizedString;
-      conditions: Conditions;
-      functions: Functions;
-    }>;
+export type NodeLabelDefinition = Readonly<{
+  text: LocalizedString;
+  conditions: Conditions;
+  functions: Functions;
+}>;
 
 /** The Label of a node type (see `NodeLabelDefinition`). */
 export const nodeLabelDefinition = (
   nodeDefinition: NodeLabelOwner,
-): NodeLabelDefinition => {
-  const { label } = nodeDefinition;
-  if (label === undefined || label === DEFAULT_LABEL) {
-    return { kind: 'default', ...defaultDefinitions() };
-  }
-  return {
-    kind: 'custom',
-    text: label,
-    conditions: nodeDefinition.conditions ?? {},
-    functions: nodeDefinition.functions ?? {},
-  };
-};
-
-/**
- * A node type's own Label made from the default Label, for a researcher who
- * starts editing it: `messagesByLocale`, the default's wording in each
- * language that has some (as `defaultNodeLabelMessage` gives it, or Network
- * Canvas's own), written with the names of the fixed definitions
- * (`defaultNodeLabelText`), and those definitions, to be added to the node
- * type's own conditions and functions. The wording copied is the wording
- * now: a later change to Network Canvas's wording, or to the protocol's
- * rewording of it, does not reach the copy.
- */
-export const customNodeLabelFromDefault = (
-  messagesByLocale: Readonly<Record<LocaleTag, string>>,
-): Readonly<{ label: LocalizedString }> & DefaultNodeLabelDefinitions => ({
-  label: Object.fromEntries(
-    Object.entries(messagesByLocale).map(([locale, message]) => [
-      locale,
-      defaultNodeLabelText(message),
-    ]),
-  ),
-  ...defaultDefinitions(),
+): NodeLabelDefinition => ({
+  text: heldTranslations(nodeDefinition.label),
+  conditions: nodeDefinition.conditions ?? {},
+  functions: nodeDefinition.functions ?? {},
 });

@@ -1,7 +1,6 @@
 /**
  * The `./label-reading` subpath: what reading a node's Label needs at run
- * time, which is its dynamic values, functions and inline logic, and the
- * protocol's wording of the default Label in a language.
+ * time, which is its dynamic values, functions and inline logic.
  *
  * Interviewer makes an export in a Web Worker, which labels each GraphML node
  * (`@codaco/network-exporters`, through `@codaco/network-query/label-reading`).
@@ -15,11 +14,7 @@ export { inlineMarkdownText } from './localization/inlineMarkdownText.ts';
 export { dynamicMessageParts } from './localization/dynamicValueMessages.ts';
 export { resolveLocalizedString } from './localization/resolveLocalizedString.ts';
 export { isEdgeCountRule } from './schemas/9/conditions.ts';
-export {
-  defaultNodeLabelMessage,
-  isDefaultNodeLabel,
-  nodeLabelDefinition,
-} from './schemas/9/default-node-label.ts';
+export { nodeLabelDefinition } from './schemas/9/default-node-label.ts';
 export {
   dynamicValueNameFor,
   INTRINSIC_DYNAMIC_VALUES,

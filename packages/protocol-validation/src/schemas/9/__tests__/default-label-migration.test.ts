@@ -9,7 +9,8 @@ import { migrateProtocol } from '../../../migration/migrate-protocol.ts';
 import { valueAt } from '../../../utils/protocolObjectIdRewrite.ts';
 import {
   DEFAULT_NODE_LABEL,
-  isDefaultNodeLabel,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '../default-node-label.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import { completeProtocol } from './complete-localized-protocol.ts';
@@ -19,12 +20,15 @@ import { asSchema8Protocol } from './schema-8-protocol.ts';
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** The starting Label in English, as the migration writes it. */
+const startingLabel = () => defaultNodeLabel(englishNodeLabelWording('en'));
+
 const nodeTypesOf = (protocol: unknown): [string, unknown][] => {
   const types = valueAt(protocol, ['codebook', 'node']);
   return isRecord(types) ? Object.entries(types) : [];
 };
 
-describe('the default Label, in the 8 to 9 migration', () => {
+describe('the starting Label, in the 8 to 9 migration', () => {
   it('is written into every node type', () => {
     const document = asSchema8Protocol(completeProtocol());
     expect(nodeTypesOf(document).length).toBeGreaterThan(1);
@@ -36,7 +40,7 @@ describe('the default Label, in the 8 to 9 migration', () => {
 
     expect(nodeTypesOf(migrated)).toHaveLength(nodeTypesOf(document).length);
     for (const [, definition] of nodeTypesOf(migrated)) {
-      expect(isDefaultNodeLabel(definition)).toBe(true);
+      expect(definition).toMatchObject(startingLabel());
     }
   });
 
@@ -52,18 +56,19 @@ describe('the default Label, in the 8 to 9 migration', () => {
     const type = valueAt(pedigree, ['subject', 'types', 0]);
 
     expect(typeof type).toBe('string');
-    expect(
-      isDefaultNodeLabel(valueAt(migrated, ['codebook', 'node', String(type)])),
-    ).toBe(true);
+    expect(valueAt(migrated, ['codebook', 'node', String(type)])).toMatchObject(
+      startingLabel(),
+    );
   });
 
-  it('stores only that the Label is the default, and none of the definitions it reads', () => {
+  it('stores the starting Label in English, and the definitions it reads', () => {
     const document = asSchema8Protocol(completeProtocol());
     const migrated = migrateProtocol(document, 9, readableDataFiles(document));
+    const { label, conditions, functions } = startingLabel();
     for (const [, definition] of nodeTypesOf(migrated)) {
-      expect(valueAt(definition, ['label'])).toBe('default');
-      expect(valueAt(definition, ['conditions'])).toBeUndefined();
-      expect(valueAt(definition, ['functions'])).toBeUndefined();
+      expect(valueAt(definition, ['label'])).toEqual(label);
+      expect(valueAt(definition, ['conditions'])).toMatchObject(conditions);
+      expect(valueAt(definition, ['functions'])).toMatchObject(functions);
     }
   });
 
@@ -92,7 +97,7 @@ describe('the default Label, in the 8 to 9 migration', () => {
 
 /**
  * The repository's own protocols, whose node types the design (§7.2) checked
- * the default Label against: the development and sample protocols and every
+ * the starting Label against: the development and sample protocols and every
  * template. They are read by path, as packages/protocols is a data package.
  */
 const protocolsRoot = path.resolve(
@@ -155,7 +160,7 @@ const heuristicChoice = (variables: [string, Variable][]) => {
 };
 
 /**
- * The attribute that the default Label shows on a node that answers every
+ * The attribute that the starting Label shows on a node that answers every
  * attribute, read from the definition: the first version whose Find
  * attribute has an answer. Find attribute looks among text attributes whose
  * name contains its text, ignoring case, one named exactly that first
@@ -188,7 +193,7 @@ const defaultLabelChoice = (variables: [string, Variable][]) => {
   return undefined;
 };
 
-describe("the default Label on the repository's protocols", () => {
+describe("the starting Label on the repository's protocols", () => {
   const types = corpus.flatMap((source) => {
     const protocol: unknown = JSON.parse(
       readFileSync(path.join(protocolsRoot, source, 'protocol.json'), 'utf8'),

@@ -106,21 +106,6 @@ export const CONTEXTUAL_VALUES = {
   ),
   otherQuestionLabel: text('the label of the other question'),
 
-  // The default Label (`default-node-label.ts`).
-  nodeHasName: yesNo(
-    'whether the node has a name',
-    'the node has a name',
-    'the node has no name',
-  ),
-  nodeName: text('the name of the node'),
-  nodeHasLabel: yesNo(
-    'whether the node has a label',
-    'the node has a label',
-    'the node has no label',
-  ),
-  nodeLabel: text('the label of the node'),
-  nodeNumber: number('the number of the node'),
-
   // The two edges in opposite directions that one line of a Network Composer
   // shows.
   sourceNodeLabel: text('the label of the node that the edge starts at'),

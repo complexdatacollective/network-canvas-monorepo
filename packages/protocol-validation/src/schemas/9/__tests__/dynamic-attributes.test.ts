@@ -448,15 +448,6 @@ describe('the dynamic attributes of a codebook entity type', () => {
       ).toEqual(BILINGUAL);
     });
 
-    it('has no row for the default Label', () => {
-      expect(
-        warningsAt(
-          protocolWithDefinitions({ locales: BILINGUAL }),
-          `${DEFINITIONS}.label`,
-        ),
-      ).toEqual([]);
-    });
-
     it('reports the versions of inline logic that a translation leaves out', () => {
       const friend = optionCaseKey(
         testId(`option/${testVariableId('category')}/friend`),

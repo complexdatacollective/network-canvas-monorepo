@@ -5,6 +5,7 @@ import {
   type Stage,
   type TextReadsCodebook,
   type TextReadsDefinition,
+  withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
 
 import { stageNetworkReads } from '../stageSources.ts';
@@ -31,19 +32,22 @@ const personWith = (definition: TextReadsDefinition): TextReadsCodebook => ({
 
 describe('stageNetworkReads', () => {
   it('reads nothing of the network for a stage whose text reads none of it', () => {
-    expect(stageNetworkReads(STAGE, personWith({ label: 'default' }))).toEqual({
+    expect(
+      stageNetworkReads(STAGE, personWith(withDefaultNodeLabel({}))),
+    ).toEqual({
       edges: false,
       nodes: false,
     });
   });
 
-  it('reads the order of the nodes where a dynamic attribute shows a default Label', () => {
-    const codebook = personWith({
-      label: 'default',
-      dynamicAttributes: {
-        [REGARDING]: { name: 'Regarding', text: { en: `{${nodeLabel}}` } },
-      },
-    });
+  it('reads the order of the nodes where a dynamic attribute shows the starting Label', () => {
+    const codebook = personWith(
+      withDefaultNodeLabel({
+        dynamicAttributes: {
+          [REGARDING]: { name: 'Regarding', text: { en: `{${nodeLabel}}` } },
+        },
+      }),
+    );
     expect(stageNetworkReads(STAGE, codebook).nodes).toBe(true);
   });
 

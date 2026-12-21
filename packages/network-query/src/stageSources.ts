@@ -277,8 +277,7 @@ export const withLogicEntities = <S extends LogicSources>(
  * (`nodes`). Its logic may read any of its conditions and functions, and its
  * text may show any dynamic attribute of any entity type that is on screen,
  * so the walk starts from all of them. It follows them through the dynamic
- * attributes and node Labels that they show, the default Label's Node
- * number included. The label of each node on screen is given where the
+ * attributes and node Labels that they show. The label of each node on screen is given where the
  * stage's own text shows it, so that is not followed.
  */
 export const stageNetworkReads = (

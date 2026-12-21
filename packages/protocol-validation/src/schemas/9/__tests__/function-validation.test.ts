@@ -43,7 +43,7 @@ const showing = (wording: string, name = 'Nickname') => ({
 const at = (...path: (string | number)[]) => path.join('.');
 
 describe('the functions of a node type', () => {
-  it('accepts the default Label and its functions', () => {
+  it('accepts the starting Label and its functions', () => {
     expect(problemsOf(protocolWithDefinitions())).toEqual([]);
   });
 
@@ -1214,7 +1214,7 @@ describe('the values that a function’s parameters read', () => {
         person({ [FUNCTION]: findBy({ value: nodeValue('secret') }) }, secret),
       ),
     ).toEqual([{ path: path(FUNCTION, 'search'), message: encryptedMessage }]);
-    // The default Label shows Find attribute (name), which may find "name".
+    // The starting Label shows Find attribute (name), which may find "name".
     const encryptedName = {
       name: { ...PERSON_VARIABLES.name, encrypted: true },
     };

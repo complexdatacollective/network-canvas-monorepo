@@ -434,7 +434,7 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
     },
     {
       // The focal person and the targets are labelled by their node type's
-      // default Label, and the focal person's Label can be shown in text.
+      // starting Label, and the focal person's Label can be shown in text.
       id: 'default-labels-name-the-focal-person-and-targets',
       covers: ['codebook.node.label=default'],
       seedNetwork: true,
@@ -443,7 +443,7 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         const { nt: person, nameVarId } = addPersonType(synth);
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         const stage = synth.addStage('OneToManyDyadCensus');
-        // No name: the default Label numbers the node among its type.
+        // No name: the starting Label numbers the node among its type.
         synth.addManualNode(stage.id, person.id, 'p-first', {});
         synth.addManualNode(stage.id, person.id, 'p-alice', {
           [nameVarId]: 'Alice',

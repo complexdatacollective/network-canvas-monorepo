@@ -43,14 +43,14 @@ export const formOf = <Field extends object>(
 
 /**
  * A node type for a test: `partial` over a type called "Person", drawn as a
- * circle in the first node colour, with the default Label
+ * circle in the first node colour, with the starting Label in English
  * (`withDefaultNodeLabel`).
  */
 export const nodeTypeFixture = (
-  // The fixture's Label is always the default; a test that needs another
-  // writes it over the fixture.
+  // The fixture's Label is always the starting Label; a test that needs
+  // another writes it over the fixture.
   partial: Partial<Omit<NodeDefinition, 'label'>> = {},
-): NodeDefinition & Readonly<{ label: 'default' }> =>
+): NodeDefinition =>
   withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
     name: 'Person',
     color: 'node-color-seq-1',

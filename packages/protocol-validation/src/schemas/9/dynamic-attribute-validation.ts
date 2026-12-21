@@ -8,7 +8,6 @@ import {
   definitionKeysIn,
   type DynamicAttributeOwner,
   dynamicAttributesShownBy,
-  isDefaultNodeLabel,
   LABEL_DEFINITION_KEY,
 } from './dynamic-attributes.ts';
 import { functionsContextOf } from './dynamic-values.ts';
@@ -78,9 +77,8 @@ const showsItselfProblem = (
 
 /**
  * The problems of the definitions of a codebook entity type: the text of
- * a dynamic attribute or of a node type's own Label that shows itself, in
- * any language. The default Label is Network Canvas's wording, which reads
- * none of its owner's definitions. Everything else about the text (what it
+ * a dynamic attribute or of a node type's Label that shows itself, in
+ * any language. Everything else about the text (what it
  * may show, its inline logic, its languages) is checked as any text's is:
  * no codebook text may ask whether the node is the participant
  * (`codebookDefinitionValueContext`).
@@ -90,12 +88,6 @@ const codebookDefinitionProblems = (
 ): DynamicAttributeProblem[] =>
   Object.entries(owner.definitions).flatMap(
     ([key, definition]): DynamicAttributeProblem[] => {
-      if (
-        key === LABEL_DEFINITION_KEY &&
-        isDefaultNodeLabel({ label: definition })
-      ) {
-        return [];
-      }
       const textPath =
         key === LABEL_DEFINITION_KEY
           ? [...owner.path, LABEL_DEFINITION_KEY]

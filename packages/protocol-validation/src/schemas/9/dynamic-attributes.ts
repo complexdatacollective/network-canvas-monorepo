@@ -40,7 +40,7 @@ import {
 
 /**
  * The text of a codebook entity type's dynamic attribute, or of a node
- * type's own Label: one line of markdown (bold and italics; emoji are
+ * type's Label: one line of markdown (bold and italics; emoji are
  * ordinary characters), in each language, that may show what its entity
  * type's text can show (the `codebookDefinition` site) and contain inline
  * logic. Which values it shows, and that no dynamic attribute shows itself
@@ -54,34 +54,16 @@ export const CodebookTextSchema = localizedString(
 );
 
 /**
- * The value of a node type's `label` that means the default Label: Network
- * Canvas's wording (the interface text `defaultNodeLabel`, see
- * `default-node-label.ts`), which the node type does not store.
+ * A node type's Label: the built-in dynamic attribute that every node type
+ * has, which labels each of its nodes. It is the node type's own text
+ * (`CodebookTextSchema`), which starts as Network Canvas's starting Label
+ * (`withDefaultNodeLabel`, see `default-node-label.ts`) and is edited as any
+ * other dynamic attribute is. It cannot be removed.
  */
-export const DEFAULT_LABEL = 'default';
-
-/**
- * A node type's Label: `'default'`, Network Canvas's default Label
- * (`DEFAULT_LABEL`), or the researcher's own text (`CodebookTextSchema`).
- */
-export const LabelSchema = z.union([
-  z.literal(DEFAULT_LABEL),
-  CodebookTextSchema,
-]);
-
-export type Label = z.infer<typeof LabelSchema>;
+export type Label = z.infer<typeof CodebookTextSchema>;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/**
- * Whether a node type uses the default Label: its `label` is absent or
- * `'default'`. Read leniently, from the node type's definition.
- */
-export const isDefaultNodeLabel = (definition: unknown): boolean => {
-  const label = isRecord(definition) ? definition.label : undefined;
-  return label === undefined || label === DEFAULT_LABEL;
-};
 
 /**
  * A dynamic attribute of a codebook entity type, other than a node type's
@@ -116,8 +98,8 @@ export const CodebookDynamicAttributesSchema: z.ZodType<CodebookDynamicAttribute
 
 /**
  * The text of a codebook definition, read leniently: a dynamic attribute's
- * `text`, or a node type's own Label. The default Label (`'default'`) has
- * none of its own, and nor has anything that is not a definition.
+ * `text`, or a node type's Label. Anything that is not a definition has
+ * none.
  */
 export const codebookTextOf = (definition: unknown): LocalizedString =>
   isRecord(definition) && Object.hasOwn(definition, 'text')
@@ -130,10 +112,9 @@ export const createDynamicAttributeId = (): ProtocolObjectId =>
 
 /**
  * Every value name that the text of a codebook entity type's dynamic
- * attribute or own Label uses, in any language, each once: attributes,
+ * attribute or Label uses, in any language, each once: attributes,
  * dynamic attributes, functions, conditions and the rest, its inline logic
- * included (`codebookTextOf`). The default Label shows nothing of its entity
- * type's own (see `default-node-label.ts`). `definition` is read leniently,
+ * included (`codebookTextOf`). `definition` is read leniently,
  * as a definition that is still being written has it.
  */
 export const dynamicAttributeValueNames = (
@@ -174,8 +155,7 @@ export type DynamicAttributeOwner = Readonly<{
 
 /**
  * A codebook entity type's definitions, by key (see `Definitions`): its
- * dynamic attributes and, for a node type, its Label, as it is stored
- * (`'default'`, or its own text). Read leniently.
+ * dynamic attributes and, for a node type, its Label. Read leniently.
  */
 export const codebookDefinitionsOf = (
   entityDefinition: unknown,

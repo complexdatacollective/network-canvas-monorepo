@@ -66,9 +66,8 @@ const NODE_LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
 
 /**
  * The node's Label, in `locale`: its type's Label (`codebook.node[type]
- * .label`, read by `nodeLabelDefinition`), which is the type's own text or
- * the default Label (`formatters.defaultNodeLabel`); a type without a Label
- * has the default. Its inline logic is resolved on the node, as any text's
+ * .label`, read by `nodeLabelDefinition`), which is the type's own text; a
+ * type without a Label shows nothing. Its inline logic is resolved on the node, as any text's
  * is. The Label is one line of plain text, its spaces closed up; one that
  * comes out blank shows nothing, so `text` is empty.
  *
@@ -155,7 +154,7 @@ const LABELLED_TYPE = 'labelled';
 
 /**
  * Everything that a node type's Label reads (`textReads`): its own text, in
- * any language, or the default Label's fixed definitions, and everything
+ * any language, and everything
  * that those read in turn, each with the conditions and functions of the
  * definition that names it.
  */
@@ -186,7 +185,7 @@ export type LabelPlan = Readonly<{
   readsEdges: boolean;
   /**
    * Whether it reads a node's position among the nodes of its type, through
-   * Node number (as the default Label does).
+   * Node number (as the starting Label does).
    */
   readsNodeOrder: boolean;
   /** Whether it reads how many nodes of a type there are. */
@@ -197,9 +196,8 @@ const plans = new WeakMap<object, LabelPlan>();
 
 /**
  * What reading `definition`'s Label takes (`LabelPlan`), worked out once
- * for a node type and kept. A type without a Label reads as the default
- * Label does. Its conditions and functions are those of the Label
- * (`nodeLabelDefinition`): the node type's own, or the default Label's.
+ * for a node type and kept. Its conditions and functions are the node
+ * type's own (`nodeLabelDefinition`).
  */
 export const labelPlan = (definition: LabelOwner): LabelPlan => {
   const known = plans.get(definition);

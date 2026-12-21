@@ -654,7 +654,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         synth.addManualNode(stage.id, nodeType.id, 'n0', {
           [personName.id]: 'Alex',
         });
-        // No name: the default Label numbers the node among its type.
+        // No name: the starting Label numbers the node among its type.
         synth.addManualNode(stage.id, nodeType.id, 'n1', {});
         synth.addManualNode(stage.id, nodeType.id, 'n2', {
           [personName.id]: 'Sam',

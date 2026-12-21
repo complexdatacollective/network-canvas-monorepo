@@ -216,7 +216,7 @@ function buildColumnMappingInterview() {
   const rosterNodes = [
     { attributes: { 'Full name': 'Alice Smith', 'nickname': 'Al' } },
     { attributes: { 'Full name': 'Bob Jones', 'nickname': 'Bobby' } },
-    // A row whose mapped column is empty: the default Label shows the card's
+    // A row whose mapped column is empty: the starting Label shows the card's
     // place in the roster list.
     { attributes: { nickname: 'Cee' } },
   ];
@@ -286,7 +286,7 @@ const readSourceLabels = (sourceListbox: HTMLElement): string[] =>
   );
 
 /**
- * Each card is labelled by the node type's default Label, which reads the
+ * Each card is labelled by the node type's starting Label, which reads the
  * attribute that the "Full name" column is mapped to. The unmapped
  * "nickname" column is not stored, so no card shows it, and the row with no
  * name is labelled by its place in the list.
@@ -312,7 +312,7 @@ export const ColumnMapping: Story = {
  * sort, so the roster loads alphabetically with the "Sort by Name" button
  * already active; clicking it toggles to descending and back. Regression
  * guard for the attribute path in sort rules — if the column mapping or the
- * type's default Label ever silently breaks, the items will not be in
+ * type's starting Label ever silently breaks, the items will not be in
  * alphabetical order and this test will fail.
  */
 export const SortInteraction: Story = {

@@ -12,7 +12,7 @@ import {
 import { ConditionsSchema } from '../conditions.ts';
 import {
   CodebookDynamicAttributesSchema,
-  LabelSchema,
+  CodebookTextSchema,
 } from '../dynamic-attributes.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { entityTypeReference } from '../entity-type-reference.ts';
@@ -183,13 +183,13 @@ const NodeDefinitionSchema = z.strictObject({
   customShapes: CustomShapesSchema.optional(),
   shape: ShapeSchema,
   /**
-   * The Label: the dynamic attribute that labels each node of this type,
-   * wherever the interview shows it. `'default'` for Network Canvas's
-   * default Label, which the type does not store (see
-   * `default-node-label.ts`), or the researcher's own text. Written when the
-   * type is created (`withDefaultNodeLabel`), and never removed.
+   * The Label: the built-in dynamic attribute that labels each node of this
+   * type, wherever the interview shows it, as the node type's own text.
+   * Written with the starting Label when the type is created
+   * (`withDefaultNodeLabel`, see `default-node-label.ts`), and never
+   * removed.
    */
-  label: LabelSchema,
+  label: CodebookTextSchema,
   ...entityDefinitions,
   /**
    * Names that a roster file of this node type may use for a layout, each

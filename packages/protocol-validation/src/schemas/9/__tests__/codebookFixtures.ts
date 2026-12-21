@@ -6,7 +6,7 @@ import { ProtocolSchemaV9 } from '../schema.ts';
 
 /**
  * Fixtures for the tests of a codebook entity type's definitions: the base
- * protocol, whose person type has the default Label (or `person.label`), with
+ * protocol, whose person type has the starting Label (or `person.label`), with
  * `person`, `knows`
  * and `ego` written over its person type, its "knows" edge type and the
  * participant, and with `stages` in place of its stages.
@@ -33,14 +33,15 @@ export const protocolWithDefinitions = ({
         ...base.codebook,
         node: {
           ...base.codebook.node,
-          // A Label of the test's own replaces the default.
-          person: {
-            ...withDefaultNodeLabel({
-              ...base.codebook.node.person,
-              ...person,
-            }),
-            ...('label' in person && { label: person.label }),
-          },
+          // A Label of the test's own replaces the starting Label, and the
+          // test's own conditions and functions replace the ones it reads.
+          person:
+            'label' in person
+              ? { ...base.codebook.node.person, ...person }
+              : withDefaultNodeLabel({
+                  ...base.codebook.node.person,
+                  ...person,
+                }),
         },
         edge: {
           ...base.codebook.edge,

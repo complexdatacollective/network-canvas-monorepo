@@ -13,7 +13,6 @@ import {
   type ContextualBinding,
   findMissingContextualValue,
 } from './contextual-values.ts';
-import { DEFAULT_NODE_LABEL_INTERFACE_TEXT } from './default-node-label.ts';
 import {
   codebookDefinitionValueContext,
   conditionsContextOf,
@@ -32,7 +31,6 @@ import {
   dynamicValueWithheldRolesAt,
   functionsContextOf,
   interfaceTextValueContext,
-  type IntrinsicDynamicValue,
   parseDynamicValueName,
 } from './dynamic-values.ts';
 import type { Functions } from './functions.ts';
@@ -466,18 +464,9 @@ export const findSiteMessageProblem = (
 };
 
 /**
- * What the default Label's wording can show (`interfaceText.messages.
- * defaultNodeLabel`): its own contextual values, which are bound to the fixed
- * definitions that it reads (see `default-node-label.ts`), and, as any
- * codebook text, today's date (§19).
- */
-const DEFAULT_NODE_LABEL_INTRINSICS: ReadonlySet<IntrinsicDynamicValue> =
-  new Set<IntrinsicDynamicValue>(['now']);
-
-/**
  * What the text at `path` (from the protocol's root) can show: a stage's
  * text, as its site says (`dynamicValueContextFor`); the text of a codebook
- * entity type's dynamic attribute or of a node type's own Label
+ * entity type's dynamic attribute or of a node type's Label
  * (`codebookDefinitionValueContext`); or interface text
  * (`interfaceTextValueContext`). Built-in wording can also show the
  * contextual values of its binding (`contextual`). Undefined for text that
@@ -502,11 +491,7 @@ const ownSiteContextOf = (
 ): DynamicValueSiteContext | undefined => {
   const [root, second, third] = path;
   if (root === 'interfaceText' && site === 'interfaceText') {
-    const context = interfaceTextValueContext(undefined);
-    return second === DEFAULT_NODE_LABEL_INTERFACE_TEXT.group &&
-      third === DEFAULT_NODE_LABEL_INTERFACE_TEXT.key
-      ? { ...context, intrinsics: DEFAULT_NODE_LABEL_INTRINSICS }
-      : context;
+    return interfaceTextValueContext(undefined);
   }
   if (root === 'stages' && typeof second === 'number') {
     const stage = protocol.stages[second];

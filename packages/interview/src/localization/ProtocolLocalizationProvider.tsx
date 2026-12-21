@@ -16,8 +16,6 @@ import { messages as booleanFieldMessages } from '@codaco/fresco-ui/form/fields/
 import { getMarkdownLabelText } from '@codaco/fresco-ui/RenderMarkdown';
 import {
   type ContextualValues,
-  defaultNodeLabelMessage,
-  type InterfaceText,
   type LocaleMetadata,
   type LocaleTag,
   type LocalizationDeclaration,
@@ -37,7 +35,6 @@ import {
   type DynamicValueSources,
   resolveDynamicText,
 } from '../dynamicValues/resolveDynamicText';
-import { SUPPLIED_WORDING } from '../wording/suppliedWording';
 import { contentFormatFor, resolveContentLocale } from './contentFormat';
 import {
   createLocalizedMessageFormatter,
@@ -80,30 +77,6 @@ type ProtocolLocalizationState = Readonly<{
 
 const ProtocolLocalizationContext =
   createContext<ProtocolLocalizationState | null>(null);
-
-/**
- * The protocol's interface text: Network Canvas's wording that its author
- * rewords. Given by `InterfaceTextOverlay`, which shows it in place of the
- * interview's own messages.
- */
-const ProtocolInterfaceTextContext = createContext<InterfaceText | undefined>(
-  undefined,
-);
-
-/** Gives the protocol's interface text to the text that `children` show. */
-export function ProtocolInterfaceTextProvider({
-  interfaceText,
-  children,
-}: {
-  interfaceText: InterfaceText | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <ProtocolInterfaceTextContext.Provider value={interfaceText}>
-      {children}
-    </ProtocolInterfaceTextContext.Provider>
-  );
-}
 
 const useProtocolLocalizationState = () => {
   const state = useContext(ProtocolLocalizationContext);
@@ -449,31 +422,6 @@ const anyTranslation = (
     : { text: first[1], locale: first[0] };
 };
 
-/** The languages of the default Label outside an interview: English only. */
-const ENGLISH_ONLY: LocalizationDeclaration = {
-  defaultLocale: 'en',
-  locales: ['en'],
-};
-
-type DefaultNodeLabelMessage = ReturnType<
-  DynamicValueFormatters['defaultNodeLabel']
->;
-
-/**
- * The message of the default Label for text in each language, worked out
- * once for each language by `messageIn` and then kept: every node's Label
- * reads it.
- */
-const keptByLocale = (
-  messageIn: (locale: LocaleTag) => DefaultNodeLabelMessage,
-): ((locale: LocaleTag) => DefaultNodeLabelMessage) => {
-  const kept = new Map<LocaleTag, DefaultNodeLabelMessage>();
-  return (locale) => {
-    if (!kept.has(locale)) kept.set(locale, messageIn(locale));
-    return kept.get(locale);
-  };
-};
-
 /**
  * How text writes the values it shows, and the language it is read in: the
  * interview language, with values in its formats and the protocol's
@@ -481,21 +429,13 @@ const keptByLocale = (
  * outside one (a component shown on its own), with each protocol text read
  * in it, or else in the first language it is written in.
  *
- * An encrypted answer that is not decrypted yet shows the lock. The default
- * Label is Network Canvas's wording (the interview's message
- * `interview.runtime.defaultNodeLabel`), shown as the protocol words it: its
- * own rewording (the interface text that `InterfaceTextOverlay` gives), else
- * Network Canvas's wording in the language of the text, else Network
- * Canvas's wording in the protocol's fallback language (see
- * `defaultNodeLabelMessage`). Outside an interview it is the English
- * message.
+ * An encrypted answer that is not decrypted yet shows the lock.
  */
 export function useTextFormatting(): Readonly<{
   locale: LocaleTag;
   formatters: DynamicValueFormatters;
 }> {
   const state = useContext(ProtocolLocalizationContext);
-  const interfaceText = useContext(ProtocolInterfaceTextContext);
   const intl = useAppIntl();
   return useMemo(() => {
     const shared = {
@@ -507,12 +447,6 @@ export function useTextFormatting(): Readonly<{
     };
     if (state === null) {
       const { locale } = intl;
-      const english = defaultNodeLabelMessage({
-        interfaceText: undefined,
-        localization: ENGLISH_ONLY,
-        suppliedWording: SUPPLIED_WORDING,
-        locale: 'en',
-      });
       return {
         locale,
         formatters: {
@@ -524,7 +458,6 @@ export function useTextFormatting(): Readonly<{
             const shown = anyTranslation(text, textLocale);
             return { message: shown.text, locale: shown.locale };
           },
-          defaultNodeLabel: () => english,
         },
       };
     }
@@ -549,17 +482,9 @@ export function useTextFormatting(): Readonly<{
           ]);
           return { message: shown.text, locale: shown.locale };
         },
-        defaultNodeLabel: keptByLocale((textLocale) =>
-          defaultNodeLabelMessage({
-            interfaceText,
-            localization,
-            suppliedWording: SUPPLIED_WORDING,
-            locale: textLocale,
-          }),
-        ),
       },
     };
-  }, [state, interfaceText, intl]);
+  }, [state, intl]);
 }
 
 /**

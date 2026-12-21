@@ -1,13 +1,10 @@
 import {
   type AttributeDynamicValueRole,
-  defaultNodeLabelMessage,
   deterministicEntityTypeId,
   deterministicProtocolObjectId,
   deterministicVariableId,
   dynamicValueNameFor,
-  type LocalizationDeclaration,
   type LocalizedString,
-  type SuppliedWordingCatalogues,
 } from '@codaco/protocol-validation';
 
 import type { DynamicValueFormatters, ValueFormat } from '../entityText.ts';
@@ -53,45 +50,13 @@ const formatIn = (locale: string): ValueFormat => {
   };
 };
 
-/** Network Canvas's English wording of the default Label, as supplied. */
-const DEFAULT_NODE_LABEL_WORDING =
-  '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Node {number}}}}}';
-
-/**
- * Network Canvas's wording of the default Label, as the interview's
- * catalogues supply it: in English, and in French.
- */
-const SUPPLIED_WORDING: SuppliedWordingCatalogues = {
-  en: { 'interview.runtime.defaultNodeLabel': DEFAULT_NODE_LABEL_WORDING },
-  fr: {
-    'interview.runtime.defaultNodeLabel':
-      '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Nœud {number}}}}}',
-  },
-};
-
-/** The protocol that the default Label is worded for. */
-export type DefaultLabelProtocol = Readonly<{
-  interfaceText?: unknown;
-  localization?: LocalizationDeclaration;
-  suppliedWording?: SuppliedWordingCatalogues;
-}>;
-
 /**
  * Formatters in `locale`: an option's label in that language (bold marks
  * read as the words they show), "Yes" and "No", a translation in the
- * language of the text, else the first, `Encrypted` for an answer that is
- * not decrypted, and the default Label as `defaultNodeLabelMessage` words it
- * for `protocol` (by default, an English protocol that rewords nothing,
- * with Network Canvas's wording in `SUPPLIED_WORDING`).
+ * language of the text, else the first, and `Encrypted` for an answer that
+ * is not decrypted.
  */
-export const formattersIn = (
-  locale = 'en',
-  {
-    interfaceText,
-    localization = { defaultLocale: 'en', locales: ['en'] },
-    suppliedWording = SUPPLIED_WORDING,
-  }: DefaultLabelProtocol = {},
-): DynamicValueFormatters => ({
+export const formattersIn = (locale = 'en'): DynamicValueFormatters => ({
   format: formatIn(locale),
   resolveLabel: (label: LocalizedString) =>
     (label[locale] ?? Object.values(label)[0] ?? '').replaceAll('**', ''),
@@ -103,11 +68,4 @@ export const formattersIn = (
     return { message: found?.[1] ?? '', locale: found?.[0] ?? textLocale };
   },
   encryptedValue: () => 'Encrypted',
-  defaultNodeLabel: (textLocale) =>
-    defaultNodeLabelMessage({
-      interfaceText,
-      localization,
-      suppliedWording,
-      locale: textLocale,
-    }),
 });

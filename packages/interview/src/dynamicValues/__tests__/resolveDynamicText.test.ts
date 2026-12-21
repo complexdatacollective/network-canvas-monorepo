@@ -70,7 +70,6 @@ const formatters = (locale = 'en'): DynamicValueFormatters => ({
     return { message: found?.[1] ?? '', locale: found?.[0] ?? locale };
   },
   encryptedValue: () => '🔒',
-  defaultNodeLabel: () => undefined,
 });
 
 const resolve = (

@@ -96,7 +96,7 @@ const person = (
   [entityAttributesProperty]: attributes,
 });
 
-describe('useNodeLabel with the default Label', () => {
+describe('useNodeLabel with the starting Label', () => {
   it('shows the name, else the label, else the node’s number among its type', () => {
     const named = person('a', {
       [NAME_VARIABLE]: 'Ada',

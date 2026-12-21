@@ -269,7 +269,6 @@ describe('stage text that chooses its wording by a condition', () => {
     booleanWords: { yes: 'Yes', no: 'No' },
     translationOf: (text) => ({ message: text.en ?? '', locale: 'en' }),
     encryptedValue: () => '🔒',
-    defaultNodeLabel: () => undefined,
   };
   const read = (message: string, extra: Partial<DynamicValueSources>) =>
     resolveDynamicText(

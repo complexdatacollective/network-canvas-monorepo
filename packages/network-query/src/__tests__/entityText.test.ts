@@ -8,6 +8,8 @@ import {
   type LabelledDynamicValueRole,
   optionCaseKey,
   type Variable,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 
 import {
@@ -749,8 +751,8 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     ).toEqual([]);
   });
 
-  it('labels a node of a type without a Label by the default Label', () => {
-    const OLD = testTypeId('schema 8 type');
+  it('labels a node of a type with the starting Label by its name, else its number', () => {
+    const OLD = testTypeId('migrated type');
     const NAMED = testVariableId('full name');
     const old = {
       ...codebook,
@@ -760,6 +762,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: { [NAMED]: { name: 'Full name', type: 'text' } },
+          ...defaultNodeLabel(englishNodeLabelWording()),
         },
       },
     } as unknown as Codebook;

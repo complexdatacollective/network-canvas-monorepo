@@ -2,12 +2,7 @@ import { isRecord, valueAtPath } from '@codaco/shared-consts';
 
 import { codebookOwnerOf, textOwnersOf } from '../../utils/textOwners.ts';
 import {
-  DEFAULT_NODE_LABEL,
-  defaultNodeLabelValueNames,
-} from './default-node-label.ts';
-import {
   codebookDefinitionsOf,
-  DEFAULT_LABEL,
   dynamicAttributeValueNames,
   LABEL_DEFINITION_KEY,
 } from './dynamic-attributes.ts';
@@ -333,8 +328,7 @@ const entityOfRole = (role: DynamicValueRole): 'ego' | 'node' | 'edge' =>
 
 /**
  * Where the definitions of a codebook entity type read names: its own
- * entity only, with its own functions; a node type's Label is its own text,
- * or the default Label with its fixed functions.
+ * entity only, with its own functions, a node type's Label included.
  */
 const codebookReadScope = (
   codebook: unknown,
@@ -370,18 +364,7 @@ const codebookReadScope = (
       }
       if (entity !== 'node') return [];
       const label = isRecord(definition) ? definition.label : undefined;
-      return label === undefined || label === DEFAULT_LABEL
-        ? [
-            {
-              names: defaultNodeLabelValueNames(),
-              scope: {
-                ...scope,
-                key: `${scope.key} default label`,
-                functions: DEFAULT_NODE_LABEL.functions,
-              },
-            },
-          ]
-        : [{ names: dynamicAttributeValueNames(label), scope }];
+      return [{ names: dynamicAttributeValueNames(label), scope }];
     },
   };
   return scope;

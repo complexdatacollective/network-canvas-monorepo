@@ -1,8 +1,5 @@
 import type { Conditions } from './conditions.ts';
-import {
-  nodeLabelDefinition,
-  defaultNodeLabelValueNames,
-} from './default-node-label.ts';
+import { nodeLabelDefinition } from './default-node-label.ts';
 import {
   codebookDefinitionsOf,
   dynamicAttributeValueNames,
@@ -110,9 +107,8 @@ const ownerPlace = (
   owner: Owner,
   conditions: Conditions | undefined,
   functions: Functions | undefined,
-  key: string = owner.key,
 ): Place => ({
-  key,
+  key: owner.key,
   conditions: conditions ?? NO_CONDITIONS,
   functions: functions ?? NO_FUNCTIONS,
   ownersOf: (role) => (role === owner.self ? [owner] : NO_OWNERS),
@@ -163,9 +159,7 @@ const placeOf = (
  * through every value that its parameters read; a dynamic attribute through its
  * text, in every language, read where its entity type's text is; and a
  * node's Label through its node type's Label (`nodeLabelDefinition`), which
- * is the type's own text, read so too, or the default Label, which reads its
- * fixed definitions (Find attribute (name) and (label), the conditions on
- * them, and Node number). The one walk of what text reads: every decision
+ * is the type's own text, read so too. The one walk of what text reads: every decision
  * of what to supply text with, or of what it depends on, follows names
  * through it.
  *
@@ -264,22 +258,10 @@ export const textReads = (
         for (const owner of place.ownersOf(parsed.role)) {
           if (owner.self !== 'node') continue;
           const label = nodeLabelDefinition(owner.definition);
-          if (label.kind === 'default') {
-            read(
-              defaultNodeLabelValueNames(),
-              ownerPlace(
-                owner,
-                label.conditions,
-                label.functions,
-                `${owner.key} default label`,
-              ),
-            );
-          } else {
-            read(
-              dynamicAttributeValueNames(label.text),
-              ownerPlace(owner, label.conditions, label.functions),
-            );
-          }
+          read(
+            dynamicAttributeValueNames(label.text),
+            ownerPlace(owner, label.conditions, label.functions),
+          );
         }
         break;
       }

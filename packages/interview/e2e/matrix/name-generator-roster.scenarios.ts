@@ -1108,7 +1108,7 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
 
         // Nothing that the stage stores is encrypted, so the roster asks
         // for no passphrase and every card can be chosen. The names are not
-        // stored, so each card shows the default Label's "Node" and its
+        // stored, so each card shows the starting Label's "Node" and its
         // position in the roster list.
         await expect(firstOption).toHaveAccessibleName('Node 1');
         await expect(firstOption).not.toHaveAttribute('aria-disabled', 'true');
@@ -1128,7 +1128,7 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
       covers: ['columnMapping', 'column-mapping-default-label'],
       build: () => {
         const synth = new SyntheticInterview();
-        // The node type's default Label reads the attribute that the stage
+        // The node type's starting Label reads the attribute that the stage
         // maps the file's name column to. The file's other column is not
         // mapped, so it is not stored on the nodes.
         const personType = synth.addNodeType({ name: 'Person' });
@@ -1171,7 +1171,7 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
 
         await expect(roster.sourceListbox.getByRole('option')).toHaveCount(3);
 
-        // The default Label finds the mapped name; the row with no name is
+        // The starting Label finds the mapped name; the row with no name is
         // labelled by its place in the roster list.
         expect(await roster.sourceLabels()).toEqual([
           'Alice Smith',

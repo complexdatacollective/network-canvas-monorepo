@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { testId } from '../../__tests__/testIds.ts';
 import { fieldBlockMarkdown } from '../../localization/fieldBlock.ts';
 import {
-  isDefaultNodeLabel,
+  defaultNodeLabel,
+  englishNodeLabelWording,
   withDefaultNodeLabel,
 } from '../../schemas/9/default-node-label.ts';
 import { dynamicValueNameFor } from '../../schemas/9/dynamic-value-names.ts';
@@ -423,11 +424,11 @@ describe('withoutUnusedTextDefinitions: functions', () => {
 });
 
 describe('withoutUnusedTextDefinitions: codebook entity types', () => {
-  it('never drops the default Label', () => {
+  it('never drops the starting Label, or the definitions that it reads', () => {
     const node = nodeTypeFixture();
     const saved = withoutUnusedTextDefinitions(node, ENGLISH);
     expect(saved).toEqual(node);
-    expect(isDefaultNodeLabel(saved)).toBe(true);
+    expect(saved).toMatchObject(defaultNodeLabel(englishNodeLabelWording()));
   });
 
   it('keeps every dynamic attribute, and drops the conditions and functions that no definition reads', () => {
@@ -441,15 +442,16 @@ describe('withoutUnusedTextDefinitions: codebook entity types', () => {
     });
     const withUnread = {
       ...node,
-      conditions: { [UNREAD]: RULES },
+      conditions: { ...node.conditions, [UNREAD]: RULES },
       functions: {
+        ...node.functions,
         [UNREAD_FUNCTION]: { function: 'nodeNumber', about: 'node' },
       },
     };
     expect(withoutUnusedTextDefinitions(withUnread, ENGLISH)).toEqual(node);
   });
 
-  it('keeps what a Label of the type’s own reads, and drops it once the Label is the default', () => {
+  it('keeps what a Label of the type’s own reads, and drops it once the Label is the starting Label again', () => {
     const CONDITION = testId('label-condition');
     const FUNCTION = testId('label-function');
     const own = {
@@ -464,7 +466,7 @@ describe('withoutUnusedTextDefinitions: codebook entity types', () => {
     const { conditions: _c, functions: _f, ...rest } = own;
     expect(
       withoutUnusedTextDefinitions(withDefaultNodeLabel(own), ENGLISH),
-    ).toEqual({ ...rest, label: 'default' });
+    ).toEqual({ ...rest, ...defaultNodeLabel(englishNodeLabelWording()) });
   });
 
   it('keeps the participant’s conditions and functions that its dynamic attributes read', () => {

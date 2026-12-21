@@ -18,7 +18,6 @@ import {
 import { createNetworkIndex } from '../networkIndex.ts';
 import {
   attributeName,
-  type DefaultLabelProtocol,
   formattersIn,
   functionName,
   testId,
@@ -63,14 +62,29 @@ const conditionName = (conditionId: string) =>
 const dynamicName = (id: string) =>
   dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id });
 
-/** A node type with the default Label, and anything else in `extra`. */
-const personType = (extra: Record<string, unknown> = {}) => ({
-  ...withDefaultNodeLabel({
-    name: 'Person',
-    color: 'node-color-seq-1',
-    shape: { default: 'circle' },
-    variables: VARIABLES,
-  }),
+/** Network Canvas's wording of the starting Label, in English and French. */
+const STARTING_WORDING = {
+  en: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Node {number}}}}}',
+  fr: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Nœud {number}}}}}',
+};
+
+/**
+ * A node type with the starting Label (in English, unless `wording` gives
+ * it in other languages too), and anything else in `extra`.
+ */
+const personType = (
+  extra: Record<string, unknown> = {},
+  wording: Readonly<Record<string, string>> = { en: STARTING_WORDING.en },
+) => ({
+  ...withDefaultNodeLabel(
+    {
+      name: 'Person',
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+      variables: VARIABLES,
+    },
+    wording,
+  ),
   ...extra,
 });
 
@@ -100,18 +114,17 @@ const labelOf = (
     ...extra,
   });
 
-/** The default Label of a node, read in `locale` for `protocol`. */
-const defaultLabelIn = (
+/** The starting Label of a node, in English and French, read in `locale`. */
+const startingLabelIn = (
   locale: string,
-  protocol: DefaultLabelProtocol,
   attributes: Record<string, unknown> = {},
 ) =>
-  labelOf(attributes, personType(), {
+  labelOf(attributes, personType({}, STARTING_WORDING), {
     locale,
-    formatters: formattersIn(locale, protocol),
+    formatters: formattersIn(locale),
   }).text;
 
-describe('evaluateNodeLabel, with the default Label', () => {
+describe('evaluateNodeLabel, with the starting Label', () => {
   it('shows a name, then a label, then the node’s number', () => {
     expect(labelOf({ [NAME]: 'Ada', [LABEL]: 'A' }).text).toBe('Ada');
     expect(labelOf({ [LABEL]: 'The lab' }).text).toBe('The lab');
@@ -120,7 +133,7 @@ describe('evaluateNodeLabel, with the default Label', () => {
 
   describe('finds a name in any text attribute whose name contains "name", ignoring case', () => {
     const FOUND = testVariableId('found');
-    /** The default Label of a node whose only attribute is `variable`, answered "Li". */
+    /** The starting Label of a node whose only attribute is `variable`, answered "Li". */
     const labelWith = (variable: Variable) =>
       labelOf(
         { [FOUND]: 'Li' },
@@ -182,44 +195,9 @@ describe('evaluateNodeLabel, with the default Label', () => {
     });
   });
 
-  it('is worded as Network Canvas supplies it in the interview language', () => {
-    const localization = { defaultLocale: 'en', locales: ['en', 'fr'] };
-    expect(defaultLabelIn('fr', { localization })).toBe('Nœud 2');
-    expect(defaultLabelIn('fr', { localization }, { [NAME]: 'Ada' })).toBe(
-      'Ada',
-    );
-  });
-
-  it('is worded as the protocol rewords it', () => {
-    const localization = { defaultLocale: 'en', locales: ['en', 'fr'] };
-    const interfaceText = {
-      messages: {
-        defaultNodeLabel: {
-          en: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Person {number}}}}}',
-        },
-      },
-    };
-    expect(defaultLabelIn('en', { localization, interfaceText })).toBe(
-      'Person 2',
-    );
-    // French is still Network Canvas's own.
-    expect(defaultLabelIn('fr', { localization, interfaceText })).toBe(
-      'Nœud 2',
-    );
-  });
-
-  it('is worded in the fallback language where Network Canvas supplies none', () => {
-    const localization = {
-      defaultLocale: 'hu',
-      locales: ['hu'],
-      fallbackLocale: 'fr',
-    };
-    expect(defaultLabelIn('hu', { localization })).toBe('Nœud 2');
-    expect(
-      defaultLabelIn('hu', {
-        localization: { ...localization, fallbackLocale: undefined },
-      }),
-    ).toBe('');
+  it('is shown in the interview language', () => {
+    expect(startingLabelIn('fr')).toBe('Nœud 2');
+    expect(startingLabelIn('fr', { [NAME]: 'Ada' })).toBe('Ada');
   });
 
   it('numbers a roster item that is not added yet by the number it is given', () => {
@@ -245,13 +223,6 @@ describe('evaluateNodeLabel, with the default Label', () => {
     expect(outsideTheNetwork({ [NAME]: 'Ada' })).toBe('Ada');
     expect(outsideTheNetwork({ [LABEL]: 'The lab' })).toBe('The lab');
     expect(outsideTheNetwork({ [ALIAS]: 'Ace' })).toBe('');
-  });
-
-  it('labels a node of a type without a Label as the default Label would', () => {
-    const { label, ...withoutLabel } = personType();
-    expect(label).toBe('default');
-    expect(labelOf({ [NAME]: 'Ada' }, withoutLabel).text).toBe('Ada');
-    expect(labelOf({}, withoutLabel).text).toBe('Node 2');
   });
 
   it('shows an encrypted name as the encrypted wording until it is decrypted', () => {
@@ -283,13 +254,14 @@ describe('evaluateNodeLabel, with the default Label', () => {
     ).toEqual({ text: 'Node 2', showsEncrypted: false, waitingFor: [] });
   });
 
-  it('shows nothing where the default Label has no wording', () => {
+  it('shows nothing for a node of a type without a Label', () => {
+    const { label: _label, ...withoutLabel } = personType();
     expect(
       evaluateNodeLabel({
-        node: { type: PERSON, attributes: {} },
-        codebook: codebookWith(personType()),
+        node: { type: PERSON, attributes: { [NAME]: 'Ada' } },
+        codebook: codebookWith(withoutLabel),
         locale: 'en',
-        formatters: { ...formattersIn(), defaultNodeLabel: () => undefined },
+        formatters: formattersIn(),
         nodeNumber: 5,
       }).text,
     ).toBe('');
@@ -471,7 +443,7 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
 });
 
 describe('labelPlan', () => {
-  it('says what the default Label reads', () => {
+  it('says what the starting Label reads', () => {
     const plan = labelPlan(personType());
     expect(plan.conditions).toEqual(Object.keys(DEFAULT_NODE_LABEL.conditions));
     expect(plan.functions.toSorted()).toEqual(
@@ -526,7 +498,7 @@ describe('labelPlan', () => {
 });
 
 describe('attributesLabelMayShow', () => {
-  it('lists the text attributes the default Label can find, exact names first', () => {
+  it('lists the text attributes the starting Label can find, exact names first', () => {
     const NAME_EXACT = testVariableId('exact name');
     expect(
       attributesLabelMayShow(personType(), {

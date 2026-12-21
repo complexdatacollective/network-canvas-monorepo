@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   asEntityAttributeReference,
-  type InterfaceText,
+  DEFAULT_NODE_LABEL_WORDING,
+  defaultNodeLabel,
 } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import {
@@ -43,12 +44,20 @@ const sourceNodes = [
     [entityAttributesProperty]: {},
   },
 ];
-const typeDefinition = nodeTypeFixture({
-  name: 'person_internal',
-  variables: {
-    [NAME_VAR]: { name: 'name', type: 'text' },
-  },
-});
+// The node type's Label is the starting Label, worded in English and in
+// Spanish: the whole message, with its logic.
+const typeDefinition = {
+  ...nodeTypeFixture({
+    name: 'person_internal',
+    variables: {
+      [NAME_VAR]: { name: 'name', type: 'text' },
+    },
+  }),
+  ...defaultNodeLabel({
+    en: DEFAULT_NODE_LABEL_WORDING.en,
+    es: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Nodo {number}}}}}',
+  }),
+};
 
 vi.mock('../../hooks/useExternalData', () => ({
   default: () => ({ externalData: sourceNodes, status: { state: 'ready' } }),
@@ -95,20 +104,9 @@ function RosterLabels() {
 }
 
 const bilingual = { defaultLocale: 'en', locales: ['en', 'es'] };
-const supplied = suppliedInterfaceText(bilingual, [
+const interfaceText = suppliedInterfaceText(bilingual, [
   { type: 'NameGeneratorRoster' },
 ]);
-// The protocol words the default Label in Spanish itself: the whole
-// message, with its logic.
-const interfaceText: InterfaceText = {
-  ...supplied,
-  messages: {
-    ...supplied.messages,
-    defaultNodeLabel: {
-      es: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Nodo {number}}}}}',
-    },
-  },
-};
 
 const createRosterStore = () =>
   configureStore({

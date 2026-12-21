@@ -16,7 +16,8 @@ import {
   dynamicMessageParts,
   dynamicValueNameFor,
   escapeMessageText,
-  isDefaultNodeLabel,
+  defaultNodeLabel,
+  englishNodeLabelWording,
   isEmailAddress,
   type LocalizedString,
   messageText,
@@ -271,14 +272,18 @@ describe('SyntheticInterview', () => {
       expect(nodeType.color).toBe('node-color-seq-3');
     });
 
-    it('labels every node type with the default Label', () => {
+    it('labels every node type with the starting Label, in English in the default language', () => {
       const si = new SyntheticInterview();
       const person = si.addNodeType({ name: 'Person' });
       const place = si.addNodeType({ name: 'Place' });
 
-      const { node } = si.getProtocol().codebook;
-      expect(isDefaultNodeLabel(node[person.id])).toBe(true);
-      expect(isDefaultNodeLabel(node[place.id])).toBe(true);
+      const protocol = si.getProtocol();
+      const startingLabel = defaultNodeLabel(
+        englishNodeLabelWording(protocol.localization.defaultLocale),
+      );
+      const { node } = protocol.codebook;
+      expect(node[person.id]).toMatchObject(startingLabel);
+      expect(node[place.id]).toMatchObject(startingLabel);
     });
 
     it('gives a node type its own Label, with the conditions and functions that it reads', async () => {
@@ -335,7 +340,6 @@ describe('SyntheticInterview', () => {
         string,
         unknown
       >;
-      expect(isDefaultNodeLabel(definition)).toBe(false);
       expect(definition.label).toEqual(text);
       expect(definition.conditions).toEqual({
         [IS_CLOSE]: expect.objectContaining({
@@ -347,9 +351,11 @@ describe('SyntheticInterview', () => {
       expect(result.error?.issues ?? []).toEqual([]);
 
       person.setDefaultLabel();
-      expect(
-        isDefaultNodeLabel(si.getProtocol().codebook.node[person.id]),
-      ).toBe(true);
+      expect(si.getProtocol().codebook.node[person.id]).toMatchObject(
+        defaultNodeLabel(
+          englishNodeLabelWording(protocol.localization.defaultLocale),
+        ),
+      );
     });
 
     it('writes the uses of functions that a stage’s text shows', async () => {
@@ -3745,7 +3751,7 @@ describe('validation rules on generated nodes', () => {
     // Every Storybook story's fixture is a codebook of this shape, so a drift
     // in what it draws rewrites every visual baseline at once. These values are
     // the ones the builder produces with personal names drawn from their own
-    // deterministic stream for the attributes the default Label may show
+    // deterministic stream for the attributes the starting Label may show
     // ("name" and "label"), pinned so that moving them has to be a deliberate
     // act rather than a side effect of a change to the constraint machinery.
     // Date variables are left out: an open date window ends at today, which no

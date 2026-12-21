@@ -69,11 +69,11 @@ const schema8Roster = (file: string) => ({
   ],
 });
 
-// The default Label finds a name in any text attribute whose name contains
+// The starting Label finds a name in any text attribute whose name contains
 // "name". After the 8 to 9 migration, a column that the codebook did not
 // declare is stored in an attribute named after its heading, so a roster's
 // `last_name` column still labels its rows.
-describe('the default Label of a roster row, after the 8 to 9 migration', () => {
+describe('the starting Label of a roster row, after the 8 to 9 migration', () => {
   it.each([
     ['a CSV file', 'people.csv', 'last_name,age\nLi,30\nGonzález,41\n'],
     [

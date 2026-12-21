@@ -10,10 +10,7 @@
 // else. A codebook entity type's Label and dynamic attributes are never left
 // out:
 // text anywhere in the protocol may show them, and every node type has a
-// Label. The conditions and functions that its text reads are kept; the
-// default Label reads none of them (see `default-node-label.ts`), so those
-// that only a node type's own Label read are left out once it uses the
-// default Label again.
+// Label. The conditions and functions that its text reads are kept.
 
 import { isRecord } from '@codaco/shared-consts';
 
@@ -150,9 +147,8 @@ const withoutUnusedFormFields = <T extends Owner>(
 
 /**
  * Every value name that `owner` reads, directly: for a stage, what its text
- * names; for a codebook entity type, what the text of its own Label and of
- * its dynamic attributes reads, in every language (the default Label reads
- * nothing of its own). Undefined for a stage in which no text is found.
+ * names; for a codebook entity type, what the text of its Label and of
+ * its dynamic attributes reads, in every language. Undefined for a stage in which no text is found.
  */
 const namesReadBy = (owner: Owner): Set<string> | undefined => {
   const names = new Set<string>();

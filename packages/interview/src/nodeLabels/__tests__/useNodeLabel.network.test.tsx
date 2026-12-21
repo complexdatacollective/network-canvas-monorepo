@@ -73,8 +73,8 @@ const variables = {
 } as const;
 
 /**
- * A store whose place type has `own` over the default Label (none: the
- * default Label), and whose road type has the default Label.
+ * A store whose place type has `own` over the starting Label (none: the
+ * starting Label), and whose road type has the starting Label.
  */
 function storeWith(
   own: Partial<NodeDefinition>,

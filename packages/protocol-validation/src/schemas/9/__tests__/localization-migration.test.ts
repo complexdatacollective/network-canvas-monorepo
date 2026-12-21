@@ -41,7 +41,8 @@ import { textPlaceOf } from '../../../utils/textPlace.ts';
 import validateProtocol from '../../../validation/validate-protocol.ts';
 import ProtocolSchemaV8 from '../../8/schema.ts';
 import {
-  isDefaultNodeLabel,
+  defaultNodeLabel,
+  englishNodeLabelWording,
   withDefaultNodeLabel,
 } from '../default-node-label.ts';
 import { legacyMarkdownAsStandard } from '../legacy-markdown.ts';
@@ -431,7 +432,7 @@ describe('v8 to v9 localization migration', () => {
     // Canvas supplies (the interview shows it), so those texts are not
     // wrapped either. Nor does schema 8 have a node type's own Label,
     // dynamic attributes, or a text pattern rule (whose hint and error
-    // message are text), and the default Label that a node type is given
+    // message are text), and the starting Label that a node type is given
     // stores no wording.
     const missed = [...declarations]
       .filter(([declaration]) => !wrapped.has(declaration))
@@ -798,7 +799,7 @@ describe('v8 to v9 localization migration', () => {
   });
 
   describe('codebook labels', () => {
-    it('gives no edge type or attribute a label, and each node type the default Label, which has no wording to translate', () => {
+    it('gives no edge type or attribute a label, and each node type the starting Label in English', () => {
       const migrated = migrateReadable(schema8Protocol());
       const nodeTypes = Object.values(
         getAt(migrated, ['codebook', 'node']) ?? {},
@@ -806,8 +807,9 @@ describe('v8 to v9 localization migration', () => {
       expect(nodeTypes.length).toBeGreaterThan(0);
       for (const definition of codebookTypes(migrated)) {
         if (nodeTypes.includes(definition)) {
-          expect(definition).toHaveProperty('label', 'default');
-          expect(isDefaultNodeLabel(definition)).toBe(true);
+          expect(definition).toMatchObject(
+            defaultNodeLabel(englishNodeLabelWording()),
+          );
         } else {
           expect(definition).not.toHaveProperty('label');
         }

@@ -8,9 +8,14 @@ import {
   readInlineLogic,
   SUPPLIED_LANGUAGES,
   SUPPLIED_TEXTS,
+  withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
 
-import { suppliedInterfaceText, suppliedStageText } from '../suppliedWording';
+import {
+  SUPPLIED_WORDING,
+  suppliedInterfaceText,
+  suppliedStageText,
+} from '../suppliedWording';
 
 // What a text may and must show is its field's to declare, in the schema: the
 // site it sits at and the contextual values its binding gives it. The
@@ -56,8 +61,26 @@ const STAGE_TYPES = [
 ];
 
 /**
+ * The starting Label, as Network Canvas words it in `locale`, where it words
+ * it there: in a supplied language, or in a variant that the schema lists
+ * for it.
+ */
+const startingLabelIn = (locale: string) => {
+  const text = SUPPLIED_TEXTS.find(({ kind }) => kind === 'nodeLabel');
+  if (text === undefined) return undefined;
+  if (
+    !SUPPLIED_LANGUAGES.includes(locale) &&
+    !(text.variants ?? []).includes(locale)
+  ) {
+    return undefined;
+  }
+  return SUPPLIED_WORDING[locale]?.[text.wording];
+};
+
+/**
  * A protocol holding every text Network Canvas words, as it words it in
- * `locale`, so each text sits in the field the schema declares for it.
+ * `locale`, so each text sits in the field the schema declares for it: the
+ * starting Label as the Label of a node type.
  */
 const protocolWordedIn = (locale: string) => {
   const localization = { defaultLocale: locale, locales: [locale] };
@@ -69,10 +92,26 @@ const protocolWordedIn = (locale: string) => {
       setAt(interfaceText, [text.group, text.key], value);
     }
   }
+  const startingLabel = startingLabelIn(locale);
   return {
     schemaVersion: 9,
     localization,
     interfaceText,
+    codebook: {
+      node:
+        startingLabel === undefined
+          ? {}
+          : {
+              person: withDefaultNodeLabel(
+                {
+                  name: 'Person',
+                  color: 'node-color-seq-1',
+                  shape: { default: 'circle' },
+                },
+                { [locale]: startingLabel },
+              ),
+            },
+    },
     stages: STAGE_TYPES.map((type) => {
       const stage: Record<string, unknown> = { id: type, type };
       for (const { path, value } of suppliedStageText(type, localization)) {
@@ -107,6 +146,7 @@ describe('the contextual values Network Canvas’s wording must show', () => {
     // is a field of each.
     expect(sites).toHaveLength(SUPPLIED_TEXTS.length);
     expect(sites).toContain('interfaceText.validation.minLength');
+    expect(sites).toContain('codebook.node.person.label');
     expect(sites).toContain(
       `stages.${STAGE_TYPES.indexOf('FamilyPedigree')}.wording.connectParent`,
     );
@@ -161,7 +201,7 @@ describe('the contextual values Network Canvas’s wording must show', () => {
       const protocol = protocolWordedIn(locale);
       expect(
         findDynamicValueProblems(
-          { codebook: {}, stages: protocol.stages },
+          { codebook: protocol.codebook, stages: protocol.stages },
           fieldsWordedIn(locale),
         ),
       ).toEqual([]);

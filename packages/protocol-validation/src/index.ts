@@ -353,7 +353,6 @@ export {
   CodebookTextSchema,
   codebookTextOf,
   createDynamicAttributeId,
-  DEFAULT_LABEL,
   definitionKeysIn,
   type DynamicAttributeOwner,
   dynamicAttributeMayShow,
@@ -361,7 +360,6 @@ export {
   dynamicAttributeValueNames,
   type Label,
   LABEL_DEFINITION_KEY,
-  LabelSchema,
 } from './schemas/9/dynamic-attributes.ts';
 // What text reads: the one walk of the names it reads, through the
 // conditions, functions, dynamic attributes and node Labels it names.
@@ -405,19 +403,19 @@ export {
   valueReadsFunction,
 } from './schemas/9/functions.ts';
 export { encryptedAttributeReadBy } from './schemas/9/function-validation.ts';
-// The default Label: Network Canvas's wording for a node's Label, which
-// every node type starts with; and the one lookup of a node type's Label.
+// The starting Label: Network Canvas's wording for a node's Label, which
+// every node type is created with; and the one lookup of a node type's Label.
 export {
-  customNodeLabelFromDefault,
   DEFAULT_NODE_LABEL,
-  DEFAULT_NODE_LABEL_INTERFACE_TEXT,
+  DEFAULT_NODE_LABEL_WORDING,
   type DefaultNodeLabelArgument,
   type DefaultNodeLabelDefinitions,
-  defaultNodeLabelMessage,
+  defaultNodeLabel,
   defaultNodeLabelText,
-  defaultNodeLabelValueNames,
-  isDefaultNodeLabel,
+  defaultNodeLabelWording,
+  englishNodeLabelWording,
   type NodeLabelDefinition,
+  nodeLabelAfterLanguageChange,
   nodeLabelDefinition,
   withDefaultNodeLabel,
 } from './schemas/9/default-node-label.ts';

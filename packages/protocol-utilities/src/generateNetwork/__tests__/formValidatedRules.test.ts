@@ -8,6 +8,8 @@ import {
   type Stage,
   type StructuralCodebook,
   TRUE_CASE,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -89,7 +91,7 @@ const codebook = {
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
-      label: 'default',
+      ...defaultNodeLabel(englishNodeLabelWording()),
       variables: {
         [NAME]: { name: 'name', type: 'text', component: 'Text' },
         [K1]: { name: 'k1', type: 'boolean', component: 'Boolean' },

@@ -172,7 +172,7 @@ type StageOptions = {
   sortByName?: boolean;
   /** Prompt text naming the person being placed, by `{node_label}`. */
   namingFocal?: string;
-  /** The person type's Label, in place of the default Label. */
+  /** The person type's Label, in place of the starting Label. */
   typeLabel?: Label;
 };
 

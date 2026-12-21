@@ -790,7 +790,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
     },
     {
       // The pair on screen and the text that names it use the node type's
-      // default Label.
+      // starting Label.
       id: 'default-labels-name-the-pair',
       covers: ['codebook.node.label=default'],
       seedNetwork: true,
@@ -818,7 +818,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         synth.addManualNode(stage.id, person.id, 'n0', {
           [personName.id]: 'Kai',
         });
-        // No name: the default Label numbers the node among its type.
+        // No name: the starting Label numbers the node among its type.
         synth.addManualNode(stage.id, person.id, 'n1', {});
         return synth;
       },

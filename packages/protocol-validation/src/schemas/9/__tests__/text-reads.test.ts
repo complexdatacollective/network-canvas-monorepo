@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { testId, testVariableId } from '../../../__tests__/testIds.ts';
-import { DEFAULT_NODE_LABEL } from '../default-node-label.ts';
+import {
+  DEFAULT_NODE_LABEL,
+  withDefaultNodeLabel,
+} from '../default-node-label.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import type { Functions } from '../functions.ts';
 import {
@@ -45,15 +48,16 @@ const namesOf = (reads: ReturnType<typeof textReads>) =>
   reads.map(({ name }) => name);
 
 describe('textReads', () => {
-  it('reads the default Label’s fixed definitions where a dynamic attribute shows the Label', () => {
+  it('reads the starting Label’s fixed definitions where a dynamic attribute shows the Label', () => {
     // A Dyad Census prompt "Regarding {node_label}", written as a dynamic
-    // attribute of a type that uses the default Label.
-    const codebook = codebookWith({
-      label: 'default',
-      dynamicAttributes: {
-        [REGARDING]: { name: 'Regarding', text: { en: `{${nodeLabel}}` } },
-      },
-    });
+    // attribute of a type that has the starting Label.
+    const codebook = codebookWith(
+      withDefaultNodeLabel({
+        dynamicAttributes: {
+          [REGARDING]: { name: 'Regarding', text: { en: `{${nodeLabel}}` } },
+        },
+      }),
+    );
     const reads = textReads(
       [{ name: dynamic(REGARDING), place: STAGE }],
       codebook,
@@ -234,7 +238,7 @@ describe('textReads', () => {
   });
 
   it('reads nothing of the codebook for a label that a stage’s text shows, which is given', () => {
-    const codebook = codebookWith({ label: 'default' });
+    const codebook = codebookWith(withDefaultNodeLabel({}));
     expect(
       namesOf(textReads([{ name: nodeLabel, place: STAGE }], codebook)),
     ).toEqual([nodeLabel]);

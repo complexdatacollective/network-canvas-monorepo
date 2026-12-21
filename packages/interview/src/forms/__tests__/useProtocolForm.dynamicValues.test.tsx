@@ -305,7 +305,7 @@ describe('useProtocolForm dynamic values', () => {
 
   // A node type's own Label can choose by any of the node's attributes, so
   // the node the form labels has to carry every answer, not only the text
-  // the default Label shows.
+  // the starting Label shows.
   it('labels the node being created by its own label, from an answer that is a list of options', () => {
     renderForm(
       { precedingVariables: [KINDS] },

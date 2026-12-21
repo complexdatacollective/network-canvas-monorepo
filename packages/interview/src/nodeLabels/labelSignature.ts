@@ -17,7 +17,7 @@ import {
   readOwnProperty,
 } from '@codaco/shared-consts';
 
-/** A node type that the codebook does not describe: it has the default Label. */
+/** A node type that the codebook does not describe: it has no Label. */
 const NO_DEFINITION: Partial<NodeDefinition> = {};
 
 /** The definition of `type` in `codebook`, whose Label labels its nodes. */
@@ -72,8 +72,8 @@ export const networkSignature = ({
     signature += `#${number ?? ''}`;
   }
   if (!plan.readsCounts && !plan.readsEdges) return signature;
-  // The conditions and functions that the Label reads: the type's own, or
-  // the default Label's. Looked up only here, where they are read, because
+  // The conditions and functions that the Label reads: the type's own.
+  // Looked up only here, where they are read, because
   // this runs for every node on screen at each change to the interview.
   const { conditions, functions } = nodeLabelDefinition(definition);
   if (plan.readsCounts) {

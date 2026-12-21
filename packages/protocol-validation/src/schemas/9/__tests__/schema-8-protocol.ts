@@ -5,6 +5,7 @@ import {
 import { fieldBlockMarkdown } from '../../../localization/fieldBlock.ts';
 import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.ts';
 import ProtocolSchemaV8 from '../../8/schema.ts';
+import { DEFAULT_NODE_LABEL } from '../default-node-label.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -302,11 +303,22 @@ const formLists = (stage: unknown, rewrite: (text: string) => string) => {
   };
 };
 
-// A schema 8 node type had no Label: the migration gives each the default
-// one (`label: 'default'`), which stores nothing else.
+// A schema 8 node type had no Label: the migration gives each the starting
+// Label, with the fixed conditions and functions that it reads.
 const withoutDefaultLabel = (protocol: Record<string, unknown>) => {
   const codebook = isRecord(protocol.codebook) ? protocol.codebook : {};
-  for (const type of definitionsIn(codebook.node)) delete type.label;
+  for (const type of definitionsIn(codebook.node)) {
+    delete type.label;
+    for (const [key, fixed] of [
+      ['conditions', DEFAULT_NODE_LABEL.conditions],
+      ['functions', DEFAULT_NODE_LABEL.functions],
+    ] as const) {
+      const own = type[key];
+      if (!isRecord(own)) continue;
+      for (const id of Object.keys(fixed)) delete own[id];
+      if (Object.keys(own).length === 0) delete type[key];
+    }
+  }
 };
 
 // A schema 8 stage named no columns of its data file: the interview kept
@@ -335,7 +347,7 @@ const withoutColumnMapping = (stage: unknown) => {
  * no node type, an Information page is a title and a list of items, a form
  * is a list of fields (an Ego Form's heading and text are its introduction
  * panel), and the language chooser and language settings, the node types'
- * default Labels and the stages' column mappings, which schema 8 did not
+ * starting Labels and the stages' column mappings, which schema 8 did not
  * have, are gone.
  */
 export const asSchema8Protocol = (

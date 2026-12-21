@@ -69,17 +69,6 @@ export type DynamicValueFormatters = Readonly<{
    * decrypted.
    */
   encryptedValue: () => string;
-  /**
-   * The message of the default Label for text written in `textLocale`, and
-   * the language it is in: Network Canvas's wording (the interface text
-   * `defaultNodeLabel`) as the protocol words it, with its arguments named
-   * as a node type's text names the definitions they are bound to
-   * (`defaultNodeLabelMessage`). Undefined where there is none, and then the
-   * default Label shows nothing.
-   */
-  defaultNodeLabel: (
-    textLocale: LocaleTag,
-  ) => Readonly<{ message: string; locale: LocaleTag }> | undefined;
 }>;
 
 /**
@@ -425,17 +414,6 @@ const sourcesOfOwner = (
 };
 
 /**
- * What a dynamic attribute shows, before it is read:
- * - `text`: a codebook entity type's dynamic attribute, or a node type's own
- *   Label, whose text in each language is one line with inline logic;
- * - `defaultLabel`: the default Label, Network Canvas's wording
- *   (`DynamicValueFormatters.defaultNodeLabel`).
- */
-type DefinitionContent =
-  | Readonly<{ kind: 'text'; text: LocalizedString }>
-  | Readonly<{ kind: 'defaultLabel' }>;
-
-/**
  * A dynamic attribute as text reads it: what it shows, the sources its text
  * reads, and its key among everything being resolved.
  */
@@ -443,7 +421,13 @@ type Definition = Readonly<{
   key: string;
   /** Whose definition it is (see `Resolving.owner`). */
   owner: string;
-  content: DefinitionContent;
+  /**
+   * What it shows: the text of a codebook entity type's dynamic attribute,
+   * or of a node type's Label, in each language one line with inline logic.
+   */
+  text: LocalizedString;
+  /** Whether it is a node type's Label. */
+  nodeLabel: boolean;
   sources: TextSources;
 }>;
 
@@ -453,8 +437,8 @@ type Definition = Readonly<{
  * - a dynamic attribute of the type of the entity in its role
  *   (`<role>_dynamic_<id>`), its text read with its entity type's sources;
  * - the Label of the node in its role (`<role>_label`), as its type's Label
- *   is (`nodeLabelDefinition`): its own text, or the default Label, each
- *   read with the conditions and functions that it reads.
+ *   is (`nodeLabelDefinition`): its own text, read with the node type's
+ *   conditions and functions.
  *
  * Undefined, too, for a Label that the host overrides (`labelOverrides`),
  * and for one where the sources say nothing of the node's type: text reads
@@ -488,7 +472,8 @@ const definitionNamed = (
       : {
           key: `${owner.key} ${parsed.id}`,
           owner: owner.key,
-          content: { kind: 'text', text: definition.text },
+          text: definition.text,
+          nodeLabel: false,
           sources: sourcesOfOwner(
             role,
             owner,
@@ -503,10 +488,8 @@ const definitionNamed = (
   return {
     key: `${owner.key} label`,
     owner: owner.key,
-    content:
-      label.kind === 'custom'
-        ? { kind: 'text', text: label.text }
-        : { kind: 'defaultLabel' },
+    text: label.text,
+    nodeLabel: true,
     sources: sourcesOfOwner(
       role,
       owner,
@@ -519,20 +502,17 @@ const definitionNamed = (
 
 /**
  * The message that a dynamic attribute shows in text written in `locale`,
- * and the language it is in: its text's translation (`translationOf`), or the
- * default Label's message (`defaultNodeLabel`). Undefined where there is
- * none to show.
+ * and the language it is in: its text's translation (`translationOf`).
+ * Undefined where its text has none to show.
  */
 const messageOf = (
   definition: Definition,
   locale: LocaleTag,
   formatters: DynamicValueFormatters,
-): Readonly<{ message: string; locale: LocaleTag }> | undefined => {
-  const { content } = definition;
-  return content.kind === 'text'
-    ? formatters.translationOf(content.text, locale)
-    : formatters.defaultNodeLabel(locale);
-};
+): Readonly<{ message: string; locale: LocaleTag }> | undefined =>
+  Object.keys(definition.text).length === 0
+    ? undefined
+    : formatters.translationOf(definition.text, locale);
 
 /**
  * The dynamic attribute `definition`, named `name`, as a part of text written
@@ -564,11 +544,11 @@ const definitionPart = (
   );
   const text = plainWordsOf(parts);
   if (text === '') return undefined;
-  // The default Label of a node with no Node number (one that is in no
-  // network and is given none) shows the name or label it finds, and
-  // nothing where it finds neither: its words alone ("Node") name no node.
+  // The Label of a node with no Node number (one that is in no network and
+  // is given none) shows nothing where it shows no value: its words alone
+  // ("Node") name no node.
   if (
-    definition.content.kind === 'defaultLabel' &&
+    definition.nodeLabel &&
     nodeNumberOf(definition.sources, 'node') === undefined &&
     !parts.some((part) => typeof part !== 'string')
   ) {
