@@ -580,7 +580,7 @@
   "protocolBuilder.customShapes.tooLarge": "« {file} » est trop volumineux. Une forme peut comporter au maximum {limit, number} caractères.",
   "protocolBuilder.customShapes.unreadable": "« {file} » n’a pas pu être lu. Choisissez-le à nouveau.",
   "protocolBuilder.dataFileRules.attributeNotMapped": "Aucune colonne du fichier de données n’est associée à cet attribut : ce panneau ne peut donc pas être filtré selon cet attribut.",
-  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "Aucune colonne du fichier de données n’est associée à l’attribut de cette règle : la règle n’est donc jamais satisfaite. Associez une colonne à cet attribut, ou choisissez un autre attribut.",
+  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "Aucune colonne du fichier de données n’est associée à l’attribut utilisé dans cette règle : les personnes affichées dans ce panneau n’ont donc aucune valeur pour cet attribut. Associez une colonne à cet attribut, ou choisissez un autre attribut.",
   "protocolBuilder.dialogForm.discardConfirm": "Abandonner les modifications",
   "protocolBuilder.dialogForm.discardDescription": "Cet éditeur contient des modifications non enregistrées. Le fermer maintenant les abandonnera.",
   "protocolBuilder.dialogForm.discardTitle": "Abandonner vos modifications ?",

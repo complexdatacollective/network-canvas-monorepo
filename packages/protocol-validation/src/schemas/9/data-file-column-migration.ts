@@ -740,9 +740,13 @@ const filterRuleColumns = (
 
 /**
  * Removes from a side panel's filter each rule about an attribute of the
- * node type that no column is mapped to: one that is encrypted, or whose name
- * cannot be the heading of a column. The panel's rows do not have that
- * attribute, so the rule could never match. A filter left with no rules is
+ * node type that no column is mapped to. Every other attribute that a rule
+ * names is mapped by then (`filterRuleColumns`), so in practice this is an
+ * attribute that is encrypted: a data file is not encrypted, so no column can
+ * be stored in it, and a rule about it is removed rather than kept as a rule
+ * that reads no value. Removing it can change which rows the panel lists (a
+ * filter whose only rule was "has an answer" listed no one, and lists everyone
+ * once it is removed). A filter left with no rules is
  * removed. A rule about an attribute that the codebook does not have is left
  * for validation to report.
  */

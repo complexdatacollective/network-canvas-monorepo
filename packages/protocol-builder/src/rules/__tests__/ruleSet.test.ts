@@ -766,7 +766,7 @@ describe('a rule set that reads the rows of a data file', () => {
         position: 2,
         summary: 'unusable',
         message:
-          'No column of the data file is mapped to the attribute in this rule, so the rule never matches. Map a column to this attribute, or choose another attribute.',
+          'No column of the data file is mapped to the attribute in this rule, so the people in this panel have no value for that attribute. Map a column to this attribute, or choose another attribute.',
       },
     ]);
     expect(

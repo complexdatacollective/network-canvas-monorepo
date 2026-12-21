@@ -16,9 +16,9 @@ const messages = defineMessages({
   ruleAttributeNotMapped: {
     id: 'protocolBuilder.dataFileRules.ruleAttributeNotMapped',
     defaultMessage:
-      'No column of the data file is mapped to the attribute in this rule, so the rule never matches. Map a column to this attribute, or choose another attribute.',
+      'No column of the data file is mapped to the attribute in this rule, so the people in this panel have no value for that attribute. Map a column to this attribute, or choose another attribute.',
     description:
-      'Shown under a filter rule of a side panel that lists the people in a data file, when the rule is about an attribute to which no column of the file is mapped. The people in the panel have only the attributes that a column is mapped to, so the rule cannot match anyone. Columns are mapped to attributes in the same dialog.',
+      'Shown under a filter rule of a side panel that lists the people in a data file, when the rule is about an attribute to which no column of the file is mapped. The people in the panel have only the attributes that a column is mapped to, so the rule reads no value for anyone. Columns are mapped to attributes in the same dialog.',
   },
 });
 
@@ -27,7 +27,7 @@ const messages = defineMessages({
  * those rows: the filter of a side panel that lists a data file. `nodeType`
  * is the node type that the file's columns are stored in, and `attributes`
  * the attributes that a column is mapped to (the panel's `columnMapping`).
- * The rows carry no other attribute, so a rule about one never matches.
+ * The rows carry no other attribute, so a rule about one reads no value.
  *
  * A rule editor is told them by `DataFileRowAttributesProvider`.
  */

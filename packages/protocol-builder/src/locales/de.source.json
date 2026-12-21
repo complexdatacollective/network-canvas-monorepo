@@ -580,7 +580,7 @@
   "protocolBuilder.customShapes.tooLarge": "\"{file}\" is too large. A shape can be at most {limit, number} characters long.",
   "protocolBuilder.customShapes.unreadable": "\"{file}\" could not be read. Choose it again.",
   "protocolBuilder.dataFileRules.attributeNotMapped": "No column of the data file is mapped to this attribute, so this panel cannot be filtered by it.",
-  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "No column of the data file is mapped to the attribute in this rule, so the rule never matches. Map a column to this attribute, or choose another attribute.",
+  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "No column of the data file is mapped to the attribute in this rule, so the people in this panel have no value for that attribute. Map a column to this attribute, or choose another attribute.",
   "protocolBuilder.dialogForm.discardConfirm": "Discard changes",
   "protocolBuilder.dialogForm.discardDescription": "This editor holds changes that have not been saved. Closing it now discards them.",
   "protocolBuilder.dialogForm.discardTitle": "Discard your changes?",

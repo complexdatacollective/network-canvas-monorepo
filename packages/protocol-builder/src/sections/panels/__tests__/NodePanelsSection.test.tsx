@@ -1250,7 +1250,7 @@ describe('a panel filter on an encrypted attribute', () => {
  */
 describe('a panel filter on an attribute that no column is mapped to', () => {
   const ROW_PROBLEM =
-    'No column of the data file is mapped to the attribute in this rule, so the rule never matches. Map a column to this attribute, or choose another attribute.';
+    'No column of the data file is mapped to the attribute in this rule, so the people in this panel have no value for that attribute. Map a column to this attribute, or choose another attribute.';
   const panelFilteredBy = (attribute: string) => ({
     id: testId('panel-1'),
     title: en('People on the roster'),

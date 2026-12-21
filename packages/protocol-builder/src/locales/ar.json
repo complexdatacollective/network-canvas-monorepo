@@ -580,7 +580,7 @@
   "protocolBuilder.customShapes.tooLarge": "الملف «{file}» كبير جدًا. لا يمكن أن يتجاوز طول ملف الشكل {limit, number} من الأحرف.",
   "protocolBuilder.customShapes.unreadable": "تعذّرت قراءة الملف «{file}». اختره مرة أخرى.",
   "protocolBuilder.dataFileRules.attributeNotMapped": "لم يُربط أي عمود من ملف البيانات بهذه السمة، لذا لا يمكن تصفية هذه اللوحة بحسبها.",
-  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "لم يُربط أي عمود من ملف البيانات بالسمة في هذه القاعدة، لذا لا تتطابق القاعدة أبدًا. اربط عمودًا بهذه السمة، أو اختر سمة أخرى.",
+  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "لم يُربط أي عمود من ملف البيانات بالسمة المستخدمة في هذه القاعدة، لذا ليس لدى الأشخاص في هذه اللوحة أي قيمة لهذه السمة. اربط عمودًا بهذه السمة، أو اختر سمة أخرى.",
   "protocolBuilder.dialogForm.discardConfirm": "تجاهل التغييرات",
   "protocolBuilder.dialogForm.discardDescription": "يحتوي هذا المحرر على تغييرات لم تُحفظ. سيؤدي إغلاقه الآن إلى فقدانها.",
   "protocolBuilder.dialogForm.discardTitle": "تجاهل التغييرات؟",

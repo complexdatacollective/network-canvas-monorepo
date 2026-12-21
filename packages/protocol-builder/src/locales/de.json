@@ -580,7 +580,7 @@
   "protocolBuilder.customShapes.tooLarge": "„{file}“ ist zu groß. Eine Form darf höchstens {limit, number} Zeichen lang sein.",
   "protocolBuilder.customShapes.unreadable": "„{file}“ konnte nicht gelesen werden. Wählen Sie „{file}“ erneut aus.",
   "protocolBuilder.dataFileRules.attributeNotMapped": "Diesem Attribut ist keine Spalte der Datendatei zugeordnet, daher kann dieses Panel nicht danach gefiltert werden.",
-  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "Dem Attribut in dieser Regel ist keine Spalte der Datendatei zugeordnet, daher trifft die Regel nie zu. Ordnen Sie diesem Attribut eine Spalte zu oder wählen Sie ein anderes Attribut.",
+  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "Dem Attribut in dieser Regel ist keine Spalte der Datendatei zugeordnet, daher haben die Personen in diesem Panel keinen Wert für dieses Attribut. Ordnen Sie diesem Attribut eine Spalte zu oder wählen Sie ein anderes Attribut.",
   "protocolBuilder.dialogForm.discardConfirm": "Änderungen verwerfen",
   "protocolBuilder.dialogForm.discardDescription": "Dieser Editor enthält Änderungen, die nicht gespeichert wurden. Wenn Sie ihn jetzt schließen, werden sie verworfen.",
   "protocolBuilder.dialogForm.discardTitle": "Änderungen verwerfen?",

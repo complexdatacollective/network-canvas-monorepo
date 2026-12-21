@@ -580,7 +580,7 @@
   "protocolBuilder.customShapes.tooLarge": "「{file}」太大。形狀最多只能有 {limit, number} 個字元。",
   "protocolBuilder.customShapes.unreadable": "無法讀取「{file}」。請重新選擇。",
   "protocolBuilder.dataFileRules.attributeNotMapped": "資料檔案中沒有任何欄對應至此屬性，因此無法依此屬性篩選此面板。",
-  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "資料檔案中沒有任何欄對應至此規則中的屬性，因此此規則永遠不會符合。請將某一欄對應至此屬性，或選擇其他屬性。",
+  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "資料檔案中沒有任何欄對應至此規則中的屬性，因此此面板中的人員都沒有該屬性的值。請將一欄對應至此屬性，或選擇其他屬性。",
   "protocolBuilder.dialogForm.discardConfirm": "捨棄變更",
   "protocolBuilder.dialogForm.discardDescription": "此編輯器中有尚未儲存的變更。現在關閉將會捨棄這些變更。",
   "protocolBuilder.dialogForm.discardTitle": "要捨棄您的變更嗎？",

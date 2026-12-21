@@ -337,8 +337,8 @@ const findMissingOptionTargets = (
 /**
  * The rules of a side panel's filter that name an attribute of the stage's
  * node type to which no column of the panel's data file is mapped. The
- * panel's rows carry only the mapped attributes, so such a rule never
- * matches a row.
+ * panel's rows carry only the mapped attributes, so such a rule reads no
+ * value on any row, and gives the same result for every row.
  *
  * A rule that names an attribute that does not exist is left to reference
  * validation, and a rule about another entity type to the schema.
@@ -455,7 +455,7 @@ const rosterSettingVariables = (
  * mapped to: on a roster stage, a card, sort or search setting, and on a side
  * panel that lists a data file, a rule of its filter. Such an attribute is
  * never stored on the rows, so the setting would have nothing to show and the
- * rule would never match. An attribute whose options have columns mapped to
+ * rule would read no value on any row. An attribute whose options have columns mapped to
  * them is stored on the rows, as much as one that a column is mapped to.
  *
  * A roster without a mapping is refused by its schema, so its settings are

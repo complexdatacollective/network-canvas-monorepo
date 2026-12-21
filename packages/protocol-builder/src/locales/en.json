@@ -2324,8 +2324,8 @@
     "description": "Why an attribute cannot be chosen for a filter rule of a side panel that lists the people in a data file. Each column of the file is mapped to an attribute in the same dialog, and the people in the panel have only the attributes that a column is mapped to. Shown in the list of attributes, and under the attribute control when a stored rule names one."
   },
   "protocolBuilder.dataFileRules.ruleAttributeNotMapped": {
-    "defaultMessage": "No column of the data file is mapped to the attribute in this rule, so the rule never matches. Map a column to this attribute, or choose another attribute.",
-    "description": "Shown under a filter rule of a side panel that lists the people in a data file, when the rule is about an attribute to which no column of the file is mapped. The people in the panel have only the attributes that a column is mapped to, so the rule cannot match anyone. Columns are mapped to attributes in the same dialog."
+    "defaultMessage": "No column of the data file is mapped to the attribute in this rule, so the people in this panel have no value for that attribute. Map a column to this attribute, or choose another attribute.",
+    "description": "Shown under a filter rule of a side panel that lists the people in a data file, when the rule is about an attribute to which no column of the file is mapped. The people in the panel have only the attributes that a column is mapped to, so the rule reads no value for anyone. Columns are mapped to attributes in the same dialog."
   },
   "protocolBuilder.dialogForm.discardConfirm": {
     "defaultMessage": "Discard changes",

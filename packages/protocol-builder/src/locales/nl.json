@@ -580,7 +580,7 @@
   "protocolBuilder.customShapes.tooLarge": "“{file}” is te groot. Een vorm mag maximaal {limit, number} tekens lang zijn.",
   "protocolBuilder.customShapes.unreadable": "“{file}” kon niet worden gelezen. Kies het opnieuw.",
   "protocolBuilder.dataFileRules.attributeNotMapped": "Er is geen kolom van het gegevensbestand aan dit attribuut gekoppeld, dus dit paneel kan er niet op worden gefilterd.",
-  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "Er is geen kolom uit het gegevensbestand gekoppeld aan het attribuut in deze filterregel, dus voldoet nooit iemand aan de regel. Koppel een kolom aan dit attribuut of kies een ander attribuut.",
+  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "Er is geen kolom van het gegevensbestand aan het attribuut in deze filterregel gekoppeld, dus de personen in dit paneel hebben geen waarde voor dat attribuut. Koppel een kolom aan dit attribuut of kies een ander attribuut.",
   "protocolBuilder.dialogForm.discardConfirm": "Wijzigingen verwerpen",
   "protocolBuilder.dialogForm.discardDescription": "Deze editor bevat wijzigingen die niet zijn opgeslagen. Als je de editor nu sluit, worden ze verworpen.",
   "protocolBuilder.dialogForm.discardTitle": "Je wijzigingen verwerpen?",

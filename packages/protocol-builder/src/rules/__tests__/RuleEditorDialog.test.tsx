@@ -1240,7 +1240,7 @@ describe('an attribute that no column of the data file is mapped to', () => {
   const NOT_MAPPED =
     'No column of the data file is mapped to this attribute, so this panel cannot be filtered by it.';
   const ROW_PROBLEM =
-    'No column of the data file is mapped to the attribute in this rule, so the rule never matches. Map a column to this attribute, or choose another attribute.';
+    'No column of the data file is mapped to the attribute in this rule, so the people in this panel have no value for that attribute. Map a column to this attribute, or choose another attribute.';
   const ageRule: RuleDraft = {
     id: testId('rule-age'),
     type: 'node',

@@ -580,7 +580,7 @@
   "protocolBuilder.customShapes.tooLarge": "“{file}” é grande demais. Uma forma pode ter no máximo {limit, number} caracteres.",
   "protocolBuilder.customShapes.unreadable": "Não foi possível ler “{file}”. Escolha-o novamente.",
   "protocolBuilder.dataFileRules.attributeNotMapped": "Nenhuma coluna do arquivo de dados está associada a este atributo, então este painel não pode ser filtrado por ele.",
-  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "Nenhuma coluna do arquivo de dados está associada ao atributo desta regra, então a regra nunca é atendida. Associe uma coluna a este atributo ou escolha outro atributo.",
+  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "Nenhuma coluna do arquivo de dados está associada ao atributo desta regra, então as pessoas neste painel não têm valor para esse atributo. Associe uma coluna a este atributo ou escolha outro atributo.",
   "protocolBuilder.dialogForm.discardConfirm": "Descartar alterações",
   "protocolBuilder.dialogForm.discardDescription": "Este editor tem alterações que não foram salvas. Se você fechá-lo agora, elas serão descartadas.",
   "protocolBuilder.dialogForm.discardTitle": "Descartar suas alterações?",

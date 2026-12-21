@@ -580,7 +580,7 @@
   "protocolBuilder.customShapes.tooLarge": "“{file}”过大。形状最多只能包含 {limit, number} 个字符。",
   "protocolBuilder.customShapes.unreadable": "无法读取“{file}”。请重新选择。",
   "protocolBuilder.dataFileRules.attributeNotMapped": "数据文件中没有列映射到此属性，因此无法按此属性筛选此面板。",
-  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "数据文件中没有列映射到此规则中的属性，因此此规则永远不会匹配。请将某一列映射到此属性，或选择其他属性。",
+  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "数据文件中没有列映射到此规则中的属性，因此此面板中的人员没有该属性的值。请将某一列映射到此属性，或选择其他属性。",
   "protocolBuilder.dialogForm.discardConfirm": "放弃更改",
   "protocolBuilder.dialogForm.discardDescription": "此编辑器中有尚未保存的更改。现在关闭将放弃这些更改。",
   "protocolBuilder.dialogForm.discardTitle": "放弃您的更改？",

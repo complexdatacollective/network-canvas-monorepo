@@ -580,7 +580,7 @@
   "protocolBuilder.customShapes.tooLarge": "«{file}» è troppo grande. Una forma può contenere al massimo {limit, number} caratteri.",
   "protocolBuilder.customShapes.unreadable": "Non è stato possibile leggere «{file}». Sceglilo di nuovo.",
   "protocolBuilder.dataFileRules.attributeNotMapped": "Nessuna colonna del file di dati è associata a questo attributo, quindi questo pannello non può essere filtrato in base a esso.",
-  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "Nessuna colonna del file di dati è associata all’attributo di questa regola, quindi la regola non corrisponde mai. Associa una colonna a questo attributo, oppure scegli un altro attributo.",
+  "protocolBuilder.dataFileRules.ruleAttributeNotMapped": "Nessuna colonna del file di dati è associata all’attributo di questa regola, quindi le persone in questo pannello non hanno alcun valore per tale attributo. Associa una colonna a questo attributo, oppure scegli un altro attributo.",
   "protocolBuilder.dialogForm.discardConfirm": "Scarta le modifiche",
   "protocolBuilder.dialogForm.discardDescription": "In questo editor ci sono modifiche non salvate. Se lo chiudi ora, andranno perse.",
   "protocolBuilder.dialogForm.discardTitle": "Vuoi scartare le modifiche?",
