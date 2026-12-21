@@ -22,10 +22,11 @@ import { cva, cx, type VariantProps } from './utils/cva';
 /**
  * Outside the interview theme an alert is a light tint of its colour with a
  * darker band along the bottom edge, and the text keeps the colour of the text
- * around it; links take the theme's link colour, which comes from the accent.
+ * around it; links take the alert's colour (a default alert keeps the theme's
+ * link colour).
  * The interview theme (`interview:`) keeps the solid treatment: a full fill in
  * the alert's colour, its contrast ink and a pressed-in edge, with links in
- * the ink and underlined, since no other colour would show against the fill.
+ * the ink, since the alert's colour would not show against the fill.
  * `--alert-tint` comes from the theme, so a dark theme can use a stronger
  * tint.
  *
@@ -49,21 +50,21 @@ const alertVariants = cva({
     'gap-(--alert-gap) px-(--alert-px) py-(--alert-py)',
     '[--alert-gap:--spacing(3)] [--alert-px:--spacing(5)] [--alert-py:--spacing(4)]',
     'interview:[--alert-gap:--spacing(4)] interview:[--alert-px:--spacing(6)]',
-    'interview:[--link-underline-rest:100%_2px] interview:[--link:currentColor]',
+    'interview:[--link:currentColor]',
   ],
   variants: {
     variant: {
       default:
         'interview:[--alert-bg:var(--surface)] interview:text-surface-contrast [--alert-color:currentColor]',
-      info: 'interview:[--alert-bg:var(--info)] interview:text-info-contrast [--alert-color:var(--info)]',
+      info: 'interview:[--alert-bg:var(--info)] interview:text-info-contrast [--alert-color:var(--info)] [--link:var(--info)]',
       destructive:
-        'interview:[--alert-bg:var(--destructive)] interview:text-destructive-contrast [--alert-color:var(--destructive)]',
+        'interview:[--alert-bg:var(--destructive)] interview:text-destructive-contrast [--alert-color:var(--destructive)] [--link:var(--destructive)]',
       success:
-        'interview:[--alert-bg:var(--success)] interview:text-success-contrast [--alert-color:var(--success)]',
+        'interview:[--alert-bg:var(--success)] interview:text-success-contrast [--alert-color:var(--success)] [--link:var(--success)]',
       warning:
-        'interview:[--alert-bg:var(--warning)] interview:text-white [--alert-color:var(--warning)]',
+        'interview:[--alert-bg:var(--warning)] interview:text-white [--alert-color:var(--warning)] [--link:var(--warning)]',
       accent:
-        'interview:[--alert-bg:var(--accent)] interview:text-accent-contrast [--alert-color:var(--accent)]',
+        'interview:[--alert-bg:var(--accent)] interview:text-accent-contrast [--alert-color:var(--accent)] [--link:var(--accent)]',
     },
     fullWidth: {
       // A card among other content: rounded, with its edge and margins.
