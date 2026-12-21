@@ -99,7 +99,7 @@ export function pipedTextProtocol(
         {
           id: EGO_FORM_STAGE_ID,
           type: 'EgoForm',
-          label: en('About you'),
+          label: 'About you',
           form: formOf(
             [
               {
@@ -124,13 +124,13 @@ export function pipedTextProtocol(
         {
           id: INFO_STAGE_ID,
           type: 'Information',
-          label: en('Welcome'),
+          label: 'Welcome',
           content: en('Welcome to the study'),
         },
         {
           id: ANSWERS_STAGE_ID,
           type: 'Information',
-          label: en('Your answers'),
+          label: 'Your answers',
           content: en('How are you'),
         },
         finish,
@@ -411,7 +411,7 @@ export function protocolWithCensus(): CurrentProtocol {
       {
         id: CENSUS_STAGE_ID,
         type: 'DyadCensus',
-        label: { en: 'Who knows whom' },
+        label: 'Who knows whom',
         prompts: [
           {
             id: objectId('census-prompt'),

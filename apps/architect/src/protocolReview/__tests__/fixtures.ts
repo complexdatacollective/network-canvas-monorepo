@@ -89,13 +89,13 @@ export const makeProtocol = (
       {
         id: WELCOME_STAGE_ID,
         type: 'Information',
-        label: { en: 'Welcome', fr: 'Bienvenue' },
+        label: 'Welcome',
         content: { en: '# Hello\n\nHi', fr: '# Bonjour\n\nSalut' },
       },
       {
         id: NAMES_STAGE_ID,
         type: 'NameGeneratorQuickAdd',
-        label: { en: 'Names', fr: 'Noms' },
+        label: 'Names',
         subject: { entity: 'node', types: [PERSON] },
         quickAdd: asEntityAttributeReference(NAME_VAR),
         prompts: [
@@ -108,7 +108,7 @@ export const makeProtocol = (
         type: 'FinishSession',
         mode: 'confirmation',
         outcome: 'completed',
-        label: { en: 'Finish', fr: 'Fin' },
+        label: 'Finish',
         finishLabel: { en: 'Finish', fr: 'Terminer' },
         finishConfirmation: { en: 'Finish now?', fr: 'Terminer ?' },
         finishFailed: { en: 'Could not finish.', fr: 'Échec.' },

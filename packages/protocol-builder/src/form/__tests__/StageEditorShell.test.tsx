@@ -221,7 +221,7 @@ describe('StageEditorShell', () => {
     expect(written?.stageDocument).toEqual({
       id: harness.seeded.id,
       type: 'Information',
-      label: en('Welcome'),
+      label: 'Welcome',
       content: en('A new heading'),
     });
   });

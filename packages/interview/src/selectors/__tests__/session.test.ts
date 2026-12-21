@@ -99,7 +99,7 @@ describe('getNetworkNodesForPrompt', () => {
     const nameGenerator = (stage: string) => ({
       id: testId(stage),
       type: 'NameGeneratorQuickAdd' as const,
-      label: { en: stage },
+      label: stage,
       subject: { entity: 'node' as const, types: [PERSON] },
       quickAdd: asEntityAttributeReference(NAME),
       prompts: [{ id: testId(`${stage}-prompt`), text: { en: stage } }],
@@ -171,7 +171,7 @@ describe('getNetworkNodesForType', () => {
   ): CurrentProtocol['stages'][number] => ({
     id: testId('people'),
     type: 'NameGeneratorQuickAdd',
-    label: { en: 'People' },
+    label: 'People',
     subject: { entity: 'node', types },
     quickAdd: asEntityAttributeReference(NAME),
     prompts: [{ id: testId('people-prompt'), text: { en: 'People' } }],
@@ -181,7 +181,7 @@ describe('getNetworkNodesForType', () => {
   ): CurrentProtocol['stages'][number] => ({
     id: testId('composer'),
     type: 'NetworkComposer',
-    label: { en: 'Compose' },
+    label: 'Compose',
     layout: testVariableId('layout'),
     background: { concentricCircles: 1 },
     nodes: types.map((type) => ({
@@ -335,7 +335,7 @@ describe('stage filter rules naming a layout', () => {
         {
           id: testId('placed-form'),
           type: 'AlterForm',
-          label: { en: 'Placed people' },
+          label: 'Placed people',
           subject: { entity: 'node', types: [PERSON] },
           filter: {
             join: 'AND',
@@ -450,7 +450,7 @@ describe('stage filters on a Sociogram showing two node types', () => {
         {
           id: testId('map'),
           type: 'Sociogram',
-          label: { en: 'Map' },
+          label: 'Map',
           subject: { entity: 'node', types: [PERSON, PET] },
           layout: LAYOUT,
           background: { concentricCircles: 3 },

@@ -65,7 +65,7 @@ const renderStage = (type: string) =>
     >
       <Stage
         id="stage"
-        label={{ en: 'A stage' }}
+        label="A stage"
         stageNumber={1}
         type={type}
         configuration={{}}
@@ -99,7 +99,7 @@ describe('Protocol Summary stage', () => {
       >
         <Stage
           id="finish"
-          label={{ en: 'End of the interview' }}
+          label="End of the interview"
           stageNumber={2}
           type="FinishSession"
           configuration={{
@@ -144,7 +144,7 @@ describe('Protocol Summary stage', () => {
       >
         <Stage
           id="finish"
-          label={{ en: 'End of the interview' }}
+          label="End of the interview"
           stageNumber={2}
           type="FinishSession"
           configuration={{
@@ -175,7 +175,7 @@ describe('Protocol Summary stage', () => {
       >
         <Stage
           id="languages"
-          label={{ en: 'Languages' }}
+          label="Languages"
           stageNumber={1}
           type="LanguageChooser"
           configuration={{ title: { en: 'Choose a language' } }}
@@ -196,7 +196,7 @@ describe('Protocol Summary stage', () => {
       >
         <Stage
           id="roster"
-          label={{ en: 'Classmates' }}
+          label="Classmates"
           stageNumber={3}
           type="NameGeneratorRoster"
           configuration={{ panelTitle: { en: 'Your classmates' } }}
@@ -235,7 +235,7 @@ describe('Protocol Summary edge labels participants see', () => {
       >
         <Stage
           id="stage"
-          label={{ en: 'A stage' }}
+          label="A stage"
           stageNumber={1}
           type={type}
           configuration={configuration}
@@ -314,7 +314,7 @@ describe('Protocol Summary edge labels participants see', () => {
         >
           <Stage
             id="stage"
-            label={{ en: 'A stage' }}
+            label="A stage"
             stageNumber={1}
             type="Narrative"
             configuration={{
@@ -488,7 +488,7 @@ describe('Protocol Summary node types a Network Composer adds', () => {
       >
         <Stage
           id="stage"
-          label={{ en: 'A stage' }}
+          label="A stage"
           stageNumber={1}
           type="NetworkComposer"
           configuration={{
@@ -546,7 +546,7 @@ describe('Protocol Summary stage wording that the interview fills in', () => {
       >
         <Stage
           id="generator"
-          label={{ en: 'Friends' }}
+          label="Friends"
           stageNumber={4}
           type="NameGenerator"
           configuration={{
@@ -597,7 +597,7 @@ describe('Protocol Summary form text that shows values', () => {
       >
         <Stage
           id="alter-form"
-          label={{ en: 'About each person' }}
+          label="About each person"
           stageNumber={5}
           type="AlterForm"
           configuration={{
@@ -665,7 +665,7 @@ describe('Protocol Summary form text', () => {
       >
         <Stage
           id="ego-form"
-          label={{ en: 'Your situation' }}
+          label="Your situation"
           stageNumber={2}
           type="EgoForm"
           configuration={{
@@ -741,7 +741,7 @@ describe('Protocol Summary form text', () => {
       >
         <Stage
           id="ego-form"
-          label={{ ar: 'وضعك' }}
+          label="وضعك"
           stageNumber={2}
           type="EgoForm"
           configuration={{
@@ -799,7 +799,7 @@ describe('Protocol Summary text that reads by a number answer', () => {
       >
         <Stage
           id="hours"
-          label={{ cs: 'Hodiny' }}
+          label="Hodiny"
           stageNumber={6}
           type="Information"
           configuration={{
@@ -854,7 +854,7 @@ describe('Protocol Summary layouts', () => {
       >
         <Stage
           id="stage"
-          label={{ en: 'A stage' }}
+          label="A stage"
           stageNumber={1}
           type={type}
           configuration={configuration}
@@ -951,7 +951,7 @@ describe('Protocol Summary layouts', () => {
         >
           <Stage
             id="stage"
-            label={{ en: 'A stage' }}
+            label="A stage"
             stageNumber={1}
             type={type}
             configuration={configuration}
@@ -1027,7 +1027,7 @@ describe('Protocol Summary layouts', () => {
           >
             <Stage
               id="stage"
-              label={{ en: 'A stage' }}
+              label="A stage"
               stageNumber={1}
               type="NameGenerator"
               configuration={{}}
@@ -1078,7 +1078,7 @@ describe('Protocol Summary layouts', () => {
           >
             <Stage
               id="stage"
-              label={{ en: 'A stage' }}
+              label="A stage"
               stageNumber={1}
               type="NameGenerator"
               configuration={{}}

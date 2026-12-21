@@ -771,7 +771,7 @@ const inlineLogicProtocol = (() => {
       {
         id: testId('stage/about'),
         type: 'EgoForm',
-        label: { en: 'About you', fr: 'À propos de vous' },
+        label: 'About you',
         conditions: {
           [SAM]: nameIs('Sam'),
           [ALEX]: nameIs('Alex'),
@@ -845,7 +845,7 @@ const answersLogicProtocol = (() => {
       {
         id: testId('stage/mood'),
         type: 'EgoForm',
-        label: { en: 'Mood' },
+        label: 'Mood',
         form: { content: { en: content }, fields: [field] },
       },
     ],

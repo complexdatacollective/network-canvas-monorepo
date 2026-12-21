@@ -104,11 +104,11 @@ const savedProtocol: CurrentProtocol = {
 const stage: Stage = {
   id: STAGE_ID,
   type: 'Information',
-  label: { en: 'A' },
+  label: 'A',
   content: { en: '# A' },
 };
 
-const editedStage: Stage = { ...stage, label: { en: 'A, edited' } };
+const editedStage: Stage = { ...stage, label: 'A, edited' };
 
 /** What the stage editor's chrome publishes while it is open and untouched. */
 const openPristineStageDraft = () => {

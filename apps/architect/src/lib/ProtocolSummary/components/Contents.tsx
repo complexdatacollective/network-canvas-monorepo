@@ -10,7 +10,6 @@ import DualLink from './DualLink';
 import EntityBadge from './EntityBadge';
 import { heldInterfaceText, INTERFACE_TEXT_ANCHOR } from './InterfaceText';
 import SummaryContext from './SummaryContext';
-import { DefaultLanguageText } from './SummaryText';
 const messages = defineMessages({
   numberedStage: {
     id: 'architect.presentation.numberedStage',
@@ -109,11 +108,7 @@ const Contents = () => {
                       position: index + 1,
                       // A stage name may be one long word; it breaks rather
                       // than widening the page.
-                      label: (
-                        <span className="wrap-anywhere">
-                          <DefaultLanguageText value={label} />
-                        </span>
-                      ),
+                      label: <span className="wrap-anywhere">{label}</span>,
                     })}
                   </DualLink>
                 </li>

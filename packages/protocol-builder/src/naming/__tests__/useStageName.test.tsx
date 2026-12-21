@@ -62,7 +62,7 @@ const personNode = (name: string): SectionDoc =>
 const informationStage = (id: string, label: string): SectionDoc => ({
   id,
   type: 'Information',
-  label: { en: label },
+  label: label,
   content: { en: label },
 });
 

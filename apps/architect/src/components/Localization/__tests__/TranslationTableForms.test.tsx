@@ -48,7 +48,7 @@ const protocol = {
     {
       id: 'about',
       type: 'EgoForm',
-      label: { en: 'About you', es: 'Sobre usted' },
+      label: 'About you',
       form: {
         content: {
           en: [
@@ -294,7 +294,7 @@ describe('moving between the cells of the translation table', () => {
         {
           id: 'thanks',
           type: 'Information',
-          label: { en: 'Thanks', es: 'Gracias' },
+          label: 'Thanks',
           content: { en: 'Goodbye', es: 'Adiós' },
         },
       ],
@@ -738,7 +738,7 @@ const nameGeneratorProtocol = (() => {
       {
         id: 'people',
         type: 'NameGenerator',
-        label: { en: 'People', es: 'Personas' },
+        label: 'People',
         subject: { entity: 'node', types: ['person'] },
         prompts: [{ id: 'prompt', text: { en: 'Who?', es: '¿Quién?' } }],
         form: {

@@ -100,7 +100,7 @@ const codebook = {
 const nameGenerator = (english: ContentNodes, spanish: ContentNodes): Stage =>
   ({
     id: testId('name-generator'),
-    label: en('Name generator'),
+    label: 'Name generator',
     type: 'NameGenerator',
     subject: { entity: 'node', types: [PERSON] },
     form: { title: en('Add a person'), ...form(english, spanish) },
@@ -111,7 +111,7 @@ const nameGenerator = (english: ContentNodes, spanish: ContentNodes): Stage =>
 const alterForm = (english: ContentNodes, spanish: ContentNodes): Stage =>
   ({
     id: testId('alter-form'),
-    label: en('About each person'),
+    label: 'About each person',
     type: 'AlterForm',
     subject: { entity: 'node', types: [PERSON] },
     form: form(english, spanish),
@@ -120,7 +120,7 @@ const alterForm = (english: ContentNodes, spanish: ContentNodes): Stage =>
 const egoForm = (english: ContentNodes, spanish: ContentNodes): Stage =>
   ({
     id: testId('ego-form'),
-    label: en('About you'),
+    label: 'About you',
     type: 'EgoForm',
     form: form(english, spanish),
   }) as unknown as Stage;

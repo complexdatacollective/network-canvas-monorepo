@@ -443,7 +443,7 @@ describe('the functions of a stage', () => {
             {
               id: testId('information'),
               type: 'Information',
-              label: localized('Welcome'),
+              label: 'Welcome',
               functions: {
                 [FUNCTION]: {
                   function: 'initials',

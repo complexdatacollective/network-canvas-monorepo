@@ -31,7 +31,6 @@ import { documentWithUpdatedVariable } from '../../../codebook/editing.ts';
 import { useCodebookSectionWrite } from '../../../codebook/writes.ts';
 import { READ_ONLY_MESSAGE } from '../../../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
-import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
 import { quotedNameListValue } from '../../../naming/quotedNameList.ts';
 import type { CodebookSubject } from '../../../protocol-context.ts';
 import { isPresenceOperator } from '../../../rules/operators.ts';
@@ -314,7 +313,6 @@ function NodeTypeAttributes({
  */
 export default function EncryptedAttributesSection() {
   const intl = useAppIntl();
-  const localize = useLocalizedText();
   const { readOnly } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const writeCodebookSection = useCodebookSectionWrite();
@@ -593,7 +591,7 @@ export default function EncryptedAttributesSection() {
                   0,
                 ),
                 stageNames: quotedNameListValue(
-                  using.map(({ stage }) => localize(stage.label).text),
+                  using.map(({ stage }) => stage.label),
                 ),
               },
             ),
@@ -616,7 +614,7 @@ export default function EncryptedAttributesSection() {
               {
                 attributeName: label,
                 stageNames: quotedNameListValue(
-                  mapping.map((stage) => localize(stage.label).text),
+                  mapping.map((stage) => stage.label),
                 ),
               },
             ),

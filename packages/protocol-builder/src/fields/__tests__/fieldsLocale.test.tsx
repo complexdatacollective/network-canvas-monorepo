@@ -67,7 +67,7 @@ const stageFields: SectionDoc = {
 const informationStage = (id: string, label: string): SectionDoc => ({
   id,
   type: 'Information',
-  label: en(label),
+  label: label,
   title: en(label),
   items: [],
 });

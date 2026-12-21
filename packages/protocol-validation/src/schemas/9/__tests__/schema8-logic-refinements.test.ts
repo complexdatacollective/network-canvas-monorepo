@@ -51,7 +51,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           {
             id: 'alterForm1',
             type: 'AlterForm',
-            label: localized('Alter Form'),
+            label: 'Alter Form',
             subject: { entity: 'node', types: ['person'] },
             form: formOf([
               {
@@ -109,7 +109,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           {
             id: 'alterForm1',
             type: 'AlterForm',
-            label: localized('Alter Form'),
+            label: 'Alter Form',
             subject: { entity: 'node', types: ['person'] },
             form: formOf([
               {
@@ -147,7 +147,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             id: 'quickAdd1',
             type: 'NameGeneratorQuickAdd',
             addNamePlaceholder: localized('Type a name, then press Enter'),
-            label: localized('Quick Add'),
+            label: 'Quick Add',
             subject: { entity: 'node', types: ['person'] },
             quickAdd: 'doesNotExist',
             prompts: [{ id: 'p1', text: localized('Add someone') }],
@@ -174,7 +174,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             id: 'quickAdd1',
             type: 'NameGeneratorQuickAdd',
             addNamePlaceholder: localized('Type a name, then press Enter'),
-            label: localized('Quick Add'),
+            label: 'Quick Add',
             subject: { entity: 'node', types: ['person'] },
             quickAdd: 'age',
             prompts: [{ id: 'p1', text: localized('Add someone') }],
@@ -201,7 +201,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             id: 'quickAdd1',
             type: 'NameGeneratorQuickAdd',
             addNamePlaceholder: localized('Type a name, then press Enter'),
-            label: localized('Quick Add'),
+            label: 'Quick Add',
             subject: { entity: 'node', types: ['person'] },
             quickAdd: 'name',
             prompts: [{ id: 'p1', text: localized('Add someone') }],
@@ -223,7 +223,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           {
             id: 'catBin1',
             type: 'CategoricalBin',
-            label: localized('Categorise'),
+            label: 'Categorise',
             subject: { entity: 'node', types: ['person'] },
             prompts: [
               {
@@ -255,7 +255,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           {
             id: 'catBin1',
             type: 'CategoricalBin',
-            label: localized('Categorise'),
+            label: 'Categorise',
             subject: { entity: 'node', types: ['person'] },
             prompts: [
               {
@@ -284,7 +284,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           {
             id: 'sociogram1',
             type: 'Sociogram',
-            label: localized('Sociogram'),
+            label: 'Sociogram',
             subject: { entity: 'node', types: ['person'] },
             layout: 'layoutPosition',
             background: { concentricCircles: 4 },
@@ -334,7 +334,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           {
             id: 'sociogram1',
             type: 'Sociogram',
-            label: localized('Sociogram'),
+            label: 'Sociogram',
             subject: { entity: 'node', types: ['person'] },
             layout: 'layoutPosition',
             background: { concentricCircles: 4 },
@@ -363,7 +363,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           {
             id: 'sociogram1',
             type: 'Sociogram',
-            label: localized('Sociogram'),
+            label: 'Sociogram',
             subject: { entity: 'node', types: ['person'] },
             layout,
             background: { concentricCircles: 4 },
@@ -687,7 +687,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
     const nameGeneratorWithPanels = (panels: readonly unknown[]) => ({
       id: 'nameGen1',
       type: 'NameGenerator',
-      label: localized('Generate'),
+      label: 'Generate',
       subject: { entity: 'node', types: ['person'] },
       form: {
         title: localized('Add person'),
@@ -728,7 +728,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           id: 'quickAdd1',
           type: 'NameGeneratorQuickAdd',
           addNamePlaceholder: localized('Type a name, then press Enter'),
-          label: localized('Generate'),
+          label: 'Generate',
           subject: { entity: 'node', types: ['person'] },
           quickAdd: 'name',
           prompts: [{ id: 'p1', text: localized('Who?') }],

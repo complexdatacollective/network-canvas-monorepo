@@ -2,7 +2,6 @@ import { createSelector } from '@reduxjs/toolkit';
 import { find, findIndex } from 'es-toolkit/compat';
 
 import { withSuppliedWording } from '@codaco/interview/supplied-wording';
-import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
 import { type Asset } from '@codaco/protocol-validation';
 import type { StudyContext } from '@codaco/shared-consts';
 import { canRedo, canUndo } from '~/ducks/middleware/timeline';
@@ -70,9 +69,6 @@ export const getProtocolReviewStudyDetailsDraft = createSelector(
   ({ studyDetails }): StudyDetailsDraft => studyDetails,
 );
 
-export const getLocalization = (state: RootState) =>
-  getProtocol(state)?.localization;
-
 /**
  * A stable identity for "this protocol has no resources", so the selectors
  * derived from the manifest don't recompute — and hand their consumers a fresh
@@ -134,7 +130,7 @@ export const getStageList = createSelector([getProtocol], (protocol) => {
   return stages.map((stage) => ({
     id: stage.id,
     type: stage.type,
-    label: declaredTranslationText(stage.label, protocol?.localization),
+    label: stage.label,
     // A narrative stage is filtered preset by preset rather than as a whole.
     hasFilter:
       stage.type === 'Narrative'

@@ -227,7 +227,7 @@ const edges: NcEdge[] = [
 const sourceStage = {
   id: SOURCE_STAGE_ID,
   type: 'FamilyPedigree' as const,
-  label: { en: 'Family Pedigree' },
+  label: 'Family Pedigree',
   subject: { entity: 'node' as const, types: [NODE_TYPE] },
   prompt: { en: 'Build your pedigree.' },
   nodeConfiguration: {
@@ -250,7 +250,7 @@ function makeNarrativeStage(): NarrativeStage {
   return {
     id: testId('np-1'),
     type: 'NarrativePedigree',
-    label: { en: 'Disease Pedigree' },
+    label: 'Disease Pedigree',
     sourceStageId: SOURCE_STAGE_ID,
     showAtRiskStatuses: false,
     ...narrativePedigreeWords(),
@@ -718,7 +718,7 @@ describe('NarrativePedigreeView — node mode selection', () => {
   // such as the people's names and status summaries, stays in English.
   it('reformats selected condition, status, focus and snapshot in place while preserving authored copy and network data', async () => {
     const stage = makeNarrativeStage();
-    stage.label = { en: 'Árbol **del estudio**' };
+    stage.label = 'Árbol **del estudio**';
     const firstDisease = stage.diseases[0];
     if (!firstDisease) throw new Error('The condition fixture is missing');
     firstDisease.label = { en: 'Condition <b>A</b>' };
@@ -1091,7 +1091,7 @@ function renderCousinView(showAtRiskStatuses = true) {
     narrativeStage: {
       id: testId('np-cousin'),
       type: 'NarrativePedigree',
-      label: { en: 'Cousin Union Disease Pedigree' },
+      label: 'Cousin Union Disease Pedigree',
       sourceStageId: SOURCE_STAGE_ID,
       showAtRiskStatuses,
       ...narrativePedigreeWords(),

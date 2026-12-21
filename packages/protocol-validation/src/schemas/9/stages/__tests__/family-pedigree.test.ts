@@ -33,7 +33,7 @@ import {
 
 const base = {
   id: testId('fp1'),
-  label: localized('Family Pedigree'),
+  label: 'Family Pedigree',
   type: 'FamilyPedigree' as const,
   wording: familyPedigreeWordingIn(),
   subject: { entity: 'node' as const, types: ['person'] },

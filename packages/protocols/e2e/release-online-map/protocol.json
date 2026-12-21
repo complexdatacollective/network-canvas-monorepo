@@ -47,9 +47,7 @@
     {
       "id": "f8b76b05-374d-541c-a353-0b31a53cfdbd",
       "type": "Information",
-      "label": {
-        "en-US": "Welcome"
-      },
+      "label": "Welcome",
       "content": {
         "en-US": "# Welcome\n\n# Release online map\n\nThis protocol includes a map, which needs an internet connection."
       }
@@ -57,9 +55,7 @@
     {
       "id": "56eb19d6-111e-557c-863a-c03d97e34d37",
       "type": "NameGeneratorQuickAdd",
-      "label": {
-        "en-US": "Name people"
-      },
+      "label": "Name people",
       "minNodesNotice": {
         "en-US": "{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}"
       },
@@ -93,9 +89,7 @@
         "en-US": "Outside Selectable Areas"
       },
       "type": "Geospatial",
-      "label": {
-        "en-US": "Map"
-      },
+      "label": "Map",
       "subject": {
         "entity": "node",
         "types": ["0474d37d-b048-53f9-b873-6fe06e02058d"]
@@ -132,9 +126,7 @@
       },
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en-US": "Finish Interview"
-      },
+      "label": "Finish Interview",
       "content": {
         "en-US": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },

@@ -247,7 +247,7 @@ const protocolWithPassphraseRules = (
       {
         id: testId('anonymisation'),
         type: 'Anonymisation' as const,
-        label: localized('Anonymisation'),
+        label: 'Anonymisation',
         explanationText: localized('# Privacy\n\nChoose a passphrase.'),
         ...(validation !== undefined && { validation }),
       },
@@ -1220,7 +1220,7 @@ describe('Migrating introduction panels from schema 8 to 9', () => {
       expect(migrated.stages[2]).toEqual({
         id: expect.any(String),
         type: 'Information',
-        label: localized('Welcome'),
+        label: 'Welcome',
         content: localized('# Welcome\n\nSome questions about them.'),
       });
       expect(migrated.stages[3]).not.toHaveProperty('introductionPanel');
@@ -1495,7 +1495,7 @@ describe('Migrating introduction panels from schema 8 to 9', () => {
       { label: localized('About you') },
       { label: localized('Stage 2') },
       { type: 'Information', content: localized('# About them') },
-      { type: 'AlterForm', label: localized('About them') },
+      { type: 'AlterForm', label: 'About them' },
     ]);
     expect(migrated.stages.slice(0, 2).map(formDocumentOf)).toEqual([
       localized(`# About you\n\n${HIDDEN_FIELD_BLOCK}`),
@@ -1518,7 +1518,7 @@ const schema8WithOtherBin = (other: {
       {
         id: testId('bin'),
         type: 'CategoricalBin' as const,
-        label: localized('Sort them'),
+        label: 'Sort them',
         subject: { entity: 'node' as const, type: 'person' },
         prompts: [
           {
@@ -1622,7 +1622,7 @@ const migratedDeclineLabel = (negativeLabel: string) => {
       {
         id: testId('tie-strength'),
         type: 'TieStrengthCensus' as const,
-        label: localized('Rate them'),
+        label: 'Rate them',
         introductionPanel: {
           title: localized('Rate them'),
           text: localized('Rate each pair.'),
@@ -1676,7 +1676,7 @@ const migratedInformationTitle = (title: string) => {
       {
         id: testId('welcome'),
         type: 'Information' as const,
-        label: localized('Welcome'),
+        label: 'Welcome',
         title: localized('Placeholder'),
         items: [
           {
@@ -1730,7 +1730,7 @@ const migratedNarrative = (label: string) => {
       {
         id: testId('narrative'),
         type: 'Narrative' as const,
-        label: localized('Tell the story'),
+        label: 'Tell the story',
         subject: { entity: 'node' as const, type: 'person' },
         presets: [
           {
@@ -2049,7 +2049,7 @@ const migratedInformationItems = (content: string) => {
       {
         id: testId('welcome'),
         type: 'Information' as const,
-        label: localized('Welcome'),
+        label: 'Welcome',
         title: localized('Welcome'),
         items: [
           {
@@ -2426,7 +2426,7 @@ describe('Migrating stage subjects from schema 8 to 9', () => {
   const edgeForm = {
     id: 'edge-form',
     type: 'AlterEdgeForm',
-    label: localized('Edge form'),
+    label: 'Edge form',
     subject: { entity: 'edge', type: 'knows' },
     form: {
       fields: [
@@ -3678,7 +3678,7 @@ describe("Migrating a Network Composer's node type from schema 8 to 9", () => {
   const composer = {
     id: 'composer',
     type: 'NetworkComposer',
-    label: localized('Compose'),
+    label: 'Compose',
     nodes: [
       {
         id: 'person-entry',

@@ -62,7 +62,7 @@ const protocolState: ProtocolPayload = {
     {
       id: testId('people'),
       type: 'NameGeneratorQuickAdd',
-      label: { en: 'People' },
+      label: 'People',
       subject: { entity: 'node', types: [PERSON] },
       quickAdd: asEntityAttributeReference(NAME),
       prompts: [{ id: PROMPT, text: { en: 'People' } }],

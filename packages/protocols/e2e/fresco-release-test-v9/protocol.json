@@ -344,10 +344,7 @@
     {
       "id": "832fa593-e307-55cf-823f-3b4c5647aa26",
       "type": "LanguageChooser",
-      "label": {
-        "en": "Language",
-        "es": "Idioma"
-      },
+      "label": "Language",
       "title": {
         "en": "Choose a language",
         "es": "Elige un idioma"
@@ -356,10 +353,7 @@
     {
       "id": "322c897b-0762-57f6-93f2-9d44699ca338",
       "type": "Information",
-      "label": {
-        "en": "Welcome",
-        "es": "Bienvenida"
-      },
+      "label": "Welcome",
       "content": {
         "en": "# Welcome\n\nThis interview was started on {now}.",
         "es": "# Bienvenida\n\nEsta entrevista se empezó el {now}."
@@ -368,10 +362,7 @@
     {
       "id": "4badd6ae-28a8-5573-861e-121d5a911938",
       "type": "EgoForm",
-      "label": {
-        "en": "About you",
-        "es": "Sobre ti"
-      },
+      "label": "About you",
       "form": {
         "content": {
           "en": "# About you\n\n![](field:064c0dfc-10e5-541f-9b70-b9119ade6af4)\n\n![](field:5f97e59f-07d3-5078-85da-184308ed8000)",
@@ -400,10 +391,7 @@
     {
       "id": "03c4c152-a167-5d56-bddf-e89e0d52ad6a",
       "type": "Anonymisation",
-      "label": {
-        "en": "Privacy",
-        "es": "Privacidad"
-      },
+      "label": "Privacy",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -432,10 +420,7 @@
     {
       "id": "01aad786-e3ec-5e11-ad7e-a912239cbb5d",
       "type": "Information",
-      "label": {
-        "en": "Greeting",
-        "es": "Saludo"
-      },
+      "label": "Greeting",
       "conditions": {
         "8bcce2f0-6cd2-5936-a081-b841a5797ea3": {
           "rules": [
@@ -458,10 +443,7 @@
     {
       "id": "3f242aec-7da7-5aab-b3e6-7066cceec574",
       "type": "NameGeneratorQuickAdd",
-      "label": {
-        "en": "People",
-        "es": "Personas"
-      },
+      "label": "People",
       "subject": {
         "entity": "node",
         "types": ["f37ad799-bba7-537b-ada5-60eac0036ea1"]
@@ -484,10 +466,7 @@
     {
       "id": "34ae9efa-7037-504c-a629-30283860c2fe",
       "type": "AlterForm",
-      "label": {
-        "en": "About each person",
-        "es": "Sobre cada persona"
-      },
+      "label": "About each person",
       "subject": {
         "entity": "node",
         "types": ["f37ad799-bba7-537b-ada5-60eac0036ea1"]
@@ -512,10 +491,7 @@
     {
       "id": "6c7da068-e884-5ae8-ad55-632d0f1fad78",
       "type": "CategoricalBin",
-      "label": {
-        "en": "Context",
-        "es": "Contexto"
-      },
+      "label": "Context",
       "subject": {
         "entity": "node",
         "types": ["f37ad799-bba7-537b-ada5-60eac0036ea1"]
@@ -542,10 +518,7 @@
     {
       "id": "84550fb5-ea3b-5f8d-acda-684677280003",
       "type": "OrdinalBin",
-      "label": {
-        "en": "Pets",
-        "es": "Mascotas"
-      },
+      "label": "Pets",
       "filter": {
         "rules": [
           {
@@ -579,10 +552,7 @@
     {
       "id": "58c739fd-59d7-5a5b-992d-91ced6827f0f",
       "type": "FamilyPedigree",
-      "label": {
-        "en": "Family",
-        "es": "Familia"
-      },
+      "label": "Family",
       "subject": {
         "entity": "node",
         "types": ["4b00deb4-c117-56d8-b086-8e6fe6c802c1"]
@@ -939,10 +909,7 @@
     {
       "id": "2b5cce6a-7754-5f9f-9304-e21f4dd86f8d",
       "type": "FinishSession",
-      "label": {
-        "en": "Finish Interview",
-        "es": "Finalizar entrevista"
-      },
+      "label": "Finish Interview",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview.",
         "es": "# Finalizar entrevista\n\nHas llegado al final de la entrevista."
@@ -969,10 +936,7 @@
     {
       "id": "1dd347f7-e4ba-5467-9778-03c9bc9ea149",
       "type": "FinishSession",
-      "label": {
-        "en": "Not taking part",
-        "es": "No participa"
-      },
+      "label": "Not taking part",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now.",
         "es": "# Finalizar entrevista\n\nHas llegado al final de la entrevista. Si estás conforme con la información que has introducido, puedes finalizar la entrevista ahora."

@@ -621,7 +621,7 @@ function PresetLayoutAdvisory({ presetId }: Readonly<{ presetId: unknown }>) {
     return {
       id: identity.id,
       type: 'Narrative',
-      label: {},
+      label: '',
       subject: { entity: 'node', types: [first, ...rest] },
       background: { concentricCircles: 0 },
       presets: [{ id: presetId, label: {}, layout }],

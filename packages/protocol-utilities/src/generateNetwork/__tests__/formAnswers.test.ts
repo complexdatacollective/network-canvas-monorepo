@@ -129,7 +129,7 @@ const egoForm = (
 ): Stage =>
   ({
     id,
-    label: en('About you'),
+    label: 'About you',
     type: 'EgoForm',
     conditions: {
       [NEVER_MET]: {
@@ -154,7 +154,7 @@ const nameGenerator = (
 ): Stage =>
   ({
     id: testId('name-generator'),
-    label: en('Name generator'),
+    label: 'Name generator',
     type: 'NameGenerator',
     subject: { entity: 'node', types: [PERSON] },
     form: {
@@ -173,7 +173,7 @@ const alterForm = (
 ): Stage =>
   ({
     id: testId('alter-form'),
-    label: en('About each person'),
+    label: 'About each person',
     type: 'AlterForm',
     subject: { entity: 'node', types: [PERSON] },
     form: { content, fields: variables.map(formField) },
@@ -182,7 +182,7 @@ const alterForm = (
 
 const dyadCensus: Stage = {
   id: testId('dyad-census'),
-  label: en('Who knows whom'),
+  label: 'Who knows whom',
   type: 'DyadCensus',
   prompts: [
     {
@@ -197,7 +197,7 @@ const dyadCensus: Stage = {
 const alterEdgeForm = (content: ContentNodes, variables: string[]): Stage =>
   ({
     id: testId('alter-edge-form'),
-    label: en('About each relationship'),
+    label: 'About each relationship',
     type: 'AlterEdgeForm',
     subject: { entity: 'edge', type: KNOWS },
     form: {

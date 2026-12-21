@@ -13,7 +13,7 @@ const KNOWS = testTypeId('knows');
 
 const stage = {
   id: createProtocolObjectId(),
-  label: { en: 'Compose' },
+  label: 'Compose',
   type: 'NetworkComposer',
   layout: testVariableId('layoutPosition'),
   background: { concentricCircles: 4 },

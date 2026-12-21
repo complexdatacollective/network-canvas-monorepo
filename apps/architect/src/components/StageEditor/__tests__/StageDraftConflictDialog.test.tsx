@@ -78,7 +78,7 @@ const protocol: CurrentProtocol = {
     {
       id: STAGE_ID,
       type: 'Information',
-      label: { en: 'A' },
+      label: 'A',
       content: { en: '# A' },
     },
   ],
@@ -88,7 +88,7 @@ const protocol: CurrentProtocol = {
 const editedStage: Stage = {
   id: STAGE_ID,
   type: 'Information',
-  label: { en: 'A, edited' },
+  label: 'A, edited',
   content: { en: '# A' },
 };
 

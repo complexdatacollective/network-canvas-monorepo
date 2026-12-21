@@ -21,7 +21,6 @@ import {
   dynamicAttributeOf,
 } from '../fields/dynamicText/DynamicAttributeDialog.tsx';
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
-import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import type { CodebookEntityDraft } from './editing.ts';
@@ -162,10 +161,10 @@ const valueNamesIn = (value: unknown): string[] => {
 const placesShowing = (
   draft: EntityDefinition,
   self: CodebookSubject['entity'],
-  stages: readonly Readonly<{ id: string; label: unknown }>[],
+  stages: readonly Readonly<{ id: string; label: string }>[],
   id: string,
 ): Readonly<{
-  stages: readonly Readonly<{ id: string; label: unknown }>[];
+  stages: readonly Readonly<{ id: string; label: string }>[];
   label: boolean;
   dynamicAttributes: readonly string[];
 }> => {
@@ -219,7 +218,6 @@ export default function DynamicAttributesSection({
 }: CodebookDefinitionSectionProps) {
   const intl = useAppIntl();
   const { codebook, orderedStages } = useProtocolContext();
-  const localizedText = useLocalizedText();
   // Opened to one of the dynamic attributes (from the codebook's list), its
   // dialog opens with the editor.
   const [session, setSession] = useState<DialogSession | null>(() =>
@@ -238,7 +236,7 @@ export default function DynamicAttributesSection({
     const named = [
       ...places.stages.map((stage) =>
         intl.formatMessage(messages.inStage, {
-          name: localizedText(stage.label).text,
+          name: stage.label,
         }),
       ),
       ...(places.label ? [intl.formatMessage(messages.inLabel)] : []),

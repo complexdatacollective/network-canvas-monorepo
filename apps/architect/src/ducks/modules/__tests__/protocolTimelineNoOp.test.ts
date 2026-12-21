@@ -211,7 +211,7 @@ describe('clearing the active protocol and undo history', () => {
       {
         id: createProtocolObjectId(),
         type: 'Information',
-        label: { en: 'Sensitive prompt text' },
+        label: 'Sensitive prompt text',
         content: { en: '# Sensitive prompt text' },
       },
     ],

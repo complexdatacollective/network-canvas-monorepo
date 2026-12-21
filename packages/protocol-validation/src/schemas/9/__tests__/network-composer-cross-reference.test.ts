@@ -8,7 +8,7 @@ import { ComponentTypes } from '../variables/types.ts';
 
 const baseStage = {
   id: 'nc1',
-  label: localized('Build the network'),
+  label: 'Build the network',
   type: 'NetworkComposer',
   nodes: [
     {

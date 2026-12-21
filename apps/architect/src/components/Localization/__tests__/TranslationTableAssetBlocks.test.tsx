@@ -39,13 +39,13 @@ const protocol = testProtocol({
     {
       id: createProtocolObjectId(),
       type: 'Information',
-      label: { en: 'Welcome', fr: 'Bienvenue' },
+      label: 'Welcome',
       content: { en: ENGLISH, fr: FRENCH },
     },
     {
       id: createProtocolObjectId(),
       type: 'DyadCensus',
-      label: { en: 'Names', fr: 'Noms' },
+      label: 'Names',
       prompts: [
         {
           id: createProtocolObjectId(),

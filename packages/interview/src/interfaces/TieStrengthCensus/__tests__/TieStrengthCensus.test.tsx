@@ -68,7 +68,7 @@ const NAME_VAR = testVariableId('name');
 const stage: StageProps<'TieStrengthCensus'>['stage'] = {
   id: testId('tsc1'),
   type: 'TieStrengthCensus',
-  label: { en: 'Tie Strength' },
+  label: 'Tie Strength',
   prompts: [
     {
       id: testId('p1'),

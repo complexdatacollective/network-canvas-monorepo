@@ -75,9 +75,7 @@
     {
       "id": "f62aed0d-b6a3-5c12-9864-f28ea9b3cca6",
       "type": "Information",
-      "label": {
-        "en-US": "Welcome"
-      },
+      "label": "Welcome",
       "content": {
         "en-US": "# Welcome\n\n# Welcome\n\nThanks for taking part."
       }
@@ -85,9 +83,7 @@
     {
       "id": "f11f8918-b324-55c7-80ca-4f473bceb34f",
       "type": "EgoForm",
-      "label": {
-        "en-US": "About you"
-      },
+      "label": "About you",
       "form": {
         "content": {
           "en-US": "# Introduction\n\nTell us about **you**.\n\n![](field:6c796996-4804-5e39-a916-76c2f4b9125f)"
@@ -112,9 +108,7 @@
         "en-US": "You have completed this task. Click the next arrow to continue."
       },
       "type": "NameGeneratorQuickAdd",
-      "label": {
-        "en-US": "Name people"
-      },
+      "label": "Name people",
       "subject": {
         "entity": "node",
         "types": ["6c139b87-6a3c-5590-819d-1fe9355f6863"]
@@ -139,9 +133,7 @@
     {
       "id": "1710422d-2b59-5d80-8c4d-9b6520529c46",
       "type": "Sociogram",
-      "label": {
-        "en-US": "Connect people"
-      },
+      "label": "Connect people",
       "subject": {
         "entity": "node",
         "types": ["6c139b87-6a3c-5590-819d-1fe9355f6863"]
@@ -183,9 +175,7 @@
       },
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en-US": "Finish Interview"
-      },
+      "label": "Finish Interview",
       "content": {
         "en-US": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },

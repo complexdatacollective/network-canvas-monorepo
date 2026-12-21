@@ -113,21 +113,21 @@ function conflictProtocol(): CurrentProtocol {
           {
             id: createProtocolObjectId(),
             type: 'AlterForm',
-            label: { en: 'Person Details' },
+            label: 'Person Details',
             subject: { entity: 'node', types: ['person'] },
             form: oneFieldForm('sharedVar', 'Shared field prompt'),
           },
           {
             id: createProtocolObjectId(),
             type: 'AlterForm',
-            label: { en: 'Extra Person Form' },
+            label: 'Extra Person Form',
             subject: { entity: 'node', types: ['person'] },
             form: oneFieldForm('formOnlyVar', 'Form only field prompt'),
           },
           {
             id: createProtocolObjectId(),
             type: 'CategoricalBin',
-            label: { en: 'Contact Category' },
+            label: 'Contact Category',
             subject: { entity: 'node', types: ['person'] },
             prompts: [
               {
@@ -140,7 +140,7 @@ function conflictProtocol(): CurrentProtocol {
           {
             id: createProtocolObjectId(),
             type: 'CategoricalBin',
-            label: { en: 'Extra Category Bin' },
+            label: 'Extra Category Bin',
             subject: { entity: 'node', types: ['person'] },
             prompts: [
               {

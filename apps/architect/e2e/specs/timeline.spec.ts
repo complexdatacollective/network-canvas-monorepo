@@ -11,7 +11,6 @@ import {
 
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
-import { defaultLanguageText } from '../helpers/localized-text.js';
 import { readProtocolJson, settleAfterRefusal } from '../helpers/read-store.js';
 import { acknowledgeRefusal } from '../helpers/refusal.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
@@ -61,7 +60,7 @@ const anyNodeOfFirstType = (protocol: {
 function stagesOf(protocol: CurrentProtocol): Stage[] {
   return protocol.stages.map(({ id, label, type }) => ({
     id,
-    label: defaultLanguageText(protocol, label),
+    label: label,
     type,
   }));
 }
@@ -93,9 +92,7 @@ test('shows the skip-logic icon without a destination note', async ({
   await seed(protocol, { name: 'All Interfaces', assets });
   await gotoProtocol(architectPage);
 
-  const row = new Timeline(architectPage).stageRowByLabel(
-    defaultLanguageText(protocol, firstStage.label),
-  );
+  const row = new Timeline(architectPage).stageRowByLabel(firstStage.label);
   await expect(row.getByRole('img', { name: 'Has skip logic' })).toBeVisible();
   await expect(row.getByText(/^If skipped:/)).toHaveCount(0);
 });
@@ -173,10 +170,7 @@ test('keeps the timeline tab order insertion-point-then-stage', async ({
   // asserted directly: the point that inserts before a stage comes immediately
   // before that stage's own controls, for every stage.
   await tabUntilFocused(architectPage, timeline.insertButtons().first());
-  for (const label of [
-    defaultLanguageText(protocol, first.label),
-    defaultLanguageText(protocol, second.label),
-  ]) {
+  for (const label of [first.label, second.label]) {
     await architectPage.keyboard.press('Tab');
     await expect(timeline.openControl(label)).toBeFocused();
     await architectPage.keyboard.press('Tab');
@@ -448,7 +442,7 @@ test('swaps two stages that end the interview from the keyboard', async ({
   const screenedOut = {
     ...finish,
     id: createProtocolObjectId(),
-    label: { [protocol.localization.defaultLocale]: 'Screened out' },
+    label: 'Screened out',
     outcome: 'ineligible' as const,
   };
   await seed(
@@ -785,9 +779,7 @@ test('blocks a keyboard reorder that would strand a skip destination', async ({
 
   const before = stagesOf(await readProtocolJson(architectPage));
   const timeline = new Timeline(architectPage);
-  const openControl = timeline.openControl(
-    defaultLanguageText(protocol, destination.label),
-  );
+  const openControl = timeline.openControl(destination.label);
   await openControl.focus();
   await openControl.press('ArrowUp');
 
@@ -991,9 +983,7 @@ test('moves focus to the finish stage when the only other stage is deleted', asy
   await recordAnnouncements(architectPage);
 
   const timeline = new Timeline(architectPage);
-  const deleteControl = timeline.deleteControl(
-    defaultLanguageText(protocol, only.label),
-  );
+  const deleteControl = timeline.deleteControl(only.label);
   await deleteControl.focus();
   await deleteControl.press('Enter');
   await architectPage
@@ -1006,7 +996,7 @@ test('moves focus to the finish stage when the only other stage is deleted', asy
   // put focus on.
   await expect(
     architectPage.getByRole('button', {
-      name: `Edit stage 1: ${defaultLanguageText(protocol, finish.label)},`,
+      name: `Edit stage 1: ${finish.label},`,
     }),
   ).toBeFocused();
   await expect

@@ -21,7 +21,7 @@ const protocolWith = (
 const finish = (extra: Readonly<Record<string, unknown>> = {}) => ({
   id: 'finish',
   type: 'FinishSession',
-  label: { en: 'Finish' },
+  label: 'Finish',
   ...extra,
 });
 
@@ -30,7 +30,7 @@ describe('a protocol with the wording it shows written out', () => {
     const stored = protocolWith({
       stages: [
         finish({ finishLabel: { en: 'All done', sw: 'Maliza' } }),
-        { id: 'info', type: 'Information', label: { en: 'Welcome' } },
+        { id: 'info', type: 'Information', label: 'Welcome' },
       ],
       interfaceText: { navigation: { back: { de: 'Vorherige Seite' } } },
     });

@@ -16,7 +16,7 @@ const personEntry = {
 
 const validStage = {
   id: testId('nc1'),
-  label: localized('Build the network'),
+  label: 'Build the network',
   type: 'NetworkComposer',
   nodes: [personEntry],
   layout: 'layoutPosition',
@@ -202,7 +202,7 @@ describe('stage discriminated union', () => {
 const baseStageWithComponent = {
   id: testId('s1'),
   type: 'NetworkComposer' as const,
-  label: localized('Compose'),
+  label: 'Compose',
   nodes: [
     {
       id: testId('personEntry'),

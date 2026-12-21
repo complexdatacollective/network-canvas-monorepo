@@ -19,7 +19,7 @@ import DualLink from './DualLink';
 import { SummaryValue } from './helpers';
 import MiniTable from './MiniTable';
 import SummaryContext, { type IndexEntry } from './SummaryContext';
-import { DefaultLanguageText, SummaryMarkdown } from './SummaryText';
+import { SummaryMarkdown } from './SummaryText';
 const messages = defineMessages({
   name: {
     id: 'architect.protocolSummary.variables.name',
@@ -155,9 +155,7 @@ const Variables = ({ variables }: VariablesProps) => {
                           <DualLink to={`#stage-${stage.id}`}>
                             {/* A stage name may be one long word; it breaks
                                 rather than widening the table. */}
-                            <span className="wrap-anywhere">
-                              <DefaultLanguageText value={stage.label} />
-                            </span>
+                            <span className="wrap-anywhere">{stage.label}</span>
                           </DualLink>
                         ) : (
                           <span className="wrap-anywhere">{label}</span>

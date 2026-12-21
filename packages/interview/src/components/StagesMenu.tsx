@@ -24,7 +24,6 @@ import manifest, {
 import { useCurrentStep } from '../contexts/CurrentStepContext';
 import { interfaceTextMessages } from '../i18n/interfaceTextMessages';
 import { runtimeMessages as messages } from '../i18n/runtimeMessages';
-import { useResolveLocalizedString } from '../localization/ProtocolLocalizationProvider';
 import {
   getSkipMap,
   getStageAvailabilityMap,
@@ -166,7 +165,6 @@ const makeVariants = (steps: Steps, reduce: boolean): MenuVariants => ({
 
 function StageList({ onSelect, revealed }: StageListProps) {
   const intl = useAppIntl();
-  const resolve = useResolveLocalizedString();
   const stages = useSelector(getStages);
   const { displayedStep: currentStageIndex } = useCurrentStep();
   const availabilityMap = useSelector(getStageAvailabilityMap);
@@ -188,7 +186,7 @@ function StageList({ onSelect, revealed }: StageListProps) {
     () =>
       stages.flatMap((stage, index) => {
         if (stage.type === 'FinishSession') return [];
-        const label = resolve(stage.label).text;
+        const { label } = stage;
         return [
           {
             id: stage.id,
@@ -202,7 +200,7 @@ function StageList({ onSelect, revealed }: StageListProps) {
           },
         ];
       }),
-    [stages, currentStageIndex, availabilityMap, skipMap, intl, resolve],
+    [stages, currentStageIndex, availabilityMap, skipMap, intl],
   );
 
   const currentId = items.find((item) => item.isCurrent)?.id;

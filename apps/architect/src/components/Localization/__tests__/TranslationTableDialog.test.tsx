@@ -29,7 +29,7 @@ const bilingual: CurrentProtocol = {
     {
       id: createProtocolObjectId(),
       type: 'Information',
-      label: { en: 'Welcome' },
+      label: 'Welcome',
       content: { en: '# Hello\n\nRead **this** first' },
     },
   ],

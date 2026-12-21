@@ -41,8 +41,6 @@ export type StageCheckInput = StageDraftParts &
      */
     fieldVerdicts: Readonly<Record<string, readonly string[]>>;
     localization: LocalizationDeclaration | undefined;
-    /** The language being edited, which names another stage by its label. */
-    locale?: LocaleTag | undefined;
     /** The name of a language, for a problem in the wording of one language. */
     languageName?: ((locale: LocaleTag) => string) | undefined;
   }>;
@@ -165,8 +163,6 @@ export async function checkStageDraft(
       stageIndex,
       inserted,
       wording: wordingKeys,
-      localization,
-      locale: input.locale,
     });
     switch (anchor.kind) {
       case 'stage': {

@@ -27,13 +27,13 @@ const protocol = {
     {
       id: createProtocolObjectId(),
       type: 'Information',
-      label: { en: 'Source', fr: 'Source' },
+      label: 'Source',
       content: { en: '# Source', fr: '# Source' },
     },
     {
       id: DEBRIEF_STAGE_ID,
       type: 'Information',
-      label: { en: 'Debrief', fr: 'Bilan' },
+      label: 'Debrief',
       content: { en: '# Debrief', fr: '# Bilan' },
     },
   ],

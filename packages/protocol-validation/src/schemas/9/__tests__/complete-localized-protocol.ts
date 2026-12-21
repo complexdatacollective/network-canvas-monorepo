@@ -243,13 +243,13 @@ const protocolDocument = () => ({
     {
       id: 'chooser',
       type: 'LanguageChooser',
-      label: localized('Language'),
+      label: 'Language',
       title: localized('Language title'),
     },
     {
       id: 'information',
       type: 'Information',
-      label: localized('Welcome'),
+      label: 'Welcome',
       content: localized(
         '# Welcome title\n\nWelcome text\n\n![Image caption](asset:img)',
       ),
@@ -257,7 +257,7 @@ const protocolDocument = () => ({
     {
       id: 'egoForm',
       type: 'EgoForm',
-      label: localized('About you'),
+      label: 'About you',
       form: formOf(
         [
           {
@@ -273,7 +273,7 @@ const protocolDocument = () => ({
     {
       id: 'nameGenerator',
       type: 'NameGenerator',
-      label: localized('Name people'),
+      label: 'Name people',
       subject: { entity: 'node', types: ['person'] },
       form: {
         title: localized('Add a person'),
@@ -307,7 +307,7 @@ const protocolDocument = () => ({
       id: 'quickAdd',
       type: 'NameGeneratorQuickAdd',
       addNamePlaceholder: localized('Type a name, then press Enter'),
-      label: localized('Quick add'),
+      label: 'Quick add',
       subject: { entity: 'node', types: ['person'] },
       quickAdd: 'name',
       prompts: [{ id: 'p1', text: localized('Who else?') }],
@@ -316,7 +316,7 @@ const protocolDocument = () => ({
       id: 'roster',
       type: 'NameGeneratorRoster',
       allAddedNotice: localized('There is nothing left to add from this list.'),
-      label: localized('Roster'),
+      label: 'Roster',
       subject: { entity: 'node', types: ['person'] },
       dataSource: 'roster',
       columnMapping: [{ column: 'name', variable: 'name' }],
@@ -342,7 +342,7 @@ const protocolDocument = () => ({
     {
       id: 'sociogram',
       type: 'Sociogram',
-      label: localized('Sociogram'),
+      label: 'Sociogram',
       subject: { entity: 'node', types: ['person'] },
       background: { concentricCircles: 3 },
       layout: 'layoutPosition',
@@ -367,7 +367,7 @@ const protocolDocument = () => ({
     {
       id: 'composer',
       type: 'NetworkComposer',
-      label: localized('Composer'),
+      label: 'Composer',
       layout: 'layoutPosition',
       background: { concentricCircles: 3 },
       convexHullVariable: 'category',
@@ -421,7 +421,7 @@ const protocolDocument = () => ({
     {
       id: 'alterForm',
       type: 'AlterForm',
-      label: localized('About them'),
+      label: 'About them',
       subject: { entity: 'node', types: ['person'] },
       form: formOf([
         {
@@ -434,7 +434,7 @@ const protocolDocument = () => ({
     {
       id: 'alterEdgeForm',
       type: 'AlterEdgeForm',
-      label: localized('About ties'),
+      label: 'About ties',
       subject: { entity: 'edge', type: 'knows' },
       form: formOf([
         { id: 'field-1', variable: 'note', prompt: localized('Note') },
@@ -443,7 +443,7 @@ const protocolDocument = () => ({
     {
       id: 'dyadCensus',
       type: 'DyadCensus',
-      label: localized('Pairs'),
+      label: 'Pairs',
       prompts: [
         {
           id: 'p1',
@@ -456,7 +456,7 @@ const protocolDocument = () => ({
     {
       id: 'tieStrength',
       type: 'TieStrengthCensus',
-      label: localized('Tie strength'),
+      label: 'Tie strength',
       prompts: [
         {
           id: 'p1',
@@ -471,7 +471,7 @@ const protocolDocument = () => ({
     {
       id: 'ordinalBin',
       type: 'OrdinalBin',
-      label: localized('Ordinal'),
+      label: 'Ordinal',
       subject: { entity: 'node', types: ['person'] },
       behaviours: { requireCompletePlacement: true },
       unplacedNodesNotice: localized('Place everyone to continue'),
@@ -487,7 +487,7 @@ const protocolDocument = () => ({
     {
       id: 'categoricalBin',
       type: 'CategoricalBin',
-      label: localized('Categorical'),
+      label: 'Categorical',
       subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
@@ -503,7 +503,7 @@ const protocolDocument = () => ({
     {
       id: 'narrative',
       type: 'Narrative',
-      label: localized('Narrative'),
+      label: 'Narrative',
       subject: { entity: 'node', types: ['person'] },
       background: { concentricCircles: 3 },
       presets: [
@@ -531,13 +531,13 @@ const protocolDocument = () => ({
     {
       id: 'anonymisation',
       type: 'Anonymisation',
-      label: localized('Privacy'),
+      label: 'Privacy',
       explanationText: localized('# Privacy title\n\nPrivacy body'),
     },
     {
       id: 'oneToMany',
       type: 'OneToManyDyadCensus',
-      label: localized('One to many'),
+      label: 'One to many',
       prompts: [
         {
           id: 'p1',
@@ -552,7 +552,7 @@ const protocolDocument = () => ({
       id: 'geospatial',
       type: 'Geospatial',
       outsideAreasLabel: localized('Outside Selectable Areas'),
-      label: localized('Map'),
+      label: 'Map',
       subject: { entity: 'node', types: ['person'] },
       mapOptions: {
         tokenAssetId: 'token',
@@ -576,7 +576,7 @@ const protocolDocument = () => ({
       id: 'familyPedigree',
       type: 'FamilyPedigree',
       wording: familyPedigreeWordingIn(),
-      label: localized('Family'),
+      label: 'Family',
       subject: { entity: 'node', types: ['relative'] },
       prompt: localized('Build your family'),
       // Participants choose the words, so the protocol holds the framing
@@ -619,7 +619,7 @@ const protocolDocument = () => ({
     {
       id: 'narrativePedigree',
       type: 'NarrativePedigree',
-      label: localized('Family health'),
+      label: 'Family health',
       sourceStageId: 'familyPedigree',
       diseases: [
         {
@@ -646,7 +646,7 @@ const protocolDocument = () => ({
       id: 'finish',
       type: 'FinishSession',
       mode: 'confirmation',
-      label: localized(DEFAULT_FINISH_SESSION_TEXT.en.label),
+      label: DEFAULT_FINISH_SESSION_TEXT.en.label,
       content: localized(DEFAULT_FINISH_SESSION_TEXT.en.content),
       finishedContent: localized(
         DEFAULT_FINISH_SESSION_TEXT.en.finishedContent,

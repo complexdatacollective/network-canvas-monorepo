@@ -56,7 +56,7 @@ const protocol = CurrentProtocolSchema.parse({
     {
       id: ProtocolObjectIdSchema.parse('5b0c2a4e-1f7d-4c3a-8e9b-0a1b2c3d4e11'),
       type: 'NetworkComposer',
-      label: { en: 'Network', fr: 'Réseau' },
+      label: 'Network',
       layout: LAYOUT,
       background: { concentricCircles: 4 },
       conditions: {
@@ -102,7 +102,7 @@ const protocol = CurrentProtocolSchema.parse({
       type: 'FinishSession',
       mode: 'confirmation',
       outcome: 'completed',
-      label: { en: 'Finish', fr: 'Fin' },
+      label: 'Finish',
       content: { en: 'Finish', fr: 'Fin' },
       finishedContent: { en: 'Done', fr: 'Terminé' },
       finishLabel: { en: 'Finish', fr: 'Fin' },

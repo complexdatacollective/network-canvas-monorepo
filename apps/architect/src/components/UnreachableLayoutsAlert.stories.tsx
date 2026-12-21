@@ -53,7 +53,7 @@ const protocol: CurrentProtocol = {
     {
       id: testId('sociogram'),
       type: 'Sociogram',
-      label: label('Place your contacts'),
+      label: 'Place your contacts',
       subject: { entity: 'node', types: [PERSON] },
       layout: CLOSENESS,
       background: { concentricCircles: 4, skewedTowardCenter: true },
@@ -67,7 +67,7 @@ const protocol: CurrentProtocol = {
     {
       id: testId('narrative'),
       type: 'Narrative',
-      label: label('Tell us about them'),
+      label: 'Tell us about them',
       subject: { entity: 'node', types: [PERSON, VENUE] },
       background: { concentricCircles: 4 },
       presets: [

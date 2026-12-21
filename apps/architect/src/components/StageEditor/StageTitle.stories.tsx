@@ -19,7 +19,7 @@ const STAGE_SECTION = sectionId({ kind: 'stage', stageId: STAGE_ID });
 const STAGE: SectionDoc = {
   id: STAGE_ID,
   type: 'Information',
-  label: { en: 'Welcome to the study' },
+  label: 'Welcome to the study',
   content: { en: '# Welcome' },
 };
 

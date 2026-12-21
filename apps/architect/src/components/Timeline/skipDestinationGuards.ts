@@ -53,8 +53,7 @@ const finalMessages = defineMessages({
   },
 });
 
-// `label` is the display text, already resolved from the stage's localized
-// label (see `getStageList`).
+// `label` is the stage's name (see `getStageList`).
 type TimelineStage = Pick<Stage, 'id' | 'type'> & {
   label: string;
   skipLogic?: {

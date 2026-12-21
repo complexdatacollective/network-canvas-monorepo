@@ -60,9 +60,9 @@ describe('readProtocolArchive', () => {
       stages: [
         {
           type: 'Information',
-          label: { en: 'Welcome', es: "Qui'en  '{'es'}'" },
+          label: 'Welcome',
         },
-        { type: 'Information', label: { en: 'Only English' } },
+        { type: 'Information', label: 'Only English' },
       ],
     });
 
@@ -78,7 +78,7 @@ describe('readProtocolArchive', () => {
     const file = join(directory, 'undeclared.netcanvas');
     await writeArchive(file, {
       schemaVersion: 9,
-      stages: [{ type: 'Information', label: { en: 'Welcome' } }],
+      stages: [{ type: 'Information', label: 'Welcome' }],
     });
 
     await expect(readProtocolArchive(file)).rejects.toThrow(

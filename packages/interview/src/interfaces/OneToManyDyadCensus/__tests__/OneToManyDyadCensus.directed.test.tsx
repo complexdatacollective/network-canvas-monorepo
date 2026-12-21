@@ -120,7 +120,7 @@ const stageWith = ({
 }): StageProps<'OneToManyDyadCensus'>['stage'] => ({
   id: testId('otm1'),
   type: 'OneToManyDyadCensus',
-  label: { en: 'One to Many' },
+  label: 'One to Many',
   prompts: [
     {
       id: testId('p1'),

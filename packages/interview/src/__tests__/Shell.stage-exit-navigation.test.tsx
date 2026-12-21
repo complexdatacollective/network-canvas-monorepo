@@ -48,7 +48,7 @@ vi.mock('../interfaces', async () => {
 const stage = (name: string) => ({
   id: testId(name),
   type: 'Information' as const,
-  label: { en: name },
+  label: name,
   content: { en: `# ${name}` },
 });
 

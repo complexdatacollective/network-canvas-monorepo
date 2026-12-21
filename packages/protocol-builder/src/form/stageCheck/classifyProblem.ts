@@ -1,10 +1,4 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
-import type {
-  LocaleTag,
-  LocalizationDeclaration,
-} from '@codaco/protocol-validation';
-
-import { declaredTranslationText } from '../../localization/localizedText.ts';
 
 /** A part of the protocol outside the open stage that a problem is in. */
 export type ElsewherePlace =
@@ -94,16 +88,12 @@ export function anchorOf(
     stageIndex,
     inserted,
     wording,
-    localization,
-    locale,
   }: Readonly<{
     protocol: Protocol;
     stageIndex: number;
     /** The stored order does not contain the open stage: see `StageDraftProtocol`. */
     inserted: boolean;
     wording: ReadonlySet<string>;
-    localization: LocalizationDeclaration | undefined;
-    locale: LocaleTag | undefined;
   }>,
 ): ProblemAnchor {
   const [root, second, third, ...inside] = path;
@@ -119,9 +109,8 @@ export function anchorOf(
     if (stageId === undefined) {
       return { kind: 'elsewhere', place: { kind: 'stageOrder' } };
     }
-    const label = isRecord(stage)
-      ? declaredTranslationText(stage.label, localization, locale)
-      : '';
+    const label =
+      isRecord(stage) && typeof stage.label === 'string' ? stage.label : '';
     return {
       kind: 'elsewhere',
       place: {

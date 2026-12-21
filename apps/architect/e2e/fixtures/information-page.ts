@@ -66,7 +66,7 @@ export function informationProtocol(
       {
         id: createProtocolObjectId(),
         type: 'Information',
-        label: { en: INFORMATION_STAGE_NAME },
+        label: INFORMATION_STAGE_NAME,
         content: { en: content },
       },
       ...emptyProtocol().stages,

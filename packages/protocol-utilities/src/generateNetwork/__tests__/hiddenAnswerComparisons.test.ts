@@ -129,7 +129,7 @@ const form = (content: ContentNodes) => ({
 const egoForm = (id: string, content: ContentNodes): Stage =>
   ({
     id: testId(id),
-    label: en('About you'),
+    label: 'About you',
     type: 'EgoForm',
     form: form(content),
   }) as unknown as Stage;
@@ -137,7 +137,7 @@ const egoForm = (id: string, content: ContentNodes): Stage =>
 const nameGenerator = (content: ContentNodes, people: number): Stage =>
   ({
     id: testId('name-generator'),
-    label: en('Name generator'),
+    label: 'Name generator',
     type: 'NameGenerator',
     subject: { entity: 'node', types: [PERSON] },
     form: { title: en('Add a person'), ...form(content) },
@@ -154,7 +154,7 @@ const nameGenerator = (content: ContentNodes, people: number): Stage =>
 const alterForm = (id: string, content: ContentNodes): Stage =>
   ({
     id: testId(id),
-    label: en('About each person'),
+    label: 'About each person',
     type: 'AlterForm',
     subject: { entity: 'node', types: [PERSON] },
     form: form(content),
@@ -162,7 +162,7 @@ const alterForm = (id: string, content: ContentNodes): Stage =>
 
 const dyadCensus = {
   id: testId('dyad-census'),
-  label: en('Who knows whom'),
+  label: 'Who knows whom',
   type: 'DyadCensus',
   prompts: [
     {
@@ -177,7 +177,7 @@ const dyadCensus = {
 const alterEdgeForm = (id: string, content: ContentNodes): Stage =>
   ({
     id: testId(id),
-    label: en('About each relationship'),
+    label: 'About each relationship',
     type: 'AlterEdgeForm',
     subject: { entity: 'edge', type: KNOWS },
     form: form(content),

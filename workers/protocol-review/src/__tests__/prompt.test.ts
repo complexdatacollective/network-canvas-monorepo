@@ -376,8 +376,8 @@ describe('the review message', () => {
       protocol: {
         ...request.protocol,
         stages: [
-          { id: 'a', type: 'Information', label: { en: 'Welcome' } },
-          { id: 'b', type: 'EgoForm', label: { fr: 'Vous' } },
+          { id: 'a', type: 'Information', label: 'Welcome' },
+          { id: 'b', type: 'EgoForm', label: 'Vous' },
         ],
       },
     });

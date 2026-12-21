@@ -16,10 +16,10 @@ import {
 } from './supplied-text.ts';
 
 /**
- * The text a finish stage starts with, in one language. Every value is an ICU
- * message made only of literal text; `content` (the closing screen) and
- * `finishedContent` (the finished screen) are markdown, each opening with its
- * heading.
+ * The text a finish stage starts with, in one language. `label` is the
+ * stage's name, a plain string. `content` (the closing screen) and
+ * `finishedContent` (the finished screen) are ICU messages made only of
+ * literal text, written as markdown, each opening with its heading.
  */
 export type FinishSessionText = Readonly<{
   label: string;
@@ -115,26 +115,28 @@ export const defaultFinishSessionText = (
   locale: LocaleTag,
 ): FinishSessionText | undefined => suppliedTextFor(supplied, locale);
 
-type FinishSessionTextField = keyof FinishSessionText;
+/** The finish stage's text that is translated: everything but its name. */
+type FinishSessionTextField = Exclude<keyof FinishSessionText, 'label'>;
 
 const FINISH_SESSION_TEXT_FIELDS = [
-  'label',
   'content',
   'finishedContent',
 ] as const satisfies readonly FinishSessionTextField[];
 
 /**
- * The finish stage's text fields with the supplied text for every one of the
- * protocol's languages that has it. A language without supplied text is left
- * out, and reported as untranslated like any other missing translation; in
- * the default language, the researcher must write it before the protocol
- * leaves its editor (`findFinishStageTextProblems`).
+ * The finish stage's name and text fields. The name is the supplied name in
+ * the protocol's default language, or empty when there is none there. Each
+ * text field has the supplied text for every one of the protocol's languages
+ * that has it. A language without supplied text is left out, and reported as
+ * untranslated like any other missing translation; in the default language,
+ * the researcher must write it before the protocol leaves its editor
+ * (`findFinishStageTextProblems`).
  */
 export const defaultFinishSessionFields = (
   localization: LocalizationDeclaration,
-): Record<FinishSessionTextField, LocalizedString> => {
+): Readonly<{ label: string }> &
+  Record<FinishSessionTextField, LocalizedString> => {
   const fields: Record<FinishSessionTextField, Record<LocaleTag, string>> = {
-    label: {},
     content: {},
     finishedContent: {},
   };
@@ -145,7 +147,10 @@ export const defaultFinishSessionFields = (
       fields[field][locale] = text[field];
     }
   }
-  return fields;
+  return {
+    label: defaultFinishSessionText(localization.defaultLocale)?.label ?? '',
+    ...fields,
+  };
 };
 
 /**
@@ -176,7 +181,8 @@ export const createDefaultFinishSessionStage = ({
 /**
  * The finish stage's text as it reads after a change to the protocol's
  * languages (see `suppliedTextAfterLanguageChange`): each of its closing
- * text, finished text and stage name that it holds. A language the protocol
+ * text and finished text that it holds. Its name is not translated, and is
+ * not changed. A language the protocol
  * did not have gains the supplied text for each of them with no translation
  * in it, whether or not the researcher has changed it in another language,
  * and the supplied text for a corrected language becomes the supplied text

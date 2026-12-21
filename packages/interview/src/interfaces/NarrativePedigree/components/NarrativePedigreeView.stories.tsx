@@ -115,7 +115,7 @@ const edges: NcEdge[] = [
 const sourceStage = {
   id: SOURCE_STAGE_ID,
   type: 'FamilyPedigree' as const,
-  label: { en: 'Family Pedigree' },
+  label: 'Family Pedigree',
   subject: { entity: 'node' as const, types: [NODE_TYPE] },
   prompt: { en: 'Build your pedigree.' },
   nodeConfiguration: {
@@ -136,7 +136,7 @@ type NarrativeStage = StageProps<'NarrativePedigree'>['stage'];
 const narrativeStage: NarrativeStage = {
   id: testId('np-1'),
   type: 'NarrativePedigree',
-  label: { en: 'Disease Pedigree' },
+  label: 'Disease Pedigree',
   sourceStageId: SOURCE_STAGE_ID,
   showAtRiskStatuses: false,
   ...narrativePedigreeWords(),

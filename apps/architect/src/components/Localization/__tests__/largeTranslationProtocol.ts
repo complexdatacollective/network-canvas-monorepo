@@ -51,7 +51,7 @@ export const largeTranslationProtocol = (stages: number): CurrentProtocol => {
       ...Array.from({ length: stages }, (_, index) => ({
         id: createProtocolObjectId(),
         type: 'Information' as const,
-        label: translations(index, (locale) => `Section ${index} ${locale}`),
+        label: `Section ${index}`,
         content: translations(index, (locale) =>
           [
             `# Heading ${index} ${locale}`,

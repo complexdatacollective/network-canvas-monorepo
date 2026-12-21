@@ -187,7 +187,7 @@ function NodeDrawerStory({
         {
           id: 'stage-1',
           type: 'NameGenerator',
-          label: { en: 'Name Generator' },
+          label: 'Name Generator',
           subject: { entity: 'node', types: [nodeTypes.person.id] },
           prompts: [{ id: 'prompt-1', text: { en: 'Place the people' } }],
         },

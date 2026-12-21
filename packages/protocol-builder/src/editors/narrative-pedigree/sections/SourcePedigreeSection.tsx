@@ -21,7 +21,6 @@ import {
   useStageValue,
 } from '../../../form/stageFormHooks.ts';
 import { useRecheckWhenChanged } from '../../../form/useRecheckWhenChanged.ts';
-import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { useOnResearcherChange } from '../../../sections/researcherChange.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
@@ -98,7 +97,6 @@ const SOURCE_CHANGE_QUESTION: SourceChangeQuestion = Object.freeze({
  */
 export default function SourcePedigreeSection() {
   const intl = useAppIntl();
-  const localize = useLocalizedText();
   const { creation, identity, storeApi } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const sourceStageId = useStageValue(SOURCE_FIELD);
@@ -142,10 +140,10 @@ export default function SourcePedigreeSection() {
       value: option.value,
       label: intl.formatMessage(narrativePedigreeMessages.sourceStageOption, {
         position: option.position,
-        stageLabel: localize(option.label).text,
+        stageLabel: option.label,
       }),
     }),
-    [intl, localize],
+    [intl],
   );
 
   // A stored choice the list no longer contains is still offered, as the
@@ -158,8 +156,7 @@ export default function SourcePedigreeSection() {
     if (problem === null || typeof sourceStageId !== 'string') {
       return options.map(numbered);
     }
-    const chosenName =
-      chosenLabel === undefined ? '' : localize(chosenLabel).text;
+    const chosenName = chosenLabel ?? '';
     return [
       ...options.map(numbered),
       {
@@ -171,7 +168,7 @@ export default function SourcePedigreeSection() {
         disabled: true,
       },
     ];
-  }, [chosenLabel, intl, localize, numbered, options, problem, sourceStageId]);
+  }, [chosenLabel, intl, numbered, options, problem, sourceStageId]);
 
   /**
    * The resolver's verdict, expressed as the control's own validation.

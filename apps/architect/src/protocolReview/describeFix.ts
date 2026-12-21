@@ -1,5 +1,4 @@
 import { isValidationWithNumberValue } from '@codaco/protocol-builder/codebook/variableValidation';
-import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
 import type { Finding } from '@codaco/protocol-review-worker/contract';
 import {
   collectLocalizedStrings,
@@ -80,9 +79,7 @@ const numberSettingOwner = (
   }
   if (segments[0] === 'stages') {
     const stage = protocol.stages.find(({ id }) => id === segments[1]);
-    return stage
-      ? declaredTranslationText(stage.label, protocol.localization) || null
-      : null;
+    return stage?.label || null;
   }
   return null;
 };
@@ -399,7 +396,7 @@ export const resolveFindingLocation = (
         kind: 'stage',
         stageId: stage.id,
         position: index + 1,
-        label: declaredTranslationText(stage.label, protocol.localization),
+        label: stage.label,
         href: `/protocol/stage/${encodeURIComponent(stage.id)}`,
       };
     }

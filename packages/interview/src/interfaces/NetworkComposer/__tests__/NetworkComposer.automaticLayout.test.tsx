@@ -75,7 +75,7 @@ const QUICK_ADD_VAR = testVariableId('var-quick-add');
 const makeStage = (defaultEnabled: boolean) => ({
   id: testId('nc1'),
   type: 'NetworkComposer' as const,
-  label: { en: 'Network Composer' },
+  label: 'Network Composer',
   layout: LAYOUT_VAR,
   nodes: [
     {

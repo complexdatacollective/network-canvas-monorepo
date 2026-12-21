@@ -66,7 +66,7 @@ const protocol: CurrentProtocol = {
     {
       id: SOCIOGRAM,
       type: 'Sociogram',
-      label: { en: 'Place your contacts' },
+      label: 'Place your contacts',
       subject: { entity: 'node', types: [PERSON] },
       layout: CLOSENESS,
       background: { concentricCircles: 4, skewedTowardCenter: true },

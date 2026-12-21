@@ -340,7 +340,7 @@ function StageEditorFormBody({
   const writeRefusal =
     access === 'readOnly' ? READ_ONLY_MESSAGE : NOT_READY_MESSAGE;
   const intl = useAppIntl();
-  const { localization, locale } = useEditingLanguage();
+  const { localization } = useEditingLanguage();
   const { name: languageName } = useLanguageNaming();
   const goToProblem = useGoToProblem();
   const protocol = useProtocolContext();
@@ -491,7 +491,6 @@ function StageEditorFormBody({
    */
   const latestStored = useLatest(storedReading);
   const latestLocalization = useLatest(localization);
-  const latestLocale = useLatest(locale);
   const latestLanguageName = useLatest(languageName);
   const latestResources = useLatest(stagedResources);
 
@@ -565,7 +564,6 @@ function StageEditorFormBody({
                 standing,
                 fieldVerdicts,
                 localization: latestLocalization(),
-                locale: latestLocale(),
                 languageName: latestLanguageName(),
               },
               validate,
@@ -634,7 +632,6 @@ function StageEditorFormBody({
   const checkedInputs = useRef({
     stagedResources,
     localization,
-    locale,
     languageName,
   });
   useEffect(() => {
@@ -642,18 +639,16 @@ function StageEditorFormBody({
     checkedInputs.current = {
       stagedResources,
       localization,
-      locale,
       languageName,
     };
     if (
       previous.stagedResources !== stagedResources ||
       previous.localization !== localization ||
-      previous.locale !== locale ||
       previous.languageName !== languageName
     ) {
       check.changed();
     }
-  }, [check, stagedResources, localization, locale, languageName]);
+  }, [check, stagedResources, localization, languageName]);
   const recheck = useCallback(() => check.recheck(), [check]);
 
   /**

@@ -100,7 +100,7 @@ export const validRequest = (
       {
         id: 'stage-welcome',
         type: 'Information',
-        label: { en: 'Welcome' },
+        label: 'Welcome',
         title: { en: 'Welcome' },
         items: [],
       },

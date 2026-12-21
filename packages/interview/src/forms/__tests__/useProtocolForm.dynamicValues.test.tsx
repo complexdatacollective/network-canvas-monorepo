@@ -96,7 +96,7 @@ const stageShowing = (prompt: string) =>
   ({
     id: 'stage',
     type: 'NameGenerator',
-    label: { en: 'People' },
+    label: 'People',
     subject: { entity: 'node', types: [NODE_TYPE] },
     form: formOf([
       {
@@ -380,7 +380,7 @@ describe('useProtocolForm dynamic values on an edge form', () => {
     const edgeStage = {
       id: 'edges',
       type: 'AlterEdgeForm',
-      label: { en: 'Ties' },
+      label: 'Ties',
       subject: { entity: 'edge', type: KNOWS },
       form,
       functions,
@@ -614,7 +614,7 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
     const stage = {
       id: 'stage',
       type: 'NameGenerator',
-      label: { en: 'People' },
+      label: 'People',
       subject: { entity: 'node', types: [NODE_TYPE] },
       form,
       prompts: [{ id: 'prompt', text: { en: 'Who?' } }],

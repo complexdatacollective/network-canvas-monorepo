@@ -45,7 +45,7 @@ const protocol = {
     {
       id: 'census',
       type: 'DyadCensus',
-      label: { en: 'Census' },
+      label: 'Census',
       prompts: [
         {
           id: 'prompt',

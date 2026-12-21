@@ -32,7 +32,7 @@ const NICKNAME = dynamicValueNameFor({
 const stage = {
   id: 'ego-form',
   type: 'EgoForm',
-  label: { en: 'About you' },
+  label: 'About you',
   // The title is the document's heading, above the field.
   form: formOf(
     [

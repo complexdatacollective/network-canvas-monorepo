@@ -59,7 +59,7 @@ const payload = {
       {
         id: testId('only-stage'),
         type: 'Information',
-        label: { en: 'Only stage' },
+        label: 'Only stage',
         content: { en: '# Only stage' },
       },
     ],

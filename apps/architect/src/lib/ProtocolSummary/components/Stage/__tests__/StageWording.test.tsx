@@ -59,7 +59,7 @@ const renderStage = (type: string, configuration: Record<string, unknown>) =>
   inSummary(
     <Stage
       id="stage"
-      label={{ en: 'A stage' }}
+      label="A stage"
       stageNumber={1}
       type={type}
       configuration={configuration}

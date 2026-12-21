@@ -96,7 +96,7 @@ describe('Forms & prompts schema conformance', () => {
         {
           id: 'ng1',
           type: 'NameGenerator',
-          label: localized('Generate Names'),
+          label: 'Generate Names',
           subject: { entity: 'node', types: ['person'] },
           form: {
             title: localized('Add person'),
@@ -124,7 +124,7 @@ describe('Forms & prompts schema conformance', () => {
         {
           id: 'af1',
           type: 'AlterForm',
-          label: localized('Alter Form'),
+          label: 'Alter Form',
           subject: { entity: 'node', types: ['person'] },
           form: { content: localized('Tell us about them.'), fields: [] },
         },
@@ -147,7 +147,7 @@ describe('Forms & prompts schema conformance', () => {
         {
           id: 'aef1',
           type: 'AlterEdgeForm',
-          label: localized('Alter Edge Form'),
+          label: 'Alter Edge Form',
           subject: { entity: 'edge', type: 'knows' },
           form: { content: localized('Tell us about them.'), fields: [] },
         },
@@ -170,7 +170,7 @@ describe('Forms & prompts schema conformance', () => {
         {
           id: 'ef1',
           type: 'EgoForm',
-          label: localized('Ego Form'),
+          label: 'Ego Form',
           form: { content: localized('# Intro\n\ntext'), fields: [] },
         },
       ]);
@@ -192,7 +192,7 @@ describe('Forms & prompts schema conformance', () => {
         {
           id: 'ng1',
           type: 'NameGenerator',
-          label: localized('Generate Names'),
+          label: 'Generate Names',
           subject: { entity: 'node', types: ['person'] },
           form: {
             title: localized('Add person'),
@@ -221,7 +221,7 @@ describe('Forms & prompts schema conformance', () => {
         {
           id: 'ef1',
           type: 'EgoForm',
-          label: localized('Ego Form'),
+          label: 'Ego Form',
           form: {
             title: localized('Tell us about yourself'),
             ...formOf([
@@ -247,7 +247,7 @@ describe('Forms & prompts schema conformance', () => {
         {
           id: 'af1',
           type: 'AlterForm',
-          label: localized('Alter Form'),
+          label: 'Alter Form',
           subject: { entity: 'node', types: ['person'] },
           form: {
             title: localized('About this person'),
@@ -274,7 +274,7 @@ describe('Forms & prompts schema conformance', () => {
         {
           id: 'aef1',
           type: 'AlterEdgeForm',
-          label: localized('Alter Edge Form'),
+          label: 'Alter Edge Form',
           subject: { entity: 'edge', type: 'knows' },
           form: {
             title: localized('About this relationship'),
@@ -301,7 +301,7 @@ describe('Forms & prompts schema conformance', () => {
         {
           id: 'ef1',
           type: 'EgoForm',
-          label: localized('Ego Form'),
+          label: 'Ego Form',
           form: formOf(
             [
               {
@@ -325,7 +325,7 @@ describe('Forms & prompts schema conformance', () => {
         {
           id: 'ef1',
           type: 'EgoForm',
-          label: localized('Ego Form'),
+          label: 'Ego Form',
           form: formOf([
             {
               id: 'field-1',
@@ -346,7 +346,7 @@ describe('Forms & prompts schema conformance', () => {
         {
           id: 'ef1',
           type: 'EgoForm',
-          label: localized('Ego Form'),
+          label: 'Ego Form',
           form: {
             fields: [
               {
@@ -369,7 +369,7 @@ describe('Forms & prompts schema conformance', () => {
         {
           id: 'ef1',
           type: 'EgoForm',
-          label: localized('Ego Form'),
+          label: 'Ego Form',
           form: formOf([
             {
               id: 'field-1',
@@ -400,7 +400,7 @@ describe('Forms & prompts schema conformance', () => {
         {
           id: 'ng1',
           type: 'NameGenerator',
-          label: localized('Generate Names'),
+          label: 'Generate Names',
           subject: { entity: 'node', types: ['person'] },
           form: {
             title: localized('Add a person'),
@@ -426,7 +426,7 @@ describe('Forms & prompts schema conformance', () => {
     const tieStrengthStage = (negativeLabel: string) => ({
       id: 'tsc1',
       type: 'TieStrengthCensus',
-      label: localized('Tie Strength'),
+      label: 'Tie Strength',
       prompts: [
         {
           id: 'p1',
@@ -460,7 +460,7 @@ describe('Forms & prompts schema conformance', () => {
     const categoricalBinStage = (prompt: Record<string, unknown>) => ({
       id: 'cb1',
       type: 'CategoricalBin',
-      label: localized('Categorical Bin'),
+      label: 'Categorical Bin',
       subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
@@ -649,7 +649,7 @@ describe('Forms & prompts schema conformance', () => {
     const ordinalBinStage = (prompt: Record<string, unknown>) => ({
       id: 'ob1',
       type: 'OrdinalBin',
-      label: localized('Ordinal Bin'),
+      label: 'Ordinal Bin',
       subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
@@ -691,7 +691,7 @@ describe('Forms & prompts schema conformance', () => {
     const nameGeneratorStage = (behaviours: Record<string, number>) => ({
       id: 'ng1',
       type: 'NameGenerator',
-      label: localized('Generate Names'),
+      label: 'Generate Names',
       minNodesNotice: localized(
         '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
       ),
@@ -717,7 +717,7 @@ describe('Forms & prompts schema conformance', () => {
       id: 'ngqa1',
       type: 'NameGeneratorQuickAdd',
       addNamePlaceholder: localized('Type a name, then press Enter'),
-      label: localized('Quick Add'),
+      label: 'Quick Add',
       minNodesNotice: localized(
         '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
       ),
@@ -804,7 +804,7 @@ describe('Forms & prompts schema conformance', () => {
     const nameGeneratorStage = (text: string) => ({
       id: 'ng1',
       type: 'NameGenerator',
-      label: localized('Generate Names'),
+      label: 'Generate Names',
       subject: { entity: 'node', types: ['person'] },
       form: {
         title: localized('Add person'),
@@ -838,7 +838,7 @@ describe('Forms & prompts schema conformance', () => {
     const nameGeneratorStage = (prompt: string) => ({
       id: 'ng1',
       type: 'NameGenerator',
-      label: localized('Generate Names'),
+      label: 'Generate Names',
       subject: { entity: 'node', types: ['person'] },
       form: {
         title: localized('Add person'),
@@ -874,7 +874,7 @@ describe('Forms & prompts schema conformance', () => {
         {
           id: 'af1',
           type: 'AlterForm',
-          label: localized('Alter Form'),
+          label: 'Alter Form',
           subject: { entity: 'node', types: ['person'] },
           form: formOf([
             {

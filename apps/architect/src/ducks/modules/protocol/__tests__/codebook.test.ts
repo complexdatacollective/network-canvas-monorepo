@@ -172,7 +172,7 @@ describe('deleteTypeAsync', () => {
         {
           id: testId('composer'),
           type: 'NetworkComposer',
-          label: { 'en-US': 'Network' },
+          label: 'Network',
           layout: layoutId ?? '',
           background: { concentricCircles: 4 },
           nodes: [

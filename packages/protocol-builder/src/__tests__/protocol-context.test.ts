@@ -31,7 +31,7 @@ const text = (value: string) => ({ 'en-US': value });
 const informationStage = (id: string, label: string): SectionDoc => ({
   id,
   type: 'Information',
-  label: text(label),
+  label: label,
   content: text(label),
 });
 
@@ -251,7 +251,7 @@ describe('protocolContextFromSections', () => {
     sections[stageSectionId] = {
       id: FIRST_STAGE,
       type: 'NameGenerator',
-      label: text('First'),
+      label: 'First',
       subject: { entity: 'node', types: [PERSON] },
       form: {
         title: text('Add'),

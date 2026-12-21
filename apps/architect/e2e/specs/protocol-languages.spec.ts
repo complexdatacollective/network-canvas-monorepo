@@ -131,13 +131,13 @@ function englishProtocol(): CurrentProtocol {
         {
           id: WELCOME_STAGE_ID,
           type: 'Information',
-          label: { en: STAGE_NAME },
+          label: STAGE_NAME,
           content: { en: WELCOME_TEXT_EN },
         },
         {
           id: createProtocolObjectId(),
           type: 'FinishSession',
-          label: { en: 'End' },
+          label: 'End',
           mode: 'confirmation',
           content: { en: '# All done\n\nThanks again.' },
           finishedContent: { en: '# Finished\n\nYour answers are saved.' },
@@ -331,7 +331,8 @@ test('adds a language, keeps the default language from being removed, translates
   ) {
     throw new Error('the protocol must end with its finish stage');
   }
-  for (const key of ['label', 'content', 'finishedContent'] as const) {
+  expect(addedFinish.label).toBe(beforeFinish.label);
+  for (const key of ['content', 'finishedContent'] as const) {
     expect(addedFinish[key]).toEqual({
       ...beforeFinish[key],
       fr: DEFAULT_FINISH_SESSION_TEXT.fr[key],
@@ -647,7 +648,7 @@ test('changes the protocol’s languages from the language chooser stage, and th
 
   const saved = await readProtocolJson(
     page,
-    (protocol) => protocol.stages[0]?.label.en === 'Pick a language',
+    (protocol) => protocol.stages[0]?.label === 'Pick a language',
   );
   expect(saved.localization).toEqual({ defaultLocale: 'en', locales: ['en'] });
   expect(saved.stages[0]?.label).toEqual({ en: 'Pick a language' });
@@ -822,7 +823,7 @@ for (const withValues of [false, true]) {
             {
               id: createProtocolObjectId(),
               type: 'Information',
-              label: { en: STAGE_NAME, fr: 'Bienvenue' },
+              label: STAGE_NAME,
               content: {
                 en: withValues
                   ? `${block}\n\nHello {${dynamicValueNameFor({

@@ -47,7 +47,7 @@ const mockProtocol2: CurrentProtocol = {
     {
       id: createProtocolObjectId(),
       type: 'NameGenerator',
-      label: { en: 'Test Stage' },
+      label: 'Test Stage',
       form: {
         title: { en: 'Test Form' },
         content: { en: '' },
@@ -299,12 +299,12 @@ describe('activeProtocol', () => {
         {
           id: ANON_STAGE_ID,
           type: 'Anonymisation',
-          label: { en: 'Passphrase' },
+          label: 'Passphrase',
         },
         {
           id: FINISH_STAGE_ID,
           type: 'FinishSession',
-          label: { en: 'Finish' },
+          label: 'Finish',
           finishLabel: { en: 'Finish' },
           finishConfirmation: { en: 'Really finish?' },
         },
@@ -326,7 +326,7 @@ describe('activeProtocol', () => {
       expect(state?.stages[1]).toEqual({
         id: FINISH_STAGE_ID,
         type: 'FinishSession',
-        label: { en: 'Finish' },
+        label: 'Finish',
         finishConfirmation: { en: 'Really finish?' },
       });
     });

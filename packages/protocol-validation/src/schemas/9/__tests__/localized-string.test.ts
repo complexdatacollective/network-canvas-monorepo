@@ -328,7 +328,7 @@ describe('Information stage content', () => {
   const stage = (content: unknown) => ({
     id: testId('welcome'),
     type: 'Information',
-    label: { en: 'Welcome' },
+    label: 'Welcome',
     content,
   });
 

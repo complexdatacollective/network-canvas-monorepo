@@ -65,7 +65,7 @@ const protocol = {
     {
       id: testId('about'),
       type: 'EgoForm',
-      label: { en: 'About you' },
+      label: 'About you',
       functions: { [INITIALS]: INITIALS_USE },
       form: formOf(
         [

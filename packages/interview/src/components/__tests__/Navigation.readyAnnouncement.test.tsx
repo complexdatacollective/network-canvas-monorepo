@@ -157,7 +157,7 @@ describe('Navigation ready-to-continue announcement', () => {
 const quickAddStage = (id: string, prompts: string[], minNodes?: number) => ({
   id: testId(id),
   type: 'NameGeneratorQuickAdd' as const,
-  label: { en: id },
+  label: id,
   subject: { entity: 'node' as const, types: [PERSON] },
   quickAdd: asEntityAttributeReference(NAME),
   prompts: prompts.map((text) => ({
@@ -216,7 +216,7 @@ const walkPayload = (): InterviewPayload => ({
       {
         id: testId('intro'),
         type: 'Information',
-        label: { en: 'Intro' },
+        label: 'Intro',
         content: { en: '# Introduction' },
       },
       quickAddStage('friends', ['Name your friends', 'Name your neighbours']),
@@ -227,7 +227,7 @@ const walkPayload = (): InterviewPayload => ({
         id: testId('finish'),
         type: 'FinishSession',
         mode: 'confirmation',
-        label: { en: 'Finish' },
+        label: 'Finish',
         content: { en: '# Finish\n\nThe end.' },
         finishedContent: { en: '# Finished\n\nThank you.' },
         finishLabel: { en: 'Finish' },

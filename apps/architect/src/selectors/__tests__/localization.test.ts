@@ -85,7 +85,7 @@ const protocolIn = (
     {
       id: WELCOME_STAGE_ID,
       type: 'Information',
-      label: { en: 'Welcome', fr: 'Bienvenue', de: 'Willkommen' },
+      label: 'Welcome',
       content: { en: '# Hello', fr: '# Bonjour' },
     },
   ],
@@ -206,7 +206,7 @@ describe('getTranslationGroups()', () => {
         {
           id: INTRO_STAGE_ID,
           type: 'Information',
-          label: { en: 'Intro', fr: 'Intro', de: 'Intro' },
+          label: 'Intro',
           content: {
             en: '# About\n\nName **people**',
             fr: '# À propos\n\nNommez',
@@ -258,7 +258,7 @@ describe('getTranslationGroups()', () => {
           {
             id: INTRO_STAGE_ID,
             type: 'EgoForm',
-            label: { en: 'About you' },
+            label: 'About you',
             form: formOf(
               [
                 {
@@ -313,7 +313,7 @@ describe('getStageList()', () => {
       ...protocol,
       stages: protocol.stages.map((stage) => ({
         ...stage,
-        label: { en: 'Welcome' },
+        label: 'Welcome',
       })),
     };
 

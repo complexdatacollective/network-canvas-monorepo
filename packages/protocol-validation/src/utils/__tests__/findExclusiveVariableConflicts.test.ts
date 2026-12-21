@@ -39,7 +39,7 @@ const edgeConfiguration = {
 
 const familyPedigree = (overrides: Stage = {}): Stage => ({
   id: 'fp1',
-  label: localized('Family Pedigree'),
+  label: 'Family Pedigree',
   type: 'FamilyPedigree',
   wording: familyPedigreeWordingIn(),
   subject: { entity: 'node', types: ['family_member'] },
@@ -124,7 +124,7 @@ describe('findExclusiveVariableConflicts', () => {
       familyPedigree(),
       {
         id: 'sg1',
-        label: localized('Map your family'),
+        label: 'Map your family',
         type: 'Sociogram',
         subject: { entity: 'node', types: ['family_member'] },
         layout: 'fmLayout',
@@ -228,7 +228,7 @@ describe('findExclusiveVariableConflicts', () => {
       familyPedigree(),
       {
         id: 'info1',
-        label: localized('Wrap up'),
+        label: 'Wrap up',
         type: 'Information',
         items: [
           {
@@ -267,7 +267,7 @@ describe('findExclusiveVariableConflicts', () => {
       familyPedigree(),
       {
         id: 'cb1',
-        label: localized('Sort by gender'),
+        label: 'Sort by gender',
         type: 'CategoricalBin',
         subject: { entity: 'node', types: ['family_member'] },
         prompts: [
@@ -287,7 +287,7 @@ describe('findExclusiveVariableConflicts', () => {
       familyPedigree(),
       {
         id: 'cb1',
-        label: localized('Sort by sex assigned at birth'),
+        label: 'Sort by sex assigned at birth',
         type: 'CategoricalBin',
         subject: { entity: 'node', types: ['family_member'] },
         prompts: [
@@ -386,7 +386,7 @@ describe('findStageManagedOptionBindings', () => {
       familyPedigree(),
       {
         id: 'ask',
-        label: localized('Ask gender'),
+        label: 'Ask gender',
         type: 'NameGenerator',
         subject: { entity: 'node', types: ['family_member'] },
         form: formOf([

@@ -23,7 +23,6 @@ import {
   UseDefaultLabelButton,
 } from '../../codebook/LabelSection.tsx';
 import { codebookDefinitionProblems } from '../../localization/dynamicAttributeProblems.ts';
-import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';
 import { useCodebookDynamicAttributes } from '../../localization/useCodebookDynamicAttributes.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import type { ValuePopoverProps } from './codebookDefinitionSlot.ts';
@@ -83,13 +82,12 @@ export function LabelPopover({
   );
   const [chosenType, setChosenType] = useState<string>();
   const { codebook, orderedStages } = useProtocolContext();
-  const localizedText = useLocalizedText();
   const choiceSource: NodeTypeChoiceSource = {
     codebook,
     stages: orderedStages,
     stageName: (stageId) => {
       const stage = orderedStages.find((candidate) => candidate.id === stageId);
-      return stage === undefined ? '' : localizedText(stage.label).text;
+      return stage === undefined ? '' : stage.label;
     },
   };
   // Keeps the changes made in the settings, and answers whether the popover

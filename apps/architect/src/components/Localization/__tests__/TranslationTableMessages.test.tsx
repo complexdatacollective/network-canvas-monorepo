@@ -30,7 +30,7 @@ const protocol = {
     {
       id: 'family',
       type: 'FamilyPedigree',
-      label: { en: 'Family', fr: 'Famille' },
+      label: 'Family',
       completeness: {
         itemText: { siblings: { listItem: { en: SIBLINGS } } },
       },

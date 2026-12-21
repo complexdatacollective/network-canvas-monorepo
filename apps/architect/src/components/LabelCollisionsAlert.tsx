@@ -5,7 +5,6 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { getMarkdownLabelText } from '@codaco/fresco-ui/RenderMarkdown';
-import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
 import type {
   CurrentProtocol,
   LabelCollision,
@@ -106,10 +105,7 @@ const LabelCollisionsAlert = () => {
   if (protocol === null || collisions.length === 0) return null;
 
   const stageName = (stageIndex: number) =>
-    declaredTranslationText(
-      protocol.stages[stageIndex]?.label,
-      protocol.localization,
-    );
+    protocol.stages[stageIndex]?.label ?? '';
 
   return (
     <Alert variant="warning">

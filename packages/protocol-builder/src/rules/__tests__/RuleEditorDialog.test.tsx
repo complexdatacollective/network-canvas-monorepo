@@ -1912,7 +1912,7 @@ describe('a layout in the node attribute picker', () => {
           [sectionId({ kind: 'stage', stageId: SOCIOGRAM })]: {
             id: SOCIOGRAM,
             type: 'Sociogram',
-            label: { en: 'Sociogram' },
+            label: 'Sociogram',
             subject: { entity: 'node', types: [PERSON] },
             layout: HOME,
             background: { concentricCircles: 3 },

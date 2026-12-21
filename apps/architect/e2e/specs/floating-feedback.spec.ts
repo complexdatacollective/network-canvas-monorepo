@@ -2,7 +2,6 @@ import { type Locator } from '@playwright/test';
 
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
-import { defaultLanguageText } from '../helpers/localized-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { Timeline } from '../pageobjects/timeline.js';
 
@@ -61,9 +60,7 @@ for (const viewport of [
     await seed(protocol, { name: 'Toolbar Room', assets });
     await page.setViewportSize(viewport);
     await gotoProtocol(page);
-    await new Timeline(page).openStage(
-      defaultLanguageText(protocol, informationStage.label),
-    );
+    await new Timeline(page).openStage(informationStage.label);
 
     // Clearing the required page content makes the stage refuse a save,
     // which puts "Issues (1)" in the toolbar and opens its panel.

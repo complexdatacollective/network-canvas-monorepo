@@ -14,7 +14,7 @@ import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 import DualLink from '../DualLink';
 import MiniTable from '../MiniTable';
 import SummaryContext from '../SummaryContext';
-import { DefaultLanguageText, SummaryText } from '../SummaryText';
+import { SummaryText } from '../SummaryText';
 import Variable from '../Variable';
 import SectionFrame from './SectionFrame';
 
@@ -78,7 +78,7 @@ const NarrativePedigree = ({
       intl.formatMessage(narrativePedigreeMessages.sourceLabel),
       source ? (
         <DualLink key="source" to={`#stage-${source.id}`}>
-          <DefaultLanguageText value={source.label} />
+          {source.label}
         </DualLink>
       ) : (
         sourceStageId

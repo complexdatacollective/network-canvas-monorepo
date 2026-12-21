@@ -81,7 +81,7 @@ const protocolWith = (
 const information = (content: Record<string, string>) => ({
   id: testId('stage/information'),
   type: 'Information',
-  label: { en: 'Welcome' },
+  label: 'Welcome',
   content,
 });
 
@@ -128,7 +128,7 @@ describe('withoutRemovedOptionVersions', () => {
         {
           id: testId('stage/form'),
           type: 'AlterForm',
-          label: { en: 'About them' },
+          label: 'About them',
           subject: { entity: 'node', types: [PERSON] },
           form: {
             fields: [

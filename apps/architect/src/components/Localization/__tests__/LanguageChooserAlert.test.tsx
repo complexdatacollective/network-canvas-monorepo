@@ -22,14 +22,14 @@ const PROTOCOL_ID = 'protocol-1';
 const information = {
   id: createProtocolObjectId(),
   type: 'Information' as const,
-  label: { en: 'Welcome', fr: 'Bienvenue' },
+  label: 'Welcome',
   content: { en: '# Hello', fr: '# Bonjour' },
 };
 
 const chooser = {
   id: createProtocolObjectId(),
   type: 'LanguageChooser' as const,
-  label: { en: 'Language', fr: 'Langue' },
+  label: 'Language',
   title: { en: 'Choose a language', fr: 'Choisissez une langue' },
 };
 

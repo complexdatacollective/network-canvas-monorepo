@@ -182,7 +182,7 @@ const buildStage = (
 ): StageProps<'OrdinalBin'>['stage'] => ({
   id: STAGE_ID,
   type: 'OrdinalBin',
-  label: { en: 'Rate people' },
+  label: 'Rate people',
   subject: { entity: 'node', types: [NODE_TYPE] },
   ...(mode === 'select' && { behaviours: { interactionMode: 'select' } }),
   prompts: [

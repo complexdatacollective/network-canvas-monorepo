@@ -14,7 +14,6 @@ import {
 } from '@codaco/protocol-validation';
 
 import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
-import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
 import { stageDocument } from '../../stageDocument.ts';
@@ -115,6 +114,9 @@ const egoMessages = defineMessages({
  * every node type has.
  */
 const DEFAULT_NODE_ICON = 'add-a-person';
+
+/** A stage named where a change to an edge type names the stages it affects. */
+const nameStage = (stage: Readonly<{ label: string }>) => stage.label;
 
 export function newEntityDraft(
   entity: RuleEntityTarget,
@@ -217,7 +219,6 @@ function EntityEditorDialog({
   unavailableReason,
 }: CodebookEntityEditorDialogProps) {
   const intl = useAppIntl();
-  const localize = useLocalizedText();
   const { codebook, orderedStages } = useProtocolContext();
   const createEntity = useCreateCodebookEntity();
   const writeSection = useCodebookSectionWrite();
@@ -269,8 +270,6 @@ function EntityEditorDialog({
     [codebook, entity, mode, typeId],
   );
 
-  const nameStage = (stage: Readonly<{ label: unknown }>) =>
-    localize(stage.label).text;
   /*
     Inside a stage edit, the stage under edit is judged as the researcher has
     it now rather than as the protocol last stored it.

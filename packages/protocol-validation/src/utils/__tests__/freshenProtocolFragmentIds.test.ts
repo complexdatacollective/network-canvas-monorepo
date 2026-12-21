@@ -37,7 +37,7 @@ type Stage = Readonly<{
 const information = {
   id: testId('stage/information'),
   type: 'Information',
-  label: { en: 'Welcome' },
+  label: 'Welcome',
   functions: {
     [INITIALS]: { function: 'initials', from: { value: EGO_NAME } },
     [LETTERS]: {
@@ -135,7 +135,7 @@ describe('freshenProtocolFragmentIds and dynamic attributes', () => {
     const stage = {
       id: testId('stage/information'),
       type: 'Information',
-      label: { en: 'Welcome' },
+      label: 'Welcome',
       content: { en: `Hello {${codebook}}.` },
     };
     // The id is taken, but it is the codebook's, not the stage's own.

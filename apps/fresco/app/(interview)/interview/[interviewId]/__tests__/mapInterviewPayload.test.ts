@@ -320,7 +320,7 @@ describe('mapInterviewPayload', () => {
             {
               id: '5e2d8c41-7a9b-4f3e-8d1c-0b6a4e2f9c73',
               type: 'Information',
-              label: { fr: 'Introduction' },
+              label: 'Introduction',
               content: { fr: '# Bienvenue' },
             },
           ],
@@ -583,7 +583,7 @@ describe('mapInterviewForViewer', () => {
       id,
       type: 'FinishSession',
       mode: 'confirmation',
-      label: { en: 'Finish' },
+      label: 'Finish',
       // The closing screen, which the completed state never shows.
       content: { en: `# Thank you, ${ego(CLOSING)}` },
       finishedContent: { en: finishedText, fr: `# Merci ${ego(TOWN)}` },
@@ -650,7 +650,7 @@ describe('mapInterviewForViewer', () => {
     id: FINISH_STAGE_ID,
     type: 'FinishSession',
     mode: 'confirmation',
-    label: { en: 'Finish' },
+    label: 'Finish',
     content: { en: '# Thank you' },
     finishedContent: { en: finishedText },
     finishLabel: { en: 'Finish' },
@@ -1133,7 +1133,7 @@ describe('mapInterviewForViewer', () => {
               id: FINISH_STAGE_ID,
               type: 'FinishSession',
               mode: 'confirmation',
-              label: { en: 'Finish' },
+              label: 'Finish',
               content: { en: '# Thank you' },
               finishedContent: {
                 en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: condition })}, select, true {You named someone.} other {Thanks.}}`,

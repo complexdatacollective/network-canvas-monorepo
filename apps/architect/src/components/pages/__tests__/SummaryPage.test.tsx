@@ -24,13 +24,13 @@ const bilingualProtocol: CurrentProtocol = {
     {
       id: createProtocolObjectId(),
       type: 'Information',
-      label: { en: 'Welcome', fr: 'Bienvenue' },
+      label: 'Welcome',
       content: { en: '# Hello', fr: '# Bonjour' },
     },
     {
       id: createProtocolObjectId(),
       type: 'Information',
-      label: { en: 'Thanks', fr: 'Merci' },
+      label: 'Thanks',
       content: { en: 'Written in English' },
     },
   ],
@@ -86,7 +86,7 @@ describe('<SummaryPage /> language', () => {
         {
           id: createProtocolObjectId(),
           type: 'Information',
-          label: { ar: 'مرحبا' },
+          label: 'مرحبا',
           content: { ar: '# أهلا' },
         },
       ],

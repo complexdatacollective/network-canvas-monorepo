@@ -37,7 +37,7 @@ export const dynamicValuesProtocol = (
     {
       id: ProtocolObjectIdSchema.parse('5b0c2a4e-1f7d-4c3a-8e9b-0a1b2c3d4e11'),
       type: 'Information',
-      label: { en: 'Welcome', fr: 'Bienvenue' },
+      label: 'Welcome',
       content,
     },
   ],

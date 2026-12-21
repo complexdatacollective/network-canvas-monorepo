@@ -66,7 +66,7 @@ const protocol = () => ({
     {
       id: testId('stage'),
       type: 'Information',
-      label: { en: 'Welcome' },
+      label: 'Welcome',
       functions: {
         [PEOPLE]: { function: 'numberOfNodes', nodeType: PERSON },
       },

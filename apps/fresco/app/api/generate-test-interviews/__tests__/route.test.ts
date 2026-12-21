@@ -248,7 +248,7 @@ describe('the finish recorded for generated interviews', () => {
     id: INELIGIBLE_STAGE_ID,
     type: 'FinishSession',
     mode: 'confirmation',
-    label: { en: 'Finish' },
+    label: 'Finish',
     content: { en: '# Finish\n\nThank you.' },
     finishedContent: {
       en: '# Interview Finished\n\nThank you for participating!',
@@ -268,7 +268,7 @@ describe('the finish recorded for generated interviews', () => {
       {
         id: createProtocolObjectId(),
         type: 'Information',
-        label: { en: 'Info' },
+        label: 'Info',
         content: { en: '# Info' },
       },
       finishStage,

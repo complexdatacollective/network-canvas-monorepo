@@ -245,7 +245,7 @@ describe('importing a file below this app’s schema', () => {
         id: 'c4a1e6d2-3b5f-4e8a-9d7c-2f1b0a9e8d7c',
         type: 'FinishSession',
         mode: 'confirmation',
-        label: { [locale]: 'Finish' },
+        label: 'Finish',
         content: { [locale]: '# Finish\n\nThank you.' },
         finishedContent: { [locale]: '# Finished\n\nThank you.' },
         finishLabel: { [locale]: 'Finish' },

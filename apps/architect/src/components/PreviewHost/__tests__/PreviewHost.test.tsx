@@ -145,7 +145,7 @@ function makeProtocol(localization = ENGLISH_ONLY) {
       {
         id: 's1',
         type: 'Information',
-        label: text('A'),
+        label: 'A',
         content: text('A'),
       },
     ],
@@ -179,7 +179,7 @@ function makeUnsatisfiableProtocol() {
         maxNodesNotice: {
           en: 'You have completed this task. Click the next arrow to continue.',
         },
-        label: { en: 'NG' },
+        label: 'NG',
         subject: { entity: 'node', types: ['node-1'] },
         prompts: [{ id: 'p1', text: { en: 'Add people' } }],
         behaviours: { minNodes: 1, maxNodes: 1 },
@@ -232,7 +232,7 @@ function makeConsentRouteProtocol(): CurrentProtocol {
       {
         id: createProtocolObjectId(),
         type: 'EgoForm',
-        label: { en: 'Consent' },
+        label: 'Consent',
         form: formOf(
           [
             {
@@ -252,7 +252,7 @@ function makeConsentRouteProtocol(): CurrentProtocol {
       {
         id: createProtocolObjectId(),
         type: 'Information',
-        label: { en: 'Background' },
+        label: 'Background',
         content: { en: '# Background' },
         skipLogic: {
           action: 'SKIP',
@@ -281,7 +281,7 @@ function makeConsentRouteProtocol(): CurrentProtocol {
         maxNodesNotice: {
           en: 'You have completed this task. Click the next arrow to continue.',
         },
-        label: { en: 'People' },
+        label: 'People',
         subject: { entity: 'node', types: ['person'] },
         prompts: [
           { id: createProtocolObjectId(), text: { en: 'Name people' } },
@@ -301,7 +301,7 @@ function makeConsentRouteProtocol(): CurrentProtocol {
       {
         id: createProtocolObjectId(),
         type: 'Sociogram',
-        label: { en: 'Exchanges of support' },
+        label: 'Exchanges of support',
         subject: { entity: 'node', types: ['person'] },
         layout: 'layout',
         background: { concentricCircles: 3 },
@@ -315,7 +315,7 @@ function makeConsentRouteProtocol(): CurrentProtocol {
       {
         id: FOLLOWING_STAGE_ID,
         type: 'Information',
-        label: { en: 'Following stage' },
+        label: 'Following stage',
         content: { en: '# Following stage' },
       },
     ],
@@ -520,7 +520,7 @@ describe('PreviewHost', () => {
         {
           id: createProtocolObjectId(),
           type: 'EgoForm',
-          label: { en: 'About you', es: 'Sobre ti' },
+          label: 'About you',
           form: {
             content: {
               en: fieldBlockMarkdown(sharedField),
@@ -604,7 +604,7 @@ describe('PreviewHost', () => {
           maxNodesNotice: {
             en: 'You have completed this task. Click the next arrow to continue.',
           },
-          label: { en: 'NG' },
+          label: 'NG',
           subject: { entity: 'node', types: ['node-1'] },
           prompts: [{ id: 'p1', text: { en: 'Add people' } }],
           behaviours: { minNodes: 4, maxNodes: 8 },
@@ -612,7 +612,7 @@ describe('PreviewHost', () => {
         {
           id: 's2',
           type: 'OrdinalBin',
-          label: { en: 'OB' },
+          label: 'OB',
           subject: { entity: 'node', types: ['node-1'] },
           prompts: [
             { id: 'p2', text: { en: 'How close?' }, variable: 'var-ord' },

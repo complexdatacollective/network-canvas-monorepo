@@ -603,7 +603,7 @@ describe('reading the codebook for a rule', () => {
       {
         id: testId('sociogram'),
         type: 'Sociogram',
-        label: { en: 'Sociogram' },
+        label: 'Sociogram',
         subject: { entity: 'node', types: [PERSON] },
         layout: HOME,
         background: { concentricCircles: 3 },

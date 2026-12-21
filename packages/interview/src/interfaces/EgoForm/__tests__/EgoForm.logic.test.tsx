@@ -61,7 +61,7 @@ const spanish = [english, fieldBlockMarkdown(FIELD.nickname)].join('\n\n');
 const stage = {
   id: 'ego-form',
   type: 'EgoForm',
-  label: { en: 'About you', es: 'Sobre usted' },
+  label: 'About you',
   form: {
     content: { en: english, es: spanish },
     fields: [

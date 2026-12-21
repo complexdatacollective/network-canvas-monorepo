@@ -479,7 +479,7 @@ describe('Used In names the Label or dynamic attribute that uses an attribute', 
           {
             id: STAGE,
             type: 'NameGenerator',
-            label: { en: 'Names' },
+            label: 'Names',
             subject: { entity: 'node', types: [PERSON] },
             form: { title: { en: 'Add' }, fields: [] },
             prompts: [

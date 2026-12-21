@@ -363,9 +363,7 @@
     {
       "id": "7916338f-881c-5fd6-b5e9-32a5667c883d",
       "type": "Information",
-      "label": {
-        "en": "Template notes (delete before fielding)"
-      },
+      "label": "Template notes (delete before fielding)",
       "content": {
         "en": "# Template notes\n\n## For researchers\n\n_Delete this screen before you field the study. It lists the surveillance instruments and studies this template draws on._\n\n- [CDC National HIV Behavioral Surveillance (NHBS) — overview.](https://pmc.ncbi.nlm.nih.gov/articles/PMC1804113/)\n- [Weiss KM et al. ARTnet: an egocentric sexual-network study of US MSM.](https://www.medrxiv.org/content/10.1101/19010579v1.full)\n- [Methods for HIV partner / transmission network studies.](https://pmc.ncbi.nlm.nih.gov/articles/PMC5985831/)"
       }
@@ -373,9 +371,7 @@
     {
       "id": "c996c1c2-7ab0-57c8-bd06-03f7f98a0f89",
       "type": "Information",
-      "label": {
-        "en": "Welcome & Confidentiality"
-      },
+      "label": "Welcome & Confidentiality",
       "content": {
         "en": "# About this interview\n\nThank you for taking part. In this interview we will ask about people you have had **sexual contact** with, and (if relevant) people you have **injected drugs** with. These questions help researchers understand how HIV, other sexually transmitted infections, and bloodborne infections can spread through networks of partners.\n\nYour answers are **confidential**. You will never have to give anyone's real name: you can use initials or a code that only makes sense to you. In the next step you will create a private passphrase that encrypts these labels, so that **only you** can read them — not even the research team.\n\n## Reference period\n\nUnless we say otherwise, please think about the **past 6 months** (the last half-year up to today). When we ask you to list partners, include everyone you had sexual contact with, or injected drugs with, during that time — whether the relationship was serious, casual, one-time, or anything else.\n\nThere are no right or wrong answers, and you can skip any question you would prefer not to answer."
       }
@@ -383,9 +379,7 @@
     {
       "id": "c3f8973e-1060-502e-8e0f-7f2aec79e122",
       "type": "Anonymisation",
-      "label": {
-        "en": "Create your private passphrase"
-      },
+      "label": "Create your private passphrase",
       "explanationText": {
         "en": "# Protect the identities of the people you mention\n\nBecause the people you will describe are sensitive, this interview lets you **encrypt** the labels you give them so that they cannot be read by anyone but you — not even the researchers running this study.\n\nTo turn this on, choose a passphrase below and enter it. You will need the same passphrase if you ever return to this interview, so pick something you will remember. Do not share it with the interviewer."
       },
@@ -397,9 +391,7 @@
     {
       "id": "3c5c3313-0f08-58f3-892e-81647d0ededa",
       "type": "EgoForm",
-      "label": {
-        "en": "About you"
-      },
+      "label": "About you",
       "form": {
         "content": {
           "en": "# A few questions about you\n\nBefore we talk about your partners, we would like to ask a few questions about **you** — including your HIV status, whether you use prevention or treatment medication, and your testing and injection history. These help us interpret the partnerships you describe. You may skip any question.\n\n![](field:e1e2a161-a14a-5e3d-8358-b81b6925258d)\n\n![](field:78125377-94fc-590a-a1b5-98251813a801)\n\n![](field:3398c3a2-6f26-5e89-8e7d-7271d0a13763)\n\n![](field:39ecac05-f8ba-558e-8bec-1add04c28a15)\n\n![](field:88c7107a-04de-537e-8acf-cdc5ee6ef12c)"
@@ -455,9 +447,7 @@
     {
       "id": "6aaa0321-18f5-5412-80fe-a313b547d127",
       "type": "NameGenerator",
-      "label": {
-        "en": "Sexual partners"
-      },
+      "label": "Sexual partners",
       "panels": [
         {
           "id": "4bfc68ad-f868-509e-bb86-bdb5849e8261",
@@ -506,9 +496,7 @@
     {
       "id": "72835c2a-717b-5199-a910-0ca2064ae5ac",
       "type": "NameGenerator",
-      "label": {
-        "en": "Injection partners"
-      },
+      "label": "Injection partners",
       "panels": [
         {
           "id": "d728f581-95a0-5412-9df8-64b63c409c11",
@@ -557,9 +545,7 @@
     {
       "id": "8b75b3eb-572a-5450-8073-ca3affd79e51",
       "type": "Information",
-      "label": {
-        "en": "Tell us about each partnership"
-      },
+      "label": "Tell us about each partnership",
       "content": {
         "en": "# Tell us about each partnership\n\nFor each person you listed, we will ask about the **relationship** and the partner's characteristics, and about **when the partnership started and ended**. The start and end dates let researchers work out which partnerships overlapped in time, which is important for understanding how infections spread. Approximate months are fine, and you may skip any question."
       }
@@ -567,9 +553,7 @@
     {
       "id": "756e69ac-09e3-54e7-b836-9c5e02c4b3c4",
       "type": "AlterForm",
-      "label": {
-        "en": "About each partnership"
-      },
+      "label": "About each partnership",
       "conditions": {
         "142d8e79-1ebd-550b-95a9-ac44cd4701cd": {
           "about": "node",
@@ -666,9 +650,7 @@
     {
       "id": "20b81c52-f186-5046-a1a8-6926ef5afa06",
       "type": "Sociogram",
-      "label": {
-        "en": "Connections between partners"
-      },
+      "label": "Connections between partners",
       "subject": {
         "entity": "node",
         "types": ["6f6d2842-f372-5fdb-969e-45df0c5a8143"]
@@ -706,9 +688,7 @@
       },
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Finish Interview"
-      },
+      "label": "Finish Interview",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },

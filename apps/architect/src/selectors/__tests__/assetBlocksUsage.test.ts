@@ -38,7 +38,7 @@ const stateWith = (stages: Stage[]): RootState =>
 const information = (content: LocalizedString): Stage => ({
   id: createProtocolObjectId(),
   type: 'Information',
-  label: { en: 'Info' },
+  label: 'Info',
   content,
 });
 
@@ -101,7 +101,7 @@ describe('assets shown as blocks in the text of an Information stage', () => {
       {
         id: createProtocolObjectId(),
         type: 'DyadCensus',
-        label: { en: 'Names' },
+        label: 'Names',
         prompts: [
           {
             id: createProtocolObjectId(),

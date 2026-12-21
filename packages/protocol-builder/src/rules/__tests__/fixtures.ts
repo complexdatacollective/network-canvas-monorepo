@@ -131,7 +131,7 @@ const baseSections: Record<string, SectionDoc> = {
   [stageSection]: {
     id: 'stage-1',
     type: 'Information',
-    label: { en: 'Welcome' },
+    label: 'Welcome',
     title: { en: 'Welcome' },
     items: [],
   },

@@ -12,7 +12,7 @@ const localizedProtocol = () => ({
     {
       id: 's1',
       type: 'Information',
-      label: { en: 'Welcome', fr: 'Bienvenue' },
+      label: 'Welcome',
     },
   ],
 });
@@ -80,7 +80,7 @@ describe('hashProtocol', () => {
         {
           id: 's1',
           type: 'Information',
-          label: { en: 'Welcome', fr: 'Salut' },
+          label: 'Welcome',
         },
       ],
     };

@@ -28,7 +28,7 @@ describe('attribute-writer usage tags', () => {
         {
           id: 'cb1',
           type: 'CategoricalBin',
-          label: localized('Bin'),
+          label: 'Bin',
           subject: { entity: 'node', types: ['person'] },
           prompts: [
             {
@@ -80,7 +80,7 @@ describe('attribute-writer usage tags', () => {
         {
           id: 'nc1',
           type: 'NetworkComposer',
-          label: localized('Composer'),
+          label: 'Composer',
           nodes: [
             {
               id: 'personEntry',
@@ -113,7 +113,7 @@ describe('attribute-writer usage tags', () => {
           id: 'family',
           type: 'FamilyPedigree',
           wording: familyPedigreeWordingIn(),
-          label: localized('Family'),
+          label: 'Family',
           subject: { entity: 'node', types: ['person'] },
           prompt: localized('Build your family'),
           nodeConfiguration: {
@@ -157,7 +157,7 @@ describe('attribute-writer usage tags', () => {
         {
           id: 'sg1',
           type: 'Sociogram',
-          label: localized('Map'),
+          label: 'Map',
           subject: { entity: 'node', types: ['person'] },
           background: { concentricCircles: 4 },
           layout: 'layoutPosition',
@@ -187,7 +187,7 @@ describe('attribute-writer usage tags', () => {
         {
           id: 'nar1',
           type: 'Narrative',
-          label: localized('Narrative'),
+          label: 'Narrative',
           subject: { entity: 'node', types: ['person'] },
           presets: [
             {

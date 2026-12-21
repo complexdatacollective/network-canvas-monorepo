@@ -98,7 +98,7 @@ describe('the timeline warning about layouts with no positions for some nodes', 
     protocol.stages.splice(index + 1, 0, {
       ...structuredClone(narrative),
       id: createProtocolObjectId(),
-      label: { en: 'Second Narrative' },
+      label: 'Second Narrative',
       presets: narrative.presets.map((preset) => ({
         ...structuredClone(preset),
         id: createProtocolObjectId(),

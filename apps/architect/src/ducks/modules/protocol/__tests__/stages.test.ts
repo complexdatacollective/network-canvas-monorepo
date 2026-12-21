@@ -36,18 +36,18 @@ const FINISH_ID = ProtocolObjectIdSchema.parse(
 const localized = (text: string): LocalizedString => ({ en: text });
 
 const mockStages = [
-  { id: '3', type: 'Information', label: localized('Foo') },
+  { id: '3', type: 'Information', label: 'Foo' },
   {
     id: '9',
     type: 'NameGenerator',
-    label: localized('Bar'),
+    label: 'Bar',
     prompts: [
       { id: '7', text: localized('prompt') },
       { id: '3', text: localized('prompt2') },
       { id: '5', text: localized('prompt3') },
     ],
   },
-  { id: '5', type: 'OrdinalBin', label: localized('Baz') },
+  { id: '5', type: 'OrdinalBin', label: 'Baz' },
 ] as Stage[];
 
 describe('protocol.stages', () => {
@@ -59,7 +59,7 @@ describe('protocol.stages', () => {
         const newStage = {
           id: 'new',
           type: 'Information',
-          label: localized(''),
+          label: '',
         } as Stage;
 
         const appendStageToState = reducer(
@@ -91,14 +91,14 @@ describe('protocol.stages', () => {
       const roster = {
         id: 'roster',
         type: 'NameGeneratorRoster',
-        label: localized('Roster'),
+        label: 'Roster',
         dataSource: 'roster-file',
         columnMapping: [],
       } as unknown as Stage;
       const nameGenerator = {
         id: 'generator',
         type: 'NameGenerator',
-        label: localized('Name generator'),
+        label: 'Name generator',
         panels: [
           {
             id: 'panel',
@@ -146,8 +146,8 @@ describe('protocol.stages', () => {
         const updatedStages = reducer(mockStages, test.deleteStage('9'));
 
         expect(updatedStages).toEqual([
-          { id: '3', type: 'Information', label: localized('Foo') },
-          { id: '5', type: 'OrdinalBin', label: localized('Baz') },
+          { id: '3', type: 'Information', label: 'Foo' },
+          { id: '5', type: 'OrdinalBin', label: 'Baz' },
         ]);
       });
     });
@@ -156,7 +156,7 @@ describe('protocol.stages', () => {
       const finish = {
         id: FINISH_ID,
         type: 'FinishSession',
-        label: localized('Finish'),
+        label: 'Finish',
         mode: 'confirmation',
         content: localized('# All done\n\nThank you.'),
         finishedContent: localized('This interview is finished.'),
@@ -172,7 +172,7 @@ describe('protocol.stages', () => {
         const newStage = {
           id: 'new',
           type: 'Information',
-          label: localized('New'),
+          label: 'New',
         } as Stage;
         for (const index of [undefined, 3, 4, 10]) {
           expect(
@@ -301,18 +301,18 @@ describe('protocol.stages', () => {
         {
           id: 'source',
           type: 'Information',
-          label: localized('Source'),
+          label: 'Source',
           skipLogic: {
             action: 'SKIP',
             filter: { join: 'AND', rules: [] },
             destination: { type: 'stage', stageId: 'destination' },
           },
         },
-        { id: 'middle', type: 'Information', label: localized('Middle') },
+        { id: 'middle', type: 'Information', label: 'Middle' },
         {
           id: 'destination',
           type: 'Information',
-          label: localized('Destination'),
+          label: 'Destination',
         },
       ] as Stage[];
 
@@ -373,12 +373,12 @@ describe('protocol.stages', () => {
           id: 'fp',
           type: 'FamilyPedigree',
           wording: familyPedigreeWordingIn(),
-          label: localized('Family Pedigree'),
+          label: 'Family Pedigree',
         },
         {
           id: 'np',
           type: 'NarrativePedigree',
-          label: localized('Narrative Pedigree'),
+          label: 'Narrative Pedigree',
           sourceStageId: 'fp',
         },
       ] as Stage[];
@@ -398,12 +398,12 @@ describe('protocol.stages', () => {
             id: 'fp',
             type: 'FamilyPedigree',
             wording: familyPedigreeWordingIn(),
-            label: localized('Family Pedigree'),
+            label: 'Family Pedigree',
           },
           {
             id: 'np',
             type: 'NarrativePedigree',
-            label: localized('Narrative Pedigree'),
+            label: 'Narrative Pedigree',
             sourceStageId: 'other',
           },
         ] as Stage[];
@@ -456,7 +456,7 @@ describe('protocol.stages', () => {
             {
               id: 'source',
               type: 'Information',
-              label: localized('Source'),
+              label: 'Source',
               skipLogic: {
                 action: 'SKIP',
                 filter: { join: 'AND', rules: [] },
@@ -466,7 +466,7 @@ describe('protocol.stages', () => {
             {
               id: 'destination',
               type: 'Information',
-              label: localized('Destination'),
+              label: 'Destination',
             },
           ],
           codebook: { node: {} },
@@ -487,12 +487,12 @@ describe('protocol.stages', () => {
               id: 'fp',
               type: 'FamilyPedigree',
               wording: familyPedigreeWordingIn(),
-              label: localized('Pedigree'),
+              label: 'Pedigree',
             },
             {
               id: 'np',
               type: 'NarrativePedigree',
-              label: localized('Narrative'),
+              label: 'Narrative',
               sourceStageId: 'fp',
             },
           ],
@@ -509,9 +509,7 @@ describe('protocol.stages', () => {
 
       it('deletes a FamilyPedigree with no dependents', async () => {
         const present = {
-          stages: [
-            { id: 'fp', type: 'FamilyPedigree', label: localized('Pedigree') },
-          ],
+          stages: [{ id: 'fp', type: 'FamilyPedigree', label: 'Pedigree' }],
           codebook: { node: {} },
         };
         const { store, dispatched } = createThunkStore(present);
@@ -525,9 +523,7 @@ describe('protocol.stages', () => {
 
       it('strips encrypted from variables when deleting an Anonymisation stage', async () => {
         const present = {
-          stages: [
-            { id: 'anon', type: 'Anonymisation', label: localized('Anon') },
-          ],
+          stages: [{ id: 'anon', type: 'Anonymisation', label: 'Anon' }],
           codebook: {
             node: {
               [testTypeId('person')]: {

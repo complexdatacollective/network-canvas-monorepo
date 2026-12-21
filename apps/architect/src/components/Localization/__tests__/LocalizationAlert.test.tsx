@@ -24,7 +24,7 @@ const PROTOCOL_ID = 'protocol-1';
 const stage = (index: number) => ({
   id: createProtocolObjectId(),
   type: 'Information' as const,
-  label: { en: `Label ${index}` },
+  label: `Label ${index}`,
   content: { en: `# Title ${index}` },
 });
 
@@ -44,7 +44,7 @@ const protocolWithGaps = (count: number): CurrentProtocol => ({
   stages: Array.from({ length: count }, (_, index) => ({
     id: createProtocolObjectId(),
     type: 'Information' as const,
-    label: { en: `Label ${index}`, fr: `Etiquette ${index}` },
+    label: `Label ${index}`,
     content: { en: `# Title ${index}` },
   })),
 });
@@ -89,7 +89,7 @@ describe('LocalizationAlert', () => {
           {
             id: createProtocolObjectId(),
             type: 'Information',
-            label: { en: 'Welcome', fr: 'Bienvenue', de: 'Willkommen' },
+            label: 'Welcome',
             content: { en: '# Hello', de: '# Hallo' },
           },
         ],

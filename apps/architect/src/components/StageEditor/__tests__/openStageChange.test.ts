@@ -255,7 +255,7 @@ describe('carryIntoOpenStage', () => {
   const retitled = (protocol: CurrentProtocol, stageId: string) => ({
     ...protocol,
     stages: protocol.stages.map((stage) =>
-      stage.id === stageId ? { ...stage, label: { en: 'Changed' } } : stage,
+      stage.id === stageId ? { ...stage, label: 'Changed' } : stage,
     ),
   });
 

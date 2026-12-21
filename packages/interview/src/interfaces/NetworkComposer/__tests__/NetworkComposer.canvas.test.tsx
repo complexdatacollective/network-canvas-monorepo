@@ -81,7 +81,7 @@ const defaultBackground: TestBackground = {
 const stage = {
   id: testId('nc1'),
   type: 'NetworkComposer' as const,
-  label: { en: 'Network Composer' },
+  label: 'Network Composer',
   layout: LAYOUT_VAR,
   nodes: [
     {

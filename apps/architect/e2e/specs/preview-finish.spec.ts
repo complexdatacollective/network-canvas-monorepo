@@ -43,13 +43,13 @@ function twoScreenProtocol(): CurrentProtocol {
         {
           id: createProtocolObjectId(),
           type: 'Information',
-          label: { en: STAGE_LABEL },
+          label: STAGE_LABEL,
           content: { en: '# Welcome\n\nThank you for taking part.' },
         },
         {
           id: createProtocolObjectId(),
           type: 'Information',
-          label: { en: 'Closing' },
+          label: 'Closing',
           content: {
             en: '# Closing\n\nThat is everything we wanted to ask.',
           },
@@ -57,7 +57,7 @@ function twoScreenProtocol(): CurrentProtocol {
         {
           id: createProtocolObjectId(),
           type: 'FinishSession',
-          label: { en: 'Finish' },
+          label: 'Finish',
           mode: 'confirmation',
           content: { en: '# All done\n\nThank you for your time.' },
           finishedContent: {

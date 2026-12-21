@@ -3,10 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
-import {
-  escapeMessageText,
-  getLocaleMetadata,
-} from '@codaco/protocol-validation';
+import { getLocaleMetadata } from '@codaco/protocol-validation';
 
 import type { ProtocolLocalization } from '../../../localization/localizedText.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
@@ -163,7 +160,7 @@ describe('the editor for the stage where a participant chooses a language', () =
     expect(saved?.stageDocument).toEqual({
       id: expect.any(String),
       type: 'LanguageChooser',
-      label: { [FIXTURE_LANGUAGE]: escapeMessageText(proposed) },
+      label: proposed,
     });
   });
 

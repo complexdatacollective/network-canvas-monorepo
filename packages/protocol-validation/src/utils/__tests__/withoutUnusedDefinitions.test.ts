@@ -76,7 +76,7 @@ describe('withoutUnusedTextDefinitions: form fields', () => {
   ) => ({
     id: 'stage',
     type: 'EgoForm',
-    label: { en: 'About you', es: 'Sobre usted' },
+    label: 'About you',
     form: {
       content,
       fields: [
@@ -229,7 +229,7 @@ describe('withoutUnusedTextDefinitions: form fields', () => {
     const composer = {
       id: 'stage',
       type: 'NetworkComposer',
-      label: { en: 'Compose' },
+      label: 'Compose',
       form: { fields: [{ variable: 'name', prompt: { en: 'Name?' } }] },
     };
     expect(withoutUnusedTextDefinitions(composer, ENGLISH)).toBe(composer);
@@ -243,7 +243,7 @@ describe('withoutUnusedTextDefinitions: the order of a save', () => {
     const stage = {
       id: 'stage',
       type: 'EgoForm',
-      label: { en: 'About you', es: 'Sobre usted' },
+      label: 'About you',
       form: {
         content: {
           en: fieldBlockMarkdown(NAME_FIELD),

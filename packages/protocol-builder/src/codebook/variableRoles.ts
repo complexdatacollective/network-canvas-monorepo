@@ -20,10 +20,6 @@ import {
 } from '@codaco/protocol-validation';
 
 import {
-  resolveTranslation,
-  translationText,
-} from '../localization/localizedText.ts';
-import {
   quotedNameList,
   quotedNameListValue,
 } from '../naming/quotedNameList.ts';
@@ -179,23 +175,13 @@ export const entityTypeUsageKey = (
   typeId: string,
 ): string => JSON.stringify([entity, typeId]);
 
-/**
- * The text of one stage's label, as a sentence naming the stage shows it: the
- * protocol's default language, or where the protocol's languages are not
- * known, the first language the label has.
- */
+/** The name of one stage, as a sentence naming the stage shows it. */
 const stageLabelText = (
   context: ProtocolBuilderProtocolContext,
   stageIndex: number | undefined,
-): string => {
-  const stage =
-    stageIndex === undefined ? undefined : context.orderedStages[stageIndex];
-  if (stage === undefined) return '';
-  const { localization } = context;
-  return localization === undefined
-    ? resolveTranslation(stage.label, undefined, undefined).text
-    : translationText(stage.label, localization.defaultLocale);
-};
+): string =>
+  (stageIndex === undefined ? undefined : context.orderedStages[stageIndex])
+    ?.label ?? '';
 
 const stageIndexOfPath = (path: readonly unknown[]): number | undefined =>
   path[0] === 'stages' && typeof path[1] === 'number' ? path[1] : undefined;

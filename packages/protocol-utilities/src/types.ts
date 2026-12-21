@@ -436,7 +436,8 @@ export type AssetBlockInput = {
 export type StageEntry = {
   id: ProtocolObjectId;
   type: StageType;
-  label: TextInput;
+  /** The stage's name, a plain string that is not translated. */
+  label: string;
   interviewScript?: string;
   skipLogic?: SkipLogicInput;
   filter?: FilterInput;
@@ -689,7 +690,8 @@ export type NetworkComposerFormFieldInput = {
 };
 
 export type AddStageInput = {
-  label?: TextInput;
+  /** The stage's name, a plain string that is not translated. */
+  label?: string;
   interviewScript?: string;
   skipLogic?: SkipLogicInput;
   filter?: FilterInput;

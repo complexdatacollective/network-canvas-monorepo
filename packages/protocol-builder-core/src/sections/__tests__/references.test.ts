@@ -85,7 +85,7 @@ describe('stage subject references', () => {
   const PLACES = crypto.randomUUID();
   const nameGenerator = (types: string[]): SectionDoc => ({
     type: 'NameGenerator',
-    label: { en: 'Names' },
+    label: 'Names',
     subject: { entity: 'node', types },
     form: { fields: [] },
     prompts: [{ id: crypto.randomUUID(), text: { en: 'Who?' } }],
@@ -133,7 +133,7 @@ describe('deleting a node type that a stage is about', () => {
     const stage: SectionDoc = {
       id: STAGE,
       type: 'NameGenerator',
-      label: { en: 'Names' },
+      label: 'Names',
       subject: { entity: 'node', types: [ORG] },
       form: {
         title: { en: 'About them' },
@@ -170,7 +170,7 @@ describe('deleting a node type that a stage is about', () => {
     const documents = documentsWith({
       id: STAGE,
       type: 'DyadCensus',
-      label: { en: 'Pairs' },
+      label: 'Pairs',
       prompts: [
         {
           id: crypto.randomUUID(),
@@ -197,7 +197,7 @@ describe('deleting a node type that a stage is about', () => {
   const composer = (entries: SectionDoc[]): SectionDoc => ({
     id: STAGE,
     type: 'NetworkComposer',
-    label: { en: 'Network' },
+    label: 'Network',
     nodes: entries,
     layout: crypto.randomUUID(),
     background: { concentricCircles: 4 },
@@ -244,7 +244,7 @@ describe('deleting a layout', () => {
   const nameGenerator: SectionDoc = {
     id: NAMES,
     type: 'NameGenerator',
-    label: { en: 'Names' },
+    label: 'Names',
     subject: { entity: 'node', types: [PERSON] },
     form: {
       title: { en: 'About them' },
@@ -280,7 +280,7 @@ describe('deleting a layout', () => {
   const narrative: SectionDoc = {
     id: STORY,
     type: 'Narrative',
-    label: { en: 'Story' },
+    label: 'Story',
     subject: { entity: 'node', types: [PERSON] },
     background: { concentricCircles: 4 },
     presets: [
@@ -426,7 +426,7 @@ describe('deleting what a Narrative highlight names', () => {
     [STORY_SECTION]: {
       id: STORY,
       type: 'Narrative',
-      label: { en: 'Story' },
+      label: 'Story',
       subject: { entity: 'node', types },
       background: { concentricCircles: 4 },
       presets: [
@@ -554,7 +554,7 @@ describe('deleting what the only entry of a required list names', () => {
   const narrative = (filterAttribute: string): SectionDoc => ({
     id: STORY,
     type: 'Narrative',
-    label: { en: 'Story' },
+    label: 'Story',
     subject: { entity: 'node', types: [PERSON] },
     background: { concentricCircles: 4 },
     presets: [
@@ -571,7 +571,7 @@ describe('deleting what the only entry of a required list names', () => {
   const nameGenerator: SectionDoc = {
     id: NAMES,
     type: 'NameGenerator',
-    label: { en: 'Names' },
+    label: 'Names',
     subject: { entity: 'node', types: [PERSON] },
     form: {
       title: { en: 'About them' },
@@ -597,7 +597,7 @@ describe('deleting what the only entry of a required list names', () => {
   const sociogram: SectionDoc = {
     id: MAP,
     type: 'Sociogram',
-    label: { en: 'Map' },
+    label: 'Map',
     subject: { entity: 'node', types: [PERSON] },
     layout: LAYOUT,
     background: { concentricCircles: 4 },

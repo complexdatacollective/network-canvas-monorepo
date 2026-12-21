@@ -33,7 +33,6 @@ import { composerMessages } from '../editors/network-composer/sections/composerM
 import { sociogramPromptMessages } from '../editors/sociogram/sections/prompts/sociogramPromptMessages.ts';
 import { tieStrengthPromptMessages } from '../editors/tie-strength-census/sections/TieStrengthCensusPromptsSection.tsx';
 import { geospatialMessages } from '../fields/geospatial/geospatialMessages.ts';
-import { stageNameMessages } from '../naming/stageNameInternals.ts';
 import { binBehavioursMessages } from '../sections/bin-behaviours/binBehavioursMessages.ts';
 import { formDocumentMessages } from '../sections/form-document/formDocumentMessages.ts';
 import { composerFormFieldMessages } from '../sections/form-fields/composerFormFieldMessages.ts';
@@ -271,8 +270,6 @@ const columnOr =
   (context) =>
     textAt(context.place, [...context.at, 'variable']) ??
     numbered(fallback)(context);
-
-const STAGE_NAME = rule('label', [1, words(stageNameMessages.stageName)]);
 
 const PROMPTS: Step = [1, words(promptsSectionMessages.title)];
 const PROMPT: Step = [2, numbered(messages.promptPosition)];
@@ -819,7 +816,7 @@ const locate = (protocol: CurrentProtocol, path: Path): Located | undefined => {
     if (!stage || !isStageType(stage.type)) return undefined;
     return {
       place: stage,
-      rules: [STAGE_NAME, ...STAGE_RULES[stage.type]],
+      rules: STAGE_RULES[stage.type],
       rest: inScope,
     };
   }

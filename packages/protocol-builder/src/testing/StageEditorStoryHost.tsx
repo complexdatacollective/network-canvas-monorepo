@@ -16,10 +16,7 @@ import {
   type StageType,
 } from '@codaco/protocol-validation';
 
-import {
-  type ProtocolLocalization,
-  resolveTranslation,
-} from '../localization/localizedText.ts';
+import type { ProtocolLocalization } from '../localization/localizedText.ts';
 import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
 import type { StageEditorActions } from '../stage-editor-contract.ts';
 import type { StageEditTarget } from '../stageEdit.tsx';
@@ -379,8 +376,8 @@ function storySections(
   return sections;
 }
 
-/** The saved stage's name, in the first language it is written in. */
-const stageLabel = (document: SectionDoc): string => {
-  const { text } = resolveTranslation(document.label, undefined, undefined);
-  return text === '' ? 'Untitled stage' : text;
-};
+/** The saved stage's name. */
+const stageLabel = (document: SectionDoc): string =>
+  typeof document.label === 'string' && document.label !== ''
+    ? document.label
+    : 'Untitled stage';

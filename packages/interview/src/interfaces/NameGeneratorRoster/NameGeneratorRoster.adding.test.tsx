@@ -118,7 +118,7 @@ const stage: StageProps<'NameGeneratorRoster'>['stage'] = {
   type: 'NameGeneratorRoster',
   allAddedNotice: { en: 'There is nothing left to add from this list.' },
   panelTitle: { en: 'Available to add' },
-  label: { en: 'Roster' },
+  label: 'Roster',
   subject: { entity: 'node', types: [NODE_TYPE] },
   dataSource: 'roster-data',
   columnMapping: [

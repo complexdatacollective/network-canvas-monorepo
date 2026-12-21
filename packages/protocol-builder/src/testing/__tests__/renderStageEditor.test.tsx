@@ -781,7 +781,7 @@ describe('a stage being created', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'Information',
-      label: { 'en-US': 'A new page' },
+      label: 'A new page',
     });
     // Under an id the edit minted, in the section the host answered with: the
     // stage is in the protocol now, which is what saving a new one means.

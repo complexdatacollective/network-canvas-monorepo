@@ -51,7 +51,7 @@ type Stage = Record<string, unknown>;
 const roster = (overrides: Stage = {}): Stage => ({
   id: testId('s1'),
   type: 'NameGeneratorRoster',
-  label: localized('Roster'),
+  label: 'Roster',
   subject,
   dataSource: 'roster_data',
   columnMapping: [
@@ -66,7 +66,7 @@ const roster = (overrides: Stage = {}): Stage => ({
 const nameGenerator = (panels: unknown[]): Stage => ({
   id: testId('s2'),
   type: 'NameGenerator',
-  label: localized('Name generator'),
+  label: 'Name generator',
   subject,
   form: { title: localized('Add a person'), fields: [] },
   prompts: [{ id: testId('p1'), text: localized('Who do you know?') }],

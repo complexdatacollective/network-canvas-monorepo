@@ -27,7 +27,7 @@ const trilingual: CurrentProtocol = {
     {
       id: createProtocolObjectId(),
       type: 'Information',
-      label: { en: 'Welcome', fr: 'Bienvenue' },
+      label: 'Welcome',
       content: { fr: '# Bonjour' },
     },
   ],
@@ -199,7 +199,7 @@ describe('LanguageList', () => {
         {
           id: createProtocolObjectId(),
           type: 'EgoForm',
-          label: { en: 'About you', es: 'Sobre ti' },
+          label: 'About you',
           form: {
             content: {
               en: fieldBlockMarkdown('field-name'),
@@ -241,7 +241,7 @@ describe('LanguageList', () => {
     const egoStage = (label: string, fields: readonly string[]) => ({
       id: createProtocolObjectId(),
       type: 'EgoForm',
-      label: { en: label },
+      label: label,
       form: {
         content: {
           en: fieldBlockMarkdown(`${label}-name`),
@@ -309,7 +309,7 @@ describe('LanguageList', () => {
         {
           id: createProtocolObjectId(),
           type: 'EgoForm',
-          label: { en: 'About you', es: 'Sobre ti' },
+          label: 'About you',
           form: {
             content: {
               en: fieldBlockMarkdown('field-name'),

@@ -52,7 +52,7 @@ const layoutId = (name: string) => {
 
 const stageId = (label: string) => {
   const stage = developmentProtocol.stages.find(
-    (candidate) => candidate.label.en === label,
+    (candidate) => candidate.label === label,
   );
   if (!stage) throw new Error(`The protocol has no stage "${label}".`);
   return stage.id;

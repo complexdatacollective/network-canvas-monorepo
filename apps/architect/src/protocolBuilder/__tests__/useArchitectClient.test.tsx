@@ -46,7 +46,7 @@ const openStore = (): ArchitectStore => {
 const stageLabel = (store: ArchitectStore): string | undefined =>
   getProtocol(store.getState())?.stages.find(
     (stage) => stage.id === INFORMATION_STAGE_ID,
-  )?.label[FIXTURE_LANGUAGE];
+  )?.label;
 
 describe('useArchitectClient', () => {
   it('keeps one working client through StrictMode, and disposes it on unmount', async () => {

@@ -123,14 +123,14 @@ const protocolIn = (
       {
         id: WELCOME_STAGE_ID,
         type: 'Information',
-        label: text.stage,
+        label: 'Welcome',
         content: text.title,
       },
       {
         id: FINISH_STAGE_ID,
         type: 'FinishSession',
         mode: 'confirmation',
-        label: text.stage,
+        label: 'Finish',
         content: text.title,
         finishedContent: text.title,
         finishLabel: everyLocale(localization, 'Finish'),
@@ -254,7 +254,7 @@ const withPedigree = (
         id: FAMILY_PEDIGREE_STAGE_ID,
         type: 'FamilyPedigree',
         wording: familyPedigreeWordingIn(),
-        label: { en: 'Family' },
+        label: 'Family',
         subject: { entity: 'node', types: [RELATIVE] },
         nodeConfiguration: { sexAssignedAtBirthAttribute: SEX },
         edgeConfiguration: { type: FAMILY, kindAttribute: REL_TYPE },
@@ -319,7 +319,7 @@ describe('addLocales', () => {
         ...edited.stages.slice(0, -1),
         {
           ...finish,
-          label: { en: 'Wrap up' },
+          label: 'Wrap up',
           content: { en: 'Thanks for taking part.', fr: 'Merci beaucoup.' },
           finishedContent: { en: 'All done.' },
         },
@@ -572,7 +572,7 @@ describe('removeLocale', () => {
         {
           id: testId('about'),
           type: 'EgoForm',
-          label: { en: 'About you', es: 'Sobre ti' },
+          label: 'About you',
           conditions: {
             [ASKED]: {
               rules: [
@@ -658,7 +658,7 @@ describe('removeLocale', () => {
         {
           id: testId('about'),
           type: 'EgoForm',
-          label: { en: 'About you', es: 'Sobre ti' },
+          label: 'About you',
           form: {
             content: {
               en: fieldBlockMarkdown(NAME_FIELD),
@@ -718,7 +718,7 @@ describe('removeLocale', () => {
         {
           id: testId('about'),
           type: 'EgoForm',
-          label: { en: 'About you', es: 'Sobre ti' },
+          label: 'About you',
           form: {
             content: {
               en: fieldBlockMarkdown(NAME_FIELD),
@@ -869,7 +869,7 @@ describe('rewriteLocalizedStrings', () => {
     stages: [
       {
         type: 'Information',
-        label: { en: 'Welcome', fr: 'Bienvenue' },
+        label: 'Welcome',
         content: { en: '# Hello', fr: '# Bonjour' },
         interviewScript: 'fr',
       },
@@ -882,7 +882,7 @@ describe('rewriteLocalizedStrings', () => {
         stages: [
           {
             type: 'Information',
-            label: { en: 'Welcome' },
+            label: 'Welcome',
             content: { en: '# Hello' },
             interviewScript: 'fr',
           },
@@ -897,7 +897,7 @@ describe('rewriteLocalizedStrings', () => {
         stages: [
           {
             type: 'Information',
-            label: { en: 'Welcome', fr: 'Bienvenue' },
+            label: 'Welcome',
             content: { fr: '# Bonjour' },
           },
         ],
@@ -1263,7 +1263,7 @@ describe('a roster stage’s supplied panel title', () => {
         {
           id: createProtocolObjectId(),
           type: 'NameGeneratorRoster',
-          label: { en: 'Services' },
+          label: 'Services',
           subject: { entity: 'node', types: [NODE_TYPE] },
           dataSource: 'roster',
           ...(panelTitle === undefined ? {} : { panelTitle }),
@@ -1391,7 +1391,7 @@ describe('setTranslations', () => {
       {
         id: testId('about'),
         type: 'EgoForm',
-        label: { en: 'About you', es: 'Sobre ti' },
+        label: 'About you',
         conditions: {
           [UNUSED]: {
             rules: [

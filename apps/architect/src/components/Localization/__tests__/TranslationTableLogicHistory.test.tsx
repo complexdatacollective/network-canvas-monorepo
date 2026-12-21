@@ -85,7 +85,7 @@ const protocol = (() => {
       {
         id: testId('stage/about'),
         type: 'EgoForm',
-        label: { en: 'About you' },
+        label: 'About you',
         conditions: { [SAM]: SAM_CONDITION },
         form: { content: { en: content }, fields: [field] },
       },

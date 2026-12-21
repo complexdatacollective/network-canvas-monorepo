@@ -35,10 +35,6 @@ const STAGE_NAME = 'اسم المرحلة';
 
 const { protocol, assets } = loadAllInterfacesFixture();
 
-/** A stage name in the protocol's one language. */
-const defaultLanguageText = (text: string | Record<string, string>) =>
-  typeof text === 'string' ? text : (Object.values(text)[0] ?? '');
-
 type PageCase = {
   name: string;
   /** Opens the page and waits until everything it shows has loaded. */
@@ -107,7 +103,7 @@ const PAGES: PageCase[] = [
     open: async (page) => {
       await page.goto(`/protocol/stage/${stage.id}`);
       await expect(page.getByRole('textbox', { name: STAGE_NAME })).toHaveValue(
-        defaultLanguageText(stage.label),
+        stage.label,
       );
     },
   })),

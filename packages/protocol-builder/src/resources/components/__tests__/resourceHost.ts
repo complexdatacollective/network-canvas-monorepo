@@ -113,7 +113,7 @@ export function createResourceHost(seed: ResourceHostSeed = {}): InMemoryHost {
       [sectionId({ kind: 'stage', stageId: FINISH_ID })]: {
         id: FINISH_ID,
         type: 'FinishSession',
-        label: { 'en-US': 'Finish' },
+        label: 'Finish',
       },
       [STAGE_SECTION]: {
         id: STAGE_ID,

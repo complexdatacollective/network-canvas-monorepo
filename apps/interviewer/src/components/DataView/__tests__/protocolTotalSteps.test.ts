@@ -20,7 +20,7 @@ type CurrentStage = StoredCurrentProtocol['protocol']['stages'][number];
 const currentInformationStage = (name: string): CurrentStage => ({
   id: createProtocolObjectId(),
   type: 'Information',
-  label: { en: name },
+  label: name,
   content: { en: `# ${name}` },
 });
 

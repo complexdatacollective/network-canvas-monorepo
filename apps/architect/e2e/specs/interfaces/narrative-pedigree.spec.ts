@@ -144,7 +144,7 @@ function protocolWithFamilyPedigreeStage(): CurrentProtocol {
         id: SOURCE_STAGE_ID,
         type: 'FamilyPedigree',
         wording: familyPedigreeWordingIn(),
-        label: { en: 'Family Pedigree' },
+        label: 'Family Pedigree',
         subject: { entity: 'node', types: ['person'] },
         prompt: { en: 'Who is in your family?' },
         nodeConfiguration: {

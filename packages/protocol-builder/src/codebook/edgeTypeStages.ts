@@ -22,7 +22,7 @@ export type StageUsingEdgeType = Readonly<{
   losesFocalRoles: boolean;
 }>;
 
-type NameStage = (stage: Readonly<{ id: string; label: unknown }>) => string;
+type NameStage = (stage: Readonly<{ id: string; label: string }>) => string;
 
 /**
  * Filter and skip logic rules, and the rules of a stage's text conditions,

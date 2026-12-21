@@ -114,7 +114,7 @@ function storeWith(
         {
           id: testId('stage-1'),
           type: 'NameGenerator',
-          label: { en: 'Name generator' },
+          label: 'Name generator',
           subject: { entity: 'node', types: [PLACE] },
           form: {
             title: { en: 'Add a place' },

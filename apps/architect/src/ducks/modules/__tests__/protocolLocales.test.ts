@@ -66,7 +66,7 @@ const englishProtocol = (): CurrentProtocol =>
       {
         id: WELCOME_STAGE_ID,
         type: 'Information',
-        label: { en: 'Welcome' },
+        label: 'Welcome',
         content: { en: '# Hello' },
       },
     ],
@@ -181,7 +181,7 @@ describe('protocol language reducers and undo', () => {
       actionCreators.updateProtocol({
         stages: presentOf(store).stages.map((stage) => ({
           ...stage,
-          label: { en: 'Welcome', fr: 'Bienvenue' },
+          label: 'Welcome',
         })),
       }),
     );

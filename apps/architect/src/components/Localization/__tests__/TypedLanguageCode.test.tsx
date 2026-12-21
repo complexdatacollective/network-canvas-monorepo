@@ -319,7 +319,7 @@ describe('typing a language code into the list of languages to change to', () =>
       {
         id: createProtocolObjectId(),
         type: 'Information',
-        label: { en: 'Welcome', fr: 'Bienvenue' },
+        label: 'Welcome',
         content: { en: '# Hello', fr: '# Bonjour' },
       },
     ],

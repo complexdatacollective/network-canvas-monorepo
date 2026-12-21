@@ -93,7 +93,7 @@ describe('PrismaProtocolRepository', () => {
     const sociogram = {
       id: '00000000-0000-4000-8000-000000000004',
       type: 'Sociogram',
-      label: { en: 'Closeness' },
+      label: 'Closeness',
       subject: { entity: 'node', types: [person] },
       layout: closeness,
       background: { concentricCircles: 3 },

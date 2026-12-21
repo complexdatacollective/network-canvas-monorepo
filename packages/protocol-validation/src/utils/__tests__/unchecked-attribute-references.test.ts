@@ -52,7 +52,7 @@ const ordinalBinWithSort = (property: string) =>
     {
       id: 's1',
       type: 'OrdinalBin',
-      label: localized('Bin'),
+      label: 'Bin',
       subject,
       prompts: [
         {
@@ -72,7 +72,7 @@ const rosterStage = (matchProperty: string) =>
       id: 's1',
       type: 'NameGeneratorRoster',
       allAddedNotice: localized('There is nothing left to add from this list.'),
-      label: localized('Roster'),
+      label: 'Roster',
       subject,
       dataSource: 'roster_data',
       columnMapping: [
@@ -188,7 +188,7 @@ describe('checked references are unaffected', () => {
       {
         id: 's1',
         type: 'OrdinalBin',
-        label: localized('Bin'),
+        label: 'Bin',
         subject,
         prompts: [
           {

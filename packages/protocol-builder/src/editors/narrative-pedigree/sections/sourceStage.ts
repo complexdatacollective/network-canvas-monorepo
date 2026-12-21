@@ -1,6 +1,5 @@
 import {
   getSingleStageNodeType,
-  type LocalizedString,
   type Stage,
 } from '@codaco/protocol-validation';
 
@@ -12,8 +11,8 @@ import type { ProtocolBuilderProtocolContext } from '../../../protocol-context.t
 
 export type SourceStageOption = Readonly<{
   value: string;
-  /** The stage's own name, in every language it is written in. */
-  label: LocalizedString;
+  /** The stage's own name. */
+  label: string;
   /**
    * The number the researcher will see against this stage once the stage
    * being edited exists, counting from one.
@@ -55,7 +54,7 @@ export type SourceStageResolution = Readonly<{
    * Absent only for a source that has gone, which is the one case with no name
    * left to read.
    */
-  chosenLabel?: LocalizedString;
+  chosenLabel?: string;
 }>;
 
 /**

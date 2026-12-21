@@ -326,7 +326,7 @@ describe('validated protocol commit persistence', () => {
       {
         id: ANON_STAGE_ID,
         type: 'Anonymisation',
-        label: { en: 'Anonymisation' },
+        label: 'Anonymisation',
         explanationText: { en: '# Privacy\n\nChoose a passphrase.' },
       },
     ];

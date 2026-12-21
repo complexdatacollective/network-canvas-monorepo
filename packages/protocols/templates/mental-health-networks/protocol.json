@@ -716,9 +716,7 @@
     {
       "id": "978e7528-64da-5f22-86fb-19311c64d584",
       "type": "Information",
-      "label": {
-        "en": "Template notes (delete before fielding)"
-      },
+      "label": "Template notes (delete before fielding)",
       "content": {
         "en": "# Template notes\n\n## For researchers\n\n_Delete this screen before you field the study. It lists the instruments and studies this template draws on._\n\n_Customize the consent screen for your study and obtain the necessary ethics approval before fielding._\n\n- [Kessler RC et al. The K6 psychological distress scale (overview, Cognitive Atlas).](https://www.cognitiveatlas.org/task/id/tsk_OA90UJX5qwTyc/)\n- [Offer S, Fischer CS (2018). They Drive Me Crazy: Difficult Social Ties and Subjective Well-Being (UCNets). *J Health Soc Behav*.](https://pmc.ncbi.nlm.nih.gov/articles/PMC9242844/)\n- [GSS \"important matters\" generator — Contributions of the GSS to Egocentric Network Research (TR45).](https://gss.norc.org/content/dam/gss/get-documentation/pdf/reports/topical-reports/TR45%20Egocentric%20Network.pdf)"
       }
@@ -726,9 +724,7 @@
     {
       "id": "d05688a9-df55-5776-8349-36fc5bf5b17f",
       "type": "EgoForm",
-      "label": {
-        "en": "Welcome and consent"
-      },
+      "label": "Welcome and consent",
       "form": {
         "content": {
           "en": "# About this interview\n\n## Thank you for taking part\n\nIn this interview we will talk about the people in your life and how they relate to your mental health and wellbeing. We will ask you to name people who **support** you, and also people who are sometimes a **source of stress, conflict, or strain**. There are no right or wrong answers — we are simply interested in your own experience.\n\n### Some of these questions are personal\n\nWe will ask about how you have been feeling recently and about who knows about your mental health. You are free to skip any question, to pause, or to stop the interview at any time, and you do not have to give a reason. The people you name are recorded only by the first name or nickname you choose, and your answers are kept confidential and used only for research.\n\n### Your consent\n\nThe researcher should explain the study and give you a chance to ask questions before you choose an option below. If you do not agree to take part, the interview will end. If you would like to stop at any later point, just let the interviewer know.\n\n**If reading or talking about these topics brings up difficult feelings, please tell the interviewer. They can help you pause and find appropriate local support whether or not you choose to participate.**\n\n![](field:4b9b4531-79af-555a-9b1e-7f115f3cc7cf)"
@@ -747,9 +743,7 @@
     {
       "id": "fd9f5be8-b2b3-5726-85de-07389d271295",
       "type": "EgoForm",
-      "label": {
-        "en": "About you"
-      },
+      "label": "About you",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -840,9 +834,7 @@
     {
       "id": "d295773a-d658-53cc-b503-72fff4de853b",
       "type": "NameGenerator",
-      "label": {
-        "en": "People who support you"
-      },
+      "label": "People who support you",
       "panels": [
         {
           "id": "f66223f6-5cf5-53f4-898f-2eb45c491a07",
@@ -922,9 +914,7 @@
     {
       "id": "4451e2a9-3925-540e-b067-8188777de961",
       "type": "NameGenerator",
-      "label": {
-        "en": "People who are difficult or draining"
-      },
+      "label": "People who are difficult or draining",
       "panels": [
         {
           "id": "48a39c35-6788-583c-aa9d-343724e958ff",
@@ -991,9 +981,7 @@
     {
       "id": "9cd308e4-eb83-5f84-884b-74b1cd9dcc00",
       "type": "Information",
-      "label": {
-        "en": "Tell us a little about each person"
-      },
+      "label": "Tell us a little about each person",
       "content": {
         "en": "# Tell us a little about each person\n\nFor each person you named, we would like to understand your relationship with them, what kinds of support they provide, whether they know about your mental health, and how often you are in contact. There are no right answers — just describe things as they are for you."
       }
@@ -1001,9 +989,7 @@
     {
       "id": "031ef781-b493-5216-970c-1eadaa17b2d3",
       "type": "AlterForm",
-      "label": {
-        "en": "About each person"
-      },
+      "label": "About each person",
       "subject": {
         "entity": "node",
         "types": ["aac8cd80-ac51-5968-98a0-2dc480492dd5"]
@@ -1046,9 +1032,7 @@
     {
       "id": "cf2ea393-41be-5640-9067-cafdc20de9fc",
       "type": "OrdinalBin",
-      "label": {
-        "en": "How close, and how often you're in touch"
-      },
+      "label": "How close, and how often you're in touch",
       "subject": {
         "entity": "node",
         "types": ["aac8cd80-ac51-5968-98a0-2dc480492dd5"]
@@ -1075,9 +1059,7 @@
     {
       "id": "e3974bf6-2a6b-5da7-a14e-3ea770dfa716",
       "type": "CategoricalBin",
-      "label": {
-        "en": "Where your help comes from"
-      },
+      "label": "Where your help comes from",
       "subject": {
         "entity": "node",
         "types": ["aac8cd80-ac51-5968-98a0-2dc480492dd5"]
@@ -1095,9 +1077,7 @@
     {
       "id": "f86f01ab-6146-5c7a-b228-66fd7dde1a03",
       "type": "Sociogram",
-      "label": {
-        "en": "Arrange your network"
-      },
+      "label": "Arrange your network",
       "interviewScript": "This is a reflective, manual-positioning stage (no automatic layout): invite the participant to arrange the people meaningfully — for example supportive people on one side, difficult or draining people on the other, and those they feel closest to nearer the centre of the rings — then draw lines between people who know one another. The arrangement they build becomes the network map they talk through on the final review screen, so the positions are meaningful here rather than incidental.",
       "subject": {
         "entity": "node",
@@ -1133,9 +1113,7 @@
         "en": "Attributes"
       },
       "type": "Narrative",
-      "label": {
-        "en": "Your network of support and strain"
-      },
+      "label": "Your network of support and strain",
       "subject": {
         "entity": "node",
         "types": ["aac8cd80-ac51-5968-98a0-2dc480492dd5"]
@@ -1225,9 +1203,7 @@
     {
       "id": "05ace129-c789-50b2-aff3-1b76ed6b260e",
       "type": "Information",
-      "label": {
-        "en": "Thank you and support services"
-      },
+      "label": "Thank you and support services",
       "content": {
         "en": "# Thank you — and where to find support\n\n## Thank you for sharing\n\nTalking about your mental health and your relationships takes courage, and we are grateful for your time and honesty.\n\n### If you would like support\n\nIf any of these questions brought up difficult feelings, please consider reaching out for support:\n\n- **Talk to the interviewer now** if you would like to stop and take a moment.\n- **Contact your doctor or usual mental-health service.**\n- **If you are in crisis or thinking about harming yourself, please contact your local emergency services or a crisis line immediately.** _The researcher will insert the specific local and national helpline numbers for your study site here (for example, in the US: call or text 988; in the UK: Samaritans on 116 123)._\n\nYou do not have to face difficult feelings alone, and reaching out for help is a sign of strength."
       }
@@ -1245,9 +1221,7 @@
       },
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Finish Interview"
-      },
+      "label": "Finish Interview",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },
@@ -1260,9 +1234,7 @@
       "id": "a748a677-3549-5316-a8db-c2276944ff1e",
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Not Taking Part"
-      },
+      "label": "Not Taking Part",
       "content": {
         "en": "# You Chose Not to Take Part\n\nThank you for your time. Because you chose not to take part in this study, the interview ends here. If you chose this by mistake, go back and change your answer. Otherwise, press Finish."
       },

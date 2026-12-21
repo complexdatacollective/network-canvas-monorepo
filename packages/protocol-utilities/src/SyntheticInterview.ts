@@ -1314,7 +1314,7 @@ export class SyntheticInterview {
     title?: TextInput;
     text?: TextInput;
     blocks?: AssetBlockInput[];
-    label?: TextInput;
+    label?: string;
     interviewScript?: string;
     skipLogic?: SkipLogicInput;
   }): InformationHandle {
@@ -1324,7 +1324,7 @@ export class SyntheticInterview {
     const entry: StageEntry = {
       id: stageId,
       type: 'Information',
-      label: opts?.label ?? title,
+      label: opts?.label ?? (typeof title === 'string' ? title : 'Information'),
       interviewScript: opts?.interviewScript,
       skipLogic: opts?.skipLogic,
       information: { title, text: opts?.text, blocks: opts?.blocks ?? [] },
@@ -1347,7 +1347,7 @@ export class SyntheticInterview {
     mode?: FinishMode;
     content?: TextInput;
     finishedContent?: TextInput;
-    label?: TextInput;
+    label?: string;
     outcome?: FinishOutcome;
     interviewScript?: string;
   }): FinishSessionHandle {
@@ -3297,7 +3297,7 @@ export class SyntheticInterview {
    */
   private informationContent(
     { title, text, blocks }: NonNullable<StageEntry['information']>,
-    label: TextInput,
+    label: string,
   ): LocalizedString | undefined {
     const content = informationPageContent(
       [
@@ -3429,9 +3429,9 @@ export class SyntheticInterview {
    */
   private defaultFinishStage(): Record<string, unknown> {
     const id = syntheticObjectId(`protocol-${this.seed}/default-finish-stage`);
-    const fields = defaultFinishSessionFields(this.localization);
+    const { label, ...fields } = defaultFinishSessionFields(this.localization);
     const { defaultLocale } = this.localization;
-    for (const field of ['label', 'content', 'finishedContent'] as const) {
+    for (const field of ['content', 'finishedContent'] as const) {
       if (fields[field][defaultLocale] === undefined) {
         fields[field] = {
           ...fields[field],
@@ -3444,6 +3444,7 @@ export class SyntheticInterview {
         id,
         type: 'FinishSession',
         mode: 'confirmation',
+        label: label === '' ? DEFAULT_FINISH_SESSION_TEXT.en.label : label,
         ...fields,
         outcome: 'completed',
       },
@@ -3475,7 +3476,7 @@ export class SyntheticInterview {
     const config: Record<string, unknown> = {
       id: stage.id,
       type: stage.type,
-      label: this.localized(stage.label),
+      label: stage.label,
     };
 
     if (stage.interviewScript !== undefined) {

@@ -738,7 +738,7 @@ function protocolWithStages(): CurrentProtocol {
     stages: [
       ...[1, 2, 3].map((index) => ({
         id: createProtocolObjectId(),
-        label: { en: `Information ${index}` },
+        label: `Information ${index}`,
         type: 'Information' as const,
         content: { en: `# Information ${index}` },
       })),

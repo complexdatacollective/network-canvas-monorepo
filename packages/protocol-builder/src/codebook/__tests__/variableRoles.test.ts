@@ -103,7 +103,7 @@ const sections = (): Record<string, SectionDoc> => ({
   [sectionId({ kind: 'stage', stageId: FORM_STAGE_ID })]: {
     id: FORM_STAGE_ID,
     type: 'AlterForm',
-    label: { en: 'Form' },
+    label: 'Form',
     subject: STAGE_SUBJECT,
     form: {
       content: { en: fieldBlockMarkdown(testId('field-1')) },
@@ -119,7 +119,7 @@ const sections = (): Record<string, SectionDoc> => ({
   [sectionId({ kind: 'stage', stageId: BIN_STAGE_ID })]: {
     id: BIN_STAGE_ID,
     type: 'CategoricalBin',
-    label: { en: 'Bin' },
+    label: 'Bin',
     subject: STAGE_SUBJECT,
     prompts: [
       {
@@ -142,7 +142,7 @@ const familySections = (): Record<string, SectionDoc> => ({
     id: FAMILY_STAGE_ID,
     type: 'FamilyPedigree',
     wording: familyPedigreeWordingIn(),
-    label: { en: 'Family Pedigree' },
+    label: 'Family Pedigree',
     subject: FAMILY_STAGE_SUBJECT,
     prompt: { en: 'Build your family' },
     nodeConfiguration: {

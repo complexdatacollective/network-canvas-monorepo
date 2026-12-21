@@ -42,7 +42,7 @@ const protocol = {
       id: 'family',
       type: 'FamilyPedigree',
       wording: familyPedigreeWordingIn(),
-      label: { en: 'Your family' },
+      label: 'Your family',
       subject: { entity: 'node', types: [PERSON] },
       prompt: { en: 'Draw your family.' },
       nodeConfiguration: {

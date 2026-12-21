@@ -51,7 +51,7 @@ export function useDraftSociogram(): Stage | undefined {
     const draft: Extract<Stage, { type: 'Sociogram' }> = {
       id: id.data,
       type: 'Sociogram',
-      label: {},
+      label: '',
       layout,
       subject: { entity: 'node', types: [first, ...rest] },
       // The background does not decide how the stage uses its layout.

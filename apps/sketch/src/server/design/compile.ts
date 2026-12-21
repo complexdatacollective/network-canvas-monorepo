@@ -150,14 +150,6 @@ const nameAttribute = (question: string): NAttribute => ({
   required: true,
   builtin: 'name',
 });
-/** The text of a localized string Sketch wrote, in its one language. */
-const textOf = (text: unknown): string =>
-  String(
-    isObject(text)
-      ? (text[SKETCH_LOCALE] ?? Object.values(text)[0])
-      : undefined,
-  );
-
 /**
  * Every localized string Sketch wrote under `from`, moved to `to`: Sketch
  * drafts in one language and labels it once the protocol is assembled.
@@ -817,9 +809,7 @@ export const compile = (
         {
           id: sid(`${src.designId}_intro`),
           type: 'Information',
-          label: localized(
-            graphemes(`${textOf(stage.label)} (introduction)`, 50),
-          ),
+          label: graphemes(`${String(stage.label)} (introduction)`, 50),
           ...(stage.skipLogic
             ? { skipLogic: structuredClone(stage.skipLogic) }
             : {}),
@@ -872,7 +862,7 @@ export const compile = (
       {
         id: sid('consent'),
         type: 'EgoForm',
-        label: localized(label('consent', 'Consent')),
+        label: label('consent', 'Consent'),
         form: formDocument(
           [field('ego', 'consent')],
           intro(
@@ -903,7 +893,7 @@ export const compile = (
       const st: Json & { id: string } = {
         id: sid(id),
         type,
-        label: localized(lbl),
+        label: lbl,
       };
       if (s.interviewerNote) st.interviewScript = s.interviewerNote;
       const sk = skipFor(s);
@@ -1628,7 +1618,7 @@ export const compile = (
         mode: 'automatic',
         outcome,
       }),
-      label: localized(lbl),
+      label: lbl,
       finishedContent: localized(message),
     });
     stageMap.push({ added: 'finish' });
@@ -1678,7 +1668,7 @@ export const compile = (
     name: String(protocol.name),
     stageCount: stages.length,
     stages: stages.map((st) => ({
-      label: textOf(st.label),
+      label: String(st.label),
       type: String(st.type),
     })),
     nodeTypes: d.nodeTypes.map((n) => n.singular),

@@ -1,16 +1,12 @@
 import { useCallback } from 'react';
 
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
-import {
-  translationText,
-  withTranslation,
-} from '../localization/localizedText.ts';
-import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
 import type { StageFormDraft } from '../stageDocument.ts';
 import {
   generatedProposal,
   LABEL,
   stageNameOwnership,
+  useStageNameLocale,
 } from './stageNameInternals.ts';
 
 export type StandingStageNameProposal = Readonly<{
@@ -18,20 +14,14 @@ export type StandingStageNameProposal = Readonly<{
    * Whether the name the control shows right now is the one this editor
    * proposed, untouched. A question asked at the moment of calling, from an
    * event handler: who wrote the name is not something the form re-renders
-   * for. Never while another language is being edited, because a proposal is
-   * only ever written in the default one: the translation shown there is the
-   * researcher's.
+   * for.
    */
   isStanding: () => boolean;
   /**
    * `draft` with a standing proposal taken back out of its name, so it can be
-   * compared with what the protocol holds. A name nobody chose is not work
-   * anybody would lose: cancelling a new stage that holds nothing else asks
+   * compared with what the protocol contains. A name nobody chose is not work
+   * anybody would lose: cancelling a new stage that has nothing else asks
    * nothing.
-   *
-   * Only the default-language translation goes, because that is the only one
-   * a proposal writes. A translation the researcher added beside it is still
-   * theirs, and still unsaved.
    */
   withoutProposal: (
     draft: StageFormDraft,
@@ -52,43 +42,37 @@ export type StandingStageNameProposal = Readonly<{
  */
 export function useStandingStageNameProposal(): StandingStageNameProposal {
   const { storeApi, creation } = useStageEditorForm();
-  const { localization, locale } = useEditingLanguage();
+  const namingLocale = useStageNameLocale();
   const isNewStage = creation !== undefined;
-  const defaultLocale = localization?.defaultLocale;
-  const editingDefault = locale === undefined || locale === defaultLocale;
 
   const standsIn = useCallback(
     (label: unknown) => {
-      if (!isNewStage || defaultLocale === undefined) return false;
+      if (!isNewStage) return false;
       const ownership = stageNameOwnership(storeApi);
-      const lastGenerated = generatedProposal(ownership, defaultLocale);
+      const lastGenerated = generatedProposal(ownership, namingLocale);
       return (
         !ownership.isCustom &&
         lastGenerated !== undefined &&
-        translationText(label, defaultLocale) === lastGenerated
+        label === lastGenerated
       );
     },
-    [defaultLocale, isNewStage, storeApi],
+    [isNewStage, namingLocale, storeApi],
   );
 
   const isStanding = useCallback(
-    () => editingDefault && standsIn(storeApi.getState().getValue(LABEL)),
-    [editingDefault, standsIn, storeApi],
+    () => standsIn(storeApi.getState().getValue(LABEL)),
+    [standsIn, storeApi],
   );
 
   const withoutProposal = useCallback(
     (draft: StageFormDraft, committed: StageFormDraft): StageFormDraft => {
-      if (defaultLocale === undefined || !standsIn(draft[LABEL])) return draft;
-      return {
-        ...draft,
-        [LABEL]: withTranslation(
-          draft[LABEL],
-          defaultLocale,
-          translationText(committed[LABEL], defaultLocale),
-        ),
-      };
+      if (!standsIn(draft[LABEL])) return draft;
+      const { [LABEL]: _proposed, ...rest } = draft;
+      return committed[LABEL] === undefined
+        ? rest
+        : { ...rest, [LABEL]: committed[LABEL] };
     },
-    [defaultLocale, standsIn],
+    [standsIn],
   );
 
   return { isStanding, withoutProposal };

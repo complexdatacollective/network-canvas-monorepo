@@ -28,9 +28,7 @@ import PrintedPage from '../PrintedPage';
 import type { FilterType } from '../Rules';
 import SummaryContext from '../SummaryContext';
 import {
-  DefaultLanguageText,
   SummaryDynamicValuesContext,
-  SummaryText,
   useMultilingualSummary,
 } from '../SummaryText';
 import Anonymisation from './Anonymisation';
@@ -226,7 +224,7 @@ export type StageConfiguration = {
 type StageProps = {
   configuration: StageConfiguration;
   id: string;
-  label: LocalizedString;
+  label: string;
   stageNumber: number;
   type: string;
 };
@@ -328,11 +326,10 @@ const StageContent = ({
             {/* A stage name may be one long word; it breaks rather than
                 widening the page. */}
             <Heading level="h1" className="min-w-0 wrap-anywhere">
-              <DefaultLanguageText value={label} />
+              {label}
             </Heading>
           </div>
-          {(multilingual ||
-            subject ||
+          {(subject ||
             layout !== undefined ||
             edgeType ||
             !isEmpty(stageVariables)) && (
@@ -340,18 +337,6 @@ const StageContent = ({
               rotated
               wide={multilingual}
               rows={[
-                // The heading names the stage in the default language; every
-                // translation of its name is listed here.
-                ...(multilingual
-                  ? [
-                      [
-                        intl.formatMessage(summaryMessages.name),
-                        <div key="name" className="wrap-anywhere">
-                          <SummaryText value={label} />
-                        </div>,
-                      ],
-                    ]
-                  : []),
                 ...(subject
                   ? [
                       [

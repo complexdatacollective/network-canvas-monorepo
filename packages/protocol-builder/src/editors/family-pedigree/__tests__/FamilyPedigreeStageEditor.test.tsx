@@ -320,7 +320,7 @@ describe('the family pedigree stage editor', () => {
       id: expect.any(String),
       type: 'FamilyPedigree',
       // Named for the person type and the interface until the researcher says otherwise.
-      label: { 'en-US': expect.any(String) },
+      label: expect.any(String),
       subject: { entity: 'node', types: [FAMILY_MEMBER] },
       prompt: { 'en-US': PROMPT_TEXT },
       // None of the words Network Canvas supplies for the stage (the wording

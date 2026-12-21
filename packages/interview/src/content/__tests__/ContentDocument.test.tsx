@@ -46,7 +46,7 @@ const adult = dynamicValueNameFor({ kind: 'condition', conditionId: ADULT });
 const stage = {
   id: testId('stage'),
   type: 'Information',
-  label: { en: 'About you' },
+  label: 'About you',
   content: { en: 'Unused' },
   conditions: ConditionsSchema.parse({
     [ADULT]: {

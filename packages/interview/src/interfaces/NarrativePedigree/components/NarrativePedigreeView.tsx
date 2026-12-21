@@ -35,7 +35,6 @@ import { useCustomShapeSvgs } from '../../../hooks/useCustomShapeSvgs';
 import { useNodeMeasurement } from '../../../hooks/useNodeMeasurement';
 import { useStageSelector } from '../../../hooks/useStageSelector';
 import {
-  useLocalizedString,
   useProtocolLocale,
   useProtocolLocalization,
   useResolveLocalizedString,
@@ -152,7 +151,7 @@ export default function NarrativePedigreeView({
   const intl = useAppIntl();
   const contentFormat = useContentFormat();
   const resolve = useResolveLocalizedString();
-  const stageLabel = useLocalizedString(stage.label).text;
+  const stageLabel = stage.label;
   // The stage's own words (`stage-wording/narrative-pedigree.ts`): as the
   // stage words them, and as Network Canvas does where the stage does not.
   const stageWording = useStageWording(stage);

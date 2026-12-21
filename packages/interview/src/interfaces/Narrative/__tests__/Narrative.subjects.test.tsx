@@ -71,7 +71,7 @@ const LAYOUT = testId('shared-layout');
 const stage: StageProps<'Narrative'>['stage'] = {
   id: testId('narrative'),
   type: 'Narrative',
-  label: { en: 'Narrative' },
+  label: 'Narrative',
   subject: { entity: 'node', types: [PERSON] },
   presets: [{ id: testId('preset'), label: { en: 'View' }, layout: LAYOUT }],
   background: { concentricCircles: 3 },

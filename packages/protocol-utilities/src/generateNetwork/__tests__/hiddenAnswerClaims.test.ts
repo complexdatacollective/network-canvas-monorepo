@@ -186,7 +186,7 @@ const nameGenerator = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('Name generator'),
+    label: 'Name generator',
     type: 'NameGenerator',
     subject: { entity: 'node', types: [PERSON] },
     form: { title: en('Add a person'), ...form(content, asked) },
@@ -203,7 +203,7 @@ const nameGenerator = (
 const alterForm = (id: string, content: ContentNodes, asked: string[]): Stage =>
   ({
     id: testId(id),
-    label: en('About each person'),
+    label: 'About each person',
     type: 'AlterForm',
     subject: { entity: 'node', types: [PERSON] },
     form: form(content, asked),
@@ -211,7 +211,7 @@ const alterForm = (id: string, content: ContentNodes, asked: string[]): Stage =>
 
 const dyadCensus = {
   id: testId('dyad-census'),
-  label: en('Who knows whom'),
+  label: 'Who knows whom',
   type: 'DyadCensus',
   prompts: [
     {
@@ -230,7 +230,7 @@ const alterEdgeForm = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('About each relationship'),
+    label: 'About each relationship',
     type: 'AlterEdgeForm',
     subject: { entity: 'edge', type: KNOWS },
     form: form(content, asked),
@@ -702,7 +702,7 @@ describe('the registry claims the unique values of the answers that a form keeps
     // issued them, and the first holds a High that nobody issued them.
     const bin = {
       id: testId('bin'),
-      label: en('Sort'),
+      label: 'Sort',
       type: 'OrdinalBin',
       subject: { entity: 'node', types: [PERSON] },
       prompts: [{ id: testId('bin-prompt'), text: en('Sort'), variable: BAND }],

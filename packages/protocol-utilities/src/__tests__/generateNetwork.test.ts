@@ -73,7 +73,7 @@ function makeCodebook(overrides?: Partial<Codebook>): Codebook {
 function makeNameGeneratorStage(overrides?: Record<string, unknown>): Stage {
   return {
     id: 'stage-ng',
-    label: en('Name Generator'),
+    label: 'Name Generator',
     type: 'NameGenerator',
     minNodesNotice: en(
       '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
@@ -91,7 +91,7 @@ function makeNameGeneratorStage(overrides?: Record<string, unknown>): Stage {
 function makeRosterStage(overrides?: Record<string, unknown>): Stage {
   return {
     id: 'stage-ngr',
-    label: en('Roster'),
+    label: 'Roster',
     type: 'NameGeneratorRoster',
     allAddedNotice: en('There is nothing left to add from this list.'),
     minNodesNotice: en(
@@ -149,7 +149,7 @@ function stripUnstableIds(network: { nodes: NcNode[]; edges: unknown[] }) {
 function makeDyadCensusStage(overrides?: Record<string, unknown>): Stage {
   return {
     id: 'stage-dc',
-    label: en('Dyad Census'),
+    label: 'Dyad Census',
     type: 'DyadCensus',
     prompts: [
       {
@@ -174,7 +174,7 @@ function makeTieStrengthCensusStage(
 ): Stage {
   return {
     id: 'stage-tsc',
-    label: en('Tie Strength'),
+    label: 'Tie Strength',
     type: 'TieStrengthCensus',
     prompts: [
       {
@@ -191,7 +191,7 @@ function makeTieStrengthCensusStage(
 function makeFamilyPedigreeStage(overrides?: Record<string, unknown>): Stage {
   return {
     id: 'stage-fp',
-    label: en('Family'),
+    label: 'Family',
     type: 'FamilyPedigree',
     subject: { entity: 'node', types: ['node-type-1'] },
     prompt: en('Tell us about your family'),
@@ -214,7 +214,7 @@ function makeFamilyPedigreeStage(overrides?: Record<string, unknown>): Stage {
 function makeInformationStage(id: string, skipLogic?: SkipLogic): Stage {
   return {
     id: testId(id),
-    label: en(id),
+    label: id,
     type: 'Information',
     content: en(`# ${id}`),
     skipLogic,
@@ -629,7 +629,7 @@ describe('generateNetwork', () => {
       const stages: Stage[] = [
         {
           id: 'stage-ng',
-          label: en('Name Generator'),
+          label: 'Name Generator',
           type: 'NameGenerator',
           minNodesNotice: en(
             '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
@@ -845,7 +845,7 @@ describe('generateNetwork', () => {
     function makeOrdinalBinStage(): Stage {
       return {
         id: 'stage-ob',
-        label: en('Ordinal Bin'),
+        label: 'Ordinal Bin',
         type: 'OrdinalBin',
         subject: { entity: 'node', types: ['node-type-1'] },
         prompts: [
@@ -861,7 +861,7 @@ describe('generateNetwork', () => {
     function makeCategoricalBinStage(): Stage {
       return {
         id: 'stage-cb',
-        label: en('Categorical Bin'),
+        label: 'Categorical Bin',
         type: 'CategoricalBin',
         subject: { entity: 'node', types: ['node-type-1'] },
         prompts: [
@@ -953,7 +953,7 @@ describe('generateNetwork', () => {
         makeNameGeneratorStage(),
         {
           id: 'stage-soc',
-          label: en('Sociogram'),
+          label: 'Sociogram',
           type: 'Sociogram',
           subject: { entity: 'node', types: ['node-type-1'] },
           layout: 'var-layout',
@@ -1222,7 +1222,7 @@ describe('generateNetwork', () => {
       it('leaves an unmapped attribute to a later form', () => {
         const asksNickname = {
           id: 'stage-af',
-          label: en('Alter Form'),
+          label: 'Alter Form',
           type: 'AlterForm',
           subject: { entity: 'node', types: ['node-type-1'] },
           form: {
@@ -1847,7 +1847,7 @@ describe('generateNetwork', () => {
         id: testId('finish'),
         type: 'FinishSession' as const,
         mode: 'confirmation' as const,
-        label: en('Finish'),
+        label: 'Finish',
         content: en('# All done\n\nThank you.'),
         finishedContent: en(
           '# Interview Finished\n\nThank you for participating!',
@@ -1884,7 +1884,7 @@ describe('generateNetwork', () => {
           id: testId(id),
           type: 'FinishSession',
           mode: 'automatic',
-          label: en(id),
+          label: id,
           content: en(''),
           finishedContent: en('# Interview Finished'),
           finishLabel: en('Finish'),
@@ -2055,7 +2055,7 @@ describe('generateNetwork layouts', () => {
       }),
       {
         id: 'stage-soc',
-        label: en('Sociogram'),
+        label: 'Sociogram',
         type: 'Sociogram',
         subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
         layout: 'layout-map',
@@ -2092,7 +2092,7 @@ describe('generateNetwork layouts', () => {
       }),
       {
         id: 'stage-soc',
-        label: en('Sociogram'),
+        label: 'Sociogram',
         type: 'Sociogram',
         subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
         layout: 'layout-map',
@@ -2119,7 +2119,7 @@ describe('generateNetwork layouts', () => {
   it('an in-progress Sociogram leaves unplaced only nodes of types no earlier stage placed in its layout', () => {
     const composer: Extract<Stage, { type: 'NetworkComposer' }> = {
       id: testId('stage-composer'),
-      label: en('Compose'),
+      label: 'Compose',
       type: 'NetworkComposer',
       nodes: [
         {
@@ -2142,7 +2142,7 @@ describe('generateNetwork layouts', () => {
       }),
       {
         id: 'stage-soc',
-        label: en('Sociogram'),
+        label: 'Sociogram',
         type: 'Sociogram',
         subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
         layout: 'layout-map',
@@ -2172,7 +2172,7 @@ describe('generateNetwork layouts', () => {
   it('Composer writes positions on created nodes', () => {
     const composer: Extract<Stage, { type: 'NetworkComposer' }> = {
       id: testId('stage-composer'),
-      label: en('Compose'),
+      label: 'Compose',
       type: 'NetworkComposer',
       nodes: [
         {
@@ -2249,7 +2249,7 @@ describe('Sociogram placement', () => {
     ({
       id,
       type: 'Sociogram',
-      label: en('Sociogram'),
+      label: 'Sociogram',
       subject: { entity: 'node', types: ['node-type-1'] },
       layout,
       background: { concentricCircles: 3 },
@@ -2657,7 +2657,7 @@ describe('a Sociogram showing several node types', () => {
     });
   const sociogram: Extract<Stage, { type: 'Sociogram' }> = {
     id: testId('stage-soc'),
-    label: en('Sociogram'),
+    label: 'Sociogram',
     type: 'Sociogram',
     subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
     layout: 'layout-map',
@@ -2733,7 +2733,7 @@ describe('a Network Composer with several node entries', () => {
     edgeType: string,
   ): Extract<Stage, { type: 'NetworkComposer' }> => ({
     id: testId('stage-composer'),
-    label: en('Compose'),
+    label: 'Compose',
     type: 'NetworkComposer',
     nodes: [
       {
@@ -2999,7 +2999,7 @@ describe('a census showing several node types', () => {
       focalRole: 'target' | undefined,
     ): Extract<Stage, { type: 'OneToManyDyadCensus' }> => ({
       id: testId('stage-otm'),
-      label: en('One to many'),
+      label: 'One to many',
       type: 'OneToManyDyadCensus',
       prompts: [
         {
@@ -3067,7 +3067,7 @@ describe('a census showing several node types', () => {
           ...generators,
           {
             id: testId('stage-otm-focal'),
-            label: en('One to many'),
+            label: 'One to many',
             type: 'OneToManyDyadCensus',
             prompts: [
               {

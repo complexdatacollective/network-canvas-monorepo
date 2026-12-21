@@ -88,7 +88,7 @@ describe('the place of a localized string', () => {
       stages: [
         {
           type: 'EgoForm',
-          label: { en: 'About you' },
+          label: 'About you',
           form: formOf([{ id: 'f1', variable: 'v1', prompt: { en: 'Name?' } }]),
         },
       ],

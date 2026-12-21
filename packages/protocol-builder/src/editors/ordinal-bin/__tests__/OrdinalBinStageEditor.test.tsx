@@ -94,7 +94,7 @@ describe('creating an ordinal bin stage', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'OrdinalBin',
-      label: { 'en-US': 'Person Ordinal Bin' },
+      label: 'Person Ordinal Bin',
       subject: { entity: 'node', types: [PERSON] },
     });
     expect(prompts(request?.stageDocument ?? {})).toEqual([

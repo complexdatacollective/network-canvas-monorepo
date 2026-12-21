@@ -113,7 +113,7 @@ const finishStage: FinishStage = {
   id: FINISH_STAGE_ID,
   type: 'FinishSession',
   mode: 'confirmation',
-  label: { en: 'Finish' },
+  label: 'Finish',
   content: { en: '# Finish\n\nThank you.' },
   finishedContent: {
     en: '# Interview Finished\n\nThank you for participating!',
@@ -130,7 +130,7 @@ function informationStage(name: string): InformationStage {
   return {
     id: createProtocolObjectId(),
     type: 'Information',
-    label: { en: name },
+    label: name,
     content: { en: `# ${name}` },
   };
 }

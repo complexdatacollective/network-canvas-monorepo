@@ -39,7 +39,7 @@ const mockedSaveAssetWithFallback = vi.mocked(saveAssetWithFallback);
 const openStage: Stage = {
   id: createProtocolObjectId(),
   type: 'Information',
-  label: { en: 'A' },
+  label: 'A',
   content: { en: '# A' },
 };
 

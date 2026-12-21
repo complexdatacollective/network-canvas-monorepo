@@ -67,14 +67,14 @@ const STAGES = [
   {
     id: INTRO_STAGE_ID,
     type: 'Information',
-    label: { en: 'Intro' },
+    label: 'Intro',
     content: { en: '# Intro' },
   },
   {
     id: INELIGIBLE_STAGE_ID,
     type: 'FinishSession',
     mode: 'confirmation',
-    label: { en: 'Ineligible' },
+    label: 'Ineligible',
     content: { en: '# Ineligible\n\nThank you.' },
     finishedContent: {
       en: '# Interview Finished\n\nThank you for participating!',
@@ -88,7 +88,7 @@ const STAGES = [
     id: COMPLETED_STAGE_ID,
     type: 'FinishSession',
     mode: 'confirmation',
-    label: { en: 'Done' },
+    label: 'Done',
     content: { en: '# Done\n\nThank you.' },
     finishedContent: {
       en: '# Interview Finished\n\nThank you for participating!',

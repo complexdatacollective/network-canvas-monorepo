@@ -24,7 +24,7 @@ const protocol = {
     {
       id: createProtocolObjectId(),
       type: 'Information',
-      label: { en: 'Info' },
+      label: 'Info',
       content: {
         en: '![](asset:a)\n\n![](asset:b)\n\n![](asset:c)\n\nNot shown: `![](asset:e)`',
         fr: '![](asset:d)',

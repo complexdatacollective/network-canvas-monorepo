@@ -56,13 +56,13 @@ const payload = {
       {
         id: testId('available-stage'),
         type: 'Information',
-        label: { en: 'Available stage' },
+        label: 'Available stage',
         content: { en: '# Available stage' },
       },
       {
         id: testId('unavailable-stage'),
         type: 'Information',
-        label: { en: 'Unavailable stage' },
+        label: 'Unavailable stage',
         content: { en: '# Unavailable stage' },
         skipLogic: {
           action: 'SKIP',
@@ -81,7 +81,7 @@ const noActiveAuthoredStagePayload = {
       {
         id: testId('route-controlling-stage'),
         type: 'Information',
-        label: { en: 'Route-controlling stage' },
+        label: 'Route-controlling stage',
         content: { en: '# Route-controlling stage' },
         skipLogic: {
           action: 'SKIP',
@@ -92,7 +92,7 @@ const noActiveAuthoredStagePayload = {
       {
         id: testId('bypassed-stage'),
         type: 'Information',
-        label: { en: 'Bypassed stage' },
+        label: 'Bypassed stage',
         content: { en: '# Bypassed stage' },
       },
     ],

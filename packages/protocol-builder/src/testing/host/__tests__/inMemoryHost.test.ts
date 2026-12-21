@@ -2619,7 +2619,7 @@ describe('codebook sections written with a stage', () => {
       kind: 'stage',
       document: Redacted.make({
         type: 'Information',
-        label: { 'en-US': 'Created with a type' },
+        label: 'Created with a type',
         content: { 'en-US': 'Created with a type' },
       }),
       position: 1,
@@ -2725,7 +2725,7 @@ describe('codebook sections written with a stage', () => {
       kind: 'stage',
       document: Redacted.make({
         type: 'Information',
-        label: { 'en-US': 'Created with a type' },
+        label: 'Created with a type',
         content: { 'en-US': 'Created with a type' },
       }),
       position: 1,

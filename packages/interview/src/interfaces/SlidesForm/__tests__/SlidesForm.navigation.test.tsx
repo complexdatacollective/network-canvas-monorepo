@@ -190,7 +190,7 @@ describe('SlidesForm navigation ownership', () => {
             {
               id: 'hidden-alter-form',
               type: 'AlterForm',
-              label: { en: 'Hidden form' },
+              label: 'Hidden form',
               subject: { entity: 'node', types: [PERSON_TYPE] },
               form,
               skipLogic: {
@@ -201,7 +201,7 @@ describe('SlidesForm navigation ownership', () => {
             {
               id: 'next-screen',
               type: 'Information',
-              label: { en: 'Next screen' },
+              label: 'Next screen',
               content: { en: '# Next screen' },
             },
           ],
@@ -277,14 +277,14 @@ describe('SlidesForm navigation ownership', () => {
             {
               id: 'alter-form',
               type: 'AlterForm',
-              label: { en: 'Alter form' },
+              label: 'Alter form',
               subject: { entity: 'node', types: [PERSON_TYPE] },
               form,
             },
             {
               id: 'next-screen',
               type: 'Information',
-              label: { en: 'Next screen' },
+              label: 'Next screen',
               content: { en: '# Next screen' },
             },
           ],
@@ -363,14 +363,14 @@ describe('SlidesForm navigation ownership', () => {
             {
               id: 'alter-form',
               type: 'AlterForm',
-              label: { en: 'Alter form' },
+              label: 'Alter form',
               subject: { entity: 'node', types: [PERSON_TYPE] },
               form,
             },
             {
               id: 'next-screen',
               type: 'Information',
-              label: { en: 'Next screen' },
+              label: 'Next screen',
               content: { en: '# Next screen' },
             },
           ],
@@ -451,14 +451,14 @@ describe('SlidesForm navigation ownership', () => {
             {
               id: 'alter-form',
               type: 'AlterForm',
-              label: { en: 'Alter form' },
+              label: 'Alter form',
               subject: { entity: 'node', types: [PERSON_TYPE] },
               form,
             },
             {
               id: 'next-screen',
               type: 'Information',
-              label: { en: 'Next screen' },
+              label: 'Next screen',
               content: { en: '# Next screen' },
             },
           ],
@@ -542,14 +542,14 @@ describe('SlidesForm navigation ownership', () => {
             {
               id: 'alter-form',
               type: 'AlterForm',
-              label: { en: 'Alter form' },
+              label: 'Alter form',
               subject: { entity: 'node', types: [PERSON_TYPE] },
               form,
             },
             {
               id: 'next-screen',
               type: 'Information',
-              label: { en: 'Next screen' },
+              label: 'Next screen',
               content: { en: '# Next screen' },
             },
           ],
@@ -637,14 +637,14 @@ describe('SlidesForm navigation ownership', () => {
             {
               id: 'alter-form',
               type: 'AlterForm',
-              label: { en: 'Alter form' },
+              label: 'Alter form',
               subject: { entity: 'node', types: [PERSON_TYPE] },
               form,
             },
             {
               id: 'next-screen',
               type: 'Information',
-              label: { en: 'Next screen' },
+              label: 'Next screen',
               content: { en: '# Next screen' },
             },
           ],
@@ -734,13 +734,13 @@ describe('SlidesForm going back from the first slide', () => {
             {
               id: 'previous-screen',
               type: 'Information',
-              label: { en: 'Previous screen' },
+              label: 'Previous screen',
               content: { en: '# Previous screen' },
             },
             {
               id: 'alter-form',
               type: 'AlterForm',
-              label: { en: 'Alter form' },
+              label: 'Alter form',
               subject: { entity: 'node', types: [PERSON_TYPE] },
               form,
             },
@@ -891,7 +891,7 @@ describe('SlidesForm moving on from a complete form', () => {
     const alterStage = {
       id: 'alter-form',
       type: 'AlterForm',
-      label: { en: 'Alter form' },
+      label: 'Alter form',
       subject: { entity: 'node', types: [PERSON_TYPE] },
       form: slideForm,
     } as unknown as Stage;
@@ -942,7 +942,7 @@ describe('SlidesForm moving on from a complete form', () => {
             {
               id: 'next-screen',
               type: 'Information',
-              label: { en: 'Next screen' },
+              label: 'Next screen',
               content: { en: '# Next screen' },
             },
           ],

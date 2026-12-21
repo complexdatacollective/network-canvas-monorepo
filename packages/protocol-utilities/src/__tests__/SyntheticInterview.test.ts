@@ -4740,7 +4740,7 @@ describe('localization', () => {
     });
     const stage = synth.addStage('NameGenerator', {
       subject: { entity: 'node', types: [person.id] },
-      label: { 'en-US': 'Friends', 'es': 'Amigos', 'ar': 'أصدقاء' },
+      label: 'Friends',
     });
     stage.addPrompt({
       text: {
@@ -4842,7 +4842,7 @@ describe('FinishSession stage', () => {
       id: anObjectId,
       type: 'FinishSession',
       mode: 'confirmation',
-      label: { en: 'Finish Interview', es: 'Finalizar entrevista' },
+      label: 'Finish Interview',
       content: {
         en: '# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now.',
         es: '# Finalizar entrevista\n\nHas llegado al final de la entrevista. Si estás conforme con la información que has introducido, puedes finalizar la entrevista ahora.',
@@ -4864,7 +4864,7 @@ describe('FinishSession stage', () => {
     const stage = expectValid(synth).stages.at(-1);
     expect(stage).toMatchObject({
       type: 'FinishSession',
-      label: { ja: 'Finish Interview' },
+      label: 'Finish Interview',
       content: {
         ja: '# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now.',
       },
@@ -4891,7 +4891,7 @@ describe('FinishSession stage', () => {
     expect(stages[1]).toMatchObject({
       type: 'FinishSession',
       mode: 'confirmation',
-      label: { 'en-US': 'Not eligible' },
+      label: 'Not eligible',
       content: { 'en-US': '# Not eligible\n\nThank you for your time.' },
       outcome: 'ineligible',
     });

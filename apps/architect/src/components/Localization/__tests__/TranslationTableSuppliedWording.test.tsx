@@ -34,7 +34,7 @@ const study = (
     {
       id: createProtocolObjectId(),
       type: 'Information',
-      label: { en: 'Welcome' },
+      label: 'Welcome',
       content: { en: '# Hello\n\nRead this' },
     },
   ],

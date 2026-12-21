@@ -21,7 +21,7 @@ const nodeLabel = dynamicValueNameFor({ kind: 'label', role: 'node' });
 const STAGE: Stage = {
   id: testId('stage'),
   type: 'Information',
-  label: { en: 'Information' },
+  label: 'Information',
   content: { en: 'Hello' },
 };
 

@@ -338,10 +338,7 @@ describe('userActions', () => {
         {
           id: expect.any(String),
           type: 'FinishSession',
-          label: {
-            fr: DEFAULT_FINISH_SESSION_TEXT.fr.label,
-            en: DEFAULT_FINISH_SESSION_TEXT.en.label,
-          },
+          label: DEFAULT_FINISH_SESSION_TEXT.fr.label,
           mode: 'confirmation',
           content: {
             fr: DEFAULT_FINISH_SESSION_TEXT.fr.content,
@@ -451,7 +448,7 @@ describe('userActions', () => {
           {
             id: createProtocolObjectId(),
             type: 'Information',
-            label: { en: 'After the end' },
+            label: 'After the end',
             content: { en: '# After the end' },
           },
           finish(),

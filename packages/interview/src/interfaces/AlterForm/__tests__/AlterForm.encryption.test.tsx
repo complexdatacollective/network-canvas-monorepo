@@ -458,7 +458,7 @@ describe('AlterForm comparing an answer with a protected one', () => {
     {
       id: testId('alter-form'),
       type: 'AlterForm',
-      label: { en: 'Alter form' },
+      label: 'Alter form',
       subject: { entity: 'node', types: [NODE_TYPE] },
       form: formOf([
         {

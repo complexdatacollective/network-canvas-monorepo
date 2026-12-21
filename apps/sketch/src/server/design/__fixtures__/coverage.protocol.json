@@ -475,9 +475,7 @@
     {
       "id": "df8e9aba-e67f-53fa-b421-e9a758d11bd0",
       "type": "Information",
-      "label": {
-        "en": "Researcher notes (delete before fielding)"
-      },
+      "label": "Researcher notes (delete before fielding)",
       "content": {
         "en": "# Notes for the research team\n\n**About this draft.** Sketch drafted this protocol from a study description. Review every stage before fielding.\n\n**Study.** Students, classmates and the places they study.\n\n**Design rationale.** Exercises every branch of the compiler.\n\n**Placeholder roster.** Stage \"Classmates\" picks classmates from a generated list of 12 example rows (classmates_roster.csv). Replace it in Architect with your real list before fielding, keeping the column headers: name, year_of_study, major, commuter.\n\n**Map token.** The map stage uses the Network Canvas testing Mapbox token, which only works on networkcanvas.com sites and localhost. Replace the \"Mapbox token\" resource with your own token before fielding."
       }
@@ -485,9 +483,7 @@
     {
       "id": "87a045da-9641-5946-a8f2-275d956422af",
       "type": "EgoForm",
-      "label": {
-        "en": "Consent"
-      },
+      "label": "Consent",
       "form": {
         "content": {
           "en": "# Taking part\n\nPlease read the information about this study before deciding whether to take part.\n\n![](field:55495839-aa92-58cc-83e7-8b79017016d4)"
@@ -506,9 +502,7 @@
     {
       "id": "44c307b5-5dbe-5f68-9b8a-97448f5da5a8",
       "type": "EgoForm",
-      "label": {
-        "en": "About"
-      },
+      "label": "About",
       "form": {
         "content": {
           "en": "# About you\n\nPlease answer the following questions about yourself.\n\n![](field:67623001-2822-583a-9707-8a133967987a)\n\n![](field:acf41636-d774-5d7d-a73d-e953bf43aefe)"
@@ -554,9 +548,7 @@
     {
       "id": "07221e43-b3e7-52cc-9a2f-797f23bf6c59",
       "type": "Information",
-      "label": {
-        "en": "Classmates (introduction)"
-      },
+      "label": "Classmates (introduction)",
       "content": {
         "en": "# Naming classmates\n\nOn the next screen you will see a list of classmates. Find everyone the question describes, using the search if it helps, and drag each one into the panel of people you have added."
       }
@@ -564,9 +556,7 @@
     {
       "id": "09398f15-bab4-51cd-8baf-879326c93203",
       "type": "NameGeneratorRoster",
-      "label": {
-        "en": "Classmates"
-      },
+      "label": "Classmates",
       "subject": {
         "entity": "node",
         "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
@@ -659,9 +649,7 @@
     {
       "id": "09073e59-eee9-5356-8789-9b174b33d912",
       "type": "Information",
-      "label": {
-        "en": "Places (introduction)"
-      },
+      "label": "Places (introduction)",
       "content": {
         "en": "# Naming places\n\nOn the next screen you will be asked a question. For each place who comes to mind, tap the add button, answer a few short questions about them, and save. Move on when you have added everyone."
       }
@@ -669,9 +657,7 @@
     {
       "id": "f1730110-3bc9-54bd-9fb1-4e3e4ec891e1",
       "type": "NameGenerator",
-      "label": {
-        "en": "Places"
-      },
+      "label": "Places",
       "subject": {
         "entity": "node",
         "types": ["1aa2837e-5f05-55ca-b098-4d22754cbcca"]
@@ -715,9 +701,7 @@
     {
       "id": "965bb78d-38fb-5046-b7ca-4ac5ad3ca80f",
       "type": "Information",
-      "label": {
-        "en": "More classmates (introduction)"
-      },
+      "label": "More classmates (introduction)",
       "content": {
         "en": "# Naming classmates\n\nOn the next screen you will be asked a question. Tap the add button, then type the name of each classmate who comes to mind and press Enter. Move on when you have added everyone."
       }
@@ -725,9 +709,7 @@
     {
       "id": "0c5968d8-77c8-5ea2-b7da-36b213dfafcc",
       "type": "NameGeneratorQuickAdd",
-      "label": {
-        "en": "More classmates"
-      },
+      "label": "More classmates",
       "subject": {
         "entity": "node",
         "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
@@ -754,9 +736,7 @@
     {
       "id": "e58d9f39-2353-57f7-8815-03b509f0fb59",
       "type": "Information",
-      "label": {
-        "en": "Friend strength (introduction)"
-      },
+      "label": "Friend strength (introduction)",
       "content": {
         "en": "# How the classmates you named are connected\n\nOn the next screen you will see pairs of the classmates you named. For each pair, choose the answer that describes them best."
       }
@@ -764,9 +744,7 @@
     {
       "id": "1fa7ab3d-c326-5c96-b8d4-195c288ed34d",
       "type": "TieStrengthCensus",
-      "label": {
-        "en": "Friend strength"
-      },
+      "label": "Friend strength",
       "prompts": [
         {
           "id": "b20776cf-3cba-5794-97e9-a6abaf1663bc",
@@ -785,9 +763,7 @@
     {
       "id": "97e90752-8ff7-5cde-ae11-4aef4dbfeb25",
       "type": "Information",
-      "label": {
-        "en": "Study ties (introduction)"
-      },
+      "label": "Study ties (introduction)",
       "content": {
         "en": "# How the classmates you named are connected\n\nOn the next screen you will see the classmates you named one at a time. For each one, tap everyone else the question describes, then move on."
       }
@@ -795,9 +771,7 @@
     {
       "id": "2e1b65b2-58bf-5daa-baa7-4b8f7dc2d2bc",
       "type": "OneToManyDyadCensus",
-      "label": {
-        "en": "Study ties"
-      },
+      "label": "Study ties",
       "prompts": [
         {
           "id": "396477c8-ff4f-54ef-a834-5eb9da6f831e",
@@ -814,9 +788,7 @@
     {
       "id": "101ed902-71a8-5f3b-8302-067bf5dcabc2",
       "type": "Information",
-      "label": {
-        "en": "Conflicts (introduction)"
-      },
+      "label": "Conflicts (introduction)",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -839,9 +811,7 @@
     {
       "id": "b05d4f4d-6160-5946-af43-57ea8b941d6c",
       "type": "DyadCensus",
-      "label": {
-        "en": "Conflicts"
-      },
+      "label": "Conflicts",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -885,9 +855,7 @@
     {
       "id": "f67e61e6-4569-5fcf-ae96-797752dc6fdd",
       "type": "Information",
-      "label": {
-        "en": "Friendship details (introduction)"
-      },
+      "label": "Friendship details (introduction)",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -910,9 +878,7 @@
     {
       "id": "fd985db1-44f0-58a7-8e0b-65a7277292bc",
       "type": "AlterEdgeForm",
-      "label": {
-        "en": "Friendship details"
-      },
+      "label": "Friendship details",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -950,9 +916,7 @@
     {
       "id": "b9bc8e96-6c33-5fb0-aa74-4d31e4812535",
       "type": "Information",
-      "label": {
-        "en": "Place bins (introduction)"
-      },
+      "label": "Place bins (introduction)",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -975,9 +939,7 @@
     {
       "id": "36230dce-ef83-5698-86a6-396059e801fd",
       "type": "OrdinalBin",
-      "label": {
-        "en": "Place bins"
-      },
+      "label": "Place bins",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1011,9 +973,7 @@
     {
       "id": "78108639-5e36-53e0-bf84-f673a3345e57",
       "type": "CategoricalBin",
-      "label": {
-        "en": "Place bins (2)"
-      },
+      "label": "Place bins (2)",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1053,9 +1013,7 @@
     {
       "id": "cd5eec73-86f2-57ae-a83c-48de052771ac",
       "type": "Information",
-      "label": {
-        "en": "Advisors (introduction)"
-      },
+      "label": "Advisors (introduction)",
       "content": {
         "en": "# Sorting the classmates you named\n\nOn the next screen you will see the classmates you named and a set of boxes. Drag each classmate into the box that describes them best."
       }
@@ -1063,9 +1021,7 @@
     {
       "id": "d0914755-4021-51fa-982a-fb3fd7778280",
       "type": "CategoricalBin",
-      "label": {
-        "en": "Advisors"
-      },
+      "label": "Advisors",
       "subject": {
         "entity": "node",
         "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
@@ -1083,9 +1039,7 @@
     {
       "id": "6985ebef-7e60-5c7d-af0b-a573eca1df9f",
       "type": "Information",
-      "label": {
-        "en": "Home countries (introduction)"
-      },
+      "label": "Home countries (introduction)",
       "content": {
         "en": "# On the map\n\nOn the next screen you will see a map. For each of the classmates you named, tap the place the question asks about."
       }
@@ -1093,9 +1047,7 @@
     {
       "id": "6aef14df-c67b-51dc-872b-88565099a668",
       "type": "Geospatial",
-      "label": {
-        "en": "Home countries"
-      },
+      "label": "Home countries",
       "subject": {
         "entity": "node",
         "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
@@ -1124,9 +1076,7 @@
     {
       "id": "a58b332e-5327-598f-ac24-819289f30cc1",
       "type": "Information",
-      "label": {
-        "en": "Classmate form (introduction)"
-      },
+      "label": "Classmate form (introduction)",
       "content": {
         "en": "# About the classmates you named\n\nNext, you will answer a few questions about each of the classmates you named, one at a time."
       }
@@ -1134,9 +1084,7 @@
     {
       "id": "51d6048b-53c3-5c1f-95e8-55b4c66c1435",
       "type": "AlterForm",
-      "label": {
-        "en": "Classmate form"
-      },
+      "label": "Classmate form",
       "subject": {
         "entity": "node",
         "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
@@ -1201,9 +1149,7 @@
     {
       "id": "caf817cf-03b1-5fde-b94b-f0e4ae6f8261",
       "type": "Information",
-      "label": {
-        "en": "Place map (introduction)"
-      },
+      "label": "Place map (introduction)",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1226,9 +1172,7 @@
     {
       "id": "ede40ddc-1334-5bab-b2c7-5ec7d28cdd2d",
       "type": "Sociogram",
-      "label": {
-        "en": "Place map"
-      },
+      "label": "Place map",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1275,9 +1219,7 @@
     {
       "id": "091efbba-bd22-5506-8739-6c6c70f28dac",
       "type": "Narrative",
-      "label": {
-        "en": "Place story"
-      },
+      "label": "Place story",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1335,9 +1277,7 @@
     {
       "id": "f469c5cd-8116-561b-8d55-87371944a7cd",
       "type": "Information",
-      "label": {
-        "en": "Class map (introduction)"
-      },
+      "label": "Class map (introduction)",
       "content": {
         "en": "# Your network map\n\nOn the next screen you will see the classmates you named on a map, with you at the centre.\n\nDrag each of the classmates onto the circles. The closer to the centre you place someone, the closer they are to you."
       }
@@ -1345,9 +1285,7 @@
     {
       "id": "b9954243-5abe-5947-9e0f-554bb2b67f0e",
       "type": "Sociogram",
-      "label": {
-        "en": "Class map"
-      },
+      "label": "Class map",
       "subject": {
         "entity": "node",
         "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
@@ -1392,9 +1330,7 @@
     {
       "id": "d7b2b579-953e-5467-aa3b-5584dabd653d",
       "type": "Information",
-      "label": {
-        "en": "Mentor canvas (introduction)"
-      },
+      "label": "Mentor canvas (introduction)",
       "content": {
         "en": "# Drawing your network\n\nNext, you and the interviewer will draw your network together. Add mentors and move them around. You can answer a few questions about each mentor. You can put mentors into groups. You can draw lines between mentors who are connected."
       }
@@ -1402,9 +1338,7 @@
     {
       "id": "1a9ec78c-7f04-5e13-b89d-e7d7166d1e60",
       "type": "NetworkComposer",
-      "label": {
-        "en": "Mentor canvas"
-      },
+      "label": "Mentor canvas",
       "interviewScript": "Ask the participant to add the mentors they have had and talk about each one.",
       "layout": "ba069401-16a8-58c8-b20a-9055ec5d0762",
       "nodes": [
@@ -1468,9 +1402,7 @@
     {
       "id": "59d63f51-beeb-5767-95cb-56a1198453fc",
       "type": "EgoForm",
-      "label": {
-        "en": "Reflection"
-      },
+      "label": "Reflection",
       "skipLogic": {
         "action": "SHOW",
         "filter": {
@@ -1549,9 +1481,7 @@
     {
       "id": "2c074e18-e578-500b-abff-d83b58a3280d",
       "type": "Information",
-      "label": {
-        "en": "Bye"
-      },
+      "label": "Bye",
       "content": {
         "en": "# Thank you\n\nThanks!"
       }
@@ -1560,9 +1490,7 @@
       "id": "af898428-02c5-5ce8-a117-44999877bc18",
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Finish Interview"
-      },
+      "label": "Finish Interview",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },
@@ -1575,9 +1503,7 @@
       "id": "360cbe92-4d2c-5fb4-88a6-275315a71b41",
       "type": "FinishSession",
       "mode": "automatic",
-      "label": {
-        "en": "Consent declined"
-      },
+      "label": "Consent declined",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },

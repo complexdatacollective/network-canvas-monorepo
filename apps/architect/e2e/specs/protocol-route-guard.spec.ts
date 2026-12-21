@@ -361,11 +361,9 @@ test('a stage editor open read-only becomes editable in place when the other tab
   await secondTab.waitForURL(/\/protocol$/);
   const saved = await readProtocolJson(
     secondTab,
-    (row) => row.stages[0]?.label['en-US'] === 'Renamed after the reclaim',
+    (row) => row.stages[0]?.label === 'Renamed after the reclaim',
   );
-  expect(saved.stages[0]?.label).toEqual({
-    'en-US': 'Renamed after the reclaim',
-  });
+  expect(saved.stages[0]?.label).toBe('Renamed after the reclaim');
 
   // Back on the stage list, this tab holds the protocol: the same control that
   // read "View stage" while it could not edit now says "Edit stage".

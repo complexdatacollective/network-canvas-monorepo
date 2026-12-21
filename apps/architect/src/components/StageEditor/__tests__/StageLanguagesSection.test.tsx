@@ -41,7 +41,7 @@ const STAGE_ID = ProtocolObjectIdSchema.parse(
 );
 const FORM_ID = 'language-chooser-form';
 
-const LABEL = { en: 'Choose a language', fr: 'Choisissez une langue' };
+const LABEL = 'Choose a language';
 
 // German has no translations, so its row is marked as missing them.
 const protocol: CurrentProtocol = {
@@ -66,7 +66,7 @@ const protocol: CurrentProtocol = {
     {
       id: createProtocolObjectId(),
       type: 'FinishSession',
-      label: { en: 'Finish', fr: 'Fin' },
+      label: 'Finish',
       mode: 'confirmation',
       content: {
         en: '# All done\n\nThank you.',
@@ -286,10 +286,8 @@ describe('the language chooser’s languages in Architect', () => {
         'de',
       ]),
     );
-    expect(savedStage(store)?.label).toEqual({ en: LABEL.en });
-    await waitFor(() =>
-      expect(readStageDraft().stage?.label).toEqual({ en: LABEL.en }),
-    );
+    expect(savedStage(store)?.label).toEqual(LABEL);
+    await waitFor(() => expect(readStageDraft().stage?.label).toEqual(LABEL));
     await waitFor(() => expect(readStageDraft().dirty).toBe(false));
     expect(finishedEditing()).not.toBeInTheDocument();
   });
@@ -304,13 +302,11 @@ describe('the language chooser’s languages in Architect', () => {
     await userEvent.click(removeButton('French'));
 
     await waitFor(() =>
-      expect(readStageDraft().stage?.label).toEqual({
-        en: 'Pick a language',
-      }),
+      expect(readStageDraft().stage?.label).toEqual('Pick a language'),
     );
     expect(readStageDraft().dirty).toBe(true);
     expect(name).toHaveValue('Pick a language');
-    expect(savedStage(store)?.label).toEqual({ en: LABEL.en });
+    expect(savedStage(store)?.label).toEqual(LABEL);
   });
 
   it('changes the language of a language’s text in the open stage too', async () => {
@@ -325,7 +321,7 @@ describe('the language chooser’s languages in Architect', () => {
       }),
     );
 
-    const changed = { en: LABEL.en, es: LABEL.fr };
+    const changed = LABEL;
     await waitFor(() => expect(savedStage(store)?.label).toEqual(changed));
     await waitFor(() => expect(readStageDraft().stage?.label).toEqual(changed));
     await waitFor(() => expect(readStageDraft().dirty).toBe(false));
@@ -394,9 +390,7 @@ describe('the language chooser’s languages in Architect', () => {
     await userEvent.type(name, 'Pick a language');
     await userEvent.click(removeButton('French'));
     await waitFor(() =>
-      expect(readStageDraft().stage?.label).toEqual({
-        en: 'Pick a language',
-      }),
+      expect(readStageDraft().stage?.label).toEqual('Pick a language'),
     );
 
     const save = await screen.findByRole('button', {
@@ -406,32 +400,12 @@ describe('the language chooser’s languages in Architect', () => {
     await userEvent.click(save);
 
     await waitFor(() =>
-      expect(savedStage(store)?.label).toEqual({ en: 'Pick a language' }),
+      expect(savedStage(store)?.label).toEqual('Pick a language'),
     );
     const saved = getProtocol(store.getState());
     if (saved === null) throw new Error('The protocol was not saved.');
     const result = await validateProtocol(saved);
     expect(result.success).toBe(true);
-  });
-
-  it('counts the open stage’s unsaved text when a language would be removed', async () => {
-    const { name } = await openEditor();
-    expect(removeButton('French')).not.toHaveAttribute('aria-disabled');
-
-    // The stage's name is now only in French, though the protocol still has
-    // it in English as well.
-    await userEvent.clear(name);
-    await waitFor(() =>
-      expect(readStageDraft().stage?.label).toEqual({ fr: LABEL.fr }),
-    );
-
-    const remove = removeButton('French');
-    expect(remove).toHaveAttribute('aria-disabled', 'true');
-    expect(remove).toHaveAccessibleDescription(
-      '1 string has a translation only in French. Translate it into another language before removing French.',
-    );
-    await userEvent.click(remove);
-    expect(globalThis.__architectDialogMocks.confirm).not.toHaveBeenCalled();
   });
 
   it('lets a language go when a stage being created rewords Network Canvas’s heading only in it', async () => {

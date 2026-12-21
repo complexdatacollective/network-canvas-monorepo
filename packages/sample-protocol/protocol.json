@@ -672,9 +672,7 @@
   "stages": [
     {
       "id": "3a352ae0-32e3-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "Welcome"
-      },
+      "label": "Welcome",
       "type": "Information",
       "content": {
         "en": "# Welcome to the Sample Protocol\n\nWe developed this sample interview protocol to provide an overview of the features of Interviewer, and give examples of the key tasks associated with conducting a personal network interview. Specifically, we will be discussing:\n\n* Options for name generation within Interviewer, including the use of existing roster data\n* Name interpreter functionality, including dedicated interfaces for certain types of data, and general purpose \"form\" interfaces for everything else\n* The use of the Sociogram Interface, and other methods of creating edges\n* The use of skip logic and network filtering on a stage to minimize response burden\n* The Narrative Interface as a tool for qualitative network interviewing\n\nTo move through this protocol, use the arrows on the left hand side of the screen. When you are ready to continue, click the down arrow.\n\n![](asset:89aab5e0-8cc9-43de-b564-770aafa87b28?size=small)"
@@ -682,9 +680,7 @@
     },
     {
       "id": "426884b0-3594-11eb-8030-7590bae3c8d1",
-      "label": {
-        "en": "Information Interface"
-      },
+      "label": "Information Interface",
       "type": "Information",
       "content": {
         "en": "# Information Interface\n\nThe screen you are currently viewing was built using the **Information Interface** within Architect.\n\nUnlike other interfaces, this interface captures no data from the participant. Instead, researchers are able to include explanatory **text** and **image**, **audio**, and **video** files to assist in the administration of Network Canvas Interviews.\n\nWhile these screens are helpful in guiding interviews, it should be noted that Interviewer has been designed to conduct interviews in a face-to-face setting, where tasks on each screen are able to be fully explained to the participant by the researcher.\n\n\n![](asset:89aab5e0-8cc9-43de-b564-770aafa87b28?size=small)"
@@ -692,9 +688,7 @@
     },
     {
       "id": "3bc23580-acdf-11eb-a565-f3cb02ccfc34",
-      "label": {
-        "en": "Ego Form Introduction"
-      },
+      "label": "Ego Form Introduction",
       "type": "Information",
       "content": {
         "en": "# Introducing the Ego Form\n\nInterviewer supports collecting arbitrary data from the participant, through the use of the **Ego Form** interface. This interface allows you to present as many questions as you wish to the participant. Answers given are stored separately from node and edge attribute data, and can be exported along with other data.\n\nThe next screen uses the Ego Form interface to create an example of a consent form.\n"
@@ -702,9 +696,7 @@
     },
     {
       "id": "400b9810-9dc2-11eb-8192-d9f6b822b280",
-      "label": {
-        "en": "Consent Form"
-      },
+      "label": "Consent Form",
       "type": "EgoForm",
       "form": {
         "content": {
@@ -723,9 +715,7 @@
     },
     {
       "id": "e922f680-32ee-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "Ego Form"
-      },
+      "label": "Ego Form",
       "type": "EgoForm",
       "skipLogic": {
         "action": "SKIP",
@@ -820,9 +810,7 @@
     },
     {
       "id": "33a5faa0-32e4-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "Generating Nodes"
-      },
+      "label": "Generating Nodes",
       "type": "Information",
       "content": {
         "en": "# Generating Nodes\n\nThe first key step within a social network interview is the generation of the network members - or nodes. On the next screen you will see an example of a Name Generator Interface using **Quick Add**, which asks you to enter the names of any individuals whom you have felt close to or have discussed important personal matters with. \n\nEnter the names of these individuals by pressing the **‘Add a Person’ Icon** at the bottom right corner of the screen. Type the name of the individual and press enter. Numerous individuals can be entered in rapid succession. \n\nResearchers are able to choose from four types of name generator interfaces based on their priorities and needs. A researcher might choose this 'quick add' name generator if they wish to prioritize the elicitation of many names as quickly as possible. If a mistake is made, nodes can be easily deleted by dragging them toward the bottom of the screen into the garbage bin that appears.\n\n![](asset:9e85e738-ebd3-40d5-952e-62f6aef95615?size=medium)"
@@ -830,9 +818,7 @@
     },
     {
       "id": "f6cff4b0-32e7-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "Quick Add Name Generator"
-      },
+      "label": "Quick Add Name Generator",
       "type": "NameGeneratorQuickAdd",
       "quickAdd": "c7053a78-bcd5-44bb-bfca-36c8aefa793f",
       "subject": {
@@ -850,9 +836,7 @@
     },
     {
       "id": "73f13080-32e8-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "Name Generation Using a Side Panel"
-      },
+      "label": "Name Generation Using a Side Panel",
       "type": "Information",
       "content": {
         "en": "# Name Generation Using a Side Panel\n\nSometimes the individuals named within network interviews have multiple relationships with the interviewee that are important to the researcher. For example, someone might be a *close friend* but also a *co-worker*. Instead of having the research participant enter these names twice, researchers can use **Side Panels** to allow the participant to select and drag over nodes already entered from the in-progress interview. The use of Side Panels speeds data entry, and can be used for simple name interpreter functionality. \n\nSide panels can also be populated before the interview (when building the protocol within Architect) by adding a network data file containing a roster of individuals from which all participants would be able to select - such as a classroom. This is the first of three locations where roster data can be used in your protocol.\n\nOn the next screen - add individuals by clicking the ‘Add a Person' Icon or dragging individuals from the side panel. \n\n\n![](asset:a1f8d707-c9f2-4990-a544-8cf1148c8ad4?size=medium)"
@@ -860,9 +844,7 @@
     },
     {
       "id": "39e14c40-32e8-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "Quick Add with Sidepanel"
-      },
+      "label": "Quick Add with Sidepanel",
       "type": "NameGeneratorQuickAdd",
       "quickAdd": "c7053a78-bcd5-44bb-bfca-36c8aefa793f",
       "subject": {
@@ -896,9 +878,7 @@
     },
     {
       "id": "501a9420-32e9-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "Name Generator using Forms"
-      },
+      "label": "Name Generator using Forms",
       "type": "Information",
       "content": {
         "en": "# Name Generation using Forms\n\nThe previous two name generator tasks have used the **Quick Add** version of our Name Generator, which means that the participant only needed to enter a name for the alter in order to add them to the interview.\n\nFor more in-depth data collection about alters as they are collected, we provide a version of the name generator that uses **Forms**. A form is a collection of one or more variables which is shown to the participant each time they click the 'Add a Person' Icon on the name generator. \n\nFor example, on the next screen, Clinics or Health Care Providers visited within the past 12 months are entered. Names are required, along with date of visit and a text description of the purpose of the visit. \n\nThe choice of name generation interface should depend on the priorities of the researcher. The *Quick Add* version back-loads the burden of name interpreter tasks, whereas the *Name Generator using Forms* front-loads some of that burden.\n\n![](asset:fd0ec703-7091-448d-a3ff-ec40a6e0256d?size=medium)"
@@ -906,9 +886,7 @@
     },
     {
       "id": "1aa15990-32ea-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "Clinic or Health Care Provider Name Generator"
-      },
+      "label": "Clinic or Health Care Provider Name Generator",
       "type": "NameGenerator",
       "form": {
         "title": {
@@ -956,9 +934,7 @@
     },
     {
       "id": "ae3f75f0-32eb-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "Name Generator with Roster Info"
-      },
+      "label": "Name Generator with Roster Info",
       "type": "Information",
       "content": {
         "en": "# Name Generation Using Roster Data\n\nInterviewer also supports the use of rosters containing pre\\-populated lists of names. The name generator you saw earlier featuring a side panel for &quot;people already mentioned&quot; is one place this roster data can be used, but the following two screens demonstrate our dedicated interface for this type of data.\n\nThe roster interface is split into two panels. One panel displays &#39;cards&#39; that represent each item in your roster. The other panel represents nodes in the interview, and will initially be empty. **To nominate an alter**, the participant must drag a card from the first panel, into the second. This card will then be removed from the card list, and a node will be created representing the roster member in the interview network.\n\nThe interface supports configurable options for sorting cards, searching for cards, and displaying cards.\n\nThe first screen you will see shows a smaller roster. Alters elicited on this stage will be used on a later stage (Dyad Census) which requires at _at least two nodes be nominated._ Please be sure to **nominate at least two classmates from the roster.**\n\nThe second screen shows a larger roster. Where the roster is above 100 members in size, the participant must use the search function before any cards are shown.\n"
@@ -966,9 +942,7 @@
     },
     {
       "id": "01455ba0-32ee-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "Small Roster - Classroom"
-      },
+      "label": "Small Roster - Classroom",
       "type": "NameGeneratorRoster",
       "subject": {
         "entity": "node",
@@ -1047,9 +1021,7 @@
     },
     {
       "id": "dfde4a90-32ec-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "University Roster"
-      },
+      "label": "University Roster",
       "type": "NameGeneratorRoster",
       "subject": {
         "entity": "node",
@@ -1108,18 +1080,14 @@
     {
       "id": "d194abe6-e9c8-5c58-ae16-280832df308b",
       "type": "Information",
-      "label": {
-        "en": "University Per-alter Form"
-      },
+      "label": "University Per-alter Form",
       "content": {
         "en": "# University Per-alter Form\n\nName interpreter interfaces can also be used to capture data about the network members named. On the next screens, we will first demonstrate how data might be captured utilizing a **Per Alter Form**, which shows a form for each alter - in this case, University - that the participant named."
       }
     },
     {
       "id": "3ca90480-32f8-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "University Per Alter Form"
-      },
+      "label": "University Per Alter Form",
       "type": "AlterForm",
       "subject": {
         "entity": "node",
@@ -1149,9 +1117,7 @@
     },
     {
       "id": "36e08b20-3b06-11eb-9e09-d7e61d6a0624",
-      "label": {
-        "en": "Sociogram Information"
-      },
+      "label": "Sociogram Information",
       "type": "Information",
       "content": {
         "en": "# Using the Sociogram\n\nThe next interface we will introduce is the **Sociogram**. Participants use this interface to position their alters on the screen, create ties between them, and to nominate alters as having a given attribute. \n\nOn the next two screens you will be asked to position alters onto the Sociogram screen, first onto a default image of concentric circles, placing folks who know each other closer together and those who do not know each other farther away. On the second screen, you will see an example of a customized responsive background image, using the political compass diagram. We included this image by adding it as a resource when we were building the protocol within Architect. This allows the researcher immense flexibility in how the Sociogram might be utilized. \n\n![](asset:02a6cd2a-8ca1-4126-a847-b3913b312ad4?size=medium)"
@@ -1159,9 +1125,7 @@
     },
     {
       "id": "73ac2120-32fc-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "Person Sociogram"
-      },
+      "label": "Person Sociogram",
       "type": "Sociogram",
       "subject": {
         "entity": "node",
@@ -1183,9 +1147,7 @@
     },
     {
       "id": "8dcc71c0-32fe-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "Person Sociogram with Background Image"
-      },
+      "label": "Person Sociogram with Background Image",
       "type": "Sociogram",
       "subject": {
         "entity": "node",
@@ -1206,9 +1168,7 @@
     },
     {
       "id": "0f0dbd20-32ff-11eb-8982-61526ca14943",
-      "label": {
-        "en": "Information about Edge Creation Between Alters"
-      },
+      "label": "Information about Edge Creation Between Alters",
       "type": "Information",
       "content": {
         "en": "# Creating Edges on the Sociogram\n\nOnce alters have been positioned on the screen, the *Sociogram Interface* can also be used to measure relationships between alters. \n\nOn the next screens you will be asked to create connections or **edges** between individuals who have a certain relationship with each other. To do this, you tap one node and then tap a second node. You can go through this process again to remove a tie. \n\nMultiple kinds of edges can be created. While on the first screen we ask you to connect any two people who might spend time together without you being there, on the second screen we ask you to connect individuals are have conflict or who do not get along with each other well. \n\n![](asset:1b5d57eb-f86c-4e7d-b8a8-9b4d09e821f4?size=medium)"
@@ -1216,9 +1176,7 @@
     },
     {
       "id": "692ce010-32ff-11eb-8982-61526ca14943",
-      "label": {
-        "en": "Sociogram Edge Creation"
-      },
+      "label": "Sociogram Edge Creation",
       "type": "Sociogram",
       "subject": {
         "entity": "node",
@@ -1255,9 +1213,7 @@
     {
       "id": "5a3edf81-3cc5-47b5-8bcd-c5dcb388a718",
       "type": "Information",
-      "label": {
-        "en": "Several Node Types on One Stage"
-      },
+      "label": "Several Node Types on One Stage",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1280,9 +1236,7 @@
     {
       "id": "0ed5f260-226a-4a1d-b4d7-451a3ea2aa84",
       "type": "OneToManyDyadCensus",
-      "label": {
-        "en": "People Visiting Clinics"
-      },
+      "label": "People Visiting Clinics",
       "prompts": [
         {
           "id": "888f8040-28ea-465a-915c-5a1812440711",
@@ -1298,9 +1252,7 @@
     {
       "id": "2d01b855-3f56-48eb-b9d1-90de86106ff6",
       "type": "Sociogram",
-      "label": {
-        "en": "People and Clinics Sociogram"
-      },
+      "label": "People and Clinics Sociogram",
       "subject": {
         "entity": "node",
         "types": [
@@ -1346,9 +1298,7 @@
     {
       "id": "903709bb-8e63-5216-8d64-20f49dc3d855",
       "type": "Information",
-      "label": {
-        "en": "Dyad Census"
-      },
+      "label": "Dyad Census",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1370,9 +1320,7 @@
     },
     {
       "id": "b267f9e0-32ff-11eb-8982-61526ca14943",
-      "label": {
-        "en": "Classmates Dyad Census"
-      },
+      "label": "Classmates Dyad Census",
       "type": "DyadCensus",
       "prompts": [
         {
@@ -1395,9 +1343,7 @@
     },
     {
       "id": "5d1c3b80-3300-11eb-8982-61526ca14943",
-      "label": {
-        "en": "Dyad Census Skipped"
-      },
+      "label": "Dyad Census Skipped",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1420,9 +1366,7 @@
     },
     {
       "id": "82824a20-3302-11eb-8982-61526ca14943",
-      "label": {
-        "en": "Name Interpreter Introduction"
-      },
+      "label": "Name Interpreter Introduction",
       "type": "Information",
       "content": {
         "en": "# Name Interpreter Techniques\n\nOn the next series of screens, we will demonstrate several ways that information can be gathered about numerous alters at once using either the *Sociogram Interface* or by using various **Name Interpreter Interfaces**\n\nWhen a researcher wants to ask a question where the answer is either *Yes* or *No*, they may wish to utilize a sociogram screen so participants just select particular individuals. For example, on this screen we ask to select anyone whom you have asked for advice within the prior 6 months. \n\nFollowing the *Sociogram*, we demonstrate the **Ordinal Bin Interface**, where nodes appear at the top and can be quickly sorted into the correct category, and rearranged at any point. Next, the **Categorical Bin Interface** is demonstrated, where nodes can again be sorted into the most appropriate category. Bins can be clicked on to move nodes after they have been placed. \n\n\n![](asset:f502aa5b-13d3-400f-97fa-2c363d076478?size=medium)"
@@ -1430,9 +1374,7 @@
     },
     {
       "id": "0f43c470-3303-11eb-8982-61526ca14943",
-      "label": {
-        "en": "Sociogram Attribute Nomination"
-      },
+      "label": "Sociogram Attribute Nomination",
       "type": "Sociogram",
       "subject": {
         "entity": "node",
@@ -1486,9 +1428,7 @@
     },
     {
       "id": "3b85fcc0-3302-11eb-8982-61526ca14943",
-      "label": {
-        "en": "Contact Frequency"
-      },
+      "label": "Contact Frequency",
       "type": "OrdinalBin",
       "subject": {
         "entity": "node",
@@ -1507,9 +1447,7 @@
     },
     {
       "id": "44cbe790-330c-11eb-8982-61526ca14943",
-      "label": {
-        "en": "Categorical Group Membership"
-      },
+      "label": "Categorical Group Membership",
       "type": "CategoricalBin",
       "subject": {
         "entity": "node",
@@ -1534,9 +1472,7 @@
     },
     {
       "id": "cd76d7f0-32fb-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "Skip Logic and Filtering Info"
-      },
+      "label": "Skip Logic and Filtering Info",
       "type": "Information",
       "content": {
         "en": "# Skip Logic and Network Filtering\n\nOn the next screen, we have implemented both skip logic and network filtering for the stage. \n\nSkip logic is a feature that allows you to conditionally skip or show a stage within an interview, based on information previously provided by a participant. By implementing skip logic, a participant will bypass information not relevant to them, thus making for a more streamlined interview process. Skip logic rules can be based on _ego, alter,_ or _edges_ and resolve to either **true** or **false** which determines whether the stage is shown.\n\n\n\nNetwork filtering refers to a feature that allows you to define rules that determine which nodes or edges should be shown on a given stage. It can be used to only show a subset of a network, based on node type, node attributes, and edge types. \n\nIn summary, _skip logic_ determines if a stage should be shown at all and _network filtering_ determines which nodes should be shown on a given stage. \n\n\n![](asset:89aab5e0-8cc9-43de-b564-770aafa87b28?size=small)"
@@ -1544,9 +1480,7 @@
     },
     {
       "id": "8acc7f90-32fb-11eb-8503-3b4fa95b8bc6",
-      "label": {
-        "en": "Relationship Type"
-      },
+      "label": "Relationship Type",
       "skipLogic": {
         "action": "SHOW",
         "filter": {
@@ -1611,9 +1545,7 @@
     },
     {
       "id": "8f07cf90-330c-11eb-8982-61526ca14943",
-      "label": {
-        "en": "Narrative Introduction"
-      },
+      "label": "Narrative Introduction",
       "type": "Information",
       "content": {
         "en": "# Narrative Interface\n\nWhile we've already demonstrated how the *Sociogram Interface* can be used to place nodes, draw edges, and select particular nodes, the **Narrative Interface** is able to display information on the sociogram in a way to elicit qualitative data from the participant about their network. \n\nResearchers are able to configure display presets that are then able to be toggled on and off to reveal colored convex hulls which represent group-level data, to highlight nodes of a certain type, or to display different edge types. \n\nParticipants can interact with this screen by drawing, freezing, and erasing lines. Unlike many other screens, no data is collected on this Interface."
@@ -1621,9 +1553,7 @@
     },
     {
       "id": "7fb3b540-330c-11eb-8982-61526ca14943",
-      "label": {
-        "en": "Narrative Interface"
-      },
+      "label": "Narrative Interface",
       "type": "Narrative",
       "subject": {
         "entity": "node",
@@ -1697,9 +1627,7 @@
       "id": "01f266fd-047a-55f9-8324-292f8a544899",
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Finish Interview"
-      },
+      "label": "Finish Interview",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },
@@ -1712,9 +1640,7 @@
       "id": "d3e0747e-bcf7-563e-a7fc-5dbf4f67b959",
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Not Taking Part"
-      },
+      "label": "Not Taking Part",
       "content": {
         "en": "# You Chose Not to Take Part\n\nThank you for your time. Because you chose not to take part in this study, the interview ends here. If you chose this by mistake, go back and change your answer. Otherwise, press Finish."
       },

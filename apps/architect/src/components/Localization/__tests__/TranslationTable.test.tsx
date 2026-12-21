@@ -68,13 +68,13 @@ const trilingual: CurrentProtocol = {
     {
       id: createProtocolObjectId(),
       type: 'Information',
-      label: { en: 'Welcome', es: 'Bienvenida' },
+      label: 'Welcome',
       content: { en: 'Read **this** first', es: 'Lea esto primero' },
     },
     {
       id: createProtocolObjectId(),
       type: 'Information',
-      label: { en: 'Thanks' },
+      label: 'Thanks',
       content: { en: 'See you **soon**' },
     },
   ],
@@ -609,7 +609,7 @@ describe('TranslationTable', () => {
         {
           id: createProtocolObjectId(),
           type: 'Information',
-          label: { ar: 'مرحبا' },
+          label: 'مرحبا',
           content: { ar: 'اقرأ هذا أولا' },
         },
       ],
@@ -1201,7 +1201,7 @@ describe('TranslationTable', () => {
           {
             id: 'census',
             type: 'DyadCensus',
-            label: { en: 'Census' },
+            label: 'Census',
             prompts: [
               {
                 id: 'knows',
@@ -1238,7 +1238,7 @@ describe('TranslationTable', () => {
           {
             id: createProtocolObjectId(),
             type: 'DyadCensus',
-            label: { en: 'Census' },
+            label: 'Census',
             prompts: [
               {
                 id: createProtocolObjectId(),

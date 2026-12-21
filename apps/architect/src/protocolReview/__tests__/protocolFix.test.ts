@@ -519,7 +519,7 @@ describe('a fix that writes a placeholder', () => {
       op('insert', '/stages/-', {
         id: 'support',
         type: 'Information',
-        label: { en: 'Support' },
+        label: 'Support',
         text: { en: 'Call [PHONE NUMBER]' },
       }),
     ]);
@@ -842,7 +842,7 @@ describe('resolveFixPlace', () => {
     const add = op('insert', `/stages/${FINISH_STAGE_ID}`, {
       id: 'knows',
       type: 'Information',
-      label: { en: 'Who knows whom' },
+      label: 'Who knows whom',
     });
     expect(placeOf(add)).toMatchObject({ kind: 'stages' });
     const added = applyOperations(protocol, [add]);

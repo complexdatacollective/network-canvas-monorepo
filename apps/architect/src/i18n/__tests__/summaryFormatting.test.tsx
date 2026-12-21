@@ -24,7 +24,7 @@ const protocol = {
   stages: [
     {
       id: AUTHORED_STAGE_ID,
-      label: { en: 'Authored stage' },
+      label: 'Authored stage',
       type: 'Information',
       content: { en: '# Authored title' },
     },
@@ -77,7 +77,7 @@ it('reorders both printed attribute surfaces after a locale change without chang
       >
         <Stage
           id={AUTHORED_STAGE_ID}
-          label={{ en: 'Authored stage' }}
+          label="Authored stage"
           type="Information"
           stageNumber={12345}
           configuration={{}}
@@ -141,7 +141,7 @@ it('formats a whole linked list using the literal names, including Spanish e bef
       >
         <Stage
           id={AUTHORED_STAGE_ID}
-          label={{ en: 'Authored stage' }}
+          label="Authored stage"
           type="Information"
           stageNumber={1}
           configuration={{}}

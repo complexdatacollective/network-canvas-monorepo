@@ -68,7 +68,7 @@ const nameGenerator = (content: ContentNodes, variables: string[]): Stage =>
   ({
     id: 'stage-ng',
     type: 'NameGenerator',
-    label: en('People'),
+    label: 'People',
     subject: { entity: 'node', types: [PERSON] },
     form: {
       content: en(printContentDocument(content)),

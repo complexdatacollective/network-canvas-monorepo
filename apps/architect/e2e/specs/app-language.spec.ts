@@ -168,7 +168,7 @@ test('authors an Information stage in Spanish and previews it in the protocol’
   // `emptyProtocol()`), whatever language Architect itself is shown in.
   expect(stage).toMatchObject({
     type: 'Information',
-    label: { en: 'Stage_Research_1' },
+    label: 'Stage_Research_1',
     // The existing Markdown serializer escapes literal underscores.
     content: {
       en: '# Participant\\_Heading\\_EN\n\nParticipant\\_Content\\_EN',
@@ -355,13 +355,13 @@ test('formats printed attribute order and updates linked-list grammar live while
         {
           id: sortStageId,
           type: 'EgoForm',
-          label: { en: 'Authored_sort' },
+          label: 'Authored_sort',
           form: authoredForm(names.map((_, index) => index)),
         },
         {
           id: conjunctionStageId,
           type: 'EgoForm',
-          label: { en: 'Authored_conjunction' },
+          label: 'Authored_conjunction',
           form: authoredForm([0, 3]),
         },
         ...emptyProtocol().stages,

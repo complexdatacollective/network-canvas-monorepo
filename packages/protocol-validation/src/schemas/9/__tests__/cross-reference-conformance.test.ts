@@ -24,7 +24,7 @@ describe('Cross-reference conformance', () => {
           {
             id: 'narrative1',
             type: 'Narrative',
-            label: localized('Narrative'),
+            label: 'Narrative',
             subject: { entity: 'node', types: ['person'] },
             background: { image },
             presets: [
@@ -121,7 +121,7 @@ describe('Cross-reference conformance', () => {
             allAddedNotice: localized(
               'There is nothing left to add from this list.',
             ),
-            label: localized('Roster'),
+            label: 'Roster',
             subject: { entity: 'node', types: ['person'] },
             dataSource,
             columnMapping: [{ column: 'name', variable: 'name' }],
@@ -226,7 +226,7 @@ describe('Cross-reference conformance', () => {
             id: 'geo1',
             type: 'Geospatial',
             outsideAreasLabel: localized('Outside Selectable Areas'),
-            label: localized('Map'),
+            label: 'Map',
             subject: { entity: 'node', types: ['person'] },
             mapOptions: {
               tokenAssetId: overrides.tokenAssetId ?? 'tokenAsset',
@@ -334,7 +334,7 @@ describe('Cross-reference conformance', () => {
           {
             id: 'ob1',
             type: 'OrdinalBin',
-            label: localized('Ordinal'),
+            label: 'Ordinal',
             subject: { entity: 'node', types: ['person'] },
             prompts: [
               {
@@ -359,7 +359,7 @@ describe('Cross-reference conformance', () => {
           {
             id: 'ob1',
             type: 'OrdinalBin',
-            label: localized('Ordinal'),
+            label: 'Ordinal',
             subject: { entity: 'node', types: ['person'] },
             prompts: [
               {
@@ -389,7 +389,7 @@ describe('Cross-reference conformance', () => {
           {
             id: 'cb1',
             type: 'CategoricalBin',
-            label: localized('Categorical'),
+            label: 'Categorical',
             subject: { entity: 'node', types: ['person'] },
             prompts: [
               { id: 'p1', text: localized('group'), variable: 'category' },
@@ -409,7 +409,7 @@ describe('Cross-reference conformance', () => {
           {
             id: 'cb1',
             type: 'CategoricalBin',
-            label: localized('Categorical'),
+            label: 'Categorical',
             subject: { entity: 'node', types: ['person'] },
             prompts: [
               { id: 'p1', text: localized('group'), variable: 'strength' },
@@ -466,7 +466,7 @@ describe('Cross-reference conformance', () => {
           {
             id: 'panelStage',
             type: 'NameGenerator',
-            label: localized('Panels'),
+            label: 'Panels',
             subject: { entity: 'node', types: ['person'] },
             form: {
               title: localized('Add person'),
@@ -530,7 +530,7 @@ describe('Cross-reference conformance', () => {
           {
             id: 'sociogram1',
             type: 'Sociogram',
-            label: localized('Sociogram'),
+            label: 'Sociogram',
             subject: { entity: 'node', types: ['person'] },
             layout: 'layoutPosition',
             background: { concentricCircles: 4 },

@@ -592,7 +592,7 @@ const nameGenerator = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('Name generator'),
+    label: 'Name generator',
     type: 'NameGenerator',
     subject: { entity: 'node', types: [PERSON] },
     form: {
@@ -626,7 +626,7 @@ const nameGenerator = (
 const egoForm = (content: ContentNodes, asked: string[]): Stage =>
   ({
     id: testId('ego-form'),
-    label: en('About you'),
+    label: 'About you',
     type: 'EgoForm',
     form: form(content, asked),
   }) as unknown as Stage;
@@ -639,7 +639,7 @@ const alterForm = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('About each person'),
+    label: 'About each person',
     type: 'AlterForm',
     subject: { entity: 'node', types: [PERSON] },
     form: form(content, asked, prefix),
@@ -647,7 +647,7 @@ const alterForm = (
 
 const dyadCensus = {
   id: testId('dyad-census'),
-  label: en('Who knows whom'),
+  label: 'Who knows whom',
   type: 'DyadCensus',
   prompts: [
     {
@@ -666,7 +666,7 @@ const alterEdgeForm = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('About each relationship'),
+    label: 'About each relationship',
     type: 'AlterEdgeForm',
     subject: { entity: 'edge', type: KNOWS },
     form: form(content, asked),
@@ -675,7 +675,7 @@ const alterEdgeForm = (
 const finish = {
   id: testId('finish'),
   type: 'FinishSession',
-  label: en('Finish'),
+  label: 'Finish',
   content: en('# Finish'),
   finishedContent: en('# Finished'),
   mode: 'confirmation',
@@ -896,7 +896,7 @@ describe('a stage gives no answer that it does not ask', () => {
     // and the protocol is not checked.
     const composer = {
       id: testId('network-composer'),
-      label: en('Your network'),
+      label: 'Your network',
       type: 'NetworkComposer',
       nodes: [
         {
@@ -935,7 +935,7 @@ describe('a stage gives no answer that it does not ask', () => {
     // does not stop two people being highlighted.
     const sociogram = {
       id: testId('sociogram'),
-      label: en('Your network'),
+      label: 'Your network',
       type: 'Sociogram',
       subject: { entity: 'node', types: [PERSON] },
       layout: LAYOUT,
@@ -1107,7 +1107,7 @@ const peopleOfEachSeed = (stages: Stage[], people: number) => {
 const rosterStage = (people: number, withSlot = false): Stage =>
   ({
     id: testId('roster'),
-    label: en('Roster'),
+    label: 'Roster',
     type: 'NameGeneratorRoster',
     subject: { entity: 'node', types: [PERSON] },
     dataSource: 'roster-asset',

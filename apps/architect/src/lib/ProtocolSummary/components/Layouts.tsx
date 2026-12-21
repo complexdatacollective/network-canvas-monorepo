@@ -10,7 +10,6 @@ import EntityBadge from './EntityBadge';
 import MiniTable from './MiniTable';
 import PrintedPage from './PrintedPage';
 import SummaryContext from './SummaryContext';
-import { DefaultLanguageText } from './SummaryText';
 
 const messages = defineMessages({
   layouts: {
@@ -70,9 +69,7 @@ const Layouts = () => {
       return [
         <div key={stageId}>
           <DualLink to={`#stage-${stageId}`}>
-            <span className="wrap-anywhere">
-              <DefaultLanguageText value={stage.label} />
-            </span>
+            <span className="wrap-anywhere">{stage.label}</span>
           </DualLink>
         </div>,
       ];

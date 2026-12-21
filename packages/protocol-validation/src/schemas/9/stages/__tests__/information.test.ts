@@ -18,7 +18,7 @@ const egoRule = (id: string) => ({
 const stageWithRules = (ruleIds: readonly string[]) => ({
   id: testId('info'),
   type: 'Information' as const,
-  label: localized('Welcome'),
+  label: 'Welcome',
   content: localized('Welcome to the study'),
   skipLogic: {
     action: 'SHOW' as const,

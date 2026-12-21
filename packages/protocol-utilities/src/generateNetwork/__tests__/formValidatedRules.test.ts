@@ -278,7 +278,7 @@ const nameGenerator = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('Name generator'),
+    label: 'Name generator',
     type: 'NameGenerator',
     subject: { entity: 'node', types: [PERSON] },
     form: { title: en('Add a person'), ...form(content, `${id}-`) },
@@ -306,7 +306,7 @@ const roster = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('Roster'),
+    label: 'Roster',
     type: 'NameGeneratorRoster',
     subject: { entity: 'node', types: [PERSON] },
     dataSource: 'roster-asset',
@@ -340,7 +340,7 @@ const rosterRows = (k2: readonly boolean[]): NcNode[] =>
 const alterForm = (id: string, content: ContentNodes): Stage =>
   ({
     id: testId(id),
-    label: en('About each person'),
+    label: 'About each person',
     type: 'AlterForm',
     subject: { entity: 'node', types: [PERSON] },
     form: form(content, `${id}-`),
@@ -349,7 +349,7 @@ const alterForm = (id: string, content: ContentNodes): Stage =>
 const dyadCensus = (id: string): Stage =>
   ({
     id: testId(id),
-    label: en('Who knows whom'),
+    label: 'Who knows whom',
     type: 'DyadCensus',
     prompts: [
       {
@@ -364,7 +364,7 @@ const dyadCensus = (id: string): Stage =>
 const tieStrengthCensus = (id: string, edgeVariable: string): Stage =>
   ({
     id: testId(id),
-    label: en('How close'),
+    label: 'How close',
     type: 'TieStrengthCensus',
     prompts: [
       {
@@ -381,7 +381,7 @@ const tieStrengthCensus = (id: string, edgeVariable: string): Stage =>
 const alterEdgeForm = (id: string, content: ContentNodes): Stage =>
   ({
     id: testId(id),
-    label: en('About each relationship'),
+    label: 'About each relationship',
     type: 'AlterEdgeForm',
     subject: { entity: 'edge', type: KNOWS },
     form: form(content, `${id}-`),
@@ -390,7 +390,7 @@ const alterEdgeForm = (id: string, content: ContentNodes): Stage =>
 const networkComposer = (id: string, edgeFields: string[]): Stage =>
   ({
     id: testId(id),
-    label: en('Compose'),
+    label: 'Compose',
     type: 'NetworkComposer',
     nodes: [
       {
@@ -422,7 +422,7 @@ const networkComposer = (id: string, edgeFields: string[]): Stage =>
 const sociogram = (id: string): Stage =>
   ({
     id: testId(id),
-    label: en('Sociogram'),
+    label: 'Sociogram',
     type: 'Sociogram',
     subject: { entity: 'node', types: [PERSON] },
     layout: LAYOUT,
@@ -1111,7 +1111,7 @@ describe('a unique answer held equal to a value that the prompt gives', () => {
   const quickAdd = (people: [number, number]): Stage =>
     ({
       id: testId('qa'),
-      label: en('Quick add'),
+      label: 'Quick add',
       type: 'NameGeneratorQuickAdd',
       subject: { entity: 'node', types: [PERSON] },
       quickAdd: SAME_AS_K1,

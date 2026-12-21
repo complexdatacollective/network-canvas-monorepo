@@ -221,7 +221,7 @@ async function importResource(
 
 const stageLabel = (store: ArchitectStore, stageId: string): string =>
   getProtocol(store.getState())?.stages.find((stage) => stage.id === stageId)
-    ?.label[FIXTURE_LANGUAGE] ?? '';
+    ?.label ?? '';
 
 const stageIds = (store: ArchitectStore): string[] =>
   (getProtocol(store.getState())?.stages ?? []).map((stage) => stage.id);
@@ -1032,7 +1032,7 @@ describe("Architect's in-process protocol-builder host", () => {
         document: Redacted.make({
           id: EGO_FORM_STAGE_ID,
           type: 'EgoForm',
-          label: { [FIXTURE_LANGUAGE]: 'No lock here' },
+          label: 'No lock here',
         }),
         revision: held.revision,
       }),
@@ -1361,7 +1361,7 @@ describe("Architect's in-process protocol-builder host", () => {
       kind: 'stage' as const,
       document: Redacted.make({
         type: 'Information',
-        label: { [FIXTURE_LANGUAGE]: 'Made without a promotion' },
+        label: 'Made without a promotion',
         content: { [FIXTURE_LANGUAGE]: '# Made without a promotion' },
       }),
     };
@@ -1517,7 +1517,7 @@ describe("Architect's in-process protocol-builder host", () => {
         kind: 'stage',
         document: Redacted.make({
           type: 'Information',
-          label: { [FIXTURE_LANGUAGE]: 'Refused' },
+          label: 'Refused',
           content: { [FIXTURE_LANGUAGE]: '# Refused' },
         }),
       }),
@@ -1754,7 +1754,7 @@ describe("Architect's in-process protocol-builder host", () => {
     const promote = { editId: EDIT, resourceIds: [id] as const };
     const document = Redacted.make({
       type: 'Information',
-      label: { [FIXTURE_LANGUAGE]: 'Made once' },
+      label: 'Made once',
       content: { [FIXTURE_LANGUAGE]: '# Made once' },
     });
     const requestId = nextRequestId();
@@ -1793,7 +1793,7 @@ describe("Architect's in-process protocol-builder host", () => {
         kind: 'stage',
         document: Redacted.make({
           type: 'Information',
-          label: { [FIXTURE_LANGUAGE]: 'Never made' },
+          label: 'Never made',
           content: { [FIXTURE_LANGUAGE]: '# Never made' },
         }),
         promote: { editId: EDIT, resourceIds: ['never-staged'] },
@@ -1998,7 +1998,7 @@ describe("Architect's in-process protocol-builder host", () => {
       rewrite: (document: Readonly<Record<string, unknown>>) => ({
         id: document.id,
         type: 'Information',
-        label: { [FIXTURE_LANGUAGE]: 'No longer the end' },
+        label: 'No longer the end',
         content: { [FIXTURE_LANGUAGE]: '# No longer the end' },
       }),
     },
@@ -2008,7 +2008,7 @@ describe("Architect's in-process protocol-builder host", () => {
       rewrite: (document: Readonly<Record<string, unknown>>) => ({
         id: document.id,
         type: 'FinishSession',
-        label: { [FIXTURE_LANGUAGE]: 'A second end' },
+        label: 'A second end',
         mode: 'confirmation',
         content: { [FIXTURE_LANGUAGE]: '# # A second end\n\nThank you.' },
         finishedContent: {
@@ -2070,7 +2070,7 @@ describe("Architect's in-process protocol-builder host", () => {
       kind: 'stage',
       document: Redacted.make({
         type: 'FinishSession',
-        label: { [FIXTURE_LANGUAGE]: 'A second end' },
+        label: 'A second end',
         mode: 'automatic',
         content: {},
         finishedContent: {
@@ -2963,7 +2963,7 @@ describe("Architect's in-process protocol-builder host", () => {
           kind: 'stage',
           document: Redacted.make({
             type: 'Information',
-            label: { [FIXTURE_LANGUAGE]: 'Refused' },
+            label: 'Refused',
             content: { [FIXTURE_LANGUAGE]: '# Refused' },
           }),
         }),

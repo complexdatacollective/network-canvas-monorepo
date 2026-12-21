@@ -171,7 +171,7 @@ const nameGenerator = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('Name generator'),
+    label: 'Name generator',
     type: 'NameGenerator',
     subject: { entity: 'node', types: [PERSON] },
     form: { title: en('Add a person'), ...form(content, variables) },
@@ -188,7 +188,7 @@ const nameGenerator = (
 const alterForm = (content: ContentNodes, variables: string[]): Stage =>
   ({
     id: testId('alter-form'),
-    label: en('About each person'),
+    label: 'About each person',
     type: 'AlterForm',
     subject: { entity: 'node', types: [PERSON] },
     form: form(content, variables),
@@ -197,14 +197,14 @@ const alterForm = (content: ContentNodes, variables: string[]): Stage =>
 const egoForm = (content: ContentNodes, variables: string[]): Stage =>
   ({
     id: testId('ego-form'),
-    label: en('About you'),
+    label: 'About you',
     type: 'EgoForm',
     form: form(content, variables),
   }) as unknown as Stage;
 
 const dyadCensus = {
   id: testId('dyad-census'),
-  label: en('Who knows whom'),
+  label: 'Who knows whom',
   type: 'DyadCensus',
   prompts: [
     {
@@ -223,7 +223,7 @@ const alterEdgeForm = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('About each relationship'),
+    label: 'About each relationship',
     type: 'AlterEdgeForm',
     subject: { entity: 'edge', type: KNOWS },
     form: form(content, variables),
@@ -237,7 +237,7 @@ const alterEdgeForm = (
 const networkComposer = (variables: string[]): Stage =>
   ({
     id: testId('network-composer'),
-    label: en('Your network'),
+    label: 'Your network',
     type: 'NetworkComposer',
     nodes: [
       {
@@ -623,7 +623,7 @@ describe('an edge variable that a form asks inside a logic block, and another st
     // checks its `unique` rule, and the hidden field is never shown.
     const tieStrengthCensus = {
       id: testId('tie-strength-census'),
-      label: en('How close are they?'),
+      label: 'How close are they?',
       type: 'TieStrengthCensus',
       prompts: [
         {
@@ -727,7 +727,7 @@ describe('an answer that a binning stage wrote, which a form hides', () => {
 
   const bin = {
     id: testId('bin'),
-    label: en('Sort into bands'),
+    label: 'Sort into bands',
     type: 'OrdinalBin',
     subject: { entity: 'node', types: [PERSON] },
     prompts: [{ id: testId('bin-prompt'), text: en('Sort'), variable: BAND }],

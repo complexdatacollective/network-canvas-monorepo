@@ -54,14 +54,14 @@ const protocol: CurrentProtocol = {
 const stage: Stage = {
   id: STAGE_ID,
   type: 'Information',
-  label: { en: 'A' },
+  label: 'A',
   content: { en: '# A' },
 };
 
 // What the form holds after the researcher has typed into it. Genuinely
 // different from the document the editor opened on, so the beacon reports
 // dirty.
-const editedStage: Stage = { ...stage, label: { en: 'A, edited' } };
+const editedStage: Stage = { ...stage, label: 'A, edited' };
 
 const createTestStore = () =>
   configureStore({

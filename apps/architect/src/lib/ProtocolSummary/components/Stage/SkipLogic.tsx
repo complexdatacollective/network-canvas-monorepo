@@ -8,7 +8,6 @@ import { getSkipLogicDestinationLabel } from '~/utils/skipLogicDestination';
 import MiniTable from '../MiniTable';
 import Rules from '../Rules';
 import SummaryContext from '../SummaryContext';
-import { DefaultLanguageText, useDefaultLanguageText } from '../SummaryText';
 
 type FilterType = {
   join?: string;
@@ -22,7 +21,6 @@ type SkipLogicProps = {
 const SkipLogic = ({ skipLogic }: SkipLogicProps) => {
   const intl = useAppIntl();
   const { protocol } = useContext(SummaryContext);
-  const defaultLanguageText = useDefaultLanguageText();
 
   if (!skipLogic) {
     return null;
@@ -45,10 +43,8 @@ const SkipLogic = ({ skipLogic }: SkipLogicProps) => {
           getSkipLogicDestinationLabel(
             protocol.stages.map(({ id, label }) => ({
               id,
-              label: defaultLanguageText(label) ? (
-                <span className="wrap-anywhere">
-                  <DefaultLanguageText value={label} />
-                </span>
+              label: label ? (
+                <span className="wrap-anywhere">{label}</span>
               ) : (
                 ''
               ),

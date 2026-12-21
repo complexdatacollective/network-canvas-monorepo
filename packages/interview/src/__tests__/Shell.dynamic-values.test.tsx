@@ -103,7 +103,7 @@ const BODY = `Thanks for **joining**{${N.name}, select, missing {.} other {, {${
 const information = {
   id: testId('welcome'),
   type: 'Information' as const,
-  label: { en: 'Welcome' },
+  label: 'Welcome',
   content: { en: `# ${GREETING.en}\n\n${BODY}` },
 };
 
@@ -111,7 +111,7 @@ const finishStage = {
   id: testId('finish'),
   type: 'FinishSession' as const,
   mode: 'confirmation' as const,
-  label: { en: 'Finish' },
+  label: 'Finish',
   content: { en: '# All done\n\nThank you.' },
   finishedContent: { en: 'This interview is finished.' },
   finishLabel: { en: 'Finish' },
@@ -299,7 +299,7 @@ describe('dynamic values in a stage’s text', () => {
       {
         id: 'about-you',
         type: 'EgoForm',
-        label: { en: 'About you' },
+        label: 'About you',
         form: formOf(
           [
             {
@@ -442,7 +442,7 @@ describe('dynamic values in a stage’s text', () => {
       {
         id: testId('about-you'),
         type: 'EgoForm',
-        label: { en: 'About you' },
+        label: 'About you',
         form: formOf(
           [
             {
@@ -498,7 +498,7 @@ describe('dynamic values in a stage’s text', () => {
       {
         id: testId('about-you'),
         type: 'EgoForm',
-        label: { en: 'About you' },
+        label: 'About you',
         form: formOf(
           [
             {
@@ -536,7 +536,7 @@ describe('dynamic values in a stage’s text', () => {
       {
         id: testId('about-you'),
         type: 'EgoForm',
-        label: { en: 'About you' },
+        label: 'About you',
         form: formOf(
           [
             {

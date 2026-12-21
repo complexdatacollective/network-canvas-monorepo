@@ -179,7 +179,7 @@ describe('the check and what Architect stores', () => {
     'agree about the fixture stage %s',
     async (stageId) => {
       const { store, check } = mount(fixture, stageId);
-      const label = storedStage(store, stageId)?.label[LANGUAGE] ?? '';
+      const label = storedStage(store, stageId)?.label ?? '';
 
       await rename(' 2');
       // The result for exactly the draft on screen, as Preview asks for it.
@@ -190,7 +190,7 @@ describe('the check and what Architect stores', () => {
       await userEvent.click(await finishedEditing());
 
       await waitFor(() =>
-        expect(storedStage(store, stageId)?.label[LANGUAGE]).toBe(`${label} 2`),
+        expect(storedStage(store, stageId)?.label).toBe(`${label} 2`),
       );
       const saved = getProtocol(store.getState());
       expect((await validateProtocol(saved, { draft: true })).success).toBe(

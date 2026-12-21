@@ -731,9 +731,7 @@
     {
       "id": "df8e9aba-e67f-53fa-b421-e9a758d11bd0",
       "type": "Information",
-      "label": {
-        "en": "Researcher notes (delete before fielding)"
-      },
+      "label": "Researcher notes (delete before fielding)",
       "content": {
         "en": "# Notes for the research team\n\n**About this draft.** Sketch drafted this protocol from a study description. Review every stage before fielding.\n\n**Study.** First-year university students map the friendships they have formed during their first semester. The study links the drinking of a student's friends to the student's own drinking (AUDIT-C) and wellbeing (WHO-5).\n\n**Design rationale.** One person node type keeps everyone on a single map. A quick-add name generator capped at 20 people keeps the network small enough for a sociogram, which collects \"know each other\" ties and drinking companions in one place. Bins collect closeness, how people met and perceived heavy drinking with little burden. The validated AUDIT-C and WHO-5 items come after the network task, and the drinking-amount items are skipped for non-drinkers.\n\n**Validated instruments.** Check the wording and scoring of audit_frequency, audit_typical, audit_heavy, who5_cheerful, who5_calm, who5_active, who5_rested, who5_interest against the published instrument; Sketch reproduces them from memory."
       }
@@ -741,9 +739,7 @@
     {
       "id": "3df253b7-4ccd-5881-a528-d057f91fdd6b",
       "type": "Information",
-      "label": {
-        "en": "Welcome"
-      },
+      "label": "Welcome",
       "content": {
         "en": "# Welcome to the study\n\nThank you for taking part. We will ask about the people you have got to know since starting university, about drinking, and about how you have been feeling."
       }
@@ -751,9 +747,7 @@
     {
       "id": "87a045da-9641-5946-a8f2-275d956422af",
       "type": "EgoForm",
-      "label": {
-        "en": "Consent"
-      },
+      "label": "Consent",
       "form": {
         "content": {
           "en": "# Taking part\n\nThis study asks about the friends you have made since starting university, about drinking alcohol, and about how you have been feeling. It takes about 20 minutes. Your answers are confidential, and you can stop at any time.\n\n![](field:55495839-aa92-58cc-83e7-8b79017016d4)"
@@ -772,9 +766,7 @@
     {
       "id": "6f1c6e40-a50f-5528-8ccc-6d760a7eadd3",
       "type": "EgoForm",
-      "label": {
-        "en": "About you"
-      },
+      "label": "About you",
       "form": {
         "content": {
           "en": "# A little about you\n\nFirst, a few questions about yourself.\n\n![](field:9ccc09b2-6691-5cdc-ae8d-3f650253bad1)\n\n![](field:fd4113a4-a3b4-5fc8-bf7c-339e0d88d5f7)\n\n![](field:609c7acf-4dc0-5e00-85d8-02b5c3489929)"
@@ -827,9 +819,7 @@
     {
       "id": "d814ad49-86c9-5940-9072-af6d34ef35ce",
       "type": "Information",
-      "label": {
-        "en": "Naming friends (introduction)"
-      },
+      "label": "Naming friends (introduction)",
       "content": {
         "en": "# Naming people\n\nOn the next screen you will be asked a question. Tap the add button, then type the name of each person who comes to mind and press Enter. Move on when you have added everyone."
       }
@@ -837,9 +827,7 @@
     {
       "id": "a2b0fa2c-2e5d-51d4-8089-a59b365120dd",
       "type": "NameGeneratorQuickAdd",
-      "label": {
-        "en": "Naming friends"
-      },
+      "label": "Naming friends",
       "subject": {
         "entity": "node",
         "types": ["bf5284c0-cbf4-5fae-92ea-30a42a4bce93"]
@@ -895,9 +883,7 @@
     {
       "id": "de0584c9-bf7a-5a0f-8059-70198bdcfb0c",
       "type": "Information",
-      "label": {
-        "en": "Friend details (introduction)"
-      },
+      "label": "Friend details (introduction)",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -920,9 +906,7 @@
     {
       "id": "27e31375-16d1-5606-b1bd-95a080e8e2c2",
       "type": "AlterForm",
-      "label": {
-        "en": "Friend details"
-      },
+      "label": "Friend details",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -967,9 +951,7 @@
     {
       "id": "3540040d-5127-56f1-9387-19908b08d908",
       "type": "Information",
-      "label": {
-        "en": "Closeness, meeting, drinking (introduction)"
-      },
+      "label": "Closeness, meeting, drinking (introduction)",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -992,9 +974,7 @@
     {
       "id": "73f032c3-e63a-54c0-92f1-f3685df5f916",
       "type": "OrdinalBin",
-      "label": {
-        "en": "Closeness, meeting, drinking"
-      },
+      "label": "Closeness, meeting, drinking",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1028,9 +1008,7 @@
     {
       "id": "d5a40bcd-86d0-52f7-9e84-a809b2e05d8c",
       "type": "CategoricalBin",
-      "label": {
-        "en": "Closeness, meeting, drinking (2)"
-      },
+      "label": "Closeness, meeting, drinking (2)",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1077,9 +1055,7 @@
     {
       "id": "c02ed953-c484-58a7-8ddf-6a9048e3ce33",
       "type": "Information",
-      "label": {
-        "en": "Friendship map (introduction)"
-      },
+      "label": "Friendship map (introduction)",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1102,9 +1078,7 @@
     {
       "id": "818190cd-29bc-5841-a39a-a69eb3a2e8a2",
       "type": "Sociogram",
-      "label": {
-        "en": "Friendship map"
-      },
+      "label": "Friendship map",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1170,9 +1144,7 @@
     {
       "id": "5f56e66d-1331-5041-a402-b94eab9c5f4f",
       "type": "Information",
-      "label": {
-        "en": "Drinking together (introduction)"
-      },
+      "label": "Drinking together (introduction)",
       "skipLogic": {
         "action": "SHOW",
         "filter": {
@@ -1206,9 +1178,7 @@
     {
       "id": "e1d1f13f-2a5b-5bd3-ae23-c4f2e3df09dd",
       "type": "OrdinalBin",
-      "label": {
-        "en": "Drinking together"
-      },
+      "label": "Drinking together",
       "skipLogic": {
         "action": "SHOW",
         "filter": {
@@ -1267,9 +1237,7 @@
     {
       "id": "c53799a4-317d-54a3-a34c-669c3338899d",
       "type": "EgoForm",
-      "label": {
-        "en": "Your drinking"
-      },
+      "label": "Your drinking",
       "form": {
         "content": {
           "en": "# Your drinking\n\nThese questions are about your own drinking.\n\n![](field:8d330119-590d-5257-84b4-3ea68778d397)"
@@ -1288,9 +1256,7 @@
     {
       "id": "5fcbce8f-e51a-55f4-a0ef-4c6ba7cf04d1",
       "type": "EgoForm",
-      "label": {
-        "en": "Drinking amount"
-      },
+      "label": "Drinking amount",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1332,9 +1298,7 @@
     {
       "id": "cfe9f242-8930-5f03-bfca-9b0abaac7418",
       "type": "EgoForm",
-      "label": {
-        "en": "Wellbeing (WHO-5)"
-      },
+      "label": "Wellbeing (WHO-5)",
       "form": {
         "content": {
           "en": "# How you have been feeling\n\nPlease think about the last two weeks.\n\n![](field:bbccf91d-3cf6-5f4e-a5ab-2eac457c0b3c)\n\n![](field:fc6883e4-4ae6-5d91-8988-86bdc8b79346)\n\n![](field:5aa55a70-7e23-5bae-903f-65ce2471d011)\n\n![](field:ec571f49-fe2c-5020-9810-3e0ccb91906f)\n\n![](field:adfab90c-d65c-55dc-a040-db73c924e2d2)"
@@ -1381,9 +1345,7 @@
     {
       "id": "2b9ead84-3808-50b6-a7f2-1e141889a0ad",
       "type": "Narrative",
-      "label": {
-        "en": "Talking about your map"
-      },
+      "label": "Talking about your map",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1478,9 +1440,7 @@
     {
       "id": "6091974d-ebd0-5eae-98c2-845a4de4c349",
       "type": "Information",
-      "label": {
-        "en": "Thank you"
-      },
+      "label": "Thank you",
       "content": {
         "en": "# Thank you\n\nThank you for taking part. If anything in this interview has worried you, your university student support or wellbeing service can help, and your doctor can give confidential advice about drinking."
       }
@@ -1489,9 +1449,7 @@
       "id": "af898428-02c5-5ce8-a117-44999877bc18",
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Finish Interview"
-      },
+      "label": "Finish Interview",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },
@@ -1504,9 +1462,7 @@
       "id": "360cbe92-4d2c-5fb4-88a6-275315a71b41",
       "type": "FinishSession",
       "mode": "automatic",
-      "label": {
-        "en": "Consent declined"
-      },
+      "label": "Consent declined",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },

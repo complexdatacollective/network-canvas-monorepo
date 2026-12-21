@@ -38,7 +38,7 @@ const egoForm = (
 ) => ({
   id: testId('ego-form'),
   type: 'EgoForm',
-  label: localized('About you'),
+  label: 'About you',
   form: {
     content,
     fields: [
@@ -226,7 +226,7 @@ describe('the document of a form', () => {
               {
                 id: testId('info'),
                 type: 'Information',
-                label: localized('Welcome'),
+                label: 'Welcome',
                 content: localized(`Welcome.\n\n${field(NAME_FIELD)}`),
               },
             ],
@@ -529,7 +529,7 @@ describe('logic blocks that read a field through a function', () => {
   const alterForm = (content: string, extra: Record<string, unknown>) => ({
     id: testId('alter-form'),
     type: 'AlterForm',
-    label: localized('About them'),
+    label: 'About them',
     subject: { entity: 'node', types: ['person'] },
     form: {
       content: { en: content },

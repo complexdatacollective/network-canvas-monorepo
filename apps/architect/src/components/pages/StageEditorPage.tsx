@@ -15,7 +15,6 @@ import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { SectionHeaderActionContext } from '@codaco/protocol-builder/form/sectionHeaderAction';
-import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type { StageEditorActionContext } from '@codaco/protocol-builder/stage-editor-contract';
 import { isStageType } from '@codaco/protocol-builder/stage-types';
@@ -47,12 +46,7 @@ import {
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 import { useArchitectClient } from '~/protocolBuilder/useArchitectClient';
 import { useOtherTabName } from '~/protocolBuilder/useOtherTabName';
-import {
-  getLocalization,
-  getProtocol,
-  getStage,
-  getStageIndex,
-} from '~/selectors/protocol';
+import { getProtocol, getStage, getStageIndex } from '~/selectors/protocol';
 const messages = defineMessages({
   stageNotFound: {
     id: 'architect.stageEditor.stageEditor.stageNotFound',
@@ -290,11 +284,10 @@ const StageEditorPage = () => {
     };
   }, []);
 
-  const localization = useSelector(getLocalization);
   const draftLabel = useStageDraft((beacon) => beacon.stage?.label);
   const stageName =
-    declaredTranslationText(draftLabel, localization) ||
-    declaredTranslationText(stage?.label, localization) ||
+    (typeof draftLabel === 'string' ? draftLabel : '') ||
+    stage?.label ||
     intl.formatMessage(messages.newStage);
 
   const renderChrome = useCallback(

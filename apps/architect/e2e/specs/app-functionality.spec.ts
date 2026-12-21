@@ -7,7 +7,6 @@ import { SESSION_PREFIX } from '../../src/utils/storageNames.js';
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { emptyProtocol } from '../fixtures/seed.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
-import { defaultLanguageText } from '../helpers/localized-text.js';
 import { readProtocolJson } from '../helpers/read-store.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { Timeline } from '../pageobjects/timeline.js';
@@ -86,7 +85,7 @@ test('keeps history to saved changes while a stage editor is open', async ({
       {
         id: createProtocolObjectId(),
         type: 'Information',
-        label: { en: 'A page to rename' },
+        label: 'A page to rename',
         content: { en: '# Welcome\n\nThanks for coming.' },
       },
       ...emptyProtocol().stages,
@@ -197,9 +196,7 @@ test('discards an invalid stage draft before returning to the start screen', asy
 
   await seed(protocol, { name: 'Discard Invalid Draft', assets });
   await gotoProtocol(architectPage);
-  await new Timeline(architectPage).openStage(
-    defaultLanguageText(protocol, informationStage.label),
-  );
+  await new Timeline(architectPage).openStage(informationStage.label);
 
   // Clearing Information's required page content makes the in-progress stage
   // invalid. The stage editor keeps this in its separate draft until the user

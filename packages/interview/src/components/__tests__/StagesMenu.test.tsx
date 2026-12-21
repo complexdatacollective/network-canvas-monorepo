@@ -126,9 +126,9 @@ function renderMenu({
 }
 
 const THREE_SCREENS = [
-  { id: 'welcome', type: 'Information', label: { en: 'Welcome' }, items: [] },
-  { id: 'people', type: 'Information', label: { en: 'People' }, items: [] },
-  { id: 'thanks', type: 'Information', label: { en: 'Thanks' }, items: [] },
+  { id: 'welcome', type: 'Information', label: 'Welcome', items: [] },
+  { id: 'people', type: 'Information', label: 'People', items: [] },
+  { id: 'thanks', type: 'Information', label: 'Thanks', items: [] },
 ];
 
 describe('StagesMenu navigation', () => {
@@ -214,7 +214,7 @@ describe('StagesMenu unavailable screens', () => {
         {
           id: 'decision',
           type: 'Information',
-          label: { en: 'Decision' },
+          label: 'Decision',
           items: [],
           skipLogic: {
             action: 'SKIP',
@@ -225,13 +225,13 @@ describe('StagesMenu unavailable screens', () => {
         {
           id: 'bypassed',
           type: 'Information',
-          label: { en: 'Bypassed screen' },
+          label: 'Bypassed screen',
           items: [],
         },
         {
           id: 'destination',
           type: 'Information',
-          label: { en: 'Destination' },
+          label: 'Destination',
           items: [],
         },
       ],
@@ -277,13 +277,13 @@ describe('StagesMenu screen names', () => {
         {
           id: 'translated',
           type: 'Information',
-          label: { en: 'Welcome', ar: 'مرحبا' },
+          label: 'Welcome',
           items: [],
         },
         {
           id: 'untranslated',
           type: 'Information',
-          label: { en: 'Thank you' },
+          label: 'Thank you',
           items: [],
         },
       ],

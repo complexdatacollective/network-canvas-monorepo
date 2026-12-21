@@ -643,11 +643,7 @@
     {
       "id": "bbf17e23-f6f5-57fb-acd2-49c5efb463fe",
       "type": "Information",
-      "label": {
-        "en": "Template notes (delete before deploying)",
-        "es": "Notas de la plantilla (eliminar antes de la puesta en marcha)",
-        "hu": "Megjegyzések a sablonhoz (az adatfelvétel előtt törölje)"
-      },
+      "label": "Template notes (delete before deploying)",
       "content": {
         "en": "# Template notes\n\n## For researchers\n\n_Delete this screen before you field the study._\n\n_Customize the consent screen for your study and obtain the necessary ethics approval before fielding._\n\n**Map setup:** this template ships with Network Canvas's shared Mapbox testing token and a bundled world-countries GeoJSON, so the Geospatial stage renders out of the box while you evaluate it in Architect and Interviewer on networkcanvas.com. The testing token is rate-limited, for evaluation only, and works only on Network Canvas hosts: on Fresco or any other deployment of your own, the map will not load with it. Before you field this study anywhere, replace it with your own Mapbox access token in Architect (see the warning on the protocol timeline).\n\n**Languages:** this template is written in English, Hungarian and Spanish, and the Language screen after this one lets participants choose between them. To field it in fewer languages, remove the others on the Languages page, and if only one is left, delete the Language screen too. To add a language, add it on the Languages page and translate each text in the translation table.\n\nThe instruments and studies this template draws on:\n\n- [Vacca R et al. Measuring personal networks of transnational migrants via binational link-tracing. *PLOS ONE*.](https://pmc.ncbi.nlm.nih.gov/articles/PMC8202912/)\n- [Lubbers MJ, Molina JL et al. A Personal Network Approach to the Study of Immigrant Structural Assimilation and Transnationalism.](https://www.researchgate.net/publication/309153406_A_Personal_Network_Approach_to_the_Study_of_Immigrant_Structural_Assimilation_and_Transnationalism)\n- [McCarty, Lubbers, Vacca & Molina (2019). *Conducting Personal Network Research* (Guilford Press).](https://www.guilford.com/books/Conducting-Personal-Network-Research/McCarty-Lubbers-Vacca-Molina/9781462538386/authors)\n- [Sherbourne CD, Stewart AL (1991). The MOS Social Support Survey. *Soc Sci Med* 32(6):705–714.](https://www.rand.org/pubs/reprints/RP218.html)",
         "es": "# Notas de la plantilla\n\n## Para el equipo de investigación\n\n_Elimina esta pantalla antes de poner en marcha el estudio._\n\n_Adapta la pantalla de consentimiento a tu estudio y obtén la aprobación ética necesaria antes de ponerlo en marcha._\n\n**Configuración del mapa:** esta plantilla trae el token compartido de prueba de Mapbox de Network Canvas y un GeoJSON integrado con los países del mundo, para que la etapa geoespacial se muestre desde el inicio mientras evalúas la plantilla en Architect y en Interviewer en networkcanvas.com. El token de prueba tiene un límite de uso, solo sirve para evaluación y solo funciona en los sitios de Network Canvas: en Fresco o en cualquier otra instalación propia, el mapa no se cargará con él. Antes de poner en marcha este estudio en cualquier lugar, sustitúyelo en Architect por tu propio token de acceso de Mapbox (consulta el aviso en la secuencia de etapas del protocolo).\n\n**Idiomas:** esta plantilla está escrita en inglés, húngaro y español, y la pantalla Idioma, que sigue a esta, permite a los participantes elegir entre ellos. Para ponerla en marcha en menos idiomas, elimina los demás en la página Idiomas y, si solo queda uno, elimina también la pantalla Idioma. Para añadir un idioma, añádelo en la página Idiomas y traduce cada texto en la Tabla de traducciones.\n\nInstrumentos y estudios en los que se basa esta plantilla:\n\n- [Vacca R et al. Measuring personal networks of transnational migrants via binational link-tracing. *PLOS ONE*.](https://pmc.ncbi.nlm.nih.gov/articles/PMC8202912/)\n- [Lubbers MJ, Molina JL et al. A Personal Network Approach to the Study of Immigrant Structural Assimilation and Transnationalism.](https://www.researchgate.net/publication/309153406_A_Personal_Network_Approach_to_the_Study_of_Immigrant_Structural_Assimilation_and_Transnationalism)\n- [McCarty, Lubbers, Vacca & Molina (2019). *Conducting Personal Network Research* (Guilford Press).](https://www.guilford.com/books/Conducting-Personal-Network-Research/McCarty-Lubbers-Vacca-Molina/9781462538386/authors)\n- [Sherbourne CD, Stewart AL (1991). The MOS Social Support Survey. *Soc Sci Med* 32(6):705–714.](https://www.rand.org/pubs/reprints/RP218.html)",
@@ -657,11 +653,7 @@
     {
       "id": "adda8d1b-e10c-5fdd-85b3-17a7ea69661c",
       "type": "LanguageChooser",
-      "label": {
-        "en": "Language",
-        "es": "Idioma",
-        "hu": "Nyelv"
-      },
+      "label": "Language",
       "title": {
         "en": "Choose a language",
         "es": "Elige un idioma",
@@ -671,11 +663,7 @@
     {
       "id": "119d6fac-a86e-5d29-8cec-f45706c7dfab",
       "type": "EgoForm",
-      "label": {
-        "en": "Welcome and consent",
-        "es": "Bienvenida y consentimiento",
-        "hu": "Üdvözlés és beleegyezés"
-      },
+      "label": "Welcome and consent",
       "form": {
         "content": {
           "en": "# About this study\n\n## Welcome\n\nThank you for considering taking part. In this interview we will talk about the **important people in your life** — both those near you here, and those who live in your country of origin or elsewhere abroad.\n\nThere are no right or wrong answers. We are simply interested in your own experience and the people who matter to you.\n\n### How it works\n\n- First we will ask a few questions about your own background and migration history.\n- Then you will be asked to name people you are connected to, here and abroad, and answer some questions about each of them.\n- Later you will place these people on a map, sort them into groups, and show how they know one another.\n\nYou may skip any question you prefer not to answer, and you can stop at any time. Your answers are confidential and will be used only for research. The researcher should explain the study and give you a chance to ask questions before you choose an option below. If you do not agree to take part, the interview will end.\n\n![](field:94cc9b4c-5d3d-530c-8490-0056da51c225)",
@@ -698,11 +686,7 @@
     {
       "id": "fd4859da-00a0-539b-9859-e7d38390c7fd",
       "type": "EgoForm",
-      "label": {
-        "en": "Your background and migration history",
-        "es": "Su historia personal y migratoria",
-        "hu": "Az Ön háttere és migrációs története"
-      },
+      "label": "Your background and migration history",
       "conditions": {
         "c6d4c021-cab4-5220-81b1-438d19028455": {
           "rules": [
@@ -814,11 +798,7 @@
         "hu": "Ezt a feladatot befejezte. A folytatáshoz kattintson a következő nyílra."
       },
       "type": "NameGenerator",
-      "label": {
-        "en": "Important people here",
-        "es": "Personas importantes aquí",
-        "hu": "Fontos emberek itt"
-      },
+      "label": "Important people here",
       "panels": [
         {
           "id": "24ffa7e1-ca7e-5125-800a-bfa0b3bcc2a6",
@@ -888,11 +868,7 @@
         "hu": "Ezt a feladatot befejezte. A folytatáshoz kattintson a következő nyílra."
       },
       "type": "NameGenerator",
-      "label": {
-        "en": "Important people abroad",
-        "es": "Personas importantes en el extranjero",
-        "hu": "Fontos emberek külföldön"
-      },
+      "label": "Important people abroad",
       "panels": [
         {
           "id": "e7eb4ef0-cffc-54d6-87a2-8f1e8b97509d",
@@ -957,11 +933,7 @@
     {
       "id": "ca6ab1da-b90d-575d-b196-43d7cd53e17e",
       "type": "Information",
-      "label": {
-        "en": "About each person you named",
-        "es": "Sobre cada persona que ha nombrado",
-        "hu": "Minden személyről, akit megnevezett"
-      },
+      "label": "About each person you named",
       "content": {
         "en": "# About each person you named\n\nFor each person you named, we will ask a few short questions about your relationship with them, where they are from, and the kinds of support they give you.",
         "es": "# Sobre cada persona que ha nombrado\n\nPara cada persona que ha nombrado, le haremos algunas preguntas breves sobre su relación con ella, de dónde es y qué tipos de apoyo le da a usted.",
@@ -971,11 +943,7 @@
     {
       "id": "9c3fd5ec-ba04-58e8-8f86-b9c630380eec",
       "type": "AlterForm",
-      "label": {
-        "en": "About each person",
-        "es": "Sobre cada persona",
-        "hu": "Az egyes személyekről"
-      },
+      "label": "About each person",
       "subject": {
         "entity": "node",
         "types": ["c3006c14-1177-50d2-937f-157d0fda53de"]
@@ -1034,11 +1002,7 @@
     {
       "id": "88b51990-ce32-5f70-b67c-41ef79b566a5",
       "type": "OrdinalBin",
-      "label": {
-        "en": "How close you feel to each person",
-        "es": "Lo cerca que se siente de cada persona",
-        "hu": "Mennyire érzi magát közel az egyes személyekhez"
-      },
+      "label": "How close you feel to each person",
       "subject": {
         "entity": "node",
         "types": ["c3006c14-1177-50d2-937f-157d0fda53de"]
@@ -1064,11 +1028,7 @@
         "hu": "Kijelölhető területeken kívül"
       },
       "type": "Geospatial",
-      "label": {
-        "en": "Place people on the map",
-        "es": "Coloque a las personas en el mapa",
-        "hu": "Az emberek elhelyezése a térképen"
-      },
+      "label": "Place people on the map",
       "interviewScript": "This map stage ships ready to run: it uses Network Canvas's shared Mapbox testing token and a bundled world-countries GeoJSON whose features expose a `name` property. The testing token is rate-limited and for evaluation only — before you field this study, replace it in Architect with your OWN Mapbox access token (see the warning on the protocol timeline). You can also swap the bundled boundaries for your own GeoJSON if you need finer detail.",
       "subject": {
         "entity": "node",
@@ -1100,11 +1060,7 @@
     {
       "id": "f9e874b0-0214-5c5f-9e34-d03b6318ed90",
       "type": "CategoricalBin",
-      "label": {
-        "en": "Where each person is from, and how you met",
-        "es": "De dónde es cada persona y cómo la conoció",
-        "hu": "Honnan származnak, és hogyan ismerkedett meg velük"
-      },
+      "label": "Where each person is from, and how you met",
       "subject": {
         "entity": "node",
         "types": ["c3006c14-1177-50d2-937f-157d0fda53de"]
@@ -1133,11 +1089,7 @@
     {
       "id": "c9395a26-8af2-55a6-98c9-b319e20ebeb8",
       "type": "Sociogram",
-      "label": {
-        "en": "How these people know each other",
-        "es": "Quién conoce a quién",
-        "hu": "Ki kit ismer közülük"
-      },
+      "label": "How these people know each other",
       "subject": {
         "entity": "node",
         "types": ["c3006c14-1177-50d2-937f-157d0fda53de"]
@@ -1182,11 +1134,7 @@
         "hu": "Csoportok"
       },
       "type": "Narrative",
-      "label": {
-        "en": "Your network, here and abroad",
-        "es": "Su red, aquí y en el extranjero",
-        "hu": "Az Ön kapcsolati hálója itt és külföldön"
-      },
+      "label": "Your network, here and abroad",
       "subject": {
         "entity": "node",
         "types": ["c3006c14-1177-50d2-937f-157d0fda53de"]
@@ -1285,11 +1233,7 @@
       },
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Finish Interview",
-        "es": "Finalizar entrevista",
-        "hu": "Interjú befejezése"
-      },
+      "label": "Finish Interview",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now.",
         "es": "# Finalizar entrevista\n\nHa llegado al final de la entrevista. Si está conforme con la información que ha introducido, ya puede finalizar la entrevista.",
@@ -1306,11 +1250,7 @@
       "id": "5d0e9c0e-8c90-5c99-bebf-5d1400004ce2",
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Not Taking Part",
-        "es": "No participa",
-        "hu": "Nem vesz részt"
-      },
+      "label": "Not Taking Part",
       "content": {
         "en": "# You Chose Not to Take Part\n\nThank you for your time. Because you chose not to take part in this study, the interview ends here. If you chose this by mistake, go back and change your answer. Otherwise, press Finish.",
         "es": "# Ha decidido no participar\n\nGracias por su tiempo. Como ha decidido no participar en este estudio, la entrevista termina aquí. Si ha elegido esta opción por error, vuelva atrás y cambie su respuesta. De lo contrario, pulse Finalizar.",

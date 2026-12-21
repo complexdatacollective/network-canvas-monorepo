@@ -23,7 +23,7 @@ const OTHER = testId('stage/other');
 const census = (id: string, prompt: SectionDoc = {}): SectionDoc => ({
   id,
   type: 'OneToManyDyadCensus',
-  label: { 'en-US': id },
+  label: id,
   prompts: [
     {
       id: testId(`${id}/prompt`),
@@ -91,7 +91,7 @@ describe('the stages that an edge type change leaves without work', () => {
     asStage({
       id,
       type: 'DyadCensus',
-      label: { 'en-US': id },
+      label: id,
       prompts: [
         {
           id: testId(`${id}/prompt`),

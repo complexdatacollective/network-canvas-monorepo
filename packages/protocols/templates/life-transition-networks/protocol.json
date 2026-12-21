@@ -438,9 +438,7 @@
     {
       "id": "3119f64a-0be4-5512-9b4e-e6cf4c665859",
       "type": "Information",
-      "label": {
-        "en": "Template notes (delete before fielding)"
-      },
+      "label": "Template notes (delete before fielding)",
       "content": {
         "en": "# Template notes\n\n## For researchers\n\n_Delete this screen before you field the study._\n\nThis is an **interviewer\\-led narrative interview**. It is not a questionnaire a participant can work through alone. In this interview, the participant tells the story of a life change while you build their network on the Network Composer stage, and you then visualize and discuss that network on the Narrative stage.\n\n**Plan how you will capture the discussion.** The Narrative stage collects nothing, and free\\-draw annotations fade rather than being saved. You might, for example, use screen\\-recording and audio\\-recording software to keep a record of what is said and drawn.\n\n### Sources\n\n- [Herz A, Peters L, Truschkat I (2015). How to do Qualitative Structural Analysis. _Forum Qualitative Sozialforschung_ 16(1)](https://www.qualitative-research.net/index.php/fqs/article/view/2092). — the interview procedure this template reproduces.\n- [Ryan L, Mulholland J, Agoston A (2014). Talking Ties. _Sociological Research Online_ 19(2).](https://doi.org/10.5153/sro.3404)\n- [Hollstein B, Töpfer T, Pfeffer J (2020). Collecting egocentric network data with visual tools. _Network Science_ 8(2):223–250.](https://doi.org/10.1017/nws.2020.4)"
       }
@@ -448,9 +446,7 @@
     {
       "id": "ded8db8b-3e13-5b27-9af4-f6be4c9d2fa0",
       "type": "EgoForm",
-      "label": {
-        "en": "Welcome and consent"
-      },
+      "label": "Welcome and consent",
       "form": {
         "content": {
           "en": "# About this interview\n\nThis is a **conversation**, not a questionnaire. We would like you to tell us about a time your life changed in an important way, and about the people who were part of that story.\n\nAs you talk, the interviewer will **create a network** of the people you mention on the screen in front of you. You can correct it at any point — if someone is missing, or in the wrong place, just say so.\n\nThe people you name are recorded only by the first name or nickname you choose. The interviewer will tell you before you start whether the session is being recorded, and what happens to that recording.\n\nYou can skip anything, pause, or stop at any time, and you do not have to give a reason. The researcher will answer any questions you have before you choose below.\n\n![](field:94ebe3fd-1c58-5ff6-9146-811cb5eb0116)"
@@ -469,9 +465,7 @@
     {
       "id": "14499150-b419-56f9-b160-63ea966c3be4",
       "type": "EgoForm",
-      "label": {
-        "en": "The change we'll be talking about"
-      },
+      "label": "The change we'll be talking about",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -528,9 +522,7 @@
     {
       "id": "4cc555c0-9c09-5b10-a5f3-0cf71b79f2ed",
       "type": "NetworkComposer",
-      "label": {
-        "en": "The people in your story"
-      },
+      "label": "The people in your story",
       "conditions": {
         "9b394ed9-2912-499c-a902-bd9312069792": {
           "rules": [
@@ -674,9 +666,7 @@
         "en": "Groups"
       },
       "type": "Narrative",
-      "label": {
-        "en": "Your network, before and since"
-      },
+      "label": "Your network, before and since",
       "interviewScript": "You should operate this interface throughout, using the completed map as a prompt for narration rather than as an objective or complete account of the participant's network. Move through the presets selectively and ask the participant what they notice. Invite them to explain what clusters, gaps, bridges, isolated people, and changes in closeness mean in their own story. Ask about ties between people and how those relationships changed across the transition. If the participant wants to explore a different arrangement or annotate the map, make those changes yourself and confirm that they reflect what the participant intended.\n\nTreat the map and the spoken account as complementary evidence. If they appear to diverge, explore the difference rather than correcting either one. Keep questions open, give the participant time to reflect, and follow their lead around sensitive relationships. Remind them that they may skip a question or ask you to change the map. Capture the conversation using your approved study procedure, because this stage does not save the discussion or free-draw annotations.",
       "subject": {
         "entity": "node",
@@ -837,9 +827,7 @@
       },
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Finish Interview"
-      },
+      "label": "Finish Interview",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },
@@ -852,9 +840,7 @@
       "id": "6f67464e-ac00-594e-9306-d200752c44b6",
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Not Taking Part"
-      },
+      "label": "Not Taking Part",
       "content": {
         "en": "# You Chose Not to Take Part\n\nThank you for your time. Because you chose not to take part in this study, the interview ends here. If you chose this by mistake, go back and change your answer. Otherwise, press Finish."
       },

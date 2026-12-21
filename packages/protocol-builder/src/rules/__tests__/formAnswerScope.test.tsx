@@ -53,7 +53,7 @@ const SECTIONS: Record<string, SectionDoc> = {
   [STAGE_SECTION]: {
     id: STAGE_ID,
     type: 'AlterForm',
-    label: { en: 'Details' },
+    label: 'Details',
     subject: { entity: 'node', type: PERSON },
   },
   [sectionId({ kind: 'codebookNode', typeId: PERSON })]: person,

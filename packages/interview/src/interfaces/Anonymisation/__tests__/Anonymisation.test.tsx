@@ -121,7 +121,7 @@ function renderStage({
   const stage: AnonymisationStage = {
     id: testId('anonymisation'),
     type: 'Anonymisation',
-    label: { en: 'Protect your answers' },
+    label: 'Protect your answers',
     explanationText: {
       en: '# Protect your answers\n\nSome of your answers are protected by a passphrase.',
     },
@@ -132,7 +132,7 @@ function renderStage({
     {
       id: testId('next-screen'),
       type: 'Information',
-      label: { en: 'Next screen' },
+      label: 'Next screen',
       content: { en: '# Next screen' },
     },
   ]);

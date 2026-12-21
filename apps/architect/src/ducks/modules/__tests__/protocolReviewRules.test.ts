@@ -187,7 +187,7 @@ describe('B: Undo restores exactly what applying the fix changed, or is refused'
     const stage = {
       id: createProtocolObjectId(),
       type: 'Information',
-      label: { en: 'Added' },
+      label: 'Added',
       content: { en: '# Added' },
     };
     await reviewed(store, [
