@@ -21,6 +21,7 @@ import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 import type { SiteLocale } from '@codaco/shared-consts';
 
 import { buttonVariants, IconButton } from '../Button';
+import { useAnimationsDisabled } from '../hooks/useSafeAnimate';
 import { springs, stagger } from '../motion';
 import { usePortalContainer } from '../PortalContainer';
 import { usePrefersReducedMotion } from '../reducedMotion';
@@ -485,6 +486,7 @@ function SoftwareMenu({
 }) {
   const portalContainer = usePortalContainer();
   const shouldReduceMotion = usePrefersReducedMotion();
+  const animationsDisabled = useAnimationsDisabled();
 
   return (
     <NavigationMenu.Root
@@ -513,7 +515,9 @@ function SoftwareMenu({
                 three cards and the popup's padding and margins (4.5rem), so
                 the popup never runs off the screen. */}
             <motion.ul
-              initial={shouldReduceMotion ? false : 'hidden'}
+              initial={
+                shouldReduceMotion || animationsDisabled ? false : 'hidden'
+              }
               animate="visible"
               variants={softwareMenuVariants}
               className="grid max-w-[min(70rem,calc(100vw-4.5rem))] grid-cols-[repeat(auto-fill,23rem)] gap-1 p-1"
@@ -837,6 +841,7 @@ export default function SiteNavigation({
   const [open, setOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const shouldReduceMotion = usePrefersReducedMotion();
+  const animationsDisabled = useAnimationsDisabled();
   const labels = siteNavigationMessages[locale];
   const networkCanvasRootHref =
     site === 'website' ? '/' : destinations.networkCanvas;
@@ -1162,7 +1167,7 @@ export default function SiteNavigation({
         {open ? (
           <motion.div
             onKeyDown={handleCompactMenuKeyDown}
-            initial={mobileInitial}
+            initial={animationsDisabled ? false : mobileInitial}
             animate={mobileVisible}
             exit={mobileInitial}
             transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}

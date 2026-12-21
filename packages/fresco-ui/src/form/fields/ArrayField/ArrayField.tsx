@@ -37,6 +37,7 @@ import { MotionButton } from '../../../Button';
 import useDialog from '../../../dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '../../../dnd/useAccessibilityAnnouncements';
 import { useKeyboardReorder } from '../../../dnd/useKeyboardReorder';
+import { useAnimationsDisabled } from '../../../hooks/useSafeAnimate';
 import useTokenRadius from '../../../hooks/useTokenRadius';
 import Surface from '../../../layout/Surface';
 import {
@@ -221,7 +222,8 @@ const itemVariants = cva({
  *
  * `initial` is resolved from `hasOpened` (see `ArrayField`): rows that
  * arrive with the field's value are simply there, and only what the researcher
- * makes appear animates in.
+ * makes appear animates in. With animations off nothing animates in, so every
+ * row is drawn whole on the frame it appears.
  *
  * `exit` is deliberately NOT gated the same way. An exit that finishes in the
  * frame it starts leaves the surviving rows projected against the box the
@@ -1250,9 +1252,11 @@ export default function ArrayField<T extends Record<string, unknown>>({
     setFirstRenderedRows(items);
   }
   const [openedByResearcher, setOpenedByResearcher] = useState(false);
+  const animationsDisabled = useAnimationsDisabled();
   const hasOpened =
-    openedByResearcher ||
-    (firstRenderedRows !== null && firstRenderedRows !== items);
+    !animationsDisabled &&
+    (openedByResearcher ||
+      (firstRenderedRows !== null && firstRenderedRows !== items));
 
   const id = useId();
   // The list resizes as rows come and go; Motion keeps its corners true only

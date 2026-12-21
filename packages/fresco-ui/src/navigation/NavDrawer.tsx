@@ -12,6 +12,7 @@ import {
 } from 'react';
 
 import CloseButton from '../CloseButton';
+import { useAnimationsDisabled } from '../hooks/useSafeAnimate';
 import Modal from '../Modal';
 import ModalPopup from '../Modal/ModalPopup';
 import { usePrefersReducedMotion } from '../reducedMotion';
@@ -239,6 +240,7 @@ const NavDrawer = ({
   className,
 }: NavDrawerProps) => {
   const shouldReduceMotion = usePrefersReducedMotion();
+  const animationsDisabled = useAnimationsDisabled();
   const labelId = useId();
 
   /**
@@ -337,7 +339,7 @@ const NavDrawer = ({
         // exit animation through it. The near-1 value keeps that true while
         // staying invisible, which is what leaves reduced motion with a drawer
         // that appears and disappears rather than one that fades.
-        initial={closedTarget}
+        initial={animationsDisabled ? false : closedTarget}
         animate={{ x: 0, opacity: 1 }}
         exit={closedTarget}
         transition={shouldReduceMotion ? { duration: 0 } : DRAWER_TRANSITION}

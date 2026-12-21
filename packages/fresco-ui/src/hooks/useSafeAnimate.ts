@@ -13,6 +13,22 @@ import { usePrefersReducedMotion } from '../reducedMotion';
 type AnimateFn<T extends Element> = ReturnType<typeof useAnimate<T>>[1];
 
 /**
+ * Returns true when animations are disabled, by Motion's global or
+ * `MotionConfig` skip, as `AnimationProvider` does for an automated browser.
+ * Unlike `useShouldSkipAnimations`, a preference for reduced motion does not
+ * count: a popup still fades in for a person who asks for less motion.
+ *
+ * Skipping still mounts a Motion element at its `initial` values and moves it
+ * to the final ones on the next animation frame, so an overlay that starts
+ * transparent passes `initial={false}` when this is true, and is drawn settled
+ * on the frame it opens.
+ */
+export function useAnimationsDisabled(): boolean {
+  const { skipAnimations } = useContext(MotionConfigContext);
+  return !!MotionGlobalConfig.skipAnimations || !!skipAnimations;
+}
+
+/**
  * Returns true when animations are disabled or motion should be reduced:
  * by Motion's global or `MotionConfig` skip, by the `AnimationProvider`
  * preference, or by a `MotionConfig` that forces `reducedMotion="always"` on
@@ -20,14 +36,12 @@ type AnimateFn<T extends Element> = ReturnType<typeof useAnimate<T>>[1];
  * run either).
  */
 export function useShouldSkipAnimations(): boolean {
-  const { reducedMotion, skipAnimations } = useContext(MotionConfigContext);
+  const { reducedMotion } = useContext(MotionConfigContext);
+  const animationsDisabled = useAnimationsDisabled();
   const shouldReduceMotion = usePrefersReducedMotion();
 
   return (
-    !!MotionGlobalConfig.skipAnimations ||
-    !!skipAnimations ||
-    reducedMotion === 'always' ||
-    !!shouldReduceMotion
+    animationsDisabled || reducedMotion === 'always' || !!shouldReduceMotion
   );
 }
 

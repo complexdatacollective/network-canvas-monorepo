@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useAnimationsDisabled } from '../../../hooks/useSafeAnimate';
 import { surfaceVariants } from '../../../layout/Surface';
 import { reduced, springs } from '../../../motion';
 import { usePortalContainer } from '../../../PortalContainer';
@@ -28,6 +29,7 @@ export default function ScaleValuePopover({
 }) {
   const container = usePortalContainer();
   const reduceMotion = usePrefersReducedMotion();
+  const animationsDisabled = useAnimationsDisabled();
   const positionerRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -77,9 +79,11 @@ export default function ScaleValuePopover({
               data-testid="scale-value-popover"
               className="relative"
               initial={
-                reduceMotion
-                  ? { opacity: 0 }
-                  : { opacity: 0, y: 4, scale: 0.92 }
+                animationsDisabled
+                  ? false
+                  : reduceMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: 4, scale: 0.92 }
               }
               animate={
                 reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }

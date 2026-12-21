@@ -8,6 +8,7 @@ import {
 } from 'motion/react';
 import { memo, useContext, useMemo } from 'react';
 
+import { useAnimationsDisabled } from '../../hooks/useSafeAnimate';
 import { useStaggerAnimation } from '../hooks/useStaggerAnimation';
 import type { Layout } from '../layout/Layout';
 import type { Collection, CollectionProps, ItemRenderer, Key } from '../types';
@@ -66,6 +67,7 @@ function StaticRendererComponent<T>({
   // in. Motion takes this setting from SwitchLayoutGroupContext as the item
   // mounts. Every other item takes the context that the collection is given.
   const switchLayoutGroup = useContext(SwitchLayoutGroupContext);
+  const animationsDisabled = useAnimationsDisabled();
   const carried = useMemo(
     () => ({ ...switchLayoutGroup, shouldPreserveFollowOpacity: () => true }),
     [switchLayoutGroup],
@@ -108,7 +110,9 @@ function StaticRendererComponent<T>({
               // as it mounts, so growing it in as well would make it grow past
               // the size that the animation gives it.
               initial={
-                movingInKeys?.has(node.key) ? false : { scale: 0.6, opacity: 0 }
+                animationsDisabled || movingInKeys?.has(node.key)
+                  ? false
+                  : { scale: 0.6, opacity: 0 }
               }
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.6, opacity: 0 }}
