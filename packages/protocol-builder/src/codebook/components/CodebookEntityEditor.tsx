@@ -788,7 +788,7 @@ function EdgeTypeConnectionsFields({
         showErrors
       />
       {merged > 0 && (
-        <Alert variant="info" density="compact">
+        <Alert variant="info">
           <AlertDescription>
             {intl.formatMessage(codebookEntityMessages.connectionsMerged, {
               count: merged,
@@ -1336,7 +1336,6 @@ function EntityEditor({
           // is fine and lands once they are finished, so it is said in
           // the register of a notice rather than of an error.
           variant={failure.held ? 'warning' : 'destructive'}
-          density="compact"
           tabIndex={-1}
           className="mb-6"
         >

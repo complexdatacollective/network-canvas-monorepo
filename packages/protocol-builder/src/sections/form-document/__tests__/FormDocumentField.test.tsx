@@ -156,7 +156,7 @@ describe('the note about fields that differ between languages', () => {
     expect(await harness.submit()).not.toBeNull();
   });
 
-  it('is one paragraph in a small notice', async () => {
+  it('is one paragraph in a notice', async () => {
     const harness = renderStageEditor({
       ...alterFormWith(form),
       localization: BILINGUAL,
@@ -175,12 +175,6 @@ describe('the note about fields that differ between languages', () => {
     expect(paragraphs).toHaveLength(1);
     expect(paragraphs[0]).toHaveTextContent(
       'The español form does not include 1 field that the American English form contains: age. Forms in different languages can contain different fields.',
-    );
-    // The Alert's compact density, as in the other small notices of the stage
-    // editor: small text beside the small icon.
-    expect(alert).toHaveClass('dashboard:text-sm');
-    expect(alert.querySelector(':scope > [aria-hidden="true"]')).toHaveClass(
-      'size-5',
     );
   });
 

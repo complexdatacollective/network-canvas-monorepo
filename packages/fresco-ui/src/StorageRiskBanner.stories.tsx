@@ -16,7 +16,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Import with `import { StorageRiskBanner } from '@codaco/fresco-ui/StorageRiskBanner'`, then compose `<StorageRiskBanner risk={1} installAction={install} onDismiss={dismiss}>Browser- and product-specific safety message.</StorageRiskBanner>`. Props: `risk` selects high, medium, or low intent; `children` supplies whole-sentence browser- and product-specific copy; `installAction` optionally shows the matching Install button; `installLabel` overrides its label; `onDismiss` handles the dismiss control. The action and dismiss control use a white background with the selected intent as their foreground color.",
+          "Import with `import { StorageRiskBanner } from '@codaco/fresco-ui/StorageRiskBanner'`, then compose `<StorageRiskBanner risk={1} installAction={install} onDismissed={dismiss}>Browser- and product-specific safety message.</StorageRiskBanner>`. Props: `risk` selects high, medium, or low intent; `children` supplies whole-sentence browser- and product-specific copy; `installAction` optionally shows the matching Install button; `installLabel` overrides its label; `onDismissed` is called after the close button hides the banner. The Install button uses a white background with the selected intent as its foreground colour.",
       },
     },
   },
@@ -24,7 +24,7 @@ const meta = {
   args: {
     risk: 1,
     installAction: () => {},
-    onDismiss: () => {},
+    onDismissed: () => {},
     children: messages[1],
   },
   argTypes: {
@@ -42,7 +42,7 @@ const meta = {
       control: false,
       description: 'Shows the intent-matched Install action when supplied.',
     },
-    onDismiss: { control: false },
+    onDismissed: { control: false },
   },
 } satisfies Meta<typeof StorageRiskBanner>;
 

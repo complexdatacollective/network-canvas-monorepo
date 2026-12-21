@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -39,7 +40,7 @@ describe('StorageRiskBanner', () => {
           aria-label={`Risk ${risk}`}
           risk={risk}
           installAction={() => {}}
-          onDismiss={() => {}}
+          onDismissed={() => {}}
         >
           Stored data warning
         </StorageRiskBanner>,
@@ -55,18 +56,13 @@ describe('StorageRiskBanner', () => {
         'text-(--component-text)',
         `focus:outline-${intent}`,
       );
-      expect(screen.getByRole('button', { name: 'Dismiss' })).toHaveClass(
-        'bg-white',
-        'text-(--component-text)',
-        `focus:outline-${intent}`,
-      );
     },
   );
 
-  it('omits the install action and keeps dismissal operable', () => {
-    const onDismiss = vi.fn();
+  it('omits the install action and keeps dismissal operable', async () => {
+    const onDismissed = vi.fn();
     render(
-      <StorageRiskBanner risk={2} onDismiss={onDismiss}>
+      <StorageRiskBanner risk={2} onDismissed={onDismissed}>
         Stored data warning
       </StorageRiskBanner>,
     );
@@ -74,8 +70,9 @@ describe('StorageRiskBanner', () => {
     expect(
       screen.queryByRole('button', { name: 'Install' }),
     ).not.toBeInTheDocument();
-    screen.getByRole('button', { name: 'Dismiss' }).click();
-    expect(onDismiss).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(onDismissed).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Stored data warning')).not.toBeInTheDocument();
   });
 });
 

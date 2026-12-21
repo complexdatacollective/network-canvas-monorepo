@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Bell, CheckCircle, Clock } from 'lucide-react';
 import { useState } from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { Alert, AlertDescription, AlertTitle } from './Alert';
 import { Button } from './Button';
+import { NativeLink } from './NativeLink';
 import { ThemedRegion } from './ThemedRegion';
 import Heading from './typography/Heading';
 import { UnorderedList } from './typography/UnorderedList';
@@ -36,12 +37,17 @@ const meta = {
       ],
       description: 'The visual style variant of the alert',
     },
-    density: {
-      control: 'select',
-      options: ['default', 'compact'],
+    fullWidth: {
+      control: 'boolean',
       description:
-        'The layout density. Use compact for thin banners and inline warnings.',
+        'Renders a banner across the full width of an app: square corners, no edge or border, and no margins.',
     },
+    dismissible: {
+      control: 'boolean',
+      description:
+        'Shows a close button. Pressing it hides the alert and calls `onDismissed`.',
+    },
+    onDismissed: { control: false },
     icon: {
       control: 'select',
       options: Object.keys(iconMap),
@@ -159,18 +165,44 @@ export const InterviewTheme: Story = {
             <AlertDescription>{description}</AlertDescription>
           </Alert>
         ))}
-        <Alert variant="info" density="compact">
+        <Alert variant="info">
           <AlertTitle>Read-only review</AlertTitle>
           <AlertDescription>
-            Changes made while reviewing this interview will not be saved.
+            Changes made while reviewing this interview will not be saved.{' '}
+            <NativeLink href="https://example.com/review">
+              About reviewing
+            </NativeLink>
           </AlertDescription>
         </Alert>
       </div>
     </ThemedRegion>
   ),
   play: async ({ canvasElement }) => {
-    const title = within(canvasElement).getByText('Information');
+    const canvas = within(canvasElement);
+    const title = canvas.getByText('Information');
     await expect(getComputedStyle(title).textTransform).toBe('uppercase');
+
+    // The warning alert's text is white, like the other solid alerts.
+    const warning = canvas
+      .getByText('Review your changes before you continue.')
+      .closest('[role]');
+    const info = canvas
+      .getByText('Changes made while reviewing will not be saved.')
+      .closest('[role]');
+    if (!(warning instanceof HTMLElement) || !(info instanceof HTMLElement)) {
+      throw new Error('Missing alert');
+    }
+    await expect(getComputedStyle(warning).color).toBe(
+      getComputedStyle(info).color,
+    );
+
+    // A link takes the alert's own ink.
+    const link = canvas.getByRole('link', { name: 'About reviewing' });
+    const alert = link.closest('[role]');
+    if (!(alert instanceof HTMLElement)) throw new Error('No alert');
+    await expect(getComputedStyle(link).color).toBe(
+      getComputedStyle(alert).color,
+    );
   },
 };
 
@@ -198,48 +230,64 @@ export const TintedTitle: Story = {
   },
 };
 
-export const CallerSpacing: Story = {
-  name: 'Caller Spacing',
+export const FullWidthBanner: Story = {
+  name: 'Full-Width Banner',
+  args: { onDismissed: fn() },
   parameters: {
     docs: {
       description: {
         story:
-          "A banner sets its own padding and corners. The banner's classes replace the alert's own spacing in both themes.",
+          "A banner across the top of an app, such as the install banner in Architect and Interviewer. `fullWidth` removes the rounded corners, the edge and the margins, and `dismissible` adds a close button that hides the banner and calls `onDismissed`. The banner sets its own padding, which replaces the alert's own padding in both themes.",
       },
     },
   },
-  render: () => (
+  render: ({ onDismissed }) => (
     <div className="flex flex-col gap-6">
       <Alert
         variant="info"
-        density="compact"
+        fullWidth
+        dismissible
+        onDismissed={onDismissed}
         data-testid="tinted-banner"
-        className="my-0 rounded-none px-6 py-1"
+        className="px-6 py-2"
       >
         <AlertDescription>
-          A banner outside the interview theme.
+          Chrome rarely removes data stored in a browser tab, but it is not
+          guaranteed. Install the app to protect your work.
         </AlertDescription>
       </Alert>
-      <ThemedRegion theme="interview" className="bg-background p-6">
+      <ThemedRegion theme="interview" className="bg-background py-6">
         <Alert
-          variant="info"
-          density="compact"
+          variant="warning"
+          fullWidth
+          dismissible
           data-testid="interview-banner"
-          className="my-0 rounded-none px-6 py-1"
+          className="px-6 py-2"
         >
-          <AlertDescription>A banner in the interview theme.</AlertDescription>
+          <AlertDescription>
+            Firefox may remove data stored in a browser tab when this device
+            runs low on storage.
+          </AlertDescription>
         </Alert>
       </ThemedRegion>
     </div>
   ),
-  play: async ({ canvasElement }) => {
+  play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     for (const id of ['tinted-banner', 'interview-banner']) {
       const style = getComputedStyle(canvas.getByTestId(id));
-      await expect(style.paddingTop).toBe('4px');
+      await expect(style.paddingTop).toBe('8px');
       await expect(style.paddingInlineStart).toBe('24px');
       await expect(style.borderTopLeftRadius).toBe('0px');
+      await expect(style.borderTopWidth).toBe('0px');
+      await expect(style.boxShadow).toBe('none');
     }
+
+    const [close] = canvas.getAllByRole('button', { name: 'Close' });
+    if (close === undefined) throw new Error('No close button');
+    await userEvent.click(close);
+    await expect(args.onDismissed).toHaveBeenCalledTimes(1);
+    await expect(canvas.queryByTestId('tinted-banner')).toBeNull();
   },
 };
 
@@ -285,7 +333,7 @@ function IconAnimationsDemo() {
             The sign shudders on its base and comes to rest.
           </AlertDescription>
         </Alert>
-        <Alert variant="success" icon={Clock} density="compact">
+        <Alert variant="success" icon={Clock}>
           <AlertDescription>
             A custom icon has no parts, so the whole icon moves.
           </AlertDescription>
@@ -306,26 +354,6 @@ export const IconAnimations: Story = {
     },
   },
   render: () => <IconAnimationsDemo />,
-};
-
-export const CompactDensity: Story = {
-  name: 'Compact Density',
-  render: () => (
-    <div className="flex flex-col gap-4">
-      <Alert variant="warning" density="compact" className="my-0 rounded-none!">
-        <AlertDescription>
-          Compact alerts keep the illustrated icon while fitting banner-style
-          layouts.
-        </AlertDescription>
-      </Alert>
-
-      <Alert variant="info" density="compact">
-        <AlertDescription>
-          Compact info alerts use the same light bulb icon at a smaller size.
-        </AlertDescription>
-      </Alert>
-    </div>
-  ),
 };
 
 export const WithCustomIcons: Story = {
@@ -361,20 +389,6 @@ export const WithoutIcons: Story = {
       <Alert variant="warning" icon={false}>
         <AlertTitle>Warning Without Icon</AlertTitle>
         <AlertDescription>This works with any variant.</AlertDescription>
-      </Alert>
-    </div>
-  ),
-};
-
-export const TitleOnly: Story = {
-  render: () => (
-    <div className="flex flex-col gap-4">
-      <Alert variant="info">
-        <AlertTitle>Quick info message</AlertTitle>
-      </Alert>
-
-      <Alert variant="success">
-        <AlertTitle>Changes saved</AlertTitle>
       </Alert>
     </div>
   ),
@@ -421,9 +435,7 @@ export const WithLinks: Story = {
         <AlertTitle>New Feature Available</AlertTitle>
         <AlertDescription>
           We&apos;ve added a new export feature.{' '}
-          <a href="https://example.com/learn" className="font-medium underline">
-            Learn more
-          </a>{' '}
+          <NativeLink href="https://example.com/learn">Learn more</NativeLink>{' '}
           about how to use it.
         </AlertDescription>
       </Alert>
@@ -432,10 +444,8 @@ export const WithLinks: Story = {
         <AlertTitle>Action Required</AlertTitle>
         <AlertDescription>
           Your subscription expires soon.{' '}
-          <a href="https://example.com/renew" className="font-medium underline">
-            Renew now
-          </a>{' '}
-          to avoid interruption.
+          <NativeLink href="https://example.com/renew">Renew now</NativeLink> to
+          avoid interruption.
         </AlertDescription>
       </Alert>
     </div>
@@ -487,16 +497,12 @@ export const IconAlignment: Story = {
     docs: {
       description: {
         story:
-          'The leading icon aligns with the top of whichever child renders first — `AlertTitle` or `AlertDescription` — without per-variant magic-number offsets. The icon wrapper has stable dimensions for each density so alignment stays correct regardless of which child comes first or what mix of children is rendered.',
+          'The leading icon aligns with the top of whichever child renders first — `AlertTitle` or `AlertDescription` — without per-variant magic-number offsets. The icon wrapper has stable dimensions, so alignment stays correct regardless of which child comes first or what mix of children is rendered.',
       },
     },
   },
   render: () => (
     <div className="flex flex-col gap-4">
-      <Alert variant="info">
-        <AlertTitle>Title only</AlertTitle>
-      </Alert>
-
       <Alert variant="info">
         <AlertDescription>
           Description only — icon should align with the first line of this

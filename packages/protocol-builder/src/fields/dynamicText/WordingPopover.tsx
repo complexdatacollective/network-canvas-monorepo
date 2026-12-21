@@ -169,7 +169,7 @@ function WordingPopover({
               </Heading>
             )}
           </PillPopoverHeading>
-          <Alert variant="info" density="compact" className="mb-4">
+          <Alert variant="info" className="mb-4">
             <AlertDescription>
               {target.kind === 'dynamicAttribute'
                 ? intl.formatMessage(

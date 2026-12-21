@@ -609,7 +609,7 @@ const ReviewPopoverContent = ({
     const content = noticeContent(notice);
     return (
       <div className="px-6 pb-4">
-        <Alert variant="warning" density="compact" className="my-0">
+        <Alert variant="warning" className="my-0">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <AlertTitle>{content.title}</AlertTitle>
             {content.body !== null && (
@@ -885,7 +885,7 @@ const ReviewPopoverContent = ({
       {renderNotice()}
       {dismissRefused && (
         <div className="px-6 pb-4">
-          <Alert variant="warning" density="compact" className="my-0">
+          <Alert variant="warning" className="my-0">
             <AlertDescription className="text-sm">
               {intl.formatMessage(messages.dismissRefused)}
             </AlertDescription>

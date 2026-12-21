@@ -101,7 +101,7 @@ export function LanguageFieldsAlert({
   // One short paragraph, as a small notice (the ruling: "Flag differences
   // with a small Alert").
   return (
-    <Alert variant="info" density="compact" data-language-fields="">
+    <Alert variant="info" data-language-fields="">
       <AlertDescription>
         <p>
           {missing.length > 0 && (

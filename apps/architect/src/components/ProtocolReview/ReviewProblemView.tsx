@@ -634,7 +634,7 @@ const ReviewProblemView = ({
           <div className="flex flex-col gap-4">
             <Paragraph margin="none">{current.explanation}</Paragraph>
             {stateNotice && (
-              <Alert variant="info" density="compact" className="my-0">
+              <Alert variant="info" className="my-0">
                 <AlertDescription>
                   {intl.formatMessage(stateNotice)}
                   {stateNoticeLinks && fixLink && (
@@ -649,12 +649,7 @@ const ReviewProblemView = ({
               </Alert>
             )}
             {notices.map((notice) => (
-              <Alert
-                key={notice.id}
-                variant="warning"
-                density="compact"
-                className="my-0"
-              >
+              <Alert key={notice.id} variant="warning" className="my-0">
                 <AlertDescription>
                   {intl.formatMessage(notice)}
                 </AlertDescription>

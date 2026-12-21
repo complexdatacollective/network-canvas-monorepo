@@ -666,17 +666,14 @@ export default function EncryptedAttributesSection() {
         anonymisationMessages.encryptedAttributesDescription,
       )}
     >
-      <Alert variant="info" density="compact">
+      <Alert variant="info">
         <AlertDescription>
           {intl.formatMessage(anonymisationMessages.storageNotice)}
         </AlertDescription>
       </Alert>
 
       {failure !== undefined && (
-        <Alert
-          variant={failure.held ? 'warning' : 'destructive'}
-          density="compact"
-        >
+        <Alert variant={failure.held ? 'warning' : 'destructive'}>
           <AlertDescription>
             {formatMessageError(failure.message, intl) ?? failure.message}
           </AlertDescription>

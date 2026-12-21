@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
 import * as React from 'react';
 
+import CloseButton from './CloseButton';
 import { useShouldSkipAnimations } from './hooks/useSafeAnimate';
 import InfoIcon from './icons/info.svg.react';
 import SuccessIcon from './icons/success.svg.react';
@@ -22,54 +23,63 @@ import { cva, cx, type VariantProps } from './utils/cva';
 /**
  * Outside the interview theme an alert is a light tint of its colour with a
  * darker band along the bottom edge, and the text keeps the colour of the text
- * around it. The interview theme (`interview:`) keeps the solid treatment: a
- * full fill in the alert's colour, its contrast ink and a pressed-in edge.
+ * around it; links take the theme's link colour, which comes from the accent.
+ * The interview theme (`interview:`) keeps the solid treatment: a full fill in
+ * the alert's colour, its contrast ink and a pressed-in edge, with links in
+ * the ink and underlined, since no other colour would show against the fill.
  * `--alert-tint` comes from the theme, so a dark theme can use a stronger
  * tint.
+ *
+ * The two themes space an alert differently, so the spacing comes from custom
+ * properties that each theme sets. The utilities that read them carry no theme
+ * prefix, so a caller's own padding, gap or corner class replaces them in
+ * either theme.
  */
 const alertVariants = cva({
   base: [
-    'my-6 flex w-full items-start text-inherit first:mt-0 last:mb-0',
-    'bg-[color-mix(in_oklab,var(--alert-color)_var(--alert-tint,9%),transparent)]',
-    'interview:inset-surface',
+    'flex w-full items-start text-inherit',
+    'bg-[color-mix(in_oklab,var(--alert-color)_var(--alert-tint,9%),var(--alert-backdrop,transparent))]',
+    'gap-(--alert-gap) px-(--alert-px) py-(--alert-py)',
+    '[--alert-gap:--spacing(3)] [--alert-px:--spacing(5)] [--alert-py:--spacing(4)]',
+    'interview:[--alert-gap:--spacing(4)] interview:[--alert-px:--spacing(6)]',
+    'interview:[--link-underline-rest:100%_2px] interview:[--link:currentColor]',
   ],
   variants: {
     variant: {
       default:
-        'interview:bg-surface interview:text-surface-contrast interview:[--link-underline-active:initial] interview:[--link-underline-rest:initial] interview:[--link:var(--surface-link)] [--alert-color:currentColor]',
-      info: 'interview:bg-info interview:text-info-contrast interview:[--link:var(--info-contrast)] [--alert-color:var(--info)]',
+        'interview:bg-surface interview:text-surface-contrast [--alert-color:currentColor]',
+      info: 'interview:bg-info interview:text-info-contrast [--alert-color:var(--info)]',
       destructive:
-        'interview:bg-destructive interview:text-destructive-contrast interview:[--link:var(--destructive-contrast)] [--alert-color:var(--destructive)]',
+        'interview:bg-destructive interview:text-destructive-contrast [--alert-color:var(--destructive)]',
       success:
-        'interview:bg-success interview:text-success-contrast interview:[--link:var(--success-contrast)] [--alert-color:var(--success)]',
+        'interview:bg-success interview:text-success-contrast [--alert-color:var(--success)]',
       warning:
-        'interview:bg-warning interview:text-warning-contrast interview:[--link:var(--warning-contrast)] [--alert-color:var(--warning)]',
+        'interview:bg-warning interview:text-white [--alert-color:var(--warning)]',
       accent:
-        'interview:bg-accent interview:text-accent-contrast interview:[--link:var(--accent-contrast)] [--alert-color:var(--accent)]',
+        'interview:bg-accent interview:text-accent-contrast [--alert-color:var(--accent)]',
     },
-    // The two themes space an alert differently, so the spacing comes from
-    // custom properties that each theme sets. The utilities that read them
-    // carry no theme prefix, so a caller's own padding, gap or corner class
-    // replaces them in either theme.
-    density: {
-      default: [
-        'gap-(--alert-gap) rounded-(--alert-radius) px-(--alert-px) py-(--alert-py)',
-        '[--alert-gap:--spacing(3)] [--alert-px:--spacing(5)] [--alert-py:--spacing(4)] [--alert-radius:var(--radius-base,1.75rem)]',
-        'interview:[--alert-gap:--spacing(4)] interview:[--alert-px:--spacing(6)]',
+    fullWidth: {
+      // A card among other content: rounded, with its edge and margins.
+      false: [
+        'my-6 rounded-(--alert-radius) [--alert-radius:var(--radius-base,1.75rem)] first:mt-0 last:mb-0',
         'shadow-[inset_0_-3px_0_color-mix(in_oklab,var(--alert-color)_16%,transparent)]',
+        'interview:inset-surface',
       ],
-      compact: [
-        'dashboard:text-sm gap-(--alert-gap) rounded-(--alert-radius) px-(--alert-px) py-(--alert-py)',
-        '[--alert-gap:--spacing(2.5)] [--alert-px:--spacing(3.5)] [--alert-py:--spacing(2)] [--alert-radius:calc(var(--radius-base,1.75rem)*0.5)]',
-        'interview:[--alert-gap:--spacing(3)] interview:[--alert-px:--spacing(4)] interview:[--alert-py:--spacing(3)] interview:[--alert-radius:var(--radius-base,1.75rem)]',
-        'shadow-[inset_0_-2px_0_color-mix(in_oklab,var(--alert-color)_16%,transparent)]',
-        'interview:items-center',
+      // A banner across the top of an app: square, with no edge of any kind.
+      // It is laid over the page's background, so its tint is mixed with that
+      // background rather than letting decoration behind it show through.
+      // The content sits in a middle column of readable width; the outer
+      // columns share the rest equally, so the content stays centred on the
+      // whole banner whether or not the end column holds a close button.
+      true: [
+        'my-0 rounded-none [--alert-backdrop:var(--background)]',
+        'grid grid-cols-[minmax(0,1fr)_minmax(0,80ch)_minmax(auto,1fr)]',
       ],
     },
   },
   defaultVariants: {
     variant: 'default',
-    density: 'default',
+    fullWidth: false,
   },
 });
 
@@ -98,7 +108,6 @@ const tintedIconColours = [
 ];
 
 type Variant = NonNullable<VariantProps<typeof alertVariants>['variant']>;
-type Density = NonNullable<VariantProps<typeof alertVariants>['density']>;
 type AlertIcon =
   | LucideIcon
   | React.ComponentType<React.SVGProps<SVGSVGElement>>;
@@ -162,47 +171,40 @@ const variantContextLabels: Record<Variant, string> = {
 
 // A custom (line) icon is drawn in the alert's colour, a little darker than
 // the colour itself; in the interview theme it takes the alert's ink.
-const alertIconVariants = cva({
-  base: 'interview:text-inherit inline-flex shrink-0 items-center justify-center text-[color-mix(in_oklab,var(--alert-color)_75%,currentColor)]',
-  variants: {
-    density: {
-      default: 'interview:mt-0 interview:size-14 -mt-0.5 size-7',
-      compact:
-        'interview:mt-0 interview:size-7 mt-[calc(0.5lh-0.625rem)] size-5',
-    },
-  },
-  defaultVariants: {
-    density: 'default',
-  },
-});
+const alertIconClassName =
+  'interview:text-inherit interview:mt-0 interview:size-11 -mt-0.5 inline-flex size-7 shrink-0 items-center justify-center text-[color-mix(in_oklab,var(--alert-color)_75%,currentColor)]';
 
-const alertIconGraphicVariants = cva({
-  base: 'size-full',
-  variants: {
-    density: {
-      default: 'interview:size-12',
-      compact: 'interview:size-6',
-    },
-  },
-  defaultVariants: {
-    density: 'default',
-  },
-});
-
-type AlertProps = React.HTMLAttributes<HTMLDivElement> &
-  VariantProps<typeof alertVariants> & {
-    icon?: AlertIcon | null | false;
-    contextLabel?: string | undefined;
-  };
+type AlertProps = React.HTMLAttributes<HTMLDivElement> & {
+  variant?: Variant;
+  icon?: AlertIcon | null | false;
+  contextLabel?: string | undefined;
+  /**
+   * A banner across the full width of an app, such as the notices above
+   * Architect's editor or Interviewer's screens: no rounded corners, no edge
+   * or pressed-in border, and no margins.
+   */
+  fullWidth?: boolean;
+  /**
+   * Shows a close button. Pressing it hides the alert and calls
+   * `onDismissed`.
+   */
+  dismissible?: boolean;
+  /** Accessible name of the close button. Defaults to "Close". */
+  dismissLabel?: string | undefined;
+  onDismissed?: (() => void) | undefined;
+};
 
 const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
   (
     {
       className,
       variant = 'default',
-      density,
       icon,
       contextLabel,
+      fullWidth = false,
+      dismissible = false,
+      dismissLabel,
+      onDismissed,
       children,
       ...props
     },
@@ -210,10 +212,12 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
   ) => {
     const shouldSkipAnimations = useShouldSkipAnimations();
     const iconMotion = useAlertIconMotion(variant);
+    const [dismissed, setDismissed] = React.useState(false);
     const IconComponent =
       icon === false ? null : (icon ?? variantIcons[variant]);
-    const resolvedDensity: Density = density ?? 'default';
     const announcedContext = contextLabel ?? variantContextLabels[variant];
+
+    if (dismissed) return null;
 
     return (
       <Surface
@@ -222,7 +226,7 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
         spacing="none"
         shadow="none"
         className={cx(
-          alertVariants({ variant, density }),
+          alertVariants({ variant, fullWidth }),
           tintedIconColours,
           className,
         )}
@@ -230,29 +234,48 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
         maxWidth="3xl"
         {...props}
       >
-        {IconComponent && (
-          <motion.span
-            aria-hidden="true"
-            style={iconMotion.style}
-            viewport={{ once: true }}
-            onViewportEnter={(entry) => {
-              if (shouldSkipAnimations) return;
-              const target = entry?.target;
-              if (target instanceof HTMLElement) iconMotion.play(target);
-            }}
-            className={alertIconVariants({ density: resolvedDensity })}
-          >
-            <IconComponent
-              className={alertIconGraphicVariants({ density: resolvedDensity })}
-            />
-          </motion.span>
-        )}
-        <div className="min-w-0 flex-1">
-          <span className="sr-only" lang="en">
-            {announcedContext}:{' '}
-          </span>
-          {children}
+        <div
+          className={cx(
+            'flex min-w-0 flex-1 items-start gap-(--alert-gap)',
+            fullWidth && 'col-start-2',
+          )}
+        >
+          {IconComponent && (
+            <motion.span
+              aria-hidden="true"
+              style={iconMotion.style}
+              viewport={{ once: true }}
+              onViewportEnter={(entry) => {
+                if (shouldSkipAnimations) return;
+                const target = entry?.target;
+                if (target instanceof HTMLElement) iconMotion.play(target);
+              }}
+              className={alertIconClassName}
+            >
+              <IconComponent className="interview:size-10 size-full" />
+            </motion.span>
+          )}
+          <div className="min-w-0 flex-1">
+            <span className="sr-only" lang="en">
+              {announcedContext}:{' '}
+            </span>
+            {children}
+          </div>
         </div>
+        {dismissible && (
+          <CloseButton
+            size="sm"
+            title={dismissLabel}
+            className={cx(
+              '-my-1 shrink-0',
+              fullWidth && 'col-start-3 justify-self-end',
+            )}
+            onClick={() => {
+              setDismissed(true);
+              onDismissed?.();
+            }}
+          />
+        )}
       </Surface>
     );
   },

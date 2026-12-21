@@ -256,7 +256,7 @@ function DynamicAttributeSettings({
               )}
             </Paragraph>
           </PillPopoverHeading>
-          <Alert variant="info" density="compact" className="mb-4">
+          <Alert variant="info" className="mb-4">
             <AlertDescription>
               {intl.formatMessage(definitionPopoverMessages.appliesEverywhere)}
             </AlertDescription>
@@ -289,7 +289,7 @@ function DynamicAttributeSettings({
             {...(editable && { after: <SavedNote /> })}
           />
           {refusal !== undefined && (
-            <Alert variant="destructive" density="compact">
+            <Alert variant="destructive">
               <AlertDescription>
                 {formatMessageError(refusal, intl) ?? refusal}
               </AlertDescription>

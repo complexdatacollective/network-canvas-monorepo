@@ -180,9 +180,9 @@ const ProtocolLockBanner = () => {
     <Alert
       ref={bannerRef}
       tabIndex={-1}
-      variant={readOnly ? 'info' : 'warning'}
-      density="compact"
-      className="my-0 shrink-0 rounded-none! px-7 py-2.5"
+      variant="warning"
+      fullWidth
+      className="shrink-0 px-6 py-2"
     >
       <AlertDescription className="flex items-center justify-between gap-5 text-sm">
         <span>{message}</span>
