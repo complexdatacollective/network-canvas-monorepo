@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { supportedLocales } from '~/lib/i18n/locales';
 import { loadLocaleMessages } from '~/lib/i18n/messages';
-import enGB from '~/messages/en-GB.json';
 import en from '~/messages/en.json';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -31,18 +30,20 @@ describe('message catalogs', () => {
     ).toBe(true);
   });
 
-  // British English is English, so an English edit that removes a message
-  // also removes its British override. Whether an override still matches the
-  // English it was written from is checked by the translation guard
-  // (translations.test.ts).
-  it('limits regional overrides to keys in the base catalog', () => {
-    const baseMessages = new Map(messageLeaves(en));
-
-    for (const [key] of messageLeaves(enGB)) {
-      expect(baseMessages.has(key), `Unknown regional override: ${key}`).toBe(
-        true,
-      );
-    }
+  // An override whose English message was removed stays in en-GB.json until
+  // the translation pass, which the translation guard (translations.test.ts)
+  // reports as pending. Readers never see it, because the catalog is built on
+  // the English keys.
+  it('gives British English exactly the English messages', () => {
+    expect(
+      messageLeaves(loadLocaleMessages('en-GB'))
+        .map(([key]) => key)
+        .toSorted(),
+    ).toEqual(
+      messageLeaves(en)
+        .map(([key]) => key)
+        .toSorted(),
+    );
   });
 
   it('inherits shared English messages and applies regional overrides', () => {
