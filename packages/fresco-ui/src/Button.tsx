@@ -23,6 +23,7 @@ import { cva, cx, type VariantProps } from './utils/cva';
 const buttonSpecificVariants = cva({
   base: cx(
     'font-heading inline-flex cursor-pointer border-0 font-bold tracking-wide',
+    '[&>.lucide]:h-[1.25em] [&>.lucide]:stroke-[2.5]',
     // A button must never force its container to overflow.
     // `max-w-full` caps it even where nothing
     // shrinks it. Buttons that genuinely must hold their size — icon buttons
