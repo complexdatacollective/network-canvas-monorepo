@@ -7,10 +7,12 @@ import { IconButton } from '@codaco/fresco-ui/Button';
 import FeedbackDialog, {
   type FeedbackDialogProps,
 } from '@codaco/fresco-ui/navigation/FeedbackDialog';
+import { appFeedbackSurvey } from '@codaco/shared-consts';
 import { ViewSwitcher } from '~/components/ViewSwitcher';
 import InterviewerLocaleSwitcher from '~/i18n/InterviewerLocaleSwitcher';
+import { useAnalytics } from '~/lib/analytics/AnalyticsProvider';
+import { sendFeedbackEvent } from '~/lib/analytics/sendFeedbackEvent';
 import { useAuth } from '~/lib/auth/AuthContext';
-import { sendFeedback } from '~/lib/sendFeedback';
 
 const messages = defineMessages({
   lockApp: {
@@ -47,7 +49,7 @@ export function TopActionBarView({
   onLock,
   onOpenSettings,
 }: {
-  feedback: Pick<FeedbackDialogProps, 'onSubmit'>;
+  feedback: Pick<FeedbackDialogProps, 'onSubmit' | 'onShown' | 'maxLength'>;
   showLock: boolean;
   onLock: () => void;
   onOpenSettings: () => void;
@@ -122,11 +124,14 @@ type TopActionBarProps = {
 
 export function TopActionBar({ onOpenSettings }: TopActionBarProps) {
   const { mode, lock } = useAuth();
+  const { track } = useAnalytics();
   const showLock = mode !== undefined && mode !== 'none';
 
   return (
     <TopActionBarView
-      feedback={{ onSubmit: sendFeedback }}
+      // Opening the form is usage, which `track` reports only with analytics
+      // on. What the user writes and sends always goes out, anonymously.
+      feedback={appFeedbackSurvey(track, sendFeedbackEvent)}
       showLock={showLock}
       onLock={() => {
         void lock();
