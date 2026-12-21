@@ -70,7 +70,7 @@ const protocolWith = (
             options: [{ id: NEAR, value: 1, label: { en: 'Near' } }],
           },
         },
-        ...(label !== undefined && { dynamicLabel: { text: label } }),
+        ...(label !== undefined && { label }),
       },
     },
     edge: {},
@@ -155,7 +155,7 @@ describe('withoutRemovedOptionVersions', () => {
       (pruned.stages[1] as { form: { fields: { prompt: unknown }[] } }).form
         .fields[0]?.prompt,
     ).toEqual({ en: `How{${NODE_CLOSE}, select, other {}}?` });
-    expect(pruned.codebook.node[PERSON]?.dynamicLabel?.text).toEqual({
+    expect(pruned.codebook.node[PERSON]?.label).toEqual({
       en: `{${NODE_CLOSE}, select, other {Someone}}`,
     });
   });
@@ -170,5 +170,41 @@ describe('withoutRemovedOptionVersions', () => {
       protocol,
     );
     expect(withoutRemovedOptionVersions(protocol, MOOD_ID, [])).toBe(protocol);
+  });
+
+  it('removes the versions that the text of a node type’s dynamic attribute and own Label write for a deleted option', () => {
+    const attributeId = testId('closeness wording');
+    const text = (closeVersion: string) =>
+      `{${NODE_CLOSE}, select, missing {someone}${closeVersion} other {someone}}`;
+    const withNear = { en: text(` ${near} {someone close}`) };
+    const protocol = protocolWith([]);
+    const person = protocol.codebook.node[PERSON];
+    const withDefinition = {
+      ...protocol,
+      codebook: {
+        ...protocol.codebook,
+        node: {
+          [PERSON]: {
+            ...person,
+            label: withNear,
+            dynamicAttributes: {
+              [attributeId]: { name: 'Closeness', text: withNear },
+            },
+          },
+        },
+      },
+    };
+
+    const pruned = withoutRemovedOptionVersions(withDefinition, CLOSE_ID, [
+      NEAR,
+    ]);
+
+    const without = { en: text('') };
+    expect(pruned.codebook.node[PERSON]?.label).toEqual(without);
+    expect(
+      pruned.codebook.node[PERSON]?.dynamicAttributes[attributeId],
+    ).toEqual({ name: 'Closeness', text: without });
+    // A copy: the protocol it was given is left as it was.
+    expect(withNear.en).toContain(near);
   });
 });

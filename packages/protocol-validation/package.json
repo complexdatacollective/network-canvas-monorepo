@@ -21,6 +21,8 @@
     "./locales": "./src/locales/catalogs.ts",
     "./schema-version": "./src/schemaVersion.ts",
     "./edge-type-rules": "./src/utils/edgeTypeRules.ts",
+    "./label-reading": "./src/labelReading.ts",
+    "./testing": "./src/testing/fixtures.ts",
     "./testing/information-pages": "./src/testing/informationPages.ts"
   },
   "publishConfig": {
@@ -47,6 +49,10 @@
         "types": "./dist/edge-type-rules.d.ts",
         "import": "./dist/edge-type-rules.js"
       },
+      "./label-reading": {
+        "types": "./dist/label-reading.d.ts",
+        "import": "./dist/label-reading.js"
+      },
       "./testing/information-pages": {
         "types": "./dist/testing/information-pages.d.ts",
         "import": "./dist/testing/information-pages.js"
@@ -57,6 +63,7 @@
   "scripts": {
     "build": "vite build",
     "test": "vitest --run",
+    "test:translations": "vitest run src/locales/__tests__/catalogs.test.ts",
     "test:watch": "vitest",
     "typecheck": "tsc --build --noEmit",
     "i18n:extract": "node scripts/extract-i18n.mjs",

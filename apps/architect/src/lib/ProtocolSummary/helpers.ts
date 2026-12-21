@@ -1,7 +1,9 @@
 import { flatMap, get, reduce } from 'es-toolkit/compat';
 
-import type { LocalizedString } from '@codaco/protocol-validation';
-import { collectVariableReferences } from '~/utils/collectVariableReferences';
+import {
+  collectEntityAttributeReferences,
+  type LocalizedString,
+} from '@codaco/protocol-validation';
 
 type VariableConfiguration = {
   name: string;
@@ -16,10 +18,13 @@ type Field = {
   [key: string]: unknown;
 };
 
+type HitPath = readonly (string | number)[];
+
 const buildVariableEntry =
   (
     protocol: { stages?: Array<{ id: string; [key: string]: unknown }> },
     variablePaths: Record<string, unknown>,
+    hitsByVariable: ReadonlyMap<string, readonly { path: HitPath }[]>,
     fields: Field[],
     entity: string,
     entityType: string,
@@ -70,6 +75,9 @@ const buildVariableEntry =
       subject: { entity, type: entityType !== 'ego' && entityType },
       stages,
       usage,
+      // The collector's own structured paths, which the "Used In" column
+      // describes with the Codebook page's describer (`getUsageAsStageMeta`).
+      hits: hitsByVariable.get(variableId) ?? [],
     };
   };
 
@@ -99,10 +107,14 @@ export const getCodebookIndex = (protocol: Protocol | null | undefined) => {
     return [];
   }
 
-  const hits = collectVariableReferences(protocol);
+  const hits = collectEntityAttributeReferences(protocol);
   const variablePaths: Record<string, unknown> = {};
+  const hitsByVariable = new Map<string, { path: HitPath }[]>();
   for (const hit of hits) {
     variablePaths[hit.path.join('.')] = hit.variableId;
+    const existing = hitsByVariable.get(hit.variableId);
+    if (existing) existing.push({ path: hit.path });
+    else hitsByVariable.set(hit.variableId, [{ path: hit.path }]);
   }
 
   const fields = flatMap(protocol.stages, (stage) => {
@@ -131,7 +143,14 @@ export const getCodebookIndex = (protocol: Protocol | null | undefined) => {
     return flatMap(entityConfigurations, (entityConfiguration, entityType) =>
       flatMap(
         entityConfiguration?.variables,
-        buildVariableEntry(protocol, variablePaths, fields, entity, entityType),
+        buildVariableEntry(
+          protocol,
+          variablePaths,
+          hitsByVariable,
+          fields,
+          entity,
+          entityType,
+        ),
       ),
     );
   });

@@ -6,13 +6,22 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { type NetworkRuleRunner, getRuleFunction } from './rules.ts';
+import {
+  type FilterRuleRunner,
+  type NetworkRuleRunner,
+  getRuleFunction,
+} from './rules.ts';
 
 type NetworkRuleResult = { nodes: NcNode[]; edges: NcEdge[] };
 
+type EgoRuleRunner = Exclude<FilterRuleRunner, NetworkRuleRunner>;
+
 const isNetworkRunner = (
-  runner: ReturnType<typeof getRuleFunction>,
+  runner: FilterRuleRunner,
 ): runner is NetworkRuleRunner => runner.type !== 'ego';
+
+const isEgoRunner = (runner: FilterRuleRunner): runner is EgoRuleRunner =>
+  runner.type === 'ego';
 
 // remove orphaned edges
 const trimEdges = (network: NcNetwork): NcNetwork => {
@@ -55,6 +64,11 @@ const trimEdges = (network: NcNetwork): NcNetwork => {
  *
  * const filter = getFilter(config);
  * const result = filter(network);
+ *
+ * A rule about the participant (an ego rule) keeps or drops the whole
+ * network, because it is about no one node or edge: under AND, the network is
+ * empty unless every ego rule matches the participant; under OR, the whole
+ * network is kept when any ego rule matches.
  */
 const filter = ({
   rules,
@@ -62,10 +76,16 @@ const filter = ({
 }: Filter): ((network: NcNetwork) => NcNetwork) => {
   const ruleRunners = rules.map(getRuleFunction);
   const networkRunners = ruleRunners.filter(isNetworkRunner);
+  const egoRunners = ruleRunners.filter(isEgoRunner);
 
   return (network: NcNetwork): NcNetwork => {
+    const egoMatches = egoRunners.map((rule) => rule(network.ego));
+
     // AND === feed result of previous rule into next rule
     if (join === 'AND') {
+      if (egoMatches.includes(false)) {
+        return { ...network, nodes: [], edges: [] };
+      }
       const result = networkRunners.reduce<NetworkRuleResult>(
         (acc, rule) => rule(acc.nodes, acc.edges),
         { nodes: network.nodes, edges: network.edges },
@@ -87,6 +107,10 @@ const filter = ({
      *
      * The solution (below) is to:
      */
+
+    // A rule about the participant that matches keeps every node and edge,
+    // which no other rule can add to.
+    if (egoMatches.includes(true)) return trimEdges(network);
 
     /**
      * 1. first run all node rules, storing the node IDs that survived.

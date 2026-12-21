@@ -83,7 +83,7 @@ export type StageManagedOptionsDescriptor = {
  * Whether the value at this site is GUARANTEED to name a codebook attribute.
  *
  * `'unchecked'` marks a site whose value may legitimately not be one — a
- * roster data-source column, a prompt sort key left behind by a codebook edit.
+ * prompt sort key left behind by a codebook edit.
  * The reference is still COLLECTED, so "where is this variable used?" and the
  * deletion gate that reads the same index stay complete and cannot disagree;
  * it is simply never existence- or type-validated, so a protocol that has
@@ -104,14 +104,6 @@ export type EntityAttributeReferenceDescriptor = {
    * magic key never enters a usage index as a phantom variable.
    */
   ignoreValues?: readonly string[];
-  /**
-   * The value names a column of the stage's external data source (a Name
-   * Generator Roster's), which may or may not spell a variable id. The data
-   * file is not part of the protocol, so renaming a variable cannot rename
-   * the column: a migration that gives variables new ids leaves this value
-   * as it is.
-   */
-  dataSourceColumn?: true;
   /**
    * How the interview writes through this reference: via the form system
    * (codebook validation applies) or via a direct dispatch (it does not).

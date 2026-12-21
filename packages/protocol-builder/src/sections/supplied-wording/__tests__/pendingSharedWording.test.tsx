@@ -40,6 +40,9 @@ import {
 } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 
+/** The words of a rich text field, exactly. */
+const wordsOf = (field: HTMLElement | null) => field?.textContent ?? '';
+
 /**
  * The shared words a stage uses, edited in its stage editor. A change to one
  * is part of the stage's draft like any other change made there: held while
@@ -185,7 +188,7 @@ describe('a shared word the open stage brings into use', () => {
     await toggleSearch(harness);
 
     const field = await screen.findByRole('textbox', { name: SEARCH_FAILED });
-    expect(field).toHaveValue(supplied(FIXTURE)['en-US']);
+    expect(wordsOf(field)).toBe(supplied(FIXTURE)['en-US']);
   });
 
   it('goes as its setting is turned off', async () => {
@@ -286,8 +289,8 @@ describe('a shared word the open stage brings into use', () => {
     await toggleSearch(harness);
 
     expect(
-      await screen.findByRole('textbox', { name: SEARCH_FAILED }),
-    ).toHaveValue('No place matched');
+      wordsOf(await screen.findByRole('textbox', { name: SEARCH_FAILED })),
+    ).toBe('No place matched');
     await harness.submit();
     expect(heldWord(harness, 'geospatial', 'searchFailed')).toEqual({
       'en-US': 'No place matched',
@@ -339,8 +342,8 @@ it('refuses the save over wording left empty in a part that was then closed, and
 
   expect(await harness.submit()).toBeNull();
   expect(
-    await screen.findByRole('textbox', { name: SEARCH_FAILED }),
-  ).toHaveValue('');
+    wordsOf(await screen.findByRole('textbox', { name: SEARCH_FAILED })),
+  ).toBe('');
   expect(mapStageAllowsSearch(harness)).not.toBe(true);
   expect(heldWord(harness, 'geospatial', 'searchFailed')).toBeUndefined();
 });
@@ -467,7 +470,7 @@ describe('a new stage of a kind the protocol has none of', () => {
     const field = await screen.findByRole('textbox', {
       name: 'Place here label',
     });
-    expect(field).toHaveValue(
+    expect(wordsOf(field)).toBe(
       supplied(FIXTURE, 'categoricalBin', 'placeHere')['en-US'],
     );
   });
@@ -509,6 +512,20 @@ function withTheFirstCreateAnswerLost(): Readonly<{
   };
 }
 
+/**
+ * A copy of a stage's prompts with ids of their own: every id in a protocol
+ * has to be unique, so a second map stage made from the fixture's cannot
+ * reuse its prompt ids.
+ */
+const promptsWithIdsOfTheirOwn = (prompts: unknown, owner: string): unknown =>
+  Array.isArray(prompts)
+    ? prompts.map((prompt: unknown, index) =>
+        typeof prompt === 'object' && prompt !== null
+          ? { ...prompt, id: testId(`${owner}/prompt-${index}`) }
+          : prompt,
+      )
+    : prompts;
+
 describe('a new stage saved with its shared words, whose answer is lost', () => {
   it('is added once when the researcher saves again after the protocol has taken its words', async () => {
     const transport = withTheFirstCreateAnswerLost();
@@ -522,6 +539,7 @@ describe('a new stage saved with its shared words, whose answer is lost', () => 
         position: 1,
         fields: {
           ...map.fields,
+          prompts: promptsWithIdsOfTheirOwn(map.fields.prompts, 'new-map'),
           mapOptions: { ...mapOptions, allowSearch: true },
         },
       },
@@ -612,6 +630,7 @@ const collaboratorSaves = (
     harness.host.store.applyAsCollaborator(other, {
       ...map,
       id: testId('geospatial-2'),
+      prompts: promptsWithIdsOfTheirOwn(map.prompts, 'geospatial-2'),
       mapOptions: { ...options, allowSearch: true },
     });
     harness.host.store.applyAsCollaborator(order, {
@@ -650,7 +669,7 @@ describe('a shared word a collaborator saves while this stage still holds it', (
     expect(heldWord(harness, 'geospatial', 'searchFailed')).toEqual({
       'en-US': 'Their wording',
     });
-    expect(field).toHaveValue('No place matched');
+    expect(wordsOf(field)).toBe('No place matched');
     expect(formIsDirty()).toBe(true);
 
     expect(await harness.submit()).not.toBeNull();
@@ -664,15 +683,15 @@ describe('a shared word a collaborator saves while this stage still holds it', (
     await openSharedWording(harness);
     await toggleSearch(harness);
     expect(
-      await screen.findByRole('textbox', { name: SEARCH_FAILED }),
-    ).toHaveValue(supplied(FIXTURE)['en-US']);
+      wordsOf(await screen.findByRole('textbox', { name: SEARCH_FAILED })),
+    ).toBe(supplied(FIXTURE)['en-US']);
 
     collaboratorSaves(harness, { 'en-US': 'Their wording' });
 
     await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: SEARCH_FAILED })).toHaveValue(
-        'Their wording',
-      ),
+      expect(
+        wordsOf(screen.getByRole('textbox', { name: SEARCH_FAILED })),
+      ).toBe('Their wording'),
     );
     expect(await harness.submit()).not.toBeNull();
     expect(heldWord(harness, 'geospatial', 'searchFailed')).toEqual({
@@ -729,7 +748,7 @@ describe('a shared word the protocol holds that a collaborator rewords while the
 
     collaboratorRewordsMapUnavailable(harness, { 'en-US': 'Their wording' });
 
-    await waitFor(() => expect(field).toHaveValue('Their wording'));
+    await waitFor(() => expect(wordsOf(field)).toBe('Their wording'));
     expect(formIsDirty()).toBe(false);
     expect(await harness.submit()).not.toBeNull();
     expect(sent).toEqual([[]]);
@@ -758,8 +777,10 @@ describe('a shared word the protocol holds that a collaborator rewords while the
 
     await waitFor(() =>
       expect(
-        screen.getByRole('textbox', { name: 'Map unavailable message' }),
-      ).toHaveValue('Their wording'),
+        wordsOf(
+          screen.getByRole('textbox', { name: 'Map unavailable message' }),
+        ),
+      ).toBe('Their wording'),
     );
     expect(formIsDirty()).toBe(false);
     expect(await harness.submit()).not.toBeNull();
@@ -810,7 +831,7 @@ describe('a shared word a collaborator saves while the researcher is still editi
     // is still theirs.
     await editorReads('Their wording');
     const now = screen.getByRole('textbox', { name: SEARCH_FAILED });
-    expect(now).toHaveValue('');
+    expect(wordsOf(now)).toBe('');
     expect(formIsDirty()).toBe(true);
 
     // Not dropped by saving the stage: the save is refused over it.
@@ -864,8 +885,8 @@ describe('a shared word a collaborator saves while the researcher is still editi
 
     expect(await harness.submit()).toBeNull();
     expect(
-      await screen.findByRole('textbox', { name: SEARCH_FAILED }),
-    ).toHaveValue('');
+      wordsOf(await screen.findByRole('textbox', { name: SEARCH_FAILED })),
+    ).toBe('');
     expect(heldWord(harness, 'geospatial', 'searchFailed')).toEqual({
       'en-US': 'Their wording',
     });
@@ -885,8 +906,14 @@ describe('a shared word a collaborator saves while the researcher is still editi
     const now = screen.getByRole('textbox', { name: SEARCH_FAILED });
     expect(now).toBe(field);
     expect(now).toHaveFocus();
-    expect(now).toHaveValue('No place');
-    expect((now as HTMLInputElement).selectionStart).toBe('No place'.length);
+    expect(wordsOf(now)).toBe('No place');
+    // The caret is still after the words typed.
+    const caret = document.getSelection();
+    const before = document.createRange();
+    before.setStart(now, 0);
+    if (caret?.anchorNode) before.setEnd(caret.anchorNode, caret.anchorOffset);
+    expect(caret?.isCollapsed).toBe(true);
+    expect(before.toString()).toBe('No place');
 
     await harness.user.keyboard(' matched');
     await harness.user.tab();
@@ -1070,7 +1097,7 @@ describe('a shared word held with a stage whose save was refused', () => {
     expect(heldWord(harness, 'geospatial', 'searchFailed')).toEqual({
       'en-US': 'No place matched',
     });
-    expect(screen.getByRole('textbox', { name: SEARCH_FAILED })).toHaveValue(
+    expect(wordsOf(screen.getByRole('textbox', { name: SEARCH_FAILED }))).toBe(
       'No place matched',
     );
   });
@@ -1177,6 +1204,7 @@ describe('a shared word held with a stage whose save was refused', () => {
           position: 1,
           fields: {
             ...map.fields,
+            prompts: promptsWithIdsOfTheirOwn(map.fields.prompts, 'new-map'),
             mapOptions: { ...mapOptions, allowSearch: true },
           },
         },

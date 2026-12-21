@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineAppLocales } from '@codaco/app-i18n/locales';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 
-import RichTextEditorField from '../RichTextEditor';
+import RichTextEditorField, { ToolbarButton } from '../RichTextEditor';
 import { doc, paragraph } from './richTextEditorField';
 
 const locales = defineAppLocales([
@@ -78,39 +78,75 @@ describe('interface words in the toolbar of text in another language', () => {
     });
   });
 
+  // The host's insert tools, which show their names (protocol-builder's
+  // "Attribute", "Logic" and "Field"), are drawn in a group of the toolbar
+  // whose name is English.
+  it('an insert tool that shows its name says the interface’s language', async () => {
+    renderIn('ar', ENGLISH_TEXT, {
+      insertTools: {
+        label: 'Insert an attribute or logic',
+        render: () => (
+          <>
+            <ToolbarButton look="labelled">السمة</ToolbarButton>
+            <ToolbarButton look="labelled">المنطق</ToolbarButton>
+          </>
+        ),
+      },
+    });
+    await screen.findByRole('textbox', { name: 'Content' });
+
+    for (const name of ['السمة', 'المنطق']) {
+      expect(languageOf(toolbar().getByRole('button', { name }))).toEqual({
+        lang: 'ar',
+        dir: 'rtl',
+      });
+    }
+  });
+
+  // A group's name is the group element's own: a screen reader reads it in
+  // the language of that element, not the language of the element that the
+  // name is taken from. The controls inside a group say their own language.
+  it('names every group of the toolbar in English over Arabic text', async () => {
+    renderIn('en', ARABIC_TEXT, {
+      insertTools: {
+        label: 'Insert an attribute or logic',
+        render: () => <ToolbarButton look="labelled">Attribute</ToolbarButton>,
+      },
+    });
+    await screen.findByRole('textbox', { name: 'Content' });
+
+    const groups = toolbar().getAllByRole('group');
+    expect(groups).not.toHaveLength(0);
+    for (const group of groups) {
+      expect(group).toHaveAccessibleName();
+      expect(languageOf(group).lang).toBe('en');
+    }
+  });
+
+  // The emoji button's name and tooltip are the interface's words (a
+  // translated message), unlike the other icon buttons' English names.
+  it.each([
+    { interfaceLocale: 'ar', text: ENGLISH_TEXT, dir: 'rtl' },
+    { interfaceLocale: 'en', text: ARABIC_TEXT, dir: 'ltr' },
+  ] as const)(
+    'the emoji button says the interface’s language ($interfaceLocale over $text.lang text)',
+    async ({ interfaceLocale, text, dir }) => {
+      renderIn(interfaceLocale, text);
+      await screen.findByRole('textbox', { name: 'Content' });
+
+      const emoji = toolbar().getByRole('button', {
+        name: /^(Insert emoji|إدراج رمز تعبيري)$/,
+      });
+      expect(languageOf(emoji)).toEqual({ lang: interfaceLocale, dir });
+    },
+  );
+
   it('keeps the text style’s screen-reader prefix in English', async () => {
     renderIn('ar', ENGLISH_TEXT);
     await screen.findByRole('textbox', { name: 'Content' });
 
     const prefix = within(textStyleLabel().trigger).getByText('Text style:');
     expect(prefix).toHaveAttribute('lang', 'en');
-  });
-
-  it('names a placeholder’s button in the interface’s language', async () => {
-    renderIn('ar', ENGLISH_TEXT, {
-      tokens: [{ id: 'name', label: 'Name' }],
-    });
-    await screen.findByRole('textbox', { name: 'Content' });
-
-    const button = toolbar().getByRole('button', { name: 'Insert “Name”' });
-    expect(languageOf(within(button).getByText('Name'))).toEqual({
-      lang: 'ar',
-      dir: 'rtl',
-    });
-  });
-
-  it('leaves a name someone wrote on a placeholder’s button in its own direction', async () => {
-    renderIn('ar', ENGLISH_TEXT, {
-      tokens: [{ id: 'team', label: { text: 'team-b!', dir: 'auto' } }],
-    });
-    await screen.findByRole('textbox', { name: 'Content' });
-
-    const button = toolbar().getByRole('button', {
-      name: 'Insert “team-b!”',
-    });
-    const label = within(button).getByText('team-b!');
-    expect(label).toHaveAttribute('dir', 'auto');
-    expect(label).not.toHaveAttribute('lang');
   });
 });
 

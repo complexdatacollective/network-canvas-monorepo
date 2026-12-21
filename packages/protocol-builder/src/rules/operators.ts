@@ -38,13 +38,13 @@ const OPERATOR_LABELS = defineMessages({
     id: 'protocolBuilder.operators.exists',
     defaultMessage: 'exists',
     description:
-      'Researcher-facing name for the rule operator that matches when the thing being asked about is present in the interview network at all. Compares no value.',
+      'Researcher-facing name for the rule operator that matches when the thing being asked about is there at all: a node or edge type that is present in the interview network, or an attribute that has an answer ("Age exists"). Compares no value.',
   },
   NOT_EXISTS: {
     id: 'protocolBuilder.operators.notExists',
     defaultMessage: 'does not exist',
     description:
-      'Researcher-facing name for the rule operator that matches when the thing being asked about is absent from the interview network. Compares no value.',
+      'Researcher-facing name for the rule operator that matches when the thing being asked about is not there: a node or edge type that is absent from the interview network, or an attribute that has no answer ("Age does not exist"). Compares no value.',
   },
   NOT: {
     id: 'protocolBuilder.operators.not',
@@ -92,7 +92,7 @@ const OPERATOR_LABELS = defineMessages({
     id: 'protocolBuilder.operators.includes',
     defaultMessage: 'includes',
     description:
-      'Researcher-facing name for the rule operator that matches an attribute answered with one of a chosen set of options. Read as a whole phrase before the options being compared against.',
+      'Researcher-facing name for the rule operator that matches an attribute whose answer includes the chosen options. For an attribute that can be answered with several options, the answer must include every one of them; for an attribute that is answered with one option, it must be one of them. Read as a whole phrase before the options being compared against.',
   },
   EXCLUDES: {
     id: 'protocolBuilder.operators.excludes',
@@ -604,6 +604,34 @@ const operandShape = (
     : shape;
 
 /**
+ * How a rule's operands are joined when they are read as a list: with the
+ * reader's word for "and" or for "or".
+ *
+ * The word says what the interview's predicate asks of them
+ * (`@codaco/network-query`). `INCLUDES` asks of an attribute answered with a
+ * LIST of options (categorical) that the answer includes every one of them,
+ * and of an attribute answered with ONE option (ordinal) that the answer is
+ * one of them, so only the second reads "Low or High". `EXCLUDES` asks that
+ * the answer includes none of them, which "excludes Low and High" says and
+ * "excludes Low or High" does not. Equality compares a list operand with the
+ * whole answer, and every other comparison, including a function's, has one
+ * operand, so a list there is read with "and".
+ *
+ * Decided from the shape of the answer rather than from the type's name, so an
+ * attribute type added to `ANSWER_SHAPES` with a single-option answer reads its
+ * `INCLUDES` operands correctly without a change here.
+ */
+export const operandListType = (
+  operator: unknown,
+  attributeType: RuleAttributeType | undefined,
+): 'conjunction' | 'disjunction' =>
+  operator === 'INCLUDES' &&
+  attributeType !== undefined &&
+  answerShape(attributeType) === 'option'
+    ? 'disjunction'
+    : 'conjunction';
+
+/**
  * Whether this comparison's operand is PICKED FROM the attribute's own
  * authored options rather than typed out.
  *
@@ -767,15 +795,23 @@ export const rangeSatisfiesComparison = (
 /**
  * The operators the editor OFFERS for an attribute of each type.
  *
- * Three narrowings of the schema's own `OperatorsByVariableType`, in order:
+ * Two narrowings of the schema's own `OperatorsByVariableType`, in order:
  *
  * 1. the schema's list for the type, which is what a stored protocol may hold;
- * 2. minus the presence operators, which an ATTRIBUTE rule does not offer — an
- *    attribute a participant has not answered is already covered by the
- *    presence rule above it, and a protocol authored before may still hold one;
- * 3. minus every operator the protocol has no operand for, which is what keeps
+ * 2. minus every operator the protocol has no operand for, which is what keeps
  *    a layout from being offered a comparison no entry could satisfy
  *    and a date from being offered one the validator refuses.
+ *
+ * A presence rule about an attribute asks whether it has been answered, by
+ * the definition that a form's required check uses (`isUnanswered`: blank
+ * text and an empty list are no answer). Every rule reads it so — skip logic,
+ * filters, and the rules of a logic block, a dynamic attribute or a dynamic
+ * label (`predicate` in `@codaco/network-query`) — so every rule editor
+ * offers it.
+ *
+ * The presence operators are offered beside a type's comparisons, never
+ * instead of them: a type with no comparison to offer (layout) is offered
+ * nothing anywhere, so it stays out of the attribute picker.
  *
  * `exists` is not a variable type. It is the set offered when no attribute has
  * been chosen — a presence rule about the entity itself.
@@ -791,14 +827,14 @@ const offeredOperators = (
 ): ReadonlySet<FilterOperator> => {
   const allowed = schemaOperatorsFor(variableType);
   if (allowed === undefined) return new Set<FilterOperator>();
-  return new Set(
-    AllOperators.options.filter(
-      (operator) =>
-        allowed.includes(operator) &&
-        !PRESENCE_OPERATORS.has(operator) &&
-        operandRequirement(variableType, operator) !== undefined,
-    ),
+  const offered = AllOperators.options.filter(
+    (operator) =>
+      allowed.includes(operator) &&
+      operandRequirement(variableType, operator) !== undefined,
   );
+  return offered.some((operator) => !PRESENCE_OPERATORS.has(operator))
+    ? new Set(offered)
+    : new Set<FilterOperator>();
 };
 
 /**

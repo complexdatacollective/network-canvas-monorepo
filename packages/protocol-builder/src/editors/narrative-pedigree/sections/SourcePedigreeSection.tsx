@@ -20,6 +20,7 @@ import {
   useDiscardStageValues,
   useStageValue,
 } from '../../../form/stageFormHooks.ts';
+import { useRecheckWhenChanged } from '../../../form/useRecheckWhenChanged.ts';
 import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { useOnResearcherChange } from '../../../sections/researcherChange.ts';
@@ -218,6 +219,9 @@ export default function SourcePedigreeSection() {
     if (problem === null && state.getFieldErrors(SOURCE_FIELD) === null) return;
     void state.validateField(SOURCE_FIELD);
   }, [problem, storeApi]);
+  // And the editor's check of the draft is asked to judge it again, which a
+  // field's own validation does not do: it reruns for a change to the form.
+  useRecheckWhenChanged(problem);
 
   // Told apart from the draft moving beneath the form — an undo, a redo, a
   // collaborator's change — by `useOnResearcherChange`, which is the one place

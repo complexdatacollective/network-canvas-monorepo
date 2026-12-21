@@ -157,7 +157,7 @@ export function InterviewToastViewport() {
         // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
         aria-label="Interview notifications"
         className={cx(
-          'pointer-events-none fixed z-50 perspective-[60rem] perspective-origin-top',
+          'pointer-events-none fixed z-3001 perspective-[60rem] perspective-origin-top',
           // In portrait there is too little room beside the session controls
           // at the top start, so the stack has the width of the screen and
           // sits below the row of controls, whose own padding is the gap.

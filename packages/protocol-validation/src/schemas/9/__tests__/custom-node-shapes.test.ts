@@ -158,7 +158,7 @@ describe('custom node shapes in the schema', () => {
       expect(issues).toHaveLength(1);
       expect(issues[0]?.path).toEqual(path);
       expect(issues[0]?.message).toBe(
-        'Shape "custom:missing" refers to a custom shape "missing" that node type "Person" does not define',
+        'The node type "Person" uses a custom shape that it does not have. Choose another shape.',
       );
     },
   );
@@ -236,7 +236,7 @@ describe('custom node shapes in the schema', () => {
       'asset',
     ]);
     expect(issues[0]?.message).toBe(
-      'Custom shape "Home" uses the image "missing-image", which is not an asset in the manifest.',
+      'The custom shape "Home" uses an image that is not one of the protocol\'s resources. Choose another image.',
     );
   });
 
@@ -254,7 +254,7 @@ describe('custom node shapes in the schema', () => {
       'asset',
     ]);
     expect(issues[0]?.message).toBe(
-      `Custom shape "Home" must use an 'image' asset, but "roster-data" is of type "network".`,
+      'The custom shape "Home" must use an image, but "roster.csv" is not an image. Choose another image.',
     );
   });
 

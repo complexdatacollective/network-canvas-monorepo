@@ -209,7 +209,19 @@ export function getMigrationInfo(
     path,
     stepsRequired: path.length - 1,
     notes: protocolMigrations.getMigrationNotes(from, to),
+    /** What a host must supply: the migration is refused without each. */
     dependencies: protocolMigrations.getDependencies(from, to),
+    /**
+     * What a host supplies when it has it: the migration needs each only for
+     * some protocols. `suppliedAssetIds` and `dataFileColumns`
+     * (`collectMigrationResources(protocol, assets)`) give the 8→9 step the
+     * ids of the resources whose files the host has, and the columns of each
+     * data file that a stage creates nodes from. The step refuses a protocol
+     * (`MigrationResourceError`) whose resources list a file that the host
+     * does not have, or with a stage that reads a data file whose columns are
+     * not given.
+     */
+    optionalDependencies: protocolMigrations.getOptionalDependencies(from, to),
   };
 }
 

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
+  blockingIssues,
   checkCatalogFreshness,
   checkCatalogLoaders,
   checkFullLocale,
@@ -66,8 +67,8 @@ describe('the package’s own common.* catalogs', () => {
       const sources = readTranslationSources(join(srcDir, 'locales'), locale);
       const issues =
         locale.split('-')[0] === SOURCE_LOCALE
-          ? checkOverrideLocale(committedEn, catalog, sources)
-          : checkFullLocale(committedEn, catalog, sources);
+          ? blockingIssues(checkOverrideLocale(committedEn, catalog, sources))
+          : blockingIssues(checkFullLocale(committedEn, catalog, sources));
       expect(issues, `common catalog issues for ${locale}`).toEqual([]);
     }
   });

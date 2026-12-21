@@ -73,7 +73,11 @@ docker build -t "$IMAGE_TAG" "$STAGE_DIR"
 # image actually says it is.
 STAGED_VERSION="$(node -p "require('$STAGE_DIR/package.json').version")"
 IMAGE_ID="$(docker image inspect --format '{{.Id}}' "$IMAGE_TAG")"
-STAMP="{\"image\":\"$IMAGE_TAG\",\"imageId\":\"$IMAGE_ID\",\"version\":\"$STAGED_VERSION\",\"commit\":\"$COMMIT\",\"dirty\":$DIRTY}"
+# A hotfix image names the release tag it was vendored against, so the release
+# test can tell it from one staged as the pending release.
+VENDORED_SINCE="null"
+[ -n "${VENDOR_CHANGED_SINCE:-}" ] && VENDORED_SINCE="\"$VENDOR_CHANGED_SINCE\""
+STAMP="{\"image\":\"$IMAGE_TAG\",\"imageId\":\"$IMAGE_ID\",\"version\":\"$STAGED_VERSION\",\"commit\":\"$COMMIT\",\"dirty\":$DIRTY,\"vendorChangedSince\":$VENDORED_SINCE}"
 printf '%s\n' "$STAMP" >"$ARTIFACTS_DIR/stamp.json"
 
 rm -rf "$(dirname "$STAGE_DIR")"

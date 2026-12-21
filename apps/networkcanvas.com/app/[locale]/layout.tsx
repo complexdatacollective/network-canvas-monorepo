@@ -23,6 +23,10 @@ import { preload } from 'react-dom';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import LocaleDirectionProvider from '@codaco/fresco-ui/LocaleDirectionProvider';
+import {
+  UNSUPPORTED_BROWSER_PAGE_LANGUAGE_ATTRIBUTE,
+  UNSUPPORTED_BROWSER_SCRIPT,
+} from '@codaco/shared-consts';
 import { PostHogClientProvider } from '~/components/Providers/posthog-provider';
 import { ThemeProvider } from '~/components/Providers/theme-provider';
 import { PageBackgroundVisibilityProvider } from '~/components/ui/pageBackgroundVisibility';
@@ -115,6 +119,12 @@ export default async function LocaleLayout({
       suppressHydrationWarning
     >
       <head>
+        <script
+          id="unsupported-browser"
+          {...{ [UNSUPPORTED_BROWSER_PAGE_LANGUAGE_ATTRIBUTE]: '' }}
+        >
+          {UNSUPPORTED_BROWSER_SCRIPT}
+        </script>
         <script id="entrance-motion">{entranceMotionScript}</script>
       </head>
       <body className="root overflow-x-hidden">

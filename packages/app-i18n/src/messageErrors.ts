@@ -1,7 +1,18 @@
 import type { MessageFormatElement } from '@formatjs/icu-messageformat-parser';
-import type { IntlShape, MessageDescriptor } from 'react-intl/server';
+import type { MessageDescriptor } from 'react-intl/server';
+
+import { formatListItems } from './lists.ts';
+import type { IntlShape } from './messages.ts';
 
 type MessageErrorReference = Readonly<{ messageError: string }>;
+
+/**
+ * An item of a list that is shown as a message (`messageError`), such as a
+ * name in quotation marks, with `words`: the words that the reader sees for
+ * the item without what the message puts round them (the name). A language
+ * chooses the words that join the list by those (see `formatListParts`).
+ */
+type MessageErrorListItem = Readonly<{ messageError: string; words: string }>;
 
 type MessageErrorValue =
   | string
@@ -9,7 +20,9 @@ type MessageErrorValue =
   | boolean
   | null
   | MessageErrorReference
-  | Readonly<{ list: readonly (string | MessageErrorReference)[] }>;
+  | Readonly<{
+      list: readonly (string | MessageErrorReference | MessageErrorListItem)[];
+    }>;
 
 /** Values that can cross an existing string-only error/result boundary. */
 export type MessageErrorValues = Readonly<Record<string, MessageErrorValue>>;
@@ -23,6 +36,12 @@ const isErrorReference = (value: unknown): value is MessageErrorReference =>
   isRecord(value) &&
   Object.keys(value).length === 1 &&
   typeof value.messageError === 'string';
+
+const isListItem = (value: unknown): value is MessageErrorListItem =>
+  isRecord(value) &&
+  Object.keys(value).length === 2 &&
+  typeof value.messageError === 'string' &&
+  typeof value.words === 'string';
 
 /** Validate the source or precompiled defaults without pulling a parser into the bundle. */
 function isMessageAst(value: unknown): value is MessageFormatElement[] {
@@ -80,7 +99,10 @@ function isValues(value: unknown): value is MessageErrorValues {
           Object.keys(item).length === 1 &&
           Array.isArray(item.list) &&
           (item.list as unknown[]).every(
-            (entry) => typeof entry === 'string' || isErrorReference(entry),
+            (entry) =>
+              typeof entry === 'string' ||
+              isErrorReference(entry) ||
+              isListItem(entry),
           )),
     )
   );
@@ -144,15 +166,50 @@ function formatEncodedMessageError(
         isErrorReference(value)
           ? resolveReference(value)
           : typeof value === 'object' && value !== null
-            ? intl.formatList(
+            ? // The list's words are chosen by the words that the reader
+              // sees for each item: a name without its quotation marks.
+              // Each item as it is shown is isolated, as a message isolates
+              // a value.
+              formatListItems(
+                intl,
                 value.list.map((item) =>
-                  typeof item === 'string' ? item : resolveReference(item),
+                  typeof item === 'string'
+                    ? item
+                    : 'words' in item
+                      ? item.words
+                      : resolveReference(item),
                 ),
+                (words, index) => {
+                  const item = value.list[index];
+                  return item === undefined || typeof item === 'string'
+                    ? words
+                    : resolveReference(item);
+                },
               )
             : value,
       ]),
     );
     return intl.formatMessage(descriptor, values);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The named values an encoded error was created with, read without a
+ * reader: what a caller that acts on a refusal, rather than reading it out,
+ * needs to know about it. Undefined for ordinary text and for an error that
+ * cannot be read.
+ */
+export function messageErrorValues(
+  error: string,
+): MessageErrorValues | undefined {
+  if (!error.startsWith(PREFIX)) return undefined;
+  try {
+    const payload: unknown = JSON.parse(error.slice(PREFIX.length));
+    return isRecord(payload) && isValues(payload.values)
+      ? payload.values
+      : undefined;
   } catch {
     return undefined;
   }

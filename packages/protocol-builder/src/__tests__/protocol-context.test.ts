@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { fieldBlockMarkdown } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import {
   entityForSubject,
@@ -49,7 +51,7 @@ const protocolSections = (): Record<string, SectionDoc> => ({
   [sectionId({ kind: 'stageOrder' })]: {
     stages: [SECOND_STAGE, FIRST_STAGE],
   },
-  [sectionId({ kind: 'codebookNode', typeId: PERSON })]: {
+  [sectionId({ kind: 'codebookNode', typeId: PERSON })]: nodeTypeFixture({
     name: 'Person',
     color: 'node-color-seq-1',
     shape: { default: 'circle' },
@@ -57,7 +59,7 @@ const protocolSections = (): Record<string, SectionDoc> => ({
       [AGE]: { name: 'Age', type: 'number' },
       [NICKNAME]: { name: 'Nickname', type: 'text' },
     },
-  },
+  }),
   [sectionId({ kind: 'codebookEdge', typeId: KNOWS })]: {
     name: 'Knows',
     color: 'edge-color-seq-1',
@@ -253,6 +255,7 @@ describe('protocolContextFromSections', () => {
       subject: { entity: 'node', types: [PERSON] },
       form: {
         title: text('Add'),
+        content: text(fieldBlockMarkdown(testId('field-1'))),
         fields: [
           {
             id: testId('field-1'),
@@ -268,6 +271,7 @@ describe('protocolContextFromSections', () => {
           id: testId('panel-1'),
           title: text('From a file'),
           dataSource: 'roster-asset',
+          columnMapping: [{ column: 'name', variable: NAME }],
           filter: {
             rules: [
               {
@@ -293,7 +297,7 @@ describe('protocolContextFromSections', () => {
         sectionId: stageSectionId,
         path: ['panels', 0, 'filter', 'rules', 0, 'type'],
         message:
-          'External-data panel filters cannot use edge rules; rules must target node attributes.',
+          'A panel that lists the rows of a data file cannot filter them by their edges. Use rules about node attributes.',
       },
     ]);
     expect(context.orderedStages.map(({ id }) => id)).toEqual([SECOND_STAGE]);
@@ -318,11 +322,12 @@ describe('protocolContextFromSections', () => {
 
   it('preserves a schema-valid __proto__ entity id as ordinary data', () => {
     const sections = protocolSections();
-    sections[sectionId({ kind: 'codebookNode', typeId: '__proto__' })] = {
-      name: 'Prototype',
-      color: 'node-color-seq-2',
-      shape: { default: 'square' },
-    };
+    sections[sectionId({ kind: 'codebookNode', typeId: '__proto__' })] =
+      nodeTypeFixture({
+        name: 'Prototype',
+        color: 'node-color-seq-2',
+        shape: { default: 'square' },
+      });
 
     const context = protocolContextFromSections(sections);
 

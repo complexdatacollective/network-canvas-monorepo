@@ -985,15 +985,15 @@ describe('choosing where the interview continues', () => {
   });
 
   /**
-   * Whether the destination still exists is a fact about ANOTHER section, so
-   * it is reported and the save goes through: a draft is allowed to be
-   * transiently invalid across sections, and publication is where that is
-   * enforced. Both halves are asserted here, because either on its own would
-   * hold while the other broke — a save silently refused with the problem on
-   * screen, or a save taken with nothing to tell the researcher why the stage
-   * they authored no longer skips anywhere.
+   * A destination that has left the interview is a problem inside this stage,
+   * whoever removed the stage it named, so it is reported on the control and
+   * the save is refused with the draft kept: the editor's one check refuses a
+   * save for every problem inside the stage being edited. Both halves are
+   * asserted here, because either on its own would hold while the other broke
+   * — a save refused with nothing on screen to say why, or a save taken of a
+   * stage that skips nowhere.
    */
-  it('reports a destination whose stage has left the interview, and saves it', async () => {
+  it('reports a destination whose stage has left the interview, and refuses the save', async () => {
     const harness = renderStageEditor({
       stage: lateStageHolding(
         configuredFields({
@@ -1018,13 +1018,8 @@ describe('choosing where the interview continues', () => {
     );
     expect(destinationSelect()).toHaveAttribute('aria-invalid', 'true');
 
-    const written = await harness.submit();
-    expect(written?.stageDocument.skipLogic).toEqual(
-      configuredFields({
-        type: 'stage',
-        stageId: testId('deleted-stage'),
-      }).skipLogic,
-    );
+    expect(await harness.submit()).toBeNull();
+    expect(destinationSelect()).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('leaves a destination the interview can still reach marked valid', () => {
@@ -1114,7 +1109,7 @@ describe('choosing where the interview continues', () => {
     expect(destinationSelect()).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('reports a destination the interview now reaches first, and saves it', async () => {
+  it('reports a destination the interview now reaches first, and refuses the save', async () => {
     const harness = renderStageEditor({
       stage: lateStageHolding(
         // The interview reaches the Information stage long before this one.
@@ -1133,13 +1128,8 @@ describe('choosing where the interview continues', () => {
     ).toBeInTheDocument();
     expect(destinationSelect()).toHaveAttribute('aria-invalid', 'true');
 
-    const written = await harness.submit();
-    expect(written?.stageDocument.skipLogic).toEqual(
-      configuredFields({
-        type: 'stage',
-        stageId: fixtureStageId('information-1'),
-      }).skipLogic,
-    );
+    expect(await harness.submit()).toBeNull();
+    expect(destinationSelect()).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('saves the same stage once the destination is chosen again', async () => {

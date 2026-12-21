@@ -2,7 +2,9 @@ import { createMessageError } from '@codaco/app-i18n/messages';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 
 import { missingComparisonTargetMessage } from '../codebook/codebookMessages.ts';
-import VariableValidationEditor from '../codebook/validation/VariableValidationEditor.tsx';
+import VariableValidationEditor, {
+  type DateBounds,
+} from '../codebook/validation/VariableValidationEditor.tsx';
 import {
   isValidationMap,
   isValidationWithListValue,
@@ -23,6 +25,8 @@ export type DraftValidationRulesFieldProps = CreateFormFieldProps<
     allVariables: Readonly<Record<string, unknown>>;
     /** See `VariableValidationEditor`'s own prop. */
     stageRendering?: StageRendering;
+    /** See `VariableValidationEditor`'s own prop. */
+    dateBounds?: DateBounds;
   }
 >;
 
@@ -47,6 +51,7 @@ export default function DraftValidationRulesField({
   variableType,
   allVariables,
   stageRendering,
+  dateBounds,
   disabled = false,
   readOnly = false,
   className,
@@ -75,6 +80,7 @@ export default function DraftValidationRulesField({
         ? {}
         : { 'aria-describedby': ariaDescribedBy })}
       {...(stageRendering === undefined ? {} : { stageRendering })}
+      {...(dateBounds === undefined ? {} : { dateBounds })}
       {...(className === undefined ? {} : { className })}
     />
   );

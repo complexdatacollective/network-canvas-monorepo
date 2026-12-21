@@ -1,19 +1,24 @@
 import { isEmpty, toPairs } from 'es-toolkit/compat';
 import type { ReactNode } from 'react';
-import React, { useContext } from 'react';
+import React, { useContext, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { Variable } from '@codaco/protocol-validation';
+import {
+  getUsageAsStageMeta,
+  stageMetaOf,
+} from '~/components/Codebook/helpers';
 import { VariablePill } from '~/components/VariablePill';
 import { VARIABLE_TYPES } from '~/config/variables';
 import { formatConfig } from '~/i18n/formatConfig';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
+import { getAllVariablesByUUID } from '~/selectors/codebook';
 
 import DualLink from './DualLink';
 import { SummaryValue } from './helpers';
 import MiniTable from './MiniTable';
-import SummaryContext from './SummaryContext';
+import SummaryContext, { type IndexEntry } from './SummaryContext';
 import { DefaultLanguageText, SummaryMarkdown } from './SummaryText';
 const messages = defineMessages({
   name: {
@@ -42,12 +47,6 @@ const messages = defineMessages({
   },
 });
 
-type IndexEntry = {
-  id: string;
-  stages?: string[];
-  [key: string]: unknown;
-};
-
 type VariablesProps = {
   variables?: Record<string, Variable>;
 };
@@ -56,11 +55,23 @@ const Variables = ({ variables }: VariablesProps) => {
   const intl = useAppIntl();
   const { protocol, index } = useContext(SummaryContext);
 
+  const stageMeta = useMemo(() => stageMetaOf(protocol), [protocol]);
+  const variableMeta = useMemo(
+    () => getAllVariablesByUUID(protocol.codebook),
+    [protocol.codebook],
+  );
+
+  // Described as the Codebook page describes them, so the two name the same
+  // places: the stages, which link to their pages here, and the codebook's own
+  // validation rules, shape settings, Labels and dynamic attributes.
   const getUsedIn = (indexEntry: IndexEntry | undefined) =>
-    (indexEntry?.stages ?? []).flatMap((stageId) => {
-      const stage = protocol.stages.find(({ id }) => id === stageId);
-      return stage ? [stage] : [];
-    });
+    getUsageAsStageMeta(
+      stageMeta,
+      variableMeta,
+      indexEntry?.hits ?? [],
+      protocol.codebook,
+      intl,
+    );
 
   const sortedVariables = toPairs(variables).toSorted((a, b) =>
     a[1].name.localeCompare(b[1].name, intl.locale),
@@ -89,7 +100,7 @@ const Variables = ({ variables }: VariablesProps) => {
 
             const indexEntry = index.find(
               ({ id }: { id: string }) => id === variableId,
-            ) as IndexEntry | undefined;
+            );
 
             let optionsRows: ReactNode[][] = [];
 
@@ -133,18 +144,28 @@ const Variables = ({ variables }: VariablesProps) => {
                   )}
                 </td>
                 <td>
-                  {getUsedIn(indexEntry).map((stage) => (
-                    <React.Fragment key={stage.id}>
-                      <DualLink to={`#stage-${stage.id}`}>
-                        {/* A stage name may be one long word; it breaks
-                            rather than widening the table. */}
-                        <span className="wrap-anywhere">
-                          <DefaultLanguageText value={stage.label} />
-                        </span>
-                      </DualLink>
-                      <br />
-                    </React.Fragment>
-                  ))}
+                  {getUsedIn(indexEntry).map(({ id, label }, usageIndex) => {
+                    const stage =
+                      id === undefined
+                        ? undefined
+                        : protocol.stages.find((each) => each.id === id);
+                    return (
+                      <React.Fragment key={id ?? `codebook-${usageIndex}`}>
+                        {stage ? (
+                          <DualLink to={`#stage-${stage.id}`}>
+                            {/* A stage name may be one long word; it breaks
+                                rather than widening the table. */}
+                            <span className="wrap-anywhere">
+                              <DefaultLanguageText value={stage.label} />
+                            </span>
+                          </DualLink>
+                        ) : (
+                          <span className="wrap-anywhere">{label}</span>
+                        )}
+                        <br />
+                      </React.Fragment>
+                    );
+                  })}
                 </td>
               </tr>
             );

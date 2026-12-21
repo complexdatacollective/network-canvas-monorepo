@@ -1,3 +1,7 @@
+---
+translatedFrom: df83d0a4c26e15aae0b7bb27d6d7ed4e92b60973
+---
+
 # Artículo en Network Science: ¿qué tan estables son las redes personales con el tiempo?
 
 Cuando se entrevista a las personas sobre sus redes más de una vez, muchas de las personas que mencionan desaparecen y reaparecen entre una entrevista y otra. Este artículo se pregunta si ese cambio refleja una renovación real en la vida de las personas o es un efecto de la propia entrevista: que los participantes se basen en cómo creen que debería ser una red, o que mencionen a menos personas para acortar la entrevista.

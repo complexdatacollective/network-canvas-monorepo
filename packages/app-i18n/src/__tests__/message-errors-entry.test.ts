@@ -42,6 +42,7 @@ describe('@codaco/app-i18n/message-errors', () => {
       }
     }
     expect([...seen].toSorted()).toEqual([
+      'lists.ts',
       'message-errors.ts',
       'messageErrors.ts',
     ]);

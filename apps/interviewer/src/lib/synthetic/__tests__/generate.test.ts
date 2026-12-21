@@ -62,32 +62,24 @@ function generationResult() {
   };
 }
 
+/** A refusal decided before drawing, as `analyseFeasibility` makes one. */
 function refusal() {
-  return new SyntheticDataConstraintError(
-    [
-      {
-        entity: 'node',
-        entityType: 'person',
-        entityTypeName: 'Person',
-        variableIds: ['band-var'],
-        variableNames: ['Band'],
-        rules: ['unique'],
-        reason: 'the draw exhausted every remaining distinct value',
-      },
-    ],
-    'this protocol declares validation rules that cannot all be satisfied together',
-  );
+  return new SyntheticDataConstraintError([
+    {
+      entity: 'node',
+      entityType: 'person',
+      entityTypeName: 'Person',
+      variableIds: ['band-var'],
+      variableNames: ['Band'],
+      rules: ['unique'],
+      reasonCode: 'insufficientUniqueValues',
+      reason:
+        'only 2 distinct values are possible, but up to 5 nodes of this type can be generated',
+    },
+  ]);
 }
 
-/** Succeeds `successes` times, then refuses — the draw-time exhaustion shape. */
-function throwAfter(successes: number) {
-  let calls = 0;
-  mockGenerateNetwork.mockImplementation(() => {
-    calls += 1;
-    if (calls > successes) throw refusal();
-    return generationResult();
-  });
-}
+const storageFailure = () => new Error('the session could not be saved');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -98,7 +90,11 @@ beforeEach(() => {
     name: 'Test Protocol',
     schemaVersion: 9,
     codebook: {},
-    protocol: { schemaVersion: 9, stages: [] },
+    protocol: {
+      schemaVersion: 9,
+      stages: [],
+      localization: { defaultLocale: 'en', locales: ['en', 'es'] },
+    },
   } as unknown as StoredProtocol);
 
   let next = 0;
@@ -135,6 +131,33 @@ describe('generateSyntheticSessions', () => {
     expect(mockCreateSession).not.toHaveBeenCalled();
   });
 
+  it('answers the forms in the language that an interview started on this device shows', async () => {
+    mockGenerateNetwork.mockImplementation(generationResult);
+    const languages = vi
+      .spyOn(navigator, 'languages', 'get')
+      .mockReturnValue(['es-MX', 'en']);
+    try {
+      await generateSyntheticSessions({
+        protocolHash: HASH,
+        count: 2,
+        simulateDropOut: false,
+        respectSkipLogicAndFiltering: false,
+      });
+    } finally {
+      languages.mockRestore();
+    }
+
+    expect(mockGenerateNetwork).toHaveBeenCalledTimes(2);
+    for (const [params] of mockGenerateNetwork.mock.calls) {
+      // The protocol's languages go too, so that a form without a document
+      // in that language falls back to the default as the interview does.
+      expect(params).toMatchObject({
+        formLanguage: 'es',
+        localization: { defaultLocale: 'en', locales: ['en', 'es'] },
+      });
+    }
+  });
+
   it('persists the whole batch when every draw succeeds', async () => {
     mockGenerateNetwork.mockImplementation(generationResult);
 
@@ -150,8 +173,15 @@ describe('generateSyntheticSessions', () => {
     expect(mockDeleteSessions).not.toHaveBeenCalled();
   });
 
-  it('leaves nothing stored when a draw is refused part-way through', async () => {
-    throwAfter(3);
+  it('leaves nothing stored when storage fails part-way through', async () => {
+    mockGenerateNetwork.mockImplementation(generationResult);
+    const create = mockCreateSession.getMockImplementation();
+    let writes = 0;
+    mockCreateSession.mockImplementation(async () => {
+      writes += 1;
+      if (writes > 3 || create === undefined) throw storageFailure();
+      return create();
+    });
 
     await expect(
       generateSyntheticSessions({
@@ -160,10 +190,10 @@ describe('generateSyntheticSessions', () => {
         simulateDropOut: false,
         respectSkipLogicAndFiltering: false,
       }),
-    ).rejects.toBeInstanceOf(SyntheticDataConstraintError);
+    ).rejects.toThrow('the session could not be saved');
 
-    // Three sessions were written before the refusal landed; none survive it.
-    expect(mockCreateSession).toHaveBeenCalledTimes(3);
+    // Three sessions were written before the failure; none survive it.
+    expect(mockCreateSession).toHaveBeenCalledTimes(4);
     expect(mockDeleteSessions).toHaveBeenCalledWith([
       'session-1',
       'session-2',
@@ -172,27 +202,17 @@ describe('generateSyntheticSessions', () => {
     expect(store.size).toBe(0);
   });
 
-  it('still surfaces the refusal, so the researcher sees why it failed', async () => {
-    throwAfter(1);
-
-    await expect(
-      generateSyntheticSessions({
-        protocolHash: HASH,
-        count: 4,
-        simulateDropOut: false,
-        respectSkipLogicAndFiltering: false,
-      }),
-    ).rejects.toThrow(/cannot all be satisfied together/);
-  });
-
   it('rolls back sessions written before the drop-out top-up fails', async () => {
-    // Every session drops out, so the 10%-completed top-up runs and re-draws —
-    // the second place `generateNetwork` can refuse after rows already exist.
-    let calls = 0;
-    mockGenerateNetwork.mockImplementation(() => {
-      calls += 1;
-      if (calls > 4) throw refusal();
-      return { ...generationResult(), droppedOut: true };
+    // Every session drops out, so the 10%-completed top-up runs and writes to
+    // rows that already exist. Its first write fails.
+    mockGenerateNetwork.mockImplementation(() => ({
+      ...generationResult(),
+      droppedOut: true,
+    }));
+    let updates = 0;
+    mockUpdateSession.mockImplementation(async () => {
+      updates += 1;
+      if (updates > 4) throw storageFailure();
     });
 
     await expect(
@@ -202,14 +222,17 @@ describe('generateSyntheticSessions', () => {
         simulateDropOut: true,
         respectSkipLogicAndFiltering: false,
       }),
-    ).rejects.toBeInstanceOf(SyntheticDataConstraintError);
+    ).rejects.toThrow('the session could not be saved');
 
     expect(mockCreateSession).toHaveBeenCalledTimes(4);
     expect(store.size).toBe(0);
   });
 
   it('reports the generation failure even when the rollback itself fails', async () => {
-    throwAfter(2);
+    mockGenerateNetwork.mockImplementation(generationResult);
+    mockUpdateSession
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(storageFailure());
     mockDeleteSessions.mockRejectedValue(new Error('database is closed'));
 
     await expect(
@@ -219,7 +242,7 @@ describe('generateSyntheticSessions', () => {
         simulateDropOut: false,
         respectSkipLogicAndFiltering: false,
       }),
-    ).rejects.toBeInstanceOf(SyntheticDataConstraintError);
+    ).rejects.toThrow('the session could not be saved');
   });
 
   it('rolls back the row whose own update failed, not just its predecessors', async () => {
@@ -267,8 +290,12 @@ describe('generateSyntheticSessions', () => {
     expect(store.size).toBe(0);
   });
 
-  it('rolls back an empty batch, naming no session, when the first draw is refused', async () => {
-    throwAfter(0);
+  it('rolls back an empty batch, naming no session, when generation is refused', async () => {
+    // `generateNetwork` refuses before it draws, so a refusal comes from the
+    // first call, before any session exists.
+    mockGenerateNetwork.mockImplementation(() => {
+      throw refusal();
+    });
 
     await expect(
       generateSyntheticSessions({
@@ -277,7 +304,7 @@ describe('generateSyntheticSessions', () => {
         simulateDropOut: false,
         respectSkipLogicAndFiltering: false,
       }),
-    ).rejects.toBeInstanceOf(SyntheticDataConstraintError);
+    ).rejects.toThrow(SyntheticDataConstraintError);
 
     expect(mockCreateSession).not.toHaveBeenCalled();
     expect(mockDeleteSessions).toHaveBeenCalledWith([]);

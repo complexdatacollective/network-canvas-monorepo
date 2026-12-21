@@ -14,7 +14,11 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, test } from 'vitest';
 
-import { interfaceCopyFiles, isReaderFacingText } from './lib.mjs';
+import {
+  interfaceCopyFiles,
+  isReaderFacingText,
+  isTranslationFile,
+} from './lib.mjs';
 
 // These tests run the hook scripts as the harness does: one JSON event on
 // stdin, the verdict on stdout, inside a throwaway git repository.
@@ -141,16 +145,11 @@ test('a changeset edit brings the full checklist once per session, then one line
   assert.ok(otherSession?.includes(SENTINEL), 'a new session missed the list');
 });
 
-test('code and non-English text get no wording reminder', () => {
+test('code gets no reminder', () => {
   const root = fakeRepo();
   const tmpDir = tempDir('agent-hooks-marker-');
   for (const rel of [
     'packages/interview/src/Shell.ts',
-    'apps/documentation/docs/get-started/glossary.fr.mdx',
-    'apps/networkcanvas.com/content/updates/release.de.md',
-    'apps/networkcanvas.com/messages/es.json',
-    'packages/fresco-ui/src/locales/zh-Hans.json',
-    'packages/fresco-ui/src/locales/en-GB.source.json',
     '.changeset/config.json',
   ]) {
     assert.equal(
@@ -159,6 +158,55 @@ test('code and non-English text get no wording reminder', () => {
       `${rel} produced a reminder`,
     );
   }
+});
+
+test('an edit to a translation reminds the agent to write English only', () => {
+  const root = fakeRepo();
+  const tmpDir = tempDir('agent-hooks-marker-');
+  for (const rel of [
+    'apps/documentation/docs/get-started/glossary.fr.mdx',
+    'apps/networkcanvas.com/content/updates/release.de.md',
+    'apps/networkcanvas.com/messages/es.json',
+    'packages/fresco-ui/src/locales/zh-Hans.json',
+    'packages/fresco-ui/src/locales/en-GB.source.json',
+  ]) {
+    const context = postEdit(root, rel, { sessionId: 'session-t', tmpDir });
+    assert.ok(context?.includes('agents write English only'), rel);
+    assert.ok(context.includes(rel), rel);
+    // Non-English text is not English text that people read.
+    assert.ok(!context.includes(SENTINEL), `${rel} got the wording checklist`);
+    assert.ok(!context.includes('writing-user-facing-text'), rel);
+  }
+});
+
+test('classifies translations and their records by path', () => {
+  const yes = [
+    'packages/fresco-ui/src/locales/es.json',
+    'packages/fresco-ui/src/locales/es.source.json',
+    'packages/fresco-ui/src/locales/en-GB.json',
+    'packages/fresco-ui/src/locales/en-GB.source.json',
+    'packages/interview/src/locales/wording/zh-Hans.json',
+    'apps/documentation/messages/fr.json',
+    'apps/networkcanvas.com/messages/en-GB.json',
+    'apps/documentation/translation/sources/es.json',
+    'apps/networkcanvas.com/messages/es.source.json',
+    'apps/networkcanvas.com/content/translated-from/fr.json',
+    'apps/documentation/docs/get-started/glossary.es.mdx',
+    'apps/networkcanvas.com/content/updates/release.pt-BR.md',
+    'apps/networkcanvas.com/content/updates/release.en-GB.md',
+  ];
+  const no = [
+    'packages/fresco-ui/src/locales/en.json',
+    'packages/interview/src/locales/wording/en.json',
+    'apps/documentation/messages/en.json',
+    'apps/documentation/docs/get-started/glossary.en.mdx',
+    'apps/networkcanvas.com/content/updates/release.en-US.md',
+    'apps/networkcanvas.com/content/protocol-gallery.csv',
+    'packages/fresco-ui/src/locales/catalogs.ts',
+    'README.md',
+  ];
+  for (const rel of yes) assert.ok(isTranslationFile(rel), rel);
+  for (const rel of no) assert.ok(!isTranslationFile(rel), rel);
 });
 
 test('an edit that adds a defaultMessage to code gets the reminder', () => {

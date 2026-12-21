@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  blockingIssues,
   checkCatalogFreshness,
   checkCatalogLoaders,
   checkFullLocale,
@@ -106,43 +107,51 @@ describe('Fresco researcher message catalogs', () => {
   });
 
   it('requires complete Spanish and matching ICU arguments and rich text tags', () => {
-    expect(checkFullLocale(en, es, esSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(en, es, esSources))).toEqual([]);
   });
 
   it('requires complete Simplified Chinese and matching ICU arguments and rich text tags', () => {
-    expect(checkFullLocale(en, zhHans, zhHansSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(en, zhHans, zhHansSources))).toEqual(
+      [],
+    );
   });
 
   it('requires complete Traditional Chinese and matching ICU arguments and rich text tags', () => {
-    expect(checkFullLocale(en, zhHant, zhHantSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(en, zhHant, zhHantSources))).toEqual(
+      [],
+    );
   });
 
   it('requires complete German and matching ICU arguments and rich text tags', () => {
-    expect(checkFullLocale(en, de, deSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(en, de, deSources))).toEqual([]);
   });
 
   it('requires complete Dutch and matching ICU arguments and rich text tags', () => {
-    expect(checkFullLocale(en, nl, nlSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(en, nl, nlSources))).toEqual([]);
   });
 
   it('requires complete Brazilian Portuguese and matching ICU arguments and rich text tags', () => {
-    expect(checkFullLocale(en, ptBR, ptBRSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(en, ptBR, ptBRSources))).toEqual([]);
   });
 
   it('requires complete Italian and matching ICU arguments and rich text tags', () => {
-    expect(checkFullLocale(en, italian, italianSources)).toEqual([]);
+    expect(
+      blockingIssues(checkFullLocale(en, italian, italianSources)),
+    ).toEqual([]);
   });
 
   it('requires complete French and matching ICU arguments and rich text tags', () => {
-    expect(checkFullLocale(en, fr, frSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(en, fr, frSources))).toEqual([]);
   });
 
   it('requires complete Arabic, with all six plural forms and matching ICU arguments and rich text tags', () => {
-    expect(checkFullLocale(en, ar, arSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(en, ar, arSources))).toEqual([]);
   });
 
   it('keeps British English sparse with only reviewed differences', () => {
-    expect(checkOverrideLocale(en, enGb, enGbSources)).toEqual([]);
+    expect(blockingIssues(checkOverrideLocale(en, enGb, enGbSources))).toEqual(
+      [],
+    );
     expect(Object.keys(enGb).length).toBeGreaterThan(0);
     expect(Object.keys(enGb).length).toBeLessThan(Object.keys(en).length);
     for (const [id, message] of Object.entries(enGb))

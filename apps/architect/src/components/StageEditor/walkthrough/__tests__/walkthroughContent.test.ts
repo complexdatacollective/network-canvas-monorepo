@@ -25,6 +25,12 @@ const sharedSources = import.meta.glob<string>('../content/shared/*.md', {
   eager: true,
 });
 
+const stageSources = import.meta.glob<string>('../content/*.md', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
 const loadAll = async () =>
   new Map<string, Walkthrough>(
     await Promise.all(
@@ -112,5 +118,26 @@ describe('walkthrough content', () => {
       ),
     );
     expect(unknown).toEqual([]);
+  });
+
+  // A logic block shows or hides whole paragraphs and fields. Wording that
+  // changes within a sentence or a question, such as a question worded for
+  // each person, needs inline logic: the toolbar's **Logic** button. A form
+  // cannot contain the same field twice, so two versions of one question in a
+  // logic block cannot be made.
+  it('points wording that changes by case at inline logic, not a logic block', () => {
+    const sources = { ...stageSources, ...sharedSources };
+    const misdirected = Object.entries(sources).flatMap(([path, source]) =>
+      source
+        .split(/\n\s*\n/)
+        .filter(
+          (paragraph) =>
+            /\bword(s|ed|ing)?\b/i.test(paragraph) &&
+            /logic block/i.test(paragraph) &&
+            !paragraph.includes('**Logic**'),
+        )
+        .map((paragraph) => `${path}: ${paragraph.trim()}`),
+    );
+    expect(misdirected).toEqual([]);
   });
 });

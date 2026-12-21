@@ -45,13 +45,15 @@ import { testVariableId } from '../../../testing/testId.ts';
  * mounting this pane alone over a real host would be mounting a whole editor —
  * and what these tests are about is the pane, not the plumbing. The integration
  * criteria (the two named regions, a question appearing as it is typed, the
- * control changing, an option added in the codebook) are asserted in
- * `FormFieldsSection.test.tsx`, through the real dialog over the real host.
+ * control changing, an option added in the codebook) are asserted in the
+ * network composer's own tests, through the real dialog over the real host.
  *
  * `vi.hoisted` because `vi.mock`'s factory runs before the module body.
  */
 const mocks = await vi.hoisted(async () => {
   const testIds = await import('../../../testing/testId.ts');
+  const { withDefaultNodeLabel } =
+    await import('@codaco/protocol-validation/testing');
   const ids = {
     PERSON_TYPE: testIds.testTypeId('person'),
     AGE: testIds.testVariableId('age'),
@@ -59,7 +61,7 @@ const mocks = await vi.hoisted(async () => {
     SATISFACTION: testIds.testVariableId('satisfaction'),
     CONSENTS: testIds.testVariableId('consents'),
   };
-  const person = {
+  const person = withDefaultNodeLabel({
     name: 'Person',
     color: 'node-color-seq-1' as const,
     shape: { default: 'circle' as const },
@@ -92,7 +94,7 @@ const mocks = await vi.hoisted(async () => {
         validation: { required: true },
       },
     },
-  };
+  });
   const context: ProtocolBuilderProtocolContext = {
     codebook: { node: { [ids.PERSON_TYPE]: person } },
     assets: {},
@@ -113,7 +115,7 @@ const { default: FieldPreviewPane } = await import('../FieldPreviewPane.tsx');
 // Asserted as literals rather than by formatting the descriptor the component
 // read: re-formatting would pass whatever the catalog said, including nothing.
 const SHARED_ATTRIBUTE =
-  'When selecting an existing attribute, changes you make to the input control or validation options will also change other uses of this attribute.';
+  'This field uses an existing attribute. If you change the validation rules or the values that participants can choose, the change also applies everywhere else that the attribute is used.';
 const EMPTY_STATE =
   'Select an attribute and input control to preview this field.';
 const REQUIRED_EN = 'You must answer this question before continuing.';
@@ -210,7 +212,6 @@ function LocaleFrame({
 }
 
 type PreviewOptions = Readonly<{
-  mode?: 'form' | 'composer';
   subject?: CodebookSubject | undefined;
   locale?: string;
   localization?: ProtocolLocalization;
@@ -236,7 +237,6 @@ const mountPreview = (
           {options.fields}
           <FieldPreviewPane
             subject={'subject' in options ? options.subject : PERSON}
-            {...(options.mode === undefined ? {} : { mode: options.mode })}
             item={item}
           />
         </Form>
@@ -283,11 +283,26 @@ describe('FieldPreviewPane', () => {
     expect(preview).toHaveTextContent(SHARED_ATTRIBUTE);
   });
 
+  /**
+   * A composer field keeps its own input control and that control's settings
+   * on the stage, so changing them here changes no other use of the
+   * attribute. Only the attribute's choice values and validation rules are
+   * written to the codebook. The notice must not say that the control is
+   * shared.
+   */
+  it('does not say that the input control is shared with other uses', () => {
+    renderPreview({ variable: AGE, component: 'Number' });
+
+    const notice = screen.getByText(/existing attribute/);
+    expect(notice).toHaveTextContent(SHARED_ATTRIBUTE);
+    expect(notice).not.toHaveTextContent(/input control/i);
+  });
+
   it('does not show the notice while an attribute is being invented', () => {
     renderPreview({
       variable: CREATE_NEW_ATTRIBUTE,
       _newVariableName: 'Nickname',
-      _component: 'Text',
+      component: 'Text',
     });
 
     expect(screen.queryByText(SHARED_ATTRIBUTE)).not.toBeInTheDocument();
@@ -329,47 +344,13 @@ describe('FieldPreviewPane', () => {
     expect(screen.getByText('Completely')).toBeVisible();
   });
 
-  it('drops the attribute’s settings from the preview once the row has cleared them', () => {
-    renderPreview(
-      { variable: SATISFACTION },
-      {
-        fields: (
-          <Field
-            name="_parameters"
-            label="Cleared settings"
-            component={InputField}
-          />
-        ),
-      },
-    );
-
-    expect(screen.queryByText('Not at all')).not.toBeInTheDocument();
-    expect(screen.queryByText('Completely')).not.toBeInTheDocument();
-  });
-
-  it('previews an invented attribute under the question being typed', () => {
-    renderPreview({
-      variable: CREATE_NEW_ATTRIBUTE,
-      _newVariableName: 'Nickname',
-      _component: 'Text',
-      prompt: en('Research_Question_Á1'),
-    });
-
-    expect(
-      screen.getByRole('textbox', { name: 'Research_Question_Á1' }),
-    ).toBeVisible();
-  });
-
   it('names a composer’s field by its label, and stands in when it has none', () => {
-    renderPreview(
-      {
-        id: 'field-L351',
-        variable: AGE,
-        component: 'Number',
-        label: en('Research_Label_Á1'),
-      },
-      { mode: 'composer' },
-    );
+    renderPreview({
+      id: 'field-L351',
+      variable: AGE,
+      component: 'Number',
+      label: en('Research_Label_Á1'),
+    });
     expect(
       screen.getByRole('spinbutton', { name: 'Research_Label_Á1' }),
     ).toBeVisible();
@@ -377,8 +358,8 @@ describe('FieldPreviewPane', () => {
     cleanup();
 
     // No label written yet. The attribute's own name is never a caption, so
-    // the stand-in the form family uses stands in here too.
-    renderPreview({ variable: AGE, component: 'Number' }, { mode: 'composer' });
+    // the stand-in is shown instead.
+    renderPreview({ variable: AGE, component: 'Number' });
     expect(
       screen.getByRole('spinbutton', {
         name: 'Your question will appear here.',
@@ -392,15 +373,12 @@ describe('FieldPreviewPane', () => {
   it('treats a caption of nothing but spaces as nothing authored', () => {
     // The same rule the schema applies: text of nothing but spaces says
     // nothing, so a stray space is not a caption.
-    renderPreview(
-      {
-        id: 'field-L380',
-        variable: AGE,
-        component: 'Number',
-        label: en('   '),
-      },
-      { mode: 'composer' },
-    );
+    renderPreview({
+      id: 'field-L380',
+      variable: AGE,
+      component: 'Number',
+      label: en('   '),
+    });
     expect(
       screen.getByRole('spinbutton', {
         name: 'Your question will appear here.',
@@ -410,10 +388,12 @@ describe('FieldPreviewPane', () => {
     cleanup();
 
     // An emptied box reads the same way, and an authored one still wins.
-    renderPreview(
-      { id: 'field-L393', variable: AGE, component: 'Number', label: en('') },
-      { mode: 'composer' },
-    );
+    renderPreview({
+      id: 'field-L393',
+      variable: AGE,
+      component: 'Number',
+      label: en(''),
+    });
     expect(
       screen.getByRole('spinbutton', {
         name: 'Your question will appear here.',
@@ -422,23 +402,20 @@ describe('FieldPreviewPane', () => {
 
     cleanup();
 
-    renderPreview(
-      {
-        id: 'field-L405',
-        variable: AGE,
-        component: 'Number',
-        label: en('Research_Label_Á1'),
-      },
-      { mode: 'composer' },
-    );
+    renderPreview({
+      id: 'field-L405',
+      variable: AGE,
+      component: 'Number',
+      label: en('Research_Label_Á1'),
+    });
     expect(
       screen.getByRole('spinbutton', { name: 'Research_Label_Á1' }),
     ).toBeVisible();
 
     cleanup();
 
-    // And the form family's question, which is read by the same rule.
-    renderPreview({ variable: AGE, prompt: en('  \n  ') });
+    // Line breaks are spaces too.
+    renderPreview({ variable: AGE, component: 'Number', label: en('  \n  ') });
     expect(
       screen.getByRole('spinbutton', {
         name: 'Your question will appear here.',
@@ -452,8 +429,8 @@ describe('FieldPreviewPane', () => {
     renderPreview({
       variable: CREATE_NEW_ATTRIBUTE,
       _newVariableName: 'Nickname',
-      _component: 'Text',
-      prompt: en('Research_Question_Á2'),
+      component: 'Text',
+      label: en('Research_Question_Á2'),
     });
 
     expect(
@@ -468,8 +445,8 @@ describe('FieldPreviewPane', () => {
     renderPreview({
       variable: CREATE_NEW_ATTRIBUTE,
       _newVariableName: 'Nickname',
-      _component: 'Number',
-      prompt: en('Research_Question_Á2'),
+      component: 'Number',
+      label: en('Research_Question_Á2'),
     });
 
     expect(
@@ -493,8 +470,8 @@ describe('FieldPreviewPane', () => {
     // would be right; throwing on `options.map` would not.
     renderPreview({
       variable: CREATE_NEW_ATTRIBUTE,
-      _component: 'RadioGroup',
-      prompt: en('How often?'),
+      component: 'RadioGroup',
+      label: en('How often?'),
     });
 
     const group = screen.getByRole('radiogroup', { name: 'How often?' });
@@ -505,9 +482,9 @@ describe('FieldPreviewPane', () => {
     const pane = renderPreview({
       variable: CREATE_NEW_ATTRIBUTE,
       _newVariableName: 'closeness',
-      _component: 'VisualAnalogScale',
-      _parameters: { minLabel: en('Not close'), maxLabel: en('Very close') },
-      prompt: en('How close are you?'),
+      component: 'VisualAnalogScale',
+      parameters: { minLabel: en('Not close'), maxLabel: en('Very close') },
+      label: en('How close are you?'),
     });
 
     expect(within(pane).getByText('Not close')).toBeVisible();
@@ -521,14 +498,14 @@ describe('FieldPreviewPane', () => {
     const pane = renderPreview({
       variable: CREATE_NEW_ATTRIBUTE,
       _newVariableName: 'closeness',
-      _component: 'VisualAnalogScale',
-      _parameters: {
+      component: 'VisualAnalogScale',
+      parameters: {
         minLabel: en('Not close on {today}'),
         maxLabel: en(
           '{today, select, missing {Very} other {Very, on {today}}}',
         ),
       },
-      prompt: en('How close are you?'),
+      label: en('How close are you?'),
     });
 
     expect(within(pane).getByText('Not close on [today]')).toBeVisible();
@@ -539,12 +516,12 @@ describe('FieldPreviewPane', () => {
     renderPreview({
       variable: CREATE_NEW_ATTRIBUTE,
       _newVariableName: 'frequency',
-      _component: 'RadioGroup',
+      component: 'RadioGroup',
       _options: [
         { label: en('Daily'), value: 'daily' },
         { label: en('Weekly'), value: 'weekly' },
       ],
-      prompt: en('How often?'),
+      label: en('How often?'),
     });
 
     const group = screen.getByRole('radiogroup', { name: 'How often?' });
@@ -561,12 +538,12 @@ describe('FieldPreviewPane', () => {
     // the kind-and-control pairing alone cannot tell the rebinding apart. The
     // answer typed for the first must not stand under the second's question
     // and be checked against the second's rules.
-    const previewOf = (variable: string, prompt: string) => (
+    const previewOf = (variable: string, label: string) => (
       <ProtocolLocalizationProvider localization={ENGLISH}>
         <Form onSubmit={() => ({ success: true as const })}>
           <FieldPreviewPane
             subject={PERSON}
-            item={{ variable, prompt: en(prompt) }}
+            item={{ variable, label: en(label) }}
           />
         </Form>
       </ProtocolLocalizationProvider>
@@ -592,10 +569,7 @@ describe('FieldPreviewPane', () => {
     // it. The interview refuses such a row outright — `createFieldMetadata`
     // throws on a missing codebook entry — so a kind inferred from the control
     // would preview a working field the participant can never meet.
-    renderPreview(
-      { variable: DEPARTED, component: 'Number' },
-      { mode: 'composer' },
-    );
+    renderPreview({ variable: DEPARTED, component: 'Number' });
 
     expect(screen.getByText(EMPTY_STATE)).toBeVisible();
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
@@ -608,7 +582,7 @@ describe('FieldPreviewPane', () => {
     // The row keeps the control it was given for the attribute it used to
     // collect for a render or two after it is rebound. That pairing is one the
     // protocol schema refuses, so the attribute's own control answers instead.
-    renderPreview({ variable: AGE, _component: 'CheckboxGroup' });
+    renderPreview({ variable: AGE, component: 'CheckboxGroup' });
 
     expect(
       screen.getByRole('spinbutton', {
@@ -619,7 +593,7 @@ describe('FieldPreviewPane', () => {
   });
 
   it('runs the attribute’s own rules against a trial answer without touching the draft', async () => {
-    const item = { variable: CONSENTS, prompt: en('Research_Question_Á1') };
+    const item = { variable: CONSENTS, label: en('Research_Question_Á1') };
     const original = structuredClone(item);
     const submitAuthoring = vi.fn(() => ({ success: true as const }));
     renderPreview(item, { probe: true, onSubmit: submitAuthoring });
@@ -645,7 +619,7 @@ describe('FieldPreviewPane', () => {
   it('reads the pane in Architect’s language and the participant’s field in the protocol’s, leaving authored words alone', async () => {
     const item = {
       variable: CONSENTS,
-      prompt: en('Research_Question_Á1'),
+      label: en('Research_Question_Á1'),
       hint: en('Authored_Hint_Á1'),
     };
     const original = structuredClone(item);
@@ -657,7 +631,7 @@ describe('FieldPreviewPane', () => {
     });
 
     expect(preview).toHaveTextContent(
-      'Al seleccionar un atributo existente, los cambios que hagas en el control de entrada o las opciones de validación también afectarán a los demás usos de ese atributo.',
+      'Este campo usa un atributo existente. Si cambias las reglas de validación o los valores que pueden elegir quienes participan, el cambio también se aplica en todos los demás lugares donde se usa el atributo.',
     );
     const field = await screen.findByRole('radio', { name: 'Yes' });
     const check = within(preview).getByRole('button', {
@@ -697,7 +671,7 @@ describe('FieldPreviewPane', () => {
     });
     try {
       await renderPreviewLoading(
-        { variable: CONSENTS, prompt: { es: 'Pregunta_Á1' } },
+        { variable: CONSENTS, label: { es: 'Pregunta_Á1' } },
         { localization: { defaultLocale: 'es', locales: ['es', 'en'] } },
       );
       const field = await screen.findByRole('radio', { name: 'Sí' });
@@ -712,7 +686,7 @@ describe('FieldPreviewPane', () => {
   });
 
   it('keeps a participant scale’s own popup inside the locale region and the portal boundary', async () => {
-    const item = { variable: SATISFACTION, prompt: en('Research_Scale_Á1') };
+    const item = { variable: SATISFACTION, label: en('Research_Scale_Á1') };
     const original = structuredClone(item);
     await renderPreviewLoading(item, { locale: 'es', probe: true });
 
@@ -731,20 +705,14 @@ describe('FieldPreviewPane', () => {
     expect(item).toEqual(original);
   });
 
-  it('previews a composer’s invented attribute from the control it chose', () => {
-    // The composer's row keeps its control on its own `component` rather than
-    // the `_component` the form family's dialog writes, so this pins that the
-    // preview reads the composer's own key.
-    renderPreview(
-      {
-        id: 'field-L713',
-        variable: CREATE_NEW_ATTRIBUTE,
-        _newVariableName: 'favouriteFood',
-        component: 'Text',
-        label: en('Favourite food'),
-      },
-      { mode: 'composer' },
-    );
+  it('previews an invented attribute from the control the row chose, under the label being typed', () => {
+    renderPreview({
+      id: 'field-L713',
+      variable: CREATE_NEW_ATTRIBUTE,
+      _newVariableName: 'favouriteFood',
+      component: 'Text',
+      label: en('Favourite food'),
+    });
 
     expect(
       screen.getByRole('textbox', { name: 'Favourite food' }),
@@ -758,15 +726,12 @@ describe('FieldPreviewPane', () => {
     // interview refuses such a row outright, so a preview assembled from the
     // control the row still carries would show a working field the participant
     // will never meet.
-    renderPreview(
-      {
-        id: 'field-L735',
-        variable: FAVOURITE_FOOD,
-        component: 'Text',
-        label: en('Favourite food'),
-      },
-      { mode: 'composer' },
-    );
+    renderPreview({
+      id: 'field-L735',
+      variable: FAVOURITE_FOOD,
+      component: 'Text',
+      label: en('Favourite food'),
+    });
 
     expect(screen.getByText(EMPTY_STATE)).toBeVisible();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
@@ -780,7 +745,7 @@ describe('FieldPreviewPane', () => {
     renderPreview(
       {
         variable: AGE,
-        prompt: { en: 'How old are you?', es: '¿Cuántos años tienes?' },
+        label: { en: 'How old are you?', es: '¿Cuántos años tienes?' },
       },
       { localization: bilingual },
     );
@@ -791,7 +756,7 @@ describe('FieldPreviewPane', () => {
     cleanup();
 
     renderPreview(
-      { variable: AGE, prompt: en('How old are you?') },
+      { variable: AGE, label: en('How old are you?') },
       { localization: bilingual },
     );
     expect(
@@ -822,8 +787,8 @@ describe('FieldPreviewPane', () => {
     const frequencyRow = (overrides: Record<string, unknown> = {}) => ({
       variable: CREATE_NEW_ATTRIBUTE,
       _newVariableName: 'frequency',
-      _component: 'RadioGroup',
-      prompt: translated('How often?', '¿Con qué frecuencia?'),
+      component: 'RadioGroup',
+      label: translated('How often?', '¿Con qué frecuencia?'),
       hint: translated('Pick one.', 'Elige una.'),
       _options: [
         { label: translated('Daily', 'Diario'), value: 'daily' },
@@ -836,9 +801,9 @@ describe('FieldPreviewPane', () => {
     const closenessRow = (parameters: Record<string, unknown> = {}) => ({
       variable: CREATE_NEW_ATTRIBUTE,
       _newVariableName: 'closeness',
-      _component: 'VisualAnalogScale',
-      prompt: translated('How close are you?', '¿Qué tan cerca están?'),
-      _parameters: {
+      component: 'VisualAnalogScale',
+      label: translated('How close are you?', '¿Qué tan cerca están?'),
+      parameters: {
         minLabel: translated('Not close', 'Nada cerca'),
         maxLabel: translated('Very close', 'Muy cerca'),
         ...parameters,
@@ -867,7 +832,7 @@ describe('FieldPreviewPane', () => {
     }
 
     it('draws no language menu for a protocol written in one language', () => {
-      renderPreview({ variable: AGE, prompt: en('How old are you?') });
+      renderPreview({ variable: AGE, label: en('How old are you?') });
 
       expect(
         screen.queryByRole('button', { name: /Editing language/ }),
@@ -876,7 +841,7 @@ describe('FieldPreviewPane', () => {
 
     it('offers the protocol’s languages in the pane’s own region', () => {
       const preview = renderPreview(
-        { variable: AGE, prompt: translated('How old?', '¿Qué edad?') },
+        { variable: AGE, label: translated('How old?', '¿Qué edad?') },
         { localization: BILINGUAL },
       );
 
@@ -889,7 +854,7 @@ describe('FieldPreviewPane', () => {
       renderPreview(
         {
           variable: AGE,
-          prompt: translated('How old are you?', '¿Cuántos años tienes?'),
+          label: translated('How old are you?', '¿Cuántos años tienes?'),
         },
         { localization: BILINGUAL },
       );
@@ -912,7 +877,7 @@ describe('FieldPreviewPane', () => {
       // preview stands in for that boundary: the Spanish fallback sits in the
       // English region the participant chose, as it would in the interview.
       renderPreview(
-        { variable: AGE, prompt: { es: '¿Cuántos años tienes?' } },
+        { variable: AGE, label: { es: '¿Cuántos años tienes?' } },
         { localization: { defaultLocale: 'es', locales: ['es', 'en'] } },
       );
 
@@ -929,7 +894,7 @@ describe('FieldPreviewPane', () => {
 
     it('lays the field out right to left for a right-to-left protocol language', () => {
       renderPreview(
-        { variable: AGE, prompt: { ar: 'كم عمرك؟' } },
+        { variable: AGE, label: { ar: 'كم عمرك؟' } },
         { localization: { defaultLocale: 'ar', locales: ['ar'] } },
       );
 
@@ -956,7 +921,7 @@ describe('FieldPreviewPane', () => {
 
     it('moves every localized field to the language chosen from the preview', async () => {
       renderPreview(
-        { variable: AGE, prompt: translated('How old?', '¿Qué edad?') },
+        { variable: AGE, label: translated('How old?', '¿Qué edad?') },
         {
           localization: BILINGUAL,
           fields: <EditingLanguageProbe />,
@@ -973,7 +938,7 @@ describe('FieldPreviewPane', () => {
       ['every word is written in both languages', frequencyRow(), []],
       [
         'the caption has no Spanish',
-        frequencyRow({ prompt: en('How often?') }),
+        frequencyRow({ label: en('How often?') }),
         ['es'],
       ],
       [
@@ -994,7 +959,7 @@ describe('FieldPreviewPane', () => {
       [
         'only the Spanish is written',
         frequencyRow({
-          prompt: { es: '¿Con qué frecuencia?' },
+          label: { es: '¿Con qué frecuencia?' },
           hint: { es: 'Elige una.' },
           _options: [{ label: { es: 'Diario' }, value: 'daily' }],
         }),
@@ -1057,7 +1022,7 @@ describe('FieldPreviewPane', () => {
       <Form onSubmit={() => ({ success: true as const })}>
         <FieldPreviewPane
           subject={PERSON}
-          item={{ variable: AGE, prompt: en('How old are you?') }}
+          item={{ variable: AGE, label: en('How old are you?') }}
         />
       </Form>,
     );

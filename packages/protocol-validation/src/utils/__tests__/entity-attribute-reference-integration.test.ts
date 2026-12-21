@@ -74,7 +74,8 @@ describe('entity-attribute references against the real v9 schema', () => {
     const issues = validateEntityAttributeReferences(broken);
     expect(issues).toContainEqual({
       code: 'custom',
-      message: 'The attribute "start" does not exist in the codebook',
+      message:
+        'This setting uses an attribute that is not in the codebook. Choose another attribute.',
       path: [
         'codebook',
         'node',

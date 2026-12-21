@@ -1,5 +1,6 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 
+import { quotedNameListValue } from '../naming/quotedNameList.ts';
 import type { CodebookRefusal } from '../state/codebookRefusal.ts';
 
 const messages = defineMessages({
@@ -157,7 +158,7 @@ export function codebookRefusalMessage(refusal: CodebookRefusal): string {
     case 'endpointRulesLeaveStageWithoutWork':
       return createMessageError(messages.endpointRulesLeaveStageWithoutWork, {
         count: refusal.stages.length,
-        stages: { list: refusal.stages.map((stage) => `"${stage}"`) },
+        stages: quotedNameListValue(refusal.stages),
       });
     case 'createdTypeUnavailable':
       return createMessageError(messages.createdTypeUnavailable, {
@@ -168,7 +169,7 @@ export function codebookRefusalMessage(refusal: CodebookRefusal): string {
         messages.endpointRulesLeaveOneToManyTypesUnworkable,
         {
           count: refusal.stages.length,
-          stages: { list: refusal.stages.map((stage) => `"${stage}"`) },
+          stages: quotedNameListValue(refusal.stages),
         },
       );
     case 'promotionFailed':

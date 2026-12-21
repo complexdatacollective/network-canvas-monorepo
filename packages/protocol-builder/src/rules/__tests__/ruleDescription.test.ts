@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import {
+  createAppIntl,
+  FIRST_STRONG_ISOLATE,
+  POP_DIRECTIONAL_ISOLATE,
+} from '@codaco/app-i18n/messages';
+import {
+  type Codebook,
+  dynamicValueNameFor,
+} from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
+import type { FunctionRuleSource } from '../../fields/dynamicText/editorEnvironment.ts';
 import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
-import { describeRule } from '../ruleDescription.ts';
+import { functionRuleReadingOf } from '../ruleCodebookSource.ts';
+import { describeRule, type FunctionRuleReading } from '../ruleDescription.ts';
 import { testCodebook } from './fixtures.ts';
 
 const PERSON = testTypeId('person');
@@ -68,7 +79,25 @@ describe('describeRule', () => {
       type: 'layout',
       missing: false,
     });
-    expect(description.text).toBe('Person where Home');
+    // Its answer is the node's position, so the sentence says the node has
+    // been placed in the layout, and there is no comparison to read after it.
+    expect(description.text).toBe('Person placed in the Home layout');
+    expect(description.operator.text).toBe('');
+    expect(description.columns).toBe(false);
+    expect(description.problems).toEqual([]);
+  });
+
+  it('describes a rule asking that a node has not been placed in a layout', () => {
+    const description = describeRule({
+      rule: {
+        id: 'rule-layout-absent',
+        type: 'node',
+        options: { type: PERSON, attribute: HOME, operator: 'NOT_EXISTS' },
+      },
+      codebook,
+    });
+
+    expect(description.text).toBe('Person not placed in the Home layout');
     expect(description.problems).toEqual([]);
   });
 
@@ -93,10 +122,12 @@ describe('describeRule', () => {
       type: 'categorical',
       missing: false,
     });
-    expect(description.operand?.items).toEqual(['Happy', 'Sad']);
-    expect(description.operand?.authoredLabels).toBe(true);
+    expect(description.operand?.items).toEqual([
+      { value: 'Happy', authoredLabel: true },
+      { value: 'Sad', authoredLabel: true },
+    ]);
     expect(description.columns).toBe(true);
-    expect(description.text).toBe('Person where Mood includes Happy, Sad');
+    expect(description.text).toBe('Person where Mood includes Happy and Sad');
     expect(description.problems).toEqual([]);
   });
 
@@ -116,8 +147,8 @@ describe('describeRule', () => {
     });
 
     expect(description.operand).toEqual({
-      items: ['.*abc.*'],
-      authoredLabels: false,
+      items: [{ value: '.*abc.*', authoredLabel: false }],
+      listType: 'conjunction',
     });
   });
 
@@ -140,8 +171,8 @@ describe('describeRule', () => {
     // this operand is not one of them: it is a regular expression, and
     // Markdown eats the very characters that make it one.
     expect(description.operand).toEqual({
-      items: ['.*happy.*'],
-      authoredLabels: false,
+      items: [{ value: '.*happy.*', authoredLabel: false }],
+      listType: 'conjunction',
     });
   });
 
@@ -160,7 +191,10 @@ describe('describeRule', () => {
       codebook,
     });
 
-    expect(description.operand).toEqual({ items: [1], authoredLabels: false });
+    expect(description.operand).toEqual({
+      items: [{ value: 1, authoredLabel: false }],
+      listType: 'conjunction',
+    });
     expect(description.text).toBe(
       'Person where Mood has selected options greater than 1',
     );
@@ -182,12 +216,12 @@ describe('describeRule', () => {
 
     expect(description.entity).toEqual({
       kind: 'ego',
-      label: 'Ego',
+      label: 'Participant',
       missing: false,
     });
     expect(description.operator.text).toBe('that is exactly equal to');
     expect(description.text).toBe(
-      'Ego has EgoName that is exactly equal to Alex',
+      'Participant has EgoName that is exactly equal to Alex',
     );
   });
 
@@ -217,16 +251,15 @@ describe('describeRule', () => {
   });
 
   /**
-   * The editor no longer offers `EXISTS`/`NOT_EXISTS` against an attribute —
-   * an unanswered attribute is already covered by the presence rule above it —
-   * but protocols authored before it stopped still hold them, and Architect
-   * reads them as "Person where Age" / "Person without Age". The operator IS
-   * the word that introduces the attribute here, so writing the connector as
-   * well and then repeating the operator after the name produced "Person where
-   * Age where".
+   * `EXISTS`/`NOT_EXISTS` against an attribute asks whether it has an answer,
+   * in skip logic and filters as in conditions. The editor offers both for
+   * every attribute, so the sentence names the comparison after the same
+   * subject as every other attribute rule: "Person where Age has an answer".
+   * Ending at the attribute ("Person where Age") read as a rule that had not
+   * been finished.
    */
   describe('a rule about whether an attribute was answered', () => {
-    it('reads an alter rule the way Architect does', () => {
+    it('names the comparison after the attribute', () => {
       const description = describeRule({
         rule: {
           id: 'rule-13',
@@ -236,13 +269,12 @@ describe('describeRule', () => {
         codebook,
       });
 
-      expect(description.text).toBe('Person where Age');
-      expect(description.attributePresence).toBe(true);
-      expect(description.columns).toBe(false);
+      expect(description.text).toBe('Person where Age has an answer');
+      expect(description.columns).toBe(true);
       expect(description.problems).toEqual([]);
     });
 
-    it('reads its negative the way Architect does', () => {
+    it('names its negative after the attribute', () => {
       const description = describeRule({
         rule: {
           id: 'rule-14',
@@ -252,8 +284,7 @@ describe('describeRule', () => {
         codebook,
       });
 
-      expect(description.text).toBe('Person without Age');
-      expect(description.attributePresence).toBe(true);
+      expect(description.text).toBe('Person where Age has no answer');
     });
 
     it('addresses the same rule about the ego in the ego voice', () => {
@@ -266,8 +297,9 @@ describe('describeRule', () => {
         codebook,
       });
 
-      expect(description.text).toBe('Ego has EgoName');
-      expect(description.attributePresence).toBe(true);
+      expect(description.text).toBe(
+        'Participant has EgoName that has an answer',
+      );
     });
 
     it('leaves a legacy operand out of the sentence', () => {
@@ -288,7 +320,7 @@ describe('describeRule', () => {
       });
 
       expect(description.operand).toBeUndefined();
-      expect(description.text).toBe('Person where Age');
+      expect(description.text).toBe('Person where Age has an answer');
     });
 
     it('does not report the operator the schema still accepts as invalid', () => {
@@ -831,11 +863,11 @@ describe('describeRule', () => {
      */
     const sparseCodebook: Readonly<Codebook> = Object.freeze({
       node: {
-        [PERSON]: {
+        [PERSON]: nodeTypeFixture({
           name: '',
           color: 'node-color-seq-2',
           shape: { default: 'square' },
-        },
+        }),
       },
       edge: { [FRIEND]: { name: '' } },
     });
@@ -910,7 +942,9 @@ describe('describeRule', () => {
       // holds, and is written out as it stands. Dropping it read the rule back
       // as "Person where Age is exactly" — a sentence about a comparison the
       // rule does not make, and the one rule the researcher most needs to see.
-      expect(description.operand?.items).toEqual(['{"nested":true}']);
+      expect(description.operand?.items).toEqual([
+        { value: '{"nested":true}', authoredLabel: false },
+      ]);
       expect(description.text).toBe(
         'Person where Age is exactly equal to {"nested":true}',
       );
@@ -935,7 +969,7 @@ describe('describeRule', () => {
         },
         codebook: {
           node: {
-            [PERSON]: {
+            [PERSON]: nodeTypeFixture({
               name: 'Person',
               color: 'node-color-seq-2',
               shape: { default: 'square' },
@@ -957,12 +991,14 @@ describe('describeRule', () => {
                   ],
                 },
               },
-            },
+            }),
           },
         },
       });
 
-      expect(description.operand?.items).toEqual(['true']);
+      expect(description.operand?.items).toEqual([
+        { value: 'true', authoredLabel: false },
+      ]);
       expect(description.problems.map((problem) => problem.code)).toContain(
         'unusableOption',
       );
@@ -988,7 +1024,7 @@ describe('describeRule', () => {
 describe('a problem beside an operator that negates its comparison', () => {
   const yearCodebook: Readonly<Codebook> = {
     node: {
-      [PERSON]: {
+      [PERSON]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -1000,7 +1036,7 @@ describe('a problem beside an operator that negates its comparison', () => {
             parameters: { type: 'year' },
           },
         },
-      },
+      }),
     },
   } as unknown as Codebook;
 
@@ -1049,7 +1085,7 @@ describe('a problem beside an operator that negates its comparison', () => {
   it('makes no never-match claim in any date message', () => {
     const boundedCodebook: Readonly<Codebook> = {
       node: {
-        [PERSON]: {
+        [PERSON]: nodeTypeFixture({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -1065,7 +1101,7 @@ describe('a problem beside an operator that negates its comparison', () => {
               },
             },
           },
-        },
+        }),
       },
     } as unknown as Codebook;
 
@@ -1155,5 +1191,352 @@ describe('a rule that counts edges', () => {
     expect(description.problems.map((problem) => problem.code)).toEqual([
       'missingEntityType',
     ]);
+  });
+});
+
+describe('a rule that asks whether the node is the participant', () => {
+  it('says which answer it matches', () => {
+    const is = describeRule({
+      rule: { id: testId('is'), type: 'participant', options: { is: true } },
+      codebook,
+    });
+    const isNot = describeRule({
+      rule: {
+        id: testId('is-not'),
+        type: 'participant',
+        options: { is: false },
+      },
+      codebook,
+    });
+
+    expect(is.text).toBe('The node is the participant');
+    expect(is.target).toBe('node');
+    expect(is.problems).toEqual([]);
+    expect(isNot.text).toBe('The node is not the participant');
+  });
+
+  it('is refused where the rule set asks nothing about nodes', () => {
+    const description = describeRule({
+      rule: {
+        id: testId('ego-only'),
+        type: 'participant',
+        options: { is: true },
+      },
+      codebook,
+      targets: ['ego'],
+    });
+
+    expect(description.problems.map(({ code }) => code)).toEqual([
+      'targetNotOffered',
+    ]);
+  });
+
+  it('is unfinished until it says which answer it matches', () => {
+    const description = describeRule({
+      rule: { id: testId('unfinished'), type: 'participant', options: {} },
+      codebook,
+    });
+
+    expect(description.problems.map(({ code }) => code)).toEqual([
+      'incomplete',
+    ]);
+  });
+});
+
+describe('a rule that compares the result of a function', () => {
+  const NUMBER = testId('function/number');
+  const functions: FunctionRuleReading = {
+    label: (id) => (id === NUMBER ? 'Node number' : undefined),
+    resultType: (id) => (id === NUMBER ? 'number' : undefined),
+  };
+  const rule = (options: Record<string, unknown>) => ({
+    id: testId('rule/function'),
+    type: 'function',
+    options,
+  });
+
+  it('reads as the function, the comparison and the value', () => {
+    const description = describeRule({
+      rule: rule({ function: NUMBER, operator: 'GREATER_THAN', value: 2 }),
+      codebook,
+      functions,
+    });
+    expect(description.text).toBe('Node number is greater than 2');
+    expect(description.problems).toEqual([]);
+  });
+
+  it('says that a function has an answer, or has none', () => {
+    expect(
+      describeRule({
+        rule: rule({ function: NUMBER, operator: 'EXISTS' }),
+        codebook,
+        functions,
+      }).text,
+    ).toBe('Node number has an answer');
+    expect(
+      describeRule({
+        rule: rule({ function: NUMBER, operator: 'NOT_EXISTS' }),
+        codebook,
+        functions,
+      }).text,
+    ).toBe('Node number has no answer');
+  });
+
+  it('refuses a comparison that the type of the result does not allow', () => {
+    expect(
+      describeRule({
+        rule: rule({ function: NUMBER, operator: 'CONTAINS', value: 'a' }),
+        codebook,
+        functions,
+      }).problems.map((problem) => problem.code),
+    ).toEqual(['invalidOperator']);
+  });
+
+  it('only checks for an answer from a function that reads an encrypted attribute', () => {
+    const KEPT_SECRET = testTypeId('person/encrypted');
+    const CODE_NAME = testVariableId('code name');
+    const INITIALS = testId('function/initials');
+    const reading = functionRuleReadingOf({
+      functions: {
+        [INITIALS]: {
+          function: 'initials',
+          from: {
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'node',
+              variableId: CODE_NAME,
+            }),
+          },
+        },
+        [NUMBER]: { function: 'nodeNumber', about: 'node' },
+      },
+      // Not read: the rules below are described by `label`.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stub that the readings asked of here never call
+      naming: {} as FunctionRuleSource['naming'],
+      codebook: {
+        node: {
+          [KEPT_SECRET]: nodeTypeFixture({
+            name: 'person',
+            variables: {
+              [CODE_NAME]: { name: 'secret', type: 'text', encrypted: true },
+            },
+          }),
+        },
+      },
+      entities: [{ role: 'node', entity: 'node', type: KEPT_SECRET }],
+    });
+    expect(reading.readsEncrypted?.(INITIALS)).toBe(true);
+    expect(reading.readsEncrypted?.(NUMBER)).toBe(false);
+
+    const encrypted: FunctionRuleReading = {
+      ...reading,
+      label: () => 'Initials',
+    };
+    const codesOf = (options: Record<string, unknown>) =>
+      describeRule({
+        rule: rule({ function: INITIALS, ...options }),
+        codebook,
+        functions: encrypted,
+      }).problems.map((problem) => problem.code);
+    expect(codesOf({ operator: 'EXACTLY', value: 'AL' })).toEqual([
+      'encryptedAttribute',
+    ]);
+    expect(codesOf({ operator: 'EXISTS' })).toEqual([]);
+    expect(codesOf({ operator: 'NOT_EXISTS' })).toEqual([]);
+  });
+
+  it('reports a function whose parameters were deleted', () => {
+    expect(
+      describeRule({
+        rule: rule({ function: testId('function/gone'), operator: 'EXISTS' }),
+        codebook,
+        functions,
+      }).problems.map((problem) => problem.code),
+    ).toEqual(['missingFunction']);
+  });
+
+  it('still says that it compares a function where the function cannot be named', () => {
+    // Read without the owner's functions, as a summary of the text may be.
+    expect(
+      describeRule({
+        rule: rule({ function: NUMBER, operator: 'GREATER_THAN', value: 3 }),
+        codebook,
+      }).text,
+    ).toBe('a function is greater than 3');
+    expect(
+      describeRule({
+        rule: rule({ function: testId('function/gone'), operator: 'EXISTS' }),
+        codebook,
+        functions,
+      }).text,
+    ).toBe('a function has an answer');
+  });
+
+  it('is refused where the rules cannot compare a function', () => {
+    const [problem] = describeRule({
+      rule: rule({ function: NUMBER, operator: 'EXISTS' }),
+      codebook,
+    }).problems;
+    expect(problem).toMatchObject({
+      code: 'targetNotOffered',
+      message: expect.stringContaining(
+        'but the rules in this rule set cannot compare the result of a function',
+      ),
+    });
+  });
+});
+
+/**
+ * A rule's operands are joined in the reader's own list grammar, with the word
+ * that says what the interview's predicate asks of them: "and" where the
+ * answer must include every option (a categorical answer, a list) or none of
+ * them, and "or" where an ordinal answer, a single option, must be one of
+ * them. The list words come from each language (CLDR), so the sentence never
+ * carries an English comma into Chinese or Arabic.
+ */
+describe('the operands of a rule, read as a list', () => {
+  const RATING = testVariableId('rating');
+  const NAMES = testVariableId('names');
+  const ONE_NAME = testVariableId('oneName');
+  const option = (variable: string, value: string, label: string) => ({
+    id: testId(`option/${variable}/${value}`),
+    label: { en: label },
+    value,
+  });
+  const listCodebook: Codebook = {
+    node: {
+      [PERSON]: nodeTypeFixture({
+        name: 'Person',
+        color: 'node-color-seq-2',
+        shape: { default: 'square' },
+        variables: {
+          [MOOD]: {
+            name: 'Mood',
+            type: 'categorical',
+            options: [
+              option('Mood', 'happy', 'Happy'),
+              option('Mood', 'sad', 'Sad'),
+              option('Mood', 'calm', 'Calm'),
+              option('Mood', 'joyful', 'سعيد'),
+            ],
+          },
+          [RATING]: {
+            name: 'Rating',
+            type: 'ordinal',
+            options: [
+              option('Rating', 'low', 'Low'),
+              option('Rating', 'high', 'High'),
+            ],
+          },
+          // Names whose first sound changes the Spanish list word: "e"
+          // before an i sound, "u" before an o sound.
+          [NAMES]: {
+            name: 'Names',
+            type: 'categorical',
+            options: [
+              option('Names', 'ana', 'Ana'),
+              option('Names', 'isabel', '**Isabel**'),
+            ],
+          },
+          [ONE_NAME]: {
+            name: 'One name',
+            type: 'ordinal',
+            options: [
+              option('OneName', 'ana', 'Ana'),
+              option('OneName', 'olga', 'Olga'),
+            ],
+          },
+        },
+      }),
+    },
+  };
+  const read = (
+    attribute: string,
+    operator: string,
+    value: readonly string[],
+    locale = 'en',
+  ) =>
+    describeRule({
+      rule: {
+        id: 'rule-list',
+        type: 'node',
+        options: { type: PERSON, attribute, operator, value },
+      },
+      codebook: listCodebook,
+      intl: createAppIntl({ locale }),
+    });
+  const isolated = (value: string) =>
+    `${FIRST_STRONG_ISOLATE}${value}${POP_DIRECTIONAL_ISOLATE}`;
+
+  it('reads the options that a list answer must all include with "and"', () => {
+    const description = read(MOOD, 'INCLUDES', ['happy', 'sad', 'calm']);
+    expect(description.operand?.listType).toBe('conjunction');
+    expect(description.text).toBe(
+      'Person where Mood includes Happy, Sad, and Calm',
+    );
+    expect(description.problems).toEqual([]);
+  });
+
+  it('reads the options that a single answer must be one of with "or"', () => {
+    const description = read(RATING, 'INCLUDES', ['low', 'high']);
+    expect(description.operand?.listType).toBe('disjunction');
+    expect(description.text).toBe('Person where Rating includes Low or High');
+    expect(description.problems).toEqual([]);
+  });
+
+  it('reads the options that an answer must include none of with "and"', () => {
+    expect(read(MOOD, 'EXCLUDES', ['happy', 'sad']).text).toBe(
+      'Person where Mood excludes Happy and Sad',
+    );
+    const ordinal = read(RATING, 'EXCLUDES', ['low', 'high']);
+    expect(ordinal.operand?.listType).toBe('conjunction');
+    expect(ordinal.text).toBe('Person where Rating excludes Low and High');
+  });
+
+  it('reads the options that a list answer must equal with "and"', () => {
+    expect(read(MOOD, 'EXACTLY', ['happy', 'sad']).text).toBe(
+      'Person where Mood is exactly equal to Happy and Sad',
+    );
+  });
+
+  it('uses the list words of Chinese', () => {
+    expect(
+      read(MOOD, 'INCLUDES', ['happy', 'sad', 'calm'], 'zh-Hans').text,
+    ).toMatch(/ Happy、Sad和Calm$/u);
+    expect(read(RATING, 'INCLUDES', ['low', 'high'], 'zh-Hans').text).toMatch(
+      / Low或High$/u,
+    );
+  });
+
+  it('uses the list words of Arabic, with each operand isolated', () => {
+    expect(read(RATING, 'INCLUDES', ['low', 'high'], 'ar').text).toMatch(
+      new RegExp(` ${isolated('Low')} أو ${isolated('High')}$`, 'u'),
+    );
+    expect(read(MOOD, 'INCLUDES', ['happy', 'sad'], 'ar').text).toMatch(
+      new RegExp(` ${isolated('Happy')} و${isolated('Sad')}$`, 'u'),
+    );
+  });
+
+  it('isolates a right-to-left label among left-to-right words', () => {
+    expect(read(MOOD, 'INCLUDES', ['happy', 'joyful']).text).toBe(
+      `Person where Mood includes Happy and ${isolated('سعيد')}`,
+    );
+  });
+
+  it('chooses the Spanish list word by the sound of the label that it shows', () => {
+    // The label is `**Isabel**`: the word that it shows begins with an i
+    // sound, which its Markdown would hide.
+    expect(read(NAMES, 'INCLUDES', ['ana', 'isabel'], 'es').text).toMatch(
+      / Ana e Isabel$/u,
+    );
+    expect(read(ONE_NAME, 'INCLUDES', ['ana', 'olga'], 'es').text).toMatch(
+      / Ana u Olga$/u,
+    );
+  });
+
+  it('shows an option label as the words that it shows, without its Markdown', () => {
+    expect(read(NAMES, 'INCLUDES', ['isabel']).text).toBe(
+      'Person where Names includes Isabel',
+    );
   });
 });

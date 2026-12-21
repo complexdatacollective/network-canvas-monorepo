@@ -450,6 +450,7 @@ export class InMemoryResourceStore {
         descriptor,
         counts: roster.counts,
         variableNames: Redacted.make([...roster.variableNames]),
+        columns: Redacted.make([...roster.columns]),
       },
     };
   }

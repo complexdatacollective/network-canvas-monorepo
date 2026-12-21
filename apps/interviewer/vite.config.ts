@@ -21,6 +21,7 @@ import {
   getPwaCacheReclamationScriptFileName,
   matchRetainedPwaAsset,
 } from '../../scripts/buildtime/pwa-cache-reclamation-plugin.ts';
+import { createUnsupportedBrowserPlugin } from '../../scripts/buildtime/unsupported-browser-plugin.ts';
 import { appVersion, createRendererConfig } from './vite.renderer.config';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -99,6 +100,7 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
       __INTERVIEWER_V8__: JSON.stringify(legacyInterviewerV8),
     },
     plugins: [
+      createUnsupportedBrowserPlugin(),
       // `vite preview` serves /v8/ from dist/v8 as Netlify would (e2e).
       createLegacyAppPreviewPlugin(legacyInterviewer),
       // `vite dev` serves it from the pinned build it prepared above.

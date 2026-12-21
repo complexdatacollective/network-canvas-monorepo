@@ -1,6 +1,6 @@
 {
   "name": "networkcanvas.com",
-  "version": "0.11.4",
+  "version": "0.11.5",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,6 +9,8 @@
     "build": "next build",
     "optimize-images": "node ./scripts/optimize-images.mjs",
     "test": "vitest run",
+    "test:translations": "vitest run lib/__tests__/translations.test.ts",
+    "translations:stamp": "node ./scripts/stamp-translations.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

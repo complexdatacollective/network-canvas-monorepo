@@ -1,11 +1,8 @@
 import { useState } from 'react';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
-import Field from '@codaco/fresco-ui/form/Field/Field';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 
-import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
-import { REQUIRED } from '../../../form/requiredField.ts';
+import { WordingRow, type WordingSetting } from '../../../form/WordingRow.tsx';
 import StageWordingSection from '../../../sections/supplied-wording/StageWordingSection.tsx';
 import { finishSessionMessages } from './finishSessionMessages.ts';
 import { useFinishMode } from './useFinishMode.ts';
@@ -13,6 +10,22 @@ import { useFinishMode } from './useFinishMode.ts';
 const FINISH_LABEL_FIELD = 'finishLabel';
 const FINISH_CONFIRMATION_FIELD = 'finishConfirmation';
 const FINISH_FAILED_FIELD = 'finishFailed';
+
+const FINISH_LABEL: WordingSetting = {
+  path: FINISH_LABEL_FIELD,
+  label: finishSessionMessages.finishLabelLabel,
+  hint: finishSessionMessages.finishLabelHint,
+};
+const FINISH_CONFIRMATION: WordingSetting = {
+  path: FINISH_CONFIRMATION_FIELD,
+  label: finishSessionMessages.finishConfirmationLabel,
+  hint: finishSessionMessages.finishConfirmationHint,
+};
+const FINISH_FAILED: WordingSetting = {
+  path: FINISH_FAILED_FIELD,
+  label: finishSessionMessages.finishFailedLabel,
+  hint: finishSessionMessages.finishFailedHint,
+};
 
 /**
  * Whether a localized setting is missing or blank in any language it has: the
@@ -41,7 +54,6 @@ const isUnfinished = (value: unknown): boolean => {
  * again.
  */
 export default function FinishingSection() {
-  const intl = useAppIntl();
   const finishMode = useFinishMode();
   const { [FINISH_CONFIRMATION_FIELD]: confirmation } = useFormValue([
     FINISH_CONFIRMATION_FIELD,
@@ -64,35 +76,9 @@ export default function FinishingSection() {
           : [FINISH_LABEL_FIELD, FINISH_FAILED_FIELD]
       }
     >
-      <Field<typeof LocalizedInputField>
-        name={FINISH_LABEL_FIELD}
-        component={LocalizedInputField}
-        label={intl.formatMessage(finishSessionMessages.finishLabelLabel)}
-        hint={intl.formatMessage(finishSessionMessages.finishLabelHint)}
-        required={REQUIRED}
-      />
-      {asksToConfirm && (
-        <Field<typeof LocalizedInputField>
-          name={FINISH_CONFIRMATION_FIELD}
-          component={LocalizedInputField}
-          label={intl.formatMessage(
-            finishSessionMessages.finishConfirmationLabel,
-          )}
-          hint={intl.formatMessage(
-            finishSessionMessages.finishConfirmationHint,
-          )}
-          wraps
-          required={REQUIRED}
-        />
-      )}
-      <Field<typeof LocalizedInputField>
-        name={FINISH_FAILED_FIELD}
-        component={LocalizedInputField}
-        label={intl.formatMessage(finishSessionMessages.finishFailedLabel)}
-        hint={intl.formatMessage(finishSessionMessages.finishFailedHint)}
-        wraps
-        required={REQUIRED}
-      />
+      <WordingRow setting={FINISH_LABEL} />
+      {asksToConfirm && <WordingRow setting={FINISH_CONFIRMATION} />}
+      <WordingRow setting={FINISH_FAILED} />
     </StageWordingSection>
   );
 }

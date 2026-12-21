@@ -46,7 +46,7 @@ describe('AlertTitle', () => {
     screen.getByRole('heading', { name: 'Delete participants', level: 2 });
     const title = screen.getByRole('heading', { name: 'Warning', level: 3 });
     // The element moved; the treatment did not.
-    expect(title).toHaveClass('text-sm');
+    expect(title).toHaveClass('text-[1em]', 'interview:text-sm');
   });
 
   /**
@@ -120,8 +120,8 @@ describe('AlertTitle', () => {
    * The element changes; the treatment does not. An alert's title reads as an
    * alert's title at every depth, and `Heading` ties its size to `level` — so
    * a level passed straight through would have made a nested alert's title
-   * larger than one at the top of a page. `text-sm font-black` is what the
-   * `h4` + `all-caps` pair resolves to, and it is the thing that must survive.
+   * larger than one at the top of a page. The title takes the alert's own text
+   * size (small capitals in the interview theme), and that must survive.
    */
   it('keeps the same treatment at every level', () => {
     const { container: fourth } = render(<AlertTitle>Title</AlertTitle>);
@@ -132,7 +132,9 @@ describe('AlertTitle', () => {
     const classesOf = (root: HTMLElement) =>
       [...(root.firstElementChild?.classList ?? [])].toSorted();
 
-    expect(classesOf(third)).toContain('text-sm');
+    expect(classesOf(third)).toEqual(
+      expect.arrayContaining(['text-[1em]', 'interview:text-sm']),
+    );
     expect(classesOf(third)).toEqual(classesOf(fourth));
   });
 });

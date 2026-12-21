@@ -5,6 +5,9 @@ import {
   normalizeForComparison,
 } from '@codaco/shared-consts';
 
+import type { Schema8Names } from './data-file-column-migration.ts';
+import { removeRules } from './rule-removal.ts';
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -153,10 +156,17 @@ const availableLayoutName = (
  * later layout in codebook order to `<name>_<node type name>`, followed by a
  * number if that clashes too. A node type whose layout attribute became a
  * layout with another name, by either rule, keeps the attribute's name in
- * `rosterLayoutNames`, which roster files are read with. Filter rules that
- * name a layout attribute keep naming it, now the layout.
+ * `rosterLayoutNames`, which roster files are read with, beside the layout
+ * keys that `mapDataFileColumns` keeps there. The name kept is the one that
+ * the attribute had in schema 8 (`schema8Names`), by which its roster files
+ * name it, so a name from which the migration removed a character that XML
+ * cannot contain (`removeXmlIllegalCharactersFromNames`) is kept as it was.
+ * Filter rules that name a layout attribute keep naming it, now the layout.
  */
-export const moveLayoutVariablesToLayouts = (protocol: unknown) => {
+export const moveLayoutVariablesToLayouts = (
+  protocol: unknown,
+  schema8Names: Schema8Names = new Map(),
+) => {
   if (!isRecord(protocol)) return;
   const { codebook } = protocol;
   const candidates = new Map<string, LayoutCandidate>();
@@ -169,7 +179,7 @@ export const moveLayoutVariablesToLayouts = (protocol: unknown) => {
     for (const [key, variable] of Object.entries(definition.variables)) {
       if (!isRecord(variable) || variable.type !== 'layout') continue;
       const name = typeof variable.name === 'string' ? variable.name : key;
-      names.push([name, key]);
+      names.push([schema8Names.get(variable) ?? name, key]);
       if (!candidates.has(key)) {
         candidates.set(key, { key, name, typeName });
       }
@@ -231,12 +241,25 @@ export const moveLayoutVariablesToLayouts = (protocol: unknown) => {
   codebook.layouts = layouts;
 
   for (const [definition, names] of namesByType) {
-    const renamed = names.filter(
+    // The attributes' own names, then the names that `mapDataFileColumns`
+    // kept for layouts that a data file names by key. A kept name is one that
+    // a data file of the node type reads, so it wins over an attribute's own
+    // name that is the same: no data file reads that name for the other
+    // layout, or the migration would have been refused.
+    const kept = isRecord(definition.rosterLayoutNames)
+      ? Object.entries(definition.rosterLayoutNames).flatMap(([name, key]) =>
+          typeof key === 'string' ? [[name, key] as [string, string]] : [],
+        )
+      : [];
+    const renamed = [...names, ...kept].filter(
       ([name, key]) =>
+        Object.hasOwn(layouts, key) &&
         name.normalize('NFC') !== layouts[key]?.name.normalize('NFC'),
     );
     if (renamed.length > 0) {
       definition.rosterLayoutNames = Object.fromEntries(renamed);
+    } else {
+      Reflect.deleteProperty(definition, 'rosterLayoutNames');
     }
   }
 };
@@ -257,25 +280,11 @@ const namesRemovedLayout = (
   );
 };
 
-/** Removes the rules that name a removed layout; true when none are left. */
-const emptiedOfRemovedLayouts = (
-  filter: unknown,
-  removed: readonly (LayoutOwner & { key: string })[],
-): boolean => {
-  if (!isRecord(filter) || !Array.isArray(filter.rules)) return false;
-  const rules = filter.rules.filter(
-    (rule: unknown) => !namesRemovedLayout(rule, removed),
-  );
-  if (rules.length === filter.rules.length) return false;
-  filter.rules = rules;
-  return rules.length === 0;
-};
-
 /**
  * Schema 8 let ego and edge types define layout attributes, which no stage
  * could write. Schema 9 has no layout attribute, and layouts belong to nodes
  * only, so these are removed, with every filter and skip logic rule naming
- * one. A filter left with no rules goes, and so does skip logic.
+ * one, as `removeRules` describes.
  */
 export const removeEgoAndEdgeLayoutVariables = (protocol: unknown) => {
   if (!isRecord(protocol) || !isRecord(protocol.codebook)) return;
@@ -300,23 +309,13 @@ export const removeEgoAndEdgeLayoutVariables = (protocol: unknown) => {
     }
   }
   if (removed.length === 0) return;
+  const isRemoved = (rule: unknown) => namesRemovedLayout(rule, removed);
   for (const stage of stagesOf(protocol)) {
-    if (emptiedOfRemovedLayouts(stage.filter, removed)) {
-      Reflect.deleteProperty(stage, 'filter');
-    }
-    if (
-      isRecord(stage.skipLogic) &&
-      emptiedOfRemovedLayouts(stage.skipLogic.filter, removed)
-    ) {
-      Reflect.deleteProperty(stage, 'skipLogic');
-    }
+    removeRules(stage, 'filter', isRemoved);
+    removeRules(stage, 'skipLogic', isRemoved);
     for (const list of [stage.panels, stage.presets]) {
       if (!Array.isArray(list)) continue;
-      for (const item of list) {
-        if (isRecord(item) && emptiedOfRemovedLayouts(item.filter, removed)) {
-          Reflect.deleteProperty(item, 'filter');
-        }
-      }
+      for (const item of list) removeRules(item, 'filter', isRemoved);
     }
   }
 };

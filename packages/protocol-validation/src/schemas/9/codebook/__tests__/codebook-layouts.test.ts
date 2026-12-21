@@ -6,6 +6,7 @@ import {
   testTypeId,
   testVariableId,
 } from '../../../../__tests__/testIds.ts';
+import { withDefaultNodeLabel } from '../../../../testing/fixtures.ts';
 import { CodebookSchema } from '../codebook.ts';
 
 const PERSON = testTypeId('person');
@@ -18,12 +19,13 @@ const AGE = testVariableId('age');
 const nodeType = (
   name: string,
   variables: Record<string, { name: string; type: string }> = {},
-) => ({
-  name,
-  color: 'node-color-seq-1',
-  shape: { default: 'circle' },
-  variables,
-});
+) =>
+  withDefaultNodeLabel({
+    name,
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+    variables,
+  });
 
 type VariablesFixture = Record<
   string,

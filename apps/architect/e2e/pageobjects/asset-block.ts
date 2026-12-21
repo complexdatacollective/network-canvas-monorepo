@@ -3,8 +3,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { StageEditor } from './stage-editor.js';
 
 /**
- * The images, recordings and videos placed in a rich text as blocks, and what
- * stands beside a selected one: its settings and its resize corner.
+ * The images, recordings and videos placed in a rich text as blocks, and
+ * what a selected one shows: its tab, its settings and its resize corner.
  *
  * A block is saved as a markdown image whose address names a protocol
  * resource (`![alt](asset:<id>?size=medium)`); in the editor it is drawn as
@@ -39,20 +39,81 @@ export class AssetBlocks {
   }
 
   /**
-   * What changes how a selected block shows. It stands over the page beside
-   * the block, and is there only while the block is selected and the
-   * researcher is in the field. Named for the kind of file the block shows.
+   * What changes how a block shows: its shelf, in the text under the file.
+   * It opens only from the settings button in the block's tab (or Enter on
+   * the selected block, which presses it). Named for the kind of file the
+   * block shows.
    */
   settings(kind: 'Image' | 'Video' | 'Audio' = 'Image'): Locator {
-    return this.page.getByRole('dialog', { name: `${kind} settings` });
+    return this.editor
+      .locator('[data-block-shelf]')
+      .and(this.page.getByRole('group', { name: `${kind} settings` }));
   }
 
-  /** The settings of whichever block is selected, of any kind. */
+  /**
+   * The tab of `block`, in the gutter at the end of its line, which shows
+   * while the block is selected or the pointer is over it.
+   */
+  tab(block: Locator): Locator {
+    return block.locator('[data-block-tab]');
+  }
+
+  /** The settings button in the tab of `block`. */
+  settingsButton(
+    block: Locator,
+    kind: 'Image' | 'Video' | 'Audio' = 'Image',
+  ): Locator {
+    return this.tab(block).getByRole('button', { name: `${kind} settings` });
+  }
+
+  /**
+   * The button in the tab of `block`, after its settings button, that
+   * deletes the block.
+   */
+  deleteButton(
+    block: Locator,
+    kind: 'Image' | 'Video' | 'Audio' = 'Image',
+  ): Locator {
+    return this.tab(block).getByRole('button', {
+      name: `Delete ${kind.toLowerCase()}`,
+      exact: true,
+    });
+  }
+
+  /**
+   * Selects `block` with a click on its file, opens its settings from the
+   * button in its tab, and answers with them.
+   */
+  async openSettings(
+    block: Locator,
+    kind: 'Image' | 'Video' | 'Audio' = 'Image',
+  ): Promise<Locator> {
+    await block.click();
+    await expect(block).toHaveAttribute('data-selected', 'true');
+    // Selecting the block opens nothing.
+    await expect(this.settings(kind)).toHaveCount(0);
+    await this.settingsButton(block, kind).click();
+    const settings = this.settings(kind);
+    await expect(settings).toBeVisible();
+    return settings;
+  }
+
+  /** The settings of whichever block has them open, of any kind. */
   anySettings(): Locator {
-    return this.page.getByRole('dialog', { name: /settings$/ });
+    return this.editor.locator('[data-block-shelf]');
   }
 
-  /** The corner of the selected block's outline that resizes it. */
+  /**
+   * The frame the editor draws round the selected block, over the text: the
+   * same element whichever block is selected.
+   */
+  selectedFrame(): Locator {
+    return this.editor
+      .locator('xpath=ancestor-or-self::*[@data-block-frames-host][1]')
+      .locator('[data-block-frame="selected"]');
+  }
+
+  /** The corner of the selected block's frame that resizes it. */
   resizeCorner(): Locator {
     return this.page.locator('[data-asset-block-resize]');
   }

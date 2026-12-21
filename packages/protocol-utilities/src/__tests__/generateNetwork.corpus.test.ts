@@ -15,6 +15,7 @@ import { resolveGenerationConfig } from '../generateNetwork/config.ts';
 import { describeValue } from '../generateNetwork/constraints/describeValue.ts';
 import { analyseFeasibility } from '../generateNetwork/constraints/feasibility.ts';
 import { delegatedValidationContradictions } from '../generateNetwork/constraints/validationContradictions.ts';
+import { ENGLISH_FORMS } from './englishForms.ts';
 
 /**
  * Randomised acceptance corpus for the finite-domain solver.
@@ -30,8 +31,10 @@ import { delegatedValidationContradictions } from '../generateNetwork/constraint
  *    satisfying every rule.
  *
  * Every shape carries an edge type as well as a node type: a name generator of
- * a fixed size, a DyadCensus over its people, and sometimes a
- * TieStrengthCensus answering the same edge type again. Some shapes add a
+ * a fixed size, a DyadCensus over its people, sometimes a TieStrengthCensus
+ * answering the same edge type again, and an Alter Edge Form that asks every
+ * edge variable, so that the interview checks their rules (a census answer is
+ * given without a form, and no rule of it is checked). Some shapes add a
  * second node type, places, which the pairing stages take alongside the
  * people, and give the edge type endpoint rules that decide which of those
  * pairs it may join. Some make the edge type directed, so the censuses ask
@@ -401,9 +404,10 @@ function wireMixedRules(variables: CorpusVariable[], rand: Rand): void {
     for (let r = 0; r < ruleCount; r++) {
       const target = variables[rand.int(0, i - 1)]!;
       // Comparators stay within one type. A number ordered against a scalar
-      // can leave the number a fractional range, where the generator falls
-      // back to two-decimal floats an integer-domain oracle cannot model;
-      // that residual family has its own pinned regression test instead.
+      // is compared with a value on the scalar's own grid of hundredths,
+      // which the oracle's coarser grid for numbers (`oracleDomain`) cannot
+      // model; that residual family has its own pinned regression test
+      // instead.
       const comparable =
         variable.type === target.type &&
         (variable.type === 'number' ||
@@ -441,7 +445,7 @@ function mixedShape(rand: Rand): NodeFamily {
  * own, and nothing references it, because it is appended after the rules are
  * wired and every rule points backwards. So the values a run can reach for it
  * are exactly its own domain, whatever the rest of the type says, and
- * {@link oracleUniqueRoom} can count them without a search. That keeps this
+ * {@link oracleUniqueValues} can count them without a search. That keeps this
  * half of the oracle a statement about how many EDGES the run builds, which is
  * the thing nothing else here measures; how narrow propagation leaves a value
  * space is what the node families already cover.
@@ -543,14 +547,32 @@ function generateShape(index: number): CorpusShape {
   };
 }
 
-/** The generator-reachable values for one variable, oracle-side. */
-function oracleDomain(variable: CorpusVariable): VariableValue[] {
+/**
+ * The values the oracle searches for one variable. For every type but a
+ * number they are the values the generator can reach.
+ *
+ * A number is answered with any value between its bounds, whole or not, and
+ * the generator draws it on a grid of hundredths. Searching that grid would
+ * cost far too much, and a coarser grid is exact: the rules compare numbers
+ * only with each other and with whole bounds, so only the order of the values
+ * matters. Between two whole numbers a satisfying assignment of `numbers`
+ * number variables uses at most `numbers` distinct values, which can be moved,
+ * in order, to the multiples of 1 / (`numbers` + 1) between them without
+ * changing what any rule says. Both that grid and the generator's (up to 99
+ * values between two whole numbers) therefore have an answer exactly when the
+ * real numbers do.
+ */
+function oracleDomain(
+  variable: CorpusVariable,
+  numbers: number,
+): VariableValue[] {
   switch (variable.type) {
     case 'number': {
+      const steps = numbers + 1;
+      const from = (variable.minValue ?? 0) * steps;
+      const to = (variable.maxValue ?? 0) * steps;
       const values: number[] = [];
-      for (let v = variable.minValue ?? 0; v <= (variable.maxValue ?? 0); v++) {
-        values.push(v);
-      }
+      for (let at = from; at <= to; at++) values.push(at / steps);
       return values;
     }
     case 'scalar':
@@ -624,26 +646,23 @@ function satisfiesRules(
   return true;
 }
 
-/** Exhaustive cartesian search for any satisfying assignment. */
+/**
+ * Exhaustive search for any satisfying assignment. Variables are given values
+ * in declaration order, and a partial assignment is abandoned as soon as a
+ * rule between two variables that already have values fails: every rule
+ * points back at a variable declared before it, so this skips only
+ * assignments that cannot satisfy the rules.
+ */
 function oracleSatisfiable(
   variables: readonly CorpusVariable[],
   label: string,
 ): boolean {
-  const domains = variables.map(oracleDomain);
+  const numbers = variables.filter(
+    (variable) => variable.type === 'number',
+  ).length;
+  const domains = variables.map((variable) => oracleDomain(variable, numbers));
   if (domains.some((domain) => domain.length === 0)) return false;
 
-  // The shape families are written to keep this space small (the widest is
-  // two scalar grids beside one number, ~62k combinations). A future family
-  // that widens past this cap should fail loudly here, not stretch the run
-  // towards its timeout.
-  const product = domains.reduce((total, domain) => total * domain.length, 1);
-  if (product > 1_000_000) {
-    throw new Error(
-      `${label} spans ${product} combinations; keep corpus families below the solver's tractability limits`,
-    );
-  }
-
-  const indices = domains.map(() => 0);
   const assignment = new Map<string, VariableValue>();
   const valueOf = (id: string): VariableValue => {
     const value = assignment.get(id);
@@ -653,21 +672,34 @@ function oracleSatisfiable(
     return value;
   };
 
-  for (;;) {
-    variables.forEach((variable, at) => {
-      assignment.set(variable.id, domains[at]![indices[at]!]!);
-    });
-    if (satisfiesRules(variables, valueOf)) return true;
-
-    let cursor = domains.length - 1;
-    while (cursor >= 0) {
-      indices[cursor]! += 1;
-      if (indices[cursor]! < domains[cursor]!.length) break;
-      indices[cursor] = 0;
-      cursor -= 1;
+  // The shape families are written to keep this search small. A future
+  // family that widens past this budget should fail loudly here, not stretch
+  // the run towards its timeout.
+  let visited = 0;
+  const search = (depth: number): boolean => {
+    if (depth === variables.length) return true;
+    visited += 1;
+    if (visited > 5_000_000) {
+      throw new Error(
+        `${label} needs more than 5000000 partial assignments; keep corpus families below the solver's tractability limits`,
+      );
     }
-    if (cursor < 0) return false;
-  }
+    const variable = variables[depth]!;
+    const assigned = variables.slice(0, depth + 1);
+    const ruled = assigned.filter((each) =>
+      each.rules.every(
+        (rule) => assignment.has(rule.target) || rule.target === variable.id,
+      ),
+    );
+    for (const value of domains[depth]!) {
+      assignment.set(variable.id, value);
+      if (satisfiesRules(ruled, valueOf) && search(depth + 1)) return true;
+    }
+    assignment.delete(variable.id);
+    return false;
+  };
+
+  return search(0);
 }
 
 /**
@@ -677,16 +709,12 @@ function oracleSatisfiable(
  * Every part of that sentence is a committed behaviour rather than a reading of
  * the analysis:
  *
- * - The population is the name generator's own ceiling, and a stage declaring
- *   `maxNodes` is held to it — entityCounts.test.ts, "uses the stage maxNodes
- *   when declared".
- * - A census bounds its edge type by the pairs over that population —
- *   entityCounts.test.ts, "bounds an edge type by the pair count over its node
- *   type" (four people, C(4, 2) = 6).
+ * - The population is the name generator's own count: each shape's stage
+ *   declares `minNodes` and `maxNodes` equal to it ({@link stagesFor}).
  * - One edge per unordered pair, however many prompts and stages ask about it,
  *   because `createEdgesForPairs` looks the pair up before drawing —
- *   entityCounts.test.ts, "counts one census pair set however many prompts and
- *   stages ask for it", and edgeReuse.test.ts, "leaves one edge per pair when
+ *   entityCounts.test.ts, "creates one edge per pair, whichever prompt reached
+ *   it first", and edgeReuse.test.ts, "leaves one edge per pair when
  *   two census stages share an edge type". A TieStrengthCensus meeting an edge
  *   it did not create writes onto it rather than adding one — edgeReuse.test.ts,
  *   "writes its edge variable onto the reused edge instead of drawing another".
@@ -722,33 +750,31 @@ function runEdgeCount(shape: CorpusShape): number {
 }
 
 /**
- * Whether the edge type's `unique` variable has a value for every edge the run
- * builds.
+ * How many values the edge type's `unique` variable has, or `Infinity` where
+ * the type has no `unique` variable.
  *
- * A `unique` rule is the only thing that makes an entity COUNT part of
- * satisfiability, and it makes it part of it by pigeonhole alone: every edge a
- * census creates is born holding a value for every variable its type declares
- * (entityCounts.test.ts, "counts an unnamed variable on edges another stage
- * creates"), so N edges hold N values of the variable, and no two of them may
- * be equal. Fewer than N reachable values therefore has no satisfying run —
- * a fact about the draw, not about how the analysis counts, which is what makes
- * disagreement here a report about the analysis rather than about this checker.
- *
- * That the generator really does refuse exactly this is pinned by
- * entityCounts.test.ts, "still refuses when the composer own people do exhaust
- * it" and "refuses it anyway, counting the pairs the filter is not read to
- * exclude" — a three-person DyadCensus against a `unique` boolean, refused for
- * "up to 3 edges of this type can be generated".
+ * A `unique` rule is the only thing that makes an entity count matter, and it
+ * does so by pigeonhole alone: every edge that a census creates is asked the
+ * variable by the later edge form, so no two of them may hold one value. No
+ * stage requires an edge, since a participant may answer "no" for every pair,
+ * so a value space smaller than the pairs never makes a shape unsatisfiable:
+ * the generator creates no more edges than the values allow
+ * (entityCounts.test.ts, "creates no more edges than a value space too small
+ * for the pairs allows").
  *
  * The reachable values are the variable's own domain because
  * {@link edgeVariablesFor} declares it isolated; see the note there.
  */
-function oracleUniqueRoom(shape: CorpusShape): boolean {
+function oracleUniqueValues(shape: CorpusShape): number {
   const unique = shape.edgeVariables.find(
     (variable) => variable.id === shape.uniqueEdgeId,
   );
-  if (unique === undefined) return true;
-  return oracleDomain(unique).length >= runEdgeCount(shape);
+  if (unique === undefined) return Infinity;
+  // Every hundredth between a number's bounds is a value the generator can
+  // draw, as the interview accepts it.
+  return unique.type === 'number'
+    ? ((unique.maxValue ?? 0) - (unique.minValue ?? 0)) * 100 + 1
+    : oracleDomain(unique, 0).length;
 }
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
@@ -759,7 +785,10 @@ function codebookVariables(
   const variables: Record<string, unknown> = {};
 
   for (const variable of declared) {
-    const validation: Record<string, unknown> = {};
+    // Every answer is required, as the brute-force oracle reads the rules:
+    // the interview skips a blank answer in a comparison, so an optional
+    // answer could always be left blank.
+    const validation: Record<string, unknown> = { required: true };
     for (const rule of variable.rules) validation[rule.kind] = rule.target;
     if (variable.unique) validation.unique = true;
 
@@ -855,10 +884,11 @@ function pairedTypes(shape: CorpusShape): string[] {
 
 /**
  * The shape's stages, in the order `generateNetwork` runs them: a name
- * generator of a fixed size, a DyadCensus pairing everyone it built, and
+ * generator of a fixed size, a DyadCensus pairing everyone it built,
  * sometimes a TieStrengthCensus answering the same edge type over the very
- * edges the census left; or, for a directed shape, a Sociogram that connects
- * everyone instead of the censuses.
+ * edges the census left, and an Alter Edge Form asking every edge variable on
+ * those edges; or, for a directed shape, a Sociogram that connects everyone
+ * instead of the censuses, and the same Alter Edge Form.
  *
  * Both censuses take the whole population — the pair set a stage reaches is the
  * people standing when it runs, so putting them after the name generator is
@@ -906,38 +936,50 @@ function stagesFor(shape: CorpusShape): Stage[] {
         },
       ],
     } as unknown as Stage);
-    return stages;
+  } else {
+    stages.push({
+      id: 'stage-2',
+      type: 'DyadCensus',
+      label: 'Census',
+      prompts: Array.from({ length: shape.censusPrompts }, (_prompt, at) => ({
+        id: `c${at + 1}`,
+        text: 'Do they know each other?',
+        createEdge: 'link',
+        nodeTypes: subject.types,
+      })),
+    } as unknown as Stage);
+
+    if (shape.tieStrengthEdgeId !== undefined) {
+      stages.push({
+        id: 'stage-3',
+        type: 'TieStrengthCensus',
+        label: 'How close?',
+        prompts: [
+          {
+            id: 't1',
+            text: 'How close are they?',
+            createEdge: 'link',
+            nodeTypes: subject.types,
+            edgeVariable: shape.tieStrengthEdgeId,
+            negativeLabel: 'Not at all',
+          },
+        ],
+      } as unknown as Stage);
+    }
   }
 
   stages.push({
-    id: 'stage-2',
-    type: 'DyadCensus',
-    label: 'Census',
-    prompts: Array.from({ length: shape.censusPrompts }, (_prompt, at) => ({
-      id: `c${at + 1}`,
-      text: 'Do they know each other?',
-      createEdge: 'link',
-      nodeTypes: subject.types,
-    })),
+    id: 'stage-4',
+    type: 'AlterEdgeForm',
+    label: 'About the connection',
+    subject: { entity: 'edge', type: 'link' },
+    form: {
+      fields: shape.edgeVariables.map(({ id }) => ({
+        variable: id,
+        prompt: 'Tell us about it',
+      })),
+    },
   } as unknown as Stage);
-
-  if (shape.tieStrengthEdgeId !== undefined) {
-    stages.push({
-      id: 'stage-3',
-      type: 'TieStrengthCensus',
-      label: 'How close?',
-      prompts: [
-        {
-          id: 't1',
-          text: 'How close are they?',
-          createEdge: 'link',
-          nodeTypes: subject.types,
-          edgeVariable: shape.tieStrengthEdgeId,
-          negativeLabel: 'Not at all',
-        },
-      ],
-    } as unknown as Stage);
-  }
 
   return stages;
 }
@@ -972,10 +1014,10 @@ function corpus(): CorpusEntry[] {
     entries.push({
       shape,
       feasible: conflicts.length === 0,
-      // Two scopes and one count. Node and edge rules are per-entity and
-      // independent of each other, so each is satisfiable on its own terms;
-      // what spans entities is the `unique` slot, which is the only place the
-      // pair count can be read off.
+      // Two scopes. Node and edge rules are per-entity and independent of
+      // each other, so each is satisfiable on its own terms. The `unique`
+      // slot spans edges, but no stage requires an edge, so it only limits
+      // how many edges the run creates (`oracleUniqueValues`).
       satisfiable:
         oracleSatisfiable(
           shape.variables,
@@ -984,8 +1026,7 @@ function corpus(): CorpusEntry[] {
         oracleSatisfiable(
           shape.edgeVariables,
           `Shape ${index} (${shape.family}) edges`,
-        ) &&
-        oracleUniqueRoom(shape),
+        ),
       conflictCount: conflicts.length,
       delegatedRejection,
     });
@@ -1033,8 +1074,9 @@ function corpus(): CorpusEntry[] {
         edgeVariableTypes: Object.fromEntries(edgeTypeCounts),
         pairsPerShape: Object.fromEntries(pairCounts),
         uniqueEdgeShapes: withUnique.length,
-        uniqueEdgeRefused: withUnique.filter(
-          (entry) => !oracleUniqueRoom(entry.shape),
+        uniqueEdgeCapped: withUnique.filter(
+          (entry) =>
+            oracleUniqueValues(entry.shape) < runEdgeCount(entry.shape),
         ).length,
         placeShapes: entries.filter((entry) => entry.shape.placeCount > 0)
           .length,
@@ -1129,7 +1171,10 @@ describe(`solver acceptance corpus (${SHAPES} shapes, shard ${SHARD})`, () => {
         const { shape } = entry;
         const codebook = codebookFor(shape);
         const stages = stagesFor(shape);
-        const expectedEdges = runEdgeCount(shape);
+        const expectedEdges = Math.min(
+          runEdgeCount(shape),
+          oracleUniqueValues(shape),
+        );
 
         /** Every entity of one scope, checked against that scope's rules. */
         const checkEntities = (
@@ -1168,6 +1213,7 @@ describe(`solver acceptance corpus (${SHAPES} shapes, shard ${SHARD})`, () => {
           try {
             const startedAt = performance.now();
             const { network } = generateNetwork({
+              ...ENGLISH_FORMS,
               codebook,
               stages,
               seed,

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { formOf } from '@codaco/protocol-validation/testing';
+
 import type { SectionDoc } from '../apply.ts';
 import {
   assembledProtocol,
@@ -135,13 +137,13 @@ describe('deleting a node type that a stage is about', () => {
       subject: { entity: 'node', types: [ORG] },
       form: {
         title: { en: 'About them' },
-        fields: [
+        ...formOf([
           {
             id: crypto.randomUUID(),
             variable: VARIABLE,
             prompt: { en: 'Name' },
           },
-        ],
+        ]),
       },
       prompts: [{ id: crypto.randomUUID(), text: { en: 'Who?' } }],
     };
@@ -246,13 +248,13 @@ describe('deleting a layout', () => {
     subject: { entity: 'node', types: [PERSON] },
     form: {
       title: { en: 'About them' },
-      fields: [
+      ...formOf([
         {
           id: crypto.randomUUID(),
           variable: crypto.randomUUID(),
           prompt: { en: 'Name' },
         },
-      ],
+      ]),
     },
     prompts: [{ id: crypto.randomUUID(), text: { en: 'Who?' } }],
     skipLogic: {
@@ -573,13 +575,13 @@ describe('deleting what the only entry of a required list names', () => {
     subject: { entity: 'node', types: [PERSON] },
     form: {
       title: { en: 'About them' },
-      fields: [
+      ...formOf([
         {
           id: crypto.randomUUID(),
           variable: crypto.randomUUID(),
           prompt: { en: 'Name' },
         },
-      ],
+      ]),
     },
     prompts: [{ id: crypto.randomUUID(), text: { en: 'Who?' } }],
     panels: [

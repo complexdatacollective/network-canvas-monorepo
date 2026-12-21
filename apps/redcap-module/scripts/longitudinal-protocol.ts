@@ -2,7 +2,7 @@
  * Test protocol for the longitudinal prototype:
  * one protocol for every wave.
  * - ego `wave` (number): set by the host to the wave's number;
- * - Person: name, closeness (ordinal);
+ * - Person: name, closeness (ordinal), previous_closeness (text);
  * - wave 2 and later: a roster of the people named in the previous wave
  *   (resource `nc-previous-wave-person.json`, which the host answers for each
  *   record), showing last wave's closeness on each card;
@@ -31,6 +31,12 @@ const closeness = person.addVariable({
     { label: 'Somewhat close', value: 2 },
     { label: 'Not close', value: 3 },
   ],
+});
+// Last wave's closeness, as the host words it (`previous_closeness`), for the
+// roster's cards. It is not `closeness`, so the question is asked again.
+const previousCloseness = person.addVariable({
+  type: 'text',
+  name: 'previous_closeness',
 });
 
 const laterWave = {
@@ -68,11 +74,17 @@ const roster = synth.addStage('NameGeneratorRoster', {
   label: 'People named last time',
   subject: { entity: 'node', types: [person.id] },
   dataSource: 'previous-wave',
+  // The host's rows carry each name under the name variable's ID, and last
+  // wave's other answers as `previous_<name>` columns.
+  columnMapping: [
+    { column: name.id, variable: name.id },
+    { column: 'previous_closeness', variable: previousCloseness.id },
+  ],
   panelTitle: 'People you named last time',
   skipLogic: laterWave,
   cardOptions: {
     additionalProperties: [
-      { label: 'Closeness last time', variable: 'previous_closeness' },
+      { label: 'Closeness last time', variable: previousCloseness.id },
     ],
   },
 });

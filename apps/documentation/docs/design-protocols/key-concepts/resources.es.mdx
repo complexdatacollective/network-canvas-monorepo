@@ -1,7 +1,7 @@
 ---
 title: Recursos
 navOrder: 12
-translatedFrom: 4aa53fae59d6fc1f373457b4891cc4e9b68c3888
+translatedFrom: 1b035991a8e9e7cd7257635d59151472332c1299
 ---
 
 <Definition>
@@ -63,6 +63,8 @@ Verás que los recursos existentes que no se usan muestran una etiqueta roja **S
 
 Un archivo `.netcanvas` almacena sus recursos en su interior. Si un archivo de protocolo hace referencia a un recurso que en realidad no incluye, Architect abre el protocolo igualmente y muestra un mensaje **Faltan algunos recursos** que indica el nombre de cada archivo que falta. Todas las etapas, preguntas y variables del protocolo se conservan exactamente como estaban.
 
+Esto solo se aplica a un protocolo que usa la versión actual del esquema de protocolo. Un protocolo creado con una versión anterior de Architect debe migrarse antes de abrirse, y no se puede migrar mientras falte un archivo. En ese caso, en lugar de migrar el protocolo, Architect indica el nombre del archivo que falta, para que puedas volver a añadirlo en la versión de Architect con la que se creó el protocolo (consulta [Versión 9 del esquema](/es/get-started/protocol-schema-information#schema-version-9)).
+
 Para corregir el protocolo, abre la página **Recursos**, donde cada recurso que falta aparece marcado como **Falta el archivo**, y vuelve a añadir el archivo. Hasta que se hayan restaurado todos los archivos que faltan:
 
 - **No se puede descargar el protocolo.** Architect se niega a hacerlo antes que generar un archivo sin los recursos, y el mensaje enumera los archivos que tienes que volver a añadir. No se pierde nada: el protocolo sigue en tu biblioteca tal como estaba.
@@ -102,7 +104,7 @@ Interviewer Classic no transmite la **Description** (descripción) de un element
 
 ### Red {#network}
 
-Interviewer admite datos de red en formato CSV. La fila de encabezados se usará para establecer los nombres de las [variables](/es/design-protocols/key-concepts/variables) de los nodos que se incorporen a la entrevista. Asegúrate de tener una columna llamada `name` para aprovechar el [etiquetado de nodos](/es/design-protocols/key-concepts/node-labelling) automático. Los encabezados pueden escribirse en cualquier idioma y pueden incluir espacios, pero no pueden contener saltos de línea ni otros caracteres de control; consulta [Trabajar con listas predefinidas](/es/design-protocols/tutorials/working-with-rosters#column-headings) para ver todas las reglas y qué hacer si Architect rechaza un archivo. Descarga un archivo CSV de ejemplo sencillo <DownloadLink href="/assets/previousInterview.csv">desde aquí</DownloadLink>.
+Interviewer admite datos de red en formato CSV. La fila de encabezados da nombre a las columnas del archivo. En Architect, una etapa que añade nodos a partir del archivo asigna cada columna a un [atributo](/es/design-protocols/key-concepts/variables) de su tipo de nodo, y las columnas que no se asignan no se guardan en los nodos (consulta [Asignar las columnas de un archivo de datos](/es/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file)). Incluye una columna llamada `name` y asígnala a un atributo llamado `name` para aprovechar el [etiquetado de nodos](/es/design-protocols/key-concepts/node-labelling) automático. Los encabezados pueden escribirse en cualquier idioma y pueden incluir espacios, pero no pueden contener saltos de línea ni otros caracteres de control; consulta [Trabajar con listas predefinidas](/es/design-protocols/tutorials/working-with-rosters#column-headings) para ver todas las reglas y qué hacer si Architect rechaza un archivo. Descarga un archivo CSV de ejemplo sencillo <DownloadLink href="/assets/previousInterview.csv">desde aquí</DownloadLink>.
 
 ### Claves de API {#api-keys}
 

@@ -47,7 +47,7 @@ registerHooks({
   },
 });
 
-const { makeVariableUUIDReplacer } =
+const { applyColumnMapping } =
   await import('../../../../packages/interview/src/utils/loadExternalData.ts');
 
 const protocol = {
@@ -65,30 +65,10 @@ const protocol = {
   },
 } satisfies MappableProtocol;
 
-// The same node types, as the runtime's codebook type describes them.
-const codebook: Parameters<typeof makeVariableUUIDReplacer>[0] = {
-  node: {
-    person: {
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {
-        personName: { name: 'name', type: 'text' },
-      },
-    },
-    place: {
-      name: 'Place',
-      color: 'node-color-seq-2',
-      shape: { default: 'circle' },
-      variables: {
-        placeName: { name: 'name', type: 'text' },
-      },
-    },
-  },
-};
-
+// A row's ID never depends on the column mapping, so the rows are read with
+// none.
 const uids = (rows: Record<string, unknown>[], type: string) =>
-  rows.map(makeVariableUUIDReplacer(codebook, type)).map((n) => n._uid);
+  rows.map(applyColumnMapping([], type)).map((n) => n._uid);
 
 test('an ordinary roster read for two node types gives distinct IDs', () => {
   // A roster file that supplies its own `_uid` values.

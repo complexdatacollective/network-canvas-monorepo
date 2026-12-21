@@ -1,5 +1,7 @@
+import { configureStore } from '@reduxjs/toolkit';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { commonMessages } from '@codaco/app-i18n/common';
@@ -8,8 +10,12 @@ import { formMessages } from '@codaco/fresco-ui/form/hooks/useForm';
 import { messages as validationMessages } from '@codaco/fresco-ui/form/validation/functions';
 import { getLocaleMetadata } from '@codaco/protocol-validation';
 
+import { InterviewDynamicValues } from '../../dynamicValues/DynamicValueScope';
 import { interfaceTextMessages } from '../../i18n/interfaceTextMessages';
 import { InterviewI18nProvider } from '../../i18n/InterviewI18nProvider';
+import protocol from '../../store/modules/protocol';
+import session from '../../store/modules/session';
+import ui from '../../store/modules/ui';
 import { InterfaceTextOverlay } from '../InterfaceTextOverlay';
 import { ProtocolLocalizationProvider } from '../ProtocolLocalizationProvider';
 
@@ -199,5 +205,66 @@ describe('InterfaceTextOverlay', () => {
 
     expect(screen.getByText("Más que 'Edad'.")).toBeDefined();
     expect(screen.getByText('Más que antes.')).toBeDefined();
+  });
+
+  // Interface text shows the interview attributes as well as the values the
+  // message is given, as the Shell shows it (`InterviewDynamicValues`).
+  it('shows the interview attributes and the values the message is given', () => {
+    const reduxStore = configureStore({
+      reducer: { session, protocol, ui },
+      preloadedState: {
+        session: { id: 'interview-1', promptIndex: 0 } as never,
+        protocol: {
+          id: 'p',
+          hash: 'h',
+          name: 'Health study',
+          schemaVersion: 9,
+          localization,
+          codebook: { node: {}, edge: {}, ego: {} },
+          stages: [],
+        } as never,
+      },
+      middleware: (getDefault) => getDefault({ serializableCheck: false }),
+    });
+    function MinLength({ min }: { min: number }) {
+      const intl = useAppIntl();
+      return (
+        <p>{intl.formatMessage(validationMessages.minLengthError, { min })}</p>
+      );
+    }
+    const minLength = {
+      en: '{protocolName}: {min, plural, one {# letter at least} other {# letters at least}}',
+      es: '{protocolName}: {min, plural, one {al menos # letra} other {al menos # letras}}',
+    };
+
+    render(
+      <Provider store={reduxStore}>
+        <InterviewI18nProvider>
+          <ProtocolLocalizationProvider
+            localization={localization}
+            localeOptions={localization.locales.map((locale) =>
+              getLocaleMetadata(locale),
+            )}
+            requestedLocales={['en']}
+            localePreference={null}
+            onLocalePreferenceChange={vi.fn()}
+          >
+            <InterviewDynamicValues>
+              <InterfaceTextOverlay
+                interfaceText={{ validation: { minLength } }}
+              >
+                <MinLength min={1} />
+                <MinLength min={2500} />
+              </InterfaceTextOverlay>
+            </InterviewDynamicValues>
+          </ProtocolLocalizationProvider>
+        </InterviewI18nProvider>
+      </Provider>,
+    );
+
+    expect(screen.getByText('Health study: 1 letter at least')).toBeDefined();
+    expect(
+      screen.getByText('Health study: 2,500 letters at least'),
+    ).toBeDefined();
   });
 });

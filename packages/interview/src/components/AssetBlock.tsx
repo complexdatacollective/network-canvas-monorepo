@@ -7,6 +7,9 @@ import { AppMessage } from '@codaco/app-i18n/react';
 import {
   assetBlockAudioRowVariants,
   assetBlockMediaVariants,
+  assetBlockSpacingVariants,
+  assetBlockVideoStyle,
+  videoRatioOf,
 } from '@codaco/fresco-ui/assetBlockLayout';
 import type { MarkdownBlockImages } from '@codaco/fresco-ui/RenderMarkdown';
 import Spinner from '@codaco/fresco-ui/Spinner';
@@ -14,7 +17,6 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   type AssetBlock,
-  type AssetBlockAlignment,
   assetBlockFile,
   assetBlockSettings,
   type AssetBlockSize,
@@ -71,9 +73,11 @@ function getMediaMimeType(
 // collapse to the browser-default ~150px and every size would mask identically.
 // Pin the empty element to the height its size band implies (the same bands
 // assetBlockMediaVariants caps to) so the masked screenshot reflects the real
-// video footprint. Sizeless videos fall back to a 16:9 box.
+// video footprint, as wide as the page, since an empty element has no picture
+// to take its width from. Sizeless videos fall back to a 16:9 box.
 function getE2EVideoBoxClass(size: AssetBlockSize | undefined): string {
   return cx(
+    'w-full',
     size === 'small' && 'h-48',
     size === 'medium' && 'h-96',
     size === 'large' && 'h-[60vh]',
@@ -103,7 +107,6 @@ function VideoPlayer({
   source,
   isE2E,
   size,
-  align,
   autoplay,
   loop,
 }: {
@@ -119,11 +122,13 @@ function VideoPlayer({
   source: string | undefined;
   isE2E: boolean;
   size: AssetBlockSize | undefined;
-  align: AssetBlockAlignment;
   autoplay: boolean;
   loop: boolean;
 }) {
   const [state, setState] = useState<MediaLoadState>('loading');
+  // The video's shape, which its width at each size comes from
+  // (`assetBlockMediaVariants`).
+  const [ratio, setRatio] = useState<number | undefined>(undefined);
   const captureException = useCaptureException();
 
   // Disable autoPlay and preload to prevent browser crashes in headless E2E tests.
@@ -159,13 +164,16 @@ function VideoPlayer({
         playsInline
         preload={isE2E ? 'none' : 'auto'}
         className={cx(
-          'w-full object-contain',
-          assetBlockMediaVariants({ size, align }),
+          assetBlockMediaVariants({ kind: 'video', size }),
           isE2E && getE2EVideoBoxClass(size),
           (state === 'loading' && !isE2E) || state === 'error'
             ? 'invisible h-0'
             : '',
         )}
+        style={assetBlockVideoStyle(ratio)}
+        onLoadedMetadata={(event) =>
+          setRatio(videoRatioOf(event.currentTarget))
+        }
         onLoadedData={() => setState('loaded')}
         onError={(e) => {
           setState('error');
@@ -193,7 +201,7 @@ function Block({
   return (
     <div
       data-asset-block=""
-      className={cx('not-first:mt-4 not-last:mb-4', className)}
+      className={cx(assetBlockSpacingVariants(), className)}
     >
       {children}
     </div>
@@ -236,7 +244,7 @@ function AssetBlockView({ block }: { block: AssetBlock }) {
     file === undefined ? undefined : block.assetId,
   );
   const description = descriptionOf(block.description);
-  const { size, align, autoplay, loop } = assetBlockSettings(block);
+  const { size, autoplay, loop } = assetBlockSettings(block);
 
   if (file === undefined) {
     return (
@@ -277,10 +285,7 @@ function AssetBlockView({ block }: { block: AssetBlock }) {
         <img
           src={url}
           alt={description ?? ''}
-          className={cx(
-            'size-full object-contain',
-            assetBlockMediaVariants({ size, align }),
-          )}
+          className={assetBlockMediaVariants({ size })}
         />
       </Block>
     );
@@ -288,7 +293,7 @@ function AssetBlockView({ block }: { block: AssetBlock }) {
 
   if (file.kind === 'audio') {
     return (
-      <Block className={assetBlockAudioRowVariants({ align })}>
+      <Block className={assetBlockAudioRowVariants()}>
         {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- protocol assets carry no caption file (the asset schema has no field for one), so there is no track to point at. */}
         <audio
           controls
@@ -315,7 +320,6 @@ function AssetBlockView({ block }: { block: AssetBlock }) {
         source={source}
         isE2E={isE2E}
         size={size}
-        align={align}
         autoplay={autoplay}
         loop={loop}
       />

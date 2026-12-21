@@ -1,0 +1,18 @@
+- main:
+  - status:
+    - heading "Do Alex and Sam know each other? Person 1 and person 3 of 3." [level=2]
+  - text: Alex and Sam
+  - button "Alex"
+  - button "Sam"
+  - radiogroup "Alex and Sam Do Alex and Sam know each other? Person 1 and person 3 of 3.":
+    - radio "Yes"
+    - radio "No"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

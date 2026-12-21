@@ -7,16 +7,17 @@ import {
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { getMarkdownLabelText } from '@codaco/fresco-ui/RenderMarkdown';
 import { UnorderedList } from '@codaco/fresco-ui/typography/UnorderedList';
-import { PARTICIPANT_WORDING_GROUPS } from '@codaco/protocol-builder/editors/family-pedigree/participantWordingSettings';
+import {
+  PARTICIPANT_WORDING_GROUPS,
+  settingPath,
+} from '@codaco/protocol-builder/editors/family-pedigree/participantWordingSettings';
 import { stageWordingMessages } from '@codaco/protocol-builder/sections/supplied-wording/stageWordingMessages';
 import type {
   FramingSetting,
   LocalizedString,
-  MessageArguments,
   PedigreeCompletenessScope,
   PedigreeGenderWords,
 } from '@codaco/protocol-validation';
-import { PEDIGREE_PERSON_ARGUMENTS } from '@codaco/protocol-validation';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import EntityBadge from '../EntityBadge';
@@ -24,8 +25,8 @@ import MiniTable from '../MiniTable';
 import SummaryContext from '../SummaryContext';
 import {
   SummaryMarkdown,
-  SummaryMessage,
-  SummaryText,
+  SummaryWording,
+  type SummaryWordingSite,
   useDefaultLanguageText,
 } from '../SummaryText';
 import Variable from '../Variable';
@@ -403,6 +404,11 @@ type FamilyPedigreeProps = {
   /** The participant-facing words the stage holds, by key. */
   wording: Record<string, LocalizedString | undefined> | null;
   nominationPrompts: NominationPrompt[] | null;
+  /**
+   * How each of the stage's texts is written and what it can show, by its
+   * dotted path in the stage (`stageWordingSites`).
+   */
+  wordingSites: ReadonlyMap<string, SummaryWordingSite>;
 };
 
 /** One row naming a bound attribute, or none while the slot is unbound. */
@@ -413,27 +419,20 @@ const variableRow = (
 ): [string, ReactNode][] =>
   variableId ? [[label, <Variable key={key} id={variableId} />]] : [];
 
-/** One row of participant-facing wording, or none while it is unset. */
+/**
+ * One row of participant-facing wording, or none while it is unset. Built-in
+ * wording shows its contextual attributes as the stage editor does
+ * (`wording`).
+ */
 const textRow = (
   label: string,
   key: string,
   value: LocalizedString | undefined,
-  messageArguments?: MessageArguments,
+  wording?: SummaryWordingSite,
 ): [string, ReactNode][] => {
   if (value === undefined) return [];
   return [
-    [
-      label,
-      messageArguments === undefined ? (
-        <SummaryText key={key} value={value} />
-      ) : (
-        <SummaryMessage
-          key={key}
-          value={value}
-          messageArguments={messageArguments}
-        />
-      ),
-    ],
+    [label, <SummaryWording key={key} value={value} wording={wording} />],
   ];
 };
 
@@ -451,6 +450,7 @@ const FamilyPedigree = ({
   framing,
   wording,
   nominationPrompts,
+  wordingSites,
 }: FamilyPedigreeProps) => {
   const intl = useAppIntl();
   const { protocol } = useContext(SummaryContext);
@@ -632,49 +632,49 @@ const FamilyPedigree = ({
       intl.formatMessage(messages.trackerParents),
       'tracker-parents',
       itemText?.parents?.listItem,
-      PEDIGREE_PERSON_ARGUMENTS,
+      wordingSites.get('completeness.itemText.parents.listItem'),
     ),
     ...textRow(
       intl.formatMessage(messages.trackerSiblings),
       'tracker-siblings',
       itemText?.siblings?.listItem,
-      PEDIGREE_PERSON_ARGUMENTS,
+      wordingSites.get('completeness.itemText.siblings.listItem'),
     ),
     ...textRow(
       intl.formatMessage(messages.trackerNoSiblings),
       'tracker-no-siblings',
       itemText?.siblings?.noneButton,
-      PEDIGREE_PERSON_ARGUMENTS,
+      wordingSites.get('completeness.itemText.siblings.noneButton'),
     ),
     ...textRow(
       intl.formatMessage(messages.trackerSiblingsQuestion),
       'tracker-siblings-question',
       itemText?.siblings?.question,
-      PEDIGREE_PERSON_ARGUMENTS,
+      wordingSites.get('completeness.itemText.siblings.question'),
     ),
     ...textRow(
       intl.formatMessage(messages.trackerChildren),
       'tracker-children',
       itemText?.children?.listItem,
-      PEDIGREE_PERSON_ARGUMENTS,
+      wordingSites.get('completeness.itemText.children.listItem'),
     ),
     ...textRow(
       intl.formatMessage(messages.trackerNoChildren),
       'tracker-no-children',
       itemText?.children?.noneButton,
-      PEDIGREE_PERSON_ARGUMENTS,
+      wordingSites.get('completeness.itemText.children.noneButton'),
     ),
     ...textRow(
       intl.formatMessage(messages.trackerChildrenQuestion),
       'tracker-children-question',
       itemText?.children?.question,
-      PEDIGREE_PERSON_ARGUMENTS,
+      wordingSites.get('completeness.itemText.children.question'),
     ),
     ...textRow(
       intl.formatMessage(messages.trackerDetails),
       'tracker-details',
       itemText?.details?.listItem,
-      PEDIGREE_PERSON_ARGUMENTS,
+      wordingSites.get('completeness.itemText.details.listItem'),
     ),
     // Shown to participants only when they may continue regardless.
     ...(completeness?.enforcement === 'recommended'
@@ -702,7 +702,7 @@ const FamilyPedigree = ({
           intl.formatMessage(setting.label),
           `wording-${setting.key}`,
           wording?.[setting.key],
-          setting.arguments,
+          wordingSites.get(settingPath(group, setting)),
         ),
       ),
   );

@@ -5,9 +5,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   asEntityAttributeReference,
+  type NodeDefinition,
   getLocaleMetadata,
   type NodeTypeSortRule,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -55,7 +57,7 @@ const payload: InterviewPayload = {
     assets: [],
     codebook: {
       node: {
-        [PERSON]: {
+        [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -75,15 +77,15 @@ const payload: InterviewPayload = {
               options: [option(1), option(2), option(3)],
             },
           },
-        },
-        [PLACE]: {
+        }),
+        [PLACE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Place',
           color: 'node-color-seq-2',
           shape: { default: 'square' },
           variables: {
             [TITLE]: { name: 'title', type: 'text', component: 'Text' },
           },
-        },
+        }),
       },
     },
     stages: [],

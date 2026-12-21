@@ -1,3 +1,7 @@
+---
+translatedFrom: f35cfcc66654cd4f91f824e150744ee529d69a22
+---
+
 # Article : les grandes décisions de conception de Network Canvas
 
 Les études de réseaux fondées sur des déclarations sont souvent complexes et lourdes, tant pendant l’entretien que pour la gestion ultérieure des données. Dans cet article publié dans Social Networks, l’équipe décrit les décisions à l’origine de la suite Network Canvas : Architect pour concevoir des protocoles d’entretien, Interviewer pour les administrer sur des écrans tactiles, et Server pour gérer le déploiement et exporter les données.

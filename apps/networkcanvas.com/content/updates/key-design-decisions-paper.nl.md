@@ -1,3 +1,7 @@
+---
+translatedFrom: f35cfcc66654cd4f91f824e150744ee529d69a22
+---
+
 # Artikel: belangrijke beslissingen bij het ontwerp van Network Canvas
 
 Zelfgerapporteerde netwerkstudies zijn vaak complex en belastend, zowel tijdens het interview als bij het beheer van de gegevens daarna. In dit artikel in Social Networks beschrijft het team de beslissingen achter de Network Canvas-suite: Architect voor het ontwerpen van interviewprotocollen, Interviewer voor het afnemen ervan op touchscreens, en Server voor het beheren van de implementatie en het exporteren van gegevens.

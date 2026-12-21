@@ -2,11 +2,11 @@ import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import type { Variables, VariableType } from '@codaco/protocol-validation';
 
 import type { VariablePickerOption } from '../fields/VariablePickerField.tsx';
+import { quotedNameList } from '../naming/quotedNameList.ts';
 import type { CodebookSubject } from '../protocol-context.ts';
 import { isVariableType } from '../rules/operators.ts';
 import {
   type ExclusiveVariableSlotMap,
-  quotedLabels,
   type VariableRoleMap,
   variableRoleKey,
   type WriterClass,
@@ -29,7 +29,10 @@ import { variableTypeLabel } from './variableTypeLabels.ts';
  * in the list and the refusal under the field say the same thing.
  */
 
-type Formatter = Pick<IntlShape, 'formatMessage'>;
+type Formatter = Pick<
+  IntlShape,
+  'formatMessage' | 'formatList' | 'formatListToParts'
+>;
 
 export const attributeAvailabilityMessages = defineMessages({
   wrongType: {
@@ -43,21 +46,21 @@ export const attributeAvailabilityMessages = defineMessages({
     defaultMessage:
       '{count, plural, =0 {Another stage collects this attribute and validates each answer, so it cannot also be set here without validation.} one {The {stageLabels} stage collects this attribute and validates each answer, so it cannot also be set here without validation.} other {The stages {stageLabels} collect this attribute and validate each answer, so it cannot also be set here without validation.}}',
     description:
-      'Shown under an attribute in the list of an attribute control whose value the interview sets directly, without checking it against the attribute’s validation rules, when another stage asks the participant for this attribute and checks each answer. A stage is one step of an interview. stageLabels is the researcher’s own name for each of those stages, already in quotation marks and separated by commas, and is not translated here. count is how many stages there are; 0 when they cannot be named.',
+      'Shown under an attribute in the list of an attribute control whose value the interview sets directly, without checking it against the attribute’s validation rules, when another stage asks the participant for this attribute and checks each answer. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those stages, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many stages there are; 0 when they cannot be named.',
   },
   unvalidatedElsewhere: {
     id: 'protocolBuilder.attributeUnavailable.unvalidatedElsewhere',
     defaultMessage:
       '{count, plural, =0 {Another stage sets this attribute without validation, so it cannot also be collected here.} one {The {stageLabels} stage sets this attribute without validation, so it cannot also be collected here.} other {The stages {stageLabels} set this attribute without validation, so it cannot also be collected here.}}',
     description:
-      'Shown under an attribute in the list of an attribute control that asks the participant for an answer and checks it, when another stage sets this attribute directly without checking it against the attribute’s validation rules. A stage is one step of an interview. stageLabels is the researcher’s own name for each of those stages, already in quotation marks and separated by commas, and is not translated here. count is how many stages there are; 0 when they cannot be named.',
+      'Shown under an attribute in the list of an attribute control that asks the participant for an answer and checks it, when another stage sets this attribute directly without checking it against the attribute’s validation rules. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those stages, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many stages there are; 0 when they cannot be named.',
   },
   interfaceOwned: {
     id: 'protocolBuilder.attributeUnavailable.interfaceOwned',
     defaultMessage:
       '{count, plural, =0 {Another stage sets this attribute for its own use, so it cannot be used here.} one {The {stageLabels} stage sets this attribute for its own use, so it cannot be used here.} other {The stages {stageLabels} set this attribute for their own use, so it cannot be used here.}}',
     description:
-      'Shown under an attribute in the list of an attribute control, when a built-in interface (such as a Family Pedigree, which marks the participant) writes this attribute for its own purposes. A stage is one step of an interview. stageLabels is the researcher’s own name for each of those stages, already in quotation marks and separated by commas, and is not translated here. count is how many stages there are; 0 when they cannot be named.',
+      'Shown under an attribute in the list of an attribute control, when a built-in interface (such as a Family Pedigree, which marks the participant) writes this attribute for its own purposes. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those stages, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many stages there are; 0 when they cannot be named.',
   },
   sameStageField: {
     id: 'protocolBuilder.attributeUnavailable.sameStageField',
@@ -86,11 +89,24 @@ export const attributeAvailabilityMessages = defineMessages({
     description:
       'Shown under an attribute in the list of an attribute control that asks the participant for an answer, when a prompt of the same name generator stage sets this attribute on every person added through it, without asking. promptNumber is that prompt’s position in the stage’s list of prompts, starting at 1. A prompt is one question a participant is asked; a stage is one step of an interview.',
   },
+  formCollects: {
+    id: 'protocolBuilder.attributeUnavailable.formCollects',
+    defaultMessage:
+      'The form on this stage collects this attribute, so a prompt cannot also assign a value to it.',
+    description:
+      'Shown under an attribute in the attribute list of a name generator prompt’s additional attributes, when the form of the same stage asks the participant for this attribute. The form is the set of questions asked about each person that the participant adds. A prompt is one question a participant is asked; a stage is one step of an interview.',
+  },
   formCannotCollect: {
     id: 'protocolBuilder.attributeUnavailable.formCannotCollect',
     defaultMessage: 'A form cannot collect {typeName} attributes.',
     description:
       'Shown under an attribute in the list of a form field’s attribute control, when the attribute is a kind that no form control can ask for, such as one that records a position on a map. typeName is the translated name of that kind, such as Location, as the codebook editor names it.',
+  },
+  controlCollectsOnly: {
+    id: 'protocolBuilder.attributeUnavailable.controlCollectsOnly',
+    defaultMessage: '{control} collects only {typeName} attributes.',
+    description:
+      'Shown under an attribute that cannot be chosen in the attribute list of a form field, because the input control already chosen for the field collects another type of attribute. control is the name of the input control, such as Number Input. typeName is the name of the type that the control collects, such as Number, as the codebook editor names it.',
   },
 });
 
@@ -117,7 +133,7 @@ export const onlyTypeReason =
  */
 export const onlyTypesReason =
   (
-    intl: Pick<IntlShape, 'formatMessage' | 'formatList'>,
+    intl: Pick<IntlShape, 'formatMessage' | 'formatList' | 'formatListToParts'>,
     needed: readonly VariableType[],
   ) =>
   (): string =>
@@ -252,7 +268,7 @@ export function markCrossClassUses<T extends VariablePickerOption>(
       const labels = stages ?? [];
       return intl.formatMessage(message, {
         count: labels.length,
-        stageLabels: quotedLabels(labels),
+        stageLabels: quotedNameList(intl, labels),
       });
     },
     held,
@@ -286,7 +302,7 @@ export function markInterfaceOwned<T extends VariablePickerOption>(
       const labels = claim.stageLabel === '' ? [] : [claim.stageLabel];
       return intl.formatMessage(attributeAvailabilityMessages.interfaceOwned, {
         count: labels.length,
-        stageLabels: quotedLabels(labels),
+        stageLabels: quotedNameList(intl, labels),
       });
     },
     held,

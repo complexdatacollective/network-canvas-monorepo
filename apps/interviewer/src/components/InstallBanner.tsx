@@ -120,7 +120,7 @@ export function InstallBannerView({
       aria-label={intl.formatMessage(messages.installInterviewer)}
       risk={profile.risk}
       installAction={canPromptInstall ? onInstall : undefined}
-      onDismiss={onDismiss}
+      onDismissed={onDismiss}
     >
       {bannerMessage(profile, canPromptInstall, intl)}
     </StorageRiskBanner>

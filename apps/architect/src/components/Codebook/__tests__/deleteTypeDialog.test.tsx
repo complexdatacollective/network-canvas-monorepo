@@ -14,6 +14,8 @@ import { getProtocol } from '~/selectors/protocol';
 // what the REAL dialog does with a rejected `onConfirm`.
 vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
 
+import type { NodeDefinition } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { templateTypeId } from '~/templates/__tests__/templateCodebookIds';
 import { developmentProtocol } from '~/templates/development-protocol';
 
@@ -107,11 +109,11 @@ describe('Codebook delete type confirmation', () => {
     const withUnusedType = structuredClone(developmentProtocol);
     withUnusedType.codebook.node = {
       ...withUnusedType.codebook.node,
-      [unusedType]: {
+      [unusedType]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
         name: 'Unused',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
-      },
+      }),
     };
     store.dispatch(protocolActions.setActiveProtocol(withUnusedType));
 
@@ -151,6 +153,7 @@ describe('Codebook delete type confirmation', () => {
       [ruledType]: {
         name: 'Organisation',
         color: 'node-color-seq-1',
+        label: 'default',
         shape: { default: 'circle' },
       },
     };

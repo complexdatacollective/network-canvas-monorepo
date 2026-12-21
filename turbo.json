@@ -87,6 +87,15 @@
       ],
       "outputs": ["out/**", ".next/**", "!.next/cache/**"]
     },
+    // The translation guards alone. A release pull request runs this with
+    // REQUIRE_COMPLETE_TRANSLATIONS=true, which turns translation work still
+    // pending (missing or stale translations) from allowed into a failure, so
+    // the variable is part of the cache key.
+    "test:translations": {
+      "dependsOn": ["^topo"],
+      "env": ["REQUIRE_COMPLETE_TRANSLATIONS"],
+      "outputs": []
+    },
     "@codaco/documentation#test": {
       "dependsOn": ["^topo"],
       "inputs": [
@@ -121,6 +130,7 @@
         "$TURBO_ROOT$/scripts/buildtime/legacy-app.ts",
         "$TURBO_ROOT$/scripts/buildtime/posthog-source-maps-plugin.ts",
         "$TURBO_ROOT$/scripts/buildtime/pwa-cache-reclamation-plugin.ts",
+        "$TURBO_ROOT$/scripts/buildtime/unsupported-browser-plugin.ts",
         // The Architect 8 pin: dist/v8 is extracted from the tarball it names,
         // so a new pin must never replay a cached dist carrying the old one.
         "legacy-architect.json",
@@ -172,6 +182,7 @@
         "$TURBO_ROOT$/scripts/buildtime/legacy-app.ts",
         "$TURBO_ROOT$/scripts/buildtime/posthog-source-maps-plugin.ts",
         "$TURBO_ROOT$/scripts/buildtime/pwa-cache-reclamation-plugin.ts",
+        "$TURBO_ROOT$/scripts/buildtime/unsupported-browser-plugin.ts",
         // The Interviewer 8 pin: dist/v8 is extracted from the tarball it
         // names, so a new pin must never replay a cached dist carrying the old
         // one.
@@ -213,6 +224,7 @@
     "@codaco/background-creator#build": {
       "dependsOn": ["^topo"],
       "inputs": [
+        "$TURBO_ROOT$/scripts/buildtime/unsupported-browser-plugin.ts",
         "src/**",
         "public/**",
         "index.html",
@@ -226,7 +238,13 @@
     },
     "@codaco/background-creator#typecheck": {
       "dependsOn": ["^topo"],
-      "inputs": ["src/**", "vite.config.*", "tsconfig*.json", "package.json"],
+      "inputs": [
+        "$TURBO_ROOT$/scripts/buildtime/unsupported-browser-plugin.ts",
+        "src/**",
+        "vite.config.*",
+        "tsconfig*.json",
+        "package.json"
+      ],
       "env": ["NODE_ENV"],
       "outputs": []
     },
@@ -711,6 +729,7 @@
         "$TURBO_ROOT$/scripts/buildtime/legacy-app.ts",
         "$TURBO_ROOT$/scripts/buildtime/posthog-source-maps-plugin.ts",
         "$TURBO_ROOT$/scripts/buildtime/pwa-cache-reclamation-plugin.ts",
+        "$TURBO_ROOT$/scripts/buildtime/unsupported-browser-plugin.ts",
         "src/**",
         "e2e/**/*.ts",
         "e2e/**/*.tsx",
@@ -737,6 +756,7 @@
         "$TURBO_ROOT$/scripts/buildtime/legacy-app.ts",
         "$TURBO_ROOT$/scripts/buildtime/posthog-source-maps-plugin.ts",
         "$TURBO_ROOT$/scripts/buildtime/pwa-cache-reclamation-plugin.ts",
+        "$TURBO_ROOT$/scripts/buildtime/unsupported-browser-plugin.ts",
         "src/**",
         "e2e/**/*.ts",
         "e2e/**/*.tsx",
@@ -800,6 +820,7 @@
       "inputs": [
         "$TURBO_ROOT$/packages/protocols/e2e/all-interfaces/**",
         "src/**",
+        "scripts/cli.js",
         "__tests__/**",
         "vitest.config.*",
         "package.json",

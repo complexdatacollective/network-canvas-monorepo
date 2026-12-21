@@ -45,12 +45,14 @@ const countTagged = (
 // completeness attribute (relatives not recorded) and each nomination
 // prompt's boolean `variable` — and NarrativePedigree diseases[].attribute,
 // plus the two node shape-mapping `variable` fields (discrete and breakpoints arms), plus
-// #1392's existence-unchecked sites: the shared sort rule `property`
-// (SortRuleSchema, reached by every prompt-level sort order), the roster's
-// stage-level sort rule `property` (DataSourceSortOrderSchema, a column of the
-// roster's data source), and the roster's three data-source column fields
-// (cardOptions.additionalProperties[].variable,
-// sortOptions.sortableProperties[].variable, searchOptions.matchProperties[]).
+// #1392's existence-unchecked shared sort rule `property` (SortRuleSchema,
+// reached by every prompt-level sort order), the roster's stage-level sort
+// rule `property` (RosterSortOrderSchema) and its three card, sort and search
+// fields (cardOptions.additionalProperties[].variable,
+// sortOptions.sortableProperties[].variable, searchOptions.matchProperties[]),
+// each an attribute that a column is mapped to, plus the column mapping's
+// `variable` (ColumnMappingSchema, shared by NameGeneratorRoster stages and
+// data-file panels, so counted once).
 // It counts the Sociogram prompt highlight's per-type entry `variable`
 // (`highlightAttributeSchema`, the boolean a tap writes for that node type).
 // The per-prompt Sociogram highlight it replaced is no longer counted: that
@@ -67,7 +69,7 @@ const countTagged = (
 // without the writer usage, since a Narrative only shows it) replaced the
 // preset highlight's single `variable`, so the total is unchanged.
 // The value is verified against the runtime count computed below.
-const EXPECTED_TAGGED_FIELD_COUNT = 40;
+const EXPECTED_TAGGED_FIELD_COUNT = 41;
 
 // Every slot an interface owns outright, and every slot whose OPTION SET it
 // owns, and every slot whose option LIST a stage manages. All drive
@@ -150,28 +152,20 @@ describe('entity-attribute reference coverage', () => {
 
   // `existence: 'unchecked'` buys usage detection at the price of validation:
   // a reference tagged this way can name a variable that does not exist and
-  // nothing will say so. It is correct for exactly two things — a roster
-  // data-source column and a sort key — and downgrading a real reference to it
-  // would silently disable existence checking for that field.
-  it('leaves existence checking on for all but the known data-source sites', () => {
+  // nothing will say so. It is correct for exactly one thing — a prompt's
+  // sort key — and downgrading a real reference to it would silently disable
+  // existence checking for that field.
+  it('leaves existence checking on for all but the prompt sort key', () => {
     const unchecked = collectDescriptors(CurrentProtocolSchema).filter(
       (descriptor) => descriptor.existence === 'unchecked',
     );
-    // The shared sort rule `property`, the typed sort rule `property`, the
-    // roster's own sort rule `property`, and the roster's three column fields.
-    expect(unchecked).toHaveLength(6);
-    // Only the sort rules admit a magic key: `'*'` everywhere, and the node
-    // type key only in the typed sort rule of a stage showing several types.
-    expect(
-      unchecked
-        .map((descriptor) => descriptor.ignoreValues)
-        .filter((values) => values !== undefined),
-    ).toEqual([['*'], ['*', '@type'], ['*']]);
-    // The roster's four name columns of its data source, which a migration
-    // renaming variables leaves as they are.
-    expect(
-      unchecked.filter((descriptor) => descriptor.dataSourceColumn),
-    ).toHaveLength(4);
+    // The typed sort rule `property` and the shared sort rule `property`.
+    // Only these admit a magic key: `'*'` everywhere, and the node type key
+    // only in the typed sort rule of a stage showing several types.
+    expect(unchecked.map((descriptor) => descriptor.ignoreValues)).toEqual([
+      ['*', '@type'],
+      ['*'],
+    ]);
   });
 
   it('declares exactly the expected interface-owned option sets', () => {

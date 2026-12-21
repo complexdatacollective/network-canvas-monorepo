@@ -10,14 +10,20 @@ import {
 } from 'react-intl/server';
 import type {
   IntlConfig,
-  IntlShape,
+  IntlShape as ReactIntlShape,
   MessageDescriptor,
 } from 'react-intl/server';
 
 import { textDirectionOf } from '@codaco/shared-consts';
 import type { TextDirection } from '@codaco/shared-consts';
 
-import { isolateArguments, isolatedArgumentNames } from './bidi.ts';
+import {
+  isolateArguments,
+  isolatedArgumentNames,
+  isolatedText,
+  withoutBidiFormatting,
+} from './bidi.ts';
+import { listPartsByItem } from './lists.ts';
 import type { CatalogMessages } from './locales.ts';
 
 /**
@@ -44,17 +50,72 @@ type DefineMessage = <T extends MessageDescriptor>(message: T) => Readonly<T>;
 
 export const defineMessages: DefineMessages = defineIntlMessages;
 export const defineMessage: DefineMessage = defineIntlMessage;
-export type { IntlShape, MessageDescriptor };
-export { createMessageError, formatMessageError } from './messageErrors.ts';
+/**
+ * The formatter every app and package formats interface text with: the one
+ * `createAppIntl` makes and `AppI18nProvider` serves. It is react-intl's,
+ * with the direction the text is shown in (`direction`), which decides the
+ * values that are isolated, and with `formatList` and `formatListToParts`
+ * isolating each item of a list as `formatMessage` isolates each value.
+ */
+export type IntlShape = ReactIntlShape &
+  Readonly<{
+    /**
+     * The direction the formatted text is shown in. Anything that lays out,
+     * isolates or labels interface text reads it here (or through
+     * `useAppDirection`), rather than working it out again from `locale`,
+     * which `AppDirectionOverride` can make wrong.
+     */
+    direction: TextDirection;
+  }>;
+export type { MessageDescriptor };
+export {
+  createMessageError,
+  formatMessageError,
+  messageErrorValues,
+} from './messageErrors.ts';
 export {
   FIRST_STRONG_ISOLATE,
+  LEFT_TO_RIGHT_ISOLATE,
   POP_DIRECTIONAL_ISOLATE,
+  RIGHT_TO_LEFT_ISOLATE,
   isolateArguments,
+  isolateDirection,
   isolatedArgumentNames,
+  isolatedInPlaceOf,
+  isolatedText,
   withoutBidiFormatting,
   withoutIsolates,
 } from './bidi.ts';
 export type { MessageErrorValues } from './messageErrors.ts';
+export { formatListItems, formatListParts, listPartsByItem } from './lists.ts';
+export type { ListPartByItem } from './lists.ts';
+
+/**
+ * Words that are put among the words of `intl`'s language without being a
+ * value of a message or an item of a list (which `intl.formatMessage` and
+ * `intl.formatList` isolate themselves), isolated by the same rule (see
+ * `createAppIntl`): a part of a sentence that is joined to the others. Text
+ * that is already isolated is not isolated again. A name or a label that someone
+ * wrote, in the language of a protocol, then keeps its own direction, so its
+ * punctuation stays at its own end, and the words around it keep theirs.
+ *
+ * The direction is the one that `intl` shows its text in (`intl.direction`),
+ * so that a value is isolated by the same rule as a value of its messages.
+ */
+export const isolateValue = (intl: IntlShape, value: string): string =>
+  isolatedText(value, intl.direction);
+
+/**
+ * The steps of a path to something joined into one name, as in
+ * "Stage 2 › Prompt 1 › Text". Each step is isolated as `isolateValue`
+ * isolates it, because a step can be a name that someone wrote in the
+ * language of a protocol, such as an attribute's name, and the separators
+ * between the steps are not words of either language.
+ */
+export const joinNameSteps = (
+  intl: IntlShape,
+  steps: readonly string[],
+): string => steps.map((step) => isolateValue(intl, step)).join(' › ');
 
 export type AppIntlErrorHandler = NonNullable<IntlConfig['onError']>;
 
@@ -83,7 +144,9 @@ export const makeOnError =
     onError(error);
   };
 
-type FormatMessage = IntlShape['formatMessage'];
+type FormatMessage = ReactIntlShape['formatMessage'];
+type FormatList = ReactIntlShape['formatList'];
+type FormatListToParts = ReactIntlShape['formatListToParts'];
 type MessageSource = string | MessageFormatElement[];
 
 /**
@@ -96,6 +159,14 @@ type MessageSource = string | MessageFormatElement[];
  * value in a right-to-left language, and in a left-to-right one only a value
  * with right-to-left text in it. A left-to-right message whose values are all
  * left-to-right text formats exactly as react-intl would.
+ *
+ * The items of a list that `formatList` or `formatListToParts` joins are
+ * isolated by the same rule, each on its own, so a name in one direction
+ * among names in the other keeps its place and the list's words keep theirs.
+ * The plain items are formatted first and isolated afterwards, because a
+ * language can choose its list words by the item beside them (Spanish writes
+ * "Ana e Isabel" but "Ana y Juan"), which an isolate in front of the item
+ * would hide.
  */
 export function createAppIntl(options: {
   locale: string;
@@ -131,7 +202,7 @@ export function createAppIntl(options: {
   // each call (formatting is synchronous), so a translation never answers for
   // a later message.
   const isolatedCatalog: Record<string, MessageSource | undefined> = {};
-  let isolating: IntlShape | undefined;
+  let isolating: ReactIntlShape | undefined;
   const rewritten = new Map<
     MessageSource,
     Map<string, MessageFormatElement[]>
@@ -139,21 +210,24 @@ export function createAppIntl(options: {
 
   const isolatedMessage = (
     source: MessageSource,
-    names: ReadonlySet<string>,
+    isolates: ReadonlyMap<string, string>,
   ): MessageFormatElement[] => {
-    let byNames = rewritten.get(source);
-    if (byNames === undefined) {
-      byNames = new Map();
-      rewritten.set(source, byNames);
+    let byIsolates = rewritten.get(source);
+    if (byIsolates === undefined) {
+      byIsolates = new Map();
+      rewritten.set(source, byIsolates);
     }
-    const key = [...names].toSorted().join('\u0000');
-    let message = byNames.get(key);
+    // Each name followed by the isolate that opens its value.
+    const key = Array.from(isolates, ([name, opening]) => `${name}${opening}`)
+      .toSorted()
+      .join('\u0000');
+    let message = byIsolates.get(key);
     if (message === undefined) {
       message = isolateArguments(
         typeof source === 'string' ? parse(source) : source,
-        names,
+        isolates,
       );
-      byNames.set(key, message);
+      byIsolates.set(key, message);
     }
     return message;
   };
@@ -167,12 +241,12 @@ export function createAppIntl(options: {
     values?: Parameters<FormatMessage>[1],
     opts?: Parameters<FormatMessage>[2],
   ) => {
-    const names = isolatedArgumentNames(values, direction);
+    const isolates = isolatedArgumentNames(values, direction);
     const id = descriptor.id;
     const translation = id === undefined ? undefined : messages[id];
     const fallback = descriptor.defaultMessage;
     if (
-      names.size === 0 ||
+      isolates.size === 0 ||
       id === undefined ||
       (translation === undefined && fallback === undefined)
     ) {
@@ -186,9 +260,11 @@ export function createAppIntl(options: {
       isolatedTranslation =
         translation === undefined || translation === ''
           ? translation
-          : isolatedMessage(translation, names);
+          : isolatedMessage(translation, isolates);
       isolatedFallback =
-        fallback === undefined ? undefined : isolatedMessage(fallback, names);
+        fallback === undefined
+          ? undefined
+          : isolatedMessage(fallback, isolates);
     } catch {
       // Unparseable ICU is react-intl's error to report, with the id and the
       // message in hand, and its fallback to make.
@@ -204,7 +280,59 @@ export function createAppIntl(options: {
     }
   }) as FormatMessage;
 
-  return { ...intl, formatMessage, $t: formatMessage };
+  // The words of the list are chosen by each string item without its bidi
+  // formatting characters, which are not sounds: an item that is a message
+  // with an isolated value in it ("⁨Isabel⁩ a Juan") is read by the word it
+  // starts with. Each element part is then the item that it stands for
+  // (`listPartsByItem`), as it was given, isolated.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- FormatListToParts is generic over its rich items; this implementation passes each item through untouched or isolates a string one, which keeps every instantiation's part type
+  const formatListToParts = ((
+    values: Parameters<FormatListToParts>[0],
+    opts?: Parameters<FormatListToParts>[1],
+  ) => {
+    const items = Array.from(values);
+    return listPartsByItem(
+      items,
+      (sounds) => intl.formatListToParts(sounds, opts),
+      (item) => (typeof item === 'string' ? withoutBidiFormatting(item) : item),
+    ).map((part) => {
+      if (part.type === 'literal') return part;
+      const item = items[part.index];
+      return {
+        type: 'element',
+        value: typeof item === 'string' ? isolatedText(item, direction) : item,
+      };
+    });
+  }) as FormatListToParts;
+
+  // The same joining as react-intl's own formatList, over the isolated parts:
+  // a string when every item is a string, and an array when a rich item (a
+  // React node) has to stay a node among the strings.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- FormatList is an overload set (string items, rich items) that no single implementation signature satisfies; this one serves both
+  const formatList = ((
+    values: Parameters<FormatListToParts>[0],
+    opts?: Parameters<FormatListToParts>[1],
+  ) => {
+    const joined: unknown[] = [];
+    for (const { value } of formatListToParts(values, opts)) {
+      const last = joined.length - 1;
+      if (typeof value === 'string' && typeof joined[last] === 'string') {
+        joined[last] = `${joined[last]}${value}`;
+      } else {
+        joined.push(value);
+      }
+    }
+    return joined.length === 1 ? joined[0] : joined.length === 0 ? '' : joined;
+  }) as FormatList;
+
+  return {
+    ...intl,
+    formatMessage,
+    $t: formatMessage,
+    formatList,
+    formatListToParts,
+    direction,
+  };
 }
 
 function createReactIntl(
@@ -213,7 +341,7 @@ function createReactIntl(
     Record<string, string | MessageFormatElement[] | undefined>
   >,
   options: Readonly<{ onError?: AppIntlErrorHandler; timeZone?: string }>,
-): IntlShape {
+): ReactIntlShape {
   return createIntl(
     {
       locale,

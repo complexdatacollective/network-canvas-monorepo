@@ -7,6 +7,7 @@ import {
 } from '@codaco/interview/contract';
 import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
 import {
+  collectMigrationResources,
   detectSchemaVersion,
   extractProtocolFromZip,
   getLocaleMetadata,
@@ -68,6 +69,11 @@ export async function installPreviewProtocol(
       }
       document = migrateProtocol(document, COMPATIBLE_PROTOCOL_SCHEMA_VERSION, {
         name: name.replace(/\.netcanvas$/i, ''),
+        // The 8→9 migration is told which files the archive contains, and
+        // maps each column of a data file to an attribute. It refuses a
+        // protocol whose resources list a file that the archive does not
+        // contain.
+        ...(await collectMigrationResources(document, extracted.assets)),
       });
       migrated = true;
     }

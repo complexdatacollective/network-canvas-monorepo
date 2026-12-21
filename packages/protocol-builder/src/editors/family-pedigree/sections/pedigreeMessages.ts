@@ -149,9 +149,9 @@ export const familyPedigreeMessages = defineMessages({
   nameHint: {
     id: 'protocolBuilder.pedigree.nameHint',
     defaultMessage:
-      'Each person’s name, typed by the participant in the side panel. A name may be left blank: when the participant leaves this stage, anyone unnamed is given a label from their relationship to the participant, such as “Maternal aunt” or “Sister (partner of Tom)”. The participant is not asked their own name and is shown as “You”. The attribute’s validation rules apply to names the participant types.',
+      'Each person’s name, typed by the participant in the side panel. A name may be left blank: when the participant leaves this stage, anyone unnamed is given a label based on their relationship to the participant, such as “Maternal aunt”. If two people would be given the same label, each of their labels also names one of that person’s relatives, so that the two people can be told apart, as in “Sister (partner of Tom)”. The participant is not asked their own name and is shown as “You”, which is saved as their name unless they already have one. The attribute’s validation rules apply to names that the participant types.',
     description:
-      'Guidance under the name attribute control. The side panel is where the participant describes each family member. The two labels in quotation marks are examples of what the interview generates for an unnamed person, and are translated like the rest of the sentence; Tom is a person’s name. “You” is how the interview labels the participant in their family tree.',
+      'Guidance under the name attribute control. The side panel is where the participant describes each family member. The two labels in quotation marks are examples of the labels generated during the interview for an unnamed person, and are translated like the rest of the sentence. “Sister (partner of Tom)” is the participant’s sister whose partner is Tom; Tom is a person’s name. “You” is the label given to the participant in their family tree during the interview, and is saved as the participant’s name when they have none.',
   },
   namePromptLabel: {
     id: 'protocolBuilder.pedigree.namePromptLabel',
@@ -182,9 +182,9 @@ export const familyPedigreeMessages = defineMessages({
   nameRequiredUnavailable: {
     id: 'protocolBuilder.pedigree.nameRequiredUnavailable',
     defaultMessage:
-      'Not available for this stage. Every family member always has a name: the one the participant types, or a label generated from their relationship to the participant.',
+      'Not available for this stage. Every family member always has a name: the one that the participant types, or a label based on their relationship to the participant.',
     description:
-      'Shown beneath the "required" validation rule of the family members’ name attribute, which the researcher cannot switch on in this stage. The interview gives every family member a name, so requiring one would never stop the participant. The participant is the person being interviewed.',
+      'Shown beneath the "required" validation rule of the family members’ name attribute, which the researcher cannot check in this stage. Every family member is given a name during the interview, so requiring one would never stop the participant. The participant is the person being interviewed.',
   },
   nameCreateLabel: {
     id: 'protocolBuilder.pedigree.nameCreateLabel',
@@ -1040,25 +1040,6 @@ export const familyPedigreeMessages = defineMessages({
       'Optionally ask more about each family member. These questions come last in the side panel, after the interface’s own questions about the person and how they are related.',
     description:
       'Description of the additional person fields section. The side panel is where the participant describes each person they add. The interface’s own questions are the person’s name, gender identity (when the stage asks it) and sex assigned at birth, and then how the person is related to others in the family.',
-  },
-  personFormFieldLabel: {
-    id: 'protocolBuilder.pedigree.personFormFieldLabel',
-    defaultMessage: 'Form fields',
-    description:
-      'Label of the ordered list of extra questions asked about each family member.',
-  },
-  personFormAddLabel: {
-    id: 'protocolBuilder.pedigree.personFormAddLabel',
-    defaultMessage: 'Create new person field',
-    description:
-      'Button that opens the dialog for adding one more question about each family member.',
-  },
-  personFormEmptyState: {
-    id: 'protocolBuilder.pedigree.personFormEmptyState',
-    defaultMessage:
-      'No fields yet. Create one to ask something more about each family member.',
-    description:
-      'Shown in place of the additional person fields list while it asks nothing yet.',
   },
   personFormClearTitle: {
     id: 'protocolBuilder.pedigree.personFormClearTitle',

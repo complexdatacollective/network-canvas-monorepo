@@ -2,6 +2,8 @@ import { DOMParser, type Element, MIME_TYPE } from '@xmldom/xmldom';
 import { type Cause, Effect, Layer, Queue, Result } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { NodeDefinition } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -21,6 +23,7 @@ import { Output } from '../services/Output';
 import { ProtocolRepository } from '../services/ProtocolRepository';
 import type * as GetFormatterModule from '../utils/getFormatter';
 import { runRecordedExport } from './exportHarness';
+import { currentProtocolWording } from './suppliedWordingFixture';
 import { testTypeId, testVariableId } from './testIds';
 
 const mockFormatters = vi.hoisted(() => ({ failAttributeList: true }));
@@ -55,6 +58,7 @@ const protocol = (hash: string): ProtocolExportInput => ({
   name: `Protocol ${hash}`,
   codebook: { node: {}, edge: {} },
   layoutNodeTypes: {},
+  ...currentProtocolWording,
 });
 
 const recordingOutput = () => {
@@ -317,12 +321,13 @@ describe('exportPipeline', () => {
     };
     const nodeType = (
       name: string,
-    ): NonNullable<ExportCodebook['node']>[string] => ({
-      name,
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: { [nameVariable]: { name: 'name', type: 'text' } },
-    });
+    ): NonNullable<ExportCodebook['node']>[string] =>
+      withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
+        name,
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: { [nameVariable]: { name: 'name', type: 'text' } },
+      });
 
     mockFormatters.failAttributeList = false;
     try {
@@ -349,6 +354,7 @@ describe('exportPipeline', () => {
             },
           },
           layoutNodeTypes: {},
+          ...currentProtocolWording,
         },
       );
     } finally {

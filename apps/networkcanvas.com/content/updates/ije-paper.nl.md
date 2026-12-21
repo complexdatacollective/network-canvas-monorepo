@@ -1,3 +1,7 @@
+---
+translatedFrom: 8bc3bc45f502947e23834fef8112f6f751846480
+---
+
 # Artikel: Network Canvas in het International Journal of Epidemiology
 
 Sociale invloed en contactnetwerken zijn essentieel om gezondheidsgedrag en de verspreiding van ziekten te begrijpen, maar de meeste enquêtesoftware is niet gebouwd om ze vast te leggen. Dit artikel introduceert Network Canvas bij epidemiologen als een complete werkwijze voor het ontwerpen en afnemen van netwerkinterviews.

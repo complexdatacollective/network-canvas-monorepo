@@ -60,6 +60,7 @@ it('reorders both printed attribute surfaces after a locale change without chang
     name,
     type: 'text',
     stages: [AUTHORED_STAGE_ID],
+    hits: [],
   }));
   const variables = Object.fromEntries(
     index.map(({ id, name }) => [id, { name, type: 'text' as const }]),
@@ -127,6 +128,7 @@ it('formats a whole linked list using the literal names, including Spanish e bef
     name,
     type: 'text',
     stages: [AUTHORED_STAGE_ID],
+    hits: [],
   }));
   render(
     <ArchitectI18nProvider>

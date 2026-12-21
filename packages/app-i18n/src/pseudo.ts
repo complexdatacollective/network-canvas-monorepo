@@ -1,11 +1,14 @@
 import { parse, TYPE } from '@formatjs/icu-messageformat-parser';
 import type { MessageFormatElement } from '@formatjs/icu-messageformat-parser';
-import type { IntlShape } from 'react-intl';
 
 import { PSEUDO_RTL_LOCALE } from './locales.ts';
 import type { AppLocale, CatalogMessages } from './locales.ts';
 import { createAppIntl } from './messages.ts';
-import type { AppIntlErrorHandler, MessageDescriptor } from './messages.ts';
+import type {
+  AppIntlErrorHandler,
+  IntlShape,
+  MessageDescriptor,
+} from './messages.ts';
 
 type FormatMessage = IntlShape['formatMessage'];
 

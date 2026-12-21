@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { createInitialNetwork } from '@codaco/interview/contract';
 import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
 import {
+  dynamicValueNameFor,
+  validateProtocol,
+} from '@codaco/protocol-validation';
+import {
   encryptedNetwork,
   schema8EncryptedNetwork,
 } from '~/lib/__tests__/encryptedNetworks';
@@ -73,7 +77,8 @@ function makeSource(
 
 function mapReady(source: Source) {
   const result = mapInterviewPayload(source);
-  if (!result.success) throw new Error('Expected a readable interview');
+  if (!result.success)
+    throw new Error(`Expected a readable interview: ${String(result.error)}`);
   return result;
 }
 
@@ -475,7 +480,8 @@ function viewReady(
   viewer: Parameters<typeof mapInterviewForViewer>[1],
 ) {
   const result = mapInterviewForViewer(source, viewer);
-  if (!result.success) throw new Error('Expected a readable interview');
+  if (!result.success)
+    throw new Error(`Expected a readable interview: ${String(result.error)}`);
   return result;
 }
 
@@ -566,14 +572,13 @@ describe('mapInterviewForViewer', () => {
   );
 
   it('keeps only the ego values the finished screen it ended on shows', () => {
-    // Text names an ego attribute as `ego_<variable id>`, its id's hyphens
-    // written as underscores.
     const AGE = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c01';
     const TOWN = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c02';
     const CLOSING = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c03';
     const OTHER = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c04';
     const NODE_NAME = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c05';
-    const ego = (id: string) => `{ego_${id.replaceAll('-', '_')}}`;
+    const ego = (variableId: string) =>
+      `{${dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId })}}`;
     const finishStage = (id: string, finishedText: string) => ({
       id,
       type: 'FinishSession',
@@ -595,7 +600,7 @@ describe('mapInterviewForViewer', () => {
         stages: [
           finishStage(
             FINISH_STAGE_ID,
-            `# Done at ${ego(AGE)}, {node_${NODE_NAME.replaceAll('-', '_')}} {ego_constructor}`,
+            `# Done at ${ego(AGE)}, {${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NODE_NAME })}} {ego_constructor}`,
           ),
           finishStage(OTHER_FINISH_STAGE_ID, `# Done ${ego(OTHER)}`),
         ],
@@ -635,6 +640,530 @@ describe('mapInterviewForViewer', () => {
       expect(sent).not.toContain(marker);
     }
   });
+
+  // A finish stage whose finished screen shows `finishedText`, with the
+  // stage's own conditions and functions.
+  const finishStageShowing = (
+    finishedText: string,
+    { conditions = {}, functions = {} } = {},
+  ) => ({
+    id: FINISH_STAGE_ID,
+    type: 'FinishSession',
+    mode: 'confirmation',
+    label: { en: 'Finish' },
+    content: { en: '# Thank you' },
+    finishedContent: { en: finishedText },
+    finishLabel: { en: 'Finish' },
+    finishConfirmation: { en: 'Finish this interview?' },
+    finishFailed: { en: 'The interview could not be finished.' },
+    outcome: 'completed',
+    conditions,
+    functions,
+  });
+
+  // The ego values a finished interview keeps, whose protocol has
+  // `stage` and the participant's codebook definition `ego`.
+  const keptEgoValues = (
+    stage: ReturnType<typeof finishStageShowing>,
+    // The participant's definition, stored as JSON as the codebook is.
+    ego: Source['protocol']['codebook'],
+    answers: Record<string, string | number>,
+  ) => {
+    const finished = makeFinishedSource();
+    const source: Source = {
+      ...finished,
+      protocol: {
+        ...finished.protocol,
+        stages: [stage],
+        codebook: { node: {}, edge: {}, ego },
+      },
+      network: {
+        nodes: [],
+        edges: [],
+        ego: { _uid: 'ego-1', attributes: answers },
+      },
+    };
+    return viewReady(source, {
+      researcher: false,
+      freezeCompletedInterviews: true,
+    }).payload.session.network.ego.attributes;
+  };
+
+  const egoName = (variableId: string) =>
+    dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId });
+  const egoDynamic = (id: string) =>
+    `{${dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'ego', id })}}`;
+  const conditionName = (conditionId: string) =>
+    dynamicValueNameFor({ kind: 'condition', conditionId });
+  const functionName = (id: string) =>
+    dynamicValueNameFor({ kind: 'function', id });
+  const egoRule = (attribute: string, ruleId: string) => ({
+    rules: [
+      {
+        type: 'ego',
+        id: ruleId,
+        options: { attribute, operator: 'GREATER_THAN', value: 17 },
+      },
+    ],
+  });
+  const functionRule = (functionId: string, ruleId: string) => ({
+    rules: [
+      {
+        type: 'function',
+        id: ruleId,
+        options: { function: functionId, operator: 'EXISTS' },
+      },
+    ],
+  });
+
+  it('keeps the ego values that the finished screen’s logic and the participant’s dynamic attributes read', () => {
+    const STATUS = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c11';
+    const AGE = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c12';
+    const CHILDREN = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c13';
+    const UNREAD = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c14';
+    const ADULT = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c21';
+    const UNUSED_CONDITION = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c22';
+    const KIDS = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c31';
+    const UNSHOWN = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c32';
+
+    const kept = keptEgoValues(
+      finishStageShowing(
+        [
+          `{${egoName(STATUS)}, select, missing {} other {Thanks.}}`,
+          `{${conditionName(ADULT)}, select, true {You have ${egoDynamic(KIDS)}.} other {}}`,
+        ].join('\n\n'),
+        {
+          conditions: {
+            [ADULT]: egoRule(AGE, '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c41'),
+            [UNUSED_CONDITION]: egoRule(
+              UNREAD,
+              '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c42',
+            ),
+          },
+        },
+      ),
+      {
+        variables: {
+          [STATUS]: { name: 'status', type: 'text' },
+          [AGE]: { name: 'age', type: 'number' },
+          [CHILDREN]: { name: 'children', type: 'number' },
+          [UNREAD]: { name: 'unread', type: 'text' },
+        },
+        dynamicAttributes: {
+          [KIDS]: {
+            name: 'children phrase',
+            text: {
+              en: `{${egoName(CHILDREN)}, select, missing {children} other {{${egoName(CHILDREN)}, plural, one {# child} other {# children}}}}`,
+            },
+          },
+          // Not shown on the finished screen.
+          [UNSHOWN]: {
+            name: 'unread phrase',
+            text: { en: `{${egoName(UNREAD)}}` },
+          },
+        },
+      },
+      {
+        [STATUS]: 'STATUS_ANSWER',
+        [AGE]: 40,
+        [CHILDREN]: 2,
+        [UNREAD]: 'UNREAD_ANSWER',
+      },
+    );
+
+    // The value inline logic reads, the one a condition's rule reads, and the
+    // one the participant's dynamic attribute reads; not one only an unused
+    // condition or an unshown dynamic attribute reads.
+    expect(kept).toStrictEqual({
+      [STATUS]: 'STATUS_ANSWER',
+      [AGE]: 40,
+      [CHILDREN]: 2,
+    });
+  });
+
+  it('keeps the ego values that the text of a dynamic attribute shows, through the dynamic attributes it shows in turn', () => {
+    const CHILDREN = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c61';
+    const NAME = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c62';
+    const CITY = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c63';
+    const UNREAD = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c64';
+    const KIDS = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c71';
+    const NAMED = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c72';
+
+    const kept = keptEgoValues(
+      finishStageShowing(`Thanks for telling us about ${egoDynamic(KIDS)}.`),
+      {
+        variables: {
+          [CHILDREN]: { name: 'children', type: 'number' },
+          [NAME]: { name: 'name', type: 'text' },
+          [CITY]: { name: 'city', type: 'text' },
+          [UNREAD]: { name: 'unread', type: 'text' },
+        },
+        dynamicAttributes: {
+          [KIDS]: {
+            name: 'children phrase',
+            text: {
+              en: `{${egoName(CHILDREN)}, select, missing {the children of ${egoDynamic(NAMED)}} other {{${egoName(CHILDREN)}, plural, one {# child of {${egoName(NAME)}}} other {# children}}}}`,
+            },
+          },
+          [NAMED]: {
+            name: 'named',
+            text: { en: `**{${egoName(CITY)}}** 🏙️` },
+          },
+        },
+      },
+      {
+        [CHILDREN]: 1,
+        [NAME]: 'NAME_ANSWER',
+        [CITY]: 'CITY_ANSWER',
+        [UNREAD]: 'UNREAD_ANSWER',
+      },
+    );
+
+    expect(kept).toStrictEqual({
+      [CHILDREN]: 1,
+      [NAME]: 'NAME_ANSWER',
+      [CITY]: 'CITY_ANSWER',
+    });
+  });
+
+  it('keeps the ego values that the functions the finished screen and the participant’s dynamic attributes show or compare take', () => {
+    const NAME = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c81';
+    const CITY = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c82';
+    const NICKNAME = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c83';
+    const UNREAD = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c84';
+    const INITIALS = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c91';
+    const FIRST = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c92';
+    const NICK_INITIALS = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c93';
+    const UNUSED_FUNCTION = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c94';
+    const HAS_CITY = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9ca1';
+    const HAS_NICKNAME = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9ca2';
+    const GREETING = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cb1';
+
+    const kept = keptEgoValues(
+      finishStageShowing(
+        `Thanks, {${functionName(INITIALS)}}. {${conditionName(HAS_CITY)}, select, true {${egoDynamic(GREETING)}} other {}}`,
+        {
+          conditions: {
+            [HAS_CITY]: functionRule(
+              FIRST,
+              '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cc1',
+            ),
+          },
+          functions: {
+            [INITIALS]: {
+              function: 'initials',
+              from: { value: egoName(NAME) },
+            },
+            [FIRST]: {
+              function: 'firstLetters',
+              from: { value: egoName(CITY) },
+              count: { number: 1 },
+            },
+            [UNUSED_FUNCTION]: {
+              function: 'initials',
+              from: { value: egoName(UNREAD) },
+            },
+          },
+        },
+      ),
+      {
+        variables: {
+          [NAME]: { name: 'name', type: 'text' },
+          [CITY]: { name: 'city', type: 'text' },
+          [NICKNAME]: { name: 'nickname', type: 'text' },
+          [UNREAD]: { name: 'unread', type: 'text' },
+        },
+        conditions: {
+          [HAS_NICKNAME]: functionRule(
+            NICK_INITIALS,
+            '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cc2',
+          ),
+        },
+        functions: {
+          [NICK_INITIALS]: {
+            function: 'initials',
+            from: { value: egoName(NICKNAME) },
+          },
+        },
+        dynamicAttributes: {
+          [GREETING]: {
+            name: 'greeting',
+            text: {
+              en: `{${conditionName(HAS_NICKNAME)}, select, true {See you soon.} other {Goodbye.}}`,
+            },
+          },
+        },
+      },
+      {
+        [NAME]: 'NAME_ANSWER',
+        [CITY]: 'CITY_ANSWER',
+        [NICKNAME]: 'NICKNAME_ANSWER',
+        [UNREAD]: 'UNREAD_ANSWER',
+      },
+    );
+
+    // The value the stage's function shows, the one its condition's function
+    // compares, and the one the participant's own condition compares through
+    // the participant's function; not one only an unused function takes.
+    expect(kept).toStrictEqual({
+      [NAME]: 'NAME_ANSWER',
+      [CITY]: 'CITY_ANSWER',
+      [NICKNAME]: 'NICKNAME_ANSWER',
+    });
+  });
+
+  it('keeps as many nodes as the finished screen counts, directly or through a dynamic attribute, with none of their answers', () => {
+    const COUNT = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cd1';
+    const EGO_COUNT = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cd2';
+    const PLACES = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cd3';
+    const PERSON = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cd4';
+    const PLACE = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cd5';
+    const finished = makeFinishedSource();
+    const source: Source = {
+      ...finished,
+      protocol: {
+        ...finished.protocol,
+        stages: [
+          finishStageShowing(
+            `You named {${functionName(COUNT)}} people. ${egoDynamic(PLACES)}`,
+            {
+              functions: {
+                [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+              },
+            },
+          ),
+        ],
+        codebook: {
+          node: {
+            [PERSON]: {
+              name: 'person',
+              label: 'default',
+              color: 'node-color-seq-1',
+              shape: { default: 'circle' },
+            },
+            [PLACE]: {
+              name: 'place',
+              label: 'default',
+              color: 'node-color-seq-1',
+              shape: { default: 'circle' },
+            },
+          },
+          edge: {},
+          ego: {
+            functions: {
+              [EGO_COUNT]: { function: 'numberOfNodes', nodeType: PLACE },
+            },
+            dynamicAttributes: {
+              [PLACES]: {
+                name: 'places',
+                text: { en: `{${functionName(EGO_COUNT)}} places` },
+              },
+            },
+          },
+        },
+      },
+      network: {
+        edges: [],
+        ego: { _uid: 'ego-1', attributes: {} },
+        nodes: [
+          {
+            _uid: 'person-1',
+            type: PERSON,
+            attributes: { name: 'NODE_ANSWER' },
+          },
+          { _uid: 'person-2', type: PERSON, attributes: {} },
+          {
+            _uid: 'place-1',
+            type: PLACE,
+            attributes: { name: 'PLACE_ANSWER' },
+          },
+          { _uid: 'other-1', type: 'other', attributes: {} },
+        ],
+      },
+    };
+
+    const { nodes } = viewReady(source, {
+      researcher: false,
+      freezeCompletedInterviews: true,
+    }).payload.session.network;
+
+    // Two people, counted by the stage's own function; one place, counted by
+    // the participant's dynamic attribute; no node of a type nothing counts.
+    expect(nodes.map(({ type }) => type)).toEqual([PERSON, PERSON, PLACE]);
+    for (const node of nodes) {
+      expect(node.attributes).toEqual({});
+      expect(['person-1', 'person-2', 'place-1']).not.toContain(node._uid);
+    }
+  });
+
+  it('keeps the nodes that a function counts when another function takes the count as a parameter', () => {
+    const LETTERS = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cf1';
+    const COUNT = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cf2';
+    const PERSON = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cf3';
+    const finished = makeFinishedSource();
+    const source: Source = {
+      ...finished,
+      protocol: {
+        ...finished.protocol,
+        stages: [
+          finishStageShowing(`Code: {${functionName(LETTERS)}}`, {
+            functions: {
+              [LETTERS]: {
+                function: 'firstLetters',
+                from: { value: 'protocolName' },
+                count: { value: functionName(COUNT) },
+              },
+              [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+            },
+          }),
+        ],
+        codebook: {
+          node: {
+            [PERSON]: {
+              name: 'person',
+              label: 'default',
+              color: 'node-color-seq-1',
+              shape: { default: 'circle' },
+            },
+          },
+          edge: {},
+          ego: {},
+        },
+      },
+      network: {
+        edges: [],
+        ego: { _uid: 'ego-1', attributes: {} },
+        nodes: [
+          { _uid: 'person-1', type: PERSON, attributes: {} },
+          { _uid: 'person-2', type: PERSON, attributes: {} },
+          { _uid: 'other-1', type: 'other', attributes: {} },
+        ],
+      },
+    };
+
+    const { nodes } = viewReady(source, {
+      researcher: false,
+      freezeCompletedInterviews: true,
+    }).payload.session.network;
+
+    expect(nodes.map(({ type }) => type)).toEqual([PERSON, PERSON]);
+  });
+
+  it('reads each finish stage’s text with its own functions where the finish stage is not known', () => {
+    // Ids of functions are unique only within their owner, so two finish
+    // stages may give one id to functions that count different types.
+    const COUNT = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9ce1';
+    const PERSON = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9ce2';
+    const PLACE = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9ce3';
+    const counting = (id: string, nodeType: string) => ({
+      ...finishStageShowing(`You named {${functionName(COUNT)}}.`, {
+        functions: { [COUNT]: { function: 'numberOfNodes', nodeType } },
+      }),
+      id,
+    });
+    const nodeType = (name: string) => ({
+      name,
+      label: 'default',
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+    });
+    const finished = makeFinishedSource();
+    const source: Source = {
+      ...finished,
+      // Finished before finish stages were recorded.
+      finishStageId: null,
+      protocol: {
+        ...finished.protocol,
+        stages: [
+          counting('7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9ce4', PERSON),
+          counting('7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9ce5', PLACE),
+        ],
+        codebook: {
+          node: { [PERSON]: nodeType('person'), [PLACE]: nodeType('place') },
+          edge: {},
+          ego: {},
+        },
+      },
+      network: {
+        edges: [],
+        ego: { _uid: 'ego-1', attributes: {} },
+        nodes: [
+          { _uid: 'person-1', type: PERSON, attributes: {} },
+          { _uid: 'place-1', type: PLACE, attributes: {} },
+        ],
+      },
+    };
+
+    const { nodes } = viewReady(source, {
+      researcher: false,
+      freezeCompletedInterviews: true,
+    }).payload.session.network;
+
+    expect(nodes.map(({ type }) => type)).toEqual([PERSON, PLACE]);
+  });
+
+  // The completed state's network has only the participant's attributes and
+  // the nodes the finished screen counts, so its logic can only be judged
+  // as the participant saw it while every condition of a finished screen
+  // reads only those, which are kept above. A rule
+  // about the network (a node's edges, say) must be about a node or edge on
+  // screen, and a finish stage shows none: validation refuses it. Should
+  // that change, the server must judge such conditions on the stored network.
+  it.each([
+    {
+      about: 'node',
+      rule: { type: 'edge', options: { count: 'GREATER_THAN', value: 0 } },
+    },
+    {
+      about: 'edge',
+      rule: { type: 'edge', options: { attribute: 'x', operator: 'EXISTS' } },
+    },
+  ])(
+    'relies on a finish stage holding no condition about the network ($about)',
+    async ({ about, rule }) => {
+      const condition = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c51';
+      const result = await validateProtocol(
+        {
+          name: 'Protocol',
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
+          codebook: { node: {}, edge: {}, ego: { variables: {} } },
+          stages: [
+            {
+              id: FINISH_STAGE_ID,
+              type: 'FinishSession',
+              mode: 'confirmation',
+              label: { en: 'Finish' },
+              content: { en: '# Thank you' },
+              finishedContent: {
+                en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: condition })}, select, true {You named someone.} other {Thanks.}}`,
+              },
+              finishLabel: { en: 'Finish' },
+              finishConfirmation: { en: 'Finish this interview?' },
+              finishFailed: { en: 'The interview could not be finished.' },
+              outcome: 'completed',
+              conditions: {
+                [condition]: {
+                  about,
+                  rules: [
+                    { id: '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c52', ...rule },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+        { draft: true },
+      );
+
+      expect(result.success).toBe(false);
+      expect(
+        result.success ? [] : result.error.issues.map(({ message }) => message),
+      ).toContain(
+        `This condition is about ${about === 'node' ? 'a node' : 'an edge'}, but the wording that uses it does not refer to ${about === 'node' ? 'a node' : 'an edge'}.`,
+      );
+    },
+  );
 
   it('sends a researcher the whole finished interview to change while freezing is off', () => {
     const source = makeFinishedSource();

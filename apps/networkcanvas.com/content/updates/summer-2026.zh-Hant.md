@@ -1,3 +1,7 @@
+---
+translatedFrom: 70417e4d2a5d51ac5feba4b4bed7981b34173669
+---
+
 # 新一代 Network Canvas 應用程式
 
 Architect 與 Interviewer 已重新打造為網站，您可以在任何裝置上開啟，也可以將其安裝為應用程式；Interviewer 也重新支援 iPad 與 Android 平板電腦。它們與 Fresco 4.0.0 共用同一基礎和一種新的協定格式 Schema 8，帶來一系列新功能：

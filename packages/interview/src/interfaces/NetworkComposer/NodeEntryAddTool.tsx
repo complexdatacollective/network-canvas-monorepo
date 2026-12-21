@@ -17,6 +17,7 @@ import { useVariableLabels } from '../../forms/buildVariableLabels';
 import { useValidationNetwork } from '../../forms/useValidationNetwork';
 import { useCustomShapeSvgs } from '../../hooks/useCustomShapeSvgs';
 import { useStageSelector } from '../../hooks/useStageSelector';
+import { useResolveLocalizedString } from '../../localization/ProtocolLocalizationProvider';
 import {
   getValidationContext,
   selectValidationMetadataForVariable,
@@ -77,6 +78,7 @@ function NodeEntryAddTool({
   const nodeType = codebook.node?.[entry.type];
   const variables = nodeType?.variables ?? {};
   const shapeSvgs = useCustomShapeSvgs();
+  const resolve = useResolveLocalizedString();
   // AddNodeInput renders its own input and only needs the validation props,
   // so they come straight from the variable's codebook definition. A variable
   // with no validation rules gives an optional field.
@@ -85,7 +87,7 @@ function NodeEntryAddTool({
     entry.quickAdd,
   );
   const validationProps = validationMetadata
-    ? validationPropsFor(validationMetadata)
+    ? validationPropsFor(validationMetadata, (text) => resolve(text).text)
     : {};
 
   // A comparison rule on the quick add variable names its target, one of the

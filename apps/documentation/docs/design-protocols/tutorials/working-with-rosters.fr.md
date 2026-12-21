@@ -2,7 +2,7 @@
 title: Utiliser des données de liste
 wip: false
 navOrder: 2
-translatedFrom: 3fbd8c258b317e5d83e3be23d6fbe18668d6867e
+translatedFrom: ddeb405e89df147a89bd470d57e67a0392ff9d54
 ---
 
 <SummaryCard duration="30 minutes">
@@ -65,12 +65,12 @@ Barb, 25, False, "You can include strings!"
 Le format des valeurs séparées par des virgules est davantage un ensemble souple de conventions qu’une norme stricte. Vous pourriez donc créer par mégarde un fichier CSV qui ne s’ouvrira pas correctement dans Network Canvas. Voici quelques points essentiels à prendre en compte pour vos fichiers CSV :
 
 - Le fichier CSV doit avoir une ligne d’en-tête pour les noms de variables.
-- L’en-tête de la première colonne doit être `name`. C’est ce que verra la personne participante lorsque l’entrée de la liste deviendra un nœud.
-- Les autres colonnes représentent des variables supplémentaires. Par exemple, il peut y avoir une colonne pour « club_member », « age », « profile page », etc. Ces variables peuvent être utiles lors du premier affichage d’une liste pendant un entretien. Elles sont aussi « transmises » : toute exportation de données de Network Canvas qui comprend ces entrées de la liste sous forme de nœuds comprendra aussi ces colonnes sous forme de variables.
+- L’en-tête de la première colonne doit être `name`. Par défaut, c’est ce que verra la personne participante lorsque l’entrée de la liste deviendra un nœud.
+- Les autres colonnes représentent des variables supplémentaires. Par exemple, il peut y avoir une colonne pour « club_member », « age », « profile page », etc. Ces variables peuvent être utiles lors du premier affichage d’une liste pendant un entretien. Elles sont aussi « transmises » : toute exportation de données de Network Canvas qui comprend ces entrées de la liste sous forme de nœuds comprendra aussi ces colonnes sous forme de variables. Dans Architect, seules les colonnes que vous [associez à des attributs](#mapping-the-columns-of-a-data-file) sont transmises.
 - Comme les fichiers CSV utilisent des virgules pour séparer les colonnes, si vous voulez une colonne contenant une virgule, comme une colonne supplémentaire pour la ville et le pays (p. ex. « Toronto, Canada »), le fichier CSV doit placer `Toronto, Canada` entre guillemets pour qu’il soit clair qu’il s’agit d’une virgule littérale et non d’un séparateur de colonnes.
 - Heureusement, si vous modifiez un tableau de données dans un tableur comme Microsoft Office ou OpenOffice Calc, l’exportation de ce tableau au format CSV règle pour vous ces problèmes de guillemets et de virgules. Nous déconseillons donc de créer des fichiers CSV dans des programmes comme TextEdit ou le Bloc-notes, car ils ne gèrent pas ces petits problèmes de mise en forme.
 - Les lignes vides sont ignorées : une ligne vide entre deux lignes ou à la fin du fichier ne pose donc aucun problème.
-- Même si le fichier CSV est valide, certains caractères ne peuvent pas y être utilisés. Les en-têtes de colonne deviennent des noms de variables : ils suivent donc à peu près les mêmes règles que tout autre nom de variable. Voir [En-têtes de colonne](#column-headings) et [Valeurs](#values) ci-dessous.
+- Même si le fichier CSV est valide, certains caractères ne peuvent pas y être utilisés. Les en-têtes de colonne peuvent devenir des noms de variables : ils suivent donc à peu près les mêmes règles que tout autre nom de variable. Voir [En-têtes de colonne](#column-headings) et [Valeurs](#values) ci-dessous.
 
 Remarque : la première colonne, appelée `name`, doit contenir le nom de l’entrée de la liste. Ces entrées n’ont toutefois pas besoin d’être des personnes. Rappelons que la flexibilité ontologique est l’un des principes de conception de Network Canvas. Vous pourriez donc enrichir une étude avec une liste de mots représentant des émotions, des concepts, des livres, des lieux, etc.
 
@@ -172,6 +172,34 @@ Avec `simpsons-roster`, vous pouvez constater que la cellule de la profession de
 
 </AppOnly>
 
+<AppOnly app="current">
+
+### Associer les colonnes d’un fichier de données {#mapping-the-columns-of-a-data-file}
+
+Une fois la liste sélectionnée, la section **Colonnes du fichier de données** de l’étape affiche chacune des colonnes du fichier. Pour chaque colonne, choisissez l’attribut du type de nœud de l’étape dans lequel ses valeurs sont enregistrées. Les colonnes que vous n’associez à aucun attribut ne sont pas incluses dans les nœuds que crée l’étape, et elles ne figurent pas dans vos données exportées.
+
+Lorsque vous sélectionnez un fichier, chaque colonne dont l’en-tête est le nom d’un attribut du type de nœud est associée automatiquement à cet attribut, et porte la mention **Associée d’après le nom**. Si l’en-tête d’une colonne est le nom d’un attribut catégoriel suivi de « \_ » et de la valeur de l’une des options de cet attribut, par exemple `Category_friend`, et que chaque valeur de la colonne est vide ou vaut `true` ou `false`, la colonne est associée automatiquement à cette option. Elle porte elle aussi la mention **Associée d’après le nom**. Dans un fichier CSV exporté, Network Canvas écrit un attribut catégoriel sous la forme de colonnes de ce genre, une pour chaque option. Une colonne n’est pas associée automatiquement à une option si une autre colonne est déjà associée à cette option ou à l’attribut entier. Pour chacune des colonnes restantes, ouvrez le menu déroulant de sa ligne et choisissez l’une des possibilités suivantes :
+
+- un attribut que le type de nœud a déjà. Il n’est pas possible de choisir un attribut auquel une autre colonne est déjà associée, ni un attribut chiffré, car le fichier de données est stocké sans chiffrement.
+- une option d’un attribut catégoriel, proposée dans le menu déroulant, où elle figure en dessous de l’attribut et se présente comme le nom de l’attribut suivi du libellé de l’option, par exemple « Category › Friend ». Les options n’apparaissent que pour une colonne dont chaque valeur est vide ou vaut `true` ou `false` (sans distinction entre majuscules et minuscules). Lorsque la valeur de la colonne pour un nœud est `true`, l’option est sélectionnée pour ce nœud. Lorsque plusieurs colonnes sont associées à des options d’un même attribut, la réponse stockée sur chaque nœud contient toutes les options dont la colonne a la valeur `true` pour ce nœud. Il n’est pas possible de choisir une option à laquelle une autre colonne est déjà associée. Tant qu’au moins une colonne est associée à une option d’un attribut, il n’est pas possible de choisir l’attribut lui-même pour une autre colonne, et tant qu’une colonne est associée à l’attribut, il n’est pas possible de choisir les options de cet attribut.
+- **Créer un nouvel attribut nommé** suivi de l’en-tête de la colonne. Le type du nouvel attribut est déduit des valeurs de la colonne. Les valeurs vides sont ignorées. Si toutes les valeurs non vides sont des nombres, le type est Nombre. Si toutes ces valeurs sont des dates (AAAA-MM-JJ), ou si toutes sont des mois (AAAA-MM), le type est Date. Sinon, y compris lorsque toutes les valeurs sont vides, le type est Texte. Une commande **Type** apparaît alors à côté du nouvel attribut : vous pouvez y choisir un autre type.
+- **Ne pas associer cette colonne**.
+
+La commande **Type** apparaît à côté de chaque attribut auquel une colonne est associée, tant que rien d’autre dans le protocole ne dépend du type de l’attribut. Cela comprend les attributs qui ont été créés pour les colonnes d’un fichier de données lors de la migration d’un ancien protocole. La commande n’apparaît pas à côté d’un attribut sur lequel porte une question d’un formulaire, ni à côté d’un attribut qu’utilise une règle, le Libellé d’un type de nœud ou une autre étape. Elle n’apparaît pas non plus à côté d’un attribut que la fonction [**Trouver un attribut**](/fr/design-protocols/key-concepts/piped-text#functions) pourrait trouver d’après le nom de cet attribut, que la fonction soit utilisée dans le Libellé d’un type de nœud, dans un autre attribut dynamique ou dans le texte d’une étape. Par exemple, le libellé par défaut utilise cette fonction pour afficher la réponse enregistrée dans un attribut de type Texte dont le nom contient « name » ou « label » : changer le type d’un tel attribut pourrait donc changer le libellé avec lequel les nœuds sont affichés. Les utilisations suivantes d’un attribut ne masquent pas la commande :
+
+- les sections **Affichage des cartes**, **Tri de la liste** et **Recherche dans la liste** d’une étape qui utilise une liste, qui acceptent un attribut de n’importe quel type ;
+- une association de colonnes, dans une autre étape ou un autre panneau latéral, qui associe la même colonne du même fichier de données à l’attribut.
+
+Dans l’exemple `simpsons-roster`, les colonnes `name`, `occupation` et `gender` sont associées à des attributs du même nom. Si le type de nœud ne les a pas encore, créez-les depuis la ligne de chaque colonne.
+
+Les sections **Affichage des cartes**, **Tri de la liste** et **Recherche dans la liste** ne proposent que les attributs auxquels des colonnes sont associées. Si vous changez le type de nœud de l’étape, les colonnes sont de nouveau associées pour le nouveau type.
+
+Chaque carte, et chaque nœud créé à partir d’elle, est désigné par le [Libellé](/fr/design-protocols/key-concepts/node-labelling) du type de nœud. Par défaut, le Libellé affiche la réponse à un attribut de type texte dont le nom contient « name » : associez donc la colonne qui contient le nom de chaque entrée à un attribut de type texte comme `name`.
+
+Les paramètres d’un panneau latéral qui ajoute des nœuds à partir d’un fichier de données comportent eux aussi une section **Colonnes du fichier de données**, où vous associez de la même façon les colonnes du fichier du panneau.
+
+</AppOnly>
+
 ### Mettre en forme l’affichage de la liste {#formatting-the-display-of-the-roster}
 
 Une fois une liste sélectionnée, les trois éléments suivants permettent de personnaliser l’apparence des entrées de la liste dans Interviewer. Les entrées de la liste s’affichent sous forme de cartes plutôt que de nœuds. Pour désigner un membre de la liste, la personne participante fait glisser sa carte dans le panneau des nœuds, ce qui la transforme en nœud et retire la carte de la liste. Pour une description complète de la façon dont les personnes participantes désignent les membres de la liste, consultez la [documentation de l’interface « Générateur de noms à partir d’une liste »](/fr/design-protocols/interface-documentation/name-generator-roster).
@@ -182,7 +210,7 @@ Une fois une liste sélectionnée, les trois éléments suivants permettent de p
 
 </AppOnly>
 
-Par défaut, les cartes affichent le nom de l’entrée de la liste. Vous pouvez cependant ajouter d’autres informations sur la carte en activant l’« Affichage des cartes » (« Card display options » dans Architect Classic, dont l’interface est en anglais). Vous pourrez alors choisir, parmi les colonnes supplémentaires du fichier CSV, celles à afficher sous le nom. La liste déroulante de gauche permet de choisir la colonne du fichier CSV, et l’élément de droite permet de donner un autre libellé à cette variable. Ainsi, dans l’exemple `simpsons-roster`, alors que le fichier CSV avait une colonne appelée `gender` (en minuscules), nous écrirons `Gender` pour l’affichage sur la carte.
+Par défaut, les cartes affichent le nom de l’entrée de la liste. Vous pouvez cependant ajouter d’autres informations sur la carte en activant l’« Affichage des cartes » (« Card display options » dans Architect Classic, dont l’interface est en anglais). Vous pourrez alors choisir, parmi les colonnes supplémentaires du fichier CSV, celles à afficher sous le nom. Dans Architect, le titre de chaque carte est le Libellé du type de nœud, et vous choisissez parmi les attributs auxquels les colonnes sont associées. La liste déroulante de gauche permet de choisir la colonne du fichier CSV, et l’élément de droite permet de donner un autre libellé à cette variable. Ainsi, dans l’exemple `simpsons-roster`, alors que le fichier CSV avait une colonne appelée `gender` (en minuscules), nous écrirons `Gender` pour l’affichage sur la carte.
 
 <AppOnly app="classic">
 
@@ -237,7 +265,7 @@ Le « Générateur de noms à partir d’une liste » est une interface unique
 
 ## Écueil possible : listes et collisions de noms {#potential-pitfall-rosters-and-name-collisions}
 
-En ce qui concerne les listes, quelques situations dans Network Canvas peuvent conduire à des données incorrectes si elles ne sont pas bien prises en compte. Ces problèmes tiennent principalement au fait que le [libellé](/fr/design-protocols/key-concepts/node-labelling) d’un nœud dans Network Canvas provient de la variable `name`. Lorsque la personne participante relie des nœuds ou leur attribue des données supplémentaires, s’il y a deux personnes avec la même valeur pour `name`, il peut être difficile de les distinguer. Voici deux exemples et quelques solutions de contournement proposées :
+En ce qui concerne les listes, quelques situations dans Network Canvas peuvent conduire à des données incorrectes si elles ne sont pas bien prises en compte. Ces problèmes tiennent principalement au fait que le [libellé](/fr/design-protocols/key-concepts/node-labelling) d’un nœud dans Network Canvas provient généralement de la variable `name`. Lorsque la personne participante relie des nœuds ou leur attribue des données supplémentaires, s’il y a deux personnes avec la même valeur pour `name`, il peut être difficile de les distinguer. Voici deux exemples et quelques solutions de contournement proposées :
 
 ### Collision de type 1. Collisions au sein de la liste elle-même. {#collision-type-1-collisions-within-the-roster-list-itself}
 

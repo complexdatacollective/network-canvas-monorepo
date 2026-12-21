@@ -25,7 +25,6 @@ import {
   buildStageManagedOptionMap,
   buildVariableRoleMap,
   type ExclusiveVariableSlotMap,
-  quotedLabels,
   stageManagersElsewhere,
   type WriterClass,
 } from '../codebook/variableRoles.ts';
@@ -34,6 +33,7 @@ import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import { useStageValue } from '../form/stageFormHooks.ts';
 import { localizedFromText } from '../localization/localizedText.ts';
 import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
+import { quotedNameList } from '../naming/quotedNameList.ts';
 import type { CodebookSubject } from '../protocol-context.ts';
 import { variablesForSubject } from '../protocol-context.ts';
 import { useCreateAttributeForSlot } from '../sections/create-variable/useCreateAttributeForSlot.ts';
@@ -141,6 +141,12 @@ export type SlotVariableFieldProps = Readonly<{
    */
   offerValidation?: boolean;
   /**
+   * The name of the validation section's region, in place of its title
+   * ("Validation"), such as "Name validation": see the `accessibleName` of
+   * `CodebookVariableValidationSection`. Only read with `offerValidation`.
+   */
+  validationName?: string;
+  /**
    * Validation rules this slot cannot let the researcher switch on, each with
    * the sentence saying why. Only read with `offerValidation`.
    */
@@ -182,6 +188,7 @@ export default function SlotVariableField({
   draftBoundElsewhere,
   draftSlotMap = NO_CLAIMS,
   offerValidation = false,
+  validationName,
   unavailableValidationRules,
   managesOptions = false,
 }: SlotVariableFieldProps) {
@@ -301,7 +308,7 @@ export default function SlotVariableField({
         (stageLabels) =>
           intl.formatMessage(slotVariableMessages.managedElsewhereNote, {
             count: stageLabels.length,
-            stageLabels: quotedLabels(stageLabels),
+            stageLabels: quotedNameList(intl, stageLabels),
           }),
       ),
     [intl, managersElsewhere, valueCheckedOptions],
@@ -425,6 +432,9 @@ export default function SlotVariableField({
         <CodebookVariableValidationSection
           subject={subject ?? undefined}
           variableId={currentValue}
+          {...(validationName !== undefined && {
+            accessibleName: validationName,
+          })}
           {...(unavailableValidationRules === undefined
             ? {}
             : { unavailableRules: unavailableValidationRules })}

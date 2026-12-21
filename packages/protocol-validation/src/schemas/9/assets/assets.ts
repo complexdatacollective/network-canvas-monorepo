@@ -17,7 +17,7 @@ export function isSafeAssetSource(source: string): boolean {
 }
 
 export const assetSourceSchema = z.string().refine(isSafeAssetSource, {
-  message: 'Asset source must be a filename without path separators or ".."',
+  message: 'The file name of a resource cannot contain a folder.',
 });
 
 const videoAudioAssetSchema = baseAssetSchema.extend({
@@ -32,7 +32,7 @@ const fileAssetSchema = baseAssetSchema.extend({
 
 const apiKeyAssetSchema = baseAssetSchema.extend({
   type: z.enum(['apikey']),
-  value: z.string().min(1, { message: 'API key value must not be empty' }),
+  value: z.string().min(1, { message: 'An API key cannot be empty.' }),
 });
 
 export const assetSchema = z.discriminatedUnion('type', [

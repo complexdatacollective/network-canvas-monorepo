@@ -1,7 +1,7 @@
 ---
 title: Anonimización
 navOrder: 21
-translatedFrom: a72314a2ad2bf2a70ed3a690da9eb07c62c3f055
+translatedFrom: ebe9a5a1f526a4198eaba3e0c7d5e967a22c64ea
 ---
 
 <InterfaceSummary type="Anonymisation">
@@ -26,11 +26,13 @@ La lógica de salto y los filtros se evalúan sin la frase de contraseña de la 
 
 Architect no te permite cifrar un atributo mientras una regla compare sus respuestas. Primero elimina esa regla, o cámbiala para que solo compruebe si el atributo tiene respuesta.
 
-Hay una excepción. Un panel lateral que muestra personas de un archivo de datos externo sí puede comparar las respuestas de un atributo cifrado, porque los datos de ese archivo no están cifrados.
+Un panel lateral que añade nodos a partir de un archivo de datos no puede usar en absoluto un atributo cifrado en su filtro. El archivo de datos se guarda en el protocolo sin cifrar, así que ninguna de sus columnas se puede asignar a un atributo cifrado, y los nodos del panel lateral no tienen ningún valor para ese atributo.
 
-Si actualizas un protocolo del esquema 8 que cifra atributos, se elimina cualquier regla de lógica de salto o de filtrado que comparara las respuestas a uno de ellos. En el esquema 8, estas reglas solo comparaban el texto cifrado, nunca la respuesta en sí. Las reglas que solo comprueban si un atributo cifrado tiene respuesta siguen funcionando, así que se conservan.
+Si migras al esquema 9 un protocolo del esquema 8 que cifra atributos, se elimina cualquier regla de lógica de salto o de filtrado que comparara las respuestas a uno de ellos. En el esquema 8, estas reglas solo comparaban el texto cifrado, nunca la respuesta en sí. Las reglas que solo comprueban si un atributo cifrado tiene respuesta siguen funcionando, así que se conservan.
 
-La lógica de salto que se queda sin reglas se elimina, así que su etapa pasa a mostrarse siempre. Si una etapa estaba configurada para mostrarse solo cuando se cumpliera una regla eliminada, puede que nunca hubiera aparecido, así que ahora puede aparecer por primera vez. Un filtro que se queda sin reglas también se elimina, así que deja de limitar lo que muestra su etapa o su panel lateral.
+El filtro de un panel lateral que añade nodos a partir de un archivo de datos es un caso distinto. Se eliminan todas sus reglas sobre un atributo cifrado, incluidas las que solo comprueban si el atributo tiene respuesta. En el esquema 8, estas reglas leían el archivo de datos, que no está cifrado. En el esquema 9, ninguna columna de un archivo de datos se puede guardar en un atributo cifrado, así que los nodos del panel lateral no tienen ningún valor para ese atributo.
+
+La lógica de salto que se queda sin reglas se elimina, así que deja de ocultar u omitir su etapa. Si una etapa estaba configurada para mostrarse solo cuando se cumpliera una regla eliminada, puede que nunca haya aparecido antes, así que ahora puede aparecer por primera vez. Un filtro que se queda sin reglas también se elimina, así que deja de limitar lo que muestra su etapa o su panel lateral.
 
 Revisa las etapas que usaban las reglas eliminadas, porque puede que las reglas que quedan se cumplan de otra manera. Si tenían que cumplirse todas las reglas, las que quedan se cumplen al menos con la misma frecuencia que antes. Si bastaba con que se cumpliera una cualquiera, se cumplen como mucho con la misma frecuencia.
 
@@ -40,7 +42,7 @@ Aun así, puedes ordenar una lista por un atributo cifrado, como un nombre. Una 
 
 De forma predeterminada, cada participante debe elegir una frase de contraseña de al menos 8 caracteres.
 
-Para fijar tus propios límites, usa la sección **Validación de la frase de contraseña** del editor de la etapa. Activa **Longitud mínima del texto** para fijar la frase de contraseña más corta que vas a permitir, y **Longitud máxima del texto** para fijar la más larga. Un mínimo que fijes siempre sustituye al valor predeterminado de 8, aunque el tuyo sea menor. El mínimo no puede ser mayor que el máximo.
+Para fijar tus propios límites, usa la sección **Validación de la frase de contraseña** del editor de la etapa. Marca **Longitud mínima del texto** para fijar la frase de contraseña más corta que vas a permitir, y marca **Longitud máxima del texto** para fijar la más larga. Un mínimo que fijes siempre sustituye al valor predeterminado de 8, aunque el tuyo sea menor. El mínimo no puede ser mayor que el máximo.
 
 Si fijas un máximo menor que 8 y ningún mínimo, el mínimo predeterminado se reduce hasta tu máximo, para que quienes participan sigan pudiendo elegir una frase de contraseña. El editor de la etapa muestra el mínimo que se aplica.
 
@@ -78,9 +80,9 @@ Al exportar estos datos, los atributos cifrados no se incluyen de forma legible 
 
 ### Respuestas protegidas por la versión experimental {#answers-protected-by-the-experimental-version}
 
-En los protocolos del esquema 8, la interfaz de anonimización era una función experimental, y protegía las respuestas con un formato anterior. Fresco e Interviewer nunca actualizan un protocolo al esquema 9, así que un protocolo del esquema 8 y sus entrevistas se siguen ejecutando con el esquema 8, y las respuestas protegidas de esta forma se pueden seguir leyendo ahí con la frase de contraseña correcta.
+En los protocolos del esquema 8, la interfaz de anonimización era una función experimental, y protegía las respuestas con un formato anterior. Fresco e Interviewer nunca migran un protocolo al esquema 9, así que un protocolo del esquema 8 y sus entrevistas se siguen ejecutando con el esquema 8, y las respuestas protegidas de esta forma se pueden seguir leyendo ahí con la frase de contraseña correcta.
 
-Actualizar un protocolo al esquema 9 en Architect crea un protocolo nuevo. Las entrevistas que recopilaste con el protocolo del esquema 8 siguen asociadas a él, y el protocolo actualizado protege las respuestas nuevas de la forma que se describe en esta página. Consulta [Versión 9 del esquema](/es/get-started/protocol-schema-information#schema-version-9) para saber qué más cambia cuando migras un protocolo.
+Migrar un protocolo al esquema 9 en Architect crea un protocolo nuevo. Las entrevistas que recopilaste con el protocolo del esquema 8 siguen asociadas a ese protocolo, y el protocolo migrado protege las respuestas nuevas de la forma que se describe en esta página. Consulta [Versión 9 del esquema](/es/get-started/protocol-schema-information#schema-version-9) para saber qué más cambia cuando migras un protocolo.
 
 ### Buenas prácticas {#best-practices}
 

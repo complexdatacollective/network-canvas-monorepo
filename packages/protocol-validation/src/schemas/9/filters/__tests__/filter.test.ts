@@ -158,7 +158,7 @@ describe('how the rules in a filter combine', () => {
     expect(
       result.error?.issues.map((issue) => [issue.message, issue.path]),
     ).toContainEqual([
-      'A filter with more than one rule must say how they combine, with a join of "AND" or "OR".',
+      'A filter with more than one rule must say whether all of the rules or any one of them must be met.',
       ['join'],
     ]);
   });
@@ -248,7 +248,8 @@ describe('a node rule naming a layout', () => {
           {
             path: `${optionsPath}.attribute`,
             code: 'custom',
-            message: '"layoutPosition" is not a valid attribute ID',
+            message:
+              'This rule is about an attribute that is not in the codebook.',
           },
         ],
       });
@@ -270,7 +271,8 @@ describe('a node rule naming a layout', () => {
           {
             path: `${optionsPath}.attribute`,
             code: 'custom',
-            message: `"${attribute}" is not a valid attribute ID`,
+            message:
+              'This rule is about an attribute that is not in the codebook.',
           },
         ],
       });
@@ -292,7 +294,7 @@ describe('a node rule naming a layout', () => {
       {
         path: `${optionsPath}.attribute`,
         code: 'custom',
-        message: '"elsewhere" is not a valid attribute ID',
+        message: 'This rule is about an attribute that is not in the codebook.',
       },
     ]);
   });

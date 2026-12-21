@@ -9,7 +9,9 @@ import {
   type VariableType,
 } from '@codaco/protocol-validation';
 
-import VariableEditorDialog from '../../codebook/components/VariableEditorDialog.tsx';
+import VariableEditorDialog, {
+  type VariableEditorDialogProps,
+} from '../../codebook/components/VariableEditorDialog.tsx';
 import {
   documentWithRebasedVariable,
   sectionIdForCodebookSubject,
@@ -71,10 +73,22 @@ export type CreateVariableEditorOptions = Readonly<{
    */
   seedValidation?: Readonly<Record<string, unknown>>;
   /**
+   * The input control the attribute is collected with, for a slot that
+   * collects it (a form's field). Written with the attribute, and the
+   * editor asks for the settings that this control needs, such as the
+   * labels of a scale.
+   */
+  seedComponent?: string;
+  /**
    * Passed on to the editor, for a slot whose host fixes the type or keeps a
    * choice of its own about each option.
    */
   editorOptions?: VariableEditorHostOptions;
+  /**
+   * Where the keyboard goes as the editor closes. By default it goes back to
+   * what was focused when the editor opened.
+   */
+  finalFocus?: VariableEditorDialogProps['finalFocus'];
   /**
    * Told the id of the attribute created, with the choice made on each of its
    * options' rows when `editorOptions` asked for one.
@@ -109,6 +123,25 @@ export type CreateVariableEditor = Readonly<{
   /** The dialog itself, rendered by whoever owns the control that opens it. */
   editor: ReactNode;
 }>;
+
+/**
+ * The participant's section as a protocol that has asked the participant
+ * nothing yet has it: none at all. The first attribute brings it into being
+ * (see `useCodebookSectionWrite`), so an editor opens on it as on an empty
+ * one.
+ */
+const NO_EGO_SECTION: SectionDoc = {};
+
+/**
+ * The section that an attribute of `subject` is created in: the protocol's,
+ * or an empty one for the participant's attributes before the first.
+ */
+const sectionToCreateIn = (
+  sections: Readonly<Record<string, SectionDoc>>,
+  subject: CodebookSubject,
+): SectionDoc | undefined =>
+  sections[sectionIdForCodebookSubject(subject)] ??
+  (subject.entity === 'ego' ? NO_EGO_SECTION : undefined);
 
 type EditorSession = Readonly<{
   key: string;
@@ -157,7 +190,9 @@ export function useCreateVariableEditor({
   seedOptions,
   title,
   seedValidation,
+  seedComponent,
   editorOptions,
+  finalFocus,
   onCreated,
 }: CreateVariableEditorOptions): CreateVariableEditor {
   const { readOnly } = useStageEditorForm();
@@ -167,9 +202,7 @@ export function useCreateVariableEditor({
   const { session, openSession, closeSession, onSessionExited } =
     useDialogSession<EditorSession>();
   const authoritativeDocument =
-    subject === null
-      ? undefined
-      : protocolSections[sectionIdForCodebookSubject(subject)];
+    subject === null ? undefined : sectionToCreateIn(protocolSections, subject);
 
   /**
    * What opening an editor from here would open it ON, or `undefined` while
@@ -191,7 +224,7 @@ export function useCreateVariableEditor({
   const openedSection =
     session === null
       ? undefined
-      : protocolSections[sectionIdForCodebookSubject(session.subject)];
+      : sectionToCreateIn(protocolSections, session.subject);
 
   /**
    * Whether what is open may be WRITTEN, which is three questions.
@@ -312,6 +345,7 @@ export function useCreateVariableEditor({
         onExitComplete={onSessionExited}
         title={title}
         onClose={requestClose}
+        {...(finalFocus === undefined ? {} : { finalFocus })}
         openId={session.key}
         subject={session.subject}
         authoritativeDocument={openedSection ?? session.openedDocument}
@@ -333,6 +367,7 @@ export function useCreateVariableEditor({
           ...(seedValidation === undefined
             ? {}
             : { validation: seedValidation }),
+          ...(seedComponent === undefined ? {} : { component: seedComponent }),
         }}
         allowedVariableTypes={variableTypes}
         lockedOptions={lockedOptions ?? null}

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import { assetBlocksInMarkdown } from '../../../localization/assetBlock.ts';
 import { dynamicMessageParts } from '../../../localization/dynamicValueMessages.ts';
 import { markdownTree } from '../../../localization/markdownTree.ts';
+import { MigrationResourceError } from '../../../migration/errors.ts';
 import { migrateProtocol } from '../../../migration/migrate-protocol.ts';
 import {
   assetItem,
@@ -529,38 +531,40 @@ describe('combineInformationContent', () => {
       expect(blocksOf([asset('a', 'clip')])).toBe('# T\n\n![](asset:clip)');
     });
 
-    it('writes an audio recording that starts at the start of the line and plays once, with no size', () => {
+    it('writes an audio recording that plays once, with no size', () => {
       expect(blocksOf([asset('a', 'tune', { size: 'LARGE' })])).toBe(
-        '# T\n\n![](asset:tune?align=start&loop=false)',
+        '# T\n\n![](asset:tune?loop=false)',
       );
     });
 
-    it('writes an image with no loop and no align setting', () => {
-      expect(blocksOf([asset('a', 'photo')])).not.toMatch(/loop|align/);
+    it('writes an image with no loop setting', () => {
+      expect(blocksOf([asset('a', 'photo')])).not.toMatch(/loop/);
     });
 
-    it('leaves out an item naming a file missing from the manifest', () => {
+    // The migration refuses a protocol whose stage uses a file that the
+    // protocol does not include, once every stage is migrated.
+    it('keeps an item naming a file missing from the manifest as a block naming it, without a size', () => {
       expect(
         blocksOf([
           asset('a', 'gone', { size: 'SMALL', description: 'Lost' }),
           text('c', 'Kept'),
         ]),
-      ).toBe('# T\n\nKept');
+      ).toBe('# T\n\n![Lost](asset:gone)\n\nKept');
     });
 
-    it('leaves out an item naming a property every object has', () => {
+    it('keeps an item naming a property every object has as a block naming it', () => {
       expect(blocksOf([asset('a', 'constructor'), text('c', 'Kept')])).toBe(
-        '# T\n\nKept',
+        '# T\n\n![](asset:constructor)\n\nKept',
       );
     });
 
-    it('leaves out every file of a page with no manifest at all', () => {
+    it('keeps every file of a page with no manifest at all as a block naming it', () => {
       expect(
         combined(
           { title: 'T', items: [asset('a', 'photo')] },
           { manifest: null },
         ).content,
-      ).toBe('# T');
+      ).toBe('# T\n\n![](asset:photo)');
     });
 
     it('leaves out an item naming no file', () => {
@@ -706,8 +710,8 @@ describe('combineInformationContent', () => {
         { localization: EN_FR },
       );
       expect(stage.content).toEqual({
-        en: '# Hi {name}\n\n![Song for {name}](asset:tune?align=start&loop=false)',
-        fr: '# Salut {name}\n\n![Song for {name}](asset:tune?align=start&loop=false)',
+        en: '# Hi {name}\n\n![Song for {name}](asset:tune?loop=false)',
+        fr: '# Salut {name}\n\n![Song for {name}](asset:tune?loop=false)',
       });
     });
 
@@ -869,7 +873,11 @@ describe('through the whole 8 to 9 migration', () => {
   };
 
   const infoStage = (document: unknown): Fields | undefined => {
-    const stage = migrateProtocol(document, 9).stages.find(
+    const stage = migrateProtocol(
+      document,
+      9,
+      readableDataFiles(document),
+    ).stages.find(
       (migrated) =>
         migrated.type === 'Information' && migrated.label.en === 'Intro',
     );
@@ -894,7 +902,7 @@ describe('through the whole 8 to 9 migration', () => {
         'Some text.',
         '![A map](asset:photo?size=medium)',
         '![](asset:clip?size=small)',
-        '![A song](asset:tune?align=start&loop=false)',
+        '![A song](asset:tune?loop=false)',
       ].join('\n\n'),
     });
     expect(stage).not.toHaveProperty('title');
@@ -935,11 +943,26 @@ describe('through the whole 8 to 9 migration', () => {
     ).toEqual({ en: '# Only a heading' });
   });
 
-  it('migrates a page whose item names a file missing from the manifest, without the item', () => {
-    const stage = infoStage(
-      schema8({ title: 'T', items: [asset('a', 'gone'), text('t', 'Kept')] }),
+  it('refuses a page whose item names a file missing from the manifest, naming the stage and the file', () => {
+    const document = schema8({
+      title: 'T',
+      items: [asset('a', 'gone'), text('t', 'Kept')],
+    });
+    const resources = readableDataFiles(document);
+    expect(() => migrateProtocol(document, 9, resources)).toThrow(
+      MigrationResourceError,
     );
-    expect(stage?.content).toEqual({ en: '# T\n\nKept' });
+    try {
+      migrateProtocol(document, 9, resources);
+    } catch (error) {
+      expect(error).toMatchObject({
+        problem: {
+          kind: 'missing',
+          file: 'gone',
+          place: { kind: 'stage', stage: 'Intro' },
+        },
+      });
+    }
   });
 
   it('migrates a page whose item names a file a page cannot show, without the item', () => {

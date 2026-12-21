@@ -8,7 +8,7 @@ import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import Form from '@codaco/fresco-ui/form/Form';
 import type { FormSubmitHandler } from '@codaco/fresco-ui/form/store/types';
-import type { NodeDefinition } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { testTypeId, testVariableId } from '../../../__tests__/testIds';
 import QuickAddField from './QuickAddField';
@@ -29,7 +29,7 @@ const buildMockProtocol = (icon: string, maxNodes: number) => ({
   id: 'test-protocol',
   codebook: {
     node: {
-      [PERSON_TYPE]: {
+      [PERSON_TYPE]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -40,7 +40,7 @@ const buildMockProtocol = (icon: string, maxNodes: number) => ({
             type: 'text',
           },
         },
-      } satisfies NodeDefinition,
+      }),
     },
   },
   stages: [

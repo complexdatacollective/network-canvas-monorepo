@@ -26,6 +26,7 @@ export default function Field<C extends ValidFieldComponent>({
   labelHidden,
   hint,
   inline,
+  inlineControlWidth,
   initialValue,
   showValidationHints = false,
   validationContext,
@@ -86,6 +87,7 @@ export default function Field<C extends ValidFieldComponent>({
       labelHidden={labelHidden}
       hint={hint}
       inline={inline}
+      inlineControlWidth={inlineControlWidth}
       validationSummary={validationSummary}
       required={Boolean(componentProps.required)}
       errors={meta.errors}

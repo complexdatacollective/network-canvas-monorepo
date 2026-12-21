@@ -79,9 +79,10 @@ export default function CensusPairCard({
   const fromLabel = useNodeLabel(fromNode);
   const toLabel = useNodeLabel(toNode);
   const directed = edgeDirection === 'forward';
+  // A node whose Label gives no text has an empty label.
   const pairLabel = directed
-    ? pairDirectionLabel(fromLabel, toLabel)
-    : intl.formatList([fromLabel ?? 'First item', toLabel ?? 'second item']);
+    ? pairDirectionLabel(fromLabel || undefined, toLabel || undefined)
+    : intl.formatList([fromLabel || 'First item', toLabel || 'second item']);
 
   return (
     <div className="flex min-h-0 w-full flex-1">

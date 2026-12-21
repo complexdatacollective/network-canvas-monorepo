@@ -1,3 +1,7 @@
+---
+translatedFrom: 4eb4bba8b4ac671d3d9f818468ccc552e9633f27
+---
+
 # Network Canvas 6.0: de eerste stabiele release
 
 Na vier jaar ontwikkeling en testen worden Interviewer, Architect en Server uitgebracht als stabiele, gratis opensourcesoftware voor het ontwerpen, afnemen en beheren van sociale-netwerkinterviews. [Lees de aankondiging](https://www.oii.ox.ac.uk/new-software-tool-to-help-researchers-with-complex-social-network-data-collection-projects-could-be-used-to-fight-covid-19/).

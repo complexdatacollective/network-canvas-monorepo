@@ -2,6 +2,10 @@ import { type Metadata, type Viewport } from 'next';
 import { Suspense } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
+import {
+  UNSUPPORTED_BROWSER_PAGE_LANGUAGE_ATTRIBUTE,
+  UNSUPPORTED_BROWSER_SCRIPT,
+} from '@codaco/shared-consts';
 import Providers from '~/components/Providers';
 import AnalyticsLoader from '~/components/Providers/AnalyticsLoader';
 import { env } from '~/env';
@@ -60,6 +64,14 @@ async function LocalizedRoot({ children }: { children: React.ReactNode }) {
   const catalogMessages = await frescoCatalogSource.load(initial.locale);
   return (
     <html lang={initial.locale} dir={direction}>
+      <head>
+        <script
+          id="unsupported-browser"
+          {...{ [UNSUPPORTED_BROWSER_PAGE_LANGUAGE_ATTRIBUTE]: '' }}
+        >
+          {UNSUPPORTED_BROWSER_SCRIPT}
+        </script>
+      </head>
       <body className="bg-background publish-colors antialiased">
         <div className="root min-h-dvh">
           <FrescoI18nProvider initial={initial} messages={catalogMessages}>

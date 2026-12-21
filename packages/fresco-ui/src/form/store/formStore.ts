@@ -523,6 +523,14 @@ type FormStoreState = {
 
   // Validation
   validateForm: () => Promise<boolean>;
+  /**
+   * What every registered field's rules say about its value now, by field
+   * name: only the fields that fail are listed. Writes nothing — no errors,
+   * no touched or validating state — so a host can ask what a submit would be
+   * refused for without anything on screen changing. Judges exactly the
+   * fields `validateForm` judges.
+   */
+  evaluateFields: () => Promise<Record<string, string[]>>;
 
   // Form submission
   setSubmitting: (submitting: boolean) => void;
@@ -1665,6 +1673,53 @@ export const createFormStore = (
             }
           });
         }
+      },
+
+      evaluateFields: async () => {
+        const formValues = get().getFormValues();
+        const verdicts = await Promise.all(
+          Array.from(fieldRecords.entries()).map(
+            async ([fieldName, fieldState]): Promise<
+              readonly [string, string[]]
+            > => {
+              if (!fieldState?.validation) return [fieldName, []];
+              try {
+                const result = await validateFieldValue(
+                  fieldState.value,
+                  fieldState.validation,
+                  formValues,
+                );
+                return [
+                  fieldName,
+                  result.success
+                    ? []
+                    : result.error.issues.map((issue) => issue.message),
+                ];
+              } catch {
+                // As `validateField` reports a rule that throws.
+                return [
+                  fieldName,
+                  [
+                    resolveIntl(storeOptions.getIntl?.()).formatMessage(
+                      commonMessages.genericError,
+                    ),
+                  ],
+                ];
+              }
+            },
+          ),
+        );
+        const failing: Record<string, string[]> = {};
+        for (const [fieldName, messages] of verdicts) {
+          if (messages.length === 0) continue;
+          Object.defineProperty(failing, fieldName, {
+            configurable: true,
+            enumerable: true,
+            value: messages,
+            writable: true,
+          });
+        }
+        return failing;
       },
 
       validateForm: async () => {

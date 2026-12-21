@@ -78,12 +78,7 @@ const TestingMapboxTokenAlert = () => {
           <span className="block">
             {intl.formatMessage(messages.thisProtocolUsesARetiredNetwork)}
           </span>
-          <Button
-            color="destructive"
-            size="sm"
-            className="[--component-bg:var(--destructive)] [--component-text:oklch(var(--white))]"
-            onClick={openMapboxTokenHelp}
-          >
+          <Button size="sm" onClick={openMapboxTokenHelp}>
             {intl.formatMessage(messages.howToGetAMapboxToken)}
           </Button>
         </AlertDescription>
@@ -104,12 +99,7 @@ const TestingMapboxTokenAlert = () => {
         <span className="block">
           {intl.formatMessage(messages.thisProtocolUsesNetworkCanvasSShared)}
         </span>
-        <Button
-          color="warning"
-          size="sm"
-          className="[--component-bg:var(--warning)] [--component-text:oklch(var(--white))]"
-          onClick={openMapboxTokenHelp}
-        >
+        <Button size="sm" onClick={openMapboxTokenHelp}>
           {intl.formatMessage(messages.howToGetAMapboxToken)}
         </Button>
       </AlertDescription>

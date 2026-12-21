@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, type Variants } from 'motion/react';
 import {
   createContext,
+  type CSSProperties,
   type ReactNode,
   useCallback,
   useContext,
@@ -14,6 +15,7 @@ import { reduced, springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { SegmentedToolbar } from '@codaco/fresco-ui/SegmentedToolbar';
 import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
+import { useWideLayout } from '~/hooks/useWideLayout';
 import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
 import { cx } from '~/utils/cva';
 import { FLOATING_FEEDBACK_CLEARANCE } from '~/utils/floatingFeedbackWidth';
@@ -130,6 +132,13 @@ const reachOfToolbar = (toolbar: HTMLElement, height: number): number => {
   return height + (Number.isFinite(held) ? held : 0);
 };
 
+// Clear of the floating Feedback button beside the toolbar, applied from the
+// tablet-landscape breakpoint up. Below it the button sits above the toolbar
+// instead (`FloatingFeedback`), and the toolbar takes the whole row.
+const BESIDE_THE_FEEDBACK_BUTTON: CSSProperties & {
+  '--floating-feedback-clearance': string;
+} = { '--floating-feedback-clearance': FLOATING_FEEDBACK_CLEARANCE };
+
 /**
  * The toolbar surface itself. Deliberately module-private: it is `fixed`, and
  * two of them on one screen overlap. Every route publishes its controls through
@@ -153,6 +162,15 @@ const ActionToolbar = ({
     reachOfToolbar,
   );
   const toolbarTransition = reduced(springs.pop, shouldReduceMotion);
+  // Below the tablet-landscape breakpoint the controls are drawn smaller, with
+  // less room beside each label, so that more of them fit a tablet held
+  // upright. Icon-only controls keep their own fixed padding. Where the
+  // controls still do not fit (the stage editor's, with Review protocol, or
+  // longer labels in another language), the toolbar draws its collapsible
+  // controls as their icons alone (`collapsible`), so that its lane, which
+  // rests at its end, never cuts off the start of its first control.
+  const wide = useWideLayout();
+  const size = wide ? 'md' : 'sm';
 
   return (
     <motion.div
@@ -165,8 +183,8 @@ const ActionToolbar = ({
       className="phone-landscape:px-6 pointer-events-none fixed inset-x-0 bottom-5 z-20 px-4 print:hidden"
     >
       <div
-        className="mx-auto flex max-w-7xl min-w-0 items-end justify-between gap-2"
-        style={{ paddingInlineStart: FLOATING_FEEDBACK_CLEARANCE }}
+        className="tablet-landscape:ps-(--floating-feedback-clearance) mx-auto flex max-w-7xl min-w-0 items-end justify-between gap-2"
+        style={BESIDE_THE_FEEDBACK_BUTTON}
       >
         <AnimatePresence>
           {hasLeadingActions ? (
@@ -179,7 +197,11 @@ const ActionToolbar = ({
               transition={toolbarTransition}
               className="pointer-events-auto shrink-0 self-end"
             >
-              <SegmentedToolbar aria-label={leadingAriaLabel} size="md">
+              <SegmentedToolbar
+                aria-label={leadingAriaLabel}
+                size={size}
+                className={cx(!wide && '[&_button]:px-4')}
+              >
                 {leadingActions}
               </SegmentedToolbar>
             </motion.div>
@@ -187,10 +209,11 @@ const ActionToolbar = ({
         </AnimatePresence>
         <SegmentedToolbar
           aria-label={ariaLabel}
-          size="md"
+          size={size}
           restAt="end"
           className={cx(
             'pointer-events-auto ms-auto min-w-0 self-end',
+            !wide && '[&_button]:px-4',
             className,
           )}
         >

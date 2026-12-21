@@ -1,12 +1,8 @@
 import { createSelector } from '@reduxjs/toolkit';
 
-import { filter as customFilter } from '@codaco/network-query';
+import { networkPanelNodes } from '@codaco/network-query';
 import type { Panel } from '@codaco/protocol-validation';
-import {
-  entityAttributesProperty,
-  entityPrimaryKeyProperty,
-  type NcNode,
-} from '@codaco/shared-consts';
+import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
 import { filterExternalPanelNodes } from '../contract/rosterData';
 import { getCodebook } from '../store/modules/protocol';
@@ -15,8 +11,8 @@ import {
   getCurrentStage,
   getNetworkEdges,
   getNetworkEgo,
-  getNetworkNodesForOtherPrompts,
-  getNetworkNodesForPrompt,
+  getNetworkNodesForType,
+  getPromptId,
   getSingleStageNodeType,
 } from './session';
 import { notInSet } from './utils';
@@ -81,45 +77,26 @@ export const getPanelNodes = (
   externalData: NcNode[] | null,
 ): ((state: RootState, currentStep: number) => NcNode[]) =>
   createSelector(
-    getNetworkNodesForPrompt,
-    getNetworkNodesForOtherPrompts,
+    getNetworkNodesForType,
+    getPromptId,
     getNetworkEdges,
     getNetworkEgo,
-    (nodesForPrompt, nodesForOtherPrompts, networkEdges, networkEgo) => {
-      const nodeIds = {
-        prompt: nodesForPrompt.map((node) => node[entityPrimaryKeyProperty]),
-        other: nodesForOtherPrompts.map(
-          (node) => node[entityPrimaryKeyProperty],
-        ),
-      };
-
+    (nodesOfType, promptId, networkEdges, networkEgo) => {
       if (panelConfig.dataSource === 'existing') {
-        // For current network nodes, we filter out any nodes that are already in the prompt
-        const nodes = nodesForOtherPrompts.filter(
-          notInSet(new Set(nodeIds.prompt)),
+        return networkPanelNodes(
+          { nodes: nodesOfType, edges: networkEdges, ego: networkEgo },
+          promptId,
+          panelConfig.filter,
         );
-
-        if (!panelConfig.filter) {
-          return nodes;
-        }
-
-        // If a filter is provided, we apply it to the nodes
-        const filterFunction = customFilter(panelConfig.filter);
-
-        const filteredNetwork = filterFunction({
-          nodes,
-          edges: networkEdges,
-          ego: networkEgo ?? { _uid: '', [entityAttributesProperty]: {} },
-        });
-
-        return filteredNetwork.nodes;
       }
 
-      // For external data nodes, we filter out any nodes that are already in the prompt
+      // A row is not listed when a node of the stage's node types already in
+      // the network has its key, whichever prompt the node is on.
+      const inNetwork = new Set(
+        nodesOfType.map((node) => node[entityPrimaryKeyProperty]),
+      );
       const nodes =
-        externalData?.filter(
-          notInSet(new Set([...nodeIds.prompt, ...nodeIds.other])),
-        ) ?? ([] as NcNode[]);
+        externalData?.filter(notInSet(inNetwork)) ?? ([] as NcNode[]);
 
       return filterExternalPanelNodes(nodes, panelConfig.filter);
     },

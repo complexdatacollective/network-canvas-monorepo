@@ -30,7 +30,7 @@ import {
   StageChrome,
   useStageToolbarZone,
 } from '../../../components/StageChrome';
-import { useDynamicValueSources } from '../../../dynamicValues/DynamicValueScope';
+import { useStageDynamicValueSources } from '../../../dynamicValues/DynamicValueScope';
 import { useCustomShapeSvgs } from '../../../hooks/useCustomShapeSvgs';
 import { useNodeMeasurement } from '../../../hooks/useNodeMeasurement';
 import { useStageSelector } from '../../../hooks/useStageSelector';
@@ -38,9 +38,7 @@ import {
   useLocalizedString,
   useProtocolLocale,
   useProtocolLocalization,
-  useResolveLocalizedMessage,
   useResolveLocalizedString,
-  useResolveLocalizedStringIn,
 } from '../../../localization/ProtocolLocalizationProvider';
 import { useContentFormat } from '../../../localization/useContentFormat';
 import { useStageWording } from '../../../localization/useStageWording';
@@ -66,11 +64,8 @@ import { EDGE_WIDTH } from '../../FamilyPedigree/pedigree-layout/layoutDimension
 import type { PedigreeLink } from '../../FamilyPedigree/pedigree-layout/types';
 import { pedigreeLinksOf } from '../../FamilyPedigree/pedigreeLinks';
 import {
-  type PedigreeWords,
   pedigreeWordingOf,
-  useKinshipLocale,
-  usePedigreePiped,
-  usePedigreeText,
+  usePedigreeWordsIn,
 } from '../../FamilyPedigree/pedigreeWords';
 import { usePanZoom } from '../../FamilyPedigree/usePanZoom';
 import { pedigreeFraming } from '../../pedigree-common/framing';
@@ -157,7 +152,6 @@ export default function NarrativePedigreeView({
   const intl = useAppIntl();
   const contentFormat = useContentFormat();
   const resolve = useResolveLocalizedString();
-  const resolveMessage = useResolveLocalizedMessage();
   const stageLabel = useLocalizedString(stage.label).text;
   // The stage's own words (`stage-wording/narrative-pedigree.ts`): as the
   // stage words them, and as Network Canvas does where the stage does not.
@@ -239,46 +233,18 @@ export default function NarrativePedigreeView({
   // without a name the view can read (an encrypted name awaiting the
   // passphrase) by how they are related to the participant, in the source
   // stage's words. Soft hyphens let long kinship words break inside a symbol.
-  const pedigreeText = usePedigreeText();
-  const pedigreePiped = usePedigreePiped();
   // The source stage's words as it shows them: its own, and Network Canvas's
-  // where it holds none.
+  // where it holds none, read with that stage's own dynamic values (its
+  // conditions and functions among them), so that a person is called here
+  // what the source stage called them.
   const localization = useProtocolLocalization();
   const sourceWording = useMemo(
     () => (sourceStage ? pedigreeWordingOf(sourceStage, localization) : null),
     [sourceStage, localization],
   );
-  const kinshipLocale = useKinshipLocale(sourceWording ?? undefined);
-  // The participant is called as the source stage calls them, with the
-  // values its text names (their name from an earlier form, say) written in,
-  // and its wording chosen by that stage's own conditions.
-  const dynamicValueSources = useDynamicValueSources();
-  const resolveIn = useResolveLocalizedStringIn();
-  const sourceYou = useMemo(
-    () =>
-      sourceStage && sourceWording
-        ? resolveIn(
-            sourceWording.you,
-            dynamicValueSources && {
-              ...dynamicValueSources,
-              conditions: sourceStage.conditions,
-            },
-          ).text
-        : '',
-    [sourceStage, sourceWording, resolveIn, dynamicValueSources],
-  );
-  const sourceWords = useMemo<PedigreeWords | null>(
-    () =>
-      sourceWording
-        ? {
-            wording: sourceWording,
-            text: pedigreeText,
-            piped: pedigreePiped,
-            you: sourceYou,
-            locale: kinshipLocale,
-          }
-        : null,
-    [sourceWording, pedigreeText, pedigreePiped, sourceYou, kinshipLocale],
+  const sourceWords = usePedigreeWordsIn(
+    sourceWording,
+    useStageDynamicValueSources(sourceStage),
   );
   const labels = useMemo(
     () =>
@@ -755,28 +721,16 @@ export default function NarrativePedigreeView({
     const base = stageLabel;
     if (!selectedDiseaseLabel) return base;
     return focalLabel
-      ? resolveMessage(
-          stageWording.text('conditionText', 'snapshotInheritance'),
-          {
-            title: base,
-            condition: selectedDiseaseLabel,
-            name: focalLabel,
-          },
-        ).text
-      : resolveMessage(
-          stageWording.text('conditionText', 'snapshotCondition'),
-          {
-            title: base,
-            condition: selectedDiseaseLabel,
-          },
-        ).text;
-  }, [
-    stageLabel,
-    selectedDiseaseLabel,
-    focalLabel,
-    stageWording,
-    resolveMessage,
-  ]);
+      ? resolve(stageWording.text('conditionText', 'snapshotInheritance'), {
+          title: base,
+          condition: selectedDiseaseLabel,
+          name: focalLabel,
+        }).text
+      : resolve(stageWording.text('conditionText', 'snapshotCondition'), {
+          title: base,
+          condition: selectedDiseaseLabel,
+        }).text;
+  }, [stageLabel, selectedDiseaseLabel, focalLabel, stageWording, resolve]);
 
   const snapshotFilename = useMemo(() => {
     const slug = snapshotTitle

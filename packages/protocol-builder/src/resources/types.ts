@@ -1,4 +1,5 @@
 import type {
+  DataFileColumnSchema,
   ResourceContentKindSchema,
   ResourceDescriptorSchema,
   ResourceFailureReasonSchema,
@@ -19,6 +20,8 @@ export type ResourceStatus = (typeof ResourceStatusSchema)['Type'];
 export type ResourceDescriptor = (typeof ResourceDescriptorSchema)['Type'];
 export type ResourceInspection = (typeof ResourceInspectionSchema)['Type'];
 export type ResourcePreview = (typeof ResourcePreviewSchema)['Type'];
+/** One column of a network data file, as `inspect` reports it. */
+export type DataFileColumn = (typeof DataFileColumnSchema)['Type'];
 export type ResourceFailureReason =
   (typeof ResourceFailureReasonSchema)['Type'];
 export type ResourceGatewayFailure =

@@ -132,16 +132,16 @@ describe('getSortOrderOptionGetter', () => {
     });
   });
 
-  describe('external-data columns', () => {
-    const mockExternalDataPropertyOptions = [
+  describe('the attributes that a roster’s column mapping stores', () => {
+    const mockUntypedPropertyOptions = [
       { label: 'Name', value: '1234-1234-1234-1' },
       { label: 'Age', value: '1234-1234-1234-2' },
       { label: 'Favourite Color', value: '1234-1234-1234-3' },
     ];
 
-    it('options for `property` include every column', () => {
+    it('options for `property` include every attribute', () => {
       const sortOrderOptionGetter = getSortOrderOptionGetter(
-        mockExternalDataPropertyOptions,
+        mockUntypedPropertyOptions,
         enIntl,
       );
 
@@ -165,7 +165,7 @@ describe('getSortOrderOptionGetter', () => {
 
     it('options for `direction`', () => {
       const sortOrderOptionGetter = getSortOrderOptionGetter(
-        mockExternalDataPropertyOptions,
+        mockUntypedPropertyOptions,
         enIntl,
       );
 

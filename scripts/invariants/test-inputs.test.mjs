@@ -43,6 +43,7 @@ const repoFiles = execFileSync(
 )
   .split('\0')
   .filter((file) => file !== '' && existsSync(path.join(repoRoot, file)));
+const repoFileSet = new Set(repoFiles);
 
 const packageDirs = repoFiles
   .filter((file) => file.endsWith('/package.json'))
@@ -192,6 +193,9 @@ function uncovered(task, isEntry) {
       const repoPath = toRepoPath(file);
       // Installed dependencies are hashed through the lockfile.
       if (repoPath.split('/').includes('node_modules')) continue;
+      // Turbo never hashes a git-ignored file, such as a local build in
+      // `dist`, so no input could cover it.
+      if (!repoFileSet.has(repoPath)) continue;
       const owner = ownerOf(repoPath);
       if (dependencies.has(owner)) continue;
       if (!covered(inputs, packageDir, repoPath)) {

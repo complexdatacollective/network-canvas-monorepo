@@ -240,6 +240,22 @@ jobs:
           SKIP_ENV_VALIDATION: 'true'
         run: pnpm exec turbo run typecheck test --filter="${PKG}..."
 
+      # Pull requests may leave translations missing or stale, and only the
+      # release PRs require them. This lane releases without one, so it
+      # requires them here. A tree from before that change has no
+      # `test:translations` task, and its own catalog tests, run by the step
+      # above, already require every translation.
+      - name: Require complete translations
+        env:
+          PKG: ${{ steps.version.outputs.package }}
+          REQUIRE_COMPLETE_TRANSLATIONS: 'true'
+        run: |
+          if grep -q '"test:translations"' turbo.json; then
+            pnpm exec turbo run test:translations --continue --filter="${PKG}..."
+          else
+            echo 'This tree has no test:translations task; its tests above required complete translations.'
+          fi
+
       - name: Build ${{ inputs.app }}
         if: inputs.app != 'fresco'
         # Scoped to this step alone, exactly as in the normal lane: only the

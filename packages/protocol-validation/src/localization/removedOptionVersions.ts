@@ -110,7 +110,8 @@ export const removedOptionIds = (
  * `protocol` without the versions that its text writes for options that the
  * variable `variableId` no longer has (`optionIds`): in every translation of
  * every string that can show values, wherever it is (a stage's text, a form
- * field's question, a panel's title, a node type's label).
+ * field's question, a panel's title, a node type's Label or dynamic
+ * attribute), including the versions of its logic blocks.
  *
  * A version is written for an option by its id (`optionCaseKey`), so once
  * the option is deleted nothing could ever choose it, and validation refuses
@@ -123,7 +124,7 @@ export const removedOptionIds = (
  * researcher decides whether to keep it.
  *
  * Returns `protocol` itself when no text has a version for any of these
- * options, and otherwise a copy with those translations rewritten.
+ * options, and otherwise a copy with that text rewritten.
  */
 export const withoutRemovedOptionVersions = <T>(
   protocol: T,
@@ -163,4 +164,30 @@ export const withoutRemovedOptionVersions = <T>(
     );
   }
   return copy;
+};
+
+/**
+ * `protocol` without the versions that its text writes for the options that
+ * a variable had in `before` and no longer has in `after`
+ * (`removedOptionIds`), wherever that text is (`withoutRemovedOptionVersions`).
+ * `before` and `after` are lists of the records that contain variables (the
+ * participant's, a node or edge type's), read loosely.
+ *
+ * Every tool that stores a codebook change stores it this way, so that
+ * deleting an option never leaves a version for it that validation would
+ * refuse: Architect for every change to its protocol, and the stage editor's
+ * check for the protocol that a save of a stage would leave.
+ *
+ * Returns `protocol` itself when no text has a version for a removed option.
+ */
+export const withoutVersionsForRemovedOptions = <T>(
+  protocol: T,
+  before: Iterable<unknown>,
+  after: Iterable<unknown>,
+): T => {
+  let pruned = protocol;
+  for (const [variableId, optionIds] of removedOptionIds(before, after)) {
+    pruned = withoutRemovedOptionVersions(pruned, variableId, optionIds);
+  }
+  return pruned;
 };

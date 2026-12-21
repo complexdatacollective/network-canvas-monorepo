@@ -60,6 +60,15 @@ type ProtectedFormValues = {
   needsPassphrase: boolean;
 };
 
+/**
+ * Whether a question about `variable` is locked until the interview's key is
+ * in force, whatever is stored: only text is encrypted when it is saved, so
+ * without the key an encrypted text question's answer can be neither shown
+ * nor given.
+ */
+export const isLockedWithoutKey = (variable: Variable | undefined): boolean =>
+  variable?.encrypted === true && variable.type === 'text';
+
 const isNode = (entity: NcNode | NcEdge): entity is NcNode =>
   !('from' in entity);
 
@@ -144,10 +153,7 @@ export function useProtectedFormValues(
   // shown as unavailable only once the key is in force.
   if (entity !== null && !scope) {
     for (const { variable } of fields) {
-      const variableDefinition = variables[variable];
-      if (variableDefinition?.encrypted && variableDefinition.type === 'text') {
-        lock(variable);
-      }
+      if (isLockedWithoutKey(variables[variable])) lock(variable);
     }
   }
 

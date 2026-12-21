@@ -203,7 +203,7 @@ function AttributeFormInner({
     [attributes],
   );
 
-  const { fieldComponents, coerceValues, toAttributePatch, passphraseNeeded } =
+  const { formContent, coerceValues, toAttributePatch, passphraseNeeded } =
     useProtocolForm({
       fields: form.fields ?? [],
       initialValues,
@@ -507,13 +507,13 @@ function AttributeFormInner({
       {stacked ? (
         <div className="p-4">
           <FormWithoutProvider onSubmit={noopSubmit}>
-            <div>{fieldComponents}</div>
+            <div>{formContent}</div>
           </FormWithoutProvider>
         </div>
       ) : (
         <ScrollArea className="min-h-0 flex-1" viewportClassName="p-4">
           <FormWithoutProvider onSubmit={noopSubmit}>
-            <div>{fieldComponents}</div>
+            <div>{formContent}</div>
           </FormWithoutProvider>
         </ScrollArea>
       )}

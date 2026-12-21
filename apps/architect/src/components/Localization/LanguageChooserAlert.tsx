@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
-import CloseButton from '@codaco/fresco-ui/CloseButton';
 import { focusRouteTarget } from '~/components/RouteFocus';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import {
@@ -71,22 +70,13 @@ const LanguageChooserAlert = () => {
   };
 
   return (
-    <Alert variant="info">
-      <div className="mb-2 flex items-center gap-3">
-        <AlertTitle className="mb-0! min-w-0 flex-1">
-          {intl.formatMessage(messages.title)}
-        </AlertTitle>
-        {protocolId !== null && (
-          <CloseButton
-            color="info"
-            variant="default-inverted"
-            size="sm"
-            className="-my-2.5"
-            title={intl.formatMessage(messages.dismiss)}
-            onClick={handleDismiss}
-          />
-        )}
-      </div>
+    <Alert
+      variant="info"
+      dismissible={protocolId !== null}
+      dismissLabel={intl.formatMessage(messages.dismiss)}
+      onDismissed={handleDismiss}
+    >
+      <AlertTitle>{intl.formatMessage(messages.title)}</AlertTitle>
       <AlertDescription className="text-sm">
         {intl.formatMessage(messages.description)}
       </AlertDescription>

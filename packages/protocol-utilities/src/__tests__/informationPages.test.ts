@@ -48,7 +48,7 @@ const stageInput = (page: InformationPageFixture) => {
     const sized = typeof size === 'string' ? SIZES[size] : undefined;
     return {
       assetId,
-      ...(audio ? { align: 'start', loop: false } : sized && { size: sized }),
+      ...(audio ? { loop: false } : sized && { size: sized }),
       ...(isTextInput(description) && { description }),
     };
   });
@@ -80,6 +80,8 @@ const migrated = () => {
       })),
     },
     9,
+    // As a host that has every file that the protocol's resources list.
+    { suppliedAssetIds: Object.keys(INFORMATION_PAGE_ASSETS) },
   );
   const synth = new SyntheticInterview();
   synth.setLocalization({ defaultLocale: 'en', locales: ['en'] });

@@ -590,10 +590,12 @@ function StagedFileProbe() {
   const importAndShow = async () => {
     const result = await resources.stageUpload({
       requestId: 'probe-request',
-      kind: 'network',
-      name: 'A roster',
-      source: 'roster.csv',
-      contentType: 'text/csv',
+      // A picture, which a page's content can show: the stage is checked
+      // against the whole protocol, which refuses any other kind there.
+      kind: 'image',
+      name: 'A picture',
+      source: 'picture.png',
+      contentType: 'image/png',
       // jsdom's `TextEncoder` answers with another realm's `Uint8Array`.
       bytes: new Uint8Array(new TextEncoder().encode('{}')),
     });
@@ -635,7 +637,7 @@ describe('a file imported while the stage is open', () => {
     await harness.user.click(
       screen.getByRole('button', { name: 'Import a file' }),
     );
-    expect(await screen.findByText('A roster')).toBeInTheDocument();
+    expect(await screen.findByText('A picture')).toBeInTheDocument();
 
     expect(await harness.submit()).not.toBeNull();
 
@@ -643,7 +645,7 @@ describe('a file imported while the stage is open', () => {
       sectionId({ kind: 'assets' })
     ] as Record<string, { name?: unknown }>;
     expect(
-      Object.values(manifest).some((entry) => entry.name === 'A roster'),
+      Object.values(manifest).some((entry) => entry.name === 'A picture'),
     ).toBe(true);
     // One revision, not two: the promotion rides the submit, so the manifest
     // entry and the stage naming it are the same write. A separate promotion
@@ -666,7 +668,7 @@ describe('a file imported while the stage is open', () => {
     await harness.user.click(
       screen.getByRole('button', { name: 'Import a file' }),
     );
-    expect(await screen.findByText('A roster')).toBeInTheDocument();
+    expect(await screen.findByText('A picture')).toBeInTheDocument();
 
     const field = screen.getByRole('textbox', { name: 'Stage name' });
     await harness.user.clear(field);
@@ -694,7 +696,7 @@ describe('a file imported while the stage is open', () => {
       sectionId({ kind: 'assets' })
     ] as Record<string, { name?: unknown }>;
     expect(
-      Object.values(manifest).some((entry) => entry.name === 'A roster'),
+      Object.values(manifest).some((entry) => entry.name === 'A picture'),
     ).toBe(false);
     // And the draft is still the researcher's to save again: nothing was
     // taken, so there is nothing to start again from.
@@ -718,7 +720,7 @@ describe('a file imported while the stage is open', () => {
     await harness.user.click(
       screen.getByRole('button', { name: 'Import a file' }),
     );
-    expect(await screen.findByText('A roster')).toBeInTheDocument();
+    expect(await screen.findByText('A picture')).toBeInTheDocument();
 
     const field = screen.getByRole('textbox', { name: 'Stage name' });
     await harness.user.clear(field);
@@ -752,7 +754,7 @@ describe('a file imported while the stage is open', () => {
     await harness.user.click(
       screen.getByRole('button', { name: 'Import a file' }),
     );
-    expect(await screen.findByText('A roster')).toBeInTheDocument();
+    expect(await screen.findByText('A picture')).toBeInTheDocument();
 
     await harness.cancel();
 
@@ -760,7 +762,7 @@ describe('a file imported while the stage is open', () => {
       sectionId({ kind: 'assets' })
     ] as Record<string, { name?: unknown }>;
     expect(
-      Object.values(manifest).some((entry) => entry.name === 'A roster'),
+      Object.values(manifest).some((entry) => entry.name === 'A picture'),
     ).toBe(false);
   });
 });
@@ -780,7 +782,7 @@ describe('a file imported while a stage is being added', () => {
     await harness.user.click(
       screen.getByRole('button', { name: 'Import a file' }),
     );
-    expect(await screen.findByText('A roster')).toBeInTheDocument();
+    expect(await screen.findByText('A picture')).toBeInTheDocument();
 
     const written = await harness.submit();
     if (written === null) {
@@ -793,7 +795,7 @@ describe('a file imported while a stage is being added', () => {
       sectionId({ kind: 'assets' })
     ] as Record<string, { name?: unknown }>;
     expect(
-      Object.values(manifest).some((entry) => entry.name === 'A roster'),
+      Object.values(manifest).some((entry) => entry.name === 'A picture'),
     ).toBe(true);
 
     // One revision for all three: the stage, the order that now holds it, and
@@ -824,7 +826,7 @@ describe('a file imported while a stage is being added', () => {
     await harness.user.click(
       screen.getByRole('button', { name: 'Import a file' }),
     );
-    expect(await screen.findByText('A roster')).toBeInTheDocument();
+    expect(await screen.findByText('A picture')).toBeInTheDocument();
 
     // One change, for the reason above: this stage is being created, so the
     // name is proposed and a cleared field is answered with that proposal.
@@ -848,7 +850,7 @@ describe('a file imported while a stage is being added', () => {
       sectionId({ kind: 'assets' })
     ] as Record<string, { name?: unknown }>;
     expect(
-      Object.values(manifest).some((entry) => entry.name === 'A roster'),
+      Object.values(manifest).some((entry) => entry.name === 'A picture'),
     ).toBe(false);
     // And the draft is still the researcher's to add again.
     expect(screen.getByRole('textbox', { name: 'Stage name' })).toHaveValue(

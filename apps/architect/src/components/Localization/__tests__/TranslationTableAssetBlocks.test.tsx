@@ -1,10 +1,6 @@
-import { configureStore } from '@reduxjs/toolkit';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { Provider } from 'react-redux';
-import { describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
-import FormStoreProvider from '@codaco/fresco-ui/form/store/formStoreProvider';
 import {
   testTypeId,
   testVariableId,
@@ -13,14 +9,13 @@ import {
   createProtocolObjectId,
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { testProtocol } from '~/__tests__/helpers';
-import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
-import { rootReducer } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
 
-import TranslationTable from '../TranslationTable';
+import { openCell, renderTranslationTable } from './renderTranslationTable';
 
-const BLOCK = '![A map of the area](asset:map?size=medium&align=end)';
+const BLOCK = '![A map of the area](asset:map?size=medium&loop=false)';
 const ENGLISH = `# Welcome\n\n${BLOCK}\n\nSome text`;
 const FRENCH = `# Bienvenue\n\n${BLOCK}`;
 
@@ -31,11 +26,11 @@ const protocol = testProtocol({
   },
   codebook: {
     node: {
-      [testTypeId('person')]: {
+      [testTypeId('person')]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
-      },
+      }),
     },
     edge: {},
     ego: {},
@@ -63,22 +58,8 @@ const protocol = testProtocol({
   ],
 });
 
-const renderTable = (shown: CurrentProtocol = protocol) => {
-  const store = configureStore({
-    reducer: rootReducer,
-    middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware({ serializableCheck: false }),
-  });
-  store.dispatch(setActiveProtocol(structuredClone(shown)));
-  render(
-    <Provider store={store}>
-      <FormStoreProvider>
-        <TranslationTable onSaved={vi.fn()} onCancel={vi.fn()} />
-      </FormStoreProvider>
-    </Provider>,
-  );
-  return { store, user: userEvent.setup() };
-};
+const renderTable = (shown: CurrentProtocol = protocol) =>
+  renderTranslationTable(shown);
 
 const pageContentCell = (language: string) =>
   screen.getByRole('button', {
@@ -137,7 +118,7 @@ describe('TranslationTable: files placed in the text of an Information stage', (
     renderTable();
 
     const prompt = screen.getByRole('button', {
-      name: /^Stage 2 .* English$/,
+      name: /^Stage 2 (?!.*Stage name).* English$/,
     });
     expect(
       prompt.closest('td')?.querySelector('[data-asset-block]'),
@@ -156,9 +137,7 @@ describe('TranslationTable: files placed in the text of an Information stage', (
     expect(editor.querySelector('[data-asset-block]')).not.toBeNull();
 
     await user.keyboard('!');
-    await user.click(
-      screen.getByRole('textbox', { name: /^Stage 1 .*Stage name French$/ }),
-    );
+    await openCell(user, /^Stage 1 .*Stage name French$/);
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
@@ -177,5 +156,67 @@ describe('TranslationTable: files placed in the text of an Information stage', (
     expect(content.en).toContain(`\n\n${BLOCK}\n\n`);
     expect(content.en).toBe(`${ENGLISH}!`);
     expect(content.fr).toBe(FRENCH);
+  });
+
+  it('closes a file’s settings on Escape in them, and keeps the cell open with its change', async () => {
+    const { user } = renderTable();
+    const editor = await openCell(user, /^Stage 1 .*Content English$/);
+    await user.keyboard('!');
+    expect(editor).toHaveTextContent('Some text!');
+
+    // The file selected, as a click on it does.
+    const tiptap: unknown = Reflect.get(editor, 'editor');
+    if (
+      typeof tiptap !== 'object' ||
+      tiptap === null ||
+      !('commands' in tiptap) ||
+      !('state' in tiptap)
+    ) {
+      throw new Error('No editor');
+    }
+    const { commands, state } = tiptap as {
+      commands: { setNodeSelection: (position: number) => boolean };
+      state: {
+        doc: {
+          descendants: (
+            visit: (node: { type: { name: string } }, at: number) => void,
+          ) => void;
+        };
+      };
+    };
+    let at = -1;
+    state.doc.descendants((node, position) => {
+      if (node.type.name === 'assetBlock' && at < 0) at = position;
+    });
+    expect(at).toBeGreaterThanOrEqual(0);
+    act(() => {
+      commands.setNodeSelection(at);
+    });
+
+    const block = editor.querySelector<HTMLElement>('[data-asset-block]');
+    if (block === null) throw new Error('No file');
+    const button = await within(block).findByRole('button', {
+      name: 'Image settings',
+    });
+    await user.click(button);
+    const settings = await within(block).findByRole('group', {
+      name: 'Image settings',
+    });
+    await waitFor(() =>
+      expect(settings.contains(document.activeElement)).toBe(true),
+    );
+
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        within(block).queryByRole('group', { name: 'Image settings' }),
+      ).toBeNull(),
+    );
+    // Back on the button, in the cell, which is still open, with its change.
+    expect(button).toHaveFocus();
+    expect(
+      screen.getByRole('textbox', { name: /^Stage 1 .*Content English$/ }),
+    ).toBe(editor);
+    expect(editor).toHaveTextContent('Some text!');
   });
 });

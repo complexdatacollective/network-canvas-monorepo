@@ -1,3 +1,7 @@
+---
+translatedFrom: d1e16be1612a6b832ea3ac9ef9bb05a3dd31999d
+---
+
 # La localisation linguistique dans Network Canvas
 
 Architect, Interviewer et Fresco parlent désormais plus d’une langue ! La prise en charge de plusieurs langues était l’une des fonctionnalités les plus demandées, et vous pouvez maintenant utiliser les applications en anglais, en anglais britannique ou en espagnol, y compris l’entretien que voient les personnes participantes. Il vous suffit de choisir votre langue depuis l’icône du globe dans chaque application, ou depuis le menu des paramètres pendant un entretien. D’autres langues arrivent bientôt.

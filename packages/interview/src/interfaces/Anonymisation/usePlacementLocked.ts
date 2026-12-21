@@ -6,13 +6,13 @@ import type { NcNode } from '@codaco/shared-consts';
 
 import { useStageSelector } from '../../hooks/useStageSelector';
 import { getCodebookVariablesForSubjectType } from '../../selectors/protocol';
-import { readNodeLabelSource } from './nodeLabel';
+import { useNodeLabelEncryption } from './useNodeLabel';
 import { usePassphrase } from './usePassphrase';
 
 type PlacementLock = {
   /**
-   * The people are named by an answer that the passphrase protects, so their
-   * names cannot be shown: nobody can be placed until it is entered.
+   * The people's labels show an answer that the passphrase protects, so
+   * their names cannot be shown: nobody can be placed until it is entered.
    */
   namesLocked: boolean;
   /**
@@ -34,13 +34,11 @@ export function usePlacementLocked(
 ): PlacementLock {
   const variables = useStageSelector(getCodebookVariablesForSubjectType);
   const { unlocked, requirePassphrase } = usePassphrase();
+  const labelEncryption = useNodeLabelEncryption();
 
   const namesProtected = useMemo(
-    () =>
-      nodes.some(
-        (node) => readNodeLabelSource(node, variables).status === 'encrypted',
-      ),
-    [nodes, variables],
+    () => nodes.some((node) => labelEncryption(node).length > 0),
+    [nodes, labelEncryption],
   );
   const answerProtected =
     savedVariable !== undefined && !!variables[savedVariable]?.encrypted;

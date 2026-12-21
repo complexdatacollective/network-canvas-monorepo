@@ -16,6 +16,10 @@ import { anonymisationStageEditor } from './AnonymisationStageEditor.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
+const RELATIONSHIP_TO_EGO = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'relationship_to_ego',
+);
 
 const meta = {
   title: 'Protocol Builder/Stage editors/Anonymisation',
@@ -182,7 +186,7 @@ export const AttributeARuleAsksAbout: Story = {
                 type: 'node',
                 options: {
                   type: PERSON,
-                  attribute: NAME,
+                  attribute: RELATIONSHIP_TO_EGO,
                   operator: 'NOT_EXISTS',
                 },
               },
@@ -202,14 +206,47 @@ export const AttributeARuleAsksAbout: Story = {
     const group = await canvas.findByRole('group', {
       name: 'Encrypted attributes for person',
     });
-    const name = within(group).getByRole('checkbox', { name: 'name' });
-    await userEvent.click(name);
+    const relationship = within(group).getByRole('checkbox', {
+      name: 'relationship_to_ego',
+    });
+    await userEvent.click(relationship);
 
     await waitFor(async () => {
-      await expect(name).toBeChecked();
+      await expect(relationship).toBeChecked();
     });
     await expect(canvas.queryByText(/cannot be encrypted/)).toBeNull();
     await expect(canvas.queryByText(/compares the answers/)).toBeNull();
+  },
+};
+
+/**
+ * An attribute that a column of a data file is mapped to cannot be protected.
+ *
+ * A data file is stored in the protocol without encryption, so the schema
+ * refuses a column mapped to an encrypted attribute. The fixture's roster
+ * stage maps its "name" column to the name attribute, so the tick is refused
+ * before anything is written, naming that stage.
+ */
+export const AttributeADataFileColumnIsMappedTo: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await userEvent.click(
+      await canvas.findByRole('switch', { name: 'person' }),
+    );
+    const group = await canvas.findByRole('group', {
+      name: 'Encrypted attributes for person',
+    });
+    const name = within(group).getByRole('checkbox', { name: 'name' });
+    await userEvent.click(name);
+
+    await expect(
+      await canvas.findByText(
+        '"name" cannot be encrypted while a column of a data file in "Name Generator Roster" is mapped to it. Data files are stored in the protocol without encryption, so their columns cannot be mapped to encrypted attributes. To encrypt this attribute, first map the column to another attribute, or leave the column unmapped.',
+      ),
+    ).toBeInTheDocument();
+    await expect(name).not.toBeChecked();
   },
 };
 

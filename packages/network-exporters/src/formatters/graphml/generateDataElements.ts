@@ -5,7 +5,6 @@ import {
   edgeExportIDProperty,
   edgeSourceProperty,
   edgeTargetProperty,
-  entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcEgo,
   ncSourceUUID,
@@ -21,20 +20,23 @@ import type {
   ExportCodebook,
 } from '../../input';
 import type { ExportOptions } from '../../options';
-import { isEncryptedAttribute } from '../../utils/encryptedAttribute';
 import { getOwn } from '../../utils/general';
-import { getNodeLabelAttribute } from '../../utils/getNodeLabelAttribute';
 import { createDataElement, createDocumentFragment } from './helpers';
 import type { GraphMLKeyIds } from './keyIds';
 import processAttributes from './processAttributes';
 
+/** A node's GraphML label, or undefined for a node that has none. */
+export type NodeLabeller = (node: NodeWithResequencedID) => string | undefined;
+
 /**
- * Function that returns a function that generates <data> elements for a given entity
+ * Function that returns a function that generates <data> elements for a given
+ * entity. Each node is labelled by `labelNode` (see `nodeLabeller`).
  */
 export default function getDataElementGenerator(
   codebook: ExportCodebook,
   exportOptions: ExportOptions,
   keyIds: GraphMLKeyIds,
+  labelNode: NodeLabeller,
 ) {
   return (
     entities: NodeWithResequencedID[] | EdgeWithResequencedID[] | NcEgo,
@@ -49,6 +51,7 @@ export default function getDataElementGenerator(
           codebook,
           exportOptions,
           keyIds,
+          labelNode,
         ),
       );
     } else {
@@ -59,6 +62,7 @@ export default function getDataElementGenerator(
             codebook,
             exportOptions,
             keyIds,
+            labelNode,
           ),
         );
       }
@@ -73,6 +77,7 @@ function generateDataElementsForEntity(
   codebook: ExportCodebook,
   exportOptions: ExportOptions,
   keyIds: GraphMLKeyIds,
+  labelNode: NodeLabeller,
 ): DocumentFragment {
   const fragment = createDocumentFragment();
   const dom = new DOMImplementation().createDocument(null, 'root', null);
@@ -142,36 +147,10 @@ function generateDataElementsForEntity(
     createDataElement({ key: ncTypeProperty }, entityTypeName),
   );
 
-  const codebookDefinition = getOwn(codebook.node, node.type);
-  const labelAttribute = getNodeLabelAttribute(
-    codebookDefinition?.variables,
-    node,
-  );
-
-  if (labelAttribute) {
-    if (
-      isEncryptedAttribute(
-        node,
-        labelAttribute,
-        getOwn(codebookDefinition?.variables, labelAttribute),
-      )
-    ) {
-      domElement.appendChild(createDataElement({ key: 'label' }, 'Encrypted'));
-    } else {
-      const labelValue = node[entityAttributesProperty][labelAttribute];
-      if (typeof labelValue === 'string' || typeof labelValue === 'number') {
-        domElement.appendChild(
-          createDataElement({ key: 'label' }, String(labelValue)),
-        );
-      }
-    }
-  } else {
-    domElement.appendChild(
-      createDataElement(
-        { key: 'label' },
-        codebookDefinition?.name ?? node[entityPrimaryKeyProperty],
-      ),
-    );
+  // A node whose Label comes out blank has no label.
+  const label = labelNode(node);
+  if (label !== undefined) {
+    domElement.appendChild(createDataElement({ key: 'label' }, label));
   }
 
   const dataElements = processAttributes(node, codebook, exportOptions, keyIds);

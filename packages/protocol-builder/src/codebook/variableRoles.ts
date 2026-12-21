@@ -4,10 +4,8 @@ import {
   type IntlShape,
 } from '@codaco/app-i18n/messages';
 import {
-  collectEntityAttributeReferences,
   collectEntityTypeReferences,
   collectVariableRoleHits,
-  type EntityAttributeReferenceHit,
   type EntityTypeReferenceHit,
   findExclusiveVariableSlots,
   findInterfaceOwnedOptionBindings,
@@ -25,6 +23,10 @@ import {
   resolveTranslation,
   translationText,
 } from '../localization/localizedText.ts';
+import {
+  quotedNameList,
+  quotedNameListValue,
+} from '../naming/quotedNameList.ts';
 import type {
   CodebookSubject,
   ProtocolBuilderProtocolContext,
@@ -68,7 +70,7 @@ const stageManagedOptionsMessages = defineMessages({
     defaultMessage:
       '{count, plural, one {These options are managed by the {stageLabels} stage, which decides the kinship words each one takes. Edit them there.} other {These options are managed by the stages {stageLabels}, which decide the kinship words each one takes. Edit them in any of those stages.}}',
     description:
-      'Shown in place of the editable list of allowed answers of an attribute (a codebook variable) whose answers belong to one or more interview steps, and as the refusal when a change to them is attempted anywhere else. A stage is one step of an interview. stageLabels is the researcher’s own name for each of those steps, already in quotation marks and separated by commas, and is not translated here. count is how many steps manage the answers. The kinship words are the family words (mother, brother, parent) a family-tree step uses for each answer.',
+      'Shown in place of the editable list of allowed answers of an attribute (a codebook variable) whose answers belong to one or more interview steps, and as the refusal when a change to them is attempted anywhere else. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those steps, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many steps manage the answers. The kinship words are the family words (mother, brother, parent) a family-tree step uses for each answer.',
   },
 });
 
@@ -144,10 +146,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 export type EntityTypeUsageIndex = Readonly<
   Record<string, readonly EntityTypeReferenceHit[]>
->;
-
-export type VariableUsageIndex = Readonly<
-  Record<string, readonly EntityAttributeReferenceHit[]>
 >;
 
 const protocolFrom = (context: ProtocolBuilderProtocolContext) => ({
@@ -286,24 +284,6 @@ export function buildEntityTypeUsageIndex(
   return Object.freeze(Object.fromEntries(index));
 }
 
-export function buildVariableUsageIndex(
-  context: ProtocolBuilderProtocolContext,
-): VariableUsageIndex {
-  const index = new Map<string, EntityAttributeReferenceHit[]>();
-  for (const hit of collectEntityAttributeReferences(protocolFrom(context))) {
-    const subject = hit.subject;
-    if (subject === undefined) continue;
-    const normalized = normalizeSubject(subject);
-    if (normalized === undefined) continue;
-    const key = variableRoleKey(normalized, hit.variableId);
-    const existing = index.get(key);
-    if (existing === undefined) index.set(key, [hit]);
-    else existing.push(hit);
-  }
-  for (const hits of index.values()) Object.freeze(hits);
-  return Object.freeze(Object.fromEntries(index));
-}
-
 export function buildExclusiveVariableSlotMap(
   context: ProtocolBuilderProtocolContext,
 ): ExclusiveVariableSlotMap {
@@ -418,11 +398,11 @@ export const stageManagersElsewhere = (
  */
 export const stageManagedOptionsNote = (
   stageLabels: readonly string[],
-  intl: Pick<IntlShape, 'formatMessage'>,
+  intl: Pick<IntlShape, 'formatMessage' | 'formatListToParts'>,
 ): string =>
   intl.formatMessage(stageManagedOptionsMessages.stageManagedOptions, {
     count: stageLabels.length,
-    stageLabels: quotedLabels(stageLabels),
+    stageLabels: quotedNameList(intl, stageLabels),
   });
 
 /** The same sentence, encoded to be returned as a refusal and decoded later. */
@@ -431,11 +411,8 @@ export const stageManagedOptionsRefusal = (
 ): string =>
   createMessageError(stageManagedOptionsMessages.stageManagedOptions, {
     count: stageLabels.length,
-    stageLabels: quotedLabels(stageLabels),
+    stageLabels: quotedNameListValue(stageLabels),
   });
-
-export const quotedLabels = (stageLabels: readonly string[]): string =>
-  stageLabels.map((label) => `“${label}”`).join(', ');
 
 /**
  * Save-time refusal for a structural attribute owned by another interface

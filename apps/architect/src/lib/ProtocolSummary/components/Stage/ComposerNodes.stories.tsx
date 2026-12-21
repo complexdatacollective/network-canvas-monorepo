@@ -27,11 +27,13 @@ const protocol: CurrentProtocol = {
       [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
+        label: 'default',
         shape: { default: 'circle' },
       },
       [PLACE]: {
         name: 'Place',
         color: 'node-color-seq-2',
+        label: 'default',
         shape: { default: 'square' },
       },
     },
@@ -40,9 +42,15 @@ const protocol: CurrentProtocol = {
 };
 
 const index: IndexEntry[] = [
-  { id: NICKNAME, name: 'nickname', type: 'text', stages: [] },
-  { id: PLACE_NAME, name: 'place_name', type: 'text', stages: [] },
-  { id: OPENING_HOURS, name: 'opening_hours', type: 'text', stages: [] },
+  { id: NICKNAME, name: 'nickname', type: 'text', stages: [], hits: [] },
+  { id: PLACE_NAME, name: 'place_name', type: 'text', stages: [], hits: [] },
+  {
+    id: OPENING_HOURS,
+    name: 'opening_hours',
+    type: 'text',
+    stages: [],
+    hits: [],
+  },
 ];
 
 const meta = {

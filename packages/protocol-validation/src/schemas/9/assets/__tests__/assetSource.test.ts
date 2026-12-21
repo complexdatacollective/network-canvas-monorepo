@@ -13,8 +13,7 @@ describe('an asset source', () => {
       {
         path: '',
         code: 'custom',
-        message:
-          'Asset source must be a filename without path separators or ".."',
+        message: 'The file name of a resource cannot contain a folder.',
       },
     ]);
   });

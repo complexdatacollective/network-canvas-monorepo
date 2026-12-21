@@ -28,6 +28,7 @@ import {
   type VariableType,
   VariableTypesKeys,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { operandRequirement, operatorsForSubject } from '../operators.ts';
@@ -45,7 +46,7 @@ const OPTIONS = [
 const codebookFor = (type: VariableType): Codebook =>
   ({
     node: {
-      [PERSON]: {
+      [PERSON]: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -61,7 +62,7 @@ const codebookFor = (type: VariableType): Codebook =>
               : {}),
           },
         },
-      },
+      }),
     },
   }) as unknown as Codebook;
 

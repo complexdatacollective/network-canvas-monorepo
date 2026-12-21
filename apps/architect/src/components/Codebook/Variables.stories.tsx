@@ -7,6 +7,7 @@ import {
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import Variables from './Variables';
 
@@ -24,12 +25,12 @@ const createStoryStore = () =>
         stages: [],
         codebook: {
           node: {
-            [PERSON]: {
+            [PERSON]: withDefaultNodeLabel({
               variables: {
                 [LONG_NAME_ID]: { name: LONG_NAME, type: 'text' },
                 [SHORT_NAME_ID]: { name: 'age', type: 'number' },
               },
-            },
+            }),
           },
           edge: {},
           ego: { variables: {} },

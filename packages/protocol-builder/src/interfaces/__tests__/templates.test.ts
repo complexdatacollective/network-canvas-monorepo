@@ -130,7 +130,7 @@ const STILL_NEEDED: Readonly<Record<string, readonly string[]>> = {
   Anonymisation: ['explanationText'],
   CategoricalBin: ['prompts', 'subject'],
   DyadCensus: ['prompts'],
-  EgoForm: ['form', 'introductionPanel'],
+  EgoForm: ['form'],
   FamilyPedigree: [
     'edgeConfiguration',
     'nodeConfiguration',
@@ -147,7 +147,7 @@ const STILL_NEEDED: Readonly<Record<string, readonly string[]>> = {
   LanguageChooser: [],
   NameGenerator: ['form', 'prompts', 'subject'],
   NameGeneratorQuickAdd: ['prompts', 'quickAdd', 'subject'],
-  NameGeneratorRoster: ['dataSource', 'prompts', 'subject'],
+  NameGeneratorRoster: ['columnMapping', 'dataSource', 'prompts', 'subject'],
   Narrative: ['presets', 'subject'],
   NarrativePedigree: ['diseases'],
   NetworkComposer: ['layout', 'nodes'],
@@ -214,7 +214,6 @@ describe('a new stage given nothing but a name', () => {
             allAddedNotice: {
               en: 'There is nothing left to add from this list.',
             },
-            unnamedLabel: { en: 'Unnamed {count}' },
           }
         : {}),
       ...(type === 'NameGeneratorQuickAdd'

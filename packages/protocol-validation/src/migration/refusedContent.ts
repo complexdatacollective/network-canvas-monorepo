@@ -302,18 +302,18 @@ const layoutOwnerAt = (
       return {
         place: stage,
         missing:
-          'None of the prompts on this stage chooses a layout variable, so the upgrade cannot know which layout the stage should use. Choose a layout variable for its prompts.',
+          'None of the prompts on this stage chooses a layout variable, so there is no way to tell which layout the stage should use. Choose a layout variable for its prompts.',
         unknown:
-          'The layout variable chosen by the prompts on this stage is not a layout attribute of any node type, so the upgrade cannot know which layout the stage should use. Choose a layout variable that the codebook defines.',
+          'The layout variable chosen by the prompts on this stage is not a layout attribute of any node type, so there is no way to tell which layout the stage should use. Choose a layout variable that the codebook defines.',
       };
     }
     if (type === 'NetworkComposer') {
       return {
         place: stage,
         missing:
-          'This stage does not choose a layout variable, so the upgrade cannot know which layout the stage should use. Choose a layout variable for the stage.',
+          'This stage does not choose a layout variable, so there is no way to tell which layout the stage should use. Choose a layout variable for the stage.',
         unknown:
-          'The layout variable chosen by this stage is not a layout attribute of any node type, so the upgrade cannot know which layout the stage should use. Choose a layout variable that the codebook defines.',
+          'The layout variable chosen by this stage is not a layout attribute of any node type, so there is no way to tell which layout the stage should use. Choose a layout variable that the codebook defines.',
       };
     }
     return undefined;
@@ -334,9 +334,9 @@ const layoutOwnerAt = (
     return {
       place: `${stage}, ${label === undefined ? preset : `${preset} (${quoted(label)})`}`,
       missing:
-        'This preset does not choose a layout variable, so the upgrade cannot know which layout the preset should use. Choose a layout variable for the preset.',
+        'This preset does not choose a layout variable, so there is no way to tell which layout the preset should use. Choose a layout variable for the preset.',
       unknown:
-        'The layout variable chosen by this preset is not a layout attribute of any node type, so the upgrade cannot know which layout the preset should use. Choose a layout variable that the codebook defines.',
+        'The layout variable chosen by this preset is not a layout attribute of any node type, so there is no way to tell which layout the preset should use. Choose a layout variable that the codebook defines.',
     };
   }
   return undefined;

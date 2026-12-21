@@ -1,3 +1,7 @@
+---
+translatedFrom: 811fa445a47972115c9272f15e78c9bdedd226d5
+---
+
 # Il NIH finanzia Network Canvas
 
 Il National Institute on Drug Abuse assegna oltre 3 milioni di dollari per trasformare Network Canvas in una suite completa e gratuita di strumenti per la raccolta di dati di rete, in una collaborazione tra la Northwestern University e l’Oxford Internet Institute. [Vedi il finanziamento su NIH RePORTER](https://reporter.nih.gov/project-details/9204151).

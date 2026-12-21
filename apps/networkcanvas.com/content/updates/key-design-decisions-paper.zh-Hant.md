@@ -1,3 +1,7 @@
+---
+translatedFrom: f35cfcc66654cd4f91f824e150744ee529d69a22
+---
+
 # 論文：Network Canvas 設計中的關鍵決策
 
 自我報告式的網絡研究往往相當複雜且負擔沉重，無論是在訪談過程中，還是在事後管理資料時皆然。在這篇發表於《Social Networks》的論文中，團隊說明了 Network Canvas 套件背後的設計決策：以 Architect 設計訪談協定、以 Interviewer 在觸控螢幕上進行訪談，並以 Server 管理部署與匯出資料。

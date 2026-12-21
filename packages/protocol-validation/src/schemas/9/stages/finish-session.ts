@@ -1,7 +1,11 @@
 import { z } from 'zod';
 
 import { withUniqueObjectIds } from '../../../utils/protocolObjectIds.ts';
-import { localizedString, nonBlankText } from '../localized-string.ts';
+import {
+  builtInStageWording,
+  localizedString,
+  nonBlankText,
+} from '../localized-string.ts';
 import { baseStageSchema, stageLabelText } from './base.ts';
 
 /**
@@ -107,18 +111,9 @@ export const finishSessionStage = withUniqueObjectIds(
     // (`stage-wording/finish-session.ts`): the Finish button, the question it
     // asks, and what the interview says when it could not be ended. A stage
     // that omits one shows Network Canvas's wording.
-    finishLabel: localizedString(nonBlankText(), {
-      format: 'plain',
-      lines: 'single',
-    }).optional(),
-    finishConfirmation: localizedString(nonBlankText(), {
-      format: 'plain',
-      lines: 'single',
-    }).optional(),
-    finishFailed: localizedString(nonBlankText(), {
-      format: 'plain',
-      lines: 'single',
-    }).optional(),
+    finishLabel: builtInStageWording(),
+    finishConfirmation: builtInStageWording(),
+    finishFailed: builtInStageWording(),
     outcome: FinishOutcomeSchema,
   }),
 );

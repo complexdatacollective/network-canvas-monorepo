@@ -173,10 +173,15 @@ const SIZES: Readonly<Record<string, AssetBlockSize>> = {
   LARGE: 'large',
 };
 
+/**
+ * The kind of the file `assetId` in the manifest, or `missing` when the
+ * manifest does not include it.
+ */
 const assetKindOf = (assetManifest: unknown, assetId: string): unknown => {
-  if (!isRecord(assetManifest)) return undefined;
-  const asset = assetInManifest(assetManifest, assetId);
-  return isRecord(asset) ? asset.type : undefined;
+  const asset = isRecord(assetManifest)
+    ? assetInManifest(assetManifest, assetId)
+    : undefined;
+  return isRecord(asset) ? asset.type : 'missing';
 };
 
 /**
@@ -191,10 +196,16 @@ const itemFile = (
   // An item naming no file showed a notice that it was unavailable, and has
   // nothing a block could name.
   if (typeof assetId !== 'string' || assetId === '') return undefined;
-  // Nor has one naming a file the protocol does not hold, or one a page
-  // cannot show (a roster, a map layer): it showed the same notice, and a
-  // block naming it would be refused when the protocol is checked.
   const kind = assetKindOf(assetManifest, assetId);
+  // A block still names a file that the protocol does not include, so the
+  // migration refuses the protocol, naming the stage and the file
+  // (`refuseMissingResources`).
+  if (kind === 'missing') {
+    return { kind: 'file', block: { assetId }, description };
+  }
+  // An item naming a file that a page cannot show (a roster, a map layer)
+  // showed the same notice as one naming no file, and a block naming it
+  // would be refused when the protocol is checked.
   if (!isAssetBlockKind(kind)) return undefined;
   return {
     kind: 'file',
@@ -204,10 +215,10 @@ const itemFile = (
       ...(kind !== 'audio' &&
         typeof size === 'string' &&
         SIZES[size] !== undefined && { size: SIZES[size] }),
-      // Audio played once where video repeated, and its player sat where a
-      // line of text starts where images were centred; a block repeats and
-      // is centred unless it says otherwise.
-      ...(kind === 'audio' && { align: 'start', loop: false }),
+      // Audio played once where video repeated; a block repeats unless it
+      // says otherwise. Its player sat where a line of text starts, and is
+      // now centred, as every block is.
+      ...(kind === 'audio' && { loop: false }),
     },
     description,
   };
@@ -462,8 +473,10 @@ export const informationPageContent = (
  * was shown, as `informationPageContent` joins parts drawn apart: the title
  * as its heading, each text item, and each file item as a block with its
  * description and size. An item naming a file that is not an image, an
- * audio recording or a video among the protocol's assets showed a notice
- * that it was unavailable, and is left out.
+ * audio recording or a video showed a notice that it was unavailable, and is
+ * left out. An item naming a file that the protocol does not include becomes
+ * a block naming it, so the migration refuses the protocol
+ * (`refuseMissingResources`).
  *
  * A file's description names it for a participant who cannot see or hear
  * it. A text item's was a note to the researcher that no participant saw,

@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useStore } from 'react-redux';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { useAppIntl, AppMessage } from '@codaco/app-i18n/react';
@@ -59,7 +58,6 @@ import { runtimeMessages } from '../../i18n/runtimeMessages';
 import {
   useLocalizedString,
   useContentLocale,
-  useResolveLocalizedMessage,
   useResolveLocalizedString,
 } from '../../localization/ProtocolLocalizationProvider';
 import { useStageWording } from '../../localization/useStageWording';
@@ -68,7 +66,6 @@ import {
   getSearchOptions,
   getSortOptions,
 } from '../../selectors/name-generator';
-import { getCodebookVariablesForSubjectType } from '../../selectors/protocol';
 import {
   getNetworkNodesForPrompt,
   getNodeColorSelector,
@@ -79,16 +76,14 @@ import {
 } from '../../selectors/session';
 import type { DropSound } from '../../sounds/InteractionSounds';
 import { addNode, deleteNode } from '../../store/modules/session';
-import { type RootState, useAppDispatch } from '../../store/store';
-import getParentKeyByNameValue from '../../utils/getParentKeyByNameValue';
+import { useAppDispatch } from '../../store/store';
 import { requireSingleStageNodeType } from '../../utils/stageNodeType';
-import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { interfaceMessages } from '../messages';
 import { promptListDropSound } from '../promptListDrop';
 import { buildRosterSortConfig } from './buildRosterSortConfig';
 import DataCard from './DataCard';
 import DropOverlay from './DropOverlay';
-import { convertNamesToUUIDs, type NameGeneratorRosterProps } from './helpers';
+import type { NameGeneratorRosterProps } from './helpers';
 import useItems, { type UseItemElement } from './useItems';
 
 const ErrorMessage = () => (
@@ -143,8 +138,8 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
       <DynamicTextParts parts={panelTitleParts} />
     );
   const subject = useStageSubjectName();
-  const resolveMessage = useResolveLocalizedMessage();
-  const allAddedNotice = resolveMessage(wording.text('allAddedNotice'), {
+  const resolve = useResolveLocalizedString();
+  const allAddedNotice = resolve(wording.text('allAddedNotice'), {
     subject,
   }).text;
   // The protocol's interface text words the search (`search.searchLabel`).
@@ -153,19 +148,13 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
 
   const { isLastPrompt } = usePrompts();
 
-  const { requirePassphrase, unlocked } = usePassphrase();
-
   const interfaceRef = useRef(null);
   const isPortrait = useMediaQuery('(max-aspect-ratio: 3/4)');
 
   const dispatch = useAppDispatch();
-  const store = useStore<RootState>();
-  const { currentStep, displayedStep } = useCurrentStep();
+  const { currentStep } = useCurrentStep();
 
   const newNodeAttributes = useStageSelector(getPromptAdditionalAttributes);
-  const codebookForNodeType = useStageSelector(
-    getCodebookVariablesForSubjectType,
-  );
   const nodesForPrompt = useStageSelector(getNetworkNodesForPrompt);
 
   const dropNodeColor = useStageSelector(getNodeColorSelector);
@@ -203,13 +192,16 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   const searchOptions = useStageSelector(getSearchOptions);
   const nodeVariables = useStageSelector(getNodeVariables);
 
-  const filterKeys = useMemo(() => {
-    if (!searchOptions) return undefined;
-    return convertNamesToUUIDs(
-      nodeVariables,
-      searchOptions.matchProperties,
-    ).map((uuid) => ['data', entityAttributesProperty, uuid]);
-  }, [searchOptions, nodeVariables]);
+  // The search settings name attributes that the column mapping stores.
+  const filterKeys = useMemo(
+    () =>
+      searchOptions?.matchProperties.map((variableId) => [
+        'data',
+        entityAttributesProperty,
+        variableId,
+      ]),
+    [searchOptions],
+  );
 
   const filterFuseOptions = useMemo(() => {
     if (!searchOptions) return undefined;
@@ -224,7 +216,6 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
 
   // --- Sort setup ---
   const sortOptions = useStageSelector(getSortOptions);
-  const resolve = useResolveLocalizedString();
   const contentLocale = useContentLocale();
 
   // Sort buttons take plain text, so their labels are resolved here.
@@ -245,73 +236,24 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
     [sortOptions, nodeVariables, resolve],
   );
 
-  // --- Encryption detection ---
-  const useEncryption = useMemo(() => {
-    if (
-      Object.keys(newNodeAttributes).some(
-        (variableId) => codebookForNodeType[variableId]?.encrypted,
-      )
-    ) {
-      return true;
-    }
-
-    const itemAttributesWithCodebookMatches = items.reduce(
-      (codebookMatches, item) => {
-        const attributesWithCodebookMatches = Object.keys(
-          item.data[entityAttributesProperty],
-        ).reduce((acc, attribute) => {
-          const codebookKey = getParentKeyByNameValue(
-            codebookForNodeType,
-            attribute,
-          );
-
-          if (codebookKey) {
-            return [...acc, codebookKey];
-          }
-
-          return acc;
-        }, [] as string[]);
-
-        return [
-          ...codebookMatches,
-          ...attributesWithCodebookMatches.filter(
-            (codebookMatch) => !codebookMatches.includes(codebookMatch),
-          ),
-        ];
-      },
-      [] as string[],
-    );
-
-    return itemAttributesWithCodebookMatches.some(
-      (itemAttribute) => codebookForNodeType[itemAttribute]?.encrypted,
-    );
-  }, [items, codebookForNodeType, newNodeAttributes]);
-
-  useEffect(() => {
-    if (useEncryption) {
-      requirePassphrase();
-    }
-  }, [useEncryption, requirePassphrase]);
-
-  // Answers this stage would encrypt can only be taken once the interview's
-  // passphrase has been entered.
-  const encryptionLocked = useEncryption && !unlocked;
-
-  useNodeLimits({
-    stageNodeCount,
-    minNodes,
-    maxNodes,
-    minNodesNotice: wording.shown('minNodesNotice'),
-    maxNodesNotice: wording.shown('maxNodesNotice'),
-    isLastPrompt,
-  });
-
   // The people whose add is under way. Protecting their answers can take a
   // while, so they leave the roster as soon as they are dropped rather than
   // once they are in the network, and a second drop of the same card is
   // ignored. The ref answers a drop straight away; the state re-renders.
   const addingRef = useRef(new Set<string>());
   const [adding, setAdding] = useState<ReadonlySet<string>>(() => new Set());
+
+  const readAdding = useCallback(() => addingRef.current.size, []);
+  const { isFull, hasRoom } = useNodeLimits({
+    stageNodeCount,
+    minNodes,
+    maxNodes,
+    minNodesNotice: wording.shown('minNodesNotice'),
+    maxNodesNotice: wording.shown('maxNodesNotice'),
+    isLastPrompt,
+    adding: adding.size,
+    readAdding,
+  });
 
   // Adds a person from the roster. Resolves whether the person was added: an
   // add that repeats one under way, or whose write is refused, adds nobody.
@@ -332,9 +274,10 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
         modelData: {
           [entityPrimaryKeyProperty]: id,
         },
+        // Nothing here is encrypted: a data file's columns are never mapped
+        // to an encrypted attribute, and a prompt's additional attributes
+        // are Boolean, which is never encrypted.
         attributeData,
-        useEncryption,
-        allowUnknownAttributes: true,
         currentStep,
       }),
     ).finally(() => {
@@ -345,26 +288,11 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   };
 
   // Adds the people dropped on the list for the prompt, one after another.
-  // Resolves whether anyone was added: a drop that needs the passphrase first
-  // adds nobody.
+  // Resolves whether anyone was added.
   const handleAddNodes = async (nodes: readonly NcNode[]) => {
-    if (encryptionLocked) {
-      requirePassphrase({ remind: true });
-      return false;
-    }
-    // People whose add is under way count toward the stage's maximum, so
-    // drops made while an add awaits encryption cannot take it past the limit.
-    // The count is read from the store rather than the render, so it includes
-    // adds that finished since this handler was rendered.
     let added = false;
     for (const node of nodes) {
-      if (
-        getStageNodeCount(store.getState(), displayedStep) +
-          addingRef.current.size >=
-        maxNodes
-      ) {
-        break;
-      }
+      if (!hasRoom()) break;
       added = (await addRosterNode(node)) || added;
     }
     return added;
@@ -382,9 +310,6 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   );
 
   const disabled = useMemo(() => {
-    if (encryptionLocked) {
-      return true;
-    }
     // Nothing may be dragged out of a roster that has not finished arriving —
     // including before the read starts (`idle`).
     if (itemsStatus.state === 'idle' || itemsStatus.state === 'loading') {
@@ -393,12 +318,8 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
 
     // Adds under way count toward the maximum, so no one else can be dragged
     // in while they finish.
-    if (stageNodeCount + adding.size >= maxNodes) {
-      return true;
-    }
-
-    return false;
-  }, [stageNodeCount, adding, maxNodes, itemsStatus, encryptionLocked]);
+    return isFull;
+  }, [isFull, itemsStatus]);
 
   // --- Exclude added items, and those being added, from source panel ---
   const filteredItems = useMemo(() => {

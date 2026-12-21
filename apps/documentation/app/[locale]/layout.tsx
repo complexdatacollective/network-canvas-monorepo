@@ -15,7 +15,10 @@ import { preload } from 'react-dom';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import LocaleDirectionProvider from '@codaco/fresco-ui/LocaleDirectionProvider';
-import type { Messages } from '~/app/types';
+import {
+  UNSUPPORTED_BROWSER_PAGE_LANGUAGE_ATTRIBUTE,
+  UNSUPPORTED_BROWSER_SCRIPT,
+} from '@codaco/shared-consts';
 import { LayoutComponent } from '~/components/Layout';
 import { PostHogClientProvider } from '~/components/Providers/posthog-provider';
 import { ThemeProvider } from '~/components/Providers/theme-provider';
@@ -26,6 +29,7 @@ import {
   getLocaleDirection,
 } from '~/lib/i18n/appLocales';
 import { locales } from '~/lib/i18n/locales';
+import { loadMessages } from '~/lib/i18n/messages';
 import { routing } from '~/lib/i18n/routing';
 
 export async function generateMetadata({
@@ -69,13 +73,7 @@ export default async function MainLayout(props: MainLayoutProps) {
   const now = await getNow({ locale });
   const timeZone = await getTimeZone({ locale });
 
-  let messages: { default: Messages };
-
-  try {
-    messages = await import(`../../messages/${locale}.json`);
-  } catch (_e) {
-    notFound();
-  }
+  const messages = await loadMessages(locale);
 
   // The shared packages' messages, for the fresco-ui components that have
   // their own (the footer's language switcher).
@@ -98,6 +96,14 @@ export default async function MainLayout(props: MainLayoutProps) {
       dir={getLocaleDirection(locale)}
       suppressHydrationWarning
     >
+      <head>
+        <script
+          id="unsupported-browser"
+          {...{ [UNSUPPORTED_BROWSER_PAGE_LANGUAGE_ATTRIBUTE]: '' }}
+        >
+          {UNSUPPORTED_BROWSER_SCRIPT}
+        </script>
+      </head>
       <body className="flex min-h-dvh flex-col">
         {/* Outermost, so every `motion` component in the docs inherits it.
             `reducedMotion="user"` is the provider's default: motion then drops
@@ -118,7 +124,7 @@ export default async function MainLayout(props: MainLayoutProps) {
                 timeZone={timeZone}
                 now={now}
                 locale={locale}
-                messages={messages.default}
+                messages={messages}
               >
                 <AppI18nProvider
                   locale={locale}

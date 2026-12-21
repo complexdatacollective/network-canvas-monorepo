@@ -259,7 +259,7 @@ describe('protocol source authoring', () => {
     );
 
     expect(refused(result).issues).toContain(
-      'assetManifest.image.source: Asset source must be a filename without path separators or ".."',
+      'assetManifest.image.source: The file name of a resource cannot contain a folder.',
     );
     await expect(readFile(join(assetDir, '../image.png'))).rejects.toThrow();
   });

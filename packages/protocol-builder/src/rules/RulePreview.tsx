@@ -1,26 +1,28 @@
 import type { CSSProperties } from 'react';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
+import { isolateDirection } from '@codaco/app-i18n/messages';
+import { formatListNodes, useAppIntl } from '@codaco/app-i18n/react';
 import Icon from '@codaco/fresco-ui/Icon';
 import Node, {
   NodeColors,
   type NodeColorSequence,
 } from '@codaco/fresco-ui/Node';
-import {
-  getMarkdownLabelText,
-  RenderMarkdown,
-} from '@codaco/fresco-ui/RenderMarkdown';
+import { RenderMarkdown } from '@codaco/fresco-ui/RenderMarkdown';
 import type { ColorReference } from '@codaco/protocol-validation';
 
-import AttributePill from '../fields/AttributePill.tsx';
+import {
+  VariablePill,
+  variablePillDescription,
+} from '../fields/VariablePill.tsx';
 import { protocolColor } from '../protocolColor.ts';
-import type {
-  RuleDescription,
-  RuleDescriptionAttribute,
-  RuleDescriptionEntity,
-  RuleDescriptionOperand,
+import {
+  operandReadings,
+  type RuleDescription,
+  type RuleDescriptionAttribute,
+  type RuleDescriptionEntity,
+  type RuleDescriptionOperand,
 } from './ruleDescription.ts';
-import { ruleSubjectMessages } from './ruleMessages.ts';
+import { ruleSubjectMessage } from './ruleMessages.ts';
 
 type ProtocolIconStyle = CSSProperties & {
   '--icon-tone-primary'?: string;
@@ -38,6 +40,11 @@ const asNodeColor = (color: ColorReference): NodeColorSequence =>
  * controls inside the row that opens the editor.
  */
 function RuleEntity({ entity }: { entity: RuleDescriptionEntity }) {
+  // A type's name, which the researcher wrote in the protocol's language, is
+  // a value of the sentence: isolated as the sentence's text isolates one, so
+  // it keeps its own direction and the words round it keep theirs. The ego's
+  // word is the interface's own.
+  const { direction } = useAppIntl();
   if (entity.kind === 'ego') {
     return (
       <strong data-rule-entity="ego" className="font-bold">
@@ -70,54 +77,45 @@ function RuleEntity({ entity }: { entity: RuleDescriptionEntity }) {
           />
         )}
       </span>
-      <strong className="font-bold wrap-break-word">{entity.label}</strong>
+      <strong className="font-bold wrap-break-word">
+        <bdi dir={isolateDirection(entity.label, direction)}>
+          {entity.label}
+        </bdi>
+      </strong>
     </span>
   );
 }
 
 /**
- * The attribute a rule compares, drawn as the builder's own attribute pill.
- *
- * Architect's rule sentence used its filled, type-coloured variable pill, and
- * this is the same pill: `AttributePill` is that control ported, and the
- * `.variable-pill` cascades this sentence and the printable summary already
- * carry (the zoom below, the summary's scale) are the ones Architect wrote for
- * it. An outline chip here made the one place a researcher reads a rule back
- * the one place an attribute did not look like an attribute.
+ * The attribute a rule compares, drawn as the builder's one attribute pill, in
+ * the small size that rule summaries use.
  *
  * The pill conveys the attribute's kind visually; the wrapper says it in
- * words, so assistive technology reads "Age (attribute type: categorical)"
- * rather than a bare name. An attribute the codebook no longer has says so
- * instead of naming a type it cannot know, and wears the destructive accent.
+ * words, so assistive technology reads "Age (attribute type: Number)" rather
+ * than a bare name. An attribute the codebook no longer has says so instead of
+ * naming a type it cannot know, and wears the destructive accent.
  *
  * `data-rule-part` names the part of the SENTENCE, so it sits on the wrapper
  * that carries the words for it; the pill keeps what it says about the
  * attribute itself.
  */
 function RuleAttribute({ attribute }: { attribute: RuleDescriptionAttribute }) {
-  // A name followed by a labelled value, rather than a sentence assembled
-  // around the type: nothing here has to agree grammatically with a type name.
-  const description = (() => {
-    if (attribute.missing) {
-      return `${attribute.label} (attribute is no longer in the codebook)`;
-    }
-    if (attribute.type === 'layout') return `${attribute.label} (layout)`;
-    return `${attribute.label} (attribute type: ${attribute.type ?? 'text'})`;
-  })();
+  const pill = {
+    name: attribute.label,
+    ...(attribute.type === undefined ? {} : { kind: attribute.type }),
+    missing: attribute.missing,
+    size: 'sm',
+  } as const;
 
   return (
     <span
-      // The arrow Architect's pill has always shown: the pill is not text to
-      // select, and here nothing about it takes a click.
+      // The pill is not text to select, and here nothing about it takes a
+      // click.
       className="inline-flex max-w-full cursor-default align-middle"
-      aria-label={description}
+      aria-label={variablePillDescription(pill)}
       data-rule-part="attribute"
     >
-      <AttributePill
-        name={attribute.label}
-        {...(attribute.type === undefined ? {} : { type: attribute.type })}
-        missing={attribute.missing}
-      />
+      <VariablePill {...pill} />
     </span>
   );
 }
@@ -127,12 +125,23 @@ const operandClassName = (plain: boolean) =>
     ? 'max-w-full min-w-0 wrap-break-word whitespace-normal'
     : 'border-sea-green max-w-full min-w-0 rounded-sm border-2 border-dashed box-decoration-clone px-2 py-1 wrap-break-word whitespace-normal';
 
+/**
+ * One operand, isolated from the words around it as the sentence's text
+ * isolates it: a value or a label in the protocol's language keeps its own
+ * direction, so a right-to-left label among left-to-right words (or the
+ * reverse) does not take the list's separators or the comparison with it.
+ * Its direction is the one the text isolates `reading` (the operand as the
+ * sentence reads it) in, so a value with no direction of its own, such as
+ * "3+", reads right to left in a right-to-left sentence here as it does there.
+ */
 function OperandToken({
   value,
+  dir,
   plain,
   markdown,
 }: {
   value: string | number;
+  dir: ReturnType<typeof isolateDirection>;
   plain: boolean;
   markdown: boolean;
 }) {
@@ -140,16 +149,20 @@ function OperandToken({
 
   if (!markdown) {
     return (
-      <span className={operandClassName(plain)} data-rule-part="value">
+      <bdi dir={dir} className={operandClassName(plain)} data-rule-part="value">
         {text}
-      </span>
+      </bdi>
     );
   }
 
   return (
     <RenderMarkdown
       render={
-        <span className={operandClassName(plain)} data-rule-part="value" />
+        <bdi
+          dir={dir}
+          className={operandClassName(plain)}
+          data-rule-part="value"
+        />
       }
     >
       {text}
@@ -166,39 +179,40 @@ function RuleOperand({
 }) {
   const intl = useAppIntl();
 
-  // Joined through the reader's own list grammar rather than with commas:
-  // English puts "and" before the last item, Spanish "e" rather than "y"
-  // before one that begins with an i sound. Which of those it is depends on
-  // the WORDS, so the parts are computed from the operands as they read —
-  // markdown syntax stripped exactly as the renderer strips it, which would
-  // otherwise hide the initial sound — and each value part is then replaced,
-  // by position, with the token that renders the authored value untouched.
-  const labels = operand.items.map((item) =>
-    operand.authoredLabels
-      ? getMarkdownLabelText(String(item)).trim()
-      : String(item).trim(),
-  );
-  let nextValue = 0;
+  // Joined through the reader's own list grammar rather than with commas, with
+  // the word that the comparison asks for ("and", or "or" for an option that
+  // is one of several): English puts the word before the last item, Spanish
+  // "e" rather than "y" before one that begins with an i sound. Which of
+  // those it is depends on the WORDS, so the list is formatted from the
+  // operands as the sentence's text reads them, without their Markdown, which
+  // would otherwise hide the initial sound. Each operand is drawn by its
+  // token: an option's label as the Markdown that it is, and anything else
+  // exactly as it is stored.
+  const readings = operandReadings(operand);
 
   // Named as one part, because it IS one: the operand list reads the same in
   // the editor's own list and in a printable summary, whose surrounding
   // markup differs.
   return (
     <span data-rule-part="operand">
-      {intl.formatListToParts(labels).map((part, partIndex) => {
-        if (part.type === 'literal') return part.value;
-        const index = nextValue++;
-        const item = operand.items[index];
-        if (item === undefined) return part.value;
-        return (
-          <OperandToken
-            key={`${typeof item}-${String(item)}-${index}-${partIndex}`}
-            value={item}
-            plain={plain}
-            markdown={operand.authoredLabels}
-          />
-        );
-      })}
+      {formatListNodes(
+        intl,
+        readings,
+        (reading, index, dir) => {
+          const item = operand.items[index];
+          return item === undefined ? (
+            reading
+          ) : (
+            <OperandToken
+              value={item.value}
+              dir={dir}
+              plain={plain}
+              markdown={item.authoredLabel}
+            />
+          );
+        },
+        { type: operand.listType },
+      )}
     </span>
   );
 }
@@ -232,26 +246,24 @@ export default function RulePreview({
   const { entity, attribute, operator, operand, columns } = description;
   const isSummary = variant === 'summary';
   const isEgo = description.target === 'ego';
-  // A rule about whether the attribute has been answered at all reads
-  // "Person without Age": its operator introduces the attribute rather than
-  // following it, so the attribute takes the place the operand would have had
-  // and no connector is written before it.
-  const { attributePresence } = description;
 
   // The connecting word and the two things it connects are ONE message, with
   // the entity and the attribute passed in as the markup they are: a node
   // glyph beside its type name, and the attribute's own chip. Written as
-  // markup with the word between them, a translator could not move it.
+  // markup with the word between them, a translator could not move it. A
+  // rule about whether the attribute has an answer reads the same way, with
+  // its comparison after the attribute: "Person where Age has an answer".
+  // A rule about whether a node has been placed in a layout is said whole by
+  // its subject: "Person placed in the Home layout".
   const subject =
-    attribute !== undefined && !attributePresence ? (
+    attribute !== undefined ? (
       intl.formatMessage(
-        entity === undefined
-          ? isEgo
-            ? ruleSubjectMessages.egoAttributeUnknownEntity
-            : ruleSubjectMessages.alterAttributeUnknownEntity
-          : isEgo
-            ? ruleSubjectMessages.egoAttribute
-            : ruleSubjectMessages.alterAttribute,
+        ruleSubjectMessage({
+          isEgo,
+          hasEntity: entity !== undefined && entity.label !== '',
+          attributeType: attribute.type,
+          operatorId: operator.id,
+        }),
         {
           ...(entity === undefined
             ? {}
@@ -264,9 +276,7 @@ export default function RulePreview({
     );
   const predicate = <span data-rule-part="operator">{operator.text}</span>;
   const value =
-    attributePresence && attribute !== undefined ? (
-      <RuleAttribute attribute={attribute} />
-    ) : operand === undefined ? null : (
+    operand === undefined ? null : (
       <RuleOperand operand={operand} plain={isSummary} />
     );
 
@@ -296,11 +306,13 @@ export default function RulePreview({
   }
 
   return (
-    <span
-      id={id}
-      className="block w-full min-w-0 leading-[2.5] text-wrap [&_.variable-pill]:zoom-[0.8]"
-    >
-      {value === null ? (
+    <span id={id} className="block w-full min-w-0 leading-[2.5] text-wrap">
+      {/*
+        A rule about a type alone ("Person exists") is one short phrase, kept
+        on one line. A rule about an attribute wraps between its subject and
+        its comparison, as a three-part rule does.
+      */}
+      {value === null && attribute === undefined ? (
         <span data-rule-part="subject" className="inline whitespace-nowrap">
           {subject} {predicate}
         </span>

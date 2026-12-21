@@ -90,16 +90,16 @@ const messages = defineMessages({
   questionGuidance: {
     id: 'protocolBuilder.censusPrompts.dyadQuestionGuidance',
     defaultMessage:
-      'Write a question about the two nodes that can be answered with yes or no. To show the labels of the two nodes in the question, insert “First node: label” and “Second node: label” with the syringe button in the toolbar.',
+      'Write a yes-or-no question about the two nodes. To show the labels of the two nodes in the question, choose “First node: Label” and “Second node: Label” from the Attribute menu in the toolbar.',
     description:
-      'Guidance under the box where a researcher writes a Dyad Census prompt whose edge type is undirected, or before an edge type is chosen. The two quoted names are entries in the menu that the toolbar’s syringe button opens (its tooltip is “Inject piped text from interview metadata or a network attribute”), and must match those entries’ own translations.',
+      'Guidance under the box where a researcher writes a Dyad Census prompt whose edge type is undirected, or before an edge type is chosen. The two quoted names are entries in the list that the Attribute button in the toolbar opens, and must match those entries’ own translations. “Attribute” is that button’s label, and must match its own translation.',
   },
   directedQuestionGuidance: {
     id: 'protocolBuilder.censusPrompts.dyadDirectedQuestionGuidance',
     defaultMessage:
-      'Write a question about an edge from the first node to the second node that can be answered with yes or no. To show the labels of the two nodes in the question, insert “First node: label” and “Second node: label” with the syringe button in the toolbar.',
+      'Write a yes-or-no question about an edge from the first node to the second node. To show the labels of the two nodes in the question, choose “First node: Label” and “Second node: Label” from the Attribute menu in the toolbar.',
     description:
-      'Guidance under the box where a researcher writes a Dyad Census prompt whose edge type is directed. The two quoted names are entries in the menu that the toolbar’s syringe button opens (its tooltip is “Inject piped text from interview metadata or a network attribute”), and must match those entries’ own translations.',
+      'Guidance under the box where a researcher writes a Dyad Census prompt whose edge type is directed. The two quoted names are entries in the list that the Attribute button in the toolbar opens, and must match those entries’ own translations. “Attribute” is that button’s label, and must match its own translation.',
   },
 });
 

@@ -50,16 +50,18 @@
  * ## Usage Example
  *
  * ```tsx
- * function NodeForm({ fields, onSubmit }) {
- *   const { fieldComponents } = useProtocolForm({
- *     fields,
+ * function NodeForm({ form, onSubmit }) {
+ *   // `form` is the protocol's: its text, which places its fields, and
+ *   // its fields.
+ *   const { formContent } = useProtocolForm({
+ *     form,
  *     autoFocus: true,
  *     initialValues: existingNode?.attributes,
  *   });
  *
  *   return (
  *     <Form onSubmit={onSubmit}>
- *       {fieldComponents}
+ *       {formContent}
  *       <SubmitButton>Save</SubmitButton>
  *     </Form>
  *   );
@@ -78,6 +80,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Provider } from 'react-redux';
 import { action } from 'storybook/actions';
+import { expect, waitFor } from 'storybook/test';
 
 import type { FieldValue } from '@codaco/fresco-ui/form/Field/types';
 import Form from '@codaco/fresco-ui/form/Form';
@@ -86,6 +89,10 @@ import {
   asEntityAttributeReference,
   type Form as TForm,
 } from '@codaco/protocol-validation';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { testId, testTypeId, testVariableId } from '../__tests__/testIds';
@@ -98,13 +105,12 @@ const mockProtocol = {
   name: 'Test Protocol',
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: withDefaultNodeLabel({
         name: 'Person',
-        displayVariable: testVariableId('name'),
-        iconVariant: 'add-a-person',
+        icon: 'add-a-person',
         variables: {
           [testVariableId('name')]: {
-            [testVariableId('name')]: 'Name',
+            name: 'Name',
             type: 'text',
             component: 'Text',
             validation: {
@@ -114,7 +120,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('email')]: {
-            [testVariableId('name')]: 'Email',
+            name: 'Email',
             type: 'text',
             component: 'Text',
             validation: {
@@ -122,7 +128,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('age')]: {
-            [testVariableId('name')]: 'Age',
+            name: 'Age',
             type: 'number',
             component: 'Number',
             validation: {
@@ -131,7 +137,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('gender')]: {
-            [testVariableId('name')]: 'Gender',
+            name: 'Gender',
             type: 'categorical',
             component: 'RadioGroup',
             options: [
@@ -145,12 +151,12 @@ const mockProtocol = {
             },
           },
           [testVariableId('occupation')]: {
-            [testVariableId('name')]: 'Occupation',
+            name: 'Occupation',
             type: 'text',
             component: 'Text',
           },
           [testVariableId('favoriteColors')]: {
-            [testVariableId('name')]: 'Favorite Colors',
+            name: 'Favorite Colors',
             type: 'categorical',
             component: 'CheckboxGroup',
             options: [
@@ -168,7 +174,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('birthDate')]: {
-            [testVariableId('name')]: 'Birth Date',
+            name: 'Birth Date',
             type: 'datetime',
             component: 'DatePicker',
             parameters: {
@@ -178,7 +184,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('startDate')]: {
-            [testVariableId('name')]: 'Start Date',
+            name: 'Start Date',
             type: 'datetime',
             component: 'RelativeDatePicker',
             parameters: {
@@ -188,7 +194,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('happiness')]: {
-            [testVariableId('name')]: 'Happiness Level',
+            name: 'Happiness Level',
             type: 'scalar',
             component: 'VisualAnalogScale',
             parameters: {
@@ -197,7 +203,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('satisfaction')]: {
-            [testVariableId('name')]: 'Job Satisfaction',
+            name: 'Job Satisfaction',
             type: 'ordinal',
             component: 'LikertScale',
             options: [
@@ -209,17 +215,17 @@ const mockProtocol = {
             ],
           },
           [testVariableId('isEmployed')]: {
-            [testVariableId('name')]: 'Currently Employed',
+            name: 'Currently Employed',
             type: 'boolean',
             component: 'Toggle',
           },
           [testVariableId('acceptTerms')]: {
-            [testVariableId('name')]: 'Accept Terms',
+            name: 'Accept Terms',
             type: 'boolean',
             component: 'Boolean',
           },
           [testVariableId('preferredContact')]: {
-            [testVariableId('name')]: 'Preferred Contact Method',
+            name: 'Preferred Contact Method',
             type: 'categorical',
             component: 'ToggleButtonGroup',
             placeholder: 'Select a method...',
@@ -230,7 +236,7 @@ const mockProtocol = {
             ],
           },
           [testVariableId('bio')]: {
-            [testVariableId('name')]: 'Biography',
+            name: 'Biography',
             type: 'text',
             component: 'TextArea',
             validation: {
@@ -238,7 +244,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('nickname')]: {
-            [testVariableId('name')]: 'Nickname',
+            name: 'Nickname',
             type: 'text',
             component: 'Text',
             validation: {
@@ -246,7 +252,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('password')]: {
-            [testVariableId('name')]: 'Password',
+            name: 'Password',
             type: 'text',
             component: 'Text',
             validation: {
@@ -255,7 +261,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('confirmPassword')]: {
-            [testVariableId('name')]: 'Confirm Password',
+            name: 'Confirm Password',
             type: 'text',
             component: 'Text',
             validation: {
@@ -264,7 +270,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('startAge')]: {
-            [testVariableId('name')]: 'Start Age',
+            name: 'Start Age',
             type: 'number',
             component: 'Number',
             validation: {
@@ -272,7 +278,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('endAge')]: {
-            [testVariableId('name')]: 'End Age',
+            name: 'End Age',
             type: 'number',
             component: 'Number',
             validation: {
@@ -281,7 +287,7 @@ const mockProtocol = {
             },
           },
           [testVariableId('alternateEmail')]: {
-            [testVariableId('name')]: 'Alternate Email',
+            name: 'Alternate Email',
             type: 'text',
             component: 'Text',
             validation: {
@@ -289,7 +295,7 @@ const mockProtocol = {
             },
           },
         },
-      },
+      }),
     },
   },
   stages: [
@@ -384,8 +390,12 @@ const ProtocolFormDemo = ({
   autoFocus?: boolean;
   initialValues?: Record<string, FieldValue>;
 }) => {
-  const { fieldComponents } = useProtocolForm({
-    fields: fields.map((field) => ({ ...field, showValidationHints: true })), // Show validation hints for demo
+  const { formContent } = useProtocolForm({
+    // The form's text places each field in turn; each shows its validation
+    // hints, for the demo.
+    form: formOf(
+      fields.map((field) => ({ ...field, showValidationHints: true })),
+    ),
     autoFocus,
     initialValues,
   });
@@ -399,7 +409,7 @@ const ProtocolFormDemo = ({
       }}
       className="elevation-high bg-surface w-2xl rounded p-10"
     >
-      {fieldComponents}
+      {formContent}
       <SubmitButton>Submit</SubmitButton>
     </Form>
   );
@@ -985,5 +995,106 @@ export const ValidationHints: Story = {
           'Demonstrates `showValidationHints` combined with `hint`. When enabled, a human-readable summary of validation rules (e.g. "required", "between 2 and 100 characters") is displayed below the hint text.',
       },
     },
+  },
+};
+
+/** Every input control, each field with its question beside its answer. */
+const INLINE_CONTROLS = [
+  ['name', 'What is your name?'],
+  ['age', 'How old are you?'],
+  ['gender', 'What is your gender?'],
+  ['favoriteColors', 'What are your favorite colors?'],
+  ['isEmployed', 'Are you currently employed?'],
+  ['acceptTerms', 'Do you accept the terms?'],
+  ['preferredContact', 'How should we contact you?'],
+  ['birthDate', 'When were you born?'],
+  ['startDate', 'When did you start?'],
+  ['happiness', 'How happy are you today?'],
+  ['satisfaction', 'How satisfied are you with your job?'],
+  ['bio', 'Tell us about yourself'],
+] as const;
+
+/** Whether `element` lays out its children side by side, as a flex row. */
+const isRow = (element: Element) => {
+  const style = getComputedStyle(element);
+  return style.display.includes('flex') && style.flexDirection === 'row';
+};
+
+/**
+ * The column of `field` that contains its question, and the column beside
+ * it, read from the layout: the question's ancestor whose parent lays out
+ * its children in a row. Undefined while the question is above the answer.
+ */
+const columnsOf = (field: HTMLElement) => {
+  const question = field.querySelector('label');
+  for (
+    let column = question?.parentElement ?? null;
+    column !== null && column !== field;
+    column = column.parentElement
+  ) {
+    const parent = column.parentElement;
+    if (parent !== null && isRow(parent)) {
+      const answer = column.nextElementSibling;
+      return answer instanceof HTMLElement
+        ? { question: column, answer }
+        : undefined;
+    }
+  }
+  return undefined;
+};
+
+export const QuestionBesideTheAnswer: Story = {
+  args: {
+    fields: INLINE_CONTROLS.map(([variable, prompt], index) => ({
+      id: testId(`inline-${index}`),
+      variable: asEntityAttributeReference(testVariableId(variable)),
+      prompt: { en: prompt },
+      inline: true,
+    })),
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Every input control in a field whose `inline` is on: the question is beside the answer, and each takes half the width of the field. Where the field is narrower, the question is above the answer.',
+      },
+    },
+  },
+  // Each control is usable beside its question: it is given half the field,
+  // rather than only the width of its own content, and nothing of it is
+  // pushed past the edge of the field.
+  play: async ({ canvasElement }) => {
+    const fields = await waitFor(() => {
+      const found = [
+        ...canvasElement.querySelectorAll<HTMLElement>('[data-field-name]'),
+      ];
+      expect(found).toHaveLength(INLINE_CONTROLS.length);
+      return found;
+    });
+    for (const field of fields) {
+      const name = field.querySelector('label')?.textContent ?? '';
+      const columns = columnsOf(field);
+      await expect(columns, `${name}: beside its answer`).toBeDefined();
+      if (columns === undefined) continue;
+      const box = field.getBoundingClientRect();
+      const answer = columns.answer.getBoundingClientRect();
+      const question = columns.question.getBoundingClientRect();
+      await expect(
+        answer.width,
+        `${name}: the answer's width`,
+      ).toBeGreaterThanOrEqual(box.width / 3);
+      await expect(
+        question.width,
+        `${name}: the question's width`,
+      ).toBeGreaterThanOrEqual(box.width / 3);
+      for (const element of field.querySelectorAll('*')) {
+        const drawn = element.getBoundingClientRect();
+        if (drawn.width <= 1) continue;
+        await expect(
+          drawn.left >= box.left - 1 && drawn.right <= box.right + 1,
+          `${name}: ${element.tagName} inside the field`,
+        ).toBe(true);
+      }
+    }
   },
 };

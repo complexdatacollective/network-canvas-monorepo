@@ -6,6 +6,7 @@ import {
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
 import type { Codebook, CurrentProtocol } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { ArchitectI18nProvider } from '~/i18n/ArchitectI18nProvider';
 
 import Rule from '../Rule';
@@ -18,6 +19,7 @@ const FRIEND = testTypeId('friend');
 const GONE = testTypeId('gone');
 const AGE = testVariableId('age');
 const GROUPS = testVariableId('groups');
+const RATING = testVariableId('rating');
 const SINCE = testVariableId('since');
 const EGO_NAME = testVariableId('egoName');
 const EGO_AGE = testVariableId('egoAge');
@@ -25,7 +27,7 @@ const HOME = testVariableId('home');
 
 const codebook = {
   node: {
-    [PERSON]: {
+    [PERSON]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       iconVariant: 'add-a-person',
@@ -40,8 +42,16 @@ const codebook = {
             { value: 'b', label: { en: 'Bravo' } },
           ],
         },
+        [RATING]: {
+          name: 'Rating',
+          type: 'ordinal',
+          options: [
+            { value: 'low', label: { en: 'Low' } },
+            { value: 'high', label: { en: 'High' } },
+          ],
+        },
       },
-    },
+    }),
   },
   edge: {
     [FRIEND]: {
@@ -94,19 +104,19 @@ const sentence = (rule: unknown) => {
  * the first case below.
  */
 it.each([
-  // The ego's own attribute, asked about only for whether it was answered.
-  // Architect's deleted copy said "Ego where EgoName", which reads as a
-  // clause with nothing after it; the builder's rule list has always said
-  // "has", and the summary now says what the list says.
+  // The ego's own attribute, asked about only for whether it has an answer.
+  // The comparison follows the attribute, as in every other ego rule: ending
+  // at the attribute ("Participant has EgoName") read as a rule that had not
+  // been finished.
   [
     'ego attribute presence',
     { type: 'ego', options: { attribute: EGO_NAME, operator: 'EXISTS' } },
-    'Ego has EgoName',
+    'Participant has EgoName that has an answer',
   ],
   [
     'ego attribute absence',
     { type: 'ego', options: { attribute: EGO_NAME, operator: 'NOT_EXISTS' } },
-    'Ego without EgoName',
+    'Participant has EgoName that has no answer',
   ],
   [
     'ego attribute comparison',
@@ -114,7 +124,7 @@ it.each([
       type: 'ego',
       options: { attribute: EGO_AGE, operator: 'GREATER_THAN', value: 30 },
     },
-    'Ego has EgoAge that is greater than 30',
+    'Participant has EgoAge that is greater than 30',
   ],
   [
     'node type presence',
@@ -132,7 +142,7 @@ it.each([
       type: 'node',
       options: { type: PERSON, attribute: AGE, operator: 'EXISTS' },
     },
-    'Person where Age',
+    'Person where Age has an answer',
   ],
   [
     'node attribute absence',
@@ -140,7 +150,7 @@ it.each([
       type: 'node',
       options: { type: PERSON, attribute: AGE, operator: 'NOT_EXISTS' },
     },
-    'Person without Age',
+    'Person where Age has no answer',
   ],
   [
     'node attribute comparison',
@@ -167,6 +177,34 @@ it.each([
       },
     },
     'Person where Groups includes Alpha and Bravo',
+  ],
+  // An ordinal attribute is answered with one option, which a list of them
+  // asks to be one of the list.
+  [
+    'node ordinal option list',
+    {
+      type: 'node',
+      options: {
+        type: PERSON,
+        attribute: RATING,
+        operator: 'INCLUDES',
+        value: ['low', 'high'],
+      },
+    },
+    'Person where Rating includes Low or High',
+  ],
+  [
+    'node excluded option list',
+    {
+      type: 'node',
+      options: {
+        type: PERSON,
+        attribute: RATING,
+        operator: 'EXCLUDES',
+        value: ['low', 'high'],
+      },
+    },
+    'Person where Rating excludes Low and High',
   ],
   [
     'node option count',
@@ -211,7 +249,13 @@ it('prints a rule naming a layout by the layout’s name', () => {
       type: 'node',
       options: { type: PERSON, attribute: HOME, operator: 'EXISTS' },
     }),
-  ).toBe('Person where Home');
+  ).toBe('Person placed in the Home layout');
+  expect(
+    sentence({
+      type: 'node',
+      options: { type: PERSON, attribute: HOME, operator: 'NOT_EXISTS' },
+    }),
+  ).toBe('Person not placed in the Home layout');
 });
 
 it('names an entity type the codebook no longer has rather than printing nothing', () => {

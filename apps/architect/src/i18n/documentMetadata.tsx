@@ -16,15 +16,18 @@ const messages = defineMessages({
   },
 });
 
-function setDocumentLanguage(locale: string) {
+function setDocumentLanguage(
+  locale: string,
+  direction: IntlShape['direction'],
+) {
   document.documentElement.lang = locale;
-  document.documentElement.dir =
-    architectLocales.find((entry) => entry.locale === locale)?.direction ??
-    'ltr';
+  document.documentElement.dir = direction;
 }
 
 function updateDocument(intl: IntlShape, preview: boolean) {
-  setDocumentLanguage(intl.locale);
+  // The direction the formatter shows its text in, which an
+  // `AppDirectionOverride` can make differ from the language's own.
+  setDocumentLanguage(intl.locale, intl.direction);
   document.title = preview
     ? intl.formatMessage(messages.previewTitle)
     : 'Architect';
@@ -36,7 +39,11 @@ function updateDocument(intl: IntlShape, preview: boolean) {
 
 /** The startup language on <html>, before its catalog loads. */
 export function declareStartupDocumentLanguage() {
-  setDocumentLanguage(startupLocale);
+  setDocumentLanguage(
+    startupLocale,
+    architectLocales.find((entry) => entry.locale === startupLocale)
+      ?.direction ?? 'ltr',
+  );
 }
 
 /**

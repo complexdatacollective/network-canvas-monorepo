@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DATE_PICKER_EARLIEST_DATE,
   DATE_PICKER_LATEST_DATE,
+  type DatePickerBounds,
+  datePickerMovedEnds,
   datePickerWindows,
   dateWithinPickerRange,
   relativeDatePickerWindow,
@@ -294,5 +296,39 @@ describe('datePickerWindows', () => {
       min: '1920-01-01',
       max: '2027-01-01',
     });
+  });
+});
+
+describe('datePickerMovedEnds', () => {
+  const TODAY = '2026-12-03';
+  const ONE_YEAR_LATER = '2027-12-03';
+
+  // The same answer as the window itself: an end is moved exactly when
+  // `datePickerWindows` puts it somewhere other than its default.
+  it.each<[DatePickerBounds, boolean, boolean]>([
+    [{}, false, false],
+    [{ min: '1990' }, false, false],
+    [{ max: '2000-06' }, false, false],
+    [{ min: '2030' }, false, true],
+    [{ min: '2030-01' }, false, true],
+    [{ max: '1900' }, true, false],
+    [{ max: '1919-12-31' }, true, false],
+    [{ min: '1800', max: '1810' }, false, false],
+  ])('for %o: start moved %s, end moved %s', (bounds, min, max) => {
+    expect(datePickerMovedEnds(bounds, TODAY)).toEqual({ min, max });
+    const { coarse } = datePickerWindows(bounds, TODAY);
+    if (bounds.min === undefined) {
+      expect(coarse.min !== '1920-01-01').toBe(min);
+    }
+    if (bounds.max === undefined) {
+      expect(coarse.max !== TODAY).toBe(max);
+    }
+  });
+
+  it('moves the end only while the earliest date is after the date of the interview', () => {
+    expect(datePickerMovedEnds({ min: '2027-06' }, TODAY).max).toBe(true);
+    expect(datePickerMovedEnds({ min: '2027-06' }, ONE_YEAR_LATER).max).toBe(
+      false,
+    );
   });
 });

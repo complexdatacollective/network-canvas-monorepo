@@ -1,10 +1,15 @@
-import { createAppIntl, defineMessages } from '@codaco/app-i18n/messages';
+import {
+  createAppIntl,
+  defineMessages,
+  isolateValue,
+} from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import {
   type Codebook,
   type ColorReference,
   type EdgeCountComparison,
   type FilterOperator,
+  inlineMarkdownText,
   type LocaleTag,
   resolveNodeShapeReference,
   type ResolvedNodeShape,
@@ -18,6 +23,9 @@ import {
   isCompilablePattern,
   isFilterOperator,
   isPresenceOperator,
+  operandListType,
+  operatorLabel,
+  operatorsForSubject,
   operatorsWithOptionCount,
   operatorsWithRegExp,
   type PresenceOperator,
@@ -28,6 +36,7 @@ import {
   isEdgeCountComparison,
   isEdgeCountRuleDraft,
   isRuleDraft,
+  type RuleDraft,
   ruleDraftOptions,
 } from './rule.ts';
 import {
@@ -46,12 +55,15 @@ import {
   operandOptionProblems,
   type RuleTargetType,
   ruleVariable,
-  ruleVariableChoices,
   ruleLayout,
   ruleVariables,
   ruleVariableType,
 } from './ruleCodebook.ts';
-import { dateResolutionMessages, ruleSubjectMessages } from './ruleMessages.ts';
+import {
+  dateResolutionMessages,
+  isLayoutPlacementRule,
+  ruleSubjectMessage,
+} from './ruleMessages.ts';
 
 /**
  * The formatter used when a caller has none of its own.
@@ -107,22 +119,58 @@ export type RuleDescriptionOperator = Readonly<{
   text: string;
 }>;
 
-export type RuleDescriptionOperand = Readonly<{
-  /** One entry per operand, with option labels substituted for option values. */
-  items: readonly (string | number)[];
-  /**
-   * Whether these are prose the researcher wrote, rather than the literal
-   * strings the interview compares.
-   *
-   * True for exactly one shape of attribute: the LABEL of a categorical or
-   * ordinal option, which is Markdown everywhere else it is shown. Every other
-   * operand is compared verbatim — a `contains` operand is a regular
-   * expression — and rendering one as Markdown eats the very characters that
-   * make it one: `.*abc.*` reads back as `.abc.`. That states a rule the
-   * protocol does not hold, in the builder and in the archived summary alike.
-   */
-  authoredLabels: boolean;
+/**
+ * One operand of a rule, as the rule shows it.
+ *
+ * `authoredLabel` is true for exactly one kind of operand: an option of a
+ * categorical or ordinal attribute that the codebook still has, read as the
+ * label that the researcher wrote for it. That label is Markdown everywhere
+ * else it is shown. Every other operand is compared verbatim and shown
+ * exactly as it is stored: a `contains` operand is a regular expression, the
+ * value of an option that the attribute no longer has is a stored value, and
+ * so is the value that names an option with no label. Reading one of those as
+ * Markdown removes the very characters that it consists of: `.*abc.*` reads
+ * back as `.abc.`, `_other_` as `other` and `1.` as nothing at all. That
+ * states a rule that the protocol does not contain, in the builder and in the
+ * archived summary alike.
+ */
+type RuleDescriptionOperandItem = Readonly<{
+  /** The option's label in place of its value, or the value as stored. */
+  value: string | number;
+  authoredLabel: boolean;
 }>;
+
+export type RuleDescriptionOperand = Readonly<{
+  /** One entry per operand. */
+  items: readonly RuleDescriptionOperandItem[];
+  /**
+   * Whether several operands are read with the reader's word for "and" or for
+   * "or", which is what the comparison asks of them (`operandListType`). The
+   * sentence and the preview both join them by it, in the reader's own list
+   * grammar.
+   */
+  listType: 'conjunction' | 'disjunction';
+}>;
+
+/**
+ * Each operand as a reader reads it in a sentence: an option's label as the
+ * words that it shows, without its Markdown, and anything else exactly as it
+ * is stored (see `RuleDescriptionOperandItem`).
+ *
+ * The sentence shows these readings, and the preview chooses its list words
+ * from them (Spanish writes "Ana e Isabel" but "Ana y Juan", which the label
+ * `**Isabel**` would hide), so both read the same list the same way.
+ */
+export const operandReadings = (
+  operand: Pick<RuleDescriptionOperand, 'items'>,
+): string[] =>
+  operand.items.map(({ value, authoredLabel }) =>
+    authoredLabel
+      ? inlineMarkdownText([String(value)])
+          .join('')
+          .trim()
+      : String(value),
+  );
 
 /**
  * Everything that can be wrong with a rule, as one closed list.
@@ -150,6 +198,7 @@ export const RULE_PROBLEM_CODES = [
   'incomplete',
   'missingId',
   'duplicateId',
+  'missingFunction',
 ] as const;
 
 export type RuleProblemCode = (typeof RULE_PROBLEM_CODES)[number];
@@ -215,29 +264,36 @@ export type RuleDescription = Readonly<{
   /** Absent when the operator takes no operand. */
   operand: RuleDescriptionOperand | undefined;
   /**
-   * Whether this rule asks only whether the attribute has been answered at
-   * all.
-   *
-   * Such a rule reads "Person where Age", "Person without Age": the operator
-   * takes the place of the word that would otherwise introduce the attribute,
-   * and nothing follows it. Said here rather than worked out again by every
-   * reader, so the sentence a host prints and the one the editor shows cannot
-   * disagree — assembling it from the connector AND the operator is what
-   * produced "Person where Age where".
-   *
-   * Today's editor does not offer these operators against an attribute;
-   * protocols authored before it did still hold them.
-   */
-  attributePresence: boolean;
-  /**
-   * Whether the sentence has three separable parts. A presence rule reads as
-   * one unbroken phrase and has nothing to put in a third column.
+   * Whether the sentence has separable parts: a subject that names an
+   * attribute, a comparison, and the value it compares against, if the
+   * comparison takes one. A rule about a type alone ("Person exists") reads
+   * as one unbroken phrase, as does a rule about whether a node has been
+   * placed in a layout ("Person placed in the Home layout").
    */
   columns: boolean;
   /** The whole sentence as plain text. */
   text: string;
   /** Empty for a rule the codebook fully describes and the schema accepts. */
   problems: readonly RuleProblem[];
+}>;
+
+/**
+ * How a rule set reads the uses of functions that its function rules
+ * compare: the owner's, which only the owner knows.
+ */
+export type FunctionRuleReading = Readonly<{
+  /**
+   * A use, as its pill names it, or undefined for one that the owner does
+   * not declare.
+   */
+  label: (id: string) => string | undefined;
+  /** What the use gives, or undefined for one that the owner does not declare. */
+  resultType: (id: string) => 'text' | 'number' | undefined;
+  /**
+   * Whether the use's result may come from an encrypted attribute, so that a
+   * rule can only check whether it has an answer. Absent, no use does.
+   */
+  readsEncrypted?: (id: string) => boolean;
 }>;
 
 export type DescribeRuleInput = Readonly<{
@@ -278,6 +334,12 @@ export type DescribeRuleInput = Readonly<{
    */
   shapeSvgs?: Readonly<Record<string, string>>;
   /**
+   * The owner's uses of functions, for a rule set whose rules may compare a
+   * function's result (a condition's). Absent, a function rule is not
+   * offered.
+   */
+  functions?: FunctionRuleReading;
+  /**
    * Whether the rule set holding this rule may compare an encrypted
    * attribute's answers, rather than only check whether it is answered.
    *
@@ -315,7 +377,7 @@ export type DescribeRuleInput = Readonly<{
 /**
  * Operator phrasing, in the two voices a rule sentence needs.
  *
- * An ego rule reads "Ego has Age that is greater than 30"; an alter rule reads
+ * An ego rule reads "Participant has Age that is greater than 30"; an alter rule reads
  * "Person where Age is greater than 30". Whole phrases either way — assembling
  * one from "that" plus the alter wording only composes in English, which is
  * why the two voices are two complete tables rather than one plus a prefix.
@@ -327,15 +389,15 @@ export type DescribeRuleInput = Readonly<{
 const ALTER_OPERATOR_TEXT = defineMessages({
   EXISTS: {
     id: 'protocolBuilder.ruleDescription.alterExists',
-    defaultMessage: 'where',
+    defaultMessage: 'has an answer',
     description:
-      'Phrase for the rule operator that asks only whether the attribute was answered at all. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads "Person where Age". Read inside a sentence about a network member (an alter), between the attribute name and the value: "Person where Age is greater than 30".',
+      'Phrase for the rule operator that matches an attribute that has an answer. Blank text and an empty list of options are not answers. Read inside a sentence about a network member (an alter), after the attribute name, with nothing after it: "Person where Age has an answer".',
   },
   NOT_EXISTS: {
     id: 'protocolBuilder.ruleDescription.alterNotExists',
-    defaultMessage: 'without',
+    defaultMessage: 'has no answer',
     description:
-      'Phrase for the rule operator that asks whether the attribute was left unanswered. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads "Person without Age". Read inside a sentence about a network member (an alter), between the attribute name and the value: "Person where Age is greater than 30".',
+      'Phrase for the rule operator that matches an attribute that has no answer. Blank text and an empty list of options are not answers. Read inside a sentence about a network member (an alter), after the attribute name, with nothing after it: "Person where Age has no answer".',
   },
   EXACTLY: {
     id: 'protocolBuilder.ruleDescription.alterExactly',
@@ -389,13 +451,13 @@ const ALTER_OPERATOR_TEXT = defineMessages({
     id: 'protocolBuilder.ruleDescription.alterIncludes',
     defaultMessage: 'includes',
     description:
-      'Phrase for the rule operator that matches an attribute answered with one of the options that follow. Read inside a sentence about a network member (an alter), between the attribute name and the value: "Person where Age is greater than 30".',
+      'Phrase for the rule operator that matches an attribute whose answer includes the options that follow. For an attribute that can be answered with several options, the answer must include every one of them, and the options are joined with the word for “and”; for an attribute that is answered with one option, it must be one of them, and the options are joined with the word for “or”. Read inside a sentence about a network member (an alter), between the attribute name and the value: "Person where Age is greater than 30".',
   },
   EXCLUDES: {
     id: 'protocolBuilder.ruleDescription.alterExcludes',
     defaultMessage: 'excludes',
     description:
-      'Phrase for the rule operator that matches an attribute answered with none of the options that follow. Read inside a sentence about a network member (an alter), between the attribute name and the value: "Person where Age is greater than 30".',
+      'Phrase for the rule operator that matches an attribute answered with none of the options that follow. Several options are joined with the word for “and”, as in “excludes Low and High”, which means that the answer includes neither of them. Read inside a sentence about a network member (an alter), between the attribute name and the value: "Person where Age is greater than 30".',
   },
   OPTIONS_GREATER_THAN: {
     id: 'protocolBuilder.ruleDescription.alterOptionsGreaterThan',
@@ -427,99 +489,99 @@ const ALTER_OPERATOR_TEXT = defineMessages({
 const EGO_OPERATOR_TEXT = defineMessages({
   EXISTS: {
     id: 'protocolBuilder.ruleDescription.egoExists',
-    defaultMessage: 'has',
+    defaultMessage: 'that has an answer',
     description:
-      'Phrase for the rule operator that asks only whether the attribute was answered at all. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads "Person where Age". Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute that has an answer. Blank text and an empty list of options are not answers. Read inside a sentence about the ego — the interview participant themselves — after the attribute name, with nothing after it: "Participant has Age that has an answer". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   NOT_EXISTS: {
     id: 'protocolBuilder.ruleDescription.egoNotExists',
-    defaultMessage: 'without',
+    defaultMessage: 'that has no answer',
     description:
-      'Phrase for the rule operator that asks whether the attribute was left unanswered. In the alter voice it introduces the attribute rather than following it, so the whole sentence reads "Person without Age". Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute that has no answer. Blank text and an empty list of options are not answers. Read inside a sentence about the ego — the interview participant themselves — after the attribute name, with nothing after it: "Participant has Age that has no answer". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   EXACTLY: {
     id: 'protocolBuilder.ruleDescription.egoExactly',
     defaultMessage: 'that is exactly equal to',
     description:
-      'Phrase for the rule operator that matches an attribute answered with exactly the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with exactly the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   NOT: {
     id: 'protocolBuilder.ruleDescription.egoNot',
     defaultMessage: 'that is not',
     description:
-      'Phrase for the rule operator that matches an attribute answered with anything other than the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with anything other than the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   GREATER_THAN: {
     id: 'protocolBuilder.ruleDescription.egoGreaterThan',
     defaultMessage: 'that is greater than',
     description:
-      'Phrase for the rule operator that matches an attribute answered with a number above the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with a number above the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   GREATER_THAN_OR_EQUAL: {
     id: 'protocolBuilder.ruleDescription.egoGreaterThanOrEqual',
     defaultMessage: 'that is greater than or equal to',
     description:
-      'Phrase for the rule operator that matches an attribute answered with a number above the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with a number above the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   LESS_THAN: {
     id: 'protocolBuilder.ruleDescription.egoLessThan',
     defaultMessage: 'that is less than',
     description:
-      'Phrase for the rule operator that matches an attribute answered with a number below the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with a number below the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   LESS_THAN_OR_EQUAL: {
     id: 'protocolBuilder.ruleDescription.egoLessThanOrEqual',
     defaultMessage: 'that is less than or equal to',
     description:
-      'Phrase for the rule operator that matches an attribute answered with a number below the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with a number below the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   CONTAINS: {
     id: 'protocolBuilder.ruleDescription.egoContains',
     defaultMessage: 'that contains',
     description:
-      'Phrase for the rule operator that matches an attribute whose text answer matches the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute whose text answer matches the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   DOES_NOT_CONTAIN: {
     id: 'protocolBuilder.ruleDescription.egoDoesNotContain',
     defaultMessage: 'that does not contain',
     description:
-      'Phrase for the rule operator that matches an attribute whose text answer does not match the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute whose text answer does not match the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   INCLUDES: {
     id: 'protocolBuilder.ruleDescription.egoIncludes',
     defaultMessage: 'that includes',
     description:
-      'Phrase for the rule operator that matches an attribute answered with one of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute whose answer includes the options that follow. For an attribute that can be answered with several options, the answer must include every one of them, and the options are joined with the word for “and”; for an attribute that is answered with one option, it must be one of them, and the options are joined with the word for “or”. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   EXCLUDES: {
     id: 'protocolBuilder.ruleDescription.egoExcludes',
     defaultMessage: 'that excludes',
     description:
-      'Phrase for the rule operator that matches an attribute answered with none of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with none of the options that follow. Several options are joined with the word for “and”, as in “excludes Low and High”, which means that the answer includes neither of them. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   OPTIONS_GREATER_THAN: {
     id: 'protocolBuilder.ruleDescription.egoOptionsGreaterThan',
     defaultMessage: 'that has selected options greater than',
     description:
-      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count above the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count above the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   OPTIONS_LESS_THAN: {
     id: 'protocolBuilder.ruleDescription.egoOptionsLessThan',
     defaultMessage: 'that has selected options less than',
     description:
-      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count below the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count below the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   OPTIONS_EQUALS: {
     id: 'protocolBuilder.ruleDescription.egoOptionsEquals',
     defaultMessage: 'that has selected options equal to',
     description:
-      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches exactly the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches exactly the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   OPTIONS_NOT_EQUALS: {
     id: 'protocolBuilder.ruleDescription.egoOptionsNotEquals',
     defaultMessage: 'that has selected options not equal to',
     description:
-      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches any count other than the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Ego has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches any count other than the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
 }) satisfies Record<FilterOperator, MessageDescriptor>;
 
@@ -672,6 +734,203 @@ export const edgeCountMessages = defineMessages({
   },
 });
 
+/** How a rule that compares the result of a function reads. */
+export const functionRuleMessages = defineMessages({
+  hasAnswer: {
+    id: 'protocolBuilder.ruleDescription.functionHasAnswer',
+    defaultMessage: 'has an answer',
+    description:
+      'Name of the comparison that a rule makes of a function’s result when it matches only if the function gives an answer, as in “Find attribute (name) has an answer”. A function is a calculation that Network Canvas provides, such as Find attribute or Node number.',
+  },
+  hasNoAnswer: {
+    id: 'protocolBuilder.ruleDescription.functionHasNoAnswer',
+    defaultMessage: 'has no answer',
+    description:
+      'Name of the comparison that a rule makes of a function’s result when it matches only if the function gives no answer, as in “Find attribute (name) has no answer”.',
+  },
+  unnamedFunction: {
+    id: 'protocolBuilder.ruleDescription.unnamedFunction',
+    defaultMessage: 'a function',
+    description:
+      'Stands for the function that a rule compares, where its name cannot be shown, such as in a summary of the wording or when its parameters were deleted, as in “a function is greater than 3”.',
+  },
+  comparison: {
+    id: 'protocolBuilder.ruleDescription.functionComparison',
+    defaultMessage: '{function} {comparison}',
+    description:
+      'Describes a rule that compares the result of a function, as the start of a sentence; the value that it compares with, if any, follows. function is the function with its parameters, such as “Node number” or “Find attribute (name)”; comparison is how it is compared, such as “is greater than” or “has an answer”.',
+  },
+});
+
+/**
+ * How a function rule's comparison reads: whether the function gives an
+ * answer is said as such, and any other comparison as the attribute rules
+ * say it.
+ */
+export const functionOperatorText = (
+  operator: FilterOperator,
+  intl: IntlShape = englishIntl,
+): string => {
+  if (operator === 'EXISTS') {
+    return intl.formatMessage(functionRuleMessages.hasAnswer);
+  }
+  if (operator === 'NOT_EXISTS') {
+    return intl.formatMessage(functionRuleMessages.hasNoAnswer);
+  }
+  return operatorLabel(operator, intl);
+};
+
+/**
+ * A rule that compares the result of one of the owner's uses of a function,
+ * read back. Refused where the rule set reads no functions, and where the
+ * owner no longer declares the use.
+ */
+const describeFunctionRule = (
+  rule: RuleDraft,
+  {
+    functions,
+    duplicateIds,
+    intl,
+  }: Readonly<{
+    functions: DescribeRuleInput['functions'];
+    duplicateIds: DescribeRuleInput['duplicateIds'];
+    intl: IntlShape;
+  }>,
+): RuleDescription => {
+  const problems: RuleProblem[] = [];
+  const options = ruleDraftOptions(rule);
+  const functionId =
+    typeof options.function === 'string' && options.function !== ''
+      ? options.function
+      : undefined;
+  const label =
+    functionId === undefined ? undefined : functions?.label(functionId);
+  const resultType =
+    functionId === undefined ? undefined : functions?.resultType(functionId);
+  if (functions === undefined) {
+    problems.push({
+      code: 'targetNotOffered',
+      message: intl.formatMessage(problemMessages.functionNotOffered),
+    });
+  } else if (functionId !== undefined && label === undefined) {
+    problems.push({
+      code: 'missingFunction',
+      message: intl.formatMessage(problemMessages.missingFunction),
+    });
+  }
+  const operatorId =
+    typeof options.operator === 'string' && options.operator !== ''
+      ? options.operator
+      : undefined;
+  // Rules are checked without the participant's passphrase, so a result
+  // that may come from an encrypted attribute can only be checked for an
+  // answer, as an encrypted attribute itself can.
+  const readsEncrypted =
+    functionId !== undefined &&
+    functions?.readsEncrypted?.(functionId) === true;
+  if (
+    readsEncrypted &&
+    operatorId !== undefined &&
+    !isPresenceOperator(operatorId)
+  ) {
+    problems.push({
+      code: 'encryptedAttribute',
+      message: intl.formatMessage(problemMessages.encryptedFunction),
+    });
+  } else if (
+    resultType !== undefined &&
+    operatorId !== undefined &&
+    !(
+      isFilterOperator(operatorId) &&
+      operatorsForSubject(resultType).has(operatorId)
+    )
+  ) {
+    problems.push({
+      code: 'invalidOperator',
+      message: intl.formatMessage(problemMessages.invalidOperator),
+    });
+  }
+  if (!isCompleteRule(rule)) {
+    problems.push({
+      code: 'incomplete',
+      message: intl.formatMessage(problemMessages.incomplete),
+    });
+  }
+  if (typeof rule.id !== 'string') {
+    problems.push({
+      code: 'missingId',
+      message: intl.formatMessage(problemMessages.missingId),
+    });
+  } else if (duplicateIds?.has(rule.id) === true) {
+    problems.push({
+      code: 'duplicateId',
+      message: intl.formatMessage(problemMessages.duplicateId),
+    });
+  }
+  const comparison =
+    operatorId === undefined
+      ? ''
+      : isFilterOperator(operatorId)
+        ? functionOperatorText(operatorId, intl)
+        : operatorId.toLowerCase();
+  // A function that cannot be named is still said to be one, so that the
+  // comparison does not read as a rule about its value alone.
+  const shown =
+    label ??
+    (functionId === undefined
+      ? undefined
+      : intl.formatMessage(functionRuleMessages.unnamedFunction));
+  const text =
+    shown === undefined || comparison === ''
+      ? (shown ?? '')
+      : intl.formatMessage(functionRuleMessages.comparison, {
+          function: shown,
+          comparison,
+        });
+  const items =
+    operatorId !== undefined && isPresenceOperator(operatorId)
+      ? []
+      : operandItems(options.value, storedOperand, intl);
+  const operand: RuleDescriptionOperand | undefined =
+    items.length === 0
+      ? undefined
+      : Object.freeze({
+          items: Object.freeze(items),
+          listType: 'conjunction' as const,
+        });
+  return Object.freeze({
+    target: undefined,
+    entity: undefined,
+    attribute: undefined,
+    operator: Object.freeze({ id: operatorId, text }),
+    operand,
+    columns: false,
+    text: [text, operand === undefined ? '' : operandText(operand, intl)]
+      .filter((part) => part !== '')
+      .join(' '),
+    problems: Object.freeze(problems),
+  });
+};
+
+/**
+ * A rule that asks whether a node is the participant, as one sentence, by
+ * the answer that it matches.
+ */
+export const participantRuleMessages = defineMessages({
+  is: {
+    id: 'protocolBuilder.ruleDescription.participantIs',
+    defaultMessage: 'The node is the participant',
+    description:
+      'Describes a rule that a node meets when it is the participant (the person being interviewed), such as on the person form of a Family Pedigree stage, where the participant is one of the people in the family. Also a choice in the rule editor.',
+  },
+  isNot: {
+    id: 'protocolBuilder.ruleDescription.participantIsNot',
+    defaultMessage: 'The node is not the participant',
+    description:
+      'Describes a rule that a node meets when it is anyone other than the participant (the person being interviewed). Also a choice in the rule editor.',
+  },
+});
+
 /** What each way of comparing a count of edges is called, for a list of them. */
 export const edgeCountComparisonText = (
   comparison: EdgeCountComparison,
@@ -681,9 +940,9 @@ export const edgeCountComparisonText = (
 const generalMessages = defineMessages({
   egoLabel: {
     id: 'protocolBuilder.ruleDescription.egoLabel',
-    defaultMessage: 'Ego',
+    defaultMessage: 'Participant',
     description:
-      'What a rule about the interview participant themselves is said to be about. "Ego" is the network-research term for that participant, as opposed to the alters they name. Reads as the subject of the rule sentence: "Ego has Age".',
+      'What a rule about the interview participant themselves (the ego, as opposed to the alters they name) is said to be about. Reads as the subject of the rule sentence: "Participant has Age". Matches the name of the participant in the Insert attribute menu.',
   },
   unreadableOperand: {
     id: 'protocolBuilder.ruleDescription.unreadableOperand',
@@ -727,16 +986,82 @@ const operandLiteral = (item: unknown, intl: IntlShape): string => {
  */
 const operandItems = (
   value: unknown,
-  label: (item: string | number) => string | number,
+  read: (item: string | number) => RuleDescriptionOperandItem,
   intl: IntlShape,
-): (string | number)[] => {
+): RuleDescriptionOperandItem[] => {
   const items = Array.isArray(value) ? value : [value];
-  return items.flatMap<string | number>((item) => {
+  return items.flatMap<RuleDescriptionOperandItem>((item) => {
     if (typeof item === 'string' || typeof item === 'number') {
-      return [label(item)];
+      return [read(item)];
     }
     if (item === undefined) return [];
-    return [operandLiteral(item, intl)];
+    return [{ value: operandLiteral(item, intl), authoredLabel: false }];
+  });
+};
+
+/** An operand that is shown exactly as it is stored. */
+const storedOperand = (item: string | number): RuleDescriptionOperandItem => ({
+  value: item,
+  authoredLabel: false,
+});
+
+/**
+ * A rule that asks whether a node is the participant, read back. It is a
+ * rule about a node, so it is refused where node rules are not offered;
+ * where the node may be the participant is for its condition to say.
+ */
+const describeParticipantRule = (
+  rule: RuleDraft,
+  {
+    targets,
+    duplicateIds,
+    intl,
+  }: Readonly<{
+    targets: DescribeRuleInput['targets'];
+    duplicateIds: DescribeRuleInput['duplicateIds'];
+    intl: IntlShape;
+  }>,
+): RuleDescription => {
+  const problems: RuleProblem[] = [];
+  if (targets !== undefined && !targets.includes('node')) {
+    problems.push({
+      code: 'targetNotOffered',
+      message: intl.formatMessage(TARGET_NOT_OFFERED_MESSAGES.node),
+    });
+  }
+  if (!isCompleteRule(rule)) {
+    problems.push({
+      code: 'incomplete',
+      message: intl.formatMessage(problemMessages.incomplete),
+    });
+  }
+  if (typeof rule.id !== 'string') {
+    problems.push({
+      code: 'missingId',
+      message: intl.formatMessage(problemMessages.missingId),
+    });
+  } else if (duplicateIds?.has(rule.id) === true) {
+    problems.push({
+      code: 'duplicateId',
+      message: intl.formatMessage(problemMessages.duplicateId),
+    });
+  }
+  const { is } = ruleDraftOptions(rule);
+  const text =
+    typeof is === 'boolean'
+      ? intl.formatMessage(
+          is ? participantRuleMessages.is : participantRuleMessages.isNot,
+        )
+      : '';
+  return Object.freeze({
+    target: 'node' as const,
+    entity: undefined,
+    attribute: undefined,
+    operator: Object.freeze({ id: undefined, text }),
+    operand: undefined,
+    columns: false,
+    text,
+    problems: Object.freeze(problems),
   });
 };
 
@@ -757,6 +1082,7 @@ export function describeRule({
   intl = englishIntl,
   localization,
   locale,
+  functions,
 }: DescribeRuleInput): RuleDescription {
   const problems: RuleProblem[] = [];
   const say = (message: MessageDescriptor, values?: Record<string, string>) =>
@@ -769,7 +1095,6 @@ export function describeRule({
       attribute: undefined,
       operator: Object.freeze({ id: undefined, text: '' }),
       operand: undefined,
-      attributePresence: false,
       columns: false,
       text: '',
       problems: Object.freeze([
@@ -779,6 +1104,14 @@ export function describeRule({
         },
       ]),
     });
+  }
+
+  if (rule.type === 'participant') {
+    return describeParticipantRule(rule, { targets, duplicateIds, intl });
+  }
+
+  if (rule.type === 'function') {
+    return describeFunctionRule(rule, { functions, duplicateIds, intl });
   }
 
   const options = ruleDraftOptions(rule);
@@ -875,7 +1208,6 @@ export function describeRule({
       attribute: undefined,
       operator: Object.freeze({ id: comparison, text }),
       operand: undefined,
-      attributePresence: false,
       columns: false,
       text,
       problems: Object.freeze(problems),
@@ -931,20 +1263,44 @@ export function describeRule({
   // A presence rule's operator is the whole predicate ("Person exists"), so it
   // reads differently from the same operator inside an attribute rule.
   const isPresenceRule = !isEgo && !hasAttributeKey;
+  // A rule that asks only whether a node has been placed in a layout is said
+  // whole by its subject ("Person placed in the Home layout"), so it has no
+  // comparison to read after it.
+  const placementRule = isLayoutPlacementRule({
+    isEgo,
+    // As `sentence` and `RulePreview` read it: an entity with no name to show
+    // is read as no entity.
+    hasEntity: entity !== undefined && entity.label !== '',
+    attributeType,
+    operatorId,
+  });
   const operator: RuleDescriptionOperator = Object.freeze({
     id: operatorId,
-    text: operatorText(operatorId, { isEgo, isPresenceRule }, intl),
+    text: placementRule
+      ? ''
+      : operatorText(operatorId, { isEgo, isPresenceRule }, intl),
   });
 
-  const choices = ruleVariableChoices(
-    variables,
-    attributeId,
-    (label) => resolveTranslation(label, localization, locale).text,
-  );
-  const authoredLabels =
-    attributeType === 'categorical' || attributeType === 'ordinal';
-  const labelFor = (item: string | number) =>
-    choices?.find((choice) => choice.value === item)?.label ?? item;
+  // An operand that names an option of the attribute is read as the label
+  // that the researcher wrote for it, in the reader's language. The value of
+  // an option that the attribute no longer has, or of one with no words in
+  // that language, is not a label: it is shown as it is stored. (The editor's
+  // own option list, `ruleVariableChoices`, names an unlabelled option by its
+  // value, which is why this reads the codebook's options itself.)
+  const authoredOptions =
+    definition?.type === 'categorical' || definition?.type === 'ordinal'
+      ? definition.options
+      : [];
+  const readOption = (item: string | number): RuleDescriptionOperandItem => {
+    const option = authoredOptions.find(({ value }) => value === item);
+    const label =
+      option === undefined
+        ? ''
+        : resolveTranslation(option.label, localization, locale).text;
+    return label === ''
+      ? storedOperand(item)
+      : { value: label, authoredLabel: true };
+  };
 
   // A presence rule and an attribute-existence rule both compare nothing, so
   // whatever a legacy protocol left at `value` is not part of the sentence.
@@ -959,7 +1315,7 @@ export function describeRule({
     ? []
     : operandItems(
         options.value,
-        countsOptions ? (item) => item : labelFor,
+        countsOptions || matchesPattern ? storedOperand : readOption,
         intl,
       );
   const operand: RuleDescriptionOperand | undefined =
@@ -967,7 +1323,7 @@ export function describeRule({
       ? undefined
       : Object.freeze({
           items: Object.freeze(rawItems),
-          authoredLabels: authoredLabels && !countsOptions && !matchesPattern,
+          listType: operandListType(operatorId, attributeType),
         });
 
   // An operator the schema does not accept for this attribute's type. It
@@ -1144,8 +1500,7 @@ export function describeRule({
     });
   }
 
-  const attributePresence = attribute !== undefined && isExistenceOperator;
-  const columns = attribute !== undefined && operand !== undefined;
+  const columns = attribute !== undefined && !placementRule;
 
   return Object.freeze({
     target,
@@ -1153,19 +1508,8 @@ export function describeRule({
     attribute,
     operator,
     operand,
-    attributePresence,
     columns,
-    text: sentence(
-      {
-        entity,
-        attribute,
-        operator,
-        operand,
-        isEgo,
-        attributePresence,
-      },
-      intl,
-    ),
+    text: sentence({ entity, attribute, operator, operand, isEgo }, intl),
     problems: Object.freeze(problems),
   });
 }
@@ -1252,10 +1596,9 @@ function operatorText(
  *
  * Inside each part nothing is glued together. The subject names the entity and
  * the attribute inside one message, so a translator moves the connecting word
- * ("where", "has") rather than having it concatenated on; the comparison is a
- * whole operator phrase; and a rule whose operator introduces the attribute
- * instead of following it — "Person without Age" — is one message of its own,
- * because adding a connector as well produced "Person where Age where".
+ * ("where", "has") rather than having it concatenated on; and the comparison
+ * is a whole operator phrase, including for a rule that asks only whether the
+ * attribute has an answer: "Person where Age has an answer".
  */
 function sentence(
   parts: Readonly<{
@@ -1264,54 +1607,49 @@ function sentence(
     operator: RuleDescriptionOperator;
     operand: RuleDescriptionOperand | undefined;
     isEgo: boolean;
-    attributePresence: boolean;
   }>,
   intl: IntlShape,
 ): string {
   const entity = parts.entity?.label ?? '';
   const attribute = parts.attribute?.label;
-
-  if (parts.attributePresence && attribute !== undefined) {
-    return entity === ''
-      ? intl.formatMessage(sentenceMessages.attributePresenceUnknownEntity, {
-          operator: parts.operator.text,
-          attribute,
-        })
-      : intl.formatMessage(sentenceMessages.attributePresence, {
-          entity,
-          operator: parts.operator.text,
-          attribute,
-        });
-  }
-
+  // A message isolates the names that it is given; a type's name that is
+  // the whole subject is joined to the comparison here, so it is isolated
+  // here. The participant is the interface's own word.
   const subject =
     attribute === undefined
-      ? entity
-      : entity === ''
-        ? intl.formatMessage(
-            parts.isEgo
-              ? ruleSubjectMessages.egoAttributeUnknownEntity
-              : ruleSubjectMessages.alterAttributeUnknownEntity,
-            { attribute },
-          )
-        : intl.formatMessage(
-            parts.isEgo
-              ? ruleSubjectMessages.egoAttribute
-              : ruleSubjectMessages.alterAttribute,
-            { entity, attribute },
-          );
+      ? parts.entity?.kind === 'ego'
+        ? entity
+        : isolateValue(intl, entity)
+      : intl.formatMessage(
+          ruleSubjectMessage({
+            isEgo: parts.isEgo,
+            hasEntity: entity !== '',
+            attributeType: parts.attribute?.type,
+            operatorId: parts.operator.id,
+          }),
+          entity === '' ? { attribute } : { entity, attribute },
+        );
 
   const sentenceParts = [
     subject,
     parts.operator.text,
-    // The operands themselves are stored values, not copy: a comma-separated
-    // run of them is what the preview draws beside the comparison.
-    parts.operand === undefined
-      ? ''
-      : parts.operand.items.map(String).join(', '),
+    parts.operand === undefined ? '' : operandText(parts.operand, intl),
   ];
   return sentenceParts.filter((part) => part !== '').join(' ');
 }
+
+/**
+ * A rule's operands, as its sentence ends with them: joined in the reader's
+ * own list grammar with the word that the comparison asks for, as the preview
+ * draws them beside the comparison. The operands themselves are stored values
+ * and option labels, not copy, so `formatList` isolates each one from the
+ * words around it.
+ */
+const operandText = (
+  operand: RuleDescriptionOperand,
+  intl: IntlShape,
+): string =>
+  intl.formatList(operandReadings(operand), { type: operand.listType });
 
 /**
  * Everything that can be wrong with a rule, in the words the ROW says it.
@@ -1322,12 +1660,26 @@ function sentence(
  * standing in front of the control that holds the fault.
  */
 const problemMessages = defineMessages({
+  functionNotOffered: {
+    id: 'protocolBuilder.ruleDescription.problemFunctionNotOffered',
+    defaultMessage:
+      'This rule compares the result of a function, but the rules in this rule set cannot compare the result of a function. Delete the rule.',
+    description:
+      'Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) in a set of rules that cannot compare one, such as skip logic or a filter.',
+  },
+  missingFunction: {
+    id: 'protocolBuilder.ruleDescription.problemMissingFunction',
+    defaultMessage:
+      'This rule compares the result of a function whose parameters are no longer in the protocol. Edit or delete the rule.',
+    description:
+      'Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) whose parameters have been deleted.',
+  },
   unknownTarget: {
     id: 'protocolBuilder.ruleDescription.problemUnknownTarget',
     defaultMessage:
-      'This rule does not say whether it is about a node, an edge, or the ego. Edit or delete the rule.',
+      'This rule does not say whether it is about a node, an edge, or the participant. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule never recorded what it is about. Node and edge are the two kinds of thing in a network; ego is the interview participant themselves.',
+      'Shown on a rule’s row in the rule list when the rule never recorded what it is about. Node and edge are the two kinds of thing in a network; the participant is the person being interviewed (the ego).',
   },
   missingNodeType: {
     id: 'protocolBuilder.ruleDescription.problemMissingNodeType',
@@ -1346,7 +1698,7 @@ const problemMessages = defineMessages({
   missingEgo: {
     id: 'protocolBuilder.ruleDescription.problemMissingEgo',
     defaultMessage:
-      'This rule refers to the ego, but this protocol no longer defines any ego attributes. Edit or delete the rule.',
+      'This rule refers to the participant, but this protocol no longer defines any participant attributes. Edit or delete the rule.',
     description:
       'Shown on a rule’s row in the rule list when the rule is about the interview participant themselves (the ego) and the protocol records nothing about them any more.',
   },
@@ -1363,6 +1715,13 @@ const problemMessages = defineMessages({
       'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
     description:
       'Shown on a rule’s row in the rule list when the rule compares the answers to an encrypted attribute, for example "is exactly" or "contains". An encrypted attribute’s answers can only be read with the passphrase the participant chose, and rules are checked without it, so the only rules allowed on one are those that check whether it was answered at all.',
+  },
+  encryptedFunction: {
+    id: 'protocolBuilder.ruleDescription.encryptedFunction',
+    defaultMessage:
+      'This rule compares the result of a function that reads an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether the function has an answer. Edit or delete the rule.',
+    description:
+      'Shown on a rule’s row in the rule list when the rule compares the result of a function (such as Find attribute or Initials) whose result may come from an encrypted attribute, and the comparison is one such as “is exactly” or “contains”. The answers to an encrypted attribute can be read only with the passphrase that the participant chose. Rules are checked without it, so the only rules allowed on such a function are those that check whether it has an answer.',
   },
   invalidOperator: {
     id: 'protocolBuilder.ruleDescription.problemInvalidOperator',
@@ -1475,47 +1834,25 @@ const TARGET_NOT_OFFERED_MESSAGES = defineMessages({
   ego: {
     id: 'protocolBuilder.ruleDescription.targetNotOfferedEgo',
     defaultMessage:
-      'This rule is about the ego, which these rules cannot ask about. Edit or delete the rule.',
+      'This rule is about the participant, but the rules in this rule set cannot ask about the participant. Edit or delete the rule.',
     description:
       'Shown on a rule’s row in the rule list when the rule asks about the interview participant themselves (the ego) and this kind of rule set is not allowed to.',
   },
   node: {
     id: 'protocolBuilder.ruleDescription.targetNotOfferedNode',
     defaultMessage:
-      'This rule is about a node, which these rules cannot ask about. Edit or delete the rule.',
+      'This rule is about a node, but the rules in this rule set cannot ask about nodes. Edit or delete the rule.',
     description:
       'Shown on a rule’s row in the rule list when the rule asks about a node — a member of the interview network — and this kind of rule set is not allowed to.',
   },
   edge: {
     id: 'protocolBuilder.ruleDescription.targetNotOfferedEdge',
     defaultMessage:
-      'This rule is about an edge, which these rules cannot ask about. Edit or delete the rule.',
+      'This rule is about an edge, but the rules in this rule set cannot ask about edges. Edit or delete the rule.',
     description:
       'Shown on a rule’s row in the rule list when the rule asks about an edge — a relationship between two network members — and this kind of rule set is not allowed to.',
   },
 }) satisfies Record<RuleTargetType, MessageDescriptor>;
-
-/**
- * The shapes a whole rule sentence takes when the operator introduces the
- * attribute instead of following it.
- *
- * "Person where Age", "Ego has EgoName". The subject shapes the rest of the
- * sentence uses live in `ruleMessages.ts`, because the preview says them too.
- */
-const sentenceMessages = defineMessages({
-  attributePresence: {
-    id: 'protocolBuilder.ruleDescription.sentenceAttributePresence',
-    defaultMessage: '{entity} {operator} {attribute}',
-    description:
-      'A whole rule sentence for a rule that asks only whether an attribute was answered at all, where the operator introduces the attribute: "Person where Age", "Person without Age". entity and attribute are the researcher’s own codebook names and are not translated; operator is the phrase for the comparison.',
-  },
-  attributePresenceUnknownEntity: {
-    id: 'protocolBuilder.ruleDescription.sentenceAttributePresenceUnknownEntity',
-    defaultMessage: '{operator} {attribute}',
-    description:
-      'The same sentence as sentenceAttributePresence, for a broken rule that never said what it is about, so there is no entity to name. attribute is the researcher’s own codebook name; operator is the phrase for the comparison.',
-  },
-});
 
 /**
  * Why a date operand is reported, as a fact about the rule and nothing more.

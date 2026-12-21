@@ -27,7 +27,7 @@ An Ordinal Bin screen can include multiple [prompts](/en/design-protocols/key-co
 
 ### Customize built-in wording
 
-When **Require every node to be placed** is switched on in the stage's **Placing nodes** section, participants cannot continue until every node is in a bin. The notice they see when they try is under **Nodes not yet placed** in the **Customize built-in wording** section of the stage editor. Network Canvas fills in starting wording, in every language it has wording for, and you can change and translate it like any other translatable string (see [Words supplied by Network Canvas](/en/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies)). The notice can show the name of the stage's node type, inserted as a pill with the field's piped text button.
+When **Require every node to be placed** is switched on in the stage's **Placing nodes** section, participants cannot continue until every node is in a bin. The notice they see when they try is under **Nodes not yet placed** in the **Customize built-in wording** section of the stage editor. Network Canvas fills in starting wording, in every language it has wording for, and you can change and translate it like any other translatable string (see [Words supplied by Network Canvas](/en/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies)). The notice can show the name of the stage's node type. This name is the notice's [contextual attribute](/en/design-protocols/key-concepts/piped-text#contextual-attributes) **Node type**. To insert it, choose the **Attribute** button in the field's toolbar, or type `{`. The list that opens shows the notice's contextual attributes at the top, under **Contextual attributes**.
 
 </AppOnly>
 

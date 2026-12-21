@@ -50,6 +50,30 @@ const sameParameters = (
     : isEqual(first, second);
 
 /**
+ * A composer field's own settings after one of them changes, or `undefined`
+ * for a field that goes on following the attribute.
+ *
+ * A block that still says exactly what the attribute says is left as an
+ * inheritance rather than written back as a copy of it: a field that stopped
+ * following the attribute would have stopped for a decision the researcher
+ * never made. Shared with the field's validation rows, which write the date
+ * picker's two bounds into the same block.
+ */
+export const composerParametersAfter = (
+  shape: ParameterShape,
+  effective: ComposerParameters | undefined,
+  inherited: ComposerParameters | undefined,
+  key: string,
+  next: unknown,
+): ComposerParameters | undefined => {
+  const written = parametersForShape(
+    shape,
+    parametersWith(shape, effective, key, next),
+  );
+  return sameParameters(written, inherited) ? undefined : written;
+};
+
+/**
  * The settings a network composer form field's chosen input control takes.
  *
  * The same three sets of controls the codebook's own attribute editor renders,
@@ -98,17 +122,11 @@ export default function ComposerParametersField({
         shape={shape}
         parameters={effective}
         labelsShowValues
-        onChange={(key, next) => {
-          const written = parametersForShape(
-            shape,
-            parametersWith(shape, effective, key, next),
-          );
-          // A block that still says exactly what the attribute says is left as
-          // an inheritance rather than written back as a copy of it: a field
-          // that stopped following the attribute would have stopped for a
-          // decision the researcher never made.
-          onChange?.(sameParameters(written, inherited) ? undefined : written);
-        }}
+        onChange={(key, next) =>
+          onChange?.(
+            composerParametersAfter(shape, effective, inherited, key, next),
+          )
+        }
         issues={validateParameters(shape, effective)}
         readOnly={readOnly || disabled}
       />

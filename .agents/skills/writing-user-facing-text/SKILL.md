@@ -168,13 +168,11 @@ That is the intended result. Do not shorten it again.
   restyle prose that is already standard English, including prose written by a
   person in a different voice from yours.
 - A heading's text produces its id. When you change a heading in the
-  documentation, update every link to its old id, and the `{#id}` marker on the
-  same heading in each translated page.
-- English text that has translations makes them stale when it changes. Follow
-  the `verifying-translations` skill (Claude Code: invoke `verifying-translations`)
-  before committing. Check whether each translation repeats the same fault, for
-  example a word-for-word rendering of a coined phrase, and correct it there
-  too.
+  documentation, update every link to its old id in the English pages. The
+  translated pages are updated in the next translation pass.
+- When English that has translations changes, its translations become stale.
+  Leave them as they are: agents write English only, and the translation pass
+  before the next release brings them up to date (see the root `CLAUDE.md`).
 
 ## Related guidance
 

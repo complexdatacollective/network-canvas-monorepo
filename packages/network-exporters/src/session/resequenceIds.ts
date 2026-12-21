@@ -5,6 +5,7 @@ import {
   entityPrimaryKeyProperty,
   ncSourceUUID,
   ncTargetUUID,
+  type NcEdge,
   nodeExportIDProperty,
 } from '@codaco/shared-consts';
 
@@ -50,3 +51,16 @@ export const resequenceSessionIds = (
     }),
   };
 };
+
+/**
+ * An edge as the interview recorded it: `from` and `to` are the ids of the
+ * nodes it joins again, not the numbers the export gives them. The nodes
+ * keep their own ids, so whatever reads the network as the interview did
+ * (a node's Label, with the conditions and functions it uses) reads its
+ * edges through this.
+ */
+export const interviewEdge = (edge: EdgeWithResequencedID): NcEdge => ({
+  ...edge,
+  from: edge[ncSourceUUID],
+  to: edge[ncTargetUUID],
+});

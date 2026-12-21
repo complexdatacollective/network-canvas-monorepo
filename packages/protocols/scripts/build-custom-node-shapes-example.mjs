@@ -11,10 +11,12 @@ import {
   parseNodeShapeSvg,
   serializeNodeShapeSvg,
 } from '../../fresco-ui/src/node/nodeShapeSvg.ts';
+import { fieldBlockMarkdown } from '../../protocol-validation/src/localization/fieldBlock.ts';
 import {
   deterministicEntityTypeId,
   deterministicVariableId,
 } from '../../protocol-validation/src/schemas/9/codebook-ids.ts';
+import { withDefaultNodeLabel } from '../../protocol-validation/src/schemas/9/default-node-label.ts';
 import { renameCodebookIds } from '../../protocol-validation/src/schemas/9/migration-codebook-ids.ts';
 import { deterministicProtocolObjectId } from '../../protocol-validation/src/schemas/9/protocol-object-id.ts';
 
@@ -84,8 +86,9 @@ async function readShapes(set) {
   return shapes;
 }
 
+// Every node type has the default Label, as Architect writes it.
 function nodeType({ key, name, color, customShapes }) {
-  return {
+  return withDefaultNodeLabel({
     name,
     color,
     icon: 'add-a-person',
@@ -117,10 +120,22 @@ function nodeType({ key, name, color, customShapes }) {
         validation: { required: true, maxSelected: 1 },
       },
     },
-  };
+  });
 }
 
 function nameGenerator({ name, type, label, prompt }) {
+  const fields = [
+    {
+      id: objectId(`${name}/field-${type}_name`),
+      variable: `${type}_name`,
+      prompt: en('What do you call them or it?'),
+    },
+    {
+      id: objectId(`${name}/field-${type}_type`),
+      variable: `${type}_type`,
+      prompt: en('What kind of thing is it?'),
+    },
+  ];
   return {
     id: objectId(name),
     type: 'NameGenerator',
@@ -128,18 +143,11 @@ function nameGenerator({ name, type, label, prompt }) {
     subject: { entity: 'node', types: [type] },
     form: {
       title: en('Add to my world'),
-      fields: [
-        {
-          id: objectId(`${name}/field-${type}_name`),
-          variable: `${type}_name`,
-          prompt: en('What do you call them or it?'),
-        },
-        {
-          id: objectId(`${name}/field-${type}_type`),
-          variable: `${type}_type`,
-          prompt: en('What kind of thing is it?'),
-        },
-      ],
+      // The form's document: one field block per field, in order.
+      content: en(
+        fields.map((field) => fieldBlockMarkdown(field.id)).join('\n\n'),
+      ),
+      fields,
     },
     prompts: [{ id: objectId(`${name}/prompt`), text: en(prompt) }],
   };

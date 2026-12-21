@@ -1,3 +1,7 @@
+---
+translatedFrom: e59bb4181634f5b2f2ec924e8f19cd5f9b7f469a
+---
+
 # Fresco 1.0
 
 Die erste stabile Version von Fresco. Betreiben Sie es auf Ihrem eigenen Server, laden Sie Protokolle hoch, die Sie in Architect entworfen haben, und lassen Sie Teilnehmende Network-Canvas-Interviews in ihrem Webbrowser durchführen. [Versionshinweise lesen](https://github.com/complexdatacollective/Fresco/releases/tag/v1.0.0).

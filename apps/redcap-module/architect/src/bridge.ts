@@ -87,6 +87,7 @@ async function boot() {
     protocol = await fromProtocolJson(
       loaded.startFrom.protocol,
       loaded.startFrom.name,
+      loaded.startFrom.resources,
     );
     resources = loaded.startFrom.resources;
     loaded.names ??= loaded.startFrom.names;

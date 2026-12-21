@@ -1,0 +1,17 @@
+- main:
+  - status:
+    - heading "Who does Alice know?" [level=2]
+  - button "Alice"
+  - text: Target nodes
+  - listbox "Target nodes":
+    - option "Node 1"
+    - option "Node 3"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
+    - status
+  - region "Interview notifications"

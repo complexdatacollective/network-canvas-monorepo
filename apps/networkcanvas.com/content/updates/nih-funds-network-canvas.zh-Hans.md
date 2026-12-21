@@ -1,3 +1,7 @@
+---
+translatedFrom: 811fa445a47972115c9272f15e78c9bdedd226d5
+---
+
 # NIH 资助 Network Canvas
 
 美国国家药物滥用研究所（NIDA）拨款逾 300 万美元，用于将 Network Canvas 打造成一套完整、免费的网络数据收集工具，由西北大学和牛津互联网研究院合作开展。[在 NIH RePORTER 上查看该资助](https://reporter.nih.gov/project-details/9204151)。

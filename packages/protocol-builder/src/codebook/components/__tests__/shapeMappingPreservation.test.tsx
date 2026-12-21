@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import { testTypeId, testVariableId, testId } from '../../../testing/testId.ts';
@@ -34,7 +35,7 @@ const MAPPING = {
   map: [{ value: 'asian', shape: 'square' }],
 } as const;
 
-const PERSON: SectionDoc = {
+const PERSON: SectionDoc = withDefaultNodeLabel({
   name: 'Person',
   color: 'node-color-seq-1',
   icon: 'add-a-person',
@@ -58,7 +59,7 @@ const PERSON: SectionDoc = {
       ],
     },
   },
-};
+});
 
 const applied = async (): Promise<CodebookWriteOutcome> => ({
   status: 'applied',

@@ -1,3 +1,7 @@
+---
+translatedFrom: 8bc3bc45f502947e23834fef8112f6f751846480
+---
+
 # Artículo: Network Canvas en el International Journal of Epidemiology
 
 La influencia social y las redes de contacto son fundamentales para comprender las conductas de salud y la propagación de las enfermedades, y sin embargo la mayoría del software de encuestas no está pensado para capturarlas. Este artículo presenta Network Canvas a los epidemiólogos como un flujo de trabajo completo para diseñar y realizar entrevistas de redes.

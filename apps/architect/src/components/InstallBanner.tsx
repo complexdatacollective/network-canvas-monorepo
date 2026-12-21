@@ -126,7 +126,7 @@ function InstallBannerView({
       aria-label={'Install Architect'}
       risk={profile.risk}
       installAction={canPromptInstall ? onInstall : undefined}
-      onDismiss={onDismiss}
+      onDismissed={onDismiss}
     >
       {bannerMessage(profile, canPromptInstall, intl)}
     </StorageRiskBanner>

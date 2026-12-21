@@ -1,9 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { LABEL_DEFINITION_KEY } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+
 import type { ProtocolBuilderProtocolContext } from '../../../protocol-context.ts';
-import { testTypeId, testVariableId } from '../../../testing/testId.ts';
+import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import CodebookSurface from '../CodebookSurface.tsx';
 
 const PERSON = testTypeId('person');
@@ -15,7 +18,7 @@ const CONSENT = testVariableId('consent');
 const context: ProtocolBuilderProtocolContext = {
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         icon: 'add-a-person',
@@ -27,7 +30,7 @@ const context: ProtocolBuilderProtocolContext = {
             component: 'Number',
           },
         },
-      },
+      }),
     },
     edge: {
       [KNOWS]: {
@@ -166,5 +169,117 @@ describe('CodebookSurface', () => {
       screen.getByRole('button', { name: 'Add ego attributes' }),
     );
     expect(onCreateEntity).toHaveBeenCalledWith('ego');
+  });
+
+  it('lists the dynamic attributes of each entity type, with a node type’s Label first', () => {
+    const PLACE = testTypeId('place');
+    render(
+      <CodebookSurface
+        context={{
+          ...context,
+          codebook: {
+            node: {
+              [PERSON]: nodeTypeFixture({
+                name: 'Person',
+                dynamicAttributes: {
+                  [testId('dynamic-attribute/zest')]: {
+                    name: 'Zest',
+                    text: { en: 'Lively' },
+                  },
+                  [testId('dynamic-attribute/mood')]: {
+                    name: 'Mood',
+                    text: { en: 'Happy' },
+                  },
+                },
+              }),
+              [PLACE]: {
+                ...nodeTypeFixture({ name: 'Place' }),
+                label: { en: 'Somewhere' },
+              },
+            },
+            edge: {
+              [KNOWS]: { name: 'Knows', color: 'edge-color-seq-1' },
+            },
+            ego: {
+              dynamicAttributes: {
+                [testId('dynamic-attribute/greeting')]: {
+                  name: 'Greeting',
+                  text: { en: 'Hello' },
+                },
+              },
+            },
+          },
+        }}
+      />,
+    );
+
+    const items = (name: string) =>
+      within(screen.getByRole('list', { name }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent);
+    expect(items('Person dynamic attributes')).toEqual([
+      'LabelDefault label',
+      'Mood',
+      'Zest',
+    ]);
+    // A label of the type's own has no badge.
+    expect(items('Place dynamic attributes')).toEqual(['Label']);
+    expect(items('Ego dynamic attributes')).toEqual(['Greeting']);
+    // An edge type with none has no list.
+    expect(
+      screen.queryByRole('list', { name: 'Knows dynamic attributes' }),
+    ).toBeNull();
+  });
+
+  it('opens the editor to the Label or the dynamic attribute that a row names', async () => {
+    const user = userEvent.setup();
+    const onEditEntity = vi.fn();
+    const MOOD = testId('dynamic-attribute/mood');
+    const GREETING = testId('dynamic-attribute/greeting');
+    render(
+      <CodebookSurface
+        context={{
+          ...context,
+          codebook: {
+            ...context.codebook,
+            node: {
+              [PERSON]: nodeTypeFixture({
+                name: 'Person',
+                dynamicAttributes: {
+                  [MOOD]: { name: 'Mood', text: { en: 'Happy' } },
+                },
+              }),
+            },
+            ego: {
+              dynamicAttributes: {
+                [GREETING]: { name: 'Greeting', text: { en: 'Hello' } },
+              },
+            },
+          },
+        }}
+        onEditEntity={onEditEntity}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit the Label of Person' }),
+    );
+    expect(onEditEntity).toHaveBeenLastCalledWith(
+      { entity: 'node', type: PERSON },
+      LABEL_DEFINITION_KEY,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit dynamic attribute Mood' }),
+    );
+    expect(onEditEntity).toHaveBeenLastCalledWith(
+      { entity: 'node', type: PERSON },
+      MOOD,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit dynamic attribute Greeting' }),
+    );
+    expect(onEditEntity).toHaveBeenLastCalledWith({ entity: 'ego' }, GREETING);
   });
 });

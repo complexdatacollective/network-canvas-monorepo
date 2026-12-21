@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+
 import { validatedElsewhereMessage } from '../../../../../form/arrayFields/crossClassPick.ts';
 import {
   attributeField,
@@ -351,7 +353,7 @@ describe('a highlight attribute a form starts collecting mid-edit', () => {
     await within(
       await promptAttributeField('Boolean attribute for person'),
     ).findByText(
-      'The “Alter Form” stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
+      'The "Alter Form" stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
     );
 
     await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
@@ -1312,7 +1314,7 @@ describe('a sociogram that shows several node types', () => {
     await within(
       await promptAttributeField('Boolean attribute for family member'),
     ).findByText(
-      'The “Alter Form” stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
+      'The "Alter Form" stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
     );
     await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
 
@@ -1400,11 +1402,13 @@ describe('a sociogram that shows several node types', () => {
       within(popup).getByRole('group', { name: 'family member' }),
     ).toBeInTheDocument();
     await closeAttributePicker(harness.user);
-    // The other two rules already sort by these.
-    expect(await unavailableAttributes(harness.user, field)).toEqual([
-      JSON.stringify([FAMILY, familyVariable('fm_name')]),
-      '@type',
-    ]);
+    // The other two rules already sort by these. Each is listed where it
+    // belongs, so the order is the list's, not this test's.
+    expect(
+      (await unavailableAttributes(harness.user, field)).toSorted(),
+    ).toEqual(
+      [JSON.stringify([FAMILY, familyVariable('fm_name')]), '@type'].toSorted(),
+    );
   });
 
   it('saves the order the researcher moves the node types into', async () => {
@@ -1482,12 +1486,12 @@ describe('a sociogram that shows several node types', () => {
     );
     harness.receiveCodebookUpdate({
       node: {
-        [PLACE]: {
+        [PLACE]: nodeTypeFixture({
           name: 'place',
           color: 'node-color-seq-3',
           shape: { default: 'square' },
           variables: {},
-        },
+        }),
       },
     });
 

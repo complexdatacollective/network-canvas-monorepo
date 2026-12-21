@@ -15,7 +15,7 @@ import {
   createCatalogSource,
   ecosystemLocales,
 } from '@codaco/app-i18n/locales';
-import { AppI18nProvider } from '@codaco/app-i18n/react';
+import { AppDirectionOverride, AppI18nProvider } from '@codaco/app-i18n/react';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { resolveFieldPath } from '@codaco/fresco-ui/form/FieldNamespace';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
@@ -28,7 +28,11 @@ import {
   sectionId,
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
-import { type Codebook, type StageType } from '@codaco/protocol-validation';
+import {
+  type Codebook,
+  creationIndex,
+  type StageType,
+} from '@codaco/protocol-validation';
 import { protocolValidationCatalogLoaders } from '@codaco/protocol-validation/locales';
 
 import {
@@ -566,6 +570,12 @@ export type RenderStageEditorOptions<T extends StageType = StageType> =
      */
     locale?: string;
     /**
+     * Show the editor's language in this direction, as Storybook's direction
+     * control does (an `AppDirectionOverride`). Needs `locale`: only a
+     * provider shows a language in a direction.
+     */
+    direction?: 'ltr' | 'rtl';
+    /**
      * Sections another editor is holding, named by who is holding them, so a
      * change that needs one is refused naming them rather than applied.
      */
@@ -651,19 +661,31 @@ const assertOneStageSource = (
  */
 function LocaleFrame({
   locale,
+  direction,
   children,
-}: Readonly<{ locale?: string; children: ReactNode }>) {
-  if (locale === undefined) return children;
+}: Readonly<{
+  locale?: string;
+  direction?: 'ltr' | 'rtl';
+  children: ReactNode;
+}>) {
+  if (locale === undefined) {
+    if (direction !== undefined) {
+      throw new Error('renderStageEditor: `direction` needs a `locale`');
+    }
+    return children;
+  }
   return (
-    <AppI18nProvider
-      locale={locale}
-      locales={ecosystemLocales}
-      // The layers a host actually mounts; see `harnessCatalogs`.
-      messages={harnessCatalogs.peek(locale)}
-      manageDocument={false}
-    >
-      {children}
-    </AppI18nProvider>
+    <AppDirectionOverride direction={direction ?? null}>
+      <AppI18nProvider
+        locale={locale}
+        locales={ecosystemLocales}
+        // The layers a host actually mounts; see `harnessCatalogs`.
+        messages={harnessCatalogs.peek(locale)}
+        manageDocument={false}
+      >
+        {children}
+      </AppI18nProvider>
+    </AppDirectionOverride>
   );
 }
 
@@ -736,6 +758,9 @@ export function renderStageEditor<T extends StageType = StageType>(
   const view = render(
     <LocaleFrame
       {...(options.locale === undefined ? {} : { locale: options.locale })}
+      {...(options.direction === undefined
+        ? {}
+        : { direction: options.direction })}
     >
       <DialogProvider>
         <ProtocolBuilder adapter={editorAdapter} protocolId={protocolId}>
@@ -1263,23 +1288,33 @@ function seededSections(
       ...seeded.fields,
     };
     sections[sectionId({ kind: 'stageOrder' })] = {
-      stages: stageOrderWith(base, seeded.id),
+      stages: stageOrderWith(base, seeded),
     };
   }
   sections[sectionId({ kind: 'assets' })] = assetManifest;
   return sections;
 }
 
-/** The interview's stage order, with the edited stage in it exactly once. */
+/**
+ * The interview's stage order, with the edited stage in it exactly once: where
+ * the fixture has it, or where a host would put a new stage of its type
+ * (`creationIndex`), so the protocol around it is one a host would store.
+ */
 function stageOrderWith(
   sections: Readonly<Record<string, SectionDoc>>,
-  stageId: string,
+  seeded: SeededStage,
 ): string[] {
   const order = sections[sectionId({ kind: 'stageOrder' })]?.stages;
   const stages = Array.isArray(order)
     ? order.filter((entry): entry is string => typeof entry === 'string')
     : [];
-  return stages.includes(stageId) ? stages : [...stages, stageId];
+  if (stages.includes(seeded.id)) return stages;
+  const types = stages.map((stageId) => {
+    const type = sections[sectionId({ kind: 'stage', stageId })]?.type;
+    return { type: typeof type === 'string' ? type : '' };
+  });
+  const at = creationIndex(types, { type: seeded.type }, undefined);
+  return [...stages.slice(0, at), seeded.id, ...stages.slice(at)];
 }
 
 /** What a round trip did to the stage, one path per difference. */

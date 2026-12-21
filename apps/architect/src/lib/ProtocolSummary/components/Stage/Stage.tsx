@@ -2,7 +2,7 @@ import { isEmpty } from 'es-toolkit/compat';
 import React, { useContext, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
+import { formatListNodes, useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import StageTypeImage from '@codaco/protocol-builder/interfaces/StageTypeImage';
 import {
@@ -17,6 +17,7 @@ import {
   stageDynamicValueContext,
   suppliedStageSettingApplies,
 } from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import DualLink from '../DualLink';
@@ -47,7 +48,6 @@ import Filter from './Filter';
 import FinishScreen from './FinishScreen';
 import Form from './Form';
 import InterviewScript from './InterviewScript';
-import IntroductionPanel from './IntroductionPanel';
 import MapOptions from './MapOptions';
 import NameGenerationStep from './NameGenerationStep';
 import NarrativePedigree from './NarrativePedigree';
@@ -62,6 +62,7 @@ import ScaffoldingStep from './ScaffoldingStep';
 import SectionFrame from './SectionFrame';
 import SkipLogic from './SkipLogic';
 import StageWording from './StageWording';
+import { stageWordingSites } from './stageWordingSites';
 const messages = defineMessages({
   networkFiltering: {
     id: 'architect.protocolSummary.stage.stage.networkFiltering',
@@ -78,7 +79,9 @@ const messages = defineMessages({
 });
 
 type FormFieldType = {
+  id: string;
   prompt: LocalizedString;
+  hint?: LocalizedString;
   variable: string;
   [key: string]: unknown;
 };
@@ -136,13 +139,16 @@ export type StageConfiguration = {
   subject?: StageSubject;
   filter?: FilterType;
   skipLogic?: Record<string, unknown>;
-  introductionPanel?: { title: LocalizedString; text?: LocalizedString };
   dataSource?: string;
   panelTitle?: LocalizedString;
   quickAdd?: string;
   panels?: Panel[];
   prompts?: PromptType[];
-  form?: { title?: LocalizedString; fields?: FormFieldType[] };
+  form?: {
+    title?: LocalizedString;
+    content?: LocalizedString;
+    fields?: FormFieldType[];
+  };
   behaviours?: Record<string, unknown>;
   layout?: Extract<
     ProtocolStage,
@@ -237,27 +243,28 @@ const StageContent = ({
   const stageVariables = variablesOnStage(index)(id).toSorted((a, b) =>
     a[1].localeCompare(b[1], intl.locale),
   );
-  // Format literal names first: opaque React-node tokens hide the initial
-  // sound that selects Spanish "y" versus "e". Consume links by position so
-  // identical authored names still retain their own attribute targets.
-  let nextVariable = 0;
-  const stageVariableList = intl
-    .formatListToParts(stageVariables.map(([, name]) => name))
-    .map((part) => {
-      if (part.type === 'literal') return part.value;
-      const variable = stageVariables[nextVariable++];
-      if (!variable) return part.value;
+  // The list is formatted from the names, because a language can choose its
+  // list words by the name beside them (Spanish writes "Ana e Isabel" but
+  // "Ana y Juan"). Links are taken by position, so identical authored names
+  // still keep their own attribute targets. Each name is drawn isolated in
+  // the direction that the list's text isolates it in, so a name such as
+  // "1-2" reads right to left in a right-to-left list.
+  const stageVariableList = formatListNodes(
+    intl,
+    stageVariables.map(([, name]) => name),
+    (name, position, dir) => {
+      const variableId = stageVariables[position]?.[0];
       return (
-        <DualLink key={variable[0]} to={`#variable-${variable[0]}`}>
-          <bdi>{part.value}</bdi>
+        <DualLink to={`#variable-${variableId}`}>
+          <bdi dir={dir}>{name}</bdi>
         </DualLink>
       );
-    });
+    },
+  );
   const {
     subject,
     filter,
     skipLogic,
-    introductionPanel,
     dataSource,
     panelTitle,
     quickAdd,
@@ -434,7 +441,6 @@ const StageContent = ({
           <SkipLogic skipLogic={skipLogic} />
         </SectionFrame>
       )}
-      <IntroductionPanel introductionPanel={introductionPanel ?? null} />
       <MapOptions mapOptions={mapOptions ?? null} />
       <DataSource dataSource={dataSource ?? null} />
       <RosterPanel panelTitle={panelTitle ?? null} />
@@ -475,6 +481,9 @@ const StageContent = ({
         framing={framing ?? null}
         wording={pedigreeWording}
         nominationPrompts={nominationPrompts ?? null}
+        wordingSites={
+          type === 'FamilyPedigree' ? stageWordingSites(stage) : new Map()
+        }
       />
       {narrativePedigree && <NarrativePedigree {...narrativePedigree} />}
       <ScaffoldingStep scaffoldingStep={scaffoldingStep ?? null} />
@@ -504,13 +513,11 @@ const StageContent = ({
     </PrintedPage>
   );
 };
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 /**
  * A stage, and what its text that shows values can show: every value its
- * prompts or its form's fields could, so each value in its text reads as
- * the value it stands for wherever the summary prints it.
+ * prompts or its form's fields could, with the stage's conditions and uses
+ * of functions, so each value in its text reads as the value it stands for
+ * wherever the summary prints it.
  */
 const Stage = (props: StageProps) => {
   const { protocol } = useContext(SummaryContext);

@@ -6,7 +6,6 @@ import {
   fixtureStageId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import SubjectSection from '../../subject-picker/SubjectSection.tsx';
 import { background } from '../background.tsx';
 import {
@@ -36,10 +35,11 @@ const openImage = () => ({
  * Narrative stage does.
  */
 const openCirclesWithoutSkew = () => {
-  const { type, fields } = loadFixtureStage('sociogram-1');
+  const { id, type, fields } = loadFixtureStage('sociogram-1');
   return {
+    // The fixture's own stage, so its prompt ids are not used twice.
     stage: {
-      id: testId('sociogram-1-unsaid-skew'),
+      id,
       type,
       fields: { ...fields, background: { concentricCircles: 3 } },
     },

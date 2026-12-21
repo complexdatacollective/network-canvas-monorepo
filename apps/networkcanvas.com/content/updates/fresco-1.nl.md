@@ -1,3 +1,7 @@
+---
+translatedFrom: e59bb4181634f5b2f2ec924e8f19cd5f9b7f469a
+---
+
 # Fresco 1.0
 
 De eerste stabiele release van Fresco. Host het op je eigen server, upload protocollen die je in Architect hebt ontworpen en laat deelnemers Network Canvas-interviews afronden in hun webbrowser. [Lees de release notes](https://github.com/complexdatacollective/Fresco/releases/tag/v1.0.0).

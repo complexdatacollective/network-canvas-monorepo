@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import type { MessageDescriptor } from '@codaco/app-i18n/messages';
@@ -8,12 +8,14 @@ import type { DialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { parseSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  DEFAULT_LABEL,
   EdgeColorSequence,
   NodeColorSequence,
 } from '@codaco/protocol-validation';
 
 import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
 import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';
+import type { CodebookSubject } from '../../protocol-context.ts';
 import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
 import { stageDocument } from '../../stageDocument.ts';
 import type { ResourcePromotion } from '../../state/hooks.ts';
@@ -37,8 +39,9 @@ import {
 import {
   type CodebookEntityDraft,
   documentWithEntityProperties,
+  entityPropertiesAbsentFrom,
 } from '../editing.ts';
-import { useCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
+import { useOpenedCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
 import {
   refusedWrite,
   useCodebookSectionWrite,
@@ -94,12 +97,22 @@ export const editEntityLabels = defineMessages({
   },
 }) satisfies Record<RuleEntityTarget, MessageDescriptor>;
 
+const egoMessages = defineMessages({
+  editTitle: {
+    id: 'protocolBuilder.entitySelect.egoEditLabel',
+    defaultMessage: 'Edit the participant',
+    description:
+      'Title of the dialog in which the researcher edits the dynamic attributes that the codebook defines for the participant (the person being interviewed).',
+  },
+});
+
 /**
  * The draft a new type opens with.
  *
  * Seeded with the next colour of the palette, so a second type does not open
  * in the first one's colour, and a node with the shape and icon every
- * interface has always drawn one with.
+ * interface has always drawn one with, and with the default Label, which
+ * every node type has.
  */
 const DEFAULT_NODE_ICON = 'add-a-person';
 
@@ -120,6 +133,7 @@ export function newEntityDraft(
     color: palette[existingTypes % palette.length] ?? palette[0],
     shape: { default: 'circle' },
     icon: DEFAULT_NODE_ICON,
+    label: DEFAULT_LABEL,
   };
 }
 
@@ -133,12 +147,28 @@ export function newEntityDraft(
  * subject to be about; the id the type ends up with is the host's, read off
  * the write.
  */
-export type CodebookEntityEditorSession = Readonly<{
-  key: string;
-  entity: RuleEntityTarget;
-  typeId: string;
-  mode: 'create' | 'edit';
-}>;
+export type CodebookEntityEditorSession = Readonly<
+  (
+    | {
+        key: string;
+        entity: RuleEntityTarget;
+        typeId: string;
+        mode: 'create' | 'edit';
+      }
+    | {
+        key: string;
+        /** The participant, who is only ever edited. */
+        entity: 'ego';
+        mode: 'edit';
+      }
+  ) & {
+    /**
+     * The definition to open the editor to: `LABEL_DEFINITION_KEY` for a
+     * node type's Label, or the id of a dynamic attribute.
+     */
+    focus?: string;
+  }
+>;
 
 export type CodebookEntityEditorDialogProps = Readonly<{
   session: DialogSession<CodebookEntityEditorSession>;
@@ -194,23 +224,18 @@ function EntityEditorDialog({
   const setDirection = useSetEdgeTypeDirection();
   const partOfStageEdit = useStagedCodebookStore() !== undefined;
   const stageEdit = useContext(StageEditorFormContext);
-  const { entity, typeId, mode } = session;
-  const subject = useMemo(
-    () => ({ entity, type: typeId }) as const,
+  const { entity, mode } = session;
+  const typeId = session.entity === 'ego' ? '' : session.typeId;
+  const subject: CodebookSubject = useMemo(
+    () => (entity === 'ego' ? { entity } : { entity, type: typeId }),
     [entity, typeId],
   );
 
-  const liveDocument = useCodebookSectionDocument(
+  // Undefined until the protocol has been read, so the editor never opens
+  // the participant as empty and then deletes what it has on save.
+  const editedDocument = useOpenedCodebookSectionDocument(
     mode === 'edit' ? subject : undefined,
   );
-  /*
-    The section the edit opened against, kept for the case where it goes. A
-    collaborator deleting the type takes the document away under a researcher
-    who is mid-edit; what they have on screen is still their own work, so it
-    stays, and the save is refused for the reason it is actually refused.
-  */
-  const [openedDocument] = useState(liveDocument);
-  const editedDocument = liveDocument ?? openedDocument;
   // A node type may be stored without an icon, and the editor requires one:
   // the draft opens with the default so an unrelated change can be saved.
   const editedDraft = useMemo(
@@ -369,9 +394,14 @@ function EntityEditorDialog({
           subject,
           authoritativeDocument,
           draft: document,
-          unsetProperties: EDGE_TYPE_RULE_KEYS.filter(
-            (key) => !Object.hasOwn(document, key),
-          ),
+          // A type left without the edge type's own rules, or without what
+          // the save left out of its definitions, is saved without the keys.
+          unsetProperties: [
+            ...entityPropertiesAbsentFrom(document),
+            ...EDGE_TYPE_RULE_KEYS.filter(
+              (key) => !Object.hasOwn(document, key),
+            ),
+          ],
         }),
       promote,
     );
@@ -379,7 +409,11 @@ function EntityEditorDialog({
 
   const dialog = {
     title: intl.formatMessage(
-      mode === 'create' ? createEntityLabels[entity] : editEntityLabels[entity],
+      entity === 'ego'
+        ? egoMessages.editTitle
+        : mode === 'create'
+          ? createEntityLabels[entity]
+          : editEntityLabels[entity],
     ),
     open: session.open,
     onExitComplete,
@@ -398,7 +432,6 @@ function EntityEditorDialog({
           Object.keys(codebook[entity] ?? {}).length,
         )}
         readOnly={readOnly}
-        codebook={codebook}
         {...(edgeType === undefined ? {} : { edgeType })}
         existingEntityNames={existingEntityNames}
         onSubmit={(document, promote) => {
@@ -444,10 +477,10 @@ function EntityEditorDialog({
       sessionKey={session.key}
       dialog={dialog}
       subject={subject}
+      {...(session.focus === undefined ? {} : { focus: session.focus })}
       initialDraft={editedDraft}
       authoritativeDocument={editedDocument}
       readOnly={readOnly}
-      codebook={codebook}
       {...(edgeType === undefined ? {} : { edgeType })}
       existingEntityNames={existingEntityNames}
       onSubmit={(document, promote) =>
@@ -465,10 +498,9 @@ function EntityEditorDialog({
                   authoritativeDocument,
                   draft: document,
                   // A type left with no custom shapes is saved without the key,
-                  // which would otherwise keep the stored ones.
-                  ...(Object.hasOwn(document, 'customShapes')
-                    ? {}
-                    : { unsetProperties: ['customShapes'] }),
+                  // which would otherwise keep the stored ones; so is what the
+                  // save left out of the type's definitions.
+                  unsetProperties: entityPropertiesAbsentFrom(document),
                 }),
               promote,
             )

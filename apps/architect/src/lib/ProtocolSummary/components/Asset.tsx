@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
+import { formatListNodes, useAppIntl } from '@codaco/app-i18n/react';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import MiniTable from './MiniTable';
@@ -32,6 +32,16 @@ const Asset = ({ id, size = null }: AssetProps) => {
   const intl = useAppIntl();
   const { url, type, name, variables } = useAssetData(id);
   const isSvg = name?.toLowerCase().endsWith('.svg') ?? false;
+  // The list is formatted from the plain names, because a language can choose
+  // its list words by the name beside them (Spanish writes "Ana e Isabel" but
+  // "Ana y Juan"). Each name is isolated in the direction that the list's
+  // text isolates it in, so a name such as "2024" reads right to left in a
+  // right-to-left list.
+  const attributeList = formatListNodes(
+    intl,
+    variables ?? [],
+    (variable, _index, dir) => <bdi dir={dir}>{variable}</bdi>,
+  );
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -178,14 +188,7 @@ const Asset = ({ id, size = null }: AssetProps) => {
               intl.formatMessage(summaryMessages.type),
               intl.formatMessage(summaryMessages.network),
             ],
-            [
-              intl.formatMessage(summaryMessages.attributes),
-              intl.formatList(
-                variables.map((variable) => (
-                  <bdi key={variable}>{variable}</bdi>
-                )),
-              ),
-            ],
+            [intl.formatMessage(summaryMessages.attributes), attributeList],
           ]}
         />
       )}

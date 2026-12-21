@@ -7,6 +7,7 @@
 
 import {
   createContext,
+  Fragment,
   use,
   useCallback,
   useContext,
@@ -17,12 +18,20 @@ import {
   useSyncExternalStore,
 } from 'react';
 import type { ReactNode } from 'react';
-import type { IntlShape } from 'react-intl';
 
 import { isPseudoLocale } from './locales.ts';
 import type { AppLocale, CatalogMessages, CatalogSource } from './locales.ts';
-import { createAppIntl, formatMessageError } from './messages.ts';
-import type { AppIntlErrorHandler, MessageDescriptor } from './messages.ts';
+import {
+  createAppIntl,
+  formatListParts,
+  formatMessageError,
+  isolateDirection,
+} from './messages.ts';
+import type {
+  AppIntlErrorHandler,
+  IntlShape,
+  MessageDescriptor,
+} from './messages.ts';
 import { createPseudoIntl } from './pseudo.ts';
 
 type AppI18nContextValue = Readonly<{
@@ -66,17 +75,22 @@ const AppDirectionOverrideContext = createContext<
 const useDocumentEffect =
   typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
-let sharedDefaultIntl: IntlShape | undefined;
+const sharedDefaultIntl = new Map<AppLocale['direction'], IntlShape>();
 
 /**
  * The provider-less fallback: an English formatter over no catalog, so every
  * descriptor renders its defaultMessage. This is what lets shared packages
  * (fresco-ui, interview) adopt descriptors without requiring hosts to mount
- * anything.
+ * anything. It shows English left to right unless an `AppDirectionOverride`
+ * above says otherwise, and isolates values by that direction.
  */
-const getDefaultIntl = (): IntlShape => {
-  sharedDefaultIntl ??= createAppIntl({ locale: 'en' });
-  return sharedDefaultIntl;
+const getDefaultIntl = (direction: AppLocale['direction']): IntlShape => {
+  let intl = sharedDefaultIntl.get(direction);
+  if (intl === undefined) {
+    intl = createAppIntl({ locale: 'en', direction });
+    sharedDefaultIntl.set(direction, intl);
+  }
+  return intl;
 };
 
 export type AppI18nProviderProps = Readonly<{
@@ -388,8 +402,11 @@ export function useLocaleCatalog(
 export function useAppIntl(): IntlShape {
   const overlay = useContext(AppIntlOverlayContext);
   const context = useContext(AppI18nContext);
+  const directionOverride = useContext(AppDirectionOverrideContext);
   if (overlay !== null) return overlay;
-  return context === null ? getDefaultIntl() : context.intl;
+  return context === null
+    ? getDefaultIntl(directionOverride ?? 'ltr')
+    : context.intl;
 }
 
 /**
@@ -406,8 +423,13 @@ export type AppMessageOverride = (
  * answers for, in place of its catalog's wording, and every other message as
  * the formatter above it would. A host uses it for wording that comes from
  * somewhere other than a package catalog, such as a protocol that words the
- * interface itself. Everything else about the formatter, the locale included,
- * is the one above it.
+ * interface itself. Everything else about the formatter, the locale and the
+ * direction included, is the one above it.
+ *
+ * The text `override` returns is shown as it is: the formatter above does not
+ * isolate its values, so an override that puts names or other text that
+ * someone wrote among its words must isolate them itself (see `isolateValue`),
+ * by the direction of `useAppIntl().direction`.
  */
 export function AppIntlOverlay({
   override,
@@ -459,21 +481,26 @@ export function useAppLocale(): Readonly<{
 }
 
 /**
- * The writing direction of the language on screen. Works with or without a
- * mounted provider, as `useAppIntl` does: without one the text is the
- * descriptors' English, which is left to right.
+ * The writing direction of the language on screen: the direction of the
+ * formatter that `useAppIntl` returns, so the layout and the text that the
+ * formatter isolates cannot disagree. Works with or without a mounted
+ * provider, as `useAppIntl` does: without one the text is the descriptors'
+ * English, which is left to right unless an `AppDirectionOverride` says
+ * otherwise.
  */
 export function useAppDirection(): AppLocale['direction'] {
-  const override = useContext(AppDirectionOverrideContext);
-  const context = useContext(AppI18nContext);
-  return override ?? context?.locale.direction ?? 'ltr';
+  return useAppIntl().direction;
 }
 
 /**
  * Shows every language beneath it in one writing direction, whatever each
  * language's own is; `null` leaves them as declared. Every `AppI18nProvider`
- * beneath it, however deeply nested, then writes that direction to the
- * document and reports it from `useAppLocale` and `useAppDirection`.
+ * beneath it, however deeply nested, then shows its language in that
+ * direction: its formatter isolates values by it, and it writes it to the
+ * document and reports it from `useAppLocale` and `useAppDirection`. Without
+ * a provider beneath it, the English that `useAppIntl` falls back to is shown
+ * in that direction too. An override has no effect between a provider and
+ * the components beneath it: those keep the provider's direction.
  *
  * It exists for tools that have to look at an interface in a direction its
  * language does not have, such as Storybook's direction control, which reads
@@ -523,4 +550,40 @@ export function AppMessage({
 export function AppErrorMessage({ error }: Readonly<{ error: string }>) {
   const intl = useAppIntl();
   return <>{formatMessageError(error, intl) ?? error}</>;
+}
+
+/**
+ * `items` joined as `intl`'s language joins a list, with each item drawn as
+ * the React node that `renderItem` returns (a pill, a link, a `<bdi>`): the
+ * words that join the items, and each node in its place.
+ *
+ * `items` are the words that the reader sees for each item, because a
+ * language can choose the words that join a list by the first sound of an
+ * item (Spanish writes "Ana e Isabel" but "Ana y Juan"); see
+ * `formatListParts`. `renderItem` is given each of them, its index, and the
+ * `dir` that an element isolating it in the sentence takes
+ * (`isolateDirection`), so that an item such as "2024" reads right to left in
+ * a right-to-left list as it would in the list's text.
+ */
+export function formatListNodes(
+  intl: Pick<IntlShape, 'formatListToParts' | 'direction'>,
+  items: readonly string[],
+  renderItem: (
+    item: string,
+    index: number,
+    dir: ReturnType<typeof isolateDirection>,
+  ) => ReactNode,
+  options?: Parameters<IntlShape['formatListToParts']>[1],
+): ReactNode[] {
+  return formatListParts(
+    intl,
+    items,
+    (item, index) => (
+      // The list is drawn whole each time, so an item's place is its key.
+      <Fragment key={`item-${index}`}>
+        {renderItem(item, index, isolateDirection(item, intl.direction))}
+      </Fragment>
+    ),
+    options,
+  );
 }

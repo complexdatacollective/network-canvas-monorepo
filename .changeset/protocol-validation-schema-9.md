@@ -130,17 +130,19 @@ Schema 9:
   compares the answers to an encrypted node attribute. Rules are checked
   without the participant's passphrase, so such a rule only ever compared the
   encrypted text. A rule that only checks whether the attribute is answered
-  (`EXISTS` or `NOT_EXISTS`) still works, so schema 9 accepts it. A panel over
-  an external data file may still compare one, because that file's rows are
-  not encrypted. When `experiments.encryptedVariables` was on, the v8 to v9
-  migration removes the comparing rules and keeps the others. A filter that
-  this leaves with no rules is removed, and so is skip logic left with none,
-  so that stage is always shown; a stage shown only when a removed rule
-  matched may never have appeared before. A filter or skip logic that already
-  had no rules is left alone, and schema 9 still refuses it. Its migration
-  notes tell researchers to check those stages: rules joined with `AND` that
-  lose one match at least as often as before, and rules joined with `OR`
-  match at most as often.
+  (`EXISTS` or `NOT_EXISTS`) still works, so schema 9 accepts it. When `experiments.encryptedVariables` was on, the v8 to v9
+  migration removes the comparing rules from skip logic, stage filters and
+  the filters of panels that list the interview's network, and keeps the
+  other rules and their join. In a panel over an external data file it
+  removes every rule about an encrypted attribute, including `EXISTS` and
+  `NOT_EXISTS` rules, because no column of the file can be stored in an
+  encrypted attribute. A filter that this leaves with no rules is removed,
+  whatever its join, so it no longer limits whom its stage or panel shows.
+  Skip logic left with no rules is removed in the same way, so its stage is
+  always shown; a stage shown only when a removed rule matched may never have
+  appeared before. A filter or skip logic that already had no rules is left
+  alone, and schema 9 still refuses it. Its migration notes tell researchers
+  to check the stages that used the removed rules.
 - Schema 9 refuses two options of one ordinal or categorical attribute with
   the same value, compared as text (so `1` and `"1"` are the same value) but
   without folding case. The v8 to v9 migration keeps the first option with

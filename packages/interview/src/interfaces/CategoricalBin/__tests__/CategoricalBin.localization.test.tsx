@@ -8,7 +8,9 @@ import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import {
   asEntityAttributeReference,
   type LocalizationDeclaration,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -80,7 +82,7 @@ const protocolPayload: ProtocolPayload = {
   localization: { defaultLocale: 'en', locales: ['en', 'ar'] },
   codebook: {
     node: {
-      [NODE_TYPE]: {
+      [NODE_TYPE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -104,7 +106,7 @@ const protocolPayload: ProtocolPayload = {
             ],
           },
         },
-      },
+      }),
     },
     edge: {},
     ego: { variables: {} },

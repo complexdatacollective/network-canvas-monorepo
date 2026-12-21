@@ -25,11 +25,13 @@ Skip logic and filters are checked without the participant's passphrase, so they
 
 Architect won't let you encrypt an attribute while a rule compares its answers. Remove that rule first, or change it so that it only checks whether the attribute is answered.
 
-There is one exception. A panel that lists people from an external data file can still compare an encrypted attribute's answers, because the data in that file isn't encrypted.
+A side panel that adds nodes from a data file can't use an encrypted attribute in its filter at all. The data file is stored in the protocol without encryption, so none of its columns can be mapped to an encrypted attribute, and the nodes in the panel have no value for it.
 
-If you upgrade a schema 8 protocol that encrypts attributes, any skip logic or filter rule that compared the answers to one of them is removed. Under schema 8, these rules only ever compared the encrypted text, never the answer itself. Rules that only check whether an encrypted attribute is answered keep working, so they stay.
+If you migrate a schema 8 protocol that encrypts attributes to schema 9, any skip logic or filter rule that compared the answers to one of them is removed. Under schema 8, these rules only ever compared the encrypted text, never the answer itself. Rules that only check whether an encrypted attribute is answered keep working, so they stay.
 
-Skip logic that is left with no rules is removed, so its stage is now always shown. If a stage was set to show only when a removed rule matched, it may never have appeared before, so it may now appear for the first time. A filter that is left with no rules is removed too, so it no longer limits what its stage or panel shows.
+The filter of a side panel that adds nodes from a data file is different. Every rule in it about an encrypted attribute is removed, including a rule that only checks whether the attribute is answered. Under schema 8, these rules read the data file, which is not encrypted. In schema 9, no column of a data file can be stored in an encrypted attribute, so the nodes in the panel have no value for it.
+
+Skip logic that is left with no rules is removed, so it no longer hides or skips its stage. If a stage was set to show only when a removed rule matched, it may never have appeared before, so it may now appear for the first time. A filter that is left with no rules is removed too, so it no longer limits what its stage or panel shows.
 
 Check the stages that used the removed rules, because the rules that remain may now match differently. If all the rules had to match, the remaining ones match at least as often as before. If any one rule could match, they match at most as often.
 
@@ -39,7 +41,7 @@ You can still sort a list by an encrypted attribute, such as a name. Once the pa
 
 By default, a participant must choose a passphrase of at least 8 characters.
 
-To set your own limits, use the **Passphrase validation** section of the stage editor. Switch on **Minimum text length** to set the shortest passphrase that you will allow, and **Maximum text length** to set the longest. A minimum that you set always replaces the default of 8, even if yours is shorter. The minimum can't be longer than the maximum.
+To set your own limits, use the **Passphrase validation** section of the stage editor. Check **Minimum text length** to set the shortest passphrase that you will allow, and check **Maximum text length** to set the longest. A minimum that you set always replaces the default of 8, even if yours is shorter. The minimum can't be longer than the maximum.
 
 If you set a maximum shorter than 8 and no minimum, the default minimum is lowered to your maximum, so participants can still choose a passphrase. The stage editor shows the minimum that applies.
 
@@ -77,9 +79,9 @@ When exporting this data, the encrypted attributes will not be included in the e
 
 ### Answers protected by the experimental version
 
-In schema 8 protocols, the Anonymisation interface was an experimental feature, and it protected answers in an earlier format. Fresco and Interviewer never upgrade a protocol to schema 9, so a schema 8 protocol and its interviews keep running as schema 8, and answers protected this way can still be read there with the right passphrase.
+In schema 8 protocols, the Anonymisation interface was an experimental feature, and it protected answers in an earlier format. Fresco and Interviewer never migrate a protocol to schema 9, so a schema 8 protocol and its interviews keep running as schema 8, and answers protected this way can still be read there with the right passphrase.
 
-Upgrading a protocol to schema 9 in Architect creates a new protocol. Interviews that you collected with the schema 8 protocol stay with it, and the upgraded protocol protects new answers in the way described on this page. See [Schema version 9](/en/get-started/protocol-schema-information#schema-version-9) for what else changes when you migrate a protocol.
+Migrating a protocol to schema 9 in Architect creates a new protocol. Interviews that you collected with the schema 8 protocol stay with it, and the migrated protocol protects new answers in the way described on this page. See [Schema version 9](/en/get-started/protocol-schema-information#schema-version-9) for what else changes when you migrate a protocol.
 
 ### Best Practices
 

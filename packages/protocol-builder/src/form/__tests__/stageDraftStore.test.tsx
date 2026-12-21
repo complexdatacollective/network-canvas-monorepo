@@ -2,8 +2,17 @@ import { screen, waitFor } from '@testing-library/react';
 import { useEffect, useSyncExternalStore } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import {
+  selectField,
+  formEditor,
+  insertPicker,
+} from '../../sections/form-document/__tests__/formDocumentTesting.ts';
+import FormDocumentSection from '../../sections/form-document/FormDocumentSection.tsx';
 import SubjectSection from '../../sections/subject-picker/SubjectSection.tsx';
-import { fixtureStageId } from '../../testing/protocolFixture.ts';
+import {
+  fixtureStageId,
+  loadFixtureStage,
+} from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import {
   useStageDraftStore,
@@ -42,6 +51,28 @@ const openQuickAddStage = () =>
       </>
     ),
   });
+
+const ALTER_FORM = loadFixtureStage('alter-form-1');
+const ALTER_FORM_FIELDS = (
+  ALTER_FORM.fields.form as Readonly<{
+    fields: readonly Readonly<{ id: string }>[];
+  }>
+).fields;
+
+const openAlterForm = async () => {
+  const harness = renderStageEditor({
+    stageId: 'alter-form-1',
+    sections: (
+      <>
+        <DraftProbe />
+        <FormDocumentSection subject="node" />
+      </>
+    ),
+  });
+  await harness.opened();
+  const editor = await formEditor();
+  return { harness, editor };
+};
 
 /** Invents a node type from the subject picker, keeping the stage's own type. */
 const inventPlace = async (harness: ReturnType<typeof renderStageEditor>) => {
@@ -95,6 +126,34 @@ describe('the stage draft a host follows', () => {
 
     await waitFor(() => expect(seen.draft?.unsaved).toBe(true));
     expect(Object.keys(seen.draft?.codebook ?? {})).toHaveLength(1);
+  });
+
+  /**
+   * A new field dismissed before it was given an attribute leaves its entry
+   * in the form, so that Undo can bring the block back. A save leaves that
+   * entry out, so the draft a host follows does too: Preview is not refused
+   * for it, and the stage does not read as edited.
+   */
+  it('is the stage as before once a new field is dismissed untouched', async () => {
+    const { harness, editor } = await openAlterForm();
+    await waitFor(() => expect(seen.draft?.unsaved).toBe(false));
+    const before = seen.draft?.stage;
+    const [first] = ALTER_FORM_FIELDS;
+    if (first === undefined) throw new Error('The fixture has no field.');
+    // Selected: a new field goes in after it, never from its question.
+    await selectField(harness, editor, first.id);
+
+    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await insertPicker();
+    await waitFor(() => expect(seen.draft?.unsaved).toBe(true));
+
+    await harness.user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(seen.draft?.unsaved).toBe(false));
+    expect(seen.draft?.stage).toEqual(before);
   });
 
   it('has nothing to lose again once the stage is saved', async () => {

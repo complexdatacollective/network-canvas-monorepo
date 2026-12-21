@@ -5,7 +5,10 @@ import {
   createAppIntl,
   createMessageError,
   defineMessage,
+  FIRST_STRONG_ISOLATE as FSI,
   formatMessageError,
+  messageErrorValues,
+  POP_DIRECTIONAL_ISOLATE as PDI,
 } from '../messages.ts';
 
 const message = defineMessage({
@@ -77,6 +80,33 @@ describe('message errors across string result boundaries', () => {
       ),
     ).toBe('Dependencias ausentes: node-a y node-b.');
   });
+  it('isolates each item of a transported list on its own', () => {
+    const listMessage = defineMessage({
+      id: 'test.error.types',
+      defaultMessage: 'Edge types {types} have no pair.',
+      description: 'Test error sentence with a list of names.',
+    });
+    const quoted = defineMessage({
+      id: 'test.error.quoted',
+      defaultMessage: '"{name}"',
+      description: 'Test name in quotation marks.',
+    });
+    const error = createMessageError(listMessage, {
+      types: {
+        list: [
+          'أصدقاء!',
+          'Ann',
+          { messageError: createMessageError(quoted, { name: 'زملاء' }) },
+        ],
+      },
+    });
+    // Each name is isolated on its own, and the list as a whole is not
+    // isolated again: its own words are English.
+    expect(formatMessageError(error, createAppIntl({ locale: 'en' }))).toBe(
+      `Edge types ${FSI}أصدقاء!${PDI}, Ann, and "${FSI}زملاء${PDI}" have no pair.`,
+    );
+  });
+
   it.each([message.defaultMessage, parse(message.defaultMessage)])(
     'retains source or production AST defaults without capturing a locale',
     (defaultMessage) => {
@@ -146,5 +176,12 @@ describe('message errors across string result boundaries', () => {
     expect(() => createMessageError(message, { count: Number.NaN })).toThrow(
       'serializable',
     );
+  });
+
+  it('reads back the values an error was created with, and nothing from ordinary text', () => {
+    const error = createMessageError(message, { count: 2, name: 'Ada' });
+
+    expect(messageErrorValues(error)).toEqual({ count: 2, name: 'Ada' });
+    expect(messageErrorValues('Cannot save.')).toBeUndefined();
   });
 });

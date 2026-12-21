@@ -1,19 +1,70 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import type { Codebook } from '@codaco/protocol-validation';
 
+import ColumnMappingSection from '../../../../sections/data-file-columns/ColumnMappingSection.tsx';
+import NameGeneratorPromptsSection from '../../../../sections/name-generator-prompts/NameGeneratorPromptsSection.tsx';
+import { changeSubjectTo } from '../../../../sections/subject-picker/__tests__/changeSubject.ts';
+import SubjectSection from '../../../../sections/subject-picker/SubjectSection.tsx';
 import {
   fixtureStageId,
   fixtureTypeId,
+  fixtureVariableId,
 } from '../../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../../testing/testId.ts';
+import { testId, testVariableId } from '../../../../testing/testId.ts';
+import { writeInto } from '../../../__tests__/writeInto.ts';
 import CardDisplaySection from '../CardDisplaySection.tsx';
 import ExternalDataSourceSection from '../ExternalDataSourceSection.tsx';
 import SearchOptionsSection from '../SearchOptionsSection.tsx';
 import SortOptionsSection from '../SortOptionsSection.tsx';
+
+/**
+ * The data file whose inspection is held open, and the handle that lets it
+ * answer. The harness's host answers at once, so a file that is still being
+ * read is held here, for the one resource that a test names.
+ */
+let heldFile: string | undefined;
+let releaseHeldFile: (() => void) | undefined;
+
+vi.mock('../../../../resources/client.tsx', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../../../resources/client.tsx')>();
+  const { useMemo } = await import('react');
+  return {
+    ...actual,
+    useResourceClient: () => {
+      const client = actual.useResourceClient();
+      // Held for the life of the edit, as the real client is: a fresh object
+      // every render would run every effect that reads a resource again.
+      // oxlint-disable-next-line react-hooks/rules-of-hooks
+      return useMemo(() => {
+        const held = heldFile;
+        if (held === undefined) return client;
+        return {
+          ...client,
+          inspect: async (resourceId: string) => {
+            if (resourceId !== held) return client.inspect(resourceId);
+            await new Promise<void>((resolve) => {
+              releaseHeldFile = resolve;
+            });
+            return client.inspect(resourceId);
+          },
+        };
+      }, [client]);
+    },
+  };
+});
+
+afterEach(() => {
+  heldFile = undefined;
+  releaseHeldFile?.();
+  releaseHeldFile = undefined;
+});
 
 /**
  * A roster stage carrying exactly the configuration a test needs. The fixture's
@@ -38,6 +89,113 @@ const rosterWith = (fields: SectionDoc) => ({
     ...fields,
   },
 });
+
+const PERSON = { entity: 'node', typeName: 'person' } as const;
+const NAME = fixtureVariableId(PERSON, 'name');
+const AGE = fixtureVariableId(PERSON, 'age');
+
+/**
+ * The fixture's data file with the mapping that the fixture's roster stage
+ * has: its `name` and `age` columns are stored in the attributes of those
+ * names. Card, sort and search settings choose from these two attributes.
+ */
+const ROSTER_DATA = {
+  dataSource: 'roster_data',
+  columnMapping: [
+    { column: 'name', variable: NAME },
+    { column: 'age', variable: AGE },
+  ],
+};
+
+/**
+ * What a setting is called when it names an attribute to which no column is
+ * mapped. `nickname` is not an attribute of the node type, so it is named by
+ * the id that the setting holds.
+ */
+const UNMAPPED_NICKNAME =
+  'nickname — no column of the data file is mapped to this attribute';
+
+const COMPOSER_NAME = fixtureVariableId(PERSON, 'composerName');
+const PERSON_TYPE = fixtureTypeId('node', 'person');
+
+/**
+ * A data file with a `score` column, which no attribute of the fixture's
+ * person type is named after. Its values are numbers.
+ */
+const SCORED_ROSTER = {
+  assets: {
+    scored_roster_data: {
+      name: 'Scored roster',
+      type: 'network',
+      source: 'scored-roster.json',
+    },
+  },
+  assetBytes: {
+    'scored-roster.json': JSON.stringify({
+      nodes: [
+        { attributes: { name: 'Ama', score: 12 } },
+        { attributes: { name: 'Kofi', score: 7 } },
+      ],
+    }),
+  },
+} as const;
+
+/** The attribute of the person type with this name, as the editor shows it. */
+const personAttributeNamed = (
+  harness: Readonly<{ editorCodebook(): Readonly<Codebook> }>,
+  name: string,
+) => {
+  const variables = harness.editorCodebook().node?.[PERSON_TYPE]?.variables;
+  const found = Object.entries(variables ?? {}).find(
+    ([, variable]) => variable.name === name,
+  );
+  return found === undefined ? undefined : { id: found[0], variable: found[1] };
+};
+
+/** The rows of the table that maps the data file's columns to attributes. */
+const mappingRows = async () => {
+  const table = await screen.findByRole('table');
+  return within(table)
+    .getAllByRole('row')
+    .filter((row) => within(row).queryAllByRole('cell').length > 0);
+};
+
+/** The headings of the columns that the mapping table lists, in its order. */
+const mappingHeadings = async () =>
+  (await mappingRows()).map(
+    (row) =>
+      within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent,
+  );
+
+/** The row of the mapping table for the column with this heading. */
+const mappingRow = async (heading: string) => {
+  let found: HTMLElement | undefined;
+  await waitFor(async () => {
+    found = (await mappingRows()).find(
+      (row) =>
+        within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent ===
+        heading,
+    );
+    expect(found).toBeDefined();
+  });
+  if (found === undefined) throw new Error(`no row for ${heading}`);
+  return found;
+};
+
+/** What the last cell of a mapping row says about its column. */
+const statusOf = (row: HTMLElement) =>
+  within(row).getAllByRole('cell').at(-1)?.textContent;
+
+/** The control that changes the type of a mapping row's attribute, if any. */
+const typeControlIn = (row: HTMLElement) =>
+  within(row).queryByRole('combobox', { name: /^Type/ });
+
+/** The control that chooses a row's attribute, before any Type control. */
+const attributeControlIn = (row: HTMLElement) => {
+  const [control] = within(row).getAllByRole('combobox');
+  if (control === undefined) throw new Error('The row has no attribute.');
+  return control;
+};
 
 const optionsOf = (name: RegExp | string) =>
   within(screen.getByRole('combobox', { name }))
@@ -109,24 +267,25 @@ const reopenSaved = (
 };
 
 /**
- * A roster whose lists name `nickname`, which the fixture's data file does not
- * carry — the state a stage reaches when the file behind it is replaced with
- * one shaped differently, or when the protocol was authored against another
- * file entirely. `dataSource` never changes, so `BuilderSection`'s `resetOn`
- * does not fire and the rows stand.
+ * A roster whose lists name `nickname`, to which no column of the stage's
+ * data file is mapped — the state a stage reaches when another file is
+ * chosen, or when the attribute is deleted from the codebook. `nickname` is
+ * not an attribute of the node type at all, so it is named by its id.
  */
+const lostColumnCardOptions = {
+  additionalProperties: [
+    {
+      id: testId('card-nickname'),
+      variable: 'nickname',
+      label: { 'en-US': 'Nickname' },
+    },
+  ],
+};
+
 const rosterNamingALostColumn = () =>
   rosterWith({
-    dataSource: 'roster_data',
-    cardOptions: {
-      additionalProperties: [
-        {
-          id: testId('card-nickname'),
-          variable: 'nickname',
-          label: { 'en-US': 'Nickname' },
-        },
-      ],
-    },
+    ...ROSTER_DATA,
+    cardOptions: lostColumnCardOptions,
     sortOptions: {
       sortOrder: [
         {
@@ -146,19 +305,23 @@ const rosterNamingALostColumn = () =>
   });
 
 describe("a roster stage's data file", () => {
-  it('shows what the chosen file holds', async () => {
+  it('lists the columns of the chosen file in the order of the file, with the attribute that stores each', async () => {
     renderStageEditor({
       stageId: fixtureStageId('name-generator-roster-1'),
-      sections: <ExternalDataSourceSection />,
+      sections: (
+        <>
+          <ExternalDataSourceSection />
+          <ColumnMappingSection />
+        </>
+      ),
     });
 
     // Read from the file through the resource gateway, not from the codebook:
     // a roster is external data and its columns are whatever it contains.
-    expect(
-      await screen.findByText(
-        'The people in it carry these attributes: age and name.',
-      ),
-    ).toBeInTheDocument();
+    expect(await mappingHeadings()).toEqual(['name', 'age']);
+    expect(statusOf(await mappingRow('name'))).toBe('Matched by name');
+    expect(statusOf(await mappingRow('age'))).toBe('Matched by name');
+    expect(screen.getByText(/2 of 2 columns are mapped\./)).toBeInTheDocument();
   });
 
   it('refuses to save a roster stage with no data file', async () => {
@@ -174,17 +337,17 @@ describe("a roster stage's data file", () => {
   });
 
   /**
-   * Every other roster section names a column of this file, so a different
-   * file makes every one of those a reference to something that may not be
-   * there. Leaving them would put a stage half-describing the old file into
-   * the protocol, which the schema accepts and the interview renders as an
-   * empty card.
+   * Choosing another file keeps the mapping (`useMaintainedColumnMapping`).
+   * A column that the new file does not have is marked, and the stage cannot
+   * be saved until its row is removed. Once it is, a card, sort or search
+   * setting that names its attribute is refused, because no column is mapped
+   * to that attribute any more.
    */
-  it('clears everything chosen from the old file when the file changes', async () => {
+  it('marks a mapped column that a newly chosen file does not have, and refuses to save until it is removed', async () => {
     const harness = renderStageEditor({
       stageId: fixtureStageId('name-generator-roster-1'),
       // A second data file: the protocol ships one roster, and choosing it
-      // again is not a change at all.
+      // again is not a change at all. It has a `name` column and no `age`.
       assets: {
         second_roster_data: {
           name: 'Second roster',
@@ -194,12 +357,13 @@ describe("a roster stage's data file", () => {
       },
       assetBytes: {
         'second-roster.json': JSON.stringify({
-          nodes: [{ attributes: { nickname: 'Ama' } }],
+          nodes: [{ attributes: { name: 'Ama', nickname: 'A' } }],
         }),
       },
       sections: (
         <>
           <ExternalDataSourceSection />
+          <ColumnMappingSection />
           <CardDisplaySection />
           <SortOptionsSection />
           <SearchOptionsSection />
@@ -214,11 +378,812 @@ describe("a roster stage's data file", () => {
       await screen.findByRole('button', { name: 'Second roster' }),
     );
 
+    await waitFor(async () =>
+      expect(await mappingHeadings()).toEqual(['name', 'nickname', 'age']),
+    );
+    expect(statusOf(await mappingRow('age'))).toBe('Not in the data file');
+    expect(statusOf(await mappingRow('nickname'))).toBe('Not included');
+    expect(await harness.submit()).toBeNull();
+    expect(
+      screen.getByText(
+        'Some of the columns that are mapped are not in the data file. Remove their rows, or choose a data file that has these columns.',
+      ),
+    ).toBeInTheDocument();
+
+    await harness.user.click(
+      within(await mappingRow('age')).getByRole('button', { name: 'Remove' }),
+    );
+
+    // The fixture's card and sort settings name `age`, which no column is
+    // mapped to now, so each is shown by name with the reason.
+    await waitFor(() =>
+      expect(optionIn(/Additional display properties/, AGE)?.textContent).toBe(
+        'age — no column of the data file is mapped to this attribute',
+      ),
+    );
+    expect(await harness.submit()).toBeNull();
+
+    await removeTheOnlyRow(harness, /Additional display properties/);
+    await removeTheOnlyRow(harness, /Sort rule/);
+    await removeTheOnlyRow(harness, /Sortable properties/);
+    await harness.user.click(
+      screen.getByRole('checkbox', {
+        name: 'age — no column of the data file is mapped to this attribute',
+      }),
+    );
     const request = await harness.submit();
     expect(request?.stageDocument.dataSource).toBe('second_roster_data');
-    expect(request?.stageDocument.cardOptions).toBeUndefined();
-    expect(request?.stageDocument.sortOptions).toBeUndefined();
-    expect(request?.stageDocument.searchOptions).toBeUndefined();
+    expect(request?.stageDocument.columnMapping).toEqual([
+      { column: 'name', variable: NAME },
+    ]);
+    expect(request?.stageDocument.searchOptions).toEqual({
+      fuzziness: 0.4,
+      matchProperties: [NAME],
+    });
+  });
+
+  /**
+   * A mapping is made for one data file. Until a newly chosen file has been
+   * read, the stage has only the old file's mapping, and saving it with the
+   * new file would store columns that the new file may not have, so the save
+   * waits for the file and says so. Once the file has been read, its columns
+   * are mapped and the stage saves.
+   */
+  it('refuses to save while a newly chosen data file is still being read', async () => {
+    heldFile = 'second_roster_data';
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('name-generator-roster-1'),
+      assets: {
+        second_roster_data: {
+          name: 'Second roster',
+          type: 'network',
+          source: 'second-roster.json',
+        },
+      },
+      assetBytes: {
+        'second-roster.json': JSON.stringify({
+          nodes: [{ attributes: { age: 40, name: 'Ama' } }],
+        }),
+      },
+      sections: (
+        <>
+          <ExternalDataSourceSection />
+          <ColumnMappingSection />
+        </>
+      ),
+    });
+
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Change the data file' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Second roster' }),
+    );
+    await waitFor(() => expect(releaseHeldFile).toBeDefined());
+
+    expect(await harness.submit()).toBeNull();
+    expect(
+      await screen.findByText(
+        'The data file is still being read, so its columns are not mapped yet. Save again in a moment.',
+      ),
+    ).toBeInTheDocument();
+
+    releaseHeldFile?.();
+    await waitFor(async () =>
+      expect(await mappingHeadings()).toEqual(['age', 'name']),
+    );
+    const request = await harness.submit();
+    expect(request?.stageDocument.dataSource).toBe('second_roster_data');
+    // In the order of the new file.
+    expect(request?.stageDocument.columnMapping).toEqual([
+      { column: 'age', variable: AGE },
+      { column: 'name', variable: NAME },
+    ]);
+  });
+
+  /**
+   * A newly chosen file that cannot be read has no columns to map, so the
+   * stage cannot be saved with it: the mapping that it has was made for the
+   * old file.
+   */
+  it('refuses to save with a newly chosen data file that cannot be read', async () => {
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('name-generator-roster-1'),
+      assets: {
+        broken_roster: {
+          name: 'Broken Roster',
+          type: 'network',
+          source: 'broken.json',
+        },
+      },
+      sections: (
+        <>
+          <ExternalDataSourceSection />
+          <ColumnMappingSection />
+        </>
+      ),
+    });
+
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Change the data file' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Broken Roster' }),
+    );
+    expect(
+      await screen.findByText('This data file could not be read'),
+    ).toBeInTheDocument();
+
+    expect(await harness.submit()).toBeNull();
+    expect(
+      await screen.findByText(
+        'The data file could not be read, so its columns could not be mapped to attributes. Choose another data file, or try again later.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  /**
+   * The mapping names attributes of the stage's node type, so another type
+   * needs a mapping of its own. The data file is kept, and its columns are
+   * mapped to the new type's attributes: the file's `name` column to the
+   * `name` attribute that `family member` is given here, and its `age` column
+   * to nothing, because `family member` has no `age` attribute.
+   */
+  it('maps the data file’s columns afresh when the node type changes', async () => {
+    const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
+    const FAMILY_MEMBER_NAME = testVariableId('family member name');
+    const harness = renderStageEditor({
+      stage: rosterWith(ROSTER_DATA),
+      sections: (
+        <>
+          <SubjectSection entity="node" />
+          <ExternalDataSourceSection />
+          <ColumnMappingSection />
+          <NameGeneratorPromptsSection />
+        </>
+      ),
+    });
+
+    await mappingRow('age');
+    const familyMember = harness.protocolSections()[
+      sectionId({ kind: 'codebookNode', typeId: FAMILY_MEMBER })
+    ] as SectionDoc;
+    harness.receiveCodebookUpdate({
+      node: {
+        [FAMILY_MEMBER]: {
+          ...familyMember,
+          variables: {
+            ...(familyMember.variables as SectionDoc),
+            [FAMILY_MEMBER_NAME]: { name: 'name', type: 'text' },
+          },
+        },
+      },
+    });
+    await changeSubjectTo(harness.user, 'family member');
+    // The questions were about the old type, so the change removed them.
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    await writeInto(
+      harness,
+      await screen.findByRole('textbox', { name: 'Prompt text' }),
+      'Select family members from the roster',
+    );
+    await harness.user.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    const request = await harness.submit();
+    expect(request?.stageDocument.subject).toEqual({
+      entity: 'node',
+      types: [FAMILY_MEMBER],
+    });
+    expect(request?.stageDocument.dataSource).toBe('roster_data');
+    expect(request?.stageDocument.columnMapping).toEqual([
+      { column: 'name', variable: FAMILY_MEMBER_NAME },
+    ]);
+  });
+
+  /**
+   * A newly chosen file keeps the attributes that the old file's columns
+   * were mapped to, and its own new columns are mapped automatically.
+   */
+  it('keeps the mapping when a file with the old file’s columns and more is chosen, and maps the new columns', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({
+        ...ROSTER_DATA,
+        // `name` is stored in an attribute that is not called `name`, which
+        // only the researcher could have chosen.
+        columnMapping: [
+          { column: 'name', variable: COMPOSER_NAME },
+          { column: 'age', variable: AGE },
+        ],
+      }),
+      assets: {
+        wider_roster_data: {
+          name: 'Wider roster',
+          type: 'network',
+          source: 'wider-roster.json',
+        },
+      },
+      assetBytes: {
+        'wider-roster.json': JSON.stringify({
+          nodes: [
+            {
+              attributes: {
+                name: 'Ama',
+                age: 30,
+                relationship_to_ego: 'Friend',
+              },
+            },
+          ],
+        }),
+      },
+      sections: (
+        <>
+          <ExternalDataSourceSection />
+          <ColumnMappingSection />
+        </>
+      ),
+    });
+
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Change the data file' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Wider roster' }),
+    );
+    await waitFor(async () =>
+      expect(await mappingHeadings()).toEqual([
+        'name',
+        'age',
+        'relationship_to_ego',
+      ]),
+    );
+
+    const request = await harness.submit();
+    expect(request?.stageDocument.dataSource).toBe('wider_roster_data');
+    // In the order in which the file's columns are read.
+    expect(request?.stageDocument.columnMapping).toEqual([
+      { column: 'name', variable: COMPOSER_NAME },
+      { column: 'age', variable: AGE },
+      {
+        column: 'relationship_to_ego',
+        variable: fixtureVariableId(PERSON, 'relationship_to_ego'),
+      },
+    ]);
+  });
+
+  /**
+   * A stage can be saved after another file is chosen and before that file
+   * has been read, and the data file can be changed by an undo or by another
+   * editor. Each leaves the stage naming one file with a mapping made for
+   * another, which is marked in the same way as a replaced file.
+   */
+  it('marks a mapped column that the data file does not have when a stage is opened', async () => {
+    const harness = renderStageEditor({
+      assets: {
+        second_roster_data: {
+          name: 'Second roster',
+          type: 'network',
+          source: 'second-roster.json',
+        },
+      },
+      assetBytes: {
+        'second-roster.json': JSON.stringify({
+          nodes: [{ attributes: { name: 'Ama', nickname: 'A' } }],
+        }),
+      },
+      stage: rosterWith({
+        dataSource: 'second_roster_data',
+        // The mapping of the first file, which has an `age` column that the
+        // second file does not have.
+        columnMapping: ROSTER_DATA.columnMapping,
+      }),
+      sections: <ColumnMappingSection />,
+    });
+
+    expect(statusOf(await mappingRow('age'))).toBe('Not in the data file');
+    expect(await harness.submit()).toBeNull();
+
+    await harness.user.click(
+      within(await mappingRow('age')).getByRole('button', { name: 'Remove' }),
+    );
+    const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([
+      { column: 'name', variable: NAME },
+    ]);
+  });
+
+  it('keeps the mapping that a stage arrives with when the stage is opened', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({
+        dataSource: 'roster_data',
+        // Only `age` is mapped, although the file also has a `name` column.
+        columnMapping: [{ column: 'age', variable: AGE }],
+      }),
+      sections: <ColumnMappingSection />,
+    });
+
+    expect(statusOf(await mappingRow('name'))).toBe('Not included');
+    const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([
+      { column: 'age', variable: AGE },
+    ]);
+  });
+
+  it('keeps a mapping that maps no column', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({ dataSource: 'roster_data', columnMapping: [] }),
+      sections: <ColumnMappingSection />,
+    });
+
+    expect(statusOf(await mappingRow('name'))).toBe('Not included');
+    expect(statusOf(await mappingRow('age'))).toBe('Not included');
+    const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([]);
+  });
+
+  it('stores a mapping that maps no column when no column matches an attribute', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({ dataSource: 'unmatched_roster_data' }),
+      assets: {
+        unmatched_roster_data: {
+          name: 'Unmatched roster',
+          type: 'network',
+          source: 'unmatched-roster.json',
+        },
+      },
+      assetBytes: {
+        'unmatched-roster.json': JSON.stringify({
+          nodes: [{ attributes: { colour: 'Red' } }],
+        }),
+      },
+      sections: <ColumnMappingSection />,
+    });
+
+    await waitFor(async () =>
+      expect(statusOf(await mappingRow('colour'))).toBe('Not included'),
+    );
+    const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([]);
+  });
+
+  it('keeps the mapping when the researcher unmaps every column', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith(ROSTER_DATA),
+      sections: <ColumnMappingSection />,
+    });
+
+    for (const heading of ['name', 'age']) {
+      await harness.user.click(attributeControlIn(await mappingRow(heading)));
+      await harness.user.click(
+        await screen.findByRole('option', {
+          name: 'Leave this column unmapped',
+        }),
+      );
+      await waitFor(async () =>
+        expect(statusOf(await mappingRow(heading))).toBe('Not included'),
+      );
+    }
+    const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([]);
+  });
+
+  it('maps the columns of a stage that has a data file and no mapping', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({ dataSource: 'roster_data' }),
+      sections: <ColumnMappingSection />,
+    });
+
+    await waitFor(async () =>
+      expect(statusOf(await mappingRow('age'))).toBe('Matched by name'),
+    );
+    const request = await harness.submit();
+    // In the order in which the file's columns are read.
+    expect(request?.stageDocument.columnMapping).toEqual([
+      { column: 'name', variable: NAME },
+      { column: 'age', variable: AGE },
+    ]);
+  });
+
+  /**
+   * The network exporter writes a categorical attribute to a CSV file as a
+   * true or false column for each option, headed `<attribute>_<option>`.
+   */
+  it('maps a column headed with an attribute’s name and one of its options to that option', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({ dataSource: 'exported_roster_data' }),
+      assets: {
+        exported_roster_data: {
+          name: 'Exported roster',
+          type: 'network',
+          source: 'exported-roster.csv',
+        },
+      },
+      assetBytes: {
+        'exported-roster.csv': 'name,contactType_call\nAma,true\nKofi,false\n',
+      },
+      sections: <ColumnMappingSection />,
+    });
+
+    await waitFor(async () =>
+      expect(statusOf(await mappingRow('contactType_call'))).toBe(
+        'Matched by name',
+      ),
+    );
+    expect(
+      screen.getByText(/2 of 2 columns are mapped\./).closest('p')?.textContent,
+    ).toContain('2 were mapped automatically');
+    const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([
+      { column: 'name', variable: NAME },
+      {
+        column: 'contactType_call',
+        variable: fixtureVariableId(PERSON, 'contactType'),
+        option: 'call',
+      },
+    ]);
+  });
+
+  /**
+   * A column that no attribute is named after can be stored in a new
+   * attribute, named after its heading. The attribute starts at the type its
+   * values suggest, and the researcher can change that type while the
+   * attribute is new.
+   */
+  it('creates an attribute for a column, of the type that its values suggest', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({ dataSource: 'scored_roster_data' }),
+      assets: SCORED_ROSTER.assets,
+      assetBytes: SCORED_ROSTER.assetBytes,
+      sections: <ColumnMappingSection />,
+    });
+
+    expect(statusOf(await mappingRow('score'))).toBe('Not included');
+    expect(
+      screen.getByText(/1 of 2 columns is mapped\./).closest('p')?.textContent,
+    ).toContain('One was mapped automatically');
+    await harness.user.click(
+      within(await mappingRow('score')).getByRole('combobox'),
+    );
+    await harness.user.click(
+      await screen.findByRole('option', {
+        name: /Create a new attribute named score/,
+      }),
+    );
+
+    await waitFor(async () =>
+      expect(statusOf(await mappingRow('score'))).toBe('New attribute'),
+    );
+    // The new attribute is named after the column, but was not matched to
+    // it, so the summary still counts one automatic match.
+    const summary = screen
+      .getByText(/2 of 2 columns are mapped\./)
+      .closest('p')?.textContent;
+    expect(summary).toContain('One was mapped automatically');
+    expect(summary).not.toContain('were mapped automatically');
+    const created = personAttributeNamed(harness, 'score');
+    expect(created?.variable).toMatchObject({ name: 'score', type: 'number' });
+    // The Type list starts at the type that the column's values suggest.
+    const type = within(await mappingRow('score')).getByRole('combobox', {
+      name: /Type/,
+    });
+    expect(type).toHaveTextContent('Number');
+
+    await harness.user.click(type);
+    await harness.user.click(
+      await screen.findByRole('option', { name: 'Text' }),
+    );
+    await waitFor(() =>
+      expect(personAttributeNamed(harness, 'score')?.variable.type).toBe(
+        'text',
+      ),
+    );
+
+    const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([
+      { column: 'name', variable: NAME },
+      { column: 'score', variable: created?.id },
+    ]);
+    expect(
+      harness.hostCodebook().node?.[PERSON_TYPE]?.variables?.[
+        created?.id ?? ''
+      ],
+    ).toMatchObject({ name: 'score', type: 'text' });
+  });
+
+  /**
+   * Whether a row offers a Type control is read from the protocol
+   * (`columnAttributeTypeCanChange`): the fixture's roster stage maps `age`,
+   * which nothing but that stage uses, as an attribute that the 8→9
+   * migration created for a column is used.
+   */
+  it('offers a Type control for a mapped attribute that nothing else uses, however it was created', async () => {
+    renderStageEditor({
+      stageId: fixtureStageId('name-generator-roster-1'),
+      sections: <ColumnMappingSection />,
+    });
+
+    const age = await mappingRow('age');
+    expect(statusOf(age)).toBe('Matched by name');
+    expect(typeControlIn(age)).toHaveTextContent('Number');
+    // A form asks `name`, so changing its type could make the form invalid.
+    expect(typeControlIn(await mappingRow('name'))).toBeNull();
+  });
+
+  it('offers a Type control for an attribute that another stage maps from the same column of the same file', async () => {
+    renderStageEditor({
+      stage: rosterWith(ROSTER_DATA),
+      sections: <ColumnMappingSection />,
+    });
+
+    // The fixture's own roster stage maps the `age` column of this file to
+    // `age` too, so the same values are checked against the same type.
+    const age = await mappingRow('age');
+    expect(statusOf(age)).toBe('Matched by name');
+    expect(typeControlIn(age)).toHaveTextContent('Number');
+  });
+
+  it('offers no Type control for an attribute that another stage maps from another file', async () => {
+    renderStageEditor({
+      stage: rosterWith({
+        dataSource: 'scored_roster_data',
+        columnMapping: [
+          { column: 'name', variable: NAME },
+          { column: 'score', variable: AGE },
+        ],
+      }),
+      assets: SCORED_ROSTER.assets,
+      assetBytes: SCORED_ROSTER.assetBytes,
+      sections: <ColumnMappingSection />,
+    });
+
+    // The fixture's own roster stage maps the `age` column of its file to
+    // `age`, and those values might not be stored in another type.
+    const score = await mappingRow('score');
+    expect(within(score).getAllByRole('combobox')[0]).toHaveTextContent('age');
+    expect(typeControlIn(score)).toBeNull();
+  });
+
+  it('offers the Type control of an attribute created for a column again when the stage is opened again', async () => {
+    const first = renderStageEditor({
+      stage: rosterWith({ dataSource: 'scored_roster_data' }),
+      assets: SCORED_ROSTER.assets,
+      assetBytes: SCORED_ROSTER.assetBytes,
+      sections: <ColumnMappingSection />,
+    });
+    await first.user.click(
+      within(await mappingRow('score')).getByRole('combobox'),
+    );
+    await first.user.click(
+      await screen.findByRole('option', {
+        name: /Create a new attribute named score/,
+      }),
+    );
+    await waitFor(async () =>
+      expect(statusOf(await mappingRow('score'))).toBe('New attribute'),
+    );
+    const saved = await first.submit();
+    if (saved === null) throw new Error('The stage was not saved.');
+    const person = first.protocolSections()[
+      sectionId({ kind: 'codebookNode', typeId: PERSON_TYPE })
+    ] as SectionDoc;
+    first.unmount();
+
+    // The file is held until the codebook that the save wrote has arrived,
+    // as it has when a host opens the stage again.
+    heldFile = 'scored_roster_data';
+    const { id: _id, type: _type, ...fields } = saved.stageDocument;
+    const second = renderStageEditor({
+      stage: {
+        id: testId('roster-under-test'),
+        type: 'NameGeneratorRoster',
+        fields,
+      },
+      assets: SCORED_ROSTER.assets,
+      assetBytes: SCORED_ROSTER.assetBytes,
+      sections: <ColumnMappingSection />,
+    });
+    second.receiveCodebookUpdate({ node: { [PERSON_TYPE]: person } });
+    await waitFor(() => expect(releaseHeldFile).toBeDefined());
+    releaseHeldFile?.();
+
+    // No longer new, and its type can still be changed.
+    const score = await mappingRow('score');
+    await waitFor(() => expect(statusOf(score)).toBe('Matched by name'));
+    expect(typeControlIn(score)).toHaveTextContent('Number');
+  });
+
+  it('offers no new attribute for a column whose heading differs from an attribute’s name only in letter case', async () => {
+    const { user } = renderStageEditor({
+      stage: rosterWith({ dataSource: 'cased_roster_data' }),
+      assets: {
+        cased_roster_data: {
+          name: 'Cased roster',
+          type: 'network',
+          source: 'cased-roster.json',
+        },
+      },
+      assetBytes: {
+        'cased-roster.json': JSON.stringify({
+          nodes: [{ attributes: { Name: 'Ama', score: 12 } }],
+        }),
+      },
+      sections: <ColumnMappingSection />,
+    });
+
+    // The codebook refuses a second attribute called “name” in any case,
+    // so a column called “Name” is not offered one.
+    await user.click(within(await mappingRow('Name')).getByRole('combobox'));
+    await screen.findByRole('option', { name: 'Leave this column unmapped' });
+    expect(
+      screen.queryByRole('option', { name: /Create a new attribute named/ }),
+    ).toBeNull();
+
+    // A column whose name no attribute has is offered one, whose type is
+    // taken from the column's values.
+    await user.keyboard('{Escape}');
+    await user.click(within(await mappingRow('score')).getByRole('combobox'));
+    expect(
+      await screen.findByRole('option', {
+        name: /Create a new attribute named score/,
+      }),
+    ).toHaveAccessibleDescription(
+      'Its type is taken from the column’s values. You can change the type after the attribute is created.',
+    );
+  });
+
+  it('shows the first values of each column under its heading, outside the names of its controls', async () => {
+    renderStageEditor({
+      stage: rosterWith({ dataSource: 'sampled_roster_data' }),
+      assets: {
+        sampled_roster_data: {
+          name: 'Sampled roster',
+          type: 'network',
+          source: 'sampled-roster.json',
+        },
+      },
+      assetBytes: {
+        'sampled-roster.json': JSON.stringify({
+          nodes: [
+            { attributes: { score: 12 } },
+            { attributes: { score: '' } },
+            { attributes: { score: 7 } },
+            { attributes: { score: 30 } },
+            { attributes: { score: 41 } },
+          ],
+        }),
+      },
+      sections: <ColumnMappingSection />,
+    });
+
+    const row = await mappingRow('score');
+    const [headingCell] = within(row).getAllByRole('cell');
+    // The first two values that are not empty, and an ellipsis for the rest.
+    expect(headingCell).toHaveTextContent(/^score12, 7, …$/);
+    expect(within(row).getByRole('combobox')).toHaveAccessibleName(/score$/);
+  });
+
+  /**
+   * A column is stored only in an attribute that can store every one of its
+   * values: a column of names mapped to a number attribute is marked, with
+   * the reason, and the stage cannot be saved until the column is mapped
+   * elsewhere or left out.
+   */
+  it('refuses to save a column mapped to an attribute that cannot store its values', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({
+        dataSource: 'named_roster_data',
+        columnMapping: [{ column: 'nickname', variable: AGE }],
+      }),
+      assets: {
+        named_roster_data: {
+          name: 'Named roster',
+          type: 'network',
+          source: 'named-roster.json',
+        },
+      },
+      assetBytes: {
+        'named-roster.json': JSON.stringify({
+          nodes: [
+            { attributes: { nickname: 'Ama' } },
+            { attributes: { nickname: 'B' } },
+          ],
+        }),
+      },
+      sections: <ColumnMappingSection />,
+    });
+
+    const row = await mappingRow('nickname');
+    expect(statusOf(row)).toBe('Cannot be stored');
+    expect(within(row).getByRole('combobox')).toHaveAccessibleDescription(
+      'Some values in this column are not numbers.',
+    );
+    expect(await harness.submit()).toBeNull();
+    expect(
+      screen.getByText(
+        'Some columns are mapped to attributes that cannot store their values. Choose another attribute for each marked row, or leave the column unmapped.',
+      ),
+    ).toBeInTheDocument();
+
+    await harness.user.click(within(row).getByRole('combobox'));
+    expect(
+      await screen.findByRole('option', { name: /^age/ }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
+    await harness.user.click(
+      await screen.findByRole('option', { name: 'Leave this column unmapped' }),
+    );
+    await waitFor(async () =>
+      expect(statusOf(await mappingRow('nickname'))).toBe('Not included'),
+    );
+    const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([]);
+  });
+
+  it('leaves a column out of the nodes when the researcher unmaps it', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith(ROSTER_DATA),
+      sections: <ColumnMappingSection />,
+    });
+
+    await harness.user.click(attributeControlIn(await mappingRow('age')));
+    await harness.user.click(
+      await screen.findByRole('option', { name: 'Leave this column unmapped' }),
+    );
+
+    await waitFor(async () =>
+      expect(statusOf(await mappingRow('age'))).toBe('Not included'),
+    );
+    expect(screen.getByText(/1 of 2 columns is mapped\./)).toBeInTheDocument();
+    const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([
+      { column: 'name', variable: NAME },
+    ]);
+  });
+
+  /**
+   * A data file is stored in the protocol without encryption, so validation
+   * refuses a column stored in an encrypted attribute. The editor never maps
+   * one, and lists the attribute only to say why it cannot be chosen.
+   */
+  it('never stores a column in an encrypted attribute', async () => {
+    const SECRET = testVariableId('score secret');
+    const harness = renderStageEditor({
+      stage: rosterWith({ dataSource: 'scored_roster_data' }),
+      assets: SCORED_ROSTER.assets,
+      assetBytes: SCORED_ROSTER.assetBytes,
+      sections: <ColumnMappingSection />,
+    });
+
+    await mappingRow('score');
+    const person = harness.protocolSections()[
+      sectionId({ kind: 'codebookNode', typeId: PERSON_TYPE })
+    ] as SectionDoc;
+    harness.receiveCodebookUpdate({
+      node: {
+        [PERSON_TYPE]: {
+          ...person,
+          variables: {
+            ...(person.variables as SectionDoc),
+            [SECRET]: { name: 'score', type: 'text', encrypted: true },
+          },
+        },
+      },
+    });
+
+    // Named after the column, and still not matched to it.
+    expect(statusOf(await mappingRow('score'))).toBe('Not included');
+    await harness.user.click(
+      within(await mappingRow('score')).getByRole('combobox'),
+    );
+    const option = await screen.findByRole('option', {
+      name: /score/,
+      description:
+        'Encrypted attributes cannot store a column, because the data file is stored without encryption.',
+    });
+    expect(option).toHaveAttribute('aria-disabled', 'true');
   });
 
   /**
@@ -248,31 +1213,36 @@ describe("a roster stage's data file", () => {
       },
       stage: rosterWith({
         dataSource: 'broken_roster',
+        columnMapping: [
+          { column: 'name', variable: NAME },
+          { column: 'age', variable: AGE },
+        ],
         cardOptions: {
           additionalProperties: [
             {
               id: testId('card-age'),
-              variable: 'age',
+              variable: AGE,
               label: { 'en-US': 'Age' },
             },
           ],
         },
         sortOptions: {
           sortOrder: [
-            { id: testId('sort-age'), property: 'age', direction: 'asc' },
+            { id: testId('sort-age'), property: AGE, direction: 'asc' },
           ],
           sortableProperties: [
             {
               id: testId('sortable-age'),
-              variable: 'age',
+              variable: AGE,
               label: { 'en-US': 'Age' },
             },
           ],
         },
-        searchOptions: { fuzziness: 0.5, matchProperties: ['name'] },
+        searchOptions: { fuzziness: 0.5, matchProperties: [NAME] },
       }),
       sections: (
         <>
+          <ColumnMappingSection />
           <CardDisplaySection />
           <SortOptionsSection />
           <SearchOptionsSection />
@@ -280,14 +1250,14 @@ describe("a roster stage's data file", () => {
       ),
     });
 
-    // Said by each of the three, because each is asking the same question of
+    // Said by each of the four, because each is asking the same question of
     // the same file and each has to answer it the same way.
     await waitFor(() =>
       expect(
         screen.getAllByText(
-          'The chosen data file could not be read, so there is nothing to choose from. The settings this stage already holds are kept.',
+          'The chosen data file could not be read, so there is nothing to choose from. The settings that this stage already has are kept.',
         ),
-      ).toHaveLength(3),
+      ).toHaveLength(4),
     );
 
     // Nothing is offered, so nothing is editable either: an empty required
@@ -303,15 +1273,19 @@ describe("a roster stage's data file", () => {
     // stage saves exactly what it arrived holding, so a researcher who fixes
     // the file finds their settings where they left them.
     const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([
+      { column: 'name', variable: NAME },
+      { column: 'age', variable: AGE },
+    ]);
     expect(request?.stageDocument.searchOptions).toEqual({
       fuzziness: 0.5,
-      matchProperties: ['name'],
+      matchProperties: [NAME],
     });
     expect(request?.stageDocument.cardOptions).toEqual({
       additionalProperties: [
         {
           id: testId('card-age'),
-          variable: 'age',
+          variable: AGE,
           label: { 'en-US': 'Age' },
         },
       ],
@@ -326,6 +1300,7 @@ describe("what a roster's cards show", () => {
       sections: (
         <>
           <ExternalDataSourceSection />
+          <ColumnMappingSection />
           <CardDisplaySection />
           <SortOptionsSection />
           <SearchOptionsSection />
@@ -335,9 +1310,7 @@ describe("what a roster's cards show", () => {
 
     // The columns arrive from the gateway, so nothing on this stage can be
     // judged until they have: a section rendered before them offers nothing.
-    await screen.findByText(
-      'The people in it carry these attributes: age and name.',
-    );
+    await mappingRow('age');
     // The stage's name, the type it lists, what it asks, how it behaves,
     // its panel's title and its messages belong to sections this mount does
     // not include.
@@ -350,21 +1323,20 @@ describe("what a roster's cards show", () => {
         'minNodesNotice',
         'maxNodesNotice',
         'allAddedNotice',
-        'unnamedLabel',
       ],
     });
   });
 
-  it('offers the data file’s own columns', async () => {
+  it('offers the attributes that the data file’s columns are mapped to', async () => {
     renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
+        ...ROSTER_DATA,
         cardOptions: {
           additionalProperties: [
             {
               id: testId('card-age'),
               label: { 'en-US': 'Age' },
-              variable: 'age',
+              variable: AGE,
             },
           ],
         },
@@ -372,21 +1344,23 @@ describe("what a roster's cards show", () => {
       sections: <CardDisplaySection />,
     });
 
-    await waitFor(() => expect(optionsOf(/Attribute/)).toContain('name'));
-    expect(optionsOf(/Attribute/)).toEqual(['age', 'name']);
+    // The attributes that the stage's columns are mapped to, in the order of
+    // the mapping, and no other attribute of the node type.
+    await waitFor(() => expect(optionsOf(/Attribute/)).toContain(NAME));
+    expect(optionsOf(/Attribute/)).toEqual([NAME, AGE]);
   });
 
   /**
    * A row's own cells only display their errors, so a card detail with an
-   * attribute and no label reaches the protocol as `{ variable: 'age' }` and
+   * attribute and no label reaches the protocol as `{ variable: AGE }` and
    * fails the roster stage's schema against a path.
    */
   it('refuses to save a card detail with no label', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
+        ...ROSTER_DATA,
         cardOptions: {
-          additionalProperties: [{ id: testId('card-age'), variable: 'age' }],
+          additionalProperties: [{ id: testId('card-age'), variable: AGE }],
         },
       }),
       sections: <CardDisplaySection />,
@@ -421,7 +1395,7 @@ describe("what a roster's cards show", () => {
     // Readable as the current choice rather than blank...
     expect(
       within(cell).getByRole('option', {
-        name: 'nickname — this attribute is not in the data file',
+        name: UNMAPPED_NICKNAME,
       }),
     ).toBeInTheDocument();
     // ...and never choosable afresh.
@@ -445,7 +1419,7 @@ describe("what a roster's cards show", () => {
     expect(await harness.submit()).toBeNull();
     expect(
       screen.getByText(
-        'This row points at an attribute that is not in the data file. Choose another or delete the row.',
+        'No column of the data file is mapped to the attribute in this row. Choose another attribute or delete the row.',
       ),
     ).toBeInTheDocument();
   });
@@ -458,8 +1432,13 @@ describe("what a roster's cards show", () => {
    * goes through once they are both answered.
    */
   it('saves once the card detail is pointed at a column the file has', async () => {
+    // Only the card detail names the lost column, so fixing it is the whole
+    // of what the save waits for.
     const harness = renderStageEditor({
-      stage: rosterNamingALostColumn(),
+      stage: rosterWith({
+        ...ROSTER_DATA,
+        cardOptions: lostColumnCardOptions,
+      }),
       sections: <CardDisplaySection />,
     });
 
@@ -472,7 +1451,7 @@ describe("what a roster's cards show", () => {
 
     await harness.user.selectOptions(
       attributeCellIn(/Additional display properties/),
-      'age',
+      AGE,
     );
     await harness.user.type(
       screen.getByRole('textbox', { name: /Label/ }),
@@ -484,7 +1463,7 @@ describe("what a roster's cards show", () => {
       additionalProperties: [
         {
           id: testId('card-nickname'),
-          variable: 'age',
+          variable: AGE,
           label: { 'en-US': 'Age' },
         },
       ],
@@ -503,12 +1482,12 @@ describe("what a roster's cards show", () => {
   it('writes no card details once the last one is deleted', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
+        ...ROSTER_DATA,
         cardOptions: {
           additionalProperties: [
             {
               id: testId('card-age'),
-              variable: 'age',
+              variable: AGE,
               label: { 'en-US': 'Age' },
             },
           ],
@@ -544,15 +1523,15 @@ describe("what a roster's cards show", () => {
 });
 
 describe('how a roster is ordered', () => {
-  it('offers the file’s columns and the file’s own order', async () => {
+  it('offers the mapped attributes and the file’s own order', async () => {
     renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
+        ...ROSTER_DATA,
         sortOptions: {
           sortOrder: [
             {
               id: testId('sort-age'),
-              property: 'age',
+              property: AGE,
               direction: 'desc',
             },
           ],
@@ -563,23 +1542,21 @@ describe('how a roster is ordered', () => {
 
     await waitFor(() =>
       expect(optionsOf(/Attribute/)).toEqual(
-        expect.arrayContaining(['age', '*']),
+        expect.arrayContaining([AGE, '*']),
       ),
     );
   });
 
   /**
    * A sort rule that names an attribute but no direction reaches the protocol
-   * as `{ property: 'age' }` and fails `SortRuleSchema`.
+   * as `{ property: AGE }` and fails `SortRuleSchema`.
    */
   it('refuses to save a sort rule with no direction', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
+        ...ROSTER_DATA,
         sortOptions: {
-          sortOrder: [
-            { id: testId('sort-age'), property: 'age', direction: '' },
-          ],
+          sortOrder: [{ id: testId('sort-age'), property: AGE, direction: '' }],
         },
       }),
       sections: <SortOptionsSection />,
@@ -604,7 +1581,7 @@ describe('how a roster is ordered', () => {
     expect(await harness.submit()).toBeNull();
     expect(
       screen.getAllByText(
-        'This row points at an attribute that is not in the data file. Choose another or delete the row.',
+        'No column of the data file is mapped to the attribute in this row. Choose another attribute or delete the row.',
       ).length,
     ).toBeGreaterThan(0);
   });
@@ -617,15 +1594,15 @@ describe('how a roster is ordered', () => {
   it('keeps the sortable attributes when only the starting order is emptied', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
+        ...ROSTER_DATA,
         sortOptions: {
           sortOrder: [
-            { id: testId('sort-age'), property: 'age', direction: 'asc' },
+            { id: testId('sort-age'), property: AGE, direction: 'asc' },
           ],
           sortableProperties: [
             {
               id: testId('sortable-age'),
-              variable: 'age',
+              variable: AGE,
               label: { 'en-US': 'Age' },
             },
           ],
@@ -642,7 +1619,7 @@ describe('how a roster is ordered', () => {
       sortableProperties: [
         {
           id: testId('sortable-age'),
-          variable: 'age',
+          variable: AGE,
           label: { 'en-US': 'Age' },
         },
       ],
@@ -663,15 +1640,15 @@ describe('how a roster is ordered', () => {
   it('writes no sorting at all once both lists are emptied', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
+        ...ROSTER_DATA,
         sortOptions: {
           sortOrder: [
-            { id: testId('sort-age'), property: 'age', direction: 'asc' },
+            { id: testId('sort-age'), property: AGE, direction: 'asc' },
           ],
           sortableProperties: [
             {
               id: testId('sortable-age'),
-              variable: 'age',
+              variable: AGE,
               label: { 'en-US': 'Age' },
             },
           ],
@@ -705,7 +1682,7 @@ describe('how a roster is ordered', () => {
 
   it('writes nothing for a roster kept in the file’s own order', async () => {
     const harness = renderStageEditor({
-      stage: rosterWith({ dataSource: 'roster_data' }),
+      stage: rosterWith(ROSTER_DATA),
       sections: <SortOptionsSection />,
     });
 
@@ -716,11 +1693,11 @@ describe('how a roster is ordered', () => {
 });
 
 describe('how a participant searches a roster', () => {
-  it('matches against the file’s own columns', async () => {
+  it('matches against the mapped attributes', async () => {
     renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
-        searchOptions: { fuzziness: 0.5, matchProperties: ['name'] },
+        ...ROSTER_DATA,
+        searchOptions: { fuzziness: 0.5, matchProperties: [NAME] },
       }),
       sections: <SearchOptionsSection />,
     });
@@ -738,8 +1715,8 @@ describe('how a participant searches a roster', () => {
   it('divides the search into Architect’s two groups', async () => {
     renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
-        searchOptions: { fuzziness: 0.5, matchProperties: ['name'] },
+        ...ROSTER_DATA,
+        searchOptions: { fuzziness: 0.5, matchProperties: [NAME] },
       }),
       sections: <SearchOptionsSection />,
     });
@@ -783,8 +1760,8 @@ describe('how a participant searches a roster', () => {
   it('records what the researcher chose to search on', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
-        searchOptions: { fuzziness: 0.5, matchProperties: ['name'] },
+        ...ROSTER_DATA,
+        searchOptions: { fuzziness: 0.5, matchProperties: [NAME] },
       }),
       sections: <SearchOptionsSection />,
     });
@@ -795,13 +1772,13 @@ describe('how a participant searches a roster', () => {
 
     const request = await harness.submit();
     expect(request?.stageDocument.searchOptions).toMatchObject({
-      matchProperties: ['name', 'age'],
+      matchProperties: [NAME, AGE],
     });
   });
 
   it('writes nothing for a roster the participant cannot search', async () => {
     const harness = renderStageEditor({
-      stage: rosterWith({ dataSource: 'roster_data' }),
+      stage: rosterWith(ROSTER_DATA),
       sections: <SearchOptionsSection />,
     });
 
@@ -818,7 +1795,7 @@ describe('how a participant searches a roster', () => {
    */
   it('refuses a search switched on and left empty, in the section’s own words', async () => {
     const harness = renderStageEditor({
-      stage: rosterWith({ dataSource: 'roster_data' }),
+      stage: rosterWith(ROSTER_DATA),
       sections: <SearchOptionsSection />,
     });
 
@@ -852,7 +1829,7 @@ describe('how a participant searches a roster', () => {
    */
   it('starts a search switched on at the tolerance the scale shows, and saves it', async () => {
     const harness = renderStageEditor({
-      stage: rosterWith({ dataSource: 'roster_data' }),
+      stage: rosterWith(ROSTER_DATA),
       sections: <SearchOptionsSection />,
     });
 
@@ -869,17 +1846,16 @@ describe('how a participant searches a roster', () => {
 
     const request = await harness.submit();
     expect(request?.stageDocument.searchOptions).toEqual({
-      matchProperties: ['name'],
+      matchProperties: [NAME],
       fuzziness: 0.25,
     });
   });
 
   /**
-   * The way a researcher actually reaches it: choosing the data file first is
-   * a change the search section resets on (`resetOn`), and the reset leaves
-   * the tolerance parked as empty. A seed handed to the field when it
-   * registers lost to that parked value, so the scale still showed High
-   * accuracy over nothing.
+   * The way a researcher actually reaches it: the data file is chosen first,
+   * its columns are mapped automatically, and only then is search switched
+   * on, so the tolerance has never been set. The scale must show the
+   * tolerance that a save writes.
    */
   it('starts at the tolerance the scale shows after the data file is chosen', async () => {
     const harness = renderStageEditor({
@@ -887,6 +1863,7 @@ describe('how a participant searches a roster', () => {
       sections: (
         <>
           <ExternalDataSourceSection />
+          <ColumnMappingSection />
           <SearchOptionsSection />
         </>
       ),
@@ -910,7 +1887,7 @@ describe('how a participant searches a roster', () => {
     );
     const request = await harness.submit();
     expect(request?.stageDocument.searchOptions).toEqual({
-      matchProperties: ['name'],
+      matchProperties: [NAME],
       fuzziness: 0.25,
     });
   });
@@ -918,8 +1895,8 @@ describe('how a participant searches a roster', () => {
   it('starts at the tolerance the scale shows when search is switched off and on again', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
-        searchOptions: { fuzziness: 0.75, matchProperties: ['name'] },
+        ...ROSTER_DATA,
+        searchOptions: { fuzziness: 0.75, matchProperties: [NAME] },
       }),
       sections: <SearchOptionsSection />,
     });
@@ -950,7 +1927,7 @@ describe('how a participant searches a roster', () => {
     );
     const request = await harness.submit();
     expect(request?.stageDocument.searchOptions).toEqual({
-      matchProperties: ['age'],
+      matchProperties: [AGE],
       fuzziness: 0.25,
     });
   });
@@ -958,8 +1935,8 @@ describe('how a participant searches a roster', () => {
   it('keeps the tolerance a stage was saved with', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
-        searchOptions: { fuzziness: 0.75, matchProperties: ['name'] },
+        ...ROSTER_DATA,
+        searchOptions: { fuzziness: 0.75, matchProperties: [NAME] },
       }),
       sections: <SearchOptionsSection />,
     });
@@ -970,7 +1947,7 @@ describe('how a participant searches a roster', () => {
 
     const request = await harness.submit();
     expect(request?.stageDocument.searchOptions).toEqual({
-      matchProperties: ['name'],
+      matchProperties: [NAME],
       fuzziness: 0.75,
     });
   });
@@ -984,8 +1961,8 @@ describe('how a participant searches a roster', () => {
   it('refuses attributes chosen with no tolerance', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
-        searchOptions: { matchProperties: ['name'] },
+        ...ROSTER_DATA,
+        searchOptions: { matchProperties: [NAME] },
       }),
       sections: <SearchOptionsSection />,
     });
@@ -1006,21 +1983,20 @@ describe('how a participant searches a roster', () => {
    * researcher sees a search that looks fully configured, and saves a search
    * matching against a column that is not there without ever being told.
    *
-   * The stage arrives holding it rather than reaching it by a swap, because a
-   * swap clears this whole capability (`resetOn`) and there would be nothing
-   * left to misjudge.
+   * The stage arrives holding it. Choosing another data file reaches the
+   * same state (see "maps the new file’s columns when the file changes").
    */
   it('names a checked attribute the data file does not have', async () => {
     renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
+        ...ROSTER_DATA,
         searchOptions: { fuzziness: 0.5, matchProperties: ['nickname'] },
       }),
       sections: <SearchOptionsSection />,
     });
 
     const orphan = await screen.findByRole('checkbox', {
-      name: 'nickname — this attribute is not in the data file',
+      name: UNMAPPED_NICKNAME,
     });
     // On screen and checked, so what the search matches is readable...
     expect(orphan).toBeChecked();
@@ -1031,20 +2007,20 @@ describe('how a participant searches a roster', () => {
   it('refuses to save a search matching an attribute the file does not have', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
+        ...ROSTER_DATA,
         searchOptions: { fuzziness: 0.5, matchProperties: ['nickname'] },
       }),
       sections: <SearchOptionsSection />,
     });
 
     await screen.findByRole('checkbox', {
-      name: 'nickname — this attribute is not in the data file',
+      name: UNMAPPED_NICKNAME,
     });
 
     expect(await harness.submit()).toBeNull();
     expect(
       screen.getByText(
-        'This search matches an attribute that is not in the data file. Uncheck it and choose another.',
+        'One of the checked attributes has no column of the data file mapped to it. Uncheck that attribute and choose another.',
       ),
     ).toBeInTheDocument();
   });
@@ -1060,17 +2036,17 @@ describe('how a participant searches a roster', () => {
   it('keeps focus in the search after unchecking an attribute the file does not have', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
+        ...ROSTER_DATA,
         searchOptions: {
           fuzziness: 0.5,
-          matchProperties: ['name', 'nickname'],
+          matchProperties: [NAME, 'nickname'],
         },
       }),
       sections: <SearchOptionsSection />,
     });
 
     const orphan = await screen.findByRole('checkbox', {
-      name: 'nickname — this attribute is not in the data file',
+      name: UNMAPPED_NICKNAME,
     });
     await harness.user.click(orphan);
 
@@ -1094,8 +2070,8 @@ describe('how a participant searches a roster', () => {
   it('shows a tolerance the stage was saved with, off the four settings', async () => {
     renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
-        searchOptions: { fuzziness: 0.4, matchProperties: ['name'] },
+        ...ROSTER_DATA,
+        searchOptions: { fuzziness: 0.4, matchProperties: [NAME] },
       }),
       sections: <SearchOptionsSection />,
     });
@@ -1114,8 +2090,8 @@ describe('how a participant searches a roster', () => {
   it('stops offering it once a named setting is chosen', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
-        dataSource: 'roster_data',
-        searchOptions: { fuzziness: 0.4, matchProperties: ['name'] },
+        ...ROSTER_DATA,
+        searchOptions: { fuzziness: 0.4, matchProperties: [NAME] },
       }),
       sections: <SearchOptionsSection />,
     });

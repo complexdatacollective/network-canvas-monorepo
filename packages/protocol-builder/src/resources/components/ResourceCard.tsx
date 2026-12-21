@@ -16,6 +16,14 @@ export type ResourceCardProps = Readonly<{
    * on, which is what a researcher choosing a background needs to see.
    */
   previewShape?: 'thumbnail' | 'canvas';
+  /**
+   * Whether the card shows the resource itself (its picture, or a player for
+   * a recording). Off where the resource is already shown beside the card,
+   * as a file in a text is beside its settings. Without it, the card is only
+   * its summary and actions, drawn flat in the frame of the field it is in
+   * (`AssetPickerField`), not as a card of its own inside that frame.
+   */
+  showPreview?: boolean;
   /** The card's action row: what a researcher may do with this resource. */
   actions?: ReactNode;
 }>;
@@ -31,9 +39,21 @@ export type ResourceCardProps = Readonly<{
 export default function ResourceCard({
   inspection,
   previewShape = 'thumbnail',
+  showPreview = true,
   actions,
 }: ResourceCardProps) {
   const { descriptor } = inspection;
+
+  if (!showPreview) {
+    return (
+      <div className="flex w-full min-w-0 flex-col gap-3">
+        <ResourceSummary inspection={inspection} />
+        {actions !== undefined && (
+          <div className="flex flex-wrap gap-2">{actions}</div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <Surface

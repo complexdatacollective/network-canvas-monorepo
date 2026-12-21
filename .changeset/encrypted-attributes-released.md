@@ -12,12 +12,10 @@ available when you add a stage in Architect. It no longer has to be switched
 on for each protocol from Architect's Experimental features page.
 
 In interviews, an attribute marked as encrypted is now always encrypted.
-Upgrading a protocol to schema 9 keeps each attribute working as it did: if a
+Migrating a protocol to schema 9 keeps each attribute working as it did: if a
 protocol marked attributes as encrypted but had the experimental feature
-switched off, the upgrade unmarks them, so they go on being collected without
-encryption. Fresco and Interviewer carry each protocol's setting into the
-upgrade when they update the protocols they already hold, including Fresco
-protocols that the schema 8 alpha stored with name encryption on.
+switched off, the migration unmarks them, so they go on being collected
+without encryption.
 
 Encrypted answers are now protected in a new way:
 
@@ -157,20 +155,28 @@ rule that compared the answers to an encrypted attribute only ever compared
 its encrypted text. A rule that only checks whether an encrypted attribute is
 answered still works. When you build skip logic, a stage filter or a panel
 filter, Architect offers an encrypted attribute only with "exists" and "does
-not exist", except in a panel that lists people from an external data file,
-whose rows are not encrypted. A stored rule that compares one is marked, and
+not exist". A stored rule that compares one is marked, and
 can't be saved until it is changed. Architect won't let you encrypt an
-attribute while one of these rules compares its answers. Upgrading a protocol
-to schema 9 removes the comparing rules and keeps the others. Skip logic left
-with no rules is removed, so its stage is always shown, and a stage shown only
-when a removed rule matched may never have appeared before.
+attribute while one of these rules compares its answers. Migrating a protocol
+to schema 9 removes the comparing rules from skip logic, stage filters and
+the filters of panels that list people already in the interview's network,
+and keeps the other rules and the way in which they are combined. In a panel
+that lists people from an external data file, it removes every rule about an
+encrypted attribute, including rules that check whether it is answered,
+because no column of the file can be stored in an encrypted attribute. A
+filter left with no rules is removed, so it no longer limits whom its stage or
+panel shows. Skip logic left with no rules is removed, so its stage is always
+shown, and a stage shown only when a removed rule matched may never have
+appeared before.
 
-Answers encrypted by the experimental feature in schema 8 can't be read after
-the upgrade, and a forgotten passphrase still can't be recovered. A schema 8
-interview with encrypted answers still opens, syncs and exports as before:
-its old encrypted answers show as "Answer unavailable" and export as
+The `@codaco/interview` package can't read answers that the experimental
+feature encrypted in schema 8, and a forgotten passphrase still can't be
+recovered. An interview with such answers still opens, syncs and exports in
+it: its old encrypted answers show as "Answer unavailable" and export as
 `ENCRYPTED`, and if the participant continues, they choose a new passphrase
-that protects the answers they give from then on.
+that protects the answers they give from then on. Fresco and Interviewer run
+schema 8 protocols and their interviews as schema 8, where these answers can
+still be read with the right passphrase.
 
 In a one-to-many dyad census that takes people out of the list once they have
 been considered, going back to an earlier prompt now resumes on the last
@@ -181,7 +187,7 @@ For hosts of `@codaco/interview`: `ProtocolPayload.experiments` no longer has
 `encryptedVariables`, because an attribute marked as encrypted is always
 encrypted. The interview's key is derived from the passphrase and the
 session's `id`, so a host must keep a session's id unchanged for as long as it
-holds the session: under another id, its encrypted answers can no longer be
+stores the session: under another id, its encrypted answers can no longer be
 read. Encrypted values' metadata is now `{ iv }`, and schema 8's
 `{ iv, salt }` is still accepted. Redux DevTools and
 the interview's action logger now connect only when the host passes

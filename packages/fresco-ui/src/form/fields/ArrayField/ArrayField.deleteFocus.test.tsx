@@ -187,3 +187,41 @@ describe('focus after a confirmed removal', () => {
     );
   });
 });
+
+/**
+ * A list that deletes without asking first takes the row's Delete control
+ * away at once, so it hands focus on itself, to where a confirmed removal
+ * sends it.
+ */
+describe('focus after a removal that is not confirmed', () => {
+  const renderUnconfirmed = (labels: string[]) =>
+    render(
+      <ArrayField<Row>
+        value={labels.map((label) => ({ id: label, label }))}
+        getId={(item) => item.id}
+        onChange={() => undefined}
+        itemComponent={NamedRow}
+        addButtonLabel="Add row"
+        confirmDelete={false}
+      />,
+    );
+
+  it('goes to the row that takes the removed one’s place', async () => {
+    const user = userEvent.setup();
+    renderUnconfirmed(['one', 'two', 'three']);
+
+    await openRemoval(user, 'two');
+
+    expect(confirms).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Remove three' })).toHaveFocus();
+  });
+
+  it('goes to the add button when the list is emptied', async () => {
+    const user = userEvent.setup();
+    renderUnconfirmed(['only']);
+
+    await openRemoval(user, 'only');
+
+    expect(screen.getByRole('button', { name: 'Add row' })).toHaveFocus();
+  });
+});

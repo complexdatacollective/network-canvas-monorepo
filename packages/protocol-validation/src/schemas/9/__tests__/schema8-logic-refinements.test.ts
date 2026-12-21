@@ -7,6 +7,7 @@ import {
   testVariableId,
   withStageTestIds,
 } from '../../../__tests__/testIds.ts';
+import { formOf } from '../../../testing/fixtures.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 import { stageSchema } from '../stages/index.ts';
@@ -52,15 +53,13 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             type: 'AlterForm',
             label: localized('Alter Form'),
             subject: { entity: 'node', types: ['person'] },
-            form: {
-              fields: [
-                {
-                  id: 'field-1',
-                  variable: 'position',
-                  prompt: localized('Place node'),
-                },
-              ],
-            },
+            form: formOf([
+              {
+                id: 'field-1',
+                variable: 'position',
+                prompt: localized('Place node'),
+              },
+            ]),
             introductionPanel: {
               title: localized('Intro'),
               text: localized('text'),
@@ -73,7 +72,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         const issue = result.error.issues.find((i) =>
-          i.message.includes('cannot be rendered'),
+          i.message.includes('which a form cannot ask about'),
         );
         expect(issue).toBeDefined();
       }
@@ -112,15 +111,13 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             type: 'AlterForm',
             label: localized('Alter Form'),
             subject: { entity: 'node', types: ['person'] },
-            form: {
-              fields: [
-                {
-                  id: 'field-1',
-                  variable: 'nickname',
-                  prompt: localized('Nickname?'),
-                },
-              ],
-            },
+            form: formOf([
+              {
+                id: 'field-1',
+                variable: 'nickname',
+                prompt: localized('Nickname?'),
+              },
+            ]),
             introductionPanel: {
               title: localized('Intro'),
               text: localized('text'),
@@ -133,7 +130,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         const issue = result.error.issues.find((i) =>
-          i.message.includes('must define a component'),
+          i.message.includes('has no input control'),
         );
         expect(issue).toBeDefined();
       }
@@ -433,7 +430,8 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
         {
           path: `codebook.ego.variables.${testVariableId('when')}.parameters.before`,
           code: 'custom',
-          message: 'RelativeDatePicker "before" must not be negative',
+          message:
+            'The number of days before the anchor date cannot be negative.',
         },
       ]);
     });
@@ -468,7 +466,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           path: `codebook.ego.variables.${testVariableId('when')}.parameters.anchor`,
           code: 'custom',
           message:
-            'RelativeDatePicker anchor must be a valid ISO date (YYYY-MM-DD)',
+            'The anchor date must be a real date, written as YYYY-MM-DD.',
         },
       ]);
     });
@@ -490,7 +488,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           path: `codebook.ego.variables.${testVariableId('when')}.parameters.anchor`,
           code: 'custom',
           message:
-            'RelativeDatePicker anchor must be a valid ISO date (YYYY-MM-DD)',
+            'The anchor date must be a real date, written as YYYY-MM-DD.',
         },
       ]);
     });
@@ -561,7 +559,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           path: `codebook.ego.variables.${testVariableId('when')}.parameters.anchor`,
           code: 'custom',
           message:
-            'RelativeDatePicker anchor must use a year of 0001 or later — the native date input starts at year 0001',
+            'The anchor date must be in the year 1 or later, because the date picker cannot show an earlier year.',
         },
       ]);
 
@@ -582,7 +580,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           path: `codebook.ego.variables.${testVariableId('when')}.parameters.anchor`,
           code: 'custom',
           message:
-            'RelativeDatePicker anchor must use a year of 0001 or later — the native date input starts at year 0001',
+            'The anchor date must be in the year 1 or later, because the date picker cannot show an earlier year.',
         },
       ]);
     });
@@ -620,9 +618,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
       if (!result.success) {
         expect(
           result.error.issues.some((issue) =>
-            issue.message.includes(
-              'must use a four-digit year of 1000 or later',
-            ),
+            issue.message.includes('must be in the year 1000 or later'),
           ),
         ).toBe(true);
       }
@@ -676,6 +672,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
       id: 'panel1',
       title: localized('From CSV'),
       dataSource: 'someAssetId',
+      columnMapping: [],
       filter: {
         rules: [
           {
@@ -694,9 +691,9 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
       subject: { entity: 'node', types: ['person'] },
       form: {
         title: localized('Add person'),
-        fields: [
+        ...formOf([
           { id: 'field-1', variable: 'name', prompt: localized('Name') },
-        ],
+        ]),
       },
       prompts: [{ id: 'p1', text: localized('Who?') }],
       panels,
@@ -720,7 +717,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
         {
           path: ['panels', 0, 'filter', 'rules', 0, 'type'],
           message:
-            'External-data panel filters cannot use edge rules; rules must target node attributes.',
+            'A panel that lists the rows of a data file cannot filter them by their edges. Use rules about node attributes.',
         },
       ]);
     });
@@ -750,7 +747,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
         {
           path: ['panels', 0, 'filter', 'rules', 0, 'type'],
           message:
-            'External-data panel filters cannot use edge rules; rules must target node attributes.',
+            'A panel that lists the rows of a data file cannot filter them by their edges. Use rules about node attributes.',
         },
       ]);
     });
@@ -775,7 +772,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
         {
           path: ['stages', 0, 'panels', 0, 'filter', 'rules', 0, 'type'],
           message:
-            'External-data panel filters cannot use edge rules; rules must target node attributes.',
+            'A panel that lists the rows of a data file cannot filter them by their edges. Use rules about node attributes.',
         },
       ]);
     });
@@ -789,7 +786,11 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
       const result = stageSchema.safeParse(
         withStageTestIds(
           nameGeneratorWithPanels([
-            { ...panelReadingAFileWithAnEdgeRule, dataSource: 'existing' },
+            {
+              ...panelReadingAFileWithAnEdgeRule,
+              dataSource: 'existing',
+              columnMapping: undefined,
+            },
           ]),
         ),
       );

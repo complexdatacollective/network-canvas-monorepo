@@ -85,9 +85,10 @@ The home page's English lives in
 [`src/landing.messages.ts`](src/landing.messages.ts) as app-i18n message
 descriptors, like the apps' copy. After changing it, run
 `pnpm --filter @codaco/community-theme i18n:extract` to regenerate
-`src/locales/en.json`. A translation goes in `src/locales/<tag>.json` and is
-stamped with `i18n:stamp`, as in the apps. A language with no catalog shows
-English.
+`src/locales/en.json`. Change only the English: as in the apps, translations
+go in `src/locales/<tag>.json` and are stamped with `i18n:stamp` in a
+translation pass (the `verifying-translations` skill). A language with no
+catalog, or a message with no translation, shows English.
 
 The build turns each message into a Discourse translation, and Discourse
 supports less than ICU: plain text, `{arguments}`, and a message that is a
@@ -96,6 +97,14 @@ exact match such as `=0` has no Discourse equivalent, so the build refuses
 it.
 
 ## Installing on the forum
+
+No release PR checks this theme's translations, so check them before you
+build the theme for upload. This command fails while any translation that the
+theme shows is missing or stale, including those in the shared header:
+
+```sh
+REQUIRE_COMPLETE_TRANSLATIONS=true pnpm exec turbo run test:translations --filter='@codaco/community-theme...'
+```
 
 1. Admin → Appearance → Themes → Install → From your device, and upload
    `dist/network-canvas.zip`. Updating an installed theme is the same upload.

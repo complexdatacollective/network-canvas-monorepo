@@ -1,7 +1,7 @@
 ---
 title: Commandes de saisie
 navOrder: 7
-translatedFrom: 36898f56757b297f0bcc8c2bdae61f94c6c6453e
+translatedFrom: 4c1418f5a44584059347248271b3a918aeb970f8
 ---
 
 <Definition>
@@ -16,17 +16,41 @@ translatedFrom: 36898f56757b297f0bcc8c2bdae61f94c6c6453e
 
 Lorsque vous créez des [formulaires](/fr/design-protocols/key-concepts/forms) dans Architect, vous devez sélectionner une commande de saisie pour chaque champ. La commande de saisie que vous choisissez détermine à la fois ce que les personnes participantes verront à l’écran et le type de données qui seront recueillies.
 
+<AppOnly app="current">
+
+Pour choisir la commande de saisie d’un champ, cliquez sur la commande de saisie du champ dans l’éditeur du formulaire.
+
+</AppOnly>
+
 Les commandes de saisie sont conçues pour rendre la saisie des données intuitive et alléger la charge des personnes participantes, tout en garantissant la qualité des données. Choisir la commande de saisie adaptée à votre attribut (ce que cette documentation appelle souvent variable) est une partie importante de la conception du protocole.
 
 ## Fonctionnement des commandes de saisie {#how-input-controls-work}
 
-Chaque commande de saisie est associée à un type d’attribut précis. Lorsque vous créez un nouvel attribut et sélectionnez une commande de saisie pour lui, le type de l’attribut est défini automatiquement en fonction de la commande choisie.
+Chaque commande de saisie est associée à un type d’attribut précis.
+
+<AppOnly app="current">
+
+Lorsque vous créez un attribut pour un champ, vous choisissez le type de réponse qu’il enregistre, et l’attribut reçoit la première commande de saisie proposée pour ce type. Si vous choisissez la commande de saisie du champ avant son attribut, un attribut que vous créez reçoit le type que recueille cette commande. Dans les formulaires d’attributs d’une étape [« Compositeur de réseau »](/fr/design-protocols/interface-documentation/network-composer), le type ne vous est pas demandé : vous choisissez la commande de saisie d’un nouvel attribut, et l’attribut reçoit le type que recueille cette commande.
+
+<TipBox danger>
+
+Une fois le type d’un attribut défini, il ne peut plus être modifié, sauf avec la commande **Type** située à côté d’un attribut auquel une colonne d’un fichier de données est associée (voir [Associer les colonnes d’un fichier de données](/fr/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file)). Vous pouvez toutefois choisir une autre commande de saisie pour l’attribut, à condition que la nouvelle commande de saisie recueille le même type. La commande de saisie appartient à l’attribut : la modification s’applique donc à tous les formulaires qui utilisent l’attribut. Les formulaires d’attributs d’une étape [« Compositeur de réseau »](/fr/design-protocols/interface-documentation/network-composer) font exception : chacun de leurs champs a sa propre commande de saisie, qui est choisie dans l’étape.
+
+</TipBox>
+
+</AppOnly>
+
+<AppOnly app="classic">
+
+Lorsque vous créez un nouvel attribut et sélectionnez une commande de saisie pour lui, le type de l’attribut est défini automatiquement en fonction de la commande choisie.
 
 <TipBox danger>
 
 Une fois le type d’un attribut défini par le choix de sa commande de saisie, ce type ne peut plus être modifié. Vous pouvez toutefois utiliser une autre commande de saisie pour cet attribut dans d’autres formulaires, à condition que la nouvelle commande de saisie soit compatible avec le type de l’attribut.
 
 </TipBox>
+
+</AppOnly>
 
 Par exemple, si vous créez un attribut avec une commande « Saisie de texte » (ce qui crée un attribut de texte, ou de type chaîne), vous pourrez ensuite utiliser une commande « Zone de texte » pour le même attribut, car toutes deux fonctionnent avec des données textuelles. En revanche, vous ne pouvez pas la remplacer par une commande « Saisie numérique », qui exigerait un autre type d’attribut.
 

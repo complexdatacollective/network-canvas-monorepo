@@ -3,7 +3,7 @@ export const meta = {
   description:
     'Release-test the pending Fresco build locally in Docker: upgrade path from the released image (seed, upgrade, export diff) plus fresh-deployment setup verification',
   whenToUse:
-    'Before approving a Fresco release (merging the Version Packages PR). Requires Docker. Release gates must consume the `releasable` field, which is true only for a full-coverage "go" run with expectedVersion pinned and matched. Run from the Version Packages branch (changeset-release/main) and expectedVersion is inferred from the Fresco version that branch releases. Optional args: { expectedVersion, keepStack, skipBuild, releasedImage, allowDirty }.',
+    'Before approving a Fresco release (merging the Version Packages PR). Requires Docker. Release gates must consume the `releasable` field, which is true only for a full-coverage "go" run with expectedVersion pinned and matched. Run from the Version Packages branch (changeset-release/main) and expectedVersion is inferred from the Fresco version that branch releases. For a hotfix, run from the hotfix branch with main\'s build tooling and pass { hotfix: true, releaseRef: "fresco@<previous>", expectedVersion }. Optional args: { expectedVersion, keepStack, skipBuild, releasedImage, allowDirty, hotfix, releaseRef }.',
   phases: [
     {
       title: 'Build',
@@ -65,12 +65,6 @@ const SEED_PROTOCOL =
   'packages/protocols/documentation/protocols/Sample Protocol v4.netcanvas';
 const ADMIN_USER = 'releasetest';
 const ADMIN_PASSWORD = 'Fresco-Release-Test-1!';
-const SYNTHETIC_COUNT = 4;
-// The seed also leaves one interview of its own: the migration lane's schema 8
-// interview, parked unfinished behind an introduction panel so the upgrade has
-// a real session to carry across (migration-lane.mjs --phase seed). Every gate
-// that counts the baseline counts both.
-const SEEDED_INTERVIEWS = SYNTHETIC_COUNT + 1;
 const MIGRATION_DIR = `${ARTIFACTS}/migration`;
 // The interview-data endpoints the upgrade diff must cover. Named here rather
 // than left to whatever the seed agent happened to record: a subset would let
@@ -150,6 +144,70 @@ if (
   );
 const releasedImage = rawArgs.releasedImage ?? DEFAULT_RELEASED_IMAGE;
 const pendingImage = PENDING_IMAGE;
+
+// A hotfix candidate is cut from an older release tag while main may already
+// have moved to a newer schema. Its image is still staged by this checkout's
+// build tooling, exactly as the Hotfix Release lane stages it
+// (VENDOR_CHANGED_SINCE), but the lane scripts and fixtures that exercise it
+// must be its own line's: the checkout's apps/fresco/release-test/scripts and
+// packages/protocols/e2e have to be exactly the tag's, which the Build phase
+// checks, and only the lanes and checks that line's own release test had are
+// expected of it. The two arguments go together.
+const hotfixRun = flag('hotfix');
+const releaseRef = rawArgs.releaseRef ?? null;
+if (hotfixRun !== (releaseRef !== null))
+  throw new Error(
+    'args.hotfix and args.releaseRef go together: a hotfix run names the release tag its branch was cut from (e.g. "fresco@4.3.3"), and only a hotfix run takes one',
+  );
+const releaseRefMatch =
+  releaseRef === null
+    ? null
+    : /^fresco@(\d+)\.\d+\.\d+$/.exec(String(releaseRef));
+if (releaseRef !== null && !releaseRefMatch)
+  throw new Error(
+    `args.releaseRef must be a Fresco release tag like "fresco@4.3.3" (got ${JSON.stringify(releaseRef)})`,
+  );
+const releaseLine = releaseRefMatch ? Number(releaseRefMatch[1]) : null;
+if (hotfixRun && !pinnedVersion)
+  throw new Error(
+    'a hotfix run must pin args.expectedVersion to the version the hotfix branch ships — nothing else can name it',
+  );
+if (hotfixRun && Number(pinnedVersion.split('.')[0]) !== releaseLine)
+  throw new Error(
+    `args.expectedVersion ${pinnedVersion} is not on the release line of ${releaseRef} — a hotfix ships the next version of the line it was cut from`,
+  );
+if (hotfixRun && skipBuild)
+  throw new Error(
+    'a hotfix run builds its own image (staged as the Hotfix Release lane stages it), so it does not take skipBuild',
+  );
+
+// What each OLDER release line's own release test covered, by the major
+// version of its tags, where it differs from main's. A line with no entry here
+// is main's own line. Fresco 4 stores schema 8 and nothing newer: its release
+// test conducted no schema 9 interview and had no stored schema 8 data to
+// carry across an upgrade, seeded five synthetic interviews, and its
+// interview lane predates the ego form's introduction panel. The Build phase
+// holds the result to the tables in the tag's own copy of this workflow.
+const releaseLines = {
+  4: {
+    schema9Lane: false,
+    migrationLanes: false,
+    syntheticCount: 5,
+    droppedScriptChecks: ['interview-ego-form-opens-with-introduction'],
+  },
+};
+const lineProfile = (releaseLine !== null && releaseLines[releaseLine]) || null;
+const schema9Lane = lineProfile ? lineProfile.schema9Lane : true;
+const migrationLanes = lineProfile ? lineProfile.migrationLanes : true;
+// Where an older line's app or harness differs from main's, the prompt text
+// for that line follows the line.
+const fresco4Line = releaseLine === 4;
+const SYNTHETIC_COUNT = lineProfile ? lineProfile.syntheticCount : 4;
+// On main's line the seed also leaves one interview of its own: the migration
+// lane's schema 8 interview, parked unfinished behind an introduction panel so
+// the upgrade has a real session to carry across (migration-lane.mjs --phase
+// seed). Every gate that counts the baseline counts both.
+const SEEDED_INTERVIEWS = SYNTHETIC_COUNT + (migrationLanes ? 1 : 0);
 
 // ---------------------------------------------------------------------------
 // Sanitizers. Agent-returned strings end up inside downstream gating prompts,
@@ -426,7 +484,39 @@ const BUILD_SCHEMA = {
     version: { type: 'string' },
     commit: { type: 'string' },
     dirty: { type: 'boolean' },
+    vendorChangedSince: { type: ['string', 'null'] },
     error: { type: 'string' },
+  },
+  required: ['ok'],
+};
+
+// release-line-harness.mjs's JSON line, relayed verbatim.
+const RELEASE_LINE_HARNESS_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    ok: { type: 'boolean' },
+    error: { type: 'string' },
+    app: { type: 'string' },
+    ref: { type: 'string' },
+    refCommit: { type: 'string' },
+    line: { type: 'number' },
+    harnessRoot: { type: 'string' },
+    harnessPaths: { type: 'array', items: { type: 'string' } },
+    harnessChanges: { type: 'array', items: { type: 'string' } },
+    coverage: {
+      type: 'object',
+      properties: {
+        expectedChecks: {
+          type: 'object',
+          additionalProperties: { type: 'number' },
+        },
+        expectedScriptChecks: {
+          type: 'object',
+          additionalProperties: { type: 'array', items: { type: 'string' } },
+        },
+      },
+    },
   },
   required: ['ok'],
 };
@@ -724,7 +814,7 @@ const expectedScriptChecks = {
     'interview-opens',
     'interview-information-selectable',
     'interview-video-descriptions',
-    'interview-ego-form-keeps-introduction-panel',
+    'interview-ego-form-opens-with-introduction',
     'interview-ego-form-answered',
     'interview-nodes-created',
     'interview-sociogram-placed-and-connected',
@@ -825,6 +915,92 @@ const expectedScriptChecks = {
   ],
 };
 
+// The seed agent's checklist, numbered as it is given. The UI export item is
+// the one that may be skipped, so the skip rules below follow its position.
+const seedItems = [
+  {
+    key: 'setup',
+    text: `Setup wizard: create the administrator account (username ${ADMIN_USER}, password ${ADMIN_PASSWORD}; choose the Password authentication method).`,
+  },
+  {
+    key: 'storage',
+    text: `Storage step: the storage provider is already set to "S3 / S3-Compatible" and every field is filled in and locked, because the deployment configures storage through its environment, as the documented production bundled-Garage setup does. Confirm the form shows Endpoint URL http://garage:3900, Public URL http://localhost:9310, Bucket assets, Region us-east-1, Access Key ID GK7e57000000000000000000a1, and a Secret Access Key that is masked rather than shown; then press Continue.`,
+  },
+  {
+    key: 'protocol',
+    text: fresco4Line
+      ? `Protocol step: stage the seed protocol with: bash ${HARNESS}/stage-fixture.sh --lane upgrade --file "${SEED_PROTOCOL}" --name sample-v4.netcanvas — then inject it per AGENT_NOTES (fetch the printed URL → File → set input.files → dispatch change). Confirm the import succeeded via the presigned PUTs in the network log AND the protocol appearing (dashboard count or psql per AGENT_NOTES) — the dropzone UI may not visibly react.`
+      : `Protocol step: stage the seed protocol with: bash ${HARNESS}/stage-fixture.sh --lane upgrade --file "${SEED_PROTOCOL}" --name sample-v4.netcanvas — then inject it per AGENT_NOTES (fetch the printed URL → File → set input.files → dispatch change). It is a schema 7 protocol, which the released build upgrades to schema 8 as it imports it, without asking, so the deployment holds schema 8 data. Confirm the import succeeded via the presigned PUTs in the network log AND the protocol appearing (dashboard count or psql per AGENT_NOTES) — the dropzone UI may not visibly react.`,
+  },
+  { key: 'finish', text: `Finish the wizard to the dashboard.` },
+  {
+    key: 'synthetic',
+    text: `In settings, generate ${SYNTHETIC_COUNT} synthetic interviews via the Synthetic Interview Data section (native select + number input per AGENT_NOTES); wait for the completion toast.`,
+  },
+  ...(migrationLanes
+    ? [
+        {
+          key: 'migration-seed',
+          text: `Seed the schema 8 interview the upgrade has to carry across. Run exactly this, once (Bash timeout 900000 — it drives its own browser): node ${SCRIPTS}/migration-lane.mjs --lane upgrade --phase seed
+It imports a second protocol and leaves one interview of it unfinished, then prints one JSON line. This item passes only if that line's "ok" is true and every entry of its "checks" has status "pass"; otherwise fail it and copy the failing entries' details into notes. Do not re-run it, investigate it, or touch that protocol or interview afterwards — the workflow reads the script's own result from disk. From here on the instance holds ${SEEDED_INTERVIEWS} interviews and 2 protocols.`,
+        },
+      ]
+    : []),
+  {
+    key: 'api-token',
+    text: `In settings, enable the interview data API if it has an enable toggle, and create an API token. Record the token value in apiToken.`,
+  },
+  {
+    key: 'api-snapshot',
+    text: `Snapshot the API: mkdir -p ${BASELINE_DIR}, then for each documented interview-data API endpoint run curl -fsS -H "Authorization: Bearer <token>" ${UPGRADE_URL}<path> and save to ${BASELINE_DIR}/api-<last-path-segment>.json. You MUST snapshot at least ${REQUIRED_API_PATHS.join(' and ')} — if the settings page documents different paths for those collections, snapshot what it documents AND say so in notes, because the workflow requires these and will fail the run otherwise. Snapshot any further documented endpoints too. Record the exact paths you used in apiPaths. Then, because the interview COLLECTION endpoint returns metadata only, snapshot the stored network payload of EVERY interview: take the ids from the collection response and curl /api/v1/interview/<id> for each, saving to ${BASELINE_DIR}/api-interview-<id>.json. Record how many succeeded in networkSnapshots. This item fails unless all ${SEEDED_INTERVIEWS} per-interview snapshots were saved.`,
+  },
+  {
+    key: 'ui-export',
+    text: `Export ALL interviews via the interviews page UI, capturing the zip with the download-hook technique in AGENT_NOTES: run bash ${HARNESS}/enable-captures.sh --lane upgrade --name baseline-ui-export.zip (it prints a JSON line with a presigned putUrl and getUrl), install the download hook, drive the export menu + "Confirm File Export Options" dialog (leave every format toggle on), PUT the captured blob to that putUrl, and curl its getUrl to ${BASELINE_DIR}/ui-export.zip on the host. THIS ITEM MAY BE SKIPPED: if no blob is captured, set uiExportCaptured:false, mark this check "skipped" with the reason, and continue — the API snapshots still enable the diff. Set uiExportCaptured:true only if ${BASELINE_DIR}/ui-export.zip actually exists on the host afterwards.`,
+  },
+  {
+    key: 'counts',
+    text: `Record the dashboard counts (protocols, participants, interviews) in counts.`,
+  },
+];
+const seedChecklist = seedItems
+  .map((item, i) => `${i + 1}. ${item.text}`)
+  .join('\n');
+const SEED_UI_EXPORT_ITEM =
+  seedItems.findIndex((item) => item.key === 'ui-export') + 1;
+
+// The script lanes and checks this run expects: main's, less what the
+// candidate's release line never had.
+const laneApplies = (lane) =>
+  lane === 'schema9'
+    ? schema9Lane
+    : lane.startsWith('migration')
+      ? migrationLanes
+      : true;
+const droppedScriptChecks = lineProfile?.droppedScriptChecks ?? [];
+// A dropped id that no lane lists drops nothing, so the line would be held to
+// a check its own release test never ran.
+const unlistedDrops = droppedScriptChecks.filter(
+  (id) => !Object.values(expectedScriptChecks).some((ids) => ids.includes(id)),
+);
+if (unlistedDrops.length)
+  throw new Error(
+    `releaseLines drops ${unlistedDrops.join(', ')}, which no lane in expectedScriptChecks lists`,
+  );
+const lineScriptChecks = Object.fromEntries(
+  Object.entries(expectedScriptChecks)
+    .filter(([lane]) => laneApplies(lane))
+    .map(([lane, ids]) => [
+      lane,
+      ids.filter((id) => !droppedScriptChecks.includes(id)),
+    ]),
+);
+const notApplicable = [
+  ...Object.keys(expectedScriptChecks).filter((lane) => !laneApplies(lane)),
+  ...droppedScriptChecks,
+];
+
+// Plain data, so a later hotfix run can read it from this release's tag.
 const expectedChecks = {
   seed: 10,
   capture: 5,
@@ -833,13 +1009,21 @@ const expectedChecks = {
   apiSettings: 5,
   freshSetup: 11,
 };
+if (migrationLanes && seedItems.length !== expectedChecks.seed)
+  throw new Error(
+    `the seed checklist lists ${seedItems.length} items, but expectedChecks.seed is ${expectedChecks.seed}`,
+  );
+// What this run's checklists number: an older line's seed has no migration
+// item.
+const lineExpectedChecks = { ...expectedChecks, seed: seedItems.length };
 
 // Item numbers whose own prompt text permits a skip, with the reason. A skip
 // anywhere else means the area was not exercised.
 const allowedSkips = {
-  seed: [9], // UI export blob capture may fail; API snapshots carry the diff
-  // Mirrors seed 9; 4 verifies the status commit OF that export, so it can
-  // only be skipped alongside it — see the pair constraints below.
+  seed: [SEED_UI_EXPORT_ITEM], // UI export blob capture may fail; API snapshots carry the diff
+  // Mirrors the seed's UI export; 4 verifies the status commit OF that
+  // export, so it can only be skipped alongside it — see the pair
+  // constraints below.
   capture: [3, 4],
   integrity: [8], // sync unprovokable when stage validation blocks both ways
 };
@@ -855,7 +1039,7 @@ const allowedSkips = {
 const auditedSkips = [
   {
     area: 'seed',
-    check: 9,
+    check: SEED_UI_EXPORT_ITEM,
     holds: (a) => a.baselineUiExport === false,
     why: 'the baseline UI export archive exists on disk, so the export was captured after all',
   },
@@ -875,7 +1059,7 @@ const auditedSkips = [
 
 const skipPairs = [
   {
-    left: { area: 'seed', check: 9 },
+    left: { area: 'seed', check: SEED_UI_EXPORT_ITEM },
     right: { area: 'capture', check: 3 },
     why: 'the upgraded UI export is captured if and only if the baseline one was',
   },
@@ -893,8 +1077,8 @@ phase('Build');
 const buildTasks = [
   () =>
     agent(
-      `Your working directory is already the correct repository checkout — do NOT cd anywhere else (this may be a git worktree whose files are absent from the main checkout). Run: rm -rf ${ARTIFACTS} && bash ${HARNESS}/build-image.sh
-This stages the Fresco mirror tree, bundles the pending workspace packages, and builds the Docker image (takes several minutes; use a generous Bash timeout of 600000). The last stdout line is a JSON stamp {image, imageId, version, commit, dirty}. Return ok:true with those fields — "dirty" is REQUIRED and must be the stamp's boolean, never omitted — or ok:false with the decisive error lines (last ~30 lines of output) in "error". Do not attempt to fix a failing build.`,
+      `Your working directory is already the correct repository checkout — do NOT cd anywhere else (this may be a git worktree whose files are absent from the main checkout). Run: rm -rf ${ARTIFACTS} && ${hotfixRun ? `VENDOR_CHANGED_SINCE='${releaseRef}' ` : ''}bash ${HARNESS}/build-image.sh
+This stages the Fresco mirror tree, ${hotfixRun ? `vendors the workspace packages changed since ${releaseRef} exactly as the Hotfix Release lane does` : 'bundles the pending workspace packages'}, and builds the Docker image (takes several minutes; use a generous Bash timeout of 600000). The last stdout line is a JSON stamp {image, imageId, version, commit, dirty, vendorChangedSince}. Return ok:true with those fields — "dirty" is REQUIRED and must be the stamp's boolean, never omitted, and "vendorChangedSince" is the stamp's value verbatim (null when the stamp carries null or no such key) — or ok:false with the decisive error lines (last ~30 lines of output) in "error". Do not attempt to fix a failing build.`,
       {
         label: 'build-image',
         phase: 'Build',
@@ -922,11 +1106,11 @@ Return ok:true with "image" set to that digest string, or ok:false with the erro
 const validateReusedImage = () =>
   agent(
     `Your working directory is already the correct repository checkout — do NOT cd anywhere else. Validate that the existing ${pendingImage} image is the pending build of THIS tree:
-1. Read ${STAMP} (fields: image, imageId, version, commit, dirty). If missing, return ok:false with error "no stamp — run without skipBuild".
+1. Read ${STAMP} (fields: image, imageId, version, commit, dirty, vendorChangedSince). If missing, return ok:false with error "no stamp — run without skipBuild".
 2. Run: docker image inspect --format '{{.Id}}' ${pendingImage} — must equal the stamp's imageId.
 3. Run: git rev-parse --short HEAD — must equal the stamp's commit.
 4. Run: git status --porcelain — the stamp's dirty flag describes the tree AT BUILD TIME, so report "dirty" as true if EITHER the stamp says true OR this command prints anything (uncommitted changes since the build mean the image does not contain the current tree, even though HEAD matches).
-Return ok:true with the stamp's image/version/commit and the combined dirty flag (the flag is REQUIRED, never omitted) only if the checks in 2 and 3 both match; otherwise ok:false with which comparison failed in "error" (the fix is to rerun without skipBuild). Do not rebuild anything.`,
+Return ok:true with the stamp's image/version/commit, its vendorChangedSince verbatim (null when it carries null or no such key) and the combined dirty flag (the flag is REQUIRED, never omitted) only if the checks in 2 and 3 both match; otherwise ok:false with which comparison failed in "error" (the fix is to rerun without skipBuild). Do not rebuild anything.`,
     {
       label: 'validate-reused-image',
       phase: 'Build',
@@ -953,10 +1137,101 @@ It prints ONE line of JSON and nothing else. Return its fields verbatim: ok, onR
       ...MECHANICAL,
     },
   );
-const [build, released, releaseBranch] = await parallel([
+const checkReleaseLineHarness = () =>
+  agent(
+    `Your working directory is already the correct repository checkout — do NOT cd anywhere else (this may be a git worktree whose files are absent from the main checkout). Run exactly this, once: node scripts/release-test/release-line-harness.mjs --app fresco --ref '${releaseRef}'
+It prints ONE line of JSON and nothing else. Return its fields verbatim — every one exactly as printed, none added, dropped or reworded. On a non-zero exit it prints {"ok":false,"error":"..."} instead — return that. Do not fetch, check out or change anything.`,
+    {
+      label: 'release-line-harness',
+      phase: 'Build',
+      schema: RELEASE_LINE_HARNESS_SCHEMA,
+      ...MECHANICAL,
+    },
+  );
+const [build, released, releaseBranch, harness] = await parallel([
   ...(skipBuild ? [validateReusedImage, buildTasks[1]] : buildTasks),
   detectReleaseBranch,
+  ...(hotfixRun ? [checkReleaseLineHarness] : []),
 ]);
+
+// A hotfix run is only as good as the harness it ran: the checkout's lane
+// scripts and fixtures must be exactly the named tag's, and the lanes and
+// checks this run expects must be exactly the ones that tag's own release
+// test expected. Enforced here, from the script's own report.
+const sameIds = (a, b) =>
+  Array.isArray(a) &&
+  Array.isArray(b) &&
+  [...a].toSorted((x, y) => x.localeCompare(y)).join('\n') ===
+    [...b].toSorted((x, y) => x.localeCompare(y)).join('\n');
+const releaseLineHarnessFailures = (h) => {
+  if (!h || typeof h !== 'object')
+    return [
+      'the release-line harness check returned no result, so nothing shows which lane scripts and fixtures this hotfix run would use',
+    ];
+  if (h.ok !== true)
+    return [
+      `the ${releaseRef} harness could not be checked: ${h.error || 'no reason given'}`,
+    ];
+  const problems = [];
+  if (h.ref !== releaseRef)
+    problems.push(
+      `the harness check read ${JSON.stringify(h.ref)}, but this run names ${releaseRef}`,
+    );
+  if (!/^[0-9a-f]{40}$/.test(h.refCommit ?? ''))
+    problems.push(
+      `the harness check reported no commit for ${releaseRef} (${JSON.stringify(h.refCommit)})`,
+    );
+  if (h.line !== releaseLine)
+    problems.push(
+      `the harness check reports release line ${JSON.stringify(h.line)}, but ${releaseRef} is line ${releaseLine}`,
+    );
+  if (!Array.isArray(h.harnessChanges) || h.harnessChanges.length)
+    problems.push(
+      `this checkout's lane scripts and fixtures differ from ${releaseRef}: ${Array.isArray(h.harnessChanges) ? h.harnessChanges.join(', ') : 'no list of changes reported'} — restore them from the tag`,
+    );
+  const own = h.coverage ?? {};
+  const ownChecks = own.expectedChecks;
+  const ownScripts = own.expectedScriptChecks;
+  if (!ownChecks || typeof ownChecks !== 'object')
+    problems.push(
+      `the harness check reported no expectedChecks table from ${releaseRef}'s own release test`,
+    );
+  else
+    for (const area of new Set([
+      ...Object.keys(ownChecks),
+      ...Object.keys(lineExpectedChecks),
+    ]))
+      if (ownChecks[area] !== lineExpectedChecks[area])
+        problems.push(
+          `${area}: ${releaseRef}'s own release test numbers ${ownChecks[area] ?? 'no'} checks, but this run's checklist numbers ${lineExpectedChecks[area] ?? 'none'}`,
+        );
+  if (!ownScripts || typeof ownScripts !== 'object')
+    problems.push(
+      `the harness check reported no expectedScriptChecks table from ${releaseRef}'s own release test`,
+    );
+  else {
+    const ownLanes = Object.keys(ownScripts);
+    const unrun = ownLanes.filter((lane) => !(lane in lineScriptChecks));
+    if (unrun.length)
+      problems.push(
+        `${releaseRef}'s own release test ran the ${unrun.join(', ')} lane(s), which this run would not — a hotfix may not be certified with less coverage than its line had`,
+      );
+    const unknown = Object.keys(lineScriptChecks).filter(
+      (lane) => !ownLanes.includes(lane),
+    );
+    if (unknown.length)
+      problems.push(
+        `this run would hold ${releaseRef} to the ${unknown.join(', ')} lane(s), which that line's own release test never ran`,
+      );
+    for (const lane of ownLanes.filter((l) => l in lineScriptChecks))
+      if (!sameIds(ownScripts[lane], lineScriptChecks[lane]))
+        problems.push(
+          `${lane}: ${releaseRef}'s own release test expects ${JSON.stringify(ownScripts[lane])}, but this run expects ${JSON.stringify(lineScriptChecks[lane])}`,
+        );
+  }
+  return problems;
+};
+const harnessFailures = hotfixRun ? releaseLineHarnessFailures(harness) : [];
 
 // A run from the release branch is bound to it whether or not the caller
 // pinned a version: the build must be of the very commit the branch points at,
@@ -1080,7 +1355,7 @@ It prints ONE line of JSON naming the files it wrote. Return ok:true if it exite
   },
 );
 
-if (!build?.ok || !released?.ok) {
+if (!build?.ok || !released?.ok || harnessFailures.length) {
   // Same result shape as every other exit, in the same vocabulary: a consumer
   // that renders the documented contract must not need a second code path for
   // the runs that fail earliest.
@@ -1110,12 +1385,15 @@ if (!build?.ok || !released?.ok) {
     coverageGaps: ['nothing was built or pulled, so no lane ran'],
     meaning: buildFailures.length
       ? 'The release build itself failed, so no lane ran — do not release.'
-      : staleImage.length
-        ? 'Nothing was exercised — the cached image could not be validated against this tree. Rerun without skipBuild.'
-        : 'Nothing was exercised — the released baseline could not be pulled. Fix the environment and rerun.',
+      : harnessFailures.length
+        ? `Nothing was exercised — this checkout is not ${releaseRef}'s release-test harness. Fix it and rerun.`
+        : staleImage.length
+          ? 'Nothing was exercised — the cached image could not be validated against this tree. Rerun without skipBuild.'
+          : 'Nothing was exercised — the released baseline could not be pulled. Fix the environment and rerun.',
     summary: null,
     failures: buildFailures,
     unaccounted: [
+      ...harnessFailures,
       ...staleImage,
       !released?.ok
         ? `released image pull failed: ${released?.error ?? 'the pull agent returned no result'}`
@@ -1137,6 +1415,9 @@ if (!build?.ok || !released?.ok) {
     artifacts: ARTIFACTS,
     teardown: 'no stack was started',
     stacksKept: false,
+    releaseLine: hotfixRun
+      ? { line: releaseLine, ref: releaseRef, refCommit: null, notApplicable }
+      : null,
   };
 }
 
@@ -1146,6 +1427,14 @@ if (!build?.ok || !released?.ok) {
 const buildVersion = stripV(build.version);
 const agentDirty = typeof build.dirty === 'boolean' ? build.dirty : true;
 const provenanceFailures = [];
+if (hotfixRun && build.vendorChangedSince !== releaseRef)
+  provenanceFailures.push(
+    `the pending image was staged with VENDOR_CHANGED_SINCE ${JSON.stringify(build.vendorChangedSince ?? null)}, not ${releaseRef} — it is not the image the Hotfix Release lane would ship (bring main's apps/fresco/release-test/build-image.sh and scripts/release onto the branch)`,
+  );
+else if (!hotfixRun && build.vendorChangedSince)
+  provenanceFailures.push(
+    `the pending image was staged as a hotfix (VENDOR_CHANGED_SINCE ${build.vendorChangedSince}), not as the pending release`,
+  );
 if (!buildVersion)
   provenanceFailures.push(
     `the pending build reported no usable version ("${build.version ?? 'missing'}") — nothing binds the image under test to a release`,
@@ -1226,17 +1515,7 @@ const runUpgradeLane = async () => {
 ${BROWSER_HOWTO}
 
 Do, in order, recording one check per numbered item:
-1. Setup wizard: create the administrator account (username ${ADMIN_USER}, password ${ADMIN_PASSWORD}; choose the Password authentication method).
-2. Storage step: the storage provider is already set to "S3 / S3-Compatible" and every field is filled in and locked, because the deployment configures storage through its environment, as the documented production bundled-Garage setup does. Confirm the form shows Endpoint URL http://garage:3900, Public URL http://localhost:9310, Bucket assets, Region us-east-1, Access Key ID GK7e57000000000000000000a1, and a Secret Access Key that is masked rather than shown; then press Continue.
-3. Protocol step: stage the seed protocol with: bash ${HARNESS}/stage-fixture.sh --lane upgrade --file "${SEED_PROTOCOL}" --name sample-v4.netcanvas — then inject it per AGENT_NOTES (fetch the printed URL → File → set input.files → dispatch change). It is a schema 7 protocol, which the released build upgrades to schema 8 as it imports it, without asking, so the deployment holds schema 8 data. Confirm the import succeeded via the presigned PUTs in the network log AND the protocol appearing (dashboard count or psql per AGENT_NOTES) — the dropzone UI may not visibly react.
-4. Finish the wizard to the dashboard.
-5. In settings, generate ${SYNTHETIC_COUNT} synthetic interviews via the Synthetic Interview Data section (native select + number input per AGENT_NOTES); wait for the completion toast.
-6. Seed the schema 8 interview the upgrade has to carry across. Run exactly this, once (Bash timeout 900000 — it drives its own browser): node ${SCRIPTS}/migration-lane.mjs --lane upgrade --phase seed
-It imports a second protocol and leaves one interview of it unfinished, then prints one JSON line. This item passes only if that line's "ok" is true and every entry of its "checks" has status "pass"; otherwise fail it and copy the failing entries' details into notes. Do not re-run it, investigate it, or touch that protocol or interview afterwards — the workflow reads the script's own result from disk. From here on the instance holds ${SEEDED_INTERVIEWS} interviews and 2 protocols.
-7. In settings, enable the interview data API if it has an enable toggle, and create an API token. Record the token value in apiToken.
-8. Snapshot the API: mkdir -p ${BASELINE_DIR}, then for each documented interview-data API endpoint run curl -fsS -H "Authorization: Bearer <token>" ${UPGRADE_URL}<path> and save to ${BASELINE_DIR}/api-<last-path-segment>.json. You MUST snapshot at least ${REQUIRED_API_PATHS.join(' and ')} — if the settings page documents different paths for those collections, snapshot what it documents AND say so in notes, because the workflow requires these and will fail the run otherwise. Snapshot any further documented endpoints too. Record the exact paths you used in apiPaths. Then, because the interview COLLECTION endpoint returns metadata only, snapshot the stored network payload of EVERY interview: take the ids from the collection response and curl /api/v1/interview/<id> for each, saving to ${BASELINE_DIR}/api-interview-<id>.json. Record how many succeeded in networkSnapshots. This item fails unless all ${SEEDED_INTERVIEWS} per-interview snapshots were saved.
-9. Export ALL interviews via the interviews page UI, capturing the zip with the download-hook technique in AGENT_NOTES: run bash ${HARNESS}/enable-captures.sh --lane upgrade --name baseline-ui-export.zip (it prints a JSON line with a presigned putUrl and getUrl), install the download hook, drive the export menu + "Confirm File Export Options" dialog (leave every format toggle on), PUT the captured blob to that putUrl, and curl its getUrl to ${BASELINE_DIR}/ui-export.zip on the host. THIS ITEM MAY BE SKIPPED: if no blob is captured, set uiExportCaptured:false, mark this check "skipped" with the reason, and continue — the API snapshots still enable the diff. Set uiExportCaptured:true only if ${BASELINE_DIR}/ui-export.zip actually exists on the host afterwards.
-10. Record the dashboard counts (protocols, participants, interviews) in counts.
+${seedChecklist}
 ${CHECK_DISCIPLINE}
 Set area="seed" and pass=true only if every item passed or was legitimately skipped. Keep notes short.`,
     {
@@ -1258,18 +1537,19 @@ Set area="seed" and pass=true only if every item passed or was legitimately skip
   lane.seed = seed;
   // Read whether or not the seed passed: a migration seed that failed is the
   // reason worth reporting, and its checks name it.
-  lane.migrationSeed = await agent(
-    scriptResultPrompt(
-      `${MIGRATION_DIR}/seed-result.json`,
-      'the schema 8 interview seeded on the released image',
-    ),
-    {
-      label: 'migration-seed-result',
-      phase: 'Upgrade lane',
-      schema: SCRIPT_LANE_SCHEMA,
-      ...MECHANICAL,
-    },
-  );
+  if (migrationLanes)
+    lane.migrationSeed = await agent(
+      scriptResultPrompt(
+        `${MIGRATION_DIR}/seed-result.json`,
+        'the schema 8 interview seeded on the released image',
+      ),
+      {
+        label: 'migration-seed-result',
+        phase: 'Upgrade lane',
+        schema: SCRIPT_LANE_SCHEMA,
+        ...MECHANICAL,
+      },
+    );
   if (!seed?.pass) return lane;
 
   // Everything the seed hands downstream is agent-authored free text that
@@ -1296,7 +1576,7 @@ Set area="seed" and pass=true only if every item passed or was legitimately skip
     `Upgrade the running release-test stack to the pending image, exactly as a deployment would:
 Run: bash ${HARNESS}/up.sh --lane upgrade --image ${pendingImage} --keep-data
 (Bash timeout 480000.) Then run: docker logs --tail 200 fresco-release-test-upgrade-fresco-1
-Inspect the logs for the migration/startup sequence (prisma migrate deploy, the categorical-answer clean-up, server start). Return ok:true with the "imageId" field of up.sh's last stdout line verbatim, or ok:false with the decisive failing log lines in "error". Any migration error, stack trace, or crash-loop is a failure even if the container eventually reports healthy.`,
+Inspect the logs for the migration/startup sequence (prisma migrate deploy, ${fresco4Line ? 'protocol/data migrations' : 'the categorical-answer clean-up'}, server start). Return ok:true with the "imageId" field of up.sh's last stdout line verbatim, or ok:false with the decisive failing log lines in "error". Any migration error, stack trace, or crash-loop is a failure even if the container eventually reports healthy.`,
     {
       label: 'upgrade-swap',
       phase: 'Upgrade lane',
@@ -1311,19 +1591,20 @@ Inspect the logs for the migration/startup sequence (prisma migrate deploy, the 
   // Straight after the swap and before anything opens an interview, so it
   // reads exactly what the pending image's startup left. Read-only, so the
   // capture that follows sees the same database.
-  lane.migration = await agent(
-    scriptPrompt(
-      'migration-lane.mjs',
-      '--lane upgrade --phase upgraded',
-      'nothing — it reads the database after the upgrade and compares it with the reading taken before the swap',
-    ),
-    {
-      label: 'migration-lane',
-      phase: 'Upgrade lane',
-      schema: SCRIPT_LANE_SCHEMA,
-      ...MECHANICAL,
-    },
-  );
+  if (migrationLanes)
+    lane.migration = await agent(
+      scriptPrompt(
+        'migration-lane.mjs',
+        '--lane upgrade --phase upgraded',
+        'nothing — it reads the database after the upgrade and compares it with the reading taken before the swap',
+      ),
+      {
+        label: 'migration-lane',
+        phase: 'Upgrade lane',
+        schema: SCRIPT_LANE_SCHEMA,
+        ...MECHANICAL,
+      },
+    );
 
   // Strictly serialized, twice over: capture and integrity must observe the
   // upgraded-but-untouched dataset before the mutating CRUD and settings
@@ -1356,25 +1637,30 @@ Set area="capture" and pass=true only if every item passed or was legitimately s
   // the interview they left on the released build and finishes it in the
   // schema 8 interview, and the researcher imports a schema 8 protocol both
   // ways.
-  lane.migrationResume = await agent(
-    scriptPrompt(
-      'migration-lane.mjs',
-      '--lane upgrade --phase resume',
-      'the interview left unfinished before the upgrade, resumed in the schema 8 interview, finished and exported, then a schema 8 protocol imported kept and upgraded',
-    ),
-    {
-      label: 'migration-resume-lane',
-      phase: 'Upgrade lane',
-      schema: SCRIPT_LANE_SCHEMA,
-      ...MECHANICAL,
-    },
-  );
+  if (migrationLanes)
+    lane.migrationResume = await agent(
+      scriptPrompt(
+        'migration-lane.mjs',
+        '--lane upgrade --phase resume',
+        'the interview left unfinished before the upgrade, resumed in the schema 8 interview, finished and exported, then a schema 8 protocol imported kept and upgraded',
+      ),
+      {
+        label: 'migration-resume-lane',
+        phase: 'Upgrade lane',
+        schema: SCRIPT_LANE_SCHEMA,
+        ...MECHANICAL,
+      },
+    );
 
   const integrity = await agent(
-    `Verify data survived a Fresco upgrade at ${UPGRADE_URL}. Sign in as ${ADMIN_USER} / ${ADMIN_PASSWORD}. Pre-upgrade the instance had ${asData('counts', counts)} (protocols are "Sample Protocol" and the migration lane's "fresco-release-test-migration"; interviews are ${SYNTHETIC_COUNT} synthetic ones of the first and one of the second, for participant "migration-resume", which the migration lane has since finished on this build). Since the upgrade the migration lane has also imported two protocols, "release-test-kept-schema-8" and "release-test-schema-7", with no interviews: the protocol count is now exactly 2 more than before the upgrade, and every other count is unchanged.
+    `Verify data survived a Fresco upgrade at ${UPGRADE_URL}. Sign in as ${ADMIN_USER} / ${ADMIN_PASSWORD}. Pre-upgrade the instance had ${asData('counts', counts)} ${
+      fresco4Line
+        ? `(protocols include "Sample Protocol"; interviews are ${SYNTHETIC_COUNT} synthetic ones).`
+        : `(protocols are "Sample Protocol" and the migration lane's "fresco-release-test-migration"; interviews are ${SYNTHETIC_COUNT} synthetic ones of the first and one of the second, for participant "migration-resume", which the migration lane has since finished on this build). Since the upgrade the migration lane has also imported two protocols, "release-test-kept-schema-8" and "release-test-schema-7", with no interviews: the protocol count is now exactly 2 more than before the upgrade, and every other count is unchanged.`
+    }
 ${BROWSER_HOWTO}
 Record one check per numbered item:
-1. Dashboard summary counts match the pre-upgrade counts, with the 2 protocols imported since.
+1. Dashboard summary counts match the pre-upgrade counts${fresco4Line ? '' : ', with the 2 protocols imported since'}.
 2. The protocols page lists the seeded protocol.
 3. The interviews page lists the synthetic interviews.
 4. The participants page loads.
@@ -1404,7 +1690,7 @@ Record one check per numbered item:
 5. Delete crud-p1.
 6. Upload a second protocol (stage packages/protocols/e2e/interviewer-e2e/interviewer-e2e.netcanvas via stage-fixture.sh --lane upgrade and inject per AGENT_NOTES).
 7. Delete that second protocol from the protocols page.
-8. Delete ONE synthetic interview of "Sample Protocol" from the interviews page (never the one for participant "migration-resume") and confirm the row count drops.
+8. Delete ONE synthetic interview ${fresco4Line ? '' : 'of "Sample Protocol" '}from the interviews page${fresco4Line ? '' : ' (never the one for participant "migration-resume")'} and confirm the row count drops.
 ${CHECK_DISCIPLINE}
 Set area="crud".`,
     {
@@ -1477,7 +1763,11 @@ Record one check per numbered item, in order:
 2. Account step rejects a weak password (try "password") with visible validation feedback (choose the Password authentication method).
 3. Account creation succeeds with username ${ADMIN_USER}, password ${ADMIN_PASSWORD}.
 4. Storage step: the storage provider is already set to "S3 / S3-Compatible" and every field is filled in and locked, because the deployment configures storage through its environment, as the documented production bundled-Garage setup does. Confirm the form shows Endpoint URL http://garage:3900, Public URL http://localhost:9311, Bucket assets, Region us-east-1, Access Key ID GK7e57000000000000000000a1, and a Secret Access Key that is masked rather than shown; then press Continue. This item fails if any field is editable or the secret is readable.
-5. Protocol step: stage the protocol with bash ${HARNESS}/stage-fixture.sh --lane fresh --file "${SEED_PROTOCOL}" --name sample-v4.netcanvas and inject per AGENT_NOTES. It is a schema 7 protocol, which Fresco upgrades to schema 8 as it imports it, without asking: this item fails if anything asks how to import it, or if the protocol is not stored (psql per AGENT_NOTES) at "schemaVersion" 8. The presigned Garage PUTs (network log) and the imported protocol prove the storage pipeline.
+5. Protocol step: stage the protocol with bash ${HARNESS}/stage-fixture.sh --lane fresh --file "${SEED_PROTOCOL}" --name sample-v4.netcanvas and inject per AGENT_NOTES${
+      fresco4Line
+        ? '; the presigned Garage PUTs (network log) and the imported protocol prove the storage pipeline.'
+        : `. It is a schema 7 protocol, which Fresco upgrades to schema 8 as it imports it, without asking: this item fails if anything asks how to import it, or if the protocol is not stored (psql per AGENT_NOTES) at "schemaVersion" 8. The presigned Garage PUTs (network log) and the imported protocol prove the storage pipeline.`
+    }
 6. Completing the wizard lands on the dashboard.
 7. Sign out; sign-in rejects a wrong password; sign-in succeeds with the right one.
 8. The setup wizard is no longer reachable once configured (navigating to /setup does not offer account creation again).
@@ -1514,19 +1804,20 @@ Set area="freshSetup".`,
   );
   // Before the localization lane, which changes the researcher account's
   // language; this lane's researcher steps read English.
-  lane.schema9 = await agent(
-    scriptPrompt(
-      'schema9-interview-lane.mjs',
-      '--lane fresh --signed-in',
-      'a schema 9 interview in Spanish, from the language chooser to its finish stages, and out through an export',
-    ),
-    {
-      label: 'schema9-interview-lane',
-      phase: 'Fresh lane',
-      schema: SCRIPT_LANE_SCHEMA,
-      ...MECHANICAL,
-    },
-  );
+  if (schema9Lane)
+    lane.schema9 = await agent(
+      scriptPrompt(
+        'schema9-interview-lane.mjs',
+        '--lane fresh --signed-in',
+        'a schema 9 interview in Spanish, from the language chooser to its finish stages, and out through an export',
+      ),
+      {
+        label: 'schema9-interview-lane',
+        phase: 'Fresh lane',
+        schema: SCRIPT_LANE_SCHEMA,
+        ...MECHANICAL,
+      },
+    );
   lane.health = await agent(
     scriptPrompt(
       'health-lane.mjs',
@@ -1676,8 +1967,16 @@ Read them with the shell rather than by eye: node -e 'const s=require("./${AUDIT
       },
     );
     upgradeLane.diffVerdict = await agent(
-      `You are judging whether a Fresco upgrade changed exported interview data in UNANTICIPATED ways. The same seeded interviews were exported before the upgrade (released build) and after (pending build); a deterministic normalizer already masked ONLY the volatile export-marking fields (GraphML sessionExportTime, CSV sessionExported, JSON lastUpdated/exportTime) and id-sorted API arrays — stable persisted times (sessionStart/sessionFinish, startTime/finishTime) are compared literally, so a difference in them is real. The upgrade does NOT upgrade stored protocols or interviews: every seeded protocol is schema 8 (the released build stored them so) and stays schema 8, its interviews run in the schema 8 interview Fresco bundles, and exports and the interview API read them with schema 8's own code — so every exported CSV and GraphML file is expected to be byte-identical after normalization, and nothing in them is reconciled. The one thing the same script reconciled is in the interview API snapshots: the API now names each interview's finishStageId and finishOutcome, which are null for every schema 8 interview (schema 8 has no finish stages), and a key the baseline lacks that appears as null is listed per file under "reconciled". That is anticipated by design and is not a finding; a file whose only differences were reconciled is listed as identical. Whatever remains under "changed" was not predicted by the upgrade — a schemaVersion that moved, a codebook or stage that changed, a currentStep or stageMetadata that moved, a finish outcome that appeared, a column added to or dropped from an export — and is judged as usual. A freshly re-run diff of exactly those files is at ${AUDIT_DIFF_SUMMARY} (JSON: onlyInBaseline / onlyInCurrent / identical / changed with per-file diff excerpts and fullDiff paths under ${AUDIT_DIFF_WORK}/diffs/ / reconciled). Use that one — it describes the files as they stand now; ignore any other summary in that directory.
-Read ${AUDIT_DIFF_SUMMARY} yourself — do not rely on any count reported to you. Enumerate every differing or one-sided file it lists: every entry of onlyInBaseline, every entry of onlyInCurrent (both plain file-name strings), and the "file" of every entry of changed (objects, whose name lives under the "file" key). For each one, read as much of the full diff as needed to characterize it. Then read the pending changesets (.changeset/*.md in your working directory) — they describe everything this release ships.${consumedChangesetsNote} One of the seeded interviews is not synthetic: the migration lane's interview of its own schema 8 protocol, which has a Family Pedigree stage and a family built on it. It too is left as it was: the migration lane's own checks hold its stored family and stage record to being unchanged (migration-pedigree-family-kept), so a difference in its payload, edge list or GraphML is as unanticipated as any other unless a pending changeset says the schema 8 export of it changes. Classify EACH FILE into exactly one list, as one entry carrying that file's name verbatim in "file":
+      `You are judging whether a Fresco upgrade changed exported interview data in UNANTICIPATED ways. The same seeded interviews were exported before the upgrade (released build) and after (pending build); a deterministic normalizer already masked ONLY the volatile export-marking fields (GraphML sessionExportTime, CSV sessionExported, JSON lastUpdated/exportTime) and id-sorted API arrays — stable persisted times (sessionStart/sessionFinish, startTime/finishTime) are compared literally, so a difference in them is real.${
+        fresco4Line
+          ? ` A freshly re-run diff of exactly those files is at ${AUDIT_DIFF_SUMMARY} (JSON: onlyInBaseline / onlyInCurrent / identical / changed with per-file diff excerpts and fullDiff paths under ${AUDIT_DIFF_WORK}/diffs/). Use that one — it describes the files as they stand now; ignore any other summary in that directory.`
+          : ` The upgrade does NOT upgrade stored protocols or interviews: every seeded protocol is schema 8 (the released build stored them so) and stays schema 8, its interviews run in the schema 8 interview Fresco bundles, and exports and the interview API read them with schema 8's own code — so every exported CSV and GraphML file is expected to be byte-identical after normalization, and nothing in them is reconciled. The one thing the same script reconciled is in the interview API snapshots: the API now names each interview's finishStageId and finishOutcome, which are null for every schema 8 interview (schema 8 has no finish stages), and a key the baseline lacks that appears as null is listed per file under "reconciled". That is anticipated by design and is not a finding; a file whose only differences were reconciled is listed as identical. Whatever remains under "changed" was not predicted by the upgrade — a schemaVersion that moved, a codebook or stage that changed, a currentStep or stageMetadata that moved, a finish outcome that appeared, a column added to or dropped from an export — and is judged as usual. A freshly re-run diff of exactly those files is at ${AUDIT_DIFF_SUMMARY} (JSON: onlyInBaseline / onlyInCurrent / identical / changed with per-file diff excerpts and fullDiff paths under ${AUDIT_DIFF_WORK}/diffs/ / reconciled). Use that one — it describes the files as they stand now; ignore any other summary in that directory.`
+      }
+Read ${AUDIT_DIFF_SUMMARY} yourself — do not rely on any count reported to you. Enumerate every differing or one-sided file it lists: every entry of onlyInBaseline, every entry of onlyInCurrent (both plain file-name strings), and the "file" of every entry of changed (objects, whose name lives under the "file" key). For each one, read as much of the full diff as needed to characterize it. Then read the pending changesets (.changeset/*.md in your working directory) — they describe everything this release ships.${consumedChangesetsNote}${
+        migrationLanes
+          ? ` One of the seeded interviews is not synthetic: the migration lane's interview of its own schema 8 protocol, which has a Family Pedigree stage and a family built on it. It too is left as it was: the migration lane's own checks hold its stored family and stage record to being unchanged (migration-pedigree-family-kept), so a difference in its payload, edge list or GraphML is as unanticipated as any other unless a pending changeset says the schema 8 export of it changes.`
+          : ''
+      } Classify EACH FILE into exactly one list, as one entry carrying that file's name verbatim in "file":
 - anticipated: explained by a specific pending changeset. Put that changeset's file name without the .md extension in "changeset". An entry naming a changeset that does not exist is treated as unanticipated.
 - unanticipated: everything else. Structural changes to graph data (missing nodes/edges/attributes, changed values) are unanticipated unless a changeset explicitly covers them.
 Every file the summary lists must appear exactly once across the two lists, and you must not invent entries for files it does not list — the workflow compares your entries against the summary on disk and fails the run if any file is unclassified. An empty diff (all identical, nothing one-sided) is pass:true with both lists empty. pass=false if anything is unanticipated.`,
@@ -1829,7 +2128,7 @@ const areaResults = {
 const skippedByArea = {};
 
 for (const [area, result] of Object.entries(areaResults)) {
-  const expected = expectedChecks[area];
+  const expected = lineExpectedChecks[area];
   if (!result) continue; // stage never ran; the lane accounting below covers it
   const checks = Array.isArray(result.checks) ? result.checks : [];
   skippedByArea[area] = new Set();
@@ -1946,7 +2245,8 @@ const scriptLanes = {
 };
 
 for (const [area, { result, what }] of Object.entries(scriptLanes)) {
-  const expected = expectedScriptChecks[area];
+  if (!(area in lineScriptChecks)) continue;
+  const expected = lineScriptChecks[area];
   if (!result) {
     unaccounted.push(
       `${area}: the lane returned no result, so ${what} was never checked`,
@@ -2974,4 +3274,12 @@ return {
   artifacts: ARTIFACTS,
   teardown: keepStack ? 'stacks deliberately kept' : teardown,
   stacksKept: keepStack,
+  releaseLine: hotfixRun
+    ? {
+        line: releaseLine,
+        ref: releaseRef,
+        refCommit: harness.refCommit,
+        notApplicable,
+      }
+    : null,
 };

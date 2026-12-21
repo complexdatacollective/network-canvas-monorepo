@@ -28,11 +28,13 @@ const protocol: CurrentProtocol = {
       [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
+        label: 'default',
         shape: { default: 'circle' },
       },
       [VENUE]: {
         name: 'Venue',
         color: 'node-color-seq-2',
+        label: 'default',
         shape: { default: 'square' },
       },
     },
@@ -128,7 +130,11 @@ export const UndirectedEdgeTypeWithoutRules: Story = {
 
 /** A node type lists the layouts it is placed in, linked to their pages. */
 export const NodeTypeWithLayouts: Story = {
-  args: { entity: 'node', type: PERSON },
+  args: {
+    entity: 'node',
+    type: PERSON,
+    definition: protocol.codebook.node?.[PERSON],
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(

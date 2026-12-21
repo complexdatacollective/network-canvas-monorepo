@@ -364,9 +364,14 @@ function composerControls(
   };
   for (const stage of stages.map(asRecord)) {
     if (stage.type !== 'NetworkComposer') continue;
-    const subject = asRecord(stage.subject);
-    if (typeof subject.type === 'string')
-      add(`node:${subject.type}`, asRecord(stage.nodeForm).fields);
+    // Each node entry names its node type and has its own form.
+    if (Array.isArray(stage.nodes)) {
+      for (const node of stage.nodes.map(asRecord)) {
+        const nodeType = asRecord(node.subject).type;
+        if (typeof nodeType === 'string')
+          add(`node:${nodeType}`, asRecord(node.form).fields);
+      }
+    }
     if (!Array.isArray(stage.edges)) continue;
     for (const edge of stage.edges.map(asRecord)) {
       const edgeType = asRecord(edge.subject).type;
@@ -390,6 +395,11 @@ const asRecord = (v: unknown): Record<string, unknown> =>
   typeof v === 'object' && v !== null
     ? Object.fromEntries(Object.entries(v))
     : {};
+
+const strings = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((x): x is string => typeof x === 'string')
+    : [];
 
 const isPoint = (p: unknown): p is { x?: unknown; y?: unknown } =>
   typeof p === 'object' && p !== null;
@@ -611,10 +621,16 @@ export function buildPlan(
   const edgeNodeTypes = new Map<string, Set<string>>();
   for (const stage of (protocol.stages ?? []).map(asRecord)) {
     const subject = asRecord(stage.subject);
-    const nodeType =
-      subject.entity === 'node' && typeof subject.type === 'string'
-        ? subject.type
-        : undefined;
+    // The stage's node types: its subject's, or a NetworkComposer's node
+    // entries' types.
+    const stageNodeTypes =
+      stage.type === 'NetworkComposer' && Array.isArray(stage.nodes)
+        ? strings(
+            stage.nodes.map((node) => asRecord(asRecord(node).subject).type),
+          )
+        : subject.entity === 'node'
+          ? strings(subject.types)
+          : [];
     const prompts = Array.isArray(stage.prompts)
       ? stage.prompts.map(asRecord)
       : [];
@@ -628,9 +644,13 @@ export function buildPlan(
     for (const prompt of [...prompts, ...composerEdges]) {
       const created = asRecord(prompt.edges).create ?? prompt.createEdge;
       const edgeType = typeof created === 'string' ? created : undefined;
-      if (!edgeType || !nodeType) continue;
+      // A census prompt pairs nodes of its own node types.
+      const nodeTypes = Array.isArray(prompt.nodeTypes)
+        ? strings(prompt.nodeTypes)
+        : stageNodeTypes;
+      if (!edgeType || nodeTypes.length === 0) continue;
       const set = edgeNodeTypes.get(edgeType) ?? new Set<string>();
-      set.add(nodeType);
+      for (const nodeType of nodeTypes) set.add(nodeType);
       edgeNodeTypes.set(edgeType, set);
     }
   }

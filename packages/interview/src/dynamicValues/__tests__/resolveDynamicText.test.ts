@@ -8,15 +8,12 @@ import {
   RenderMarkdown,
 } from '@codaco/fresco-ui/RenderMarkdown';
 import {
-  type AttributeDynamicValueRole,
   dynamicValueNameFor,
-  type LabelledDynamicValueRole,
   type LocalizedString,
-  optionCaseKey,
   type Variable,
 } from '@codaco/protocol-validation';
 
-import { testId, testVariableId } from '../../__tests__/testIds';
+import { testVariableId } from '../../__tests__/testIds';
 import { contentFormatFor } from '../../localization/contentFormat';
 import { DynamicMarkdown } from '../DynamicText';
 import {
@@ -27,97 +24,60 @@ import {
   showsDynamicValues,
 } from '../resolveDynamicText';
 
+// The resolution of text itself is tested where it lives, in
+// `@codaco/network-query` (`entityText.test.ts`); these tests cover what the
+// interview adds: its development warnings, and markdown that is safe to
+// render.
+
 const NAME = testVariableId('name');
 const AGE = testVariableId('age');
-const BORN = testVariableId('born');
-const CLOSENESS = testVariableId('closeness');
-const LANGUAGES = testVariableId('languages');
-const SMOKES = testVariableId('smokes');
+const GREETING_ID = testVariableId('greeting');
 /** The text a page shows for `html`, read from the parsed document. */
 const drawnText = (html: string): string =>
   new DOMParser().parseFromString(html, 'text/html').body.textContent;
 
-const OPTION = {
-  notClose: testId('option not close'),
-  veryClose: testId('option very close'),
-  english: testId('option english'),
-  french: testId('option french'),
-  spanish: testId('option spanish'),
-};
-
 const VARIABLES: Record<string, Variable> = {
   [NAME]: { name: 'name', type: 'text' },
   [AGE]: { name: 'age', type: 'number' },
-  [BORN]: { name: 'born', type: 'datetime' },
-  [CLOSENESS]: {
-    name: 'closeness',
-    type: 'ordinal',
-    options: [
-      { id: OPTION.notClose, label: { en: 'Not close' }, value: 0 },
-      { id: OPTION.veryClose, label: { en: 'Very close' }, value: 1 },
-    ],
-  },
-  [LANGUAGES]: {
-    name: 'languages',
-    type: 'categorical',
-    options: [
-      { id: OPTION.english, label: { en: 'English' }, value: 'en' },
-      { id: OPTION.french, label: { en: 'French' }, value: 'fr' },
-      { id: OPTION.spanish, label: { en: 'Spanish' }, value: 'es' },
-    ],
-  },
-  [SMOKES]: { name: 'smokes', type: 'boolean' },
-} as Record<string, Variable>;
+};
 
-/** The name text gives an attribute of `role`. */
-const attribute = (
-  variableId: string,
-  role: AttributeDynamicValueRole = 'ego',
-) => dynamicValueNameFor({ kind: 'attribute', role, variableId });
-/** The name text gives the label of the node in `role`. */
-const labelName = (role: LabelledDynamicValueRole) =>
-  dynamicValueNameFor({ kind: 'label', role });
+const attribute = (variableId: string) =>
+  dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId });
 
 const N = {
   name: attribute(NAME),
   age: attribute(AGE),
-  born: attribute(BORN),
-  closeness: attribute(CLOSENESS),
-  languages: attribute(LANGUAGES),
-  smokes: attribute(SMOKES),
-  partner: attribute(NAME, 'dyadTarget'),
-  first: labelName('dyadSource'),
-  second: labelName('dyadTarget'),
-  isYou: dynamicValueNameFor({ kind: 'participant', role: 'node' }),
   today: dynamicValueNameFor({ kind: 'intrinsic', name: 'now' }),
 };
 
-const sources = (
-  ego: Record<string, unknown>,
-  extra: Partial<DynamicValueSources> = {},
-): DynamicValueSources => ({
-  intrinsics: { now: new Date('2026-10-13T12:00:00Z') },
+const sources = (ego: Record<string, unknown>): DynamicValueSources => ({
+  intrinsics: {
+    now: new Date('2026-10-13T12:00:00Z'),
+    protocolName: undefined,
+    interviewLanguage: undefined,
+    interviewId: undefined,
+  },
   attributes: { ego },
-  labels: {},
   variablesFor: (role) => (role === 'ego' ? VARIABLES : undefined),
-  ...extra,
 });
 
 const formatters = (locale = 'en'): DynamicValueFormatters => ({
   format: contentFormatFor(locale),
   resolveLabel: (label: LocalizedString) => Object.values(label)[0] ?? '',
   booleanWords: { yes: 'Yes', no: 'No' },
+  translationOf: (text) => {
+    const [found] = Object.entries(text);
+    return { message: found?.[1] ?? '', locale: found?.[0] ?? locale };
+  },
+  encryptedValue: () => '🔒',
+  defaultNodeLabel: () => undefined,
 });
 
 const resolve = (
   message: string,
   ego: Record<string, unknown>,
   locale = 'en',
-  extra?: Partial<DynamicValueSources>,
-) =>
-  resolveDynamicText(message, locale, sources(ego, extra), formatters(locale));
-
-const GREETING = `{${N.name}, select, missing {Hello!} other {Hello, {${N.name}}!}}`;
+) => resolveDynamicText(message, locale, sources(ego), formatters(locale));
 
 describe('resolveDynamicText', () => {
   it('leaves text that shows no value to the ordinary formatter', () => {
@@ -146,26 +106,38 @@ describe('resolveDynamicText', () => {
     ]);
   });
 
-  it('reads a name that stands for nothing as missing', () => {
-    expect(
-      resolve('{unknown, select, missing {Nobody} other {Somebody}}', {}),
-    ).toEqual({ parts: ['Nobody'], text: 'Nobody' });
-    // A role that is not one, and an attribute of no variable.
-    expect(
-      resolve('{stranger_label, select, missing {Nobody} other {Somebody}}', {})
-        ?.text,
-    ).toBe('Nobody');
-    expect(
-      resolve(
-        `{${attribute(testVariableId('gone'))}, select, missing {Nobody} other {Somebody}}`,
-        {},
-      )?.text,
-    ).toBe('Nobody');
-    // Shown, it shows nothing.
-    expect(resolve('Hello {unknown}!', {})).toEqual({
-      parts: ['Hello ', '!'],
-      text: 'Hello !',
+  it('isolates the values in wording that the sentence shows, but not the wording', () => {
+    const greeting = dynamicValueNameFor({
+      kind: 'dynamicAttribute',
+      role: 'ego',
+      id: GREETING_ID,
     });
+    const withGreeting = (name: string): DynamicValueSources => ({
+      ...sources({ [NAME]: name }),
+      codebook: {
+        ego: {
+          variables: VARIABLES,
+          dynamicAttributes: {
+            [GREETING_ID]: {
+              name: 'greeting',
+              text: { en: `Dear **{${N.name}}**` },
+            },
+          },
+        },
+      },
+    });
+    const greet = (locale: string, name: string) =>
+      resolveDynamicText(
+        `{${greeting}}, welcome.`,
+        locale,
+        withGreeting(name),
+        formatters(locale),
+      )?.text;
+    // The wording reads as its words, without markup; only the value in it
+    // is isolated, as any other value is.
+    expect(greet('ar', 'team-b!')).toBe('Dear \u2068team-b!\u2069, welcome.');
+    expect(greet('en', 'team-b!')).toBe('Dear team-b!, welcome.');
+    expect(greet('en', 'سارة')).toBe('Dear \u2068سارة\u2069, welcome.');
   });
 
   it('warns once in development about a name that stands for nothing, naming it but no value', () => {
@@ -195,18 +167,30 @@ describe('resolveDynamicText', () => {
     }
   });
 
-  it('gives no warning for interface wording that is only scanned for values', () => {
+  it('gives no warning for built-in wording that is only scanned for values', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
-      // Interface wording has arguments of its own, such as `count`; scanning
-      // a stage for values reads it, and must neither warn nor need Vite's
-      // environment, which hosts such as Fresco do not have.
+      // Built-in wording shows contextual values, such as `count`, which the
+      // place that shows it supplies; scanning a stage for values reads it,
+      // and must neither warn nor need Vite's environment, which hosts such
+      // as Fresco do not have.
       expect(
         showsDynamicValues({
           minNodesNotice: '{count, plural, one {# more} other {# more}}',
         }),
-      ).toBe(false);
+      ).toBe(true);
       expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('warns of a contextual value that the place showing the wording does not supply', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      expect(resolve('Add {forgottenValue} more', {})?.text).toBe('Add  more');
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]?.[0]).toContain('"forgottenValue"');
     } finally {
       warn.mockRestore();
     }
@@ -226,296 +210,6 @@ describe('resolveDynamicText', () => {
       warn.mockRestore();
     }
   });
-
-  it('takes the missing version for every kind of missing value', () => {
-    for (const missing of [undefined, null, '', '   ', []]) {
-      expect(resolve(GREETING, { [NAME]: missing })).toEqual({
-        parts: ['Hello!'],
-        text: 'Hello!',
-      });
-    }
-  });
-
-  it('shows a present value as text, marking where it is', () => {
-    expect(resolve(GREETING, { [NAME]: 'Ada' })).toEqual({
-      parts: ['Hello, ', { name: N.name, text: 'Ada' }, '!'],
-      text: 'Hello, Ada!',
-    });
-  });
-
-  it('shows 0 and false as values, not as missing', () => {
-    expect(
-      resolve(`{${N.age}, select, missing {?} other {Age {${N.age}}}}`, {
-        [AGE]: 0,
-      })?.text,
-    ).toBe('Age 0');
-    expect(
-      resolve(`{${N.smokes}, select, missing {?} other {{${N.smokes}}}}`, {
-        [SMOKES]: false,
-      })?.text,
-    ).toBe('No');
-  });
-
-  it('chooses a version by a yes/no answer', () => {
-    const message = `{${N.smokes}, select, missing {?} true {A smoker} false {Not a smoker} other {Other}}`;
-    expect(resolve(message, { [SMOKES]: true })?.text).toBe('A smoker');
-    expect(resolve(message, { [SMOKES]: false })?.text).toBe('Not a smoker');
-    expect(
-      resolve(`{${N.smokes}, select, true {A smoker} other {Other}}`, {
-        [SMOKES]: false,
-      })?.text,
-    ).toBe('Other');
-  });
-
-  it('chooses a case by the stored option’s id, and other for the rest', () => {
-    const message = `{${N.closeness}, select, missing {?} ${optionCaseKey(OPTION.veryClose)} {Close: {${N.closeness}}} other {Not: {${N.closeness}}}}`;
-    expect(resolve(message, { [CLOSENESS]: 1 })?.text).toBe(
-      'Close: Very close',
-    );
-    expect(resolve(message, { [CLOSENESS]: 0 })?.text).toBe('Not: Not close');
-  });
-
-  it('reads an answer stored as text of a number as that option, as the schema does', () => {
-    const message = `{${N.closeness}, select, missing {?} ${optionCaseKey(OPTION.veryClose)} {Close: {${N.closeness}}} other {Not: {${N.closeness}}}}`;
-    expect(resolve(message, { [CLOSENESS]: '1' })?.text).toBe(
-      'Close: Very close',
-    );
-    expect(resolve(message, { [CLOSENESS]: '0' })?.text).toBe('Not: Not close');
-    expect(resolve(message, { [CLOSENESS]: ['1'] })?.text).toBe(
-      'Close: Very close',
-    );
-  });
-
-  it('matches a case among a list of answers, and lists them', () => {
-    const message = `{${N.languages}, select, missing {?} ${optionCaseKey(OPTION.french)} {Bonjour ({${N.languages}})} other {{${N.languages}}}}`;
-    expect(resolve(message, { [LANGUAGES]: ['en', 'fr'] })?.text).toBe(
-      'Bonjour (English and French)',
-    );
-    expect(resolve(message, { [LANGUAGES]: ['en', 'es'] })?.text).toBe(
-      'English and Spanish',
-    );
-  });
-
-  it('chooses, for several answers, the first option in the codebook’s order that the text has a version for', () => {
-    const versions = `${optionCaseKey(OPTION.spanish)} {Hola} ${optionCaseKey(OPTION.french)} {Bonjour} other {Hello}`;
-    const message = `{${N.languages}, select, ${versions}}`;
-    // French comes before Spanish in the codebook, whatever order the
-    // answers or the versions are in.
-    expect(resolve(message, { [LANGUAGES]: ['es', 'fr'] })?.text).toBe(
-      'Bonjour',
-    );
-    expect(resolve(message, { [LANGUAGES]: ['fr', 'es'] })?.text).toBe(
-      'Bonjour',
-    );
-    // English comes first, but the text has no version for it.
-    expect(resolve(message, { [LANGUAGES]: ['en', 'es'] })?.text).toBe('Hola');
-    expect(resolve(message, { [LANGUAGES]: ['en'] })?.text).toBe('Hello');
-    // Each select chooses among its own versions.
-    const two = `{${N.languages}, select, ${optionCaseKey(OPTION.spanish)} {Hola} other {Hello}} / {${N.languages}, select, ${optionCaseKey(OPTION.english)} {Hi} other {Hello}}`;
-    expect(resolve(two, { [LANGUAGES]: ['en', 'es'] })?.text).toBe('Hola / Hi');
-  });
-
-  describe('in a language other than English', () => {
-    const LOCALIZED: Record<string, Variable> = {
-      [LANGUAGES]: {
-        name: 'languages',
-        type: 'categorical',
-        options: [
-          {
-            id: OPTION.english,
-            label: { en: 'English', es: 'Inglés', de: 'Englisch' },
-            value: 'en',
-          },
-          {
-            id: OPTION.french,
-            label: { en: 'French', es: '**Francés**', de: 'Französisch' },
-            value: 'fr',
-          },
-          {
-            id: OPTION.spanish,
-            label: { en: 'Spanish', es: 'Español', de: 'Spanisch' },
-            value: 'es',
-          },
-        ],
-      },
-    } as Record<string, Variable>;
-
-    // Chooses the label in the interview's language and reads it as the text
-    // its markdown shows, as the protocol localization provider does.
-    const resolveIn = (locale: string, languages: string[]) =>
-      resolveDynamicText(
-        `{${N.languages}, select, missing {?} other {{${N.languages}}}}`,
-        locale,
-        sources({ [LANGUAGES]: languages }, { variablesFor: () => LOCALIZED }),
-        {
-          ...formatters(locale),
-          resolveLabel: (label: LocalizedString) =>
-            getMarkdownLabelText(label[locale] ?? label.en ?? ''),
-        },
-      );
-
-    it('lists the answers with the language’s conjunction and option labels', () => {
-      expect(resolveIn('es', ['en', 'fr', 'es'])?.text).toBe(
-        'Inglés, Francés y Español',
-      );
-      expect(resolveIn('de', ['en', 'fr'])?.text).toBe(
-        'Englisch und Französisch',
-      );
-      expect(resolveIn('en', ['en', 'fr'])?.text).toBe('English and French');
-    });
-
-    it('shows a single answer as its translated label alone', () => {
-      expect(resolveIn('de', ['es'])?.text).toBe('Spanisch');
-    });
-  });
-
-  it('chooses a plural by the language, and writes # as the number', () => {
-    const message = `{${N.age}, select, missing {?} other {{${N.age}, plural, one {# year} other {# years}}}}`;
-    expect(resolve(message, { [AGE]: 1 })?.text).toBe('1 year');
-    expect(resolve(message, { [AGE]: 1200 })?.text).toBe('1,200 years');
-    expect(resolve(message, { [AGE]: 1200 }, 'de')?.text).toBe('1.200 years');
-    // The version agrees with the number as it is shown, every digit of it.
-    expect(resolve(message, { [AGE]: 1.0001 })?.text).toBe('1.0001 years');
-  });
-
-  it('writes a stored date in the language, without a time zone shift', () => {
-    const message = `{${N.born}, select, missing {?} other {{${N.born}}}}`;
-    expect(resolve(message, { [BORN]: '2024-03-05' })?.text).toBe(
-      'March 5, 2024',
-    );
-    expect(resolve(message, { [BORN]: '2024-03' })?.text).toBe('March 2024');
-    expect(resolve(message, { [BORN]: '2024' })?.text).toBe('2024');
-    expect(resolve(message, { [BORN]: '2024-03-05' }, 'fr')?.text).toBe(
-      '5 mars 2024',
-    );
-  });
-
-  it('shows a stored date that is not on the calendar as it was stored', () => {
-    const message = `{${N.born}, select, missing {?} other {{${N.born}}}}`;
-    expect(resolve(message, { [BORN]: '2024-02-31' })?.text).toBe('2024-02-31');
-    expect(resolve(message, { [BORN]: '2024-13' })?.text).toBe('2024-13');
-    expect(resolve(message, { [BORN]: '2024-00-10' })?.text).toBe('2024-00-10');
-    expect(resolve(message, { [BORN]: '0000-01-01' })?.text).toBe('0000-01-01');
-    expect(resolve(message, { [BORN]: '2024-1' })?.text).toBe('2024-1');
-    expect(resolve(message, { [BORN]: '2024-01-01junk' })?.text).toBe(
-      '2024-01-01junk',
-    );
-    expect(resolve(message, { [BORN]: '2024-02-31T00:00Z' })?.text).toBe(
-      '2024-02-31T00:00Z',
-    );
-    expect(resolve(message, { [BORN]: '0000-01-01T00:00Z' })?.text).toBe(
-      '0000-01-01T00:00Z',
-    );
-    expect(resolve(message, { [BORN]: '2024-03-05T12:00:00Z' })?.text).toBe(
-      'March 5, 2024',
-    );
-    expect(resolve(message, { [BORN]: '2024-02-29' })?.text).toBe(
-      'February 29, 2024',
-    );
-  });
-
-  it('keeps a year before 100 as written', () => {
-    const message = `{${N.born}, select, missing {?} other {{${N.born}}}}`;
-    expect(resolve(message, { [BORN]: '0050-03-05' })?.text).toBe(
-      'March 5, 50',
-    );
-    expect(resolve(message, { [BORN]: '0050' })?.text).toBe('50');
-  });
-
-  it('reads a role that is not on screen as missing', () => {
-    expect(
-      resolve(
-        `{${N.partner}, select, missing {them} other {{${N.partner}}}}`,
-        {},
-      )?.text,
-    ).toBe('them');
-  });
-
-  it('shows the label of each node on screen as written', () => {
-    expect(
-      resolve(`Do {${N.first}} and {${N.second}} know each other?`, {}, 'en', {
-        labels: { dyadSource: 'Jim', dyadTarget: '{Alice} #1' },
-      }),
-    ).toEqual({
-      parts: [
-        'Do ',
-        { name: N.first, text: 'Jim' },
-        ' and ',
-        { name: N.second, text: '{Alice} #1' },
-        ' know each other?',
-      ],
-      text: 'Do Jim and {Alice} #1 know each other?',
-    });
-  });
-
-  it('shows a label of only spaces as the node shows it', () => {
-    expect(
-      resolve(`Is {${N.first}} here?`, {}, 'en', {
-        labels: { dyadSource: '  ' },
-      })?.parts,
-    ).toEqual(['Is ', { name: N.first, text: '  ' }, ' here?']);
-  });
-
-  it('reads the label of a node that is not on screen as missing', () => {
-    expect(
-      resolve(
-        `{${N.first}, select, missing {Them} other {{${N.first}}}}`,
-        {},
-        'en',
-        { labels: { dyadTarget: 'Alice' } },
-      )?.text,
-    ).toBe('Them');
-  });
-
-  it('chooses the version for whether the node is the participant', () => {
-    const living = `{${N.isYou}, select, true {Are you still living?} false {Is this person still living?} other {Is this person living?}}`;
-    expect(
-      resolve(living, {}, 'en', { participants: { node: true } })?.text,
-    ).toBe('Are you still living?');
-    expect(
-      resolve(living, {}, 'en', { participants: { node: false } })?.text,
-    ).toBe('Is this person still living?');
-    expect(
-      resolve(`{${N.isYou}, select, missing {?} other {!}}`, {})?.text,
-    ).toBe('?');
-  });
-
-  it('chooses a version by a condition already judged', () => {
-    const id = testId('condition judged');
-    const met = dynamicValueNameFor({ kind: 'condition', conditionId: id });
-    const message = `{${met}, select, true {Met} false {Not met} other {?}}`;
-    expect(
-      resolve(message, {}, 'en', { conditionFacts: { [id]: true } })?.text,
-    ).toBe('Met');
-    expect(
-      resolve(message, {}, 'en', { conditionFacts: { [id]: false } })?.text,
-    ).toBe('Not met');
-  });
-
-  it("shows today's date", () => {
-    expect(resolve(`Since {${N.today}}`, {})?.text).toBe(
-      'Since October 13, 2026',
-    );
-  });
-
-  it('never parses a value as message syntax', () => {
-    expect(resolve(GREETING, { [NAME]: "{name} '{x}' #" })?.text).toBe(
-      "Hello, {name} '{x}' #!",
-    );
-  });
-
-  it('never reads an inherited member as an attribute: only a UUID names one', () => {
-    const message = (name: string) =>
-      `{${name}, select, missing {Missing} other {Got {${name}}}}`;
-    const ego: Record<string, unknown> = {};
-    Object.defineProperty(ego, '__proto__', {
-      enumerable: true,
-      value: 'Ada',
-    });
-    for (const name of ['ego_constructor', 'ego___proto__', 'ego_toString']) {
-      expect(resolve(message(name), ego)?.text).toBe('Missing');
-    }
-  });
 });
 
 describe('showsDynamicValues', () => {
@@ -530,14 +224,21 @@ describe('showsDynamicValues', () => {
     );
   });
 
-  it('finds none in text without values, or with only other arguments', () => {
+  it('finds none in text without values', () => {
     expect(
       showsDynamicValues({
         prompts: [{ text: { en: "Hello '{'there'}'" } }],
-        wording: { you: { en: '{isYou, select, true {You} other {{name}}}' } },
         count: 3,
       }),
     ).toBe(false);
+  });
+
+  it('finds the contextual values of built-in wording', () => {
+    expect(
+      showsDynamicValues({
+        wording: { you: { en: '{isYou, select, true {You} other {{name}}}' } },
+      }),
+    ).toBe(true);
   });
 });
 

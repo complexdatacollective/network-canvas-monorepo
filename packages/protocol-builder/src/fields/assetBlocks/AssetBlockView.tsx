@@ -1,42 +1,34 @@
-import {
-  type ComponentType,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type ComponentType, useLayoutEffect, useRef, useState } from 'react';
 
 import { useAppDirection, useAppIntl } from '@codaco/app-i18n/react';
 import {
   assetBlockAudioRowVariants,
   assetBlockMediaVariants,
+  assetBlockVideoStyle,
 } from '@codaco/fresco-ui/assetBlockLayout';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import {
-  assetBlockControlsAt,
+  assetBlockFileProps,
+  blockBoxProps,
+  BlockDeleteButton,
+  BlockSettingsButton,
+  BlockShelf,
+  BlockShelfRoot,
+  BlockTab,
   type RichTextAssetBlockKind,
   type RichTextAssetBlockViewProps,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
-import { surfaceSpacingVariants } from '@codaco/fresco-ui/layout/Surface';
-import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
-import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
-import { useTokenPillLanguage } from '@codaco/fresco-ui/TokenPill';
+import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
+import { isEventFromOwnSubtree } from '@codaco/fresco-ui/PortalContainer';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
-import { messages, type SizeChoice } from './assetBlockMessages.ts';
+import { messages, SIZE_LABELS } from './assetBlockMessages.ts';
 import {
   AssetBlockSettings,
   type AssetBlockFileField,
 } from './AssetBlockSettings.tsx';
 import { hasRatio, useDrawnFile } from './drawnFile.ts';
-import { ResizeCorner } from './ResizeCorner.tsx';
-import {
-  COVERED_PROBE_STYLE,
-  scrollerOf,
-  SETTINGS_COLLISIONS,
-  SETTINGS_OFFSET,
-  useSettingsPlacement,
-} from './settingsPlacement.ts';
+import { videoClickAt, videoHasStarted } from './videoClicks.ts';
 
 /** A file a block names, as the page it is edited on knows it. */
 export type KnownAsset = Readonly<{
@@ -62,6 +54,11 @@ export type AssetBlockViewSource = Readonly<{
   FileField?: AssetBlockFileField;
 }>;
 
+// The language of the text where an element sits: what the nearest `lang`
+// says, or nothing where none does.
+const languageAt = (element: Element): string | undefined =>
+  element.closest('[lang]')?.getAttribute('lang') ?? undefined;
+
 // The direction text runs in where an element sits: what the nearest `dir`
 // says, or what the browser worked out where that says `auto`.
 const directionAt = (element: Element): 'ltr' | 'rtl' => {
@@ -70,25 +67,36 @@ const directionAt = (element: Element): 'ltr' | 'rtl' => {
   return getComputedStyle(element).direction === 'rtl' ? 'rtl' : 'ltr';
 };
 
-// The language of the text where an element sits: what the nearest `lang`
-// says, or nothing where none does.
-const languageAt = (element: Element): string | undefined =>
-  element.closest('[lang]')?.getAttribute('lang') ?? undefined;
-
 const SETTINGS_NAMES = {
   image: 'Image settings',
   audio: 'Audio settings',
   video: 'Video settings',
 } as const;
 
+/** The name of the button that deletes a block, by the kind of its file. */
+const DELETE_NAMES = {
+  image: 'Delete image',
+  audio: 'Delete audio',
+  video: 'Delete video',
+} as const;
+
 /**
  * How a block is drawn in the text of a page being written: the file as the
  * participant will meet it, at the size and place it is given. While the
- * block is selected and the researcher is in the field, what changes those
- * stands over the page beside it (`AssetBlockSettings`), and a picture's
- * corner can be dragged from one size to the next (`ResizeCorner`). A block
- * naming a file the protocol no longer holds, or one a page cannot show, says
- * so, since that is what the researcher needs to put right.
+ * block shows its chrome (the pointer is over it, or it is selected), its
+ * tab (`BlockTab`) stands in the gutter at the end of its line, beside the
+ * file, with the settings button and the button that deletes the block. The
+ * settings (`AssetBlockSettings`) open in the block's shelf (`BlockShelf`),
+ * under the file, inside the block's frame: neither ever covers the file or
+ * a player's controls, in any browser. While the block is selected, the
+ * editor's resize handle (`resizeHandle`) stands beside the bottom corner of
+ * a picture, and while it is dragged the picture follows the pointer, with
+ * the size it would take named on the picture. A press on the file selects
+ * the block, and a player's controls work whether or not it is selected; a
+ * click on a video's picture only selects it (`videoClickAt`). A block
+ * naming a file the protocol no longer contains, or one a page cannot show,
+ * says so, since that is what the researcher needs to put right; its tab has
+ * only the button that deletes it.
  *
  * Made from where its files come from (`AssetBlockViewSource`), so the stage
  * editor and the translation table draw the same block from their own stores.
@@ -100,208 +108,174 @@ export const createAssetBlockView = ({
 }: AssetBlockViewSource): ComponentType<RichTextAssetBlockViewProps> =>
   function AssetBlockView({
     attributes,
-    selected,
     editable,
-    active,
     update,
+    resizeHandle,
+    resizing,
     remove,
     returnToText,
+    selectKeepingFocus,
   }) {
     const intl = useAppIntl();
     const asset = useAsset(attributes.assetId);
-    const settingsId = useId();
-    const settingsNameId = useId();
+    const lineRef = useRef<HTMLDivElement>(null);
     const boxRef = useRef<HTMLDivElement>(null);
-    const fileRef = useRef<HTMLDivElement>(null);
     const drawn = useDrawnFile(boxRef);
-    // The alignment icons point where the file will sit, which is a matter of
-    // the text's direction and not the interface's: a page written in Arabic
-    // is edited from an English interface, and the other way about. Read at
-    // the block, since the settings stand over the page and not in the text.
+    // The direction of the text, which the block's description is typed in,
+    // and not the interface's: a page written in Arabic is edited from an
+    // English interface, and the other way about. Read at the block, since
+    // the shelf takes the interface's direction.
     const appDirection = useAppDirection();
     const [direction, setDirection] = useState(appDirection);
-    // And the text's language, which the block's description is written in,
-    // while the settings it is typed into stand over the page, outside the
-    // text.
+    // And the text's language, which the block's description is written in.
     const [language, setLanguage] = useState<string | undefined>(undefined);
     // What the block says in the interface's own words, inside text in the
     // language being written.
-    const interfaceLanguage = useTokenPillLanguage();
-    // The size the corner is being dragged to, while it is being dragged.
-    const [dragged, setDragged] = useState<SizeChoice | undefined>(undefined);
-    // Whether the file field's resource browser is open. The settings stand
-    // on a layer above every dialog, so they are hidden while it is, or they
-    // would cover the files to choose from. Hidden, not closed: the browser
-    // belongs to the field inside them, and goes when they are taken away.
-    const [browsing, setBrowsing] = useState(false);
-    const size =
-      dragged === undefined
-        ? attributes.size
-        : dragged === 'full'
-          ? null
-          : dragged;
-    const working = selected && editable;
-    // Kept while the browser is open whether or not focus is in the field:
-    // hiding the settings takes focus off the control that opened the
-    // browser before the browser has taken it, and settings closed in that
-    // moment would take the browser away with them.
-    const showsSettings =
-      working && (active || browsing) && dragged === undefined;
-    // What the page scrolls in, which the settings keep inside.
-    const [scroller, setScroller] = useState<Element | undefined>(undefined);
-    // Both read as the settings are about to show, where they may since have
+    const interfaceLanguage = useInterfaceLanguage();
+    // Whether the shelf is open: only from the settings button (or Enter on
+    // the selected block, which presses it).
+    const [open, setOpen] = useState(false);
+    const settingsOpen = open && editable && asset !== undefined;
+    // Both read as the shelf is about to open, where they may since have
     // changed.
     useLayoutEffect(() => {
-      if (showsSettings && boxRef.current !== null) {
-        setDirection(directionAt(boxRef.current));
-        setLanguage(languageAt(boxRef.current));
-        setScroller(scrollerOf(boxRef.current));
+      if (settingsOpen && lineRef.current !== null) {
+        setDirection(directionAt(lineRef.current));
+        setLanguage(languageAt(lineRef.current));
       }
-    }, [showsSettings]);
-    // What the settings stand beside: the file where it is drawn, or the
-    // block's box until it is.
-    const anchorRef = drawn === undefined ? boxRef : fileRef;
-    // What scrolls inside the settings, should the window be too short for
-    // them: its full height is theirs.
-    const [panel, setPanel] = useState<HTMLElement | null>(null);
-    // Where the host's bars are read from.
-    const coveredRef = useRef<HTMLSpanElement>(null);
-    const placement = useSettingsPlacement(
-      showsSettings && !browsing,
-      anchorRef,
-      panel,
-      scroller,
-      coveredRef,
-    );
+    }, [settingsOpen]);
+    const boxed = asset !== undefined && asset.kind !== 'audio';
 
     return (
-      <>
-        <div
-          ref={boxRef}
-          className={cx(
-            'relative',
-            asset?.kind === 'audio' &&
-              assetBlockAudioRowVariants({ align: attributes.align }),
-          )}
-          data-drag-handle=""
-          {...assetBlockControlsAt(settingsId)}
-        >
-          {asset === undefined ? (
-            <Badge tone="warning" {...interfaceLanguage}>
-              {intl.formatMessage(messages.unusable)}
-            </Badge>
-          ) : (
-            <Preview
-              assetId={attributes.assetId}
-              kind={asset.kind}
-              name={
-                attributes.description.trim() === ''
-                  ? asset.name
-                  : attributes.description
-              }
-              className={
-                asset.kind === 'audio'
-                  ? ''
-                  : cx(
-                      'w-full rounded object-contain',
-                      assetBlockMediaVariants({
-                        size: size ?? undefined,
-                        align: attributes.align,
-                      }),
-                    )
-              }
-            />
-          )}
-          {drawn !== undefined && (
-            // Where the file is drawn, which is what its settings stand
-            // beside: a small picture in a wide box has them under itself.
-            <div
-              ref={fileRef}
-              className="pointer-events-none absolute"
-              style={{
-                left: drawn.left,
-                top: drawn.top,
-                width: drawn.width,
-                height: drawn.height,
-              }}
-            />
-          )}
-          {working && (
-            <span
-              ref={coveredRef}
-              aria-hidden
-              className="invisible absolute size-0"
-              style={COVERED_PROBE_STYLE}
-            />
-          )}
-          {drawn !== undefined && working && hasRatio(drawn) && (
-            <ResizeCorner
-              boxRef={boxRef}
-              drawn={drawn}
-              size={size ?? 'full'}
-              onDrag={setDragged}
-              onDrop={(dropped) => {
-                setDragged(undefined);
-                const next = dropped === 'full' ? null : dropped;
-                if (next !== attributes.size) update({ size: next });
-              }}
-            />
-          )}
-        </div>
-        <Popover
-          open={showsSettings}
-          onOpenChange={(open, event) => {
-            // Open for as long as the block is being worked on, which is not
-            // this popover's to end. Escape leaves its controls for the block.
-            if (!open && event.reason === 'escape-key') returnToText();
-          }}
-        >
-          <PopoverContent
-            id={settingsId}
-            anchor={anchorRef}
-            side={placement.side}
-            sideOffset={SETTINGS_OFFSET}
-            collisionAvoidance={
-              placement.overlaps
-                ? SETTINGS_COLLISIONS.over
-                : SETTINGS_COLLISIONS.beside
-            }
-            collisionPadding={placement.clearance}
-            collisionBoundary={scroller}
-            aria-labelledby={settingsNameId}
-            // The caret stays on the block until Enter takes it in here, and
-            // is the text's again when these go.
-            initialFocus={false}
-            finalFocus={false}
-            // No taller than the room left clear of the window's edges, and
-            // scrolled within, so that every setting can be reached in a
-            // short window.
-            spacing="none"
-            className={cx(
-              'max-h-(--available-height) flex-col',
-              browsing ? 'hidden' : 'flex',
-            )}
-            // Over the file, an arrow would point at what they cover.
-            showArrow={!browsing && !placement.overlaps}
-          >
-            <span id={settingsNameId} className="sr-only" lang="en">
-              {asset === undefined
-                ? 'Block settings'
-                : SETTINGS_NAMES[asset.kind]}
-            </span>
-            <ScrollArea
-              ref={setPanel}
-              className="min-h-0"
-              // Not a stop of its own: every setting in it can be reached, and
-              // is scrolled to as it is. A region that scrolled would otherwise
-              // be the first control Enter on the block goes to.
-              tabIndex={-1}
-              // A control scrolled to as it takes focus comes clear of the
-              // edge it was hidden behind, and of the fade drawn there.
-              viewportClassName={cx(
-                surfaceSpacingVariants({ spacing: 'sm' }),
-                'scroll-py-6',
+      <BlockShelfRoot
+        open={settingsOpen}
+        onOpenChange={(next) => {
+          if (next) selectKeepingFocus();
+          setOpen(next);
+        }}
+      >
+        <div ref={lineRef} className="relative">
+          {editable && (
+            <BlockTab>
+              {/* A file that cannot be shown has nothing to set: it is only deleted. */}
+              {asset !== undefined && (
+                <BlockSettingsButton name={SETTINGS_NAMES[asset.kind]} />
               )}
+              <BlockDeleteButton
+                name={
+                  asset === undefined
+                    ? 'Delete block'
+                    : DELETE_NAMES[asset.kind]
+                }
+                onClick={remove}
+              />
+            </BlockTab>
+          )}
+          <div
+            ref={boxRef}
+            className={cx(
+              'relative',
+              asset?.kind === 'audio' && assetBlockAudioRowVariants(),
+            )}
+            // A video's width at each size comes from its shape, once it has
+            // said what that is (`assetBlockMediaVariants`).
+            style={
+              asset?.kind === 'video'
+                ? assetBlockVideoStyle(drawn?.ratio)
+                : undefined
+            }
+            {...assetBlockFileProps}
+            // Until the file is drawn, its frame goes round the whole block.
+            {...(drawn === undefined && blockBoxProps(false))}
+            // A click on a video's picture selects the block (as it is
+            // pressed) and does not also start or stop the video, which only
+            // the player's controls do (`videoClickAt`). Chromium and Firefox
+            // start or stop a video as the default action of a click on its
+            // picture; Safari does so as the click reaches the player,
+            // whether or not that is prevented, so a click on the picture
+            // does not go on to reach it. Where Safari draws its controls
+            // depends on whether the video has started (`videoHasStarted`).
+            // A video in a dialog opened from the shelf is not the block's.
+            onClickCapture={(event) => {
+              const { target } = event;
+              if (
+                !editable ||
+                !isEventFromOwnSubtree(event) ||
+                !(target instanceof HTMLVideoElement)
+              ) {
+                return;
+              }
+              const landed = videoClickAt(
+                target.getBoundingClientRect(),
+                event.clientX,
+                event.clientY,
+                videoHasStarted(target),
+              );
+              if (landed === 'player') return;
+              event.preventDefault();
+              if (landed === 'picture') event.stopPropagation();
+            }}
+          >
+            {asset === undefined ? (
+              <Badge tone="warning" {...interfaceLanguage}>
+                {intl.formatMessage(messages.unusable)}
+              </Badge>
+            ) : (
+              <Preview
+                assetId={attributes.assetId}
+                kind={asset.kind}
+                name={
+                  attributes.description.trim() === ''
+                    ? asset.name
+                    : attributes.description
+                }
+                className={
+                  asset.kind === 'audio'
+                    ? ''
+                    : // Drawn as the interview draws it, with the smaller
+                      // corners of a boxed block. While the handle is
+                      // dragged, it is held to the height it is dragged to.
+                      assetBlockMediaVariants({
+                        kind: asset.kind,
+                        ...(resizing === undefined
+                          ? { size: attributes.size ?? undefined }
+                          : { dragged: true }),
+                        className: 'rounded-sm',
+                      })
+                }
+              />
+            )}
+            {drawn !== undefined && (
+              // Where the file is drawn, which its frame is drawn round: a
+              // small picture in a wide box has it round itself. The resize
+              // handle stands beside its bottom corner.
+              <div
+                className="pointer-events-none absolute"
+                style={{
+                  left: drawn.left,
+                  top: drawn.top,
+                  width: drawn.width,
+                  height: drawn.height,
+                }}
+                {...blockBoxProps(boxed)}
+              >
+                {boxed && hasRatio(drawn) && resizeHandle}
+                {resizing !== undefined && (
+                  <span
+                    {...interfaceLanguage}
+                    className="bg-primary text-primary-contrast elevation-low absolute end-3 bottom-3 rounded-sm px-2 py-0.5 text-xs font-bold whitespace-nowrap"
+                  >
+                    {intl.formatMessage(SIZE_LABELS[resizing.size ?? 'full'])}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+          {asset !== undefined && (
+            <BlockShelf
+              name={SETTINGS_NAMES[asset.kind]}
+              className="rounded-sm"
+              margins={{ top: '0.5rem' }}
             >
               <AssetBlockSettings
                 asset={asset}
@@ -312,11 +286,10 @@ export const createAssetBlockView = ({
                 remove={remove}
                 returnToText={returnToText}
                 FileField={FileField}
-                onBrowserOpenChange={setBrowsing}
               />
-            </ScrollArea>
-          </PopoverContent>
-        </Popover>
-      </>
+            </BlockShelf>
+          )}
+        </div>
+      </BlockShelfRoot>
     );
   };

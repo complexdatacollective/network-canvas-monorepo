@@ -18,7 +18,10 @@ import {
   asEntityAttributeReference,
   type Codebook,
   dynamicValueNameFor,
+  type Label,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -137,7 +140,7 @@ const person = (id: string, name: string): NcNode => ({
 
 const codebook: Codebook = {
   node: {
-    [NODE_TYPE]: {
+    [NODE_TYPE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -157,7 +160,7 @@ const codebook: Codebook = {
           ],
         },
       },
-    },
+    }),
   },
   edge: {},
   ego: { variables: {} },
@@ -169,6 +172,8 @@ type StageOptions = {
   sortByName?: boolean;
   /** Prompt text naming the person being placed, by `{node_label}`. */
   namingFocal?: string;
+  /** The person type's Label, in place of the default Label. */
+  typeLabel?: Label;
 };
 
 const buildStage = (
@@ -218,6 +223,14 @@ const buildSession = (nodes: NcNode[] = defaultNodes()): SessionState => ({
   },
 });
 
+const codebookWithLabel = (label: Label | undefined): Codebook =>
+  label === undefined
+    ? codebook
+    : {
+        ...codebook,
+        node: { [NODE_TYPE]: { ...codebook.node![NODE_TYPE]!, label } },
+      };
+
 const buildProtocol = (
   mode: Mode,
   options?: StageOptions,
@@ -229,7 +242,7 @@ const buildProtocol = (
   name: 'Test protocol',
   schemaVersion: 9,
   localization: { defaultLocale: 'en', locales: ['en'] },
-  codebook,
+  codebook: codebookWithLabel(options?.typeLabel),
   stages: [buildStage(mode, options)],
 });
 
@@ -400,6 +413,26 @@ describe('OrdinalBin in select mode (#1652)', () => {
     await announcement('Ben');
     fireEvent.click(screen.getByRole('button', { name: 'Place Ben in Close' }));
     await waitFor(() => expect(prompt()).toBe('Everyone is placed.'));
+  });
+
+  it('names a person whose Label comes out blank in plain words', async () => {
+    // A Label that shows only the closeness, which nobody has yet.
+    const closeness = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'node',
+      variableId: CLOSENESS_VAR,
+    });
+    renderStage('select', [person('a', 'Ann')], {
+      typeLabel: { en: `{${closeness}}` },
+    });
+
+    await announcement('this item');
+    expect(
+      screen.getByRole('button', { name: 'Item without a name' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByRole('button', { name: 'Place this item in Close' }),
+    ).toBeInTheDocument();
   });
 
   it('writes what dropping the same person on the same bin writes', async () => {

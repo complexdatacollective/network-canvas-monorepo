@@ -5,6 +5,7 @@ import { parseIssues } from '../../../../__tests__/schemaIssues.ts';
 import { familyPedigreeWordingIn } from '../../../../__tests__/suppliedWording.ts';
 import { testId } from '../../../../__tests__/testIds.ts';
 import { labelCollisionIssues } from '../../../../localization/labelCollisions.ts';
+import { withDefaultNodeLabel } from '../../../../testing/fixtures.ts';
 import { localized, localizedOptions } from '../../../../utils/test-utils.ts';
 import { narrativePedigreeWords } from '../../__tests__/canvas-stage-words.ts';
 import { pedigreeNameField } from '../../__tests__/family-pedigree-text.ts';
@@ -71,7 +72,7 @@ const makeProtocol = (overrides?: {
   },
   codebook: overrides?.codebook ?? {
     node: {
-      person: {
+      person: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' as const },
@@ -98,7 +99,7 @@ const makeProtocol = (overrides?: {
             type: 'boolean',
           },
         },
-      },
+      }),
     },
     edge: {
       family: {
@@ -471,7 +472,9 @@ describe('NarrativePedigree protocol-level cross-references', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((i) =>
-        i.message.includes('sourceStageId'),
+        i.message.includes(
+          'a Family Pedigree stage that is not in the protocol',
+        ),
       );
       expect(issue).toBeDefined();
     }
@@ -490,7 +493,7 @@ describe('NarrativePedigree protocol-level cross-references', () => {
     expect(
       result.error?.issues.map(({ message, path }) => ({ message, path })),
     ).toContainEqual({
-      message: `NarrativePedigree sourceStageId "${testId('fp1')}" must reference a FamilyPedigree stage that comes before it.`,
+      message: `This stage must show the family tree of a Family Pedigree stage that comes before it.`,
       path: ['stages', 0, 'sourceStageId'],
     });
   });
@@ -529,7 +532,9 @@ describe('NarrativePedigree protocol-level cross-references', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((i) =>
-        i.message.includes('FamilyPedigree'),
+        i.message.includes(
+          'must show the family tree of a Family Pedigree stage, but',
+        ),
       );
       expect(issue).toBeDefined();
     }
@@ -560,7 +565,9 @@ describe('NarrativePedigree protocol-level cross-references', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((i) =>
-        i.message.includes('nonexistentVariable'),
+        i.message.includes(
+          'uses an attribute that the people in the family tree do not have',
+        ),
       );
       expect(issue).toBeDefined();
     }
@@ -592,7 +599,7 @@ describe('NarrativePedigree protocol-level cross-references', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((i) =>
-        i.message.includes('must be a boolean'),
+        i.message.includes('must be a Boolean'),
       );
       expect(issue).toBeDefined();
     }
