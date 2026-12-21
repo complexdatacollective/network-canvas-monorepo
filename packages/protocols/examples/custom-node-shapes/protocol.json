@@ -234,7 +234,57 @@
             }
           }
         },
-        "label": "default"
+        "label": {
+          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {function_c3d1f0a4_6a3e_4b8e_9d52_2f7e8a1b0c6d}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          },
+          "c3d1f0a4-6a3e-4b8e-9d52-2f7e8a1b0c6d": {
+            "function": "nodeNumber",
+            "about": "node"
+          }
+        }
       },
       "a1403c8c-070e-5a3f-b201-dd1283371c86": {
         "name": "Part of my world (node colour)",
@@ -452,7 +502,57 @@
             }
           }
         },
-        "label": "default"
+        "label": {
+          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {function_c3d1f0a4_6a3e_4b8e_9d52_2f7e8a1b0c6d}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          },
+          "c3d1f0a4-6a3e-4b8e-9d52-2f7e8a1b0c6d": {
+            "function": "nodeNumber",
+            "about": "node"
+          }
+        }
       }
     },
     "edge": {

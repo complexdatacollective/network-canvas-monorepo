@@ -453,7 +453,7 @@ export const compile = (
                 }),
         });
       }
-      // Every node type has the default Label, which shows the node's name.
+      // Every node type has the starting Label, which shows the node's name.
       nodes[tk] = withDefaultNodeLabel({
         name: n.singular,
         icon: ICONS[n.represents],

@@ -208,7 +208,7 @@ All four are optional, but you must define any type or layout a stage references
       "shape": { "default": "circle" }, // REQUIRED: default ∈ circle|square|diamond|custom:<id>
       "customShapes": { /* optional, see §3.1 */ },
       "icon": "add-a-person",          // optional
-      "label": "default",              // REQUIRED: the Label, see below
+      "label": { "en-US": "…" },       // REQUIRED: the Label, see below
       "variables": { /* see §4 */ }
     }
   },
@@ -232,22 +232,23 @@ All four are optional, but you must define any type or layout a stage references
 }
 ```
 
-- **Every node type needs a `label`.** Write `"label": "default"`: the default Label supplied by
-  Network Canvas, which shows the answer to the node's first text attribute whose name contains
-  "name" (an attribute called just `name` first), or else one whose name contains "label", or
-  otherwise "Node" followed by the node's number. It names no attribute, so it never needs
-  updating. A script that builds a node type can write it with `withDefaultNodeLabel` from
-  `@codaco/protocol-validation`. A node type can have its own Label instead: a localized string
-  of one line, written like any other text (§2.1), that can show the node's own attributes,
-  dynamic attributes and functions, today's date and the number of nodes of a type, and can
-  contain inline logic. Never remove or rename the Label.
+- **Every node type needs a `label`.** The Label is a dynamic attribute that every node type
+  has: a localized string of one line, written like any other text (§2.1), that can show the
+  node's own attributes, dynamic attributes and functions, today's date and the number of nodes
+  of a type, and can contain inline logic. A new node type starts with the starting Label, which
+  shows the answer to the node's first text attribute whose name contains "name" (an attribute
+  called just `name` first), or else one whose name contains "label", or otherwise "Node"
+  followed by the node's number. It names no attribute, so it never needs updating. A script
+  that builds a node type writes it with `withDefaultNodeLabel` from
+  `@codaco/protocol-validation`, which also adds the conditions and functions that it reads to
+  the node type's own. Never remove the Label.
 - **Dynamic attributes.** A node type, an edge type and `ego` may have `dynamicAttributes`,
   keyed by a UUID: `{"<uuid>": {"name": "Preferred name", "text": {"en-US": "…"}}}`. `name` is
   unique among the entity's variable names and dynamic attribute names, and a node type's cannot
-  be "Label". `text` is a localized string of one line, like a custom Label. Text shows one as
+  be "Label". `text` is a localized string of one line, like the Label. Text shows one as
   `<role>_dynamic_<id>`. A dynamic attribute is a value that stands on its own, such as a name;
   write grammar as inline logic instead. Rules cannot read a dynamic attribute.
-- **Definitions of the codebook entity.** The inline logic and functions of a custom Label or a
+- **Definitions of the codebook entity.** The inline logic and functions of the Label or a
   dynamic attribute are declared in the entity's own `conditions` and `functions`, in the same
   shapes as a stage's (§2.1), with `"about": "node"` for a node type. They can read only that
   entity, except `numberOfNodes`, which counts the nodes of a type. A Label or dynamic
@@ -404,7 +405,7 @@ Required keys per stage type used by these templates:
   mapped variable keys. `columnMapping` says which variable of the node type stores each column
   of the file: a column maps to one variable, a variable stores one column, and a column that is
   not listed is not stored on the nodes. Map the column of each entry's name to a text variable
-  such as `name`, so that the default Label shows names. A side panel whose `dataSource` is a
+  such as `name`, so that the starting Label shows names. A side panel whose `dataSource` is a
   data file needs a `columnMapping` too.
 - **AlterForm**: `subject`(node) + `form:{content, fields}` (node-variable fields) + `filter?`.
 - **AlterEdgeForm**: `subject:{entity:"edge",type:"<edge key>"}` + `form:{content, fields}` (edge-variable fields).
