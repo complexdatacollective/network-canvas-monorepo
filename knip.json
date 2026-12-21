@@ -356,6 +356,7 @@
       "ignoreDependencies": ["@codaco/architect"]
     },
     "workers/development-protocol": {},
+    "workers/community-feedback": {},
     "workers/posthog-proxy": {},
     "workers/protocol-review": {
       "ignoreDependencies": ["cloudflare"]
