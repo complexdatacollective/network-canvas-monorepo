@@ -48,7 +48,7 @@ describe('StorageRiskBanner', () => {
 
       expect(screen.getByRole(role, { name: `Risk ${risk}` })).toHaveClass(
         `[--alert-color:var(--${intent})]`,
-        `interview:bg-${intent}`,
+        `interview:[--alert-bg:var(--${intent})]`,
       );
       expect(screen.getByText(new RegExp(label))).toHaveClass('sr-only');
       expect(screen.getByRole('button', { name: 'Install' })).toHaveClass(

@@ -9,7 +9,6 @@ import { useShouldSkipAnimations } from './hooks/useSafeAnimate';
 import InfoIcon from './icons/info.svg.react';
 import SuccessIcon from './icons/success.svg.react';
 import WarningIcon from './icons/warning.svg.react';
-import Surface from './layout/Surface';
 import {
   headingTagBelow,
   type HeadingTag,
@@ -30,6 +29,13 @@ import { cva, cx, type VariantProps } from './utils/cva';
  * `--alert-tint` comes from the theme, so a dark theme can use a stronger
  * tint.
  *
+ * The tint is the alert's colour mixed into the background published by the
+ * surface that the alert sits on (`--published-bg`). The alert does not
+ * publish its own colours, because its background reads the parent's
+ * published value: publishing on the same element would make that value
+ * refer to itself. It passes its background to its children instead, so a
+ * control inside it, such as the close button, is drawn against it.
+ *
  * The two themes space an alert differently, so the spacing comes from custom
  * properties that each theme sets. The utilities that read them carry no theme
  * prefix, so a caller's own padding, gap or corner class replaces them in
@@ -37,8 +43,9 @@ import { cva, cx, type VariantProps } from './utils/cva';
  */
 const alertVariants = cva({
   base: [
-    'flex w-full items-start text-inherit',
-    'bg-[color-mix(in_oklab,var(--alert-color)_var(--alert-tint,9%),var(--alert-backdrop,transparent))]',
+    'relative flex w-full items-start overflow-clip text-inherit',
+    '[--alert-bg:color-mix(in_oklab,var(--alert-color)_var(--alert-tint,9%),var(--published-bg,var(--background)))]',
+    'bg-(--alert-bg) *:[--published-bg:var(--alert-bg)]',
     'gap-(--alert-gap) px-(--alert-px) py-(--alert-py)',
     '[--alert-gap:--spacing(3)] [--alert-px:--spacing(5)] [--alert-py:--spacing(4)]',
     'interview:[--alert-gap:--spacing(4)] interview:[--alert-px:--spacing(6)]',
@@ -47,16 +54,16 @@ const alertVariants = cva({
   variants: {
     variant: {
       default:
-        'interview:bg-surface interview:text-surface-contrast [--alert-color:currentColor]',
-      info: 'interview:bg-info interview:text-info-contrast [--alert-color:var(--info)]',
+        'interview:[--alert-bg:var(--surface)] interview:text-surface-contrast [--alert-color:currentColor]',
+      info: 'interview:[--alert-bg:var(--info)] interview:text-info-contrast [--alert-color:var(--info)]',
       destructive:
-        'interview:bg-destructive interview:text-destructive-contrast [--alert-color:var(--destructive)]',
+        'interview:[--alert-bg:var(--destructive)] interview:text-destructive-contrast [--alert-color:var(--destructive)]',
       success:
-        'interview:bg-success interview:text-success-contrast [--alert-color:var(--success)]',
+        'interview:[--alert-bg:var(--success)] interview:text-success-contrast [--alert-color:var(--success)]',
       warning:
-        'interview:bg-warning interview:text-white [--alert-color:var(--warning)]',
+        'interview:[--alert-bg:var(--warning)] interview:text-white [--alert-color:var(--warning)]',
       accent:
-        'interview:bg-accent interview:text-accent-contrast [--alert-color:var(--accent)]',
+        'interview:[--alert-bg:var(--accent)] interview:text-accent-contrast [--alert-color:var(--accent)]',
     },
     fullWidth: {
       // A card among other content: rounded, with its edge and margins.
@@ -66,13 +73,11 @@ const alertVariants = cva({
         'interview:inset-surface',
       ],
       // A banner across the top of an app: square, with no edge of any kind.
-      // It is laid over the page's background, so its tint is mixed with that
-      // background rather than letting decoration behind it show through.
       // The content sits in a middle column of readable width; the outer
       // columns share the rest equally, so the content stays centred on the
       // whole banner whether or not the end column holds a close button.
       true: [
-        'my-0 rounded-none [--alert-backdrop:var(--background)]',
+        'my-0 rounded-none',
         'grid grid-cols-[minmax(0,1fr)_minmax(0,80ch)_minmax(auto,1fr)]',
       ],
     },
@@ -220,18 +225,14 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
     if (dismissed) return null;
 
     return (
-      <Surface
+      <div
         ref={ref}
         role={variantRoles[variant]}
-        spacing="none"
-        shadow="none"
         className={cx(
           alertVariants({ variant, fullWidth }),
           tintedIconColours,
           className,
         )}
-        noContainer
-        maxWidth="3xl"
         {...props}
       >
         <div
@@ -276,7 +277,7 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
             }}
           />
         )}
-      </Surface>
+      </div>
     );
   },
 );
