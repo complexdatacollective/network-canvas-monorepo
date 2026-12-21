@@ -1,7 +1,8 @@
 import {
   defineMessages,
-  formatListItems,
+  formatListParts,
   type IntlShape,
+  isolatedInPlaceOf,
 } from '@codaco/app-i18n/messages';
 import {
   FUNCTION_DEFINITIONS,
@@ -146,12 +147,20 @@ export const functionPieces = (
   if (parameterWords.length === 0) return [name];
   const text = intl.formatMessage(functionWithParametersMessage, {
     function: name,
-    parameters: formatListItems(
+    // Each place is isolated as the words that it shows would be, not as
+    // its marker would be: a marker has no direction of its own, so "Team!"
+    // in Arabic would keep the sentence's direction and show "!Team".
+    parameters: formatListParts(
       intl,
       parameterWords,
-      (_words, index) => `${MARK_START}${index}${MARK_END}`,
+      (words, index) =>
+        isolatedInPlaceOf(
+          `${MARK_START}${index}${MARK_END}`,
+          words,
+          intl.direction,
+        ),
       { type: 'unit', style: 'short' },
-    ),
+    ).join(''),
   });
   const pieces: (string | number)[] = [];
   let rest = text;

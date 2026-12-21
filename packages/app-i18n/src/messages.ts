@@ -81,6 +81,7 @@ export {
   isolateArguments,
   isolateDirection,
   isolatedArgumentNames,
+  isolatedInPlaceOf,
   isolatedText,
   withoutBidiFormatting,
   withoutIsolates,

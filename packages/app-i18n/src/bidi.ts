@@ -156,6 +156,25 @@ export const isolatedText = (
 };
 
 /**
+ * `standIn` isolated as `text` would be by `isolatedText`: with the isolate
+ * that `text` opens with, or not at all where `text` needs none. For a
+ * stand-in (a marker, say) that is formatted in the place of `text` and later
+ * replaced by it. A stand-in has no direction of its own, so isolated as
+ * itself it would be given the sentence's direction, and `text` would then be
+ * shown in that direction rather than its own.
+ */
+export const isolatedInPlaceOf = (
+  standIn: string,
+  text: string,
+  direction: TextDirection,
+): string => {
+  const opening = openingIsolate(text, direction);
+  return opening === undefined
+    ? standIn
+    : `${opening}${standIn}${POP_DIRECTIONAL_ISOLATE}`;
+};
+
+/**
  * The `dir` for an element that isolates `value` in a sentence written in
  * `direction`, where an app shows a value of a message or an item of a list
  * as an element (a `<bdi>`, say) rather than as text between isolate

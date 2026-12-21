@@ -238,6 +238,24 @@ export type SlottedContent = Readonly<{
   setComposing: (composing: boolean) => void;
 }>;
 
+// A letter of any script: what gives words a direction of their own.
+const LETTER = /\p{L}/u;
+
+/**
+ * Shows what a slot's control contains in its own direction: a slot is drawn
+ * as a box of its own, which the isolates in the words round it cannot reach,
+ * so a Latin value that ends in punctuation ("Team!") would otherwise have
+ * the punctuation moved to its other end in a right-to-left sentence. Words
+ * without a letter, such as a number, and an empty input whose placeholder
+ * is shown, keep the direction of the sentence: the placeholder is in the
+ * interface's language, and an input whose direction is chosen by its value
+ * would show an empty one left to right.
+ */
+const showInOwnDirection = (control: HTMLElement, words: string) => {
+  if (LETTER.test(words)) control.dir = 'auto';
+  else control.removeAttribute('dir');
+};
+
 let describedIds = 0;
 
 /**
@@ -302,6 +320,10 @@ export const createSlottedContent = (
       input.className = INPUT_CLASSES;
       input.setAttribute('autocomplete', 'off');
       input.spellcheck = false;
+      // Its direction follows what is typed in it as it is typed.
+      input.addEventListener('input', () => {
+        showInOwnDirection(input, input.value);
+      });
       // Out of the page's order: Tab in the text leaves the editor, and Tab
       // in a slot moves between the value's slots.
       input.tabIndex = -1;
@@ -409,6 +431,7 @@ export const createSlottedContent = (
         }
       }
       control.size = sizeFor(entry.value, entry.placeholder);
+      showInOwnDirection(control, control.value);
       return;
     }
     if (entry.kind === 'chip') {
@@ -420,6 +443,7 @@ export const createSlottedContent = (
       } else {
         control.replaceChildren(renderSpec(entry.display).dom);
       }
+      showInOwnDirection(control, control.textContent);
     }
   };
 
@@ -516,9 +540,15 @@ const rewriteWords = (
 };
 
 /**
- * Where an arrow key moves from a slot's input: forward (towards the end of
- * the line, in its direction) or back, when the caret is at that end of the
- * input; otherwise undefined, and the input moves its caret itself.
+ * Where an arrow key moves from a slot's input: forward (to the next slot,
+ * which the line puts after it in its direction) or back, when the caret is
+ * at the end of the input that the key moves it towards; otherwise
+ * undefined, and the input moves its caret itself.
+ *
+ * Which way is forward is the direction of the line that the slots are in,
+ * read from the slot's frame. An input or a chip may show its words in a
+ * direction of its own (a Latin value in an Arabic sentence), which says
+ * only which end of the input the caret is at.
  */
 export const arrowStep = (
   event: KeyboardEvent,
@@ -530,14 +560,16 @@ export const arrowStep = (
   if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
     return undefined;
   }
-  const rightToLeft = isRightToLeft(input);
-  const forward = (event.key === 'ArrowRight') !== rightToLeft;
-  if (!(input instanceof HTMLInputElement)) return forward ? 'forward' : 'back';
+  const right = event.key === 'ArrowRight';
+  const line = input.closest(`[${SLOT_ATTRIBUTE}]`) ?? input;
+  const step = right !== isRightToLeft(line) ? 'forward' : 'back';
+  if (!(input instanceof HTMLInputElement)) return step;
   const { selectionStart, selectionEnd, value } = input;
   if (selectionStart === null || selectionStart !== selectionEnd) {
     return undefined;
   }
-  if (forward && selectionStart === value.length) return 'forward';
-  if (!forward && selectionStart === 0) return 'back';
+  const towardsEnd = right !== isRightToLeft(input);
+  if (towardsEnd && selectionStart === value.length) return step;
+  if (!towardsEnd && selectionStart === 0) return step;
   return undefined;
 };

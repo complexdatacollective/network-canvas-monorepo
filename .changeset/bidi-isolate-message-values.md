@@ -46,7 +46,8 @@ defaults to the locale's own, and the formatter that it makes has a
 `@codaco/app-i18n/messages` exports the isolation helpers
 (`isolateArguments`, `isolatedArgumentNames`, which returns each name with the
 isolate that opens its value, `withoutIsolates`, `isolatedText`,
-`LEFT_TO_RIGHT_ISOLATE` and `RIGHT_TO_LEFT_ISOLATE`), and
+`isolatedInPlaceOf`, which gives a stand-in, such as a marker, the isolate that
+the text that it stands for would be given, `LEFT_TO_RIGHT_ISOLATE` and `RIGHT_TO_LEFT_ISOLATE`), and
 `isolateDirection(value, direction)`, which gives the `dir` (`auto`, `rtl` or
 `ltr`) for an element that shows a value or a list item inside a sentence, so
 that the element is laid out in the same direction as the isolate that
