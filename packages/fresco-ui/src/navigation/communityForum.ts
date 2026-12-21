@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react';
-
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 
 /**
@@ -24,8 +22,8 @@ export const FORUM_TOPIC_URL_MAX_LENGTH = 8000;
 
 /**
  * The forum's new-topic composer, in the feedback section, with the title and
- * body filled in when they are given. The person posts it there under their
- * own account; nothing is sent from here.
+ * body filled in. The person posts it there under their own account; nothing
+ * is sent from here.
  */
 export function forumTopicUrl({
   title,
@@ -39,59 +37,4 @@ export function forumTopicUrl({
   if (title !== '') url.searchParams.set('title', title);
   if (body !== '') url.searchParams.set('body', body);
   return url.toString();
-}
-
-/**
- * Whether the browser is signed in to the forum. The forum answers this
- * request with the account only when it receives its own cookies and lists
- * the app's origin in its CORS settings; any other answer, or none, counts as
- * signed out.
- */
-async function isSignedInToForum(): Promise<boolean> {
-  try {
-    const response = await fetch(
-      new URL('session/current.json', COMMUNITY_FORUM_URL),
-      { credentials: 'include', headers: { Accept: 'application/json' } },
-    );
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Whether the person is signed in to the forum, checked when the component
- * mounts and again whenever the window comes back into view, since they may
- * have signed in on the forum in another tab.
- */
-export function useForumSignIn(): boolean {
-  const [signedIn, setSignedIn] = useState(false);
-
-  useEffect(() => {
-    let latest = 0;
-    let mounted = true;
-    const update = async () => {
-      latest += 1;
-      const request = latest;
-      const result = await isSignedInToForum();
-      if (mounted && request === latest) setSignedIn(result);
-    };
-    const check = () => {
-      void update();
-    };
-    const checkWhenVisible = () => {
-      if (document.visibilityState === 'visible') check();
-    };
-
-    check();
-    window.addEventListener('focus', check);
-    document.addEventListener('visibilitychange', checkWhenVisible);
-    return () => {
-      mounted = false;
-      window.removeEventListener('focus', check);
-      document.removeEventListener('visibilitychange', checkWhenVisible);
-    };
-  }, []);
-
-  return signedIn;
 }
