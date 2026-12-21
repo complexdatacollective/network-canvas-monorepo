@@ -193,7 +193,7 @@ const releaseLines = {
     schema9Lane: false,
     migrationLanes: false,
     syntheticCount: 5,
-    droppedScriptChecks: ['interview-ego-form-keeps-introduction-panel'],
+    droppedScriptChecks: ['interview-ego-form-opens-with-introduction'],
   },
 };
 const lineProfile = (releaseLine !== null && releaseLines[releaseLine]) || null;

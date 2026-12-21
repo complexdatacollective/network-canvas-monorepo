@@ -4714,7 +4714,7 @@ test('a clean Fresco 4 hotfix run certifies with its own line’s lanes', async 
       'migrationSeed',
       'migration',
       'migrationResume',
-      'interview-ego-form-keeps-introduction-panel',
+      'interview-ego-form-opens-with-introduction',
     ],
   });
   const labels = new Set(prompts.map((p) => p.label));
@@ -4872,7 +4872,7 @@ test('a hotfix run is blocked unless the checkout is exactly the line’s harnes
   const panel = lineScripts();
   panel.interview = [
     ...panel.interview,
-    'interview-ego-form-keeps-introduction-panel',
+    'interview-ego-form-opens-with-introduction',
   ];
   await blockedWithHarness(
     harnessWithCoverage({ expectedScriptChecks: panel }),
