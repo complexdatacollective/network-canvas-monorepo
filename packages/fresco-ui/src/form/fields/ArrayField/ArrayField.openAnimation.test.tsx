@@ -67,25 +67,27 @@ const AT_REST = { opacity: '1', transform: 'none' };
 const ENTERING = { opacity: '0', transform: 'scale(0.6)' };
 
 describe('rows that are simply there when the list opens', () => {
-  it('does not animate in rows delivered a render after mount', () => {
-    render(<Host />);
+  it('does not animate in rows delivered a render after mount', () =>
+    withAnimationsEnabled(() => {
+      render(<Host />);
 
-    act(() => {
-      deliver(ROWS);
-    });
+      act(() => {
+        deliver(ROWS);
+      });
 
-    for (const { label } of ROWS) {
-      expect(enterStyleOf(label), label).toEqual(AT_REST);
-    }
-  });
+      for (const { label } of ROWS) {
+        expect(enterStyleOf(label), label).toEqual(AT_REST);
+      }
+    }));
 
-  it('does not animate in rows the list is mounted with', () => {
-    render(<Host initialRows={ROWS} />);
+  it('does not animate in rows the list is mounted with', () =>
+    withAnimationsEnabled(() => {
+      render(<Host initialRows={ROWS} />);
 
-    for (const { label } of ROWS) {
-      expect(enterStyleOf(label), label).toEqual(AT_REST);
-    }
-  });
+      for (const { label } of ROWS) {
+        expect(enterStyleOf(label), label).toEqual(AT_REST);
+      }
+    }));
 
   it('still animates in a row the researcher adds', () =>
     withAnimationsEnabled(() => {

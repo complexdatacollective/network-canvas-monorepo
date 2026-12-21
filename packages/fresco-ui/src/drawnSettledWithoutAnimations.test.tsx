@@ -219,7 +219,10 @@ describe('with animations disabled, an element is drawn whole on the frame it ap
         <p>Destinations</p>
       </NavDrawer>,
     );
-    expect(screen.getByText('Destinations')).toBeInTheDocument();
+    // The drawer starts off the screen at its closed offset, not transparent.
+    const drawer = screen.getByRole('dialog', { name: 'Study' });
+    expect(drawer.style.transform).not.toContain('nav-drawer-closed-offset');
+    expect(drawer.style.opacity).toBe('1');
     expect(undrawn()).toEqual([]);
   });
 
