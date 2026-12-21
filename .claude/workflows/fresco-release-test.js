@@ -978,6 +978,15 @@ const laneApplies = (lane) =>
       ? migrationLanes
       : true;
 const droppedScriptChecks = lineProfile?.droppedScriptChecks ?? [];
+// A dropped id that no lane lists drops nothing, so the line would be held to
+// a check its own release test never ran.
+const unlistedDrops = droppedScriptChecks.filter(
+  (id) => !Object.values(expectedScriptChecks).some((ids) => ids.includes(id)),
+);
+if (unlistedDrops.length)
+  throw new Error(
+    `releaseLines drops ${unlistedDrops.join(', ')}, which no lane in expectedScriptChecks lists`,
+  );
 const lineScriptChecks = Object.fromEntries(
   Object.entries(expectedScriptChecks)
     .filter(([lane]) => laneApplies(lane))
