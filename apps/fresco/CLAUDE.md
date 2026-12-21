@@ -245,7 +245,8 @@ dependency change cannot mask another that only the branch's lockfile carried.
 
 4. Run the **Hotfix Release** workflow **from main**, with `app: fresco` and
    `source_ref` set to the hotfix branch. Its first job runs typecheck and
-   tests across Fresco's whole workspace dependency closure, builds the
+   tests across Fresco's whole workspace dependency closure, requires complete
+   translations there, builds the
    closure so the changed packages can be packed, and stages the vendored
    mirror tree. A second job, `fresco-publish`, re-validates the version,
    claims `fresco@<version>`, pushes that tree to the Fresco repository's

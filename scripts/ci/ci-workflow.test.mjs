@@ -2596,6 +2596,36 @@ test('a release PR cannot merge with missing or stale translations', () => {
   );
 });
 
+// The hotfix and maintenance lanes release without a release PR, so each
+// requires complete translations itself, over the dependency closure that it
+// verifies.
+test('the hotfix and maintenance lanes require complete translations', () => {
+  for (const [file, jobId, pkg] of [
+    [
+      'hotfix-release.yml',
+      'hotfix-release',
+      '${{ steps.version.outputs.package }}',
+    ],
+    ['app-maintenance-release.yml', 'verify', '@codaco/${{ inputs.app }}'],
+  ]) {
+    const job = getJob(readWorkflow(file), jobId);
+    const step = stepNamed(job, 'Require complete translations');
+    assert.equal(step.env.REQUIRE_COMPLETE_TRANSLATIONS, 'true', file);
+    assert.equal(step.env.PKG, pkg, file);
+    assert.match(
+      step.run,
+      /turbo run test:translations --continue --filter="\$\{PKG\}\.\.\."/,
+      file,
+    );
+    const names = job.steps.map((s) => s.name);
+    assert.equal(
+      names.indexOf('Require complete translations'),
+      names.indexOf('Verify the app and its workspace dependencies') + 1,
+      file,
+    );
+  }
+});
+
 test('every package with translations has a guard the release check can run', () => {
   // A package that owns locale catalogs but no `test:translations` script is
   // invisible to the release-translations job.
