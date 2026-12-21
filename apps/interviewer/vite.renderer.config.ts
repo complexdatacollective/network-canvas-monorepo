@@ -7,6 +7,10 @@ import react from '@vitejs/plugin-react';
 import { defaultClientConditions, type Plugin, type UserConfig } from 'vite';
 
 import { appI18n } from '@codaco/app-i18n/vite';
+import {
+  COMMUNITY_FEEDBACK_URL,
+  COMMUNITY_FORUM_URL,
+} from '@codaco/shared-consts';
 
 import { POSTHOG_HOST } from './src/lib/analytics/config';
 
@@ -15,6 +19,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 // The PostHog relay the analytics client connects to at runtime. Derived from
 // the same constant the client uses so the CSP can never drift from it.
 const POSTHOG_RELAY_ORIGIN = new URL(POSTHOG_HOST).origin;
+
+// The Feedback control asks the community forum whether the user is signed in
+// to it, and otherwise posts their feedback through the feedback Worker.
+const FORUM_ORIGIN = new URL(COMMUNITY_FORUM_URL).origin;
+const FEEDBACK_ORIGIN = new URL(COMMUNITY_FEEDBACK_URL).origin;
 
 const ARRAYBUFFER_QUERY_RE = /(\?|&)arraybuffer(?:&|$)/;
 
@@ -69,8 +78,9 @@ export const appVersion = pkg.version;
 // connect-src must permit the runtime network egress the app actually makes:
 // mapbox-gl fetches styles/tiles/glyphs from api.mapbox.com and posts telemetry
 // to events.mapbox.com (Geospatial stages), analytics posts to the PostHog
-// relay, and the app-update indicator fetches release notes from
-// api.github.com. Protocol roster assets use blob: object URLs. Everything
+// relay, the app-update indicator fetches release notes from
+// api.github.com, and the Feedback control reaches the forum and the feedback
+// Worker. Protocol roster assets use blob: object URLs. Everything
 // else stays 'self'.
 export const CSP_DIRECTIVES = [
   "default-src 'self'",
@@ -86,7 +96,7 @@ export const CSP_DIRECTIVES = [
   // URLs, so media needs blob: (default-src 'self' would otherwise block it).
   "media-src 'self' blob:",
   "font-src 'self' data:",
-  `connect-src 'self' https://api.github.com https://api.mapbox.com https://events.mapbox.com ${POSTHOG_RELAY_ORIGIN} blob:`,
+  `connect-src 'self' https://api.github.com https://api.mapbox.com https://events.mapbox.com ${POSTHOG_RELAY_ORIGIN} ${FORUM_ORIGIN} ${FEEDBACK_ORIGIN} blob:`,
   "worker-src 'self' blob:",
   // A schema 8 interview runs in Interviewer 8, at /v8/ on this origin,
   // hosted in a frame (src/components/Interviewer8Frame.tsx). Nothing else is

@@ -1,18 +1,16 @@
 import { type CSSProperties } from 'react';
 
 import FeedbackDialog from '@codaco/fresco-ui/navigation/FeedbackDialog';
-import { appFeedbackSurvey } from '@codaco/shared-consts';
-import { posthog, sendFeedbackEvent } from '~/analytics';
+import { postAnonymousFeedback } from '@codaco/shared-consts';
 import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
 import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
 import { FLOATING_FEEDBACK_WIDTH_VARIABLE } from '~/utils/floatingFeedbackWidth';
 
-// Opening the form is usage, reported like the rest of Architect's. What
-// someone writes and sends goes out anonymously, apart from that usage.
-const survey = appFeedbackSurvey(
-  (event, properties) => posthog.capture(event, properties),
-  sendFeedbackEvent,
-);
+// Builds under test post nothing to the forum.
+const sendFeedback =
+  import.meta.env.VITE_DISABLE_ANALYTICS === 'true'
+    ? async () => {}
+    : postAnonymousFeedback;
 
 const ownWidth = (element: HTMLElement): number =>
   element.getBoundingClientRect().width;
@@ -45,7 +43,7 @@ export default function FloatingFeedback() {
       style={ABOVE_THE_TOOLBAR}
     >
       <FeedbackDialog
-        {...survey}
+        onSubmit={sendFeedback}
         display="icon"
         variant="default"
         color="info"
