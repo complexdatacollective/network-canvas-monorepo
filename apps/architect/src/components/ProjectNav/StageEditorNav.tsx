@@ -239,8 +239,8 @@ export type StageEditorToolbarProps = Readonly<{
   previewBlock: PreviewBlock | undefined;
   isOpeningPreview: boolean;
   /**
-   * The walkthrough's control, if the stage has one: its own group, between
-   * the editing actions and the preview.
+   * The walkthrough's control, if the stage has one: in a group with the
+   * Issues control, between the editing actions and the preview.
    */
   walkthrough?: ReactNode;
 }>;
@@ -325,8 +325,6 @@ export const StageEditorToolbar = ({
       'children': [
         reviewControl,
         reviewControl ? <ToolbarSeparator key="review-separator" /> : null,
-        issuesControl,
-        issuesControl ? <ToolbarSeparator key="issues-separator" /> : null,
         <ToolbarGroup key="stage-editing" aria-label={'Editing actions'}>
           <ToolbarButton icon={<X />} collapsible onClick={onCancel}>
             {intl.formatMessage(commonMessages.cancel)}
@@ -341,9 +339,12 @@ export const StageEditorToolbar = ({
             />
           ) : null}
         </ToolbarGroup>,
-        walkthrough ? <ToolbarSeparator key="walkthrough-separator" /> : null,
-        walkthrough ? (
-          <ToolbarGroup key="walkthrough" aria-label={'Walkthrough'}>
+        walkthrough || issuesControl ? (
+          <ToolbarSeparator key="walkthrough-separator" />
+        ) : null,
+        walkthrough || issuesControl ? (
+          <ToolbarGroup key="walkthrough" aria-label={'Issues and walkthrough'}>
+            {issuesControl}
             {walkthrough}
           </ToolbarGroup>
         ) : null,
