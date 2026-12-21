@@ -145,7 +145,7 @@ The parameters are the same in every language: a change in one language changes 
 
 **Find attribute** and **Node number** are about a node. In a stage, they apply to a node that the string refers to, such as **First node: Node number**. In a node type's Label, they apply to the node that the label is on. The **Attribute** of **First letters** and **Initials** can be an attribute that contains text, a dynamic attribute, or the result of another function that gives text.
 
-A function can also be used in a rule. For example, the rule **Find attribute (name) has an answer** is met when the node has a name. The default [Label](/en/design-protocols/key-concepts/node-labelling#the-default-label) is built in this way.
+A function can also be used in a rule. For example, the rule **Find attribute (name) has an answer** is met when the node has a name. The [Label](/en/design-protocols/key-concepts/node-labelling#the-label-of-a-new-node-type) that a new node type starts with is built in this way.
 
 **Find attribute** looks for an attribute during the interview, so it does not refer to a particular attribute. Nothing needs to change when you create, rename or delete attributes, but renaming an attribute can change what it finds. When **Text to look for** is taken from an answer, **Find attribute** can find any of the node's text attributes, so a rule that compares its result is treated as reading all of them. If the attribute that it finds is encrypted, it shows the answer once the participant has entered their passphrase. **First letters** and **Initials** also work on the decrypted answer.
 
