@@ -169,6 +169,7 @@ export type StageEditorShellProps = Readonly<{
  */
 export default function StageEditorShell(props: StageEditorShellProps) {
   const { identity, committedFields, access } = useStageEdit();
+  const protocolStatus = useStoredProtocolReading().status;
   const intl = useAppIntl();
   const [discarded, setDiscarded] = useState(0);
   const [lostMessage, setLostMessage] = useState<string | undefined>(undefined);
@@ -193,6 +194,13 @@ export default function StageEditorShell(props: StageEditorShellProps) {
   // from a document that has not arrived would seed every field from nothing
   // and then have to be written over.
   if (identity === undefined || committedFields === undefined) return null;
+
+  // Nor until the rest of the protocol has been read. A section drawn before
+  // the codebook has arrived reads the node type or attribute that the stage
+  // names as deleted, shows its id in place of its name, and changes size
+  // when the name arrives a moment later. A protocol that could not be read
+  // is drawn as it stands, because it is never going to finish.
+  if (protocolStatus === 'reading') return null;
 
   return (
     <StageDocument
