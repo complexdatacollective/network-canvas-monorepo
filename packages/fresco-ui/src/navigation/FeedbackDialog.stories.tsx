@@ -179,8 +179,8 @@ export const SendsFeedback: Story = {
 
 /**
  * Architect's control: the icon alone, in the bottom corner at the start edge
- * of the window. The form opens in a popover attached to the button, with the
- * "Who should see it?" switch beside its label and no Cancel button.
+ * of the window. The form opens in a popover attached to the button, with no
+ * Cancel button.
  */
 export const InArchitect: Story = {
   args: {
@@ -193,7 +193,7 @@ export const InArchitect: Story = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div className="relative h-[48rem]">
+      <div className="relative h-screen">
         <div className="absolute inset-s-4 bottom-5">
           <Story />
         </div>
@@ -215,29 +215,24 @@ export const InArchitect: Story = {
       });
       await expect(args.onShown).toHaveBeenCalledOnce();
       await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-      // Above the button, which sits at the bottom of the window, and close
-      // to it: the popover's arrow spans the gap between them.
+      // Next to the button, on whichever side has room for it (above it in
+      // a window tall enough, beside it in a short one), with only the gap
+      // that the popover's arrow spans between them.
       await waitFor(() => {
         const button = trigger.getBoundingClientRect();
         const box = form.getBoundingClientRect();
-        expect(box.bottom).toBeLessThanOrEqual(button.top);
-        expect(button.top - box.bottom).toBeLessThan(24);
+        const gap = Math.max(
+          box.left - button.right,
+          button.left - box.right,
+          box.top - button.bottom,
+          button.top - box.bottom,
+        );
+        expect(gap).toBeGreaterThanOrEqual(0);
+        expect(gap).toBeLessThan(24);
       });
     });
 
     const popup = screen.getByRole('dialog', { name: 'Share feedback' });
-
-    await step('"Who should see it?" sits beside its label', async () => {
-      const group = within(popup).getByRole('group', {
-        name: 'Who should see it?',
-      });
-      const label = within(popup).getByText('Who should see it?');
-      const labelBox = label.getBoundingClientRect();
-      const groupBox = group.getBoundingClientRect();
-      await expect(
-        labelBox.right <= groupBox.left || groupBox.right <= labelBox.left,
-      ).toBe(true);
-    });
 
     await step('There is no Cancel button', async () => {
       await expect(

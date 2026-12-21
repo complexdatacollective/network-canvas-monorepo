@@ -543,7 +543,6 @@ export default function FeedbackDialog({
               />
             }
             component={SegmentedSwitcherField<Audience>}
-            inline
             size="sm"
             value={draft.audience}
             onChange={(audience) => audience && update({ audience })}
