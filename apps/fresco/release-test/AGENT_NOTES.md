@@ -59,7 +59,8 @@ Garage and inject it:
    refused. In the pending build a schema 8 protocol carries a "Schema 8"
    badge in the protocols table, and its interviews run at
    `/v8/interview/<id>`; `/interview/<id>` redirects there. The stored schema is `"schemaVersion"` on the `Protocol`
-   row.
+   row. A hotfix of the Fresco 4 line is a Fresco 4 build: it stores schema
+   8 at most, and has neither that badge nor `/v8/`.
 
 ## Capturing a download (exports) — never let one reach the pane
 

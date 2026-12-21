@@ -51,6 +51,9 @@
         "scripts/release-test/architect-classic-release-walker.mjs",
         "scripts/release-test/classic-release-build.mjs",
         "scripts/release-test/interviewer-classic-cordova-upgrade.mjs",
+        // Run with node by the Interviewer and Fresco release-test workflows'
+        // agents on hotfix runs.
+        "scripts/release-test/release-line-harness.mjs",
         // Invoked by the CI workflow through POSTHOG_CLI_BINARY_PATH.
         "scripts/buildtime/posthog-cli-upload-stub.mjs",
         // Spawned by path from the apps' legacy e2e fixtures
