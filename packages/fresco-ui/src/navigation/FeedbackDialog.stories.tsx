@@ -5,27 +5,17 @@ import { withToastProvider } from '../storybook-support/withToastProvider';
 import FeedbackDialog, { FeedbackFormScope } from './FeedbackDialog';
 
 const documentation = `
-The feedback control shared by Architect, Interviewer and Fresco: a button
-that opens a form in a popover attached to it, where the person chooses who
-should see their feedback. Escape, or a click outside the popover, closes it,
-and the draft is kept for the next time it opens.
-
-- **Community forum** (the default) asks for a title, and opens the forum's
-  new-topic composer in a new tab, in the Feedback & Feature Requests section
-  with the post filled in, for the person to post under their own account.
-  Nothing goes through \`onSubmit\`. The forum cannot open a link longer
-  than about 8,000 characters, so a post too long for one shows an error in
-  place of the link. Text in a non-Latin script, such as Arabic or Chinese,
-  reaches that limit sooner, because each of its characters takes six or more
-  characters of the link.
-- **Our team** sends it privately through \`onSubmit\`, with an optional email
-  for a reply. Once it has been sent, the popover closes and a notification
-  thanks the person.
+The feedback control shared by Architect and Interviewer: a button
+that opens a form in a popover attached to it. The feedback is sent privately
+to the team through \`onSubmit\`, with an optional email for a reply. Once it
+has been sent, the popover closes and a notification thanks the person.
+Escape, or a click outside the popover, closes it, and the draft is kept for
+the next time it opens.
 
 The text box takes lists and bold or italic text, sent as markdown. The next
 opening after a send starts with an empty form. The notification needs the
-host's \`Toast.Provider\` and \`Toaster\`, which Architect, Interviewer and
-Fresco render at their roots. Hosts own where a private response goes; the copy
+host's \`Toast.Provider\` and \`Toaster\`, which Architect and Interviewer
+render at their roots. Hosts own where the response goes; the copy
 is shared and translated once.
 
 \`\`\`tsx
@@ -36,7 +26,7 @@ import { appFeedbackSurvey } from '@codaco/shared-consts';
 \`\`\`
 
 - **\`onSubmit\`** — called with \`{ feedback, email? }\` when the user sends
-  it privately: the feedback as markdown, and the address if one was left.
+  it: the feedback as markdown, and the address if one was left.
   Send is disabled while the feedback is empty. A returned promise is awaited: if it
   rejects, the form stays with what the user wrote, under a line saying it
   could not be sent.
@@ -123,12 +113,6 @@ export const SendsFeedback: Story = {
       await expect(args.onShown).toHaveBeenCalledOnce();
     });
 
-    await step('Switch to sending it privately', async () => {
-      await userEvent.click(
-        await screen.findByRole('button', { name: /Our team/ }),
-      );
-    });
-
     const box = await screen.findByRole('textbox', { name: 'Your feedback' });
     const send = screen.getByRole('button', { name: 'Send to our team' });
 
@@ -164,9 +148,6 @@ export const SendsFeedback: Story = {
 
     await step('Opening it again starts with an empty form', async () => {
       await userEvent.click(canvas.getByRole('button', { name: 'Feedback' }));
-      await userEvent.click(
-        await screen.findByRole('button', { name: /Our team/ }),
-      );
       await expect(
         await screen.findByRole('textbox', { name: 'Your feedback' }),
       ).toHaveTextContent('');
