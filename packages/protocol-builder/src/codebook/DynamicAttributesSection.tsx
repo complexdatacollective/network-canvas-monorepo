@@ -38,9 +38,9 @@ const messages = defineMessages({
   description: {
     id: 'protocolBuilder.dynamicAttributesSection.description',
     defaultMessage:
-      '{entity, select, node {Values that every node of this type has, which the text of any stage can show. Each value is shown in the same way in every sentence that includes it, so use a dynamic attribute for a value such as a name or a short phrase, not for wording that must fit the grammar of one sentence.} edge {Values that every edge of this type has, which the text of any stage can show. Each value is shown in the same way in every sentence that includes it, so use a dynamic attribute for a value such as a name or a short phrase, not for wording that must fit the grammar of one sentence.} other {Values that the participant has, which the text of any stage can show. Each value is shown in the same way in every sentence that includes it, so use a dynamic attribute for a value such as a name or a short phrase, not for wording that must fit the grammar of one sentence.}} For more information, see the <docs>documentation article about dynamic attributes</docs>.',
+      'These special attributes act as placeholders for values that are dynamically recalculated as interview data changes. They can contain conditional logic, and use functions as well as other attributes to show a value based on any conditions you define. For more information, see the <docs>documentation article about dynamic attributes</docs>.',
     description:
-      'Explains the dynamic attributes section. entity is node, edge or ego (the participant, the person being interviewed). A stage is one screen of the interview. The docs tag wraps the link text that opens the documentation article about dynamic attributes in a new tab.',
+      'Explains the dynamic attributes section of a node type, an edge type or the participant in the codebook. The docs tag wraps the link text that opens the documentation article about dynamic attributes in a new tab.',
   },
   none: {
     id: 'protocolBuilder.dynamicAttributesSection.none',
@@ -274,10 +274,7 @@ export default function DynamicAttributesSection({
   return (
     <Section
       title={intl.formatMessage(messages.title)}
-      description={intl.formatMessage(messages.description, {
-        entity: subject.entity,
-        ...descriptionTags,
-      })}
+      description={intl.formatMessage(messages.description, descriptionTags)}
     >
       {!hasLabel && dynamicAttributes.length === 0 ? (
         <Paragraph emphasis="muted">
