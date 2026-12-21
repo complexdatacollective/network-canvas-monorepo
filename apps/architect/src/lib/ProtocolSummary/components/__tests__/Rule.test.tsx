@@ -19,6 +19,7 @@ const FRIEND = testTypeId('friend');
 const GONE = testTypeId('gone');
 const AGE = testVariableId('age');
 const GROUPS = testVariableId('groups');
+const RATING = testVariableId('rating');
 const SINCE = testVariableId('since');
 const EGO_NAME = testVariableId('egoName');
 const EGO_AGE = testVariableId('egoAge');
@@ -39,6 +40,14 @@ const codebook = {
           options: [
             { value: 'a', label: { en: 'Alpha', fr: 'Alpha (fr)' } },
             { value: 'b', label: { en: 'Bravo' } },
+          ],
+        },
+        [RATING]: {
+          name: 'Rating',
+          type: 'ordinal',
+          options: [
+            { value: 'low', label: { en: 'Low' } },
+            { value: 'high', label: { en: 'High' } },
           ],
         },
       },
@@ -168,6 +177,34 @@ it.each([
       },
     },
     'Person where Groups includes Alpha and Bravo',
+  ],
+  // An ordinal attribute is answered with one option, which a list of them
+  // asks to be one of the list.
+  [
+    'node ordinal option list',
+    {
+      type: 'node',
+      options: {
+        type: PERSON,
+        attribute: RATING,
+        operator: 'INCLUDES',
+        value: ['low', 'high'],
+      },
+    },
+    'Person where Rating includes Low or High',
+  ],
+  [
+    'node excluded option list',
+    {
+      type: 'node',
+      options: {
+        type: PERSON,
+        attribute: RATING,
+        operator: 'EXCLUDES',
+        value: ['low', 'high'],
+      },
+    },
+    'Person where Rating excludes Low and High',
   ],
   [
     'node option count',

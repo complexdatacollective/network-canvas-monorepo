@@ -26,6 +26,8 @@ import {
 } from '@codaco/fresco-ui/Table';
 import {
   columnCanBeStoredIn,
+  headingNamesVariable,
+  optionColumnTarget,
   type Variable,
 } from '@codaco/protocol-validation';
 import { normalizeForComparison } from '@codaco/shared-consts';
@@ -79,9 +81,9 @@ const columnMappingMessages = defineMessages({
   matchedSummary: {
     id: 'protocolBuilder.columnMapping.matchedSummary',
     defaultMessage:
-      '{matched, plural, one {One was mapped automatically, because its heading is the name of an attribute.} other {# were mapped automatically, because their headings are the names of attributes.}}',
+      '{matched, plural, one {One was mapped automatically, because its heading is the name of an attribute, or the name of a categorical attribute followed by “_” and the value of one of that attribute’s options.} other {# were mapped automatically, because each heading is the name of an attribute, or the name of a categorical attribute followed by “_” and the value of one of that attribute’s options.}}',
     description:
-      'Second sentence above the table that maps the columns of a data file to attributes, shown when at least one column is stored in the attribute that has the same name as the column’s heading. matched is how many such columns there are.',
+      'Second sentence above the table that maps the columns of a data file to attributes, shown when at least one column is stored in the attribute that has the same name as the column’s heading, or is mapped to the option that its heading names. For example, a column headed “Category_friend” is mapped to the option “friend” of the categorical attribute named “Category”; this is how Network Canvas exports a categorical attribute to a CSV file. The “_” is the underscore character and is not translated. matched is how many such columns there are.',
   },
   noColumns: {
     id: 'protocolBuilder.columnMapping.noColumns',
@@ -137,7 +139,7 @@ const columnMappingMessages = defineMessages({
     id: 'protocolBuilder.columnMapping.matchedByName',
     defaultMessage: 'Matched by name',
     description:
-      'Badge on a row whose column is stored in the attribute that has the same name as the column’s heading.',
+      'Badge on a row whose column is stored in the attribute that has the same name as the column’s heading, or is mapped to the option that its heading names, such as a column headed “Category_friend” mapped to the option “friend” of the attribute named “Category”.',
   },
   mapped: {
     id: 'protocolBuilder.columnMapping.mapped',
@@ -268,15 +270,23 @@ const UNSTORABLE_KIND: Readonly<Record<Variable['type'], string>> = {
   location: 'other',
 };
 
-/** Whether an attribute is the one whose name or id is a column's heading. */
-const matchesHeading = (
+/**
+ * Whether a column's heading names what it is mapped to: the attribute, by
+ * its name or id (`headingNamesVariable`), or the option, as
+ * `<attribute>_<option value>` (`optionColumnTarget`).
+ */
+const headingNamesTarget = (
   heading: string,
-  variableId: string,
+  target: Readonly<{ variable: string; option?: string | number }>,
   variable: Readonly<Variable> | undefined,
-): boolean =>
-  variableId === heading ||
-  (variable !== undefined &&
-    variable.name.normalize('NFC') === heading.normalize('NFC'));
+): boolean => {
+  if (target.option === undefined) {
+    return headingNamesVariable(heading, target.variable, variable);
+  }
+  if (variable === undefined) return false;
+  const named = optionColumnTarget(heading, { [target.variable]: variable });
+  return named !== undefined && String(named.option) === String(target.option);
+};
 
 export type ColumnMappingFieldProps = CreateFormFieldProps<
   Record<string, unknown>[],
@@ -500,11 +510,10 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
     (row) =>
       row.kind === 'column' &&
       row.target !== undefined &&
-      row.target.option === undefined &&
       !created.has(row.target.variable) &&
-      matchesHeading(
+      headingNamesTarget(
         row.column.heading,
-        row.target.variable,
+        row.target,
         variables[row.target.variable],
       ),
   ).length;
@@ -802,8 +811,7 @@ function ColumnRow({
         icon={<Check aria-hidden className="size-3" />}
       >
         {intl.formatMessage(
-          target?.option === undefined &&
-            matchesHeading(heading, variable, held)
+          target !== undefined && headingNamesTarget(heading, target, held)
             ? columnMappingMessages.matchedByName
             : columnMappingMessages.mapped,
         )}

@@ -338,7 +338,9 @@ describe('parseExternalNetworkAsset', () => {
 
     expect(nodes.map((node) => node[entityAttributesProperty])).toEqual([
       { [NAME]: 'Ada' },
-      { [NAME]: 'Grace', [ROLE]: 'lead' },
+      // A categorical answer is a list of options, as it is during the
+      // interview, so a cell naming one option is a list of that option.
+      { [NAME]: 'Grace', [ROLE]: ['lead'] },
     ]);
   });
 

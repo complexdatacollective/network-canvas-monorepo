@@ -1,7 +1,7 @@
 ---
 title: Filtrage du réseau
 navOrder: 11
-translatedFrom: b95adcc39dd9e281f23524a41f703735e903e463
+translatedFrom: d2f0893ab0b84a99ee3e58a80b1adec598d4e428
 ---
 
 <Definition>
@@ -40,7 +40,7 @@ Comme les règles de la [logique de saut](/fr/design-protocols/key-concepts/skip
 - **Règles de « présence »** : elles permettent de vérifier si une entité d’un type donné existe dans le réseau, avec l’opérateur _existe_ ou _n’existe pas_ (`exists`, `not exists`). Ce type de règle n’est généralement pas utile pour la plupart des opérations de filtrage courantes, mais il peut servir lorsque les données d’une liste (une liste prédéfinie, importée comme fichier de données, dans laquelle la personne participante choisit) contiennent des nœuds ou des liens de plusieurs types.
 - **Règles d’« attribut »** : elles permettent d’interroger la valeur d’un attribut sur un type d’entité donné. Par exemple, vous pouvez interroger la valeur d’un attribut appelé `age` sur un type de nœud appelé « Person » (personne). Vous pouvez évaluer le résultat avec l’un de plusieurs opérateurs logiques, qui varient selon le type d’attribut. Par exemple, les attributs de type nombre permettent d’utiliser des opérateurs comme _est supérieur à_ et _est inférieur à_.
 
-Les opérateurs disponibles pour une règle d’attribut dépendent du type de l’attribut. Les attributs de type nombre proposent des comparaisons comme _est supérieur à_ et _est inférieur à_ ; les attributs de texte peuvent être comparés avec _est exactement_, _n’est pas_ et, à partir du schéma 8, _contient_ et _ne contient pas_, qui vérifient si le texte enregistré inclut ou non une valeur. Pour les attributs ordinaux et catégoriels, les opérateurs _inclut_ et _exclut_ acceptent **plusieurs** valeurs sélectionnées : une seule règle peut donc correspondre à une entité dont l’attribut contient l’une quelconque de plusieurs options.
+Les opérateurs disponibles pour une règle d’attribut dépendent du type de l’attribut. Les attributs de type nombre proposent des comparaisons comme _est supérieur à_ et _est inférieur à_ ; les attributs de texte peuvent être comparés avec _est exactement_, _n’est pas_ et, à partir du schéma 8, _contient_ et _ne contient pas_, qui vérifient si le texte enregistré inclut ou non une valeur. Pour les attributs ordinaux et catégoriels, les opérateurs _inclut_ et _exclut_ acceptent **plusieurs** valeurs sélectionnées. Une réponse à un attribut catégoriel peut comporter plusieurs options sélectionnées : une règle _inclut_ comportant plusieurs options ne correspond donc à cette réponse que si toutes ces options sont sélectionnées. Une réponse à un attribut ordinal ne comporte qu’une seule option : une règle _inclut_ comportant plusieurs options correspond donc à cette réponse si celle-ci est l’une de ces options. Une règle _exclut_ ne correspond que si aucune de ses options n’est sélectionnée. C’est aussi le cas lorsque la question n’a pas reçu de réponse.
 
 Pour tout attribut, une règle peut aussi utiliser **existe** ou **n’existe pas** pour vérifier si l’attribut a reçu une réponse. Un nombre égal à 0, ou une réponse booléenne « non », compte comme une réponse. Une réponse textuelle vide ou qui ne contient que des espaces compte comme une absence de réponse, de même qu’une réponse catégorielle sans aucune option sélectionnée. C’est la même vérification que celle qui détermine si une question obligatoire a reçu une réponse.
 

@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
+import { loadCatalog } from '@codaco/app-i18n/locales';
 import {
   createAppIntl,
   FIRST_STRONG_ISOLATE as FSI,
   POP_DIRECTIONAL_ISOLATE as PDI,
+  RIGHT_TO_LEFT_ISOLATE as RLI,
 } from '@codaco/app-i18n/messages';
 import type { Codebook } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
+import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
+import { operatorLabel } from '../../rules/operators.ts';
 import { enIntl } from '../../testing/i18n.ts';
 import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { conditionSentence } from '../conditionText.ts';
+import type { ConditionDraft } from '../conditionText.ts';
 
 const PERSON = testTypeId('person');
 const FREQUENCY = testVariableId('frequency');
@@ -160,6 +165,50 @@ describe('conditionSentence', () => {
     );
 
     expect(sentence).toBe(`Initials is exactly ${isolated(arabic.option)}`);
+  });
+
+  it('reads a function rule from right to left in an Arabic sentence', async () => {
+    const NODE_NUMBER = testId('function/nodeNumber');
+    const arabicIntl = createAppIntl({
+      locale: 'ar',
+      messages: await loadCatalog('ar', protocolBuilderCatalogLoaders),
+    });
+    const functions = {
+      label: (id: string) => (id === NODE_NUMBER ? 'رقم العقدة' : undefined),
+      resultType: (id: string) =>
+        id === NODE_NUMBER ? ('number' as const) : undefined,
+    };
+    const existsRule = {
+      id: testId('rule/person'),
+      type: 'node' as const,
+      options: { type: PERSON, operator: 'EXISTS' },
+    };
+    const sentenceOf = (rules: ConditionDraft['rules']) =>
+      conditionSentence(
+        { join: 'AND', rules },
+        { codebook: codebookIn(arabic), intl: arabicIntl, functions },
+      );
+
+    const sentence = sentenceOf([
+      {
+        id: testId('rule/nodeNumber'),
+        type: 'function',
+        options: { function: NODE_NUMBER, operator: 'GREATER_THAN', value: 3 },
+      },
+      existsRule,
+    ]);
+
+    // Arabic words a function rule as its function and its comparison, with
+    // nothing between them that has a direction of its own, and then the
+    // number. A first-strong isolate around such a rule finds no direction
+    // in it and shows it left to right, with the number first for someone
+    // who reads from the right. Each part, and the whole rule, is isolated
+    // right to left instead.
+    const comparison = operatorLabel('GREATER_THAN', arabicIntl);
+    const functionRule = `${isolated('رقم العقدة')} ${isolated(comparison)} ${RLI}3${PDI}`;
+    expect(sentence).toBe(
+      `${RLI}${functionRule}${PDI} و${sentenceOf([existsRule])}`,
+    );
   });
 
   it('leaves English names in an English sentence as they are', () => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { BadgeCheck } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { resolveAppLocale } from '@codaco/app-i18n/negotiate';
@@ -9,6 +10,7 @@ import {
   AppMessage,
   useLocaleCatalog,
 } from '@codaco/app-i18n/react';
+import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
@@ -47,6 +49,11 @@ function Completed() {
   );
 }
 
+/** The language and direction of the provider above it, on its contents. */
+function InInterfaceLanguage({ children }: { children: ReactNode }) {
+  return <div {...useInterfaceLanguage()}>{children}</div>;
+}
+
 /**
  * The thank-you page a schema 8 interview ends on. Schema 8 protocols have no
  * Finish stage to say it themselves, so Fresco does, as Fresco 4 did.
@@ -64,9 +71,6 @@ export default function InterviewCompleted({
   const locale = completionLocale(language, host.locale);
   const catalog = useLocaleCatalog(frescoCatalogSource, locale);
   if (catalog.locale === host.locale) return <Completed />;
-  const direction =
-    frescoLocales.find((entry) => entry.locale === catalog.locale)?.direction ??
-    'ltr';
   return (
     <AppI18nProvider
       locale={catalog.locale}
@@ -75,9 +79,9 @@ export default function InterviewCompleted({
       timeZone={frescoTimeZone}
       manageDocument={false}
     >
-      <div lang={catalog.locale} dir={direction}>
+      <InInterfaceLanguage>
         <Completed />
-      </div>
+      </InInterfaceLanguage>
     </AppI18nProvider>
   );
 }

@@ -3,6 +3,8 @@ import { render as renderBare, screen, within } from '@testing-library/react';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { ecosystemLocales } from '@codaco/app-i18n/locales';
+import { AppI18nProvider } from '@codaco/app-i18n/react';
 import {
   testId,
   testOptionId,
@@ -998,5 +1000,100 @@ describe('Protocol Summary layouts', () => {
           .map((item) => item.textContent?.split(':')[0]),
       ).toStrictEqual(['Woman', 'Man']);
     });
+  });
+
+  /**
+   * The list of the stage's attributes is drawn as links, one per name, each
+   * isolated in the direction that the list's text isolates it in. A name
+   * with no direction of its own, such as "1-2", reads right to left in a
+   * right-to-left list, which a `<bdi>` without a `dir` would show left to
+   * right.
+   */
+  it('draws each attribute name in the direction that its list isolates it in', () => {
+    const index = [
+      { id: 'age', name: 'Age', type: 'number', stages: ['stage'], hits: [] },
+      { id: 'band', name: '1-2', type: 'text', stages: ['stage'], hits: [] },
+      { id: 'name', name: 'الاسم', type: 'text', stages: ['stage'], hits: [] },
+    ];
+    const namesIn = (locale: string) => {
+      const { unmount } = render(
+        <AppI18nProvider
+          locale={locale}
+          locales={ecosystemLocales}
+          manageDocument={false}
+        >
+          <SummaryContext.Provider
+            value={{ protocol, protocolName: protocol.name, index }}
+          >
+            <Stage
+              id="stage"
+              label={{ en: 'A stage' }}
+              stageNumber={1}
+              type="NameGenerator"
+              configuration={{}}
+            />
+          </SummaryContext.Provider>
+        </AppI18nProvider>,
+      );
+      const names = Array.from(
+        document.querySelectorAll('a[href^="#variable-"] bdi'),
+        (name) => [name.textContent, name.getAttribute('dir')],
+      );
+      unmount();
+      return names;
+    };
+
+    // Sorted in the order of the interface's language.
+    expect(namesIn('ar')).toStrictEqual([
+      ['1-2', 'rtl'],
+      ['الاسم', 'auto'],
+      ['Age', 'auto'],
+    ]);
+    expect(namesIn('en')).toStrictEqual([
+      ['1-2', 'ltr'],
+      ['Age', 'ltr'],
+      ['الاسم', 'auto'],
+    ]);
+  });
+
+  // Spanish writes "e" for "y" before an /i/ sound: the list's words are
+  // chosen by the names that the links show.
+  it('joins the attribute names by the names that it shows', () => {
+    const listIn = (names: readonly string[]) => {
+      const index = names.map((name, position) => ({
+        id: `variable-${position}`,
+        name,
+        type: 'text',
+        stages: ['stage'],
+        hits: [],
+      }));
+      const { container, unmount } = render(
+        <AppI18nProvider
+          locale="es"
+          locales={ecosystemLocales}
+          manageDocument={false}
+        >
+          <SummaryContext.Provider
+            value={{ protocol, protocolName: protocol.name, index }}
+          >
+            <Stage
+              id="stage"
+              label={{ en: 'A stage' }}
+              stageNumber={1}
+              type="NameGenerator"
+              configuration={{}}
+            />
+          </SummaryContext.Provider>
+        </AppI18nProvider>,
+      );
+      const list = container.querySelector('a[href^="#variable-"]')
+        ?.parentElement?.textContent;
+      unmount();
+      return list;
+    };
+
+    expect(listIn(['Ana', 'Isabel'])).toBe('Ana e Isabel');
+    expect(listIn(['Ana', 'Hilda'])).toBe('Ana e Hilda');
+    expect(listIn(['Ana', 'Juan'])).toBe('Ana y Juan');
   });
 });

@@ -677,9 +677,12 @@ export const InferredColumnTypeSchema = Schema.Union([
  * interview reads it, the type inferred from its values, its first few
  * values that are not empty, which help a researcher recognise it, and what
  * its values can be stored in (protocol-validation's `dataFileColumnValues`):
- * the types that can store every value (`storableTypes`), and the different
+ * the types that can store every value (`storableTypes`), the different
  * option values that the values name (`optionValues`, missing when there are
- * too many or a value cannot name an option). A column is mapped only to an
+ * too many or a value cannot name an option), and the groups of those values
+ * that lists name together (`optionGroups`, missing when there are none),
+ * which decide whether an ordinal attribute, which stores one option, can
+ * store the column's lists. A column is mapped only to an
  * attribute that can store its values (`columnCanBeStoredIn`). The values may
  * identify participants; an inspection redacts its `columns` as a whole, so
  * they never reach a log.
@@ -693,6 +696,13 @@ export const DataFileColumnSchema = Schema.Struct({
   ),
   optionValues: Schema.optionalKey(
     Schema.Array(Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
+  ),
+  optionGroups: Schema.optionalKey(
+    Schema.Array(
+      Schema.Array(
+        Schema.Union([Schema.String, Schema.Number, Schema.Boolean]),
+      ),
+    ),
   ),
 });
 

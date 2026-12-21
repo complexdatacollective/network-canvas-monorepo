@@ -9,13 +9,12 @@ import {
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
+import { useAppDirection, useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { ensureError } from '@codaco/shared-consts';
 import { posthog } from '~/analytics';
-import { architectLocales } from '~/i18n/locales';
 const messages = defineMessages({
   details: {
     id: 'architect.errors.appErrorBoundary.details',
@@ -79,9 +78,7 @@ function ErrorContents({
   manageDocumentLocale: boolean;
 }) {
   const intl = useAppIntl();
-  const direction =
-    architectLocales.find(({ locale }) => locale === intl.locale)?.direction ??
-    'ltr';
+  const direction = useAppDirection();
   useLayoutEffect(() => {
     if (!manageDocumentLocale) return undefined;
     // If provider initialization fails after bootstrap selected Spanish, its

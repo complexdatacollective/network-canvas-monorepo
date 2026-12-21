@@ -9,6 +9,7 @@ import {
   type ColorReference,
   type EdgeCountComparison,
   type FilterOperator,
+  inlineMarkdownText,
   type LocaleTag,
   resolveNodeShapeReference,
   type ResolvedNodeShape,
@@ -22,6 +23,7 @@ import {
   isCompilablePattern,
   isFilterOperator,
   isPresenceOperator,
+  operandListType,
   operatorLabel,
   operatorsForSubject,
   operatorsWithOptionCount,
@@ -53,7 +55,6 @@ import {
   operandOptionProblems,
   type RuleTargetType,
   ruleVariable,
-  ruleVariableChoices,
   ruleLayout,
   ruleVariables,
   ruleVariableType,
@@ -118,22 +119,58 @@ export type RuleDescriptionOperator = Readonly<{
   text: string;
 }>;
 
-export type RuleDescriptionOperand = Readonly<{
-  /** One entry per operand, with option labels substituted for option values. */
-  items: readonly (string | number)[];
-  /**
-   * Whether these are prose the researcher wrote, rather than the literal
-   * strings the interview compares.
-   *
-   * True for exactly one shape of attribute: the LABEL of a categorical or
-   * ordinal option, which is Markdown everywhere else it is shown. Every other
-   * operand is compared verbatim — a `contains` operand is a regular
-   * expression — and rendering one as Markdown eats the very characters that
-   * make it one: `.*abc.*` reads back as `.abc.`. That states a rule the
-   * protocol does not hold, in the builder and in the archived summary alike.
-   */
-  authoredLabels: boolean;
+/**
+ * One operand of a rule, as the rule shows it.
+ *
+ * `authoredLabel` is true for exactly one kind of operand: an option of a
+ * categorical or ordinal attribute that the codebook still has, read as the
+ * label that the researcher wrote for it. That label is Markdown everywhere
+ * else it is shown. Every other operand is compared verbatim and shown
+ * exactly as it is stored: a `contains` operand is a regular expression, the
+ * value of an option that the attribute no longer has is a stored value, and
+ * so is the value that names an option with no label. Reading one of those as
+ * Markdown removes the very characters that it consists of: `.*abc.*` reads
+ * back as `.abc.`, `_other_` as `other` and `1.` as nothing at all. That
+ * states a rule that the protocol does not contain, in the builder and in the
+ * archived summary alike.
+ */
+type RuleDescriptionOperandItem = Readonly<{
+  /** The option's label in place of its value, or the value as stored. */
+  value: string | number;
+  authoredLabel: boolean;
 }>;
+
+export type RuleDescriptionOperand = Readonly<{
+  /** One entry per operand. */
+  items: readonly RuleDescriptionOperandItem[];
+  /**
+   * Whether several operands are read with the reader's word for "and" or for
+   * "or", which is what the comparison asks of them (`operandListType`). The
+   * sentence and the preview both join them by it, in the reader's own list
+   * grammar.
+   */
+  listType: 'conjunction' | 'disjunction';
+}>;
+
+/**
+ * Each operand as a reader reads it in a sentence: an option's label as the
+ * words that it shows, without its Markdown, and anything else exactly as it
+ * is stored (see `RuleDescriptionOperandItem`).
+ *
+ * The sentence shows these readings, and the preview chooses its list words
+ * from them (Spanish writes "Ana e Isabel" but "Ana y Juan", which the label
+ * `**Isabel**` would hide), so both read the same list the same way.
+ */
+export const operandReadings = (
+  operand: Pick<RuleDescriptionOperand, 'items'>,
+): string[] =>
+  operand.items.map(({ value, authoredLabel }) =>
+    authoredLabel
+      ? inlineMarkdownText([String(value)])
+          .join('')
+          .trim()
+      : String(value),
+  );
 
 /**
  * Everything that can be wrong with a rule, as one closed list.
@@ -414,13 +451,13 @@ const ALTER_OPERATOR_TEXT = defineMessages({
     id: 'protocolBuilder.ruleDescription.alterIncludes',
     defaultMessage: 'includes',
     description:
-      'Phrase for the rule operator that matches an attribute answered with one of the options that follow. Read inside a sentence about a network member (an alter), between the attribute name and the value: "Person where Age is greater than 30".',
+      'Phrase for the rule operator that matches an attribute whose answer includes the options that follow. For an attribute that can be answered with several options, the answer must include every one of them, and the options are joined with the word for “and”; for an attribute that is answered with one option, it must be one of them, and the options are joined with the word for “or”. Read inside a sentence about a network member (an alter), between the attribute name and the value: "Person where Age is greater than 30".',
   },
   EXCLUDES: {
     id: 'protocolBuilder.ruleDescription.alterExcludes',
     defaultMessage: 'excludes',
     description:
-      'Phrase for the rule operator that matches an attribute answered with none of the options that follow. Read inside a sentence about a network member (an alter), between the attribute name and the value: "Person where Age is greater than 30".',
+      'Phrase for the rule operator that matches an attribute answered with none of the options that follow. Several options are joined with the word for “and”, as in “excludes Low and High”, which means that the answer includes neither of them. Read inside a sentence about a network member (an alter), between the attribute name and the value: "Person where Age is greater than 30".',
   },
   OPTIONS_GREATER_THAN: {
     id: 'protocolBuilder.ruleDescription.alterOptionsGreaterThan',
@@ -514,13 +551,13 @@ const EGO_OPERATOR_TEXT = defineMessages({
     id: 'protocolBuilder.ruleDescription.egoIncludes',
     defaultMessage: 'that includes',
     description:
-      'Phrase for the rule operator that matches an attribute answered with one of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
+      'Phrase for the rule operator that matches an attribute whose answer includes the options that follow. For an attribute that can be answered with several options, the answer must include every one of them, and the options are joined with the word for “and”; for an attribute that is answered with one option, it must be one of them, and the options are joined with the word for “or”. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   EXCLUDES: {
     id: 'protocolBuilder.ruleDescription.egoExcludes',
     defaultMessage: 'that excludes',
     description:
-      'Phrase for the rule operator that matches an attribute answered with none of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
+      'Phrase for the rule operator that matches an attribute answered with none of the options that follow. Several options are joined with the word for “and”, as in “excludes Low and High”, which means that the answer includes neither of them. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   OPTIONS_GREATER_THAN: {
     id: 'protocolBuilder.ruleDescription.egoOptionsGreaterThan',
@@ -853,11 +890,14 @@ const describeFunctionRule = (
   const items =
     operatorId !== undefined && isPresenceOperator(operatorId)
       ? []
-      : operandItems(options.value, (item) => item, intl);
+      : operandItems(options.value, storedOperand, intl);
   const operand: RuleDescriptionOperand | undefined =
     items.length === 0
       ? undefined
-      : Object.freeze({ items: Object.freeze(items), authoredLabels: false });
+      : Object.freeze({
+          items: Object.freeze(items),
+          listType: 'conjunction' as const,
+        });
   return Object.freeze({
     target: undefined,
     entity: undefined,
@@ -865,7 +905,7 @@ const describeFunctionRule = (
     operator: Object.freeze({ id: operatorId, text }),
     operand,
     columns: false,
-    text: [text, operandText(items, intl)]
+    text: [text, operand === undefined ? '' : operandText(operand, intl)]
       .filter((part) => part !== '')
       .join(' '),
     problems: Object.freeze(problems),
@@ -946,18 +986,24 @@ const operandLiteral = (item: unknown, intl: IntlShape): string => {
  */
 const operandItems = (
   value: unknown,
-  label: (item: string | number) => string | number,
+  read: (item: string | number) => RuleDescriptionOperandItem,
   intl: IntlShape,
-): (string | number)[] => {
+): RuleDescriptionOperandItem[] => {
   const items = Array.isArray(value) ? value : [value];
-  return items.flatMap<string | number>((item) => {
+  return items.flatMap<RuleDescriptionOperandItem>((item) => {
     if (typeof item === 'string' || typeof item === 'number') {
-      return [label(item)];
+      return [read(item)];
     }
     if (item === undefined) return [];
-    return [operandLiteral(item, intl)];
+    return [{ value: operandLiteral(item, intl), authoredLabel: false }];
   });
 };
+
+/** An operand that is shown exactly as it is stored. */
+const storedOperand = (item: string | number): RuleDescriptionOperandItem => ({
+  value: item,
+  authoredLabel: false,
+});
 
 /**
  * A rule that asks whether a node is the participant, read back. It is a
@@ -1235,15 +1281,26 @@ export function describeRule({
       : operatorText(operatorId, { isEgo, isPresenceRule }, intl),
   });
 
-  const choices = ruleVariableChoices(
-    variables,
-    attributeId,
-    (label) => resolveTranslation(label, localization, locale).text,
-  );
-  const authoredLabels =
-    attributeType === 'categorical' || attributeType === 'ordinal';
-  const labelFor = (item: string | number) =>
-    choices?.find((choice) => choice.value === item)?.label ?? item;
+  // An operand that names an option of the attribute is read as the label
+  // that the researcher wrote for it, in the reader's language. The value of
+  // an option that the attribute no longer has, or of one with no words in
+  // that language, is not a label: it is shown as it is stored. (The editor's
+  // own option list, `ruleVariableChoices`, names an unlabelled option by its
+  // value, which is why this reads the codebook's options itself.)
+  const authoredOptions =
+    definition?.type === 'categorical' || definition?.type === 'ordinal'
+      ? definition.options
+      : [];
+  const readOption = (item: string | number): RuleDescriptionOperandItem => {
+    const option = authoredOptions.find(({ value }) => value === item);
+    const label =
+      option === undefined
+        ? ''
+        : resolveTranslation(option.label, localization, locale).text;
+    return label === ''
+      ? storedOperand(item)
+      : { value: label, authoredLabel: true };
+  };
 
   // A presence rule and an attribute-existence rule both compare nothing, so
   // whatever a legacy protocol left at `value` is not part of the sentence.
@@ -1258,7 +1315,7 @@ export function describeRule({
     ? []
     : operandItems(
         options.value,
-        countsOptions ? (item) => item : labelFor,
+        countsOptions || matchesPattern ? storedOperand : readOption,
         intl,
       );
   const operand: RuleDescriptionOperand | undefined =
@@ -1266,7 +1323,7 @@ export function describeRule({
       ? undefined
       : Object.freeze({
           items: Object.freeze(rawItems),
-          authoredLabels: authoredLabels && !countsOptions && !matchesPattern,
+          listType: operandListType(operatorId, attributeType),
         });
 
   // An operator the schema does not accept for this attribute's type. It
@@ -1576,21 +1633,23 @@ function sentence(
   const sentenceParts = [
     subject,
     parts.operator.text,
-    parts.operand === undefined ? '' : operandText(parts.operand.items, intl),
+    parts.operand === undefined ? '' : operandText(parts.operand, intl),
   ];
   return sentenceParts.filter((part) => part !== '').join(' ');
 }
 
 /**
- * A rule's operands, as its sentence ends with them: a comma-separated run,
- * as the preview draws them beside the comparison. The operands themselves
- * are stored values and option labels, not copy, so each is isolated from
- * the words around it.
+ * A rule's operands, as its sentence ends with them: joined in the reader's
+ * own list grammar with the word that the comparison asks for, as the preview
+ * draws them beside the comparison. The operands themselves are stored values
+ * and option labels, not copy, so `formatList` isolates each one from the
+ * words around it.
  */
 const operandText = (
-  items: readonly (string | number)[],
+  operand: RuleDescriptionOperand,
   intl: IntlShape,
-): string => items.map((item) => isolateValue(intl, String(item))).join(', ');
+): string =>
+  intl.formatList(operandReadings(operand), { type: operand.listType });
 
 /**
  * Everything that can be wrong with a rule, in the words the ROW says it.

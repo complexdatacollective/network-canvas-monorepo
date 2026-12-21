@@ -2,7 +2,7 @@
 title: Utiliser des données de liste
 wip: false
 navOrder: 2
-translatedFrom: 6993dff776c6833951bfbe24c183a8b0fcd089c7
+translatedFrom: ddeb405e89df147a89bd470d57e67a0392ff9d54
 ---
 
 <SummaryCard duration="30 minutes">
@@ -178,7 +178,7 @@ Avec `simpsons-roster`, vous pouvez constater que la cellule de la profession de
 
 Une fois la liste sélectionnée, la section **Colonnes du fichier de données** de l’étape affiche chacune des colonnes du fichier. Pour chaque colonne, choisissez l’attribut du type de nœud de l’étape dans lequel ses valeurs sont enregistrées. Les colonnes que vous n’associez à aucun attribut ne sont pas incluses dans les nœuds que crée l’étape, et elles ne figurent pas dans vos données exportées.
 
-Lorsque vous sélectionnez un fichier, chaque colonne dont l’en-tête est le nom d’un attribut du type de nœud est associée automatiquement à cet attribut, et porte la mention **Associée d’après le nom**. Pour chacune des autres colonnes, ouvrez le menu déroulant de sa ligne et choisissez l’une des options suivantes :
+Lorsque vous sélectionnez un fichier, chaque colonne dont l’en-tête est le nom d’un attribut du type de nœud est associée automatiquement à cet attribut, et porte la mention **Associée d’après le nom**. Si l’en-tête d’une colonne est le nom d’un attribut catégoriel suivi de « \_ » et de la valeur de l’une des options de cet attribut, par exemple `Category_friend`, et que chaque valeur de la colonne est vide ou vaut `true` ou `false`, la colonne est associée automatiquement à cette option. Elle porte elle aussi la mention **Associée d’après le nom**. Dans un fichier CSV exporté, Network Canvas écrit un attribut catégoriel sous la forme de colonnes de ce genre, une pour chaque option. Une colonne n’est pas associée automatiquement à une option si une autre colonne est déjà associée à cette option ou à l’attribut entier. Pour chacune des colonnes restantes, ouvrez le menu déroulant de sa ligne et choisissez l’une des possibilités suivantes :
 
 - un attribut que le type de nœud a déjà. Il n’est pas possible de choisir un attribut auquel une autre colonne est déjà associée, ni un attribut chiffré, car le fichier de données est stocké sans chiffrement.
 - une option d’un attribut catégoriel, proposée dans le menu déroulant, où elle figure en dessous de l’attribut et se présente comme le nom de l’attribut suivi du libellé de l’option, par exemple « Category › Friend ». Les options n’apparaissent que pour une colonne dont chaque valeur est vide ou vaut `true` ou `false` (sans distinction entre majuscules et minuscules). Lorsque la valeur de la colonne pour un nœud est `true`, l’option est sélectionnée pour ce nœud. Lorsque plusieurs colonnes sont associées à des options d’un même attribut, la réponse stockée sur chaque nœud contient toutes les options dont la colonne a la valeur `true` pour ce nœud. Il n’est pas possible de choisir une option à laquelle une autre colonne est déjà associée. Tant qu’au moins une colonne est associée à une option d’un attribut, il n’est pas possible de choisir l’attribut lui-même pour une autre colonne, et tant qu’une colonne est associée à l’attribut, il n’est pas possible de choisir les options de cet attribut.

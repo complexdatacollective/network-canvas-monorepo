@@ -6,6 +6,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import type { ReactNode } from 'react';
 import { useLocation, useRoute, useSearch } from 'wouter';
 
 import {
@@ -20,6 +21,7 @@ import {
 } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
+import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import Spinner from '@codaco/fresco-ui/Spinner';
 import Heading from '@codaco/fresco-ui/typography/Heading';
@@ -879,9 +881,6 @@ function InterviewLanguageMessageText({
     interviewerDefaultLocale,
   );
   const catalog = useLocaleCatalog(interviewerCatalogSource, locale);
-  const direction =
-    interviewerLocales.find((entry) => entry.locale === catalog.locale)
-      ?.direction ?? 'ltr';
   return (
     <AppI18nProvider
       locale={catalog.locale}
@@ -889,11 +888,16 @@ function InterviewLanguageMessageText({
       messages={catalog.messages}
       manageDocument={false}
     >
-      <span lang={catalog.locale} dir={direction}>
+      <InInterfaceLanguage>
         <AppMessage message={message} />
-      </span>
+      </InInterfaceLanguage>
     </AppI18nProvider>
   );
+}
+
+/** The language and direction of the provider above it, on its contents. */
+function InInterfaceLanguage({ children }: { children: ReactNode }) {
+  return <span {...useInterfaceLanguage()}>{children}</span>;
 }
 
 function hydrateSession(

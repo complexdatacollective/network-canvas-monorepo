@@ -214,6 +214,26 @@ describe('the note about fields that differ between languages', () => {
     ).toBeTruthy();
   });
 
+  it('is in the language and direction of the interface', async () => {
+    const harness = renderStageEditor({
+      ...alterFormWith(form),
+      localization: BILINGUAL,
+      locale: 'en',
+      direction: 'rtl',
+    });
+    await harness.opened();
+    giveAgeAControl(harness);
+    await formEditor();
+    await editIn(harness, /español/);
+
+    const note = await screen.findByText(/does not include 1 field/);
+    const wording = note
+      .closest('[data-language-fields]')
+      ?.parentElement?.closest('[lang]');
+    expect(wording).toHaveAttribute('lang', 'en');
+    expect(wording).toHaveAttribute('dir', 'rtl');
+  });
+
   it('is not shown in the default language', async () => {
     const harness = renderStageEditor({
       ...alterFormWith(form),

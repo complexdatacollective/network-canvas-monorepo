@@ -5,6 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
+import { quotedNameList } from '../../../naming/quotedNameList.ts';
 import SubjectSection from '../../../sections/subject-picker/SubjectSection.tsx';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { familyPedigreeMessages as messages } from './pedigreeMessages.ts';
@@ -39,12 +40,12 @@ export default function PedigreeSubjectSection() {
   if (dependentStages.length === 0) return <SubjectSection entity="node" />;
 
   // The stage names reach both sentences as ONE value, joined by the reader's
-  // own list formatter: which separator a list of names takes, and whether the
-  // last one is introduced by a word at all, is a fact about the reader's
-  // language.
-  const stageNames = intl.formatList(
-    dependentStages.map((stage) => `"${localize(stage.label).text}"`),
-    { type: 'conjunction' },
+  // own list formatter: which quotation marks a name takes, which separator a
+  // list of names takes, and whether the last one is introduced by a word at
+  // all, are facts about the reader's language.
+  const stageNames = quotedNameList(
+    intl,
+    dependentStages.map((stage) => localize(stage.label).text),
   );
 
   return (

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
+import { defineMessages, isolateDirection } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import { getUnreachableLayoutReads } from '~/selectors/issues';
@@ -87,19 +87,25 @@ const UnreachableLayoutsAlert = () => {
             const names = read.nodeTypes.map(
               (type) => codebook?.node?.[type]?.name ?? type,
             );
+            const stageName =
+              stages.find((stage) => stage.id === read.stageId)?.label ??
+              read.stageId;
+            const layoutName =
+              codebook?.layouts?.[read.layoutId]?.name ?? read.layoutId;
+            // Each name is isolated in the direction that the message would
+            // isolate it in as text, so a name such as "2024" reads right to
+            // left in a right-to-left sentence.
             return (
               <li key={`${read.stageId}:${read.layoutId}`}>
                 {intl.formatMessage(messages.entry, {
                   stage: (
-                    <bdi>
-                      {stages.find((stage) => stage.id === read.stageId)
-                        ?.label ?? read.stageId}
+                    <bdi dir={isolateDirection(stageName, intl.direction)}>
+                      {stageName}
                     </bdi>
                   ),
                   layout: (
-                    <bdi>
-                      {codebook?.layouts?.[read.layoutId]?.name ??
-                        read.layoutId}
+                    <bdi dir={isolateDirection(layoutName, intl.direction)}>
+                      {layoutName}
                     </bdi>
                   ),
                   count: names.length,

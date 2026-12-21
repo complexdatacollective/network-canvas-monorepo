@@ -8,16 +8,18 @@ import {
   MigrationResourceError,
   type MigrationResourcePlace,
 } from '../../migration/errors.ts';
-import { dataFileOptionValue } from '../../utils/dataFileAnswers.ts';
 import {
   commonColumnType,
   type DataFileColumn,
   type DataFileReadFailure,
   type InferredColumnType,
   matchColumnsToVariables,
+  optionColumnTarget,
 } from '../../utils/dataFileColumns.ts';
 import { deterministicVariableId } from './codebook-ids.ts';
+import { keepDataFileOptionRules } from './data-file-option-rules.ts';
 import { NOMINATION_ORDER_SORT_KEY } from './filters/sort.ts';
+import { removeRules } from './rule-removal.ts';
 
 /**
  * The columns of each data file that a stage creates nodes from, by asset id,
@@ -25,12 +27,16 @@ import { NOMINATION_ORDER_SORT_KEY } from './filters/sort.ts';
  * read, as `collectDataFileColumns` reads them from the protocol's files. The
  * 8→9 migration cannot read files, so a host that has them reads the columns
  * first and passes them as the migration's `dataFileColumns` dependency. The
- * migration reads only each column's heading and type, not its sample values.
+ * migration reads only each column's heading and type, and whether it
+ * contains lists, not its sample values.
  */
 export type DataFileColumns = Readonly<
   Record<
     string,
-    | readonly Pick<DataFileColumn, 'heading' | 'inferredType'>[]
+    | readonly Pick<
+        DataFileColumn,
+        'heading' | 'inferredType' | 'containsLists'
+      >[]
     | DataFileReadFailure
   >
 >;
@@ -100,16 +106,27 @@ const createdVariableId = (assetId: string, type: string, column: string) =>
   createdVariableIdFor(JSON.stringify([assetId, type, column]));
 
 /**
- * The headings of the columns supplied for `assetId`, each with the type
- * inferred from its values, or why there are none: no columns were passed for
- * the file (`missing`, as a host passes the columns of every file that it
- * has), or the host could not read the file. Read defensively, as a host
- * passes the dependency untyped. A heading given twice keeps its first type.
+ * What the migration reads of a column supplied for a data file: the type
+ * inferred from its values, and whether one of them is a list
+ * (`DataFileColumn`).
+ */
+type SuppliedColumn = Readonly<{
+  type: InferredColumnType;
+  containsLists: boolean;
+}>;
+
+/**
+ * The headings of the columns supplied for `assetId`, each with what the
+ * migration reads of it (`SuppliedColumn`), or why there are none: no columns
+ * were passed for the file (`missing`, as a host passes the columns of every
+ * file that it has), or the host could not read the file. Read defensively,
+ * as a host passes the dependency untyped. A heading given twice keeps what
+ * was given for it first.
  */
 const suppliedColumns = (
   dataFileColumns: unknown,
   assetId: string,
-): ReadonlyMap<string, InferredColumnType> | DataFileReadFailure['failure'] => {
+): ReadonlyMap<string, SuppliedColumn> | DataFileReadFailure['failure'] => {
   if (!isRecord(dataFileColumns) || !Object.hasOwn(dataFileColumns, assetId)) {
     return 'missing';
   }
@@ -119,16 +136,16 @@ const suppliedColumns = (
       ? 'missing'
       : 'unreadable';
   }
-  const typeByHeading = new Map<string, InferredColumnType>();
+  const byHeading = new Map<string, SuppliedColumn>();
   for (const column of columns) {
     if (!isRecord(column) || typeof column.heading !== 'string') continue;
-    if (typeByHeading.has(column.heading)) continue;
-    typeByHeading.set(
-      column.heading,
-      asInferredType(column.inferredType) ?? TEXT,
-    );
+    if (byHeading.has(column.heading)) continue;
+    byHeading.set(column.heading, {
+      type: asInferredType(column.inferredType) ?? TEXT,
+      containsLists: column.containsLists === true,
+    });
   }
-  return typeByHeading;
+  return byHeading;
 };
 
 /**
@@ -468,8 +485,9 @@ const schema8LayoutColumn = (
  */
 type OptionColumn = Readonly<{ key: string; option: string | number }>;
 
-/** Whether the rest of a heading is the end of a coordinate's heading. */
-const isCoordinate = (text: string) => text === 'x' || text === 'y';
+/** Whether a heading is `<key>_x` or `<key>_y`, a coordinate's heading. */
+const isCoordinateOf = (column: string, key: string) =>
+  column === `${key}_x` || column === `${key}_y`;
 
 const optionsOf = (variable: unknown): { value: string | number }[] => {
   if (!isRecord(variable) || !Array.isArray(variable.options)) return [];
@@ -507,9 +525,9 @@ const optionsOf = (variable: unknown): { value: string | number }[] => {
  *   (`dataFileOptionValue`) ends the search. Only when that attribute is
  *   categorical is the column read as its option: schema 8 renamed a heading
  *   for an ordinal attribute's option too, and then stored it as it was.
- * - Otherwise by the attribute's key, the heading up to its first
- *   underscore, with the rest naming the option. The rest `x` or `y` is not
- *   read, as schema 8 read `<key>_x` and `<key>_y` as coordinates.
+ * - Otherwise by the attribute's key, with the rest naming the option. A
+ *   heading `<key>_x` or `<key>_y` is not read, as schema 8 read it as a
+ *   coordinate.
  *
  * Only a CSV file was read this way (`getVariableTypeReplacements`): a JSON
  * network's attributes are already typed, so a JSON network's `<name>_<option>`
@@ -522,10 +540,15 @@ const optionsOf = (variable: unknown): { value: string | number }[] => {
  * It is an ordinary column, which gets an attribute of its own, as every
  * column that matches no attribute does, and its values are kept there.
  *
- * Schema 8 did not read an option by the name of an attribute whose key
- * contains an underscore, because it looked the attribute up again by the
- * heading up to its first underscore. Such a column is read as an option
- * too, as `schema8LayoutColumn` reads a coordinate by such a key.
+ * The heading is read by the function that Architect uses when it maps a
+ * data file's columns automatically (`optionColumnTarget`), which differs
+ * from schema 8 in two ways. Schema 8 did not read an option by the name of an attribute
+ * whose key contains an underscore, because it looked the attribute up again
+ * by the heading up to its first underscore; such a column is read as an
+ * option too, as `schema8LayoutColumn` reads a coordinate by such a key. And
+ * schema 8 read a key only up to the first underscore of the heading; every
+ * underscore is tried, as for a name, so a key that contains an underscore
+ * is read too.
  */
 const schema8OptionColumn = (
   variables: Record<string, unknown>,
@@ -536,43 +559,42 @@ const schema8OptionColumn = (
     Object.hasOwn(variables, key) &&
     isRecord(variables[key]) &&
     variables[key].type === 'categorical';
-  const named = Object.entries(names);
-  const nameMatch = (text: string) => {
+  const isName = (text: string) => {
     const target = text.normalize('NFC');
-    return named.find(([, { name }]) => name.normalize('NFC') === target)?.[0];
+    return Object.values(names).some(
+      ({ name }) => name.normalize('NFC') === target,
+    );
   };
 
   if (
     (column.endsWith('_x') || column.endsWith('_y')) &&
-    nameMatch(column.slice(0, -2)) !== undefined
+    isName(column.slice(0, -2))
   ) {
     return undefined;
   }
 
-  for (
-    let index = column.indexOf('_');
-    index !== -1;
-    index = column.indexOf('_', index + 1)
+  // Every attribute with options, of any type, so that an ordinal
+  // attribute's option ends the search as it did in schema 8.
+  const target = optionColumnTarget(
+    column,
+    Object.fromEntries(
+      Object.keys(variables).map((key) => [
+        key,
+        {
+          name: Object.hasOwn(names, key) ? names[key]?.name : undefined,
+          options: optionsOf(variables[key]),
+        },
+      ]),
+    ),
+  );
+  if (
+    target === undefined ||
+    !isCategorical(target.variable) ||
+    isCoordinateOf(column, target.variable)
   ) {
-    const name = column.slice(0, index);
-    const text = column.slice(index + 1).normalize('NFC');
-    if (name === '' || text === '') continue;
-    const key = nameMatch(name);
-    if (key === undefined) continue;
-    const option = dataFileOptionValue(optionsOf(variables[key]), text);
-    if (option === undefined || typeof option === 'boolean') continue;
-    return isCategorical(key) ? { key, option } : undefined;
+    return undefined;
   }
-
-  const index = column.indexOf('_');
-  if (index === -1) return undefined;
-  const key = column.slice(0, index);
-  const text = column.slice(index + 1);
-  if (!isCategorical(key) || isCoordinate(text)) return undefined;
-  const option = dataFileOptionValue(optionsOf(variables[key]), text);
-  return option === undefined || typeof option === 'boolean'
-    ? undefined
-    : { key, option };
+  return { key: target.variable, option: target.option };
 };
 
 /**
@@ -744,11 +766,11 @@ const filterRuleColumns = (
  * names is mapped by then (`filterRuleColumns`), so in practice this is an
  * attribute that is encrypted: a data file is not encrypted, so no column can
  * be stored in it, and a rule about it is removed rather than kept as a rule
- * that reads no value. Removing it can change which rows the panel lists (a
- * filter whose only rule was "has an answer" listed no one, and lists everyone
- * once it is removed). A filter left with no rules is
- * removed. A rule about an attribute that the codebook does not have is left
- * for validation to report.
+ * that reads no value. The rules go as `removeRules` describes. Removing one
+ * can change which rows the panel lists (a filter whose only rule was "has an
+ * answer" listed no one, and lists everyone once it is removed). A rule about
+ * an attribute that the codebook does not have is left for validation to
+ * report.
  */
 const dropUnmappedFilterRules = (
   panel: Record<string, unknown>,
@@ -773,10 +795,7 @@ const dropUnmappedFilterRules = (
           : [],
     ),
   );
-  if (unmapped.size === 0) return;
-  const kept = filter.rules.filter((rule: unknown) => !unmapped.has(rule));
-  filter.rules = kept;
-  if (kept.length === 0) Reflect.deleteProperty(panel, 'filter');
+  removeRules(panel, 'filter', (rule) => unmapped.has(rule));
 };
 
 /** The node type definition a stage's subject names, if there is one. */
@@ -1042,8 +1061,8 @@ const mapColumns = (
 };
 
 /**
- * The columns of the data file `assetId` that `place` reads, each with the
- * type inferred from its values (`suppliedColumns`). Refuses the migration
+ * The columns of the data file `assetId` that `place` reads, each with what
+ * the migration reads of it (`suppliedColumns`). Refuses the migration
  * (`MigrationResourceError`) when the file's columns were not given or the
  * file could not be read: the migration cannot map the columns of a file that
  * it does not know.
@@ -1053,7 +1072,7 @@ const columnsOrRefuse = (
   dataFileColumns: unknown,
   assetId: string,
   place: MigrationResourcePlace,
-): ReadonlyMap<string, InferredColumnType> => {
+): ReadonlyMap<string, SuppliedColumn> => {
   const supplied = suppliedColumns(dataFileColumns, assetId);
   if (typeof supplied !== 'string') return supplied;
   throw new MigrationResourceError({
@@ -1061,6 +1080,29 @@ const columnsOrRefuse = (
     file: fileNameOf(protocol, assetId),
     place,
   });
+};
+
+/**
+ * Whether schema 8 read the value of `attribute` on every row of a data file
+ * as one option or none: the attribute is mapped to one column of the file
+ * (`mapping`), not to columns for its options, which schema 8 read as a list
+ * of the options selected, and no value of that column is a list
+ * (`SuppliedColumn`). A column that the file does not have gives no row a
+ * value, so it is not read in this way either.
+ */
+const readsSingleOptions = (
+  mapping: readonly MappedColumn[],
+  supplied: ReadonlyMap<string, SuppliedColumn>,
+  attribute: string,
+): boolean => {
+  const columns = mapping.filter(({ variable }) => variable === attribute);
+  return (
+    columns.length === 1 &&
+    columns.every(({ column, option }) => {
+      const read = supplied.get(column);
+      return option === undefined && read !== undefined && !read.containsLists;
+    })
+  );
 };
 
 /** A stage's name, or nothing when it has none. */
@@ -1113,9 +1155,13 @@ const stageNameOf = (stage: Record<string, unknown>) =>
  * so the rule matches the same rows. Architect marks such a column as not in
  * the data file, and the migration note says so. A rule about an attribute
  * that no column can be stored in (`dropUnmappedFilterRules`) is removed.
+ * A rule about a categorical attribute that the file gives as single options,
+ * which schema 8 compared differently, is rewritten so that the panel lists
+ * the same rows (`keepDataFileOptionRules`).
  *
  * `dataFileColumns` gives the columns of each file by asset id, each with the
- * type inferred from its values, or why the host could not read the file
+ * type inferred from its values and whether it contains lists, or why the
+ * host could not read the file
  * (`collectDataFileColumns`). A stage or side panel that reads a file whose
  * columns are not given refuses the migration (`MigrationResourceError`), as
  * a protocol whose data file is missing or cannot be read is not valid.
@@ -1166,7 +1212,7 @@ export const mapDataFileColumns = (
         type,
         definition,
         unique([...supplied.keys(), ...named]),
-        (column) => supplied.get(column),
+        (column) => supplied.get(column)?.type,
       );
       stage.columnMapping = mapping;
       dropUnmappedSettings(stage, (column) => settingTargets.has(column));
@@ -1202,7 +1248,7 @@ export const mapDataFileColumns = (
         type,
         definition,
         unique([...supplied.keys(), ...named]),
-        (column) => supplied.get(column),
+        (column) => supplied.get(column)?.type,
       );
       panel.columnMapping = mapping;
       dropUnmappedFilterRules(
@@ -1211,6 +1257,9 @@ export const mapDataFileColumns = (
         definition,
         schema8Names,
         new Set(mapping.map(({ variable }) => variable)),
+      );
+      keepDataFileOptionRules(panel, type, definition, (attribute) =>
+        readsSingleOptions(mapping, supplied, attribute),
       );
     }
   }

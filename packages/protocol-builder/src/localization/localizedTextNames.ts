@@ -1,4 +1,4 @@
-import { defineMessages, isolateValue } from '@codaco/app-i18n/messages';
+import { defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import {
   type CurrentProtocol,
@@ -381,12 +381,10 @@ const highlightLabel: Label = (context) => {
       position: positionOf(highlight.at(-1)),
     });
   }
-  // The names are the protocol's words, joined by the interface's.
+  // The names are the protocol's words, joined by the interface's; the list
+  // isolates each one.
   return context.intl.formatMessage(messages.highlightLabel, {
-    attributes: context.intl.formatList(
-      distinct.map((name) => isolateValue(context.intl, name)),
-      { type: 'conjunction' },
-    ),
+    attributes: context.intl.formatList(distinct, { type: 'conjunction' }),
   });
 };
 

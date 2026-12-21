@@ -789,6 +789,45 @@ describe("a roster stage's data file", () => {
   });
 
   /**
+   * The network exporter writes a categorical attribute to a CSV file as a
+   * true or false column for each option, headed `<attribute>_<option>`.
+   */
+  it('maps a column headed with an attribute’s name and one of its options to that option', async () => {
+    const harness = renderStageEditor({
+      stage: rosterWith({ dataSource: 'exported_roster_data' }),
+      assets: {
+        exported_roster_data: {
+          name: 'Exported roster',
+          type: 'network',
+          source: 'exported-roster.csv',
+        },
+      },
+      assetBytes: {
+        'exported-roster.csv': 'name,contactType_call\nAma,true\nKofi,false\n',
+      },
+      sections: <ColumnMappingSection />,
+    });
+
+    await waitFor(async () =>
+      expect(statusOf(await mappingRow('contactType_call'))).toBe(
+        'Matched by name',
+      ),
+    );
+    expect(
+      screen.getByText(/2 of 2 columns are mapped\./).closest('p')?.textContent,
+    ).toContain('2 were mapped automatically');
+    const request = await harness.submit();
+    expect(request?.stageDocument.columnMapping).toEqual([
+      { column: 'name', variable: NAME },
+      {
+        column: 'contactType_call',
+        variable: fixtureVariableId(PERSON, 'contactType'),
+        option: 'call',
+      },
+    ]);
+  });
+
+  /**
    * A column that no attribute is named after can be stored in a new
    * attribute, named after its heading. The attribute starts at the type its
    * values suggest, and the researcher can change that type while the

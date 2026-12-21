@@ -679,7 +679,7 @@ describe('the places a geospatial stage asks about', () => {
       ),
     ).toBeInTheDocument();
     expect(await unavailableReason(harness.user, picker, WORKPLACE)).toBe(
-      'The “Alter Form” stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
+      'The "Alter Form" stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
     );
   });
 
@@ -725,7 +725,7 @@ describe('the places a geospatial stage asks about', () => {
     // the pick itself stays in the field, which is the row the gate refuses.
     expect(
       await dialog.findByText(
-        'The “Alter Form” stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
+        'The "Alter Form" stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
       ),
     ).toBeInTheDocument();
 

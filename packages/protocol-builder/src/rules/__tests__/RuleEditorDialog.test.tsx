@@ -9,6 +9,10 @@ import userEvent from '@testing-library/user-event';
 import { createElement, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  FIRST_STRONG_ISOLATE as FSI,
+  POP_DIRECTIONAL_ISOLATE as PDI,
+} from '@codaco/app-i18n/messages';
 import type * as DialogModule from '@codaco/fresco-ui/dialogs/Dialog';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
@@ -538,6 +542,22 @@ describe('a rule the editor refuses to save', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('dialog', { name: RULE_EDITOR }),
+    ).toBeInTheDocument();
+  });
+
+  it('quotes each missing option on its own, in its own direction', async () => {
+    const user = userEvent.setup();
+    renderRuleList([staleOptionRule(['متقاعد', 'retired'])]);
+
+    await openExistingRule(user);
+    await finishAndClose(user);
+
+    // The quotation marks are the interface's, so they stay outside the
+    // isolate that keeps the Arabic value in its own direction.
+    expect(
+      await screen.findByText(
+        `This rule compares against "${FSI}متقاعد${PDI}" and "retired", which this attribute no longer offers. Choose from the options it does.`,
+      ),
     ).toBeInTheDocument();
   });
 

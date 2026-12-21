@@ -1018,8 +1018,9 @@ describe('nameLocalizedText', () => {
         'label',
       ])?.at(-1)?.label,
     ).toBe(
-      // The message isolates the list too, as it isolates every value.
-      `Label for “${isolated(`${isolated(flagged)} and ${isolated(unrecorded)}`)}”`,
+      // The list has no right-to-left text of its own outside the isolated
+      // names, so the message does not isolate it again.
+      `Label for “${isolated(flagged)} and ${isolated(unrecorded)}”`,
     );
   });
 

@@ -1,7 +1,7 @@
 ---
 title: Interface d’anonymisation
 navOrder: 21
-translatedFrom: 0d362c7c1a4f40b7ee91acffb75656be56c63383
+translatedFrom: ebe9a5a1f526a4198eaba3e0c7d5e967a22c64ea
 ---
 
 <InterfaceSummary type="Anonymisation">
@@ -26,11 +26,13 @@ La logique de saut et les filtres sont évalués sans la phrase secrète de la p
 
 Architect ne vous laisse pas chiffrer un attribut tant qu’une règle compare ses réponses. Supprimez d’abord cette règle, ou modifiez-la pour qu’elle vérifie seulement si l’attribut a reçu une réponse.
 
-Il y a une exception. Un panneau latéral qui liste des personnes issues d’un fichier de données externes peut, lui, comparer les réponses d’un attribut chiffré, car les données de ce fichier ne sont pas chiffrées.
+Un panneau latéral qui ajoute des nœuds à partir d’un fichier de données ne peut pas du tout utiliser un attribut chiffré dans son filtre. Le fichier de données est stocké dans le protocole sans être chiffré : aucune de ses colonnes ne peut donc être associée à un attribut chiffré, et les nœuds du panneau n’ont aucune valeur pour cet attribut.
 
-Si vous mettez à niveau un protocole en schéma 8 qui chiffre des attributs, toute règle de logique de saut ou de filtre qui comparait les réponses à l’un d’eux est supprimée. En schéma 8, ces règles ne comparaient jamais que le texte chiffré, jamais la réponse elle-même. Les règles qui vérifient seulement si un attribut chiffré a reçu une réponse continuent de fonctionner : elles sont donc conservées.
+Si vous migrez vers le schéma 9 un protocole en schéma 8 qui chiffre des attributs, toute règle de logique de saut ou de filtre qui comparait les réponses à l’un d’eux est supprimée. En schéma 8, ces règles ne comparaient jamais que le texte chiffré, jamais la réponse elle-même. Les règles qui vérifient seulement si un attribut chiffré a reçu une réponse continuent de fonctionner : elles sont donc conservées.
 
-Une logique de saut qui se retrouve sans règle est supprimée : son étape est donc désormais toujours affichée. Si une étape était configurée pour ne s’afficher que lorsqu’une règle supprimée était satisfaite, il se peut qu’elle ne soit jamais apparue auparavant : elle peut donc maintenant apparaître pour la première fois. Un filtre qui se retrouve sans règle est lui aussi supprimé : il ne limite donc plus ce qu’affiche son étape ou son panneau latéral.
+Il en va autrement du filtre d’un panneau latéral qui ajoute des nœuds à partir d’un fichier de données. Toute règle de ce filtre qui porte sur un attribut chiffré est supprimée, y compris une règle qui vérifie seulement si l’attribut a reçu une réponse. En schéma 8, ces règles lisaient le fichier de données, qui n’est pas chiffré. En schéma 9, aucune colonne d’un fichier de données ne peut être stockée dans un attribut chiffré : les nœuds du panneau n’ont donc aucune valeur pour cet attribut.
+
+Une logique de saut qui se retrouve sans règle est supprimée : elle ne masque donc plus son étape et ne la saute plus. Si une étape était configurée pour ne s’afficher que lorsqu’une règle supprimée était satisfaite, il se peut qu’elle ne soit jamais apparue auparavant : elle peut donc maintenant apparaître pour la première fois. Un filtre qui se retrouve sans règle est lui aussi supprimé : il ne limite donc plus ce qu’affiche son étape ou son panneau latéral.
 
 Vérifiez les étapes qui utilisaient les règles supprimées, car les règles restantes peuvent désormais être satisfaites différemment. Si toutes les règles devaient être satisfaites, les règles restantes le sont au moins aussi souvent qu’avant. S’il suffisait qu’une seule règle soit satisfaite, elles le sont au plus aussi souvent.
 
@@ -78,9 +80,9 @@ Lors de l’exportation de ces données, les attributs chiffrés ne figurent pas
 
 ### Réponses protégées par la version expérimentale {#answers-protected-by-the-experimental-version}
 
-Dans les protocoles en schéma 8, l’interface d’anonymisation était une fonctionnalité expérimentale, et elle protégeait les réponses dans un format plus ancien. Fresco et Interviewer ne mettent jamais un protocole à niveau vers le schéma 9 : un protocole en schéma 8 et ses entretiens continuent donc de s’exécuter en schéma 8, et les réponses protégées de cette manière peuvent toujours y être lues avec la bonne phrase secrète.
+Dans les protocoles en schéma 8, l’interface d’anonymisation était une fonctionnalité expérimentale, et elle protégeait les réponses dans un format plus ancien. Fresco et Interviewer ne migrent jamais un protocole vers le schéma 9 : un protocole en schéma 8 et ses entretiens continuent donc de s’exécuter en schéma 8, et les réponses protégées de cette manière peuvent toujours y être lues avec la bonne phrase secrète.
 
-Mettre un protocole à niveau vers le schéma 9 dans Architect crée un nouveau protocole. Les entretiens que vous avez recueillis avec le protocole en schéma 8 restent associés à celui-ci, et le protocole mis à niveau protège les nouvelles réponses de la manière décrite sur cette page. Consultez [Schéma version 9](/fr/get-started/protocol-schema-information#schema-version-9) pour savoir ce qui change d’autre lorsque vous migrez un protocole.
+Migrer un protocole vers le schéma 9 dans Architect crée un nouveau protocole. Les entretiens que vous avez recueillis avec le protocole en schéma 8 restent associés à celui-ci, et le protocole migré protège les nouvelles réponses de la manière décrite sur cette page. Consultez [Schéma version 9](/fr/get-started/protocol-schema-information#schema-version-9) pour savoir ce qui change d’autre lorsque vous migrez un protocole.
 
 ### Bonnes pratiques {#best-practices}
 

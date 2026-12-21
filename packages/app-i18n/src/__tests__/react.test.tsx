@@ -519,6 +519,54 @@ describe('AppDirectionOverride', () => {
     expect(document.documentElement.dir).toBe('rtl');
   });
 
+  it('formats in the overriding direction without a provider', () => {
+    function Formatted() {
+      const intl = useAppIntl();
+      return (
+        <output>
+          {intl.direction}:{useAppDirection()}:
+          {intl.formatMessage(
+            {
+              id: 'demo.joined',
+              defaultMessage: 'You joined {team}',
+              description: 'Test message with one text value.',
+            },
+            { team: 'team-b!' },
+          )}
+        </output>
+      );
+    }
+    const { container } = render(
+      <AppDirectionOverride direction="rtl">
+        <Formatted />
+      </AppDirectionOverride>,
+    );
+    expect(container.textContent).toBe(
+      `rtl:rtl:You joined ${FSI}team-b!${PDI}`,
+    );
+  });
+
+  it('leaves the direction of a provider above it to the components beneath', () => {
+    // The direction the layout takes and the direction the formatter isolates
+    // values by are one: an override between a provider and its components
+    // changes neither.
+    function Directions() {
+      return (
+        <output>
+          {useAppDirection()}:{useAppIntl().direction}
+        </output>
+      );
+    }
+    const { container } = render(
+      <AppI18nProvider locale="en" locales={registry} manageDocument={false}>
+        <AppDirectionOverride direction="rtl">
+          <Directions />
+        </AppDirectionOverride>
+      </AppI18nProvider>,
+    );
+    expect(container.textContent).toBe('ltr:ltr');
+  });
+
   it('reaches useAppDirection without a provider', () => {
     function Direction() {
       return <output>{useAppDirection()}</output>;

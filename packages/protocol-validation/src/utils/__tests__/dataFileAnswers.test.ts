@@ -58,7 +58,7 @@ describe('dataFileAnswer', () => {
   it("names the attribute's own option values, each once", () => {
     const target = { type: 'categorical', options: options('Yes', 1) };
     expect(dataFileAnswer(target, '["Yes ","1",1]', 'csv')).toEqual(['Yes', 1]);
-    expect(dataFileAnswer(target, '1', 'csv')).toBe(1);
+    expect(dataFileAnswer(target, '[1]', 'csv')).toEqual([1]);
     expect(
       dataFileAnswer(
         { type: 'ordinal', options: options('high') },
@@ -66,6 +66,49 @@ describe('dataFileAnswer', () => {
         'csv',
       ),
     ).toBe('high');
+  });
+
+  // During the interview, a categorical answer is the list of the options
+  // that were chosen (CheckboxGroup, ToggleButtonGroup, CategoricalBin), and
+  // an ordinal answer is the one option that was chosen (RadioGroup,
+  // LikertScale, OrdinalBin). An answer read from a data file has the same
+  // shape, so a rule reads it as it reads an answer given during the
+  // interview.
+  describe('gives an answer the shape that its type has during the interview', () => {
+    const categorical = {
+      type: 'categorical',
+      options: options('a', 'b', 1),
+    };
+    const ordinal = { type: 'ordinal', options: options('low', 'high', 1) };
+
+    it('reads one option in a cell as a list of that one option for a categorical attribute', () => {
+      expect(dataFileAnswer(categorical, 'a', 'csv')).toEqual(['a']);
+      expect(dataFileAnswer(categorical, '1', 'csv')).toEqual([1]);
+      expect(dataFileAnswer(categorical, 'a', 'json')).toEqual(['a']);
+      expect(dataFileAnswer(categorical, 1, 'json')).toEqual([1]);
+      expect(dataFileAnswer(categorical, '["a","b"]', 'csv')).toEqual([
+        'a',
+        'b',
+      ]);
+      expect(dataFileAnswer(categorical, ['b'], 'json')).toEqual(['b']);
+    });
+
+    it('reads a list that names one option as that option for an ordinal attribute', () => {
+      expect(dataFileAnswer(ordinal, '["low"]', 'csv')).toBe('low');
+      expect(dataFileAnswer(ordinal, ['high'], 'json')).toBe('high');
+      expect(dataFileAnswer(ordinal, '[1]', 'csv')).toBe(1);
+      // Two spellings of one option name that option.
+      expect(dataFileAnswer(ordinal, '["low","low "]', 'csv')).toBe('low');
+      expect(dataFileAnswer(ordinal, 'low', 'csv')).toBe('low');
+      expect(dataFileAnswer(ordinal, 'high', 'json')).toBe('high');
+    });
+
+    it('refuses, for an ordinal attribute, a list that names more than one option', () => {
+      expect(dataFileAnswer(ordinal, '["low","high"]', 'csv')).toBeUndefined();
+      expect(dataFileAnswer(ordinal, ['low', 'high'], 'json')).toBeUndefined();
+      // An empty list names no option, so it is no answer.
+      expect(dataFileAnswer(ordinal, '[]', 'csv')).toBeUndefined();
+    });
   });
 
   it("keeps a JSON network's typed answers, and refuses one of the wrong type", () => {
@@ -152,6 +195,43 @@ describe('columnCanBeStoredIn', () => {
       }),
     ).toBe(true);
     expect(columnCanBeStoredIn(column([{ x: 1 }], 'json'), target)).toBe(false);
+  });
+
+  it('stores a column in an ordinal attribute only when no list names more than one option', () => {
+    const ordinal = { type: 'ordinal', options: options('low', 'high') };
+    const categorical = {
+      type: 'categorical',
+      options: options('low', 'high'),
+    };
+    const lists = column(['low', '["high"]', '["low","high"]']);
+    expect(lists.optionGroups).toEqual([['low', 'high']]);
+    expect(columnCanBeStoredIn(lists, ordinal)).toBe(false);
+    expect(columnCanBeStoredIn(lists, categorical)).toBe(true);
+    expect(
+      columnCanBeStoredIn(column([['low', 'high']], 'json'), ordinal),
+    ).toBe(false);
+
+    // A list that names one option, even by two spellings, is that option.
+    const single = column(['low', '["high"]', '["low","low "]']);
+    expect(columnCanBeStoredIn(single, ordinal)).toBe(true);
+    expect(column(['low', '["high"]']).optionGroups).toBeUndefined();
+
+    // Two lists that share an option are read as one group.
+    expect(column(['["low","low "]', '["low ","high"]']).optionGroups).toEqual([
+      ['low', 'low ', 'high'],
+    ]);
+  });
+
+  it('agrees with dataFileAnswer about which values an ordinal attribute stores', () => {
+    const ordinal = { type: 'ordinal', options: options('low', 'high') };
+    const cells = ['low', '["high"]', '["low","low "]', '["low","high"]', '[]'];
+    for (const cell of cells) {
+      const answer = dataFileAnswer(ordinal, cell, 'csv');
+      const stored = columnCanBeStoredIn(column([cell]), ordinal);
+      // An empty list is no answer, as an empty cell is, so a column of them
+      // can be stored.
+      expect(stored).toBe(answer !== undefined || cell === '[]');
+    }
   });
 
   it('refuses a categorical attribute for a column with more values than any attribute has options', () => {

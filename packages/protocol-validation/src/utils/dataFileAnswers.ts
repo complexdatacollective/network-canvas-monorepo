@@ -87,6 +87,15 @@ const parsedCell = (value: unknown, kind: DataFileKind): unknown => {
   }
 };
 
+/**
+ * Whether a value of a data file is a list: a JSON list, or, in a CSV file,
+ * a cell that is a list written as JSON, such as `["a","b"]`. Schema 8 read
+ * a categorical or ordinal attribute's value from such a cell as the list,
+ * and any other cell as a single value.
+ */
+export const isDataFileList = (value: unknown, kind: DataFileKind): boolean =>
+  Array.isArray(parsedCell(value, kind));
+
 const isOptionValue = (value: unknown): value is DataFileOptionValue =>
   typeof value === 'string' ||
   typeof value === 'number' ||
@@ -146,6 +155,27 @@ export const dataFileOptionValue = (
 };
 
 /**
+ * The attribute's own options that a value of a data file names, each once,
+ * in the order in which the value names them, or `undefined` when one of
+ * the value's items names none of them (`dataFileOptionValue`) or cannot be
+ * an option value. A list names each of its items, so an empty list names
+ * no option; any other value names itself.
+ */
+const dataFileOptions = (
+  options: readonly Readonly<{ value: DataFileOptionValue }>[],
+  value: unknown,
+  kind: DataFileKind,
+): DataFileOptionValue[] | undefined => {
+  const items = dataFileOptionItems(value, kind);
+  if (items === undefined) return undefined;
+  const resolved = items.map((item) => dataFileOptionValue(options, item));
+  if (!resolved.every((item) => item !== undefined)) return undefined;
+  // A list naming two options the migration merged names the merged option
+  // once.
+  return [...new Set(resolved)];
+};
+
+/**
  * A value of a data file as the answer that an attribute stores, or
  * `undefined` when the attribute cannot store it. A value is converted only
  * as far as its kind of file needs: a CSV file has only text, so its cells
@@ -158,8 +188,13 @@ export const dataFileOptionValue = (
  *   `true` or `false` in any letter case.
  * - Date: a date that a datetime attribute stores (`dataFileDateResolution`).
  * - Categorical and ordinal: a value, or a list of values, each of which
- *   names an option of the attribute (`dataFileOptionValue`); the answer
- *   names the attribute's own option values, each once.
+ *   names an option of the attribute (`dataFileOptions`). The answer has the
+ *   shape that an answer of the attribute's type has when it is given during
+ *   the interview. A categorical answer is the list of the options named,
+ *   each once, as a single option is the list of that one option. An
+ *   ordinal answer is the one option named: a list that names exactly one
+ *   option is that option, a list that names more than one does not suit an
+ *   ordinal attribute, and an empty list names none, so it is no answer.
  * - Text and location, and any other type: the value as the file writes it.
  *
  * The interview stores a data file's values with this rule, and Architect
@@ -190,17 +225,10 @@ export const dataFileAnswer = (
     case 'datetime':
       return dataFileDateResolution(value) === undefined ? undefined : value;
     case 'categorical':
+      return dataFileOptions(target.options ?? [], value, kind);
     case 'ordinal': {
-      const items = dataFileOptionItems(value, kind);
-      if (items === undefined) return undefined;
-      const options = target.options ?? [];
-      const resolved = items.map((item) => dataFileOptionValue(options, item));
-      if (!resolved.every((item) => item !== undefined)) return undefined;
-      // A list naming two options the migration merged names the merged
-      // option once.
-      return Array.isArray(parsedCell(value, kind))
-        ? [...new Set(resolved)]
-        : resolved[0];
+      const named = dataFileOptions(target.options ?? [], value, kind);
+      return named?.length === 1 ? named[0] : undefined;
     }
     default:
       return value;
@@ -299,6 +327,15 @@ export type DataFileColumnValues = Readonly<{
    * name an option.
    */
   optionValues?: readonly DataFileOptionValue[];
+  /**
+   * The option values of `optionValues` that lists name together, in
+   * groups: two values are in one group when one list names both, or when
+   * each is in one group with a third value. Only groups of more than one
+   * value are given, and the key is missing when there are none. An ordinal
+   * attribute stores a list only when it names exactly one option, so it
+   * stores every list of a column exactly when each group names one option.
+   */
+  optionGroups?: readonly (readonly DataFileOptionValue[])[];
 }>;
 
 /**
@@ -327,23 +364,54 @@ export const dataFileColumnValues = (
   );
 
   const optionValues = new Map<string, DataFileOptionValue>();
+  // The groups of `optionGroups`, as a forest: each value's key leads, by
+  // way of the values it is in one group with, to the key of its group.
+  const parent = new Map<string, string>();
+  const groupKey = (key: string): string => {
+    let root = key;
+    for (let next = parent.get(root); next !== undefined && next !== root;) {
+      root = next;
+      next = parent.get(root);
+    }
+    parent.set(key, root);
+    return root;
+  };
   for (const value of present) {
     const items = dataFileOptionItems(value, kind);
     if (items === undefined) return { storableTypes };
-    for (const item of items) {
-      optionValues.set(`${typeof item}:${String(item)}`, item);
+    const keys = items.map((item) => {
+      const key = `${typeof item}:${String(item)}`;
+      optionValues.set(key, item);
+      return key;
+    });
+    const [first, ...rest] = keys;
+    if (first !== undefined) {
+      for (const key of rest) parent.set(groupKey(key), groupKey(first));
     }
     if (optionValues.size > MAX_OPTION_VALUES) return { storableTypes };
   }
-  return { storableTypes, optionValues: [...optionValues.values()] };
+
+  const groups = new Map<string, DataFileOptionValue[]>();
+  for (const [key, item] of optionValues) {
+    const root = groupKey(key);
+    groups.set(root, [...(groups.get(root) ?? []), item]);
+  }
+  const optionGroups = [...groups.values()].filter((group) => group.length > 1);
+  return {
+    storableTypes,
+    optionValues: [...optionValues.values()],
+    ...(optionGroups.length > 0 ? { optionGroups } : {}),
+  };
 };
 
 /**
  * Whether an attribute can store every value of a column of a data file, so
- * that the column can be mapped to it. Text and location attributes store
- * any value; a categorical or ordinal attribute stores a column whose every
- * value names one of its options; the other types store a column whose
- * values convert to their type (`dataFileAnswer`).
+ * that the column can be mapped to it, by the rule of `dataFileAnswer`. Text
+ * and location attributes store any value; a categorical attribute stores a
+ * column whose every value names its options; an ordinal attribute stores a
+ * column whose every value names its options and no list of which names
+ * more than one of them; the other types store a column whose values convert
+ * to their type.
  *
  * With `option`, whether the column can be mapped to that one option of the
  * attribute (`dataFileOptionColumnsAnswer`): only an option of a categorical
@@ -363,10 +431,15 @@ export const columnCanBeStoredIn = (
   }
   if (target.type === 'categorical' || target.type === 'ordinal') {
     const options = target.options ?? [];
-    return (
+    const namesOptions =
       column.optionValues?.every(
         (item) => dataFileOptionValue(options, item) !== undefined,
-      ) ?? false
+      ) ?? false;
+    if (!namesOptions || target.type === 'categorical') return namesOptions;
+    return (column.optionGroups ?? []).every(
+      (group) =>
+        new Set(group.map((item) => dataFileOptionValue(options, item)))
+          .size === 1,
     );
   }
   if (isCheckedType(target.type)) {

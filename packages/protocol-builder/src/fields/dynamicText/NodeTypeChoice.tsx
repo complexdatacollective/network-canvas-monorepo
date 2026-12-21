@@ -6,6 +6,7 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { Codebook } from '@codaco/protocol-validation';
 
+import { quotedNameList } from '../../naming/quotedNameList.ts';
 import { protocolColor } from '../../protocolColor.ts';
 import { edgeEndNodeTypes } from './edgeEndNodeTypes.ts';
 import { PillPopoverHeading } from './PillPopoverContent.tsx';
@@ -31,12 +32,6 @@ const messages = defineMessages({
       '{count, plural, one {Connected by {edge} edges on the stage {stages}} other {Connected by {edge} edges on the stages {stages}}}',
     description:
       'Second line of a node type in the choice of which node type’s label to edit, saying where the protocol connects nodes of that type with the edge type. edge is the name of the edge type, such as “Knows”; stages is the names of the stages, each in quotation marks, such as “Who knows whom” and “Family and friends”; count is how many stages there are.',
-  },
-  quotedStage: {
-    id: 'protocolBuilder.labelPopover.quotedStage',
-    defaultMessage: '“{name}”',
-    description:
-      'The name of a stage in quotation marks, in the list of stages that connect nodes of a type with an edge type. Use the quotation marks of your language.',
   },
 });
 
@@ -154,13 +149,9 @@ export function NodeTypeChoice({
                       {intl.formatMessage(messages.connectedOn, {
                         count: stages.length,
                         edge: edgeName,
-                        stages: intl.formatList(
-                          stages.map((stageId) =>
-                            intl.formatMessage(messages.quotedStage, {
-                              name: stageName(stageId),
-                            }),
-                          ),
-                          { type: 'conjunction' },
+                        stages: quotedNameList(
+                          intl,
+                          stages.map((stageId) => stageName(stageId)),
                         ),
                       })}
                     </span>

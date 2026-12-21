@@ -2,7 +2,7 @@ import { Redacted } from 'effect';
 import type { ReactNode } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
+import { formatListNodes, useAppIntl } from '@codaco/app-i18n/react';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 
@@ -98,6 +98,17 @@ export default function ResourceSummary({ inspection }: ResourceSummaryProps) {
     inspection;
   const attributes =
     variableNames === undefined ? undefined : Redacted.value(variableNames);
+  // The list is formatted from the plain names, because a language can choose
+  // its list words by the name beside them (Spanish writes "Ana e Isabel" but
+  // "Ana y Juan"). Each name is isolated in the direction that the list's
+  // text isolates it in, so a name such as "2024" reads right to left in a
+  // right-to-left list.
+  const attributeList = formatListNodes(
+    intl,
+    attributes ?? [],
+    (attribute, _index, dir) => <bdi dir={dir}>{attribute}</bdi>,
+    { type: 'unit' },
+  );
 
   return (
     <div className="flex flex-col gap-2">
@@ -155,12 +166,7 @@ export default function ResourceSummary({ inspection }: ResourceSummaryProps) {
         )}
         {attributes !== undefined && attributes.length > 0 && (
           <Detail term={intl.formatMessage(messages.attributesTerm)}>
-            {intl.formatList(
-              attributes.map((attribute) => (
-                <bdi key={attribute}>{attribute}</bdi>
-              )),
-              { type: 'unit' },
-            )}
+            {attributeList}
           </Detail>
         )}
         {dimensions !== undefined && (

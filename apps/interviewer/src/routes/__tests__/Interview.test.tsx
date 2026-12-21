@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AppI18nProvider } from '@codaco/app-i18n/react';
+import { AppDirectionOverride, AppI18nProvider } from '@codaco/app-i18n/react';
 import type {
   CompletedAction,
   FinishHandler,
@@ -395,6 +395,31 @@ describe('InterviewRoute enter gate', () => {
         'Al finalizar, se cierra esta entrevista.',
       );
       expect(shell).not.toHaveTextContent('Finishing ends this interview.');
+    } finally {
+      localStorage.removeItem(LOCALE_PREFERENCE_KEY);
+    }
+  });
+
+  it("shows the finish confirmation in the direction of the interview's interface language", async () => {
+    localStorage.setItem(LOCALE_PREFERENCE_KEY, 'en');
+    shellInterfaceLocale.current = 'es';
+    getSettingsMock.mockResolvedValue({ requireUnlockOnEnter: false });
+    try {
+      render(
+        <AppDirectionOverride direction="rtl">
+          <InterviewerI18nProvider>
+            <InterviewRoute sessionId="s1" />
+          </InterviewerI18nProvider>
+        </AppDirectionOverride>,
+      );
+      await screen.findByTestId('shell-mounted');
+      const wording = screen
+        .getByText('Al finalizar, se cierra esta entrevista.', {
+          exact: false,
+        })
+        .closest('[lang]');
+      expect(wording).toHaveAttribute('lang', 'es');
+      expect(wording).toHaveAttribute('dir', 'rtl');
     } finally {
       localStorage.removeItem(LOCALE_PREFERENCE_KEY);
     }

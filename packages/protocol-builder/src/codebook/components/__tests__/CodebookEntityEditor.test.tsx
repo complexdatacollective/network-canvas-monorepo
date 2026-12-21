@@ -9,6 +9,8 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { ecosystemLocales } from '@codaco/app-i18n/locales';
+import { AppI18nProvider } from '@codaco/app-i18n/react';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
@@ -1599,6 +1601,61 @@ describe('an edge type’s direction and allowed connections', () => {
     expect(
       within(dialog).getByRole('switch', { name: 'Directed' }),
     ).not.toBeChecked();
+  });
+
+  // Each stage's name is isolated in its item in the direction that the item
+  // would isolate it in as text: a name with no direction of its own, such as
+  // "2024", reads right to left in a right-to-left interface, and a name with
+  // one reads in its own.
+  it('the confirmation isolates each stage’s name in the direction that its item isolates it in', async () => {
+    const host = createInMemoryHost({
+      sections: seededSections((sections) => {
+        layOver(sections, stageSection('sociogram-1'), {
+          label: { 'en-US': '2024' },
+        });
+        layOver(sections, stageSection('dyad-census-1'), {
+          label: { 'en-US': 'الأصدقاء' },
+        });
+      }),
+    });
+    renderUnwrapped(
+      <AppI18nProvider
+        locale="ar"
+        locales={ecosystemLocales}
+        manageDocument={false}
+      >
+        <DialogProvider>
+          <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
+            <ProtocolLocalizationProvider
+              localization={{ defaultLocale: 'en-US', locales: ['en-US'] }}
+            >
+              <CodebookEntityEditorDialog
+                session={{
+                  key: 'open-1',
+                  entity: 'edge',
+                  typeId: KNOWS,
+                  mode: 'edit',
+                  open: true,
+                }}
+                onClose={vi.fn()}
+                onExitComplete={() => {}}
+              />
+            </ProtocolLocalizationProvider>
+          </ProtocolBuilder>
+        </DialogProvider>
+      </AppI18nProvider>,
+    );
+    const user = userEvent.setup();
+    const dialog = await editorDialog();
+    await user.click(
+      await within(dialog).findByRole('switch', { name: 'Directed' }),
+    );
+    const { confirmation } = await confirmedStages(true);
+
+    const directionOf = (name: string) =>
+      within(confirmation).getByText(name).getAttribute('dir');
+    expect(directionOf('2024')).toBe('rtl');
+    expect(directionOf('الأصدقاء')).toBe('auto');
   });
 
   it('switching to undirected removes focalRole', async () => {

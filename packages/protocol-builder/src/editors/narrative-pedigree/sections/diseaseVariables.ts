@@ -116,7 +116,10 @@ export function diseaseVariableOptions(
   input: DiseaseVariableInput &
     Readonly<{
       used: ReadonlyMap<string, string>;
-      intl: Pick<IntlShape, 'formatMessage'>;
+      intl: Pick<
+        IntlShape,
+        'formatMessage' | 'formatList' | 'formatListToParts'
+      >;
     }>,
 ): VariablePickerOption[] {
   const {
