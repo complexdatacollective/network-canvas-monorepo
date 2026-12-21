@@ -20,6 +20,7 @@ import {
   DynamicAttributeDialog,
   dynamicAttributeOf,
 } from '../fields/dynamicText/DynamicAttributeDialog.tsx';
+import { VariablePill } from '../fields/VariablePill.tsx';
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import type { CodebookSubject } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
@@ -287,9 +288,12 @@ export default function DynamicAttributesSection({
           {hasLabel && (
             <li className="mb-2 last:mb-0">
               <div className="border-outline flex min-w-0 flex-wrap items-center justify-between gap-3 rounded border px-4 py-2">
-                <span className="text-match-parent min-w-0 wrap-break-word">
-                  {intl.formatMessage(nodeLabelNameMessages.labelName)}
-                </span>
+                <VariablePill
+                  name={intl.formatMessage(nodeLabelNameMessages.labelName)}
+                  kind="dynamic"
+                  size="md"
+                  lang={intl.locale}
+                />
                 <Button
                   type="button"
                   variant="text"
@@ -306,12 +310,7 @@ export default function DynamicAttributesSection({
           {dynamicAttributes.map(({ id, name }) => (
             <li key={id} className="mb-2 last:mb-0">
               <div className="border-outline flex min-w-0 flex-wrap items-center justify-between gap-3 rounded border px-4 py-2">
-                <span
-                  className="text-match-parent min-w-0 wrap-break-word"
-                  dir="auto"
-                >
-                  {name}
-                </span>
+                <VariablePill name={name} kind="dynamic" size="md" />
                 <span className="flex gap-2">
                   <Button
                     type="button"

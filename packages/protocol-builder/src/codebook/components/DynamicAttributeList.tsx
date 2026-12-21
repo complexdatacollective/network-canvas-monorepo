@@ -7,6 +7,8 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { LABEL_DEFINITION_KEY } from '@codaco/protocol-validation';
 
+import { VariablePill } from '../../fields/VariablePill.tsx';
+
 const messages = defineMessages({
   dynamicAttributesHeading: {
     id: 'protocolBuilder.codebookEntity.dynamicAttributesHeading',
@@ -191,8 +193,13 @@ export default function DynamicAttributeList({
                   : () => onEdit(LABEL_DEFINITION_KEY)
               }
             >
-              <span className="min-w-0 flex-1 wrap-break-word">
-                {intl.formatMessage(nodeLabelNameMessages.labelName)}
+              <span className="min-w-0 flex-1">
+                <VariablePill
+                  name={intl.formatMessage(nodeLabelNameMessages.labelName)}
+                  kind="dynamic"
+                  size="md"
+                  lang={intl.locale}
+                />
               </span>
             </Row>
           </li>
@@ -208,8 +215,12 @@ export default function DynamicAttributeList({
                   : () => onEdit(dynamicAttribute.id)
               }
             >
-              <span className="min-w-0 flex-1 wrap-break-word">
-                {dynamicAttribute.name}
+              <span className="min-w-0 flex-1">
+                <VariablePill
+                  name={dynamicAttribute.name}
+                  kind="dynamic"
+                  size="md"
+                />
               </span>
             </Row>
           </li>
