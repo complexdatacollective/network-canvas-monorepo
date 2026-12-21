@@ -596,6 +596,8 @@
         "{apps,packages,tooling,workers}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json}",
         "turbo.json",
         "pnpm-workspace.yaml",
+        // The single-rolldown guard reads the lockfile.
+        "pnpm-lock.yaml",
         "!**/node_modules/**",
         "!**/dist/**",
         "!**/.next/**",
