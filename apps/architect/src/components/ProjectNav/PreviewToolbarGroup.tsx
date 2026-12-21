@@ -18,10 +18,16 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@codaco/fresco-ui/Tooltip';
+import {
+  startsWithNothingToShow,
+  type PreviewStart,
+} from '~/components/PreviewHost/previewStart';
 import { useAppDispatch } from '~/ducks/hooks';
 import {
+  getPreviewEarlierStageData,
   getPreviewRespectSkipLogic,
   getPreviewUseSyntheticData,
+  setPreviewEarlierStageData,
   setPreviewRespectSkipLogic,
   setPreviewUseSyntheticData,
 } from '~/ducks/modules/app';
@@ -50,6 +56,19 @@ const messages = defineMessages({
     defaultMessage: 'Start preview with example data',
     description:
       'Label of a toggle in the preview settings of the toolbar. When on, the preview begins with generated example data (nodes and edges) instead of an empty network.',
+  },
+  fillInEarlierStages: {
+    id: 'architect.projectNav.previewToolbarGroup.fillInEarlierStages',
+    defaultMessage: 'Fill in the stages before this one with example data',
+    description:
+      'Label of a toggle in the preview settings of the stage editor toolbar. When on, the preview of a stage begins with example data for the stages before it only, so the nodes and edges that those stages add exist, and the stage itself starts with nothing filled in. While "Start preview with example data" is on, this toggle is on and cannot be changed.',
+  },
+  previewStartsEmpty: {
+    id: 'architect.projectNav.previewToolbarGroup.previewStartsEmpty',
+    defaultMessage:
+      'The preview would skip the stage that it starts at, because there would be no nodes or edges for that stage to show. Turn on example data in the preview settings.',
+    description:
+      'Tooltip of the unavailable Preview button in the toolbar. The preview settings are opened by the button next to Preview.',
   },
   respectSkipLogic: {
     id: 'architect.stageEditor.stageEditor.respectSkipLogic',
@@ -117,10 +136,13 @@ const PreviewControl = defineToolbarChild(function PreviewControl({
   );
 });
 
-function PreviewOptions() {
+function PreviewOptions({
+  startsAtLaterStage,
+}: Readonly<{ startsAtLaterStage: boolean }>) {
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
   const useSyntheticData = useSelector(getPreviewUseSyntheticData);
+  const earlierStageData = useSelector(getPreviewEarlierStageData);
   const respectSkipLogic = useSelector(getPreviewRespectSkipLogic);
 
   // A `<label>` cannot name either of these: `ToggleField` renders a bare
@@ -134,6 +156,16 @@ function PreviewOptions() {
         value={useSyntheticData}
         onChange={(next) => dispatch(setPreviewUseSyntheticData(next))}
       />
+      {startsAtLaterStage && (
+        <ToggleOption
+          label={intl.formatMessage(messages.fillInEarlierStages)}
+          // Example data for the whole interview fills in the earlier stages
+          // too.
+          value={useSyntheticData || earlierStageData}
+          disabled={useSyntheticData}
+          onChange={(next) => dispatch(setPreviewEarlierStageData(next))}
+        />
+      )}
       <ToggleOption
         label={intl.formatMessage(messages.respectSkipLogic)}
         value={respectSkipLogic}
@@ -146,10 +178,12 @@ function PreviewOptions() {
 function ToggleOption({
   label,
   value,
+  disabled,
   onChange,
 }: Readonly<{
   label: string;
   value: boolean;
+  disabled?: boolean;
   onChange: (next: boolean) => void;
 }>) {
   const labelId = useId();
@@ -159,6 +193,7 @@ function ToggleOption({
       <ToggleField
         aria-labelledby={labelId}
         value={value}
+        disabled={disabled}
         onChange={(checked) => onChange(!!checked)}
       />
       <span id={labelId} className="text-sm">
@@ -172,6 +207,8 @@ type PreviewToolbarGroupOptions = {
   isOpening: boolean;
   /** Why the interview cannot be previewed now, or undefined while it can. */
   unavailableReason: string | undefined;
+  /** What the preview would launch, or undefined while that is not known. */
+  start: PreviewStart | undefined;
   onPreview: () => void;
 };
 
@@ -182,10 +219,28 @@ type PreviewToolbarGroupOptions = {
 export function usePreviewToolbarGroup({
   isOpening,
   unavailableReason,
+  start,
   onPreview,
 }: PreviewToolbarGroupOptions) {
   const intl = useAppIntl();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const useSyntheticData = useSelector(getPreviewUseSyntheticData);
+  const earlierStageData = useSelector(getPreviewEarlierStageData);
+  const startsAtLaterStage = start === undefined || start.stageIndex > 0;
+  // Example data for the earlier stages may or may not add what the stage
+  // shows, so only a preview that would certainly start with no nodes or edges
+  // is refused.
+  const startsEmpty = useMemo(
+    () =>
+      start !== undefined &&
+      !useSyntheticData &&
+      !(earlierStageData && startsAtLaterStage) &&
+      startsWithNothingToShow(start),
+    [earlierStageData, start, startsAtLaterStage, useSyntheticData],
+  );
+  const reason =
+    unavailableReason ??
+    (startsEmpty ? intl.formatMessage(messages.previewStartsEmpty) : undefined);
 
   return useMemo(
     () => (
@@ -200,7 +255,7 @@ export function usePreviewToolbarGroup({
           label={intl.formatMessage(
             isOpening ? messages.openingPreview : messages.preview,
           )}
-          unavailableReason={isOpening ? undefined : unavailableReason}
+          unavailableReason={isOpening ? undefined : reason}
           onPreview={onPreview}
         />
         <ToolbarPopover
@@ -215,10 +270,10 @@ export function usePreviewToolbarGroup({
             />
           }
         >
-          <PreviewOptions />
+          <PreviewOptions startsAtLaterStage={startsAtLaterStage} />
         </ToolbarPopover>
       </ToolbarGroup>
     ),
-    [intl, isOpening, onPreview, settingsOpen, unavailableReason],
+    [intl, isOpening, onPreview, reason, settingsOpen, startsAtLaterStage],
   );
 }

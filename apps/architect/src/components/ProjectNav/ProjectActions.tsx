@@ -506,11 +506,16 @@ const ProjectActions = ({
   );
   const { preview, isOpening: isOpeningPreview } =
     usePreviewLauncher(resolvePreview);
+  const previewStart = useMemo(
+    () => (protocol ? { protocol, stageIndex: 0 } : undefined),
+    [protocol],
+  );
   const previewGroup = usePreviewToolbarGroup({
     isOpening: isOpeningPreview,
     unavailableReason: hasStages
       ? undefined
       : intl.formatMessage(messages.addAStageToPreview),
+    start: previewStart,
     onPreview: preview,
   });
 

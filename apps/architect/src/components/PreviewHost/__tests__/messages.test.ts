@@ -14,6 +14,7 @@ describe('isPreviewMessage', () => {
         protocol: {},
         startStage: 0,
         useSyntheticData: true,
+        earlierStageData: false,
       }),
     ).toBe(true);
   });

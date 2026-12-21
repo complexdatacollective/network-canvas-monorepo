@@ -205,6 +205,7 @@ function StageEditorActions({
       onCancel={onCancel}
       onPreview={handlePreview}
       previewBlock={previewBlockOf(checked)}
+      previewStart={checked.result?.preview}
       isOpeningPreview={isOpeningPreview}
       walkthrough={
         identity !== undefined &&

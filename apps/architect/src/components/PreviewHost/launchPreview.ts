@@ -36,6 +36,7 @@ type LaunchOptions = {
   protocol: CurrentProtocol;
   startStage: number;
   useSyntheticData: boolean;
+  earlierStageData: boolean;
   respectSkipLogic: boolean;
 };
 
@@ -48,6 +49,7 @@ export function launchPreview({
   protocol,
   startStage,
   useSyntheticData,
+  earlierStageData,
   respectSkipLogic,
 }: LaunchOptions): Promise<LaunchPreviewResult> {
   const protocolId = getActiveProtocolScope();
@@ -75,6 +77,7 @@ export function launchPreview({
     start_stage_index: startStage,
     asset_count: Object.keys(protocol.assetManifest ?? {}).length,
     use_synthetic_data: useSyntheticData,
+    earlier_stage_data: earlierStageData,
   });
 
   const expectedOrigin = window.location.origin;
@@ -93,6 +96,7 @@ export function launchPreview({
     protocolId,
     startStage,
     useSyntheticData,
+    earlierStageData,
     respectSkipLogic,
     memoryAssets,
   };

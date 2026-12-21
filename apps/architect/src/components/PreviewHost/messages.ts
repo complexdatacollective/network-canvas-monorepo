@@ -18,6 +18,9 @@ export type PreviewPayload = {
   protocolId: string;
   startStage: number;
   useSyntheticData: boolean;
+  // Read only when `useSyntheticData` is false: the stages before `startStage`
+  // are answered with example data, and the rest of the interview is not.
+  earlierStageData: boolean;
   // When false, PreviewHost removes skip logic from every stage before handing
   // the protocol to Shell. When true, routing remains active except for Shell's
   // one-stage initial override on the stage launched from Architect.

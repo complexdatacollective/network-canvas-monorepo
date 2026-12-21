@@ -184,7 +184,7 @@ async function buildSession(
       getLocaleMetadata(locale),
     ),
   };
-  if (!payload.useSyntheticData) {
+  if (!payload.useSyntheticData && !payload.earlierStageData) {
     return base;
   }
   // Draw roster-stage people from the protocol's real roster assets. Failures
@@ -194,9 +194,16 @@ async function buildSession(
     payload.protocol,
     payload.protocolId,
   );
+  // Without example data for the whole interview, only the stages before the
+  // one that the preview starts at are answered: that stage begins with the
+  // nodes and edges that the earlier stages added, and with none of its own
+  // answers.
+  const stages = payload.useSyntheticData
+    ? payload.protocol.stages
+    : payload.protocol.stages.slice(0, payload.startStage);
   const generated = generateNetwork({
     codebook: payload.protocol.codebook,
-    stages: payload.protocol.stages,
+    stages,
     externalData,
     // Forms are answered in the language that the preview starts in: the
     // language that the interview chooses from the browser's languages, as
@@ -210,7 +217,9 @@ async function buildSession(
     // Leave the previewed stage partially complete so interaction-driven
     // interfaces (ordinal/categorical bins, sociogram) still have
     // unplaced nodes to work with.
-    inProgressStageIndex: payload.startStage,
+    ...(payload.useSyntheticData && {
+      inProgressStageIndex: payload.startStage,
+    }),
   });
   // Stages that record a finalized state (e.g. a census's recorded
   // answers) do so via stageMetadata; without it they preview as never

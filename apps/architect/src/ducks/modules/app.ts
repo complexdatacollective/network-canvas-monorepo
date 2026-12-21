@@ -39,6 +39,20 @@ export function getPreviewUseSyntheticData(
   return raw === undefined ? true : Boolean(raw);
 }
 
+const PREVIEW_EARLIER_STAGE_DATA_KEY = 'previewEarlierStageData';
+
+// Read only while example data is off: whether the stages before the one that
+// the preview starts at are answered with example data.
+export function setPreviewEarlierStageData(value: boolean) {
+  return setProperty({ key: PREVIEW_EARLIER_STAGE_DATA_KEY, value });
+}
+
+export function getPreviewEarlierStageData(
+  state: Pick<RootState, 'app'>,
+): boolean {
+  return get(state, ['app', PREVIEW_EARLIER_STAGE_DATA_KEY]) === true;
+}
+
 const ACTIVE_PROTOCOL_ID_KEY = 'activeProtocolId';
 
 // The library id of the protocol currently in the editing buffer. Persisted (in

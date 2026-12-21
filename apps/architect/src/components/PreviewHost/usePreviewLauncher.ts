@@ -6,6 +6,7 @@ import { AppErrorMessage, AppMessage } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {
+  getPreviewEarlierStageData,
   getPreviewRespectSkipLogic,
   getPreviewUseSyntheticData,
 } from '~/ducks/modules/app';
@@ -67,6 +68,7 @@ export function usePreviewLauncher(
 ) {
   const { openDialog } = useDialog();
   const useSyntheticData = useSelector(getPreviewUseSyntheticData);
+  const earlierStageData = useSelector(getPreviewEarlierStageData);
   const respectSkipLogic = useSelector(getPreviewRespectSkipLogic);
   const [isOpening, setIsOpening] = useState(false);
 
@@ -80,6 +82,7 @@ export function usePreviewLauncher(
         protocol: target.protocol,
         startStage: target.startStage,
         useSyntheticData,
+        earlierStageData,
         respectSkipLogic,
       });
       if (launched.kind === 'popup-blocked') {
@@ -119,7 +122,13 @@ export function usePreviewLauncher(
     } finally {
       setIsOpening(false);
     }
-  }, [openDialog, resolveTarget, respectSkipLogic, useSyntheticData]);
+  }, [
+    earlierStageData,
+    openDialog,
+    resolveTarget,
+    respectSkipLogic,
+    useSyntheticData,
+  ]);
 
   return { preview: useSingleFlight(run), isOpening };
 }

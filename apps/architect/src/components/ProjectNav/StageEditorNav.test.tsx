@@ -79,6 +79,7 @@ const renderToolbar = ({
       onCancel={() => undefined}
       onPreview={() => undefined}
       previewBlock={previewBlock}
+      previewStart={undefined}
       isOpeningPreview={false}
     />,
     { wrapper: Wrapper },

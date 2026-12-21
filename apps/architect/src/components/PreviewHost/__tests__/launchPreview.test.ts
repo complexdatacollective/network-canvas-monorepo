@@ -65,6 +65,7 @@ describe('launchPreview', () => {
       protocol,
       startStage: 2,
       useSyntheticData: true,
+      earlierStageData: false,
       respectSkipLogic: false,
     });
 
@@ -84,6 +85,7 @@ describe('launchPreview', () => {
         protocolId: 'lib-protocol-1',
         startStage: 2,
         useSyntheticData: true,
+        earlierStageData: false,
         respectSkipLogic: false,
         memoryAssets: [],
       },
@@ -97,6 +99,7 @@ describe('launchPreview', () => {
       protocol,
       startStage: 1,
       useSyntheticData: false,
+      earlierStageData: false,
       respectSkipLogic: false,
     });
     postReadyFromSource(popup);
@@ -117,6 +120,7 @@ describe('launchPreview', () => {
         protocol: makeProtocol(),
         startStage: 0,
         useSyntheticData: true,
+        earlierStageData: false,
         respectSkipLogic: false,
       }),
     ).resolves.toEqual({
@@ -129,6 +133,7 @@ describe('launchPreview', () => {
       protocol: makeProtocol(),
       startStage: 0,
       useSyntheticData: true,
+      earlierStageData: false,
       respectSkipLogic: false,
     });
 
@@ -145,6 +150,7 @@ describe('launchPreview', () => {
         protocol: makeProtocol(),
         startStage: 0,
         useSyntheticData: true,
+        earlierStageData: false,
         respectSkipLogic: false,
       }),
     ).rejects.toThrow(/no active protocol/i);
@@ -156,6 +162,7 @@ describe('launchPreview', () => {
       protocol: makeProtocol(),
       startStage: 0,
       useSyntheticData: true,
+      earlierStageData: false,
       respectSkipLogic: false,
     });
 
@@ -175,6 +182,7 @@ describe('launchPreview', () => {
       protocol,
       startStage: 0,
       useSyntheticData: true,
+      earlierStageData: false,
       respectSkipLogic: false,
     });
 
@@ -190,6 +198,7 @@ describe('launchPreview', () => {
       protocol: makeProtocol(),
       startStage: 0,
       useSyntheticData: true,
+      earlierStageData: false,
       respectSkipLogic: false,
     });
     const outcome = promise.then(
@@ -214,6 +223,7 @@ describe('launchPreview', () => {
       protocol: makeProtocol(),
       startStage: 0,
       useSyntheticData: true,
+      earlierStageData: false,
       respectSkipLogic: false,
     });
     const outcome = promise.catch((error: unknown) =>
@@ -231,6 +241,7 @@ describe('launchPreview', () => {
       protocol: makeProtocol(),
       startStage: 0,
       useSyntheticData: true,
+      earlierStageData: false,
       respectSkipLogic: false,
     });
 

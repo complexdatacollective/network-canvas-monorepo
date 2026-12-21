@@ -21,6 +21,7 @@ import type {
   StageSectionsStore,
 } from '@codaco/protocol-builder/stage-editor-contract';
 import { useIssuesToolbarControl } from '~/components/Issues';
+import type { PreviewStart } from '~/components/PreviewHost/previewStart';
 import { useReviewProtocolToolbarAction } from '~/components/ProtocolReview/ReviewProtocolAction';
 import type { PreviewBlock } from '~/components/StageEditor/previewBlock';
 import { useStageDraft } from '~/components/StageEditor/stageDraftBeacon';
@@ -160,6 +161,8 @@ export type StageEditorToolbarProps = Readonly<{
   onPreview: () => void;
   /** Why the stage cannot be previewed now, or undefined while it can. */
   previewBlock: PreviewBlock | undefined;
+  /** What the last check would preview, or undefined when it would not. */
+  previewStart: PreviewStart | undefined;
   isOpeningPreview: boolean;
   /**
    * The walkthrough's control, if the stage has one: in a group with the
@@ -185,6 +188,7 @@ export const StageEditorToolbar = ({
   onCancel,
   onPreview,
   previewBlock,
+  previewStart,
   isOpeningPreview,
   walkthrough,
 }: StageEditorToolbarProps) => {
@@ -244,6 +248,7 @@ export const StageEditorToolbar = ({
     // Why the stage cannot be previewed, which the researcher has to be told:
     // the button gives no other sign of it.
     unavailableReason: previewUnavailable,
+    start: previewStart,
     onPreview,
   });
 

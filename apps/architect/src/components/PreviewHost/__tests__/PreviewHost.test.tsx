@@ -362,6 +362,7 @@ function makePayload(
     protocolId: 'protocol-1',
     startStage: 0,
     useSyntheticData: false,
+    earlierStageData: false,
     respectSkipLogic: false,
     memoryAssets: [],
     ...overrides,
