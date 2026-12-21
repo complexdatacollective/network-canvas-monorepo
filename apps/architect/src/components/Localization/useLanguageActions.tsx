@@ -37,7 +37,7 @@ import { getProtocol } from '~/selectors/protocol';
 
 import { getLanguageChoices } from './languageChoices';
 import { chosenLanguages, LanguagePicker } from './LanguagePicker';
-import { quotedAttributeMessage } from './quotedAttribute';
+import { quotedAttributeList } from './quotedAttribute';
 import { useBaseLanguageOffer } from './useBaseLanguageOffer';
 import { useLanguageName } from './useLanguageName';
 
@@ -451,14 +451,12 @@ export const useLanguageActions = (
                   .map((fields) =>
                     intl.formatMessage(messages.removedFieldsOnStage, {
                       fieldCount: fields.length,
-                      attributes: intl.formatList(
-                        fields.map((field) =>
-                          intl.formatMessage(quotedAttributeMessage, {
-                            attribute:
-                              attributeName(field.variable) ?? field.fieldId,
-                          }),
+                      attributes: quotedAttributeList(
+                        intl,
+                        fields.map(
+                          (field) =>
+                            attributeName(field.variable) ?? field.fieldId,
                         ),
-                        { type: 'conjunction' },
                       ),
                       stage: stageName(fields[0]?.form ?? []),
                       language,

@@ -32,7 +32,7 @@ import { useCodebookSectionWrite } from '../../../codebook/writes.ts';
 import { READ_ONLY_MESSAGE } from '../../../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
-import { stageNameMessages } from '../../../naming/stageNameInternals.ts';
+import { quotedNameListValue } from '../../../naming/quotedNameList.ts';
 import type { CodebookSubject } from '../../../protocol-context.ts';
 import { isPresenceOperator } from '../../../rules/operators.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
@@ -592,14 +592,9 @@ export default function EncryptedAttributesSection() {
                   (total, { ruleCount }) => total + ruleCount,
                   0,
                 ),
-                stageNames: {
-                  list: using.map(({ stage }) => ({
-                    messageError: createMessageError(
-                      stageNameMessages.quotedName,
-                      { stageName: localize(stage.label).text },
-                    ),
-                  })),
-                },
+                stageNames: quotedNameListValue(
+                  using.map(({ stage }) => localize(stage.label).text),
+                ),
               },
             ),
             // Said as a notice, as a read-only refusal is: nothing is wrong
@@ -620,14 +615,9 @@ export default function EncryptedAttributesSection() {
               anonymisationMessages.attributeMappedFromDataFile,
               {
                 attributeName: label,
-                stageNames: {
-                  list: mapping.map((stage) => ({
-                    messageError: createMessageError(
-                      stageNameMessages.quotedName,
-                      { stageName: localize(stage.label).text },
-                    ),
-                  })),
-                },
+                stageNames: quotedNameListValue(
+                  mapping.map((stage) => localize(stage.label).text),
+                ),
               },
             ),
             held: true,
@@ -666,17 +656,14 @@ export default function EncryptedAttributesSection() {
         anonymisationMessages.encryptedAttributesDescription,
       )}
     >
-      <Alert variant="info" density="compact">
+      <Alert variant="info">
         <AlertDescription>
           {intl.formatMessage(anonymisationMessages.storageNotice)}
         </AlertDescription>
       </Alert>
 
       {failure !== undefined && (
-        <Alert
-          variant={failure.held ? 'warning' : 'destructive'}
-          density="compact"
-        >
+        <Alert variant={failure.held ? 'warning' : 'destructive'}>
           <AlertDescription>
             {formatMessageError(failure.message, intl) ?? failure.message}
           </AlertDescription>

@@ -1,3 +1,7 @@
+---
+translatedFrom: f35cfcc66654cd4f91f824e150744ee529d69a22
+---
+
 # Artikel: Zentrale Entscheidungen beim Entwurf von Network Canvas
 
 Studien mit selbstberichteten Netzwerken sind oft komplex und aufwendig, sowohl während des Interviews als auch bei der anschließenden Datenverwaltung. In diesem Artikel in Social Networks beschreibt das Team die Entscheidungen hinter der Network-Canvas-Suite: Architect zum Entwerfen von Interviewprotokollen, Interviewer zu deren Durchführung auf Touchscreens und Server zur Verwaltung des Einsatzes und zum Exportieren der Daten.

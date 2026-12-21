@@ -1,3 +1,7 @@
+---
+translatedFrom: 77351985164f25a4d648c7a651386f5940008d95
+---
+
 # Projekt Fresco gefördert: Interviewer im Webbrowser
 
 Eine Ergänzungsförderung der NIH finanziert ein zwölfmonatiges Pilotprojekt, das Interviewer in den Webbrowser bringt, sodass Teilnehmende Interviews aus der Ferne durchführen können, ohne eine App zu installieren. [Ankündigung lesen](https://community.networkcanvas.com/t/17).

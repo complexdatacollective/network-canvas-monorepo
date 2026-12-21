@@ -1,3 +1,7 @@
+---
+translatedFrom: 925470c159c9086c035f8f4498cbcfe1d0226a0d
+---
+
 # NIH 資助 Network Canvas Studio
 
 美國國家藥物濫用研究所（NIDA）的一項五年期補助，將資助 Network Canvas Studio，這是一個可遠端、大規模蒐集社會網絡資料的雲端平台，同時保有現有工具的易用性。[閱讀公告](https://community.networkcanvas.com/t/95)。

@@ -15,6 +15,7 @@ const BORN = testVariableId('born');
 // A layout, whose positions are stored under its id.
 const SPOT = testId('spot');
 const PET = testVariableId('pet');
+const LEVEL = testVariableId('level');
 
 const variables: NonNullable<
   NonNullable<Codebook['node']>[string]['variables']
@@ -30,6 +31,14 @@ const variables: NonNullable<
     options: [
       { id: testId('cat'), label: { en: 'Cat' }, value: 'cat' },
       { id: testId('dog'), label: { en: 'Dog' }, value: 'dog' },
+    ],
+  },
+  [LEVEL]: {
+    name: 'level',
+    type: 'ordinal',
+    options: [
+      { id: testId('low'), label: { en: 'Low' }, value: 'low' },
+      { id: testId('high'), label: { en: 'High' }, value: 'high' },
     ],
   },
 };
@@ -96,6 +105,25 @@ describe('withCodebookTypes', () => {
     expect(
       typed('roster.json', { [SPOT]: { x: 1, y: 2 }, [PET]: ['dog'] }),
     ).toEqual({ [SPOT]: { x: 1, y: 2 }, [PET]: ['dog'] });
+  });
+
+  // During the interview a categorical answer is a list of the options
+  // chosen and an ordinal answer is the one option chosen, and a rule reads a
+  // roster node's answer as it reads one given during the interview.
+  it('gives a categorical or ordinal answer the shape that it has during the interview', () => {
+    expect(typed('roster.csv', { [PET]: 'cat', [LEVEL]: '["low"]' })).toEqual({
+      [PET]: ['cat'],
+      [LEVEL]: 'low',
+    });
+    expect(typed('roster.json', { [PET]: 'dog', [LEVEL]: ['high'] })).toEqual({
+      [PET]: ['dog'],
+      [LEVEL]: 'high',
+    });
+    // A list that names two options does not suit an ordinal attribute.
+    expect(
+      typed('roster.csv', { [NAME]: 'Ada', [LEVEL]: '["low","high"]' }),
+    ).toEqual({ [NAME]: 'Ada' });
+    expect(typed('roster.json', { [LEVEL]: ['low', 'high'] })).toEqual({});
   });
 
   it('leaves out a blank CSV cell, which is no answer', () => {

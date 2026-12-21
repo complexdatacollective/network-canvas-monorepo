@@ -223,29 +223,49 @@ dependency change cannot mask another that only the branch's lockfile carried.
    reads that section for both GitHub releases. Do **not** run
    `changeset version` on the branch.
 3. Push the branch and open its merge-back pull request into `main` now. Then
-   certify it with the release test — using **main's** tooling, never the
-   branch's own: a branch cut from an older tag carries the release-test
-   harness and mirror scripts as they were then, which would stage a different
-   image from the one the lane ships (the lane itself always runs main's copy
-   from `.hotfix-lane`). Take the current tooling onto the branch first; none
-   of it is part of the release — `release-test/` is excluded from the mirror,
-   and `scripts/` and `.claude/` are never mirrored:
+   certify it with the release test. The build has to be **main's**, the
+   behavioral checks the **branch's own line's**. A branch cut from an older
+   tag carries the mirror and staging scripts as they were then, which would
+   stage a different image from the one the lane ships (the lane always runs
+   main's copy from `.hotfix-lane`); but main's lane scripts, fixtures and
+   checklists follow main's line (a newer schema, its migration from schema 8,
+   newer checks), so they would fail a correct build of an older line. Take
+   main's build tooling and workflow onto the branch, keep the tag's lane
+   scripts and fixtures, and commit; none of it is part of the release —
+   `release-test/` is excluded from the mirror, and `scripts/` and `.claude/`
+   are never mirrored:
 
    ```bash
-   git checkout main -- scripts apps/fresco/release-test .claude/workflows/fresco-release-test.js
-   git commit -m 'chore(fresco): refresh release tooling from main for certification'
-   VENDOR_CHANGED_SINCE='fresco@<previous>' bash apps/fresco/release-test/build-image.sh
+   git fetch origin main --tags
+   git restore --source origin/main --staged --worktree -- scripts apps/fresco/release-test .claude/workflows/fresco-release-test.js
+   git restore --source 'fresco@<previous>' --staged --worktree -- apps/fresco/release-test/scripts
+   git commit -m 'chore(fresco): take release-test build tooling from main for certification'
    ```
 
-   `VENDOR_CHANGED_SINCE` makes the build stage the tree exactly as the lane
-   does — vendoring what changed since that tag, seeding the lockfile from the
-   released mirror — instead of bundling the pending changesets. Then run
-   `/fresco-release-test` with `{ expectedVersion: "<version>", skipBuild: true }`
-   from that checkout. Proceed only on a full-coverage "go" with `releasable: true`.
+   Then run `/fresco-release-test` from that checkout with
+   `{ hotfix: true, releaseRef: "fresco@<previous>", expectedVersion: "<version>" }`.
+   The run builds the image itself with `VENDOR_CHANGED_SINCE` set to that
+   tag, which stages the tree exactly as the lane does — vendoring what
+   changed since the tag, seeding the lockfile from the released mirror —
+   instead of bundling the pending changesets; the image's stamp records the
+   tag, and an image staged any other way is refused, so a hotfix run takes no
+   `skipBuild`. Its Build phase runs
+   `scripts/release-test/release-line-harness.mjs`, which refuses the run
+   unless the checkout's `apps/fresco/release-test/scripts` and
+   `packages/protocols/e2e` are exactly the tag's, and holds the lanes and
+   checks the run expects to the tables in the tag's own copy of the workflow:
+   the workflow knows which lanes each older line never had (for Fresco 4: the
+   schema 9 interview, the schema 8 migration lanes and the ego form's
+   introduction-panel check) and reports them under `releaseLine.notApplicable`,
+   and a mismatch either way — a lane the line had that the run would skip, or
+   one it never had — blocks the run. A line newer than any the workflow
+   describes is held to main's own lanes. Proceed only on a full-coverage "go"
+   with `releasable: true`.
 
 4. Run the **Hotfix Release** workflow **from main**, with `app: fresco` and
    `source_ref` set to the hotfix branch. Its first job runs typecheck and
-   tests across Fresco's whole workspace dependency closure, builds the
+   tests across Fresco's whole workspace dependency closure, requires complete
+   translations there, builds the
    closure so the changed packages can be packed, and stages the vendored
    mirror tree. A second job, `fresco-publish`, re-validates the version,
    claims `fresco@<version>`, pushes that tree to the Fresco repository's
@@ -600,6 +620,8 @@ purpose). Other args:
 `keepStack` (leave both stacks up), `releasedImage` (substitute the upgrade
 baseline; never certifying), `allowDirty` (accept an irreproducible image
 during development; never certifying).
+`hotfix` with `releaseRef` (certify a hotfix branch cut from that release
+tag, with the tag's lanes; see "Hotfix releases" above).
 
 The four verdicts are distinct on purpose:
 

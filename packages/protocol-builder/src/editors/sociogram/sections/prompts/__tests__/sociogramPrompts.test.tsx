@@ -353,7 +353,7 @@ describe('a highlight attribute a form starts collecting mid-edit', () => {
     await within(
       await promptAttributeField('Boolean attribute for person'),
     ).findByText(
-      'The “Alter Form” stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
+      'The "Alter Form" stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
     );
 
     await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
@@ -1314,7 +1314,7 @@ describe('a sociogram that shows several node types', () => {
     await within(
       await promptAttributeField('Boolean attribute for family member'),
     ).findByText(
-      'The “Alter Form” stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
+      'The "Alter Form" stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
     );
     await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
 

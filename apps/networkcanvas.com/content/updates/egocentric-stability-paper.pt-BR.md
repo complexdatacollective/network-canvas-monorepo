@@ -1,3 +1,7 @@
+---
+translatedFrom: df83d0a4c26e15aae0b7bb27d6d7ed4e92b60973
+---
+
 # Artigo na Network Science: qual é a estabilidade das redes pessoais ao longo do tempo?
 
 Quando as pessoas são entrevistadas mais de uma vez sobre suas redes, muitas das pessoas que elas citam desaparecem e reaparecem de uma entrevista para outra. Este artigo investiga se essa mudança reflete uma rotatividade real na vida das pessoas ou a própria entrevista: respondentes que se ancoram no que acham que uma rede deve ser, ou que citam menos pessoas para encurtar a entrevista.

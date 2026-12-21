@@ -11,7 +11,7 @@ import type {
   SidebarSection,
 } from '~/app/types';
 import { MetadataFileSchema } from '~/app/types';
-import type { Locale } from '~/lib/i18n/locales';
+import { defaultLocale, type Locale } from '~/lib/i18n/locales';
 
 // Path (relative to apps/documentation/) where markdown source files live.
 // Change here to relocate; consumers should import this rather than hard-coding.
@@ -106,6 +106,16 @@ export const getMetaDataForDirectory = (directoryPath: string) => {
   return parsed;
 };
 
+// A label that is not translated yet is shown in English.
+const navigationLabel = (
+  file: fs.Dirent,
+  locale: Locale,
+  metadata: MetadataFile,
+) =>
+  metadata.localeLabels?.[locale] ??
+  metadata.localeLabels?.[defaultLocale] ??
+  file.name;
+
 /**
  * Given a file, a locale, and metadata, create a section entry for the sidebar.
  *
@@ -128,7 +138,7 @@ export const createSectionEntry = (
   return {
     type: 'section',
     sourceFile,
-    label: metadata.localeLabels?.[locale] ?? file.name,
+    label: navigationLabel(file, locale, metadata),
     children: {},
   };
 };
@@ -156,7 +166,7 @@ export const createFolderEntry = (
     type: 'folder',
     expanded: metadata.isExpanded ?? false,
     sourceFile,
-    label: metadata.localeLabels?.[locale] ?? file.name,
+    label: navigationLabel(file, locale, metadata),
     navOrder: metadata.navOrder ?? null,
     children: {},
   };

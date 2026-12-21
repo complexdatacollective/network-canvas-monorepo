@@ -550,6 +550,58 @@ export const ColumnsMappedToOptions: Story = {
 };
 
 /**
+ * A column headed as the network exporter writes an option of a categorical
+ * attribute, `<attribute>_<option value>`, mapped to that option: its row
+ * says that it was matched by name, and the summary counts it. A column
+ * mapped to an option that its heading does not name is only "Mapped".
+ */
+export const AColumnHeadedWithAnOption: Story = {
+  args: {
+    children: (
+      <Mapping
+        columns={[
+          ...WITH_OPTION_COLUMNS,
+          {
+            heading: 'contactType_text',
+            inferredType: { type: 'text' },
+            sampleValues: ['true', 'false'],
+            storableTypes: ['boolean'],
+            optionValues: ['true', 'false'],
+          },
+        ]}
+        initialValue={[
+          { column: 'name', variable: NAME },
+          {
+            column: 'met_in_person',
+            variable: CONTACT_TYPE,
+            option: 'in_person',
+          },
+          {
+            column: 'contactType_text',
+            variable: CONTACT_TYPE,
+            option: 'text',
+          },
+        ]}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+
+    await expect(statusOf(await rowOf(canvasElement, 'contactType_text'))).toBe(
+      'Matched by name',
+    );
+    await expect(statusOf(await rowOf(canvasElement, 'met_in_person'))).toBe(
+      'Mapped',
+    );
+    await expect(
+      within(canvasElement).getByText(/3 of 4 columns are mapped\./)
+        .parentElement?.textContent,
+    ).toContain('2 were mapped automatically');
+  },
+};
+
+/**
  * Two columns mapped to options of `contactType`, the first of them a column
  * with no values, which any attribute could store. In the first column's row
  * the whole attribute cannot be chosen, because the second column is still

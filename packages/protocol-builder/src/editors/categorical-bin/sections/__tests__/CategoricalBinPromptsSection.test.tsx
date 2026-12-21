@@ -730,7 +730,7 @@ describe('a prompt whose attribute’s values an interface owns', () => {
  */
 describe('a prompt whose attribute’s options a stage manages', () => {
   const MANAGED_NOTE =
-    'These options are managed by the “Family Pedigree” stage, which decides the kinship words each one takes. Edit them there.';
+    'These options are managed by the "Family Pedigree" stage, which decides the kinship words each one takes. Edit them there.';
 
   it('offers the attribute, and shows its options read-only under a note naming the stage', async () => {
     const harness = renderStageEditor(

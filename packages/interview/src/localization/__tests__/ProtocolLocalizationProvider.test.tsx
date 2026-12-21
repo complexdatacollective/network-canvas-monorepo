@@ -387,6 +387,17 @@ describe('useResolveLocalizedString with contextual values', () => {
       '?',
     ]);
   });
+
+  it('isolates each item of a list on its own, whichever item comes last', () => {
+    // The items share one name, so a rule keyed by the name would let the
+    // last item decide for all of them.
+    expect(
+      resolveIn('en', 'Remove {names}?', { names: ['سارة', 'Ann'] }).text,
+    ).toBe(`Remove ${FSI}سارة${PDI} and Ann?`);
+    expect(
+      resolveIn('en', 'Remove {names}?', { names: ['Ann', 'سارة'] }).text,
+    ).toBe(`Remove Ann and ${FSI}سارة${PDI}?`);
+  });
 });
 
 describe('useContentLocaleIn', () => {

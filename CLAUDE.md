@@ -167,7 +167,12 @@ edge.
   superseded run opened. Before merging it, rewrite the generated Architect,
   Interviewer and Fresco release notes for users with the
   `simplifying-release-notes` skill; the same job refuses a head whose
-  bumped apps still carry generated notes.
+  bumped apps still carry generated notes. The `release-translations` job
+  also refuses it until every translation that the release ships is complete
+  and stamped; a translation pass (the `verifying-translations` skill) lands
+  on main through its own pull request, and the bot then regenerates the
+  release PR. The Documentation and Website release PRs are gated in the same
+  way.
 - **Separately gated products** are Documentation, networkcanvas.com, and
   the protocol review Worker. Documentation and Website keep
   independent stable-semver release PRs, production deploys, and Git tags. The
@@ -291,11 +296,19 @@ Before adding code for any feature, fix, or refactor, search for the existing pa
 
 **Immediately before the first code edit that changes a user-facing interface, interaction, or user-visible output, invoke the `developing-network-canvas-ui` skill once for that implementation task.** Do not invoke it for backend, schema, worker, CI, tooling, dependency, test-only, or documentation changes unless they alter a user-facing surface, and do not re-invoke it for follow-up messages within the same implementation task.
 
-**Whenever you write, change, or accept a translation — any non-English text in
-a locale catalog, website or documentation messages, localized content, or a
-protocol's localization — invoke the `verifying-translations` skill before
-committing it.** Every translation must pass adversarial reverse translation
-before it is accepted; stamping a catalog is not verification.
+**Write English only. Never write, change, stamp or re-stamp a translation**
+— any non-English text in a locale catalog, in the website or documentation
+messages or pages, in localized website content, or in a protocol's
+localization — and never update an `en-GB` override or a translated page to
+follow an English edit. An English change leaves its translations missing or
+stale, and that is expected: the catalog guards report it as pending
+translation work, which does not fail an ordinary pull request. Translations
+are brought up to date in a separate translation pass before a release, and
+the `release-translations` CI job refuses the Version Packages, Documentation
+and Website release PRs until every translation is complete and stamped. Run
+a translation pass only when the user asks for one in so many words; then
+invoke the `verifying-translations` skill, which describes the pass and the
+adversarial reverse translation that each translation must pass.
 
 **Before writing or editing English text that a person will read —
 documentation, website content, interface copy and messages, release notes, or

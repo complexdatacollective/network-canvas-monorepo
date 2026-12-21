@@ -13,6 +13,7 @@ import {
   createMessageError,
   defineMessages,
   formatMessageError,
+  isolateDirection,
 } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -697,8 +698,14 @@ function EdgeTypeConnectionsFields({
                     codebookEntityMessages.confirmDirectionStage,
                     {
                       change: directionChange(stage, next),
+                      // The name is isolated in the direction that the item
+                      // would isolate it in as text, so a name such as
+                      // "2024" reads right to left in a right-to-left item.
                       stage: (
-                        <span dir="auto" className="text-match-parent">
+                        <span
+                          dir={isolateDirection(stage.name, intl.direction)}
+                          className="text-match-parent"
+                        >
                           {stage.name}
                         </span>
                       ),
@@ -788,7 +795,7 @@ function EdgeTypeConnectionsFields({
         showErrors
       />
       {merged > 0 && (
-        <Alert variant="info" appearance="soft" density="compact">
+        <Alert variant="info">
           <AlertDescription>
             {intl.formatMessage(codebookEntityMessages.connectionsMerged, {
               count: merged,
@@ -1336,8 +1343,6 @@ function EntityEditor({
           // is fine and lands once they are finished, so it is said in
           // the register of a notice rather than of an error.
           variant={failure.held ? 'warning' : 'destructive'}
-          appearance="soft"
-          density="compact"
           tabIndex={-1}
           className="mb-6"
         >

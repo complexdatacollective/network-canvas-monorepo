@@ -39,6 +39,7 @@
     "build": "vite build",
     "typecheck": "tsc --build --noEmit",
     "test": "vitest run",
+    "test:translations": "vitest run src/locales/__tests__/catalogs.test.ts",
     "test:watch": "vitest",
     "clean": "rm -rf .turbo node_modules dist",
     "i18n:extract": "node scripts/extract-i18n.mjs",

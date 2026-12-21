@@ -87,7 +87,8 @@ Canvas tools are icon buttons with tooltips, and drawer toggles show the
 number of people still to place.
 
 For developers: `@codaco/app-i18n` adds `AppIntlOverlay`, which lays a set of
-messages over a catalog in a chosen locale; `@codaco/fresco-ui`'s rich text
+messages over a catalog in a chosen locale (the text that an override returns
+is not isolated, so an override must isolate its own values); `@codaco/fresco-ui`'s rich text
 editor takes a `tokens` prop to insert placeholders, each of which may be
 marked `required`, the new `TokenPill` subpath draws a placeholder the same
 way in text that is only read (`TokenPill`, `TokenizedText`), `Table` takes a

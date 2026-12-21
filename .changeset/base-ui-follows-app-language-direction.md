@@ -12,4 +12,8 @@ Without an `AppI18nProvider` above them both read left to right.
 Add `AppDirectionOverride` (`@codaco/app-i18n/react`) for tools that show an
 interface in a direction its language does not have, such as a Storybook
 direction control: every `AppI18nProvider` beneath it writes and reports that
-direction.
+direction, and `useAppDirection` reports the direction of the formatter that
+`useAppIntl` returns. An override placed between a provider and the
+components beneath it doesn't change that direction. Without a provider,
+`useAppIntl` returns an English formatter in the direction of the
+`AppDirectionOverride` above it.

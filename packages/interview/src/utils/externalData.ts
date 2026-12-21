@@ -35,8 +35,12 @@ type AttributeValue = NcNode[EntityAttributesProperty][string];
  * Architect maps a column only to an attribute that can store its values). A
  * CSV file has only text, so the codebook says what each value is; a JSON
  * network's answers are already typed. A blank cell is no answer, and so is a
- * value that does not convert: text in a number attribute, or a value that
- * names no option of a categorical or ordinal attribute.
+ * value that does not convert: text in a number attribute, a value that names
+ * no option of a categorical or ordinal attribute, or a list that names more
+ * than one option of an ordinal attribute. A categorical or ordinal answer
+ * has the shape that it has when it is given during the interview: a
+ * categorical answer is a list of options, even of one, and an ordinal answer
+ * is one option.
  */
 const storedValue = (
   variable: Parameters<typeof dataFileAnswer>[0],

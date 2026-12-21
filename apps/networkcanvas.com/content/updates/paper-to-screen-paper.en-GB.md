@@ -1,3 +1,7 @@
+---
+translatedFrom: 5c5ef147bed202c203f48cd7c9756e48e0ab7a41
+---
+
 # Paper at CHI 2016: moving participant-aided sociograms from paper to screen
 
 Key network measures for high-risk, hard-to-reach groups still have to be collected by asking people directly, and doing that on paper is slow and burdensome. This paper describes netCanvas, the first version of Network Canvas, which turns the paper participant-aided sociogram into a touchscreen tool. It simplifies data entry, needs less interviewer intervention and set-up, makes data easier to reuse, and shows the network as it is drawn.

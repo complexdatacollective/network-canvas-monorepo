@@ -1,3 +1,7 @@
+---
+translatedFrom: 8bc3bc45f502947e23834fef8112f6f751846480
+---
+
 # 論文：Network Canvas 發表於《International Journal of Epidemiology》
 
 社會影響與接觸網絡是理解健康行為與疾病傳播方式的核心，然而大多數問卷軟體並非為了蒐集這類資料而設計。這篇論文向流行病學研究者介紹 Network Canvas，說明它是一套用於設計並進行網絡訪談的完整工作流程。

@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  createAppIntl,
+  FIRST_STRONG_ISOLATE as FSI,
+  POP_DIRECTIONAL_ISOLATE as PDI,
+  RIGHT_TO_LEFT_ISOLATE as RLI,
+} from '@codaco/app-i18n/messages';
 import type { FunctionUse } from '@codaco/protocol-validation';
 
-import { enIntl } from '../../../testing/i18n.ts';
+import { enIntl, esIntl } from '../../../testing/i18n.ts';
 import { testId } from '../../../testing/testId.ts';
 import {
   firstLettersOf,
   functionMenuLabel,
   functionsOf,
+  functionPieces,
   functionUseText,
   initialsOf,
 } from '../functionCatalog.ts';
@@ -95,11 +102,74 @@ describe('a use of a function', () => {
     );
   });
 
+  // Spanish writes "e" for "y" before an /i/ sound: the words that join the
+  // parameters are chosen by what the parameters show.
+  it('joins its parameters by the words that they show', () => {
+    const named = (count: string) =>
+      functionUseText(
+        esIntl,
+        draftOfUse({
+          function: 'firstLetters',
+          from: { value: 'node_name' },
+          count: { value: 'node_count' },
+        }),
+        {
+          valueName: (name) => (name === 'node_name' ? 'Nombre' : count),
+          nodeTypeName: () => 'Persona',
+        },
+      );
+
+    expect(named('Hijos')).toContain('(Nombre e Hijos)');
+    expect(named('Ingresos')).toContain('(Nombre e Ingresos)');
+    expect(named('Edad')).toContain('(Nombre y Edad)');
+  });
+
   it('is listed in the menu with the names of its parameters', () => {
     expect(functionMenuLabel(enIntl, 'firstLetters')).toBe(
       'First letters (attribute, how many)',
     );
     expect(functionMenuLabel(enIntl, 'nodeNumber')).toBe('Node number');
     expect(functionMenuLabel(enIntl, 'today')).toBe('Today’s date');
+  });
+});
+
+/**
+ * A parameter is formatted as a marker that has no direction of its own, and
+ * then replaced by its words. Each is isolated as its words would be, not as
+ * the marker would be.
+ */
+describe('the parameters of a function in a sentence of another direction', () => {
+  const arabic = createAppIntl({ locale: 'ar' });
+  const names = {
+    valueName: (name: string) => name,
+    nodeTypeName: () => 'Person',
+  };
+  const search = (text: string) =>
+    draftOfUse({ function: 'findAttribute', about: 'node', search: { text } });
+
+  it('shows a Latin parameter in its own direction in a right-to-left sentence', () => {
+    const text = functionUseText(arabic, search('Team!'), names);
+    expect(text).toContain(`${FSI}Team!${PDI}`);
+    expect(text).not.toContain(`${RLI}Team!`);
+  });
+
+  it('isolates an Arabic parameter in a left-to-right sentence', () => {
+    expect(functionUseText(enIntl, search('سارة!'), names)).toBe(
+      `Find attribute (${FSI}سارة!${PDI})`,
+    );
+  });
+
+  it('leaves a left-to-right parameter in English exactly as it was', () => {
+    expect(functionUseText(enIntl, search('Team!'), names)).toBe(
+      'Find attribute (Team!)',
+    );
+  });
+
+  it('isolates the place of each parameter in a pill as its words would be', () => {
+    const pieces = functionPieces(arabic, 'findAttribute', ['Team!']);
+    const place = pieces.indexOf(0);
+    expect(place).toBeGreaterThan(0);
+    expect(String(pieces[place - 1]).endsWith(FSI)).toBe(true);
+    expect(String(pieces[place + 1]).startsWith(PDI)).toBe(true);
   });
 });

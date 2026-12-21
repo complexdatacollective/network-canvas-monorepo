@@ -292,7 +292,7 @@ export default function LabelSection({
           <Paragraph intent="smallText" emphasis="muted">
             {intl.formatMessage(messages.logicHint)}
           </Paragraph>
-          <Alert variant="info" appearance="soft" density="compact">
+          <Alert variant="info">
             <AlertDescription>
               {intl.formatMessage(defaultLabelMessages.defaultExplanation)}
             </AlertDescription>

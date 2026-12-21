@@ -1,3 +1,7 @@
+---
+translatedFrom: 925470c159c9086c035f8f4498cbcfe1d0226a0d
+---
+
 # NIH financia o Network Canvas Studio
 
 Um financiamento de cinco anos do National Institute on Drug Abuse apoia o Network Canvas Studio, uma plataforma em nuvem para coletar dados de redes sociais remotamente e em grande escala, mantendo a facilidade de uso das ferramentas existentes. [Leia o anúncio](https://community.networkcanvas.com/t/95).

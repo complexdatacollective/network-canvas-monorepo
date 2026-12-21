@@ -1,3 +1,10 @@
+import {
+  isolatedText,
+  listPartsByItem,
+  withoutBidiFormatting,
+} from '@codaco/app-i18n/messages';
+import { textDirectionOf } from '@codaco/shared-consts';
+
 /**
  * The language protocol and participant values are formatted and alphabetised
  * in: the protocol language the interview is showing. A component shown
@@ -46,7 +53,10 @@ export type ContentFormat = Readonly<{
   formatPercent: (fraction: number) => string;
   /**
    * Items in the locale's list pattern: "a, b, and c", or, for a `unit`
-   * list of measures or terms, "a, b, c".
+   * list of measures or terms, "a, b, c". Each item is bidi-isolated by the
+   * rule that a message applies to its values (`isolatedText`), so a name in
+   * one direction among names in the other keeps its place, and the list's
+   * own words keep theirs.
    */
   formatList: (
     items: readonly string[],
@@ -57,6 +67,7 @@ export type ContentFormat = Readonly<{
 }>;
 
 function createContentFormat(locale: string): ContentFormat {
+  const direction = textDirectionOf(locale);
   const number = new Intl.NumberFormat(locale, {
     maximumSignificantDigits: NUMBER_SIGNIFICANT_DIGITS,
   });
@@ -92,7 +103,26 @@ function createContentFormat(locale: string): ContentFormat {
     formatCoordinate: (value) => coordinate.format(value),
     formatSigned: (value) => signed.format(value),
     formatPercent: (fraction) => percent.format(fraction),
-    formatList: (items, type = 'conjunction') => lists[type].format(items),
+    // The plain items are formatted first and isolated afterwards, as the
+    // interface's formatter does (`createAppIntl`): a language can choose its
+    // list words by the item beside them (Spanish writes "Ana e Isabel" but
+    // "Ana y Juan"), which an isolate in front of the item would hide. So
+    // the words are chosen by each item without its bidi formatting
+    // characters (an item that is itself a list, say, can start with an
+    // isolate), and each element part is then the item that it stands for
+    // (`listPartsByItem`), as it was given, isolated.
+    formatList: (items, type = 'conjunction') =>
+      listPartsByItem(
+        items,
+        (sounds) => lists[type].formatToParts(sounds.map(String)),
+        withoutBidiFormatting,
+      )
+        .map((part) =>
+          part.type === 'literal'
+            ? part.value
+            : isolatedText(items[part.index] ?? '', direction),
+        )
+        .join(''),
     collator: new Intl.Collator(locale),
   };
 }

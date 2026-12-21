@@ -1,5 +1,6 @@
 'use client';
 
+import { useDirection } from '@base-ui/react/direction-provider';
 import {
   type ComponentProps,
   createContext,
@@ -9,6 +10,7 @@ import {
   useMemo,
 } from 'react';
 
+import { isolateDirection } from '@codaco/app-i18n/messages';
 import {
   ALLOWED_MARKDOWN_LABEL_TAGS,
   RenderMarkdown,
@@ -31,15 +33,19 @@ import {
  * stays readable on any background; screen readers read the value as part of
  * the sentence. The value is isolated for bidirectional text, so a
  * right-to-left name in a left-to-right sentence (or the reverse) cannot
- * reorder the words around it.
+ * reorder the words around it. It is isolated in the direction that the
+ * sentence's text isolates it in (`isolateDirection`), so a value with no
+ * direction of its own, such as "3+", reads right to left in a right-to-left
+ * sentence.
  */
 function DynamicValue({ text }: { text: string }) {
+  const direction = useDirection();
   return (
     <span
       data-dynamic-value=""
       className="text-[color-mix(in_oklab,currentColor_50%,var(--primary))]"
     >
-      <bdi>{text}</bdi>
+      <bdi dir={isolateDirection(text, direction)}>{text}</bdi>
     </span>
   );
 }

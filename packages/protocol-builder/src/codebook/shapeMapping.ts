@@ -229,7 +229,7 @@ export const shapeMappingVariables = (
  */
 export const eligibleShapeVariables = (
   variables: Readonly<Record<string, ShapeMappingVariable>>,
-  intl: Pick<IntlShape, 'formatMessage'>,
+  intl: Pick<IntlShape, 'formatMessage' | 'formatList' | 'formatListToParts'>,
 ): ShapeMappingVariableOption[] =>
   Object.entries(variables).map(([id, variable]) =>
     isEligible(variable.type)

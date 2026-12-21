@@ -1039,7 +1039,7 @@ function StageEditorFormBody({
               */}
               <LayoutGroup id={layoutGroupId}>
                 {access === 'readOnly' && (
-                  <Alert variant="info" density="compact">
+                  <Alert variant="info">
                     {holder === undefined
                       ? intl.formatMessage(messages.heldByNobodyNamed)
                       : intl.formatMessage(messages.heldBy, {

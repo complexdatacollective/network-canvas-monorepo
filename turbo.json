@@ -87,6 +87,15 @@
       ],
       "outputs": ["out/**", ".next/**", "!.next/cache/**"]
     },
+    // The translation guards alone. A release pull request runs this with
+    // REQUIRE_COMPLETE_TRANSLATIONS=true, which turns translation work still
+    // pending (missing or stale translations) from allowed into a failure, so
+    // the variable is part of the cache key.
+    "test:translations": {
+      "dependsOn": ["^topo"],
+      "env": ["REQUIRE_COMPLETE_TRANSLATIONS"],
+      "outputs": []
+    },
     "@codaco/documentation#test": {
       "dependsOn": ["^topo"],
       "inputs": [

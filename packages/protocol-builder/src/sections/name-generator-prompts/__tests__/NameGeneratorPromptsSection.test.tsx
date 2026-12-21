@@ -260,7 +260,7 @@ describe("a name generator's prompts", () => {
       expect.arrayContaining([NAME, FLAGGED]),
     );
     expect(await unavailableReason(harness.user, picker, FLAGGED)).toBe(
-      'The “Alter Form” stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
+      'The "Alter Form" stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
     );
     expect(await unavailableReason(harness.user, picker, NAME)).toBe(
       'Only Boolean attributes can be used here.',

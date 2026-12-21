@@ -679,8 +679,11 @@ export {
   dataFileAssetIds,
   DataFileColumnsError,
   dataFileKindOf,
+  headingNamesVariable,
   matchColumnsToVariables,
   type MigrationResources,
+  type OptionColumnTarget,
+  optionColumnTarget,
   readDataFileColumns,
 } from './utils/dataFileColumns.ts';
 export {

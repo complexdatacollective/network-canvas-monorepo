@@ -103,5 +103,3 @@ export const MetadataFileSchema = z.object({
 });
 
 export type MetadataFile = z.infer<typeof MetadataFileSchema>;
-
-export type Messages = typeof import('../messages/en.json');

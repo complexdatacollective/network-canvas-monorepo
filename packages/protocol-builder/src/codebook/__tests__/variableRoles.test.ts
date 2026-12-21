@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  createAppIntl,
+  FIRST_STRONG_ISOLATE as FSI,
+  POP_DIRECTIONAL_ISOLATE as PDI,
+} from '@codaco/app-i18n/messages';
 import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
@@ -31,6 +36,8 @@ import {
   interfaceOwnedPickIssue,
   lockedVariableOptions,
   stageManagedOptionsLock,
+  stageManagedOptionsNote,
+  stageManagedOptionsRefusal,
   variableRoleConflicts,
   variableRoleKey,
 } from '../variableRoles.ts';
@@ -209,7 +216,7 @@ describe('variable role helpers', () => {
         markCrossClassUses(roleMap, SUBJECT, options, 'unvalidated', enIntl),
       ),
     ).toEqual([
-      'The “Form” stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
+      'The "Form" stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
       undefined,
     ]);
     expect(
@@ -217,7 +224,7 @@ describe('variable role helpers', () => {
         markCrossClassUses(roleMap, SUBJECT, options, 'validated', enIntl),
       ),
     ).toEqual([
-      'The “Bin” stage sets this attribute without validation, so it cannot also be collected here.',
+      'The "Bin" stage sets this attribute without validation, so it cannot also be collected here.',
       undefined,
     ]);
     // The field's own value is never marked by a rule about other uses.
@@ -266,7 +273,7 @@ describe('variable role helpers', () => {
     expect(
       reasons(markInterfaceOwned(slotMap, FAMILY_SUBJECT, options, enIntl)),
     ).toEqual([
-      'The “Family Pedigree” stage sets this attribute for its own use, so it cannot be used here.',
+      'The "Family Pedigree" stage sets this attribute for its own use, so it cannot be used here.',
       undefined,
     ]);
     expect(
@@ -538,6 +545,38 @@ describe('variable role helpers', () => {
       expect(
         stageManagedOptionsLock(map, FAMILY_SUBJECT, IS_EGO),
       ).toBeUndefined();
+    });
+  });
+
+  describe('the stages named in the managed-options note', () => {
+    it('quotes each stage and joins them in the words of the language', () => {
+      const note = stageManagedOptionsNote(['Family', 'Household'], enIntl);
+
+      expect(note).toContain('by the stages "Family" and "Household", which');
+      expect(
+        readMessage(stageManagedOptionsRefusal(['Family', 'Household'])),
+      ).toBe(note);
+    });
+
+    it('isolates each stage name on its own in a right-to-left interface', () => {
+      const arabic = createAppIntl({ locale: 'ar' });
+
+      // Each name keeps its own direction, so the list words between them and
+      // the quotation marks around each stay where Arabic puts them.
+      for (const note of [
+        stageManagedOptionsNote(['Family!', 'Wave 2'], arabic),
+        readMessage(stageManagedOptionsRefusal(['Family!', 'Wave 2']), arabic),
+      ]) {
+        expect(note).toContain(`${FSI}Family!${PDI}`);
+        expect(note).toContain(`${FSI}Wave 2${PDI}`);
+        expect(note).not.toContain(`Family!, Wave 2`);
+      }
+    });
+
+    it('isolates a right-to-left stage name apart from the names beside it', () => {
+      const note = stageManagedOptionsNote(['أسرة!', 'Household'], enIntl);
+
+      expect(note).toContain(`"${FSI}أسرة!${PDI}" and "Household"`);
     });
   });
 

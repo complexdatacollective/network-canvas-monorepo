@@ -78,13 +78,14 @@ is not ready to go out, release from the previous tag instead:
 3. Push the branch and open its merge-back pull request into `main` NOW
    (step 5 merges it after release, but the PR must exist first): its
    Netlify deploy preview is the certification candidate. Run the release
-   smoke test against that preview with the hotfix's bumped version and the
-   branch's head commit (see Release smoke testing below) and proceed only on
-   a certifying pass.
+   smoke test against that preview with the hotfix's bumped version, the
+   branch's head commit and the tag the branch was cut from (see Release
+   smoke testing below) and proceed only on a certifying pass.
 
 4. Run the **Hotfix Release** workflow **from main**,
    with `app: interviewer` and `source_ref` set to the hotfix branch. It runs
    typecheck and tests across the app's whole workspace dependency closure,
+   requires complete translations there,
    builds with PostHog source maps, deploys to Netlify production, and cuts
    `@codaco/interviewer@<version>`. An 8.x hotfix also gets its `/v8/` tarball
    (see [Sub-path dist tarball](#sub-path-dist-tarball)).
@@ -284,7 +285,8 @@ sub-path tarball. It deploys nothing.
 
 2. Push the branch, then run the workflow **from main** with `app:
    interviewer` and `source_ref` set to it. The `verify` job runs typecheck and
-   tests across Interviewer's workspace dependency closure, then a
+   tests across Interviewer's workspace dependency closure and requires complete
+   translations there, then a
    `/v<major>/` build, because a maintenance branch gets no pull-request CI.
    After approval, the `release` job checks the version again, writes the
    notes since the line's previous release, claims the tag atomically, and
@@ -518,10 +520,23 @@ serves. Open the hotfix branch's pull request into `main` (the merge-back the
 hotfix procedure requires anyway) BEFORE dispatching the Hotfix Release
 workflow — its Netlify deploy preview is the candidate. Certify that preview
 via `args: { url: "…", expectedVersion: "<the hotfix's bumped version>",
-expectedCommit: "<the branch's head SHA>", hotfix: true }` (the `hotfix` flag
-permits the documented dev-protocol schema-skew skip that only an older
-release line legitimately hits), then dispatch; never dispatch production
-before the preview has its verdict. A hotfix branch cut from a tag older than
+expectedCommit: "<the branch's head SHA>", hotfix: true,
+releaseRef: "@codaco/interviewer@<previous>" }`, run from a checkout of
+`main` with the tags fetched, then dispatch; never dispatch production before
+the preview has its verdict. Preflight, the pins and the verdict are main's,
+but the journeys exercise the candidate with its own line's harness:
+preflight stages the tag's walkers, fixtures and app tree with
+`scripts/release-test/release-line-harness.mjs` and the walkers run from
+there, because main's walkers and fixtures follow main's line (schema 9, newer
+journeys) and would fail a correct build of an older one. The run holds the
+candidate to exactly the journeys the tag's own release test ran: the
+workflow knows which journeys each older line never had (for Interviewer 8:
+`schema8-interviewer8`, `language-negotiation` and `offline-readiness`),
+reports them in `releaseLine.notApplicable`, and refuses to start if that
+list disagrees with the tag's own workflow in either direction. A line newer
+than any the workflow describes is held to every journey. The `hotfix` flag
+also permits the documented dev-protocol schema-skew skip that only an older
+release line legitimately hits. A hotfix branch cut from a tag older than
 the `/build-info.json` stamp must carry `netlify.toml`'s stamping command and
 `scripts/release/write-build-info.mjs`, or the commit pin has nothing to read.
 

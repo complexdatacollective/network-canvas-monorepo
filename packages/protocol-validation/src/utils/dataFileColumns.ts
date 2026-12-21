@@ -5,6 +5,8 @@ import {
   type DataFileColumnValues,
   dataFileDateResolution,
   type DataFileKind,
+  dataFileOptionValue,
+  isDataFileList,
   isDataFileNumber,
   isEmptyDataFileValue,
 } from './dataFileAnswers.ts';
@@ -39,16 +41,24 @@ export type InferredColumnType =
  * One column of a data file: its heading, the type of its values, the first
  * few of its values that are not empty (`sampleValues`), which help a
  * researcher recognise the column, and what its values can be stored in
- * (`storableTypes` and `optionValues`, from `dataFileColumnValues`), so that
+ * (`storableTypes`, `optionValues` and `optionGroups`, from
+ * `dataFileColumnValues`), so that
  * it is mapped only to an attribute that can store them. The values come from
  * the file, so they may identify participants: a host that carries them
  * treats them as it treats the file's content.
+ *
+ * `containsLists` is `true` when at least one of the column's values is a
+ * list (`isDataFileList`), and missing when none is. Schema 8 read a
+ * categorical attribute's value from a list as the list and from any other
+ * value as that single value, which its rules compared differently, so the
+ * 8→9 migration reads it (`keepDataFileOptionRules`).
  */
 export type DataFileColumn = Readonly<
   {
     heading: string;
     inferredType: InferredColumnType;
     sampleValues: readonly string[];
+    containsLists?: true;
   } & DataFileColumnValues
 >;
 
@@ -142,6 +152,9 @@ const typedColumns = (
       inferredType: inferColumnType(values, kind),
       sampleValues: sampleValuesOf(values),
       ...dataFileColumnValues(values, kind),
+      ...(values.some((value) => isDataFileList(value, kind))
+        ? { containsLists: true as const }
+        : {}),
     };
   });
 
@@ -446,12 +459,107 @@ export const collectMigrationResources = async (
   dataFileColumns: await collectDataFileColumns(protocol, files),
 });
 
+/** Whether a heading is a name, compared in NFC. */
+const headingIsName = (heading: string, name: string): boolean =>
+  name.normalize('NFC') === heading.normalize('NFC');
+
 /**
- * Which attribute each column of a data file matches, by column: a column
- * spelled exactly as an attribute's id matches that attribute; otherwise a
- * column whose heading is an attribute's name, compared in NFC, matches it.
- * Nothing else matches: a `<name>_x` or `<name>_<option>` heading is an
- * ordinary heading.
+ * Whether the heading of a column of a data file names the attribute whose id
+ * is `id`: the heading is spelled exactly as the id, or it is the attribute's
+ * name, compared in NFC.
+ */
+export const headingNamesVariable = (
+  heading: string,
+  id: string,
+  variable: Readonly<{ name: string }> | undefined,
+): boolean =>
+  id === heading ||
+  (variable !== undefined && headingIsName(heading, variable.name));
+
+/** An attribute whose options a heading of a data file can name. */
+type OptionColumnVariable = Readonly<{
+  name?: string | undefined;
+  options?: readonly Readonly<{ value: string | number | boolean }>[];
+}>;
+
+/** The option of an attribute that the heading of a column names. */
+export type OptionColumnTarget = Readonly<{
+  variable: string;
+  option: string | number;
+}>;
+
+/**
+ * The option that the heading of a column of a data file names, or
+ * `undefined` when it names none: a heading `<name>_<value>` or
+ * `<id>_<value>`, where `<name>` is the name of one of `variables`, compared
+ * in NFC, `<id>` is its id, and `<value>` names one of its options
+ * (`dataFileOptionValue`). This is the heading that the network exporter
+ * writes for each option of a categorical attribute
+ * (`categoricalOptionColumn`), whose column is true or false for the option.
+ *
+ * A name, an id and an option value may each contain an underscore, so every
+ * underscore of the heading is tried as the end of the name, from left to
+ * right, and then as the end of the id. The first attribute that the start of
+ * the heading names and that has an option that the rest names is the
+ * result. Only the attributes in `variables` that have options are
+ * considered, whatever their type, so the caller decides which attributes a
+ * heading can name. A Boolean option value is never named.
+ */
+export const optionColumnTarget = (
+  heading: string,
+  variables: Readonly<Record<string, OptionColumnVariable>>,
+): OptionColumnTarget | undefined => {
+  const withOptions = Object.entries(variables).filter(
+    ([, variable]) => (variable.options?.length ?? 0) > 0,
+  );
+  const splits: [prefix: string, rest: string][] = [];
+  for (
+    let index = heading.indexOf('_');
+    index !== -1;
+    index = heading.indexOf('_', index + 1)
+  ) {
+    const prefix = heading.slice(0, index);
+    const rest = heading.slice(index + 1);
+    if (prefix !== '' && rest !== '') splits.push([prefix, rest]);
+  }
+  const optionOf = (
+    id: string,
+    variable: OptionColumnVariable,
+    rest: string,
+  ): OptionColumnTarget | undefined => {
+    const option = dataFileOptionValue(
+      variable.options ?? [],
+      rest.normalize('NFC'),
+    );
+    return option === undefined || typeof option === 'boolean'
+      ? undefined
+      : { variable: id, option };
+  };
+
+  for (const [prefix, rest] of splits) {
+    for (const [id, variable] of withOptions) {
+      if (variable.name === undefined || !headingIsName(prefix, variable.name))
+        continue;
+      const target = optionOf(id, variable, rest);
+      if (target !== undefined) return target;
+    }
+  }
+  for (const [prefix, rest] of splits) {
+    const match = withOptions.find(([id]) => id === prefix);
+    if (match === undefined) continue;
+    const target = optionOf(match[0], match[1], rest);
+    if (target !== undefined) return target;
+  }
+  return undefined;
+};
+
+/**
+ * Which attribute each column of a data file matches whole, by column
+ * (`headingNamesVariable`): a column spelled exactly as an attribute's id
+ * matches that attribute; otherwise a column whose heading is an attribute's
+ * name, compared in NFC, matches it. A heading such as `Category_friend`
+ * matches only an attribute with that whole id or name; the option that it
+ * names is read by `optionColumnTarget`.
  *
  * Each attribute is matched by one column at most, so the result is a valid
  * column mapping. Matches by id are made first; then matches by name, in
@@ -479,15 +587,14 @@ export const matchColumnsToVariables = (
     }
   }
 
-  const idsByName = new Map<string, string>();
-  for (const [id, variable] of Object.entries(variables)) {
-    const name = variable.name.normalize('NFC');
-    if (!idsByName.has(name)) idsByName.set(name, id);
-  }
-
+  const entries = Object.entries(variables);
   for (const column of columns) {
     if (matched.has(column)) continue;
-    const id = idsByName.get(column.normalize('NFC'));
+    // The first attribute with the name, even when a column is already
+    // mapped to it: a later attribute with the same name is not tried.
+    const id = entries.find(([, variable]) =>
+      headingIsName(column, variable.name),
+    )?.[0];
     if (id === undefined || taken.has(id)) continue;
     matched.set(column, id);
     taken.add(id);

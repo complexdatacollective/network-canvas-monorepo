@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 
+import type { LocaleCheck } from '@codaco/app-i18n/catalog-guards';
 import { type MetadataFile, MetadataFileSchema } from '~/app/types';
 import { headingIds } from '~/lib/headingIds';
 
@@ -28,6 +29,12 @@ import { defaultLocale } from './locales';
  * A locale is checked for staleness as soon as any of its files exist. It is
  * checked for completeness (every page, message and navigation label present)
  * once it is published, by being listed in `locales`.
+ *
+ * Pull requests change only the English, so most of what the check finds is
+ * translation work still to be done (`pending`), which fails only the release
+ * check (see `LocaleCheck` in `@codaco/app-i18n/catalog-guards`). Only a
+ * defect that no English edit can cause is a `problem`, which fails every
+ * pull request.
  */
 
 const TRANSLATED_FROM_FIELD = 'translatedFrom';
@@ -140,12 +147,6 @@ export type TranslationPaths = {
   published: readonly string[];
 };
 
-export type TranslationProblem = {
-  locale: string;
-  file: string;
-  problem: string;
-};
-
 type MetadataEntry = { file: string; metadata: MetadataFile };
 
 // Every folder's `metadata.json` under the docs folder.
@@ -207,56 +208,73 @@ export function readLabelSources(
   return JSON.parse(readFileSync(path, 'utf-8')) as Record<string, string>;
 }
 
-// Why a section's `localeIndexFiles` entry for `locale` cannot be used, or
+type IndexFileIssue = { pending: boolean; issue: string };
+
+// What is wrong with a section's `localeIndexFiles` entry for `locale`, or
 // undefined if it names the translation of the English index page beside it.
-function indexFileProblem(
+// An entry that names an existing page of its own locale, but not the one
+// beside the English index, follows an English index that has since changed,
+// so it waits for the translation pass. An entry that names a file of another
+// language, or a file that does not exist, is wrong whatever the English says.
+function indexFileIssue(
   dir: string,
   english: string,
   translated: string,
   locale: string,
-): string | undefined {
+): IndexFileIssue | undefined {
   const source = PAGE_FILE.exec(english)?.groups;
   const target = PAGE_FILE.exec(translated)?.groups;
-  if (
-    !source ||
-    target?.locale !== locale ||
-    target.name !== source.name ||
-    !existsSync(join(dir, translated))
-  )
-    return `localeIndexFiles.${locale} is "${translated}"; it must name the ${locale} translation of ${english} in this folder`;
-  return undefined;
+  const namesAPageOfItsLocale =
+    target?.locale === locale && existsSync(join(dir, translated));
+  if (namesAPageOfItsLocale && target.name === source?.name) return undefined;
+  return {
+    pending: namesAPageOfItsLocale,
+    issue: `localeIndexFiles.${locale} is "${translated}"; it must name the ${locale} translation of ${english} in this folder`,
+  };
 }
 
 /**
- * Everything that keeps the translations from matching the English: stale or
- * unrecorded translations of any locale, and missing ones for published
- * locales.
+ * Everything that keeps the translations from matching the English. Each
+ * issue reads `[<locale>] <file> <what is wrong>`.
+ *
+ * `pending` is the translation work that an English-only change leaves: a
+ * page, navigation label, section index page or message that a published
+ * language does not have yet, a translation that is stale or that records no
+ * English, and a translation of English that no longer exists. `problems` are
+ * defects in the translations themselves: a current page whose headings do not
+ * keep the English ids, a `localeIndexFiles` entry that names a file of
+ * another language or a file that does not exist, and a published language
+ * with no message catalog, which the site cannot be built without.
  */
-export function findTranslationProblems(
-  paths: TranslationPaths,
-): TranslationProblem[] {
+export function checkTranslations(paths: TranslationPaths): LocaleCheck {
   const { root, published } = paths;
   const docsDir = join(root, 'docs');
-  const problems: TranslationProblem[] = [];
+  const problems: string[] = [];
+  const pending: string[] = [];
   const pages = listPages(docsDir);
   const rel = (path: string) => relative(root, path);
 
   for (const locale of translationLocales(paths)) {
     const isPublished = published.includes(locale);
-    const add = (file: string, problem: string) =>
-      problems.push({ locale, file: rel(file), problem });
+    const format = (file: string, issue: string) =>
+      `[${locale}] ${rel(file)} ${issue}`;
+    const problem = (file: string, issue: string) =>
+      problems.push(format(file, issue));
+    const todo = (file: string, issue: string) =>
+      pending.push(format(file, issue));
 
     // Pages.
     for (const page of pages) {
       const translation = page.translations.find((t) => t.locale === locale);
 
       if (!page.english) {
-        if (translation) add(translation.path, 'has no English page beside it');
+        if (translation)
+          todo(translation.path, 'has no English page beside it');
         continue;
       }
 
       if (!translation) {
-        if (isPublished) add(page.english, `has no ${locale} translation`);
+        if (isPublished) todo(page.english, `has no ${locale} translation`);
         continue;
       }
 
@@ -264,25 +282,26 @@ export function findTranslationProblems(
       const recorded = readTranslatedFrom(translatedContent);
       const current = gitBlobId(readFileSync(page.english));
       if (!recorded) {
-        add(
+        todo(
           translation.path,
           `does not record which English it was translated from (${TRANSLATED_FROM_FIELD})`,
         );
       } else if (recorded !== current) {
-        add(
+        todo(
           translation.path,
           `is stale: the English changed since it was translated. See what changed with \`git diff ${recorded} ${rel(page.english)}\``,
         );
       }
 
       // The same set of ids, in any order: a glossary may be alphabetized
-      // in the translation's language.
+      // in the translation's language. A translation of older English may
+      // differ only because the English headings changed since.
       const englishIds = headingIds(readFileSync(page.english, 'utf-8'));
       const translatedIds = headingIds(translatedContent);
       if (
         englishIds.toSorted().join('\n') !== translatedIds.toSorted().join('\n')
       )
-        add(
+        (recorded === current ? problem : todo)(
           translation.path,
           `has headings that do not match the English page's. Give each heading the English heading's id, as in "## Título {#title}". English: ${englishIds.join(', ')}. Translation: ${translatedIds.join(', ')}`,
         );
@@ -296,31 +315,31 @@ export function findTranslationProblems(
       if (englishLabel !== undefined && label) {
         const source = labelSources[labelSourceKey(root, file)];
         if (source === undefined)
-          add(
+          todo(
             file,
             `localeLabels.${locale} does not record which English it was translated from (${rel(labelSourcesPath(root, locale))})`,
           );
         else if (source !== englishLabel)
-          add(
+          todo(
             file,
             `localeLabels.${locale} is stale: translated from "${source}", the English now says "${englishLabel}"`,
           );
       } else if (englishLabel !== undefined && isPublished) {
-        add(file, `has no ${locale} entry in localeLabels`);
+        todo(file, `has no ${locale} entry in localeLabels`);
       }
 
       const englishIndex = metadata.localeIndexFiles?.[defaultLocale];
       const index = metadata.localeIndexFiles?.[locale];
       if (englishIndex !== undefined && index) {
-        const problem = indexFileProblem(
+        const found = indexFileIssue(
           dirname(file),
           englishIndex,
           index,
           locale,
         );
-        if (problem) add(file, problem);
+        if (found) (found.pending ? todo : problem)(file, found.issue);
       } else if (englishIndex !== undefined && isPublished) {
-        add(file, `has no ${locale} entry in localeIndexFiles`);
+        todo(file, `has no ${locale} entry in localeIndexFiles`);
       }
     }
 
@@ -330,7 +349,7 @@ export function findTranslationProblems(
     const sourcesFile = messageSourcesPath(root, locale);
 
     if (!existsSync(messagesFile)) {
-      if (isPublished) add(messagesFile, 'is missing');
+      if (isPublished) problem(messagesFile, 'is missing');
       continue;
     }
 
@@ -341,25 +360,25 @@ export function findTranslationProblems(
 
     for (const [id, text] of english) {
       if (!translated.has(id)) {
-        if (isPublished) add(messagesFile, `has no message ${id}`);
+        if (isPublished) todo(messagesFile, `has no message ${id}`);
         continue;
       }
       const source = sources.get(id);
       if (source === undefined)
-        add(
+        todo(
           sourcesFile,
           `does not record which English ${id} was translated from`,
         );
       else if (source !== text)
-        add(
+        todo(
           messagesFile,
           `${id} is stale: translated from "${source}", the English now says "${text}"`,
         );
     }
     for (const id of translated.keys())
       if (!english.has(id))
-        add(messagesFile, `has message ${id}, which English no longer has`);
+        todo(messagesFile, `has message ${id}, which English no longer has`);
   }
 
-  return problems;
+  return { problems, pending };
 }

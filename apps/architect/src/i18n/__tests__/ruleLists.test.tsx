@@ -153,6 +153,53 @@ it.each(['default', 'summary'] as const)(
   },
 );
 
+it.each(['default', 'summary'] as const)(
+  'reads the options of a %s ordinal rule as ones that the answer is one of, in each language',
+  (variant) => {
+    const { container } = render(
+      <ArchitectI18nProvider>
+        <RuleSentence
+          variant={variant}
+          rule={{
+            id: 'authored-rule',
+            type: 'node',
+            options: {
+              type: PERSON,
+              attribute: GROUPS,
+              operator: 'INCLUDES',
+              value: ['weak', 'strong'],
+            },
+          }}
+          codebook={asCodebook({
+            node: {
+              [PERSON]: withDefaultNodeLabel({
+                name: 'Authored_Person',
+                color: 'node-color-seq-1',
+                shape: { default: 'circle' },
+                variables: {
+                  [GROUPS]: {
+                    name: 'Authored_Strength',
+                    type: 'ordinal',
+                    options: [
+                      { value: 'weak', label: { en: 'Weak' } },
+                      { value: 'strong', label: { en: 'Strong' } },
+                    ],
+                  },
+                },
+              }),
+            },
+          })}
+        />
+      </ArchitectI18nProvider>,
+    );
+    const operand = () =>
+      container.querySelector('[data-rule-part="operand"]')?.textContent;
+    expect(operand()).toBe('Weak or Strong');
+    selectLocale('es');
+    expect(operand()).toBe('Weak o Strong');
+  },
+);
+
 it('retains literal numeric option operands while formatting their surrounding list', () => {
   const values = [12345, 0];
   const { container } = render(

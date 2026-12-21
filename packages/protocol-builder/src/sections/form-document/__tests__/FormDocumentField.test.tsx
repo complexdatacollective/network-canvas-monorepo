@@ -156,7 +156,7 @@ describe('the note about fields that differ between languages', () => {
     expect(await harness.submit()).not.toBeNull();
   });
 
-  it('is one paragraph in a small notice', async () => {
+  it('is one paragraph in a notice', async () => {
     const harness = renderStageEditor({
       ...alterFormWith(form),
       localization: BILINGUAL,
@@ -175,13 +175,6 @@ describe('the note about fields that differ between languages', () => {
     expect(paragraphs).toHaveLength(1);
     expect(paragraphs[0]).toHaveTextContent(
       'The español form does not include 1 field that the American English form contains: age. Forms in different languages can contain different fields.',
-    );
-    // The Alert's compact density: the content is centred beside the small
-    // icon, as in the other small notices of the stage editor.
-    expect(alert).toHaveClass('items-center');
-    expect(alert).not.toHaveClass('items-start');
-    expect(alert.querySelector(':scope > [aria-hidden="true"]')).toHaveClass(
-      'size-7',
     );
   });
 
@@ -219,6 +212,26 @@ describe('the note about fields that differ between languages', () => {
       (formMenu?.compareDocumentPosition(note) ?? 0) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('is in the language and direction of the interface', async () => {
+    const harness = renderStageEditor({
+      ...alterFormWith(form),
+      localization: BILINGUAL,
+      locale: 'en',
+      direction: 'rtl',
+    });
+    await harness.opened();
+    giveAgeAControl(harness);
+    await formEditor();
+    await editIn(harness, /español/);
+
+    const note = await screen.findByText(/does not include 1 field/);
+    const wording = note
+      .closest('[data-language-fields]')
+      ?.parentElement?.closest('[lang]');
+    expect(wording).toHaveAttribute('lang', 'en');
+    expect(wording).toHaveAttribute('dir', 'rtl');
   });
 
   it('is not shown in the default language', async () => {

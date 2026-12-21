@@ -1,3 +1,7 @@
+---
+translatedFrom: 77351985164f25a4d648c7a651386f5940008d95
+---
+
 # Fresco 專案獲得資助：在網頁瀏覽器中使用 Interviewer
 
 NIH 的補充經費將資助一項為期 12 個月的試行計畫，把 Interviewer 帶到網頁瀏覽器上，讓參與者無須安裝應用程式即可遠端完成訪談。[閱讀公告](https://community.networkcanvas.com/t/17)。

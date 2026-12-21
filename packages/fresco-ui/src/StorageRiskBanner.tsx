@@ -8,7 +8,6 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 
 import { Alert, AlertDescription } from './Alert';
 import { type ButtonProps, Button } from './Button';
-import CloseButton from './CloseButton';
 import { cx } from './utils/cva';
 
 const messages = defineMessages({
@@ -126,11 +125,11 @@ export type StorageRiskBannerProps = Omit<
   children: ReactNode;
   installAction?: (() => void) | undefined;
   installLabel?: string | undefined;
-  onDismiss: () => void;
+  onDismissed: () => void;
 };
 
 /**
- * Compact data-safety banner whose alert, action, and dismiss controls all
+ * Full-width data-safety banner whose alert and action controls
  * inherit the semantic intent selected by `risk`.
  */
 export function StorageRiskBanner({
@@ -138,7 +137,7 @@ export function StorageRiskBanner({
   children,
   installAction,
   installLabel,
-  onDismiss,
+  onDismissed,
   className,
   ...props
 }: StorageRiskBannerProps) {
@@ -149,11 +148,11 @@ export function StorageRiskBanner({
     <Alert
       variant={intent}
       contextLabel={contextLabelByRisk[risk]}
-      density="compact"
-      className={cx(
-        'border-outline my-0 shrink-0 rounded-none! border-x-0 border-t-0 border-b px-6 py-2 shadow-none!',
-        className,
-      )}
+      fullWidth
+      dismissible
+      dismissLabel={intl.formatMessage(messages.dismiss)}
+      onDismissed={onDismissed}
+      className={cx('shrink-0 px-6 py-2', className)}
       {...props}
     >
       <AlertDescription className="flex items-center gap-3 text-sm">
@@ -169,13 +168,6 @@ export function StorageRiskBanner({
             {installLabel ?? intl.formatMessage(messages.install)}
           </Button>
         )}
-        <CloseButton
-          color={intent}
-          variant="default-inverted"
-          size="sm"
-          title={intl.formatMessage(messages.dismiss)}
-          onClick={onDismiss}
-        />
       </AlertDescription>
     </Alert>
   );

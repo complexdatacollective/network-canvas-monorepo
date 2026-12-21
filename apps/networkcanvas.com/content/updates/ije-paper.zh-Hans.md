@@ -1,3 +1,7 @@
+---
+translatedFrom: 8bc3bc45f502947e23834fef8112f6f751846480
+---
+
 # 论文：Network Canvas 发表于 International Journal of Epidemiology
 
 社会影响和接触网络对于理解健康行为和疾病传播至关重要，但大多数调查软件并非为捕捉这些信息而设计。这篇论文向流行病学家介绍了 Network Canvas，将其作为设计和开展网络访谈的端到端工作流程。

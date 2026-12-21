@@ -5,7 +5,7 @@ import {
   type FunctionUse,
 } from '@codaco/protocol-validation';
 
-import { enIntl } from '../../../testing/i18n.ts';
+import { enIntl, esIntl } from '../../../testing/i18n.ts';
 import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { functionUseText } from '../functionCatalog.ts';
 import {
@@ -185,6 +185,38 @@ describe('the words of a function’s pill', () => {
       { slot: slotKeyOf(id, 'search') },
       ')',
     ]);
+  });
+
+  // Spanish writes "e" for "y" before an /i/ sound, so the words between
+  // two slots are chosen by what the second slot shows.
+  it('join the parameters by the words that their slots show', () => {
+    const CHILDREN = testVariableId('children');
+    const data: FunctionPillData = {
+      uses: {
+        [LETTERS]: {
+          function: 'firstLetters',
+          parameters: { from: { value: NAME }, count: { value: CHILDREN } },
+        },
+      },
+    };
+    const spanish = (shown: string): PillDrawing => ({
+      ...drawing,
+      intl: esIntl,
+      names: {
+        ...names,
+        valueName: (name) => (name === NAME ? 'Nombre' : shown),
+      },
+    });
+    // The words between the two slots.
+    const between = (shown: string) => {
+      const parts = pillParts(LETTERS, data, spanish(shown));
+      const first = parts.findIndex((part) => typeof part !== 'string');
+      return parts[first + 1];
+    };
+
+    expect(between('Hijos')).toBe(' e ');
+    expect(between('Ingresos')).toBe(' e ');
+    expect(between('Edad')).toBe(' y ');
   });
 
   it('name a nested function by its own words where the pill cannot be edited', () => {

@@ -235,7 +235,7 @@ test("lists the other class's variable in each writer's picker as not available,
     formWindow.getByRole('option', { name: 'binOnlyVar', exact: true }),
   ).toHaveAttribute('aria-disabled', 'true');
   expect(await unavailableReason(formWindow, 'binOnlyVar')).toBe(
-    'The “Extra Category Bin” stage sets this attribute without validation, so it cannot also be collected here.',
+    'The "Extra Category Bin" stage sets this attribute without validation, so it cannot also be collected here.',
   );
   // Choosing it chose nothing: the popup is still open on the same list, and
   // the row is still the one that cannot be chosen.
@@ -290,7 +290,7 @@ test("lists the other class's variable in each writer's picker as not available,
       .getByRole('option', { name: 'formOnlyVar', exact: true }),
   ).toHaveAttribute('aria-disabled', 'true');
   expect(await unavailableReason(binWindow, 'formOnlyVar')).toBe(
-    'The “Extra Person Form” stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
+    'The "Extra Person Form" stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
   );
   await expect(binWindow).toBeVisible();
   await dismissAttributeWindow(binWindow);

@@ -405,7 +405,7 @@
   },
   "protocolBuilder.attributeUnavailable.interfaceOwned": {
     "defaultMessage": "{count, plural, =0 {Another stage sets this attribute for its own use, so it cannot be used here.} one {The {stageLabels} stage sets this attribute for its own use, so it cannot be used here.} other {The stages {stageLabels} set this attribute for their own use, so it cannot be used here.}}",
-    "description": "Shown under an attribute in the list of an attribute control, when a built-in interface (such as a Family Pedigree, which marks the participant) writes this attribute for its own purposes. A stage is one step of an interview. stageLabels is the researcher’s own name for each of those stages, already in quotation marks and separated by commas, and is not translated here. count is how many stages there are; 0 when they cannot be named."
+    "description": "Shown under an attribute in the list of an attribute control, when a built-in interface (such as a Family Pedigree, which marks the participant) writes this attribute for its own purposes. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those stages, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many stages there are; 0 when they cannot be named."
   },
   "protocolBuilder.attributeUnavailable.promptAssigns": {
     "defaultMessage": "Prompt {promptNumber} on this stage assigns a value to this attribute, so it cannot also be collected here.",
@@ -417,11 +417,11 @@
   },
   "protocolBuilder.attributeUnavailable.unvalidatedElsewhere": {
     "defaultMessage": "{count, plural, =0 {Another stage sets this attribute without validation, so it cannot also be collected here.} one {The {stageLabels} stage sets this attribute without validation, so it cannot also be collected here.} other {The stages {stageLabels} set this attribute without validation, so it cannot also be collected here.}}",
-    "description": "Shown under an attribute in the list of an attribute control that asks the participant for an answer and checks it, when another stage sets this attribute directly without checking it against the attribute’s validation rules. A stage is one step of an interview. stageLabels is the researcher’s own name for each of those stages, already in quotation marks and separated by commas, and is not translated here. count is how many stages there are; 0 when they cannot be named."
+    "description": "Shown under an attribute in the list of an attribute control that asks the participant for an answer and checks it, when another stage sets this attribute directly without checking it against the attribute’s validation rules. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those stages, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many stages there are; 0 when they cannot be named."
   },
   "protocolBuilder.attributeUnavailable.validatedElsewhere": {
     "defaultMessage": "{count, plural, =0 {Another stage collects this attribute and validates each answer, so it cannot also be set here without validation.} one {The {stageLabels} stage collects this attribute and validates each answer, so it cannot also be set here without validation.} other {The stages {stageLabels} collect this attribute and validate each answer, so it cannot also be set here without validation.}}",
-    "description": "Shown under an attribute in the list of an attribute control whose value the interview sets directly, without checking it against the attribute’s validation rules, when another stage asks the participant for this attribute and checks each answer. A stage is one step of an interview. stageLabels is the researcher’s own name for each of those stages, already in quotation marks and separated by commas, and is not translated here. count is how many stages there are; 0 when they cannot be named."
+    "description": "Shown under an attribute in the list of an attribute control whose value the interview sets directly, without checking it against the attribute’s validation rules, when another stage asks the participant for this attribute and checks each answer. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those stages, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many stages there are; 0 when they cannot be named."
   },
   "protocolBuilder.attributeUnavailable.wrongType": {
     "defaultMessage": "Only {typeName} attributes can be used here.",
@@ -1673,7 +1673,7 @@
   },
   "protocolBuilder.codebookVariable.stageManagedOptions": {
     "defaultMessage": "{count, plural, one {These options are managed by the {stageLabels} stage, which decides the kinship words each one takes. Edit them there.} other {These options are managed by the stages {stageLabels}, which decide the kinship words each one takes. Edit them in any of those stages.}}",
-    "description": "Shown in place of the editable list of allowed answers of an attribute (a codebook variable) whose answers belong to one or more interview steps, and as the refusal when a change to them is attempted anywhere else. A stage is one step of an interview. stageLabels is the researcher’s own name for each of those steps, already in quotation marks and separated by commas, and is not translated here. count is how many steps manage the answers. The kinship words are the family words (mother, brother, parent) a family-tree step uses for each answer."
+    "description": "Shown in place of the editable list of allowed answers of an attribute (a codebook variable) whose answers belong to one or more interview steps, and as the refusal when a change to them is attempted anywhere else. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those steps, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many steps manage the answers. The kinship words are the family words (mother, brother, parent) a family-tree step uses for each answer."
   },
   "protocolBuilder.codebookVariable.typeBoolean": {
     "defaultMessage": "Boolean",
@@ -1769,11 +1769,11 @@
   },
   "protocolBuilder.columnMapping.matchedByName": {
     "defaultMessage": "Matched by name",
-    "description": "Badge on a row whose column is stored in the attribute that has the same name as the column’s heading."
+    "description": "Badge on a row whose column is stored in the attribute that has the same name as the column’s heading, or is mapped to the option that its heading names, such as a column headed “Category_friend” mapped to the option “friend” of the attribute named “Category”."
   },
   "protocolBuilder.columnMapping.matchedSummary": {
-    "defaultMessage": "{matched, plural, one {One was mapped automatically, because its heading is the name of an attribute.} other {# were mapped automatically, because their headings are the names of attributes.}}",
-    "description": "Second sentence above the table that maps the columns of a data file to attributes, shown when at least one column is stored in the attribute that has the same name as the column’s heading. matched is how many such columns there are."
+    "defaultMessage": "{matched, plural, one {One was mapped automatically, because its heading is the name of an attribute, or the name of a categorical attribute followed by “_” and the value of one of that attribute’s options.} other {# were mapped automatically, because each heading is the name of an attribute, or the name of a categorical attribute followed by “_” and the value of one of that attribute’s options.}}",
+    "description": "Second sentence above the table that maps the columns of a data file to attributes, shown when at least one column is stored in the attribute that has the same name as the column’s heading, or is mapped to the option that its heading names. For example, a column headed “Category_friend” is mapped to the option “friend” of the categorical attribute named “Category”; this is how Network Canvas exports a categorical attribute to a CSV file. The “_” is the underscore character and is not translated. matched is how many such columns there are."
   },
   "protocolBuilder.columnMapping.missingColumns": {
     "defaultMessage": "Some of the columns that are mapped are not in the data file. Remove their rows, or choose a data file that has these columns.",
@@ -3994,10 +3994,6 @@
   "protocolBuilder.labelPopover.everyNode": {
     "defaultMessage": "This is the label of every {type} node. Changes apply everywhere that a {type} node is labeled: on the node, in lists of nodes, and in every stage.",
     "description": "Note in the settings of a node type’s label, which open when the researcher selects a Label pill in a text editor. type is the name of the node type, such as “Person”."
-  },
-  "protocolBuilder.labelPopover.quotedStage": {
-    "defaultMessage": "“{name}”",
-    "description": "The name of a stage in quotation marks, in the list of stages that connect nodes of a type with an edge type. Use the quotation marks of your language."
   },
   "protocolBuilder.labelPopover.title": {
     "defaultMessage": "Label of {type} nodes",
@@ -6305,7 +6301,7 @@
   },
   "protocolBuilder.operators.includes": {
     "defaultMessage": "includes",
-    "description": "Researcher-facing name for the rule operator that matches an attribute answered with one of a chosen set of options. Read as a whole phrase before the options being compared against."
+    "description": "Researcher-facing name for the rule operator that matches an attribute whose answer includes the chosen options. For an attribute that can be answered with several options, the answer must include every one of them; for an attribute that is answered with one option, it must be one of them. Read as a whole phrase before the options being compared against."
   },
   "protocolBuilder.operators.lessThan": {
     "defaultMessage": "is less than",
@@ -8369,7 +8365,7 @@
   },
   "protocolBuilder.ruleDescription.alterExcludes": {
     "defaultMessage": "excludes",
-    "description": "Phrase for the rule operator that matches an attribute answered with none of the options that follow. Read inside a sentence about a network member (an alter), between the attribute name and the value: \"Person where Age is greater than 30\"."
+    "description": "Phrase for the rule operator that matches an attribute answered with none of the options that follow. Several options are joined with the word for “and”, as in “excludes Low and High”, which means that the answer includes neither of them. Read inside a sentence about a network member (an alter), between the attribute name and the value: \"Person where Age is greater than 30\"."
   },
   "protocolBuilder.ruleDescription.alterExists": {
     "defaultMessage": "has an answer",
@@ -8385,7 +8381,7 @@
   },
   "protocolBuilder.ruleDescription.alterIncludes": {
     "defaultMessage": "includes",
-    "description": "Phrase for the rule operator that matches an attribute answered with one of the options that follow. Read inside a sentence about a network member (an alter), between the attribute name and the value: \"Person where Age is greater than 30\"."
+    "description": "Phrase for the rule operator that matches an attribute whose answer includes the options that follow. For an attribute that can be answered with several options, the answer must include every one of them, and the options are joined with the word for “and”; for an attribute that is answered with one option, it must be one of them, and the options are joined with the word for “or”. Read inside a sentence about a network member (an alter), between the attribute name and the value: \"Person where Age is greater than 30\"."
   },
   "protocolBuilder.ruleDescription.alterLessThan": {
     "defaultMessage": "is less than",
@@ -8513,7 +8509,7 @@
   },
   "protocolBuilder.ruleDescription.egoExcludes": {
     "defaultMessage": "that excludes",
-    "description": "Phrase for the rule operator that matches an attribute answered with none of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that matches an attribute answered with none of the options that follow. Several options are joined with the word for “and”, as in “excludes Low and High”, which means that the answer includes neither of them. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoExists": {
     "defaultMessage": "that has an answer",
@@ -8529,7 +8525,7 @@
   },
   "protocolBuilder.ruleDescription.egoIncludes": {
     "defaultMessage": "that includes",
-    "description": "Phrase for the rule operator that matches an attribute answered with one of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
+    "description": "Phrase for the rule operator that matches an attribute whose answer includes the options that follow. For an attribute that can be answered with several options, the answer must include every one of them, and the options are joined with the word for “and”; for an attribute that is answered with one option, it must be one of them, and the options are joined with the word for “or”. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: \"Participant has Age that is greater than 30\". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not."
   },
   "protocolBuilder.ruleDescription.egoLabel": {
     "defaultMessage": "Participant",
@@ -9513,7 +9509,7 @@
   },
   "protocolBuilder.slotVariable.managedElsewhereNote": {
     "defaultMessage": "{count, plural, one {Its options are managed by the {stageLabels} stage, which decides the kinship words each one takes, and only one stage may manage them. Choose another attribute, or stop asking about gender identity here.} other {Its options are managed by the stages {stageLabels}, which decide the kinship words each one takes, and only one stage may manage them. Choose another attribute, or stop asking about gender identity here.}}",
-    "description": "Shown under the gender identity attribute control of a Family Pedigree stage when the attribute it holds already has its list of answers managed by another stage, and under that attribute in the control’s list, where it cannot be chosen. A stage is one step of an interview. stageLabels is the researcher’s own name for each of those steps, already in quotation marks and separated by commas, and is not translated here. count is how many steps manage the answers. The kinship words are the family words (mother, brother, parent) a family-tree step uses for each answer."
+    "description": "Shown under the gender identity attribute control of a Family Pedigree stage when the attribute that it is set to already has its list of answers managed by another stage, and under that attribute in the control’s list, where it cannot be chosen. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those steps, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many steps manage the answers. The kinship words are the family words (mother, brother, parent) a family-tree step uses for each answer."
   },
   "protocolBuilder.slotVariable.managedElsewhereRefusal": {
     "defaultMessage": "\"{attributeName}\" cannot be used here, because only one stage may manage an attribute’s options. Choose another attribute.",
@@ -9765,7 +9761,7 @@
   },
   "protocolBuilder.stageName.quoted": {
     "defaultMessage": "\"{stageName}\"",
-    "description": "One stage’s name in quotation marks, as it appears inside a sentence that names several stages, such as the stages holding a rule. Use the quotation marks your language puts around a quoted name. stageName is the researcher’s own name for the stage and is not translated. A stage is one step of an interview."
+    "description": "One name in quotation marks, as it appears in a list inside a sentence: usually the name of a stage, such as one of the stages that contain a rule, and sometimes a value that the researcher typed, such as an option value that a rule compares answers with. Use the quotation marks that your language puts around a quoted name. stageName is the name or value exactly as the researcher wrote it, and is not translated. A stage is one step of an interview."
   },
   "protocolBuilder.stageTypeImage.preview": {
     "defaultMessage": "Preview of {interfaceName}",

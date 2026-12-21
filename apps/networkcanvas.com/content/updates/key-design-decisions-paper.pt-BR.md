@@ -1,3 +1,7 @@
+---
+translatedFrom: f35cfcc66654cd4f91f824e150744ee529d69a22
+---
+
 # Artigo: decisões-chave no design do Network Canvas
 
 Os estudos de redes autorrelatadas costumam ser complexos e trabalhosos, tanto durante a entrevista quanto na gestão posterior dos dados. Neste artigo na Social Networks, a equipe descreve as decisões por trás do conjunto de ferramentas do Network Canvas: o Architect, para projetar protocolos de entrevista; o Interviewer, para aplicá-los em telas sensíveis ao toque; e o Server, para gerenciar a implantação e exportar os dados.

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  createAppIntl,
+  FIRST_STRONG_ISOLATE,
+  POP_DIRECTIONAL_ISOLATE,
+} from '@codaco/app-i18n/messages';
+import {
   type Codebook,
   dynamicValueNameFor,
 } from '@codaco/protocol-validation';
@@ -117,10 +122,12 @@ describe('describeRule', () => {
       type: 'categorical',
       missing: false,
     });
-    expect(description.operand?.items).toEqual(['Happy', 'Sad']);
-    expect(description.operand?.authoredLabels).toBe(true);
+    expect(description.operand?.items).toEqual([
+      { value: 'Happy', authoredLabel: true },
+      { value: 'Sad', authoredLabel: true },
+    ]);
     expect(description.columns).toBe(true);
-    expect(description.text).toBe('Person where Mood includes Happy, Sad');
+    expect(description.text).toBe('Person where Mood includes Happy and Sad');
     expect(description.problems).toEqual([]);
   });
 
@@ -140,8 +147,8 @@ describe('describeRule', () => {
     });
 
     expect(description.operand).toEqual({
-      items: ['.*abc.*'],
-      authoredLabels: false,
+      items: [{ value: '.*abc.*', authoredLabel: false }],
+      listType: 'conjunction',
     });
   });
 
@@ -164,8 +171,8 @@ describe('describeRule', () => {
     // this operand is not one of them: it is a regular expression, and
     // Markdown eats the very characters that make it one.
     expect(description.operand).toEqual({
-      items: ['.*happy.*'],
-      authoredLabels: false,
+      items: [{ value: '.*happy.*', authoredLabel: false }],
+      listType: 'conjunction',
     });
   });
 
@@ -184,7 +191,10 @@ describe('describeRule', () => {
       codebook,
     });
 
-    expect(description.operand).toEqual({ items: [1], authoredLabels: false });
+    expect(description.operand).toEqual({
+      items: [{ value: 1, authoredLabel: false }],
+      listType: 'conjunction',
+    });
     expect(description.text).toBe(
       'Person where Mood has selected options greater than 1',
     );
@@ -932,7 +942,9 @@ describe('describeRule', () => {
       // holds, and is written out as it stands. Dropping it read the rule back
       // as "Person where Age is exactly" — a sentence about a comparison the
       // rule does not make, and the one rule the researcher most needs to see.
-      expect(description.operand?.items).toEqual(['{"nested":true}']);
+      expect(description.operand?.items).toEqual([
+        { value: '{"nested":true}', authoredLabel: false },
+      ]);
       expect(description.text).toBe(
         'Person where Age is exactly equal to {"nested":true}',
       );
@@ -984,7 +996,9 @@ describe('describeRule', () => {
         },
       });
 
-      expect(description.operand?.items).toEqual(['true']);
+      expect(description.operand?.items).toEqual([
+        { value: 'true', authoredLabel: false },
+      ]);
       expect(description.problems.map((problem) => problem.code)).toContain(
         'unusableOption',
       );
@@ -1369,5 +1383,160 @@ describe('a rule that compares the result of a function', () => {
         'but the rules in this rule set cannot compare the result of a function',
       ),
     });
+  });
+});
+
+/**
+ * A rule's operands are joined in the reader's own list grammar, with the word
+ * that says what the interview's predicate asks of them: "and" where the
+ * answer must include every option (a categorical answer, a list) or none of
+ * them, and "or" where an ordinal answer, a single option, must be one of
+ * them. The list words come from each language (CLDR), so the sentence never
+ * carries an English comma into Chinese or Arabic.
+ */
+describe('the operands of a rule, read as a list', () => {
+  const RATING = testVariableId('rating');
+  const NAMES = testVariableId('names');
+  const ONE_NAME = testVariableId('oneName');
+  const option = (variable: string, value: string, label: string) => ({
+    id: testId(`option/${variable}/${value}`),
+    label: { en: label },
+    value,
+  });
+  const listCodebook: Codebook = {
+    node: {
+      [PERSON]: nodeTypeFixture({
+        name: 'Person',
+        color: 'node-color-seq-2',
+        shape: { default: 'square' },
+        variables: {
+          [MOOD]: {
+            name: 'Mood',
+            type: 'categorical',
+            options: [
+              option('Mood', 'happy', 'Happy'),
+              option('Mood', 'sad', 'Sad'),
+              option('Mood', 'calm', 'Calm'),
+              option('Mood', 'joyful', 'سعيد'),
+            ],
+          },
+          [RATING]: {
+            name: 'Rating',
+            type: 'ordinal',
+            options: [
+              option('Rating', 'low', 'Low'),
+              option('Rating', 'high', 'High'),
+            ],
+          },
+          // Names whose first sound changes the Spanish list word: "e"
+          // before an i sound, "u" before an o sound.
+          [NAMES]: {
+            name: 'Names',
+            type: 'categorical',
+            options: [
+              option('Names', 'ana', 'Ana'),
+              option('Names', 'isabel', '**Isabel**'),
+            ],
+          },
+          [ONE_NAME]: {
+            name: 'One name',
+            type: 'ordinal',
+            options: [
+              option('OneName', 'ana', 'Ana'),
+              option('OneName', 'olga', 'Olga'),
+            ],
+          },
+        },
+      }),
+    },
+  };
+  const read = (
+    attribute: string,
+    operator: string,
+    value: readonly string[],
+    locale = 'en',
+  ) =>
+    describeRule({
+      rule: {
+        id: 'rule-list',
+        type: 'node',
+        options: { type: PERSON, attribute, operator, value },
+      },
+      codebook: listCodebook,
+      intl: createAppIntl({ locale }),
+    });
+  const isolated = (value: string) =>
+    `${FIRST_STRONG_ISOLATE}${value}${POP_DIRECTIONAL_ISOLATE}`;
+
+  it('reads the options that a list answer must all include with "and"', () => {
+    const description = read(MOOD, 'INCLUDES', ['happy', 'sad', 'calm']);
+    expect(description.operand?.listType).toBe('conjunction');
+    expect(description.text).toBe(
+      'Person where Mood includes Happy, Sad, and Calm',
+    );
+    expect(description.problems).toEqual([]);
+  });
+
+  it('reads the options that a single answer must be one of with "or"', () => {
+    const description = read(RATING, 'INCLUDES', ['low', 'high']);
+    expect(description.operand?.listType).toBe('disjunction');
+    expect(description.text).toBe('Person where Rating includes Low or High');
+    expect(description.problems).toEqual([]);
+  });
+
+  it('reads the options that an answer must include none of with "and"', () => {
+    expect(read(MOOD, 'EXCLUDES', ['happy', 'sad']).text).toBe(
+      'Person where Mood excludes Happy and Sad',
+    );
+    const ordinal = read(RATING, 'EXCLUDES', ['low', 'high']);
+    expect(ordinal.operand?.listType).toBe('conjunction');
+    expect(ordinal.text).toBe('Person where Rating excludes Low and High');
+  });
+
+  it('reads the options that a list answer must equal with "and"', () => {
+    expect(read(MOOD, 'EXACTLY', ['happy', 'sad']).text).toBe(
+      'Person where Mood is exactly equal to Happy and Sad',
+    );
+  });
+
+  it('uses the list words of Chinese', () => {
+    expect(
+      read(MOOD, 'INCLUDES', ['happy', 'sad', 'calm'], 'zh-Hans').text,
+    ).toMatch(/ Happy、Sad和Calm$/u);
+    expect(read(RATING, 'INCLUDES', ['low', 'high'], 'zh-Hans').text).toMatch(
+      / Low或High$/u,
+    );
+  });
+
+  it('uses the list words of Arabic, with each operand isolated', () => {
+    expect(read(RATING, 'INCLUDES', ['low', 'high'], 'ar').text).toMatch(
+      new RegExp(` ${isolated('Low')} أو ${isolated('High')}$`, 'u'),
+    );
+    expect(read(MOOD, 'INCLUDES', ['happy', 'sad'], 'ar').text).toMatch(
+      new RegExp(` ${isolated('Happy')} و${isolated('Sad')}$`, 'u'),
+    );
+  });
+
+  it('isolates a right-to-left label among left-to-right words', () => {
+    expect(read(MOOD, 'INCLUDES', ['happy', 'joyful']).text).toBe(
+      `Person where Mood includes Happy and ${isolated('سعيد')}`,
+    );
+  });
+
+  it('chooses the Spanish list word by the sound of the label that it shows', () => {
+    // The label is `**Isabel**`: the word that it shows begins with an i
+    // sound, which its Markdown would hide.
+    expect(read(NAMES, 'INCLUDES', ['ana', 'isabel'], 'es').text).toMatch(
+      / Ana e Isabel$/u,
+    );
+    expect(read(ONE_NAME, 'INCLUDES', ['ana', 'olga'], 'es').text).toMatch(
+      / Ana u Olga$/u,
+    );
+  });
+
+  it('shows an option label as the words that it shows, without its Markdown', () => {
+    expect(read(NAMES, 'INCLUDES', ['isabel']).text).toBe(
+      'Person where Names includes Isabel',
+    );
   });
 });

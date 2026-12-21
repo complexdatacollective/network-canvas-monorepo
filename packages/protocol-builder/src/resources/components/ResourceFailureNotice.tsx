@@ -48,12 +48,7 @@ export default function ResourceFailureNotice({
   const message = formatMessageError(failure.message, intl) ?? failure.message;
 
   return (
-    <Alert
-      {...interfaceLanguage}
-      variant="destructive"
-      density="compact"
-      className="my-2"
-    >
+    <Alert {...interfaceLanguage} variant="destructive" className="my-2">
       <div className="flex flex-wrap items-center gap-3">
         <AlertDescription>{message}</AlertDescription>
         {canRetry && (

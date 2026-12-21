@@ -18,7 +18,8 @@ only family members in the next.
   filter.
 - Migrating a protocol to schema 9 copies a Narrative stage's filter to every
   preset of that stage and removes it from the stage, so each preset shows the
-  same people as before.
+  same people as the stage did, except where the migration changes the
+  filter's rules (for example, by removing rules about the participant).
 
 **Synthetic protocols (`@codaco/protocol-utilities`)**
 

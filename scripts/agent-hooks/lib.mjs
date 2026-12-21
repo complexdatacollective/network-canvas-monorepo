@@ -1296,6 +1296,54 @@ export function isReaderFacingText(rel) {
   return /(^|\/)src\/locales\/(.+\/)?en-GB\.json$/.test(posix);
 }
 
+// Files whose text is a translation, or a record of the English that a
+// translation was made from: the non-English app-i18n catalogs and their
+// `.source.json` sidecars, the websites' non-English message catalogs, the
+// translated pages of the documentation and the website, and the websites'
+// `translation/` and `content/translated-from/` records. British English
+// overrides count, because they are brought up to date in the same
+// translation pass. Localized CSV columns share a file with the English, so
+// they cannot be told apart by path.
+const ENGLISH_SOURCE = /^en(-US)?$/;
+
+export function isTranslationFile(rel) {
+  const posix = rel.split(path.sep).join('/');
+  const name = path.posix.basename(posix);
+  const catalog = /(^|\/)src\/locales\/(.+\/)?([^/]+?)(\.source)?\.json$/.exec(
+    posix,
+  );
+  if (catalog) return Boolean(catalog[4]) || !ENGLISH_SOURCE.test(catalog[3]);
+  const messages = /^apps\/[^/]+\/messages\/([^/]+)\.json$/.exec(posix);
+  if (messages) return !ENGLISH_SOURCE.test(messages[1]);
+  if (/^apps\/[^/]+\/(translation|content\/translated-from)\//.test(posix))
+    return true;
+  const page = /^[^.]+\.([A-Za-z]{2,3}(?:-[A-Za-z0-9]+)*)\.mdx?$/.exec(name);
+  return Boolean(page) && !ENGLISH_SOURCE.test(page[1]);
+}
+
+// The reminder after an edit to a translation: agents write English only.
+// Never throws; an error yields ''.
+export function translationReminder(relFiles) {
+  if (relFiles.length === 0) return '';
+  try {
+    const shown =
+      relFiles.length > 4
+        ? `${relFiles.slice(0, 4).join(', ')} and ${relFiles.length - 4} more`
+        : relFiles.join(', ');
+    return (
+      `You edited a translation or a translation record: ${shown}. ` +
+      'In this repository agents write English only (see the root CLAUDE.md). ' +
+      'Unless the user asked you in so many words for a translation pass, undo ' +
+      'this edit: leave translations missing or stale, and do not stamp them. ' +
+      'The release-translations CI job requires them to be complete before a ' +
+      'release. If the user did ask for a translation pass, follow the ' +
+      'verifying-translations skill (.agents/skills/verifying-translations/SKILL.md).'
+    );
+  } catch {
+    return '';
+  }
+}
+
 // Code files to which an edit adds interface copy: a `defaultMessage` in the
 // text that the edit adds. This is read from the tool input, so a shell
 // command that writes a code file is not covered.

@@ -1145,7 +1145,7 @@ describe('the gender identity options, which this stage manages', () => {
 
     expect(
       await within(attributeField('Gender identity')).findByText(
-        /Its options are managed by the “Family Pedigree” stage/,
+        /Its options are managed by the "Family Pedigree" stage/,
       ),
     ).toBeVisible();
     expect(await harness.submit()).toBeNull();

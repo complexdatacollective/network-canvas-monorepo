@@ -73,6 +73,7 @@ is not ready to go out, release from the previous tag instead:
 3. Push the branch, then run the **Hotfix Release** workflow **from main**,
    with `app: architect` and `source_ref` set to the hotfix branch. It runs
    typecheck and tests across the app's whole workspace dependency closure,
+   requires complete translations there,
    builds with PostHog source maps, deploys to Netlify production, and cuts
    `@codaco/architect@<version>`. An 8.x hotfix also gets its `/v8/` tarball
    (see [Sub-path dist tarball](#sub-path-dist-tarball)).
@@ -241,7 +242,7 @@ nothing.
 
 2. Push the branch, then run the workflow **from main** with `app: architect`
    and `source_ref` set to it. The `verify` job runs typecheck and tests across Architect's
-   workspace dependency closure, then a `/v<major>/` build, because a
+   workspace dependency closure and requires complete translations there, then a `/v<major>/` build, because a
    maintenance branch gets no pull-request CI. After approval, the `release`
    job checks the version again, writes the notes since the line's previous
    release, claims the tag atomically, and creates the release. If the release

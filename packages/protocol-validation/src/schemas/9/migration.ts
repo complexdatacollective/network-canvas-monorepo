@@ -57,6 +57,7 @@ import {
 import { refuseMissingResources } from './missing-resource-migration.ts';
 import { createProtocolObjectId } from './protocol-object-id.ts';
 import { withoutUnshownWording } from './protocol-wording.ts';
+import { removeRules } from './rule-removal.ts';
 import { ProtocolSchemaV9 } from './schema.ts';
 import { findValidationContradictions } from './variables/validation-contradictions.ts';
 import { optionValueKey } from './variables/variable.ts';
@@ -960,83 +961,55 @@ const comparesEncryptedAttribute = (codebook: unknown, rule: unknown) => {
   return isRecord(variable) && variable.encrypted === true;
 };
 
-// Removes a filter's rules that compare an encrypted attribute, and says
-// whether that left it with none. A filter that already had no rules is not
-// this step's to remove.
-const emptiedOfEncryptedComparisons = (codebook: unknown, filter: unknown) => {
-  if (!isRecord(filter) || !Array.isArray(filter.rules)) return false;
-  const rules = filter.rules.filter(
-    (rule: unknown) => !comparesEncryptedAttribute(codebook, rule),
-  );
-  if (rules.length === filter.rules.length) return false;
-  filter.rules = rules;
-  return rules.length === 0;
-};
-
 // Schema 9 refuses a rule that compares an encrypted attribute's value: rules
 // are checked without the participant's passphrase, so under schema 8 such a
-// rule only ever compared the ciphertext. A filter this leaves with no rules
-// goes, and so does skip logic left with none. A side panel that lists a data
-// file read the researcher's own unencrypted rows, so the reason above does
-// not apply to it: its rules are left to `mapDataFileColumns`, which removes
-// each rule about an attribute that no column is stored in, encrypted ones
-// included, and whose migration note gives that reason.
+// rule only ever compared the ciphertext. These rules are removed from stage
+// filters, skip logic and the filters of side panels that list the
+// interview's network, as `removeRules` describes. A side panel that lists a
+// data file read the researcher's own unencrypted rows, so the reason above
+// does not apply to it: its rules are left to `mapDataFileColumns`, which
+// removes each rule about an attribute that no column is stored in, encrypted
+// ones included, and whose migration note gives that reason.
 const removeEncryptedAttributeComparisons = (protocol: unknown) => {
   if (!isRecord(protocol) || !Array.isArray(protocol.stages)) return;
   const { codebook } = protocol;
+  const isRemoved = (rule: unknown) =>
+    comparesEncryptedAttribute(codebook, rule);
   for (const stage of protocol.stages) {
     if (!isRecord(stage)) continue;
-    if (emptiedOfEncryptedComparisons(codebook, stage.filter)) {
-      Reflect.deleteProperty(stage, 'filter');
-    }
-    if (
-      isRecord(stage.skipLogic) &&
-      emptiedOfEncryptedComparisons(codebook, stage.skipLogic.filter)
-    ) {
-      Reflect.deleteProperty(stage, 'skipLogic');
-    }
+    removeRules(stage, 'filter', isRemoved);
+    removeRules(stage, 'skipLogic', isRemoved);
     if (!Array.isArray(stage.panels)) continue;
     for (const panel of stage.panels) {
       if (!isRecord(panel) || panel.dataSource !== 'existing') continue;
-      if (emptiedOfEncryptedComparisons(codebook, panel.filter)) {
-        Reflect.deleteProperty(panel, 'filter');
-      }
+      removeRules(panel, 'filter', isRemoved);
     }
   }
 };
 
-// Removes a filter's rules about the participant (ego rules), and says
-// whether that left it with none. A filter that already had no rules is not
-// this step's to remove.
-const emptiedOfEgoRules = (filter: unknown) => {
-  if (!isRecord(filter) || !Array.isArray(filter.rules)) return false;
-  const rules = filter.rules.filter(
-    (rule: unknown) => !isRecord(rule) || rule.type !== 'ego',
-  );
-  if (rules.length === filter.rules.length) return false;
-  filter.rules = rules;
-  return rules.length === 0;
-};
+const isEgoRule = (rule: unknown) => isRecord(rule) && rule.type === 'ego';
 
-// Schema 9 refuses a rule about the participant in a filter that has no
-// participant to test: a stage's filter (and so a Narrative preset's, which
-// is copied from it), which keeps nodes and edges, and a side panel that
-// lists the rows of a data file. Schema 8 accepted one there, and the
-// interview ignored it, so removing it changes nothing that a participant
-// sees. A filter that this leaves with no rules goes.
+// Schema 9 refuses a rule about the participant (an ego rule) in a filter
+// that has no participant to test: a stage's filter (and so a Narrative
+// preset's, which is copied from it), which keeps nodes and edges, and a side
+// panel that lists the rows of a data file. Schema 8 accepted one there, and
+// the interview ignored it, so these rules are removed, as `removeRules`
+// describes. Where the filter keeps other rules, it shows the same people as
+// before. A filter whose rules were all about the participant showed everyone
+// under schema 8 if its join was AND, and no one otherwise; it is removed, so
+// it now shows everyone in both cases. A side panel that lists the interview's network keeps its
+// rules about the participant, which schema 9 checks during the interview, so
+// it can list different people than it did under schema 8; the migration
+// notes say so.
 const removeEgoRulesFromNetworkFilters = (protocol: unknown) => {
   if (!isRecord(protocol) || !Array.isArray(protocol.stages)) return;
   for (const stage of protocol.stages) {
     if (!isRecord(stage)) continue;
-    if (emptiedOfEgoRules(stage.filter)) {
-      Reflect.deleteProperty(stage, 'filter');
-    }
+    removeRules(stage, 'filter', isEgoRule);
     if (!Array.isArray(stage.panels)) continue;
     for (const panel of stage.panels) {
       if (!isRecord(panel) || panel.dataSource === 'existing') continue;
-      if (emptiedOfEgoRules(panel.filter)) {
-        Reflect.deleteProperty(panel, 'filter');
-      }
+      removeRules(panel, 'filter', isEgoRule);
     }
   }
 };
@@ -1690,7 +1663,9 @@ const migrationV8toV9 = createMigration({
   - The name of a stage must now contain some text. Where it was empty or contained only spaces, it now reads "Stage" followed by the stage's position, such as "Stage 3".
   - The label of each option of a categorical, ordinal or Boolean attribute must now contain some text. Where it was empty or contained only spaces, it now shows the option's value; on a Boolean attribute it reads "Yes" for the true choice and "No" for the false one instead. Answers already recorded are not changed.
   - Other titles and labels that participants see must now contain some text. Where one was empty or contained only spaces, the title of a side panel on a Name Generator stage now reads "Panel" followed by its position, such as "Panel 1"; the label of a property shown on the cards of a Name Generator Roster stage, or used to sort them, now uses the name of its attribute; and the label of a condition on a Narrative Pedigree stage now uses the name of the attribute that records it, followed by a number if another condition on the stage already has that label.
-- Skip logic and filters can no longer compare the answers to an encrypted attribute. Rules are checked without the participant's passphrase, so under schema 8 a rule like this only ever compared the encrypted text, never the answer. These rules are removed. Rules that only check whether an encrypted attribute is answered still work, so they are kept. Check the stages that used the removed rules.
+- Skip logic and filters can no longer compare the answers to an encrypted attribute. Rules are checked without the participant's passphrase, so under schema 8 a rule like this only ever compared the encrypted text, never the answer. These rules are removed. Rules that only check whether an encrypted attribute is answered still work, so they are kept, except in a side panel that adds nodes from a data file. There they are removed, because no column of a data file can be stored in an encrypted attribute. Check the stages that used the removed rules.
+- Under schema 8, rules about the participant in a filter were ignored during the interview. These rules are removed from the filters of stages, and from the filters of side panels that add nodes from a data file, because schema 9 does not allow them there. They are kept in the filters of side panels that list people who are already in the interview's network, and they are now checked during the interview, so these side panels may list different people than they did before.
+- Where the migration removes rules from a filter or from skip logic, as described in this list, the other rules are kept and are combined in the same way as before. A filter that is left with no rules is removed, so it no longer limits what its stage or side panel shows. Skip logic that is left with no rules is removed, so it no longer hides or skips its stage.
 - Family Pedigree stages are converted to the redesigned Family Pedigree:
   - The Family Pedigree answers for sex assigned at birth and for the kind of each relationship keep the values already recorded, but their labels change to the wording of the redesigned interface.
   - The old Family Pedigree always required two of the participant's parents. A converted Family Pedigree requires both of the participant's biological parents or, where it required recording grandparents, the family up to the grandparents, which also includes siblings, children, the other biological parent of each of the participant's children, aunts and uncles. Where it recommended recording grandparents, it now recommends recording the family up to the grandparents, so recording both parents becomes a recommendation rather than a requirement, because a stage has only one completeness setting. Only biological parents and gamete donors now count as parents; the old interface also counted adoptive parents and surrogates.
@@ -1699,7 +1674,7 @@ const migrationV8toV9 = createMigration({
   - The old Family Pedigree could write each person's relationship to the participant as English text. The redesigned interface records it in a categorical attribute with fixed values that do not depend on language, which a text attribute cannot hold, so a converted stage records no relationship. To keep recording it, for example to filter later stages to the participant's parents, choose or create a categorical attribute for it in the Family Pedigree stage in Architect. The old attribute stays in the codebook with any answers already recorded, but is no longer filled in.
   - A Family Pedigree cannot be converted if two of its answers use the same attribute: two nomination prompts, a nomination prompt and an additional person field, or the name and another answer. Each now needs an attribute of its own. Give each answer its own attribute in the version of Architect that was used to make the protocol, then open the protocol again.
   - A Family Pedigree stage's own wording is now part of the stage, so you can change it and translate it like the rest of your protocol: the question asking each person's name and its hint, and, where the family must be complete, the list of what is still needed. It starts with the wording that participants have always seen.
-- A Narrative stage's filter now belongs to each of its presets, so each preset can show a different part of the network. A filter on an existing Narrative stage is copied to every preset of that stage, so the stage shows the same people as before.
+- A Narrative stage's filter now belongs to each of its presets, so each preset can show a different part of the network. A filter on an existing Narrative stage is copied to every preset of that stage, so each preset shows the same people as the stage did, except where the filter's rules are changed as described in this list.
 - A Name Generator Roster stage now has a panel title, shown above the list of people participants choose from, so you can change it and translate it like the rest of your protocol. It starts with the heading that participants have always seen there, "Available to add".
 - A Sociogram stage now places its nodes in one layout, which every prompt on the stage uses. A Sociogram whose prompts used different layout attributes is split into consecutive stages, one for each run of prompts that use the same layout attribute. Each new stage has the name and settings of the original, and skip logic that jumped to the original stage now jumps to the first of them.
 - Layouts are no longer attributes of a node type. Each layout attribute becomes a layout with the same name, which any stage that places nodes can use for nodes of every type. Positions already recorded are kept. Where several node types shared one layout attribute, it becomes one layout. Where the name of a layout would be the same as the name of another layout or of a node attribute, or would give an export column the same name as one of theirs, the name of the node type is added to it, followed by a number if that name is also taken.
@@ -1710,7 +1685,8 @@ const migrationV8toV9 = createMigration({
 - A Dyad Census, Tie-Strength Census or One-to-Many Dyad Census stage no longer has a node type of its own. Instead, each prompt names the node types that it asks about, so the prompts of one stage can ask about different node types. Each prompt of an existing stage asks about the node type that its stage used.
 - Text that participants read as a single line, such as the name of a stage, a prompt, a form field question and its hint, or the label of an answer, can no longer contain line breaks. Where it did, each line break, together with any spaces around it, is replaced by a single space.
 - Every node type now has a Label, which names each node of that type wherever it is shown during the interview. The Label shows the answer to one of the node's Text attributes whose name contains "name". When attribute names are compared, capital and lower-case letters are treated as the same. An attribute called just "name" is tried first, then the others in the order of the codebook, and the Label shows the answer to the first one that has an answer. If none of them has an answer, the Label searches in the same way for Text attributes whose name contains "label". If neither search finds an answer, the Label shows the word "Node" followed by the node's number, such as "Node 3". During the interview, this word is shown in the participant's language if Network Canvas supplies built-in wording for that language. For a participant who uses any other language, it is shown in another of the protocol's languages until it is translated in Architect's translation table. Earlier versions of Network Canvas may have shown the answer to another attribute instead, so some nodes may now be labeled differently. You can change the Label of each node type in Architect.
-- Each Name Generator Roster stage, and each side panel that adds nodes from a data file, now lists the columns of its data file that are stored on the nodes that the stage or side panel adds, and the attribute in which each column is stored. Columns that are not listed are not stored. A column whose heading is the name or the ID of an attribute of the stage's node type is stored in that attribute. If that attribute is encrypted, the column is not stored, because data files are not encrypted. If a column contains a value that does not suit the type of the attribute in which the column is stored, such as a word in a column that is stored in a Number attribute, that value is not stored, and Architect shows a message about the column when you edit the stage. A column whose heading is the name or the ID of a layout attribute of the stage's node type is not listed, and neither is a column in a CSV file whose heading is that name or ID followed by "_x" or "_y". The values in these columns are stored as the positions of the nodes in the layout that replaces the layout attribute, and a setting that referred to one of these columns is removed. The protocol cannot be migrated if two of these columns in one data file give the same position, or the same coordinate of a position, in one layout attribute. It also cannot be migrated if the data files of a node type refer to two different layout attributes by the same name, because that name is the ID of one layout attribute and the name of the other. For each column whose heading is not the name or the ID of an attribute of the stage's node type, and that does not give the positions of nodes in a layout, a new attribute named after its heading is created, so the nodes keep the values in these columns. The new attribute is a Number if every value in the column is a number, a Date if every value is a date written as YYYY-MM-DD or every value is a month written as YYYY-MM, and Text otherwise. Empty values are not counted, and a column that has only empty values gets a Text attribute. If data files for the same node type have columns with the same heading, these columns are stored in one new attribute, and its type is chosen from the values in all of these columns. If the node type already has an attribute whose name is the same as the heading, or differs from the heading only in capital or lower-case letters, the new attribute's name ends in a number, such as "age 2". A column whose heading cannot be used as the name of an attribute is not stored. The card, sort and search settings of a Name Generator Roster stage now refer to these attributes, and a setting that referred to a column that is not stored is removed. A side panel also lists each column whose heading is the name of an attribute that one of the side panel's filter rules tests. A filter rule that tests an attribute in which no column can be stored, such as an encrypted attribute, is removed. A column that a setting or a filter rule refers to is listed even if the data file does not have it, so that the setting or rule works as it did before the migration. When you edit a stage that has one of these lists, Architect shows a message about each listed column that the data file does not have. For each of these columns, either remove the column from the list and change the settings or rules that refer to it, or choose a data file that has the column. The protocol cannot be migrated if a data file that a stage or side panel uses is not included in the protocol, or cannot be read as a CSV file or a JSON network file.`,
+- Each Name Generator Roster stage, and each side panel that adds nodes from a data file, now lists the columns of its data file that are stored on the nodes that the stage or side panel adds, and the attribute in which each column is stored. Columns that are not listed are not stored. A column whose heading is the name or the ID of an attribute of the stage's node type is stored in that attribute. If that attribute is encrypted, the column is not stored, because data files are not encrypted. In a CSV file, a heading can also consist of three parts in this order: the name or the ID of a categorical attribute of the stage's node type, then "_", then the value of one of the attribute's options, as in "Category_friend". A column with a heading of this kind is stored in the attribute that the first part of its heading names, and no new attribute is created for it. If a node's value in such a column is "true", in any letter case, the option that the last part of the heading names is selected for that node. A column with a heading of this kind is not read in this way if the last part of its heading is "x" or "y". It is also not read in this way if the data file has another column whose heading is only the name or the ID of the attribute that the first part of the three-part heading names, or if an earlier column of the file is already read as the same option of that attribute. A column that is not read in this way for one of these reasons is given a new attribute of its own instead, as described below. If a column contains a value that does not suit the type of the attribute in which the column is stored, such as a word in a column that is stored in a Number attribute, that value is not stored, and Architect shows a message about the column when you edit the stage. A column whose heading is the name or the ID of a layout attribute of the stage's node type is not listed, and neither is a column in a CSV file whose heading is that name or ID followed by "_x" or "_y". The values in these columns are stored as the positions of the nodes in the layout that replaces the layout attribute, and a setting that referred to one of these columns is removed. The protocol cannot be migrated if two of these columns in one data file give the same position, or the same coordinate of a position, in one layout attribute. It also cannot be migrated if the data files of a node type refer to two different layout attributes by the same name, because that name is the ID of one layout attribute and the name of the other. For each column whose heading is not the name or the ID of an attribute of the stage's node type, and that does not give the positions of nodes in a layout, a new attribute named after its heading is created, so the nodes keep the values in these columns. The new attribute is a Number if every value in the column is a number, a Date if every value is a date written as YYYY-MM-DD or every value is a month written as YYYY-MM, and Text otherwise. Empty values are not counted, and a column that has only empty values gets a Text attribute. If data files for the same node type have columns with the same heading, these columns are stored in one new attribute, and its type is chosen from the values in all of these columns. If the node type already has an attribute whose name is the same as the heading, or differs from the heading only in capital or lower-case letters, the new attribute's name ends in a number, such as "age 2". A column whose heading cannot be used as the name of an attribute is not stored. The card, sort and search settings of a Name Generator Roster stage now refer to these attributes, and a setting that referred to a column that is not stored is removed. A side panel also lists each column whose heading is the name of an attribute that one of the side panel's filter rules tests. A filter rule that tests an attribute in which no column can be stored, such as an encrypted attribute, is removed. A column that a setting or a filter rule refers to is listed even if the data file does not have it, so that the setting or rule works as it did before the migration. When you edit a stage that has one of these lists, Architect shows a message about each listed column that the data file does not have. For each of these columns, either remove the column from the list and change the settings or rules that refer to it, or choose a data file that has the column. The protocol cannot be migrated if a data file that a stage or side panel uses is not included in the protocol, or cannot be read as a CSV file or a JSON network file.
+- Under schema 8, when a node was added from a data file and its value for a categorical attribute was a single option, such as "friend", that option was stored on its own, and a list of options was stored as a list. Schema 9 stores a single option as a list that contains only that option, in the same way as an answer that is given during the interview. Filter rules treat these two kinds of value differently. Under schema 8, an "includes" rule that names two or more options matched a single option that was any one of them, an "is exactly" rule that names one option never matched a single option, and a rule about the number of selected options counted a single option as no selected options. In each side panel that adds nodes from a data file, these rules are changed so that the side panel lists the same rows as before, unless the attribute's column in the data file contains lists. For example, a rule that "Category" includes "friend" and "family" becomes two rules, that "Category" includes "friend" and that "Category" includes "family", of which any one must match. If all of the filter's rules must match, the rule becomes two different rules: that "Category" excludes every option of the attribute other than "friend" and "family", and that "Category" has an answer. Any rule that matched every row is removed, and if only one of the rules of the filter that contains such a rule had to match, that whole filter is removed, because it listed every row. Any rule that matched no row is also removed, because schema 9 has no rule that matches no row. A side panel that listed no rows because of such a rule may therefore now list rows. Other filters and skip logic are not changed, and neither are the filters of side panels whose data file contains lists for the attribute. These rules now compare the answers of nodes that were added from a data file in the same way as answers that are given during the interview. On a Name Generator Roster stage whose cards are sorted by such an attribute, the cards whose value is a single option are now sorted in the order of the attribute's options. Under schema 8, these cards were sorted as if they had no answer, so they were placed after the cards whose value was a list.`,
   migrate: migrateDocument,
 });
 

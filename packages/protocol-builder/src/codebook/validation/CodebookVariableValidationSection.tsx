@@ -377,10 +377,7 @@ function VariableValidationSection({
       disabled={disabled}
     >
       {refusal !== undefined && (
-        <Alert
-          variant={refusal.held ? 'warning' : 'destructive'}
-          density="compact"
-        >
+        <Alert variant={refusal.held ? 'warning' : 'destructive'}>
           <AlertDescription>
             {formatMessageError(refusal.message, intl) ?? refusal.message}
           </AlertDescription>

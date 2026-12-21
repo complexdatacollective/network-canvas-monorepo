@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
+import { isolateDirection } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import { dropdownItemVariants } from '@codaco/fresco-ui/styles/controlVariants';
@@ -235,10 +236,13 @@ export function NewAttributeTypeStep({
         <div>
           <p id={titleId} className="font-heading font-bold">
             {intl.formatMessage(messages.newAttributeTitle, {
+              // The name is isolated in the direction that the heading would
+              // isolate it in as text, so a name such as "2024" reads right
+              // to left in a right-to-left heading.
               name: (
                 <span
                   key="name"
-                  dir="auto"
+                  dir={isolateDirection(name, intl.direction)}
                   className="text-match-parent font-mono"
                 >
                   {name}

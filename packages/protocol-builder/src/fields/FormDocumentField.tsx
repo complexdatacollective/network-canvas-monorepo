@@ -6,6 +6,7 @@ import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import FieldErrors from '@codaco/fresco-ui/form/FieldErrors';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import { useFocusWithin } from '@codaco/fresco-ui/hooks/useFocusWithin';
+import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 import {
   fieldIdsInDocument,
   type LocalizedString,
@@ -14,10 +15,7 @@ import {
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import { useLanguageNaming } from '../localization/LanguageNaming.tsx';
 import { LocalizedStringField } from '../localization/LocalizedStringControl.tsx';
-import {
-  asLocalizedString,
-  localeDirection,
-} from '../localization/localizedText.ts';
+import { asLocalizedString } from '../localization/localizedText.ts';
 import { problemLanguageValues } from '../localization/problemLanguage.ts';
 import {
   useEditingLanguage,
@@ -108,6 +106,7 @@ export function FormDocumentField({
   const { identity, readOnly: stageReadOnly, storeApi } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const intl = useAppIntl();
+  const interfaceLanguage = useInterfaceLanguage();
   const { name: languageName } = useLanguageNaming();
   const { localization, editingLocale } = useEditingLanguage();
   const content = useMemo(() => asLocalizedString(value) ?? {}, [value]);
@@ -204,7 +203,7 @@ export function FormDocumentField({
                 {localization !== undefined && (
                   // About the form, in the words of the interface, under
                   // the menu of the language that it compares.
-                  <div lang={intl.locale} dir={localeDirection(intl.locale)}>
+                  <div {...interfaceLanguage}>
                     <LanguageFieldsAlert
                       fields={fields}
                       content={content}

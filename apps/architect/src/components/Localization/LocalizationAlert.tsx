@@ -4,7 +4,6 @@ import { Link } from 'wouter';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
-import CloseButton from '@codaco/fresco-ui/CloseButton';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { sortByLanguageName } from '@codaco/protocol-validation';
 import { focusRouteTarget } from '~/components/RouteFocus';
@@ -115,22 +114,13 @@ const LocalizationAlert = () => {
   };
 
   return (
-    <Alert variant="info">
-      <div className="mb-2 flex items-center gap-3">
-        <AlertTitle className="mb-0! min-w-0 flex-1">
-          {intl.formatMessage(messages.missingTitle)}
-        </AlertTitle>
-        {protocolId !== null && (
-          <CloseButton
-            color="info"
-            variant="default-inverted"
-            size="sm"
-            className="-my-2.5"
-            title={intl.formatMessage(messages.dismissMissing)}
-            onClick={handleDismiss}
-          />
-        )}
-      </div>
+    <Alert
+      variant="info"
+      dismissible={protocolId !== null}
+      dismissLabel={intl.formatMessage(messages.dismissMissing)}
+      onDismissed={handleDismiss}
+    >
+      <AlertTitle>{intl.formatMessage(messages.missingTitle)}</AlertTitle>
       <AlertDescription className="space-y-4 text-sm">
         <span className="block">
           {intl.formatMessage(messages.missingDescription, {

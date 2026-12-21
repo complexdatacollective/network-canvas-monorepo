@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  FIRST_STRONG_ISOLATE as FSI,
+  POP_DIRECTIONAL_ISOLATE as PDI,
+} from '@codaco/app-i18n/messages';
+
 import { contentFormatFor, resolveContentLocale } from '../contentFormat';
 
 describe('resolveContentLocale', () => {
@@ -68,6 +73,55 @@ describe('contentFormatFor', () => {
     const items = ['a', 'b', 'c'];
     expect(contentFormatFor('en').formatList(items)).toBe('a, b, and c');
     expect(contentFormatFor('de').formatList(items)).toBe('a, b und c');
+  });
+
+  it('isolates each item of a list in its own direction', () => {
+    // An Arabic name in an English list keeps its punctuation at its own
+    // end, and the English words of the list stay where English puts them.
+    expect(contentFormatFor('en').formatList(['سارة!', 'Ann'])).toBe(
+      `${FSI}سارة!${PDI} and Ann`,
+    );
+    // In a right-to-left language every item is isolated, a Latin name too.
+    const arabic = contentFormatFor('ar').formatList(['Ann!', 'Bob']);
+    expect(arabic).toContain(`${FSI}Ann!${PDI}`);
+    expect(arabic).toContain(`${FSI}Bob${PDI}`);
+  });
+
+  it('keeps each item of a list in its own place when one is empty', () => {
+    // Intl.ListFormat gives an empty item no part of its own.
+    expect(contentFormatFor('en').formatList(['Ann', '', 'Bob'])).toBe(
+      'Ann, , and Bob',
+    );
+    expect(contentFormatFor('es').formatList(['Ana', '', 'Isabel'])).toBe(
+      'Ana,  e Isabel',
+    );
+  });
+
+  it('chooses the list words by the plain items, not by their isolates', () => {
+    // Spanish writes "e" before a word that starts with an "i" sound; an
+    // isolate in front of "Isabel" would hide it and give "y".
+    expect(contentFormatFor('es').formatList(['Ana', 'Isabel'])).toBe(
+      'Ana e Isabel',
+    );
+    // An item that is isolated keeps the word its plain text takes.
+    expect(contentFormatFor('es').formatList(['Ana', 'Isabel سارة'])).toBe(
+      `Ana e ${FSI}Isabel سارة${PDI}`,
+    );
+
+    // An item that already starts with an isolate (a list inside a list, or
+    // a message with an isolated value) is read by its first word too.
+    expect(
+      contentFormatFor('es').formatList([
+        'Ana',
+        `${FSI}Isabel سارة${PDI} y Juan`,
+      ]),
+    ).toBe(`Ana e ${FSI}Isabel سارة${PDI} y Juan`);
+    expect(
+      contentFormatFor('es').formatList(
+        ['Ana', `${FSI}Hijos سارة${PDI}`],
+        'unit',
+      ),
+    ).toBe(`Ana e ${FSI}Hijos سارة${PDI}`);
   });
 
   it('alphabetises with the locale’s rules', () => {

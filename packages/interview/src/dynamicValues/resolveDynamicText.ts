@@ -1,8 +1,4 @@
-import {
-  FIRST_STRONG_ISOLATE,
-  isolatedArgumentNames,
-  POP_DIRECTIONAL_ISOLATE,
-} from '@codaco/app-i18n/messages';
+import { isolatedText } from '@codaco/app-i18n/messages';
 import { getMarkdownAttributeValues } from '@codaco/fresco-ui/RenderMarkdown';
 import {
   type AttributeReading,
@@ -75,8 +71,8 @@ export type DynamicText = Readonly<{
   /**
    * The natural sentence, values and all, for a tooltip or anything else that
    * reads it as one string. Each value is bidi-isolated as a protocol
-   * message's values are (see `isolatedArgumentNames`), so that a Latin name
-   * keeps its place in an Arabic sentence.
+   * message's values are (see `isolatedText`), so that a Latin name keeps its
+   * place in an Arabic sentence.
    */
   text: string;
 }>;
@@ -113,38 +109,28 @@ const referencesIn: (message: string) => readonly DynamicValueReference[] =
 
 /**
  * `parts` as one sentence, read in a language written in `direction`. Each
- * value is bidi-isolated as a protocol message's values are (see
- * `isolatedArgumentNames`). Wording (a dynamic attribute or Label) is the
- * researcher's text in the sentence's own language, so it is not isolated
- * itself: it shows its words without markup, as its `text` does, with the
- * values it shows isolated in turn.
+ * value is bidi-isolated by the rule that a protocol message applies to its
+ * values (see `isolatedText`), part by part: the items of a list are parts
+ * that share one name, and each of them keeps its own direction, so an
+ * English name after an Arabic one in an English sentence is decided on its
+ * own. Wording (a dynamic attribute or Label) is the researcher's text in the
+ * sentence's own language, so it is not isolated itself: it shows its words
+ * without markup, as its `text` does, with the values it shows isolated in
+ * turn.
  */
 const sentenceOf = (
   parts: readonly DynamicTextPart[],
   direction: TextDirection,
-): string => {
-  const isolated = isolatedArgumentNames(
-    Object.fromEntries(
-      parts.flatMap((part) =>
-        typeof part === 'string' || part.wording === true
-          ? []
-          : [[part.name, part.text]],
-      ),
-    ),
-    direction,
-  );
-  return parts
+): string =>
+  parts
     .map((part) => {
       if (typeof part === 'string') return part;
       if (part.wording === true) {
         return sentenceOf(inlineMarkdownText(part.parts), direction);
       }
-      return isolated.has(part.name)
-        ? `${FIRST_STRONG_ISOLATE}${part.text}${POP_DIRECTIONAL_ISOLATE}`
-        : part.text;
+      return isolatedText(part.text, direction);
     })
     .join('');
-};
 
 /**
  * The words that `parts` show, without markup, as one line read in
