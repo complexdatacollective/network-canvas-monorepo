@@ -47,16 +47,23 @@ const alertVariants = cva({
       accent:
         'interview:bg-accent interview:text-accent-contrast interview:[--link:var(--accent-contrast)] [--alert-color:var(--accent)]',
     },
+    // The two themes space an alert differently, so the spacing comes from
+    // custom properties that each theme sets. The utilities that read them
+    // carry no theme prefix, so a caller's own padding, gap or corner class
+    // replaces them in either theme.
     density: {
       default: [
-        'gap-3 rounded px-5 py-4',
+        'gap-(--alert-gap) rounded-(--alert-radius) px-(--alert-px) py-(--alert-py)',
+        '[--alert-gap:--spacing(3)] [--alert-px:--spacing(5)] [--alert-py:--spacing(4)] [--alert-radius:var(--radius-base,1.75rem)]',
+        'interview:[--alert-gap:--spacing(4)] interview:[--alert-px:--spacing(6)]',
         'shadow-[inset_0_-3px_0_color-mix(in_oklab,var(--alert-color)_16%,transparent)]',
-        'interview:gap-4 interview:px-6 interview:py-4',
       ],
       compact: [
-        'dashboard:text-sm gap-2.5 rounded-sm px-3.5 py-2',
+        'dashboard:text-sm gap-(--alert-gap) rounded-(--alert-radius) px-(--alert-px) py-(--alert-py)',
+        '[--alert-gap:--spacing(2.5)] [--alert-px:--spacing(3.5)] [--alert-py:--spacing(2)] [--alert-radius:calc(var(--radius-base,1.75rem)*0.5)]',
+        'interview:[--alert-gap:--spacing(3)] interview:[--alert-px:--spacing(4)] interview:[--alert-py:--spacing(3)] interview:[--alert-radius:var(--radius-base,1.75rem)]',
         'shadow-[inset_0_-2px_0_color-mix(in_oklab,var(--alert-color)_16%,transparent)]',
-        'interview:items-center interview:gap-3 interview:rounded interview:px-4 interview:py-3',
+        'interview:items-center',
       ],
     },
   },

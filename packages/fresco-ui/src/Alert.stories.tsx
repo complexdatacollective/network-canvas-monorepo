@@ -198,6 +198,51 @@ export const TintedTitle: Story = {
   },
 };
 
+export const CallerSpacing: Story = {
+  name: 'Caller Spacing',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "A banner sets its own padding and corners. The banner's classes replace the alert's own spacing in both themes.",
+      },
+    },
+  },
+  render: () => (
+    <div className="flex flex-col gap-6">
+      <Alert
+        variant="info"
+        density="compact"
+        data-testid="tinted-banner"
+        className="my-0 rounded-none px-6 py-1"
+      >
+        <AlertDescription>
+          A banner outside the interview theme.
+        </AlertDescription>
+      </Alert>
+      <ThemedRegion theme="interview" className="bg-background p-6">
+        <Alert
+          variant="info"
+          density="compact"
+          data-testid="interview-banner"
+          className="my-0 rounded-none px-6 py-1"
+        >
+          <AlertDescription>A banner in the interview theme.</AlertDescription>
+        </Alert>
+      </ThemedRegion>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const id of ['tinted-banner', 'interview-banner']) {
+      const style = getComputedStyle(canvas.getByTestId(id));
+      await expect(style.paddingTop).toBe('4px');
+      await expect(style.paddingInlineStart).toBe('24px');
+      await expect(style.borderTopLeftRadius).toBe('0px');
+    }
+  },
+};
+
 function IconAnimationsDemo() {
   const [run, setRun] = useState(0);
   return (
