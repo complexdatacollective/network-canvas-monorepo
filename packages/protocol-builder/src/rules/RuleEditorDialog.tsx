@@ -49,6 +49,7 @@ import DialogForm, {
 import { rowId } from '../form/rowDialog.tsx';
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
+import { quotedNameListValue } from '../naming/quotedNameList.ts';
 import { useHasProtocolBuilderHost } from '../state/context.ts';
 import { useLatest } from '../state/useLatest.ts';
 import { withUnmappedAttributesUnavailable } from './dataFileRuleAttributes.ts';
@@ -996,13 +997,6 @@ const staleRuleNumbers = (
 };
 
 /**
- * An operand as it reads in the refusal. Quoted when it is text, so the reason
- * `"1"` was refused against the option whose value is `1` is legible.
- */
-const describeStaleOption = (value: string | number): string =>
-  typeof value === 'string' ? `"${value}"` : String(value);
-
-/**
  * Why the operand is refused, in whichever of the two voices applies.
  *
  * A value that is not the SHAPE of an option — a boolean the v8 migration left
@@ -1034,13 +1028,14 @@ const staleOptionsMessage = (
       list: { list: unusable },
     });
   }
+  // A missing operand is quoted when it is text, in the quotation marks of the
+  // language that the refusal is shown in, so the reason `"1"` was refused
+  // against the option whose value is `1` is legible.
   const missing = problems.flatMap((problem) =>
-    problem.kind === 'unknownOption'
-      ? [describeStaleOption(problem.value)]
-      : [],
+    problem.kind === 'unknownOption' ? [problem.value] : [],
   );
   return createMessageError(messages.staleMissingOptions, {
-    list: { list: missing },
+    list: quotedNameListValue(missing),
   });
 };
 

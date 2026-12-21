@@ -36,6 +36,7 @@ import {
   type FunctionValueNames,
   functionParameterMessages,
   functionPieces,
+  functionUseWords,
   parameterValueText,
 } from './functionCatalog.ts';
 
@@ -912,9 +913,12 @@ const partsOfUse = (
   const use = data.uses[useId];
   if (use === undefined) return [];
   const { parameters } = definitionOf(use.function);
+  // The words that join the parameters are chosen by what each slot shows,
+  // as in the pill that cannot be edited (`functionUseText`).
   const parts: InlineValuePart[] = functionPieces(
     drawing.intl,
     use.function,
+    functionUseWords(drawing.intl, use, drawing.names),
   ).map((piece) => {
     if (typeof piece === 'string') return piece;
     const parameter = parameters[piece];

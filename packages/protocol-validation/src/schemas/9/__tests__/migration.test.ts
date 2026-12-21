@@ -364,9 +364,12 @@ const egoRule = {
 
 describe('Migrating rules about the participant in filters from schema 8 to 9', () => {
   // Schema 8's interview ignored them in a stage's filter and in a panel's,
-  // so removing them where nothing can test the participant changes nothing
-  // that a participant sees. A panel over the interview's network now tests
-  // the participant, so its rule stays.
+  // so removing them where nothing can test the participant leaves a filter
+  // that keeps other rules showing the same people. A filter left with no
+  // rules is removed, whatever its join: 'Everyone from before' listed no one
+  // under schema 8 (no join, so OR), and lists everyone once it is removed
+  // (accepted on 21 Dec 2026, and stated in the migration notes). A panel over
+  // the interview's network now tests the participant, so its rule stays.
   it('removes them from stage filters and data-file panels, and keeps them in skip logic and network panels', () => {
     const base = createBaseProtocol();
     const [nameGenerator, sociogram] = base.stages;

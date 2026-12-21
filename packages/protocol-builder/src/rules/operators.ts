@@ -92,7 +92,7 @@ const OPERATOR_LABELS = defineMessages({
     id: 'protocolBuilder.operators.includes',
     defaultMessage: 'includes',
     description:
-      'Researcher-facing name for the rule operator that matches an attribute answered with one of a chosen set of options. Read as a whole phrase before the options being compared against.',
+      'Researcher-facing name for the rule operator that matches an attribute whose answer includes the chosen options. For an attribute that can be answered with several options, the answer must include every one of them; for an attribute that is answered with one option, it must be one of them. Read as a whole phrase before the options being compared against.',
   },
   EXCLUDES: {
     id: 'protocolBuilder.operators.excludes',
@@ -602,6 +602,34 @@ const operandShape = (
   MEMBERSHIP_OPERATORS.has(operator) && shape === 'option'
     ? 'optionList'
     : shape;
+
+/**
+ * How a rule's operands are joined when they are read as a list: with the
+ * reader's word for "and" or for "or".
+ *
+ * The word says what the interview's predicate asks of them
+ * (`@codaco/network-query`). `INCLUDES` asks of an attribute answered with a
+ * LIST of options (categorical) that the answer includes every one of them,
+ * and of an attribute answered with ONE option (ordinal) that the answer is
+ * one of them, so only the second reads "Low or High". `EXCLUDES` asks that
+ * the answer includes none of them, which "excludes Low and High" says and
+ * "excludes Low or High" does not. Equality compares a list operand with the
+ * whole answer, and every other comparison, including a function's, has one
+ * operand, so a list there is read with "and".
+ *
+ * Decided from the shape of the answer rather than from the type's name, so an
+ * attribute type added to `ANSWER_SHAPES` with a single-option answer reads its
+ * `INCLUDES` operands correctly without a change here.
+ */
+export const operandListType = (
+  operator: unknown,
+  attributeType: RuleAttributeType | undefined,
+): 'conjunction' | 'disjunction' =>
+  operator === 'INCLUDES' &&
+  attributeType !== undefined &&
+  answerShape(attributeType) === 'option'
+    ? 'disjunction'
+    : 'conjunction';
 
 /**
  * Whether this comparison's operand is PICKED FROM the attribute's own

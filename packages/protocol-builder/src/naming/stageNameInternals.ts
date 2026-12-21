@@ -60,7 +60,7 @@ export const stageNameMessages = defineMessages({
     id: 'protocolBuilder.stageName.quoted',
     defaultMessage: '"{stageName}"',
     description:
-      'One stage’s name in quotation marks, as it appears inside a sentence that names several stages, such as the stages holding a rule. Use the quotation marks your language puts around a quoted name. stageName is the researcher’s own name for the stage and is not translated. A stage is one step of an interview.',
+      'One name in quotation marks, as it appears in a list inside a sentence: usually the name of a stage, such as one of the stages that contain a rule, and sometimes a value that the researcher typed, such as an option value that a rule compares answers with. Use the quotation marks that your language puts around a quoted name. stageName is the name or value exactly as the researcher wrote it, and is not translated. A stage is one step of an interview.',
   },
 });
 

@@ -6,8 +6,10 @@ import {
   DataFileColumnsError,
   dataFileAssetIds,
   dataFileKindOf,
+  headingNamesVariable,
   inferColumnType,
   matchColumnsToVariables,
+  optionColumnTarget,
   readDataFileColumns,
 } from '../dataFileColumns.ts';
 
@@ -236,6 +238,34 @@ describe('readDataFileColumns', () => {
     const read = readDataFileColumns({ content: 'a,"b\n1,2', kind: 'csv' });
     await expect(read).rejects.toBeInstanceOf(DataFileColumnsError);
     await expect(read).rejects.toMatchObject({ kind: 'csv' });
+  });
+
+  // Schema 8 read a list as a list and any other value on its own, which
+  // the 8→9 migration reads to keep the meaning of a side panel's rules.
+  it.each([
+    [
+      'a CSV file',
+      'csv' as const,
+      'single,list\nfriend,"[""friend""]"\nfamily,family\n',
+    ],
+    [
+      'a JSON network',
+      'json' as const,
+      JSON.stringify({
+        nodes: [
+          { attributes: { single: 'friend', list: ['friend'] } },
+          { attributes: { single: 'family', list: 'family' } },
+        ],
+      }),
+    ],
+  ])('says which columns of %s contain lists', async (_kind, kind, content) => {
+    const columns = await readDataFileColumns({ content, kind });
+    expect(
+      columns.map(({ heading, containsLists }) => [heading, containsLists]),
+    ).toEqual([
+      ['single', undefined],
+      ['list', true],
+    ]);
   });
 });
 
@@ -545,5 +575,90 @@ describe('matchColumnsToVariables', () => {
 
     expect(Object.hasOwn(matched, '__proto__')).toBe(true);
     expect(matched.__proto__).toBe('p');
+  });
+});
+
+describe('headingNamesVariable', () => {
+  it('is true for a heading spelled as the id, or as the name in NFC, and false otherwise', () => {
+    expect(headingNamesVariable('age-id', 'age-id', { name: 'age' })).toBe(
+      true,
+    );
+    expect(
+      headingNamesVariable(cafeDecomposed, 'cafe-id', { name: cafe }),
+    ).toBe(true);
+    expect(headingNamesVariable('Age', 'age-id', { name: 'age' })).toBe(false);
+    expect(headingNamesVariable('age', 'age-id', undefined)).toBe(false);
+  });
+});
+
+describe('optionColumnTarget', () => {
+  const variables = {
+    'cat-id': {
+      name: 'Category',
+      type: 'categorical',
+      options: [{ value: 'friend' }, { value: 'family' }, { value: 1 }],
+    },
+    'kin-id': {
+      name: 'Close_kin',
+      type: 'categorical',
+      options: [{ value: 'best_friend' }, { value: 'cousin' }],
+    },
+    'cafe-id': { name: cafe, type: 'categorical', options: [{ value: cafe }] },
+    'flag-id': {
+      name: 'Flag',
+      type: 'categorical',
+      options: [{ value: true }, { value: 'up' }],
+    },
+    'name-id': { name: 'Name', type: 'text' },
+  };
+
+  it('reads <name>_<value> and <id>_<value> as that option', () => {
+    expect(optionColumnTarget('Category_friend', variables)).toEqual({
+      variable: 'cat-id',
+      option: 'friend',
+    });
+    expect(optionColumnTarget('cat-id_family', variables)).toEqual({
+      variable: 'cat-id',
+      option: 'family',
+    });
+  });
+
+  it("gives the attribute's own option value, so a number stays a number", () => {
+    expect(optionColumnTarget('Category_1', variables)).toEqual({
+      variable: 'cat-id',
+      option: 1,
+    });
+  });
+
+  it('tries every underscore, as a name and a value may both contain one', () => {
+    expect(optionColumnTarget('Close_kin_best_friend', variables)).toEqual({
+      variable: 'kin-id',
+      option: 'best_friend',
+    });
+  });
+
+  it('compares the name and the value in NFC', () => {
+    expect(
+      optionColumnTarget(`${cafeDecomposed}_${cafeDecomposed}`, variables),
+    ).toEqual({ variable: 'cafe-id', option: cafe });
+  });
+
+  it('reads nothing for a value that is not an option, another letter case, a Boolean option, an attribute without options, or no underscore', () => {
+    for (const heading of [
+      'Category_enemy',
+      'category_friend',
+      'Flag_true',
+      'Name_friend',
+      'Category',
+      'Category_',
+      '_friend',
+    ]) {
+      expect(optionColumnTarget(heading, variables), heading).toBeUndefined();
+    }
+  });
+
+  it('considers only the attributes that it is given', () => {
+    const { 'cat-id': _omitted, ...others } = variables;
+    expect(optionColumnTarget('Category_friend', others)).toBeUndefined();
   });
 });

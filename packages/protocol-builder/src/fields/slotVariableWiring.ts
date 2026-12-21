@@ -94,7 +94,7 @@ export function subjectVariableOptions(
   context: ProtocolBuilderProtocolContext,
   subject: CodebookSubject | null,
   variableType: VariableType,
-  intl: Pick<IntlShape, 'formatMessage'>,
+  intl: Pick<IntlShape, 'formatMessage' | 'formatList' | 'formatListToParts'>,
 ): SlotVariableOption[] {
   if (subject === null) return [];
   const wrongType = onlyTypeReason(intl, variableType)();
@@ -192,7 +192,7 @@ export type SlotPickerOptionsInput<T extends SlotVariableOption> = Readonly<{
    */
   draftBoundElsewhere?: readonly string[];
   /** Formats the reason each attribute that cannot be chosen is given. */
-  intl: Pick<IntlShape, 'formatMessage'>;
+  intl: Pick<IntlShape, 'formatMessage' | 'formatList' | 'formatListToParts'>;
 }>;
 
 /** The refusal for a pick another of this stage's answers already holds. */

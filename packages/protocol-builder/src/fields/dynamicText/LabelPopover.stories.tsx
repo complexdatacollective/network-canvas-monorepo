@@ -225,9 +225,12 @@ export const EndOfAnEdge: Story = {
       await popover.findByText(/The first node of a knows edge can be a node/),
     ).toBeVisible();
     const person = await popover.findByRole('button', { name: /^person/ });
-    await expect(person).toHaveTextContent(
-      'Connected by knows edges on the stages “Sociogram”, “Dyad Census”',
-    );
+    // The whole line, so that the words joining the stages are checked too.
+    await expect(
+      within(person).getByText(
+        'Connected by knows edges on the stages "Sociogram", "Dyad Census", "One to Many Dyad Census", and "Tie-Strength Census"',
+      ),
+    ).toBeVisible();
     await userEvent.click(person);
     await expect(
       await popover.findByRole('heading', { name: /Label of person nodes/ }),

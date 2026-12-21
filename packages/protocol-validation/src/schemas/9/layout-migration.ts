@@ -6,6 +6,7 @@ import {
 } from '@codaco/shared-consts';
 
 import type { Schema8Names } from './data-file-column-migration.ts';
+import { removeRules } from './rule-removal.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -279,25 +280,11 @@ const namesRemovedLayout = (
   );
 };
 
-/** Removes the rules that name a removed layout; true when none are left. */
-const emptiedOfRemovedLayouts = (
-  filter: unknown,
-  removed: readonly (LayoutOwner & { key: string })[],
-): boolean => {
-  if (!isRecord(filter) || !Array.isArray(filter.rules)) return false;
-  const rules = filter.rules.filter(
-    (rule: unknown) => !namesRemovedLayout(rule, removed),
-  );
-  if (rules.length === filter.rules.length) return false;
-  filter.rules = rules;
-  return rules.length === 0;
-};
-
 /**
  * Schema 8 let ego and edge types define layout attributes, which no stage
  * could write. Schema 9 has no layout attribute, and layouts belong to nodes
  * only, so these are removed, with every filter and skip logic rule naming
- * one. A filter left with no rules goes, and so does skip logic.
+ * one, as `removeRules` describes.
  */
 export const removeEgoAndEdgeLayoutVariables = (protocol: unknown) => {
   if (!isRecord(protocol) || !isRecord(protocol.codebook)) return;
@@ -322,23 +309,13 @@ export const removeEgoAndEdgeLayoutVariables = (protocol: unknown) => {
     }
   }
   if (removed.length === 0) return;
+  const isRemoved = (rule: unknown) => namesRemovedLayout(rule, removed);
   for (const stage of stagesOf(protocol)) {
-    if (emptiedOfRemovedLayouts(stage.filter, removed)) {
-      Reflect.deleteProperty(stage, 'filter');
-    }
-    if (
-      isRecord(stage.skipLogic) &&
-      emptiedOfRemovedLayouts(stage.skipLogic.filter, removed)
-    ) {
-      Reflect.deleteProperty(stage, 'skipLogic');
-    }
+    removeRules(stage, 'filter', isRemoved);
+    removeRules(stage, 'skipLogic', isRemoved);
     for (const list of [stage.panels, stage.presets]) {
       if (!Array.isArray(list)) continue;
-      for (const item of list) {
-        if (isRecord(item) && emptiedOfRemovedLayouts(item.filter, removed)) {
-          Reflect.deleteProperty(item, 'filter');
-        }
-      }
+      for (const item of list) removeRules(item, 'filter', isRemoved);
     }
   }
 };

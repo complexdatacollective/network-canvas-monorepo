@@ -185,6 +185,15 @@ describe("a data file's columns on the wire", () => {
         optionValues: [36],
       },
       {
+        // A list naming two options, which an ordinal attribute cannot store.
+        heading: 'level',
+        inferredType: { type: 'text' as const },
+        sampleValues: ['["low","high"]'],
+        storableTypes: [],
+        optionValues: ['low', 'high'],
+        optionGroups: [['low', 'high']],
+      },
+      {
         heading: 'joined',
         inferredType: {
           type: 'datetime' as const,

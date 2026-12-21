@@ -2,13 +2,23 @@ import { useDirection } from '@base-ui/react/direction-provider';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AppDirectionOverride } from '@codaco/app-i18n/react';
+import {
+  FIRST_STRONG_ISOLATE as FSI,
+  isolateValue,
+  POP_DIRECTIONAL_ISOLATE as PDI,
+} from '@codaco/app-i18n/messages';
+import { AppDirectionOverride, useAppIntl } from '@codaco/app-i18n/react';
 
 import { InterviewerI18nProvider } from '../InterviewerI18nProvider';
 
 /** What a Base UI menu, slider or set of tabs in Interviewer is told. */
 function BaseUiDirection() {
   return <output>{useDirection()}</output>;
+}
+
+/** A name joined to Interviewer's words. */
+function JoinedName() {
+  return <output>{isolateValue(useAppIntl(), 'Ann!')}</output>;
 }
 
 beforeEach(() => {
@@ -47,5 +57,16 @@ describe('Interviewer writing direction', () => {
     );
     expect(screen.getByRole('status')).toHaveTextContent('ltr');
     expect(document.documentElement).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('isolates joined names by the direction the language is shown in', () => {
+    render(
+      <AppDirectionOverride direction="rtl">
+        <InterviewerI18nProvider>
+          <JoinedName />
+        </InterviewerI18nProvider>
+      </AppDirectionOverride>,
+    );
+    expect(screen.getByRole('status').textContent).toBe(`${FSI}Ann!${PDI}`);
   });
 });

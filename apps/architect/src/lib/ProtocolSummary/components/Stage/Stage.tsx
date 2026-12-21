@@ -2,7 +2,7 @@ import { isEmpty } from 'es-toolkit/compat';
 import React, { useContext, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
+import { formatListNodes, useAppIntl } from '@codaco/app-i18n/react';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import StageTypeImage from '@codaco/protocol-builder/interfaces/StageTypeImage';
 import {
@@ -243,22 +243,24 @@ const StageContent = ({
   const stageVariables = variablesOnStage(index)(id).toSorted((a, b) =>
     a[1].localeCompare(b[1], intl.locale),
   );
-  // Format literal names first: opaque React-node tokens hide the initial
-  // sound that selects Spanish "y" versus "e". Consume links by position so
-  // identical authored names still retain their own attribute targets.
-  let nextVariable = 0;
-  const stageVariableList = intl
-    .formatListToParts(stageVariables.map(([, name]) => name))
-    .map((part) => {
-      if (part.type === 'literal') return part.value;
-      const variable = stageVariables[nextVariable++];
-      if (!variable) return part.value;
+  // The list is formatted from the names, because a language can choose its
+  // list words by the name beside them (Spanish writes "Ana e Isabel" but
+  // "Ana y Juan"). Links are taken by position, so identical authored names
+  // still keep their own attribute targets. Each name is drawn isolated in
+  // the direction that the list's text isolates it in, so a name such as
+  // "1-2" reads right to left in a right-to-left list.
+  const stageVariableList = formatListNodes(
+    intl,
+    stageVariables.map(([, name]) => name),
+    (name, position, dir) => {
+      const variableId = stageVariables[position]?.[0];
       return (
-        <DualLink key={variable[0]} to={`#variable-${variable[0]}`}>
-          <bdi>{part.value}</bdi>
+        <DualLink to={`#variable-${variableId}`}>
+          <bdi dir={dir}>{name}</bdi>
         </DualLink>
       );
-    });
+    },
+  );
   const {
     subject,
     filter,

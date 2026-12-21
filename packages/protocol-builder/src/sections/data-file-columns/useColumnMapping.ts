@@ -13,6 +13,8 @@ import {
   hasDataFileOption,
   matchColumnsToVariables,
   nodeLabelDefinition,
+  type OptionColumnTarget,
+  optionColumnTarget,
   type Variables,
 } from '@codaco/protocol-validation';
 
@@ -140,24 +142,94 @@ export const nodeTypeName = (
     : undefined;
 
 /**
- * The mapping that a data file gets automatically: each column whose heading
- * is the id or the name of an attribute of the node type is stored in that
- * attribute (`matchColumnsToVariables`), and every other column is not
- * stored. Encrypted attributes are left out. In the order of `columns`.
+ * One option of an attribute, as a key: option values are compared as the
+ * schema compares them, so `1` and `"1"` are one option.
+ */
+const optionKey = (variable: string, option: string | number) =>
+  JSON.stringify([variable, String(option)]);
+
+/**
+ * The mapping that a data file gets automatically, in the order of
+ * `columns`. No column is mapped to an encrypted attribute. `taken` are
+ * entries that a mapping keeps, such as the entries that the researcher
+ * chose: no column is mapped to an attribute or an option that they use, and
+ * no column is stored whole in an attribute whose options they use.
+ *
+ * - A column whose heading is the id or the name of an attribute of the node
+ *   type is stored in that attribute (`matchColumnsToVariables`).
+ * - A column whose heading is the name or the id of a categorical attribute
+ *   followed by `_` and the value of one of its options, as the network
+ *   exporter writes it (`optionColumnTarget`), is mapped to that option, when
+ *   the column can be stored in it (`columnCanBeStoredIn`): its every value
+ *   is true or false. The first such column for an option is mapped, and no
+ *   option of an attribute that a column is stored in whole.
+ * - Every other column is not stored.
  */
 export const automaticColumnMapping = (
-  columns: readonly string[],
+  columns: readonly DataFileColumn[],
   variables: Readonly<Variables>,
+  taken: readonly ColumnMappingEntry[] = [],
 ): ColumnMappingEntry[] => {
-  const matched = matchColumnsToVariables(
-    columns,
-    mappableVariables(variables),
+  const takenWhole = new Set(
+    taken.flatMap(({ variable, option }) =>
+      option === undefined ? [variable] : [],
+    ),
   );
-  return columns.flatMap((column) => {
-    const variable = Object.hasOwn(matched, column)
-      ? matched[column]
-      : undefined;
-    return variable === undefined ? [] : [{ column, variable }];
+  const takenAtAll = new Set(taken.map(({ variable }) => variable));
+  const takenOptions = new Set(
+    taken.flatMap(({ variable, option }) =>
+      option === undefined ? [] : [optionKey(variable, option)],
+    ),
+  );
+
+  // A column cannot be stored whole in an attribute whose options other
+  // columns are mapped to, so an attribute with any entry is left out.
+  const matched = matchColumnsToVariables(
+    columns.map(({ heading }) => heading),
+    Object.fromEntries(
+      Object.entries(mappableVariables(variables)).filter(
+        ([id]) => !takenAtAll.has(id),
+      ),
+    ),
+  );
+  const matchOf = (heading: string) =>
+    Object.hasOwn(matched, heading) ? matched[heading] : undefined;
+  const wholeInFile = new Set(Object.values(matched));
+
+  // Every categorical attribute, encrypted or not, so that a heading for an
+  // encrypted attribute's option is not read as an option of another one.
+  const categorical = Object.fromEntries(
+    Object.entries(variables).filter(
+      ([, variable]) => variable.type === 'categorical',
+    ),
+  );
+  const options = new Map<string, OptionColumnTarget>();
+  for (const column of columns) {
+    if (matchOf(column.heading) !== undefined) continue;
+    const target = optionColumnTarget(column.heading, categorical);
+    if (target === undefined) continue;
+    const { variable, option } = target;
+    const definition = variables[variable];
+    const key = optionKey(variable, option);
+    if (
+      definition === undefined ||
+      definition.encrypted === true ||
+      wholeInFile.has(variable) ||
+      takenWhole.has(variable) ||
+      takenOptions.has(key) ||
+      !columnCanBeStoredIn(column, definition, option)
+    ) {
+      continue;
+    }
+    takenOptions.add(key);
+    options.set(column.heading, target);
+  }
+
+  return columns.flatMap(({ heading: column }): ColumnMappingEntry[] => {
+    const variable = matchOf(column);
+    if (variable !== undefined) return [{ column, variable }];
+    const target = options.get(column);
+    return target === undefined ? [] : [{ column, ...target }];
   });
 };
 
@@ -189,33 +261,31 @@ export const withMappableTargets = (
  * researcher chose survive the new file. An entry whose column the new file
  * does not have is kept as well, and is reported (`missingColumns`) until the
  * researcher removes it or chooses a file that has the column. Each column of
- * the new file that is not mapped yet is mapped automatically, to an
- * attribute that no other column is mapped to.
+ * the new file that is not mapped yet is mapped automatically
+ * (`automaticColumnMapping`), to an attribute or an option that no kept
+ * entry uses.
  *
  * The columns of the new file come first, in the order of the file, and the
  * entries for missing columns after them.
  */
 export const mappingForReplacedFile = (
   previous: readonly ColumnMappingEntry[],
-  columns: readonly string[],
+  columns: readonly DataFileColumn[],
   variables: Readonly<Variables>,
 ): ColumnMappingEntry[] => {
   const kept = withMappableTargets(previous, variables);
   const keptByColumn = new Map(kept.map((entry) => [entry.column, entry]));
-  const taken = new Set(kept.map(({ variable }) => variable));
-  const available = Object.fromEntries(
-    Object.entries(variables).filter(([id]) => !taken.has(id)),
-  );
   const automatic = new Map(
     automaticColumnMapping(
-      columns.filter((column) => !keptByColumn.has(column)),
-      available,
+      columns.filter(({ heading }) => !keptByColumn.has(heading)),
+      variables,
+      kept,
     ).map((entry) => [entry.column, entry]),
   );
-  const inFile = new Set(columns);
+  const inFile = new Set(columns.map(({ heading }) => heading));
   return [
-    ...columns.flatMap((column) => {
-      const entry = keptByColumn.get(column) ?? automatic.get(column);
+    ...columns.flatMap(({ heading }) => {
+      const entry = keptByColumn.get(heading) ?? automatic.get(heading);
       return entry === undefined ? [] : [entry];
     }),
     ...kept.filter(({ column }) => !inFile.has(column)),
@@ -366,13 +436,12 @@ export function useMaintainedColumnMapping({
       return;
     }
     const variables = variablesForSubject(protocolContext, subject);
-    const headings = columns.map(({ heading }) => heading);
     const held = readColumnMapping(mapping);
     const next =
       held === undefined || pending.current === 'type'
-        ? automaticColumnMapping(headings, variables)
+        ? automaticColumnMapping(columns, variables)
         : pending.current === 'file'
-          ? mappingForReplacedFile(held, headings, variables)
+          ? mappingForReplacedFile(held, columns, variables)
           : withMappableTargets(held, variables);
     pending.current = 'none';
     if (!isEqual(next, mapping)) latestWrite()(next);

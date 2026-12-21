@@ -84,7 +84,7 @@ export const ConnectedByStages: Story = {
     const [person] = choices;
     if (person === undefined) throw new Error('Person is not offered.');
     await expect(person).toHaveTextContent(
-      'Connected by Knows edges on the stages “Who knows whom” and “Family and friends”',
+      'Connected by Knows edges on the stages "Who knows whom" and "Family and friends"',
     );
     await userEvent.click(person);
     await expect(args.onChoose).toHaveBeenCalledWith(PERSON);

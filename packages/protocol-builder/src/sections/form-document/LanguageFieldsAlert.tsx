@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
+import { formatListNodes, useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import {
   formFieldPlacement,
@@ -67,22 +67,22 @@ export function LanguageFieldsAlert({
   if (missing.length === 0 && extra.length === 0) return null;
 
   // The pills are joined as a list is in the interface's language ("age,
-  // employer and income").
+  // employer and income"), by the names that the pills show: a language can
+  // choose its list words by the name beside them (Spanish writes "edad e
+  // ingresos").
   const pills = (ids: readonly string[]) => {
-    let next = 0;
-    return intl
-      .formatListToParts([...ids], { type: 'conjunction' })
-      .map((part, partIndex) => {
-        if (part.type === 'literal') return part.value;
-        const id = ids[next++];
-        if (id === undefined) return part.value;
-        const variable = variables[id];
+    const shown = ids.map((id) => variables[id]);
+    return formatListNodes(
+      intl,
+      shown.map(
+        (variable) =>
+          variable?.name ?? intl.formatMessage(messages.missingAttribute),
+      ),
+      (name, index) => {
+        const variable = shown[index];
         return (
           <VariablePill
-            key={`${id}-${partIndex}`}
-            name={
-              variable?.name ?? intl.formatMessage(messages.missingAttribute)
-            }
+            name={name}
             size="inline"
             missing={variable === undefined}
             {...(variable === undefined
@@ -90,7 +90,9 @@ export function LanguageFieldsAlert({
               : { kind: variablePillKindOf(variable.type) })}
           />
         );
-      });
+      },
+      { type: 'conjunction' },
+    );
   };
 
   const languages = {

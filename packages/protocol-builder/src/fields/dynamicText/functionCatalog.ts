@@ -1,4 +1,8 @@
-import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import {
+  defineMessages,
+  formatListItems,
+  type IntlShape,
+} from '@codaco/app-i18n/messages';
 import {
   FUNCTION_DEFINITIONS,
   FUNCTION_KINDS,
@@ -128,22 +132,26 @@ const MARKED = /\uE000(\d+)\uE001/u;
  * A function's name with its parameters in brackets, as the language of the
  * interface writes them (`functionWithParametersMessage`), cut into the
  * words and the places of the parameters, in order: each place is its
- * index. A function with no parameters is its name alone.
+ * index. `parameterWords` are the words that each parameter shows (its value
+ * or its placeholder), by which a language chooses the words that join them
+ * (Spanish writes "nombre e Isabel"). A function with no parameters is its
+ * name alone.
  */
 export const functionPieces = (
   intl: IntlShape,
   kind: CatalogFunction,
-  count = functionParameters(kind).length,
+  parameterWords: readonly string[],
 ): readonly (string | number)[] => {
   const name = functionName(intl, kind);
-  if (count === 0) return [name];
-  const marks = Array.from(
-    { length: count },
-    (_, index) => `${MARK_START}${index}${MARK_END}`,
-  );
+  if (parameterWords.length === 0) return [name];
   const text = intl.formatMessage(functionWithParametersMessage, {
     function: name,
-    parameters: intl.formatList(marks, { type: 'unit', style: 'short' }),
+    parameters: formatListItems(
+      intl,
+      parameterWords,
+      (_words, index) => `${MARK_START}${index}${MARK_END}`,
+      { type: 'unit', style: 'short' },
+    ),
   });
   const pieces: (string | number)[] = [];
   let rest = text;
@@ -178,12 +186,14 @@ export const functionMenuLabel = (
   kind: CatalogFunction,
 ): string => {
   if (kind === TODAY) return functionName(intl, kind);
-  const parameters = functionParameters(kind);
-  return joinPieces(functionPieces(intl, kind), (index) => {
-    const key = parameters[index]?.key ?? '';
+  const words = functionParameters(kind).map(({ key }) => {
     const placeholder = functionParameterMessages(kind, key)?.placeholder;
     return placeholder === undefined ? key : intl.formatMessage(placeholder);
   });
+  return joinPieces(
+    functionPieces(intl, kind, words),
+    (index) => words[index] ?? '',
+  );
 };
 
 /** What the values and node types that a function reads are called. */
@@ -223,10 +233,24 @@ export const functionUseText = (
   use: Pick<FunctionUseDraft, 'function' | 'parameters'>,
   names: FunctionValueNames,
 ): string => {
-  const parameters = functionParameters(use.function);
-  return joinPieces(functionPieces(intl, use.function), (index) => {
-    const parameter = parameters[index];
-    if (parameter === undefined) return '';
+  const words = functionUseWords(intl, use, names);
+  return joinPieces(
+    functionPieces(intl, use.function, words),
+    (index) => words[index] ?? '',
+  );
+};
+
+/**
+ * The words that each parameter of a use of a function shows, in order: its
+ * value in words (`parameterValueText`), or its placeholder where it has no
+ * value.
+ */
+export const functionUseWords = (
+  intl: IntlShape,
+  use: Pick<FunctionUseDraft, 'function' | 'parameters'>,
+  names: FunctionValueNames,
+): string[] =>
+  functionParameters(use.function).map((parameter) => {
     const value = Object.hasOwn(use.parameters, parameter.key)
       ? use.parameters[parameter.key]
       : undefined;
@@ -238,7 +262,6 @@ export const functionUseText = (
     )?.placeholder;
     return placeholder === undefined ? '' : intl.formatMessage(placeholder);
   });
-};
 
 /** A stored use of a function, read leniently: undefined if it is not one. */
 const asFunctionUse = (value: unknown): FunctionUse | undefined => {

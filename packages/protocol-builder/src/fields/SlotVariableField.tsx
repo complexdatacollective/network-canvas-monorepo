@@ -25,7 +25,6 @@ import {
   buildStageManagedOptionMap,
   buildVariableRoleMap,
   type ExclusiveVariableSlotMap,
-  quotedLabels,
   stageManagersElsewhere,
   type WriterClass,
 } from '../codebook/variableRoles.ts';
@@ -34,6 +33,7 @@ import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import { useStageValue } from '../form/stageFormHooks.ts';
 import { localizedFromText } from '../localization/localizedText.ts';
 import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
+import { quotedNameList } from '../naming/quotedNameList.ts';
 import type { CodebookSubject } from '../protocol-context.ts';
 import { variablesForSubject } from '../protocol-context.ts';
 import { useCreateAttributeForSlot } from '../sections/create-variable/useCreateAttributeForSlot.ts';
@@ -308,7 +308,7 @@ export default function SlotVariableField({
         (stageLabels) =>
           intl.formatMessage(slotVariableMessages.managedElsewhereNote, {
             count: stageLabels.length,
-            stageLabels: quotedLabels(stageLabels),
+            stageLabels: quotedNameList(intl, stageLabels),
           }),
       ),
     [intl, managersElsewhere, valueCheckedOptions],

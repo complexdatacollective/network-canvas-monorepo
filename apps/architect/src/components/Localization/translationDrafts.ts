@@ -46,7 +46,7 @@ import {
 } from './cellNames';
 import { fieldsLeftOut, formFieldsAt, formVariables } from './formTranslations';
 import { readCellLogic } from './logicEdits';
-import { quotedAttributeMessage } from './quotedAttribute';
+import { quotedAttributeList } from './quotedAttribute';
 import {
   findRow,
   isBlankTranslation,
@@ -231,13 +231,9 @@ const fieldsLeftOutOf = (
   return ({ intl }: Words) =>
     intl.formatMessage(messages.fieldLeftOut, {
       count: leftOut.length,
-      attributes: intl.formatList(
-        leftOut.map(({ variable }) =>
-          intl.formatMessage(quotedAttributeMessage, {
-            attribute: variables[variable]?.name ?? variable,
-          }),
-        ),
-        { type: 'conjunction' },
+      attributes: quotedAttributeList(
+        intl,
+        leftOut.map(({ variable }) => variables[variable]?.name ?? variable),
       ),
     });
 };

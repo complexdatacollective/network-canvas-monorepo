@@ -15,7 +15,7 @@ import {
   createCatalogSource,
   ecosystemLocales,
 } from '@codaco/app-i18n/locales';
-import { AppI18nProvider } from '@codaco/app-i18n/react';
+import { AppDirectionOverride, AppI18nProvider } from '@codaco/app-i18n/react';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { resolveFieldPath } from '@codaco/fresco-ui/form/FieldNamespace';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
@@ -570,6 +570,12 @@ export type RenderStageEditorOptions<T extends StageType = StageType> =
      */
     locale?: string;
     /**
+     * Show the editor's language in this direction, as Storybook's direction
+     * control does (an `AppDirectionOverride`). Needs `locale`: only a
+     * provider shows a language in a direction.
+     */
+    direction?: 'ltr' | 'rtl';
+    /**
      * Sections another editor is holding, named by who is holding them, so a
      * change that needs one is refused naming them rather than applied.
      */
@@ -655,19 +661,31 @@ const assertOneStageSource = (
  */
 function LocaleFrame({
   locale,
+  direction,
   children,
-}: Readonly<{ locale?: string; children: ReactNode }>) {
-  if (locale === undefined) return children;
+}: Readonly<{
+  locale?: string;
+  direction?: 'ltr' | 'rtl';
+  children: ReactNode;
+}>) {
+  if (locale === undefined) {
+    if (direction !== undefined) {
+      throw new Error('renderStageEditor: `direction` needs a `locale`');
+    }
+    return children;
+  }
   return (
-    <AppI18nProvider
-      locale={locale}
-      locales={ecosystemLocales}
-      // The layers a host actually mounts; see `harnessCatalogs`.
-      messages={harnessCatalogs.peek(locale)}
-      manageDocument={false}
-    >
-      {children}
-    </AppI18nProvider>
+    <AppDirectionOverride direction={direction ?? null}>
+      <AppI18nProvider
+        locale={locale}
+        locales={ecosystemLocales}
+        // The layers a host actually mounts; see `harnessCatalogs`.
+        messages={harnessCatalogs.peek(locale)}
+        manageDocument={false}
+      >
+        {children}
+      </AppI18nProvider>
+    </AppDirectionOverride>
   );
 }
 
@@ -740,6 +758,9 @@ export function renderStageEditor<T extends StageType = StageType>(
   const view = render(
     <LocaleFrame
       {...(options.locale === undefined ? {} : { locale: options.locale })}
+      {...(options.direction === undefined
+        ? {}
+        : { direction: options.direction })}
     >
       <DialogProvider>
         <ProtocolBuilder adapter={editorAdapter} protocolId={protocolId}>

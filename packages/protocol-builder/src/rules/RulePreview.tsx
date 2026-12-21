@@ -1,15 +1,13 @@
 import type { CSSProperties } from 'react';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
+import { isolateDirection } from '@codaco/app-i18n/messages';
+import { formatListNodes, useAppIntl } from '@codaco/app-i18n/react';
 import Icon from '@codaco/fresco-ui/Icon';
 import Node, {
   NodeColors,
   type NodeColorSequence,
 } from '@codaco/fresco-ui/Node';
-import {
-  getMarkdownLabelText,
-  RenderMarkdown,
-} from '@codaco/fresco-ui/RenderMarkdown';
+import { RenderMarkdown } from '@codaco/fresco-ui/RenderMarkdown';
 import type { ColorReference } from '@codaco/protocol-validation';
 
 import {
@@ -17,11 +15,12 @@ import {
   variablePillDescription,
 } from '../fields/VariablePill.tsx';
 import { protocolColor } from '../protocolColor.ts';
-import type {
-  RuleDescription,
-  RuleDescriptionAttribute,
-  RuleDescriptionEntity,
-  RuleDescriptionOperand,
+import {
+  operandReadings,
+  type RuleDescription,
+  type RuleDescriptionAttribute,
+  type RuleDescriptionEntity,
+  type RuleDescriptionOperand,
 } from './ruleDescription.ts';
 import { ruleSubjectMessage } from './ruleMessages.ts';
 
@@ -41,6 +40,11 @@ const asNodeColor = (color: ColorReference): NodeColorSequence =>
  * controls inside the row that opens the editor.
  */
 function RuleEntity({ entity }: { entity: RuleDescriptionEntity }) {
+  // A type's name, which the researcher wrote in the protocol's language, is
+  // a value of the sentence: isolated as the sentence's text isolates one, so
+  // it keeps its own direction and the words round it keep theirs. The ego's
+  // word is the interface's own.
+  const { direction } = useAppIntl();
   if (entity.kind === 'ego') {
     return (
       <strong data-rule-entity="ego" className="font-bold">
@@ -73,7 +77,11 @@ function RuleEntity({ entity }: { entity: RuleDescriptionEntity }) {
           />
         )}
       </span>
-      <strong className="font-bold wrap-break-word">{entity.label}</strong>
+      <strong className="font-bold wrap-break-word">
+        <bdi dir={isolateDirection(entity.label, direction)}>
+          {entity.label}
+        </bdi>
+      </strong>
     </span>
   );
 }
@@ -117,12 +125,23 @@ const operandClassName = (plain: boolean) =>
     ? 'max-w-full min-w-0 wrap-break-word whitespace-normal'
     : 'border-sea-green max-w-full min-w-0 rounded-sm border-2 border-dashed box-decoration-clone px-2 py-1 wrap-break-word whitespace-normal';
 
+/**
+ * One operand, isolated from the words around it as the sentence's text
+ * isolates it: a value or a label in the protocol's language keeps its own
+ * direction, so a right-to-left label among left-to-right words (or the
+ * reverse) does not take the list's separators or the comparison with it.
+ * Its direction is the one the text isolates `reading` (the operand as the
+ * sentence reads it) in, so a value with no direction of its own, such as
+ * "3+", reads right to left in a right-to-left sentence here as it does there.
+ */
 function OperandToken({
   value,
+  dir,
   plain,
   markdown,
 }: {
   value: string | number;
+  dir: ReturnType<typeof isolateDirection>;
   plain: boolean;
   markdown: boolean;
 }) {
@@ -130,16 +149,20 @@ function OperandToken({
 
   if (!markdown) {
     return (
-      <span className={operandClassName(plain)} data-rule-part="value">
+      <bdi dir={dir} className={operandClassName(plain)} data-rule-part="value">
         {text}
-      </span>
+      </bdi>
     );
   }
 
   return (
     <RenderMarkdown
       render={
-        <span className={operandClassName(plain)} data-rule-part="value" />
+        <bdi
+          dir={dir}
+          className={operandClassName(plain)}
+          data-rule-part="value"
+        />
       }
     >
       {text}
@@ -156,39 +179,40 @@ function RuleOperand({
 }) {
   const intl = useAppIntl();
 
-  // Joined through the reader's own list grammar rather than with commas:
-  // English puts "and" before the last item, Spanish "e" rather than "y"
-  // before one that begins with an i sound. Which of those it is depends on
-  // the WORDS, so the parts are computed from the operands as they read —
-  // markdown syntax stripped exactly as the renderer strips it, which would
-  // otherwise hide the initial sound — and each value part is then replaced,
-  // by position, with the token that renders the authored value untouched.
-  const labels = operand.items.map((item) =>
-    operand.authoredLabels
-      ? getMarkdownLabelText(String(item)).trim()
-      : String(item).trim(),
-  );
-  let nextValue = 0;
+  // Joined through the reader's own list grammar rather than with commas, with
+  // the word that the comparison asks for ("and", or "or" for an option that
+  // is one of several): English puts the word before the last item, Spanish
+  // "e" rather than "y" before one that begins with an i sound. Which of
+  // those it is depends on the WORDS, so the list is formatted from the
+  // operands as the sentence's text reads them, without their Markdown, which
+  // would otherwise hide the initial sound. Each operand is drawn by its
+  // token: an option's label as the Markdown that it is, and anything else
+  // exactly as it is stored.
+  const readings = operandReadings(operand);
 
   // Named as one part, because it IS one: the operand list reads the same in
   // the editor's own list and in a printable summary, whose surrounding
   // markup differs.
   return (
     <span data-rule-part="operand">
-      {intl.formatListToParts(labels).map((part, partIndex) => {
-        if (part.type === 'literal') return part.value;
-        const index = nextValue++;
-        const item = operand.items[index];
-        if (item === undefined) return part.value;
-        return (
-          <OperandToken
-            key={`${typeof item}-${String(item)}-${index}-${partIndex}`}
-            value={item}
-            plain={plain}
-            markdown={operand.authoredLabels}
-          />
-        );
-      })}
+      {formatListNodes(
+        intl,
+        readings,
+        (reading, index, dir) => {
+          const item = operand.items[index];
+          return item === undefined ? (
+            reading
+          ) : (
+            <OperandToken
+              value={item.value}
+              dir={dir}
+              plain={plain}
+              markdown={item.authoredLabel}
+            />
+          );
+        },
+        { type: operand.listType },
+      )}
     </span>
   );
 }

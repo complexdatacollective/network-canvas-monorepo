@@ -1359,6 +1359,36 @@ describe('columns that gave the options of a categorical attribute in schema 8',
     });
   });
 
+  // Schema 8 read a key only up to the first underscore of the heading, so it
+  // read no option of the attribute whose key is `close_kin`. The migration
+  // tries every underscore, as Architect does (`optionColumnTarget`).
+  it('reads an option by the key of an attribute that contains an underscore', async () => {
+    const migrated = await migrateWithRoster(
+      'name,close_kin_cousin\nAda,true\n',
+      (document) => {
+        const variables = recordAt(document, [
+          'codebook',
+          'node',
+          'person',
+          'variables',
+        ]);
+        variables.close_kin = {
+          name: 'Kinship',
+          type: 'categorical',
+          options: [
+            { label: 'Best friend', value: 'best_friend' },
+            { label: 'Cousin', value: 'cousin' },
+          ],
+        };
+      },
+    );
+    expect(mappingOf(roster(migrated))).toContainEqual({
+      column: 'close_kin_cousin',
+      variable: 'close_kin',
+      option: 'cousin',
+    });
+  });
+
   it('reads no such column of a JSON network, as schema 8 kept its attribute as it was', async () => {
     const migrated = await migrateWithRoster(
       JSON.stringify({
