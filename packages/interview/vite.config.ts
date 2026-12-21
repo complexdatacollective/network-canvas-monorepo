@@ -250,6 +250,8 @@ export default defineConfig({
       // the payload converter. `supplied-wording` is the wording Network
       // Canvas supplies for a protocol, bound to the interview's catalogues,
       // for the tools that write and list a protocol's text.
+      // `stage-availability` says which stages the interview would pass over
+      // for a network, without loading the interview's React code.
       entry: {
         'index': resolve(__dirname, 'src/index.ts'),
         'contract': resolve(__dirname, 'src/contract/index.ts'),
@@ -266,6 +268,7 @@ export default defineConfig({
           __dirname,
           'src/wording/suppliedWording.ts',
         ),
+        'stage-availability': resolve(__dirname, 'src/selectors/skip-logic.ts'),
       },
       formats: ['es'],
       fileName: (_format, entryName) => `${entryName}.js`,

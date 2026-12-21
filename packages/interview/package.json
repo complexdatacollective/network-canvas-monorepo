@@ -24,6 +24,7 @@
     "./protocol-payload": "./src/contract/protocolPayload.ts",
     "./analytics-events": "./src/analytics/events.ts",
     "./supplied-wording": "./src/wording/suppliedWording.ts",
+    "./stage-availability": "./src/selectors/skip-logic.ts",
     "./styles.css": "./src/styles.css"
   },
   "publishConfig": {
@@ -51,6 +52,10 @@
       "./supplied-wording": {
         "types": "./dist/supplied-wording.d.ts",
         "default": "./dist/supplied-wording.js"
+      },
+      "./stage-availability": {
+        "types": "./dist/stage-availability.d.ts",
+        "default": "./dist/stage-availability.js"
       },
       "./styles.css": "./dist/styles.css"
     },
