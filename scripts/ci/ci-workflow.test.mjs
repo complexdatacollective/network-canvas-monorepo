@@ -408,6 +408,7 @@ test('every reader of earlier runs, releases or release PRs is scoped to the bas
     'docs-preview-checks',
     'website-preview-checks',
     'version-packages-freshness',
+    'release-translations',
   ]) {
     assert.match(
       ciJob(jobName).if,
@@ -2520,6 +2521,111 @@ test('a stale Version Packages PR cannot merge', () => {
     mergeGroupExit !== -1 && verdictIndex < mergeGroupExit,
     'the verdict is consulted before the merge-group early exit',
   );
+});
+
+test('a release PR cannot merge with missing or stale translations', () => {
+  const job = ciJob('release-translations');
+  // Every merge-group commit, plus each release PR's own runs into main.
+  assert.match(job.if, /github\.event_name == 'merge_group'/);
+  assert.match(job.if, /github\.base_ref == 'main'/);
+  for (const lane of ['main', 'documentation', 'website']) {
+    assert.match(
+      job.if,
+      new RegExp(`github\\.head_ref == 'changeset-release/${lane}'`),
+    );
+  }
+
+  // Queue membership comes from ancestry of each open release PR's head, and
+  // a judgement that cannot be made fails the entry.
+  const resolve = getStep(job, { id: 'releases' });
+  assert.match(resolve.run, /for lane in main documentation website; do/);
+  assert.match(
+    resolve.run,
+    /pulls\?state=open&base=main&head=\$\{GITHUB_REPOSITORY_OWNER\}:\$\{branch\}"/,
+  );
+  assert.match(resolve.run, /compare\/\$\{head\}\.\.\.\$\{GITHUB_SHA\}"/);
+  assert.match(resolve.run, /ahead \| identical\) merges=true/);
+  assert.doesNotMatch(raw(resolve).run, /\|\| true|2>\/dev\/null|set \+e/);
+  assert.equal(resolve['continue-on-error'], undefined);
+
+  // Each lane's guards run in the mode that fails on pending translation
+  // work, gated on that lane alone.
+  const lanes = {
+    main: /^pnpm exec turbo run test:translations --continue --filter='!@codaco\/documentation' --filter='!networkcanvas\.com' --filter='!@codaco\/community-theme'$/,
+    documentation:
+      /^pnpm exec turbo run test:translations --continue --filter='@codaco\/documentation\.\.\.'$/,
+    website:
+      /^pnpm exec turbo run test:translations --continue --filter='networkcanvas\.com\.\.\.'$/,
+  };
+  for (const [lane, command] of Object.entries(lanes)) {
+    const step = getStep(job, { run: command });
+    assert.equal(step.if, `steps.releases.outputs.${lane} == 'true'`);
+    assert.equal(step.env.REQUIRE_COMPLETE_TRANSLATIONS, 'true');
+  }
+  // turbo must hash the variable, or a cached per-PR pass would be replayed
+  // as the release verdict.
+  const turbo = JSON.parse(
+    readFileSync(new URL('../../turbo.json', import.meta.url), 'utf8').replace(
+      /^\s*\/\/.*$/gm,
+      '',
+    ),
+  );
+  assert.ok(
+    turbo.tasks['test:translations'].env.includes(
+      'REQUIRE_COMPLETE_TRANSLATIONS',
+    ),
+  );
+
+  const quality = ciJob('quality');
+  assert.ok(needsOf(quality).includes('release-translations'));
+  const gate = getStep(quality, { name: 'Verify all quality checks passed' });
+  assert.equal(
+    gate.env.RELEASE_TRANSLATIONS_RESULT,
+    '${{ needs.release-translations.result }}',
+  );
+  const verdictIndex = gate.run.indexOf(
+    'if [[ "$RELEASE_TRANSLATIONS_RESULT" != "success" && "$RELEASE_TRANSLATIONS_RESULT" != "skipped" ]]; then',
+  );
+  const mergeGroupExit = gate.run.indexOf(
+    'if [[ "$EVENT_NAME" == "merge_group" ]]; then',
+  );
+  assert.ok(verdictIndex !== -1, 'quality consults the translation verdict');
+  assert.ok(
+    mergeGroupExit !== -1 && verdictIndex < mergeGroupExit,
+    'the verdict is consulted before the merge-group early exit',
+  );
+});
+
+test('every package with translations has a guard the release check can run', () => {
+  // A package that owns locale catalogs but no `test:translations` script is
+  // invisible to the release-translations job.
+  const root = new URL('../../', import.meta.url);
+  const missing = [];
+  for (const group of ['apps', 'packages']) {
+    for (const name of readdirSync(new URL(group, root))) {
+      const dir = new URL(`${group}/${name}/`, root);
+      let manifest;
+      try {
+        manifest = JSON.parse(
+          readFileSync(new URL('package.json', dir), 'utf8'),
+        );
+      } catch {
+        continue;
+      }
+      const hasCatalogs = ['src/locales', 'messages'].some((sub) => {
+        try {
+          return readdirSync(new URL(sub, dir)).some((file) =>
+            /^(?!en\.)[A-Za-z]{2,3}(-[A-Za-z0-9]+)*\.json$/.test(file),
+          );
+        } catch {
+          return false;
+        }
+      });
+      if (hasCatalogs && !manifest.scripts?.['test:translations'])
+        missing.push(`${group}/${name}`);
+    }
+  }
+  assert.deepEqual(missing, []);
 });
 
 test('closed snapshot PRs cannot leave permanent pending state', () => {

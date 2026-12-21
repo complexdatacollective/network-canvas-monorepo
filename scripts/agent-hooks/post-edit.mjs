@@ -4,7 +4,8 @@
 // Shell commands that write files (redirects, sed -i, generators) name no
 // path in the event, so for those the hook formats the uncommitted files
 // modified since the previous hook run. An edit to English text that people
-// read also brings the checklist of the `writing-user-facing-text` skill.
+// read also brings the checklist of the `writing-user-facing-text` skill, and
+// an edit to a translation brings the reminder that agents write English only.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -17,6 +18,7 @@ import {
   isFormattable,
   isLintable,
   isReaderFacingText,
+  isTranslationFile,
   isUnderRepo,
   lintReportFrom,
   modifiedSince,
@@ -25,6 +27,7 @@ import {
   run,
   shouldSkip,
   takeCommandStart,
+  translationReminder,
   truncateLines,
   updateState,
   wordingReminder,
@@ -71,9 +74,16 @@ try {
   const wording = files
     .filter((file) => copy.has(file) || isReaderFacingText(relative(file)))
     .map(relative);
-  reminder = wordingReminder(root, wording, {
-    sessionId: input.session_id ?? input.sessionId,
-  });
+  reminder = [
+    translationReminder(
+      files.map(relative).filter((file) => isTranslationFile(file)),
+    ),
+    wordingReminder(root, wording, {
+      sessionId: input.session_id ?? input.sessionId,
+    }),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 } catch {
   reminder = '';
 }

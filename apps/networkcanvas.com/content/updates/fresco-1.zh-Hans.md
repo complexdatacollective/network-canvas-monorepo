@@ -1,3 +1,7 @@
+---
+translatedFrom: e59bb4181634f5b2f2ec924e8f19cd5f9b7f469a
+---
+
 # Fresco 1.0
 
 Fresco 的首个稳定版本。您可以将其部署在自己的服务器上，上传在 Architect 中设计的协议，让参与者在网页浏览器中完成 Network Canvas 访谈。[阅读发布说明](https://github.com/complexdatacollective/Fresco/releases/tag/v1.0.0)。

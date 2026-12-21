@@ -1,3 +1,7 @@
+---
+translatedFrom: 70417e4d2a5d51ac5feba4b4bed7981b34173669
+---
+
 # La nouvelle génération des applications Network Canvas
 
 Architect et Interviewer ont été reconstruits sous forme de sites web que vous pouvez ouvrir sur n’importe quel appareil ou installer comme applications, et Interviewer fonctionne de nouveau sur iPad et sur les tablettes Android. Avec Fresco 4.0.0, ils partagent une même base et un nouveau format de protocole, Schema 8, qui apporte de nombreuses nouveautés :

@@ -1,3 +1,7 @@
+---
+translatedFrom: e59bb4181634f5b2f2ec924e8f19cd5f9b7f469a
+---
+
 # Fresco 1.0
 
 A primeira versão estável do Fresco. Hospede-o em seu próprio servidor, envie protocolos que você criou no Architect e deixe os participantes realizarem entrevistas do Network Canvas no navegador. [Leia as notas de versão](https://github.com/complexdatacollective/Fresco/releases/tag/v1.0.0).

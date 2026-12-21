@@ -4,7 +4,15 @@ import { join } from 'node:path';
 import csv from 'csvtojson';
 import { z } from 'zod';
 
-import type { Locale } from '~/lib/i18n/locales';
+import { defaultLocale, type Locale } from '~/lib/i18n/locales';
+import {
+  csvColumn,
+  localizedCell,
+  localizedCsvFields,
+  type LocalizedCsvFile,
+  translatedLocales,
+  withoutFrontmatter,
+} from '~/lib/i18n/localizedContent';
 import { isUpdateDate } from '~/lib/updateDates';
 
 export type NewsItem = { id: string; title: string; href: string };
@@ -76,106 +84,52 @@ const publicationYear = z
   .trim()
   .regex(/^\d{4}$/, 'must be a four-digit year');
 
+const optionalText = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => value || undefined);
+
+// Each localized field's English column is required. A translated column may be
+// empty until the translation pass, and the site then shows the English.
+function localizedColumns(file: LocalizedCsvFile) {
+  const columns: Record<string, typeof requiredText | typeof optionalText> = {};
+  for (const field of localizedCsvFields[file]) {
+    columns[csvColumn(field, defaultLocale)] = requiredText;
+    for (const locale of translatedLocales) {
+      columns[csvColumn(field, locale)] = optionalText;
+    }
+  }
+  return columns;
+}
+
 const publicationRowSchema = z
   .object({
     id,
-    'title_en': requiredText,
-    'title_es': requiredText,
-    'title_zh-Hans': requiredText,
-    'title_zh-Hant': requiredText,
-    'title_de': requiredText,
-    'title_nl': requiredText,
-    'title_pt-BR': requiredText,
-    'title_it': requiredText,
-    'title_fr': requiredText,
-    'title_ar': requiredText,
-    'source_en': requiredText,
-    'source_es': requiredText,
-    'source_zh-Hans': requiredText,
-    'source_zh-Hant': requiredText,
-    'source_de': requiredText,
-    'source_nl': requiredText,
-    'source_pt-BR': requiredText,
-    'source_it': requiredText,
-    'source_fr': requiredText,
-    'source_ar': requiredText,
-    'authors': requiredText,
-    'href': httpsUrl,
-    'year': publicationYear,
+    ...localizedColumns('publications.csv'),
+    authors: requiredText,
+    href: httpsUrl,
+    year: publicationYear,
   })
   .strict();
 
 const grantRowSchema = z
   .object({
     id,
-    'title_en': requiredText,
-    'title_es': requiredText,
-    'title_zh-Hans': requiredText,
-    'title_zh-Hant': requiredText,
-    'title_de': requiredText,
-    'title_nl': requiredText,
-    'title_pt-BR': requiredText,
-    'title_it': requiredText,
-    'title_fr': requiredText,
-    'title_ar': requiredText,
-    'pis_en': requiredText,
-    'pis_es': requiredText,
-    'pis_zh-Hans': requiredText,
-    'pis_zh-Hant': requiredText,
-    'pis_de': requiredText,
-    'pis_nl': requiredText,
-    'pis_pt-BR': requiredText,
-    'pis_it': requiredText,
-    'pis_fr': requiredText,
-    'pis_ar': requiredText,
-    'description_en': requiredText,
-    'description_es': requiredText,
-    'description_zh-Hans': requiredText,
-    'description_zh-Hant': requiredText,
-    'description_de': requiredText,
-    'description_nl': requiredText,
-    'description_pt-BR': requiredText,
-    'description_it': requiredText,
-    'description_fr': requiredText,
-    'description_ar': requiredText,
-    'logo': publicImage,
-    'logo_alt_en': requiredText,
-    'logo_alt_es': requiredText,
-    'logo_alt_zh-Hans': requiredText,
-    'logo_alt_zh-Hant': requiredText,
-    'logo_alt_de': requiredText,
-    'logo_alt_nl': requiredText,
-    'logo_alt_pt-BR': requiredText,
-    'logo_alt_it': requiredText,
-    'logo_alt_fr': requiredText,
-    'logo_alt_ar': requiredText,
-    'href': httpsUrl,
+    ...localizedColumns('grants.csv'),
+    logo: publicImage,
+    href: httpsUrl,
   })
   .strict();
 
 const teamMemberRowSchema = z
   .object({
     id,
-    'name': requiredText,
-    'institution_en': requiredText,
-    'institution_es': requiredText,
-    'institution_zh-Hans': requiredText,
-    'institution_zh-Hant': requiredText,
-    'institution_de': requiredText,
-    'institution_nl': requiredText,
-    'institution_pt-BR': requiredText,
-    'institution_it': requiredText,
-    'institution_fr': requiredText,
-    'institution_ar': requiredText,
-    'photo': publicImage,
+    ...localizedColumns('core-team.csv'),
+    name: requiredText,
+    photo: publicImage,
   })
   .strict();
-
-const optionalText = z
-  .string()
-  .trim()
-  .optional()
-  .transform((value) => value || undefined);
 
 const updateRowSchema = z
   .object({
@@ -263,31 +217,6 @@ async function parseCsv<Row extends { id: string }>(
   return rows;
 }
 
-function localized(
-  locale: Locale,
-  english: string,
-  spanish: string,
-  simplifiedChinese: string,
-  traditionalChinese: string,
-  german: string,
-  dutch: string,
-  brazilianPortuguese: string,
-  italian: string,
-  french: string,
-  arabic: string,
-): string {
-  if (locale === 'es') return spanish;
-  if (locale === 'zh-Hans') return simplifiedChinese;
-  if (locale === 'zh-Hant') return traditionalChinese;
-  if (locale === 'de') return german;
-  if (locale === 'nl') return dutch;
-  if (locale === 'pt-BR') return brazilianPortuguese;
-  if (locale === 'it') return italian;
-  if (locale === 'fr') return french;
-  if (locale === 'ar') return arabic;
-  return english;
-}
-
 export async function loadSiteContent(
   locale: Locale,
   contentDirectory = join(process.cwd(), 'content'),
@@ -301,109 +230,25 @@ export async function loadSiteContent(
   return {
     publications: publicationRows.map((row) => ({
       id: row.id,
-      title: localized(
-        locale,
-        row.title_en,
-        row.title_es,
-        row['title_zh-Hans'],
-        row['title_zh-Hant'],
-        row.title_de,
-        row.title_nl,
-        row['title_pt-BR'],
-        row.title_it,
-        row.title_fr,
-        row.title_ar,
-      ),
-      source: localized(
-        locale,
-        row.source_en,
-        row.source_es,
-        row['source_zh-Hans'],
-        row['source_zh-Hant'],
-        row.source_de,
-        row.source_nl,
-        row['source_pt-BR'],
-        row.source_it,
-        row.source_fr,
-        row.source_ar,
-      ),
+      title: localizedCell(row, 'title', locale),
+      source: localizedCell(row, 'source', locale),
       authors: row.authors,
       href: row.href,
       year: row.year,
     })),
     grants: grantRows.map((row) => ({
       id: row.id,
-      title: localized(
-        locale,
-        row.title_en,
-        row.title_es,
-        row['title_zh-Hans'],
-        row['title_zh-Hant'],
-        row.title_de,
-        row.title_nl,
-        row['title_pt-BR'],
-        row.title_it,
-        row.title_fr,
-        row.title_ar,
-      ),
-      pis: localized(
-        locale,
-        row.pis_en,
-        row.pis_es,
-        row['pis_zh-Hans'],
-        row['pis_zh-Hant'],
-        row.pis_de,
-        row.pis_nl,
-        row['pis_pt-BR'],
-        row.pis_it,
-        row.pis_fr,
-        row.pis_ar,
-      ),
-      description: localized(
-        locale,
-        row.description_en,
-        row.description_es,
-        row['description_zh-Hans'],
-        row['description_zh-Hant'],
-        row.description_de,
-        row.description_nl,
-        row['description_pt-BR'],
-        row.description_it,
-        row.description_fr,
-        row.description_ar,
-      ),
+      title: localizedCell(row, 'title', locale),
+      pis: localizedCell(row, 'pis', locale),
+      description: localizedCell(row, 'description', locale),
       logo: row.logo,
-      logoAlt: localized(
-        locale,
-        row.logo_alt_en,
-        row.logo_alt_es,
-        row['logo_alt_zh-Hans'],
-        row['logo_alt_zh-Hant'],
-        row.logo_alt_de,
-        row.logo_alt_nl,
-        row['logo_alt_pt-BR'],
-        row.logo_alt_it,
-        row.logo_alt_fr,
-        row.logo_alt_ar,
-      ),
+      logoAlt: localizedCell(row, 'logo_alt', locale),
       href: row.href,
     })),
     coreTeam: teamRows.map((row) => ({
       id: row.id,
       name: row.name,
-      institution: localized(
-        locale,
-        row.institution_en,
-        row.institution_es,
-        row['institution_zh-Hans'],
-        row['institution_zh-Hant'],
-        row.institution_de,
-        row.institution_nl,
-        row['institution_pt-BR'],
-        row.institution_it,
-        row.institution_fr,
-        row.institution_ar,
-      ),
+      institution: localizedCell(row, 'institution', locale),
       photo: row.photo,
     })),
   };
@@ -421,40 +266,34 @@ const updateTextRules = {
   { summary: boolean; details: boolean }
 >;
 
-async function readUpdateText(
+async function readUpdateFile(
   contentDirectory: string,
-  updateId: string,
-  locale: Locale,
-) {
-  // British English differs from American English only where an update says
-  // so, so it falls back to the American text.
-  const candidates = locale === 'en-GB' ? ['en-GB', 'en-US'] : [locale];
-  for (const candidate of candidates) {
-    const filename = `updates/${updateId}.${candidate}.md`;
-    try {
-      const source = await readFile(join(contentDirectory, filename), 'utf8');
-      return { filename, source };
-    } catch (error) {
-      const missing =
-        error instanceof Error && 'code' in error && error.code === 'ENOENT';
-      if (!missing) throw error;
-    }
+  filename: string,
+): Promise<string | undefined> {
+  try {
+    return await readFile(join(contentDirectory, filename), 'utf8');
+  } catch (error) {
+    const missing =
+      error instanceof Error && 'code' in error && error.code === 'ENOENT';
+    if (missing) return undefined;
+    throw error;
   }
-  throw new Error(`updates/${updateId}.${locale}.md: missing translation`);
 }
 
-function parseUpdateText(
+/** The title, summary and details of an update file, checked against its prominence. */
+export function parseUpdateText(
   filename: string,
   source: string,
   prominence: UpdateProminence,
 ) {
-  const heading = /^# (.+)\n?/.exec(source.replace(/\r\n/g, '\n'));
+  const text = withoutFrontmatter(source.replace(/\r\n/g, '\n'));
+  const heading = /^# (.+)\n?/.exec(text);
   const title = heading?.[1]?.trim();
   if (!heading || !title) {
     throw new Error(`${filename}: title: must start with a "# " heading`);
   }
 
-  const body = source.replace(/\r\n/g, '\n').slice(heading[0].length);
+  const body = text.slice(heading[0].length);
   const [summaryPart = '', detailsPart, ...rest] = body.split(DETAILS_MARKER);
   if (rest.length > 0) {
     throw new Error(`${filename}: details: must have one ${DETAILS_MARKER}`);
@@ -482,23 +321,52 @@ function parseUpdateText(
   return { title, summary, details };
 }
 
+type UpdateRow = z.output<typeof updateRowSchema>;
+
+export function readUpdateRows(contentDirectory: string): Promise<UpdateRow[]> {
+  return parseCsv(contentDirectory, 'updates.csv', updateRowSchema);
+}
+
+// An update is shown in English until it is translated. British English
+// differs from American English only where an update has an en-GB file. A
+// translation that no longer fits the update's prominence (the English was
+// restructured after it was made) is also replaced by the English until the
+// translation pass; the translation guard reports it.
+async function readUpdateText(
+  contentDirectory: string,
+  row: UpdateRow,
+  locale: Locale,
+) {
+  const englishFile = `updates/${row.id}.${defaultLocale}.md`;
+  const englishSource = await readUpdateFile(contentDirectory, englishFile);
+  if (englishSource === undefined) {
+    throw new Error(`${englishFile}: missing`);
+  }
+  const english = parseUpdateText(englishFile, englishSource, row.prominence);
+  if (locale === defaultLocale) return english;
+
+  const filename = `updates/${row.id}.${locale}.md`;
+  const source = await readUpdateFile(contentDirectory, filename);
+  if (source === undefined) return english;
+  try {
+    return parseUpdateText(filename, source, row.prominence);
+  } catch {
+    return english;
+  }
+}
+
 export async function loadUpdates(
   locale: Locale,
   contentDirectory = join(process.cwd(), 'content'),
 ): Promise<Update[]> {
-  const rows = await parseCsv(contentDirectory, 'updates.csv', updateRowSchema);
+  const rows = await readUpdateRows(contentDirectory);
 
   const updates = await Promise.all(
     rows.map(async (row) => {
-      const { filename, source } = await readUpdateText(
+      const { title, summary, details } = await readUpdateText(
         contentDirectory,
-        row.id,
+        row,
         locale,
-      );
-      const { title, summary, details } = parseUpdateText(
-        filename,
-        source,
-        row.prominence,
       );
       return {
         id: row.id,

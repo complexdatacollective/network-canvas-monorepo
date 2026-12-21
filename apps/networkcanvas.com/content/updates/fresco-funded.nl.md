@@ -1,3 +1,7 @@
+---
+translatedFrom: 77351985164f25a4d648c7a651386f5940008d95
+---
+
 # Project Fresco gefinancierd: Interviewer in de webbrowser
 
 Een NIH-supplement financiert een pilot van 12 maanden om Interviewer naar de webbrowser te brengen, zodat deelnemers interviews op afstand kunnen afronden zonder een app te installeren. [Lees de aankondiging](https://community.networkcanvas.com/t/17).

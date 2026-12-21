@@ -1,3 +1,7 @@
+---
+translatedFrom: 77351985164f25a4d648c7a651386f5940008d95
+---
+
 # Le projet Fresco est financé : Interviewer dans le navigateur web
 
 Un financement complémentaire des NIH soutient un projet pilote de 12 mois visant à porter Interviewer dans le navigateur web, afin que les personnes participantes puissent réaliser des entretiens à distance sans installer d’application. [Lire l’annonce](https://community.networkcanvas.com/t/17).

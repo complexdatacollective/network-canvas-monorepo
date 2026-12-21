@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
+  blockingIssues,
   checkCatalogFreshness,
   checkCatalogLoaders,
   checkFullLocale,
@@ -125,8 +126,8 @@ describe('the package’s own protocolBuilder.* catalogs', () => {
       const sources = readTranslationSources(localesDir, locale);
       const issues =
         locale.split('-')[0] === SOURCE_LOCALE
-          ? checkOverrideLocale(committedEn, catalog, sources)
-          : checkFullLocale(committedEn, catalog, sources);
+          ? blockingIssues(checkOverrideLocale(committedEn, catalog, sources))
+          : blockingIssues(checkFullLocale(committedEn, catalog, sources));
       expect(issues, `protocolBuilder catalog issues for ${locale}`).toEqual(
         [],
       );

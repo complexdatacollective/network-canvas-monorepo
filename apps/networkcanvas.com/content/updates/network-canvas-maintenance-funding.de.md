@@ -1,3 +1,7 @@
+---
+translatedFrom: 9e7032a87fdb8d5b6b7bfb08b04e87129a99e014
+---
+
 # Joshua Melville erhält zwei Jahre NIH-Förderung zur Pflege von Network Canvas
 
 Das National Institute on Drug Abuse hat Joshua Melville, dem leitenden Entwickler von Network Canvas, einen NIH Research Specialist Award (R50) für Forschungssoftware-Ingenieurinnen und -Ingenieure zugesprochen. Er finanziert zwei Jahre Arbeit von Juli 2026 bis Juni 2028, damit Network Canvas als Open-Science-Software wartbar, sicher und nachhaltig bleibt.

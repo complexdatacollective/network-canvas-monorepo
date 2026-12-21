@@ -9,6 +9,7 @@
     "build": "node scripts/build.mjs",
     "preview": "vite preview",
     "test": "vitest run --project=unit --project=scripts",
+    "test:translations": "vitest run --project=unit src/i18n/__tests__/catalogs.test.ts",
     "test:storybook": "vitest run --project=storybook",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build --stats-json",

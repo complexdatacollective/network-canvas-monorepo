@@ -1,3 +1,7 @@
+---
+translatedFrom: 4eb4bba8b4ac671d3d9f818468ccc552e9633f27
+---
+
 # Network Canvas 6.0：首个稳定版本
 
 经过四年的开发和测试，Interviewer、Architect 和 Server 作为稳定、免费、开源的软件正式发布，用于设计、开展和管理社会网络访谈。[阅读公告](https://www.oii.ox.ac.uk/new-software-tool-to-help-researchers-with-complex-social-network-data-collection-projects-could-be-used-to-fight-covid-19/)。

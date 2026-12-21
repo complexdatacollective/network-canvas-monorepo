@@ -1,3 +1,7 @@
+---
+translatedFrom: 4eb4bba8b4ac671d3d9f818468ccc552e9633f27
+---
+
 # Network Canvas 6.0 : la première version stable
 
 Après quatre ans de développement et de tests, Interviewer, Architect et Server sont publiés en version stable, sous forme de logiciels libres et gratuits pour concevoir, mener et gérer des entretiens sur les réseaux sociaux. [Lire l’annonce](https://www.oii.ox.ac.uk/new-software-tool-to-help-researchers-with-complex-social-network-data-collection-projects-could-be-used-to-fight-covid-19/).

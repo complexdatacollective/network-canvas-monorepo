@@ -1,3 +1,7 @@
+---
+translatedFrom: 77351985164f25a4d648c7a651386f5940008d95
+---
+
 # Finanziato il progetto Fresco: Interviewer nel browser
 
 Un supplemento NIH finanzia un progetto pilota di 12 mesi per portare Interviewer nel browser, così i partecipanti possono completare le interviste a distanza senza installare un’app. [Leggi l’annuncio](https://community.networkcanvas.com/t/17).

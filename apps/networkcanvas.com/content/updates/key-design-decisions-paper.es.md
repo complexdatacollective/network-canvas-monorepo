@@ -1,3 +1,7 @@
+---
+translatedFrom: f35cfcc66654cd4f91f824e150744ee529d69a22
+---
+
 # Artículo: decisiones clave en el diseño de Network Canvas
 
 Los estudios de redes basados en autoinformes suelen ser complejos y gravosos, tanto durante la entrevista como al gestionar los datos después. En este artículo, publicado en Social Networks, el equipo describe las decisiones que hay detrás del conjunto de herramientas de Network Canvas: Architect para diseñar protocolos de entrevista, Interviewer para administrarlos en pantallas táctiles y Server para gestionar el despliegue y exportar los datos.

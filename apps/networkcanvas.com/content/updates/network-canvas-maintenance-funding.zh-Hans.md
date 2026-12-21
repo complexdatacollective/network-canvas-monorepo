@@ -1,3 +1,7 @@
+---
+translatedFrom: 9e7032a87fdb8d5b6b7bfb08b04e87129a99e014
+---
+
 # Joshua Melville 获得两年 NIH 资助，用于维护 Network Canvas
 
 美国国家药物滥用研究所（NIDA）向 Network Canvas 首席开发人员 Joshua Melville 授予了面向研究软件工程师的 NIH 研究专员奖（R50）。该奖项资助 2026 年 7 月至 2028 年 6 月为期两年的工作，使 Network Canvas 作为开放科学软件保持可维护、安全和可持续。

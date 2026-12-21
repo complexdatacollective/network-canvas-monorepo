@@ -1,3 +1,7 @@
+---
+translatedFrom: f35cfcc66654cd4f91f824e150744ee529d69a22
+---
+
 # 论文：Network Canvas 设计中的关键决策
 
 自我报告式网络研究往往复杂而繁重，无论是在访谈过程中，还是在之后管理数据时都是如此。在这篇发表于 Social Networks 的论文中，团队阐述了 Network Canvas 套件背后的设计决策：用于设计访谈协议的 Architect、用于在触屏设备上实施访谈的 Interviewer，以及用于管理部署和导出数据的 Server。

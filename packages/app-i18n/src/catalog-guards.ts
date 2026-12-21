@@ -423,45 +423,107 @@ export type TranslationSources = Readonly<Record<string, string>>;
 const quote = (message: string): string =>
   JSON.stringify(message.replaceAll('\n', ' '));
 
+/**
+ * What a locale check found, in two kinds.
+ *
+ * `problems` are defects in what is committed, and fail every pull request: a
+ * blank translation, ICU that does not parse, a translation stamped from
+ * today's English whose arguments do not match it, a record of English for a
+ * message that has no translation.
+ *
+ * `pending` is translation work that has not been done yet: a message with no
+ * translation, a translation of English that has since changed, a translation
+ * that records no English, a translation of a message that no longer exists.
+ * Agents write English only, so an English change leaves this behind on
+ * purpose. It fails only where complete translations are required, which is
+ * the check of a release pull request (`blockingIssues`).
+ */
+export type LocaleCheck = Readonly<{
+  problems: readonly string[];
+  pending: readonly string[];
+}>;
+
+/**
+ * The environment variable that a release check sets to `true`, so that
+ * translation work still pending fails as well as problems do.
+ */
+const REQUIRE_COMPLETE = 'REQUIRE_COMPLETE_TRANSLATIONS';
+
+/** True in the check of a release pull request (see `LocaleCheck`). */
+export function completeTranslationsRequired(): boolean {
+  // Read off `globalThis` rather than through `process` or `node:process`:
+  // browser apps that typecheck this module with their own source (Architect)
+  // declare the `process` global as `undefined`, and that declaration also
+  // types what `node:process` exports.
+  const nodeProcess: unknown = Reflect.get(globalThis, 'process');
+  return (
+    isRecord(nodeProcess) &&
+    isRecord(nodeProcess.env) &&
+    nodeProcess.env[REQUIRE_COMPLETE] === 'true'
+  );
+}
+
+/**
+ * The issues that fail now: every problem, and the pending translation work as
+ * well when complete translations are required. Each pending issue is prefixed
+ * so that a failing release check says what kind of work it is.
+ */
+export function blockingIssues(
+  check: LocaleCheck,
+  requireComplete: boolean = completeTranslationsRequired(),
+): string[] {
+  if (!requireComplete) return [...check.problems];
+  return [
+    ...check.problems,
+    ...check.pending.map((issue) => `translation needed: ${issue}`),
+  ];
+}
+
+type Issues = { problems: string[]; pending: string[] };
+
 const checkEntry = (
   source: ExtractedCatalog,
   sources: TranslationSources,
   id: string,
   translation: string,
-  issues: string[],
+  issues: Issues,
 ): void => {
   const sourceEntry = source[id];
   if (sourceEntry === undefined) {
-    issues.push(`unknown id: ${id}`);
+    // The English was deleted or its id renamed. The translation is unused,
+    // not wrong, and the translation pass removes it.
+    issues.pending.push(`unknown id: ${id}`);
     return;
   }
   if (translation.trim() === '') {
-    issues.push(`blank translation: ${id}`);
+    issues.problems.push(`blank translation: ${id}`);
     return;
   }
   const translatedFrom = sources[id];
+  const current = translatedFrom === sourceEntry.defaultMessage;
   if (translatedFrom === undefined) {
-    issues.push(`no recorded English source: ${id}`);
-  } else if (translatedFrom !== sourceEntry.defaultMessage) {
+    issues.pending.push(`no recorded English source: ${id}`);
+  } else if (!current) {
     // Both sentences and the translation, because the reader's next decision
     // is whether the English edit changed the meaning: most do not — a
     // capitalisation or a comma needs a re-stamp, not a re-translation — and
     // that judgement is only possible with all three in front of them.
-    issues.push(
+    issues.pending.push(
       `translated from older English: ${id} — was ${quote(translatedFrom)}, now ${quote(sourceEntry.defaultMessage)}, translation says ${quote(translation)}`,
     );
   }
   try {
+    const tokens = messageTokens(translation);
+    // A translation of older English is expected to differ from today's
+    // arguments; it is already pending, and retranslating it settles both.
     if (
-      !tokensEqual(
-        messageTokens(sourceEntry.defaultMessage),
-        messageTokens(translation),
-      )
+      current &&
+      !tokensEqual(messageTokens(sourceEntry.defaultMessage), tokens)
     ) {
-      issues.push(`token mismatch: ${id}`);
+      issues.problems.push(`token mismatch: ${id}`);
     }
   } catch {
-    issues.push(`invalid ICU syntax: ${id}`);
+    issues.problems.push(`invalid ICU syntax: ${id}`);
   }
 };
 
@@ -473,19 +535,21 @@ const checkEntry = (
 const checkUnusedSources = (
   catalog: Readonly<Record<string, string>>,
   sources: TranslationSources,
-  issues: string[],
+  issues: Issues,
 ): void => {
   for (const id of Object.keys(sources)) {
     if (catalog[id] === undefined) {
-      issues.push(`recorded English source for an untranslated id: ${id}`);
+      issues.problems.push(
+        `recorded English source for an untranslated id: ${id}`,
+      );
     }
   }
 };
 
 /**
- * A full locale must translate every extracted id, with token parity, no
- * blanks, and a recorded English source that still matches today's English.
- * Issues (empty = pass).
+ * A full locale must, by release, translate every extracted id, with token
+ * parity, no blanks, and a recorded English source that still matches today's
+ * English (see `LocaleCheck` for which of those fail before then).
  *
  * `sources` is required rather than optional: a catalog whose provenance is
  * merely *allowed* is one an adopting package can forget to pass, and the
@@ -496,13 +560,14 @@ export function checkFullLocale(
   sourceCatalog: ExtractedCatalog,
   translations: Readonly<Record<string, string>>,
   recordedSources: TranslationSources,
-): string[] {
+): LocaleCheck {
   const source = lookupTable(sourceCatalog);
   const catalog = lookupTable(translations);
   const sources = lookupTable(recordedSources);
-  const issues: string[] = [];
+  const issues: Issues = { problems: [], pending: [] };
   for (const id of Object.keys(source)) {
-    if (catalog[id] === undefined) issues.push(`untranslated id: ${id}`);
+    if (catalog[id] === undefined)
+      issues.pending.push(`untranslated id: ${id}`);
   }
   for (const [id, translation] of Object.entries(catalog)) {
     checkEntry(source, sources, id, translation, issues);
@@ -514,8 +579,8 @@ export function checkFullLocale(
 /**
  * An override locale (en-GB over en) is a subset: only known ids, with token
  * parity, no blanks, and a recorded English source that still matches today's
- * English; missing ids deliberately fall through to the base. Issues (empty =
- * pass).
+ * English; missing ids deliberately fall through to the base (see
+ * `LocaleCheck` for which of those fail before a release).
  *
  * An override drifts the same way a full locale does, and more quietly: it
  * exists precisely because its wording differs from the base, so a reader
@@ -525,11 +590,11 @@ export function checkOverrideLocale(
   sourceCatalog: ExtractedCatalog,
   overrideCatalog: Readonly<Record<string, string>>,
   recordedSources: TranslationSources,
-): string[] {
+): LocaleCheck {
   const source = lookupTable(sourceCatalog);
   const overrides = lookupTable(overrideCatalog);
   const sources = lookupTable(recordedSources);
-  const issues: string[] = [];
+  const issues: Issues = { problems: [], pending: [] };
   for (const [id, translation] of Object.entries(overrides)) {
     checkEntry(source, sources, id, translation, issues);
   }
@@ -668,7 +733,7 @@ export type LocaleStamp = Readonly<{
  * merely run: the caller prints each id with the English it used to be
  * translated from and the English it is now stamped against, and that pair is
  * the reviewable record of what was accepted. A translated id whose English
- * has been deleted is left unstamped, so it keeps failing as an unknown id
+ * has been deleted is left unstamped, so it stays pending as an unknown id
  * rather than being quietly blessed.
  */
 export function stampTranslationSources(

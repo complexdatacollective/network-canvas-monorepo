@@ -1,3 +1,7 @@
+---
+translatedFrom: 77351985164f25a4d648c7a651386f5940008d95
+---
+
 # Fresco 项目获得资助：网页浏览器中的 Interviewer
 
 NIH 的一项补充资助将支持一个为期 12 个月的试点项目，把 Interviewer 带到网页浏览器中，让参与者无需安装应用即可远程完成访谈。[阅读公告](https://community.networkcanvas.com/t/17)。
