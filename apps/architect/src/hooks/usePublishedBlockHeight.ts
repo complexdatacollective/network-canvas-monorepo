@@ -41,11 +41,18 @@ export function usePublishedBlockHeight<T extends HTMLElement = HTMLElement>(
     const root = document.documentElement;
     const publish = (height: number) => {
       if (height <= 0) return;
-      root.style.setProperty(variable, `${reach(target, height)}px`);
+      const value = `${reach(target, height)}px`;
+      // Setting the variable restyles the whole document, so it is set only
+      // when it changes.
+      if (root.style.getPropertyValue(variable) === value) return;
+      root.style.setProperty(variable, value);
     };
 
-    publish(target.getBoundingClientRect().height);
-
+    // Measured first by the observer, which reports each element when it
+    // starts observing it, after the browser has laid out the page and before
+    // it is painted. Measuring here instead would make the browser lay out
+    // the page while React is still adding to it, and again for the next
+    // reading once the variable has changed.
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
         // The border box, not `contentRect`: an element's own padding is part
