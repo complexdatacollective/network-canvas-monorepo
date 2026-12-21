@@ -620,11 +620,11 @@ describe('TranslationTable: the rows of the Label and dynamic attributes', () =>
     ).toEqual([
       [
         'Codebook · Person · node type',
-        'Label',
+        'label',
         'Dynamic attribute › Nickname',
         'mood › Option 1 label',
       ],
-      ['Codebook · Place · node type', 'Label', 'mood › Option 1 label'],
+      ['Codebook · Place · node type', 'label', 'mood › Option 1 label'],
       ['Codebook · Knows · edge type', 'Dynamic attribute › Time known'],
       ['Codebook · Participant', 'Dynamic attribute › Preferred name'],
     ]);

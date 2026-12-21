@@ -372,7 +372,7 @@ describe('printable summary codebook', () => {
   it('prints a node type’s own Label, with its inline logic as versions', () => {
     renderCodebook();
     const person = section(`entity-${TEXT_PERSON}`);
-    expect(within(person).getByText('Label')).toBeVisible();
+    expect(within(person).getByText('label')).toBeVisible();
     // The reader may draw a version's words across several elements, so the
     // versions are read from the section's text rather than from one node.
     expect(person).toHaveTextContent(/Quiet one/);
@@ -382,7 +382,7 @@ describe('printable summary codebook', () => {
   it('prints the starting Label as any Label, with its inline logic as versions', () => {
     renderCodebook();
     const place = section(`entity-${TEXT_PLACE}`);
-    expect(within(place).getByText('Label')).toBeVisible();
+    expect(within(place).getByText('label')).toBeVisible();
     expect(place).toHaveTextContent(/Node/);
   });
 

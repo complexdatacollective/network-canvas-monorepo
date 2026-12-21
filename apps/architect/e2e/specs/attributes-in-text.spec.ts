@@ -568,7 +568,7 @@ test.describe('a Label pill', () => {
     await page.getByRole('button', { name: 'Edit prompt' }).click();
     const prompt = page.getByRole('textbox', { name: 'Prompt text' });
     await expect(prompt).toBeEditable();
-    await expectPillNames(prompt, ['First node: Label', 'Second node: Label']);
+    await expectPillNames(prompt, ['First node: label', 'Second node: label']);
 
     await prompt.locator('[data-inline-value]').first().click();
     const popover = page.getByRole('dialog', { name: 'Label of a node type' });

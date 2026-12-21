@@ -228,7 +228,7 @@ describe('the codebook’s editors', () => {
       name: 'Edit this dynamic attribute',
     });
     expect(within(dialog).getByRole('textbox', { name: /^Name/ })).toHaveValue(
-      'Label',
+      'label',
     );
   });
 

@@ -20,9 +20,9 @@ const messages = defineMessages({
 export const nodeLabelNameMessages = defineMessages({
   labelName: {
     id: 'protocolBuilder.codebookEntity.labelName',
-    defaultMessage: 'Label',
+    defaultMessage: 'label',
     description:
-      'The name of the dynamic attribute that every node type has, which labels each node: in the list of a node type’s dynamic attributes on its card, in the node type editor, and in the dialog that edits it.',
+      'The name of the dynamic attribute that every node type has, which labels each node: in the list of a node type’s dynamic attributes on its card, in the node type editor, and in the dialog that edits it. Written in lowercase, like the names that researchers give to dynamic attributes.',
   },
 });
 

@@ -372,7 +372,7 @@ describe('the pairs that a dyad census prompt asks about', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'The participant is shown two nodes at a time and answers yes or no. Each pair of nodes is shown once. A yes creates an edge of type knows between the two nodes. Write a yes-or-no question about the two nodes. To show the labels of the two nodes in the question, choose “First node: Label” and “Second node: Label” from the Attribute menu in the toolbar.',
+        'The participant is shown two nodes at a time and answers yes or no. Each pair of nodes is shown once. A yes creates an edge of type knows between the two nodes. Write a yes-or-no question about the two nodes. To show the labels of the two nodes in the question, choose “First node: label” and “Second node: label” from the Attribute menu in the toolbar.',
       ),
     ).toBeInTheDocument();
   });

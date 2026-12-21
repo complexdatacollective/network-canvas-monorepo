@@ -507,7 +507,7 @@ describe('the wording of a node entry’s form', () => {
       .map((option) => option.textContent ?? '');
     // The caption can show the family member's own attributes and label,
     // and nothing of the two nodes an edge joins.
-    expect(offered.some((label) => label.startsWith('Label'))).toBe(true);
+    expect(offered.some((label) => label.startsWith('label'))).toBe(true);
     expect(offered.some((label) => label.startsWith('fm_name'))).toBe(true);
     expect(
       offered.filter(

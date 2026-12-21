@@ -123,9 +123,9 @@ const dynamicAttributeMessages = defineMessages({
   nameReserved: {
     id: 'protocolBuilder.dynamicAttributeDialog.nameReserved',
     defaultMessage:
-      'The name “Label” is reserved for the label that every node type has. Choose another name.',
+      'The name “label” is reserved for the label that every node type has. Choose another name.',
     description:
-      'Shown under the name field of a dynamic attribute of a node type when the researcher names it “Label”. Every node type has a dynamic attribute with that name, which is its label. The name that is refused is the English word “Label”, whatever language the interface is in, so keep “Label” in English; you may add the name under which the label is shown in your language.',
+      'Shown under the name field of a dynamic attribute of a node type when the researcher names it “label”. Every node type has a dynamic attribute with that name, which is its label. The name that is refused is the English word “label”, whatever language the interface is in, so keep “label” in English; you may add the name under which the label is shown in your language.',
   },
   createAndInsert: {
     id: 'protocolBuilder.dynamicAttributeDialog.createAndInsert',
@@ -237,7 +237,7 @@ const editedPart = (entityDefinition: EntityDefinition, id: string) => {
 /**
  * What is wrong with the name of the dynamic attribute `id` of an entity
  * type: none, one that cannot be stored, one that an attribute or another
- * dynamic attribute of the type already has, or “Label” on a node type.
+ * dynamic attribute of the type already has, or “label” on a node type.
  * Encoded (`createMessageError`).
  */
 const dynamicAttributeNameIssue = (

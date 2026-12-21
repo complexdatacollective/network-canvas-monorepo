@@ -392,7 +392,7 @@ const KNOWS_TYPE_ID = testTypeId('knows');
  * The protocol of `pipedTextProtocol`, with a friendship edge type and a
  * Dyad Census stage over the person type, before the Information stage,
  * whose prompt names the pair on screen by their Labels:
- * "Do {First node: Label} and {Second node: Label} know each other?".
+ * "Do {First node: label} and {Second node: label} know each other?".
  */
 export function protocolWithCensus(): CurrentProtocol {
   const protocol = pipedTextProtocol();

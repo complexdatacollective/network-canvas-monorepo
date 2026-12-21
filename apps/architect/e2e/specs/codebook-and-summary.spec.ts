@@ -748,7 +748,7 @@ test.describe('the Label of a node type', () => {
       .getByRole('list', { name: 'Dynamic attributes' })
       .getByRole('listitem')
       .first();
-    await expect(first).toContainText('Label');
+    await expect(first).toContainText('label');
     await expect(first.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
 
     await dialog.getByRole('button', { name: 'Edit the Label' }).click();
@@ -757,7 +757,7 @@ test.describe('the Label of a node type', () => {
     });
     await expect(labelDialog).toBeVisible();
     const name = labelDialog.getByRole('textbox', { name: /^Name/ });
-    await expect(name).toHaveValue('Label');
+    await expect(name).toHaveValue('label');
     await expect(name).toBeDisabled();
 
     // The starting Label's logic, which an edit changes.

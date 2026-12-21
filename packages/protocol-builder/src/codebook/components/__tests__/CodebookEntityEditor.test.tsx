@@ -846,7 +846,7 @@ describe('a node type’s Label', () => {
       name: 'Edit this dynamic attribute',
     });
     const name = within(dialog).getByRole('textbox', { name: /^Name/ });
-    expect(name).toHaveValue('Label');
+    expect(name).toHaveValue('label');
     expect(name).toBeDisabled();
   });
   it('refuses to save a Label that has no wording, and says what to do instead', async () => {
@@ -953,7 +953,7 @@ describe('the dynamic attributes of an entity type', () => {
       within(list)
         .getAllByRole('listitem')
         .map((item) => item.querySelector('span')?.textContent),
-    ).toEqual(['Label', 'Mood', 'Unused']);
+    ).toEqual(['label', 'Mood', 'Unused']);
   });
 
   it('refuses to delete one that text shows, and deletes one that no text shows', async () => {

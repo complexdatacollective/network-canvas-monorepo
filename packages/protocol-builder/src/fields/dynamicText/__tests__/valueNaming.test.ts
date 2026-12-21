@@ -42,11 +42,11 @@ const read = (name: string) =>
 
 describe('the names of a node’s Label and dynamic attributes', () => {
   it.each<readonly [LabelledDynamicValueRole, string]>([
-    ['node', 'Label'],
-    ['dyadSource', 'First node: Label'],
-    ['dyadTarget', 'Second node: Label'],
-    ['edgeFrom', 'First node: Label'],
-    ['edgeTo', 'Second node: Label'],
+    ['node', 'label'],
+    ['dyadSource', 'First node: label'],
+    ['dyadTarget', 'Second node: label'],
+    ['edgeFrom', 'First node: label'],
+    ['edgeTo', 'Second node: label'],
   ])('names the Label of %s as “%s”', (role, shown) => {
     const name = dynamicValueNameFor({ kind: 'label', role });
     expect(read(name)).toBe(shown);

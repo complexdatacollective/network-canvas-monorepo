@@ -506,7 +506,7 @@ export const Label: Story = {
     const list = canvas.getByRole('list', { name: 'Dynamic attributes' });
     const [first] = within(list).getAllByRole('listitem');
     if (first === undefined) throw new Error('expected the Label’s row');
-    await expect(first.querySelector('span')?.textContent).toBe('Label');
+    await expect(first.querySelector('span')?.textContent).toBe('label');
     await expect(
       within(first).queryByRole('button', { name: /^Delete/ }),
     ).not.toBeInTheDocument();
@@ -520,7 +520,7 @@ export const Label: Story = {
       }),
     );
     const name = dialog.getByRole('textbox', { name: /^Name/ });
-    await expect(name).toHaveValue('Label');
+    await expect(name).toHaveValue('label');
     await expect(name).toBeDisabled();
     await expect(
       await dialog.findByRole('textbox', { name: /Value/ }),
@@ -543,7 +543,7 @@ export const DynamicAttributes: Story = {
       within(list)
         .getAllByRole('listitem')
         .map((item) => item.querySelector('span')?.textContent),
-    ).toEqual(['Label', 'Mood', 'Unused']);
+    ).toEqual(['label', 'Mood', 'Unused']);
 
     await userEvent.click(
       canvas.getByRole('button', { name: 'Delete dynamic attribute Mood' }),
@@ -570,7 +570,7 @@ export const DynamicAttributes: Story = {
         within(list)
           .getAllByRole('listitem')
           .map((item) => item.querySelector('span')?.textContent),
-      ).toEqual(['Label', 'Mood', 'Nickname', 'Unused']),
+      ).toEqual(['label', 'Mood', 'Nickname', 'Unused']),
     );
   },
 };

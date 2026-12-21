@@ -88,7 +88,7 @@ The hint for **Prompt text** says what the participant sees, and which way each 
 
 Read more about [prompts](https://documentation.networkcanvas.com/design-protocols/key-concepts/prompts).
 
-> Do: In your prompt, name the two alters that the participant is comparing. Choose **Attribute** in the prompt's toolbar, and then choose **First node: Label** and **Second node: Label**. They are the first options in the **First node** and **Second node** groups of the menu. Read more about [piped text](https://documentation.networkcanvas.com/en/design-protocols/key-concepts/piped-text).
+> Do: In your prompt, name the two alters that the participant is comparing. Choose **Attribute** in the prompt's toolbar, and then choose **First node: label** and **Second node: label**. They are the first options in the **First node** and **Second node** groups of the menu. Read more about [piped text](https://documentation.networkcanvas.com/en/design-protocols/key-concepts/piped-text).
 
 When a prompt has more than one node type, piped text in that prompt can show only each alter's label, because the two alters can be of different types. When the prompts of the stage have more than one node type between them, the conditions in a prompt's text can test only edges and the ego.
 

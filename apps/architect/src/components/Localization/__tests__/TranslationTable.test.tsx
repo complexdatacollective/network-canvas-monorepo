@@ -199,10 +199,10 @@ describe('TranslationTable', () => {
     renderTable(protocol);
 
     const headers = rowHeaders().map(rowName);
-    expect(headers).toContain('Label');
+    expect(headers).toContain('label');
     expect(headers).toContain('Dynamic attribute › Nickname');
     // One row each: neither has versions of its own.
-    expect(headers.filter((header) => header === 'Label')).toHaveLength(1);
+    expect(headers.filter((header) => header === 'label')).toHaveLength(1);
     expect(
       headers.filter((header) => header?.startsWith('Dynamic attribute ›')),
     ).toHaveLength(1);
@@ -212,7 +212,7 @@ describe('TranslationTable', () => {
     renderTable();
 
     const row = rowHeaders()
-      .find((header) => rowName(header) === 'Label')
+      .find((header) => rowName(header) === 'label')
       ?.closest('tr');
     if (!row) throw new Error('expected the Label row');
     const english = within(row).getAllByRole('cell')[0];
@@ -260,7 +260,7 @@ describe('TranslationTable', () => {
       'Content',
       // The person type's Label, which it starts with, and its one answer
       // option.
-      'Label',
+      'label',
       'closeness › Option 1 label',
       // The words the interview itself shows, which Network Canvas supplies
       // in all three languages.

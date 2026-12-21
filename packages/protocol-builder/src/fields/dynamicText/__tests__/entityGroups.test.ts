@@ -89,8 +89,8 @@ describe('the groups of the Insert attribute menu', () => {
       {
         id: 'node-label',
         entity: 'Node',
-        label: 'Label',
-        options: ['Label'],
+        label: 'label',
+        options: ['label'],
         action: undefined,
       },
       {
@@ -198,7 +198,7 @@ describe('the groups of the Insert attribute menu', () => {
       entity: { id: 'node', label: 'Node' },
       options: [
         {
-          label: 'Label',
+          label: 'label',
           unavailableReason:
             'Available when Placing nodes is set to Tap to place',
         },
@@ -457,7 +457,7 @@ describe('the values that a parameter of a function can read', () => {
         accepts: { type: 'text', refusesEncrypted: false },
       },
     );
-    expect(listed(groups)).not.toContain('Label');
+    expect(listed(groups)).not.toContain('label');
     expect(listed(groups)).not.toContain('Nickname');
   });
 });

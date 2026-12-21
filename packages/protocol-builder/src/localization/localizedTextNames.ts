@@ -63,9 +63,9 @@ const messages = defineMessages({
   },
   nodeTypeLabel: {
     id: 'protocolBuilder.localizedTextNames.nodeTypeLabel',
-    defaultMessage: 'Label',
+    defaultMessage: 'label',
     description:
-      'Names the Label of a node type where its translatable string is listed without its translation, such as in the translation table. The Label is what is shown on every node of the type during the interview, such as the person’s name.',
+      'Names the Label of a node type where its translatable string is listed without its translation, such as in the translation table. The Label is what is shown on every node of the type during the interview, such as the person’s name. Written in lowercase, like the names that researchers give to dynamic attributes.',
   },
   promptPosition: {
     id: 'protocolBuilder.localizedTextNames.promptPosition',
