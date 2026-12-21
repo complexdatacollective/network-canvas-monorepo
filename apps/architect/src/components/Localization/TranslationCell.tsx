@@ -23,6 +23,7 @@ import {
   markdownElementsFor,
   RenderMarkdown,
 } from '@codaco/fresco-ui/RenderMarkdown';
+import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
 import {
   AssetBlockLine,
   createAssetBlockImages,
@@ -239,14 +240,18 @@ const translatedLocales = (
   localization: ProtocolLocalization,
 ) => localization.locales.filter((locale) => Object.hasOwn(value, locale));
 
-const headingAsParagraph = ({ children }: { children?: ReactNode }) => (
-  <p className="mb-2 font-semibold last:mb-0">{children}</p>
-);
+// A heading in a cell looks as it does in the cell's editor and the stage
+// editor (`headingVariants`), but is drawn as a paragraph: a heading element
+// would add to the page's outline from inside a table cell.
+const headingAsParagraph = (level: 'h1' | 'h2' | 'h3' | 'h4') =>
+  function CellHeading({ children }: { children?: ReactNode }) {
+    return <p className={headingVariants({ level })}>{children}</p>;
+  };
 
 // What a cell draws text with: what the interview draws it with, but for
-// links. Headings would add to the page's outline from inside a table cell,
-// and a link would add a stop to the Tab order between cells, so a cell
-// draws headings as bold lines and links as their text.
+// headings, drawn as paragraphs (`headingAsParagraph`), and links. A link
+// would add a stop to the Tab order between cells, so a cell draws a link as
+// its text.
 const cellMarkdownElements = (singleLine: boolean) =>
   markdownElementsFor(singleLine).filter((element) => element !== 'a');
 
@@ -256,12 +261,12 @@ const CellParagraph = ({ children }: { children?: ReactNode }) => (
 
 const cellMarkdownComponents = {
   p: CellParagraph,
-  h1: headingAsParagraph,
-  h2: headingAsParagraph,
-  h3: headingAsParagraph,
-  h4: headingAsParagraph,
-  h5: headingAsParagraph,
-  h6: headingAsParagraph,
+  h1: headingAsParagraph('h1'),
+  h2: headingAsParagraph('h2'),
+  h3: headingAsParagraph('h3'),
+  h4: headingAsParagraph('h4'),
+  h5: headingAsParagraph('h4'),
+  h6: headingAsParagraph('h4'),
 };
 
 /** The file a block names, as the protocol being translated holds it. */
@@ -641,7 +646,6 @@ const CELL_EDITOR_CLASSES = cx(
   '[&:not([data-block-frames-host])>:first-child]:px-3',
   '[&[data-block-frames-host]>:first-child]:ps-11 [&[data-block-frames-host]>:first-child]:pe-14 [&[data-block-frames-host]>:first-child]:pb-6',
   '[&_.tiptap.ProseMirror]:min-h-0 [&>:first-child>.tiptap]:py-0',
-  '[&_.tiptap_:is(h1,h2,h3,h4)]:mt-0 [&_.tiptap_:is(h1,h2,h3,h4)]:mb-2 [&_.tiptap_:is(h1,h2,h3,h4)]:font-[inherit] [&_.tiptap_:is(h1,h2,h3,h4)]:text-base [&_.tiptap_:is(h1,h2,h3,h4)]:font-semibold',
   '[&_[role=toolbar]]:sticky [&_[role=toolbar]]:top-(--translation-table-sticky-top) [&_[role=toolbar]]:z-1 [&_[role=toolbar]]:mx-0.5 [&_[role=toolbar]]:mt-0.5 [&_[role=toolbar]]:w-auto [&_[role=toolbar]]:min-w-0 [&_[role=toolbar]]:px-1 [&_[role=toolbar]]:py-1',
 );
 
