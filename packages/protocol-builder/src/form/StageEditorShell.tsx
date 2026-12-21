@@ -578,16 +578,21 @@ function StageEditorFormBody({
         );
         elsewhere.set(result.elsewhere);
         if (storeApi === undefined) return;
-        // A field left empty is not shown as an error: its section reads as
-        // not finished, which is what an empty required value is (see
-        // `SectionOutlineStore.attributeIssues`). Wording with no text in the
-        // default language is empty too. Any other failing rule is shown at
-        // its field, so the list of problems names it.
+        // Until a save is refused, a field left empty is not shown as an
+        // error: its section reads as not finished, which is what an empty
+        // required value is (see `SectionOutlineStore.attributeIssues`).
+        // Wording with no text in the default language is empty too. Any
+        // other failing rule is shown at its field, so the list of problems
+        // names it. Once a save is refused, an empty field shows its error
+        // too, as the list leaves it to the field to say: one drawn only
+        // after the refusal (its part of the stage opened later) was not
+        // there to be checked by the save.
         const state = storeApi.getState();
         const defaultLocale = latestLocalization()?.defaultLocale;
         for (const name of Object.keys(result.fields)) {
           if ((state.getFieldErrors(name)?.length ?? 0) > 0) continue;
           if (
+            !reporting &&
             isUnansweredWording(state.getFieldState(name)?.value, defaultLocale)
           ) {
             continue;
