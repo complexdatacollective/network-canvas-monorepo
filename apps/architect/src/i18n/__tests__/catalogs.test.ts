@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
+  blockingIssues,
   checkCatalogFreshness,
   checkCatalogLoaders,
   checkFullLocale,
@@ -76,16 +77,24 @@ describe('Architect catalog contract', () => {
     }
   }, 120_000);
   it('ships every full locale complete, and the sparse British English overrides reviewed, with identical ICU arguments and rich tags', () => {
-    expect(checkFullLocale(en, es, esSources)).toEqual([]);
-    expect(checkFullLocale(en, zhHans, zhHansSources)).toEqual([]);
-    expect(checkFullLocale(en, zhHant, zhHantSources)).toEqual([]);
-    expect(checkFullLocale(en, de, deSources)).toEqual([]);
-    expect(checkFullLocale(en, nl, nlSources)).toEqual([]);
-    expect(checkFullLocale(en, ptBR, ptBRSources)).toEqual([]);
-    expect(checkFullLocale(en, italian, italianSources)).toEqual([]);
-    expect(checkFullLocale(en, fr, frSources)).toEqual([]);
-    expect(checkFullLocale(en, ar, arSources)).toEqual([]);
-    expect(checkOverrideLocale(en, enGb, enGbSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(en, es, esSources))).toEqual([]);
+    expect(blockingIssues(checkFullLocale(en, zhHans, zhHansSources))).toEqual(
+      [],
+    );
+    expect(blockingIssues(checkFullLocale(en, zhHant, zhHantSources))).toEqual(
+      [],
+    );
+    expect(blockingIssues(checkFullLocale(en, de, deSources))).toEqual([]);
+    expect(blockingIssues(checkFullLocale(en, nl, nlSources))).toEqual([]);
+    expect(blockingIssues(checkFullLocale(en, ptBR, ptBRSources))).toEqual([]);
+    expect(
+      blockingIssues(checkFullLocale(en, italian, italianSources)),
+    ).toEqual([]);
+    expect(blockingIssues(checkFullLocale(en, fr, frSources))).toEqual([]);
+    expect(blockingIssues(checkFullLocale(en, ar, arSources))).toEqual([]);
+    expect(blockingIssues(checkOverrideLocale(en, enGb, enGbSources))).toEqual(
+      [],
+    );
   });
   it('keeps the selectable production set inside the shared ecosystem', () => {
     expect(architectProductionLocales.map((x) => x.locale)).toEqual([
@@ -118,19 +127,23 @@ describe('Architect catalog contract', () => {
     const incomplete = { ...es };
     delete incomplete[removed!];
     expect(
-      checkFullLocale(en, incomplete, esSources).some((x) =>
+      checkFullLocale(en, incomplete, esSources).pending.some((x) =>
         x.includes(removed!),
       ),
     ).toBe(true);
-    const corrupt = {
-      ...es,
-      'architect.stageEditor.stageHeading.stageOf': 'Etapa {incorrect}',
-    };
-    expect(
-      checkFullLocale(en, corrupt, esSources).some((x) =>
-        x.includes('architect.stageEditor.stageHeading.stageOf'),
-      ),
-    ).toBe(true);
+    // A translation stamped from today's English whose argument was renamed:
+    // a defect in the catalog, so it fails every pull request.
+    const withArgument = Object.keys(es).find(
+      (key) =>
+        en[key]?.defaultMessage.includes('{') &&
+        esSources[key] === en[key]?.defaultMessage,
+    );
+    if (!withArgument)
+      throw new Error('The fixture needs one current message with an argument');
+    const corrupt = { ...es, [withArgument]: 'Etapa {incorrect}' };
+    expect(checkFullLocale(en, corrupt, esSources).problems).toContain(
+      `token mismatch: ${withArgument}`,
+    );
   });
   it('detects a Spanish message whose English has since been reworded', () => {
     // The failure the other two cannot see. Spanish that was translated from
@@ -146,7 +159,7 @@ describe('Architect catalog contract', () => {
     const issues = checkFullLocale(en, es, {
       ...esSources,
       [id]: 'Your protocol was not downloaded: {assetList}.',
-    }).filter((issue) => issue.includes(id));
+    }).pending.filter((issue) => issue.includes(id));
     expect(issues).toHaveLength(1);
     // The reader is told which English sentence the Spanish was made from and
     // which one it now has to say, because the two together are what decides
@@ -161,7 +174,9 @@ describe('Architect catalog contract', () => {
     if (!id) throw new Error('The fixture needs one translated, recorded id');
     const { [id]: _unrecorded, ...missing } = esSources;
     expect(
-      checkFullLocale(en, es, missing).filter((issue) => issue.includes(id)),
+      checkFullLocale(en, es, missing).pending.filter((issue) =>
+        issue.includes(id),
+      ),
     ).toEqual([`no recorded English source: ${id}`]);
   });
 });

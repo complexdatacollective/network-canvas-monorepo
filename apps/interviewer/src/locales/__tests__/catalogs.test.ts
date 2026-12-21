@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
+  blockingIssues,
   checkCatalogFreshness,
   checkCatalogLoaders,
   checkFullLocale,
@@ -62,37 +63,45 @@ describe('the complete administration catalog', () => {
     }
   });
   it('ships full Spanish with valid ICU and identical placeholder semantics', () => {
-    expect(checkFullLocale(source, es, esSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(source, es, esSources))).toEqual([]);
   });
   it('ships full Simplified Chinese with valid ICU and identical placeholder semantics', () => {
-    expect(checkFullLocale(source, zhHans, zhHansSources)).toEqual([]);
+    expect(
+      blockingIssues(checkFullLocale(source, zhHans, zhHansSources)),
+    ).toEqual([]);
   });
   it('ships full Traditional Chinese with valid ICU and identical placeholder semantics', () => {
-    expect(checkFullLocale(source, zhHant, zhHantSources)).toEqual([]);
+    expect(
+      blockingIssues(checkFullLocale(source, zhHant, zhHantSources)),
+    ).toEqual([]);
   });
 
   it('ships full German with valid ICU and identical placeholder semantics', () => {
-    expect(checkFullLocale(source, de, deSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(source, de, deSources))).toEqual([]);
   });
 
   it('ships full Dutch with valid ICU and identical placeholder semantics', () => {
-    expect(checkFullLocale(source, nl, nlSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(source, nl, nlSources))).toEqual([]);
   });
 
   it('ships full Brazilian Portuguese with valid ICU and identical placeholder semantics', () => {
-    expect(checkFullLocale(source, ptBR, ptBRSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(source, ptBR, ptBRSources))).toEqual(
+      [],
+    );
   });
 
   it('ships full Italian with valid ICU and identical placeholder semantics', () => {
-    expect(checkFullLocale(source, italian, italianSources)).toEqual([]);
+    expect(
+      blockingIssues(checkFullLocale(source, italian, italianSources)),
+    ).toEqual([]);
   });
 
   it('ships full French with valid ICU and identical placeholder semantics', () => {
-    expect(checkFullLocale(source, fr, frSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(source, fr, frSources))).toEqual([]);
   });
 
   it('ships full Arabic with valid ICU and identical placeholder semantics', () => {
-    expect(checkFullLocale(source, ar, arSources)).toEqual([]);
+    expect(blockingIssues(checkFullLocale(source, ar, arSources))).toEqual([]);
   });
   it('loads each committed catalog through its own locale loader', async () => {
     expect(
@@ -100,7 +109,9 @@ describe('the complete administration catalog', () => {
     ).toEqual([]);
   });
   it('ships only reviewed British differences and inherits the English base', async () => {
-    expect(checkOverrideLocale(source, enGb, enGbSources)).toEqual([]);
+    expect(
+      blockingIssues(checkOverrideLocale(source, enGb, enGbSources)),
+    ).toEqual([]);
     expect(Object.keys(enGb).length).toBeGreaterThan(0);
     expect(Object.keys(enGb).length).toBeLessThan(Object.keys(source).length);
     for (const [id, value] of Object.entries(enGb))

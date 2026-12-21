@@ -1,3 +1,7 @@
+---
+translatedFrom: 8bc3bc45f502947e23834fef8112f6f751846480
+---
+
 # Artikel: Network Canvas im International Journal of Epidemiology
 
 Soziale Einflüsse und Kontaktnetzwerke sind zentral für das Verständnis von Gesundheitsverhalten und der Ausbreitung von Krankheiten, doch die meiste Umfragesoftware ist nicht dafür gebaut, sie zu erfassen. Dieser Artikel stellt Epidemiologinnen und Epidemiologen Network Canvas als durchgängigen Arbeitsablauf zum Entwerfen und Durchführen von Netzwerkinterviews vor.

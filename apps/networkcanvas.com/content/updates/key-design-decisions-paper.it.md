@@ -1,3 +1,7 @@
+---
+translatedFrom: f35cfcc66654cd4f91f824e150744ee529d69a22
+---
+
 # Articolo: le decisioni chiave nella progettazione di Network Canvas
 
 Gli studi sulle reti basati su dati autodichiarati sono spesso complessi e gravosi, sia durante l’intervista sia nella successiva gestione dei dati. In questo articolo su Social Networks, il team descrive le decisioni alla base della suite Network Canvas: Architect per progettare i protocolli di intervista, Interviewer per somministrarli su touchscreen e Server per gestire l’installazione ed esportare i dati.

@@ -36,8 +36,10 @@ function SelectedCount({ count }: { count: number }) {
 
 The host loads the catalogs of `common`, each consumed package, and its own app,
 one locale at a time (see [Loading catalogs](#loading-catalogs)). Every locale
-in `ecosystemLocales` has a complete catalog in each catalog-owning shared
-package, except `en-GB`, which is a sparse reviewed English override. English
+in `ecosystemLocales` has a catalog in each catalog-owning shared package,
+complete whenever it is released, except `en-GB`, which is a sparse reviewed
+English override. Between releases a catalog can lack messages, and a missing
+message is shown in English (see [Translation provenance](#translation-provenance)). English
 `src/locales/en.json` files are generated extraction artifacts, never runtime
 imports: descriptor defaults provide the English runtime fallback. Keep
 application catalogs under `src/locales/<canonical-BCP-47-tag>.json` for
@@ -373,8 +375,8 @@ it.
 
 Changing an English sentence invalidates its translations. Each locale catalog
 has a committed record of the English its entries were made from, in a sibling
-`src/locales/<tag>.source.json`, and the catalog guards fail when a recorded
-sentence no longer matches today's `en.json`.
+`src/locales/<tag>.source.json`, and the catalog guards report a translation
+whose recorded sentence no longer matches today's `en.json`.
 
 Without it a reworded English string leaves every translation saying the old
 thing with every other guard still green: the catalog is complete, the ICU
@@ -383,11 +385,31 @@ is not hypothetical — it shipped a Spanish string telling researchers a
 protocol had been downloaded after the English had been changed to say that no
 file was written at all.
 
-So, when the English behind a translation changes:
+Agents write English only, so an English edit is committed without touching
+its translations. The guards sort what they find into two kinds
+(`LocaleCheck` in `@codaco/app-i18n/catalog-guards`):
 
-1. `pnpm --filter <pkg> i18n:extract` regenerates `en.json`, and the guard
-   starts failing with the id, the English it was translated from, the English
-   it says now, and the translation itself.
+- **Problems** are defects in a committed catalog: a blank translation, ICU
+  that does not parse, a translation stamped from today's English whose
+  arguments or tags do not match it, or a record for a message that has no
+  translation. They fail every pull request.
+- **Pending** translation work is what an English edit leaves behind: a
+  message with no translation, a translation of older English, a translation
+  with no record, or a translation of a message that no longer exists. It
+  fails only when `REQUIRE_COMPLETE_TRANSLATIONS=true`, which the
+  `release-translations` CI job sets on the Version Packages, Documentation and
+  Website release PRs.
+
+Each package runs its guards alone with `pnpm --filter <pkg> test:translations`.
+`blockingIssues` turns a `LocaleCheck` into the list that a test asserts is
+empty. Until the translation pass, a missing message is shown in English, and a
+stale one is shown as it was last translated.
+
+In the translation pass before a release (the `verifying-translations` skill):
+
+1. `REQUIRE_COMPLETE_TRANSLATIONS=true pnpm --filter <pkg> test:translations`
+   lists each pending entry. A stale entry gives the id, the English it was
+   translated from, the English it says now, and the translation itself.
 2. Decide, per id, from those three sentences. Most English edits are
    editorial — a capitalisation, a comma, a synonym — and the translation still
    says the right thing. Some change the meaning, and the translation has to be
@@ -410,10 +432,11 @@ habit that would make this guard worthless.
 ## Verification
 
 Run each owner's `i18n:extract` script and commit the generated English catalog.
-The catalog guards check freshness, IDs, translator descriptions, complete
-Spanish, sparse British English, valid ICU, placeholder/rich-text parity, that
-every committed catalog has a loader that loads it, and that every translation
-still records the English it was made from.
+The catalog guards check freshness, IDs, translator descriptions, valid ICU,
+placeholder and rich-text parity, and that every committed catalog has a
+loader that loads it. On a release PR they also check that every full locale
+is complete and that every translation and British English override still
+records the English it was made from.
 Also audit rendered surfaces and copy generated outside JSX: a complete
 catalog cannot find strings that were never extracted. Exercise production
 builds, live locale changes, host preference persistence, and independently

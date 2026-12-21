@@ -1,0 +1,342 @@
+{
+  "core-team.csv": {
+    "kate-banner": {
+      "institution": "Northwestern University"
+    },
+    "michelle-birkett": {
+      "institution": "Northwestern University"
+    },
+    "caden-buckhalt": {
+      "institution": "Northwestern University"
+    },
+    "noshir-contractor": {
+      "institution": "Northwestern University"
+    },
+    "bernie-hogan": {
+      "institution": "University of Oxford"
+    },
+    "patrick-janulis": {
+      "institution": "Northwestern University"
+    },
+    "joshua-melville": {
+      "institution": "Northwestern University"
+    },
+    "gregory-phillips-ii": {
+      "institution": "Northwestern University"
+    }
+  },
+  "grants.csv": {
+    "caregiver-networks-alzheimers": {
+      "title": "Measuring Caregiver Networks of Older Adults with Alzheimer's Disease",
+      "pis": "PIs: Lee A. Lindquist, Michelle Birkett (R01AG083034)",
+      "description": "Uses Network Canvas to map caregiving networks around people with Alzheimer’s disease and related dementias, identifying relationship patterns associated with patient and caregiver well-being.",
+      "logo_alt": "Northwestern University"
+    },
+    "aware-cohort-network-factors": {
+      "title": "Examining Social Ecological and Network Factors to Assess Epidemiological Risk in a Large National Cohort of Cisgender Women",
+      "pis": "PIs: Rebecca Schnall, Amy Kristen Johnson, Mirjam-Colette Kempf (R01AI172469)",
+      "description": "Uses Network Canvas within the national AWARE cohort to examine how women’s social, sexual, and drug-use networks shape HIV vulnerability and opportunities for prevention.",
+      "logo_alt": "Columbia University Irving Medical Center"
+    },
+    "game-changers-cervical-cancer": {
+      "title": "A Hybrid Implementation-Effectiveness Trial of Game Changers for Cervical Cancer Prevention in Uganda",
+      "pis": "PIs: Glenn J. Wagner, Laura M. Bogart, Rhoda K. Wanyenze (R01CA282284)",
+      "description": "Uses Network Canvas to evaluate the effectiveness of the Game Changers program, which empowers women to advocate for cervical cancer screening in their social networks in Uganda.",
+      "logo_alt": "RAND"
+    },
+    "geographic-variation-addiction-treatment": {
+      "title": "Geographic Variation in Opioid Addiction Treatment (GATE)",
+      "pis": "PI: Carrie Beth Oser (R01DA048876)",
+      "description": "Uses Network Canvas to examine how social relationships and community conditions shape opioid treatment and health outcomes among rural and urban people leaving prison.",
+      "logo_alt": "University of Kentucky"
+    },
+    "reducing-obesity-social-ties": {
+      "title": "Reducing Obesity Using Social Ties (ROBUST)",
+      "pis": "PI: Erica Phillips (R01DK135949)",
+      "description": "Uses Network Canvas to explore how social support, conflict, and network structure influence weight loss during a lifestyle intervention for Black and Hispanic adults with obesity.",
+      "logo_alt": "Weill Cornell Medicine"
+    }
+  },
+  "publications.csv": {
+    "digiprep-social-network-dissemination-prep-transgender-women": {
+      "title": "P-971. DigiPrEP: A Social Network-Based Approach to Disseminating a Culturally Tailored Digital Intervention to Improve Bundled PrEP and Gender-Affirming Therapy Uptake Among Black and Latina Transgender Women",
+      "source": "Open Forum Infectious Diseases"
+    },
+    "role-social-network-approaches-public-health-interventions": {
+      "title": "The role of social network approaches in Public Health interventions",
+      "source": "London School of Hygiene & Tropical Medicine Doctoral Thesis"
+    },
+    "beyond-generalizations-adolescent-social-networks-american-indian-communities": {
+      "title": "Beyond generalizations: Understanding adolescent social networks in American Indian communities",
+      "source": "PLOS One"
+    },
+    "correlates-cervical-cancer-screening-social-network-members-uganda": {
+      "title": "Correlates of cervical cancer screening among social network members of screened women in Uganda",
+      "source": "PEC Global"
+    },
+    "how-social-milieus-evaluate-each-other-mentality-inter-group-politics": {
+      "title": "How Social Milieus Evaluate Each Other. Effects of Mentality on Inter-group Politics",
+      "source": "Zeitschrift für Soziologie"
+    },
+    "loneliness-connection-personal-networks-perinatal-opioid-use-disorder": {
+      "title": "Loneliness, connection, and personal networks among perinatal individuals with opioid use disorder: A convergent parallel mixed methods study",
+      "source": "Journal of Substance Use and Addiction Treatment"
+    },
+    "feasibility-acceptability-enhanced-social-network-strategy-us-south": {
+      "title": "Assessing the Feasibility and Acceptability of Implementing an Enhanced Social Network Strategy to Reduce HIV Within Recent Transmission Networks in the US South",
+      "source": "AIDS and Behavior"
+    },
+    "authority-brokerage-mental-health-self-diagnosis": {
+      "title": "Authority Brokerage in Mental Health Self-diagnosis",
+      "source": "Social Science & Medicine"
+    },
+    "cognitive-interviewing-network-canvas-young-cancer-survivors": {
+      "title": "Using Cognitive Interviewing to Assess the Feasibility and Acceptability of the Network Canvas Platform for Social Network Data Collection Among Adolescent and Young Adult Survivors of Cancer: Pilot Descriptive Study",
+      "source": "JMIR Formative Research"
+    },
+    "which-relationships-last-supportive-tie-retention-sober-active-recovery": {
+      "title": "Which Relationships Last? Predictors of Supportive Tie Retention and Network Structural Change in a Sober-Active Recovery Community",
+      "source": "Substance Use: Research and Treatment"
+    },
+    "language-brokering-bilingual-cognition-context": {
+      "title": "Language Brokering and Bilingual Cognition: The Influence of Context on Bilingual Cognitive Processes",
+      "source": "University of California, Irvine Doctoral Dissertation"
+    },
+    "sexual-partner-typologies-latino-men-miami": {
+      "title": "Sexual Partner Typologies Among Latino Men Living in Miami, Florida: A Multilevel Latent Class Analysis",
+      "source": "Archives of Sexual Behavior"
+    },
+    "optimizing-peer-led-health-interventions-fishermen-malawi": {
+      "title": "Optimizing peer-led health interventions: A social network analysis approach for identifying influential fishermen in Malawi",
+      "source": "PLOS Global Public Health"
+    },
+    "exploring-remote-work-social-support-conflict": {
+      "title": "Exploring the relationship of remote work to social support and conflict: a study in Switzerland, Spain, Germany, and the Netherlands",
+      "source": "University of Geneva Master's Thesis"
+    },
+    "mediators-hiv-prevention-advocacy-training": {
+      "title": "Mediators of the effects of an HIV prevention advocacy training intervention on prevention advocacy among persons living with HIV in Uganda",
+      "source": "Journal of Behavioral Medicine"
+    },
+    "collegiality-headteachers-inter-organisational-school-networks": {
+      "title": "Collegiality among headteachers in the formation and sustainability of inter-organisational school networks",
+      "source": "British Journal of Sociology of Education"
+    },
+    "preexposure-prophylaxis-communication-latino-men": {
+      "title": "Preexposure Prophylaxis (PrEP) Communication Between PrEP-Eligible Latino Men: an Egocentric Analysis of Dyadic Characteristics and Behaviors",
+      "source": "Prevention Science"
+    },
+    "tangrams-codeswitching-corpus": {
+      "title": "The Tangrams Codeswitching Corpus",
+      "source": "Scientific Data"
+    },
+    "covid-vaccine-willingness-rural-south-africa": {
+      "title": "The association of individual, interpersonal and social support factors with willingness to vaccinate against COVID-19 in rural South Africa",
+      "source": "Vaccine"
+    },
+    "chinese-students-social-networks-second-language-identity": {
+      "title": "Understanding Chinese Students' Social Networks and Second Language Identity Construction During Study Abroad in the UK",
+      "source": "European Journal of Education"
+    },
+    "you-cant-get-away-from-social": {
+      "title": "You “can't get away from the social”: Individual, relational, and contextual influences on mental health and substance use-related help-seeking among people in contact with the criminal justice system",
+      "source": "PLOS One"
+    },
+    "comparing-name-generator-designs": {
+      "title": "Comparing name generator designs in panel personal network data: implications for alter re-elicitation in a rural field setting",
+      "source": "Field Methods"
+    },
+    "social-network-analysis-schizophrenia": {
+      "title": "Social Network Analysis in Schizophrenia: What it Adds to our Understanding of Social Functioning and Loneliness",
+      "source": "Schizophrenia Bulletin Open"
+    },
+    "hiv-disclosure-prevention-advocacy": {
+      "title": "HIV Disclosure and Prevention Advocacy Partially Mediate Advocacy Training Intervention Effect on Reduced Internalized HIV Stigma",
+      "source": "AIDS and Behavior"
+    },
+    "understanding-substance-use-alaska-native-youth": {
+      "title": "Understanding Substance Use in Alaska Native Youth—A Social Network Perspective",
+      "source": "BMC Public Health"
+    },
+    "structural-embeddedness-tourism-social-entrepreneurship": {
+      "title": "Structural embeddedness as a moderator of network resource mobilisation in tourism social entrepreneurship",
+      "source": "Journal of Destination Marketing & Management"
+    },
+    "hiv-concealment-victimization-adolescents": {
+      "title": "HIV Concealment and Victimization Among Adolescents with HIV (AWH): The Moderating Role of Emotional Social Support",
+      "source": "AIDS and Behavior"
+    },
+    "building-computational-literacy-sociology": {
+      "title": "Building Computational Literacy in Undergraduate Sociology Using Software: An Example in Teaching Social Network Analysis",
+      "source": "Teaching Sociology"
+    },
+    "preparados-model-hiv-prevention": {
+      "title": "The PrEParados Model: A Community-Based Approach to Engaging Preexposure Prophylaxis-Eligible Men Into HIV Prevention Programs, South Florida, 2022–2023",
+      "source": "American Journal of Public Health"
+    },
+    "understanding-social-prescribing-disadvantaged-settings": {
+      "title": "Understanding social prescribing in socially and economically disadvantaged settings: a mixed-methods study of link worker interactions and networks",
+      "source": "University of Oxford Doctoral Thesis"
+    },
+    "hybrid-mixed-methods-life-course-transitions": {
+      "title": "A hybrid mixed methods design for understanding decision making, social structure, and network dynamics of life course transitions",
+      "source": "Social Networks"
+    },
+    "networks-esol-young-learners": {
+      "title": "The role of networks in ESOL young learners' education",
+      "source": "Networks and Urban Systems Centre"
+    },
+    "social-relational-context-mental-health": {
+      "title": "How Social-Relational Context Impacts the Mental Health of Adolescent and Young Adults Living with and Without HIV in Mozambique: A Social Network Analysis Study",
+      "source": "Journal of Epidemiology and Global Health"
+    },
+    "invisible-illness-and-self": {
+      "title": "Invisible Illness and the Self: Exploring the Interplay of Migraine, Social Networks, and Identity",
+      "source": "ProQuest Dissertation"
+    },
+    "birth-household-skin-bacterial-communities": {
+      "title": "Birth and household exposures are associated with changes to skin bacterial communities during infancy",
+      "source": "Evolution, Medicine, and Public Health"
+    },
+    "bribery-social-norms-healthcare": {
+      "title": "Addressing Bribery and Associated Social Norms in Healthcare: Results of a Behaviour Change Intervention in Tanzania",
+      "source": "European Journal of Social Psychology"
+    },
+    "social-network-reductions-schizophrenia": {
+      "title": "Social network reductions are associated with negative symptoms in schizophrenia",
+      "source": "Social Psychiatry and Psychiatric Epidemiology"
+    },
+    "college-student-support-systems": {
+      "title": "“There Are Support resources, but They Are Kind of Hidden”: Social Network Analysis of College Students’ Support Systems in Relation to Type 1 Diabetes Management",
+      "source": "Frontiers in Human Dynamics"
+    },
+    "institutional-support-networks-peru": {
+      "title": "Las marcas de lo institucional en el funcionamiento de las redes de apoyo: el caso de docentes peruanos en tiempos de pandemia",
+      "source": "revista hispana para el análisis de redes sociales"
+    },
+    "systems-approach-multilingual-language-attitudes": {
+      "title": "A systems approach to multilingual language attitudes: A case study of Montréal, Québec, Canada.",
+      "source": "International Journal of Bilingualism"
+    },
+    "quantifying-impact-farmers-social-networks": {
+      "title": "Quantifying the impact of farmers' social networks on the effectiveness of climate change mitigation policies in agriculture.",
+      "source": "Journal of Agricultural Economics"
+    },
+    "online-media-use-covid-19": {
+      "title": "Online media use and COVID-19 vaccination in real-world personal networks.",
+      "source": "medRxiv"
+    },
+    "correlates-hiv-prevention-advocacy-persons": {
+      "title": "Correlates of HIV Prevention Advocacy by Persons Living with HIV in Kampala, Uganda: A Cross-sectional Evaluation of a Conceptual Model.",
+      "source": "International Journal of Behavioral Medicine"
+    },
+    "resilience-promoting-social-networks-unpaid": {
+      "title": "Resilience Promoting Social Networks Among Unpaid Dementia Caregivers: An Exploratory Project Protocol.",
+      "source": "Research Square"
+    },
+    "characteristics-received-hiv-prevention-advocacy": {
+      "title": "Characteristics of Received HIV Prevention Advocacy from Persons Living with HIV in Uganda, and Associations with HIV Testing and Condom Use Among Social Network Members.",
+      "source": "AIDS and Behavior"
+    },
+    "tribal-reservation-adolescent-connections-protocol": {
+      "title": "Tribal Reservation Adolescent Connections Study: A study protocol using mixed methods for examining social networks and associated outcomes among American Indian youth on a Northern Plains reservation",
+      "source": "Child Abuse & Neglect"
+    },
+    "feasibility-social-network-analysis-outcomes": {
+      "title": "Feasibility of social network analysis to study outcomes of children with medical complexity.",
+      "source": "Journal of Hospital Medicine"
+    },
+    "social-support-networks-incarcerated-women": {
+      "title": "Social support networks of incarcerated women with opioid use disorder: Differences associated with jail-based substance use treatment.",
+      "source": "Journal of Substance Use and Addiction Treatment"
+    },
+    "making-it-easier-live-you": {
+      "title": "Making It Easier to Live, You Know?” A Qualitative Study of the Impact of Hoarding Behaviours and Social Networks on Older People’s Supported Housing Decisions",
+      "source": "Health & Social Care in the Community"
+    },
+    "social-networks-american-indian-youth": {
+      "title": "Social networks of American Indian youth on a Northern Plains reservation.",
+      "source": "Connections"
+    },
+    "processed-food-intake-assortativity-personal": {
+      "title": "Processed food intake assortativity in the personal networks of East European older adults",
+      "source": "medRxiv"
+    },
+    "effects-peer-advocacy-intervention-cervical": {
+      "title": "Effects of a peer advocacy intervention on cervical cancer screening among social network members: results of a randomized controlled trial in Uganda",
+      "source": "Journal of behavioral medicine"
+    },
+    "test-prep-assessing-reach-adoption": {
+      "title": "“Test-To-PrEP”: Assessing Reach and Adoption of a New Approach to Increase HIV Testing and PrEP Knowledge Using HIV Self-Test Kit Distribution Through PrEP Clients' Social Networks",
+      "source": "Journal of Acquired Immune Deficiency Syndromes"
+    },
+    "network-canvas-open-source-tool": {
+      "title": "Network canvas: an open-source tool for capturing social and contact network data",
+      "source": "International Journal of Epidemiology"
+    },
+    "social-sexual-networks-people-newly": {
+      "title": "Social/Sexual Networks of People Newly Diagnosed with HIV in Ibadan, Nigeria",
+      "source": "AIDS and behavior"
+    },
+    "social-network-based-group-intervention": {
+      "title": "Social network-based group intervention to promote uptake of cervical cancer screening in Uganda: study protocol for a pilot randomized controlled trial",
+      "source": "Pilot and feasibility studies"
+    },
+    "co-rumination-social-networks": {
+      "title": "Co-Rumination in Social Networks",
+      "source": "Emerging Adulthood"
+    },
+    "feasibility-acceptability-sociocentric-network-based": {
+      "title": "Feasibility and acceptability of a sociocentric network-based recruitment method for HIV prevention programming for Black, Latino, and Caribbean sexual and gender minorities in NYC",
+      "source": "AcademyHealth Conference on the Science of Dissemination and Implementation"
+    },
+    "integrating-disseminating-pre-exposure-prophylaxis": {
+      "title": "Integrating and disseminating pre-exposure prophylaxis (PrEP) screening and dispensing for black men who have sex with men in Atlanta, Georgia: Protocol for community pharmacies",
+      "source": "JMIR research protocols"
+    },
+    "tracking-trajectories-international-students-pragmatic": {
+      "title": "Tracking the trajectories of international students’ pragmatic choices in studying abroad in China: a social network perspective",
+      "source": "Language culture and curriculum"
+    },
+    "network-canvas-key-decisions-design": {
+      "title": "Network Canvas: Key decisions in the design of an interviewer assisted network data collection software suite",
+      "source": "Social networks"
+    },
+    "think-aloud-method-assess-feasibility": {
+      "title": "Using the think-aloud method to assess the feasibility and acceptability of Network Canvas among Black men who have sex with men and transgender persons: Qualitative analysis",
+      "source": "JMIR formative research"
+    },
+    "social-network-data-swiss-farmers": {
+      "title": "Social network data of Swiss farmers related to agricultural climate change mitigation",
+      "source": "Data in brief"
+    },
+    "assessing-stability-egocentric-networks-over": {
+      "title": "Assessing the stability of egocentric networks over time using the digital participant-aided sociogram tool Network Canvas",
+      "source": "Network science (Cambridge University Press)"
+    },
+    "mhealth-prototype-pilot-protocol-enhance": {
+      "title": "MHEALTH PROTOTYPE AND PILOT PROTOCOL TO ENHANCE SOCIAL SUPPORT FOR PERSONS LIVING WITH DEMENTIA",
+      "source": "Innovation in Aging"
+    },
+    "utilization-avoidance-sexual-health-services": {
+      "title": "Utilization and avoidance of sexual health services and providers by YMSM and transgender youth assigned male at birth in Chicago",
+      "source": "AIDS care"
+    },
+    "social-network-approach-measure-intersectional": {
+      "title": "A Novel Social Network Approach to Measure Intersectional Stigma Among Latino Men Who Have Sex With Men in San Diego, California (NEXUS): Protocol for a Longitudinal Cohort Study",
+      "source": "JMIR Research Protocols"
+    },
+    "peers-private-businesses-technical-advisors": {
+      "title": "Do peers, private businesses, and technical advisors within Indigenous farmers’ networks encourage or discourage sustainable farm management?",
+      "source": "Journal of Cleaner Production"
+    },
+    "covid-19-prevention-behaviors-congruent": {
+      "title": "COVID-19 prevention behaviors are congruent within social networks of disenfranchised Hispanic and criminal legal involved community members",
+      "source": "Scientific Reports"
+    },
+    "enhanced-social-network-strategy-increase": {
+      "title": "An Enhanced Social Network Strategy to Increase the Uptake of HIV Services: Protocol for Type I Hybrid Implementation Study (Carolinas RESPOND)",
+      "source": "JMIR Public Health and Surveillance"
+    }
+  }
+}

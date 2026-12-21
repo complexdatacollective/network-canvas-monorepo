@@ -96,6 +96,7 @@
     "build-storybook": "storybook build",
     "storybook": "storybook dev -p 6010",
     "test": "vitest run --project=unit",
+    "test:translations": "vitest run --project=unit src/locales/__tests__/catalogs.test.ts",
     "test:storybook": "vitest run --project=storybook",
     "test:watch": "vitest --project=unit",
     "typecheck": "tsc --noEmit"

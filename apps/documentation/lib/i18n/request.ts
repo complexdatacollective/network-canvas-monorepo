@@ -1,6 +1,7 @@
-import { type AbstractIntlMessages, hasLocale } from 'next-intl';
+import { hasLocale } from 'next-intl';
 import { getRequestConfig } from 'next-intl/server';
 
+import { loadMessages } from './messages';
 import { routing } from './routing';
 
 export default getRequestConfig(async ({ requestLocale }) => {
@@ -10,16 +11,9 @@ export default getRequestConfig(async ({ requestLocale }) => {
     ? requested
     : routing.defaultLocale;
 
-  // The catalog is the JSON module's default export. The bundler also exposes
-  // its top-level keys on the module itself, which is why passing the module
-  // happened to work, but the default export is the catalog.
-  const { default: messages }: { default: AbstractIntlMessages } = await import(
-    `~/messages/${locale}.json`
-  );
-
   return {
     locale,
     timeZone: 'Europe/London',
-    messages,
+    messages: await loadMessages(locale),
   };
 });

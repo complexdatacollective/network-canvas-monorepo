@@ -72,7 +72,7 @@ Experience enhanced productivity with our AI Assistant. Trained on the documenta
 
 ### 6. Language Localization
 
-The site is published in English, Spanish and French. Every change to the English must update every published language in the same pull request; a test fails CI otherwise. How translations are made, checked and kept in step with the English is described in [`translation/README.md`](./translation/README.md).
+The site is published in English, Spanish and French. Pull requests change only the English. The translations are brought up to date in a separate translation pass, and a test fails the documentation release pull request while any translation is missing or stale. Until then, a message or navigation label that is not translated yet is shown in English. How translations are made, checked and kept in step with the English is described in [`translation/README.md`](./translation/README.md).
 
 Readers change language with the switcher in the footer. Their choice is stored in the `NEXT_LOCALE` cookie that every Network Canvas website shares, so it carries between the website and the documentation, and the locale edge function reads it before the browser's languages.
 

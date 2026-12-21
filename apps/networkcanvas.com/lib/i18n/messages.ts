@@ -15,24 +15,20 @@ type MessageCatalog = {
   [key: string]: string | MessageCatalog;
 };
 
-type MessageSource = {
-  base: MessageCatalog;
-  overrides?: MessageCatalog;
-};
-
-const messageSources = {
-  'en-US': { base: englishMessages },
-  'en-GB': { base: englishMessages, overrides: britishEnglishOverrides },
-  'es': { base: spanishMessages },
-  'zh-Hans': { base: simplifiedChineseMessages },
-  'zh-Hant': { base: traditionalChineseMessages },
-  'de': { base: germanMessages },
-  'nl': { base: dutchMessages },
-  'pt-BR': { base: brazilianPortugueseMessages },
-  'it': { base: italianMessages },
-  'fr': { base: frenchMessages },
-  'ar': { base: arabicMessages },
-} satisfies Record<Locale, MessageSource>;
+// British English contains only the messages that differ from American English.
+const translations = {
+  'en-US': {},
+  'en-GB': britishEnglishOverrides,
+  'es': spanishMessages,
+  'zh-Hans': simplifiedChineseMessages,
+  'zh-Hant': traditionalChineseMessages,
+  'de': germanMessages,
+  'nl': dutchMessages,
+  'pt-BR': brazilianPortugueseMessages,
+  'it': italianMessages,
+  'fr': frenchMessages,
+  'ar': arabicMessages,
+} satisfies Record<Locale, MessageCatalog>;
 
 function isMessageCatalog(
   value: string | MessageCatalog | undefined,
@@ -40,20 +36,26 @@ function isMessageCatalog(
   return typeof value === 'object' && value !== null;
 }
 
-function mergeMessages(
-  base: MessageCatalog,
-  overrides: MessageCatalog,
+// The English messages, with each one replaced by its translation where the
+// translation has it. Ordinary pull requests change only the English, so a
+// message added since the last translation pass is shown in English, and a
+// message that the English no longer has is left out.
+function withEnglishFallback(
+  english: MessageCatalog,
+  translated: MessageCatalog,
 ): MessageCatalog {
-  const merged: MessageCatalog = { ...base };
+  const merged: MessageCatalog = {};
 
-  for (const key of Object.keys(overrides)) {
-    const baseValue = merged[key];
-    const overrideValue = overrides[key];
-
-    if (isMessageCatalog(baseValue) && isMessageCatalog(overrideValue)) {
-      merged[key] = mergeMessages(baseValue, overrideValue);
-    } else if (overrideValue !== undefined) {
-      merged[key] = overrideValue;
+  for (const [key, englishValue] of Object.entries(english)) {
+    const translatedValue = translated[key];
+    if (isMessageCatalog(englishValue)) {
+      merged[key] = withEnglishFallback(
+        englishValue,
+        isMessageCatalog(translatedValue) ? translatedValue : {},
+      );
+    } else {
+      merged[key] =
+        typeof translatedValue === 'string' ? translatedValue : englishValue;
     }
   }
 
@@ -61,10 +63,5 @@ function mergeMessages(
 }
 
 export function loadLocaleMessages(locale: Locale): MessageCatalog {
-  const source = messageSources[locale];
-  if ('overrides' in source) {
-    return mergeMessages(source.base, source.overrides);
-  }
-
-  return source.base;
+  return withEnglishFallback(englishMessages, translations[locale]);
 }

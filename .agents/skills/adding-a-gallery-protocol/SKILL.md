@@ -129,9 +129,10 @@ csv().fromString(fs.readFileSync('content/protocol-gallery.csv','utf8')).then(ro
   and are not translated. The one exception is stage-type names, which come from
   `ProtocolGallery.stageTypes.<StageType>` in `messages/en.json`,
   `messages/es.json`, `messages/zh-Hans.json`, `messages/zh-Hant.json`, `messages/de.json`, `messages/nl.json`, `messages/pt-BR.json`, `messages/it.json` and `messages/fr.json`. Every
-  stage type the current schema defines has an entry today; if a protocol
-  introduces one that does not, add it to every catalog — the message-parity test requires every
-  translated catalog's keys to match English.
+  stage type the current schema defines has an entry today. If a protocol
+  introduces one that does not, add its English name to `messages/en.json`
+  only. The other languages show the English name until the translation pass
+  before the next website release translates it.
 - **`developing-network-canvas-ui`.** Adding a row changes no component code.
   Invoke that skill only if the addition forces a component or copy change, and
   then before the first such edit.

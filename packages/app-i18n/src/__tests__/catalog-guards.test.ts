@@ -6,6 +6,7 @@ import { parse } from '@formatjs/icu-messageformat-parser';
 import { describe, expect, it } from 'vitest';
 
 import {
+  blockingIssues,
   checkCatalogFreshness,
   checkCatalogLoaders,
   checkFullLocale,
@@ -153,11 +154,11 @@ describe('checkFullLocale', () => {
         },
         sources,
       ),
-    ).toEqual([]);
+    ).toEqual({ problems: [], pending: [] });
   });
 
-  it('fails on missing, blank, unknown, token-broken, and invalid entries', () => {
-    const issues = checkFullLocale(
+  it('reports blank, token-broken and invalid entries as problems', () => {
+    const { problems } = checkFullLocale(
       source,
       {
         'app.plain': ' ',
@@ -166,10 +167,8 @@ describe('checkFullLocale', () => {
       },
       sources,
     );
-    expect(issues).toContain('untranslated id: app.count');
-    expect(issues).toContain('blank translation: app.plain');
-    expect(issues).toContain('token mismatch: app.rich');
-    expect(issues).toContain('unknown id: app.extra');
+    expect(problems).toContain('blank translation: app.plain');
+    expect(problems).toContain('token mismatch: app.rich');
     expect(
       checkFullLocale(
         source,
@@ -180,8 +179,33 @@ describe('checkFullLocale', () => {
           'app.price': 'x {price, number, ::currency/GBP}',
         },
         sources,
-      ),
+      ).problems,
     ).toContain('invalid ICU syntax: app.rich');
+  });
+
+  it('reports missing translations and translations of deleted messages as pending', () => {
+    // Agents write English only, so a new message has no translation until
+    // the translation pass before a release, and a deleted one leaves its
+    // translations behind until then.
+    const check = checkFullLocale(
+      source,
+      {
+        'app.plain': 'Guardar',
+        'app.rich': 'Lee <docs>la guía</docs> de {name}',
+        'app.price': 'Cuesta {price, number, ::currency/GBP}',
+        'app.extra': 'x',
+      },
+      {
+        'app.plain': 'Save',
+        'app.rich': 'Read <docs>the guide</docs> for {name}',
+        'app.price': 'Costs {price, number, ::currency/GBP}',
+        'app.extra': 'Extra',
+      },
+    );
+    expect(check).toEqual({
+      problems: [],
+      pending: ['untranslated id: app.count', 'unknown id: app.extra'],
+    });
   });
 
   it('fails a translation that keeps the argument but drops its formatting', () => {
@@ -195,7 +219,7 @@ describe('checkFullLocale', () => {
           'app.price': 'Cuesta {price}',
         },
         sources,
-      ),
+      ).problems,
     ).toEqual(['token mismatch: app.price']);
   });
 });
@@ -204,27 +228,27 @@ describe('checkOverrideLocale', () => {
   it('accepts a sparse subset and rejects unknown or token-broken entries', () => {
     expect(
       checkOverrideLocale(source, { 'app.plain': 'Save' }, pick(['app.plain'])),
-    ).toEqual([]);
+    ).toEqual({ problems: [], pending: [] });
     expect(
       checkOverrideLocale(
         source,
         { 'app.missing': 'x' },
         pick(['app.missing']),
       ),
-    ).toEqual(['unknown id: app.missing']);
+    ).toEqual({ problems: [], pending: ['unknown id: app.missing'] });
     expect(
       checkOverrideLocale(
         source,
         { 'app.rich': 'no tokens' },
         pick(['app.rich']),
-      ),
+      ).problems,
     ).toEqual(['token mismatch: app.rich']);
     expect(
       checkOverrideLocale(
         source,
         { 'app.price': 'Costs {price}' },
         pick(['app.price']),
-      ),
+      ).problems,
     ).toEqual(['token mismatch: app.price']);
   });
 
@@ -241,7 +265,7 @@ describe('checkOverrideLocale', () => {
         withSelect,
         { 'app.gender': '{g, select, other {They}} answered' },
         { 'app.gender': withSelect['app.gender']?.defaultMessage ?? '' },
-      ),
+      ).problems,
     ).toEqual(['token mismatch: app.gender']);
   });
 });
@@ -254,15 +278,16 @@ describe('translation provenance', () => {
     'app.price': 'Cuesta {price, number, ::currency/GBP}',
   };
 
-  it('fails a translation whose English has since been reworded', () => {
+  it('reports a translation whose English has since been reworded', () => {
     // The regression this guard exists for: the English sentence changed
     // meaning, the Spanish still says the old thing, and every other check
     // here passes — the catalog is complete, the tokens match, nothing is
     // blank. Only the recorded source knows.
-    const issues = checkFullLocale(source, complete, {
+    const { problems, pending: issues } = checkFullLocale(source, complete, {
       ...sources,
       'app.plain': 'Download',
     });
+    expect(problems).toEqual([]);
     expect(issues).toHaveLength(1);
     expect(issues[0]).toContain('translated from older English: app.plain');
     // Both sentences and the translation, so the reader can tell a reworded
@@ -272,11 +297,30 @@ describe('translation provenance', () => {
     expect(issues[0]).toContain('"Guardar"');
   });
 
-  it('fails a translation carrying no record of what it was made from', () => {
+  it('reports a translation carrying no record of what it was made from', () => {
     const { 'app.price': _dropped, ...incomplete } = sources;
-    expect(checkFullLocale(source, complete, incomplete)).toEqual([
-      'no recorded English source: app.price',
-    ]);
+    expect(checkFullLocale(source, complete, incomplete)).toEqual({
+      problems: [],
+      pending: ['no recorded English source: app.price'],
+    });
+  });
+
+  it('leaves the arguments of a translation of older English to the translation pass', () => {
+    // The English gained an argument the Spanish has not caught up with. The
+    // mismatch is what retranslating fixes, so it is pending, not a problem.
+    const check = checkFullLocale(
+      {
+        ...source,
+        'app.plain': { defaultMessage: 'Save {name}', description: 'd' },
+      },
+      complete,
+      sources,
+    );
+    expect(check.problems).toEqual([]);
+    expect(check.pending).toHaveLength(1);
+    expect(check.pending[0]).toContain(
+      'translated from older English: app.plain',
+    );
   });
 
   it('fails a record stamped ahead of the translation it vouches for', () => {
@@ -284,7 +328,7 @@ describe('translation provenance', () => {
     // and the record would go green the moment a translation appeared —
     // whatever it said.
     expect(
-      checkOverrideLocale(source, { 'app.plain': 'Save' }, sources),
+      checkOverrideLocale(source, { 'app.plain': 'Save' }, sources).problems,
     ).toEqual([
       'recorded English source for an untranslated id: app.rich',
       'recorded English source for an untranslated id: app.count',
@@ -302,9 +346,12 @@ describe('translation provenance', () => {
         { 'app.plain': 'Save changes' },
         { 'app.plain': 'Store' },
       ),
-    ).toEqual([
-      `translated from older English: app.plain — was "Store", now "Save", translation says "Save changes"`,
-    ]);
+    ).toEqual({
+      problems: [],
+      pending: [
+        `translated from older English: app.plain — was "Store", now "Save", translation says "Save changes"`,
+      ],
+    });
   });
 
   it('accepts exactly what the stamping tool writes, and reports what moved', () => {
@@ -341,7 +388,7 @@ describe('translation provenance', () => {
         { 'app.plain': 'Ya' },
         readTranslationSources(dir, 'es'),
       ),
-    ).toEqual([]);
+    ).toEqual({ problems: [], pending: [] });
 
     // Reword the English: the guard fails, and re-stamping reports the pair a
     // reviewer needs to judge whether re-translating was skipped.
@@ -356,7 +403,7 @@ describe('translation provenance', () => {
         { 'app.plain': { defaultMessage: 'Save changes', description: 'd' } },
         { 'app.plain': 'Ya' },
         readTranslationSources(dir, 'es'),
-      ),
+      ).pending,
     ).toHaveLength(1);
 
     const second = stampTranslationSources(dir);
@@ -374,7 +421,7 @@ describe('translation provenance', () => {
 
   it('leaves a translation whose English was deleted unstamped', () => {
     // Stamping must not paper over a translation for an id that no longer
-    // exists; it stays reportable as an unknown id.
+    // exists; it stays pending as an unknown id.
     const dir = mkdtempSync(join(tmpdir(), 'app-i18n-stamp-'));
     writeFileSync(join(dir, 'en.json'), JSON.stringify({}));
     writeFileSync(join(dir, 'es.json'), JSON.stringify({ 'app.gone': 'Ya' }));
@@ -386,7 +433,27 @@ describe('translation provenance', () => {
         { 'app.gone': 'Ya' },
         readTranslationSources(dir, 'es'),
       ),
-    ).toEqual(['unknown id: app.gone']);
+    ).toEqual({ problems: [], pending: ['unknown id: app.gone'] });
+  });
+});
+
+describe('blockingIssues', () => {
+  const check = {
+    problems: ['blank translation: app.plain'],
+    pending: ['untranslated id: app.count'],
+  };
+
+  it('fails only on problems while translations may be incomplete', () => {
+    expect(blockingIssues(check, false)).toEqual([
+      'blank translation: app.plain',
+    ]);
+  });
+
+  it('fails on pending translation work too where translations must be complete', () => {
+    expect(blockingIssues(check, true)).toEqual([
+      'blank translation: app.plain',
+      'translation needed: untranslated id: app.count',
+    ]);
   });
 });
 
@@ -406,12 +473,14 @@ describe('ids that collide with Object.prototype', () => {
       '{"app.ok": "Guardar", "constructor": "Constructor"}',
     ) as Record<string, string>;
     const recorded = JSON.parse('{"app.ok": "Save"}') as TranslationSources;
-    expect(checkFullLocale(en, es, recorded)).toEqual([
-      'unknown id: constructor',
-    ]);
-    expect(checkOverrideLocale(en, es, recorded)).toEqual([
-      'unknown id: constructor',
-    ]);
+    expect(checkFullLocale(en, es, recorded)).toEqual({
+      problems: [],
+      pending: ['unknown id: constructor'],
+    });
+    expect(checkOverrideLocale(en, es, recorded)).toEqual({
+      problems: [],
+      pending: ['unknown id: constructor'],
+    });
   });
 
   it('reports an unused record under a reserved name', () => {
@@ -421,7 +490,7 @@ describe('ids that collide with Object.prototype', () => {
       '{"app.ok": "Save", "toString": "Save"}',
     ) as TranslationSources;
     const es = JSON.parse('{"app.ok": "Guardar"}') as Record<string, string>;
-    expect(checkFullLocale(en, es, recorded)).toEqual([
+    expect(checkFullLocale(en, es, recorded).problems).toEqual([
       'recorded English source for an untranslated id: toString',
     ]);
   });

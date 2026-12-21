@@ -89,6 +89,7 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
     "test": "vitest --run",
+    "test:translations": "vitest run src/locales/__tests__/catalogs.test.ts",
     "test:watch": "vitest"
   },
   "dependencies": {

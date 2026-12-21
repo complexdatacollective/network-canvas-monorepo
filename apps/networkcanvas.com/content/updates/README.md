@@ -1,11 +1,12 @@
 # Updates
 
 Entries on the Updates page (`/updates`). Each update is a row in
-`../updates.csv` plus one Markdown file per site language in this folder.
+`../updates.csv` plus an English Markdown file in this folder. Each other site
+language has a translation of the English file.
 
 ## The row
 
-`../updates.csv` holds what is the same in every language:
+`../updates.csv` contains what is the same in every language:
 
 | column       | value                                                                                |
 | ------------ | ------------------------------------------------------------------------------------ |
@@ -20,9 +21,20 @@ year, a year-only update comes after the year's dated ones.
 
 ## The text
 
-`<id>.<locale>.md`, one for every site locale: `en-US`, `es`, `zh-Hans`,
-`zh-Hant`, `de`, `nl`, `pt-BR`, `it` and `fr`. `en-GB` is optional and falls
-back to `en-US`; add it only where British spelling differs.
+Write the update in English, in `<id>.en-US.md`. A pull request that adds or
+changes an update changes only this file. Agents never write the translations.
+
+The translations are the `<id>.<locale>.md` files for the other site locales:
+`es`, `zh-Hans`, `zh-Hant`, `de`, `nl`, `pt-BR`, `it`, `fr` and `ar`. They are
+written in the translation pass before the website is released (see
+"Translations" in [`RELEASING.md`](../../RELEASING.md)). Until then, the site
+shows the English update in each language that has no translation of it.
+`en-GB` is optional and falls back to `en-US`; add it only where British
+spelling differs.
+
+Each translation starts with a `translatedFrom` field, which records the
+English file that it was translated from. `pnpm translations:stamp` writes this
+field, so do not edit it by hand.
 
 ```md
 # Title
@@ -52,5 +64,6 @@ are React components mapped by `id` in
 The newest five updates also run in the homepage's Latest News ticker, which
 shows each title and links to `/updates#<id>`.
 
-The site will not build if any locale is missing a file, or if a row or file
-breaks these rules.
+The site will not build if a row or an English file breaks these rules. If a
+translation breaks them, the translation tests report it, and the site shows
+the English update instead.

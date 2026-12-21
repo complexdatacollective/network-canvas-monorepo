@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
+  blockingIssues,
   checkCatalogFreshness,
   checkFullLocale,
   checkOverrideLocale,
@@ -148,10 +149,12 @@ describe('the catalogues of the wording Network Canvas supplies', () => {
     'translates every such text into %s and nothing else, from today’s English',
     (locale) => {
       expect(
-        checkFullLocale(
-          wordingEnglish,
-          readCatalogue(locale),
-          readTranslationSources(wordingDir, locale),
+        blockingIssues(
+          checkFullLocale(
+            wordingEnglish,
+            readCatalogue(locale),
+            readTranslationSources(wordingDir, locale),
+          ),
         ),
       ).toEqual([]);
     },
@@ -163,10 +166,12 @@ describe('the catalogues of the wording Network Canvas supplies', () => {
       const catalogue = readCatalogue(variant);
       expect(Object.keys(catalogue).toSorted()).toEqual(variantIds(variant));
       expect(
-        checkOverrideLocale(
-          wordingEnglish,
-          catalogue,
-          readTranslationSources(wordingDir, variant),
+        blockingIssues(
+          checkOverrideLocale(
+            wordingEnglish,
+            catalogue,
+            readTranslationSources(wordingDir, variant),
+          ),
         ),
       ).toEqual([]);
     },
@@ -238,10 +243,12 @@ describe('the catalogues of the text corrections have added', () => {
     'translates every such text into %s and nothing else, from today’s English',
     (locale) => {
       expect(
-        checkFullLocale(
-          addedEnglish,
-          readAdded(locale),
-          readTranslationSources(addedDir, locale),
+        blockingIssues(
+          checkFullLocale(
+            addedEnglish,
+            readAdded(locale),
+            readTranslationSources(addedDir, locale),
+          ),
         ),
       ).toEqual([]);
     },

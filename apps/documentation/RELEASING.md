@@ -7,7 +7,11 @@ pull request, independently of Architect, Interviewer, and Website.
    or major level determines the next documentation version and changelog heading.
 2. After the changeset reaches `main`, CI updates the Documentation release PR
    with the version and changelog entry.
-3. Merge that PR to deploy only the documentation site to Netlify production. CI
+3. Bring the translations up to date, as described in "The translation pass"
+   in [`translation/README.md`](./translation/README.md). On this PR, CI runs
+   the translation test with `REQUIRE_COMPLETE_TRANSLATIONS=true`, so the PR
+   cannot be merged while any translation is missing or stale.
+4. Merge that PR to deploy only the documentation site to Netlify production. CI
    tags the deployed version as `@codaco/documentation@<version>`.
 
 Netlify's Git integration builds pull-request previews and reports the

@@ -1,9 +1,22 @@
 ---
 name: verifying-translations
-description: 'Use whenever translation work is done in the network-canvas monorepo — writing, changing, re-checking or accepting any non-English text, or editing English text that already has translations — before it is committed. Covers app-i18n locale catalogs (src/locales/{tag}.json, {tag}.source.json, i18n:stamp, catalog guard failures after an English edit), networkcanvas.com and documentation messages, website Updates {id}.{locale}.md files, protocol localization values, and adding a new language. Keywords: translate, translation, localize, locale, i18n, catalog, retranslate, machine translation, back-translation, new language, es, de, fr, zh-Hans, hu.'
+description: 'Use only when the user explicitly asks for translation work in the network-canvas monorepo — a translation pass before a release, a release PR refused by the release-translations job, re-checking or accepting existing non-English text, or adding a new language. Agents never translate as part of other work: ordinary changes are English only and leave translations stale or missing. Covers app-i18n locale catalogs (src/locales/{tag}.json, {tag}.source.json, i18n:stamp, test:translations, REQUIRE_COMPLETE_TRANSLATIONS), networkcanvas.com and documentation messages and pages, website Updates {id}.{locale}.md files and CSV columns, protocol localization values, and adding a new language. Keywords: translate, translation, translation pass, release-translations, pending translation, translation needed, localize, locale, i18n, catalog, retranslate, back-translation, new language, es, de, fr, zh-Hans.'
 ---
 
 # Verifying translations
+
+**Agents never translate as part of other work.** Ordinary changes are written
+in English only. An English change leaves its translations stale or missing,
+and the catalog guards report that as pending translation work, which does not
+fail an ordinary pull request. Do not translate, stamp or re-stamp in such a
+change, even one string, even when it looks easy.
+
+Translations are brought up to date in a **translation pass**, which an agent
+runs only when the user asks for it in so many words. The
+`release-translations` CI job refuses the Version Packages
+(`changeset-release/main`), Documentation and Website release PRs until every
+translation that the release ships is complete and stamped, so a pass usually
+comes just before one of those PRs is merged.
 
 **No translation is accepted until it has passed adversarial reverse
 translation.** A translation that has not been through the loop below is a
@@ -12,36 +25,63 @@ draft. It is not committed, stamped, or presented as done.
 Violating the letter of this process is violating its spirit. "I checked it
 another way" is not this process.
 
+## Running a translation pass
+
+1. Branch from an up-to-date `main`. A release PR is regenerated from main,
+   so the pass lands on main through its own pull request, never on the
+   release branch.
+2. List the pending work. Each guard prints one `translation needed:` line for
+   each message, page or cell that is missing, stale, unrecorded, or a
+   translation of English that no longer exists:
+
+   ```sh
+   REQUIRE_COMPLETE_TRANSLATIONS=true pnpm exec turbo run test:translations --continue
+   ```
+
+   Narrow it with `--filter` to what the release ships, as the
+   `release-translations` job does (`.github/workflows/ci-and-release.yml`).
+   A stale entry names the English that it was translated from and the English
+   that it says now; read both before deciding whether it needs a new
+   translation or only a new stamp.
+
+3. Remove translations of messages that no longer exist (`unknown id`), and
+   translate or re-check every other entry through the loop below.
+4. Stamp what passed (step 5 of the loop), run the same command again until it
+   prints nothing, and open the pull request with the verification section
+   that step 5 describes. The release PR is checked again when the bot
+   regenerates it.
+
 ## What counts as translation work
 
-Any change that puts non-English text in front of a reader, changes English
-text that has translations, or accepts existing non-English text against new
-English. That sentence is the scope; the table lists the surfaces known today:
+Any change that puts non-English text in front of a reader, or accepts
+existing non-English text against new English. That sentence is the scope;
+the table lists the surfaces known today:
 
 | Surface                                              | Where                                                                                                                                       |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | App and package UI catalogs                          | `apps/**/src/locales/<tag>.json`, `packages/*/src/locales/<tag>.json`                                                                       |
-| Re-accepting a translation after its English changed | catalog guard failure → `i18n:stamp` (see `packages/app-i18n/README.md`, "Translation provenance")                                          |
+| Re-accepting a translation after its English changed | a `translated from older English` entry → `i18n:stamp` (see `packages/app-i18n/README.md`, "Translation provenance")                        |
 | Website and documentation messages                   | `apps/networkcanvas.com/messages/`, `apps/documentation/messages/`                                                                          |
-| Documentation pages                                  | `apps/documentation/docs/**/*.<locale>.md(x)` (English only today; a new documentation language translates them)                            |
+| Documentation pages                                  | `apps/documentation/docs/**/*.<locale>.md(x)` (see `apps/documentation/translation/README.md`)                                              |
 | Website content                                      | `apps/networkcanvas.com/content/**/<id>.<locale>.md`                                                                                        |
 | Website CSV content                                  | locale-suffixed columns (`title_es`, `institution_fr`) in `apps/networkcanvas.com/content/*.csv`                                            |
 | Protocol text                                        | per-locale values in a protocol's `localization` (templates, samples, fixtures users see)                                                   |
 | A new language                                       | every surface of the hosts that will offer it, plus the shared-package catalogs `ecosystemLocales` requires (`packages/app-i18n/README.md`) |
 
 Localized text somewhere the table does not list is still in scope. To find
-every locale's copy of a text, search for the locale tags themselves (`es.json`,
-`.es.md`, `_es` columns, `"es":` keys), not for the surfaces above.
+every locale's copy of a string, search for the locale tags themselves
+(`es.json`, `.es.md`, `_es` columns, `"es":` keys), not for the surfaces above.
+Protocol text has no guard, so a pass that covers it has to find the stale
+values itself.
 
 One string, one locale, or a one-word fix is still translation work. Size does
 not change the rule.
 
-Writing English spelling variants (`en-GB` overrides, an optional
-`*.en-GB.md`) is not translation and is out of scope. Editing the English source
-(a `defaultMessage`, `messages/en.json`, `*.en-US.md`, `*.en.mdx`, a protocol's
-English text) is in scope whenever translations of it exist, because it makes
-them stale (step 4). Removing a message or renaming an id without changing any
-text is out of scope.
+British English overrides (`en-GB.json`, `*.en-GB.md`) are English, but they
+are brought up to date in the same pass, because the guards report a stale
+override in the same way as a stale translation. They do not go through the
+reverse translation loop. Removing a message or renaming an id without
+changing any text is not translation work.
 
 ## The loop
 
@@ -154,13 +194,12 @@ Accept or reject every finding, with a one-line reason. When the back-translator
 and comparator both trip on the same thing, suspect the English and fix it at
 the source.
 
-**A changed English text makes every translation of it stale**, not only the
-locale under review. Retranslate it in every locale and run each through the
-loop. App-i18n catalogs flag this through the provenance guard; next-intl
-messages, Markdown, CSV columns and protocol text do not, so find every locale's
-copy yourself. For app-i18n, run `pnpm --filter <pkg> i18n:extract` right after
-the English edit: it regenerates `en.json`, and the catalog guard then lists
-every stale translation.
+**A changed English string makes every translation of it stale**, not only
+the locale under review. If the pass changes English (a finding that is a fault
+in the English), retranslate it in every locale and run each through the loop.
+For app-i18n, run `pnpm --filter <pkg> i18n:extract` right after the English
+edit: it regenerates `en.json`, and the guard then lists every stale
+translation. Protocol text has no guard, so find every locale's copy yourself.
 
 Fixed texts go back through steps 2 and 3 with **fresh** agents. Repeat until a
 round has zero accepted findings. A clean round is a comparator report, not your
@@ -192,6 +231,8 @@ is sixteen short agent runs, a few minutes of wall-clock time.
 
 | Excuse                                                 | Reality                                                                                                                        |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| "It's one string; I'll translate it while I'm here"    | Ordinary work is English only. The translation pass translates it with everything else that is pending.                        |
+| "The translations are stale now; I should re-stamp"    | Leave them stale. A stamp says that someone checked the translation against today's English, and nobody has.                   |
 | "They're short strings / the release is in 20 minutes" | The loop takes minutes. Short UI strings are where one wrong word flips meaning.                                               |
 | "I'll compare the back-translation myself"             | You wrote the translation and know what it should say. The comparator must be fresh.                                           |
 | "I back-translated it in my own context"               | Not blind. You cannot un-know the English.                                                                                     |
@@ -204,6 +245,7 @@ is sixteen short agent runs, a few minutes of wall-clock time.
 
 ## Red flags — stop and run the loop
 
+- Translating, stamping or editing a non-English file in a change the user did not ask to be a translation pass
 - About to commit or stamp a translation no fresh comparator has seen
 - A back-translator prompt that contains English beyond the element kind
 - Real message ids, keys, context notes or `description`s in the back-translator's input

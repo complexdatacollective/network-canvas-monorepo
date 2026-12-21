@@ -1,3 +1,7 @@
+---
+translatedFrom: e59bb4181634f5b2f2ec924e8f19cd5f9b7f469a
+---
+
 # Fresco 1.0
 
 أول إصدار مستقر من Fresco. استضفه على خادمك الخاص، وارفع البروتوكولات التي صممتها في Architect، وأتح للمشاركين إكمال مقابلات Network Canvas في متصفحاتهم. [قراءة ملاحظات الإصدار](https://github.com/complexdatacollective/Fresco/releases/tag/v1.0.0).

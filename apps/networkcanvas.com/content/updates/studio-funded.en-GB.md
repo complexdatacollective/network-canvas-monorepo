@@ -1,3 +1,7 @@
+---
+translatedFrom: 925470c159c9086c035f8f4498cbcfe1d0226a0d
+---
+
 # NIH funds Network Canvas Studio
 
 A five-year grant from the National Institute on Drug Abuse funds Network Canvas Studio, a cloud platform for collecting social network data remotely and at scale, while keeping the ease of use of the existing tools. [Read the announcement](https://community.networkcanvas.com/t/95).

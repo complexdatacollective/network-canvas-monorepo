@@ -1,3 +1,7 @@
+---
+translatedFrom: d1e16be1612a6b832ea3ac9ef9bb05a3dd31999d
+---
+
 # Taalondersteuning in Network Canvas
 
 Architect, Interviewer en Fresco spreken nu meer dan één taal! Ondersteuning voor meerdere talen was een van de meest gevraagde functies, en je kunt de apps nu gebruiken in het Engels, Brits-Engels of Spaans, inclusief het interview dat je deelnemers zien. Kies je taal via het wereldbolpictogram in elke app, of tijdens een interview via het instellingenmenu. Er komen binnenkort meer talen.

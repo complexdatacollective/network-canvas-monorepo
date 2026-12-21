@@ -1419,6 +1419,105 @@ jobs:
           fi
           echo "::warning title=Visual review missing::$message The repository variable CHROMATIC_RELEASE_REVIEW is not 'required', so this does not block the merge."
 
+  # Agents write English only, so an ordinary pull request may leave
+  # translations missing or stale (the catalog guards report that as pending
+  # work, not as a failure). A release must not ship that way: this job runs
+  # every translation guard a release ships, with
+  # REQUIRE_COMPLETE_TRANSLATIONS=true, on the three release PRs whose merge
+  # deploys or publishes translated text — Version Packages
+  # (changeset-release/main), Documentation and Website. Like
+  # version-packages-freshness, it also runs on every merge-group commit, and
+  # checks each release PR that the merged tree contains.
+  release-translations:
+    if: >-
+      github.event_name == 'merge_group'
+      || (github.event_name == 'pull_request'
+      && github.base_ref == 'main'
+      && (github.head_ref == 'changeset-release/main'
+      || github.head_ref == 'changeset-release/documentation'
+      || github.head_ref == 'changeset-release/website'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Decide which release PRs this tree merges
+        id: releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_HEAD_REF: ${{ github.head_ref }}
+        run: |
+          # One output per release PR: true when this tree merges it. On a
+          # pull request that is the PR's own branch. In the queue it is each
+          # open release PR whose current head this tree contains (a push to
+          # a queued branch dequeues it, so the head is what merges). An API
+          # failure fails the job: an entry that cannot be judged must not
+          # merge on a guess, and re-queueing retries it.
+          any=false
+          for lane in main documentation website; do
+            merges=false
+            branch="changeset-release/${lane}"
+            if [[ "$EVENT_NAME" == 'pull_request' ]]; then
+              [[ "$PR_HEAD_REF" == "$branch" ]] && merges=true
+            else
+              head=$(gh api \
+                "repos/${GITHUB_REPOSITORY}/pulls?state=open&base=main&head=${GITHUB_REPOSITORY_OWNER}:${branch}" \
+                --jq '.[0].head.sha // empty')
+              if [[ -n "$head" ]]; then
+                status=$(gh api \
+                  "repos/${GITHUB_REPOSITORY}/compare/${head}...${GITHUB_SHA}" \
+                  --jq .status)
+                case "$status" in
+                  ahead | identical) merges=true ;;
+                esac
+                echo "Open $branch PR head $head is '$status' relative to this tree"
+              fi
+            fi
+            echo "${lane}=${merges}" >> "$GITHUB_OUTPUT"
+            [[ "$merges" == 'true' ]] && any=true
+            echo "$branch: merges=$merges"
+          done
+          echo "any=${any}" >> "$GITHUB_OUTPUT"
+      - if: steps.releases.outputs.any == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - if: steps.releases.outputs.any == 'true'
+        uses: pnpm/setup@a0881977cd8ea73b1ed212236c99ca10dcc80cf4 # v3.1.1
+        with:
+          install: false
+      - if: steps.releases.outputs.any == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+      - if: steps.releases.outputs.any == 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      # Every library and app the Version Packages PR versions: every package
+      # with translation guards except the separately gated sites and the
+      # community theme, which is uploaded to the forum by hand (see its
+      # README, "Installing on the forum").
+      - name: Refuse a Version Packages PR with missing or stale translations
+        if: steps.releases.outputs.main == 'true'
+        env:
+          REQUIRE_COMPLETE_TRANSLATIONS: 'true'
+        run: >-
+          pnpm exec turbo run test:translations --continue
+          --filter='!@codaco/documentation'
+          --filter='!networkcanvas.com'
+          --filter='!@codaco/community-theme'
+      # Each site with the shared packages whose catalogs it renders (the
+      # trailing `...` selects the site's workspace dependencies too).
+      - name: Refuse a Documentation release PR with missing or stale translations
+        if: steps.releases.outputs.documentation == 'true'
+        env:
+          REQUIRE_COMPLETE_TRANSLATIONS: 'true'
+        run: pnpm exec turbo run test:translations --continue --filter='@codaco/documentation...'
+      - name: Refuse a Website release PR with missing or stale translations
+        if: steps.releases.outputs.website == 'true'
+        env:
+          REQUIRE_COMPLETE_TRANSLATIONS: 'true'
+        run: pnpm exec turbo run test:translations --continue --filter='networkcanvas.com...'
+
   quality:
     needs:
       - lint
@@ -1434,6 +1533,7 @@ jobs:
       - architect-e2e
       - architect-e2e-native
       - version-packages-freshness
+      - release-translations
     if: >-
       ${{ !cancelled()
       && github.event_name != 'push'
@@ -1460,12 +1560,19 @@ jobs:
           ARCHITECT_E2E_RESULT: ${{ needs.architect-e2e.result }}
           ARCHITECT_E2E_NATIVE_RESULT: ${{ needs.architect-e2e-native.result }}
           FRESHNESS_RESULT: ${{ needs.version-packages-freshness.result }}
+          RELEASE_TRANSLATIONS_RESULT: ${{ needs.release-translations.result }}
         run: |
           # The one check whose subject is the merged tree rather than the PR
           # head, so it is consulted in both modes. 'skipped' is a pull request
           # whose head is not the release branch.
           if [[ "$FRESHNESS_RESULT" != "success" && "$FRESHNESS_RESULT" != "skipped" ]]; then
             echo "::error::quality gate failed — version-packages-freshness concluded '$FRESHNESS_RESULT'"
+            exit 1
+          fi
+          # Also judged on the merged tree, in both modes; 'skipped' is a pull
+          # request whose head is not a release branch.
+          if [[ "$RELEASE_TRANSLATIONS_RESULT" != "success" && "$RELEASE_TRANSLATIONS_RESULT" != "skipped" ]]; then
+            echo "::error::quality gate failed — release-translations concluded '$RELEASE_TRANSLATIONS_RESULT'"
             exit 1
           fi
 

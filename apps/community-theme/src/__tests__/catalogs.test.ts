@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
+  blockingIssues,
   checkCatalogFreshness,
   checkFullLocale,
   collectSourceFiles,
@@ -58,10 +59,12 @@ describe('community theme catalogs', () => {
     'ships complete %s with the English it was translated from',
     (locale) => {
       expect(
-        checkFullLocale(
-          en,
-          readCatalog(locale),
-          readTranslationSources(localesDir, locale),
+        blockingIssues(
+          checkFullLocale(
+            en,
+            readCatalog(locale),
+            readTranslationSources(localesDir, locale),
+          ),
         ),
       ).toEqual([]);
     },
@@ -74,11 +77,15 @@ describe('community theme catalogs', () => {
     if (!id) throw new Error('The fixture needs one plural message');
     const { [id]: _removed, ...incomplete } = es;
     expect(
-      checkFullLocale(en, incomplete, esSources).some((x) => x.includes(id)),
+      checkFullLocale(en, incomplete, esSources).pending.some((x) =>
+        x.includes(id),
+      ),
     ).toBe(true);
     const corrupt = { ...es, [id]: '{incorrect, plural, other {#}}' };
     expect(
-      checkFullLocale(en, corrupt, esSources).some((x) => x.includes(id)),
+      checkFullLocale(en, corrupt, esSources).problems.some((x) =>
+        x.includes(id),
+      ),
     ).toBe(true);
   });
 
@@ -92,7 +99,7 @@ describe('community theme catalogs', () => {
     const issues = checkFullLocale(en, es, {
       ...esSources,
       [id]: 'An English sentence nobody translated.',
-    }).filter((issue) => issue.includes(id));
+    }).pending.filter((issue) => issue.includes(id));
     expect(issues).toHaveLength(1);
     expect(issues[0]).toContain('"An English sentence nobody translated.');
     expect(issues[0]).toContain(en[id]?.defaultMessage ?? '');
@@ -103,7 +110,9 @@ describe('community theme catalogs', () => {
     if (!id) throw new Error('The fixture needs one translated, recorded id');
     const { [id]: _unrecorded, ...missing } = esSources;
     expect(
-      checkFullLocale(en, es, missing).filter((issue) => issue.includes(id)),
+      checkFullLocale(en, es, missing).pending.filter((issue) =>
+        issue.includes(id),
+      ),
     ).toEqual([`no recorded English source: ${id}`]);
   });
 });

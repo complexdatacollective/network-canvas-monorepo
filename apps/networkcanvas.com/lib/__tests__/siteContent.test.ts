@@ -167,6 +167,33 @@ describe('loadSiteContent', () => {
     );
   });
 
+  it('shows the English where a translated cell is empty', async () => {
+    await writeFile(
+      join(directory, 'grants.csv'),
+      validFiles['grants.csv'].replace('Line two",Línea uno,', 'Line two",,'),
+    );
+
+    const content = await loadSiteContent('es', directory);
+
+    expect(content.grants[0]).toMatchObject({
+      title: 'Subvención',
+      description: 'Line one, with comma\nLine two',
+    });
+  });
+
+  it('shows the English where a language has no column', async () => {
+    await writeFile(
+      join(directory, 'core-team.csv'),
+      `id,name,institution_en,institution_es,institution_zh-Hans,institution_zh-Hant,institution_de,institution_nl,institution_pt-BR,institution_it,institution_fr,photo
+person,Person Name,Institution,Institución,机构,機構,Institution,Instelling,Instituição,Istituzione,Établissement,/images/person.jpg
+`,
+    );
+
+    const content = await loadSiteContent('ar', directory);
+
+    expect(content.coreTeam[0]?.institution).toBe('Institution');
+  });
+
   it('validates the shipped content files', async () => {
     const content = await loadSiteContent('en-US');
 
@@ -186,15 +213,6 @@ describe('loadSiteContent', () => {
       source: `id,name,institution_en,institution_es,institution_zh-Hans,institution_zh-Hant,institution_de,institution_nl,institution_pt-BR,institution_it,institution_fr,institution_ar,photo
 duplicate,First Person,Institution,Institución,机构,機構,Institution,Instelling,Instituição,Istituzione,Établissement,مؤسسة,/images/first.jpg
 duplicate,Second Person,Institution,Institución,机构,機構,Institution,Instelling,Instituição,Istituzione,Établissement,مؤسسة,/images/second.jpg
-`,
-    },
-    {
-      name: 'blank translation',
-      filename: 'grants.csv',
-      row: 'row 2',
-      field: 'description_es',
-      source: `id,title_en,title_es,title_zh-Hans,title_zh-Hant,title_de,title_nl,title_pt-BR,title_it,title_fr,title_ar,pis_en,pis_es,pis_zh-Hans,pis_zh-Hant,pis_de,pis_nl,pis_pt-BR,pis_it,pis_fr,pis_ar,description_en,description_es,description_zh-Hans,description_zh-Hant,description_de,description_nl,description_pt-BR,description_it,description_fr,description_ar,logo,logo_alt_en,logo_alt_es,logo_alt_zh-Hans,logo_alt_zh-Hant,logo_alt_de,logo_alt_nl,logo_alt_pt-BR,logo_alt_it,logo_alt_fr,logo_alt_ar,href
-grant,Grant,Subvención,资助,補助,Förderung,Subsidie,Financiamento,Finanziamento,Financement,منحة,PI: Person,IP: Persona,首席研究员：某人,計畫主持人：某人,Projektleitung: Person,PI: persoon,Coordenação: Pessoa,Responsabile scientifico: Persona,Responsable : Personne,الباحث الرئيسي: شخص,Description,,描述,說明,Beschreibung,Beschrijving,Descrição,Descrizione,Description,وصف,/images/logo.png,Institution,Institución,机构,機構,Institution,Instelling,Instituição,Istituzione,Établissement,مؤسسة,https://example.com/grant
 `,
     },
     {
@@ -318,11 +336,43 @@ newer,2026-03-10,featured,
     ]);
   });
 
-  it('rejects a language with a missing translation', async () => {
+  it('shows the English of an update that has not been translated', async () => {
     await writeText('older.de.md', '# Ältere Neuigkeit\n\nZusammenfassung\n');
-    await expect(loadUpdates('de', directory)).rejects.toThrow(
-      'updates/newer.de.md: missing translation',
+    const updates = await loadUpdates('de', directory);
+
+    expect(updates.map(({ title }) => title)).toEqual([
+      'Newer update',
+      'Ältere Neuigkeit',
+    ]);
+  });
+
+  it('reads a translation that records the English it was made from', async () => {
+    await writeText(
+      'older.es.md',
+      '---\ntranslatedFrom: 0123abcd\n---\n\n# Novedad anterior\n\nResumen anterior\n',
     );
+    const updates = await loadUpdates('es', directory);
+
+    expect(updates[1]).toMatchObject({
+      title: 'Novedad anterior',
+      summary: 'Resumen anterior',
+    });
+  });
+
+  it('shows the English where a translation no longer fits the update', async () => {
+    // The English was made a mini update after the translation was made.
+    await writeUpdates(`older,2026-01-05,launch,/older-announcement
+newer,2026-03-10,mini,
+`);
+    await writeText('newer.en-US.md', '# Newer update\n');
+    const updates = await loadUpdates('es', directory);
+
+    expect(updates[0]).toEqual({
+      id: 'newer',
+      date: '2026-03-10',
+      prominence: 'mini',
+      title: 'Newer update',
+    });
   });
 
   it('falls back to American English for British English', async () => {
