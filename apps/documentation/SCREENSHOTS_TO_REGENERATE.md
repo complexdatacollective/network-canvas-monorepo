@@ -496,3 +496,14 @@ Outstanding: the Spanish and French descriptions of these images still
 describe the earlier captures. They are updated with the other translations of
 these pages: `piped-text.es.mdx` and `piped-text.fr.mdx`, and
 `building-a-protocol.es.mdx` and `building-a-protocol.fr.mdx`.
+
+## Preview settings and language (December 2026)
+
+Architect renamed the preview settings, added **Generate example entities** to
+the stage editor's preview settings, and removed the **Preview language** menu
+from the preview window.
+
+| Image                                                     | Status                                                                         |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `/assets/img/architect/preview-settings.png`              | Outstanding: shows the old setting names and not **Generate example entities** |
+| `/assets/img/architect/localization/preview-language.png` | Outstanding: shows the **Preview language** menu above the preview             |
