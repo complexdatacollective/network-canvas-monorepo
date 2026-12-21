@@ -1,6 +1,7 @@
 import type { LocalizedString } from '../schemas/9/localized-string.ts';
 import { wordingPresent } from '../schemas/9/protocol-wording.ts';
 import type { CurrentProtocol } from '../schemas/index.ts';
+import { isBlankMessage } from './blankText.ts';
 import { findLabelCollisions } from './labelCollisions.ts';
 import type { LocaleTag } from './localeTag.ts';
 
@@ -50,12 +51,19 @@ const isLocalizedString = (value: unknown): value is LocalizedString =>
  * the interview shows needs them, so the interview's own words always have a
  * text to fall back to; the schema allows a protocol being written to lack
  * them, and requires them only of one leaving its editor (see
- * `findBuiltInWordingProblems`).
+ * `findBuiltInWordingProblems`). Blank is judged as that check judges it,
+ * so text an editor accepts is never refused when the protocol is handed
+ * over.
  */
 export const lacksDefaultLanguageText = (
   value: LocalizedString,
   defaultLocale: LocaleTag,
-): boolean => (value[defaultLocale] ?? '').trim() === '';
+): boolean => {
+  const text = Object.hasOwn(value, defaultLocale)
+    ? value[defaultLocale]
+    : undefined;
+  return text === undefined || isBlankMessage(text);
+};
 
 /**
  * Every place a protocol breaks one of the rules in this module, by the text

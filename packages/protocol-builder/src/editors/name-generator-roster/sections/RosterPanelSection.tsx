@@ -3,6 +3,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 
 import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
+import { useDefaultLanguageTextRule } from '../../../form/defaultLanguageText.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { nodePanelsMessages } from '../../../sections/panels/NodePanelsSection.tsx';
 
@@ -42,6 +43,7 @@ const PANEL_TITLE_REQUIRED = createMessageError(
  */
 export default function RosterPanelSection() {
   const intl = useAppIntl();
+  const defaultLanguageText = useDefaultLanguageTextRule(PANEL_TITLE_REQUIRED);
 
   return (
     <BuilderSection
@@ -56,6 +58,9 @@ export default function RosterPanelSection() {
         label={intl.formatMessage(nodePanelsMessages.panelTitleLabel)}
         hint={intl.formatMessage(rosterPanelMessages.panelTitleHint)}
         required={PANEL_TITLE_REQUIRED}
+        {...(defaultLanguageText !== undefined && {
+          custom: defaultLanguageText,
+        })}
       />
     </BuilderSection>
   );

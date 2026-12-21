@@ -37,7 +37,6 @@ import {
   firstErrorFieldName,
   focusFirstError,
 } from '@codaco/fresco-ui/form/utils/focusFirstError';
-import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { UnorderedList } from '@codaco/fresco-ui/typography/UnorderedList';
 import { cx } from '@codaco/fresco-ui/utils/cva';
@@ -86,6 +85,7 @@ import {
   useStagedCodebookStore,
 } from '../state/stagedCodebook.ts';
 import { useLatest } from '../state/useLatest.ts';
+import { isUnansweredWording } from './defaultLanguageText.ts';
 import {
   dormantFieldsOf,
   mountedPathsOf,
@@ -580,12 +580,18 @@ function StageEditorFormBody({
         if (storeApi === undefined) return;
         // A field left empty is not shown as an error: its section reads as
         // not finished, which is what an empty required value is (see
-        // `SectionOutlineStore.attributeIssues`). Any other failing rule is
-        // shown at its field, so the list of problems names it.
+        // `SectionOutlineStore.attributeIssues`). Wording with no text in the
+        // default language is empty too. Any other failing rule is shown at
+        // its field, so the list of problems names it.
         const state = storeApi.getState();
+        const defaultLocale = latestLocalization()?.defaultLocale;
         for (const name of Object.keys(result.fields)) {
           if ((state.getFieldErrors(name)?.length ?? 0) > 0) continue;
-          if (isUnanswered(state.getFieldState(name)?.value)) continue;
+          if (
+            isUnansweredWording(state.getFieldState(name)?.value, defaultLocale)
+          ) {
+            continue;
+          }
           void state.validateField(name, { showErrors: true });
         }
       },

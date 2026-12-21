@@ -11,7 +11,6 @@ import {
   interfaceTextContextualValues,
   type InterfaceTextUpdate,
   interfaceTextValueContext,
-  lacksDefaultLanguageText,
   type LocalizedString,
   sharedStageInterfaceTextUsed,
 } from '@codaco/protocol-validation';
@@ -27,6 +26,7 @@ import {
   type StageFormDraft,
   type StageIdentity,
 } from '../stageDocument.ts';
+import { lacksDefaultLanguageWording } from './defaultLanguageText.ts';
 import { safeFieldPath } from './documentFromSubmission.ts';
 import type { SectionValidationIssue } from './outlineStore.ts';
 import { REQUIRED } from './requiredField.ts';
@@ -220,7 +220,7 @@ function sharedWordingProblem(
   value: LocalizedString,
   defaultLocale: string,
 ): string | undefined {
-  if (lacksDefaultLanguageText(value, defaultLocale)) return REQUIRED;
+  if (lacksDefaultLanguageWording(value, defaultLocale)) return REQUIRED;
   const context = interfaceTextValueContext(
     interfaceTextContextualValues(group, key),
   );
@@ -279,7 +279,10 @@ export function sharedWordingIssues(
             path: [SHARED_WORDING_PATH, group, key],
             code: 'custom',
             message: problem,
-            absent: false,
+            // Wording with no text in the default language is not yet
+            // answered, so, like any field left empty, it is said only once
+            // the researcher tries to save.
+            absent: problem === REQUIRED,
           },
         ];
   });
