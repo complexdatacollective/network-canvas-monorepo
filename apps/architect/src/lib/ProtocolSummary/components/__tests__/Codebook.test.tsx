@@ -12,6 +12,8 @@ import {
   type CurrentProtocol,
   dynamicValueNameFor,
   getStageNodeTypes,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 import {
   protocolShowingUnplacedLayout,
@@ -279,7 +281,7 @@ const nickname = dynamicValueNameFor({
 });
 
 /**
- * Person has its own Label, with inline logic; Place uses the default Label;
+ * Person has its own Label, with inline logic; Place uses the starting Label;
  * the participant has the dynamic attribute "greeting". Nothing but that
  * codebook text uses `nickname`, `shy` or `ego_nickname`.
  */
@@ -334,7 +336,7 @@ const textProtocol = {
         name: 'Place',
         color: 'node-color-seq-2',
         shape: { default: 'square' },
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording()),
       },
     },
     edge: {},
@@ -377,11 +379,11 @@ describe('printable summary codebook', () => {
     expect(person).toHaveTextContent(/Friend/);
   });
 
-  it('says in words that a node type uses the default Label', () => {
+  it('prints the starting Label as any Label, with its inline logic as versions', () => {
     renderCodebook();
-    const place = within(section(`entity-${TEXT_PLACE}`));
-    expect(place.getByText('Default label')).toBeVisible();
-    expect(place.getByText(/This is the default label\./)).toBeVisible();
+    const place = section(`entity-${TEXT_PLACE}`);
+    expect(within(place).getByText('Label')).toBeVisible();
+    expect(place).toHaveTextContent(/Node/);
   });
 
   it('prints the participant’s dynamic attributes with their value', () => {

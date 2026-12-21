@@ -11,6 +11,8 @@ import {
   type Codebook,
   type CurrentProtocol,
   type Variable,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
@@ -162,7 +164,7 @@ describe('deleteTypeAsync', () => {
           [SPARE]: {
             name: 'Spare',
             color: 'node-color-seq-1',
-            label: 'default',
+            ...defaultNodeLabel(englishNodeLabelWording()),
             shape: { default: 'circle' },
             variables: { [SPARE_NAME]: { name: 'name', type: 'text' } },
           },
@@ -210,7 +212,7 @@ describe('codebook.deleteLayout', () => {
   ): NonNullable<Codebook['node']>[string] => ({
     name,
     color: 'node-color-seq-1',
-    label: 'default',
+    ...defaultNodeLabel(englishNodeLabelWording()),
     shape: { default: 'circle' },
     ...(rosterLayoutNames === undefined ? {} : { rosterLayoutNames }),
   });

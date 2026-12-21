@@ -15,6 +15,8 @@ import {
   type CurrentProtocol,
   dynamicValueNameFor,
   fieldBlockMarkdown,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
@@ -272,13 +274,13 @@ describe('Protocol Summary edge labels participants see', () => {
           [PERSON]: {
             name: 'person',
             color: 'node-color-seq-1',
-            label: 'default',
+            ...defaultNodeLabel(englishNodeLabelWording()),
             shape: { default: 'circle' },
           },
           [FAMILY]: {
             name: 'family member',
             color: 'node-color-seq-2',
-            label: 'default',
+            ...defaultNodeLabel(englishNodeLabelWording()),
             shape: { default: 'circle' },
           },
         },
@@ -446,13 +448,13 @@ describe('Protocol Summary node types a Network Composer adds', () => {
         [PERSON]: {
           name: 'person',
           color: 'node-color-seq-1',
-          label: 'default',
+          ...defaultNodeLabel(englishNodeLabelWording()),
           shape: { default: 'circle' },
         },
         [PLACE]: {
           name: 'place',
           color: 'node-color-seq-2',
-          label: 'default',
+          ...defaultNodeLabel(englishNodeLabelWording()),
           shape: { default: 'square' },
         },
       },
@@ -902,7 +904,7 @@ describe('Protocol Summary layouts', () => {
           [PERSON]: {
             name: 'person',
             color: 'node-color-seq-1',
-            label: 'default',
+            ...defaultNodeLabel(englishNodeLabelWording()),
             shape: { default: 'circle' },
             variables: {
               [PEOPLE]: {
@@ -926,7 +928,7 @@ describe('Protocol Summary layouts', () => {
           [PLACE]: {
             name: 'place',
             color: 'node-color-seq-2',
-            label: 'default',
+            ...defaultNodeLabel(englishNodeLabelWording()),
             shape: { default: 'square' },
           },
         },

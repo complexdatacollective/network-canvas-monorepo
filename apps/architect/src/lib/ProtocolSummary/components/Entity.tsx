@@ -2,19 +2,16 @@ import { useContext, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Badge } from '@codaco/fresco-ui/Badge';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
-  defaultLabelMessages,
   dynamicAttributeEntries,
+  nodeLabelNameMessages,
 } from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
 import { VariablePill } from '@codaco/protocol-builder/fields/VariablePill';
 import {
   codebookDefinitionValueContext,
   codebookTextOf,
   getLayoutsOfNodeType,
-  isDefaultNodeLabel,
   type Variable,
 } from '@codaco/protocol-validation';
 import { edgeTypeConnections } from '~/components/Codebook/edgeTypeConnections';
@@ -94,13 +91,27 @@ const Entity = ({ type, entity, variables, definition }: EntityProps) => {
   }, [codebook, definition, entity, type]);
 
   const label = isRecord(definition) ? definition.label : undefined;
-  const dynamicAttributes = dynamicAttributeEntries(definition, intl.locale);
-  const dynamicAttributeText = (id: string) =>
-    codebookTextOf(
-      isRecord(definition) && isRecord(definition.dynamicAttributes)
-        ? definition.dynamicAttributes[id]
-        : undefined,
-    );
+  // A node type's Label is listed first, with its other dynamic attributes.
+  const dynamicAttributes = [
+    ...(entity === 'node' && label !== undefined
+      ? [
+          {
+            id: 'label',
+            name: intl.formatMessage(nodeLabelNameMessages.labelName),
+            text: codebookTextOf(label),
+          },
+        ]
+      : []),
+    ...dynamicAttributeEntries(definition, intl.locale).map(({ id, name }) => ({
+      id,
+      name,
+      text: codebookTextOf(
+        isRecord(definition) && isRecord(definition.dynamicAttributes)
+          ? definition.dynamicAttributes[id]
+          : undefined,
+      ),
+    })),
+  ];
 
   const layouts =
     entity === 'node' && type ? getLayoutsOfNodeType(protocol, type) : [];
@@ -109,25 +120,6 @@ const Entity = ({ type, entity, variables, definition }: EntityProps) => {
       ? edgeTypeConnections(codebook, type, intl)
       : undefined;
   const rows = [
-    ...(entity === 'node' && label !== undefined
-      ? [
-          [
-            intl.formatMessage(summaryMessages.label),
-            isDefaultNodeLabel(definition) ? (
-              <div key="label" className="flex flex-col items-start gap-2">
-                <Badge tone="success" appearance="outline" size="sm">
-                  {intl.formatMessage(defaultLabelMessages.defaultLabel)}
-                </Badge>
-                <Paragraph margin="none">
-                  {intl.formatMessage(defaultLabelMessages.defaultExplanation)}
-                </Paragraph>
-              </div>
-            ) : (
-              <SummaryMarkdown key="label" value={codebookTextOf(label)} />
-            ),
-          ],
-        ]
-      : []),
     ...(layouts.length > 0
       ? [
           [
@@ -179,7 +171,7 @@ const Entity = ({ type, entity, variables, definition }: EntityProps) => {
                   intl.formatMessage(summaryMessages.name),
                   intl.formatMessage(summaryMessages.value),
                 ],
-                ...dynamicAttributes.map(({ id, name }) => [
+                ...dynamicAttributes.map(({ id, name, text }) => [
                   <span
                     key={`name-${id}`}
                     id={`dynamic-attribute-${id}`}
@@ -187,10 +179,7 @@ const Entity = ({ type, entity, variables, definition }: EntityProps) => {
                   >
                     <VariablePill name={name} kind="dynamic" />
                   </span>,
-                  <SummaryMarkdown
-                    key={`value-${id}`}
-                    value={dynamicAttributeText(id)}
-                  />,
+                  <SummaryMarkdown key={`value-${id}`} value={text} />,
                 ]),
               ]}
             />

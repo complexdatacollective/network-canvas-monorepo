@@ -14,6 +14,8 @@ import {
   CurrentProtocolSchema,
   dynamicValueNameFor,
   ProtocolObjectIdSchema,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
@@ -41,7 +43,7 @@ const protocol = CurrentProtocolSchema.parse({
         name: 'person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording()),
         variables: {
           [CLOSE]: { name: 'close', type: 'boolean' },
           [NAME]: { name: 'name', type: 'text' },

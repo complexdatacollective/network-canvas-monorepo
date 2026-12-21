@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
 
+import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import {
   testId,
   testOptionId,
@@ -10,6 +11,8 @@ import {
 import {
   asEntityAttributeReference,
   ProtocolObjectIdSchema,
+  defaultNodeLabelWording,
+  defaultNodeLabel,
 } from '@codaco/protocol-validation';
 import type {
   CurrentProtocol,
@@ -58,25 +61,30 @@ const protocolIn = (
   assetManifest: {},
   codebook: {
     node: {
-      [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
-        name: 'Person',
-        color: 'node-color-seq-1',
-        shape: { default: 'circle' },
-        variables: {
-          [CLOSENESS]: {
-            name: 'closeness',
-            type: 'categorical',
-            component: 'CheckboxGroup',
-            options: [
-              {
-                id: testOptionId(CLOSENESS, 'close'),
-                value: 'close',
-                label: { en: 'Close' },
-              },
-            ],
+      // The starting Label, worded in each of the protocol's languages that
+      // Network Canvas supplies, as a new node type is.
+      [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>(
+        {
+          name: 'Person',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: {
+            [CLOSENESS]: {
+              name: 'closeness',
+              type: 'categorical',
+              component: 'CheckboxGroup',
+              options: [
+                {
+                  id: testOptionId(CLOSENESS, 'close'),
+                  value: 'close',
+                  label: { en: 'Close' },
+                },
+              ],
+            },
           },
         },
-      }),
+        defaultNodeLabelWording(SUPPLIED_WORDING, localization.locales),
+      ),
     },
     edge: {},
     ego: {},
@@ -99,9 +107,9 @@ describe('getLocalizationCoverage()', () => {
     const coverage = getLocalizationCoverage(stateWith(trilingual()));
 
     // The attribute's one answer option, the stage's label and its title,
-    // and the twenty-two words the interview itself shows (its navigation,
-    // buttons and interviewer controls, and the default label of a node,
-    // among them), which Network Canvas supplies in all three languages.
+    // the person type's Label, and the twenty-one words the interview itself
+    // shows (its navigation, buttons and interviewer controls among them),
+    // which Network Canvas supplies in all three languages.
     expect(coverage.total).toBe(25);
     expect(coverage.locales).toEqual([
       { locale: 'en', isDefault: true, total: 25, translated: 25, missing: 0 },
@@ -189,6 +197,22 @@ describe('getTranslationGroups()', () => {
             format: 'markdown',
             lines: 'single',
             value: { en: 'Close' },
+            // The declaration of the field it is in.
+            schema: expect.anything(),
+          },
+          {
+            path: ['codebook', 'node', PERSON, 'label'],
+            expectedLocales: ['en', 'fr', 'de'],
+            field: ['label'],
+            place: { kind: 'text', owner: ['codebook', 'node', PERSON] },
+            format: 'markdown',
+            lines: 'single',
+            dynamicValues: 'codebookDefinition',
+            // The starting Label, in each language that Network Canvas
+            // supplies.
+            value: defaultNodeLabel(
+              defaultNodeLabelWording(SUPPLIED_WORDING, ['en', 'fr', 'de']),
+            ).label,
             // The declaration of the field it is in.
             schema: expect.anything(),
           },

@@ -187,20 +187,20 @@ describe('the codebook’s editors', () => {
     );
   });
 
-  it('lists each node type’s Label first, marked while it is the default label', () => {
+  it('lists each node type’s Label first', () => {
     renderCodebook({}, (protocol) => {
       const person = protocol.codebook.node?.[PERSON];
       if (person === undefined) throw new Error('No Person node type.');
-      person.label = 'default';
+      person.dynamicAttributes = {
+        [DYNAMIC_ATTRIBUTE]: { name: 'Short name', text: { en: 'Pal' } },
+      };
     });
 
     const lists = screen.getAllByRole('list', { name: /dynamic attributes$/ });
-    const person = lists.find((list) =>
-      within(list).queryByText('Default label'),
-    );
+    const person = lists.find((list) => within(list).queryByText('Short name'));
     expect(person).toBeDefined();
     const [first] = within(person as HTMLElement).getAllByRole('listitem');
-    expect(first).toHaveTextContent(/^LabelDefault label$/);
+    expect(first).toHaveTextContent(/^Label$/);
   });
 
   it('opens the participant’s dynamic attributes for editing', async () => {
@@ -217,21 +217,19 @@ describe('the codebook’s editors', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens a node type’s Label from its row, switched on with focus in its editor', async () => {
+  it('opens a node type’s Label from its row, in the dialog that edits a dynamic attribute', async () => {
     const { user } = renderCodebook();
 
     await user.click(
       screen.getByRole('button', { name: 'Edit the Label of person' }),
     );
+    await screen.findByRole('dialog', { name: 'Edit this node type' });
     const dialog = await screen.findByRole('dialog', {
-      name: 'Edit this node type',
+      name: 'Edit this dynamic attribute',
     });
-    // The person type uses the default Label, whose section starts switched
-    // off unless the editor is opened to it.
-    const editor = await within(dialog).findByRole('textbox', {
-      name: 'Label',
-    });
-    await waitFor(() => expect(editor).toHaveFocus());
+    expect(within(dialog).getByRole('textbox', { name: /^Name/ })).toHaveValue(
+      'Label',
+    );
   });
 
   it.each([

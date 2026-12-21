@@ -10,6 +10,10 @@ import {
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import {
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from '@codaco/protocol-validation';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
 
@@ -33,13 +37,13 @@ const protocol: CurrentProtocol = {
       [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording()),
         shape: { default: 'circle' },
       },
       [VENUE]: {
         name: 'Venue',
         color: 'node-color-seq-2',
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording()),
         shape: { default: 'square' },
       },
     },

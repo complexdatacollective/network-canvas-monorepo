@@ -529,16 +529,18 @@ test.describe('the translation table, for the codebook', () => {
     );
   });
 
-  test('words the default Label of every node type in the Messages of the interview wording', async ({
+  test('has a row for the starting Label of a node type, under the node type', async ({
     architectPage: page,
     seed,
   }) => {
     await seed(protocolWithCensus());
     const table = await openTable(page);
-    const rows = stageRows(table, /^Interview wording$/);
-    const label = row(rows, 'Messages › Default node label');
+    const rows = stageRows(table, /^Codebook · Person · node type$/);
+    const label = rows.getByRole('row').filter({
+      has: page.getByRole('rowheader', { name: /^Label/ }),
+    });
     await expect(label).toHaveCount(1);
-    // Network Canvas's own wording, which shows "Node" and the node's
+    // Network Canvas's wording, which shows "Node" and the node's
     // number when a node has no name and no label: the Otherwise version of
     // its If … else. The version is checked on its own, because the "Node
     // number" pill in it, and the pills and headings of the other versions,

@@ -208,13 +208,13 @@ describe('TranslationTable', () => {
     ).toHaveLength(1);
   });
 
-  it('draws the default label of a node as text with inline logic: one If … else, with the functions that it uses', () => {
+  it('draws the starting Label of a node type as text with inline logic: one If … else, with the functions that it uses', () => {
     renderTable();
 
     const row = rowHeaders()
-      .find((header) => rowName(header) === 'Messages › Default node label')
+      .find((header) => rowName(header) === 'Label')
       ?.closest('tr');
-    if (!row) throw new Error('expected the default node label row');
+    if (!row) throw new Error('expected the Label row');
     const english = within(row).getAllByRole('cell')[0];
     if (!english) throw new Error('expected the English cell');
     for (const placeholder of [
@@ -258,7 +258,9 @@ describe('TranslationTable', () => {
       // Thanks: label and the page's content.
       'Stage name',
       'Content',
-      // The person type's one answer option.
+      // The person type's Label, which it starts with, and its one answer
+      // option.
+      'Label',
       'closeness › Option 1 label',
       // The words the interview itself shows, which Network Canvas supplies
       // in all three languages.
@@ -282,7 +284,6 @@ describe('TranslationTable', () => {
       'Buttons › Copied message',
       'Messages › Screen could not be displayed message',
       'Messages › Error message',
-      'Messages › Default node label',
       'Search › Search field',
       'Search › No results message',
     ]);
@@ -336,8 +337,8 @@ describe('TranslationTable', () => {
       formats: true,
     },
     {
-      row: /^Interview wording Messages › Default node label English$/,
-      kind: 'the default Label, a line with inline logic',
+      row: /(^|\s)Label English$/,
+      kind: 'the starting Label, a line with inline logic',
       formats: true,
     },
   ])(

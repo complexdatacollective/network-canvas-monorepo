@@ -84,7 +84,7 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
     ).toContainText('New attribute');
   }
   // A new attribute offers a Type control while nothing else depends on its
-  // type. The default Label finds a Text attribute whose name contains
+  // type. The starting Label finds a Text attribute whose name contains
   // "name", so the "name" column's attribute offers none, once the "age"
   // column's shows that the controls are drawn, and keeps the type inferred
   // for it (Text, read from the saved codebook below).

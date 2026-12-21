@@ -10,6 +10,8 @@ import {
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 
 import Layouts from './Layouts';
@@ -36,13 +38,13 @@ const protocol: CurrentProtocol = {
       [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording()),
         shape: { default: 'circle' },
       },
       [VENUE]: {
         name: 'Venue',
         color: 'node-color-seq-2',
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording()),
         shape: { default: 'square' },
       },
     },

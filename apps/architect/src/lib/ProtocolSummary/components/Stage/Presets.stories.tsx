@@ -7,6 +7,10 @@ import {
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import {
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from '@codaco/protocol-validation';
 
 import SummaryContext, { type IndexEntry } from '../SummaryContext';
 import Presets from './Presets';
@@ -28,14 +32,14 @@ const protocol: CurrentProtocol = {
       [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording()),
         shape: { default: 'circle' },
         variables: { [CLOSE]: { name: 'close', type: 'boolean' } },
       },
       [PLACE]: {
         name: 'Place',
         color: 'node-color-seq-2',
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording()),
         shape: { default: 'square' },
         variables: { [VISITED]: { name: 'visited', type: 'boolean' } },
       },

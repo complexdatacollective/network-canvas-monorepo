@@ -561,6 +561,9 @@ test.describe('a Label pill', () => {
     seed,
   }) => {
     await seed(protocolWithCensus());
+    const before = (await readProtocolJson(page)).codebook.node?.[PERSON_TYPE]
+      ?.label;
+    if (before === undefined) throw new Error('the type has a Label');
     await page.goto(`/protocol/stage/${CENSUS_STAGE_ID}`);
     await page.getByRole('button', { name: 'Edit prompt' }).click();
     const prompt = page.getByRole('textbox', { name: 'Prompt text' });
@@ -573,10 +576,7 @@ test.describe('a Label pill', () => {
     await expect(
       popover.getByRole('heading', { name: 'Label of Person nodes' }),
     ).toBeVisible();
-    // The default Label, which applies to every Person node.
-    await expect(
-      popover.getByText('Default label', { exact: true }),
-    ).toBeVisible();
+    // The Label, which applies to every Person node.
     await expect(
       popover.getByText(/This is the label of every Person node\./),
     ).toBeVisible();
@@ -585,21 +585,12 @@ test.describe('a Label pill', () => {
         'Your changes are saved to the codebook when you save this stage.',
       ),
     ).toBeVisible();
-    const useDefault = popover.getByRole('button', {
-      name: 'Use the default label',
-    });
-    await expect(useDefault).toBeDisabled();
-
-    // A first edit makes the Label the type's own.
+    // An edit changes the starting Label.
     const label = popover.getByRole('textbox', {
       name: 'Label of Person nodes',
     });
     await placeCaretAtEnd(label);
     await page.keyboard.type(' ⭐');
-    await expect(useDefault).toBeEnabled();
-    await expect(
-      popover.getByText('Default label', { exact: true }),
-    ).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(popover).toBeHidden();
 
@@ -615,17 +606,16 @@ test.describe('a Label pill', () => {
     // closed would already be in the protocol.
     expect(
       (await readProtocolJson(page)).codebook.node?.[PERSON_TYPE]?.label,
-    ).toBe('default');
+    ).toEqual(before);
     await new StageEditor(page).save();
     const saved = await readProtocolJson(
       page,
-      (protocol) => protocol.codebook.node?.[PERSON_TYPE]?.label !== 'default',
+      (protocol) =>
+        protocol.codebook.node?.[PERSON_TYPE]?.label?.en !== before.en,
     );
-    const custom = saved.codebook.node?.[PERSON_TYPE]?.label;
-    if (custom === undefined || custom === 'default') {
-      throw new Error('the Label was not made custom');
-    }
-    expect(custom.en).toMatch(/ ⭐$/);
+    const edited = saved.codebook.node?.[PERSON_TYPE]?.label;
+    if (edited === undefined) throw new Error('the Label was not changed');
+    expect(edited.en).toMatch(/ ⭐$/);
   });
 });
 

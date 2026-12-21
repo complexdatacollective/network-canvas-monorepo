@@ -4,6 +4,7 @@ import { isEqual } from 'es-toolkit';
 import {
   stageWithoutSuppliedText,
   stageWithSuppliedText,
+  SUPPLIED_WORDING,
   suppliedWordingIn,
   withoutSuppliedWording,
   withSuppliedWording,
@@ -32,6 +33,7 @@ import {
   defaultFinishSessionTextAfterLanguageChange,
   type LanguageChange,
   needsFallbackLanguage,
+  nodeLabelAfterLanguageChange,
   suppliedOptionLabelsAfterLanguageChange,
   withFallbackLanguage,
   withoutUnusedTextDefinitions,
@@ -185,7 +187,8 @@ export const stageAfterLanguageChange = <
  * The protocol after a change to its languages. `rewritten` is the protocol
  * with every translation already moved or removed as the change says. Then,
  * in each text Network Canvas copies into a protocol — the labels of the
- * answers a Family Pedigree asks for, and a finish stage's text and name — a
+ * answers a Family Pedigree asks for, a finish stage's text and name, and the
+ * starting Label of each node type (`nodeLabelAfterLanguageChange`) — a
  * language the protocol did not have gains Network Canvas's wording wherever
  * it has no translation, even where the researcher has reworded the text in
  * another language, and Network Canvas's wording for a corrected language
@@ -241,6 +244,19 @@ const withLanguageChange = (
         change,
       );
     }
+    for (const [type, definition] of Object.entries(
+      original.codebook.node ?? {},
+    )) {
+      const target = draft.codebook.node?.[type];
+      const after = nodeLabelAfterLanguageChange(
+        definition,
+        SUPPLIED_WORDING,
+        change,
+      );
+      if (target !== undefined && after !== undefined) {
+        Object.assign(target, after);
+      }
+    }
     original.stages.forEach((stage, index) => {
       const target = draft.stages[index];
       if (target === undefined) return;
@@ -258,7 +274,8 @@ const withLanguageChange = (
 /**
  * Declares new languages. Nothing is translated except text Network Canvas
  * copies into a protocol (see `withLanguageChange`): a finish stage's text
- * and name, and the labels of the answers a Family Pedigree asks for. Each
+ * and name, the labels of the answers a Family Pedigree asks for, and each
+ * node type's starting Label. Each
  * gets its supplied text in every new language it is supplied in, whether or
  * not the researcher has reworded it in the languages the protocol already
  * has. Stage settings and shared words that Network Canvas words read in its

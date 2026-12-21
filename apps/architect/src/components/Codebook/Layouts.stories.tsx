@@ -12,6 +12,8 @@ import {
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
@@ -40,7 +42,7 @@ const protocol: CurrentProtocol = {
       [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording()),
         shape: { default: 'circle' },
       },
     },

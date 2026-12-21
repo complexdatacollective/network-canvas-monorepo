@@ -1,11 +1,13 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
 
+import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import { testTypeId } from '@codaco/protocol-builder/testing/testId';
 import {
   type CurrentProtocol,
-  DEFAULT_LABEL,
   DEFAULT_NODE_LABEL,
+  defaultNodeLabel,
+  defaultNodeLabelWording,
   isEntityTypeId,
   isVariableId,
 } from '@codaco/protocol-validation';
@@ -59,7 +61,7 @@ const codebookOf = (store: ReturnType<typeof makeStore>) =>
 // its Label, the dynamic attribute that labels each node of the type. Its id
 // is a new UUID.
 describe('new codebook entries', () => {
-  it('gives a new node type its name and the default Label', async () => {
+  it('gives a new node type its name and the starting Label, in the protocol’s languages', async () => {
     const store = makeStore();
 
     const { type } = await store
@@ -78,9 +80,14 @@ describe('new codebook entries', () => {
     expect(isEntityTypeId(type)).toBe(true);
     const created = codebookOf(store)?.node?.[type];
     expect(created?.name).toBe('Ami');
-    expect(created?.label).toBe(DEFAULT_LABEL);
-    expect(created).not.toHaveProperty('conditions');
-    expect(created).not.toHaveProperty('functions');
+    expect(created).toMatchObject(
+      defaultNodeLabel(
+        defaultNodeLabelWording(
+          SUPPLIED_WORDING,
+          protocol.localization.locales,
+        ),
+      ),
+    );
   });
 
   it('keeps a Label that a new node type brings', async () => {

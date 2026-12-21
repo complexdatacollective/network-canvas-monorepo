@@ -190,6 +190,7 @@ export const createTypeAsync = createAppAsyncThunk(
         entity,
         configuration,
         size(get(getProtocol(getState()), ['codebook', entity], {})),
+        getProtocol(getState())?.localization.locales,
       ),
     };
 

@@ -10,6 +10,8 @@ import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
   optionCaseKey,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 import { getProtocol } from '~/selectors/protocol';
 
@@ -547,8 +549,8 @@ const moodVariable = {
 
 /**
  * A Person node type with a custom Label, a dynamic attribute and an
- * attribute whose option has wording; a Place node type that uses the default
- * Label; a Knows edge type and the participant, each with a dynamic attribute.
+ * attribute whose option has wording; a Place node type that has the
+ * starting Label; a Knows edge type and the participant, each with a dynamic attribute.
  * Each codebook entry is written with its attributes before its Label.
  */
 const protocolWithDynamicAttributes = (() => {
@@ -572,7 +574,7 @@ const protocolWithDynamicAttributes = (() => {
           color: 'node-color-seq-2',
           shape: { default: 'circle' },
           variables: { [MOOD]: moodVariable },
-          label: 'default',
+          ...defaultNodeLabel(englishNodeLabelWording()),
         },
       },
       edge: {
@@ -622,7 +624,7 @@ describe('TranslationTable: the rows of the Label and dynamic attributes', () =>
         'Dynamic attribute › Nickname',
         'mood › Option 1 label',
       ],
-      ['Codebook · Place · node type', 'mood › Option 1 label'],
+      ['Codebook · Place · node type', 'Label', 'mood › Option 1 label'],
       ['Codebook · Knows · edge type', 'Dynamic attribute › Time known'],
       ['Codebook · Participant', 'Dynamic attribute › Preferred name'],
     ]);
@@ -637,18 +639,6 @@ describe('TranslationTable: the rows of the Label and dynamic attributes', () =>
         expect.stringContaining('codebook'),
       );
     }
-  });
-
-  // The default Label is Network Canvas's wording, which the type does not
-  // store: it is translated in one row for every type, among the messages.
-  it('lists the default Label once, among the messages, and not under a node type that uses it', () => {
-    renderTable(protocolWithDynamicAttributes);
-
-    const rows = tableGroups().flatMap(([, ...names]) => names);
-    expect(rows.filter((row) => row === 'Label')).toHaveLength(1);
-    expect(
-      rows.filter((row) => row === 'Messages › Default node label'),
-    ).toHaveLength(1);
   });
 
   it('finds the rows of the codebook by searching for it', async () => {

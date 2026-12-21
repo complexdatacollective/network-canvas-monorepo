@@ -10,6 +10,8 @@ import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
   printContentDocument,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 import { getProtocol } from '~/selectors/protocol';
 
@@ -729,7 +731,7 @@ const nameGeneratorProtocol = (() => {
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
-          label: 'default',
+          ...defaultNodeLabel(englishNodeLabelWording()),
           variables: protocol.codebook.ego?.variables,
         },
       },

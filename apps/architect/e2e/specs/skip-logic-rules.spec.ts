@@ -181,16 +181,18 @@ test('rules in a node type’s Label compare a function and never ask whether th
     .getByRole('button', { name: 'Edit entity' })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
-  const section = dialog.getByRole('region', { name: 'Custom label' });
-  await section.getByRole('switch', { name: 'Custom label' }).click();
+  await dialog.getByRole('button', { name: 'Edit the Label' }).click();
+  const labelDialog = page.getByRole('dialog', {
+    name: 'Edit this dynamic attribute',
+  });
 
   // The Label becomes one word, made inline logic.
-  const label = section.getByRole('textbox', { name: 'Label' });
+  const label = labelDialog.getByRole('textbox', { name: /Value/ });
   await label.click();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('Friend');
   await page.keyboard.press('Shift+Home');
-  await section.getByRole('button', { name: 'Logic', exact: true }).click();
+  await labelDialog.getByRole('button', { name: 'Logic', exact: true }).click();
   const logic = new TextAttributes(page).logicPopover();
   await expect(logic.getByRole('combobox', { name: 'Logic' })).toHaveText(
     'If … else',
@@ -230,12 +232,16 @@ test('rules in a node type’s Label compare a function and never ask whether th
   await page.keyboard.type('Someone');
   await page.keyboard.press('Escape');
   await expect(logic).toBeHidden();
+  await labelDialog.getByRole('button', { name: 'Save' }).click();
+  await expect(labelDialog).toBeHidden();
   await dialog.getByRole('button', { name: 'Save entity' }).click();
   await expect(dialog).toBeHidden();
 
   const saved = await readProtocolJson(
     page,
-    (protocol) => protocol.codebook.node?.[PERSON_TYPE]?.label !== 'default',
+    (protocol) =>
+      protocol.codebook.node?.[PERSON_TYPE]?.label?.en?.includes('Someone') ===
+      true,
   );
   const person = saved.codebook.node?.[PERSON_TYPE];
   const conditions = Object.values(person?.conditions ?? {});

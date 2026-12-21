@@ -732,106 +732,64 @@ async function editPersonType(page: Page) {
   return dialog;
 }
 
-test.describe('the Custom label section of a node type', () => {
-  test('starts switched off while the default label is used, is made the type’s own by a first edit, and goes back to the default after a question', async ({
+test.describe('the Label of a node type', () => {
+  test('is the first of its dynamic attributes, and is edited in the dynamic attribute dialog, whose name it cannot change', async ({
     architectPage: page,
     seed,
   }) => {
     await seed(protocolWithCensus());
-    let dialog = await editPersonType(page);
-    let section = dialog.getByRole('region', { name: 'Custom label' });
-    let toggle = section.getByRole('switch', { name: 'Custom label' });
+    const before = (await readProtocolJson(page)).codebook.node?.[PERSON_TYPE]
+      ?.label;
+    if (before === undefined) throw new Error('the type has a Label');
+    const dialog = await editPersonType(page);
 
-    // Switched off while the default is used: it says what the default shows.
-    await expect(toggle).not.toBeChecked();
-    await expect(section.getByRole('textbox', { name: 'Label' })).toHaveCount(
-      0,
-    );
-    await expect(section).toContainText(
-      'nodes of this type show the default label. The default label is the answer to a Text attribute whose name contains “name” or “label”',
-    );
+    // Listed first, with no Delete.
+    const first = dialog
+      .getByRole('list', { name: 'Dynamic attributes' })
+      .getByRole('listitem')
+      .first();
+    await expect(first).toContainText('Label');
+    await expect(first.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
 
-    // Switched on, it shows the default's logic, and the default is in use.
-    await toggle.click();
-    await expect(toggle).toBeChecked();
-    const label = section.getByRole('textbox', { name: 'Label' });
+    await dialog.getByRole('button', { name: 'Edit the Label' }).click();
+    const labelDialog = page.getByRole('dialog', {
+      name: 'Edit this dynamic attribute',
+    });
+    await expect(labelDialog).toBeVisible();
+    const name = labelDialog.getByRole('textbox', { name: /^Name/ });
+    await expect(name).toHaveValue('Label');
+    await expect(name).toBeDisabled();
+
+    // The starting Label's logic, which an edit changes.
+    const value = labelDialog.getByRole('textbox', { name: /Value/ });
     await expect(
-      label.getByRole('button', {
+      value.getByRole('button', {
         name: /^If … else: Find attribute \(name\)/,
       }),
     ).toBeVisible();
-    const defaultExplanation = section.getByText(
-      /^This is the default label\./,
-    );
-    await expect(defaultExplanation).toBeVisible();
-
-    // A first edit makes it the type's own.
-    await placeCaretAtEnd(label);
+    await placeCaretAtEnd(value);
     await page.keyboard.type(' ⭐');
-    await expect(defaultExplanation).toBeHidden();
+    await labelDialog.getByRole('button', { name: 'Save' }).click();
+    await expect(labelDialog).toBeHidden();
     await dialog.getByRole('button', { name: 'Save entity' }).click();
     await expect(dialog).toBeHidden();
-    const custom = (
+
+    const saved = (
       await readProtocolJson(
         page,
         (protocol) =>
-          protocol.codebook.node?.[PERSON_TYPE]?.label !== 'default',
+          protocol.codebook.node?.[PERSON_TYPE]?.label?.en !== before.en,
       )
     ).codebook.node?.[PERSON_TYPE];
-    if (custom === undefined || custom.label === 'default') {
-      throw new Error('the Label was not made the type’s own');
-    }
-    // The default's wording and the definitions it reads are copied into
-    // the type, which now has a Label of its own.
-    expect(custom.label.en).toMatch(/ ⭐$/);
-    expect(Object.keys(custom.conditions ?? {})).toHaveLength(2);
+    // The edited text, which still reads the definitions of the starting
+    // Label.
+    expect(saved?.label?.en).toMatch(/ ⭐$/);
+    expect(Object.keys(saved?.conditions ?? {})).toHaveLength(2);
     expect(
-      Object.values(custom.functions ?? {})
+      Object.values(saved?.functions ?? {})
         .map((use) => use.function)
         .toSorted(),
     ).toEqual(['findAttribute', 'findAttribute', 'nodeNumber']);
-
-    // A Label of the type's own starts switched on.
-    dialog = await editPersonType(page);
-    section = dialog.getByRole('region', { name: 'Custom label' });
-    toggle = section.getByRole('switch', { name: 'Custom label' });
-    await expect(toggle).toBeChecked();
-    await expect(section.getByRole('textbox', { name: 'Label' })).toContainText(
-      '⭐',
-    );
-
-    // Switching it off asks first; cancelling keeps the type's own label.
-    await toggle.click();
-    const question = page.getByRole('dialog', {
-      name: 'Use the default label?',
-    });
-    await expect(question).toContainText(
-      'The default label replaces the label that you wrote for Person nodes, in every language.',
-    );
-    await question.getByRole('button', { name: 'Cancel' }).click();
-    await expect(question).toBeHidden();
-    await expect(toggle).toBeChecked();
-    await expect(section.getByRole('textbox', { name: 'Label' })).toContainText(
-      '⭐',
-    );
-
-    // Confirming puts the default back.
-    await toggle.click();
-    await question
-      .getByRole('button', { name: 'Use the default label' })
-      .click();
-    await expect(question).toBeHidden();
-    await expect(toggle).not.toBeChecked();
-    await dialog.getByRole('button', { name: 'Save entity' }).click();
-    await expect(dialog).toBeHidden();
-    const restored = await readProtocolJson(
-      page,
-      (protocol) => protocol.codebook.node?.[PERSON_TYPE]?.label === 'default',
-    );
-    // Nothing of the default is stored on the type.
-    expect(restored.codebook.node?.[PERSON_TYPE]?.label).toBe('default');
-    expect(restored.codebook.node?.[PERSON_TYPE]?.conditions ?? {}).toEqual({});
-    expect(restored.codebook.node?.[PERSON_TYPE]?.functions ?? {}).toEqual({});
   });
 });
 

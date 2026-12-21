@@ -15,6 +15,10 @@ import { getProtocol } from '~/selectors/protocol';
 vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
 
 import type { NodeDefinition } from '@codaco/protocol-validation';
+import {
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { templateTypeId } from '~/templates/__tests__/templateCodebookIds';
 import { developmentProtocol } from '~/templates/development-protocol';
@@ -153,7 +157,7 @@ describe('Codebook delete type confirmation', () => {
       [ruledType]: {
         name: 'Organisation',
         color: 'node-color-seq-1',
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording()),
         shape: { default: 'circle' },
       },
     };

@@ -431,7 +431,6 @@ const EntityType = ({
       <div className="mt-5">
         <DynamicAttributeList
           name={name}
-          definition={definition}
           matches={dynamicAttributes}
           disabled={readOnly}
           onEdit={(key) => onEditEntity?.(entity, type, key)}

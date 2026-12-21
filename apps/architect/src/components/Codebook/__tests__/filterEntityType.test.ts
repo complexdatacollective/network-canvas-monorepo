@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
+import {
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from '@codaco/protocol-validation';
 
 import { filterEntityType } from '../filterEntityType';
 
@@ -135,7 +139,7 @@ describe('filterEntityType', () => {
   });
   describe('dynamic attributes', () => {
     const definition = {
-      label: 'default',
+      ...defaultNodeLabel(englishNodeLabelWording()),
       dynamicAttributes: {
         a1: { name: 'Short name', text: { en: '{nickname}' } },
         a2: { name: 'Greeting', text: { en: 'Hello' } },

@@ -4,7 +4,12 @@ import {
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
-import { dynamicValueNameFor, type Stage } from '@codaco/protocol-validation';
+import {
+  dynamicValueNameFor,
+  type Stage,
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from '@codaco/protocol-validation';
 import {
   closeStageDraft,
   publishStageDraft,
@@ -298,8 +303,10 @@ describe('getIsUsed', () => {
       expect(result[variable3]).toBe(false);
     });
 
-    it('counts no attribute for the default Label', () => {
-      const result = getIsUsed(stateWithPerson({ label: 'default' }));
+    it('counts no attribute for the starting Label', () => {
+      const result = getIsUsed(
+        stateWithPerson(defaultNodeLabel(englishNodeLabelWording())),
+      );
 
       expect(Object.values(result).some(Boolean)).toBe(false);
     });

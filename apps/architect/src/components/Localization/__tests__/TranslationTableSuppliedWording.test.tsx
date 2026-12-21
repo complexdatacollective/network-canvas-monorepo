@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -156,7 +150,7 @@ describe('a text Network Canvas words, in the translation table', () => {
     await waitFor(() => expect(title).toHaveAttribute('aria-invalid', 'true'));
   });
 
-  it('starts the default node label in a language that Network Canvas does not word from the logic of its English wording', () => {
+  it('starts the Label of a node type in a language that Network Canvas does not word from the logic of its English wording', () => {
     renderTranslationTable({
       ...study(),
       localization: { defaultLocale: 'en', locales: ['en', 'ja'] },
@@ -165,13 +159,9 @@ describe('a text Network Canvas words, in the translation table', () => {
 
     const header = screen
       .getAllByRole('rowheader')
-      .find(
-        (each) =>
-          each.firstElementChild?.textContent ===
-          'Messages › Default node label',
-      );
+      .find((each) => each.firstElementChild?.textContent === 'Label');
     const row = header?.closest('tr');
-    if (!row) throw new Error('expected the default node label row');
+    if (!row) throw new Error('expected the Label row');
     const japanese = within(row).getAllByRole('cell')[1];
     const starting = japanese?.querySelector('[data-starting-translation]');
     if (!starting) throw new Error('expected the English wording’s logic');
@@ -190,43 +180,5 @@ describe('a text Network Canvas words, in the translation table', () => {
     ]);
     expect(starting).not.toHaveTextContent(/Node\b/);
     expect(within(row).getByText('Needs translation')).toBeInTheDocument();
-  });
-
-  it('tags the default node label as wording supplied by Network Canvas until the protocol rewords it', () => {
-    const defaultLabelCell = (protocol: CurrentProtocol) => {
-      renderTranslationTable(protocol);
-      const header = screen
-        .getAllByRole('rowheader')
-        .find(
-          (each) =>
-            each.firstElementChild?.textContent ===
-            'Messages › Default node label',
-        );
-      const cell = header?.closest('tr')?.querySelector('td');
-      if (!cell) throw new Error('expected the default node label row');
-      return cell;
-    };
-    const supplied = defaultLabelCell({
-      ...study(),
-      codebook: { node: { person: nodeTypeFixture() }, edge: {}, ego: {} },
-    });
-    expect(
-      within(supplied).getByText('Wording supplied by Network Canvas'),
-    ).toBeInTheDocument();
-    cleanup();
-
-    const reworded = defaultLabelCell({
-      ...study({
-        messages: {
-          defaultNodeLabel: {
-            en: '{hasName, select, true {{name}} other {Person {number}}}',
-          },
-        },
-      }),
-      codebook: { node: { person: nodeTypeFixture() }, edge: {}, ego: {} },
-    });
-    expect(
-      within(reworded).queryByText('Wording supplied by Network Canvas'),
-    ).toBeNull();
   });
 });

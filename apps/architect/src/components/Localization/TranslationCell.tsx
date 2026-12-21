@@ -63,13 +63,8 @@ import {
   assetBlockFile,
   codebookDefinitionValueContext,
   type ContextualBinding,
-  DEFAULT_NODE_LABEL,
-  DEFAULT_NODE_LABEL_INTERFACE_TEXT,
-  defaultNodeLabelText,
-  isDefaultNodeLabel,
   ownerOfTextPath,
   parseDynamicValueName,
-  rewriteDynamicValueReferences,
   type DynamicValueSite,
   dynamicValueContextFor,
   interfaceTextValueContext,
@@ -99,7 +94,6 @@ import {
   missingVersionsOf,
   rowValueWithCell,
   sourceOf,
-  suppliedCellText,
 } from './rowText';
 import { isWholeLogic } from './sourceLogic';
 import {
@@ -160,12 +154,6 @@ const messages = defineMessages({
     defaultMessage: 'Not used in {language}',
     description:
       'Shown in a cell of the translation table in place of a translation, when the localized string is not used in that language: the question or hint of a field that the form in that language does not include. The cell cannot be edited. language is the name of the language.',
-  },
-  suppliedWording: {
-    id: 'architect.localization.translationTable.suppliedWording',
-    defaultMessage: 'Wording supplied by Network Canvas',
-    description:
-      'Tag under a cell of the translation table that contains the wording supplied by Network Canvas, in the cell’s language, for the default label of nodes. Participants see this wording until the protocol has its own wording for this cell.',
   },
   versionNotTranslated: {
     id: 'architect.localization.translationTable.versionNotTranslated',
@@ -451,26 +439,6 @@ const DynamicSummary = ({
         })}
       />
     </LineInParagraph>
-  );
-};
-
-/**
- * Below a cell that contains wording supplied by Network Canvas in its language,
- * which participants see until the protocol has its own wording for the cell.
- */
-const SuppliedWordingTag = () => {
-  const intl = useAppIntl();
-  const interfaceLanguage = useInterfaceLanguage();
-  return (
-    <p className="px-3 pb-2">
-      <span
-        {...interfaceLanguage}
-        data-supplied-wording=""
-        className="text-match-parent rounded-sm bg-current/8 px-1.5 text-xs leading-5 text-current/80"
-      >
-        {intl.formatMessage(messages.suppliedWording)}
-      </span>
-    </p>
   );
 };
 
@@ -1627,9 +1595,8 @@ const FormContentCell = ({
 };
 
 /**
- * How a cell reads a text that it shows and edits as text with values, and
- * writes it back: the default Label's wording names its values by arguments
- * of its own, which a cell reads as the definitions they are bound to.
+ * How a cell reads the text that it shows and edits as text with values, and
+ * writes it back.
  */
 type CellWording = Readonly<{
   read: (message: string) => string;
@@ -1651,7 +1618,6 @@ const DynamicTextCell = ({
   owner,
   wording = AS_WRITTEN,
   shape,
-  marksSupplied = false,
   ...props
 }: TranslationCellProps &
   Readonly<{
@@ -1664,8 +1630,6 @@ const DynamicTextCell = ({
       singleLine: boolean;
       assetBlocks: boolean;
     }>;
-    /** Whether an empty cell says that Network Canvas words it. */
-    marksSupplied?: boolean;
   }>) => {
   const { row, locale, localization, labelledBy } = props;
   const { markdown, singleLine, assetBlocks } = shape;
@@ -1687,11 +1651,6 @@ const DynamicTextCell = ({
   const source =
     cellLogic.source === undefined ? undefined : wording.read(cellLogic.source);
   const value = rowValueWithCell(row, locale, draft.text);
-  // The cell holds Network Canvas's own wording, not the protocol's.
-  const supplied =
-    marksSupplied &&
-    draft.text !== '' &&
-    draft.text === suppliedCellText(row, locale);
   return (
     <EditedCellFrame
       {...props}
@@ -1701,7 +1660,6 @@ const DynamicTextCell = ({
       blockFrames={!singleLine && (markdown || assetBlocks)}
       providesLocalization
       untranslated={untranslated}
-      note={supplied ? <SuppliedWordingTag /> : undefined}
       fallback={{
         value,
         format: row.format,
@@ -1783,93 +1741,6 @@ const DynamicCell = ({
     />
   );
 };
-
-/**
- * The default Label's wording names its values by arguments of its own
- * (`hasName`, `name`, …), bound to fixed definitions (`DEFAULT_NODE_LABEL`).
- * A cell reads them as those definitions, as any Label names its own, and
- * writes them back as the arguments.
- */
-const DEFAULT_LABEL_ARGUMENTS = new Map<string, string>(
-  Object.entries(DEFAULT_NODE_LABEL.argumentNames).map(([argument, name]) => [
-    name,
-    argument,
-  ]),
-);
-
-const DEFAULT_LABEL_WORDING: CellWording = {
-  read: defaultNodeLabelText,
-  write: (message) =>
-    rewriteDynamicValueReferences(message, {
-      name: (name) => DEFAULT_LABEL_ARGUMENTS.get(name),
-    }),
-};
-
-/**
- * What the default Label's wording can show: what a node type that uses it
- * knows of its own nodes, which is only the fixed definitions that the
- * default reads. They are only read here (`DEFAULT_LABEL_OWNER`): the
- * default Label's logic is Network Canvas's, and a cell translates the
- * wording of its cases.
- */
-const DEFAULT_LABEL_TYPE = 'defaultNodeLabel';
-const DEFAULT_LABEL_CODEBOOK = {
-  node: {
-    [DEFAULT_LABEL_TYPE]: {
-      variables: {},
-      conditions: DEFAULT_NODE_LABEL.conditions,
-      functions: DEFAULT_NODE_LABEL.functions,
-    },
-  },
-};
-const DEFAULT_LABEL_SITE: DynamicMessageSite = {
-  context: codebookDefinitionValueContext({
-    codebook: DEFAULT_LABEL_CODEBOOK,
-    entity: 'node',
-    type: DEFAULT_LABEL_TYPE,
-  }),
-  conditions: {
-    values: DEFAULT_NODE_LABEL.conditions,
-    // Its rules read functions only, which the context above declares.
-    codebook: undefined,
-    subject: { entity: 'node', type: DEFAULT_LABEL_TYPE },
-    allowEgoRules: false,
-  },
-};
-
-/**
- * The owner of the default Label's wording: its fixed definitions, only read,
- * so that its editor changes the wording of each case and never its rules or
- * cases, which the wording's arguments could not name.
- */
-const DEFAULT_LABEL_OWNER: EditorOwner = {
-  owner: {
-    kind: 'codebook',
-    entity: 'node',
-    type: DEFAULT_LABEL_TYPE,
-    definition: LABEL_DEFINITION_KEY,
-  },
-  definitions: {
-    conditions: DEFAULT_NODE_LABEL.conditions,
-    functions: DEFAULT_NODE_LABEL.functions,
-  },
-};
-
-/**
- * The wording of the default Label, which Network Canvas supplies: drawn and
- * edited as any text with inline logic is, as a node type's own Label is
- * (one "If … else" with a version for each case).
- */
-const DefaultLabelCell = (props: TranslationCellProps) => (
-  <DynamicTextCell
-    {...props}
-    site={DEFAULT_LABEL_SITE}
-    owner={DEFAULT_LABEL_OWNER}
-    wording={DEFAULT_LABEL_WORDING}
-    shape={{ markdown: true, singleLine: true, assetBlocks: false }}
-    marksSupplied
-  />
-);
 
 /** The row of a translation, and the language of one of its cells. */
 type CellAt = Readonly<{ path: TranslationRow['path']; locale: LocaleTag }>;
@@ -1997,12 +1868,6 @@ const DynamicAttributeWordingEditor = (
   );
 };
 
-const DEFAULT_LABEL_PATH: TranslationRow['path'] = [
-  'interfaceText',
-  DEFAULT_NODE_LABEL_INTERFACE_TEXT.group,
-  DEFAULT_NODE_LABEL_INTERFACE_TEXT.key,
-];
-
 /** The definition of the node type `type`, if the codebook has it. */
 const nodeTypeIn = (codebook: unknown, type: string) => {
   const types = isRecord(codebook) ? codebook.node : undefined;
@@ -2060,27 +1925,16 @@ const cellWordingSource =
       const definition =
         type === undefined ? undefined : nodeTypeIn(codebook, type);
       if (type === undefined || definition === undefined) return undefined;
-      const usesDefault = isDefaultNodeLabel(definition);
       return {
         kind: 'label',
         typeName: typeNameOf(definition),
-        editor: (labelledBy) =>
-          usesDefault ? (
-            <WordingEditor
-              target={{ path: DEFAULT_LABEL_PATH, locale }}
-              localization={localization}
-              wording={DEFAULT_LABEL_WORDING}
-              site={DEFAULT_LABEL_SITE}
-              owner={DEFAULT_LABEL_OWNER}
-              labelledBy={labelledBy}
-            />
-          ) : (
-            <DynamicAttributeWordingEditor
-              target={{ path: ['codebook', 'node', type, 'label'], locale }}
-              localization={localization}
-              labelledBy={labelledBy}
-            />
-          ),
+        editor: (labelledBy) => (
+          <DynamicAttributeWordingEditor
+            target={{ path: ['codebook', 'node', type, 'label'], locale }}
+            localization={localization}
+            labelledBy={labelledBy}
+          />
+        ),
       };
     }
     return undefined;
@@ -2090,8 +1944,7 @@ const cellWordingSource =
  * The editor of a cell, whose Label and dynamic attribute pills open their
  * wording in the cell's language (`WordingSlot`), written into their own
  * rows of the table as changes of those rows (see `WordingEditor`). A Label
- * pill opens its node type's own Label, or the default Label's wording where
- * the type uses the default; for an end of an edge, which can be a node of
+ * pill opens its node type's Label; for an end of an edge, which can be a node of
  * any type, it first asks which node type's Label to edit, naming each stage
  * in the cell's language.
  */
@@ -2176,17 +2029,6 @@ const dynamicAttributeOwnerIn = (
     : { path: ['codebook', 'ego'], entity: 'ego', name, typeName: '' };
 };
 
-/** Whether `path` is the wording of the default Label. */
-const isDefaultLabelWording = (path: TranslationRow['path']) => {
-  const { group, key } = DEFAULT_NODE_LABEL_INTERFACE_TEXT;
-  return (
-    path.length === 3 &&
-    path[0] === 'interfaceText' &&
-    path[1] === group &&
-    path[2] === key
-  );
-};
-
 /**
  * The cell of a localized string in a language that it is not used in, such
  * as the question of a field that the form in that language does not
@@ -2223,9 +2065,6 @@ const TranslationCell = (props: TranslationCellProps) => {
     return <NotUsedCell locale={props.locale} rowIndex={props.rowIndex} />;
   }
   const { place } = props.row;
-  if (isDefaultLabelWording(props.row.path)) {
-    return <DefaultLabelCell {...props} />;
-  }
   if (place.kind === 'formContent' && dynamicValues !== undefined) {
     return <FormContentCell {...props} formPath={place.form} />;
   }

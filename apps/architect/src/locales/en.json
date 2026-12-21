@@ -1919,10 +1919,6 @@
     "defaultMessage": "A stage name can be at most {max, number} characters long. Shorten this one.",
     "description": "Shown in a cell of the translation table holding a stage’s name when the name is longer than a stage name may be. max is the most characters it may have."
   },
-  "architect.localization.translationTable.suppliedWording": {
-    "defaultMessage": "Wording supplied by Network Canvas",
-    "description": "Tag under a cell of the translation table that contains the wording supplied by Network Canvas, in the cell’s language, for the default label of nodes. Participants see this wording until the protocol has its own wording for this cell."
-  },
   "architect.localization.translationTable.textColumn": {
     "defaultMessage": "Location",
     "description": "Heading of the first column of the translation table, which names each localized string by where it is in the protocol."

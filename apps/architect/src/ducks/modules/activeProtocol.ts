@@ -235,6 +235,7 @@ const activeProtocolSlice = createSlice({
                 'node',
                 section.definition,
                 section.type in types ? undefined : Object.keys(types).length,
+                state.localization.locales,
               ),
             };
           } else {
