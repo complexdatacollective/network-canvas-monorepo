@@ -28,6 +28,7 @@ import {
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import { useProtocolIssuesToolbarControl } from '~/components/Issues';
+import { usePreviewLauncher } from '~/components/PreviewHost/usePreviewLauncher';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import { getActiveProtocolId } from '~/ducks/modules/app';
 import { useProtocolUndoRedo } from '~/hooks/useProtocolUndoRedo';
@@ -49,6 +50,7 @@ import { sendProtocolToInterviewer } from '~/utils/sendToInterviewer';
 import { ProtocolFailureDetails } from '../protocolOpenDialogs';
 import { useActionToolbar } from './ActionToolbar';
 import { HistoryToolbarControls } from './historyToolbarItems';
+import { usePreviewToolbarGroup } from './PreviewToolbarGroup';
 const chromeMessages = defineMessages({
   returnToStages: {
     id: 'architect.chrome.projectNav.projectActions.returnToStages',
@@ -162,6 +164,12 @@ const messages = defineMessages({
     defaultMessage: 'Saved',
     description:
       'Label of the Save to source toolbar button for a moment after the protocol was written to the source files.',
+  },
+  addAStageToPreview: {
+    id: 'architect.projectNav.projectActions.addAStageToPreview',
+    defaultMessage: 'Add a stage before you preview the interview.',
+    description:
+      'Shown when the researcher points at or focuses the Preview button in the toolbar of the Stages page while the protocol has no stages yet, so there is nothing to preview. A stage is one step of an interview.',
   },
   saving: {
     id: 'architect.projectNav.projectActions.saving',
@@ -484,6 +492,28 @@ const ProjectActions = ({
 
   const issuesControl = useProtocolIssuesToolbarControl();
 
+  // The Stages page previews the whole interview, from its first stage.
+  const offersPreview = location === '/protocol';
+  const hasStages = (protocol?.stages.length ?? 0) > 0;
+  const resolvePreview = useCallback(
+    () =>
+      Promise.resolve(
+        protocol && protocol.stages.length > 0
+          ? { protocol, startStage: 0 }
+          : undefined,
+      ),
+    [protocol],
+  );
+  const { preview, isOpening: isOpeningPreview } =
+    usePreviewLauncher(resolvePreview);
+  const previewGroup = usePreviewToolbarGroup({
+    isOpening: isOpeningPreview,
+    unavailableReason: hasStages
+      ? undefined
+      : intl.formatMessage(messages.addAStageToPreview),
+    onPreview: preview,
+  });
+
   const toolbarProps = useMemo(
     () => ({
       leadingActions: showHistoryActions ? (
@@ -523,6 +553,8 @@ const ProjectActions = ({
           </ToolbarGroup>
         ) : null,
         issuesControl ? <ToolbarSeparator key="issues-separator" /> : null,
+        offersPreview ? previewGroup : null,
+        offersPreview ? <ToolbarSeparator key="preview-separator" /> : null,
         <ToolbarGroup key="export" aria-label={'Export actions'}>
           {/* Export stays last: it is the action an overflowing toolbar
               keeps in view. While an item runs, or just after, the button
@@ -590,6 +622,8 @@ const ProjectActions = ({
       isSavingSource,
       issuesControl,
       isSending,
+      offersPreview,
+      previewGroup,
       returnLabel,
       sendSuccess,
       showHistoryActions,
