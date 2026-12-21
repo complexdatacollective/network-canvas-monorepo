@@ -2143,10 +2143,6 @@
     "defaultMessage": "This protocol can't be previewed",
     "description": "Heading of the preview page error shown when fake interview data cannot be generated because the validation rules of the protocol contradict each other."
   },
-  "architect.previewHost.previewToolbar.previewLanguage": {
-    "defaultMessage": "Preview language",
-    "description": "Label of the menu above an Architect preview that chooses which of the protocol’s languages the interview is shown in. The choice lasts while the preview window is open and is never saved."
-  },
   "architect.projectNav.historyToolbarItems.redo": {
     "defaultMessage": "Redo",
     "description": "Accessible name of the icon button that redoes the change to the protocol that was last undone; read only by screen readers."
@@ -2156,11 +2152,11 @@
     "description": "Accessible name of the icon button that undoes the last change to the protocol; read only by screen readers."
   },
   "architect.projectNav.previewToolbarGroup.fillInEarlierStages": {
-    "defaultMessage": "Fill in the stages before this one with example data",
-    "description": "Label of a toggle in the preview settings of the stage editor toolbar. When on, the preview of a stage begins with example data for the stages before it only, so the nodes and edges that those stages add exist, and the stage itself starts with nothing filled in. While \"Start preview with example data\" is on, this toggle is on and cannot be changed."
+    "defaultMessage": "Generate example entities",
+    "description": "Label of a toggle in the preview settings of the stage editor toolbar. When on, the preview of a stage begins with example nodes and edges (entities) that the stages before it would add, and the stage itself starts with nothing filled in. While \"Generate example attributes for all entities\" is on, this toggle is on and cannot be changed."
   },
   "architect.projectNav.previewToolbarGroup.previewStartsEmpty": {
-    "defaultMessage": "The stage that the preview starts at would be skipped, because there would be no nodes or edges for it to show. Turn on example data in the preview settings.",
+    "defaultMessage": "The stage that the preview starts at would be skipped, because there would be no nodes or edges for it to show. To preview it, turn on example entities or example attributes in the preview settings.",
     "description": "Tooltip of the unavailable Preview button in the toolbar. The preview settings are opened by the button next to Preview."
   },
   "architect.projectNav.printProtocolAction.print": {
@@ -3856,8 +3852,8 @@
     "description": "Title of the info dialog shown when the researcher opens the address of a timeline stage that no longer exists in the protocol."
   },
   "architect.stageEditor.stageEditor.startPreviewWithExampleData": {
-    "defaultMessage": "Start preview with example data",
-    "description": "Label of a toggle in the preview settings of the toolbar. When on, the preview begins with generated example data (nodes and edges) instead of an empty network."
+    "defaultMessage": "Generate example attributes for all entities",
+    "description": "Label of a toggle in the preview settings of the toolbar. When on, the preview begins with generated example nodes and edges (entities), with example values for all of their attributes, including those of the stage being previewed, instead of an empty network."
   },
   "architect.stageEditor.stageEditor.thatStageNoLongerExistsIt": {
     "defaultMessage": "That stage no longer exists. It may have been deleted. Returning you to the protocol overview.",
