@@ -53,20 +53,20 @@ const messages = defineMessages({
   },
   startPreviewWithExampleData: {
     id: 'architect.stageEditor.stageEditor.startPreviewWithExampleData',
-    defaultMessage: 'Start preview with example data',
+    defaultMessage: 'Generate example attributes for all entities',
     description:
-      'Label of a toggle in the preview settings of the toolbar. When on, the preview begins with generated example data (nodes and edges) instead of an empty network.',
+      'Label of a toggle in the preview settings of the toolbar. When on, the preview begins with generated example nodes and edges (entities), with example values for all of their attributes, including those of the stage being previewed, instead of an empty network.',
   },
   fillInEarlierStages: {
     id: 'architect.projectNav.previewToolbarGroup.fillInEarlierStages',
-    defaultMessage: 'Fill in the stages before this one with example data',
+    defaultMessage: 'Generate example entities',
     description:
-      'Label of a toggle in the preview settings of the stage editor toolbar. When on, the preview of a stage begins with example data for the stages before it only, so the nodes and edges that those stages add exist, and the stage itself starts with nothing filled in. While "Start preview with example data" is on, this toggle is on and cannot be changed.',
+      'Label of a toggle in the preview settings of the stage editor toolbar. When on, the preview of a stage begins with example nodes and edges (entities) that the stages before it would add, and the stage itself starts with nothing filled in. While "Generate example attributes for all entities" is on, this toggle is on and cannot be changed.',
   },
   previewStartsEmpty: {
     id: 'architect.projectNav.previewToolbarGroup.previewStartsEmpty',
     defaultMessage:
-      'The stage that the preview starts at would be skipped, because there would be no nodes or edges for it to show. Turn on example data in the preview settings.',
+      'The stage that the preview starts at would be skipped, because there would be no nodes or edges for it to show. To preview it, turn on example entities or example attributes in the preview settings.',
     description:
       'Tooltip of the unavailable Preview button in the toolbar. The preview settings are opened by the button next to Preview.',
   },
