@@ -219,13 +219,21 @@ export function useFormFields({
   const invalid =
     field.meta.shouldShowError && (field.meta.errors?.length ?? 0) > 0;
 
-  // While the fields' problems are shown, they are judged again when what
-  // the rule reads changes outside the form: the language being edited,
-  // which the refusals name, and the attributes of the codebook, which a
+  // Once the fields' problems would be shown (after a refused save, or once
+  // the researcher has left the form), they are judged again when what the
+  // rule reads changes outside the form: the language being edited, which
+  // the refusals name, and the attributes of the codebook, which a
   // collaborator's revision can add or delete. A field whose attribute a
   // revision adds then has no problem, and one whose attribute it deletes
   // has one.
-  const latestShown = useLatest(field.meta.shouldShowError);
+  //
+  // Not only while a problem is shown: after a revision that cleared the
+  // problems, the next revision can bring one back. The stage check shows
+  // that problem only when its result differs from the last result it put
+  // on screen (`StageCheckStore`). When the revision that clears the problem
+  // and the revision that brings it back are checked together, the draft is
+  // the one that it last checked, so it would never show the problem again.
+  const latestWouldShow = useLatest(field.meta.isDirty && field.meta.isBlurred);
   const judgedWith = useRef({ editingLocale, variables });
   useEffect(() => {
     const judged = judgedWith.current;
@@ -236,7 +244,7 @@ export function useFormFields({
       return;
     }
     judgedWith.current = { editingLocale, variables };
-    if (latestShown()) {
+    if (latestWouldShow()) {
       void storeApi.getState().validateField(FORM_FIELDS_PATH);
     }
   });

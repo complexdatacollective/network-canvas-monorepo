@@ -6,6 +6,7 @@ import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
+import type { StageCheck } from '../../../form/stageCheck/stageCheckStore.ts';
 import { useGoToProblem } from '../../../localization/ProtocolLocalization.tsx';
 import {
   attributeField,
@@ -632,7 +633,29 @@ describe('a field whose attribute was deleted from the codebook', () => {
   });
 
   it('is no longer refused once a collaborator’s revision adds its attribute, and is refused again once a revision deletes it', async () => {
-    const { harness, editor } = await openForm(form);
+    // The editor's check of the draft, as a host is handed it, to wait until
+    // the check has caught up with the draft on screen, as a host's Preview
+    // waits for it.
+    let check: StageCheck | undefined;
+    const harness = renderStageEditor({
+      stage: { ...FIXTURE, fields: { ...FIXTURE.fields, form } },
+      sections: <FormDocumentSection subject="node" />,
+      localization: BILINGUAL,
+      header: (context) => {
+        check = context.check;
+        return null;
+      },
+    });
+    await harness.opened();
+    giveAgeAControl(harness);
+    const editor = await formEditor();
+    const checkCaughtUp = async () => {
+      if (check === undefined) throw new Error('no editor is open');
+      const caughtUp = check;
+      await act(async () => {
+        await caughtUp.settle();
+      });
+    };
     const person = fixtureTypeId('node', 'person');
     const personSection = () => {
       const section =
@@ -652,6 +675,13 @@ describe('a field whose attribute was deleted from the codebook', () => {
         blockFor(editor, MISSING_FIELD).querySelector('[data-field-invalid]'),
       ).not.toBeNull(),
     );
+    // Before any revision arrives, the check has caught up with the refused
+    // draft and put its result on screen. The two revisions below arrive
+    // within the pause that the check waits for, so it checks them as one
+    // change, and the draft that they leave is the refused draft again. The
+    // check does not put the same result on screen a second time, so only
+    // the form's own rule can refuse the field again.
+    await checkCaughtUp();
 
     const before = personSection();
     harness.receiveCodebookUpdate({
@@ -684,6 +714,9 @@ describe('a field whose attribute was deleted from the codebook', () => {
     expect(
       await screen.findByText('Choose an attribute for this field.'),
     ).toBeInTheDocument();
+    expect(
+      blockFor(editor, MISSING_FIELD).querySelector('[data-field-invalid]'),
+    ).not.toBeNull();
   });
 
   it('opens the attribute list when it is selected, and takes the attribute chosen there', async () => {
