@@ -102,6 +102,11 @@ export type RuleEntityTypeOption = Readonly<{
   label: string;
   color: ColorReference;
   shape?: ResolvedNodeShape;
+  /**
+   * The type, or the drawing of its custom shape, is still being read. The
+   * chip is drawn in its loading state, at its final size.
+   */
+  loading?: boolean;
 }>;
 
 const EMPTY_VARIABLES: Readonly<Variables> = Object.freeze({});

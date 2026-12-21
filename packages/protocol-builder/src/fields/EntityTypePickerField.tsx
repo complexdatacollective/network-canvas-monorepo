@@ -13,7 +13,7 @@ import { v4 as uuid } from 'uuid';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
-import type { MessageDescriptor } from '@codaco/app-i18n/messages';
+import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
@@ -48,10 +48,13 @@ import CodebookEntityEditorDialog, {
   editEntityLabels,
   type CodebookEntityEditorSession,
 } from '../codebook/components/CodebookEntityEditorDialog.tsx';
-import { shapeAssetIds } from '../codebook/customShapes.ts';
+import { customShapeAsset, shapeAssetIds } from '../codebook/customShapes.ts';
 import type { EdgeRulesCodebook } from '../codebook/edgeTypeDraft.ts';
 import { useCodebookSectionDocument } from '../codebook/useCodebookVariableEdits.ts';
-import { useNodeShapeSvgs } from '../codebook/useNodeShapeSvgs.ts';
+import {
+  useNodeShapeSvgs,
+  usePendingNodeShapes,
+} from '../codebook/useNodeShapeSvgs.ts';
 import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import {
@@ -63,7 +66,10 @@ import {
 } from '../rules/ruleCodebook.ts';
 import { draftSubjectNodeTypes } from '../sections/useStageSubject.ts';
 import { useEntityTypes, type EntityTypeSummary } from '../state/hooks.ts';
-import { useProtocolContext } from '../state/protocolContext.ts';
+import {
+  useProtocolContext,
+  useProtocolReading,
+} from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
 import {
   asEdgeColor,
@@ -205,19 +211,68 @@ const typeOption = (
   summary: EntityTypeSummary,
   entityType: RuleEntityTarget,
   shapeSvgs: Readonly<Record<string, string>>,
+  pendingShapes: readonly string[],
+): RuleEntityTypeOption => {
+  const asset = customShapeAsset(summary.shape, summary.customShapes);
+  return {
+    value: summary.id,
+    label: codebookLabel(summary.name, summary.id),
+    color: asEntityColor(summary.color, entityType),
+    ...(entityType === 'edge'
+      ? {}
+      : {
+          shape: resolveNodeShapeReference(
+            summary.shape,
+            summary.customShapes,
+            shapeSvgs,
+          ),
+        }),
+    ...(asset !== undefined && pendingShapes.includes(asset)
+      ? { loading: true }
+      : {}),
+  };
+};
+
+/**
+ * One chip for each type, each drawn in its loading state until the drawing
+ * of its custom shape has been read, so that it is not first drawn as a
+ * circle.
+ */
+function useTypeOptions(
+  summaries: readonly EntityTypeSummary[],
+  entityType: RuleEntityTarget,
+): readonly RuleEntityTypeOption[] {
+  const assets = summaries.flatMap((summary) =>
+    shapeAssetIds(summary.customShapes),
+  );
+  const shapeSvgs = useNodeShapeSvgs(assets);
+  const pendingShapes = usePendingNodeShapes(assets);
+  return useMemo(
+    () =>
+      summaries.map((summary) =>
+        typeOption(summary, entityType, shapeSvgs, pendingShapes),
+      ),
+    [entityType, pendingShapes, shapeSvgs, summaries],
+  );
+}
+
+/**
+ * The chip for a type that a stage names and the codebook does not have. While
+ * the protocol is still being read, the type may only not have arrived yet, so
+ * the chip is drawn in its loading state rather than named by its id.
+ */
+const missingTypeOption = (
+  typeId: string,
+  entityType: RuleEntityTarget,
+  stillReading: boolean,
+  intl: IntlShape,
 ): RuleEntityTypeOption => ({
-  value: summary.id,
-  label: codebookLabel(summary.name, summary.id),
-  color: asEntityColor(summary.color, entityType),
-  ...(entityType === 'edge'
-    ? {}
-    : {
-        shape: resolveNodeShapeReference(
-          summary.shape,
-          summary.customShapes,
-          shapeSvgs,
-        ),
-      }),
+  value: typeId,
+  label: stillReading
+    ? ''
+    : intl.formatMessage(messages.missingOptionLabel, { typeId }),
+  color: entityType === 'edge' ? DEFAULT_EDGE_COLOR : DEFAULT_NODE_COLOR,
+  ...(stillReading ? { loading: true } : {}),
 });
 
 /**
@@ -741,6 +796,7 @@ function EntityOption({
               shape={option.shape}
               size="sm"
               selected={checked}
+              loading={option.loading === true}
               presentational
             />
           )}
@@ -1205,14 +1261,8 @@ export default function EntityTypePickerField({
   // each type's name and look and nothing else, so an edit inside a stage is
   // not a reason to redraw the chips.
   const summaries = useEntityTypes(entityType);
-  const shapeSvgs = useNodeShapeSvgs(
-    summaries.flatMap((summary) => shapeAssetIds(summary.customShapes)),
-  );
-  const definedOptions = useMemo(
-    () =>
-      summaries.map((summary) => typeOption(summary, entityType, shapeSvgs)),
-    [entityType, shapeSvgs, summaries],
-  );
+  const definedOptions = useTypeOptions(summaries, entityType);
+  const stillReading = useProtocolReading().status === 'reading';
   const { codebook } = useProtocolContext();
 
   const isMissing =
@@ -1261,17 +1311,10 @@ export default function EntityTypePickerField({
       isMissing && value !== undefined
         ? [
             ...definedOptions,
-            {
-              value,
-              label: intl.formatMessage(messages.missingOptionLabel, {
-                typeId: value,
-              }),
-              color:
-                entityType === 'edge' ? DEFAULT_EDGE_COLOR : DEFAULT_NODE_COLOR,
-            },
+            missingTypeOption(value, entityType, stillReading, intl),
           ]
         : definedOptions,
-    [definedOptions, entityType, intl, isMissing, value],
+    [definedOptions, entityType, intl, isMissing, stillReading, value],
   );
 
   return (
@@ -1413,14 +1456,16 @@ export function NodeTypeChip({
 }>) {
   const summaries = useEntityTypes('node');
   const summary = summaries.find((candidate) => candidate.id === typeId);
-  const shapeSvgs = useNodeShapeSvgs(shapeAssetIds(summary?.customShapes));
+  const assets = shapeAssetIds(summary?.customShapes);
+  const shapeSvgs = useNodeShapeSvgs(assets);
+  const pendingShapes = usePendingNodeShapes(assets);
   const option = useMemo(() => {
     if (summary === undefined) return undefined;
-    const drawn = typeOption(summary, 'node', shapeSvgs);
+    const drawn = typeOption(summary, 'node', shapeSvgs, pendingShapes);
     return glyph && typeof drawn.shape === 'object'
       ? { ...drawn, shape: { svg: withoutLabelPlate(drawn.shape.svg) } }
       : drawn;
-  }, [glyph, shapeSvgs, summary]);
+  }, [glyph, pendingShapes, shapeSvgs, summary]);
   if (option === undefined) return null;
   return (
     <Node
@@ -1428,6 +1473,7 @@ export function NodeTypeChip({
       color={asNodeColor(option.color)}
       shape={option.shape}
       size={size}
+      loading={option.loading === true}
       presentational
     />
   );
@@ -1548,23 +1594,16 @@ function NodeTypesPicker({
   const live = useLatest({ types, readOnly, disabled, blockChangeReason });
 
   const summaries = useEntityTypes('node');
-  const shapeSvgs = useNodeShapeSvgs(
-    summaries.flatMap((summary) => shapeAssetIds(summary.customShapes)),
-  );
-  const definedOptions = useMemo(
-    () => summaries.map((summary) => typeOption(summary, 'node', shapeSvgs)),
-    [shapeSvgs, summaries],
-  );
+  const definedOptions = useTypeOptions(summaries, 'node');
+  const stillReading = useProtocolReading().status === 'reading';
   const missing = types.filter(
     (type) => !definedOptions.some((option) => option.value === type),
   );
   const options = [
     ...definedOptions,
-    ...missing.map((type) => ({
-      value: type,
-      label: intl.formatMessage(messages.missingOptionLabel, { typeId: type }),
-      color: DEFAULT_NODE_COLOR,
-    })),
+    ...missing.map((type) =>
+      missingTypeOption(type, 'node', stillReading, intl),
+    ),
   ];
 
   const refuseBlockedChange = (): boolean => {
