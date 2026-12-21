@@ -68,14 +68,21 @@ The apps find out whether a researcher is signed in to the forum by requesting
 cookies. This works only when the forum allows the apps' origins:
 
 - In the forum's `app.yml`, set `DISCOURSE_ENABLE_CORS: true` and rebuild.
-- In the forum's site settings, add each origin from `ALLOWED_ORIGINS` to
-  `cors_origins`. The forum compares origins exactly and does not accept
-  wildcards.
+- In the forum's site settings, add `https://architect.networkcanvas.com` and
+  `https://interviewer.networkcanvas.com` to `cors_origins`. The forum
+  compares origins exactly and does not accept wildcards.
 
 Until then, every researcher appears to be signed out, and the popover is
 shown to everyone. The forum's cookies are sent only to sites on
 `networkcanvas.com`, so on `architect.networkcanvas.dev` and
-`interviewer.networkcanvas.dev` researchers always appear to be signed out.
+`interviewer.networkcanvas.dev` researchers always appear to be signed out. Do
+not add the `.dev` origins to `cors_origins`: they would gain nothing, and
+every origin on that list is trusted with the forum session.
+
+An origin in `cors_origins` can read the forum's API as the signed-in
+researcher, not only `session/current.json`. A script injected into Architect
+or Interviewer could therefore act on the forum as that researcher, so keep the
+list to these two origins.
 
 ## Developing locally
 
