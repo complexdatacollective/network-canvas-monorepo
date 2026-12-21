@@ -8293,7 +8293,11 @@
   },
   "protocolBuilder.rosterColumns.unmappedAttribute": {
     "defaultMessage": "{attribute} — no column of the data file is mapped to this attribute",
-    "description": "Label of the only choice left for a roster setting that refers to an attribute to which no column of the data file is mapped, so the people in the roster have no value for it. attribute is the attribute’s name in the codebook, or its stored ID if the attribute has been deleted; it is the researcher’s own word and is never translated. Rendered inside a plain dropdown option, which can carry no styling, so the explanation is part of the label."
+    "description": "Label of the only choice left for a roster setting that refers to an attribute to which no column of the data file is mapped, so the people in the roster have no value for it. attribute is the attribute’s name in the codebook, or its stored ID if the attribute has been deleted; it is the researcher’s own word and is never translated. Used as the label of a checkbox in the roster search settings, which has no place for a separate explanation, so the explanation is part of the label."
+  },
+  "protocolBuilder.rosterColumns.unmappedAttributeReason": {
+    "defaultMessage": "No column of the data file is mapped to this attribute.",
+    "description": "Shown in the Attribute picker of a roster list, under an attribute that a row still names but to which no column of the data file is mapped, so the people in the roster have no value for it."
   },
   "protocolBuilder.rosterColumns.unmappedAttributeRefusal": {
     "defaultMessage": "No column of the data file is mapped to the attribute in this row. Choose another attribute or delete the row.",
@@ -8306,6 +8310,10 @@
   "protocolBuilder.rosterColumns.unreadableDescription": {
     "defaultMessage": "The chosen data file could not be read, so there is nothing to choose from. The settings that this stage already has are kept.",
     "description": "Shown in place of a roster section’s description when the chosen data file could not be read, so its attributes are not known. Says both why the section offers nothing and that the settings already in the stage are not lost, because the section is showing empty controls over settings that are still there. The reason the file could not be read is shown by the roster-source section, in the host’s own words."
+  },
+  "protocolBuilder.rosterColumns.usedByAnotherRow": {
+    "defaultMessage": "Another row in this list already uses this attribute.",
+    "description": "Shown in the Attribute picker of one row of a roster list (the attributes shown on a card, or the attributes that participants can sort by), under an attribute that cannot be chosen because another row of the same list already names it."
   },
   "protocolBuilder.rosterPanel.description": {
     "defaultMessage": "Name the list of people participants choose from. It starts with wording Network Canvas supplies, which you can change.",
@@ -9667,9 +9675,17 @@
     "defaultMessage": "*",
     "description": "The choice a sort rule offers for \"leave these in the order they already have\" — the order network members were placed in, or the order a data file lists them in. Written as an asterisk because that is the value the protocol stores and the shorthand researchers already read in Architect; a language that has a better one-character shorthand may use it."
   },
+  "protocolBuilder.sortOrder.originalOrderDescription": {
+    "defaultMessage": "The order in which the data file lists the people",
+    "description": "Shown under the asterisk choice in the Attribute picker of a roster stage’s starting sort order, saying what that choice means: the people are left in the order of the rows of the data file that the roster is imported from."
+  },
   "protocolBuilder.sortOrder.reorderValue": {
     "defaultMessage": "Reorder “{value}” ({position} of {count})",
     "description": "Accessible name of the drag handle beside one entry of the reorderable list in a sort rule. value is the option label or node type name of the entry. position and count are numbers."
+  },
+  "protocolBuilder.sortOrder.usedByAnotherRow": {
+    "defaultMessage": "Another row in this list already sorts by this.",
+    "description": "Shown in the Attribute picker of one row of a roster stage’s sort order, under a choice that cannot be made because another row in the same list already sorts by it."
   },
   "protocolBuilder.sortOrder.usedByAnotherRule": {
     "defaultMessage": "Another sort rule in this list already sorts by this.",
