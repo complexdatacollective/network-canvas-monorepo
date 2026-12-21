@@ -1,3 +1,4 @@
+import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import type { ExportEvent } from '@codaco/network-exporters/events';
 import type {
   InterviewExportInput,
@@ -8,6 +9,7 @@ import { getLayoutUsage } from '@codaco/protocol-validation';
 
 import { APP_VERSION } from '../appVersion';
 import { getProtocolsByHashes, getSessionsForExport } from '../db/api';
+import type { StoredProtocol } from '../db/types';
 import {
   type ExportPipelineData,
   type ExportRun,
@@ -53,24 +55,38 @@ async function fetchExportInputs(
   const stored = await getProtocolsByHashes(hashes);
   const protocols: Record<string, ProtocolExportInput> = {};
   for (const protocol of stored) {
-    protocols[protocol.hash] =
-      protocol.schemaVersion === 8
-        ? schema8ExportInput(protocol)
-        : {
-            hash: protocol.hash,
-            name: protocol.name,
-            codebook: protocol.codebook,
-            layoutNodeTypes: Object.fromEntries(
-              Object.entries(
-                getLayoutUsage({
-                  codebook: protocol.codebook,
-                  stages: protocol.protocol.stages,
-                }),
-              ).map(([layoutId, usage]) => [layoutId, usage.nodeTypes]),
-            ),
-          };
+    protocols[protocol.hash] = exportedProtocol(protocol);
   }
   return { sessions, protocols };
+}
+
+/**
+ * The protocol the exporter reads. A schema 8 protocol is exported as it was
+ * collected (`schema8ExportInput`): it has no Labels, so the exporter labels
+ * its nodes as they were labelled before schema 9, from the codebook alone.
+ * GraphML labels each node of a current protocol with its type's Label, in
+ * the protocol's default language, as the protocol words it, so a current
+ * protocol hands over its languages, its own wording of Network Canvas's text
+ * and Network Canvas's wording, which words the default Label; the wording as
+ * catalogues rather than a function, because the input is posted to the
+ * export worker. Its stages say which node types have each layout.
+ */
+function exportedProtocol(protocol: StoredProtocol): ProtocolExportInput {
+  if (protocol.schemaVersion === 8) return schema8ExportInput(protocol);
+  const { localization, interfaceText, stages } = protocol.protocol;
+  return {
+    hash: protocol.hash,
+    name: protocol.name,
+    codebook: protocol.codebook,
+    layoutNodeTypes: Object.fromEntries(
+      Object.entries(
+        getLayoutUsage({ codebook: protocol.codebook, stages }),
+      ).map(([layoutId, usage]) => [layoutId, usage.nodeTypes]),
+    ),
+    localization,
+    ...(interfaceText !== undefined && { interfaceText }),
+    suppliedWording: SUPPLIED_WORDING,
+  };
 }
 
 function runOnWorker({

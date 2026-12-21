@@ -2,7 +2,7 @@
 title: Trabajar con listas predefinidas
 wip: false
 navOrder: 2
-translatedFrom: 3fbd8c258b317e5d83e3be23d6fbe18668d6867e
+translatedFrom: 6993dff776c6833951bfbe24c183a8b0fcd089c7
 ---
 
 <SummaryCard duration="30 minutos">
@@ -67,12 +67,12 @@ Barb, 25, False, "You can include strings!"
 El formato de valores separados por comas es más un conjunto flexible de convenciones que un estándar estricto. Esto significa que podrías crear sin querer un CSV que no se abra correctamente en Network Canvas. Estos son algunos aspectos clave que debes tener en cuenta en tus archivos CSV:
 
 - El archivo CSV debe tener una fila de encabezado con los nombres de las variables.
-- El encabezado de la primera columna debe ser `name`. Es lo que verá la persona participante cuando el elemento de la lista se convierta en un nodo.
-- El resto de las columnas representan variables adicionales. Por ejemplo, podría haber una columna para "club_member", "age", "profile page", etc. Estas variables pueden ser útiles al mostrar inicialmente una lista predefinida en una entrevista. Además, se conservan, de modo que cualquier exportación de datos de Network Canvas que incluya estos elementos de la lista como nodos también incluirá estas columnas como variables.
+- El encabezado de la primera columna debe ser `name`. De forma predeterminada, es lo que verá la persona participante cuando el elemento de la lista se convierta en un nodo.
+- El resto de las columnas representan variables adicionales. Por ejemplo, podría haber una columna para «club_member», «age», «profile page», etc. Estas variables pueden ser útiles al mostrar inicialmente una lista predefinida en una entrevista. Además, se conservan, de modo que cualquier exportación de datos de Network Canvas que incluya estos elementos de la lista como nodos también incluirá estas columnas como variables. En Architect, solo se conservan las columnas que [asignas a atributos](#mapping-the-columns-of-a-data-file).
 - Como los CSV usan comas para separar las columnas, si quieres una columna que contenga una coma, como una columna adicional para la ciudad y el país (por ejemplo, "Toronto, Canada"), el CSV debe encerrar `Toronto, Canada` entre comillas para saber que se trata de una coma literal y no de un separador de columnas.
 - Por suerte, si editas una tabla de datos en un programa de hojas de cálculo como Microsoft Office u OpenOffice Calc, al exportar esa hoja de cálculo como CSV el programa se ocupa por ti de los problemas con las comillas y las comas. Por eso no recomendamos crear archivos CSV en programas como TextEdit o el Bloc de notas, ya que no gestionan estos pequeños problemas de formato.
 - Las líneas en blanco se ignoran, así que una línea vacía entre filas o al final del archivo no causa ningún problema.
-- Aunque el CSV sea válido, hay algunos caracteres que no se pueden usar en él. Los encabezados de las columnas se convierten en nombres de variables, así que siguen prácticamente las mismas reglas que cualquier otro nombre de variable. Consulta [Encabezados de las columnas](#column-headings) y [Valores](#values), más abajo.
+- Aunque el CSV sea válido, hay algunos caracteres que no se pueden usar en él. Los encabezados de las columnas pueden convertirse en nombres de variables, así que siguen prácticamente las mismas reglas que cualquier otro nombre de variable. Consulta [Encabezados de las columnas](#column-headings) y [Valores](#values), más abajo.
 
 Nota: esperamos que la primera columna, llamada `name`, contenga el nombre del elemento de la lista. Sin embargo, estos elementos no tienen por qué ser personas. Recuerda que la flexibilidad ontológica es uno de los principios de diseño de Network Canvas. Así que podrías enriquecer un estudio con una lista predefinida de palabras que representen emociones, conceptos, libros, lugares, etc.
 
@@ -174,6 +174,34 @@ En `simpsons-roster` puedes observar que la celda de la profesión de Maggie est
 
 </AppOnly>
 
+<AppOnly app="current">
+
+### Asignar las columnas de un archivo de datos {#mapping-the-columns-of-a-data-file}
+
+Después de seleccionar la lista predefinida, la sección **Columnas del archivo de datos** de la etapa muestra cada una de las columnas del archivo. Para cada columna, elige en qué atributo del tipo de nodo de la etapa se guardan sus valores. Las columnas que no asignes no se incluyen en los nodos que crea la etapa, y no aparecen en los datos exportados.
+
+Al seleccionar un archivo, cada columna cuyo encabezado es el nombre de un atributo del tipo de nodo se asigna automáticamente a ese atributo y se marca como **Emparejada por nombre**. Para cada una de las demás columnas, abre la lista desplegable de su fila y elige una de estas opciones:
+
+- un atributo que el tipo de nodo ya tiene. No se puede elegir un atributo al que ya esté asignada otra columna, ni tampoco un atributo cifrado, porque el archivo de datos se guarda sin cifrar.
+- una opción de un atributo categórico, que aparece en la lista desplegable debajo del atributo y se muestra como el nombre del atributo seguido de la etiqueta de la opción, por ejemplo «Category › Friend». Las opciones solo aparecen en la lista desplegable de una columna en la que cada celda contiene `true` o `false` (sin distinguir entre mayúsculas y minúsculas) o está vacía. Cuando el valor de la columna para un nodo es `true`, la opción se selecciona para ese nodo. Cuando hay varias columnas asignadas a opciones de un mismo atributo, la respuesta que se guarda en cada nodo contiene todas las opciones cuya columna tiene el valor `true` para ese nodo. No se puede elegir una opción a la que ya esté asignada otra columna. Mientras haya alguna columna asignada a una opción de un atributo, no se puede elegir el propio atributo para otra columna, y mientras haya una columna asignada al atributo, no se pueden elegir sus opciones.
+- **Crear un nuevo atributo llamado** seguido del encabezado de la columna. El tipo del nuevo atributo se deduce de los valores de la columna. Los valores vacíos se ignoran. Si todos los valores que no están vacíos son números, el tipo es Número. Si todos esos valores son fechas (AAAA-MM-DD), o todos son meses (AAAA-MM), el tipo es Fecha. En cualquier otro caso, incluido cuando todos los valores están vacíos, el tipo es Texto. Después aparece un control **Tipo** junto al nuevo atributo, donde puedes elegir otro tipo.
+- **Dejar esta columna sin asignar**.
+
+El control **Tipo** aparece junto a cada atributo al que está asignada una columna, siempre que ninguna otra parte del protocolo dependa del tipo del atributo. Esto incluye los atributos que se crearon para las columnas de un archivo de datos al migrar un protocolo antiguo. El control no aparece junto a un atributo por el que pregunta un formulario, ni junto a un atributo que se usa en una regla, en una Etiqueta o en otra etapa. Tampoco aparece junto a un atributo que la función [**Buscar atributo**](/es/design-protocols/key-concepts/piped-text#functions) podría encontrar por el nombre del atributo, ya se use la función en una Etiqueta, en otro atributo dinámico o en el texto de una etapa. Por ejemplo, la etiqueta predeterminada usa esta función para mostrar la respuesta guardada en un atributo de tipo Texto cuyo nombre contiene «name» o «label», así que cambiar el tipo de un atributo así podría cambiar el nombre que se da a los nodos. Los siguientes usos de un atributo no ocultan el control:
+
+- Las secciones **Visualización de tarjetas**, **Orden de la lista** y **Búsqueda en la lista** de una etapa con una lista predefinida, que aceptan un atributo de cualquier tipo.
+- Una asignación de columnas de otra etapa o de otro panel lateral que asigna al atributo la misma columna del mismo archivo de datos.
+
+En el ejemplo de `simpsons-roster`, las columnas `name`, `occupation` y `gender` se asignan a atributos con los mismos nombres. Si el tipo de nodo todavía no los tiene, créalos desde cada fila.
+
+Las secciones **Visualización de tarjetas**, **Orden de la lista** y **Búsqueda en la lista** solo ofrecen los atributos a los que están asignadas columnas. Si cambias el tipo de nodo de la etapa, las columnas se vuelven a asignar para el nuevo tipo.
+
+Cada tarjeta, y cada nodo creado a partir de ella, se etiqueta con la [Etiqueta](/es/design-protocols/key-concepts/node-labelling) del tipo de nodo. De forma predeterminada, la Etiqueta muestra la respuesta a un atributo de tipo Texto cuyo nombre contiene «name», así que asigna la columna que contiene el nombre de cada elemento a un atributo de tipo Texto como `name`.
+
+La configuración de un panel lateral que añade nodos a partir de un archivo de datos también tiene **Columnas del archivo de datos**, donde asignas las columnas del archivo del panel de la misma manera.
+
+</AppOnly>
+
 ### Dar formato a la presentación de la lista predefinida {#formatting-the-display-of-the-roster}
 
 Una vez seleccionada la lista predefinida, los tres apartados siguientes te permiten personalizar el aspecto de los elementos de la lista en Interviewer. Los elementos de la lista se muestran como tarjetas, no como nodos. Para nombrar a un miembro de la lista, la persona participante arrastra su tarjeta al panel de nodos, lo que la convierte en un nodo y la quita de la lista. Para ver una descripción completa de cómo nombra cada participante a los miembros de la lista, consulta la [documentación de la interfaz «Generador de nombres a partir de una lista»](/es/design-protocols/interface-documentation/name-generator-roster).
@@ -184,7 +212,7 @@ Una vez seleccionada la lista predefinida, los tres apartados siguientes te perm
 
 </AppOnly>
 
-De forma predeterminada, las tarjetas muestran el nombre del elemento de la lista. Sin embargo, puedes añadir más datos a la tarjeta activando las «opciones de visualización de tarjetas». Así podrás seleccionar cuáles de las columnas adicionales del CSV se muestran debajo del nombre. El desplegable de la izquierda te permite elegir la columna del CSV, y el campo de la derecha te permite darle a esa variable otra etiqueta. Así, en el ejemplo de `simpsons-roster`, aunque el CSV tenía una columna llamada `gender` (en minúsculas), en la tarjeta escribiremos `Gender` para que se muestre así.
+De forma predeterminada, las tarjetas muestran el nombre del elemento de la lista. Sin embargo, puedes añadir más datos a la tarjeta activando las «opciones de visualización de tarjetas». Así podrás seleccionar cuáles de las columnas adicionales del CSV se muestran debajo del nombre. En Architect, el título de cada tarjeta es la Etiqueta del tipo de nodo, y eliges entre los atributos a los que están asignadas las columnas. El desplegable de la izquierda te permite elegir la columna del CSV, y el campo de la derecha te permite darle a esa variable otra etiqueta. Así, en el ejemplo de `simpsons-roster`, aunque el CSV tenía una columna llamada `gender` (en minúsculas), en la tarjeta escribiremos `Gender` para que se muestre así.
 
 <AppOnly app="classic">
 
@@ -239,7 +267,7 @@ Una sola interfaz, «Generador de nombres a partir de una lista», adapta la for
 
 ## Posible problema: listas predefinidas y colisiones de nombres {#potential-pitfall-rosters-and-name-collisions}
 
-En lo que respecta a las listas predefinidas, hay unas cuantas situaciones en Network Canvas que pueden producir datos incorrectos si no se tienen bien en cuenta. Estos problemas se deben sobre todo a que, en Network Canvas, los nodos se [etiquetan](/es/design-protocols/key-concepts/node-labelling) con la variable `name`. Así, cuando la persona participante vincula nodos o les asigna datos adicionales, si hay dos personas con el mismo valor en `name`, puede ser difícil distinguirlas. A continuación se ofrecen dos ejemplos y algunas soluciones alternativas:
+En lo que respecta a las listas predefinidas, hay unas cuantas situaciones en Network Canvas que pueden producir datos incorrectos si no se tienen bien en cuenta. Estos problemas se deben sobre todo a que, en Network Canvas, los nodos suelen [etiquetarse](/es/design-protocols/key-concepts/node-labelling) con la variable `name`. Así, cuando la persona participante vincula nodos o les asigna datos adicionales, si hay dos personas con el mismo valor en `name`, puede ser difícil distinguirlas. A continuación se ofrecen dos ejemplos y algunas soluciones alternativas:
 
 ### Colisión de tipo 1. Colisiones dentro de la propia lista. {#collision-type-1-collisions-within-the-roster-list-itself}
 

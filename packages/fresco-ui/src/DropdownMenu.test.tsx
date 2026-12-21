@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -36,6 +36,48 @@ describe('DropdownMenuItem', () => {
 });
 
 describe('DropdownMenuRadioItem', () => {
+  const sides = (onValueChange?: (value: string) => void) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<button>open</button>} />
+      <DropdownMenuContent>
+        <DropdownMenuRadioGroup value="bottom" onValueChange={onValueChange}>
+          <DropdownMenuRadioItem value="top">Top</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="bottom">Bottom</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  it('starts a menu opened from the keyboard on the checked item', async () => {
+    const user = userEvent.setup();
+    const chosen: string[] = [];
+    render(sides((value) => chosen.push(value)));
+    screen.getByText('open').focus();
+
+    await user.keyboard('{Enter}');
+
+    const bottom = await screen.findByRole('menuitemradio', { name: 'Bottom' });
+    await waitFor(() => expect(bottom).toHaveFocus());
+    expect(bottom).toHaveAttribute('data-highlighted');
+    // Enter keeps the choice in use.
+    await user.keyboard('{Enter}');
+    expect(chosen).not.toContain('top');
+  });
+
+  it('highlights nothing when opened with the pointer', async () => {
+    const user = userEvent.setup();
+    render(sides());
+
+    await user.click(screen.getByText('open'));
+
+    await screen.findByRole('menuitemradio', { name: 'Bottom' });
+    expect(
+      screen
+        .getAllByRole('menuitemradio')
+        .filter((item) => item.hasAttribute('data-highlighted')),
+    ).toEqual([]);
+  });
+
   it('marks only the checked item’s tick as shown', async () => {
     render(
       <DropdownMenu>

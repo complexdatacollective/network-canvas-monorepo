@@ -44,6 +44,25 @@ describe('resolveGenerationConfig', () => {
     );
   });
 
+  it('reads every range written with its larger end first as the interval between its ends', () => {
+    const config = resolveGenerationConfig({
+      nodeCount: { min: 8, max: 2 },
+      sociogramEdgeProbability: { min: 0.5, max: 0.1 },
+      sociogramLayoutRange: { min: 0.9, max: 0.2 },
+      censusEdgeProbability: { min: 0.5, max: 0 },
+      networkComposerEdgeProbability: { min: 0.3, max: 0.2 },
+    });
+
+    expect(config.nodeCount).toEqual({ min: 2, max: 8 });
+    expect(config.sociogramEdgeProbability).toEqual({ min: 0.1, max: 0.5 });
+    expect(config.sociogramLayoutRange).toEqual({ min: 0.2, max: 0.9 });
+    expect(config.censusEdgeProbability).toEqual({ min: 0, max: 0.5 });
+    expect(config.networkComposerEdgeProbability).toEqual({
+      min: 0.2,
+      max: 0.3,
+    });
+  });
+
   it('keeps a supplied tuning value alongside the resolved date', () => {
     const config = resolveGenerationConfig({ dropOutFactor: 0.9 });
 

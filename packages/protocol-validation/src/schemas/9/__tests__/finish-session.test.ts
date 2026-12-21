@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import { withInterfaceText } from '../../../__tests__/suppliedWording.ts';
 import { testId, withTestCodebookIds } from '../../../__tests__/testIds.ts';
@@ -170,12 +171,12 @@ describe('timeline structure', () => {
       {
         path: ['stages', 2],
         message:
-          'This stage comes after the finish stage at position 2, so no participant can reach it.',
+          'This stage comes after a Finish Screen stage, so no participant can reach it.',
       },
       {
         path: ['stages', 3],
         message:
-          'This stage comes after the finish stage at position 2, so no participant can reach it.',
+          'This stage comes after a Finish Screen stage, so no participant can reach it.',
       },
     ]);
   });
@@ -198,7 +199,7 @@ describe('timeline structure', () => {
       {
         path: ['stages', 2],
         message:
-          'This stage comes after the finish stage at position 2, so no participant can reach it.',
+          'This stage comes after a Finish Screen stage, so no participant can reach it.',
       },
     ]);
   });
@@ -223,7 +224,11 @@ describe('v8 to v9 migration', () => {
   const schema8 = () => asSchema8Protocol(completeProtocol());
 
   it('appends one completed finish stage with the supplied English text, under the default language, and none of the wording Network Canvas supplies', () => {
-    const migrated = migrateProtocol(schema8(), 9);
+    const migrated = migrateProtocol(
+      schema8(),
+      9,
+      readableDataFiles(schema8()),
+    );
     const { defaultLocale } = migrated.localization;
     const finishStage = migrated.stages.at(-1);
     expect(finishStage).toEqual({
@@ -250,7 +255,7 @@ describe('v8 to v9 migration', () => {
       { ...document.stages[1]!, id: 'finish-2' },
       ...document.stages.slice(2),
     ];
-    const migrated = migrateProtocol(document, 9);
+    const migrated = migrateProtocol(document, 9, readableDataFiles(document));
     const finishId = migrated.stages.at(-1)?.id;
     expect(isProtocolObjectId(finishId)).toBe(true);
     expect(migrated.stages.slice(0, -1).map(({ id }) => id)).not.toContain(
@@ -260,7 +265,11 @@ describe('v8 to v9 migration', () => {
   });
 
   it('produces a protocol that validates, ending at its finish stage', () => {
-    const migrated = migrateProtocol(schema8(), 9);
+    const migrated = migrateProtocol(
+      schema8(),
+      9,
+      readableDataFiles(schema8()),
+    );
     expect(ProtocolSchemaV9.safeParse(migrated).success).toBe(true);
   });
 });
@@ -595,7 +604,7 @@ describe('closing text missing in the default language', () => {
       objectId: testId('end'),
       path: ['stages', 0, setting, 'ja'],
       message:
-        "Network Canvas has no built-in wording in the protocol's default language (ja), so this string must be written in that language, or a language that has built-in wording must be made the default.",
+        "Network Canvas has no built-in wording in the protocol's default language (ja), so write this wording in that language, or choose a default language in which Network Canvas has built-in wording.",
     });
     const found = result.error?.issues ?? [];
     // The interface text has no Japanese wording either: each entry is
@@ -736,7 +745,7 @@ describe('closing text missing in the default language', () => {
       expect(result.error?.issues).toContainEqual(
         expect.objectContaining({
           path: ['stages', 0, field, 'fr'],
-          message: 'This string cannot be blank.',
+          message: 'This wording cannot be blank.',
         }),
       );
     },
@@ -769,7 +778,7 @@ describe('closing text missing in the default language', () => {
       issues([{ ...information('intro'), content: {} }, finish()]),
     ).toContainEqual({
       path: ['stages', 0, 'content'],
-      message: 'This string must have at least one translation.',
+      message: 'This wording must have at least one translation.',
     });
   });
 });

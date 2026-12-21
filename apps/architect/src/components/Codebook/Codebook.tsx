@@ -213,6 +213,7 @@ const Codebook = ({ link, onLinkClosed }: CodebookProps) => {
             search={search}
             unusedOnly={unusedOnly}
             onAddVariable={addVariable}
+            onEditEntity={editEntity}
           />
         </Section>
       </div>

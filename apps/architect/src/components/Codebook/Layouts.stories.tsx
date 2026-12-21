@@ -40,6 +40,7 @@ const protocol: CurrentProtocol = {
       [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
+        label: 'default',
         shape: { default: 'circle' },
       },
     },

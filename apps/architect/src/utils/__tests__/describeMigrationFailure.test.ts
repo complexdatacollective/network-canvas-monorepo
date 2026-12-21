@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { migrateProtocol } from '@codaco/protocol-validation';
+import {
+  MigrationResourceError,
+  migrateProtocol,
+} from '@codaco/protocol-validation';
 import schema8Protocol from '@codaco/protocols/e2e/release-smoke-schema8/protocol.json';
 import { messageText } from '~/test/messageText';
 
@@ -120,14 +123,24 @@ describe('describeMigrationFailure', () => {
    * A schema 8 protocol, refused as Architect's open path refuses it: by
    * `migrateProtocol`'s own error, described for the researcher.
    */
-  const refusalOf = (change: (document: Record<string, unknown>) => void) => {
+  const refusalOf = (
+    change: (document: Record<string, unknown>) => void,
+    notInArchive: readonly string[] = [],
+  ) => {
     const document = structuredClone(schema8Protocol) as Record<
       string,
       unknown
     >;
     change(document);
     try {
-      migrateProtocol(document, 9, { name: 'Refused' });
+      // As Architect migrates an archive that contains every file that the
+      // protocol's resources list but those `notInArchive`.
+      migrateProtocol(document, 9, {
+        name: 'Refused',
+        suppliedAssetIds: Object.keys(
+          (document.assetManifest as Record<string, unknown> | undefined) ?? {},
+        ).filter((id) => !notInArchive.includes(id)),
+      });
     } catch (error) {
       if (!(error instanceof Error)) throw error;
       return describeMigrationFailure(error, document);
@@ -178,4 +191,112 @@ describe('describeMigrationFailure', () => {
       `The stage name “${name}” is longer than 100 characters. That was allowed when this protocol was made, but a longer name does not fit where stage names are shown. Open this protocol in the version of Architect that created it, shorten the name, then open it here again.`,
     );
   });
+
+  /** The fixture with a roster stage that reads the data file `roster.csv`. */
+  const withRoster = (document: Record<string, unknown>) => {
+    document.assetManifest = {
+      ...(document.assetManifest as Record<string, unknown>),
+      roster: {
+        id: 'roster',
+        type: 'network',
+        name: 'roster.csv',
+        source: 'roster.csv',
+      },
+    };
+    const codebook = document.codebook as { node: Record<string, unknown> };
+    const [type] = Object.keys(codebook.node);
+    document.stages = [
+      ...(document.stages as unknown[]),
+      {
+        id: 'roster-stage',
+        type: 'NameGeneratorRoster',
+        label: 'Classmates',
+        subject: { entity: 'node', type },
+        dataSource: 'roster',
+        prompts: [{ id: 'roster-prompt', text: 'Who?' }],
+      },
+    ];
+  };
+
+  // Architect gives the migration the columns of each data file that it
+  // reads; one that it could not find is refused, and the researcher adds it
+  // where the protocol was made.
+  it('names the stage and the file that is missing, and where to add it', () => {
+    const { title, message, detail } = refusalOf(withRoster);
+
+    expect(messageText(title)).toBe('A file is missing');
+    expect(messageText(message)).toBe(
+      "The stage “Classmates” uses the file “roster.csv”, which is not included in this protocol. The protocol cannot be migrated to the current version without this file. In the version of Architect that was used to make the protocol, add the file to the protocol's resources or choose another file, then open the protocol again. Nothing has been changed on this device.",
+    );
+    expect(detail).toContain('roster.csv');
+  });
+
+  // Architect tells the migration which files the archive contains; a file
+  // that the protocol's resources list but that no stage uses is refused as
+  // well, and the researcher adds it again or removes it where the protocol
+  // was made.
+  it('names a file that only the resources list, and how to add or remove it', () => {
+    const { title, message, detail } = refusalOf(
+      (document) => {
+        document.assetManifest = {
+          ...(document.assetManifest as Record<string, unknown>),
+          unused: {
+            id: 'unused',
+            type: 'image',
+            name: 'Spare photo',
+            source: 'spare.png',
+          },
+        };
+      },
+      ['unused'],
+    );
+    expect(messageText(title)).toBe('A file is missing');
+    expect(messageText(message)).toBe(
+      "The file “Spare photo” is listed among the protocol's resources, but it is not included in this protocol. The protocol cannot be migrated to the current version without this file. In the version of Architect that was used to make the protocol, add the file again or remove it from the protocol's resources, then open the protocol again. Nothing has been changed on this device.",
+    );
+    expect(detail).toContain('Spare photo');
+  });
+
+  it.each([
+    [
+      'A data file cannot be read',
+      new MigrationResourceError({
+        kind: 'unreadable',
+        file: 'roster.json',
+        place: { kind: 'panel', stage: 'Names', panel: 'Classmates' },
+      }),
+      'The side panel “Classmates” on the stage “Names” uses the data file “roster.json”, which cannot be read',
+    ],
+    [
+      'The positions in a data file cannot be migrated',
+      new MigrationResourceError({
+        kind: 'layoutPositionClash',
+        file: 'roster.csv',
+        layout: 'Seating',
+        axis: 'x',
+        columns: ['Seating_x', 'seating_x'],
+      }),
+      'In the data file “roster.csv”, the columns “Seating_x”, “seating_x” all give the x coordinate',
+    ],
+    [
+      'The positions in a data file cannot be migrated',
+      new MigrationResourceError({
+        kind: 'layoutNameClash',
+        name: 'seating',
+        idLayout: 'Seating',
+        nameLayout: 'seating',
+        columns: [{ file: 'roster.csv', columns: ['seating', 'seating_x'] }],
+      }),
+      'In the data file “roster.csv”, the columns “seating”, “seating_x” give positions in two different layout attributes',
+    ],
+  ])(
+    'describes a data file that cannot be migrated: %s',
+    (expectedTitle, error, opening) => {
+      const { title, message, detail } = describeMigrationFailure(error, {});
+
+      expect(messageText(title)).toBe(expectedTitle);
+      expect(messageText(message).startsWith(opening)).toBe(true);
+      expect(detail).toBe(error.message);
+    },
+  );
 });

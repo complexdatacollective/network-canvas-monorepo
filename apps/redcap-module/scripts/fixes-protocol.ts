@@ -20,9 +20,8 @@ import { SyntheticInterview } from '@codaco/protocol-utilities';
 const out = path.resolve(process.argv[2] ?? 'fixes.netcanvas');
 const synth = new SyntheticInterview(4242);
 
-const ego = synth.addStage('EgoForm', {
-  introductionPanel: { title: 'About you' },
-});
+const ego = // An Ego Form's document is the heading "About you" above its fields.
+  synth.addStage('EgoForm');
 const egoName = synth.addEgoVariable({
   type: 'text',
   component: 'Text',
@@ -73,9 +72,9 @@ const metYear = person.addVariable({
 const knows = synth.addEdgeType({ name: 'Knows' });
 
 const stage = synth.addStage('NetworkComposer', {
-  subject: { entity: 'node', types: [person.id] },
   nodes: [
     {
+      type: person.id,
       quickAdd: name.id,
       form: {
         fields: [

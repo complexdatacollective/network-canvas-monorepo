@@ -12,6 +12,10 @@ import {
   type FormField,
 } from '@codaco/protocol-validation';
 import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
+import {
   dateWithinPickerRange,
   entityAttributesProperty,
 } from '@codaco/shared-consts';
@@ -64,7 +68,7 @@ function makeWrapper(
         localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           node: {
-            [NODE_TYPE]: {
+            [NODE_TYPE]: withDefaultNodeLabel({
               name: 'person',
               variables: {
                 [VAR]: {
@@ -74,7 +78,7 @@ function makeWrapper(
                   ...(parameters !== undefined ? { parameters } : {}),
                 },
               },
-            },
+            }),
           },
         },
         stages: [{ id: 'stage1', type: 'AlterForm' }],
@@ -97,8 +101,8 @@ function makeWrapper(
 }
 
 function Harness({ onSubmit }: { onSubmit: () => void }) {
-  const { fieldComponents } = useProtocolForm({
-    fields,
+  const { formContent } = useProtocolForm({
+    form: formOf(fields),
     subject: { entity: 'node', type: NODE_TYPE },
   });
 
@@ -109,7 +113,7 @@ function Harness({ onSubmit }: { onSubmit: () => void }) {
         return { success: true as const };
       }}
     >
-      {fieldComponents}
+      {formContent}
       <SubmitButton>Submit</SubmitButton>
     </Form>
   );

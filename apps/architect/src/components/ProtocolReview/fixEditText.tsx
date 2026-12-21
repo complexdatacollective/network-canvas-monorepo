@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
 
-import { type IntlShape, defineMessages } from '@codaco/app-i18n/messages';
+import {
+  type IntlShape,
+  defineMessages,
+  joinNameSteps,
+} from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import {
   markdownElementsFor,
@@ -115,8 +119,6 @@ const settingName = (intl: IntlShape, setting: string): string => {
   return getValidationLabel(setting, intl);
 };
 
-const TEXT_NAME_SEPARATOR = ' › ';
-
 const editContext = (
   intl: IntlShape,
   protocol: CurrentProtocol | null,
@@ -137,7 +139,12 @@ const editContext = (
     protocol && edit.textPath
       ? nameLocalizedText(intl, protocol, edit.textPath)
       : undefined;
-  const name = steps?.map(({ label }) => label).join(TEXT_NAME_SEPARATOR);
+  const name =
+    steps &&
+    joinNameSteps(
+      intl,
+      steps.map(({ label }) => label),
+    );
   const language =
     edit.locale !== null && severalLanguages ? languageName(edit.locale) : null;
   if (name && language) {

@@ -55,6 +55,9 @@ export type ValidationFunction<T extends ValidationParameter> = (
 // protocol author supplied, which need not be a quantity at all — a year, a
 // score, an identifier — and is the literal the participant has to type back.
 // "greater than or equal to 1,990" would be a rule about a different number.
+// They are passed already written (`formatNumberBound`): with the decimal
+// separator of the participant's language and no grouping, so a protocol's own
+// wording for these messages, which keeps the bare `{min}`, reads the same.
 export const messages = defineMessages({
   required: {
     id: 'frescoUi.validation.required',
@@ -298,6 +301,20 @@ const minLength: ValidationFunction<number> = (min, _context, intl) => () => {
 };
 
 /**
+ * A number bound as the participant reads it: written in `locale`, so a
+ * decimal bound has that language's decimal separator ("0,5" in German), with
+ * no grouping, so that a year or an identifier keeps its own digits. A number
+ * field takes the decimal separator of its language, so this is also what the
+ * participant types.
+ */
+function formatNumberBound(bound: number, locale: string): string {
+  return new Intl.NumberFormat(locale, {
+    useGrouping: false,
+    maximumFractionDigits: 20,
+  }).format(bound);
+}
+
+/**
  * Require that a number be greater than or equal to a minimum value.
  *
  * Short-circuits on `isUnanswered` so this optional rule only applies once a
@@ -306,37 +323,42 @@ const minLength: ValidationFunction<number> = (min, _context, intl) => () => {
  * `0` — an unanswered field would otherwise be reported as "too small".
  * Coerces string inputs from HTML number inputs.
  */
-const minValue: ValidationFunction<number> = (min, _context, intl) => () => {
-  invariant(
-    typeof min === 'number' && !Number.isNaN(min),
-    'Min value must be specified',
-  );
+const minValue: ValidationFunction<number> =
+  (min, _context, intl, valueLocale) => () => {
+    invariant(
+      typeof min === 'number' && !Number.isNaN(min),
+      'Min value must be specified',
+    );
 
-  const hint = resolveIntl(intl).formatMessage(messages.minValueError, {
-    min,
-  });
+    const shownMin = formatNumberBound(
+      min,
+      valueLocale ?? resolveIntl(intl).locale,
+    );
+    const hint = resolveIntl(intl).formatMessage(messages.minValueError, {
+      min: shownMin,
+    });
 
-  return z.unknown().check(
-    z.superRefine((value, ctx) => {
-      if (isUnanswered(value)) {
-        return;
-      }
-      const numValue = Number(value);
-      if (Number.isNaN(numValue)) return;
-      if (numValue < min) {
-        ctx.addIssue({
-          code: 'custom',
-          input: value,
-          message: resolveIntl(intl).formatMessage(messages.minValueError, {
-            min,
-          }),
-          path: [],
-        });
-      }
-    }),
-    z.meta({ hint }),
-  );
-};
+    return z.unknown().check(
+      z.superRefine((value, ctx) => {
+        if (isUnanswered(value)) {
+          return;
+        }
+        const numValue = Number(value);
+        if (Number.isNaN(numValue)) return;
+        if (numValue < min) {
+          ctx.addIssue({
+            code: 'custom',
+            input: value,
+            message: resolveIntl(intl).formatMessage(messages.minValueError, {
+              min: shownMin,
+            }),
+            path: [],
+          });
+        }
+      }),
+      z.meta({ hint }),
+    );
+  };
 
 /**
  * Require that a number be less than or equal to a maximum value.
@@ -348,37 +370,42 @@ const minValue: ValidationFunction<number> = (min, _context, intl) => () => {
  * large". The bound is guarded on defined-ness rather than truthiness so a
  * maxValue of 0 is honoured. Coerces string inputs from HTML number inputs.
  */
-const maxValue: ValidationFunction<number> = (max, _context, intl) => () => {
-  invariant(
-    typeof max === 'number' && !Number.isNaN(max),
-    'Max value must be specified',
-  );
+const maxValue: ValidationFunction<number> =
+  (max, _context, intl, valueLocale) => () => {
+    invariant(
+      typeof max === 'number' && !Number.isNaN(max),
+      'Max value must be specified',
+    );
 
-  const hint = resolveIntl(intl).formatMessage(messages.maxValueError, {
-    max,
-  });
+    const shownMax = formatNumberBound(
+      max,
+      valueLocale ?? resolveIntl(intl).locale,
+    );
+    const hint = resolveIntl(intl).formatMessage(messages.maxValueError, {
+      max: shownMax,
+    });
 
-  return z.unknown().check(
-    z.superRefine((value, ctx) => {
-      if (isUnanswered(value)) {
-        return;
-      }
-      const numValue = Number(value);
-      if (Number.isNaN(numValue)) return;
-      if (numValue > max) {
-        ctx.addIssue({
-          code: 'custom',
-          input: value,
-          message: resolveIntl(intl).formatMessage(messages.maxValueError, {
-            max,
-          }),
-          path: [],
-        });
-      }
-    }),
-    z.meta({ hint }),
-  );
-};
+    return z.unknown().check(
+      z.superRefine((value, ctx) => {
+        if (isUnanswered(value)) {
+          return;
+        }
+        const numValue = Number(value);
+        if (Number.isNaN(numValue)) return;
+        if (numValue > max) {
+          ctx.addIssue({
+            code: 'custom',
+            input: value,
+            message: resolveIntl(intl).formatMessage(messages.maxValueError, {
+              max: shownMax,
+            }),
+            path: [],
+          });
+        }
+      }),
+      z.meta({ hint }),
+    );
+  };
 
 /**
  * Detects strings shaped like the ISO/HTML date-time literals accepted by
@@ -556,7 +583,9 @@ const min: ValidationFunction<number | string> =
       typeof minParam === 'string' && matchesDatePattern(minParam);
     const displayMin = paramIsDateShaped
       ? formatBoundForDisplay(minParam, valueLocale ?? resolveIntl(intl).locale)
-      : String(minParam);
+      : typeof minParam === 'number'
+        ? formatNumberBound(minParam, valueLocale ?? resolveIntl(intl).locale)
+        : minParam;
     const hint = paramIsDateShaped
       ? resolveIntl(intl).formatMessage(messages.minDate, {
           min: displayMin,
@@ -622,7 +651,9 @@ const max: ValidationFunction<number | string> =
       typeof maxParam === 'string' && matchesDatePattern(maxParam);
     const displayMax = paramIsDateShaped
       ? formatBoundForDisplay(maxParam, valueLocale ?? resolveIntl(intl).locale)
-      : String(maxParam);
+      : typeof maxParam === 'number'
+        ? formatNumberBound(maxParam, valueLocale ?? resolveIntl(intl).locale)
+        : maxParam;
     const hint = paramIsDateShaped
       ? resolveIntl(intl).formatMessage(messages.maxDate, {
           max: displayMax,
@@ -836,7 +867,8 @@ const unique: ValidationFunction<string> = (attribute, context, intl) => () => {
  * target may have been answered on an earlier stage and so arrive as the
  * number the network persisted, while the value being validated is still the
  * string a number field holds (see `coerceToVariableType`). Without a
- * context there is no codebook to ask, and the values compare as they are.
+ * context there is no codebook to ask, and the values are compared exactly:
+ * such a form confirms a passphrase or a password, which is used as typed.
  */
 const matchesComparisonValue = (
   value: unknown,
@@ -1070,8 +1102,11 @@ const pattern: ValidationFunction<{
     invariant(hint, 'Hint must be specified for pattern validation');
 
     // Built once per schema, not per value: the expression carries no `g`
-    // flag, so `test` holds no cursor between calls.
-    const expression = new RegExp(regex);
+    // flag, so `test` holds no cursor between calls. Compiled in Unicode
+    // mode, as protocol-validation's `textPatternExpression` compiles it for
+    // every other reader of a protocol's pattern (this package cannot import
+    // it), so that `\p{L}` matches a letter rather than the text "p{L}".
+    const expression = new RegExp(regex, 'u');
 
     return z.unknown().check(
       z.superRefine((value, ctx) => {
@@ -1262,14 +1297,18 @@ const lessThanOrEqualToVariable: ValidationFunction<{
  * being empty, and a required one reported "Enter a valid email address."
  * alongside "You must answer this question before continuing.". A value that
  * is not a string is left alone rather than surfacing Zod's own type error.
+ * The answer is checked as it is stored, as protocol validation's
+ * `isEmailAddress` checks it. A field with the rule leaves out the spaces that
+ * a paste or a keyboard suggestion adds around an address before the answer
+ * is stored (`useField`), whatever its control.
  */
 const email =
-  (
-    _parameter?: ValidationParameter,
-    _context?: ValidationContext,
-    intl?: IntlShape,
-  ) =>
+  (parameter?: boolean, _context?: ValidationContext, intl?: IntlShape) =>
   () => {
+    // `email={false}` is how a field says it has no such rule, as
+    // `required={false}` is; it applies nothing and promises nothing.
+    if (parameter === false) return z.unknown();
+
     const hint = resolveIntl(intl).formatMessage(messages.emailHint);
     const message = resolveIntl(intl).formatMessage(messages.emailError);
     const address = z.email(message);

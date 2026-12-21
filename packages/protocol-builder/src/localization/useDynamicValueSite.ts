@@ -19,6 +19,11 @@ import {
   stageDynamicValueContext,
 } from '@codaco/protocol-validation';
 
+import { textDefinitionsHistory } from '../fields/dynamicText/definitionsHistory.ts';
+import type {
+  EditorOwner,
+  TextDefinitions,
+} from '../fields/dynamicText/editorEnvironment.ts';
 import { EditedRowContext } from '../form/editedRow.ts';
 import {
   StageEditorFormContext,
@@ -36,11 +41,17 @@ import {
   useProtocolContext,
   useProtocolReading,
 } from '../state/protocolContext.ts';
-import { type ConditionSubject, conditionIdsNamedBy } from './conditionText.ts';
-import { dynamicValueNamesUsedIn } from './dynamicValueCatalog.ts';
+import type { ConditionSubject } from './conditionText.ts';
 
 /** Where a stage's conditions live in the stage document. */
 const CONDITIONS_PATH = 'conditions';
+
+/**
+ * Where a stage's uses of functions live in the stage document: what its
+ * text shows as `function_<id>`, and what the rules of its conditions
+ * compare.
+ */
+const FUNCTIONS_PATH = 'functions';
 
 /**
  * The conditions text chooses its wording by, where the text can declare
@@ -92,14 +103,12 @@ const subjectOf = (
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The ids of the conditions the text in `value` names. */
-const conditionIdsUsedIn = (value: unknown): Set<string> =>
-  conditionIdsNamedBy(dynamicValueNamesUsedIn(value));
-
 const segment = (key: string): string | number =>
   /^\d+$/.test(key) ? Number(key) : key;
 
-/** `container` with `value` written at `path`, copying what it passes through. */
+/**
+ * `container` with `value` written at `path`, copying what it passes through.
+ */
 const withValueAt = (
   container: unknown,
   path: readonly (string | number)[],
@@ -139,6 +148,73 @@ export const FormOfItsOwnContext = createContext<Readonly<{
  */
 export function useConditionsRegistration() {
   return useStageValueRegistration(CONDITIONS_PATH);
+}
+
+/**
+ * Registers the stage's uses of functions with the stage form, so the stage
+ * keeps them through every save: the text that shows them and the
+ * conditions that compare them name them by id. Mounted once per stage
+ * editor, beside `useConditionsRegistration`.
+ */
+export function useFunctionsRegistration() {
+  return useStageValueRegistration(FUNCTIONS_PATH);
+}
+
+const NO_DEFINITIONS: Readonly<Record<string, unknown>> = Object.freeze({});
+
+/**
+ * The open stage as the owner of its text (`EditorOwner`): the conditions
+ * and the uses of functions that the stage declares, and how to write them
+ * on the stage. A change made from a text's editor is a step of that
+ * editor's undo history, which puts back only what the change changed
+ * (`textDefinitionsHistory`). A row dialog that closes without saving puts
+ * them back (`useReleaseRowConditions`). `StageEditorShell` gives it to every
+ * text editor of the stage.
+ */
+export function useStageTextOwner(): EditorOwner {
+  const { storeApi, liveDraft, readOnly } = useStageEditorForm();
+  const rawConditions = useStageValue(CONDITIONS_PATH);
+  const rawFunctions = useStageValue(FUNCTIONS_PATH);
+  return useMemo((): EditorOwner => {
+    const definitions: TextDefinitions = {
+      conditions: isRecord(rawConditions) ? rawConditions : NO_DEFINITIONS,
+      functions: isRecord(rawFunctions) ? rawFunctions : NO_DEFINITIONS,
+    };
+    if (readOnly) return { owner: { kind: 'stage' }, definitions };
+    // Read as they are now, not as this render saw them: two writes in one
+    // event build on each other.
+    const read = (): TextDefinitions => {
+      const fields = stageFieldsOf(liveDraft());
+      const held = (path: string) => {
+        const value = fields[path];
+        return isRecord(value) ? value : NO_DEFINITIONS;
+      };
+      return {
+        conditions: held(CONDITIONS_PATH),
+        functions: held(FUNCTIONS_PATH),
+      };
+    };
+    const write = (next: TextDefinitions) => {
+      const current = read();
+      const state = storeApi.getState();
+      for (const [path, before, after] of [
+        [CONDITIONS_PATH, current.conditions, next.conditions],
+        [FUNCTIONS_PATH, current.functions, next.functions],
+      ] as const) {
+        if (isEqual(before, after)) continue;
+        state.setFieldValue(
+          path,
+          Object.keys(after).length === 0 ? undefined : after,
+        );
+      }
+    };
+    return {
+      owner: { kind: 'stage' },
+      definitions,
+      writeDefinitions: (update) => write(update(read())),
+      history: textDefinitionsHistory({ read, write }),
+    };
+  }, [rawConditions, rawFunctions, readOnly, liveDraft, storeApi]);
 }
 
 function useStageValueRegistration(name: string) {
@@ -194,6 +270,7 @@ export function useDynamicValueSite(
   const behaviours = useStageValue('behaviours');
   const prompts = useStageValue('prompts');
   const rawConditions = useStageValue(CONDITIONS_PATH);
+  const rawFunctions = useStageValue(FUNCTIONS_PATH);
   const listRoot = row === null ? undefined : row.listPath[0];
   const listRootValue = useStageValue(listRoot);
 
@@ -207,6 +284,7 @@ export function useDynamicValueSite(
       behaviours,
       prompts,
       conditions: rawConditions,
+      functions: rawFunctions,
     };
     let sitePath: (string | number)[] = [];
     if (row !== null && listRoot !== undefined) {
@@ -325,10 +403,14 @@ export function useStageDynamicValues(): Readonly<{
   // A Network Composer's node entries: their forms add the node they ask about.
   const nodes = useStageValue('nodes');
   const behaviours = useStageValue('behaviours');
+  // A Network Composer's edge types, whose forms can show the ends of an
+  // edge.
+  const edges = useStageValue('edges');
   // A census stage's prompts: the nodes that its text is about are of their
   // node types.
   const prompts = useStageValue('prompts');
   const rawConditions = useStageValue(CONDITIONS_PATH);
+  const rawFunctions = useStageValue(FUNCTIONS_PATH);
   return useMemo(
     () => ({
       context: stageDynamicValueContext({
@@ -338,8 +420,10 @@ export function useStageDynamicValues(): Readonly<{
           subject,
           nodes,
           behaviours,
+          edges,
           prompts,
           conditions: rawConditions,
+          functions: rawFunctions,
         },
       }),
       conditions: {
@@ -358,31 +442,36 @@ export function useStageDynamicValues(): Readonly<{
       subject,
       nodes,
       behaviours,
+      edges,
       prompts,
       codebook,
       rawConditions,
+      rawFunctions,
     ],
   );
 }
 
 /**
- * Called by a row dialog with whether it is open. The rules an "If" tests are
- * kept on the stage, and editing them in the dialog changes them there at
- * once. A dialog that closes without saving puts the stage's conditions back
- * exactly as they were when it opened: rules it edited go back to what they
- * were, and a condition an "If" in it declared goes. The dialog calls the
- * function this answers with when it saves.
+ * Called by a row dialog with whether it is open. The rules that logic tests,
+ * and the uses of functions that text shows, are kept on the stage, and
+ * editing them in the dialog changes them there at once. A dialog that
+ * closes without saving puts the stage's conditions and functions back
+ * exactly as they were when it opened: what it edited goes back to what it
+ * was, and what it declared goes. The dialog calls the function this answers
+ * with when it saves.
  *
  * A condition left unnamed by a saved row (an "If" removed from it) stays
- * with the stage until the stage is saved (`withoutUnusedConditions`).
+ * with the stage until the stage is saved (`withoutUnusedTextDefinitions`).
  */
+const RELEASED_PATHS = [CONDITIONS_PATH, FUNCTIONS_PATH] as const;
+
 export function useReleaseRowConditions(open: boolean): () => void {
   const stageForm = useContext(StageEditorFormContext);
   const wasOpen = useRef(false);
   const saved = useRef(false);
-  const conditionsAtOpen = useRef<
-    Readonly<Record<string, unknown>> | undefined
-  >(undefined);
+  const atOpen = useRef<
+    Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>>
+  >({});
 
   useEffect(() => {
     const opened = !wasOpen.current && open;
@@ -391,49 +480,24 @@ export function useReleaseRowConditions(open: boolean): () => void {
     if (stageForm === null || stageForm.readOnly) return;
     if (opened) {
       saved.current = false;
-      const held = stageFieldsOf(stageForm.liveDraft())[CONDITIONS_PATH];
-      conditionsAtOpen.current = isRecord(held) ? held : undefined;
+      const fields = stageFieldsOf(stageForm.liveDraft());
+      atOpen.current = Object.fromEntries(
+        RELEASED_PATHS.map((path) => {
+          const held = fields[path];
+          return [path, isRecord(held) ? held : undefined];
+        }),
+      );
       return;
     }
     if (!closed || saved.current) return;
-    const now = stageFieldsOf(stageForm.liveDraft())[CONDITIONS_PATH];
-    if (isEqual(conditionsAtOpen.current, now)) return;
-    stageForm.storeApi
-      .getState()
-      .setFieldValue(CONDITIONS_PATH, conditionsAtOpen.current);
+    const fields = stageFieldsOf(stageForm.liveDraft());
+    for (const path of RELEASED_PATHS) {
+      if (isEqual(atOpen.current[path], fields[path])) continue;
+      stageForm.storeApi.getState().setFieldValue(path, atOpen.current[path]);
+    }
   }, [open, stageForm]);
 
   return useCallback(() => {
     saved.current = true;
   }, []);
-}
-
-/**
- * `stage` as a save writes it: without the conditions no text in it names.
- * A condition goes once its last use has: a row or section deleted, an "If"
- * removed, an "If" written into a row that never reached the stage. Only a
- * condition the stage already held unnamed when last saved is left alone, as
- * the editor was given it.
- */
-export function withoutUnusedConditions<
-  T extends Readonly<Record<string, unknown>>,
->(stage: T, lastSaved: Readonly<Record<string, unknown>>): T {
-  const { [CONDITIONS_PATH]: conditions, ...text } = stage;
-  if (!isRecord(conditions)) return stage;
-  const { [CONDITIONS_PATH]: savedConditions, ...savedText } = lastSaved;
-  const named = conditionIdsUsedIn(text);
-  const namedWhenSaved = conditionIdsUsedIn(savedText);
-  const kept = Object.entries(conditions).filter(
-    ([id]) =>
-      named.has(id) ||
-      (isRecord(savedConditions) &&
-        Object.hasOwn(savedConditions, id) &&
-        !namedWhenSaved.has(id)),
-  );
-  if (kept.length === Object.keys(conditions).length) return stage;
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `text` is `stage` minus its conditions, so with them rebuilt it keeps T's shape
-  return {
-    ...text,
-    ...(kept.length > 0 && { [CONDITIONS_PATH]: Object.fromEntries(kept) }),
-  } as T;
 }

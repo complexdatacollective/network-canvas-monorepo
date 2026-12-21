@@ -16,7 +16,18 @@ import {
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH,
   suppliedOptionLabel,
 } from '@codaco/protocol-validation';
+import { formOf } from '@codaco/protocol-validation/testing';
 
+import {
+  chooseIn,
+  deleteButtonOf,
+  formEditor,
+  newFieldPicker,
+  offeredIn,
+  openFieldSettings,
+  reasonIn,
+  selectField,
+} from '../../../sections/form-document/__tests__/formDocumentTesting.ts';
 import { stageFieldsForEditing } from '../../../stageDocument.ts';
 import {
   attributeField,
@@ -64,6 +75,9 @@ import {
   familyPedigreeStageWith,
   familyPedigreeStageWithout,
 } from './pedigreeFixtures.ts';
+
+/** The words of a rich text field, exactly. */
+const wordsOf = (field: HTMLElement | null) => field?.textContent ?? '';
 
 shimMarkdownEditorMeasurement();
 
@@ -242,15 +256,16 @@ describe('the family pedigree stage editor', () => {
   it('owns every key the configured stage holds, and round-trips it', async () => {
     const harness = renderStageEditor({
       stage: familyPedigreeStageWith({
-        form: {
-          fields: [
+        form: formOf(
+          [
             {
               id: testId('field-1'),
               variable: OCCUPATION,
               prompt: { 'en-US': 'What do they do?' },
             },
           ],
-        },
+          { locale: 'en-US' },
+        ),
       }),
       editor: familyPedigreeEditor,
     });
@@ -513,20 +528,68 @@ describe('the attribute slots', () => {
       'section',
     );
     if (!(section instanceof HTMLElement)) throw new Error('no section');
-    const [validation] = await within(section).findAllByRole('switch', {
-      name: 'Validation',
-    });
-    if (validation === undefined) throw new Error('no validation switch');
-    if (validation.getAttribute('aria-checked') !== 'true') {
-      await harness.user.click(validation);
-    }
-    const required = await within(section).findByRole('switch', {
+    // The first rules in the section are the name attribute's.
+    const [required] = await within(section).findAllByRole('checkbox', {
       name: 'Required answer',
     });
+    if (required === undefined) throw new Error('no Required answer rule');
     expect(required).toHaveAttribute('aria-disabled', 'true');
     expect(required).toHaveAccessibleDescription(
-      'Not available for this stage. Every family member always has a name: the one the participant types, or a label generated from their relationship to the participant.',
+      'Not available for this stage. Every family member always has a name: the one that the participant types, or a label based on their relationship to the participant.',
     );
+  });
+
+  /**
+   * The settings popover of a person form's field has a Validation section of
+   * its own, and the popover is not modal, so the page under it stays in a
+   * screen reader's list of landmarks. The name attribute's section is named
+   * after its setting, so that no two regions there have the same name.
+   */
+  it('names the name attribute’s Validation section apart from a field’s settings', async () => {
+    const field = testId('field-1');
+    const harness = renderStageEditor({
+      stage: familyPedigreeStageWith({
+        form: formOf(
+          [
+            {
+              id: field,
+              variable: OCCUPATION,
+              prompt: { 'en-US': 'What do they do?' },
+            },
+          ],
+          { locale: 'en-US' },
+        ),
+      }),
+      editor: familyPedigreeEditor,
+    });
+    addFamilyMemberVariable(harness, OCCUPATION, {
+      name: 'fm_occupation',
+      type: 'text',
+      component: 'Text',
+    });
+    await harness.opened();
+    const nameRules = await screen.findByRole('region', {
+      name: 'Name validation',
+    });
+    // The heading on screen is unchanged.
+    expect(
+      within(nameRules).getByRole('heading', { name: 'Validation' }),
+    ).toBeVisible();
+
+    const settings = await openFieldSettings(
+      harness,
+      await formEditor(),
+      field,
+    );
+    const fieldRules = await settings.findByRole('region', {
+      name: 'Validation',
+    });
+    expect(screen.getAllByRole('region', { name: 'Validation' })).toEqual([
+      fieldRules,
+    ]);
+    expect(screen.getAllByRole('region', { name: 'Name validation' })).toEqual([
+      nameRules,
+    ]);
   });
 
   /**
@@ -824,14 +887,8 @@ describe('the attribute slots', () => {
     await harness.user.click(
       await screen.findByRole('switch', { name: 'Additional person fields' }),
     );
-    await harness.user.click(
-      await screen.findByRole('button', { name: 'Create new person field' }),
-    );
-    const dialog = await screen.findByRole('dialog');
-    const offered = await offeredAttributes(
-      harness.user,
-      attributeField('Attribute', dialog),
-    );
+    const picker = await newFieldPicker(harness);
+    const offered = offeredIn(picker);
 
     expect(offered).toContain(OCCUPATION);
     for (const bound of [
@@ -842,13 +899,7 @@ describe('the attribute slots', () => {
     ]) {
       expect(offered).not.toContain(bound);
     }
-    expect(
-      await unavailableReason(
-        harness.user,
-        attributeField('Attribute', dialog),
-        FM_NAME,
-      ),
-    ).toBe(
+    expect(await reasonIn(harness, picker, FM_NAME)).toBe(
       'This Family Pedigree stage already uses this attribute, so a form field cannot also collect it.',
     );
   });
@@ -1275,10 +1326,10 @@ describe('the gender identity options, which this stage manages', () => {
   });
 
   // The stage's own text may choose its wording by the person's gender
-  // identity. A version written for an option removed here names an option
-  // the attribute no longer has, which the stage's check refuses, so it goes
-  // with the option and the stage still saves.
-  it('takes the wording written for a removed option out of the stage’s text, and the stage saves', async () => {
+  // identity, in inline logic. A version written for an option removed here
+  // names an option the attribute no longer has, which the stage's check
+  // refuses, so it goes with the option and the stage still saves.
+  it('takes the version written for a removed option out of the stage’s text, and the stage saves', async () => {
     const gender = dynamicValueNameFor({
       kind: 'attribute',
       role: 'node',
@@ -1291,19 +1342,15 @@ describe('the gender identity options, which this stage manages', () => {
         'woman',
       ),
     );
+    const prompt = {
+      'en-US': `{${gender}, select, missing {What is their job?} ${woman} {What is her job?} other {What is their job?}}`,
+    };
     const harness = renderStageEditor({
       stage: familyPedigreeStageWith({
-        form: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: OCCUPATION,
-              prompt: {
-                'en-US': `{${gender}, select, ${woman} {What is her job?} other {What is their job?}}`,
-              },
-            },
-          ],
-        },
+        form: formOf(
+          [{ id: testId('field-1'), variable: OCCUPATION, prompt }],
+          { locale: 'en-US' },
+        ),
       }),
       editor: familyPedigreeEditor,
     });
@@ -1332,7 +1379,9 @@ describe('the gender identity options, which this stage manages', () => {
     expect(request).not.toBeNull();
     expect(
       get(request?.stageDocument, ['form', 'fields', 0, 'prompt']),
-    ).toEqual({ 'en-US': `{${gender}, select, other {What is their job?}}` });
+    ).toEqual({
+      'en-US': `{${gender}, select, missing {What is their job?} other {What is their job?}}`,
+    });
     // Saved with the option it no longer has a version for.
     expect(get(OPTIONS(harness), [0, 'value'])).toBe('man');
   });
@@ -1340,7 +1389,7 @@ describe('the gender identity options, which this stage manages', () => {
   // An attribute created in this edit, and its options, were never in the
   // protocol, so a version for one of its options removed before the save
   // goes too. Text about an attribute this edit did not change is kept.
-  it('takes out the wording for an option of an attribute created in the same edit, and the stage saves', async () => {
+  it('takes out the version for an option of an attribute created in the same edit, and the stage saves', async () => {
     const created = testVariableId('gender_created');
     const woman = testOptionId(created, 'woman');
     const createdGender = dynamicValueNameFor({
@@ -1356,20 +1405,18 @@ describe('the gender identity options, which this stage manages', () => {
       role: 'ego',
       variableId: egoMood,
     });
-    const aboutMood = `{${mood}, select, ${optionCaseKey(calm)} {Calm.} other {Not calm.}}`;
+    const job = (versions: string) =>
+      `{${createdGender}, select, missing {What is their job?} ${versions}other {What is their job?}}`;
+    const feeling = `{${mood}, select, missing {You are not calm.} ${optionCaseKey(calm)} {You are calm.} other {You are not calm.}}`;
+    const prompt = {
+      'en-US': `${job(`${optionCaseKey(woman)} {What is her job?} `)} ${feeling}`,
+    };
     const harness = renderStageEditor({
       stage: familyPedigreeStageWith({
-        form: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: OCCUPATION,
-              prompt: {
-                'en-US': `{${createdGender}, select, ${optionCaseKey(woman)} {What is her job?} other {What is their job?}} ${aboutMood}`,
-              },
-            },
-          ],
-        },
+        form: formOf(
+          [{ id: testId('field-1'), variable: OCCUPATION, prompt }],
+          { locale: 'en-US' },
+        ),
       }),
       editor: familyPedigreeEditor,
     });
@@ -1446,9 +1493,7 @@ describe('the gender identity options, which this stage manages', () => {
     expect(request).not.toBeNull();
     expect(
       get(request?.stageDocument, ['form', 'fields', 0, 'prompt']),
-    ).toEqual({
-      'en-US': `{${createdGender}, select, other {What is their job?}} ${aboutMood}`,
-    });
+    ).toEqual({ 'en-US': `${job('')} ${feeling}` });
     // Saved with the options the edit left it.
     expect(
       get(harness.protocolSections()[FAMILY_MEMBER_SECTION]?.variables, [
@@ -2177,8 +2222,8 @@ describe('the participant wording', () => {
     await openStageWording(harness);
 
     expect(
-      await screen.findByRole('textbox', { name: 'Carrier question' }),
-    ).toHaveValue(String(get(EVERY_PEDIGREE_WORD, ['carrierLabel', 'en-US'])));
+      wordsOf(await screen.findByRole('textbox', { name: 'Carrier question' })),
+    ).toBe(String(get(EVERY_PEDIGREE_WORD, ['carrierLabel', 'en-US'])));
     expect(
       await screen.findByText('Connect question', { selector: FIELD_LABEL }),
     ).toBeVisible();
@@ -2332,19 +2377,20 @@ describe('the participant wording', () => {
       editor: familyPedigreeEditor,
     });
     await harness.opened();
-    // The stage's own part of the section starts closed, and opens over the
-    // refusal.
+    // The stage was opened with the problem, which is reported as it opens
+    // (a stage with no changes offers no save), so the stage's own part of
+    // the section opens over it without a save.
     const trigger = await part();
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
-
-    expect(await harness.submit()).toBeNull();
-
     await waitFor(() =>
       expect(trigger).toHaveAttribute('aria-expanded', 'true'),
     );
     expect(
       await screen.findByText('Connect question', { selector: FIELD_LABEL }),
     ).toBeVisible();
+
+    // And a save is refused for it, with the part still open over it.
+    expect(await harness.submit()).toBeNull();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 });
 
@@ -2446,6 +2492,60 @@ describe('the nomination prompts', () => {
         attributeField('Attribute', editing),
       ),
     ).toContain(HEART_DISEASE);
+  });
+
+  /**
+   * The person form keeps a deleted field's entry until the stage is saved,
+   * so that Undo can bring the field back whole. Only a field that the form
+   * places asks anything, so a prompt may set the attribute again at once.
+   */
+  it('offers a prompt the attribute of a person field that has been deleted', async () => {
+    const harness = openWithoutPrompts();
+    addFamilyMemberVariable(harness, HEART_DISEASE, {
+      name: HEART_DISEASE_NAME,
+      type: 'boolean',
+    });
+    await harness.opened();
+    await harness.user.click(
+      await screen.findByRole('switch', { name: 'Additional person fields' }),
+    );
+    const fieldId = await chooseIn(
+      harness,
+      await newFieldPicker(harness),
+      HEART_DISEASE,
+    );
+
+    // While the form asks it, a prompt may not set it.
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new nomination prompt' }),
+    );
+    const asked = await screen.findByRole('dialog');
+    expect(
+      await offeredAttributes(harness.user, attributeField('Attribute', asked)),
+    ).not.toContain(HEART_DISEASE);
+    await harness.user.click(
+      within(asked).getByRole('button', { name: 'Cancel' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const editor = await formEditor();
+    await selectField(harness, editor, fieldId);
+    await harness.user.click(await deleteButtonOf(editor, fieldId));
+    await waitFor(() =>
+      expect(editor.querySelector(`[data-field-id="${fieldId}"]`)).toBeNull(),
+    );
+
+    const dialog = await startAPrompt(harness);
+    await chooseAttributeById(
+      harness.user,
+      attributeField('Attribute', dialog),
+      HEART_DISEASE,
+    );
+    // The prompt's own check at Add accepts it too: the dialog closes.
+    await addThePrompt(harness);
+    expect(
+      screen.getByRole('button', { name: 'Edit nomination prompt' }),
+    ).toBeInTheDocument();
   });
 
   it('asks nothing of the whole family until a prompt is created, and saves no key', async () => {
@@ -2604,15 +2704,16 @@ describe('the nomination prompts', () => {
   it('offers only boolean attributes nothing else has claimed', async () => {
     const harness = renderStageEditor({
       stage: familyPedigreeStageWith({
-        form: {
-          fields: [
+        form: formOf(
+          [
             {
               id: testId('field-1'),
               variable: HAS_PETS,
               prompt: { 'en-US': 'Any pets?' },
             },
           ],
-        },
+          { locale: 'en-US' },
+        ),
       }),
       editor: familyPedigreeEditor,
     });
@@ -2711,24 +2812,10 @@ describe('the nomination prompts', () => {
     await harness.user.click(
       await screen.findByRole('switch', { name: 'Additional person fields' }),
     );
-    await harness.user.click(
-      await screen.findByRole('button', { name: 'Create new person field' }),
-    );
-    const dialog = await screen.findByRole('dialog');
+    const picker = await newFieldPicker(harness);
 
-    expect(
-      await offeredAttributes(
-        harness.user,
-        attributeField('Attribute', dialog),
-      ),
-    ).not.toContain(HEART_DISEASE);
-    expect(
-      await unavailableReason(
-        harness.user,
-        attributeField('Attribute', dialog),
-        HEART_DISEASE,
-      ),
-    ).toBe(
+    expect(offeredIn(picker)).not.toContain(HEART_DISEASE);
+    expect(await reasonIn(harness, picker, HEART_DISEASE)).toBe(
       'This Family Pedigree stage already uses this attribute, so a form field cannot also collect it.',
     );
   });
@@ -2911,14 +2998,8 @@ describe('recording the relationship to the participant', () => {
     await harness.user.click(
       await screen.findByRole('switch', { name: 'Additional person fields' }),
     );
-    await harness.user.click(
-      await screen.findByRole('button', { name: 'Create new person field' }),
-    );
-    const dialog = await screen.findByRole('dialog');
-    const offered = await offeredAttributes(
-      harness.user,
-      attributeField('Attribute', dialog),
-    );
+    const picker = await newFieldPicker(harness);
+    const offered = offeredIn(picker);
     expect(offered).not.toContain(RELATIONSHIP);
   });
 });

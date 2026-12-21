@@ -7,8 +7,10 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import {
   asEntityAttributeReference,
+  type NodeDefinition,
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -110,7 +112,7 @@ function renderSociogram({
     localization: { defaultLocale: 'en', locales: ['en'] },
     codebook: {
       node: {
-        [PERSON]: {
+        [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -118,13 +120,13 @@ function renderSociogram({
             [PERSON_NAME]: { name: 'name', type: 'text' },
             [TRUSTED]: { name: 'trusted', type: 'boolean' },
           },
-        },
-        [PLACE]: {
+        }),
+        [PLACE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Place',
           color: 'node-color-seq-2',
           shape: { default: 'square' },
           variables: { [PLACE_NAME]: { name: 'name', type: 'text' } },
-        },
+        }),
       },
       edge: {
         [FOLLOWS]: {

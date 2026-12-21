@@ -4,7 +4,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { describe, expect, it } from 'vitest';
 
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import type {
+  CurrentProtocol,
+  NodeDefinition,
+} from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import developmentProtocol from '@codaco/protocols/development';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
@@ -21,11 +25,11 @@ const makeStore = () => {
   ) as unknown as CurrentProtocol;
   protocol.codebook.node = {
     ...protocol.codebook.node,
-    [UNUSED_NODE]: {
+    [UNUSED_NODE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Unused',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
-    },
+    }),
   };
   const store = configureStore({
     reducer: rootReducer,
@@ -69,6 +73,10 @@ describe('Codebook while another tab owns the protocol', () => {
     const addAttributeButtons = screen.getAllByRole('button', {
       name: 'Add attribute',
     });
+    // Every node type lists its Label, which opens the type's editor.
+    const labelRows = screen.getAllByRole('button', {
+      name: /^Edit the Label of /,
+    });
     // Every layout that nothing uses carries one.
     const deleteLayoutButtons = screen.getAllByRole('button', {
       name: 'Delete layout',
@@ -76,11 +84,13 @@ describe('Codebook while another tab owns the protocol', () => {
     expect(editButtons.length).toBeGreaterThan(1);
     expect(deleteButtons.length).toBeGreaterThan(1);
     expect(addAttributeButtons.length).toBeGreaterThan(2);
+    expect(labelRows.length).toBeGreaterThan(1);
     expect(deleteLayoutButtons.length).toBeGreaterThan(0);
     for (const button of [
       ...editButtons,
       ...deleteButtons,
       ...addAttributeButtons,
+      ...labelRows,
       ...deleteLayoutButtons,
     ]) {
       expect(button).toBeDisabled();
@@ -90,6 +100,7 @@ describe('Codebook while another tab owns the protocol', () => {
       createNode,
       createEdge,
       ...editButtons,
+      ...labelRows,
       ...deleteLayoutButtons,
     ]) {
       fireEvent.click(button);

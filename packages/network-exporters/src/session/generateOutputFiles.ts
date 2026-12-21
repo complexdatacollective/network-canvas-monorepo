@@ -6,11 +6,7 @@ import { invariant } from 'es-toolkit';
 import { sessionProperty } from '@codaco/shared-consts';
 
 import type { ExportEvent } from '../events';
-import type {
-  ExportCodebook,
-  SessionWithResequencedIDs,
-  ProtocolExportInput,
-} from '../input';
+import type { SessionWithResequencedIDs, ProtocolExportInput } from '../input';
 import type { ExportFormat, ExportOptions } from '../options';
 import type {
   ExportFailure,
@@ -46,7 +42,7 @@ type ExportItem = {
   name: string;
   exportFormat: ExportFormat;
   network: ReturnType<typeof partitionByType>[number];
-  codebook: ExportCodebook;
+  protocol: ProtocolExportInput;
   exportOptions: ExportOptions;
   sessionId: string;
 };
@@ -67,10 +63,7 @@ function buildExportItems(
   Object.entries(unifiedSessions).forEach(([protocolKey, sessions]) => {
     const protocol = protocols[protocolKey];
     invariant(protocol, `No protocol found for key: ${protocolKey}`);
-    const codebook: ExportCodebook = {
-      ...protocol.codebook,
-      layoutNodeTypes: protocol.layoutNodeTypes,
-    };
+    const { codebook } = protocol;
 
     sessions.forEach((session) => {
       const prefix = getFilePrefix(session);
@@ -81,7 +74,7 @@ function buildExportItems(
             prefix,
             exportFormat: format,
             network: partitionedNetwork,
-            codebook,
+            protocol,
             exportOptions,
             sessionId: session.sessionVariables[sessionProperty],
           });

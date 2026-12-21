@@ -3,7 +3,6 @@ import { invariant } from 'es-toolkit';
 import { find } from 'es-toolkit/compat';
 import { v4 as uuid } from 'uuid';
 
-import type { Codebook } from '@codaco/protocol-validation';
 import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   type EntityPrimaryKey,
@@ -145,12 +144,6 @@ type AddNodeArgs = {
   useEncryption?: boolean;
   /** The host-controlled current stage step. Provide via `useCurrentStep()`. */
   currentStep: number;
-  /**
-   * When true, allows attributes that don't exist in the codebook.
-   * Use this for external data (e.g., roster CSVs) where columns may not
-   * have corresponding codebook variables.
-   */
-  allowUnknownAttributes?: boolean;
 };
 
 /**
@@ -159,14 +152,7 @@ type AddNodeArgs = {
  * saved.
  */
 async function prepareNode(args: AddNodeArgs, getState: () => RootState) {
-  const {
-    type,
-    attributeData,
-    modelData,
-    useEncryption,
-    allowUnknownAttributes,
-    currentStep,
-  } = args;
+  const { type, attributeData, modelData, useEncryption, currentStep } = args;
   const state = getState();
 
   const getCodebookVariablesForNodeType =
@@ -180,17 +166,19 @@ async function prepareNode(args: AddNodeArgs, getState: () => RootState) {
     { set: {}, unset: [] },
   ).attributes;
 
-  if (!allowUnknownAttributes) {
-    const validation = validateAttributePatch(
-      { set: initialAttributes, unset: [] },
-      makeGetWritableAttributeKeysForNodeType(state)(type),
-    );
+  // Every attribute of a new node is one that the codebook declares, nodes
+  // made from a data file included: a column mapping stores only the
+  // columns it names, each under an attribute of the node type, and the
+  // columns that give positions store them under the ids of layouts.
+  const validation = validateAttributePatch(
+    { set: initialAttributes, unset: [] },
+    makeGetWritableAttributeKeysForNodeType(state)(type),
+  );
 
-    invariant(
-      validation.success,
-      `Invalid node attributes for type "${type}": ${validation.success ? '' : validation.error.keys.join(', ')} do not exist in protocol codebook`,
-    );
-  }
+  invariant(
+    validation.success,
+    `Invalid node attributes for type "${type}": ${validation.success ? '' : validation.error.keys.join(', ')} do not exist in protocol codebook`,
+  );
 
   const sessionMeta = getSessionMeta(state, currentStep);
   // Chosen here rather than in the reducer: an encrypted value is bound to
@@ -462,7 +450,7 @@ export const updateEgo = createAppAsyncThunk(
   actionTypes.updateEgo,
   (attributePatch: AttributePatch, { getState }) => {
     const state = getState();
-    const codebook = state.protocol.codebook as Codebook; // Needed because schema 7 doesn't have strongly typed codebook
+    const codebook = getCodebook(state);
     const egoVariables = codebook.ego?.variables;
 
     invariant(egoVariables, 'Ego variables not defined in protocol codebook');

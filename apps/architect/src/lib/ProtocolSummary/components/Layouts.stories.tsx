@@ -36,11 +36,13 @@ const protocol: CurrentProtocol = {
       [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
+        label: 'default',
         shape: { default: 'circle' },
       },
       [VENUE]: {
         name: 'Venue',
         color: 'node-color-seq-2',
+        label: 'default',
         shape: { default: 'square' },
       },
     },

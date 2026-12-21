@@ -139,12 +139,12 @@ describe('generateConstrained', () => {
     ).toHaveLength(length);
   });
 
-  it('throws rather than allocating a floor past the cap', () => {
+  it('finds no value, rather than allocating, for a floor past the cap', () => {
     // `analyseFeasibility` refuses such a protocol before a seed is consulted,
-    // so reaching the draw means it was generated without that pass. Throwing
-    // on the declared number is what keeps the `RangeError: Invalid string
-    // length` — and the hundreds of megabytes the floors below it allocate —
-    // off this path.
+    // so reaching the draw means it was generated without that pass. Finding
+    // no value on the declared number is what keeps the `RangeError: Invalid
+    // string length` — and the hundreds of megabytes the floors below it
+    // allocate — off this path; the draw leaves the answer blank.
     const gen = new ValueGenerator(1);
     const variable = make({
       id: 'v',
@@ -154,9 +154,7 @@ describe('generateConstrained', () => {
     });
 
     const started = performance.now();
-    expect(() => gen.generateConstrained(variable, 0)).toThrow(
-      `"Bio" declares minLength 1000000000, beyond the ${MAX_TEXT_DRAW_LENGTH} characters a generated value can hold.`,
-    );
+    expect(gen.generateConstrained(variable, 0)).toBeUndefined();
     expect(performance.now() - started).toBeLessThan(1000);
   });
 
@@ -176,12 +174,31 @@ describe('generateConstrained', () => {
     }
   });
 
+  it('draws a realistic name only for a variable a Label may show, whatever its name', () => {
+    const seed = 17;
+    const draw = (name: string, realisticName: boolean) =>
+      describeValue(
+        new ValueGenerator(seed).generateConstrained(
+          make({ id: 'v', name, type: 'text' }),
+          0,
+          { realisticName },
+        ),
+      );
+
+    // A full "First Last" name for one the Label shows, though it is not
+    // called "name"…
+    expect(draw('nickname', true)).toMatch(/^\S+ \S+$/);
+    // …and a single word for one it does not, though it is.
+    expect(draw('name', false)).toMatch(/^\S+$/);
+  });
+
   it('prefers the fullest realistic composition constraints allow', () => {
     const seed = 17;
     const fullName = describeValue(
       new ValueGenerator(seed).generateConstrained(
         make({ id: 'name', name: 'Name', type: 'text' }),
         0,
+        { realisticName: true },
       ),
     );
     // Unconstrained, a name variable draws a full "First Last" name.
@@ -198,6 +215,7 @@ describe('generateConstrained', () => {
           validation: { maxLength: fullName.length - 1 },
         }),
         0,
+        { realisticName: true },
       ),
     ).toBe(firstName);
 
@@ -211,6 +229,7 @@ describe('generateConstrained', () => {
           validation: { minLength: fullName.length + 1 },
         }),
         0,
+        { realisticName: true },
       ),
     );
     expect(withMiddle.startsWith(`${firstName} `)).toBe(true);
@@ -223,6 +242,7 @@ describe('generateConstrained', () => {
     const expected = new ValueGenerator(seed).generateConstrained(
       make({ id: 'name', name: 'name', type: 'text' }),
       0,
+      { realisticName: true },
     );
     const actual = new ValueGenerator(seed).generateConstrained(
       make({
@@ -232,7 +252,7 @@ describe('generateConstrained', () => {
         validation: { unique: true },
       }),
       0,
-      { distinctSeq: 0, preferRealisticName: true },
+      { realisticName: true, distinctSeq: 0, preferRealisticName: true },
     );
 
     expect(actual).toBe(expected);
@@ -244,6 +264,7 @@ describe('generateConstrained', () => {
       new ValueGenerator(seed).generateConstrained(
         make({ id: 'name', name: 'name', type: 'text' }),
         0,
+        { realisticName: true },
       ),
     );
     const withMiddle = describeValue(
@@ -255,6 +276,7 @@ describe('generateConstrained', () => {
           validation: { minLength: fullName.length + 1 },
         }),
         0,
+        { realisticName: true },
       ),
     );
     const minLength = withMiddle.length + 1;
@@ -268,6 +290,7 @@ describe('generateConstrained', () => {
           validation: { minLength },
         }),
         0,
+        { realisticName: true },
       ),
     ).toBe('a'.repeat(minLength));
   });
@@ -278,6 +301,7 @@ describe('generateConstrained', () => {
       new ValueGenerator(seed).generateConstrained(
         make({ id: 'name', name: 'name', type: 'text' }),
         0,
+        { realisticName: true },
       ),
     );
     const [firstName] = fullName.split(' ') as [string];
@@ -292,6 +316,7 @@ describe('generateConstrained', () => {
           validation: { maxLength },
         }),
         0,
+        { realisticName: true },
       ),
     ).toBe('a'.repeat(maxLength));
   });
@@ -309,7 +334,7 @@ describe('generateConstrained', () => {
         validation: { unique: true },
       }),
       0,
-      { distinctSeq: 0, preferRealisticName: true },
+      { realisticName: true, distinctSeq: 0, preferRealisticName: true },
     );
 
     expect(subject.randomInt(0, 1_000_000)).toBe(
@@ -332,11 +357,13 @@ describe('generateConstrained', () => {
 
     expect(
       subject.generateConstrained(nameVariable, 0, {
+        realisticName: true,
         distinctSeq: 0,
         preferRealisticName: true,
       }),
     ).toBe(
       control.generateConstrained(nameVariable, 0, {
+        realisticName: true,
         distinctSeq: 0,
         preferRealisticName: true,
       }),
@@ -478,8 +505,8 @@ describe('generateConstrained', () => {
   it('walks a number range that holds no integer by sequence number', () => {
     const gen = new ValueGenerator(1);
     const cases = [
-      { validation: { minValue: 0.001, maxValue: 0.099 }, size: 11 },
-      { validation: { minValue: 0.001, maxValue: 0.009 }, size: 2 },
+      { validation: { minValue: 0.001, maxValue: 0.099 }, size: 99 },
+      { validation: { minValue: 0.001, maxValue: 0.009 }, size: 9 },
       { validation: { minValue: 10.5, maxValue: 10.7 }, size: 21 },
     ];
 

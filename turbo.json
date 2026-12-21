@@ -809,6 +809,7 @@
       "inputs": [
         "$TURBO_ROOT$/packages/protocols/e2e/all-interfaces/**",
         "src/**",
+        "scripts/cli.js",
         "__tests__/**",
         "vitest.config.*",
         "package.json",

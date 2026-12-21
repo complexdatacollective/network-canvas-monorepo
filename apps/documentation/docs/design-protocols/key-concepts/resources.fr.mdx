@@ -1,7 +1,7 @@
 ---
 title: Ressources
 navOrder: 12
-translatedFrom: 4aa53fae59d6fc1f373457b4891cc4e9b68c3888
+translatedFrom: 1b035991a8e9e7cd7257635d59151472332c1299
 ---
 
 <Definition>
@@ -63,6 +63,8 @@ Vous remarquerez que les ressources existantes qui ne sont pas utilisées porten
 
 Un fichier `.netcanvas` stocke ses ressources à l’intérieur. Si un fichier de protocole fait référence à une ressource qu’il ne contient pas réellement, Architect ouvre tout de même le protocole, et affiche le message **Certaines ressources sont manquantes**, qui nomme chaque fichier manquant. Toutes les étapes, consignes et variables du protocole sont conservées exactement telles qu’elles étaient.
 
+Cela ne s’applique qu’à un protocole qui utilise le schéma actuel. Un protocole créé avec une version antérieure d’Architect doit être migré avant de pouvoir être ouvert, et il ne peut pas être migré tant qu’un fichier est manquant. Au lieu de migrer le protocole, Architect indique le nom du fichier manquant, afin que vous puissiez l’ajouter de nouveau dans la version d’Architect qui a servi à créer le protocole (voir [Version 9 du schéma](/fr/get-started/protocol-schema-information#schema-version-9)).
+
 Pour réparer le protocole, ouvrez la page **Ressources**, où chaque ressource manquante est signalée par **Fichier manquant**, et ajoutez de nouveau le fichier. Tant que tous les fichiers manquants n’ont pas été restaurés :
 
 - **Le protocole ne peut pas être téléchargé.** Architect refuse de le faire plutôt que de produire un fichier sans les ressources, et le message indique les fichiers que vous devez ajouter de nouveau. Rien n’est perdu : le protocole reste tel quel dans votre bibliothèque.
@@ -102,7 +104,7 @@ Interviewer Classic ne transmet pas la **Description** d’un élément à ses l
 
 ### Réseau {#network}
 
-Interviewer prend en charge les données de réseau au format CSV. La ligne d’en-tête sert à définir les noms des [variables](/fr/design-protocols/key-concepts/variables) de tous les nœuds introduits dans l’entretien. Veillez à avoir une colonne appelée `name` pour profiter des [libellés de nœuds](/fr/design-protocols/key-concepts/node-labelling) automatiques. Les en-têtes peuvent être rédigés dans n’importe quelle langue et contenir des espaces, mais ne peuvent pas contenir de sauts de ligne ni d’autres caractères de contrôle ; consultez [Utiliser des données de liste](/fr/design-protocols/tutorials/working-with-rosters#column-headings) pour connaître toutes les règles et savoir quoi faire si Architect refuse un fichier. Téléchargez un exemple simple de fichier CSV <DownloadLink href="/assets/previousInterview.csv">ici</DownloadLink>.
+Interviewer prend en charge les données de réseau au format CSV. La ligne d’en-tête nomme les colonnes du fichier. Dans Architect, une étape qui ajoute des nœuds à partir du fichier associe chaque colonne à un [attribut](/fr/design-protocols/key-concepts/variables) de son type de nœud, et les colonnes qui ne sont pas associées ne sont pas enregistrées sur les nœuds (consultez [Associer les colonnes d’un fichier de données](/fr/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file)). Ajoutez une colonne appelée `name` et associez-la à un attribut appelé `name` pour profiter des [libellés de nœuds](/fr/design-protocols/key-concepts/node-labelling) automatiques. Les en-têtes peuvent être rédigés dans n’importe quelle langue et contenir des espaces, mais ne peuvent pas contenir de sauts de ligne ni d’autres caractères de contrôle ; consultez [Utiliser des données de liste](/fr/design-protocols/tutorials/working-with-rosters#column-headings) pour connaître toutes les règles et savoir quoi faire si Architect refuse un fichier. Téléchargez un exemple simple de fichier CSV <DownloadLink href="/assets/previousInterview.csv">ici</DownloadLink>.
 
 ### Clés d’API {#api-keys}
 

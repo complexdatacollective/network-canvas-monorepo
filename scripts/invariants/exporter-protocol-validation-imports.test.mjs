@@ -17,20 +17,35 @@ import { describe, expect, it } from 'vitest';
 /**
  * Interviewer runs the export pipeline of `@codaco/network-exporters` in a
  * Web Worker. The root entry of `@codaco/protocol-validation` loads every
- * schema and the Markdown parser, whose browser build calls `document` when
- * it loads, and a worker has no `document`: one runtime import of the root
- * entry, or of any module that reaches the schema tree, makes every
- * Interviewer export fail. So the worker may load only one module of
- * `@codaco/protocol-validation`, `src/utils/edgeTypeRules.ts` (published as
- * the `./edge-type-rules` subpath), and the exporter's source imports only
- * types from the root entry.
+ * schema, every migration and the protocol file readers, none of which an
+ * export uses, so the exporter's source imports only types from the root
+ * entry. What the export needs at run time it imports from subpaths that load
+ * only the modules it uses: the edge type rules (`./edge-type-rules`,
+ * `src/utils/edgeTypeRules.ts`), and what reading a node's Label for GraphML
+ * needs (`./label-reading`, `src/labelReading.ts`), which the exporter reaches
+ * directly and through `@codaco/network-query/label-reading`.
+ *
+ * A worker has no `document`. Reading a Label strips Markdown from its text
+ * (`inlineMarkdownText`), so the worker loads the Markdown parser
+ * (`mdast-util-from-markdown` in `src/localization/markdownTree.ts`). The
+ * parser imports `decode-named-character-reference`, whose `browser` build
+ * calls `document` when it loads. Interviewer's renderer config
+ * (`apps/interviewer/vite.renderer.config.ts`) resolves with the `worker`
+ * condition first, which selects that package's build without the DOM, and
+ * `apps/interviewer/src/lib/export/__tests__/exportWorkerBundle.test.ts`
+ * bundles the worker with that config and runs it with no DOM. No other module
+ * below uses the DOM, and none does anything when it loads but declare its
+ * exports.
  *
  * The main test walks the runtime import graph of the worker from
  * `apps/interviewer/src/lib/export/exportWorker.ts`: static imports and
  * re-exports that are not `type`-only, `import x = require()`, and `import()`
  * calls anywhere in a file. Relative specifiers, Interviewer's `~/` alias and
  * `@codaco/*` specifiers (through each workspace package's `exports`) are
- * followed into source; other packages are installed code and are not.
+ * followed into source; other packages are installed code and are not. The
+ * modules of `@codaco/protocol-validation` that it reaches must be exactly
+ * `PERMITTED_PROTOCOL_VALIDATION_MODULES`, so a new import into the package
+ * fails here until this list, and the reason for it, is updated.
  *
  * It lives at the repository root so that the `//#test:invariants` turbo task
  * re-runs it when any of these packages changes.
@@ -42,8 +57,108 @@ const WORKER_ENTRY = join(INTERVIEWER_SOURCE, 'lib/export/exportWorker.ts');
 const ROOT_ENTRY = '@codaco/protocol-validation';
 const PROTOCOL_VALIDATION = 'packages/protocol-validation/';
 const PERMITTED_PROTOCOL_VALIDATION_MODULES = [
+  // The `./label-reading` subpath itself. It re-exports each function from
+  // the module that defines it.
+  'packages/protocol-validation/src/labelReading.ts',
+
+  // A protocol's text in a language, with its fallbacks
+  // (`resolveLocalizedString`), which the exporter uses to translate the
+  // option labels and the wording that a Label shows.
+  'packages/protocol-validation/src/localization/localePreferences.ts',
+  'packages/protocol-validation/src/localization/localeTag.ts',
+  'packages/protocol-validation/src/localization/resolveLocalizedString.ts',
+
+  // Text that shows dynamic values, read as ICU messages and Markdown: the
+  // parts of a message (`dynamicMessageParts`) and its text without Markdown
+  // (`inlineMarkdownText`). `markdownTree.ts` loads the Markdown parser (see
+  // above). The interface text below loads `assetBlock.ts`, which finds the
+  // asset blocks of a message, and `assetBlock.ts` loads `markdownText.ts`.
+  'packages/protocol-validation/src/localization/assetBlock.ts',
+  'packages/protocol-validation/src/localization/blankText.ts',
+  'packages/protocol-validation/src/localization/dynamicValueMessages.ts',
+  'packages/protocol-validation/src/localization/inlineMarkdownText.ts',
+  'packages/protocol-validation/src/localization/markdownText.ts',
+  'packages/protocol-validation/src/localization/markdownTree.ts',
+  'packages/protocol-validation/src/localization/messageStructure.ts',
+  'packages/protocol-validation/src/localization/messageSyntax.ts',
+  'packages/protocol-validation/src/localization/pluralCounts.ts',
+
+  // The schema of a localized string (`localized-string.ts`), which the
+  // definitions of variables, Labels and interface text use. It checks a
+  // string's syntax, its document blocks and its fallback language, and so
+  // loads the readers of a content document and the languages for which
+  // Network Canvas supplies wording.
+  'packages/protocol-validation/src/localization/contentDocument.ts',
+  'packages/protocol-validation/src/localization/contentDocumentProblems.ts',
+  'packages/protocol-validation/src/localization/fieldBlock.ts',
+  'packages/protocol-validation/src/localization/logic.ts',
+  'packages/protocol-validation/src/schemas/9/fallback-language.ts',
+  'packages/protocol-validation/src/schemas/9/localized-string.ts',
+  'packages/protocol-validation/src/schemas/9/supplied-text.ts',
+
+  // What a Label reads: its dynamic values (`dynamicValueNameFor`,
+  // `parseDynamicValueName`, `dynamicValueReferencesIn`,
+  // `dynamicValueCaseOf`), its functions (`functionInputs`,
+  // `findAttributeCandidates`), its conditions (`isEdgeCountRule`, with the
+  // filter rules that a condition uses), what its text reads (`textReads`),
+  // and the default Label (`nodeLabelDefinition`, `isDefaultNodeLabel`).
+  'packages/protocol-validation/src/schemas/9/conditions.ts',
+  'packages/protocol-validation/src/schemas/9/contextual-values.ts',
+  'packages/protocol-validation/src/schemas/9/default-node-label.ts',
+  'packages/protocol-validation/src/schemas/9/dynamic-attributes.ts',
+  'packages/protocol-validation/src/schemas/9/dynamic-value-names.ts',
+  'packages/protocol-validation/src/schemas/9/dynamic-values.ts',
+  'packages/protocol-validation/src/schemas/9/entity-attribute-reference.ts',
+  'packages/protocol-validation/src/schemas/9/entity-type-reference.ts',
+  'packages/protocol-validation/src/schemas/9/filters/filter.ts',
+  'packages/protocol-validation/src/schemas/9/filters/index.ts',
+  'packages/protocol-validation/src/schemas/9/filters/sort.ts',
+  'packages/protocol-validation/src/schemas/9/functions.ts',
+  'packages/protocol-validation/src/schemas/9/protocol-object-id.ts',
+  'packages/protocol-validation/src/schemas/9/text-reads.ts',
+
+  // The definition of a variable, for the comparison of an answer with an
+  // option's value (`isSameOptionValue`) that a Label's case of an option
+  // uses, with the modules that the definition loads.
+  'packages/protocol-validation/src/schemas/9/codebook-ids.ts',
+  'packages/protocol-validation/src/schemas/9/variables/contradiction-messages.ts',
+  'packages/protocol-validation/src/schemas/9/variables/date-resolution.ts',
+  'packages/protocol-validation/src/schemas/9/variables/types.ts',
+  'packages/protocol-validation/src/schemas/9/variables/validation-contradictions.ts',
+  'packages/protocol-validation/src/schemas/9/variables/validation.ts',
+  'packages/protocol-validation/src/schemas/9/variables/variable.ts',
+  'packages/protocol-validation/src/utils/validation-helpers.ts',
+
+  // The wording of the default Label in a language
+  // (`defaultNodeLabelMessage`): the protocol's own interface text, else
+  // Network Canvas's wording (`suppliedWordingFrom` in
+  // `protocol-wording.ts`). That function reads the interface text and the
+  // text of every stage setting that Network Canvas words, so it loads the
+  // stage wording modules, which tell when a stage shows each text.
+  'packages/protocol-validation/src/schemas/9/interface-text-entries.ts',
+  'packages/protocol-validation/src/schemas/9/interface-text.ts',
+  'packages/protocol-validation/src/schemas/9/protocol-wording.ts',
+  'packages/protocol-validation/src/schemas/9/stage-wording/bins.ts',
+  'packages/protocol-validation/src/schemas/9/stage-wording/conditions.ts',
+  'packages/protocol-validation/src/schemas/9/stage-wording/configuration.ts',
+  'packages/protocol-validation/src/schemas/9/stage-wording/family-pedigree.ts',
+  'packages/protocol-validation/src/schemas/9/stage-wording/finish-session.ts',
+  'packages/protocol-validation/src/schemas/9/stage-wording/geospatial.ts',
+  'packages/protocol-validation/src/schemas/9/stage-wording/language-chooser.ts',
+  'packages/protocol-validation/src/schemas/9/stage-wording/name-generator-quick-add.ts',
+  'packages/protocol-validation/src/schemas/9/stage-wording/name-generator-roster.ts',
+  'packages/protocol-validation/src/schemas/9/stage-wording/name-generator.ts',
+  'packages/protocol-validation/src/schemas/9/stage-wording/narrative-pedigree.ts',
+  'packages/protocol-validation/src/schemas/9/stage-wording/narrative.ts',
+  'packages/protocol-validation/src/schemas/9/stage-wording/network-composer.ts',
+  'packages/protocol-validation/src/schemas/9/supplied-stage-setting.ts',
+  'packages/protocol-validation/src/schemas/9/supplied-stage-text.ts',
+
+  // The edge type rules (`./edge-type-rules`), which the CSV adjacency matrix
+  // and the GraphML edges read to tell a directed edge type, and which the
+  // interface text above also reads.
   'packages/protocol-validation/src/utils/edgeTypeRules.ts',
-];
+].toSorted((a, b) => a.localeCompare(b));
 
 const isTestFile = (name) => /\.(test|spec)\.tsx?$/.test(name);
 
@@ -237,6 +352,7 @@ describe('imports of @codaco/protocol-validation in the exporter', () => {
     "import type { Codebook } from '@codaco/protocol-validation';",
     "export type { Codebook } from '@codaco/protocol-validation';",
     "import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';",
+    "import { textReads } from '@codaco/protocol-validation/label-reading';",
   ])('does not flag %j', (source) => {
     expect(importsValueFromRootEntry(source, 'probe.ts')).toBe(false);
   });
@@ -298,12 +414,14 @@ describe('the runtime import graph of the Interviewer export worker', () => {
     ).toThrow(/Cannot resolve \.\/missing/);
   });
 
-  it('loads no module of protocol-validation but the edge type rules', () => {
+  it('loads only the modules of protocol-validation that an export reads', () => {
     const graph = runtimeModuleGraph(WORKER_ENTRY);
     expect(graph).toEqual(
       expect.arrayContaining([
         'apps/interviewer/src/lib/export/exportPipelineRunner.ts',
         'packages/network-exporters/src/pipeline.ts',
+        'packages/network-query/src/labelReading.ts',
+        'packages/protocol-validation/src/labelReading.ts',
       ]),
     );
     expect(protocolValidationModules(graph)).toEqual(

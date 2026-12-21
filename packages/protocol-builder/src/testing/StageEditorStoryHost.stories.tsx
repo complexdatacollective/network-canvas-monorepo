@@ -2,16 +2,31 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import {
+  blockChromeProblems,
+  CHROME_BLOCK_SELECTOR,
+  pointAtBlock,
+  settledAt,
+} from '@codaco/fresco-ui/storybook-support/blockChrome';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  dynamicValueNameFor,
+  fieldBlockMarkdown,
+} from '@codaco/protocol-validation';
 
+import { alterFormStageEditor } from '../editors/alter-form/AlterFormStageEditor.ts';
 import StageEditorShell from '../form/StageEditorShell.tsx';
 import { ResourceClientProvider } from '../resources/client.tsx';
 import PageContentSection from '../sections/page-content/PageContentSection.tsx';
 import { StageEditSession } from '../stageEdit.tsx';
 import StageEditor from '../StageEditor.tsx';
-import { fixtureStageId, fixtureVariableId } from './protocolFixture.ts';
+import {
+  fixtureStageId,
+  fixtureVariableId,
+  loadFixtureStage,
+} from './protocolFixture.ts';
 import { StageEditorStoryHost } from './StageEditorStoryHost.tsx';
-import { exactlyText } from './text.ts';
+import { testId } from './testId.ts';
 
 const EGO_NAME = fixtureVariableId('ego', 'ego_name');
 
@@ -154,10 +169,10 @@ export const Spectating: Story = {
  * editor that reloaded the stage from the protocol on every revision would
  * pass the first half and silently discard an afternoon's work.
  *
- * The revision renames the attribute as well, and nothing on screen says so:
- * the row names the KIND of attribute and the control it is collected with,
- * never its identifier. What proves the rename was not echoed back into this
- * researcher's edit is the save at the end.
+ * The revision renames the attribute as well. The attribute's pill, at the
+ * top of the field's box, shows the new name, and
+ * what proves the rename was not echoed back into this researcher's edit is
+ * the save at the end.
  *
  * The revision is a codebook one rather than a change to this stage, because a
  * collaborator cannot revise a stage this editor holds the lock on: that is
@@ -190,17 +205,30 @@ export const ACollaboratorRevisesTheCodebook: Story = {
     await awaitPassiveEffects();
 
     // Boot, then the codebook read, as two waits: the editor mounting and the
-    // form field's summary resolving an attribute through the protocol cache
+    // form field's block resolving its attribute through the protocol cache
     // are different questions, and one budget covering both is a budget for
     // neither.
     const stageName = await canvas.findByRole('textbox', {
       name: 'Stage name',
     });
-    await expect(
-      await canvas.findByText(
-        exactlyText('Text attribute using Text Input input control'),
-      ),
-    ).toBeInTheDocument();
+    const form = await canvas.findByRole('textbox', { name: 'Form content' });
+
+    // A field's attribute is named on its pill, inside its box, at its top.
+    const fieldActions = () =>
+      waitFor(() => {
+        const row = form.querySelector<HTMLElement>(
+          '[data-field-id] [data-field-attribute]',
+        );
+        if (row === null) throw new Error('The field shows no attribute.');
+        return row;
+      });
+
+    await waitFor(async () => {
+      await expect(
+        form.querySelector('[data-field-control] input'),
+      ).not.toBeNull();
+    });
+    await expect(await fieldActions()).toHaveTextContent('ego_name');
 
     // The researcher's draft: typed, not saved. Nothing has been committed, so
     // the only place this value exists is the open edit.
@@ -213,12 +241,14 @@ export const ACollaboratorRevisesTheCodebook: Story = {
       }),
     );
 
-    // Their change, on screen, without this editor having asked for it.
-    await expect(
-      await canvas.findByText(
-        exactlyText('Text attribute using Text Area input control'),
-      ),
-    ).toBeInTheDocument();
+    // Their change, on screen, without this editor having asked for it: the
+    // new control at once, and the new name on the attribute's pill.
+    await waitFor(async () => {
+      await expect(
+        form.querySelector('[data-field-control] textarea'),
+      ).not.toBeNull();
+    });
+    await expect(await fieldActions()).toHaveTextContent('given_name');
 
     // And the draft is still the researcher's. Read after the revision landed
     // rather than before, which is the whole point: a re-read of the stage
@@ -236,5 +266,189 @@ export const ACollaboratorRevisesTheCodebook: Story = {
         canvas.getByRole('status', { name: 'Save status' }),
       ).toHaveTextContent('Saved “About you”.');
     });
+  },
+};
+
+const personVariable = (name: string) =>
+  fixtureVariableId({ entity: 'node', typeName: 'person' }, name);
+const CHROME_TYPE_FIELD = testId('story/chrome/contact-type');
+const CHROME_FLAGGED_FIELD = testId('story/chrome/flagged');
+/**
+ * A tenth of a second of near silence as a WAV file, written in characters
+ * that are each one byte, so that it can be given as a file's text.
+ */
+const CHROME_AUDIO = (() => {
+  const bytes = (value: number, size: number) =>
+    String.fromCodePoint(
+      ...Array.from(
+        { length: size },
+        (_, index) => (value >> (8 * index)) & 0xff,
+      ),
+    );
+  const samples = 800;
+  return [
+    'RIFF',
+    bytes(36 + samples, 4),
+    'WAVEfmt ',
+    bytes(16, 4),
+    bytes(1, 2),
+    bytes(1, 2),
+    bytes(8000, 4),
+    bytes(8000, 4),
+    bytes(1, 2),
+    bytes(8, 2),
+    'data',
+    bytes(samples, 4),
+    String.fromCodePoint(0x7f).repeat(samples),
+  ].join('');
+})();
+const CHROME_SQUARE = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="#7b8cde"/></svg>`;
+
+/**
+ * Every kind of block that shows a tab, among a heading and paragraphs: a
+ * field at the top level and one in a branch of a logic block, the logic
+ * block, audio as the last block of the branch, a picture with its corner
+ * at full size and small, a video, a file that the protocol does not have,
+ * and audio as the last block of the form.
+ */
+const CHROME_FORM = {
+  type: 'AlterForm' as const,
+  fields: {
+    ...loadFixtureStage('alter-form-1').fields,
+    form: {
+      content: {
+        'en-US': [
+          '# Before you start',
+          'Please read this before you start.',
+          fieldBlockMarkdown(CHROME_TYPE_FIELD),
+          `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: personVariable('contactFreq') })}, select, missing {} other {Thank you for telling us.\n\n${fieldBlockMarkdown(CHROME_FLAGGED_FIELD)}\n\n![](asset:chrome-audio)}}`,
+          '![](asset:chrome-picture)',
+          '![](asset:chrome-picture?size=small)',
+          '![](asset:chrome-video?autoplay=false)',
+          '![](asset:chrome-gone)',
+          'Thank you.',
+          '![](asset:chrome-audio)',
+        ].join('\n\n'),
+      },
+      fields: [
+        {
+          id: CHROME_TYPE_FIELD,
+          variable: personVariable('contactType'),
+          prompt: { 'en-US': 'How do you know them?' },
+        },
+        {
+          id: CHROME_FLAGGED_FIELD,
+          variable: personVariable('flagged'),
+          prompt: { 'en-US': 'Should we follow up?' },
+        },
+      ],
+    },
+  },
+};
+
+/**
+ * No block's tab, shelf, handle or picture corner covers what the form
+ * shows: another block's line, the block's own question, file or heading,
+ * or the edge of the branch or the text that the block is in. Each block
+ * is pointed at, and then has its settings opened where it has any. Audio
+ * at the end of a branch or of the form has its tab moved up beside it.
+ */
+export const BlockChromeNeverCoversContent: Story = {
+  args: {
+    stageId: testId('story/chrome-form'),
+    stage: CHROME_FORM,
+    assets: {
+      'chrome-picture': {
+        type: 'image',
+        name: 'square.svg',
+        source: 'square.svg',
+      },
+      'chrome-audio': {
+        type: 'audio',
+        name: 'welcome.wav',
+        source: 'welcome.wav',
+      },
+      // A player over content that does not decode, as the video stories
+      // draw one (`VIDEO_RESOURCE`): its element and its controls.
+      'chrome-video': {
+        type: 'video',
+        name: 'walkthrough.mp4',
+        source: 'walkthrough.mp4',
+      },
+    },
+    assetContent: {
+      'square.svg': CHROME_SQUARE,
+      'welcome.wav': CHROME_AUDIO,
+      'walkthrough.mp4': 'not-a-real-mp4',
+    },
+    renderEditor: ({ actions, ...editor }) => (
+      <StageEditor
+        {...editor}
+        registry={alterFormStageEditor}
+        actions={actions}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const editor = await within(canvasElement).findByRole('textbox', {
+      name: 'Form content',
+    });
+    const blocks = await waitFor(() => {
+      const found = [
+        ...editor.querySelectorAll<HTMLElement>(CHROME_BLOCK_SELECTOR),
+      ];
+      expect(found).toHaveLength(9);
+      return found;
+    });
+    const host = editor.closest('[data-block-frames-host]');
+    if (host === null) throw new Error('No frames');
+    const checked: string[] = [];
+    const measured = { chrome: 0, own: 0, others: 0 };
+    const check = async (block: HTMLElement, state: string) => {
+      const { problems, counts } = blockChromeProblems(editor, block);
+      await expect(problems).toEqual([]);
+      measured.chrome += counts.chrome;
+      measured.own += counts.own;
+      measured.others += counts.others;
+      checked.push(`${block.textContent?.slice(0, 24) ?? ''} (${state})`);
+    };
+    for (const block of blocks) {
+      block.scrollIntoView({ block: 'center' });
+      pointAtBlock(block);
+      const tab = await waitFor(() => {
+        const shown = host.querySelectorAll<HTMLElement>('[data-block-tab]');
+        expect(shown).toHaveLength(1);
+        const [only] = shown;
+        if (only === undefined || !block.contains(only)) {
+          throw new Error('The tab is another block’s');
+        }
+        return only;
+      });
+      await settledAt(tab);
+      await check(block, 'pointed at');
+      const settings = tab.querySelector<HTMLElement>('[data-block-action]');
+      if (settings === null) continue;
+      await userEvent.click(settings);
+      const shelf = await waitFor(() => {
+        const found = block.querySelector('[data-block-shelf]');
+        if (found === null) throw new Error('No shelf');
+        return found;
+      });
+      await settledAt(shelf);
+      await settledAt(tab);
+      await check(block, 'settings open');
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(block.querySelector('[data-block-shelf]')).toBeNull(),
+      );
+      editor.focus();
+    }
+    // Every block pointed at, and the eight that have settings opened too:
+    // the file that the protocol does not have has none.
+    await expect(checked).toHaveLength(blocks.length + 8);
+    await expect(measured.chrome).toBeGreaterThan(0);
+    await expect(measured.own).toBeGreaterThan(0);
+    await expect(measured.others).toBeGreaterThan(0);
   },
 };

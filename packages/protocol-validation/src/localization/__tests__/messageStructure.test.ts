@@ -2,6 +2,7 @@ import { parse } from '@formatjs/icu-messageformat-parser';
 import { describe, expect, it } from 'vitest';
 
 import {
+  emptiedSelectVersions,
   type MessageNode,
   messageStructure,
   printMessageStructure,
@@ -129,5 +130,57 @@ describe('messageStructure', () => {
       "{n, plural, other {{k, select, a {No. # isn't} other {z}}}}",
     );
     expect(messageStructure(printed)).toEqual({ nodes });
+  });
+});
+
+describe('emptiedSelectVersions', () => {
+  const DECEASED =
+    '{you, select, true {Are you living?} other {{named, select, true {Is {name} living?} other {Is this person living?}}}}';
+
+  it('gives each version left empty whose source version has words', () => {
+    expect(
+      emptiedSelectVersions(
+        DECEASED,
+        '{you, select, true {¿Vives?} other {{named, select, true {} other {¿Vive?}}}}',
+      ),
+    ).toEqual([{ argument: 'named', key: 'true' }]);
+  });
+
+  it('gives nothing for a translation that fills every version', () => {
+    expect(
+      emptiedSelectVersions(
+        DECEASED,
+        '{you, select, true {¿Vives?} other {{named, select, true {¿Vive {name}?} other {¿Vive?}}}}',
+      ),
+    ).toEqual([]);
+  });
+
+  it('gives nothing for a version that the source leaves empty too, or that only the translation has', () => {
+    expect(
+      emptiedSelectVersions(
+        'You{you, select, true { and your partner} other {}} live here',
+        'Vous{you, select, true { et votre partenaire} other {}}{woman, select, true {} other {}} vivez ici',
+      ),
+    ).toEqual([]);
+  });
+
+  it('compares a plural form that the source does not give with the source’s Otherwise', () => {
+    const source = 'friend{n, plural, one {} other {s}}';
+    expect(
+      emptiedSelectVersions(
+        source,
+        'przyjaci{n, plural, one {el} few {ół} many {} other {ela}}',
+      ),
+    ).toEqual([{ argument: 'n', key: 'many' }]);
+    expect(
+      emptiedSelectVersions(
+        'You named {n} friend{n, plural, one {} other {s}}.',
+        'Du hast {n} Freund{n, plural, one {} other {e}} genannt.',
+      ),
+    ).toEqual([]);
+  });
+
+  it('gives nothing for a message that cannot be read', () => {
+    expect(emptiedSelectVersions(DECEASED, '{you, select, true {')).toEqual([]);
   });
 });

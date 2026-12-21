@@ -6,6 +6,7 @@ import {
   PEDIGREE_RELATIONSHIP_KINDS,
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import { ownedOptionLabels } from '../options';
 import { config } from './fixtures';
@@ -18,7 +19,7 @@ const options = (values: readonly string[], label: (value: string) => string) =>
 
 const codebook = {
   node: {
-    [config.personType]: {
+    [config.personType]: withDefaultNodeLabel({
       name: 'person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -29,7 +30,7 @@ const codebook = {
           options: options(PEDIGREE_SEX_ASSIGNED_AT_BIRTH, (v) => `Sex ${v}`),
         },
       },
-    },
+    }),
   },
   edge: {
     [config.relationshipType]: {

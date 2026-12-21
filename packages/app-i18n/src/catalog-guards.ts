@@ -762,7 +762,10 @@ export function formatStampReport(stamps: readonly LocaleStamp[]): string {
  * reads is not a message"): keeping it in the catalogs is what makes it look
  * like text to translate. This reads source for the shape that breaks the
  * rule, `aria-label={intl.formatMessage(…)}` and its `aria-description`,
- * `aria-valuetext` and `ariaLabel` forms.
+ * `aria-valuetext`, `ariaLabel` and `accessibleName` forms (a component prop
+ * that becomes an element's `aria-label`, such as fresco-ui `Section`'s),
+ * written as an attribute or as a key of an object that is spread on the
+ * element (`{ accessibleName: intl.formatMessage(…) }`).
  *
  * Some such attributes are also seen: a toolbar button that shows its name as
  * a tooltip, a group a visible heading also names. Those are translated copy.
@@ -776,7 +779,7 @@ export function checkScreenReaderText(
   shownAsWell: Readonly<Record<string, string>>,
 ): string[] {
   const attribute =
-    /\b(?:aria-(?:label|description|valuetext)|ariaLabel)=\{\s*intl\.formatMessage\(\s*([\w.]+|\{[^}]*\})/g;
+    /\b(?:aria-(?:label|description|valuetext)|ariaLabel|accessibleName)['"]?(?:=\{|\s*:)\s*intl\.formatMessage\(\s*([\w.]+|\{[^}]*\})/g;
   const excused = lookupTable(shownAsWell);
   const found = new Set<string>();
   const issues: string[] = [];

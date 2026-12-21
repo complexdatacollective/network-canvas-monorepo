@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { describe, expect, it } from 'vitest';
 
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -62,7 +63,7 @@ function makeWrapper(networkNodes: NcNode[] = nodes) {
         localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           node: {
-            [NODE_TYPE]: {
+            [NODE_TYPE]: withDefaultNodeLabel({
               name: 'person',
               variables: {
                 [CAT_VAR]: {
@@ -82,7 +83,7 @@ function makeWrapper(networkNodes: NcNode[] = nodes) {
                   type: 'number',
                 },
               },
-            },
+            }),
           },
         },
         stages: [

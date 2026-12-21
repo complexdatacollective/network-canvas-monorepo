@@ -9,6 +9,7 @@ import {
   sectionId,
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import {
@@ -128,12 +129,12 @@ function hostWithSpareType(): InMemoryHost {
   return createInMemoryHost({
     sections: {
       ...sectionsFromProtocol(FIXTURE),
-      [SPARE]: {
+      [SPARE]: nodeTypeFixture({
         name: 'Spare',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
         variables: {},
-      },
+      }),
     },
     principal: ADA,
   });
@@ -320,12 +321,14 @@ const CALLS: readonly Call[] = [
         protocolId: host.protocolId,
         requestId: nextRequestId(),
         kind: 'codebookNode',
-        document: Redacted.make({
-          name: 'Place',
-          color: 'node-color-seq-3',
-          shape: { default: 'circle' },
-          variables: {},
-        }),
+        document: Redacted.make(
+          nodeTypeFixture({
+            name: 'Place',
+            color: 'node-color-seq-3',
+            shape: { default: 'circle' },
+            variables: {},
+          }),
+        ),
       }),
   },
   {

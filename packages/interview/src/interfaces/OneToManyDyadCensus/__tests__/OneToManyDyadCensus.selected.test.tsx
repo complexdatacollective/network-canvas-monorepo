@@ -5,6 +5,8 @@ import { Provider } from 'react-redux';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { ItemProps, Key } from '@codaco/fresco-ui/collection/types';
+import type { NodeDefinition } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -106,12 +108,12 @@ const stage: StageProps<'OneToManyDyadCensus'>['stage'] = {
 
 const codebookWith = (directed: boolean): ProtocolPayload['codebook'] => ({
   node: {
-    [NODE_TYPE]: {
+    [NODE_TYPE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: { [NAME_VAR]: { name: 'name', type: 'text' } },
-    },
+    }),
   },
   edge: {
     [EDGE_TYPE]: {

@@ -599,6 +599,13 @@ function NodeEntryDetails({
       <CodebookVariableValidationSection
         subject={subject}
         variableId={quickAdd}
+        // The field dialog of this type's form has a Validation section of
+        // its own, so a screen reader names this one after its setting.
+        accessibleName={
+          entries.length > 1
+            ? `Quick add attribute validation for ${typeName}`
+            : 'Quick add attribute validation'
+        }
         // Named for its type when the stage shows one for each node type.
         {...(entries.length > 1 && {
           title: intl.formatMessage(messages.quickAddValidationTitle, {

@@ -14,6 +14,7 @@ import {
 } from '../../../fields/slotVariableWiring.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
 import type { CodebookSubject } from '../../../protocol-context.ts';
+import { variablesAskedByForm } from '../../../sections/form-document/formDocumentValue.ts';
 import { useStageSubject } from '../../../sections/useStageSubject.ts';
 
 /**
@@ -55,6 +56,7 @@ export const NAME_FIELD_PATHS = Object.freeze({
 });
 
 const PERSON_FORM_FIELDS_PATH = 'form.fields';
+const PERSON_FORM_CONTENT_PATH = 'form.content';
 
 /** Where the stage keeps its questions about the whole family. */
 export const NOMINATION_PROMPTS_PATH = 'nominationPrompts';
@@ -144,6 +146,7 @@ export function usePedigreeDraftBindings(): Readonly<{
     EDGE_CONFIGURATION_PATHS.currentPartnerAttribute,
   );
   const formRows = useStageValue(PERSON_FORM_FIELDS_PATH);
+  const formContent = useStageValue(PERSON_FORM_CONTENT_PATH);
   const nominationRows = useStageValue(NOMINATION_PROMPTS_PATH);
 
   const relationshipSubject: CodebookSubject | null = useMemo(
@@ -204,17 +207,11 @@ export function usePedigreeDraftBindings(): Readonly<{
     [slotBindings],
   );
 
+  // Only the fields that the person form places ask anything: a deleted
+  // field's entry is kept for Undo until the stage is saved.
   const formFieldVariables = useMemo(
-    () =>
-      Array.isArray(formRows)
-        ? formRows
-            .filter(isRecord)
-            .map((row) => row.variable)
-            .filter(
-              (variable): variable is string => typeof variable === 'string',
-            )
-        : [],
-    [formRows],
+    () => [...variablesAskedByForm(formRows, formContent)],
+    [formContent, formRows],
   );
 
   const nominationVariables = useMemo(

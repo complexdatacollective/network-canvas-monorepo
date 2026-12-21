@@ -23,6 +23,7 @@ import {
 } from '../../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
+import { useRecheckWhenChanged } from '../../../form/useRecheckWhenChanged.ts';
 import { asLocalizedString } from '../../../localization/localizedText.ts';
 import {
   useLocalizedText,
@@ -127,8 +128,9 @@ const labelled = (row: unknown): { label: LocalizedString }[] => {
  * mind between the pick and the save. The rows in this list ask it again for
  * themselves (`DiseasePreview`), and there it REPORTS: an attribute deleted,
  * re-typed or claimed by a pedigree slot is the codebook's doing rather than
- * this stage's, and a draft may be invalid across sections while a researcher
- * decides which side to repair.
+ * this stage's, so the row names the problem while the researcher decides
+ * which side to repair. The save is refused until then, by the editor's check
+ * of the draft, which refuses whatever the protocol refuses.
  */
 export default function DiseasesSection() {
   const intl = useAppIntl();
@@ -250,6 +252,9 @@ export default function DiseasesSection() {
    * ever re-registering the field.
    */
   const latestRecorded = useLatest(recorded);
+  // What the source pedigree records changes with the protocol, not the form,
+  // so the editor's check of the draft is asked to judge the rows again.
+  useRecheckWhenChanged(recorded);
   // The editing language, read the same way and for the same reason.
   const latestLocalize = useLatest(localize);
 

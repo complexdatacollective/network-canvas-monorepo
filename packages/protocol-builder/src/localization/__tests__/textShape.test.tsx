@@ -25,7 +25,11 @@ import {
 
 import { LocalizedRichTextField } from '../../fields/LocalizedStringField.tsx';
 import { ProtocolLocalizationProvider } from '../ProtocolLocalization.tsx';
-import { markdownTextShapeAt, textFieldPropsFor } from '../textShape.ts';
+import {
+  markdownTextShapeAt,
+  richTextToolbarFor,
+  textFieldPropsFor,
+} from '../textShape.ts';
 
 describe('textFieldPropsFor', () => {
   it('turns a declared shape into the text field props', () => {
@@ -56,6 +60,38 @@ describe('textFieldPropsFor', () => {
       textFieldPropsFor({ format: 'markdown', lines: 'multiple' }),
     ).toHaveProperty('assetBlocks', false);
   });
+
+  it('carries the largest heading a field declares, and only then', () => {
+    expect(
+      textFieldPropsFor({
+        format: 'markdown',
+        lines: 'multiple',
+        topHeadingLevel: 3,
+      }),
+    ).toEqual({
+      markdown: true,
+      singleLine: false,
+      assetBlocks: false,
+      topHeadingLevel: 3,
+    });
+    expect(
+      textFieldPropsFor({ format: 'markdown', lines: 'multiple' }),
+    ).not.toHaveProperty('topHeadingLevel');
+  });
+});
+
+describe('richTextToolbarFor', () => {
+  it('offers every heading, or those from the largest one allowed down', () => {
+    expect(richTextToolbarFor(false).headings).toBe(true);
+    expect(richTextToolbarFor(false, [], 3).headings).toEqual({
+      h1: false,
+      h2: false,
+      h3: true,
+      h4: true,
+    });
+    expect(richTextToolbarFor(true, [], 3).headings).toBe(false);
+    expect(richTextToolbarFor(false, ['headings'], 3).headings).toBe(false);
+  });
 });
 
 describe('markdownTextShapeAt', () => {
@@ -65,6 +101,15 @@ describe('markdownTextShapeAt', () => {
       lines: 'multiple',
       assetBlocks: true,
     });
+  });
+
+  it('reads the largest heading a form shown under a title may contain', () => {
+    expect(
+      markdownTextShapeAt(familyPedigreeStage, ['form', 'content']),
+    ).toHaveProperty('topHeadingLevel', 3);
+    expect(
+      markdownTextShapeAt(egoFormStage, ['form', 'content']),
+    ).not.toHaveProperty('topHeadingLevel');
   });
 
   it('refuses a plain field, which is edited as plain text', () => {
@@ -116,7 +161,7 @@ describe('editors shared between stages', () => {
     );
   });
 
-  it('FormFieldsSection: a form field’s prompt and hint', () => {
+  it('a form field’s question and hint', () => {
     for (const field of ['prompt', 'hint']) {
       agree(
         localizedTextShapeAt(FormFieldSchema, [field]),

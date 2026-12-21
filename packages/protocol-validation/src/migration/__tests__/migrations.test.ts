@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readableDataFiles } from '../../__tests__/dataFiles.ts';
 import { parseIssues } from '../../__tests__/schemaIssues.ts';
 import { withOriginalCodebookKeys } from '../../__tests__/testIds.ts';
 import migrationV1toV2 from '../../schemas/2/migration.ts';
@@ -11,7 +12,11 @@ import {
   CURRENT_SCHEMA_VERSION,
   VersionedProtocolSchema,
 } from '../../schemas/index.ts';
-import { SchemaVersionDetectionError } from '../errors.ts';
+import {
+  MigrationResourceError,
+  MigrationStepError,
+  SchemaVersionDetectionError,
+} from '../errors.ts';
 import { MigrationChain, type ProtocolDocument } from '../index.ts';
 import {
   detectSchemaVersion,
@@ -84,6 +89,64 @@ describe('Protocol Migrations', () => {
       expect(info.canMigrate).toBe(false);
       expect(info.path).toEqual([]);
     });
+
+    it('lists the columns of data files and the files that the host has as optional dependencies of the 8 to 9 step, beside the required ones', () => {
+      expect(getMigrationInfo(8, 9)).toMatchObject({
+        dependencies: [],
+        optionalDependencies: ['dataFileColumns', 'suppliedAssetIds'],
+      });
+      expect(getMigrationInfo(7, 9)).toMatchObject({
+        dependencies: ['name'],
+        optionalDependencies: ['dataFileColumns', 'suppliedAssetIds'],
+      });
+      expect(getMigrationInfo(7, 8).optionalDependencies).toEqual([]);
+    });
+  });
+
+  describe('optional dependencies', () => {
+    type Seen = { required?: unknown; optional?: unknown };
+    const chainSeeing = (seen: Seen[]) =>
+      new MigrationChain()
+        .register({
+          from: 7,
+          to: 8,
+          dependencies: { required: '' },
+          optionalDependencies: { optional: '' },
+          migrate: (document, { required, optional }) => {
+            seen.push({ required, optional });
+            return { ...document, schemaVersion: 8 } as ProtocolDocument<8>;
+          },
+        })
+        .register({
+          from: 8,
+          to: 9,
+          dependencies: {},
+          optionalDependencies: { required: '' },
+          migrate: (document) => ({ ...document, schemaVersion: 9 }),
+        });
+    const v7 = { schemaVersion: 7 } as ProtocolDocument<7>;
+
+    it('are given to the step when the host supplies them', () => {
+      const seen: Seen[] = [];
+      chainSeeing(seen).migrate(v7, 9, { required: 'r', optional: 'o' });
+      expect(seen).toEqual([{ required: 'r', optional: 'o' }]);
+    });
+
+    it('do not refuse a migration when they are absent', () => {
+      const seen: Seen[] = [];
+      chainSeeing(seen).migrate(v7, 9, { required: 'r' });
+      expect(seen).toEqual([{ required: 'r', optional: undefined }]);
+    });
+
+    it('are not listed when another step of the path requires the same name', () => {
+      const chain = chainSeeing([]);
+      expect(chain.getDependencies(7, 9)).toEqual(['required']);
+      expect(chain.getOptionalDependencies(7, 9)).toEqual(['optional']);
+      expect(chain.getOptionalDependencies(8, 9)).toEqual(['required']);
+      expect(() => chain.migrate(v7, 9, { optional: 'o' })).toThrow(
+        'Missing required migration dependencies: required',
+      );
+    });
   });
 
   describe('migrateProtocol', () => {
@@ -125,6 +188,49 @@ describe('Protocol Migrations', () => {
       const invalidDoc = { schemaVersion: 0 };
       expect(() => migrateProtocol(invalidDoc)).toThrow(
         SchemaVersionDetectionError,
+      );
+    });
+
+    it('refuses a schema 8 protocol whose roster data file is not given, naming the stage and the file', () => {
+      const document = {
+        ...v8Doc,
+        codebook: {
+          node: {
+            person: {
+              name: 'Person',
+              color: 'node-color-seq-1',
+              variables: {},
+            },
+          },
+        },
+        assetManifest: {
+          classmates: {
+            id: 'classmates',
+            type: 'network',
+            name: 'classmates.csv',
+            source: 'classmates.csv',
+          },
+        },
+        stages: [
+          {
+            id: 'roster',
+            type: 'NameGeneratorRoster',
+            label: 'Classmates',
+            subject: { entity: 'node', type: 'person' },
+            dataSource: 'classmates',
+            prompts: [{ id: 'p1', text: 'Who?' }],
+          },
+        ],
+      };
+      expect(() => migrateProtocol(document, 9)).toThrow(
+        expect.objectContaining({
+          name: 'MigrationResourceError',
+          problem: {
+            kind: 'missing',
+            file: 'classmates.csv',
+            place: { kind: 'stage', stage: 'Classmates' },
+          },
+        }),
       );
     });
 
@@ -217,6 +323,32 @@ describe('Protocol Migrations', () => {
       chain.register(migration);
       expect(() => chain.register(migration)).toThrow(
         'Migration from version 7 already registered',
+      );
+    });
+
+    // A host tells the researcher how to correct their data file, and reports
+    // any other failure of a step as a defect.
+    it('passes on a refusal because of a data file as it is, and wraps any other failure of a step', () => {
+      const refusal = new MigrationResourceError({
+        kind: 'missing',
+        file: 'roster.csv',
+        place: { kind: 'stage', stage: 'Roster' },
+      });
+      const failure = new TypeError('a defect');
+      const chainThrowing = (error: Error) =>
+        new MigrationChain().register({
+          from: 8,
+          to: 9,
+          dependencies: {},
+          migrate: () => {
+            throw error;
+          },
+        });
+      const v8 = { schemaVersion: 8 } as ProtocolDocument<8>;
+
+      expect(() => chainThrowing(refusal).migrate(v8, 9, {})).toThrow(refusal);
+      expect(() => chainThrowing(failure).migrate(v8, 9, {})).toThrow(
+        MigrationStepError,
       );
     });
 
@@ -422,6 +554,7 @@ describe('Protocol Migrations', () => {
 
       const migrated = migrateProtocol(v5Protocol, undefined, {
         name: 'Test Protocol',
+        ...readableDataFiles(v5Protocol),
       });
       expect(migrated.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
       // NameGeneratorAutoComplete should have been converted to NameGeneratorRoster by v5→v6

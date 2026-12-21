@@ -184,7 +184,18 @@ const arrayFieldVariants = cva({
   ],
 });
 
-type ArrayFieldDensity = 'default' | 'compact';
+/**
+ * The list at `density="compact"`: no frame of its own, its rows close
+ * together on the surface behind it. A row shows its focus ring outside its
+ * edge, so the list does not clip its rows here.
+ */
+const compactArrayFieldVariants = cva({
+  composes: [stateVariants],
+  base: 'relative flex w-full min-w-0 flex-col gap-2 rounded text-wrap',
+});
+
+/** How much room a list takes (`ArrayFieldCustomProps.density`). */
+export type ArrayFieldDensity = 'default' | 'compact';
 
 // Read by the rows and by `ArrayFieldDragHandle`, which an item component
 // renders itself, so that a compact list's handles match its rows.
@@ -379,10 +390,13 @@ type ArrayFieldCustomProps<T extends Record<string, unknown>> = {
     | ((item: WithItemProperties<T>, isBeingEdited: boolean) => string);
 
   /**
-   * `compact` draws the rows with less padding and less space between them,
-   * for a list of short entries such as the options of an attribute. Its drag
-   * handles are 24 px wide, because the rows sit too close for the spacing
-   * exception described at `ArrayFieldDragHandle`.
+   * How much room the list takes. `'compact'` is for a short list inside
+   * other settings, such as the options of an attribute or a popover: the
+   * list has no frame, each row is a single line on a neutral surface with
+   * little padding and no shadow, and the add button is small and filled,
+   * like the other buttons in the settings around it. Its drag handles are
+   * 24 px wide, because the rows sit too close for the spacing exception
+   * described at `ArrayFieldDragHandle`.
    *
    * @default 'default'
    */
@@ -720,8 +734,11 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
     <Surface
       as={Reorder.Item}
       noContainer
-      series="accent"
-      {...(density === 'compact' ? { spacing: 'none' } : {})}
+      // A compact row is one step above the surface behind the list, in
+      // that surface's own colours.
+      {...(density === 'compact'
+        ? ({ spacing: 'none', shadow: 'none' } as const)
+        : ({ series: 'accent' } as const))}
       ref={itemRefs}
       data-item-id={itemId}
       style={{ borderRadius: itemRadius }}
@@ -1184,7 +1201,14 @@ export default function ArrayField<T extends Record<string, unknown>>({
           finalFocus: () => surviving(internalId, position - 1),
         });
       } else {
+        // The row's Delete control goes with the row, so focus goes where a
+        // confirmed deletion sends it.
+        const trigger = deleteTriggerElements.get(internalId);
+        const hadFocus =
+          trigger !== undefined &&
+          trigger.ownerDocument.activeElement === trigger;
         removeAndAnnounce();
+        if (hadFocus) surviving(internalId, position - 1)?.focus();
       }
     },
     [
@@ -1192,6 +1216,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
       confirm,
       confirmedItemCount,
       confirmDelete,
+      deleteTriggerElements,
       isDraft,
       isInteractionDisabled,
       itemLabel,
@@ -1267,7 +1292,8 @@ export default function ArrayField<T extends Record<string, unknown>>({
         <motion.div
           layoutRoot
           className={cx(
-            'flex w-full min-w-0 flex-col items-start gap-4',
+            'flex w-full min-w-0 flex-col items-start',
+            density === 'compact' ? 'gap-2' : 'gap-4',
             className,
           )}
         >
@@ -1279,9 +1305,10 @@ export default function ArrayField<T extends Record<string, unknown>>({
               latestItemsRef.current = reorderedItems;
               setItems(reorderedItems);
             }}
-            className={arrayFieldVariants({
+            className={(density === 'compact'
+              ? compactArrayFieldVariants
+              : arrayFieldVariants)({
               state: getInputState(inputStateProps),
-              ...(density === 'compact' ? { size: 'sm' } : {}),
             })}
             ref={groupRef}
             style={{ borderRadius: groupRadius }}
@@ -1304,7 +1331,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
                   key="no-items"
                   className={cx(
                     'text-sm text-current/70',
-                    density === 'compact' ? 'm-4' : 'm-10',
+                    density === 'compact' ? 'py-1' : 'm-10',
                   )}
                   custom={hasOpened}
                   variants={getItemAnimationProps}
@@ -1367,7 +1394,9 @@ export default function ArrayField<T extends Record<string, unknown>>({
               ref={addButtonRef}
               layout
               key="add-button"
-              color="primary"
+              {...(density === 'compact'
+                ? ({ size: 'sm' } as const)
+                : ({ color: 'primary' } as const))}
               onClick={() => {
                 // The one route by which a row reaches a list that has never
                 // rendered one. Set with the add, so the render it schedules

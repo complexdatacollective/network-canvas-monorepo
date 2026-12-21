@@ -1,10 +1,17 @@
+import type { Page } from '@playwright/test';
+
 import { testVariableId } from '@codaco/protocol-builder/testing/testId';
 
 import { expect, test } from '../fixtures/architect-test.js';
+import {
+  PERSON_TYPE,
+  protocolWithCensus,
+} from '../fixtures/piped-text-protocol.js';
 import { typeIdNamed, variableIdNamed } from '../helpers/codebook-ids.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
 import { assertBaselinesCommitted, makeCapture } from '../helpers/visual.js';
+import { placeCaretAtEnd } from '../pageobjects/rich-text.js';
 import { Toolbar } from '../pageobjects/toolbar.js';
 
 // The summary cover prints "Document Created: <now>" from the time it
@@ -422,6 +429,73 @@ test('names each stage once in the printable summary Used In column', async ({
   expect(repeated).toEqual([]);
 });
 
+// The printed summary is set in the theme's fonts, as it is on screen. A
+// font-family given to the whole summary for print alone reached only the
+// text that no typography component wraps (a plain value such as the
+// interview wording "Cancel", table cells, the contents), so those words
+// printed in a system font while every paragraph and heading beside them
+// kept the theme's.
+test('prints every word of the summary in the font it shows on screen', async ({
+  architectPage,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  await seed(protocol, { name: 'All Interfaces', assets });
+  await architectPage.goto('/protocol/summary');
+  await expect(architectPage.getByText('Loading protocol...')).toHaveCount(0);
+  const cancel = architectPage
+    .locator('#interface-text')
+    .getByRole('cell', { name: 'Cancel', exact: true });
+  await expect(cancel).toBeVisible();
+  // The Resource Library's network-asset table is the summary's only text
+  // that renders later: Asset.tsx draws it once the roster file has been read
+  // and parsed for its variables. Wait for it so that both readings below
+  // come from the same document.
+  await expect(
+    architectPage.locator('#asset-roster_data').getByText('Attributes'),
+  ).toBeVisible();
+
+  // The font of each element of the printed document that has words of its
+  // own, in document order, so the two media compare element by element.
+  const fontsOfWords = () =>
+    architectPage.locator(SECTION).evaluateAll((sections) =>
+      sections.flatMap((section) => {
+        const fonts: { text: string; font: string }[] = [];
+        const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent?.trim();
+          const element = node.parentElement;
+          if (!text || !element) continue;
+          fonts.push({ text, font: getComputedStyle(element).fontFamily });
+        }
+        return fonts;
+      }),
+    );
+  await architectPage.emulateMedia({ media: 'screen' });
+  const onScreen = await fontsOfWords();
+  const screenBodyFont = await architectPage.evaluate(
+    () => getComputedStyle(document.body).fontFamily,
+  );
+  await architectPage.emulateMedia({ media: 'print' });
+  const printed = await fontsOfWords();
+
+  // Guard the guard: the comparison below must cover the whole document.
+  expect(onScreen.length).toBeGreaterThan(1000);
+  expect(printed.map(({ text }) => text)).toEqual(
+    onScreen.map(({ text }) => text),
+  );
+
+  const changed = printed.flatMap(({ text, font }, index) =>
+    font === onScreen[index]?.font
+      ? []
+      : [`${text.slice(0, 40)}: ${onScreen[index]?.font} → ${font}`],
+  );
+  expect(changed).toEqual([]);
+
+  // A plain value of the interview wording prints in the summary's body font.
+  await expect(cancel).toHaveCSS('font-family', screenBodyFont);
+});
+
 // One printed summary serves every reader of a translated protocol, so it
 // holds each text in every protocol language rather than offering a choice.
 test('prints each protocol text in every protocol language', async ({
@@ -645,3 +719,190 @@ for (const attributeType of ['Categorical', 'Ordinal']) {
     await expect(type).toBeFocused();
   });
 }
+
+/** Opens the node type editor of the Person type of `protocolWithCensus`. */
+async function editPersonType(page: Page) {
+  await page.goto('/protocol/codebook');
+  await page
+    .getByRole('region', { name: 'Person node type' })
+    .getByRole('button', { name: 'Edit entity' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+test.describe('the Custom label section of a node type', () => {
+  test('starts switched off while the default label is used, is made the type’s own by a first edit, and goes back to the default after a question', async ({
+    architectPage: page,
+    seed,
+  }) => {
+    await seed(protocolWithCensus());
+    let dialog = await editPersonType(page);
+    let section = dialog.getByRole('region', { name: 'Custom label' });
+    let toggle = section.getByRole('switch', { name: 'Custom label' });
+
+    // Switched off while the default is used: it says what the default shows.
+    await expect(toggle).not.toBeChecked();
+    await expect(section.getByRole('textbox', { name: 'Label' })).toHaveCount(
+      0,
+    );
+    await expect(section).toContainText(
+      'nodes of this type show the default label. The default label is the answer to a Text attribute whose name contains “name” or “label”',
+    );
+
+    // Switched on, it shows the default's logic, and the default is in use.
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    const label = section.getByRole('textbox', { name: 'Label' });
+    await expect(
+      label.getByRole('button', {
+        name: /^If … else: Find attribute \(name\)/,
+      }),
+    ).toBeVisible();
+    const defaultExplanation = section.getByText(
+      /^This is the default label\./,
+    );
+    await expect(defaultExplanation).toBeVisible();
+
+    // A first edit makes it the type's own.
+    await placeCaretAtEnd(label);
+    await page.keyboard.type(' ⭐');
+    await expect(defaultExplanation).toBeHidden();
+    await dialog.getByRole('button', { name: 'Save entity' }).click();
+    await expect(dialog).toBeHidden();
+    const custom = (
+      await readProtocolJson(
+        page,
+        (protocol) =>
+          protocol.codebook.node?.[PERSON_TYPE]?.label !== 'default',
+      )
+    ).codebook.node?.[PERSON_TYPE];
+    if (custom === undefined || custom.label === 'default') {
+      throw new Error('the Label was not made the type’s own');
+    }
+    // The default's wording and the definitions it reads are copied into
+    // the type, which now has a Label of its own.
+    expect(custom.label.en).toMatch(/ ⭐$/);
+    expect(Object.keys(custom.conditions ?? {})).toHaveLength(2);
+    expect(
+      Object.values(custom.functions ?? {})
+        .map((use) => use.function)
+        .toSorted(),
+    ).toEqual(['findAttribute', 'findAttribute', 'nodeNumber']);
+
+    // A Label of the type's own starts switched on.
+    dialog = await editPersonType(page);
+    section = dialog.getByRole('region', { name: 'Custom label' });
+    toggle = section.getByRole('switch', { name: 'Custom label' });
+    await expect(toggle).toBeChecked();
+    await expect(section.getByRole('textbox', { name: 'Label' })).toContainText(
+      '⭐',
+    );
+
+    // Switching it off asks first; cancelling keeps the type's own label.
+    await toggle.click();
+    const question = page.getByRole('dialog', {
+      name: 'Use the default label?',
+    });
+    await expect(question).toContainText(
+      'The default label replaces the label that you wrote for Person nodes, in every language.',
+    );
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(question).toBeHidden();
+    await expect(toggle).toBeChecked();
+    await expect(section.getByRole('textbox', { name: 'Label' })).toContainText(
+      '⭐',
+    );
+
+    // Confirming puts the default back.
+    await toggle.click();
+    await question
+      .getByRole('button', { name: 'Use the default label' })
+      .click();
+    await expect(question).toBeHidden();
+    await expect(toggle).not.toBeChecked();
+    await dialog.getByRole('button', { name: 'Save entity' }).click();
+    await expect(dialog).toBeHidden();
+    const restored = await readProtocolJson(
+      page,
+      (protocol) => protocol.codebook.node?.[PERSON_TYPE]?.label === 'default',
+    );
+    // Nothing of the default is stored on the type.
+    expect(restored.codebook.node?.[PERSON_TYPE]?.label).toBe('default');
+    expect(restored.codebook.node?.[PERSON_TYPE]?.conditions ?? {}).toEqual({});
+    expect(restored.codebook.node?.[PERSON_TYPE]?.functions ?? {}).toEqual({});
+  });
+});
+
+test.describe('the dynamic attributes of a node type', () => {
+  test('are listed by name, created with a name and a value, and deleted when nothing shows them', async ({
+    architectPage: page,
+    seed,
+  }) => {
+    await seed(protocolWithCensus());
+    const dialog = await editPersonType(page);
+    const section = dialog.getByRole('region', { name: 'Dynamic attributes' });
+    await expect(
+      section.getByText('There are no dynamic attributes.'),
+    ).toBeVisible();
+
+    await section
+      .getByRole('button', { name: 'Create dynamic attribute' })
+      .click();
+    const create = page.getByRole('dialog', {
+      name: 'Create a dynamic attribute',
+    });
+    await expect(
+      create.getByText(
+        'The new dynamic attribute is added to the Person node type, and you can use it in any stage.',
+      ),
+    ).toBeVisible();
+    await create.getByRole('textbox', { name: 'Name' }).fill('Greeting');
+    await create.getByRole('textbox', { name: 'Value' }).click();
+    await page.keyboard.type('Hello, friend');
+    await create.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(create).toBeHidden();
+
+    await expect(section.getByText('Greeting', { exact: true })).toBeVisible();
+    await expect(
+      section.getByText('There are no dynamic attributes.'),
+    ).toBeHidden();
+    await dialog.getByRole('button', { name: 'Save entity' }).click();
+    await expect(dialog).toBeHidden();
+
+    const saved = await readProtocolJson(
+      page,
+      (protocol) =>
+        Object.keys(
+          protocol.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
+        ).length > 0,
+    );
+    expect(
+      Object.values(
+        saved.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
+      ),
+    ).toEqual([{ name: 'Greeting', text: { en: 'Hello, friend' } }]);
+
+    // Nothing shows it, so it can be deleted: it goes when the type is
+    // saved.
+    const again = await editPersonType(page);
+    const list = again.getByRole('region', { name: 'Dynamic attributes' });
+    await expect(list.getByText('Greeting', { exact: true })).toBeVisible();
+    await list.getByRole('button', { name: /^Delete/ }).click();
+    await expect(
+      list.getByText('There are no dynamic attributes.'),
+    ).toBeVisible();
+    await again.getByRole('button', { name: 'Save entity' }).click();
+    const removed = await readProtocolJson(
+      page,
+      (protocol) =>
+        Object.keys(
+          protocol.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
+        ).length === 0,
+    );
+    expect(
+      removed.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
+    ).toEqual({});
+  });
+});

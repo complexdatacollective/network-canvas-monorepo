@@ -4,6 +4,7 @@ import path from 'node:path';
 import { v4 as uuid } from 'uuid';
 
 import {
+  collectMigrationResources,
   CURRENT_SCHEMA_VERSION,
   type CurrentProtocol,
   CurrentProtocolSchema,
@@ -48,9 +49,12 @@ async function main(): Promise<void> {
   await fs.mkdir(protocolAssetDir, { recursive: true });
 
   // Brought to the current schema the way a host does on import, so a fixture
-  // saved by an earlier version of Architect still runs.
+  // saved by an earlier version of Architect still runs. The 8→9 migration
+  // is told which files the fixture contains, and maps each column of a data
+  // file to an attribute.
   const protocol = migrateProtocol(protocolJson, CURRENT_SCHEMA_VERSION, {
     name: slug,
+    ...(await collectMigrationResources(protocolJson, extractedAssets)),
   });
   const manifest = protocol.assetManifest ?? {};
   for (const asset of extractedAssets) {

@@ -221,7 +221,7 @@ export const OneTypeDirectedWithRules: Story = {
     await expect(await pairRows(dialog)).toEqual([ONE_PERSON_PAIR_TWICE]);
     await expect(
       dialog.getByText(
-        'Write a question about an edge from the first node to the second node',
+        'Write a yes-or-no question about an edge from the first node to the second node',
         { exact: false },
       ),
     ).toBeVisible();

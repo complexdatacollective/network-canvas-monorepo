@@ -52,6 +52,12 @@ const wording = defineMessages({
     description:
       'Shown in the layout list when the codebook has no layouts and the researcher may create one by typing its name in the search box above.',
   },
+  createHint: {
+    id: 'protocolBuilder.layoutPicker.createHint',
+    defaultMessage: 'Type a name in the search box to create a new layout.',
+    description:
+      'Shown at the bottom of the layout list while the search box is empty. Typing a name adds a row that creates a layout with that name. A layout is a named set of positions that a researcher places nodes in on a canvas.',
+  },
   createRow: {
     id: 'protocolBuilder.layoutPicker.createRow',
     defaultMessage: 'Create “{attributeName}”',

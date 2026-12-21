@@ -40,6 +40,10 @@ const cellText = (cell: unknown) => {
  * unquoted header loses the spaces round it while a quoted one keeps them, and
  * blank lines are not rows. A blank line still counts towards `row`, as it does
  * in a spreadsheet.
+ *
+ * `columns` are the file's headings in file order, a repeated heading as
+ * often as it appears. `readDataFileColumns` gives each heading once, as the
+ * columns that a stage maps to attributes.
  */
 export const readRosterCsv = async (text: string): Promise<RosterCsv> => {
   const { default: csv } = await import('csvtojson');

@@ -916,6 +916,7 @@ export const alterEdgeFormScenarios: InterfaceScenarios = {
         'variable.validation.minSelected/maxSelected',
         'form.fields[].hint',
         'form.fields[].showValidationHints',
+        'form.fields[].inline',
       ],
       seedNetwork: true,
       build: () => {
@@ -970,6 +971,7 @@ export const alterEdgeFormScenarios: InterfaceScenarios = {
           prompt: 'Describe this relationship.',
           hint: 'Keep it short.',
           showValidationHints: true,
+          inline: true,
         });
         stage.addFormField({
           component: 'CheckboxGroup',
@@ -994,6 +996,12 @@ export const alterEdgeFormScenarios: InterfaceScenarios = {
         await expect(
           page.getByText('Enter at least 5 characters.'),
         ).toBeVisible();
+        // `inline`: the question is beside the answer.
+        expect(
+          await stage.form.questionPlacement(
+            stage.form.fieldByText('Describe this relationship.'),
+          ),
+        ).toBe('beside');
 
         // Interactions run bottom-to-top (contexts, then story, then closeness)
         // so a field that errors on blur only ever shifts the fields BELOW it —

@@ -114,13 +114,6 @@ export const makeGetCodebookVariableById: Selector<
       variables[variableId],
 );
 
-export const makeGetCodebookForNodeType = createSelector(
-  getCodebook,
-  (codebook) => (type: string) => {
-    return codebook.node?.[type];
-  },
-);
-
 export const makeGetCodebookVariablesForNodeType = createSelector(
   getCodebook,
   (codebook) => (type: string) => {

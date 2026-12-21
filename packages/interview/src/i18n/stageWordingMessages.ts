@@ -614,12 +614,6 @@ export const stageWordingMessages = defineMessages({
     description:
       "The heading above the people a Name Generator Roster offers, in each language Network Canvas's apps ship in.",
   },
-  'nameGeneratorRoster.unnamedLabel': {
-    id: 'interview.stageWording.nameGeneratorRoster.unnamedLabel',
-    defaultMessage: 'Unnamed {count}',
-    description:
-      'The label of an item the roster has no name for, numbered to tell unnamed items apart.',
-  },
   'narrative.attributesHeading': {
     id: 'interview.stageWording.narrative.attributesHeading',
     defaultMessage: 'Attributes',

@@ -25,12 +25,19 @@ import {
   type LocalizedStringSite,
 } from '../../utils/collectLocalizedStrings.ts';
 import {
+  type DataFileColumns,
+  mapDataFileColumns,
+  type Schema8Names,
+} from './data-file-column-migration.ts';
+import { withDefaultNodeLabel } from './default-node-label.ts';
+import {
   migrateFamilyPedigreeStages,
   migrateNarrativePedigreeStages,
 } from './family-pedigree-migration.ts';
 import { TypeLevelOperators } from './filters/filter.ts';
 import { NOMINATION_ORDER_SORT_KEY } from './filters/sort.ts';
 import { createDefaultFinishSessionStage } from './finish-session-defaults.ts';
+import { convertFormsToDocuments } from './form-document-migration.ts';
 import { combineInformationContent } from './information-content-migration.ts';
 import {
   moveLayoutVariablesToLayouts,
@@ -47,6 +54,7 @@ import {
   assignOptionIds,
   assignProtocolObjectIds,
 } from './migration-object-ids.ts';
+import { refuseMissingResources } from './missing-resource-migration.ts';
 import { createProtocolObjectId } from './protocol-object-id.ts';
 import { withoutUnshownWording } from './protocol-wording.ts';
 import { ProtocolSchemaV9 } from './schema.ts';
@@ -73,13 +81,20 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * at that name, as it refuses a blank or repeated name that the protocol
  * already had. The migration does not name anything itself (see
  * `findRefusedContent`).
+ *
+ * Returns the name that each attribute had before, where it changed: a data
+ * file's headings name attributes as schema 8 named them
+ * (`mapDataFileColumns`).
  */
 const removeXmlIllegalCharactersFromNames = (
   protocol: Record<string, unknown>,
-) => {
+): Schema8Names => {
+  const schema8Names = new Map<object, string>();
   const strip = (owner: unknown) => {
     if (isRecord(owner) && typeof owner.name === 'string') {
-      owner.name = stripXmlIllegalCharacters(owner.name);
+      const stripped = stripXmlIllegalCharacters(owner.name);
+      if (stripped !== owner.name) schema8Names.set(owner, owner.name);
+      owner.name = stripped;
     }
   };
   const stripVariables = (entity: unknown) => {
@@ -89,7 +104,7 @@ const removeXmlIllegalCharactersFromNames = (
 
   strip(protocol);
   const { codebook } = protocol;
-  if (!isRecord(codebook)) return;
+  if (!isRecord(codebook)) return schema8Names;
   for (const kind of ['node', 'edge'] as const) {
     const types = codebook[kind];
     if (!isRecord(types)) continue;
@@ -99,6 +114,7 @@ const removeXmlIllegalCharactersFromNames = (
     }
   }
   stripVariables(codebook.ego);
+  return schema8Names;
 };
 
 // Under schema 8 the runtime encrypted an attribute marked `encrypted` only
@@ -507,8 +523,9 @@ const fallbackPanelTitle = (label: unknown, defaultLocale: string): unknown =>
  * that jumped to the stage now jumps to its introduction, so the participant
  * still reads it first.
  *
- * An Ego Form keeps its introduction panel: it shows as the heading and text
- * above the questions rather than as a screen of its own.
+ * An Ego Form's introduction panel is repaired here and kept, for
+ * `convertFormsToDocuments` to write as the heading and text at the top of
+ * its form: it showed above the questions rather than as a screen of its own.
  *
  * Schema 8 accepted a panel whose title or text was only spaces, and
  * published protocols use a body of spaces on purpose to show a panel with
@@ -959,8 +976,11 @@ const emptiedOfEncryptedComparisons = (codebook: unknown, filter: unknown) => {
 // Schema 9 refuses a rule that compares an encrypted attribute's value: rules
 // are checked without the participant's passphrase, so under schema 8 such a
 // rule only ever compared the ciphertext. A filter this leaves with no rules
-// goes, and so does skip logic left with none. An external-data panel reads
-// the researcher's own unencrypted rows, so its rules stay.
+// goes, and so does skip logic left with none. A side panel that lists a data
+// file read the researcher's own unencrypted rows, so the reason above does
+// not apply to it: its rules are left to `mapDataFileColumns`, which removes
+// each rule about an attribute that no column is stored in, encrypted ones
+// included, and whose migration note gives that reason.
 const removeEncryptedAttributeComparisons = (protocol: unknown) => {
   if (!isRecord(protocol) || !Array.isArray(protocol.stages)) return;
   const { codebook } = protocol;
@@ -979,6 +999,42 @@ const removeEncryptedAttributeComparisons = (protocol: unknown) => {
     for (const panel of stage.panels) {
       if (!isRecord(panel) || panel.dataSource !== 'existing') continue;
       if (emptiedOfEncryptedComparisons(codebook, panel.filter)) {
+        Reflect.deleteProperty(panel, 'filter');
+      }
+    }
+  }
+};
+
+// Removes a filter's rules about the participant (ego rules), and says
+// whether that left it with none. A filter that already had no rules is not
+// this step's to remove.
+const emptiedOfEgoRules = (filter: unknown) => {
+  if (!isRecord(filter) || !Array.isArray(filter.rules)) return false;
+  const rules = filter.rules.filter(
+    (rule: unknown) => !isRecord(rule) || rule.type !== 'ego',
+  );
+  if (rules.length === filter.rules.length) return false;
+  filter.rules = rules;
+  return rules.length === 0;
+};
+
+// Schema 9 refuses a rule about the participant in a filter that has no
+// participant to test: a stage's filter (and so a Narrative preset's, which
+// is copied from it), which keeps nodes and edges, and a side panel that
+// lists the rows of a data file. Schema 8 accepted one there, and the
+// interview ignored it, so removing it changes nothing that a participant
+// sees. A filter that this leaves with no rules goes.
+const removeEgoRulesFromNetworkFilters = (protocol: unknown) => {
+  if (!isRecord(protocol) || !Array.isArray(protocol.stages)) return;
+  for (const stage of protocol.stages) {
+    if (!isRecord(stage)) continue;
+    if (emptiedOfEgoRules(stage.filter)) {
+      Reflect.deleteProperty(stage, 'filter');
+    }
+    if (!Array.isArray(stage.panels)) continue;
+    for (const panel of stage.panels) {
+      if (!isRecord(panel) || panel.dataSource === 'existing') continue;
+      if (emptiedOfEgoRules(panel.filter)) {
         Reflect.deleteProperty(panel, 'filter');
       }
     }
@@ -1446,15 +1502,40 @@ const containerAt = (
   return node;
 };
 
-const migrateDocument = (input: ProtocolDocument<8>) => {
+/**
+ * Every node type in schema 9 has a Label, which names each node of the type
+ * wherever the interview shows one. Schema 8 had no Label of any kind (the
+ * interview chose an attribute to show by itself), so each node type gets the
+ * default Label (`withDefaultNodeLabel`), including any type that an earlier
+ * step created. Nothing in schema 8 text becomes logic: `localizeSite`
+ * escapes each schema 8 string, so text that looks like ICU syntax is shown
+ * as written.
+ */
+const addDefaultNodeLabels = (codebook: unknown) => {
+  if (!isRecord(codebook) || !isRecord(codebook.node)) return;
+  for (const [type, definition] of Object.entries(codebook.node)) {
+    if (isRecord(definition)) {
+      codebook.node[type] = withDefaultNodeLabel(definition);
+    }
+  }
+};
+
+const migrateDocument = (
+  input: ProtocolDocument<8>,
+  {
+    dataFileColumns,
+    suppliedAssetIds,
+  }: { dataFileColumns?: DataFileColumns; suppliedAssetIds?: unknown },
+) => {
   const { experiments, ...doc } = input;
   const migrated = structuredClone(doc);
   // Before any repair removes or reorders a list item, so a refusal names
   // each item where the researcher will find it.
   recordOriginalPositions(migrated);
   // Before anything reads a name, so no label is made from one that still
-  // has the characters.
-  removeXmlIllegalCharactersFromNames(migrated);
+  // has the characters. The names it changes are kept for matching the
+  // headings of data files, which name attributes as schema 8 did.
+  const schema8Names = removeXmlIllegalCharactersFromNames(migrated);
   const localization = {
     defaultLocale: DEFAULT_LOCALE,
     locales: [DEFAULT_LOCALE],
@@ -1469,6 +1550,8 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   removeContradictoryPassphraseRules(migrated);
   moveAnonymisationTitlesIntoText(migrated, written);
   removeEncryptedAttributeComparisons(migrated);
+  // Before the Narrative's filter is copied into its presets below.
+  removeEgoRulesFromNetworkFilters(migrated);
   // Before the pedigree conversion, which reads the options it keeps.
   remapMergedOptionValues(migrated, mergedOptionValuesOf(migrated.codebook));
   removeDuplicateOptionValues(migrated.codebook);
@@ -1476,12 +1559,17 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   // conversion adds are localized with the rest.
   migrateFamilyPedigreeStages(migrated);
   migrateNarrativePedigreeStages(migrated);
+  // Before the roster's card and sort labels are repaired below, which read
+  // the attributes that the settings now name.
+  mapDataFileColumns(migrated, dataFileColumns, schema8Names);
   addLegendLabels(migrated);
   // After the filters are rewritten above, which read each stage's own.
   moveNarrativeFiltersIntoPresets(migrated);
   addComposerCaptions(migrated, written);
   moveIntroductionPanelsToInformationStages(migrated, localization);
   combineInformationContent(migrated, localization, written);
+  // After the Ego Form's introduction panel is repaired above.
+  convertFormsToDocuments(migrated, localization, written);
   repairNarrativeLabels(migrated);
   repairFormTitles(migrated);
   // After the option values are normalized and the pedigree conversion has
@@ -1496,7 +1584,7 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   splitSociogramsByLayout(migrated);
   // Before each prompt's layout settings are removed.
   sociogramAllowPositioningLeavesLayout(migrated);
-  moveLayoutVariablesToLayouts(migrated);
+  moveLayoutVariablesToLayouts(migrated, schema8Names);
   removeEgoAndEdgeLayoutVariables(migrated);
   sociogramPromptInteractions(migrated);
   sociogramSortRulesGainNodeType(migrated);
@@ -1526,6 +1614,9 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
     else Reflect.deleteProperty(container, key);
   }
 
+  // After the localization pass: the Label is schema 9 data already.
+  addDefaultNodeLabels(migrated.codebook);
+
   const assembled = {
     ...migrated,
     stages: [
@@ -1549,23 +1640,46 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   // keys schema 8 gave, so one pass at the end renames each type and
   // variable that needs a new id, and every reference any step wrote.
   assignCodebookIds(assembled);
+  // After every step that writes or moves a reference to a file, such as the
+  // blocks of an Information page.
+  refuseMissingResources(
+    assembled,
+    localization.defaultLocale,
+    suppliedAssetIds,
+  );
 
   // None of the wording Network Canvas supplies is written in: the
   // interview shows it for a protocol that does not hold it.
   return withoutUnshownWording(assembled);
 };
 
+// The placeholders that declare the optional dependencies: no file's
+// columns, and no files.
+const NO_DATA_FILE_COLUMNS: DataFileColumns = {};
+const NO_SUPPLIED_ASSETS: readonly string[] = [];
+
 const migrationV8toV9 = createMigration({
   from: 8,
   to: 9,
   dependencies: {},
-  notes: `- Introduction panels within interfaces other than the Ego Form have been removed, so participant-facing instructions on those stages use the Information interface. The content of the introduction panel of a Per Alter Form, Per Alter Edge Form, Dyad Census or Tie-Strength Census stage is moved to a new Information stage just before it. The new stage is skipped whenever the original stage is skipped, and skip logic that jumped to the original stage now jumps to the new one.
-- The page heading, text and media of an Information stage are now one piece of text, which you edit as a single document. The page heading is now a heading at the top of the text, and each image, audio recording or video is a block within the text, in the place it was shown before. A page heading that contained only spaces is left out, as is a file that is no longer among the protocol's resources; if the page then has nothing to show, it shows the name of the stage as its heading. A description you had written for a text item, which participants never saw, is not kept.
+  // What the host knows about the protocol's files
+  // (`collectMigrationResources`): the columns of each data file that a stage
+  // creates nodes from, by asset id, and the ids of the resources whose files
+  // the host has. A protocol with a stage that reads a data file whose columns
+  // are not given, or whose resources list a file that the host does not
+  // have, is refused (`MigrationResourceError`).
+  optionalDependencies: {
+    dataFileColumns: NO_DATA_FILE_COLUMNS,
+    suppliedAssetIds: NO_SUPPLIED_ASSETS,
+  },
+  notes: `- Introduction panels have been removed from every interface. The introduction panel of an Ego Form is now the heading and text at the top of its form. On other stages, instructions for participants are now shown on an Information stage: the content of the introduction panel of a Per Alter Form, Per Alter Edge Form, Dyad Census or Tie-Strength Census stage is moved to a new Information stage just before it. The new stage is skipped whenever the original stage is skipped, and skip logic that jumped to the original stage now jumps to the new one.
+- The page heading, text and media of an Information stage are now one piece of text, which you edit as a single document. The page heading is now a heading at the top of the text, and each image, each audio recording and each video is a block within the text, in the place where it was shown before. Each block is on a line of its own and is centered on that line, so an audio player that was shown where a line of text starts is now centered. A page heading that contained only spaces is left out; if the page then has nothing to show, it shows the name of the stage as its heading. A protocol with a page that shows a file that is no longer among the protocol's resources cannot be migrated: in the version of Architect that was used to make the protocol, add the file again or remove it from the page. A description that you had written for one of the separate pieces of text that the page used to contain is not kept. Participants never saw these descriptions.
+- The form of an Ego Form, Per Alter Form, Per Alter Edge Form, Name Generator or Family Pedigree stage is now one piece of text, which you edit as a single document. Each question is a field within the text, in the order in which the form showed it. The forms of a Network Composer stage are unchanged.
 - Protocols can now be written in multiple languages. Existing protocols are presumed to be in English. If your protocol is written in another language, change its default language on the Languages page in Architect.
 - The screen that ends the interview is now a Finish Screen stage at the end of your protocol, so you can change its heading and text and translate them like the rest of your protocol.
 - Encrypted attributes are no longer experimental: the Anonymisation interface can be added in Architect like any other interface.
 - Attribute names can now use letters from any language, as well as spaces and punctuation.
-- A protocol cannot be upgraded while a prompt or question, the value of an option of an ordinal or categorical attribute, or the name of a node type, edge type or attribute is empty or contains only spaces, because the upgrade cannot know what it should be. This includes form field questions, the label given to a field of a Network Composer form, a Family Pedigree's prompt and nomination prompts, and the question a Categorical Bin stage asks participants to describe an answer that is not listed. Correct each in the version of Architect that made the protocol, then upgrade it.
+- A protocol cannot be migrated while a prompt or question, the value of an option of an ordinal or categorical attribute, or the name of a node type, edge type or attribute is empty or contains only spaces, because there is no way to tell what it should be. This includes form field questions, the label given to a field of a Network Composer form, a Family Pedigree's prompt and nomination prompts, and the question a Categorical Bin stage asks participants to describe an answer that is not listed. Correct each in the version of Architect that was used to make the protocol, then open the protocol again.
 - If an Anonymisation stage required a minimum passphrase length longer than its maximum, no participant could choose a passphrase, so both lengths are removed and the default minimum length applies.
 - Ordinal and categorical option values must now be unique. Where existing options shared a value, the first is kept and the later ones are removed. Values are compared as written, except that a number and text that read the same, such as 1 and "1", count as the same value. If removing options leaves an attribute requiring more selections than it has options, that requirement is removed.
 - The rules for ordinal and categorical option values are now stricter. Spaces at either end of a value are removed, each tab or line break inside it becomes a space, and its characters are stored in one standard Unicode form. Options whose values are then identical are merged as above, and skip logic, filters and node shapes are updated to the new value. Data already collected with the original protocol is not changed, so the answers in it keep the old option values.
@@ -1583,7 +1697,7 @@ const migrationV8toV9 = createMigration({
   - A new attribute, "relativesNotRecorded", is added for the people in every converted Family Pedigree, to record when a participant says someone has no siblings or no children, or does not know. If the person type already has an attribute with that name, the new attribute's name ends in a number instead, such as "relativesNotRecorded2".
   - Two Family Pedigree settings change because the redesigned interface does not use them as they were. Requiring the other biological parent of the participant's children is now part of every completeness setting from parents, siblings and children upwards, and that parent's own family is no longer required. The attribute for which gamete each parent gave is removed, because the interface now works the gamete out from sex assigned at birth; it stays in the codebook with any answers already recorded, but is no longer filled in.
   - The old Family Pedigree could write each person's relationship to the participant as English text. The redesigned interface records it in a categorical attribute with fixed values that do not depend on language, which a text attribute cannot hold, so a converted stage records no relationship. To keep recording it, for example to filter later stages to the participant's parents, choose or create a categorical attribute for it in the Family Pedigree stage in Architect. The old attribute stays in the codebook with any answers already recorded, but is no longer filled in.
-  - A Family Pedigree cannot be converted if two of its answers use the same attribute: two nomination prompts, a nomination prompt and an additional person field, or the name and another answer. Each now needs an attribute of its own. Give each its own attribute in the version of Architect that made the protocol, then upgrade it.
+  - A Family Pedigree cannot be converted if two of its answers use the same attribute: two nomination prompts, a nomination prompt and an additional person field, or the name and another answer. Each now needs an attribute of its own. Give each answer its own attribute in the version of Architect that was used to make the protocol, then open the protocol again.
   - A Family Pedigree stage's own wording is now part of the stage, so you can change it and translate it like the rest of your protocol: the question asking each person's name and its hint, and, where the family must be complete, the list of what is still needed. It starts with the wording that participants have always seen.
 - A Narrative stage's filter now belongs to each of its presets, so each preset can show a different part of the network. A filter on an existing Narrative stage is copied to every preset of that stage, so the stage shows the same people as before.
 - A Name Generator Roster stage now has a panel title, shown above the list of people participants choose from, so you can change it and translate it like the rest of your protocol. It starts with the heading that participants have always seen there, "Available to add".
@@ -1594,7 +1708,9 @@ const migrationV8toV9 = createMigration({
 - A highlight on a Narrative preset can now show only a Boolean attribute, as a highlight on a Sociogram prompt does. A highlight of any other kind of attribute, or of an attribute that is no longer in the codebook, is removed, because it cannot be shown during the interview. Each highlight that remains keeps its label.
 - On a One-to-Many Dyad Census stage, the setting that removes a node from the list after it has taken its turn as the focal node now belongs to each prompt. Each prompt of an existing stage has the setting that its stage had.
 - A Dyad Census, Tie-Strength Census or One-to-Many Dyad Census stage no longer has a node type of its own. Instead, each prompt names the node types that it asks about, so the prompts of one stage can ask about different node types. Each prompt of an existing stage asks about the node type that its stage used.
-- Text that participants read as a single line, such as the name of a stage, a prompt, a form field question and its hint, or the label of an answer, can no longer contain line breaks. Where it did, each line break, together with any spaces around it, is replaced by a single space.`,
+- Text that participants read as a single line, such as the name of a stage, a prompt, a form field question and its hint, or the label of an answer, can no longer contain line breaks. Where it did, each line break, together with any spaces around it, is replaced by a single space.
+- Every node type now has a Label, which names each node of that type wherever it is shown during the interview. The Label shows the answer to one of the node's Text attributes whose name contains "name". When attribute names are compared, capital and lower-case letters are treated as the same. An attribute called just "name" is tried first, then the others in the order of the codebook, and the Label shows the answer to the first one that has an answer. If none of them has an answer, the Label searches in the same way for Text attributes whose name contains "label". If neither search finds an answer, the Label shows the word "Node" followed by the node's number, such as "Node 3". During the interview, this word is shown in the participant's language if Network Canvas supplies built-in wording for that language. For a participant who uses any other language, it is shown in another of the protocol's languages until it is translated in Architect's translation table. Earlier versions of Network Canvas may have shown the answer to another attribute instead, so some nodes may now be labeled differently. You can change the Label of each node type in Architect.
+- Each Name Generator Roster stage, and each side panel that adds nodes from a data file, now lists the columns of its data file that are stored on the nodes that the stage or side panel adds, and the attribute in which each column is stored. Columns that are not listed are not stored. A column whose heading is the name or the ID of an attribute of the stage's node type is stored in that attribute. If that attribute is encrypted, the column is not stored, because data files are not encrypted. If a column contains a value that does not suit the type of the attribute in which the column is stored, such as a word in a column that is stored in a Number attribute, that value is not stored, and Architect shows a message about the column when you edit the stage. A column whose heading is the name or the ID of a layout attribute of the stage's node type is not listed, and neither is a column in a CSV file whose heading is that name or ID followed by "_x" or "_y". The values in these columns are stored as the positions of the nodes in the layout that replaces the layout attribute, and a setting that referred to one of these columns is removed. The protocol cannot be migrated if two of these columns in one data file give the same position, or the same coordinate of a position, in one layout attribute. It also cannot be migrated if the data files of a node type refer to two different layout attributes by the same name, because that name is the ID of one layout attribute and the name of the other. For each column whose heading is not the name or the ID of an attribute of the stage's node type, and that does not give the positions of nodes in a layout, a new attribute named after its heading is created, so the nodes keep the values in these columns. The new attribute is a Number if every value in the column is a number, a Date if every value is a date written as YYYY-MM-DD or every value is a month written as YYYY-MM, and Text otherwise. Empty values are not counted, and a column that has only empty values gets a Text attribute. If data files for the same node type have columns with the same heading, these columns are stored in one new attribute, and its type is chosen from the values in all of these columns. If the node type already has an attribute whose name is the same as the heading, or differs from the heading only in capital or lower-case letters, the new attribute's name ends in a number, such as "age 2". A column whose heading cannot be used as the name of an attribute is not stored. The card, sort and search settings of a Name Generator Roster stage now refer to these attributes, and a setting that referred to a column that is not stored is removed. A side panel also lists each column whose heading is the name of an attribute that one of the side panel's filter rules tests. A filter rule that tests an attribute in which no column can be stored, such as an encrypted attribute, is removed. A column that a setting or a filter rule refers to is listed even if the data file does not have it, so that the setting or rule works as it did before the migration. When you edit a stage that has one of these lists, Architect shows a message about each listed column that the data file does not have. For each of these columns, either remove the column from the list and change the settings or rules that refer to it, or choose a data file that has the column. The protocol cannot be migrated if a data file that a stage or side panel uses is not included in the protocol, or cannot be read as a CSV file or a JSON network file.`,
   migrate: migrateDocument,
 });
 

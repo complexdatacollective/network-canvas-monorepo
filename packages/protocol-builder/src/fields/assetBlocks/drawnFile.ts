@@ -9,11 +9,6 @@ export type DrawnFile = Readonly<{
   height: number;
   /** A picture's width over its height; `undefined` for an audio player. */
   ratio: number | undefined;
-  /**
-   * How far across the box the file sits: 0 against its left edge, 1 against
-   * its right, 0.5 in the middle.
-   */
-  across: number;
 }>;
 
 export const hasRatio = (
@@ -31,14 +26,15 @@ const sameDrawing = (
     one.top === other.top &&
     one.width === other.width &&
     one.height === other.height &&
-    one.ratio === other.ratio &&
-    one.across === other.across);
+    one.ratio === other.ratio);
 
 /**
- * Where `box` draws its file. An image or video held to a height is drawn
- * inside an element as wide as the page, so its picture is narrower than its
- * element, and sits where the element's `object-position` puts it. Nothing
- * until the file has said how large it is.
+ * Where `box` draws its file. An image held to a height is drawn inside an
+ * element as wide as the page, so its picture is narrower than its element,
+ * and sits in the middle of it. A video's element is as large as its
+ * picture (`assetBlockMediaVariants`), so that its frame goes round its
+ * controls too, and the same sum gives the element itself. Nothing until the
+ * file has said how large it is.
  */
 const drawnFileIn = (box: HTMLElement): DrawnFile | undefined => {
   const media = box.querySelector('img, video, audio');
@@ -52,7 +48,6 @@ const drawnFileIn = (box: HTMLElement): DrawnFile | undefined => {
       width: element.width,
       height: element.height,
       ratio: undefined,
-      across: 0.5,
     };
   }
   const [naturalWidth, naturalHeight] =
@@ -67,15 +62,13 @@ const drawnFileIn = (box: HTMLElement): DrawnFile | undefined => {
   const ratio = naturalWidth / naturalHeight;
   const width = Math.min(element.width, element.height * ratio);
   const height = width / ratio;
-  const position = Number.parseFloat(getComputedStyle(media).objectPosition);
-  const across = Number.isFinite(position) ? position / 100 : 0.5;
+  // Drawn whole in the middle of its element (`object-contain`).
   return {
-    left: element.left - outer.left + (element.width - width) * across,
+    left: element.left - outer.left + (element.width - width) / 2,
     top: element.top - outer.top + (element.height - height) / 2,
     width,
     height,
     ratio,
-    across,
   };
 };
 
@@ -91,6 +84,9 @@ export function useDrawnFile(
     const box = ref.current;
     if (box === null) return undefined;
     const measure = () => {
+      // Not drawn at all (its block is taken out of the page while it is
+      // dragged): it is drawn as it was when it comes back.
+      if (box.getClientRects().length === 0) return;
       const next = drawnFileIn(box);
       setDrawn((current) => (sameDrawing(current, next) ? current : next));
     };

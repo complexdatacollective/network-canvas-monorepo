@@ -2,7 +2,7 @@
 title: Variables
 navOrder: 4
 date: 5th October 2026
-translatedFrom: 793fb039c1c49e449ae895f83b2b7742af6fe2a3
+translatedFrom: c6edf27e57e39c1e8dc9eb0cbc537ada32ea6517
 ---
 
 <Definition>
@@ -116,8 +116,8 @@ Una variable puede llevar la marca `encrypted`, que indica que sus valores se ci
 
 Al crear un campo en un [formulario](/es/design-protocols/key-concepts/forms):
 
-1. <AppOnly app="current">Haz clic en **Selecciona un atributo** y, después, elige un atributo existente o escribe un nombre nuevo (usa nombres descriptivos: `close_friend`, `contact_frequency`) y elige **Crear «…»**. Los atributos que no se pueden usar en este campo aparecen en el apartado **No disponibles aquí**; elige uno para ver por qué.</AppOnly><AppOnly app="classic">Haz clic en **Create new** (crear nuevo) o selecciona una variable existente y, después, introduce un nombre de variable (usa nombres descriptivos: `close_friend`, `contact_frequency`)</AppOnly>
-2. Selecciona un [control de entrada](/es/design-protocols/key-concepts/input-controls); con él se establece el tipo de variable
+1. <AppOnly app="current">Elige **Campo** en la barra de herramientas del editor de formularios. En la lista de atributos que se abre, elige un atributo existente, o escribe un nombre nuevo (usa nombres descriptivos: `close_friend`, `contact_frequency`), elige **Crear «…»** y, después, elige el tipo de respuesta que registra el atributo. Los atributos que no se pueden usar en este campo aparecen en el apartado **No disponibles aquí**; elige uno para ver por qué.</AppOnly><AppOnly app="classic">Haz clic en **Create new** (crear nuevo) o selecciona una variable existente y, después, introduce un nombre de variable (usa nombres descriptivos: `close_friend`, `contact_frequency`)</AppOnly>
+2. Selecciona un [control de entrada](/es/design-protocols/key-concepts/input-controls)<AppOnly app="classic">; con él se establece el tipo de variable</AppOnly>
 3. Configura las opciones propias del control
 4. Establece [reglas de validación](/es/design-protocols/key-concepts/field-validation) si hace falta
 
@@ -300,11 +300,11 @@ Usa el [libro de códigos](/es/design-protocols/key-concepts/codebook) de Archit
 
 <AppOnly app="current">
 
-Puedes cambiar el control de entrada (si es compatible con el tipo de variable), las reglas de validación, las opciones de respuesta de las variables categóricas y el nombre del atributo. No puedes cambiar el tipo de variable, que se establece al crearla con un control de entrada.
+Puedes cambiar el control de entrada (si es compatible con el tipo de variable), las reglas de validación, las opciones de respuesta de las variables categóricas y el nombre del atributo. No puedes cambiar el tipo de variable en el libro de códigos ni en un formulario, porque se establece al crear el atributo. La única excepción es un atributo al que está asignada una columna de un archivo de datos: mientras nada más en el protocolo dependa del tipo del atributo, puedes cambiar ese tipo con el control **Tipo** que aparece junto al atributo (consulta [Asignar las columnas de un archivo de datos](/es/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file)).
 
 Para renombrar un atributo, abre el [libro de códigos](/es/design-protocols/key-concepts/codebook) y haz clic en el nombre del atributo en la lista de atributos, o sitúa el foco en él y pulsa Intro o la barra espaciadora. Los atributos no se pueden renombrar desde el editor de una etapa. Se abre un cuadro con el nombre actual; escribe el nombre nuevo y haz clic en **Guardar cambios**. El nombre nuevo sigue las mismas reglas que cualquier otro nombre: consulta [Qué puede contener un nombre](#what-a-name-can-contain) y [Nombres que coincidirían en los datos exportados](#names-that-would-clash-in-exported-data). Si cancelas, pulsas Escape o haces clic fuera del cuadro, se mantiene el nombre anterior. Las etapas que usan el atributo lo siguen usando con su nombre nuevo, pero recuerda que el nombre se convierte en el nombre de la columna en los datos exportados.
 
-Los cambios que haces en el libro de códigos mientras tienes una etapa abierta (crear un atributo o editar sus opciones de respuesta o sus reglas de validación) se guardan en el libro de códigos de inmediato. Se conservan aunque después canceles los cambios en la etapa, porque un atributo pertenece a todas las etapas que lo usan y no solo a la etapa que estás editando.
+Los cambios que haces en el libro de códigos mientras tienes una etapa abierta, como crear un atributo o editar sus opciones de respuesta o sus reglas de validación, se guardan en el libro de códigos cuando guardas la etapa. Si cancelas los cambios en la etapa, estos cambios también se descartan. Una vez guardados, se aplican a todas las etapas que usan el atributo, porque un atributo pertenece a todas las etapas que lo usan, y no a la etapa que estás editando.
 
 Para cambiar el tipo de variable, crea una variable nueva con la configuración que quieras, sustituye la variable antigua por la nueva en todas las etapas y elimina la variable antigua del libro de códigos.
 

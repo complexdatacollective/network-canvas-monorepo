@@ -100,7 +100,7 @@ describe('schema 8 skip-logic destinations', () => {
     if (!result.success) {
       expect(result.error.issues).toContainEqual(
         expect.objectContaining({
-          message: `Skip destination stage "${testId('missing-stage')}" does not exist.`,
+          message: `The skip logic of this stage goes to a stage that is not in the protocol.`,
           path: ['stages', 0, 'skipLogic', 'destination', 'stageId'],
         }),
       );
@@ -121,7 +121,7 @@ describe('schema 8 skip-logic destinations', () => {
     if (!result.success) {
       expect(result.error.issues).toContainEqual(
         expect.objectContaining({
-          message: `Skip destination stage "${testId('nameGenerator1')}" must come after the stage that references it.`,
+          message: `The skip logic of this stage must go to a later stage.`,
           path: ['stages', 0, 'skipLogic', 'destination', 'stageId'],
         }),
       );

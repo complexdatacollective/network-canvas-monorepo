@@ -6,6 +6,7 @@ import {
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { StageType } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import type { ProtocolBuilderAdapter } from '../../state/context.ts';
 import { createInMemoryHost } from '../../testing/host/createInMemoryHost.ts';
@@ -247,12 +248,8 @@ export function createStoryHost(options: StoryHostOptions = {}): StoryHost {
       [sectionId({ kind: 'stageOrder' })]: { stages: [stage.stageId] },
       [stageSection]: { id: stage.stageId, type: stage.type, ...stage.fields },
       [sectionId({ kind: 'assets' })]: assets,
-      [sectionId({ kind: 'codebookNode', typeId: testTypeId('person') })]: {
-        name: 'Person',
-        color: 'node-color-seq-1',
-        shape: { default: 'circle' },
-        variables: {},
-      },
+      [sectionId({ kind: 'codebookNode', typeId: testTypeId('person') })]:
+        nodeTypeFixture({ variables: {} }),
     },
   });
 

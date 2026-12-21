@@ -1,9 +1,11 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
+import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import type { InterviewExportInput } from '@codaco/network-exporters/input';
 import type { ExportOptions } from '@codaco/network-exporters/options';
 import type { Codebook } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { runPipelineWithData } from '../exportPipelineRunner';
 
@@ -24,14 +26,14 @@ const exportOptions: ExportOptions = {
 
 const codebook: Codebook = {
   node: {
-    person: {
+    person: nodeTypeFixture({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: {
         nickname: { name: 'Nickname', type: 'text' },
       },
-    },
+    }),
   },
 };
 
@@ -66,6 +68,8 @@ describe('runPipelineWithData with an answer GraphML cannot store', () => {
             name: 'Protocol',
             codebook,
             layoutNodeTypes: {},
+            localization: { defaultLocale: 'en', locales: ['en'] },
+            suppliedWording: SUPPLIED_WORDING,
           },
         },
       },

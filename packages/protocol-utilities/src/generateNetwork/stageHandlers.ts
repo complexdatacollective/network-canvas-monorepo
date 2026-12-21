@@ -1,20 +1,27 @@
-import { getStageLayoutUses } from '@codaco/protocol-validation';
+import {
+  buildConnectivityIndex,
+  type ConnectivityIndex,
+  createNetworkIndex,
+  type NetworkIndex,
+  networkPanelNodes,
+  type StageLogicSources,
+  stageLogicSources,
+  withLogicEntities,
+} from '@codaco/network-query';
+import { getStageLayoutUses, type Stage } from '@codaco/protocol-validation';
 import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   type DyadCensusMetadataItem,
   entityAttributesProperty,
   entityPrimaryKeyProperty,
+  type NcEdge,
   type NcNode,
   type VariableValue,
 } from '@codaco/shared-consts';
 
-import { generateAttributesForEntity } from './attributes.ts';
-import {
-  type EntityScopeRef,
-  scopeKey,
-  uniqueSlotMembers,
-} from './constraints/generateEntityAttributes.ts';
-import { withRuleTiedVariables } from './constraints/stageWrites.ts';
+import { drawAnswers } from './attributes.ts';
+import type { EntityScopeRef } from './constraints/generateEntityAttributes.ts';
+import { edgeVariablesDrawnOnCreation } from './constraints/stageWrites.ts';
 import { valueKey } from './constraints/uniqueRegistry.ts';
 import type {
   GenerationContext,
@@ -23,8 +30,14 @@ import type {
   StageOfType,
 } from './context.ts';
 import { createEdgesForPairs } from './edges.ts';
-import { getStageFilteredEdges, getStageFilteredNodes } from './filtering.ts';
 import {
+  getStageFilteredEdges,
+  getStageFilteredNetwork,
+  getStageFilteredNodes,
+} from './filtering.ts';
+import { answerForm, readForm } from './formAnswers.ts';
+import {
+  type CreationForm,
   createNodesForStage,
   getNodeCountBounds,
   type RosterDraw,
@@ -35,6 +48,12 @@ import {
   getSingleStageNodeType,
   getStageNodeTypes,
 } from './subject.ts';
+import {
+  answerClaims,
+  release,
+  type UniqueSlot,
+  uniqueSlotFor,
+} from './uniqueClaims.ts';
 
 export function handleNameGenerators(
   ctx: GenerationContext,
@@ -49,8 +68,66 @@ export function handleNameGenerators(
     allowFabrication: stage.type !== 'NameGeneratorRoster',
   };
 
-  // A stage form needs no fill pass of its own: `createNodesForStage` fills the
-  // variables this creating stage collects as it builds each node.
+  // `createNodesForStage` draws the fields of a stage form that are always
+  // shown as it builds each node (`nodeVariablesDrawnOnCreation`), and the
+  // form then answers the fields of each logic block that those answers show
+  // (`answerForm`). A value that the node was given rather than drawn (a
+  // roster row's, a prompt's) is the interface's, not the form's, and stays,
+  // except a prompt's value for a variable that the form asks: the form's
+  // answer replaces it (`CreationForm.asks`).
+  const reading =
+    stage.type === 'NameGenerator'
+      ? readForm(stage.form, ctx.formLanguage, ctx.formLocalization)
+      : undefined;
+  // A stage without a node type creates no nodes.
+  const nodeType = getSingleStageNodeType(stage);
+  const form: CreationForm | undefined =
+    reading === undefined || nodeType === undefined
+      ? undefined
+      : {
+          asks: new Set(reading.fieldVariables.values()),
+          settle: (owner, attributes, earlier, draw, given, restore) => {
+            // The network as the interview has it while the node is added:
+            // with the nodes added before it, on this stage too, and not the
+            // node.
+            const network = networkOf([...draft.nodes, ...earlier]);
+            answerForm(
+              {
+                ...answerClaims(
+                  ctx,
+                  { entity: 'node', type: nodeType },
+                  owner,
+                  attributes,
+                ),
+                reading,
+                attributes,
+                subjects: {
+                  ...withLogicEntities(
+                    formSourcesOf(ctx, draft, stage, network),
+                    {
+                      attributes: { node: attributes },
+                      // A node not saved yet has no edges, and the next Node
+                      // number of its type.
+                      nodeNumbers: { node: network.countOf(nodeType) + 1 },
+                    },
+                    ctx.codebook,
+                  ),
+                  answers: 'node',
+                },
+                // The interview stores the form's answers over the prompt's
+                // values (`NodeForm`).
+                given,
+                restore,
+                // A field's answer that the node holds is one that the form
+                // showed again, and is drawn again.
+                draw,
+                discard: (hidden) => removeAnswers(attributes, hidden),
+              },
+              { alwaysAnswered: true },
+            );
+          },
+        };
+
   let stageNodeCount = 0;
   for (const prompt of stage.prompts) {
     const newNodes = createNodesForStage(
@@ -60,10 +137,97 @@ export function handleNameGenerators(
       draft.nodes.length,
       stageNodeCount,
       roster,
+      form,
     );
     stageNodeCount += newNodes.length;
     draft.nodes.push(...newNodes);
+    stageNodeCount += addFromNetworkPanels(
+      ctx,
+      draft,
+      stage,
+      prompt,
+      stageNodeCount,
+    );
   }
+}
+
+/**
+ * Adds to `prompt` some of the people that the stage's panels list from the
+ * interview's network (`dataSource: 'existing'`), as a participant drags
+ * them onto the prompt. The panels list the people whom the interview's
+ * panels list (`networkPanelNodes`), and adding a person does what the
+ * interview does (`addNodeToPrompt` in @codaco/interview): the person is put
+ * on the prompt, and the prompt's values are written over the person's own.
+ * No form shows those values, so their rules are not checked
+ * (`assignGivenValue`).
+ *
+ * A person counts towards the stage's `maxNodes` once they are on one of its
+ * prompts. Once the stage has `maxNodes` people, the interview holds back
+ * only the people new to the stage (`isPanelNodeDisabled` in NameGenerator):
+ * a person who is already on another of its prompts does not raise the count,
+ * so they can still be added. As in the interview, the limit is the stage's
+ * own `maxNodes`: a stage that sets none has no limit here, whatever the
+ * generation config's nodeCount.
+ * Returns how many people were put on one of the stage's prompts for the
+ * first time.
+ */
+function addFromNetworkPanels(
+  ctx: GenerationContext,
+  draft: NetworkDraft,
+  stage: StageOfType<
+    'NameGenerator' | 'NameGeneratorQuickAdd' | 'NameGeneratorRoster'
+  >,
+  prompt: StageOfType<'NameGenerator'>['prompts'][number],
+  stageNodeCount: number,
+): number {
+  if (stage.type === 'NameGeneratorRoster') return 0;
+  const panels = (stage.panels ?? []).filter(
+    (panel) => panel.dataSource === 'existing',
+  );
+  const nodeType = getSingleStageNodeType(stage);
+  if (panels.length === 0 || nodeType === undefined) return 0;
+
+  const network = getStageFilteredNetwork(ctx, draft, stage);
+  const nodesOfType = network.nodes.filter((node) => node.type === nodeType);
+  const listed = new Set(
+    panels.flatMap((panel) =>
+      networkPanelNodes(
+        { nodes: nodesOfType, edges: network.edges, ego: network.ego },
+        prompt.id,
+        panel.filter,
+      ).map((node) => node[entityPrimaryKeyProperty]),
+    ),
+  );
+
+  const maxNodes = stage.behaviours?.maxNodes ?? Number.POSITIVE_INFINITY;
+  const promptIds = new Set<string>(stage.prompts.map(({ id }) => id));
+  const scope: EntityScopeRef = { entity: 'node', type: nodeType };
+  let added = 0;
+  // The people are taken in the order that the network has them, as the
+  // panel lists them.
+  for (const node of draft.nodes) {
+    if (!listed.has(node[entityPrimaryKeyProperty])) continue;
+    const onStage = (node.promptIDs ?? []).some((id) => promptIds.has(id));
+    if (!onStage && stageNodeCount + added >= maxNodes) continue;
+    if (
+      ctx.valueGen.randomFloat(0, 1) >= ctx.config.networkPanelAddProbability
+    ) {
+      continue;
+    }
+    node.promptIDs = [...(node.promptIDs ?? []), prompt.id];
+    for (const { variable, value } of prompt.additionalAttributes ?? []) {
+      assignGivenValue(
+        ctx,
+        node,
+        scope,
+        variable,
+        value,
+        uniqueSlotFor(ctx, scope, variable),
+      );
+    }
+    if (!onStage) added += 1;
+  }
+  return added;
 }
 
 /**
@@ -146,18 +310,27 @@ export function handleSociogram(
     }
     // Tapping a node toggles the attribute its type's highlight entry names,
     // so the synthetic walk settles each entry's attribute on the nodes of
-    // that entry's type.
+    // that entry's type. No form shows the highlight, so the interview checks
+    // none of its rules, and any person may be highlighted (`StageWrite`).
     for (const entry of prompt.highlight ?? []) {
       const nodes = getStageFilteredNodes(ctx, draft, stage, entry.type).filter(
         isPlaced,
       );
-      const before = nodes.map((node) => ({
-        ...node[entityAttributesProperty],
-      }));
-      highlightNodes(ctx, nodes, entry.type, entry.variable);
-      nodes.forEach((node, index) => {
-        recordAttributeWrites(writes, node, before[index]!);
-      });
+      const scope: EntityScopeRef = { entity: 'node', type: entry.type };
+      const uniqueSlot = uniqueSlotFor(ctx, scope, entry.variable);
+      for (const node of nodes) {
+        const before = { ...node[entityAttributesProperty] };
+        assignGivenValue(
+          ctx,
+          node,
+          scope,
+          entry.variable,
+          ctx.valueGen.randomFloat(0, 1) <
+            ctx.config.sociogramHighlightProbability,
+          uniqueSlot,
+        );
+        recordAttributeWrites(writes, node, before);
+      }
     }
   }
 }
@@ -181,48 +354,6 @@ function recordAttributeWrites(
       before: earlier === undefined ? before[key] : earlier.before,
       written: after[key],
     });
-  }
-}
-
-function highlightNodes(
-  ctx: GenerationContext,
-  nodes: readonly NetworkDraft['nodes'][number][],
-  nodeType: string,
-  highlightVariable: string,
-): void {
-  const nodeTypeDef = ctx.codebook.node?.[nodeType];
-  const scope: EntityScopeRef = { entity: 'node', type: nodeType };
-  const connected = withRuleTiedVariables(
-    nodeTypeDef?.variables,
-    new Set([highlightVariable]),
-  );
-  const highlightRules = ctx.entityConstraints.node
-    .get(nodeType)
-    ?.get(highlightVariable)?.constraints;
-  const requiresConstraintDraw =
-    connected.size > 1 || highlightRules?.unique === true;
-
-  for (let nodeIndex = 0; nodeIndex < nodes.length; nodeIndex++) {
-    const node = nodes[nodeIndex]!;
-    if (!requiresConstraintDraw) {
-      node[entityAttributesProperty][highlightVariable] =
-        ctx.valueGen.randomFloat(0, 1) <
-        ctx.config.sociogramHighlightProbability;
-      continue;
-    }
-
-    // A highlight is a write onto an existing node. When its variable is
-    // tied to another value, or is unique across nodes, redraw the whole
-    // connected component so both the finished attributes and the unique
-    // registry continue to describe the same valid assignment.
-    Object.assign(
-      node[entityAttributesProperty],
-      generateAttributesForEntity(ctx, scope, nodeIndex, {
-        existing: existingForRegeneration(node, connected),
-        only: connected,
-      }),
-    );
-    clearOutOfBandWrites(node, connected);
   }
 }
 
@@ -304,8 +435,8 @@ export function handleDyadCensus(
       probability,
       draft.edges,
       stage.type === 'OneToManyDyadCensus'
-        ? oneToManyAsksAbout(ctx, stage.prompts[promptIndex]!)
-        : undefined,
+        ? { asksAbout: oneToManyAsksAbout(ctx, stage.prompts[promptIndex]!) }
+        : {},
     );
     draft.edges.push(...created.map(({ edge }) => edge));
 
@@ -364,23 +495,33 @@ export function handleTieStrengthCensus(
       draft.edges,
     );
 
-    if (edgeVariable) {
+    const edgeDefinition = edgeVariable
+      ? ctx.codebook.edge?.[createEdgeType]?.variables?.[edgeVariable]
+      : undefined;
+    const edgeOptions =
+      edgeDefinition !== undefined && 'options' in edgeDefinition
+        ? (edgeDefinition.options ?? []).map((option) => option.value)
+        : [];
+    if (edgeVariable && edgeOptions.length > 0) {
       // Over the reused edges as well as the new ones: an ordinal answer on a
       // pair that already has an edge dispatches `updateEdge` with just
       // `{ [edgeVariable]: value }`, and the reducer merges it into whatever
-      // the edge already held. Regeneration goes through the draw machinery,
-      // which releases the value it is replacing before drawing another.
-      const answered = [...created, ...reused];
-      for (let edgeIdx = 0; edgeIdx < answered.length; edgeIdx++) {
-        const attrs = answered[edgeIdx]!.edge[entityAttributesProperty];
-        Object.assign(
-          attrs,
-          generateAttributesForEntity(
-            ctx,
-            { entity: 'edge', type: createEdgeType },
-            edgeIdx,
-            { existing: attrs, only: new Set([edgeVariable]) },
-          ),
+      // the edge already held. The participant picks one of the options
+      // without a form, so the interview checks none of the variable's rules
+      // (`StageWrite`).
+      const edgeScope: EntityScopeRef = {
+        entity: 'edge',
+        type: createEdgeType,
+      };
+      const uniqueSlot = uniqueSlotFor(ctx, edgeScope, edgeVariable);
+      for (const { edge } of [...created, ...reused]) {
+        assignGivenValue(
+          ctx,
+          edge,
+          edgeScope,
+          edgeVariable,
+          edgeOptions[ctx.valueGen.randomInt(0, edgeOptions.length - 1)]!,
+          uniqueSlot,
         );
       }
     }
@@ -403,99 +544,39 @@ export function handleTieStrengthCensus(
 }
 
 /**
- * The variables each node holds a value for that the `unique` registry did not
- * issue it — today a binning stage's prompt variable, the only attribute
- * written outside a form that a `unique` rule can reach (layout and location
- * variables take no validation at all).
+ * Writes a value that a stage gives without a form onto a node or an edge,
+ * and squares the `unique` registry with it: the bin that a binning stage
+ * places a person in, a Sociogram's highlight, and a Tie Strength Census
+ * answer.
  *
- * Read where a node is regenerated: the release a redraw makes gives back the
- * value the registry issued that node, and a value listed here is not one of
- * them.
+ * The value is not claimed. None of these interfaces renders a form field for
+ * the variable — OrdinalBin renders no `Field` at all, CategoricalBin one only
+ * for a prompt's `otherVariable` — so the interview never validates it, and
+ * two people sharing a bin is an arrangement the interface offers rather than
+ * a duplicate to be prevented (49142e017).
  *
- * Keyed by the node itself rather than threaded through {@link
- * GenerationContext}, so it lives exactly as long as the nodes of the run that
- * wrote it. Every entry is unreachable once its run's network is, and the only
- * other entry point that builds a context — `SyntheticInterview`'s direct draw —
- * runs no stage handler and so has nothing to carry.
+ * What the write does do is overwrite the value the entity held, so the
+ * entity's claim on it is given back: no entity holds it any more, and leaving
+ * it claimed drains a space feasibility sized against the entity count. A
+ * value the entity already held displaces nothing, and the claim still
+ * describes what the entity holds. The claim is the entity's own, so giving it
+ * back never frees a value that another entity holds.
  */
-const outOfBandWrites = new WeakMap<NcNode, Set<string>>();
-
-/** The `unique` slot a node variable's value is issued from, if any. */
-function uniqueSlotFor(
+function assignGivenValue(
   ctx: GenerationContext,
-  nodeType: string,
-  variableId: string,
-): { slot: string; memberIds: string[] } | undefined {
-  const entity = ctx.entityConstraints.node.get(nodeType);
-  if (entity === undefined) return undefined;
-
-  for (const [slot, memberIds] of uniqueSlotMembers(entity)) {
-    if (memberIds.includes(variableId)) return { slot, memberIds };
-  }
-
-  return undefined;
-}
-
-/**
- * Writes the value a binning stage's interaction decides onto a node, and
- * squares the `unique` registry with it.
- *
- * The value is not claimed. Neither binning interface renders a form field for
- * its prompt variable — OrdinalBin renders no `Field` at all, CategoricalBin one
- * only for a prompt's `otherVariable` — so the interview never validates it, and
- * two nodes sharing a bin is an arrangement the interface offers rather than a
- * duplicate to be prevented (49142e017).
- *
- * What the write does do is take off the node whatever the registry issued it
- * for that variable, and two things follow from that. The displaced value is
- * given back, because no node holds it any more and leaving it claimed drains a
- * space feasibility sized against the entity count. And the variable is recorded
- * as one the registry did not issue: a later form regenerating it is handed the
- * value the node currently holds, and would otherwise release a claim that is
- * not this node's — where two bin assignments collided, releasing that value for
- * the second node frees the first node's claim and the draw can issue it a
- * second time.
- */
-function assignBinValue(
-  ctx: GenerationContext,
-  node: NcNode,
+  entity: NcNode | NcEdge,
   scope: EntityScopeRef,
   variableId: string,
   value: VariableValue,
-  uniqueSlot: { slot: string; memberIds: string[] } | undefined,
+  uniqueSlot: UniqueSlot | undefined,
 ): void {
-  const attrs = node[entityAttributesProperty];
+  const attrs = entity[entityAttributesProperty];
   const previous = attrs[variableId];
   attrs[variableId] = value;
 
   if (uniqueSlot === undefined) return;
-
-  const written = outOfBandWrites.get(node) ?? new Set<string>();
-  // A value an earlier bin wrote was never issued to this node, so there is
-  // nothing of this node's for this write to displace.
-  const wasIssued = previous !== undefined && !written.has(variableId);
-
-  // A bin landing on the value the node already carried displaces nothing: the
-  // registry's claim still describes what the node holds, and the redraw a later
-  // form makes should give it back as it always did.
-  if (wasIssued && valueKey(value) === valueKey(previous)) return;
-
-  written.add(variableId);
-  outOfBandWrites.set(node, written);
-
-  if (!wasIssued) return;
-
-  // A `sameAs` sibling still carrying the issued value leaves the node holding
-  // it, so the claim stays; dropping this variable from a later regeneration's
-  // `existing` is what points the redraw's release at the sibling.
-  const previousKey = valueKey(previous);
-  const stillHeld = uniqueSlot.memberIds.some((id) => {
-    const held = attrs[id];
-    return held !== undefined && valueKey(held) === previousKey;
-  });
-  if (stillHeld) return;
-
-  ctx.uniqueRegistry.release(scopeKey(scope), uniqueSlot.slot, previous);
+  if (previous !== undefined && valueKey(value) === valueKey(previous)) return;
+  release(ctx, scope, uniqueSlot, entity[entityPrimaryKeyProperty]);
 }
 
 export function handleOrdinalBin(
@@ -517,11 +598,11 @@ export function handleOrdinalBin(
     const variableOptions = 'options' in varDef ? (varDef.options ?? []) : [];
     if (variableOptions.length === 0) continue;
 
-    const uniqueSlot = uniqueSlotFor(ctx, subjectType, prompt.variable);
+    const uniqueSlot = uniqueSlotFor(ctx, scope, prompt.variable);
 
     for (const node of subjectNodes) {
       const optionIndex = ctx.valueGen.randomInt(0, variableOptions.length - 1);
-      assignBinValue(
+      assignGivenValue(
         ctx,
         node,
         scope,
@@ -555,7 +636,7 @@ export function handleCategoricalBin(
         : [];
     if (variableOptions.length === 0) continue;
 
-    const uniqueSlot = uniqueSlotFor(ctx, subjectType, prompt.variable);
+    const uniqueSlot = uniqueSlotFor(ctx, scope, prompt.variable);
 
     for (const node of subjectNodes) {
       const count = ctx.valueGen.randomInt(
@@ -569,60 +650,107 @@ export function handleCategoricalBin(
           variableOptions[(startIdx + c) % variableOptions.length]!.value,
         );
       }
-      assignBinValue(ctx, node, scope, prompt.variable, picked, uniqueSlot);
+      assignGivenValue(ctx, node, scope, prompt.variable, picked, uniqueSlot);
     }
   }
 }
 
+/**
+ * Answers an Ego Form as the interview submits one
+ * (`formValuesToAttributePatch`): it writes the fields that its document
+ * shows in the participant's language (`answerForm`), clears those that it
+ * asks but hides, and leaves every other ego attribute as an earlier form
+ * stored it. A later Ego Form therefore never answers a field that only an
+ * earlier form asks, nor clears one, whether the earlier form showed it or
+ * hid it.
+ */
 export function handleEgoForm(
   ctx: GenerationContext,
   draft: NetworkDraft,
+  stage: StageOfType<'EgoForm'>,
 ): void {
-  Object.assign(
-    draft.egoAttributes,
-    generateAttributesForEntity(ctx, { entity: 'ego' }, 0),
-  );
+  const reading = readForm(stage.form, ctx.formLanguage, ctx.formLocalization);
+  if (reading.fieldVariables.size === 0) return;
+  const scope: EntityScopeRef = { entity: 'ego' };
+  answerForm({
+    ...answerClaims(ctx, scope, draft.egoUid, draft.egoAttributes),
+    reading,
+    attributes: draft.egoAttributes,
+    subjects: { ...formSourcesOf(ctx, draft, stage), answers: 'ego' },
+    draw: (variables, answers, shown) =>
+      drawAnswers(ctx, scope, 0, draft.egoUid, draft.egoAttributes, {
+        existing: answers,
+        only: new Set(variables),
+        checked: shown,
+        answers: shown,
+      }),
+    discard: (variables) => removeAnswers(draft.egoAttributes, variables),
+  });
 }
 
 /**
- * The values a regeneration resolves against, with the ones a stage wrote out of
- * band dropped from the variables being redrawn.
- *
- * A redraw gives a `unique` slot's value back before drawing the replacement,
- * and reads that value from `existing`. That is right for a value the registry
- * issued this entity, and wrong for one a binning stage wrote: the registry's
- * claim on such a value, if it holds one at all, belongs to whichever entity was
- * issued it, so handing it back frees a value somebody else still carries. A
- * variable being redrawn contributes nothing else through `existing` — a
- * comparison or `differentFrom` rule resolves against the *other* variables'
- * values — so dropping it costs the draw nothing.
+ * How the network's nodes are connected, for the conditions that a form's
+ * logic reads. The nodes and edges are indexed only when a condition first
+ * asks about edges, and the index is then kept, so ask for it again once
+ * nodes or edges are added.
  */
-function existingForRegeneration(
-  node: NcNode,
-  regenerated: ReadonlySet<string>,
-): Record<string, VariableValue> {
-  const attrs = node[entityAttributesProperty];
-  const written = outOfBandWrites.get(node);
-  if (written === undefined) return attrs;
+const connectivityOf = (draft: NetworkDraft): ConnectivityIndex => {
+  let index: ConnectivityIndex | undefined;
+  const built = () =>
+    (index ??= buildConnectivityIndex(draft.nodes, draft.edges));
+  return {
+    edgesOf: (nodeId) => built().edgesOf(nodeId),
+    degree: (nodeId, edgeType) => built().degree(nodeId, edgeType),
+    typeOf: (nodeId) => built().typeOf(nodeId),
+    extremes: (nodeType, edgeType) => built().extremes(nodeType, edgeType),
+  };
+};
 
-  const dropped = [...written].filter((id) => regenerated.has(id));
-  if (dropped.length === 0) return attrs;
+/**
+ * The network's nodes in order, for Node number and Number of nodes. The
+ * index is built only when a function first reads it, from `nodes` as they
+ * are when this is called.
+ */
+const networkOf = (nodes: readonly NcNode[]): NetworkIndex => {
+  const listed = [...nodes];
+  let index: NetworkIndex | undefined;
+  const built = () => (index ??= createNetworkIndex(listed));
+  return {
+    positionOf: (nodeId) => built().positionOf(nodeId),
+    countOf: (type) => built().countOf(type),
+    orderSignature: (type) => built().orderSignature(type),
+  };
+};
 
-  const existing = { ...attrs };
-  for (const id of dropped) delete existing[id];
-  return existing;
-}
+/**
+ * What a form's logic on `stage` reads before the form's entity is on
+ * screen, as the interview gives it (`stageLogicSources`): the stage's
+ * conditions and functions, the participant's attributes, the codebook's
+ * variables, the interview's language, and the network (`network`, else the
+ * network as it is now). Synthetic data knows no protocol name or interview
+ * id; logic reads today's date and the form's labels as `formShownFields`
+ * gives them.
+ */
+const formSourcesOf = (
+  ctx: GenerationContext,
+  draft: NetworkDraft,
+  stage: Stage,
+  network: NetworkIndex = networkOf(draft.nodes),
+): StageLogicSources =>
+  stageLogicSources(stage, {
+    codebook: ctx.codebook,
+    egoAttributes: draft.egoAttributes,
+    intrinsics: { interviewLanguage: ctx.formLanguage },
+    network,
+    connectivity: connectivityOf(draft),
+  });
 
-/** Marks regenerated variables as the registry's again, now it has issued them. */
-function clearOutOfBandWrites(
-  node: NcNode,
-  regenerated: ReadonlySet<string>,
+/** Removes the answers to `variables` from `attributes`. */
+function removeAnswers(
+  attributes: Record<string, VariableValue>,
+  variables: ReadonlySet<string>,
 ): void {
-  const written = outOfBandWrites.get(node);
-  if (written === undefined) return;
-
-  for (const id of regenerated) written.delete(id);
-  if (written.size === 0) outOfBandWrites.delete(node);
+  for (const variable of variables) delete attributes[variable];
 }
 
 export function handleAlterForm(
@@ -637,23 +765,45 @@ export function handleAlterForm(
   if (subjectType === undefined) return;
 
   const subjectNodes = getStageFilteredNodes(ctx, draft, stage, subjectType);
-  const formVarIds = new Set(form.fields.map((field) => field.variable));
+  const scope: EntityScopeRef = { entity: 'node', type: subjectType };
+  // Only the fields that the form's document places are asked.
+  const reading = readForm(form, ctx.formLanguage, ctx.formLocalization);
+  const base = formSourcesOf(ctx, draft, stage);
 
   for (let nodeIndex = 0; nodeIndex < subjectNodes.length; nodeIndex++) {
     const node = subjectNodes[nodeIndex]!;
-    Object.assign(
-      node[entityAttributesProperty],
-      generateAttributesForEntity(
-        ctx,
-        { entity: 'node', type: subjectType },
-        nodeIndex,
-        {
-          existing: existingForRegeneration(node, formVarIds),
-          only: formVarIds,
-        },
-      ),
-    );
-    clearOutOfBandWrites(node, formVarIds);
+    const attributes = node[entityAttributesProperty];
+    answerForm({
+      ...answerClaims(ctx, scope, node[entityPrimaryKeyProperty], attributes),
+      reading,
+      attributes,
+      subjects: {
+        ...withLogicEntities(
+          base,
+          {
+            attributes: { node: attributes },
+            ids: { node: node[entityPrimaryKeyProperty] },
+          },
+          ctx.codebook,
+        ),
+        answers: 'node',
+      },
+      draw: (variables, answers, shown) =>
+        drawAnswers(
+          ctx,
+          scope,
+          nodeIndex,
+          node[entityPrimaryKeyProperty],
+          attributes,
+          {
+            existing: answers,
+            only: new Set(variables),
+            checked: shown,
+            answers: shown,
+          },
+        ),
+      discard: (variables) => removeAnswers(attributes, variables),
+    });
   }
 }
 
@@ -669,19 +819,67 @@ export function handleAlterEdgeForm(
   if (subjectType === undefined) return;
 
   const subjectEdges = getStageFilteredEdges(ctx, draft, stage, subjectType);
-  const formVarIds = new Set(form.fields.map((field) => field.variable));
+  const scope: EntityScopeRef = { entity: 'edge', type: subjectType };
+  // Only the fields that the form's document places are asked.
+  const reading = readForm(form, ctx.formLanguage, ctx.formLocalization);
+  const base = formSourcesOf(ctx, draft, stage);
+  const nodeById = new Map(
+    draft.nodes.map((node) => [node[entityPrimaryKeyProperty], node]),
+  );
 
   for (let edgeIndex = 0; edgeIndex < subjectEdges.length; edgeIndex++) {
-    const attrs = subjectEdges[edgeIndex]![entityAttributesProperty];
-    Object.assign(
-      attrs,
-      generateAttributesForEntity(
-        ctx,
-        { entity: 'edge', type: subjectType },
-        edgeIndex,
-        { existing: attrs, only: formVarIds },
+    const edge = subjectEdges[edgeIndex]!;
+    const attrs = edge[entityAttributesProperty];
+    const from = nodeById.get(edge.from);
+    const to = nodeById.get(edge.to);
+    const subjects = {
+      ...withLogicEntities(
+        base,
+        {
+          attributes: {
+            edge: attrs,
+            ...(from === undefined
+              ? {}
+              : { edgeFrom: from[entityAttributesProperty] }),
+            ...(to === undefined
+              ? {}
+              : { edgeTo: to[entityAttributesProperty] }),
+          },
+          ids: {
+            edge: edge[entityPrimaryKeyProperty],
+            edgeFrom: edge.from,
+            edgeTo: edge.to,
+          },
+          types: {
+            ...(from === undefined ? {} : { edgeFrom: from.type }),
+            ...(to === undefined ? {} : { edgeTo: to.type }),
+          },
+        },
+        ctx.codebook,
       ),
-    );
+      answers: 'edge' as const,
+    };
+    answerForm({
+      ...answerClaims(ctx, scope, edge[entityPrimaryKeyProperty], attrs),
+      reading,
+      attributes: attrs,
+      subjects,
+      draw: (variables, answers, shown) =>
+        drawAnswers(
+          ctx,
+          scope,
+          edgeIndex,
+          edge[entityPrimaryKeyProperty],
+          attrs,
+          {
+            existing: answers,
+            only: new Set(variables),
+            checked: shown,
+            answers: shown,
+          },
+        ),
+      discard: (variables) => removeAnswers(attrs, variables),
+    });
   }
 }
 
@@ -745,11 +943,12 @@ export function handleNetworkComposer(
   stage: StageOfType<'NetworkComposer'>,
 ): void {
   // Network Composer builds the network from scratch: create nodes of each
-  // node entry's type (populating their codebook attributes) and draw edges
-  // of each configured edge type among them, across entries wherever the
-  // edge type allows the pair. It is promptless, so a synthetic prompt id
+  // node entry's type (populating the variables that the entry asks) and draw
+  // edges of each configured edge type among them, across entries wherever
+  // the edge type allows the pair. It is promptless, so a synthetic prompt id
   // seeds creation, and it never draws from a roster. The entries share the
-  // stage's node bounds.
+  // stage's node bounds, so each is told how many nodes the entries before it
+  // created.
   const newNodes: NcNode[] = [];
   const nodeTypes = getStageNodeTypes(stage) ?? [];
   const shares = composerNodeShares(ctx, stage, nodeTypes.length);
@@ -760,8 +959,9 @@ export function handleNetworkComposer(
         stage,
         { id: stage.id },
         draft.nodes.length + newNodes.length,
-        0,
+        newNodes.length,
         { used: ctx.usedRosterUids, allowFabrication: true },
+        undefined,
         nodeType,
         shares?.[index],
       ),
@@ -770,7 +970,8 @@ export function handleNetworkComposer(
   writeLayoutPositions(ctx, newNodes, stage.layout);
   draft.nodes.push(...newNodes);
 
-  for (const edgeDef of stage.edges ?? []) {
+  const drawnOnEdges = edgeVariablesDrawnOnCreation(stage);
+  for (const [index, edgeDef] of (stage.edges ?? []).entries()) {
     const edgeType = edgeDef.subject?.type;
     if (!edgeType) continue;
     const { created } = createEdgesForPairs(
@@ -785,6 +986,8 @@ export function handleNetworkComposer(
         ctx.config.networkComposerEdgeProbability.max,
       ),
       draft.edges,
+      // The fields that the definition's edge form asks on each edge.
+      { drawn: drawnOnEdges[index] },
     );
     // Pushed inside the loop so two edge definitions naming one type see each
     // other's edges, the way the composer's own canvas would.

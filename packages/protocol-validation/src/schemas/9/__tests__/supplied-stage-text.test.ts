@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import {
   familyPedigreeWordingIn,
   stageWithSuppliedText,
@@ -88,7 +89,7 @@ describe('migrating a roster stage to schema 9', () => {
   it('writes no heading into a schema 8 roster', () => {
     const document = asSchema8Protocol(validProtocol());
     delete rosterOf(document)!.panelTitle;
-    const migrated = migrateProtocol(document, 9);
+    const migrated = migrateProtocol(document, 9, readableDataFiles(document));
     expect(rosterOf(migrated)).not.toHaveProperty('panelTitle');
     expect(ProtocolSchemaV9.safeParse(migrated).success).toBe(true);
   });

@@ -15,13 +15,21 @@ import type {
   CodebookSubject,
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
+import DynamicAttributeList, {
+  matchingDynamicAttributes,
+} from './DynamicAttributeList.tsx';
 
 type EntityKind = CodebookSubject['entity'];
 
 export type CodebookSurfaceProps = Readonly<{
   context: ProtocolBuilderProtocolContext;
   onCreateEntity?(entity: EntityKind): void;
-  onEditEntity?(subject: CodebookSubject): void;
+  /**
+   * Opens the editor of an entity type, or of the participant; `focus` names
+   * the definition to open it to (`LABEL_DEFINITION_KEY` for a node type's
+   * Label, or a dynamic attribute's id), as `CodebookEntityEditor` takes it.
+   */
+  onEditEntity?(subject: CodebookSubject, focus?: string): void;
   onCreateVariable?(subject: CodebookSubject): void;
   onEditVariable?(subject: CodebookSubject, variableId: string): void;
 }>;
@@ -30,6 +38,8 @@ type EntityCardProps = Readonly<{
   subject: CodebookSubject;
   name: string;
   variables: Readonly<Record<string, Readonly<{ name: string }>>>;
+  /** The entity type's own definitions: its Label and dynamic attributes. */
+  definition: unknown;
   onEditEntity?: CodebookSurfaceProps['onEditEntity'];
   onCreateVariable?: CodebookSurfaceProps['onCreateVariable'];
   onEditVariable?: CodebookSurfaceProps['onEditVariable'];
@@ -187,6 +197,7 @@ function EntityCard({
   subject,
   name,
   variables,
+  definition,
   onEditEntity,
   onCreateVariable,
   onEditVariable,
@@ -280,6 +291,20 @@ function EntityCard({
               </ul>
             )}
           </div>
+
+          <DynamicAttributeList
+            name={name}
+            definition={definition}
+            matches={matchingDynamicAttributes(definition, {
+              entity: subject.entity,
+              search: '',
+              unusedOnly: false,
+              intl,
+            })}
+            {...(onEditEntity === undefined
+              ? {}
+              : { onEdit: (key: string) => onEditEntity(subject, key) })}
+          />
         </div>
       </Surface>
     </article>
@@ -406,6 +431,7 @@ export default function CodebookSurface({
                 subject={{ entity: 'node', type }}
                 name={definition.name}
                 variables={definition.variables ?? {}}
+                definition={definition}
                 onEditEntity={onEditEntity}
                 onCreateVariable={onCreateVariable}
                 onEditVariable={onEditVariable}
@@ -429,6 +455,7 @@ export default function CodebookSurface({
                 subject={{ entity: 'edge', type }}
                 name={definition.name}
                 variables={definition.variables ?? {}}
+                definition={definition}
                 onEditEntity={onEditEntity}
                 onCreateVariable={onCreateVariable}
                 onEditVariable={onEditVariable}
@@ -450,6 +477,7 @@ export default function CodebookSurface({
               subject={{ entity: 'ego' }}
               name={intl.formatMessage(messages.ego)}
               variables={ego.variables ?? {}}
+              definition={ego}
               onEditEntity={onEditEntity}
               onCreateVariable={onCreateVariable}
               onEditVariable={onEditVariable}

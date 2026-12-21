@@ -7,12 +7,13 @@ import {
 } from '@codaco/shared-consts';
 
 import { isIsoDate, isValidDateAtResolution } from './date-resolution.ts';
-import type { ValidationName } from './validation.ts';
+import { SHORTEST_EMAIL_ADDRESS, type ValidationName } from './validation.ts';
 
 type UnknownRecord = Record<string, unknown>;
 
 export type ContradictionClass =
   | 'invertedBounds'
+  | 'maxLengthBelowEmail'
   | 'minSelectedExceedsOptions'
   | 'conflictingReferencePair'
   | 'strictComparatorCycle'
@@ -155,6 +156,32 @@ function localContradictions(
           strips: [{ variableId: id, rule: zeroMaximum.max }],
         });
       }
+    }
+    // An email address is never shorter than SHORTEST_EMAIL_ADDRESS, so a
+    // maximum length below it leaves the email rule no answer to accept, as an
+    // inverted pair of bounds leaves none.
+    //
+    // This and the same shortest length across a `sameAs` group (`intervalOf`)
+    // are the combinations of the text format rules with the length rules
+    // that are decided here. An email address can be as long as any minimum
+    // length asks, so `minLength` never contradicts `email`. Whether a
+    // `pattern` matches any answer of a permitted length, or any email address,
+    // depends on the regular expression: lookarounds and backreferences put
+    // that beyond a check this analyser can make with certainty, and a
+    // contradiction reported here refuses the protocol, so a pattern is left to
+    // the interview's own validators.
+    const maxLength = numberRule(variable, 'maxLength');
+    if (
+      validationOf(variable).email === true &&
+      maxLength !== undefined &&
+      maxLength < SHORTEST_EMAIL_ADDRESS.length
+    ) {
+      found.push({
+        class: 'maxLengthBelowEmail',
+        message: `Attribute "${name}": maxLength (${maxLength}) is shorter than any email address (${SHORTEST_EMAIL_ADDRESS.length} characters)`,
+        variableIds: [id],
+        strips: [{ variableId: id, rule: 'maxLength' }],
+      });
     }
     const minSelected = numberRule(variable, 'minSelected');
     const options = optionValues(variable)?.size;
@@ -700,7 +727,8 @@ function buildGroupGraph(variables: UnknownRecord): GroupGraph {
  * (below) already relies on to separate two different guarantees: a
  * `sameAs` edge forces the two stored VALUES to be identical (fresco-ui's
  * `isMatchingValue`, which `sameAs`/`differentFrom` both use, compares
- * stored values exactly), while a non-strict comparator SCC only forces them
+ * stored values exactly, except that a text answer is compared without the
+ * spaces at either end; no rule pins a text value), while a non-strict comparator SCC only forces them
  * to compare equal at runtime — and `compareVariables` converts `datetime`
  * operands through `Date` before comparing, so two different stored strings
  * (a full-resolution day and a coarser month/year truncation of the same
@@ -1558,12 +1586,21 @@ const intervalOf = (variable: unknown): Interval | undefined => {
         max: numberRule(variable, 'maxValue'),
         origin: 'fixed',
       };
-    case 'text':
+    case 'text': {
+      // An email address is never shorter than SHORTEST_EMAIL_ADDRESS, so the
+      // `email` rule asks for that length at least, as `minLength` does: an
+      // attribute held equal to one with a shorter maximum length leaves no
+      // answer that both accept.
+      const minLength = numberRule(variable, 'minLength');
+      const email = validationOf(variable).email === true;
       return {
-        min: numberRule(variable, 'minLength'),
+        min: email
+          ? Math.max(minLength ?? 0, SHORTEST_EMAIL_ADDRESS.length)
+          : minLength,
         max: numberRule(variable, 'maxLength'),
         origin: 'fixed',
       };
+    }
     case 'categorical':
       return {
         min: numberRule(variable, 'minSelected'),
@@ -3264,10 +3301,10 @@ const INTERVAL_ORIGINS = [
  * Variable types whose interval is measured in whole numbers: datetime bounds
  * are UTC day numbers (and, on the symbolic origin, integer day offsets — see
  * `relativeDateWindowInterval`), text bounds are string lengths, categorical
- * bounds are selection counts. `number` is DELIBERATELY absent: its bounds
- * are integers (`z.number().int()` in validation.ts) but the VALUES are not —
- * the interview runtime coerces a number field with a bare `Number()`
- * (`coerceFormValues`), so 1.5 is a legal answer. `scalar` is absent for a
+ * bounds are selection counts. `number` is DELIBERATELY absent: neither its
+ * bounds nor its VALUES are integers — `minValue`/`maxValue` take decimals
+ * (validation.ts), and the interview runtime coerces a number field with a
+ * bare `Number()` (`coerceFormValues`), so 1.5 is a legal answer. `scalar` is absent for a
  * different reason: its values ARE quantised, but on the visual analog
  * scale's 0.001 grid rather than the integer one — see
  * `SCALAR_CHAIN_QUANTUM`. Read only by `chainNodeQuantum`.

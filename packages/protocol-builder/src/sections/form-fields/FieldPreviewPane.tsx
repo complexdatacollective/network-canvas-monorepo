@@ -1,4 +1,3 @@
-import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { type ReactNode, useContext, useId, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -17,20 +16,17 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   createInitialNetwork,
-  InterfaceTextOverlay,
   InterviewI18nProvider,
   ProtocolField,
   type ProtocolFieldDefinition,
-  ProtocolLocalizationProvider,
 } from '@codaco/interview';
 import {
   type ComponentType,
   ComponentTypesKeys,
-  getLocaleMetadata,
-  type InterfaceText,
   isBlankText,
   type LocaleTag,
   type LocalizedString,
+  messageShowsValues,
   type Variable,
 } from '@codaco/protocol-validation';
 
@@ -42,10 +38,7 @@ import {
   messageWithValueNames,
   useDynamicValueNames,
 } from '../../fields/DynamicTextField.tsx';
-import {
-  DynamicTextPreview,
-  showsValues,
-} from '../../fields/DynamicTextPreview.tsx';
+import { DynamicTextPreview } from '../../fields/DynamicTextPreview.tsx';
 import type { RowValues } from '../../form/rowDialog.tsx';
 import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
 import { EditingLanguageSwitcher } from '../../localization/EditingLanguageSwitcher.tsx';
@@ -64,7 +57,6 @@ import {
   variablesForSubject,
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
-import { ATTRIBUTE_PARAMETERS_FIELD } from '../AttributeParameterFields.tsx';
 import { ATTRIBUTE_OPTIONS_FIELD } from '../AttributeValueFields.tsx';
 import { asText } from '../canvas/rowValues.ts';
 import {
@@ -72,73 +64,66 @@ import {
   isCollectableType,
   isOptionType,
 } from '../collectableTypes.ts';
+import { FieldControlLanguage } from '../form-document/FieldControlLanguage.tsx';
 import { NEW_VARIABLE } from './inventedAttribute.ts';
 
-const messages = defineMessages({
+const fieldPreviewMessages = defineMessages({
   title: {
     id: 'protocolBuilder.fieldPreview.title',
     defaultMessage: 'Interactive preview',
     description:
-      'Accessible name and heading of the half of the form-field dialog that shows the question as the participant will meet it.',
+      'Heading of the part of a Network Composer field’s settings where the researcher can answer the field as the participant would.',
   },
   description: {
     id: 'protocolBuilder.fieldPreview.description',
     defaultMessage:
       'Try the field as a participant. Use Check response to test its current validation rules.',
     description:
-      'Explains what the preview beside a form field’s settings is for: it can be answered, and answering it runs the rules the attribute carries. "Check response" is the button below it, named by the checkResponse message.',
+      'Explains what the interactive preview beside the settings of a Network Composer field is for: it can be answered, and answering it runs the validation rules of the attribute. "Check response" is the button below it, named by the checkResponse message.',
   },
   checkResponse: {
     id: 'protocolBuilder.fieldPreview.checkResponse',
     defaultMessage: 'Check response',
     description:
-      'Button inside the preview of a form field that submits the researcher’s trial answer so the attribute’s validation rules run against it.',
+      'Button inside the interactive preview of a Network Composer field that submits the researcher’s trial answer so that the attribute’s validation rules run against it.',
   },
   empty: {
     id: 'protocolBuilder.fieldPreview.empty',
     defaultMessage:
       'Select an attribute and input control to preview this field.',
     description:
-      'Shown in place of the preview of a form field while the two things it would need to render — which attribute the answer is recorded under, and which control collects it — have not both been chosen.',
+      'Shown in place of the preview of a Network Composer field until the researcher has chosen both the attribute that the answer is recorded under and the input control that collects it.',
   },
   sharedAttribute: {
     id: 'protocolBuilder.fieldPreview.sharedAttribute',
     defaultMessage:
-      'When selecting an existing attribute, changes you make to the input control or validation options will also change other uses of this attribute.',
+      'This field uses an existing attribute. If you change the validation rules or the values that participants can choose, the change also applies everywhere else that the attribute is used.',
     description:
-      'Notice shown in the preview of a form field bound to an attribute the codebook already holds, because the control and the rules belong to that attribute rather than to this one question.',
+      'Notice shown in the preview of a Network Composer field that uses an attribute already in the codebook. The values that participants can choose and the validation rules are stored on the attribute, so other stages and fields that use the attribute share them. The field’s input control and its settings belong to this field only, so the notice does not mention them.',
   },
   placeholderQuestion: {
     id: 'protocolBuilder.fieldPreview.placeholderQuestion',
     defaultMessage: 'Your question will appear here.',
     description:
-      'Stands in for the question of a form field in its preview, while the researcher has not written one yet.',
+      'Shown in the preview of a Network Composer field in place of the field’s question, until the researcher writes the question.',
   },
 });
 
 /**
- * Row keys the preview follows as the researcher types.
- *
- * The union of both families' keys, and one list rather than two: a key the
- * family on screen never registers simply never has a live value, and asking
- * for it costs one `hasValue` read. The dialog-only spellings
- * (`_newVariableName`, `_component`) are written out here
- * rather than imported from `FormFieldsSection`, which imports this module —
- * the same rule its own test follows, so a key that moves has to move in both
+ * Row keys the preview follows as the researcher types: the keys of a network
+ * composer's field row. The dialog-only spelling `_newVariableName` is written
+ * out here, as its own test writes it, so a key that moves has to move in both
  * places.
  */
 const PREVIEW_DRAFT_FIELDS = [
   'variable',
   '_newVariableName',
-  '_component',
   'component',
   'parameters',
   // The answers the row is authoring inline for the attribute it binds. The
   // preview is what the participant will be shown, and a researcher writing
   // the words on two buttons is looking at those buttons.
   '_options',
-  '_parameters',
-  'prompt',
   'label',
   'hint',
   'showValidationHints',
@@ -199,11 +184,6 @@ const previewOptions = (options: readonly unknown[]): PreviewOption[] =>
     ];
   });
 
-/** The preview has no participant whose language choice could be kept. */
-const ignoreLocaleChange = () => undefined;
-
-const NO_REQUESTED_LOCALES: readonly string[] = [];
-
 /**
  * A trial answer is checked against the attribute's own rules and nothing
  * else. The preview's form has no document to save and no host to save it to,
@@ -211,65 +191,14 @@ const NO_REQUESTED_LOCALES: readonly string[] = [];
  */
 const passPreviewValidation = () => ({ success: true as const });
 
-/**
- * The protocol's languages, as the interview resolves the field's copy in
- * them: the language being edited, falling back as a participant's would.
- * The field's own words around its control, such as a password field's
- * placeholder, come from the protocol's interface text in that language, as
- * they do in the interview.
- */
-function PreviewProtocolLanguage({
-  localization,
-  locale,
-  interfaceText,
-  children,
-}: Readonly<{
-  localization: ProtocolLocalization;
-  locale: LocaleTag;
-  interfaceText: InterfaceText | undefined;
-  children: ReactNode;
-}>) {
-  const localeOptions = useMemo(
-    () => localization.locales.map((declared) => getLocaleMetadata(declared)),
-    [localization],
-  );
-  const { direction } = getLocaleMetadata(locale);
-  return (
-    <ProtocolLocalizationProvider
-      localization={localization}
-      localeOptions={localeOptions}
-      requestedLocales={NO_REQUESTED_LOCALES}
-      localePreference={locale}
-      onLocalePreferenceChange={ignoreLocaleChange}
-    >
-      {/* The field's language boundary, as the interview Shell's region is:
-          everything inside, the participant's popups included, takes the
-          language being previewed and lays out in its direction, and no text
-          inside marks a language of its own. */}
-      <InterfaceTextOverlay interfaceText={interfaceText}>
-        <DirectionProvider direction={direction}>
-          <div lang={locale} dir={direction}>
-            {children}
-          </div>
-        </DirectionProvider>
-      </InterfaceTextOverlay>
-    </ProtocolLocalizationProvider>
-  );
-}
-
 export type FieldPreviewPaneProps = Readonly<{
   /** Whose codebook the previewed field collects into. */
   subject: CodebookSubject | undefined;
   /**
-   * Which family's row this is.
-   *
-   * The two keep their caption and their control in different places: a form
-   * field's caption is its `prompt` and its control is written to the
-   * codebook, while a network composer's field carries a `label` and a control
-   * of its own.
+   * The network composer's field row as the dialog opened on it; see
+   * {@link RowValues}. The row carries its own caption (`label`), control
+   * (`component`) and settings (`parameters`).
    */
-  mode?: 'form' | 'composer';
-  /** The row as the dialog opened on it; see {@link RowValues}. */
   item: RowValues;
 }>;
 
@@ -314,7 +243,7 @@ const withScaleLabelValueNames = (
     const label = asLocalizedString(parameters[key]);
     if (label === undefined) continue;
     const entries = Object.entries(label).map(([locale, message]) => {
-      if (!showsValues(message)) return [locale, message] as const;
+      if (!messageShowsValues(message)) return [locale, message] as const;
       changed = true;
       return [locale, messageWithValueNames(message, nameOf)] as const;
     });
@@ -354,9 +283,116 @@ function PreviewField({
   return children(withScaleLabelValueNames(field, (argument) => argument));
 }
 
+/**
+ * A field that the researcher can answer as the participant would, with a
+ * Check response button that runs the attribute's validation rules on the
+ * answer. Everything that the interview decides about a field is decided
+ * here by `@codaco/interview`'s own `ProtocolField` (the control, its
+ * parameters and the validation adapter), against the codebook as the editor
+ * shows it, so a trial cannot disagree with the interview. Used beside the
+ * settings of a Network Composer field (`FieldPreviewPane`).
+ */
+function FieldTrial({
+  subject,
+  field,
+  identity,
+  localization,
+  locale,
+}: Readonly<{
+  subject: CodebookSubject | undefined;
+  field: ProtocolFieldDefinition;
+  /**
+   * Which attribute is tried. A change of attribute, or of the type and
+   * control that the interview resolves a field from, starts the trial answer
+   * again.
+   */
+  identity: string;
+  localization: ProtocolLocalization;
+  locale: LocaleTag;
+}>) {
+  const intl = useAppIntl();
+  const localize = useLocalizedText();
+  const protocolContext = useProtocolContext();
+  const network = useMemo(() => createInitialNetwork(), []);
+  const label = localize(field.label).text;
+
+  const validationContext = useMemo(
+    () =>
+      subject === undefined
+        ? undefined
+        : {
+            codebook: protocolContext.codebook,
+            network,
+            stageSubject: subject,
+            variableLabels: { [field.variable]: label },
+          },
+    [field.variable, label, network, protocolContext.codebook, subject],
+  );
+
+  // Text that shows dynamic values has nothing to fill them in with here:
+  // there is no participant and no stage, and the interview's resolver
+  // cannot format a value it was not given. Each value is shown as the pill
+  // the editor shows instead.
+  const withValues = (text: LocalizedString | undefined): ReactNode =>
+    text !== undefined && messageShowsValues(localize(text).text) ? (
+      <DynamicTextPreview value={text} render={<span />} />
+    ) : undefined;
+  const labelWithValues = withValues(field.label);
+  const hintWithValues = withValues(field.hint);
+
+  return (
+    // Keyed on the attribute being tried and the pairing the interview
+    // resolves a control from, so switching any of them starts the trial
+    // answer again rather than handing a value authored for one field to
+    // another. The pairing alone cannot tell one attribute from another: two
+    // numbers collected by the same control resolve to the same field, and the
+    // answer typed for the first would be checked against the second's rules
+    // under the second's label.
+    <Form
+      key={`${identity}:${field.type}:${field.component}`}
+      onSubmit={passPreviewValidation}
+    >
+      <InterviewI18nProvider>
+        <FieldControlLanguage
+          localization={localization}
+          locale={locale}
+          interfaceText={protocolContext.interfaceText}
+        >
+          {/* Re-parents the participant's own popups (a scale's value
+              bubble, a date picker) into the region that carries the
+              previewed language and direction. */}
+          <PortalContainerProvider>
+            <PreviewField field={field}>
+              {(previewed) => (
+                <ProtocolField
+                  field={previewed}
+                  name="preview-value"
+                  {...(labelWithValues === undefined
+                    ? {}
+                    : { label: labelWithValues })}
+                  {...(hintWithValues === undefined
+                    ? {}
+                    : { hint: hintWithValues })}
+                  {...(validationContext === undefined
+                    ? {}
+                    : { validationContext })}
+                />
+              )}
+            </PreviewField>
+          </PortalContainerProvider>
+        </FieldControlLanguage>
+      </InterviewI18nProvider>
+      <div className="flex justify-end">
+        <Button type="submit">
+          {intl.formatMessage(fieldPreviewMessages.checkResponse)}
+        </Button>
+      </div>
+    </Form>
+  );
+}
+
 export default function FieldPreviewPane({
   subject,
-  mode = 'form',
   item,
 }: FieldPreviewPaneProps) {
   const intl = useAppIntl();
@@ -384,7 +420,6 @@ export default function FieldPreviewPane({
     subject === undefined
       ? undefined
       : variablesForSubject(protocolContext, subject);
-  const network = useMemo(() => createInitialNetwork(), []);
 
   // An attribute being invented is a `variable` the codebook does not hold:
   // the create sentinel is spelled outside the alphabet an attribute's record
@@ -394,11 +429,9 @@ export default function FieldPreviewPane({
     variableId === undefined ? undefined : variables?.[variableId];
   const inventedName = asText(draft._newVariableName);
 
-  // The form family writes the control to the CODEBOOK, so a row reopened on a
-  // field that already exists has none until its own control registers — the
-  // attribute's is what the interview would render. A network composer's field
-  // carries its own.
-  const rowControl = mode === 'composer' ? draft.component : draft._component;
+  // The row carries its own control; the attribute's stands in where the row
+  // has none, or one this kind of answer does not allow.
+  const rowControl = draft.component;
   const draftControl = isInputControl(rowControl) ? rowControl : undefined;
   const codebookControl: unknown = Reflect.get(
     codebookVariable ?? {},
@@ -416,10 +449,9 @@ export default function FieldPreviewPane({
   // deleted from under it, or absent from an imported codebook — is not a
   // field the interview would render at all (`createFieldMetadata` throws on
   // it), so it previews nothing rather than a working field assembled from the
-  // control the row happens to still carry. That is the composer's own case
-  // (its picker offers only attributes the codebook holds, so a row naming a
-  // missing one is a row pointing at nothing) reached by the question that
-  // also answers the composer row which IS inventing one.
+  // control the row happens to still carry. The row's picker offers only
+  // attributes the codebook holds, so a row naming a missing one points at
+  // nothing.
   const inventing = variableId === NEW_VARIABLE;
   const variableType: string | undefined =
     codebookVariable?.type ??
@@ -444,13 +476,12 @@ export default function FieldPreviewPane({
 
   // The caption as written, in every language, where it says anything in the
   // language being edited; otherwise a stand-in until it is written.
-  const authored = mode === 'composer' ? draft.label : draft.prompt;
-  const authoredCopy = isAuthored(localize(authored).text)
-    ? asLocalizedString(authored)
+  const authoredCopy = isAuthored(localize(draft.label).text)
+    ? asLocalizedString(draft.label)
     : undefined;
   const caption: LocalizedString | string =
-    authoredCopy ?? intl.formatMessage(messages.placeholderQuestion);
-  const label = typeof caption === 'string' ? caption : localize(caption).text;
+    authoredCopy ??
+    intl.formatMessage(fieldPreviewMessages.placeholderQuestion);
   const hint = asLocalizedString(draft.hint);
   const languages =
     localization === undefined || locale === undefined
@@ -470,40 +501,17 @@ export default function FieldPreviewPane({
   const previewIdentity =
     codebookVariable === undefined ? INVENTED_ATTRIBUTE : previewVariableId;
 
-  const validationContext = useMemo(
-    () =>
-      subject === undefined
-        ? undefined
-        : {
-            codebook: protocolContext.codebook,
-            network,
-            stageSubject: subject,
-            variableLabels: { [previewVariableId]: label },
-          },
-    [label, network, previewVariableId, protocolContext.codebook, subject],
-  );
-
-  // The composer's field carries its own settings and the codebook's stand
-  // behind them; everywhere else the schema keys them on the attribute's own
-  // control, so the codebook's are the only ones there are. Same order the
-  // interview reads them in.
-  const attributeParameters: unknown = Reflect.get(
-    codebookVariable ?? {},
-    'parameters',
-  );
-  const parameters =
-    mode === 'composer'
-      ? (draft.parameters ?? attributeParameters)
-      : Object.hasOwn(draft, ATTRIBUTE_PARAMETERS_FIELD)
-        ? draft[ATTRIBUTE_PARAMETERS_FIELD]
-        : attributeParameters;
+  // The field carries its own settings and the codebook's stand behind them,
+  // in the order the interview reads them.
+  const parameters: unknown =
+    draft.parameters ?? Reflect.get(codebookVariable ?? {}, 'parameters');
   const rules = Reflect.get(codebookVariable ?? {}, 'validation');
   // Whatever the attribute offers, on the interview's own terms: it keeps a
   // boolean's two labels under the same key as a list's values, and decides
   // for itself which of them a swapped control still answers with.
   // The row's own draft first, where it holds one: these are written to the
   // attribute by the row's save, so until then the draft is what the interview
-  // would be given. Same order the `parameters` above are read in.
+  // would be given.
   const attributeOptions: unknown =
     draft[ATTRIBUTE_OPTIONS_FIELD] ??
     Reflect.get(codebookVariable ?? {}, 'options');
@@ -568,17 +576,6 @@ export default function FieldPreviewPane({
           Reflect.get(field.parameters, 'maxLabel'),
         ]
       : [];
-  // Text that shows dynamic values has nothing to fill them in with here:
-  // there is no participant and no stage, and the interview's resolver
-  // cannot format a value it was not given. Each value is shown as the pill
-  // the editor shows instead.
-  const withValues = (text: LocalizedString | undefined): ReactNode =>
-    text !== undefined && showsValues(localize(text).text) ? (
-      <DynamicTextPreview value={text} render={<span />} />
-    ) : undefined;
-  const labelWithValues = withValues(authoredCopy);
-  const hintWithValues = withValues(hint);
-
   const shownTexts = [
     authoredCopy,
     hint,
@@ -590,17 +587,17 @@ export default function FieldPreviewPane({
     <section aria-labelledby={headingId}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <Heading id={headingId} level="h3" margin="none">
-          {intl.formatMessage(messages.title)}
+          {intl.formatMessage(fieldPreviewMessages.title)}
         </Heading>
         <EditingLanguageSwitcher values={shownTexts} />
       </div>
       <Paragraph className="mt-2 max-w-[65ch]">
-        {intl.formatMessage(messages.description)}
+        {intl.formatMessage(fieldPreviewMessages.description)}
       </Paragraph>
       {codebookVariable !== undefined && (
         <Alert variant="info" className="mt-4">
           <AlertDescription>
-            {intl.formatMessage(messages.sharedAttribute)}
+            {intl.formatMessage(fieldPreviewMessages.sharedAttribute)}
           </AlertDescription>
         </Alert>
       )}
@@ -609,57 +606,16 @@ export default function FieldPreviewPane({
           {field === null || languages === undefined ? (
             <div className="flex min-h-56 items-center justify-center text-center">
               <Paragraph className="max-w-[36ch]" margin="none">
-                {intl.formatMessage(messages.empty)}
+                {intl.formatMessage(fieldPreviewMessages.empty)}
               </Paragraph>
             </div>
           ) : (
-            // Keyed on the attribute being previewed and the pairing the
-            // interview resolves a control from, so switching any of them
-            // starts the trial answer again rather than handing a value
-            // authored for one field to another. The pairing alone cannot tell
-            // one attribute from another: two numbers collected by the same
-            // control resolve to the same field, and the answer typed for the
-            // first would be checked against the second's rules under the
-            // second's label.
-            <Form
-              key={`${previewIdentity}:${field.type}:${field.component}`}
-              onSubmit={passPreviewValidation}
-            >
-              <InterviewI18nProvider>
-                <PreviewProtocolLanguage
-                  {...languages}
-                  interfaceText={protocolContext.interfaceText}
-                >
-                  {/* Re-parents the participant's own popups — a scale's
-                          value bubble, a date picker — into the region that
-                          carries the previewed language and direction. */}
-                  <PortalContainerProvider>
-                    <PreviewField field={field}>
-                      {(previewed) => (
-                        <ProtocolField
-                          field={previewed}
-                          name="preview-value"
-                          {...(labelWithValues === undefined
-                            ? {}
-                            : { label: labelWithValues })}
-                          {...(hintWithValues === undefined
-                            ? {}
-                            : { hint: hintWithValues })}
-                          {...(validationContext === undefined
-                            ? {}
-                            : { validationContext })}
-                        />
-                      )}
-                    </PreviewField>
-                  </PortalContainerProvider>
-                </PreviewProtocolLanguage>
-              </InterviewI18nProvider>
-              <div className="flex justify-end">
-                <Button type="submit">
-                  {intl.formatMessage(messages.checkResponse)}
-                </Button>
-              </div>
-            </Form>
+            <FieldTrial
+              subject={subject}
+              field={field}
+              identity={previewIdentity}
+              {...languages}
+            />
           )}
         </Surface>
       </ThemedRegion>

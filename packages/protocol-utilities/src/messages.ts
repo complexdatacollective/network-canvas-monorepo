@@ -28,6 +28,13 @@ export const constraintReasonMessages = defineMessages({
     description:
       'Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: invertedBounds.',
   },
+  maxLengthBelowEmail: {
+    id: 'protocolUtilities.constraint.maxLengthBelowEmail',
+    defaultMessage:
+      'The maximum length is too short for an email address. Raise the maximum length or remove the email address rule.',
+    description:
+      'Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: maxLengthBelowEmail.',
+  },
   minSelectedExceedsOptions: {
     id: 'protocolUtilities.constraint.minSelectedExceedsOptions',
     defaultMessage:
@@ -150,7 +157,7 @@ export const constraintReasonMessages = defineMessages({
   insufficientUniqueValues: {
     id: 'protocolUtilities.constraint.insufficientUniqueValues',
     defaultMessage:
-      'Too few distinct values are available for all the nodes or links this protocol can create. Allow more values or change the uniqueness rule.',
+      'Too few distinct values are available for the nodes that this protocol must add. Allow more values, lower the minimum number of nodes on a stage, or change the uniqueness rule.',
     description:
       'Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: insufficientUniqueValues.',
   },
@@ -174,13 +181,6 @@ export const constraintReasonMessages = defineMessages({
       'The fixed values assigned by a question leave no valid values for the remaining attributes. Change the fixed values or the related comparison rules.',
     description:
       'Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: fixedCompletion.',
-  },
-  drawExhausted: {
-    id: 'protocolUtilities.constraint.drawExhausted',
-    defaultMessage:
-      'No value satisfies these rules alongside the values already chosen for related attributes. Review the related rules or try another generation seed.',
-    description:
-      'Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: drawExhausted.',
   },
   incompatibleDateControls: {
     id: 'protocolUtilities.constraint.incompatibleDateControls',

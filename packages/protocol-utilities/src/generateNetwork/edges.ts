@@ -13,6 +13,7 @@ import {
 import { findEdge } from '@codaco/shared-consts/edge-identity';
 
 import { generateAttributesForEntity } from './attributes.ts';
+import type { EntityScopeRef } from './constraints/generateEntityAttributes.ts';
 import type { GenerationContext } from './context.ts';
 
 export function getNodesOfType(nodes: NcNode[], nodeType: string): NcNode[] {
@@ -35,6 +36,10 @@ export type PairEdge = {
  * of `edgeType` with the given per-pair `probability`. An undirected type
  * walks each unordered pair once; a directed type walks each ordered pair, so
  * the two directions of one pair are drawn apart and may both be created.
+ * Each new edge is drawn the variables of `drawn`, those that the creating
+ * stage asks on it, and no others: an edge has a value only for a variable
+ * that some stage writes on it, and a later stage writes its own
+ * (`edgeVariablesDrawnOnCreation`).
  *
  * A pair `existingEdges` already joins with an edge of the type is reused
  * rather than drawn again, because that is what the interview does: every
@@ -57,7 +62,13 @@ export function createEdgesForPairs(
   edgeType: string,
   probability: number,
   existingEdges: NcEdge[],
-  asksAbout: (source: NcNode, target: NcNode) => boolean = () => true,
+  {
+    drawn = new Set(),
+    asksAbout = () => true,
+  }: {
+    drawn?: ReadonlySet<string>;
+    asksAbout?: (source: NcNode, target: NcNode) => boolean;
+  } = {},
 ): {
   created: PairEdge[];
   reused: PairEdge[];
@@ -67,6 +78,12 @@ export function createEdgesForPairs(
   const reused: PairEdge[] = [];
   const negativeIndices: [number, number][] = [];
   const directed = isDirectedEdgeType(ctx.codebook, edgeType);
+
+  const scope: EntityScopeRef = { entity: 'edge', type: edgeType };
+  const only = new Set(drawn);
+  // No more edges than the values left allow for the `unique` answers that
+  // they must give (`uniqueRoom`). No stage requires an edge.
+  const room = ctx.room?.edgeRoom(edgeType) ?? Infinity;
 
   const indexOf = new Map(nodes.map((node, index) => [node, index]));
   for (const [source, target] of getEligibleOrderedPairs(
@@ -102,17 +119,19 @@ export function createEdgesForPairs(
       continue;
     }
 
-    if (ctx.valueGen.randomFloat(0, 1) < probability) {
-      const attrs = generateAttributesForEntity(
-        ctx,
-        { entity: 'edge', type: edgeType },
-        created.length,
-      );
+    if (ctx.valueGen.randomFloat(0, 1) < probability && created.length < room) {
+      const id = uuid();
+      const attrs =
+        only.size === 0
+          ? {}
+          : generateAttributesForEntity(ctx, scope, created.length, id, {
+              only,
+            });
 
       created.push({
         indices: [i, j],
         edge: {
-          [entityPrimaryKeyProperty]: uuid(),
+          [entityPrimaryKeyProperty]: id,
           type: edgeType,
           from,
           to,

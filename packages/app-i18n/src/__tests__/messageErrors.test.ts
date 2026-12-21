@@ -6,6 +6,7 @@ import {
   createMessageError,
   defineMessage,
   formatMessageError,
+  messageErrorValues,
 } from '../messages.ts';
 
 const message = defineMessage({
@@ -146,5 +147,12 @@ describe('message errors across string result boundaries', () => {
     expect(() => createMessageError(message, { count: Number.NaN })).toThrow(
       'serializable',
     );
+  });
+
+  it('reads back the values an error was created with, and nothing from ordinary text', () => {
+    const error = createMessageError(message, { count: 2, name: 'Ada' });
+
+    expect(messageErrorValues(error)).toEqual({ count: 2, name: 'Ada' });
+    expect(messageErrorValues('Cannot save.')).toBeUndefined();
   });
 });

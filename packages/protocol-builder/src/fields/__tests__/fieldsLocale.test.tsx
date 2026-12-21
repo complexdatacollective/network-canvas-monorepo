@@ -8,6 +8,7 @@ import { AppI18nProvider } from '@codaco/app-i18n/react';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import StageEditorShell from '../../form/StageEditorShell.tsx';
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
@@ -71,12 +72,12 @@ const informationStage = (id: string, label: string): SectionDoc => ({
   items: [],
 });
 
-const personDefinition: SectionDoc = {
+const personDefinition: SectionDoc = nodeTypeFixture({
   name: 'Person',
   color: 'node-color-seq-2',
   shape: { default: 'square' },
   variables: {},
-};
+});
 
 /**
  * Three stages, so the destination control offers two later ones to name and

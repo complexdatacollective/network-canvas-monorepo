@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it, vi } from 'vitest';
 
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -58,8 +59,16 @@ function buildStore(
         schemaVersion: 9,
         codebook: {
           node: {
-            [VENUE]: { name: 'Venue', color: 'green', variables: {} },
-            [PERSON]: { name: 'Person', color: 'blue', variables: {} },
+            [VENUE]: withDefaultNodeLabel({
+              name: 'Venue',
+              color: 'green',
+              variables: {},
+            }),
+            [PERSON]: withDefaultNodeLabel({
+              name: 'Person',
+              color: 'blue',
+              variables: {},
+            }),
           },
           edge: { [KNOWS]: { name: 'Knows', color: 'red', variables: {} } },
         },
@@ -86,7 +95,6 @@ describe('analyticsListener — global entity events', () => {
         attributeData: {},
         modelData: { stageId: 's1', promptId: 'p1' },
         currentStep: 1,
-        allowUnknownAttributes: true,
       } as never) as never,
     );
     expect(tracker.track).toHaveBeenCalledWith(

@@ -1,15 +1,20 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { assetBlockAttributes } from '../../../testing/assetBlock';
 import { withMod } from '../../../testing/modKey';
 import {
-  assetBlockControlsAt,
   assetBlockControlsProps,
+  assetBlockFileProps,
   type RichTextAssetBlockViewProps,
 } from '../richText/assetBlockNode';
+import {
+  BlockDeleteButton,
+  BlockSettingsButton,
+} from '../richText/blockButtons';
+import { BlockTab } from '../richText/blockFrames';
+import { BlockShelf, BlockShelfRoot } from '../richText/blockShelf';
 import { block, doc, paragraph, renderField } from './richTextEditorField';
 
 const attributesShown = (): Record<string, unknown> =>
@@ -75,6 +80,31 @@ describe('inserting a block', () => {
       );
     });
     expect(screen.getByTestId('view')).toHaveAttribute('data-active', 'true');
+  });
+
+  it('scrolls the block put in to the middle of the page', async () => {
+    const pick = vi.fn(() => Promise.resolve('a1'));
+    const field = renderField({ pick, value: doc(paragraph('Hello')) });
+    const editor = await field.editor();
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+    try {
+      await field.user.click(editor);
+      await field.user.click(
+        toolbar().getByRole('button', { name: 'Insert image' }),
+      );
+      await waitFor(() => expect(scrolled).toHaveBeenCalledOnce());
+      const [element] = scrolled.mock.contexts;
+      expect(
+        element instanceof Element &&
+          element.contains(screen.getByTestId('view')),
+      ).toBe(true);
+      expect(element).not.toBe(editor);
+      expect(scrolled.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({ block: 'center' }),
+      );
+    } finally {
+      scrolled.mockRestore();
+    }
   });
 
   it.each(['image', 'audio', 'video'] as const)(
@@ -162,7 +192,7 @@ describe('a block the value holds', () => {
     expect(screen.getByTestId('view')).toHaveAttribute('data-editable', 'true');
   });
 
-  it('keeps a valid size and alignment', async () => {
+  it('keeps a valid size, and drops an alignment, which no block has', async () => {
     const field = renderField({
       value: doc(
         block({ assetId: 'a1', size: 'small', align: 'end', loop: false }),
@@ -171,11 +201,9 @@ describe('a block the value holds', () => {
     });
     await field.editor();
 
-    expect(attributesShown()).toMatchObject({
-      size: 'small',
-      align: 'end',
-      loop: false,
-    });
+    expect(attributesShown()).toEqual(
+      assetBlockAttributes({ size: 'small', loop: false }),
+    );
   });
 
   it('changes its attributes when the view updates them, and says so', async () => {
@@ -441,77 +469,290 @@ describe('where focus is', () => {
   });
 });
 
-/** A view whose controls are not in the block but over the page. */
-function ViewWithControlsElsewhere({
-  selected,
-  active,
-  returnToText,
+/**
+ * A view with settings, as a file's block draws them: its tab, with the
+ * settings button and the button that deletes the block, and its shelf
+ * under the file, with a description to type.
+ */
+function ViewWithShelf({
+  attributes,
+  update,
+  remove,
+  selectKeepingFocus,
 }: RichTextAssetBlockViewProps) {
+  const [open, setOpen] = useState(false);
   return (
-    <div data-testid="view" {...assetBlockControlsAt('controls-of-a1')}>
-      {selected &&
-        active &&
-        createPortal(
-          <div id="controls-of-a1">
-            <span tabIndex={-1}>Not a control</span>
-            <input aria-label="Description" />
-            <button type="button" onClick={returnToText}>
-              Back to the text
-            </button>
-          </div>,
-          document.body,
-        )}
-    </div>
+    <BlockShelfRoot
+      open={open}
+      onOpenChange={(next) => {
+        if (next) selectKeepingFocus();
+        setOpen(next);
+      }}
+    >
+      <div data-testid="view">
+        <BlockTab>
+          <BlockSettingsButton name="Image settings" />
+          <BlockDeleteButton name="Delete image" onClick={() => remove()} />
+        </BlockTab>
+        <output data-testid="attributes">{JSON.stringify(attributes)}</output>
+        <div data-testid="picture" {...assetBlockFileProps} />
+        <BlockShelf name="Image settings">
+          <label>
+            Description
+            <input
+              value={attributes.description}
+              onChange={(event) => update({ description: event.target.value })}
+            />
+          </label>
+        </BlockShelf>
+      </div>
+    </BlockShelfRoot>
   );
 }
 
-describe('controls a view draws over the page', () => {
+describe('the settings of a block, in its shelf', () => {
   // Nothing but a block, so the field can only open with it selected: the
   // arrow keys are not something jsdom moves a caret with.
   const openOnBlock = async () => {
     const field = renderField({
       autoFocus: true,
-      assetBlocks: { View: ViewWithControlsElsewhere },
-      value: doc(block({ assetId: 'a1' })),
+      assetBlocks: { View: ViewWithShelf },
+      value: doc(block({ assetId: 'a1', description: 'A harbour' })),
     });
     const editor = await field.editor();
     await waitFor(() => {
       expect(editor).toHaveFocus();
     });
-    await screen.findByRole('textbox', { name: 'Description' });
-    return { field, editor };
+    const button = await screen.findByRole('button', {
+      name: 'Image settings',
+    });
+    return { field, editor, button };
   };
+  const shelf = () => screen.queryByRole('group', { name: 'Image settings' });
+  const description = () =>
+    screen.getByRole('textbox', { name: 'Description' });
 
-  it('are reached with Enter on the selected block, at the first of them', async () => {
-    const { field } = await openOnBlock();
+  it('are reached from the keyboard, and Escape closes them and gives focus back to their button', async () => {
+    const { field, button } = await openOnBlock();
+    // Selecting the block opens nothing, and leaves focus in the text.
+    expect(shelf()).toBeNull();
+    expect(button).not.toHaveFocus();
+    expect(button).toHaveAttribute('aria-expanded', 'false');
 
+    await field.user.tab();
+    expect(button).toHaveFocus();
     await field.user.keyboard('{Enter}');
+    expect(shelf()).toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(button).toHaveAttribute('aria-controls', shelf()?.id);
+    await waitFor(() => expect(description()).toHaveFocus());
 
-    expect(screen.getByRole('textbox', { name: 'Description' })).toHaveFocus();
-    // Enter went to the controls: it started no paragraph.
+    await field.user.keyboard('{Escape}');
+    await waitFor(() => expect(shelf()).toBeNull());
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    // Nothing in the text changed on the way.
     expect(field.onChange).not.toHaveBeenCalled();
   });
 
-  it('stay while focus is in them, and hand it back to the block', async () => {
-    const { field, editor } = await openOnBlock();
+  it('take the keys typed in them, which the text never sees', async () => {
+    const { field } = await openOnBlock();
     await field.user.keyboard('{Enter}');
-    await field.user.keyboard('A harbour');
-    expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(
-      'A harbour',
-    );
+    await waitFor(() => expect(description()).toHaveFocus());
+    const before = attributesShown();
 
-    await field.user.click(
-      screen.getByRole('button', { name: 'Back to the text' }),
-    );
+    // Typing changes the description, and nothing else.
+    await field.user.clear(description());
+    await field.user.type(description(), 'The quay');
+    expect(attributesShown()).toEqual({ ...before, description: 'The quay' });
+    const typed = field.lastDocument();
 
+    // Mod-Z in the box is not the text's undo.
+    await field.user.keyboard(withMod('z'));
+    expect(field.lastDocument()).toEqual(typed);
+    expect(attributesShown()).toEqual({ ...before, description: 'The quay' });
+
+    // Backspace in the empty box does not delete the block.
+    await field.user.clear(description());
+    await field.user.keyboard('{Backspace}{Backspace}');
+    expect(screen.getByTestId('picture')).toBeInTheDocument();
+    expect(attributesShown()).toEqual({ ...before, description: '' });
+  });
+});
+
+/**
+ * A view whose tab has a control but no action, as a file that cannot be
+ * shown has only its delete button.
+ */
+function ViewWithoutAction({ remove }: RichTextAssetBlockViewProps) {
+  return (
+    <div data-testid="view">
+      <BlockTab>
+        <BlockDeleteButton name="Delete block" onClick={() => remove()} />
+      </BlockTab>
+    </div>
+  );
+}
+
+describe('a tab with no action', () => {
+  it('takes Enter on the selected block to its first control, and starts no paragraph', async () => {
+    const field = renderField({
+      autoFocus: true,
+      assetBlocks: { View: ViewWithoutAction },
+      value: doc(block({ assetId: 'gone' })),
+    });
+    const editor = await field.editor();
     await waitFor(() => {
       expect(editor).toHaveFocus();
     });
-    // The block is still the selection, so its controls are still there.
-    expect(
-      screen.getByRole('textbox', { name: 'Description' }),
-    ).toBeInTheDocument();
+    const remove = await screen.findByRole('button', { name: 'Delete block' });
+
+    await field.user.keyboard('{Enter}');
+
+    expect(remove).toHaveFocus();
     expect(field.onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('the resize handle', () => {
+  // Nothing but a block, so the field opens with it selected.
+  const openOnBlock = async (attrs: Record<string, unknown> = {}) => {
+    const field = renderField({
+      autoFocus: true,
+      value: doc(block({ assetId: 'a1', ...attrs })),
+    });
+    const editor = await field.editor();
+    await waitFor(() => {
+      expect(screen.getByTestId('view')).toHaveAttribute(
+        'data-selected',
+        'true',
+      );
+    });
+    return { field, editor };
+  };
+
+  const handle = () => screen.getByRole('slider', { name: 'Display size' });
+
+  it('is a slider named in English, showing the size the block has', async () => {
+    await openOnBlock({ size: 'medium' });
+
+    expect(handle()).toHaveAttribute('lang', 'en');
+    expect(handle()).toHaveAttribute('aria-valuetext', 'Medium');
+    expect(handle()).toHaveAttribute('aria-valuenow', '1');
+    expect(handle()).toHaveAttribute('aria-valuemin', '0');
+    expect(handle()).toHaveAttribute('aria-valuemax', '3');
+    // Inside the element that the view's frame is drawn round.
+    expect(screen.getByTestId('picture')).toContainElement(handle());
+  });
+
+  it('is not shown while the block is not selected, nor in a field that cannot be edited', async () => {
+    const field = renderField({
+      value: doc(
+        paragraph('Before'),
+        block({ assetId: 'a1' }),
+        paragraph('After'),
+      ),
+    });
+    const editor = await field.editor();
+    // The caret in the text.
+    await field.user.click(within(editor).getByText('After'));
+    await waitFor(() => {
+      expect(screen.getByTestId('view')).toHaveAttribute(
+        'data-selected',
+        'false',
+      );
+    });
+    expect(screen.queryByRole('slider')).toBeNull();
+
+    // Selected, it shows; once the field cannot be edited, it goes.
+    field.change({ value: doc(block({ assetId: 'a1' })), autoFocus: true });
+    expect(
+      await screen.findByRole('slider', { name: 'Display size' }),
+    ).toBeInTheDocument();
+    field.change({
+      value: doc(block({ assetId: 'a1' })),
+      autoFocus: true,
+      readOnly: true,
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('slider')).toBeNull();
+    });
+  });
+
+  it('goes with the frame when focus leaves the field, the block still selected', async () => {
+    const { field } = await openOnBlock();
+    render(<button type="button">Elsewhere</button>);
+    expect(handle()).toBeInTheDocument();
+
+    await field.user.click(screen.getByRole('button', { name: 'Elsewhere' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('slider')).toBeNull();
+    });
+    expect(screen.getByTestId('view')).toHaveAttribute('data-selected', 'true');
+  });
+
+  it.each([
+    ['{ArrowDown}', null, 'large'],
+    ['{ArrowLeft}', null, 'large'],
+    ['{ArrowUp}', 'small', 'medium'],
+    ['{ArrowUp}', 'large', null],
+    ['{ArrowRight}', 'small', 'medium'],
+    ['{Home}', 'large', 'small'],
+    ['{End}', 'small', null],
+  ] as const)(
+    'moves a size at a time with %s, from %s to %s',
+    async (key, from, to) => {
+      const { field } = await openOnBlock({ size: from });
+      act(() => handle().focus());
+
+      await field.user.keyboard(key);
+
+      await waitFor(() => {
+        expect(attributesShown().size).toBe(to);
+      });
+      expect(field.lastDocument()?.content?.[0]).toMatchObject({
+        type: 'assetBlock',
+        attrs: { size: to },
+      });
+      // Focus stays on the handle, which names the new size.
+      expect(handle()).toHaveFocus();
+      expect(handle()).toHaveAttribute(
+        'aria-valuetext',
+        to === null
+          ? 'Full width'
+          : { small: 'Small', medium: 'Medium', large: 'Large' }[to],
+      );
+    },
+  );
+
+  it('changes nothing past either end', async () => {
+    const { field } = await openOnBlock({ size: 'small' });
+    act(() => handle().focus());
+
+    await field.user.keyboard('{ArrowDown}{Home}');
+
+    expect(attributesShown().size).toBe('small');
+    expect(field.onChange).not.toHaveBeenCalled();
+  });
+
+  it('returns to the text with Escape, where one undo takes the size back', async () => {
+    const { field, editor } = await openOnBlock({ size: 'small' });
+    act(() => handle().focus());
+    await field.user.keyboard('{ArrowUp}');
+    await waitFor(() => {
+      expect(attributesShown().size).toBe('medium');
+    });
+
+    await field.user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(editor).toHaveFocus();
+    });
+    expect(screen.getByTestId('view')).toHaveAttribute('data-selected', 'true');
+    await field.user.keyboard(withMod('z'));
+
+    await waitFor(() => {
+      expect(attributesShown().size).toBe('small');
+    });
   });
 });
 

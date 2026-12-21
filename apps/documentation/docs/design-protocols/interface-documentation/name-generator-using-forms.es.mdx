@@ -1,7 +1,7 @@
 ---
 title: Generador de nombres (con formularios)
 navOrder: 2
-translatedFrom: 934353efea43d3178a97f9241a3b4c55b622ada5
+translatedFrom: 69f9f9be035035ee4c6eaad1295c3b8672a3a30e
 ---
 
 <InterfaceSummary type="NameGenerator">
@@ -61,7 +61,7 @@ Con la interfaz «Generador de nombres (con formularios)», el botón de acción
 
 La sección **Personalizar la redacción predeterminada** del editor de la etapa contiene las palabras que leen quienes participan en esta etapa. Cada una empieza con la redacción de Network Canvas, en todos los idiomas para los que Network Canvas la tiene, y puedes cambiarla y traducirla como cualquier otra cadena traducible. Tu protocolo solo conserva la redacción que cambias (consulta [Palabras que aporta Network Canvas](/es/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies)). Un mensaje solo está en la sección mientras está configurada la parte de la etapa a la que pertenece, y una etapa que no tiene ninguno no tiene esta sección.
 
-Cada mensaje puede mostrar el nombre del tipo de nodo de la etapa, tal como lo nombra el libro de códigos, y los avisos de límite también pueden mostrar su número. Cualquiera de los dos se inserta como una píldora con el botón de texto dinámico (piped text) del campo.
+Cada mensaje puede mostrar el nombre del tipo de nodo de la etapa, tal como lo nombra el libro de códigos. El mensaje sobre el número mínimo de nodos también puede mostrar el mínimo, y el mensaje sobre el número máximo de nodos también puede mostrar el máximo. Estos valores son los [atributos contextuales](/es/design-protocols/key-concepts/piped-text#contextual-attributes) de los mensajes: **Tipo de nodo**, **Número mínimo de nodos** y **Número máximo de nodos**. Para insertar uno, pulsa el botón **Atributo** de la barra de herramientas del campo, o escribe `{`. La lista que se abre muestra los atributos contextuales del mensaje en la parte superior, bajo el encabezado **Atributos contextuales**. La redacción del mensaje **Mínimo no alcanzado** tiene que incluir el número mínimo de nodos.
 
 - **Mínimo no alcanzado** se muestra cuando quienes participan intentan continuar antes de haber añadido el número mínimo de nodos que pide la etapa. Solo aparece cuando la etapa tiene un mínimo.
 - **Máximo alcanzado** se muestra cuando quienes participan han añadido el número máximo de nodos que permite la etapa. Solo aparece cuando la etapa tiene un máximo.
@@ -80,7 +80,7 @@ Usa esta interfaz cuando quieras recoger pequeñas cantidades de datos de atribu
 
 <GoodPractice>
 
-Asegúrate de recoger en tu formulario un valor para una variable llamada `name`, para que el [etiquetado de nodos](/es/design-protocols/key-concepts/node-labelling) funcione correctamente.
+Incluye en tu formulario un campo para un atributo de texto llamado `name`, o para otro atributo de texto cuyo nombre contenga «name», para que la [Etiqueta](/es/design-protocols/key-concepts/node-labelling) predeterminada del tipo de nodo muestre el nombre de cada nodo.
 
 </GoodPractice>
 

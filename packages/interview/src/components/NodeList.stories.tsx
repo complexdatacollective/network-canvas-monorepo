@@ -6,6 +6,7 @@ import { Provider } from 'react-redux';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import Heading from '@codaco/fresco-ui/typography/Heading';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -25,30 +26,28 @@ const mockProtocol = {
   id: 'test-protocol',
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
-        displayVariable: NAME,
         variables: {
           [NAME]: {
             name: 'Name',
             type: 'text',
           },
         },
-      },
-      [PLACE]: {
+      }),
+      [PLACE]: withDefaultNodeLabel({
         name: 'Place',
         color: 'node-color-seq-2',
         shape: { default: 'circle' },
-        displayVariable: PLACE_NAME,
         variables: {
           [PLACE_NAME]: {
             name: 'Name',
             type: 'text',
           },
         },
-      },
+      }),
     },
   },
   stages: [

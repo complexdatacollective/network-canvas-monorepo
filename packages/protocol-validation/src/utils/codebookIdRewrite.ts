@@ -118,9 +118,10 @@ const renamedAttributeName = (
  * variable at its new id: every site `schema` tags as an entity type
  * reference or an entity attribute reference, including each attribute text
  * that shows dynamic values names (`ego_<id>`), whose name in the text is
- * rewritten. A layout is renamed in the codebook, at every site `schema` tags
- * as a layout reference, and in every node filter rule naming it. `root` is changed in place: it must be a copy the caller
- * owns.
+ * rewritten, and the attribute that a dynamic attribute's logic reads. A
+ * layout is renamed in the codebook, at every site `schema` tags as a layout
+ * reference, and in every node filter rule naming it. `root` is changed in
+ * place: it must be a copy the caller owns.
  *
  * Every reference is resolved against the document as it was before any
  * renaming, so a variable is renamed by the type that owned it under that
@@ -128,8 +129,7 @@ const renamedAttributeName = (
  * resolves to, as reference validation resolves it, so one key used by two
  * entities can be given two new ids. One whose entity cannot be resolved is
  * renamed only where exactly one entity has a variable with its key. A
- * reference that names nothing in the codebook, and a column of an external
- * data source (`dataSourceColumn`), are left as they are.
+ * reference that names nothing in the codebook is left as it is.
  */
 export const rewriteCodebookIds = (
   schema: z.ZodType,
@@ -203,7 +203,7 @@ export const rewriteCodebookIds = (
         writes.push({ path: hit.path, value: renamed });
       continue;
     }
-    if (!isAttributeHit(hit) || hit.dataSourceColumn) continue;
+    if (!isAttributeHit(hit)) continue;
     // A node rule may name a layout, which keeps the id of the layout
     // variable it was in schema 8 (positions are stored under it). A variable
     // of the rule's own node type under the same key is what the rule names.
@@ -236,6 +236,10 @@ export const rewriteCodebookIds = (
     }
     const newName = renamedAttributeName(hit.inMessage.name, renamed);
     if (newName === undefined) continue;
+    if (hit.asName) {
+      writes.push({ path: hit.path, value: newName });
+      continue;
+    }
     const key = JSON.stringify(hit.path);
     const entry = messageRenames.get(key) ?? {
       path: hit.path,

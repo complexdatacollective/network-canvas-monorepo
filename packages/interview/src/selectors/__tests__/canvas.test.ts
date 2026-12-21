@@ -1,7 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
 
-import { type CurrentProtocol } from '@codaco/protocol-validation';
+import {
+  type CurrentProtocol,
+  type NodeDefinition,
+} from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   edgeSourceProperty,
   edgeTargetProperty,
@@ -50,12 +54,12 @@ const sociogramStore = ({
     codebook: {
       layouts: { [LAYOUT]: { name: 'Layout' } },
       node: {
-        [PERSON]: {
+        [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: {},
-        },
+        }),
       },
       edge: {
         [FRIEND]: { name: 'Friend', color: 'edge-color-seq-1' },

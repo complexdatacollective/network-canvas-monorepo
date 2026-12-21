@@ -91,6 +91,37 @@ const conditionsClaims = [
 ].map((iface) => `${iface}:conditions`);
 
 /**
+ * `functions` (the uses of functions that a stage's text shows and that its
+ * conditions compare) is shared as `conditions` is, and by the same path: the
+ * Shell gives every stage its functions with its conditions and values
+ * (`StageDynamicValues`), and the one text resolver evaluates each use
+ * whatever the stage's type. The DyadCensus suite proves Node number on each
+ * node of the pair on screen and Number of nodes; every other interface
+ * reuses that path unchanged.
+ */
+const functionsClaims = [
+  'AlterEdgeForm',
+  'AlterForm',
+  'Anonymisation',
+  'CategoricalBin',
+  'EgoForm',
+  'FamilyPedigree',
+  'FinishSession',
+  'Geospatial',
+  'Information',
+  'NameGenerator',
+  'NameGeneratorQuickAdd',
+  'NameGeneratorRoster',
+  'Narrative',
+  'NarrativePedigree',
+  'NetworkComposer',
+  'OneToManyDyadCensus',
+  'OrdinalBin',
+  'Sociogram',
+  'TieStrengthCensus',
+].map((iface) => `${iface}:functions`);
+
+/**
  * Family Pedigree options proved by a Storybook interaction test or a unit
  * test, not by an e2e scenario. Each was once claimed by a scenario that
  * repeated that test step for step (the stories run the real Shell and read the
@@ -120,6 +151,7 @@ const familyPedigreeStoryClaims = [
 
 export const sharedSuiteClaims: readonly string[] = [
   ...conditionsClaims,
+  ...functionsClaims,
   ...dynamicValuesClaims,
   ...familyPedigreeStoryClaims,
   'AlterEdgeForm:skipLogic',

@@ -4,8 +4,8 @@ import { withUniqueObjectIds } from '../../../utils/protocolObjectIds.ts';
 import { nameGeneratorPromptSchema, panelsSchema } from '../common/index.ts';
 import { nodeStageSubjectFor } from '../common/subjects.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
-import { localizedMessage, nonBlankText } from '../localized-string.ts';
-import { SUBJECT_ARGUMENTS } from '../stage-wording/subject.ts';
+import { builtInStageWording } from '../localized-string.ts';
+import { NODE_TYPE_BINDING } from '../stage-wording/subject.ts';
 import { baseStageSchema } from './base.ts';
 import {
   nameGeneratorBehavioursSchema,
@@ -30,9 +30,7 @@ export const nameGeneratorQuickAddStage = withUniqueObjectIds(
     // depends on the attribute it fills. The line under the field, which
     // every quick-add stage shows alike, is interface text
     // (`interface-text-wording.ts`).
-    addNamePlaceholder: localizedMessage(nonBlankText(), {
-      arguments: SUBJECT_ARGUMENTS,
-    }).optional(),
+    addNamePlaceholder: builtInStageWording(NODE_TYPE_BINDING),
     ...nameGeneratorWording,
   }),
 );

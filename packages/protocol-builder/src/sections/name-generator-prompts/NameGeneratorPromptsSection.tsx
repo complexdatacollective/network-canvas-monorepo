@@ -20,7 +20,6 @@ import {
   buildExclusiveVariableSlotMap,
   hasValidatedUse,
 } from '../../codebook/variableRoles.ts';
-import { draftFormFieldVariableIds } from '../../codebook/variableValidation.ts';
 import { DynamicTextPreview } from '../../fields/DynamicTextPreview.tsx';
 import { LocalizedRichTextField } from '../../fields/LocalizedStringField.tsx';
 import VariablePickerField from '../../fields/VariablePickerField.tsx';
@@ -38,6 +37,7 @@ import { asLocalizedString } from '../../localization/localizedText.ts';
 import { markdownTextShapeAt } from '../../localization/textShape.ts';
 import { variablesForSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
+import { variablesAskedByForm } from '../form-document/formDocumentValue.ts';
 import PromptsSection from '../PromptsSection.tsx';
 import { useStageSubject } from '../useStageSubject.ts';
 
@@ -49,7 +49,6 @@ const PROMPT_TEXT_SHAPE = markdownTextShapeAt(promptSchema, ['text']);
  */
 const NO_ATTRIBUTES: AttributeValue[] = [];
 const NO_OPTIONS: VariableOption[] = [];
-const NO_VARIABLES: ReadonlySet<string> = new Set();
 
 // The picker is handed to the rows as an open-record renderer, because a row
 // knows nothing about what any control takes. Adapted once, here.
@@ -220,16 +219,15 @@ function AdditionalAttributes({
     [committed],
   );
 
-  // The stage's LIVE form fields, read from the stage form rather than this
-  // dialog's: an attribute a not-yet-saved form field already collects must
-  // not be offered here either.
+  // The stage's LIVE form, read from the stage form rather than this
+  // dialog's: an attribute that a not-yet-saved form field already asks must
+  // not be offered here either, and one whose field has been deleted is
+  // offered again at once.
   const draftFormFields = useStageValue('form.fields');
+  const draftFormContent = useStageValue('form.content');
   const draftValidatedVariables = useMemo(
-    () =>
-      draftFormFields === undefined
-        ? NO_VARIABLES
-        : draftFormFieldVariableIds(draftFormFields),
-    [draftFormFields],
+    () => variablesAskedByForm(draftFormFields, draftFormContent),
+    [draftFormContent, draftFormFields],
   );
 
   // The role map excludes the stage being edited: this form's own unsaved
@@ -270,10 +268,14 @@ function AdditionalAttributes({
       intl,
       committedPicks,
     );
+    // An attribute this stage's form asks is never also a prompt value, and
+    // the form's picker refuses a prompt value in return
+    // (`nameGeneratorFormFields`). A pick this prompt already saved is kept,
+    // so a stage that arrives doing both stays editable and saveable.
     const draftCollected = markListed(
       owned,
       draftValidatedVariables,
-      intl.formatMessage(attributeAvailabilityMessages.draftValidatedHere),
+      intl.formatMessage(attributeAvailabilityMessages.formCollects),
       committedPicks,
     );
     return markCrossClassUses(

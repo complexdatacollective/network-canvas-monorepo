@@ -19,6 +19,7 @@ import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { StageChrome } from '../../components/StageChrome';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
+import { useFormDocument } from '../../forms/useFormDocument';
 import {
   writeSubmissionResult,
   writeSucceeded,
@@ -100,6 +101,8 @@ const NameGenerator = (props: NameGeneratorProps) => {
   const addingRef = useRef(0);
   const [addingCount, setAddingCount] = useState(0);
 
+  const { fields: formFields } = useFormDocument(form ?? undefined);
+
   const useEncryption = useMemo(() => {
     if (
       Object.keys(newNodeAttributes).some(
@@ -114,16 +117,12 @@ const NameGenerator = (props: NameGeneratorProps) => {
       return !!codebookForNodeType[stage.quickAdd]?.encrypted;
     }
 
-    // Check if the form has any variables that are encrypted
-    if (stage.type === 'NameGenerator') {
-      const formVariables = stage.form.fields.map((field) => field.variable);
-      return formVariables.some(
-        (variable) => codebookForNodeType[variable]?.encrypted,
-      );
-    }
-
-    return false;
-  }, [stage, codebookForNodeType, newNodeAttributes]);
+    // Check if the form asks, in the language shown, for an answer that is
+    // encrypted. A question only another language's text asks is not asked.
+    return formFields.some(
+      ({ variable }) => codebookForNodeType[variable]?.encrypted,
+    );
+  }, [stage, codebookForNodeType, newNodeAttributes, formFields]);
 
   useEffect(() => {
     if (useEncryption) {
@@ -161,7 +160,6 @@ const NameGenerator = (props: NameGeneratorProps) => {
     (
       attributes: NcNode[EntityAttributesProperty],
       options?: {
-        allowUnknownAttributes?: boolean;
         modelData?: { [entityPrimaryKeyProperty]: NcNode[EntityPrimaryKey] };
       },
     ) => {
@@ -174,7 +172,6 @@ const NameGenerator = (props: NameGeneratorProps) => {
           // Decided per node rather than by the stage's own fields: a node
           // from a panel's external data can carry encrypted values too.
           useEncryption: writesEncryptedValue(attributes, codebookForNodeType),
-          allowUnknownAttributes: options?.allowUnknownAttributes,
           modelData: options?.modelData,
           currentStep,
         }),
@@ -192,18 +189,17 @@ const NameGenerator = (props: NameGeneratorProps) => {
     [dispatchAddNode],
   );
 
-  useNodeLimits({
+  const readAdding = useCallback(() => addingRef.current, []);
+  const { isFull, hasRoom } = useNodeLimits({
     stageNodeCount,
     minNodes,
     maxNodes,
     minNodesNotice: wording.shown('minNodesNotice'),
     maxNodesNotice: wording.shown('maxNodesNotice'),
     isLastPrompt,
+    adding: addingCount,
+    readAdding,
   });
-
-  // People still being added count toward the maximum, so no one else can be
-  // added while they finish.
-  const maxNodesReached = stageNodeCount + addingCount >= maxNodes;
 
   // Whether a person already counts toward the stage, as `getStageNodeCount`
   // counts: on any of its prompts. Adding them to this prompt does not raise
@@ -229,13 +225,12 @@ const NameGenerator = (props: NameGeneratorProps) => {
 
   // At the maximum only people new to the stage are held back in the panels.
   const isPanelNodeDisabled = useCallback(
-    (node: NcNode) =>
-      encryptionLocked || (maxNodesReached && !countsTowardStage(node)),
-    [encryptionLocked, maxNodesReached, countsTowardStage],
+    (node: NcNode) => encryptionLocked || (isFull && !countsTowardStage(node)),
+    [encryptionLocked, isFull, countsTowardStage],
   );
 
-  // The attributes of a person dropped from a panel, whose external data may
-  // have attributes that are not in the codebook.
+  // The attributes of a person dropped from a panel: one from a panel's data
+  // file carries the attributes that the panel's column mapping stores.
   const attributesOf = (node: NcNode) => ({
     ...node[entityAttributesProperty],
     ...newNodeAttributes,
@@ -267,14 +262,8 @@ const NameGenerator = (props: NameGeneratorProps) => {
     let added = false;
     for (const node of nodes) {
       // Only someone the stage does not count yet can take it past its
-      // maximum. Read from the store rather than the render, so the people
-      // this drop has already added, and those still being added, count.
-      if (
-        !alreadyCounted(node[entityPrimaryKeyProperty]) &&
-        getStageNodeCount(store.getState(), displayedStep) +
-          addingRef.current >=
-          maxNodes
-      ) {
+      // maximum.
+      if (!alreadyCounted(node[entityPrimaryKeyProperty]) && !hasRoom()) {
         continue;
       }
       if (isNetworkNode(node)) {
@@ -289,7 +278,6 @@ const NameGenerator = (props: NameGeneratorProps) => {
       }
 
       const result = await dispatchAddNode(attributesOf(node), {
-        allowUnknownAttributes: true,
         modelData: {
           [entityPrimaryKeyProperty]: node[entityPrimaryKeyProperty],
         },
@@ -397,13 +385,13 @@ const NameGenerator = (props: NameGeneratorProps) => {
           <NodeForm
             selectedNode={selectedNode}
             form={form}
-            disabled={maxNodesReached || encryptionLocked}
+            disabled={isFull || encryptionLocked}
             onClose={clearSelectedNode}
             addNode={addNode}
           />
         ) : (
           <QuickNodeForm
-            disabled={maxNodesReached || encryptionLocked}
+            disabled={isFull || encryptionLocked}
             targetVariable={quickAdd!}
             placeholder={addNamePlaceholder!}
             addNode={addNode}

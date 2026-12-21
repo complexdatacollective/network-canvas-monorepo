@@ -8,11 +8,12 @@ import {
   presentationalTextProps,
   presentationalTextValue,
 } from '../../PresentationalText';
-import { cx } from '../../utils/cva';
+import { cva, cx } from '../../utils/cva';
 import FieldErrors from '../FieldErrors';
 import { FieldLabel } from '../FieldLabel';
 import Hint from '../Hint';
 import { fieldElementIds } from './fieldElements';
+import { fieldLayoutClasses, type InlineControlWidth } from './fieldLayout';
 
 // Exclude event handlers that conflict with Framer Motion
 type ExcludeMotionConflicts<T> = Omit<
@@ -41,6 +42,11 @@ type BaseFieldProps = {
   showErrors?: boolean;
   inline?: boolean;
   /**
+   * How an `inline` field divides its width between its label and its
+   * control while they are side by side (`InlineControlWidth`).
+   */
+  inlineControlWidth?: InlineControlWidth;
+  /**
    * Visually hide the label while keeping it as the control's accessible name.
    * Use when a surrounding heading already names the field, so the redundant
    * visible label is dropped but screen-reader users still hear a name.
@@ -53,6 +59,13 @@ type BaseFieldProps = {
   > &
     Record<`data-${string}`, string | boolean | undefined>;
 };
+
+/**
+ * The space below a field, unless it is the last thing in its container: how
+ * the interview spaces a form's fields, and how the rich text editor spaces a
+ * form's field blocks, so that a form is laid out the same in both.
+ */
+export const fieldSpacingVariants = cva({ base: 'not-last:mb-8' });
 
 /**
  * BaseField provides the shared markup/layout for form fields.
@@ -68,16 +81,22 @@ export function BaseField({
   errors = [],
   showErrors = false,
   inline = false,
+  inlineControlWidth = 'content',
   labelHidden = false,
   children,
   containerProps,
 }: BaseFieldProps) {
   const hasVisibleHint = Boolean(hint ?? validationSummary);
   const elementIds = fieldElementIds(id);
+  const layout = fieldLayoutClasses({ inline, inlineControlWidth });
   return (
     <div
       {...containerProps}
-      className={cx('group/field w-full grow not-last:mb-8', 'flex flex-col')}
+      className={cx(
+        'group/field w-full grow',
+        fieldSpacingVariants(),
+        'flex flex-col',
+      )}
     >
       {/*
         Only `inline` fields query this element (see the `@min-md:`
@@ -94,25 +113,19 @@ export function BaseField({
         quick-add variable picker hit exactly that when picking a variable
         mounted the codebook validation section beside it.
       */}
-      <div className={cx(inline && '@container', 'flex flex-col')}>
-        <div
-          className={cx(
-            // `inline` fields lay out as two columns (label | control) once the
-            // field's own CONTAINER is wide enough, and stack when it's narrow —
-            // a container query, not a viewport breakpoint, so a field adapts to
-            // where it's placed (e.g. a narrow sidebar) rather than the screen.
-            inline && '@min-md:flex-row @min-md:justify-between @min-md:gap-4',
-            'flex flex-col',
-          )}
-        >
+      <div className={layout.container}>
+        {/*
+          `inline` fields lay out as two columns (label | control) once the
+          field's own CONTAINER is wide enough, and stack when it's narrow
+          (`fieldLayoutClasses`).
+        */}
+        <div className={layout.row}>
           <div
             className={cx(
-              inline && 'min-w-0',
+              layout.label,
               // Keep the gap below the label block only when something visible
               // remains there — the label itself, or a hint under a hidden label.
               !inline && (!labelHidden || hasVisibleHint) && 'mb-2',
-              // inline needs bottom margin too, but must correspond to when it switches to stacked layout
-              inline && '@max-md:mb-2',
             )}
           >
             <FieldLabel
@@ -139,7 +152,7 @@ export function BaseField({
               />
             )}
           </div>
-          <div className={cx(inline && 'shrink-0')}>{children}</div>
+          <div className={layout.control}>{children}</div>
         </div>
       </div>
       <FieldErrors

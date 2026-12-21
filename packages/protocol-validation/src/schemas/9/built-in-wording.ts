@@ -114,8 +114,8 @@ const isBuiltInWordingPath = (
 
 /**
  * The paths of text with no translation at all that may not be empty: any
- * but text declared as possibly empty (`mayBeEmpty`) and wording Network
- * Canvas supplies, which a protocol in a language it has no wording in holds
+ * but text declared as possibly empty (`mayBeEmpty`), wording Network
+ * Canvas supplies, which a protocol in a language it has no wording in contains
  * empty until the researcher writes it (`findBuiltInWordingProblems`).
  */
 export const findEmptyTextPaths = (

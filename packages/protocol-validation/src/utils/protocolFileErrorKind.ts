@@ -1,5 +1,6 @@
 import {
   MigrationContentRefusedError,
+  MigrationResourceError,
   MigrationError,
   MigrationNotPossibleError,
   MigrationResultInvalidError,
@@ -8,6 +9,7 @@ import {
   ValidationError,
   VersionMismatchError,
 } from '../migration/errors.ts';
+import { resourceProblemKind } from '../migration/resourceProblem.ts';
 import { NetcanvasInflationLimitError } from './extractProtocol.ts';
 import { MalformedNetcanvasError } from './malformedNetcanvasError.ts';
 
@@ -23,6 +25,10 @@ export type ProtocolFileErrorKind =
   | 'cannotUpgrade'
   | 'upgradeStepFailed'
   | 'upgradeRefusedContent'
+  | 'resourceMissing'
+  | 'dataFileUnreadable'
+  | 'layoutColumnsShareName'
+  | 'layoutColumnsGiveSamePosition'
   | 'missingVersion'
   | 'invalidBeforeUpgrade'
   | 'upgradeFailed';
@@ -91,6 +97,12 @@ export function getProtocolFileErrorKind(
     // before its parent class, whose other cause is a fault of ours.
     if (error instanceof MigrationContentRefusedError) {
       return 'upgradeRefusedContent';
+    }
+    // A data file of the protocol that is missing, cannot be read, or gives
+    // positions that the current version cannot read in the same way: the
+    // researcher changes it in the Architect that made the protocol.
+    if (error instanceof MigrationResourceError) {
+      return resourceProblemKind(error.problem);
     }
     // A migration that returned an invalid document for any other reason has
     // the same consequence for the researcher as one that threw — nothing on

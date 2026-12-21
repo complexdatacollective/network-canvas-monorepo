@@ -172,7 +172,10 @@
    root-computed spacing base is untouched. The print block in
    protocol-summary.css re-bases the whole document by overriding the same
    variable on <html> itself. (Replaces the old html-level base-font-size
-   re-base trick from the pre-migration theme.) */
+   re-base trick from the pre-migration theme.) The summary keeps the theme's
+   fonts in print: a font-family here would reach only the text that no
+   typography component sets in the theme's fonts, so a plain value would
+   print in a different font from the paragraph beside it. */
 @utility protocol-summary-surface {
   --page-size-height: 29.7cm;
   --page-size-width: 21cm;
@@ -181,9 +184,6 @@
 
   @media print {
     color: #000;
-    font-family:
-      -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif,
-      'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
     -webkit-print-color-adjust: exact !important;
   }
 }

@@ -70,10 +70,8 @@ describe('the layout picker', () => {
       'layout',
     );
     const popup = await openAttributePicker(harness.user, field);
-    // A screen reader calls the list what it lists.
-    expect(
-      within(popup).getByRole('group', { name: 'Layouts' }),
-    ).toBeInTheDocument();
+    // A screen reader calls the list by the field's label, not "Attributes".
+    expect(within(popup).getByRole('listbox')).toHaveAccessibleName('Layout');
     expect(
       within(popup).queryByRole('group', { name: 'Attributes' }),
     ).toBeNull();

@@ -60,6 +60,7 @@ import validateProtocol, {
 
 export {
   analyzeProtocolLocalization,
+  expectedLocalesOf,
   type ProtocolLocalizationWarning,
 } from './localization/analyzeProtocolLocalization.ts';
 export {
@@ -81,22 +82,33 @@ export {
   type LocalizationDeclaration,
 } from './localization/localeTag.ts';
 export { isBlankMessage, isBlankText } from './localization/blankText.ts';
-// Localized messages whose translations may use the arguments their setting
-// declares, and the versions an editor shows each one as.
+// The plural categories a whole number selects in a language, which choose a
+// version of wording by a number of things.
 export {
-  composeMessage,
-  findMessageArgumentProblem,
-  findMissingPlacement,
-  missingPlacementsOf,
-  type MessageArgument,
-  type MessageArguments,
-  type MessagePart,
-  type MessageVariant,
-  messageVariants,
-  type MissingPlacement,
+  isPluralCategory,
+  type PluralCategory,
   pluralCategoriesOf,
   pluralCountExamples,
-} from './localization/messageArguments.ts';
+} from './localization/pluralCounts.ts';
+// The values Network Canvas supplies where built-in wording is shown, and how
+// each wording binds its argument names to them.
+export {
+  type BoundWording,
+  type ContextualBinding,
+  type ContextualBindingEntry,
+  contextualBinding,
+  CONTEXTUAL_VALUES,
+  type ContextualValueDefinition,
+  type ContextualValueId,
+  type ContextualValues,
+  type ContextualValuesOf,
+  type ContextualValueType,
+  EVERY_VERSION,
+  findMissingContextualValue,
+  type MissingContextualValue,
+  missingContextualValuesOf,
+  type RequiredPlacements,
+} from './schemas/9/contextual-values.ts';
 // Values from the interview that a stage's text shows (see
 // `schemas/9/dynamic-values.ts`): the one message checker and the versions a
 // message reads for given values.
@@ -109,17 +121,76 @@ export {
   dynamicMessageParts,
   dynamicValueCaseKeysIn,
   dynamicValueNamesIn,
+  messageShowsValues,
   findDynamicValueProblem,
+  type MessagePart,
   MISSING_CASE,
   pluralValueExamples,
 } from './localization/dynamicValueMessages.ts';
+// Text of several lines read as a document: markdown, a form's fields, and
+// logic blocks. The one reader and printer that every consumer uses, and the
+// choice that a logic block or a dynamic attribute makes.
 export {
-  ASSET_BLOCK_ALIGNMENTS,
+  type ContentLogic,
+  type ContentNode,
+  type ContentNodes,
+  fieldIdsIn,
+  type InlineContent,
+  type InlineLogic,
+  type InlineNode,
+  logicBlocksIn,
+  logicSwitchNodes,
+  printContentDocument,
+  readContentDocument,
+  readInlineLogic,
+} from './localization/contentDocument.ts';
+export {
+  fieldBlockMarkdown,
+  renameFieldBlocks,
+} from './localization/fieldBlock.ts';
+// The owners of conditions and functions, and what a save of one
+// leaves out: the one normalisation that the stage editor, the codebook, the
+// translation table and removing a language write an owner with.
+export {
+  ownerOfTextPath,
+  type TextOwnerPath,
+  textOwnersOf,
+} from './utils/textOwners.ts';
+export { withoutUnusedTextDefinitions } from './utils/withoutUnusedDefinitions.ts';
+// What a translatable string is, by where it sits: the one reading of a
+// string's path, so that no reader looks at the segments of the path.
+export {
+  type TextPlace,
+  textPlaceOf,
+  type TextRoot,
+} from './utils/textPlace.ts';
+// Which fields each language's form places: the one rule that the editors,
+// the translation table, validation and the interview read.
+export {
+  fieldIdsInDocument,
+  formFieldPlacement,
+} from './localization/formFieldLocales.ts';
+// Logic: the one model of a logic block and of inline logic, the one choice
+// between its versions, and what it reads.
+export {
+  type Logic,
+  logicReads,
+  type LogicVersion,
+  logicVersions,
+} from './localization/logic.ts';
+export {
+  chooseVersion,
+  type LogicInputs,
+  type LogicValue,
+  type ShownContentBlock,
+  shownContent,
+  shownFieldIds,
+} from './localization/logicChoice.ts';
+export {
   ASSET_BLOCK_DEFAULTS,
   ASSET_BLOCK_KINDS,
   ASSET_BLOCK_SIZES,
   type AssetBlock,
-  type AssetBlockAlignment,
   type AssetBlockAttributes,
   type AssetBlockKind,
   type AssetBlockSize,
@@ -127,14 +198,12 @@ export {
   assetBlocksInMarkdown,
   assetBlocksInMessage,
   assetBlockUrl,
-  isAssetBlockAlignment,
   isAssetBlockKind,
   isAssetBlockSize,
   isAssetBlockUrl,
   readAssetBlockUrl,
 } from './localization/assetBlock.ts';
 export {
-  assetBlockAlignmentShows,
   assetBlockFile,
   assetBlockSettings,
   assetInManifest,
@@ -158,6 +227,7 @@ export {
   type MessageStructureProblem,
   type MessageSwitch,
   type MessageVersion,
+  emptiedSelectVersions,
   messageStructure,
   printMessageStructure,
 } from './localization/messageStructure.ts';
@@ -221,6 +291,7 @@ export {
   type LocalizedStringFormat,
   type LocalizedTextLines,
   type LocalizedTextShape,
+  type TextHeadingLevel,
 } from './schemas/9/localized-string.ts';
 // An Information page drawn as parts, joined into its one text: what the
 // 8 to 9 migration writes, and what a synthetic interview builds.
@@ -236,13 +307,17 @@ export {
   DYNAMIC_VALUE_ROLES,
   DYNAMIC_VALUE_VARIABLE_TYPES,
   type AttributeDynamicValueRole,
+  codebookDefinitionValueContext,
+  conditionsContextOf,
   type DynamicValueForm,
+  type DynamicValueName,
   type DynamicValueReference,
   type DynamicValueRole,
   type DynamicValueSite,
   type DynamicValueSiteContext,
   type DynamicValueStatus,
   type DynamicValueVariable,
+  type DynamicValueWithholding,
   dynamicValueArgumentsAt,
   dynamicValueCaseOf,
   dynamicValueLabelOnlyRolesAt,
@@ -251,8 +326,10 @@ export {
   dynamicValueReferencesIn,
   dynamicValueRolesAt,
   dynamicValueStatus,
+  dynamicValueTypeOf,
   dynamicValueUnshowableReason,
   FALSE_CASE,
+  interfaceTextValueContext,
   INTRINSIC_DYNAMIC_VALUES,
   type IntrinsicDynamicValue,
   isAttributeDynamicValueRole,
@@ -265,11 +342,97 @@ export {
   rewriteDynamicValueReferences,
   TRUE_CASE,
 } from './schemas/9/dynamic-values.ts';
+// Dynamic attributes: values of a codebook entity type, each a name and one
+// line of text with inline logic, among them every node type's Label.
+export {
+  type CodebookDynamicAttribute,
+  type CodebookDynamicAttributes,
+  CodebookDynamicAttributeSchema,
+  CodebookDynamicAttributesSchema,
+  codebookDefinitionsOf,
+  CodebookTextSchema,
+  codebookTextOf,
+  createDynamicAttributeId,
+  DEFAULT_LABEL,
+  definitionKeysIn,
+  type DynamicAttributeOwner,
+  dynamicAttributeMayShow,
+  dynamicAttributesShownBy,
+  dynamicAttributeValueNames,
+  type Label,
+  LABEL_DEFINITION_KEY,
+  LabelSchema,
+} from './schemas/9/dynamic-attributes.ts';
+// What text reads: the one walk of the names it reads, through the
+// conditions, functions, dynamic attributes and node Labels it names.
+export {
+  codebookDynamicAttributeStarts,
+  type TextRead,
+  type TextReadPlace,
+  type TextReadsCodebook,
+  type TextReadsDefinition,
+  type TextReadStart,
+  textReads,
+} from './schemas/9/text-reads.ts';
+// Functions: calculations that Network Canvas provides, each use stored by
+// id beside its owner's conditions.
+export {
+  attributesReadByFunction,
+  createFunctionId,
+  type FindAttributeSearch,
+  findAttributeCandidates,
+  FUNCTION_DEFINITIONS,
+  FUNCTION_KINDS,
+  FUNCTION_RESULT_TYPES,
+  type FunctionDefinition,
+  type FunctionInput,
+  functionInputs,
+  type FunctionKind,
+  type FunctionNodeRole,
+  type FunctionParameterDefinition,
+  functionParameterDefinition,
+  type FunctionParameterLiteralKind,
+  type FunctionParameterProblem,
+  functionParameterProblem,
+  type FunctionParameterValue,
+  type FunctionValueType,
+  FunctionNodeRoleSchema,
+  type Functions,
+  functionReadsDynamicAttribute,
+  FunctionsSchema,
+  type FunctionUse,
+  FunctionUseSchema,
+  valueReadsFunction,
+} from './schemas/9/functions.ts';
+export { encryptedAttributeReadBy } from './schemas/9/function-validation.ts';
+// The default Label: Network Canvas's wording for a node's Label, which
+// every node type starts with; and the one lookup of a node type's Label.
+export {
+  customNodeLabelFromDefault,
+  DEFAULT_NODE_LABEL,
+  DEFAULT_NODE_LABEL_INTERFACE_TEXT,
+  type DefaultNodeLabelArgument,
+  type DefaultNodeLabelDefinitions,
+  defaultNodeLabelMessage,
+  defaultNodeLabelText,
+  defaultNodeLabelValueNames,
+  isDefaultNodeLabel,
+  type NodeLabelDefinition,
+  nodeLabelDefinition,
+  withDefaultNodeLabel,
+} from './schemas/9/default-node-label.ts';
+// One line of markdown, with values between its pieces, as the words it
+// shows.
+export { inlineMarkdownText } from './localization/inlineMarkdownText.ts';
+// The protocol's check of its dynamic attributes.
+export { findDynamicAttributeProblems } from './schemas/9/dynamic-attribute-validation.ts';
 export {
   removedOptionIds,
   withoutRemovedOptionVersions,
+  withoutVersionsForRemovedOptions,
 } from './localization/removedOptionVersions.ts';
-// The conditions text chooses its wording by: a stage's, or a node label's.
+// The conditions text chooses its wording by: a stage's, or a codebook
+// entity type's.
 export {
   type Condition,
   CONDITION_ROLES,
@@ -283,40 +446,35 @@ export {
   EdgeCountComparisons,
   edgeCountNeedsValue,
   type EdgeCountRule,
+  type FunctionRule,
+  FunctionRuleSchema,
   isEdgeCountRule,
+  type ParticipantRule,
+  ParticipantRuleSchema,
 } from './schemas/9/conditions.ts';
-// A node type's own label: its schema, and what it can show.
 export {
-  findNodeLabelProblems,
-  type NodeLabel,
-  NodeLabelSchema,
-  nodeLabelValueContext,
-} from './schemas/9/node-label.ts';
-export {
-  conditionsContextOf,
   dynamicValueContextFor,
   type DynamicValueProblem,
   findDynamicValueProblems,
   findSiteMessageProblem,
   stageDynamicValueContext,
 } from './schemas/9/dynamic-value-validation.ts';
-// What the Family Pedigree's localized messages may use, for an editor of
-// them.
+// The contextual values that the Family Pedigree's wording may show, for an
+// editor of them and for the interview, which supplies them.
 export {
   type CompleteFamilyPedigreeWording,
   type FamilyPedigreeWording,
   isCompleteFamilyPedigreeWording,
-  PEDIGREE_PERSON_ARGUMENTS,
-  PEDIGREE_WORDING_ARGUMENTS,
+  PEDIGREE_PERSON_BINDING,
+  PEDIGREE_WORDING_BINDINGS,
 } from './schemas/9/stages/family-pedigree.ts';
-// The arguments a name generator's limit notices may use, and those of the
-// other words a stage shows about its nodes, for an editor of them.
+// The contextual values a name generator's limit notices may show, and those
+// of the other words a stage shows about its nodes.
 export {
-  MAX_NODES_ARGUMENTS,
-  MIN_NODES_ARGUMENTS,
+  MAX_NODES_BINDING,
+  MIN_NODES_BINDING,
 } from './schemas/9/stages/name-generator.ts';
-export { UNNAMED_LABEL_ARGUMENTS } from './schemas/9/stages/name-generator-roster.ts';
-export { SUBJECT_ARGUMENTS } from './schemas/9/stage-wording/subject.ts';
+export { NODE_TYPE_BINDING } from './schemas/9/stage-wording/subject.ts';
 // The Family Pedigree option labels Network Canvas supplies, written into a
 // protocol by Architect.
 export {
@@ -344,11 +502,10 @@ export {
   type StageNameWording,
   stageNameWordingFor,
 } from './schemas/9/stage-wording/stage-names.ts';
-// The arguments of the Narrative Pedigree's snapshot titles, which the stage
-// editor offers the same placeholders as the schema declares.
+// The contextual values of the Narrative Pedigree's snapshot titles.
 export {
-  SNAPSHOT_CONDITION_ARGUMENTS,
-  SNAPSHOT_INHERITANCE_ARGUMENTS,
+  SNAPSHOT_CONDITION_BINDING,
+  SNAPSHOT_INHERITANCE_BINDING,
 } from './schemas/9/stages/narrative-pedigree.ts';
 // The texts Network Canvas words, which the schema fixes: where a stage holds
 // each setting and whether it applies, and the interface text entries with
@@ -362,7 +519,8 @@ export {
 export {
   INTERFACE_TEXT_MESSAGES,
   type InterfaceText,
-  interfaceTextArguments,
+  interfaceTextContextualValues,
+  interfaceTextShape,
   type InterfaceTextUpdate,
   sharedStageInterfaceTextUsed,
   STAGE_TYPE_INTERFACE_TEXT,
@@ -415,6 +573,7 @@ export {
   resolveAddedText,
 } from './schemas/9/added-text.ts';
 export {
+  creationIndex,
   findTimelineStructureProblems,
   isFinishSessionStage,
   type TimelineStructureProblem,
@@ -453,6 +612,7 @@ export {
   collectLocalizedStringsFromSchema,
   localizedTextShapeAt,
   type LocalizedStringHit,
+  stageTextSiteAt,
 } from './utils/collectLocalizedStrings.ts';
 // The ids of the objects a researcher edits on their own (see
 // `schemas/9/protocol-object-id.ts`): their schema, how a new one is made, and
@@ -499,6 +659,30 @@ export {
   freshenProtocolFragmentIds,
 } from './utils/freshenProtocolFragmentIds.ts';
 export { readRosterCsv } from './utils/readRosterCsv.ts';
+// The columns of a roster's or a panel's data file, and the mapping from
+// those columns to the attributes of the stage's node type.
+export {
+  type ColumnMapping,
+  ColumnMappingSchema,
+  findColumnMappingProblems,
+  stageMapsColumnTo,
+} from './schemas/9/common/data-file-columns.ts';
+export {
+  columnCanBeStoredIn,
+  dataFileAnswer,
+  dataFileOptionColumnsAnswer,
+  dataFilePosition,
+  hasDataFileOption,
+} from './utils/dataFileAnswers.ts';
+export {
+  collectMigrationResources,
+  dataFileAssetIds,
+  DataFileColumnsError,
+  dataFileKindOf,
+  matchColumnsToVariables,
+  type MigrationResources,
+  readDataFileColumns,
+} from './utils/dataFileColumns.ts';
 export {
   findRulesNamingLayout,
   findUnreachableLayoutReads,

@@ -1,7 +1,7 @@
 ---
 title: Validación de campos
 navOrder: 8
-translatedFrom: 8d56580c9c6c255b0e3d82b9b8f4225e88a5634c
+translatedFrom: 6939549a0c8f411ee0b1688516a2469a5cc2481b
 ---
 
 <Definition>
@@ -24,9 +24,9 @@ Las reglas de validación pertenecen al atributo en el libro de códigos, y se a
 - el atributo de nombre de una etapa [«Genealogía familiar»](/es/design-protocols/interface-documentation/family-pedigree), para los nombres que escriben quienes participan. Ahí un nombre siempre se puede dejar en blanco, aunque el atributo sea obligatorio, porque la interfaz guarda una etiqueta como nombre de cualquier persona que se deje sin nombre
 - el atributo de seguimiento «otro» de una pregunta de una etapa [«Clasificación por categorías»](/es/design-protocols/interface-documentation/categorical-bin)
 
-Cada uno de estos lugares tiene una sección **Validación** debajo del selector de atributos, que se abre con las reglas actuales del atributo. Los cambios que hagas ahí se guardan directamente en el libro de códigos: cancelar tus cambios en la etapa no los deshace. Al desactivar la sección se borran las reglas del atributo.
+Cada uno de estos lugares tiene una sección **Validación** debajo del selector de atributos, que enumera las reglas que puede usar el atributo, cada una con una casilla. Las reglas actuales del atributo están marcadas. Para añadir una regla, márcala. Para quitar una regla, desmárcala. Los cambios que hagas ahí se guardan en el libro de códigos cuando guardas la etapa, y se descartan si cancelas tus cambios en la etapa.
 
-Cuando un campo de formulario crea un atributo nuevo, puedes establecer las reglas del nuevo atributo en el mismo cuadro de diálogo antes de guardar el campo, y se guardan junto con él.
+En los formularios de atributos de una etapa [«Compositor de redes»](/es/design-protocols/interface-documentation/network-composer), cada campo se edita en un cuadro de diálogo. Cuando un campo de esos formularios crea un atributo nuevo, puedes establecer las reglas del nuevo atributo en el mismo cuadro de diálogo, y se guardan con el campo.
 
 Las reglas que llevan un número, como un mínimo o un máximo, tienen botones para subir y bajar el valor de uno en uno. Un número que escribas se aplica cuando sales del cuadro o pulsas Intro.
 
@@ -58,7 +58,7 @@ Las opciones de validación disponibles dependen del tipo de [control de entrada
 
 ### Validación de campo obligatorio {#required-field-validation}
 
-La validación de campo obligatorio está disponible para todos los tipos de control de entrada y garantiza que la persona participante dé una respuesta antes de continuar. El campo no se puede dejar vacío ni en blanco. Para configurarla, activa la opción «Obligatorio» en la sección de validación.
+La validación de campo obligatorio está disponible para todos los tipos de control de entrada y garantiza que la persona participante dé una respuesta antes de continuar. El campo no se puede dejar vacío ni en blanco. <AppOnly app="current">Para establecerla, marca **Respuesta obligatoria** en la sección **Validación**.</AppOnly><AppOnly app="classic">Para configurarla, activa la opción «Obligatorio» en la sección de validación.</AppOnly>
 
 Usa la validación de campo obligatorio para los datos esenciales que son fundamentales para tu investigación, las variables que se necesitan en etapas posteriores (como las variables de nombre que se usan como etiquetas) y los campos de consentimiento. No la uses para información opcional que puede no aplicarse a todas las personas participantes, para preguntas delicadas que cada participante debería tener derecho a omitir ni para campos en los que «sin respuesta» es un dato válido.
 
@@ -72,6 +72,16 @@ La validación de longitud mínima garantiza que la respuesta de texto tenga al 
 
 La validación de longitud máxima limita la respuesta de texto a un número determinado de caracteres. Para configurarla, establece un número máximo de caracteres. Úsala cuando los campos de una base de datos tengan limitaciones de tamaño, para mantener una longitud de respuesta homogénea o para animar a dar respuestas concisas. Por ejemplo, podrías limitar los campos de nombre a 50 caracteres. Establece límites razonables que no parezcan arbitrarios, asegúrate de que el tamaño visible del campo refleje el límite de caracteres y ten en cuenta que algunos nombres o descripciones pueden ser legítimamente largos.
 
+<AppOnly app="current">
+
+**Dirección de correo electrónico** exige que la respuesta sea una dirección de correo electrónico, como nombre@example.com. Una dirección de correo electrónico tiene al menos seis caracteres, así que si **Longitud máxima del texto** es inferior a seis, ninguna respuesta puede cumplir las dos reglas.
+
+**Patrón de texto** exige que la respuesta coincida con una expresión regular, que escribes en **Expresión regular**. La respuesta debe contener una coincidencia con la expresión. Para que la expresión coincida con la respuesta completa, empieza la expresión con `^` y termínala con `$`. Por ejemplo, `^[A-Z]{2}\d{4}$` acepta dos letras mayúsculas seguidas de cuatro dígitos, como AB1234. En **Indicación**, describe a la persona participante la respuesta que se espera: la indicación se muestra junto con las demás indicaciones de validación. En **Mensaje de error**, escribe el mensaje que ve la persona participante cuando la respuesta no coincide.
+
+La expresión se interpreta en el modo Unicode de las expresiones regulares de JavaScript (el indicador `u`). En este modo, `\p{L}` coincide con una letra de cualquier alfabeto, así que `^\p{L}+$` acepta un nombre como José o Παύλος. Una barra invertida o bien inicia una secuencia de escape, como `\d` para un dígito o `\p{L}` para una letra, o bien va delante de un carácter que tiene un significado especial en una expresión regular, como `.` o `$`, para que la expresión coincida con ese mismo carácter. No se acepta una barra invertida delante de ningún otro carácter. Architect no acepta una expresión que no sea válida en este modo y, cuando puede, muestra la primera parte de la expresión que este modo no acepta.
+
+</AppOnly>
+
 ### Validación de campos numéricos {#number-field-validation}
 
 La validación de campos numéricos está disponible para los controles Entrada numérica.
@@ -84,20 +94,20 @@ La validación de valor máximo garantiza que el número introducido sea menor o
 
 <AppOnly app="current">
 
-El intervalo de un Selector de fecha se establece en los ajustes del atributo, no como una regla de validación. Quienes participan no pueden elegir una fecha fuera de él.
+En un Selector de fecha, dos reglas de la sección **Validación** establecen el intervalo de fechas entre las que pueden elegir quienes participan. Quienes participan no pueden elegir una fecha fuera de él.
 
 **Fecha más temprana** establece la fecha más temprana que se puede elegir. Úsala para descartar fechas demasiado tempranas, para limitar las respuestas a un periodo de estudio o para que las fechas queden dentro de un marco temporal pertinente. Por ejemplo, podrías exigir que la fecha de una visita sea el 1 de enero de 2020 o posterior.
 
 **Fecha más tardía** establece la fecha más tardía que se puede elegir. Úsala para limitar las respuestas a un periodo de estudio o para que las fechas sean realistas. Para los acontecimientos históricos, establece intervalos adecuados y valora si necesitas precisión (fecha exacta frente a mes y año).
 
-Lo que ocurre cuando dejas vacía una de estas fechas depende de la **Precisión de la fecha** del atributo:
+Lo que ocurre cuando no estableces una de estas fechas depende de la **Precisión de la fecha** del control de entrada:
 
-- Un selector que pide el año y el mes, o solo el año, siempre tiene un intervalo. Si la **Fecha más temprana** está vacía, el intervalo empieza en 1920, y si la **Fecha más tardía** está vacía, termina en la fecha de la entrevista.
-- Un selector que pide una fecha completa (año, mes y día) no tiene ningún intervalo cuando las dos fechas están vacías, así que quienes participan pueden introducir cualquier fecha, incluso una futura. En cuanto estableces al menos una de las dos, la que esté vacía toma el valor predeterminado que se indica arriba para ese extremo.
+- Un selector que pide el año y el mes, o solo el año, siempre tiene un intervalo. Sin una **Fecha más temprana**, el intervalo empieza en 1920, y sin una **Fecha más tardía**, termina en la fecha de la entrevista.
+- Un selector que pide una fecha completa (año, mes y día) no tiene ningún intervalo cuando no se ha establecido ninguna de las dos fechas, así que quienes participan pueden introducir cualquier fecha, incluso una futura. En cuanto estableces al menos una de las dos, la otra toma el valor predeterminado que se indica arriba para ese extremo.
 
-Hay una excepción, sea cual sea la precisión: si la fecha que has establecido ya está más allá del valor predeterminado del extremo vacío, como una **Fecha más temprana** posterior a la fecha de la entrevista, el extremo vacío, en lugar de tomar ese valor, se desplaza más allá de tu fecha, para que el selector siga ofreciendo un intervalo.
+Hay una excepción, sea cual sea la precisión: si la fecha que has establecido ya está más allá del valor predeterminado del extremo que no se ha establecido, como una **Fecha más temprana** posterior a la fecha de la entrevista, ese extremo, en lugar de tomar ese valor, se desplaza más allá de tu fecha, para que el selector siga ofreciendo un intervalo.
 
-Para que una fecha de nacimiento completa no pueda estar en el futuro, establece una **Fecha más temprana**, como el 1 de enero de 1900, y deja vacía la **Fecha más tardía**, para que el intervalo termine en la fecha de la entrevista.
+Para que una fecha de nacimiento completa no pueda estar en el futuro, establece una **Fecha más temprana**, como el 1 de enero de 1900, y no establezcas una **Fecha más tardía**, para que el intervalo termine en la fecha de la entrevista.
 
 </AppOnly>
 
@@ -113,6 +123,26 @@ La validación del fin del intervalo de fechas establece la fecha más tardía q
 
 ### Validación por comparación con otro atributo {#cross-variable-comparison-validation}
 
+<AppOnly app="current">
+
+Algunas reglas de validación comparan la respuesta con la respuesta a _otro_ atributo, en lugar de con un número o una fecha fijos. Para añadir una, marca la regla en la sección **Validación** y después elige el otro atributo en el cuadro de atributo de la fila de la regla. La lista que se abre desde el cuadro contiene los demás atributos del mismo tipo que tiene la persona participante, el nodo o el vínculo. Un atributo que haría imposible cumplir las reglas aparece atenuado y figura en **No disponibles aquí**. Elígelo para ver por qué.
+
+Dos de estas reglas están disponibles para los atributos de texto, numéricos, de fecha, booleanos, ordinales y categóricos. Por ejemplo, usa **Igual que otro atributo** en un campo que pide a la persona participante que confirme una dirección de correo electrónico.
+
+- **Igual que otro atributo**: la respuesta debe ser igual que la respuesta al otro atributo
+- **Diferente de otro atributo**: la respuesta debe ser diferente de la respuesta al otro atributo
+
+Cuatro reglas comparan el orden de las dos respuestas. Están disponibles para los controles Entrada numérica, Selector de fecha, Selector de fecha relativa y Escala analógica visual (escalar).
+
+- **Mayor que otro atributo**: la respuesta debe ser mayor que la respuesta al otro atributo
+- **Menor que otro atributo**: la respuesta debe ser menor que la respuesta al otro atributo
+- **Mayor o igual que otro atributo**: la respuesta debe ser mayor o igual que la respuesta al otro atributo
+- **Menor o igual que otro atributo**: la respuesta debe ser menor o igual que la respuesta al otro atributo
+
+</AppOnly>
+
+<AppOnly app="classic">
+
 La versión 8 del esquema de protocolo añade reglas de validación que comparan un campo con el valor de _otro_ atributo del mismo formulario, en lugar de con un número o una fecha fijos. Están disponibles para los controles Entrada numérica, Selector de fecha, Selector de fecha relativa y Escala analógica visual (escalar). Cuando añades una de estas reglas en el editor de validación, seleccionas la regla y después eliges el atributo con el que comparar en el desplegable «Seleccionar atributo de comparación».
 
 Las reglas disponibles son:
@@ -121,6 +151,8 @@ Las reglas disponibles son:
 - **`lessThanVariable`**: el valor del campo debe ser menor que el valor del atributo de comparación
 - **`greaterThanOrEqualToVariable`**: el valor del campo debe ser mayor o igual que el valor del atributo de comparación
 - **`lessThanOrEqualToVariable`**: el valor del campo debe ser menor o igual que el valor del atributo de comparación
+
+</AppOnly>
 
 Úsalas para imponer relaciones entre campos; por ejemplo, para exigir que una «fecha de fin» sea posterior a una «fecha de inicio», o que un valor «máximo» no sea inferior a un valor «mínimo» recogido antes en el mismo formulario. Como la comparación se hace con un valor introducido durante la entrevista y no con un límite fijo, la regla se adapta a las respuestas de cada participante.
 
@@ -132,7 +164,7 @@ La validación de selecciones mínimas, para los controles Grupo de casillas, ex
 
 La validación de selecciones máximas, para los controles Grupo de casillas, limita el número de opciones que puede seleccionar cada participante a un máximo determinado. Para configurarla, establece un número máximo de selecciones. Úsala para obligar a establecer prioridades, para limitar la respuesta a las opciones preferidas o para atender a restricciones de la base de datos o del análisis. Por ejemplo, podrías pedir «Selecciona tus 3 métodos de contacto preferidos».
 
-La validación de selección obligatoria, para los controles Grupo de opciones y Grupo de botones conmutables, garantiza que se seleccione una opción. Para configurarla, activa la validación «Obligatorio». Úsala cuando haya que elegir una opción o cuando las opciones sean mutuamente excluyentes y una de ellas tenga que aplicarse al caso de la persona participante. Por ejemplo, podrías pedir «Indica tu género».
+La validación de selección obligatoria, para los controles Grupo de opciones y Grupo de botones conmutables, garantiza que se seleccione una opción. <AppOnly app="current">Para configurarla, marca **Respuesta obligatoria** en la sección **Validación**.</AppOnly><AppOnly app="classic">Para configurarla, activa la validación «Obligatorio».</AppOnly> Úsala cuando haya que elegir una opción o cuando las opciones sean mutuamente excluyentes y una de ellas tenga que aplicarse. Por ejemplo, podrías hacer obligatoria la pregunta «Indica tu género».
 
 ## Estrategias de validación {#validation-strategies}
 
@@ -162,9 +194,11 @@ Este enfoque reduce la carga, porque solo se validan los campos pertinentes para
 
 <AppOnly app="current">
 
-Network Canvas incluye un mensaje para cada regla de validación, como «Debes responder a esta pregunta antes de continuar.» para una respuesta obligatoria o «Introduce al menos 3 caracteres.» para una longitud mínima. Los mensajes forman parte de la [redacción de la entrevista](/es/design-protocols/tutorials/translating-your-protocol#interview-text) de tu protocolo, así que cada uno se muestra en el idioma de la entrevista, y puedes cambiar su redacción y traducirlos en la tabla de traducciones.
+Salvo en el caso de **Patrón de texto**, Network Canvas incluye un mensaje para cada regla de validación, como «Debes responder a esta pregunta antes de continuar.» para una respuesta obligatoria o «Introduce al menos 3 caracteres.» para una longitud mínima. Los mensajes forman parte de la [redacción de la entrevista](/es/design-protocols/tutorials/translating-your-protocol#interview-text) de tu protocolo, así que cada uno se muestra en el idioma de la entrevista, y puedes cambiar su redacción y traducirlos en la tabla de traducciones.
 
 Hay una sola redacción para cada regla, compartida por todas las preguntas que usan esa regla, y un mensaje puede mostrar el límite que establece la regla, como la longitud mínima. Tu protocolo solo contiene los mensajes de las reglas que usa, así que solo traduces los mensajes que podría ver una persona participante. Cuando añades una regla a una pregunta, Architect añade su mensaje, y cuando ninguna pregunta usa ya una regla, Architect lo elimina.
+
+Una regla **Patrón de texto** muestra el mensaje de error y la indicación que escribes para ella, que no forman parte de la redacción de la entrevista. En la tabla de traducciones, están en las filas del libro de códigos que llevan el nombre del atributo, como **age › Patrón de texto › Mensaje de error** para un atributo llamado age.
 
 </AppOnly>
 
@@ -197,7 +231,7 @@ Age:
 
 Date of Birth:
 - Type: Date Picker
-- Validation: Required; earliest date: January 1, 1900; latest date: left empty (the date of the interview)
+- Validation: Required; earliest date: January 1, 1900; latest date: not set (the date of the interview)
 - Rationale: Birth date cannot be in the future
 ```
 
@@ -220,7 +254,7 @@ Relationship Description:
 ```
 Last Contact:
 - Type: Date Picker
-- Validation: Required; earliest date: [study start]; latest date: left empty (the date of the interview)
+- Validation: Required; earliest date: [study start]; latest date: not set (the date of the interview)
 - Rationale: Must fall within study period; cannot be future date
 
 Frequency:

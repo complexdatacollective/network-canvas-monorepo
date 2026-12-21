@@ -12,8 +12,8 @@
  *     as repeated [@media_screen]: utilities on every marker would be far
  *     uglier than this single rule
  *
- * Surface-level styles (page dimensions, base font size, print color/font
- * overrides) live in the `protocol-summary-surface` @utility in
+ * Surface-level styles (page dimensions, base font size, print colour)
+ * live in the `protocol-summary-surface` @utility in
  * architect-theme.css. */
 
 :root {

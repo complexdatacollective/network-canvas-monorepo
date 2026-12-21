@@ -306,9 +306,8 @@ export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
  *
  * `"mixed"` and `"false"` are not selected, matching the `aria-pressed:` and
  * `aria-expanded:` variants, which compile to `[aria-…="true"]`. A control
- * that acquires the attribute outside React — or precomputes its classes at
- * module scope, as `RichTextEditor`'s toolbar does — keeps the old behaviour
- * rather than breaking.
+ * that acquires the attribute outside React keeps the old behaviour rather
+ * than breaking.
  */
 const hasAriaSelectedState = ({
   'aria-pressed': pressed,
@@ -498,6 +497,7 @@ export {
   Button,
   ButtonSkeleton,
   buttonVariants,
+  hasAriaSelectedState,
   IconButton,
   iconButtonVariants,
 };

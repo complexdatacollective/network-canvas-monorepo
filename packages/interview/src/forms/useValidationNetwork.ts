@@ -28,6 +28,7 @@ import { useDecryptionScope } from '../interfaces/Anonymisation/useDecryptionSco
 import { makeGetCodebookVariablesForNodeType } from '../selectors/protocol';
 
 const NO_NODES: NcNode[] = [];
+const NO_VARIABLES: readonly string[] = [];
 
 const namesAnotherVariable = (rule: string) =>
   VARIABLE_REFERENCE_VALIDATIONS.some((reference) => reference === rule);
@@ -37,16 +38,19 @@ const namesAnotherVariable = (rule: string) =>
  * the stored answers its rules read: `unique` reads every other person's value
  * for it, and a rule that names another variable falls back to that
  * variable's value stored on the person being edited, so for a new person
- * (`currentEntityId` undefined) it reads none. Each stored value is read as
- * its node records it, so a value stored encrypted under a variable the
- * codebook no longer encrypts counts, and one the codebook encrypts but that
- * was stored in the clear does not.
+ * (`currentEntityId` undefined) it reads none. A rule that names a variable
+ * in `formVariables` compares only with the form's answer to it, never with
+ * its stored value (`getComparisonValue`), so it reads none either. Each
+ * stored value is read as its node records it, so a value stored encrypted
+ * under a variable the codebook no longer encrypts counts, and one the
+ * codebook encrypts but that was stored in the clear does not.
  */
 function comparesEncryptedValues(
   variables: Record<string, Variable>,
   variableId: string,
   nodes: readonly NcNode[],
   currentEntityId: string | undefined,
+  formVariables: readonly string[],
 ): boolean {
   const variable = variables[variableId];
   if (!variable || !('validation' in variable) || !variable.validation) {
@@ -75,6 +79,7 @@ function comparesEncryptedValues(
     ([rule, target]) =>
       namesAnotherVariable(rule) &&
       typeof target === 'string' &&
+      !formVariables.includes(target) &&
       storedEncrypted(target, currentNodes),
   );
 }
@@ -106,13 +111,17 @@ export type ValidationNetwork = Pick<
  * Only a field whose own rules compare with a value stored encrypted waits
  * for the decryption or fails while the key is not in force. Every other
  * field, including the other fields of the same form, compares with the
- * network as stored, or as decrypted once that is done.
+ * network as stored, or as decrypted once that is done. A rule naming one of
+ * `formVariables` compares with the form's answer, not a stored value, so it
+ * needs nothing decrypted: give the same variables as the fields' validation
+ * context gives as its `formVariables`.
  */
 export function useValidationNetwork(
   { codebook, network }: { codebook: Codebook; network: NcNetwork },
   subject: ResolvedSubject | null,
   variableIds: readonly string[],
   currentEntityId: string | undefined,
+  formVariables: readonly string[] = NO_VARIABLES,
 ): {
   contextFor: (variableId: string) => ValidationNetwork;
   passphraseNeeded: boolean;
@@ -132,10 +141,18 @@ export function useValidationNetwork(
           variableId,
           nodesOfType,
           currentEntityId,
+          formVariables,
         ),
       ),
     );
-  }, [network.nodes, nodeType, nodeVariables, variableIds, currentEntityId]);
+  }, [
+    network.nodes,
+    nodeType,
+    nodeVariables,
+    variableIds,
+    currentEntityId,
+    formVariables,
+  ]);
   const comparesEncrypted = comparingVariables.size > 0;
 
   const decrypted = useDecryptedNodes(

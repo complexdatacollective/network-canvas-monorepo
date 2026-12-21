@@ -3,9 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
+  collectLocalizedStringsFromSchema,
+  dynamicValueNameFor,
   PEDIGREE_RELATIONSHIPS_TO_PARTICIPANT,
+  stageSchema,
   type StageType,
 } from '@codaco/protocol-validation';
+import { formOf } from '@codaco/protocol-validation/testing';
 
 import { stageEditorRegistry } from '../../stageEditorRegistry.ts';
 import {
@@ -110,6 +114,8 @@ type MaximalStage = Readonly<{
    * covers the sections that come after it.
    */
   settle?: () => Promise<unknown>;
+  /** Files the stage shows that the fixture protocol does not contain. */
+  assets?: Readonly<Record<string, SectionDoc>>;
   /** Puts in place what the stage needs that the fixture protocol lacks. */
   prepare?: (harness: StageEditorHarness) => void;
   /** Opens what holds fields only while it is open, once the editor is up. */
@@ -120,6 +126,13 @@ type MaximalStage = Readonly<{
    * naming one here is the way to say so rather than to claim it is owned.
    */
   unowned?: readonly string[];
+  /**
+   * Keys the interface's schema has that no valid stage of it can carry: a
+   * dynamic attribute on a stage with no text that can show one, which the
+   * protocol refuses and a save drops, and the condition that only the
+   * dynamic attribute tests, which a save drops with it.
+   */
+  unusable?: readonly string[];
 }>;
 
 const stageName = () => screen.findByRole('textbox', { name: 'Stage name' });
@@ -161,20 +174,41 @@ const mapOptionsOfFixture = (): Record<string, unknown> => {
   return typeof options === 'object' && options !== null ? { ...options } : {};
 };
 
+const CONSENTED = testId('condition/consented');
+const NAME_INITIALS = testId('function/name-initials');
+
 /** What every stage may carry, and no fixture stage does. */
 const EVERY_STAGE = {
   interviewScript: 'Read this to the participant before you begin.',
   skipLogic,
-  // No text here tests it, so it too must survive a save as it was given.
+  // Tested by a logic block, and by nothing else: a save keeps it while the
+  // stage's text tests it (`withTheDefinitionsUsed`), and drops it otherwise.
   conditions: {
-    [testId('condition/consented')]: {
+    [CONSENTED]: {
       rules: [
         {
           id: testId('consented-rule'),
           type: 'ego',
-          options: { attribute: testVariableId('consent'), operator: 'EXISTS' },
+          options: {
+            attribute: fixtureVariableId('ego', 'ego_name'),
+            operator: 'EXISTS',
+          },
         },
       ],
+    },
+  },
+  // The participant's initials, which the stage's text shows
+  // (`withTheDefinitionsUsed`).
+  functions: {
+    [NAME_INITIALS]: {
+      function: 'initials',
+      from: {
+        value: dynamicValueNameFor({
+          kind: 'attribute',
+          role: 'ego',
+          variableId: fixtureVariableId('ego', 'ego_name'),
+        }),
+      },
     },
   },
 };
@@ -191,12 +225,16 @@ const MAXIMAL_STAGES: MaximalStage[] = [
           '',
           'Welcome to this interview.',
           '',
-          '![A map of the regions.](asset:rubberduck?size=large&align=start&autoplay=false&loop=false)',
+          '![A map of the regions.](asset:rubberduck?size=large&autoplay=false&loop=false)',
         ].join('\n'),
       },
       interviewScript: 'Read this aloud.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
+      functions: EVERY_STAGE.functions,
+    },
+    assets: {
+      rubberduck: { name: 'Regions map', type: 'image', source: 'map.png' },
     },
     settle: stageName,
   },
@@ -208,21 +246,20 @@ const MAXIMAL_STAGES: MaximalStage[] = [
       interviewScript: 'Ask about them.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
-      introductionPanel: {
-        title: { 'en-US': 'Introduction' },
-        text: { 'en-US': 'A few questions.' },
-      },
-      form: {
-        fields: [
+      functions: EVERY_STAGE.functions,
+      form: formOf(
+        [
           {
             id: testId('field-1'),
             variable: fixtureVariableId('ego', 'ego_name'),
             prompt: { 'en-US': 'What is your name?' },
             hint: { 'en-US': 'Your full name.' },
             showValidationHints: true,
+            inline: true,
           },
         ],
-      },
+        { locale: 'en-US', before: '## Introduction\n\nA few questions.' },
+      ),
     },
     settle: stageName,
   },
@@ -234,19 +271,22 @@ const MAXIMAL_STAGES: MaximalStage[] = [
       interviewScript: 'Ask about each person.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
+      functions: EVERY_STAGE.functions,
       filter: nodeFilter('stage'),
       subject: { entity: 'node', types: [PERSON] },
-      form: {
-        fields: [
+      form: formOf(
+        [
           {
             id: testId('field-1'),
             variable: personVariable('relationship_to_ego'),
             prompt: { 'en-US': 'Relationship?' },
             hint: { 'en-US': 'How you know them.' },
             showValidationHints: true,
+            inline: true,
           },
         ],
-      },
+        { locale: 'en-US' },
+      ),
     },
     settle: stageName,
   },
@@ -258,19 +298,22 @@ const MAXIMAL_STAGES: MaximalStage[] = [
       interviewScript: 'Ask about each relationship.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
+      functions: EVERY_STAGE.functions,
       filter: edgeFilter('stage'),
       subject: { entity: 'edge', type: KNOWS },
-      form: {
-        fields: [
+      form: formOf(
+        [
           {
             id: testId('field-1'),
             variable: knowsVariable('edgeNotes'),
             prompt: { 'en-US': 'Any notes?' },
             hint: { 'en-US': 'Free text.' },
             showValidationHints: true,
+            inline: true,
           },
         ],
-      },
+        { locale: 'en-US' },
+      ),
     },
     settle: stageName,
   },
@@ -282,18 +325,23 @@ const MAXIMAL_STAGES: MaximalStage[] = [
       interviewScript: 'Guidance.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
+      functions: EVERY_STAGE.functions,
       subject: { entity: 'node', types: [PERSON] },
       form: {
         title: { 'en-US': 'Add a person' },
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: personVariable('name'),
-            prompt: { 'en-US': 'What is their name?' },
-            hint: { 'en-US': 'Their first name.' },
-            showValidationHints: true,
-          },
-        ],
+        ...formOf(
+          [
+            {
+              id: testId('field-1'),
+              variable: personVariable('name'),
+              prompt: { 'en-US': 'What is their name?' },
+              hint: { 'en-US': 'Their first name.' },
+              showValidationHints: true,
+              inline: true,
+            },
+          ],
+          { locale: 'en-US' },
+        ),
       },
       prompts: [
         {
@@ -319,6 +367,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
           id: testId('panel-2'),
           title: { 'en-US': 'From the roster' },
           dataSource: 'roster_data',
+          columnMapping: [{ column: 'name', variable: personVariable('name') }],
         },
       ],
       behaviours: { minNodes: 1, maxNodes: 8 },
@@ -331,7 +380,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
           'You have completed this task. Click the next arrow to continue.',
       },
     },
-    settle: () => screen.findByRole('textbox', { name: 'Form title' }),
+    settle: () => screen.findByRole('textbox', { name: 'Dialog title' }),
   },
 ];
 
@@ -349,6 +398,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'NameGeneratorQuickAdd',
     type: 'NameGeneratorQuickAdd',
+    stageId: fixtureStageId('name-generator-quick-add-1'),
     fields: fixtureMaximal('name-generator-quick-add-1', {
       ...EVERY_STAGE,
       behaviours: { minNodes: 1, maxNodes: 6 },
@@ -364,6 +414,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
           id: testId('quick-add-panel-2'),
           title: { 'en-US': 'From the roster' },
           dataSource: 'roster_data',
+          columnMapping: [{ column: 'name', variable: personVariable('name') }],
         },
       ],
       minNodesNotice: {
@@ -379,11 +430,13 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'NameGeneratorRoster',
     type: 'NameGeneratorRoster',
+    stageId: fixtureStageId('name-generator-roster-1'),
     fields: fixtureMaximal('name-generator-roster-1', EVERY_STAGE),
   },
   {
     interfaceName: 'LanguageChooser',
     type: 'LanguageChooser',
+    stageId: fixtureStageId('language-chooser-1'),
     fields: fixtureMaximal('language-chooser-1', EVERY_STAGE),
   },
   {
@@ -391,14 +444,17 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     // interview ends at a finish stage.
     interfaceName: 'FinishSession',
     type: 'FinishSession',
+    stageId: fixtureStageId('finish'),
     fields: fixtureMaximal('finish', {
       interviewScript: EVERY_STAGE.interviewScript,
       conditions: EVERY_STAGE.conditions,
+      functions: EVERY_STAGE.functions,
     }),
   },
   {
     interfaceName: 'Sociogram',
     type: 'Sociogram',
+    stageId: fixtureStageId('sociogram-1'),
     fields: fixtureMaximal('sociogram-1', {
       ...EVERY_STAGE,
       filter: nodeFilter('stage'),
@@ -407,6 +463,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'NetworkComposer',
     type: 'NetworkComposer',
+    stageId: fixtureStageId('network-composer-1'),
     fields: fixtureMaximal('network-composer-1', {
       ...EVERY_STAGE,
       nodes: [
@@ -435,7 +492,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
         {
           id: testId('composer-edge-1'),
           subject: { entity: 'edge', type: KNOWS },
-          label: { en: 'Connection' },
+          label: { 'en-US': 'Connection' },
           form: {
             fields: [
               {
@@ -453,6 +510,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'DyadCensus',
     type: 'DyadCensus',
+    stageId: fixtureStageId('dyad-census-1'),
     fields: fixtureMaximal('dyad-census-1', {
       ...EVERY_STAGE,
       filter: nodeFilter('stage'),
@@ -461,6 +519,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'TieStrengthCensus',
     type: 'TieStrengthCensus',
+    stageId: fixtureStageId('tie-strength-census-1'),
     fields: fixtureMaximal('tie-strength-census-1', {
       ...EVERY_STAGE,
       filter: nodeFilter('stage'),
@@ -469,6 +528,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'OneToManyDyadCensus',
     type: 'OneToManyDyadCensus',
+    stageId: fixtureStageId('one-to-many-dyad-census-1'),
     fields: fixtureMaximal('one-to-many-dyad-census-1', {
       ...EVERY_STAGE,
       filter: nodeFilter('stage'),
@@ -477,6 +537,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'OrdinalBin',
     type: 'OrdinalBin',
+    stageId: fixtureStageId('ordinal-bin-1'),
     fields: fixtureMaximal('ordinal-bin-1', {
       ...EVERY_STAGE,
       filter: nodeFilter('stage'),
@@ -487,6 +548,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'CategoricalBin',
     type: 'CategoricalBin',
+    stageId: fixtureStageId('categorical-bin-1'),
     fields: fixtureMaximal('categorical-bin-1', {
       ...EVERY_STAGE,
       filter: nodeFilter('stage'),
@@ -499,6 +561,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     type: 'Narrative',
     // A narrative has no filter of its own: each preset narrows the network
     // for itself, so the first preset carries one.
+    stageId: fixtureStageId('narrative-1'),
     fields: fixtureMaximal('narrative-1', {
       ...EVERY_STAGE,
       presets: narrativePresetsOfFixture().map((preset, index) =>
@@ -509,6 +572,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'Geospatial',
     type: 'Geospatial',
+    stageId: fixtureStageId('geospatial-1'),
     fields: fixtureMaximal('geospatial-1', {
       ...EVERY_STAGE,
       filter: nodeFilter('stage'),
@@ -532,15 +596,16 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
           .nodeConfiguration as SectionDoc),
         relationshipToParticipantAttribute: FM_RELATIONSHIP,
       },
-      form: {
-        fields: [
+      form: formOf(
+        [
           {
             id: testId('field-1'),
             variable: FM_OCCUPATION,
             prompt: { 'en-US': 'What do they do?' },
           },
         ],
-      },
+        { locale: 'en-US' },
+      ),
       completeness: {
         scope: 'thirdDegree',
         enforcement: 'recommended',
@@ -584,6 +649,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'NarrativePedigree',
     type: 'NarrativePedigree',
+    stageId: fixtureStageId('narrative-pedigree-1'),
     fields: fixtureMaximal('narrative-pedigree-1', {
       ...EVERY_STAGE,
       showAtRiskStatuses: true,
@@ -599,6 +665,7 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
   {
     interfaceName: 'Anonymisation',
     type: 'Anonymisation',
+    stageId: fixtureStageId('anonymisation-1'),
     fields: fixtureMaximal('anonymisation-1', EVERY_STAGE),
   },
 ];
@@ -620,11 +687,107 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
  * stages — including its reach into nested keys, which is where a maximal
  * stage has most of its content.
  */
+/**
+ * `fields` with `replace` made of the English of the text at `path`.
+ */
+const withTextAt = (
+  fields: SectionDoc,
+  path: readonly (string | number)[],
+  replace: (english: string) => string,
+): SectionDoc => {
+  const write = (container: unknown, at: readonly string[]): unknown => {
+    const [head, ...tail] = at;
+    if (head === undefined) {
+      const value =
+        typeof container === 'object' && container !== null
+          ? (container as Record<string, unknown>)
+          : {};
+      const english = value['en-US'];
+      return {
+        ...value,
+        'en-US': replace(typeof english === 'string' ? english : ''),
+      };
+    }
+    if (Array.isArray(container)) {
+      return container.map((item, index) =>
+        String(index) === head ? write(item, tail) : item,
+      );
+    }
+    const record =
+      typeof container === 'object' && container !== null
+        ? (container as Record<string, unknown>)
+        : {};
+    return { ...record, [head]: write(record[head], tail) };
+  };
+  return write(fields, path.map(String)) as SectionDoc;
+};
+
+/**
+ * `stage` with its function shown at the end of the first line of the first
+ * text of the stage's own that can show values, and is not only a block (a
+ * field or an asset alone in its paragraph), and its condition tested by a
+ * logic block after the first text of several lines that can show values. A
+ * save drops a function or a condition that no text uses, so a stage that
+ * declares one has to use it; a stage with no text that can is left without.
+ */
+const withTheDefinitionsUsed = (stage: MaximalStage): MaximalStage => {
+  const { type } = stage;
+  let { fields } = stage;
+  const unusable: string[] = [];
+  const hits = collectLocalizedStringsFromSchema(
+    stageSchema,
+    { ...fields, type },
+    'owner',
+  ).filter(({ dynamicValues }) => dynamicValues !== undefined);
+
+  if (fields.functions !== undefined) {
+    const shown = `{${dynamicValueNameFor({ kind: 'function', id: NAME_INITIALS })}}`;
+    const hit = hits.find(
+      ({ value }) =>
+        typeof value['en-US'] === 'string' && !value['en-US'].startsWith('!['),
+    );
+    if (hit === undefined) {
+      const { functions: _unusable, ...usable } = fields;
+      fields = usable;
+      unusable.push('functions');
+    } else {
+      fields = withTextAt(fields, hit.path, (english) => {
+        const [first = '', ...rest] = english.split('\n');
+        return [`${first} ${shown}`, ...rest].join('\n');
+      });
+    }
+  }
+
+  if (fields.conditions !== undefined) {
+    const tested = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: CONSENTED,
+    });
+    const hit = hits.find(
+      ({ format, lines }) => format === 'markdown' && lines === 'multiple',
+    );
+    if (hit === undefined) {
+      const { conditions: _testedByNothing, ...usable } = fields;
+      fields = usable;
+      unusable.push('conditions');
+    } else {
+      fields = withTextAt(fields, hit.path, (english) =>
+        [
+          english,
+          `{${tested}, select, true {Thank you for agreeing.} other {Please agree first.}}`,
+        ].join('\n\n'),
+      );
+    }
+  }
+
+  return { ...stage, fields, ...(unusable.length > 0 && { unusable }) };
+};
+
 /** Both kinds of case, as one list: nothing below cares which it is. */
 const EVERY_MAXIMAL_STAGE: MaximalStage[] = [
   ...MAXIMAL_STAGES,
   ...FIXTURE_MAXIMAL_STAGES,
-];
+].map(withTheDefinitionsUsed);
 
 describe('a maximal stage of each interface', () => {
   /**
@@ -653,8 +816,10 @@ describe('a maximal stage of each interface', () => {
    */
   it.each(EVERY_MAXIMAL_STAGE)(
     '$interfaceName: carries every key its schema declares',
-    ({ type, fields }) => {
-      expect(Object.keys(fields).toSorted()).toEqual(schemaKeysFor(type));
+    ({ type, fields, unusable = [] }) => {
+      expect(Object.keys(fields).toSorted()).toEqual(
+        schemaKeysFor(type).filter((key) => !unusable.includes(key)),
+      );
     },
   );
 
@@ -665,6 +830,7 @@ describe('a maximal stage of each interface', () => {
       stageId,
       fields,
       settle,
+      assets,
       prepare,
       reveal,
       unowned = [],
@@ -677,6 +843,7 @@ describe('a maximal stage of each interface', () => {
           type,
           fields,
         },
+        ...(assets === undefined ? {} : { assets }),
       });
       prepare?.(harness);
       await (settle ?? stageName)();

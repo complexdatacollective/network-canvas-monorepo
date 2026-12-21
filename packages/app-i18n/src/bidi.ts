@@ -66,6 +66,20 @@ const needsIsolation = (value: string, direction: TextDirection): boolean =>
   value !== '' && (direction === 'rtl' || RIGHT_TO_LEFT_TEXT.test(value));
 
 /**
+ * `value` between a first-strong isolate and its pop where it has to be
+ * isolated to keep its place in a sentence written in `direction` (the rule
+ * that a message applies to the values it is given), and unchanged
+ * otherwise.
+ */
+export const isolatedText = (
+  value: string,
+  direction: TextDirection,
+): string =>
+  needsIsolation(value, direction)
+    ? `${FIRST_STRONG_ISOLATE}${value}${POP_DIRECTIONAL_ISOLATE}`
+    : value;
+
+/**
  * The names of the arguments in `values` whose text has to be isolated in a
  * sentence written in `direction`. Only text is: a number, a date or a time is
  * formatted by Intl for the locale and has no direction of its own to

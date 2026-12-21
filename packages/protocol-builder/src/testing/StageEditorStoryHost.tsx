@@ -10,7 +10,9 @@ import {
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  creationIndex,
   isProtocolObjectId,
+  type NodeDefinition,
   type StageType,
 } from '@codaco/protocol-validation';
 
@@ -47,16 +49,24 @@ export type StageEditorStoryHostProps = Readonly<{
    */
   stageId: string;
   /**
-   * A stage to add to the protocol, at the end of the interview, for an
-   * interface the fixture holds no stage of.
+   * A stage to add to the protocol, for an interface the fixture holds no
+   * stage of. It goes where a host would put a new stage of its type
+   * (`creationIndex`): before the finish stage, where a participant can reach
+   * it.
    */
   stage?: Readonly<{ type: StageType; fields: SectionDoc }>;
   /** The languages the protocol declares, in place of the fixture's own. */
   localization?: ProtocolLocalization;
   /** Layouts to add to the codebook, keyed by layout id. */
   layouts?: Readonly<Record<string, SectionDoc>>;
-  /** Node types to add to the codebook or replace in it, keyed by type id. */
-  nodeTypes?: Readonly<Record<string, SectionDoc>>;
+  /**
+   * Node types to add to the codebook or replace in it, keyed by type id.
+   *
+   * Typed as the codebook's own definitions: the read model leaves out a type
+   * that its schema refuses, so a story seeding one would otherwise find the
+   * type missing from every picker and summary, far from the cause.
+   */
+  nodeTypes?: Readonly<Record<string, NodeDefinition>>;
   /** Edge types to add to the codebook or replace in it, keyed by type id. */
   edgeTypes?: Readonly<Record<string, SectionDoc>>;
   /**
@@ -149,23 +159,21 @@ export function StageEditorStoryHost({
   createResourceId,
   collaboratorRevision,
 }: StageEditorStoryHostProps) {
-  if (addedStage !== undefined && !isProtocolObjectId(named)) {
-    throw new Error(
-      `A story adding a stage files it under a protocol object id, not "${named}".`,
-    );
-  }
-  const stageId = addedStage === undefined ? loadFixtureStage(named).id : named;
+  const stageId = storyStageId(named, addedStage);
   const [saved, setSaved] = useState<SectionDoc | null>(null);
   const [host] = useState(() => {
-    const assetManifest = { ...fixtureAssetManifest(), ...assets };
+    const sections = storyProtocolSections({
+      stageId: named,
+      stage: addedStage,
+      localization,
+      layouts,
+      nodeTypes,
+      edgeTypes,
+      assets,
+    });
+    const assetManifest = sections[sectionId({ kind: 'assets' })] ?? {};
     const built = createInMemoryHost({
-      sections: {
-        ...storySections(stageId, addedStage, localization, layouts, {
-          node: nodeTypes,
-          edge: edgeTypes,
-        }),
-        [sectionId({ kind: 'assets' })]: assetManifest,
-      },
+      sections,
       // Both places a resource has to exist to be referenced, as
       // `renderStageEditor` seeds them: the manifest says a file is there, and
       // the gateway holds its bytes. `inspect` reads a network file rather than
@@ -269,6 +277,53 @@ const hostChrome: StageEditorActions = ({ formId, readOnly }) => (
   </>
 );
 
+/** The id of the stage a story opens, as {@link StageEditorStoryHost} files it. */
+const storyStageId = (
+  named: string,
+  addedStage: StageEditorStoryHostProps['stage'],
+): string => {
+  if (addedStage === undefined) return loadFixtureStage(named).id;
+  if (!isProtocolObjectId(named)) {
+    throw new Error(
+      `A story adding a stage files it under a protocol object id, not "${named}".`,
+    );
+  }
+  return named;
+};
+
+/**
+ * Every section of the protocol a story opens: the fixture's, with the story's
+ * own stage, languages, layouts, entity types and asset manifest entries in
+ * them. What {@link StageEditorStoryHost} serves, so a test can put a story's
+ * protocol to the schema without rendering it.
+ */
+export function storyProtocolSections(
+  props: Pick<
+    StageEditorStoryHostProps,
+    | 'stageId'
+    | 'stage'
+    | 'localization'
+    | 'layouts'
+    | 'nodeTypes'
+    | 'edgeTypes'
+    | 'assets'
+  >,
+): Record<string, SectionDoc> {
+  return {
+    ...storySections(
+      storyStageId(props.stageId, props.stage),
+      props.stage,
+      props.localization,
+      props.layouts,
+      { node: props.nodeTypes, edge: props.edgeTypes },
+    ),
+    [sectionId({ kind: 'assets' })]: {
+      ...fixtureAssetManifest(),
+      ...props.assets,
+    },
+  };
+}
+
 /**
  * The fixture's sections, with the story's own stage, languages, layouts and
  * entity types in them.
@@ -305,10 +360,21 @@ function storySections(
     };
     const order = sectionId({ kind: 'stageOrder' });
     const stored = sections[order]?.stages;
-    const stages = Array.isArray(stored) ? stored : [];
-    sections[order] = {
-      stages: stages.includes(stageId) ? stages : [...stages, stageId],
-    };
+    const stages = Array.isArray(stored)
+      ? stored.filter((entry): entry is string => typeof entry === 'string')
+      : [];
+    if (!stages.includes(stageId)) {
+      const stageTypes = stages.map((id) => {
+        const type = sections[sectionId({ kind: 'stage', stageId: id })]?.type;
+        return { type: typeof type === 'string' ? type : '' };
+      });
+      stages.splice(
+        creationIndex(stageTypes, { type: stage.type }, undefined),
+        0,
+        stageId,
+      );
+    }
+    sections[order] = { stages };
   }
   return sections;
 }

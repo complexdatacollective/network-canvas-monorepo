@@ -142,7 +142,6 @@ describe('the analytics event catalogue', () => {
         attributeData: {},
         modelData: { stageId: 's1' },
         currentStep: 1,
-        allowUnknownAttributes: true,
       } as never) as never,
     );
     await store.dispatch(

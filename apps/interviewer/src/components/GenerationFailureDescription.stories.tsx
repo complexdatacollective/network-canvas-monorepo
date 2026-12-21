@@ -44,7 +44,6 @@ function FailureToast({ conflictCount }: { conflictCount: number }) {
     shownFor.current = conflictCount;
     const error = new SyntheticDataConstraintError(
       makeConflicts(conflictCount),
-      'this protocol declares validation rules that cannot all be satisfied together',
     );
     toast.add({
       title: 'Generation failed',

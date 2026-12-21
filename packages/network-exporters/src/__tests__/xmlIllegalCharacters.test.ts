@@ -6,7 +6,8 @@ import {
 } from '@xmldom/xmldom';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -16,6 +17,7 @@ import type { InterviewExportInput } from '../input';
 import type { ExportOptions } from '../options';
 import type { ExportWarning } from '../output';
 import { runRecordedExport } from './exportHarness';
+import { currentProtocolWording } from './suppliedWordingFixture';
 import { testOptionId, testTypeId, testVariableId } from './testIds';
 
 // Built from code points so that no control character sits in this source.
@@ -41,36 +43,38 @@ const codebook: Codebook = {
     },
   },
   node: {
-    [testTypeId('person')]: {
-      // A name with a character XML cannot hold, as a schema 8 protocol can
-      // have.
-      name: `Per${control}son`,
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {
-        [testVariableId('p-nick')]: { name: 'Nickname', type: 'text' },
-        [testVariableId('p-odd')]: {
-          name: `Odd${control}name`,
-          type: 'text',
-        },
-        [testVariableId('p-colour')]: {
-          name: 'Colour',
-          type: 'categorical',
-          options: [
-            {
-              id: testOptionId('Colour/red'),
-              label: { en: 'Red' },
-              value: 'red',
-            },
-            {
-              id: testOptionId('Colour/blue'),
-              label: { en: 'Blue' },
-              value: 'blue',
-            },
-          ],
+    [testTypeId('person')]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>(
+      {
+        // A name with a character XML cannot hold, as a schema 8 protocol can
+        // have.
+        name: `Per${control}son`,
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [testVariableId('p-nick')]: { name: 'Nickname', type: 'text' },
+          [testVariableId('p-odd')]: {
+            name: `Odd${control}name`,
+            type: 'text',
+          },
+          [testVariableId('p-colour')]: {
+            name: 'Colour',
+            type: 'categorical',
+            options: [
+              {
+                id: testOptionId('Colour/red'),
+                label: { en: 'Red' },
+                value: 'red',
+              },
+              {
+                id: testOptionId('Colour/blue'),
+                label: { en: 'Blue' },
+                value: 'blue',
+              },
+            ],
+          },
         },
       },
-    },
+    ),
   },
   edge: {
     [testTypeId('knows')]: {
@@ -209,6 +213,7 @@ const runExport = (
     name: `Protocol${control}`,
     codebook,
     layoutNodeTypes: {},
+    ...currentProtocolWording,
   });
 
 describe('GraphML files for answers holding characters XML cannot store', () => {

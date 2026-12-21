@@ -1,21 +1,21 @@
 import { isEqual } from 'es-toolkit';
 import { z } from 'zod/mini';
 
-import type { IntlShape } from '@codaco/app-i18n/messages';
 import type {
   CustomFieldValidation,
   FieldValue,
 } from '@codaco/fresco-ui/form/store/types';
 import { suppliedInterfaceText } from '@codaco/interview/supplied-wording';
 import {
-  interfaceTextArguments,
+  findSiteMessageProblem,
+  interfaceTextContextualValues,
   type InterfaceTextUpdate,
+  interfaceTextValueContext,
   lacksDefaultLanguageText,
   type LocalizedString,
   sharedStageInterfaceTextUsed,
 } from '@codaco/protocol-validation';
 
-import { localizedMessageProblemText } from '../fields/LocalizedMessageField.tsx';
 import {
   isLocalizedString,
   type ProtocolLocalization,
@@ -208,22 +208,27 @@ export function pendingSharedWording(
 
 /**
  * Why a shared word cannot be saved as it reads, or undefined when it can:
- * every one needs words in the protocol's default language, and one that
- * shows values has to show them as its declaration allows. The rule every
- * shared word a stage save writes is held to.
+ * every one needs words in the protocol's default language, and each
+ * translation may show only what interface text can show (its own
+ * contextual attributes and the interview attributes), and must show the
+ * contextual attributes that its wording requires (`findSiteMessageProblem`).
+ * The rule every shared word a stage save writes is held to.
  */
 function sharedWordingProblem(
   group: string,
   key: string,
   value: LocalizedString,
   defaultLocale: string,
-  intl: IntlShape,
 ): string | undefined {
   if (lacksDefaultLanguageText(value, defaultLocale)) return REQUIRED;
-  const declaration = interfaceTextArguments(group, key);
-  return declaration === undefined
-    ? undefined
-    : localizedMessageProblemText(value, declaration, intl);
+  const context = interfaceTextValueContext(
+    interfaceTextContextualValues(group, key),
+  );
+  for (const [locale, message] of Object.entries(value)) {
+    const problem = findSiteMessageProblem(message, context, locale);
+    if (problem !== undefined) return problem;
+  }
+  return undefined;
 }
 
 /**
@@ -241,20 +246,13 @@ export function sharedWordingValidation(
   key: string,
   held: LocalizedString | undefined,
   defaultLocale: string,
-  intl: IntlShape,
 ): CustomFieldValidation {
   return {
     schema: z.unknown().check(
       z.superRefine((value, ctx) => {
         if (!isLocalizedString(value)) return;
         if (held !== undefined && isEqual(value, held)) return;
-        const problem = sharedWordingProblem(
-          group,
-          key,
-          value,
-          defaultLocale,
-          intl,
-        );
+        const problem = sharedWordingProblem(group, key, value, defaultLocale);
         if (problem !== undefined) {
           ctx.addIssue({ code: 'custom', input: value, message: problem });
         }
@@ -271,16 +269,9 @@ export function sharedWordingValidation(
 export function sharedWordingIssues(
   updates: readonly InterfaceTextUpdate[],
   defaultLocale: string,
-  intl: IntlShape,
 ): SectionValidationIssue[] {
   return updates.flatMap(({ group, key, value }) => {
-    const problem = sharedWordingProblem(
-      group,
-      key,
-      value,
-      defaultLocale,
-      intl,
-    );
+    const problem = sharedWordingProblem(group, key, value, defaultLocale);
     return problem === undefined
       ? []
       : [

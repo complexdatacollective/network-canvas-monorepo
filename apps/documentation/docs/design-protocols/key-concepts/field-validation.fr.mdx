@@ -1,7 +1,7 @@
 ---
 title: Validation des champs
 navOrder: 8
-translatedFrom: 8d56580c9c6c255b0e3d82b9b8f4225e88a5634c
+translatedFrom: 6939549a0c8f411ee0b1688516a2469a5cc2481b
 ---
 
 <Definition>
@@ -24,9 +24,9 @@ Les règles de validation appartiennent à l’attribut dans le livre de codes (
 - l’attribut de nom d’une étape [« Arbre généalogique »](/fr/design-protocols/interface-documentation/family-pedigree), pour les noms que saisissent les personnes participantes. Un nom peut toujours y être laissé vide, même quand l’attribut est obligatoire, car l’interface enregistre un libellé comme nom de toute personne laissée sans nom
 - l’attribut complémentaire « autre » d’une consigne d’une étape [« Classement par catégories »](/fr/design-protocols/interface-documentation/categorical-bin)
 
-Chacun de ces endroits comporte une section **Validation** sous le sélecteur d’attribut, qui s’ouvre sur les règles actuelles de l’attribut. Les modifications qui y sont faites sont écrites directement dans le livre de codes : annuler vos modifications de l’étape ne les défait pas. Désactiver la section efface les règles de l’attribut.
+Chacun de ces endroits comporte une section **Validation** sous le sélecteur d’attribut, qui liste les règles que l’attribut peut utiliser, chacune avec une case à cocher. Les règles actuelles de l’attribut sont cochées. Pour ajouter une règle, cochez-la. Pour retirer une règle, décochez-la. Les modifications qui y sont faites sont enregistrées dans le livre de codes lorsque vous enregistrez l’étape, et elles sont abandonnées si vous annulez vos modifications de l’étape.
 
-Lorsqu’un champ de formulaire crée un nouvel attribut, vous pouvez définir les règles du nouvel attribut dans la même boîte de dialogue avant d’enregistrer le champ, et elles sont enregistrées avec lui.
+Dans les formulaires d’attributs d’une étape [« Compositeur de réseau »](/fr/design-protocols/interface-documentation/network-composer), chaque champ se modifie dans une boîte de dialogue. Lorsqu’un champ y crée un nouvel attribut, vous pouvez définir les règles du nouvel attribut dans la même boîte de dialogue, et elles sont enregistrées avec le champ.
 
 Les règles qui prennent un nombre, comme un minimum ou un maximum, disposent de boutons pour augmenter et diminuer la valeur d’une unité. Un nombre que vous saisissez est appliqué lorsque vous quittez la zone ou appuyez sur Entrée.
 
@@ -58,7 +58,7 @@ Les options de validation disponibles dépendent du type de [commande de saisie]
 
 ### Validation des champs obligatoires {#required-field-validation}
 
-La validation des champs obligatoires est disponible pour tous les types de commandes de saisie et garantit que la personne participante donne une réponse avant de continuer. Le champ ne peut pas être laissé vide. Pour la configurer, activez l’option « Obligatoire » dans la section de validation.
+La validation des champs obligatoires est disponible pour tous les types de commandes de saisie et garantit que la personne participante donne une réponse avant de continuer. Le champ ne peut être ni laissé vide ni rempli uniquement d’espaces. <AppOnly app="current">Pour la définir, cochez **Réponse obligatoire** dans la section **Validation**.</AppOnly><AppOnly app="classic">Pour la configurer, activez l’option « Obligatoire » dans la section de validation.</AppOnly>
 
 Utilisez la règle « Obligatoire » pour les données essentielles à votre recherche, les variables nécessaires aux étapes suivantes (comme les variables de nom utilisées comme libellés) et les champs de consentement. Ne l’utilisez pas pour des informations facultatives qui peuvent ne pas concerner toutes les personnes participantes, pour des questions sensibles que les personnes participantes doivent avoir le droit de passer, ni pour des champs où l’absence de réponse est une donnée valable.
 
@@ -72,6 +72,16 @@ La validation de longueur minimale garantit que la réponse textuelle contient a
 
 La validation de longueur maximale limite la réponse textuelle à un nombre donné de caractères. Pour la configurer, définissez un nombre maximal de caractères. Utilisez-la en cas de limites de taille des champs d’une base de données, pour garder des réponses de longueur homogène ou pour encourager des réponses concises. Par exemple, vous pourriez limiter les champs de nom à 50 caractères. Fixez des limites raisonnables qui ne semblent pas arbitraires, veillez à ce que la taille visible du champ corresponde à la limite de caractères et gardez à l’esprit que certains noms ou certaines descriptions peuvent légitimement être longs.
 
+<AppOnly app="current">
+
+La règle **Adresse e-mail** exige que la réponse soit une adresse e-mail, comme nom@example.com. Une adresse e-mail comporte au moins six caractères : si la règle **Longueur de texte maximale** est fixée à moins de six, aucune réponse ne peut donc satisfaire les deux règles.
+
+La règle **Modèle de texte** exige que la réponse corresponde à une expression régulière, que vous écrivez sous **Expression régulière**. La réponse doit contenir une correspondance avec l’expression. Pour que l’expression corresponde à toute la réponse, commencez-la par `^` et terminez-la par `$`. Par exemple, `^[A-Z]{2}\d{4}$` accepte deux lettres majuscules suivies de quatre chiffres, comme AB1234. Sous **Indication**, décrivez à la personne participante la réponse attendue : l’indication est affichée avec les autres indications de validation. Sous **Message d’erreur**, écrivez le message que voit la personne participante lorsque la réponse ne correspond pas.
+
+L’expression est lue dans le mode Unicode des expressions régulières JavaScript (l’indicateur `u`). Dans ce mode, `\p{L}` correspond à une lettre de n’importe quel alphabet : `^\p{L}+$` accepte donc un nom comme José ou Παύλος. Une barre oblique inverse commence une séquence d’échappement, comme `\d` pour un chiffre ou `\p{L}` pour une lettre, ou bien précède un caractère qui a une signification particulière dans une expression régulière, comme `.` ou `$`, pour que ce caractère soit reconnu tel quel. Une barre oblique inverse placée devant tout autre caractère n’est pas acceptée. Architect n’accepte pas une expression qui n’est pas valide dans ce mode et, lorsqu’il le peut, il affiche la première partie de l’expression que ce mode n’accepte pas.
+
+</AppOnly>
+
 ### Validation des champs numériques {#number-field-validation}
 
 La validation des champs numériques est disponible pour les commandes « Saisie numérique ».
@@ -84,20 +94,20 @@ La validation de valeur maximale garantit que le nombre saisi est inférieur ou 
 
 <AppOnly app="current">
 
-La plage d’un « Sélecteur de date » se définit dans les paramètres de l’attribut plutôt que sous forme de règle de validation. Les personnes participantes ne peuvent pas choisir une date en dehors de cette plage.
+Pour un « Sélecteur de date », deux règles de la section **Validation** définissent la plage de dates parmi lesquelles les personnes participantes peuvent choisir. Les personnes participantes ne peuvent pas choisir une date en dehors de cette plage.
 
 **Date minimale** définit la date la plus ancienne qui peut être choisie. Utilisez-la pour exclure des dates trop anciennes, pour limiter les réponses à une période d’étude ou pour maintenir les dates dans un intervalle de temps pertinent. Par exemple, vous pourriez exiger que la date d’une visite soit le 1er janvier 2020 ou une date ultérieure.
 
 **Date maximale** définit la date la plus récente qui peut être choisie. Utilisez-la pour limiter les réponses à une période d’étude ou pour que les dates restent réalistes. Pour des événements historiques, fixez des plages appropriées et demandez-vous quelle précision est nécessaire (date exacte ou mois et année).
 
-Ce qui se passe lorsque vous laissez l’une de ces dates vide dépend de la **Précision de la date** de l’attribut :
+Ce qui se passe lorsque vous ne définissez pas l’une de ces dates dépend de la **Précision de la date** de la commande de saisie :
 
-- Un sélecteur d’année et de mois, ou d’année seulement, a toujours une plage. Une **Date minimale** vide la fait commencer en 1920, et une **Date maximale** vide la fait finir à la date de l’entretien.
-- Un sélecteur de date complète (année, mois et jour) n’a aucune plage lorsque les deux dates sont vides : les personnes participantes peuvent donc saisir n’importe quelle date, y compris une date future. Dès que vous définissez au moins l’une des deux, celle qui reste vide prend la valeur par défaut indiquée ci-dessus pour cette borne.
+- Un sélecteur d’année et de mois, ou d’année seulement, a toujours une plage. Sans **Date minimale**, la plage commence en 1920, et sans **Date maximale**, elle se termine à la date de l’entretien.
+- Un sélecteur de date complète (année, mois et jour) n’a aucune plage lorsqu’aucune des deux dates n’est définie : les personnes participantes peuvent donc saisir n’importe quelle date, y compris une date future. Dès que vous définissez au moins l’une des deux, l’autre prend la valeur par défaut indiquée ci-dessus pour cette borne.
 
-Une exception s’applique quelle que soit la précision : si la date que vous avez définie se situe déjà au-delà de la valeur par défaut de la borne vide, par exemple une **Date minimale** postérieure à la date de l’entretien, la borne vide est déplacée au-delà de votre date, afin que le sélecteur propose toujours une plage.
+Une exception s’applique quelle que soit la précision : si la date que vous avez définie se situe déjà au-delà de la valeur par défaut de la borne qui n’est pas définie, par exemple une **Date minimale** postérieure à la date de l’entretien, cette borne est déplacée au-delà de votre date, afin que le sélecteur propose toujours une plage.
 
-Pour empêcher qu’une date de naissance complète soit dans le futur, définissez une **Date minimale**, par exemple le 1er janvier 1900, et laissez la **Date maximale** vide, afin que la plage se termine à la date de l’entretien.
+Pour empêcher qu’une date de naissance complète soit dans le futur, définissez une **Date minimale**, par exemple le 1er janvier 1900, et ne définissez pas de **Date maximale**, afin que la plage se termine à la date de l’entretien.
 
 </AppOnly>
 
@@ -113,6 +123,26 @@ La validation de la fin de la plage de dates définit la date la plus récente q
 
 ### Validation par comparaison avec un autre attribut {#cross-variable-comparison-validation}
 
+<AppOnly app="current">
+
+Certaines règles de validation comparent la réponse à la réponse donnée pour un _autre_ attribut, plutôt qu’à un nombre ou à une date fixes. Pour en ajouter une, cochez la règle dans la section **Validation**, puis choisissez l’autre attribut dans la zone d’attribut de la ligne de cette règle. La liste qui s’ouvre depuis cette zone contient les autres attributs de la personne participante, du nœud ou du lien qui sont du même type que l’attribut auquel s’applique la règle. Un attribut qui rendrait les règles impossibles à satisfaire est grisé et listé sous **Non disponibles ici**. Choisissez-le pour savoir pourquoi.
+
+Deux de ces règles sont disponibles pour les attributs de texte, numériques, de date, booléens, ordinaux et catégoriels. Par exemple, utilisez **Identique à un autre attribut** pour un champ qui demande à la personne participante de confirmer une adresse e-mail.
+
+- **Identique à un autre attribut** : la réponse doit être identique à la réponse donnée pour l’autre attribut
+- **Différent d’un autre attribut** : la réponse doit être différente de la réponse donnée pour l’autre attribut
+
+Quatre règles comparent l’ordre des deux réponses. Elles sont disponibles pour les commandes « Saisie numérique », « Sélecteur de date », « Sélecteur de date relative » et « Échelle visuelle analogique » (scalaire).
+
+- **Supérieur à un autre attribut** : la réponse doit être supérieure à la réponse donnée pour l’autre attribut
+- **Inférieur à un autre attribut** : la réponse doit être inférieure à la réponse donnée pour l’autre attribut
+- **Supérieur ou égal à un autre attribut** : la réponse doit être supérieure ou égale à la réponse donnée pour l’autre attribut
+- **Inférieur ou égal à un autre attribut** : la réponse doit être inférieure ou égale à la réponse donnée pour l’autre attribut
+
+</AppOnly>
+
+<AppOnly app="classic">
+
 Le schéma 8 ajoute des règles de validation qui comparent un champ à la valeur d’un _autre_ attribut du même formulaire, plutôt qu’à un nombre ou à une date fixes. Elles sont disponibles pour les commandes « Saisie numérique », « Sélecteur de date », « Sélecteur de date relative » et « Échelle visuelle analogique » (scalaire). Lorsque vous ajoutez l’une de ces règles dans l’éditeur de validation, vous sélectionnez la règle, puis vous choisissez l’attribut de comparaison dans une liste déroulante.
 
 Les règles disponibles sont les suivantes :
@@ -121,6 +151,8 @@ Les règles disponibles sont les suivantes :
 - **`lessThanVariable`** : la valeur du champ doit être inférieure à la valeur de l’attribut de comparaison
 - **`greaterThanOrEqualToVariable`** : la valeur du champ doit être supérieure ou égale à la valeur de l’attribut de comparaison
 - **`lessThanOrEqualToVariable`** : la valeur du champ doit être inférieure ou égale à la valeur de l’attribut de comparaison
+
+</AppOnly>
 
 Utilisez-les pour imposer des relations entre champs, par exemple pour exiger qu’une « date de fin » soit postérieure à une « date de début », ou qu’une valeur « maximale » ne soit pas inférieure à une valeur « minimale » recueillie plus tôt dans le même formulaire. Comme la comparaison porte sur une valeur saisie pendant l’entretien plutôt que sur une borne fixe, la règle s’adapte aux réponses de chaque personne participante.
 
@@ -132,7 +164,7 @@ La validation du nombre minimal de sélections, pour les commandes « Groupe de
 
 La validation du nombre maximal de sélections, pour les commandes « Groupe de cases à cocher », empêche les personnes participantes de sélectionner plus d’un nombre donné d’options. Pour la configurer, définissez un nombre maximal de sélections. Utilisez-la pour obliger à établir des priorités, pour limiter la réponse aux choix principaux ou pour tenir compte de contraintes de la base de données ou de l’analyse. Par exemple, vous pourriez demander « Sélectionnez vos 3 moyens de contact préférés ».
 
-La validation de sélection obligatoire, pour les commandes « Groupe de boutons radio » et « Groupe de boutons bascules », garantit qu’une option est sélectionnée. Pour la configurer, activez la validation « Obligatoire ». Utilisez-la lorsqu’un choix doit être fait ou pour des options mutuellement exclusives dont l’une doit s’appliquer. Par exemple, vous pourriez demander « Veuillez indiquer votre genre ».
+La validation de sélection obligatoire, pour les commandes « Groupe de boutons radio » et « Groupe de boutons bascules », garantit qu’une option est sélectionnée. <AppOnly app="current">Pour la configurer, cochez **Réponse obligatoire** dans la section **Validation**.</AppOnly><AppOnly app="classic">Pour la configurer, activez la validation « Obligatoire ».</AppOnly> Utilisez-la lorsqu’un choix doit être fait ou pour des options mutuellement exclusives dont l’une doit s’appliquer. Par exemple, vous pourriez rendre obligatoire la réponse à la question « Veuillez indiquer votre genre ».
 
 ## Stratégies de validation {#validation-strategies}
 
@@ -162,9 +194,11 @@ Cette approche allège la charge, car seuls les champs pertinents pour chaque pe
 
 <AppOnly app="current">
 
-Network Canvas fournit un message pour chaque règle de validation, comme « Vous devez répondre à cette question avant de continuer. » pour une réponse obligatoire, ou « Saisissez au moins 3 caractères. » pour une longueur minimale. Les messages font partie de la [formulation de l’entretien](/fr/design-protocols/tutorials/translating-your-protocol#interview-text) de votre protocole : chacun est donc affiché dans la langue de l’entretien, et vous pouvez les reformuler et les traduire dans le tableau des traductions.
+À l’exception de la règle **Modèle de texte**, Network Canvas fournit un message pour chaque règle de validation, comme « Vous devez répondre à cette question avant de continuer. » pour une réponse obligatoire, ou « Saisissez au moins 3 caractères. » pour une longueur minimale. Les messages font partie de la [formulation de l’entretien](/fr/design-protocols/tutorials/translating-your-protocol#interview-text) de votre protocole : chacun est donc affiché dans la langue de l’entretien, et vous pouvez les reformuler et les traduire dans le tableau des traductions.
 
 Il existe une seule formulation par règle, partagée par toutes les questions qui utilisent cette règle, et un message peut afficher la limite que fixe la règle, comme la longueur minimale. Votre protocole ne contient que les messages des règles qu’il utilise : vous ne traduisez donc que les messages qu’une personne participante pourrait voir. Lorsque vous ajoutez une règle à une question, Architect ajoute son message, et lorsqu’aucune question n’utilise plus une règle, Architect supprime le message de cette règle.
+
+Une règle **Modèle de texte** affiche le message d’erreur et l’indication que vous écrivez pour elle, qui ne font pas partie de la formulation de l’entretien. Dans le tableau des traductions, ils se trouvent dans les lignes du livre de codes qui portent le nom de l’attribut, comme **age › Modèle de texte › Message d’erreur** pour un attribut nommé age.
 
 </AppOnly>
 
@@ -197,7 +231,7 @@ Age:
 
 Date of Birth:
 - Type: Date Picker
-- Validation: Required; earliest date: January 1, 1900; latest date: left empty (the date of the interview)
+- Validation: Required; earliest date: January 1, 1900; latest date: not set (the date of the interview)
 - Rationale: Birth date cannot be in the future
 ```
 
@@ -220,7 +254,7 @@ Relationship Description:
 ```
 Last Contact:
 - Type: Date Picker
-- Validation: Required; earliest date: [study start]; latest date: left empty (the date of the interview)
+- Validation: Required; earliest date: [study start]; latest date: not set (the date of the interview)
 - Rationale: Must fall within study period; cannot be future date
 
 Frequency:

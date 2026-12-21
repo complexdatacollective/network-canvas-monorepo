@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import {
   attributeField,
@@ -56,12 +57,12 @@ const strandedEntry = {
 const withStrandedType = (harness: ReturnType<typeof renderStageEditor>) =>
   harness.receiveCodebookUpdate({
     node: {
-      [PET]: {
+      [PET]: nodeTypeFixture({
         name: 'pet',
         color: 'node-color-seq-3',
         shape: { default: 'circle' },
         variables: {},
-      },
+      }),
     },
     edge: {
       [STRANDED]: {
@@ -313,8 +314,15 @@ describe('the node types a network composer lets the participant add', () => {
       ).toHaveLength(1),
     );
 
-    const saved = await harness.submit();
-    expect(nodeEntriesOf(saved?.stageDocument ?? {})).toEqual([personEntry()]);
+    // The removal is allowed, but the stage still has the problem that it
+    // did not cause, and a save is refused for every problem inside the open
+    // stage. The refusal names the connection type, not the removal.
+    expect(await harness.submit()).toBeNull();
+    expect(
+      screen.getAllByText(
+        /Edge type "stranded" allows no connection between the node types this stage adds\./,
+      ).length,
+    ).toBeGreaterThan(0);
   });
 
   it('lets a node entry’s type be changed while a connection type it does not affect already joins no pair', async () => {
@@ -425,6 +433,22 @@ describe('the node types a network composer lets the participant add', () => {
   });
 });
 
+/**
+ * The button of the insert tools of the text field `caption`: the nearest one
+ * around it, since each text field in the dialog has its own.
+ */
+const insertToolOf = (caption: HTMLElement, name: string): HTMLElement => {
+  for (
+    let around = caption.parentElement;
+    around !== null;
+    around = around.parentElement
+  ) {
+    const [button] = within(around).queryAllByRole('button', { name });
+    if (button !== undefined) return button;
+  }
+  throw new Error(`No ${name} button around the text field`);
+};
+
 describe('the wording of a node entry’s form', () => {
   // A node entry's form describes a node of the entry's own type, which is
   // not the type of every node on the stage, so its fields' captions can
@@ -447,9 +471,7 @@ describe('the wording of a node entry’s form', () => {
                   id: testId('family-field'),
                   variable: HAS_CONDITION,
                   component: 'Boolean',
-                  label: {
-                    'en-US': `{${name}, select, missing {Do they have condition X?} other {Does {${name}} have condition X?}}`,
-                  },
+                  label: { 'en-US': `Does {${name}} have condition X?` },
                 },
               ],
             },
@@ -459,7 +481,7 @@ describe('the wording of a node entry’s form', () => {
     );
 
     const dialog = await openRow(harness, 'Edit form field');
-    await dialog.findByText('If not known');
+    const caption = await dialog.findByRole('textbox', { name: /question/i });
     await harness.opened();
 
     expect(
@@ -475,17 +497,17 @@ describe('the wording of a node entry’s form', () => {
         ),
     ).toEqual([]);
 
-    const [insert] = dialog.getAllByRole('button', {
-      name: 'Inject piped text from interview metadata or a network attribute',
+    await harness.user.click(caption);
+    await harness.user.click(insertToolOf(caption, 'Attribute'));
+    const menu = await screen.findByRole('dialog', {
+      name: 'Insert an attribute',
     });
-    if (insert === undefined) throw new Error('No insert button');
-    await harness.user.click(insert);
-    const offered = (await screen.findAllByRole('option')).map(
-      (option) => option.textContent ?? '',
-    );
+    const offered = within(menu)
+      .getAllByRole('option')
+      .map((option) => option.textContent ?? '');
     // The caption can show the family member's own attributes and label,
     // and nothing of the two nodes an edge joins.
-    expect(offered.some((label) => label.startsWith('Node label'))).toBe(true);
+    expect(offered.some((label) => label.startsWith('Label'))).toBe(true);
     expect(offered.some((label) => label.startsWith('fm_name'))).toBe(true);
     expect(
       offered.filter(
@@ -530,19 +552,10 @@ describe('the rules of an “If” in a node entry’s form', () => {
     const caption = await dialog.findByRole('textbox', { name: /question/i });
     await harness.opened();
     await harness.user.click(caption);
-    const [insertLogic] = dialog.getAllByRole('button', {
-      name: 'Insert logic',
-    });
-    if (insertLogic === undefined) throw new Error('No Insert logic button');
-    await harness.user.click(insertLogic);
+    await harness.user.click(insertToolOf(caption, 'Logic'));
+    const settings = await screen.findByRole('dialog', { name: 'Logic' });
     await harness.user.click(
-      await screen.findByRole('option', { name: /^If … else/ }),
-    );
-    const rules = dialogAround(
-      await screen.findByRole('button', { name: 'Save rules' }),
-    );
-    await harness.user.click(
-      rules.getByRole('button', { name: 'Add new rule' }),
+      within(settings).getByRole('button', { name: 'Add new rule' }),
     );
 
     const ruleEditor = dialogAround(

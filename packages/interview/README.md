@@ -578,10 +578,6 @@ should not reach into package internals.
 - `createInitialNetwork()` — empty network with ego seeded. Call once
   per new interview.
 - `isValidAssetType(type)` — type predicate for `ResolvedAsset.type`.
-- `getNodeLabelAttribute(variables, attributes)` — pick the variable
-  whose value should be displayed as a node's label. Used by sibling
-  packages (e.g. `@codaco/network-exporters`) so exports use the same
-  labelling logic the UI does.
 
 ### Validating stored stage metadata
 

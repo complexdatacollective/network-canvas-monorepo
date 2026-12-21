@@ -28,7 +28,9 @@ export { default as Shell } from './Shell';
 export { InterviewI18nProvider } from './i18n/InterviewI18nProvider';
 export {
   default as ProtocolField,
+  ProtocolFieldControl,
   type ProtocolFieldDefinition,
+  protocolFieldLayout,
 } from './forms/ProtocolField';
 export { InterfaceTextOverlay } from './localization/InterfaceTextOverlay';
 export {
@@ -42,4 +44,3 @@ export { createInitialNetwork } from './contract/network';
 // Public utilities (consumed by sibling monorepo packages, e.g. network-exporters)
 export { getLastAvailableAuthoredStageIndex } from './selectors/skip-logic';
 export { getInterviewProgress } from './selectors/utils';
-export { getNodeLabelAttribute } from './utils/getNodeLabelAttribute';

@@ -26,21 +26,32 @@ function getStageFilter(stage: Stage): Filter | undefined {
   return 'filter' in stage ? stage.filter : undefined;
 }
 
+/**
+ * The network that `stage` shows: the network kept by the stage's filter
+ * (`getFilteredNetwork` in @codaco/interview), or the whole network where the
+ * run does not respect filtering.
+ */
+export function getStageFilteredNetwork(
+  ctx: GenerationContext,
+  draft: NetworkDraft,
+  stage: Stage,
+): NcNetwork {
+  const network = buildCurrentNetwork(draft);
+  if (!ctx.respectSkipLogicAndFiltering) return network;
+  const stageFilter = getStageFilter(stage);
+  return stageFilter ? getFilter(stageFilter)(network) : network;
+}
+
 export function getStageFilteredNodes(
   ctx: GenerationContext,
   draft: NetworkDraft,
   stage: Stage,
   nodeType: string,
 ): NcNode[] {
-  if (!ctx.respectSkipLogicAndFiltering) {
-    return getNodesOfType(draft.nodes, nodeType);
-  }
-
-  const stageFilter = getStageFilter(stage);
-  if (!stageFilter) return getNodesOfType(draft.nodes, nodeType);
-
-  const filtered = getFilter(stageFilter)(buildCurrentNetwork(draft));
-  return getNodesOfType(filtered.nodes, nodeType);
+  return getNodesOfType(
+    getStageFilteredNetwork(ctx, draft, stage).nodes,
+    nodeType,
+  );
 }
 
 export function getStageFilteredEdges(
@@ -49,13 +60,8 @@ export function getStageFilteredEdges(
   stage: Stage,
   edgeType: string,
 ): NcEdge[] {
-  if (!ctx.respectSkipLogicAndFiltering) {
-    return getEdgesOfType(draft.edges, edgeType);
-  }
-
-  const stageFilter = getStageFilter(stage);
-  if (!stageFilter) return getEdgesOfType(draft.edges, edgeType);
-
-  const filtered = getFilter(stageFilter)(buildCurrentNetwork(draft));
-  return getEdgesOfType(filtered.edges, edgeType);
+  return getEdgesOfType(
+    getStageFilteredNetwork(ctx, draft, stage).edges,
+    edgeType,
+  );
 }

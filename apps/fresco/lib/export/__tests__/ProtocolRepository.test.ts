@@ -1,6 +1,7 @@
 import { Effect } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
+import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import { DatabaseError } from '@codaco/network-exporters/errors';
 import { ProtocolRepository } from '@codaco/network-exporters/services/ProtocolRepository';
 
@@ -12,15 +13,26 @@ vi.mock('~/lib/db', () => ({
 
 import { PrismaProtocolRepository } from '~/lib/export/ProtocolRepository';
 
-const row = (codebook: unknown, stages: unknown[] = []) => ({
+const row = (
+  codebook: unknown,
+  extra: Partial<{
+    stages: unknown[];
+    localization: unknown;
+    interfaceText: unknown;
+  }> = {},
+) => ({
   hash: 'protocol-hash',
   name: 'Study',
-  codebook,
-  stages,
+  schemaVersion: 9,
   localization: { defaultLocale: 'en', locales: ['en'] },
   interfaceText: null,
+  codebook,
+  stages: [],
   experiments: null,
+  ...extra,
 });
+
+const emptyCodebook = { node: {}, edge: {}, ego: { variables: {} } };
 
 const getProtocols = Effect.gen(function* () {
   const repository = yield* ProtocolRepository;
@@ -29,12 +41,35 @@ const getProtocols = Effect.gen(function* () {
 
 describe('PrismaProtocolRepository', () => {
   it('exports the codebook it reads', async () => {
-    const codebook = { node: {}, edge: {}, ego: { variables: {} } };
-    mockFindMany.mockResolvedValue([row(codebook)]);
+    mockFindMany.mockResolvedValue([row(emptyCodebook)]);
 
     const protocols = await Effect.runPromise(getProtocols);
 
-    expect(protocols['protocol-hash']?.codebook).toEqual(codebook);
+    expect(protocols['protocol-hash']?.codebook).toEqual(emptyCodebook);
+  });
+
+  // GraphML labels each node with its Label in the protocol's default
+  // language, as the protocol words it.
+  it("hands over a schema 9 protocol's languages, its own wording and Network Canvas's wording", async () => {
+    const localization = { defaultLocale: 'fr', locales: ['en', 'fr'] };
+    const interfaceText = {
+      messages: {
+        defaultNodeLabel: {
+          fr: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Personne {number}}}}}',
+        },
+      },
+    };
+    mockFindMany.mockResolvedValue([
+      row(emptyCodebook, { localization, interfaceText }),
+    ]);
+
+    const protocols = await Effect.runPromise(getProtocols);
+
+    expect(protocols['protocol-hash']).toMatchObject({
+      localization,
+      interfaceText,
+      suppliedWording: SUPPLIED_WORDING,
+    });
   });
 
   it('gives each layout the node types its stages place in it', async () => {
@@ -47,6 +82,7 @@ describe('PrismaProtocolRepository', () => {
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
+          label: 'default',
         },
       },
       layouts: {
@@ -68,7 +104,7 @@ describe('PrismaProtocolRepository', () => {
         },
       ],
     };
-    mockFindMany.mockResolvedValue([row(codebook, [sociogram])]);
+    mockFindMany.mockResolvedValue([row(codebook, { stages: [sociogram] })]);
 
     const protocols = await Effect.runPromise(getProtocols);
 
@@ -86,6 +122,20 @@ describe('PrismaProtocolRepository', () => {
     ['a missing codebook', null],
   ])('fails the export with a typed error for %s', async (_case, codebook) => {
     mockFindMany.mockResolvedValue([row(codebook)]);
+
+    const error = await Effect.runPromise(Effect.flip(getProtocols));
+
+    expect(error).toBeInstanceOf(DatabaseError);
+  });
+
+  it.each([
+    ['languages that do not parse', { localization: { locales: 'en' } }],
+    [
+      'wording that does not parse',
+      { interfaceText: { messages: { defaultNodeLabel: 'Node' } } },
+    ],
+  ])('fails the export with a typed error for %s', async (_case, extra) => {
+    mockFindMany.mockResolvedValue([row(emptyCodebook, extra)]);
 
     const error = await Effect.runPromise(Effect.flip(getProtocols));
 

@@ -582,19 +582,19 @@ describe('a disease the source pedigree stopped recording', () => {
 
 /**
  * The three things a collaborator can do to the CODEBOOK that leave a disease
- * mapping unusable. None of them is the researcher's own doing, and none of
- * them is a fact about this stage: what an attribute is, and whether it is
- * there at all, belongs to the codebook. So each is reported on the row and
- * the save is taken — a draft may be invalid across sections while the
- * researcher works out which side to repair, and publication is where that is
- * enforced. The dialog still refuses the same picks, which is the same rule
- * asked of a decision the researcher is making now.
+ * mapping unusable. None of them is the researcher's own doing, but each
+ * leaves this stage one the protocol refuses: the editor's one check of the
+ * draft refuses a save for every problem inside the stage being edited, so
+ * each is reported on the row and in the section list, and the save is
+ * refused with the draft kept until the row is pointed at another attribute
+ * or deleted. The dialog refuses the same picks, which is the same rule asked
+ * of a decision the researcher is making now.
  *
  * All three assertions are made every time, because any two of them hold while
  * the third breaks: a row marked invalid under an outline that reads
  * "Finished" is a problem nobody scrolling the section list would find, and a
- * save refused for one of these traps the researcher in a stage they cannot
- * leave.
+ * save taken over a problem the row reports stores a protocol that cannot be
+ * used.
  */
 describe('a disease whose attribute the codebook can no longer carry', () => {
   /** The collapsed row for one disease, by the name the researcher gave it. */
@@ -608,7 +608,7 @@ describe('a disease whose attribute the codebook can no longer carry', () => {
     harness.outline().find((section) => section.title === 'Disease mappings')
       ?.state;
 
-  it('reports an attribute a collaborator deleted, and saves the stage', async () => {
+  it('reports an attribute a collaborator deleted, and refuses the save', async () => {
     const harness = openFixture();
     await screen.findByText('Condition X');
     expect(
@@ -627,13 +627,12 @@ describe('a disease whose attribute the codebook can no longer carry', () => {
     const row = diseaseRow('Condition X');
     expect(row).toContainElement(screen.getByText(/no longer in the codebook/));
     expect(row.querySelector('[aria-invalid="true"]')).not.toBeNull();
-    expect(diseasesOutline(harness)).toBe('Has a problem');
-    expect((await harness.submit())?.stageDocument.diseases).toEqual([
-      fixtureDisease(),
-    ]);
+    expect(diseasesOutline(harness)).toMatch(/^Has a problem/);
+    expect(await harness.submit()).toBeNull();
+    expect(screen.getByText('Condition X')).toBeInTheDocument();
   });
 
-  it('reports an attribute a collaborator retyped, and saves the stage', async () => {
+  it('reports an attribute a collaborator retyped, and refuses the save', async () => {
     const harness = openFixture();
     await screen.findByText('Condition X');
 
@@ -658,10 +657,9 @@ describe('a disease whose attribute the codebook can no longer carry', () => {
       screen.getByText(/is no longer a Boolean attribute/),
     );
     expect(row.querySelector('[aria-invalid="true"]')).not.toBeNull();
-    expect(diseasesOutline(harness)).toBe('Has a problem');
-    expect((await harness.submit())?.stageDocument.diseases).toEqual([
-      fixtureDisease(),
-    ]);
+    expect(diseasesOutline(harness)).toMatch(/^Has a problem/);
+    expect(await harness.submit()).toBeNull();
+    expect(screen.getByText('Condition X')).toBeInTheDocument();
   });
 
   /**
@@ -675,7 +673,7 @@ describe('a disease whose attribute the codebook can no longer carry', () => {
    * arriving is waited for by the badge it clears, and what is left standing
    * afterwards is the slot rule alone.
    */
-  it('reports an attribute the pedigree derives for itself, and saves the stage', async () => {
+  it('reports an attribute the pedigree derives for itself, and refuses the save', async () => {
     const mappedToEgo = { ...fixtureDisease(), attribute: IS_EGO };
     const harness = renderStageEditor(
       narrativePedigreeHolding({ diseases: [mappedToEgo] }),
@@ -694,10 +692,9 @@ describe('a disease whose attribute the codebook can no longer carry', () => {
       ),
     );
     expect(row.querySelector('[aria-invalid="true"]')).not.toBeNull();
-    expect(diseasesOutline(harness)).toBe('Has a problem');
-    expect((await harness.submit())?.stageDocument.diseases).toEqual([
-      mappedToEgo,
-    ]);
+    expect(diseasesOutline(harness)).toMatch(/^Has a problem/);
+    expect(await harness.submit()).toBeNull();
+    expect(screen.getByText('Condition X')).toBeInTheDocument();
   });
 });
 

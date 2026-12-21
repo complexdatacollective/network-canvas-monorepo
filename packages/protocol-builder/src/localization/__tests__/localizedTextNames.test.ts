@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import {
+  FIRST_STRONG_ISOLATE,
+  POP_DIRECTIONAL_ISOLATE,
+} from '@codaco/app-i18n/messages';
+import {
   collectLocalizedStrings,
   type CurrentProtocol,
   CurrentProtocolSchema,
+  fieldBlockMarkdown,
   PEDIGREE_RELATIVES_NOT_RECORDED_OPTIONS,
   suppliedStageSettingPaths,
 } from '@codaco/protocol-validation';
@@ -33,9 +38,14 @@ const FM_OCCUPATION = testVariableId('fm_occupation');
 const BOND = testVariableId('bond');
 const EGO_MOOD = testVariableId('ego_mood');
 const EGO_ENERGY = testVariableId('ego_energy');
+const KNOWS_NOTE = testVariableId('knows_note');
+const EGO_POSTCODE = testVariableId('ego_postcode');
 const RELATIVES_NOT_RECORDED = testVariableId('relativesNotRecorded');
 const SECRET_NOTE = testVariableId('secretNote');
 const PERSON = fixtureTypeId('node', 'person');
+const NICKNAME = testId('dynamic/nickname');
+const TIE = testId('dynamic/tie');
+const GREETING = testId('dynamic/greeting');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const CONTACT_TYPE = fixtureVariableId(
@@ -71,6 +81,20 @@ const composerScaleField = (variable: string, label: string) => ({
   label: en(label),
   hint: en('Drag the slider.'),
   parameters: { minLabel: en('Not at all'), maxLabel: en('Completely') },
+});
+
+/** A text attribute whose answer must match a pattern, with both sentences. */
+const patternVariable = (name: string) => ({
+  name,
+  type: 'text',
+  component: 'Text',
+  validation: {
+    pattern: {
+      regex: '^[A-Z]{2}$',
+      hint: en('Two capital letters.'),
+      errorMessage: en('Use two capital letters.'),
+    },
+  },
 });
 
 /**
@@ -121,9 +145,24 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
     ['codebook', 'node', PERSON, 'variables', FLAGGED, 'name'],
     'Flag for follow-up',
   ],
+  [['codebook', 'node', PERSON, 'label'], en('*Someone*')],
   [
-    ['codebook', 'node', PERSON, 'dynamicLabel'],
-    { text: en('Person {node_label}') },
+    ['codebook', 'node', PERSON, 'dynamicAttributes'],
+    { [NICKNAME]: { name: 'Nickname', text: en('Pal') } },
+  ],
+  [
+    ['codebook', 'edge', KNOWS, 'dynamicAttributes'],
+    { [TIE]: { name: 'Tie', text: en('Acquaintance') } },
+  ],
+  [
+    ['codebook', 'ego', 'dynamicAttributes'],
+    { [GREETING]: { name: 'Greeting', text: en('Hello') } },
+  ],
+  [
+    ['interfaceText', 'messages', 'defaultNodeLabel'],
+    en(
+      '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Person {number}}}}}',
+    ),
   ],
   [
     ['codebook', 'node', PERSON, 'variables', CONTACT_TYPE, 'name'],
@@ -142,8 +181,13 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
   ],
   [
     ['codebook', 'node', PERSON, 'variables', CONTACT_OTHER],
-    { name: 'contactOther', type: 'text', component: 'Text' },
+    patternVariable('contactOther'),
   ],
+  [
+    ['codebook', 'edge', KNOWS, 'variables', KNOWS_NOTE],
+    patternVariable('Note'),
+  ],
+  [['codebook', 'ego', 'variables', EGO_POSTCODE], patternVariable('Postcode')],
   [
     ['codebook', 'node', FAMILY_MEMBER, 'variables', FM_OCCUPATION],
     {
@@ -241,6 +285,7 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
   [
     [...fixtureStage('FamilyPedigree'), 'form'],
     {
+      content: en(`What else?\n\n${fieldBlockMarkdown(testId('field-1'))}`),
       fields: [
         {
           id: testId('field-1'),
@@ -311,6 +356,7 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
     Object.fromEntries(
       [
         'required',
+        'email',
         'minLength',
         'maxLength',
         'minValue',
@@ -545,6 +591,16 @@ const schemaPatterns = (
 const patternAlong = (schema: z.ZodType, path: Path): string[] | undefined => {
   const node = unwrap(schema);
   const [segment, ...rest] = path;
+  // A union is read through first: a node type's Label is `'default'` or a
+  // localized string.
+  if (node instanceof z.ZodUnion) {
+    for (const option of node.options) {
+      if (!(option instanceof z.ZodType)) continue;
+      const found = patternAlong(option, path);
+      if (found) return found;
+    }
+    return undefined;
+  }
   if (segment === undefined) return isLocalized(node) ? [] : undefined;
   const follow = (child: unknown, token: string) => {
     if (!(child instanceof z.ZodType)) return undefined;
@@ -559,13 +615,6 @@ const patternAlong = (schema: z.ZodType, path: Path): string[] | undefined => {
   }
   if (node instanceof z.ZodRecord && typeof segment === 'string') {
     return follow(node.valueType, KEY);
-  }
-  if (node instanceof z.ZodUnion) {
-    for (const option of node.options) {
-      if (!(option instanceof z.ZodType)) continue;
-      const found = patternAlong(option, path);
-      if (found) return found;
-    }
   }
   return undefined;
 };
@@ -629,6 +678,56 @@ describe('nameLocalizedText', () => {
     expect(unnamed).toEqual([]);
   });
 
+  it('names a custom Label of a node type as its Label', () => {
+    expect(name(['codebook', 'node', PERSON, 'label'])).toEqual([
+      { key: '["label"]', label: 'Label' },
+    ]);
+  });
+
+  it.each<readonly [string, Path, string]>([
+    [
+      'a node type',
+      ['codebook', 'node', PERSON, 'dynamicAttributes', NICKNAME],
+      'Nickname',
+    ],
+    [
+      'an edge type',
+      ['codebook', 'edge', KNOWS, 'dynamicAttributes', TIE],
+      'Tie',
+    ],
+    [
+      'the participant',
+      ['codebook', 'ego', 'dynamicAttributes', GREETING],
+      'Greeting',
+    ],
+  ])(
+    'names the text of a dynamic attribute of %s by its name',
+    (_entity, at, dynamicAttributeName) => {
+      const id = at.at(-1);
+      expect(name([...at, 'text'])).toEqual([
+        { key: '["dynamicAttributes"]', label: 'Dynamic attribute' },
+        {
+          key: JSON.stringify(['dynamicAttributes', id]),
+          label: dynamicAttributeName,
+        },
+      ]);
+    },
+  );
+
+  it('names the text of a dynamic attribute that has no name as untitled', () => {
+    const unnamed = structuredClone(protocol);
+    const nickname =
+      unnamed.codebook.node?.[PERSON]?.dynamicAttributes?.[NICKNAME];
+    if (!nickname) throw new Error('The protocol has no Nickname.');
+    nickname.name = ' ';
+    const at = ['codebook', 'node', PERSON, 'dynamicAttributes', NICKNAME];
+    expect(
+      nameLocalizedText(enIntl, unnamed, [...at, 'text'])?.map(
+        ({ label }) => label,
+      ),
+    ).toEqual(['Dynamic attribute', 'Untitled']);
+  });
+
   it('names a stage label', () => {
     expect(name([...stageAt('Anonymisation'), 'label'])).toEqual([
       { key: '["label"]', label: 'Stage name' },
@@ -675,22 +774,19 @@ describe('nameLocalizedText', () => {
     ]);
   });
 
-  it('names an introduction title', () => {
-    expect(name([...stageAt('EgoForm'), 'introductionPanel', 'title'])).toEqual(
-      [
-        { key: '["introductionPanel"]', label: 'Task introduction' },
-        { key: '["introductionPanel","title"]', label: 'Title' },
-      ],
-    );
+  it('names a form by its section', () => {
+    expect(name([...stageAt('EgoForm'), 'form', 'content'])).toEqual([
+      { key: '["form"]', label: 'Form' },
+    ]);
   });
 
   it('names a form field question by the attribute it records', () => {
     expect(
       name([...stageAt('AlterForm'), 'form', 'fields', 1, 'prompt']),
     ).toEqual([
-      { key: '["form"]', label: 'Form configuration' },
+      { key: '["form"]', label: 'Form' },
       { key: '["form","fields",1]', label: 'Flag for follow-up' },
-      { key: '["form","fields",1,"prompt"]', label: 'Question text' },
+      { key: '["form","fields",1,"prompt"]', label: 'Question' },
     ]);
   });
 
@@ -734,6 +830,45 @@ describe('nameLocalizedText', () => {
       {
         key: JSON.stringify(['variables', WARMTH, 'parameters', 'minLabel']),
         label: 'Minimum label',
+      },
+    ]);
+  });
+
+  it('names the sentences of a text pattern rule by the rule and the field', () => {
+    expect(
+      name([
+        'codebook',
+        'node',
+        PERSON,
+        'variables',
+        CONTACT_OTHER,
+        'validation',
+        'pattern',
+        'errorMessage',
+      ]),
+    ).toEqual([
+      {
+        key: JSON.stringify(['variables', CONTACT_OTHER]),
+        label: 'contactOther',
+      },
+      {
+        key: JSON.stringify([
+          'variables',
+          CONTACT_OTHER,
+          'validation',
+          'pattern',
+        ]),
+        label: 'Text pattern',
+      },
+      {
+        key: JSON.stringify([
+          'variables',
+          CONTACT_OTHER,
+          'validation',
+          'pattern',
+          'errorMessage',
+        ]),
+        label: 'Error message',
       },
     ]);
   });
@@ -831,6 +966,63 @@ describe('nameLocalizedText', () => {
     });
   });
 
+  it('isolates each Arabic attribute name that a Narrative highlight label is named by, in an English interface', () => {
+    const several = structuredClone(protocol);
+    const narrative = stageAt('Narrative');
+    setAt(several, [...narrative, 'subject'], {
+      entity: 'node',
+      types: [PERSON, FAMILY_MEMBER],
+    });
+    // Each name ends in a full stop, which an English sentence would draw at
+    // the start of the Arabic words if the name were not isolated.
+    const flagged = 'للمتابعة.';
+    const unrecorded = 'أقارب غير مسجلين.';
+    setAt(
+      several,
+      ['codebook', 'node', PERSON, 'variables', FLAGGED, 'name'],
+      flagged,
+    );
+    setAt(
+      several,
+      [
+        'codebook',
+        'node',
+        FAMILY_MEMBER,
+        'variables',
+        RELATIVES_NOT_RECORDED,
+        'name',
+      ],
+      unrecorded,
+    );
+    setAt(
+      several,
+      [...narrative, 'presets', 0, 'highlight', 0, 'attributes'],
+      [
+        { id: testId('highlight-person'), type: PERSON, variable: FLAGGED },
+        {
+          id: testId('highlight-family-member'),
+          type: FAMILY_MEMBER,
+          variable: RELATIVES_NOT_RECORDED,
+        },
+      ],
+    );
+    const isolated = (words: string) =>
+      `${FIRST_STRONG_ISOLATE}${words}${POP_DIRECTIONAL_ISOLATE}`;
+    expect(
+      nameLocalizedText(enIntl, several, [
+        ...narrative,
+        'presets',
+        0,
+        'highlight',
+        0,
+        'label',
+      ])?.at(-1)?.label,
+    ).toBe(
+      // The message isolates the list too, as it isolates every value.
+      `Label for “${isolated(`${isolated(flagged)} and ${isolated(unrecorded)}`)}”`,
+    );
+  });
+
   it('names a Narrative edge legend label by the edge type it draws', () => {
     expect(
       name([
@@ -912,7 +1104,6 @@ describe('stageWordingSettings', () => {
       'minNodesNotice',
       'maxNodesNotice',
       'allAddedNotice',
-      'unnamedLabel',
     ]);
     expect(pathsOf('FinishSession')).toEqual([
       'finishLabel',

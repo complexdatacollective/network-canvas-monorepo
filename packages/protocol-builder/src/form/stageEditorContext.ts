@@ -157,6 +157,15 @@ export type StageEditorFormContextValue = Readonly<{
   /** Someone else holds this section's lock. */
   readOnly: boolean;
   outline: SectionOutlineStore;
+  /**
+   * Asks the editor's check of the draft to run again although the form has
+   * not changed: for a section whose field rule reads something that changes
+   * outside the form (a file still being read, the columns of a data file),
+   * called from an effect when that input settles. Without it the check would
+   * keep the rule's earlier verdict, and Save and Preview would disagree with
+   * the field.
+   */
+  recheck(): void;
 }>;
 
 export const StageEditorFormContext =

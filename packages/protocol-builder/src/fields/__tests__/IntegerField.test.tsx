@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import AlterLimitsSection from '../../sections/alter-limits/AlterLimitsSection.tsx';
 import { nameGeneratorWording } from '../../sections/name-generator-wording/nameGeneratorWording.tsx';
@@ -34,6 +35,7 @@ const unlimitedStage = {
       subject: { entity: 'node', types: [PERSON] },
       form: {
         title: en('Add a person'),
+        content: en(fieldBlockMarkdown(testId('field-1'))),
         fields: [
           {
             id: testId('field-1'),

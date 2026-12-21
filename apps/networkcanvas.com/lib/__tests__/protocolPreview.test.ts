@@ -216,6 +216,128 @@ describe('installPreviewProtocol', () => {
     );
   });
 
+  it('maps the columns of a schema 8 roster’s data file as it upgrades it', async () => {
+    const zip = new JSZip();
+    zip.file(
+      'protocol.json',
+      JSON.stringify({
+        schemaVersion: 8,
+        name: 'Older study',
+        codebook: {
+          node: {
+            person: {
+              name: 'Person',
+              color: 'node-color-seq-1',
+              shape: { default: 'circle' },
+              variables: { name: { name: 'name', type: 'text' } },
+            },
+          },
+        },
+        assetManifest: {
+          roster: {
+            id: 'roster',
+            type: 'network',
+            name: 'People',
+            source: 'people.csv',
+          },
+        },
+        stages: [
+          {
+            id: 'stage-1',
+            type: 'NameGeneratorRoster',
+            label: 'People',
+            subject: { entity: 'node', type: 'person' },
+            dataSource: 'roster',
+            prompts: [{ id: 'prompt-1', text: 'Who do you know?' }],
+          },
+        ],
+      }),
+    );
+    zip.file('assets/people.csv', 'name,age\nAda,36\n');
+
+    const result = await installPreviewProtocol(
+      await zip.generateAsync({ type: 'uint8array' }),
+      'older.netcanvas',
+    );
+    if (!result.ok) throw new Error(result.reason);
+
+    const { protocol } = result.install;
+    const stage = protocol.stages.find(
+      (candidate) => candidate.type === 'NameGeneratorRoster',
+    );
+    if (stage?.type !== 'NameGeneratorRoster') {
+      throw new Error('the roster stage is missing');
+    }
+    const [nodeType = ''] = stage.subject.types;
+    const variables = protocol.codebook.node?.[nodeType]?.variables;
+    expect(
+      (stage.columnMapping ?? []).map(({ column, variable }) => [
+        column,
+        variables?.[variable]?.name,
+        variables?.[variable]?.type,
+      ]),
+    ).toEqual([
+      ['name', 'name', 'text'],
+      // The new attribute for `age` is a number, as every value is.
+      ['age', 'age', 'number'],
+    ]);
+  });
+
+  // The migration refuses a schema 8 protocol whose resources list a file
+  // that the archive does not contain, so the preview never runs one without
+  // its file.
+  it.each([
+    ['every file', ['photo.png', 'clip.mp4'], true],
+    ['the file that a stage uses', ['clip.mp4'], false],
+    ['a file that no stage uses', ['photo.png'], false],
+  ])(
+    'installs a schema 8 protocol only when the archive has %s',
+    async (_case, files, installs) => {
+      const zip = new JSZip();
+      zip.file(
+        'protocol.json',
+        JSON.stringify({
+          schemaVersion: 8,
+          name: 'Welcome study',
+          codebook: {},
+          assetManifest: {
+            photo: {
+              id: 'photo',
+              type: 'image',
+              name: 'Photo',
+              source: 'photo.png',
+            },
+            clip: {
+              id: 'clip',
+              type: 'video',
+              name: 'Clip',
+              source: 'clip.mp4',
+            },
+          },
+          stages: [
+            {
+              id: 'welcome',
+              type: 'Information',
+              label: 'Welcome',
+              title: 'Welcome',
+              items: [{ id: 'item', type: 'asset', content: 'photo' }],
+            },
+          ],
+        }),
+      );
+      for (const file of files) zip.file(`assets/${file}`, 'content');
+
+      const result = await installPreviewProtocol(
+        await zip.generateAsync({ type: 'uint8array' }),
+        'welcome.netcanvas',
+      );
+
+      expect(result.ok ? 'installed' : result.reason).toBe(
+        installs ? 'installed' : 'invalid',
+      );
+    },
+  );
+
   it('reports a protocol from a newer version as an unsupported version', async () => {
     const zip = new JSZip();
     zip.file(

@@ -27,7 +27,7 @@ import { optionLabelText } from '@codaco/fresco-ui/OptionLabel';
 import {
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH,
   type CompleteFamilyPedigreeWording,
-  type FormField,
+  type TitlelessForm,
   type FramingId,
   type LocalizedString,
   type PedigreeParentKind,
@@ -37,14 +37,18 @@ import {
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
-  type NcNode,
+  type NcNetwork,
+  readOwnProperty,
+  writeOwnProperty,
 } from '@codaco/shared-consts';
 
 import PassphraseEntry from '../../../components/PassphraseEntry';
 import type { LabelNode } from '../../../dynamicValues/FormDynamicValues';
 import { LockedAnswerField } from '../../../forms/ProtocolFormField';
 import QuestionFlow from '../../../forms/QuestionFlow';
+import { useFormDocument } from '../../../forms/useFormDocument';
 import useProtocolForm from '../../../forms/useProtocolForm';
+import { useValidationNetwork } from '../../../forms/useValidationNetwork';
 import { useStageSelector } from '../../../hooks/useStageSelector';
 import { useResolveLocalizedString } from '../../../localization/ProtocolLocalizationProvider';
 import { useContentFormat } from '../../../localization/useContentFormat';
@@ -55,7 +59,6 @@ import {
 } from '../../../selectors/forms';
 import { getCodebookVariablesForSubjectType } from '../../../selectors/protocol';
 import { getNetworkNodes } from '../../../selectors/session';
-import { readOwnProperty, writeOwnProperty } from '../../../utils/ownProperty';
 import { useProtectedFormValues } from '../../Anonymisation/useProtectedFormValues';
 import { interfaceMessages } from '../../messages';
 import { RELATIVES_NOT_RECORDED } from '../completeness';
@@ -291,12 +294,11 @@ type PersonFormProps = {
   /** The codebook's labels for the answers about sex assigned at birth and
    * the kinds of parent. */
   optionLabels: OwnedOptionLabels;
-  formFields: FormField[];
+  /** The researcher's form, asked after the built-in questions, if any. */
+  form: TitlelessForm | undefined;
   /** The stage's record of who holds a label it saved as their name, by
    * person id. Labels are given afresh, so a typed name may repeat one. */
   generatedLabels: Readonly<Record<string, string>>;
-  /** Each encrypted name the stage has decrypted, by person id. */
-  decryptedNames: ReadonlyMap<string, string>;
   displayName: (personId: string) => string;
   /** The stage's question asking the person's name, and its hint. */
   nameField: NameFieldText;
@@ -374,9 +376,8 @@ export default function PersonForm({
   framing,
   genderIdentityOptions,
   optionLabels,
-  formFields,
+  form,
   generatedLabels,
-  decryptedNames,
   displayName,
   nameField,
   askAbout,
@@ -458,55 +459,19 @@ export default function PersonForm({
   // leaves the stage. `unique` resolves against the people already in the
   // network, leaving out the person being edited, so their own saved name is
   // not a duplicate, and the labels saved for anyone else, which are given
-  // afresh. Encrypted names are compared as decrypted.
+  // afresh. Every value stored encrypted that the name's rules read is
+  // compared as decrypted (`useValidationNetwork`).
   const nameValidation = selectValidationMetadataForVariable(
     stageVariables,
     config.nameAttribute,
   );
   const { required: _required, ...nameValidationProps } = nameValidation
-    ? validationPropsFor(nameValidation)
+    ? validationPropsFor(nameValidation, (sentence) => resolve(sentence).text)
     : {};
-  const baseValidationContext = useStageSelector(getValidationContext);
-  const nameValidationContext = useMemo<ValidationContext | undefined>(() => {
-    const { codebook, network, stageSubject } = baseValidationContext;
-    if (!stageSubject) return undefined;
-    const isSavedLabel = (node: NcNode) =>
-      holdsGeneratedLabel(
-        generatedLabels,
-        node[entityPrimaryKeyProperty],
-        node[entityAttributesProperty][config.nameAttribute],
-      );
-    return {
-      codebook,
-      network: {
-        ...network,
-        nodes: network.nodes.map((node) => {
-          const { [config.nameAttribute]: _label, ...attributes } =
-            node[entityAttributesProperty];
-          if (isSavedLabel(node)) {
-            return { ...node, [entityAttributesProperty]: attributes };
-          }
-          const decrypted = decryptedNames.get(node[entityPrimaryKeyProperty]);
-          if (decrypted === undefined) return node;
-          return {
-            ...node,
-            [entityAttributesProperty]: {
-              ...attributes,
-              [config.nameAttribute]: decrypted,
-            },
-          };
-        }),
-      },
-      stageSubject,
-      ...(personId !== undefined ? { currentEntityId: personId } : {}),
-    };
-  }, [
-    baseValidationContext,
-    personId,
-    generatedLabels,
-    decryptedNames,
-    config.nameAttribute,
-  ]);
+
+  // The researcher's fields that the form asks in the language shown. A field
+  // that only another language's document places is neither shown nor saved.
+  const { fields: formFields } = useFormDocument(form);
 
   // The name, gender identity and sex questions come before the
   // researcher's fields, whose text can show their answers as given.
@@ -524,19 +489,109 @@ export default function PersonForm({
     ],
   );
 
+  // A locked name is an answer that the researcher's logic cannot read
+  // (`settleLockedLogic`), whether or not the name is asked.
+  const lockedBuiltInVariables = useMemo(
+    () => (nameLocked ? [config.nameAttribute] : []),
+    [nameLocked, config.nameAttribute],
+  );
+
   const {
-    fieldComponents,
+    formContent,
     toAttributePatch,
     passphraseNeeded,
     lockedForPassphrase,
+    answeredOnForm,
   } = useProtocolForm({
-    fields: formFields,
+    form,
     subject: { entity: 'node', type: config.personType },
     currentEntityId: person?.id,
     precedingVariables: builtInVariables,
+    lockedPrecedingVariables: lockedBuiltInVariables,
     labelNode,
     isParticipant: isEgo,
   });
+
+  // The name's rules compare as the researcher's fields' rules do: a rule
+  // naming a variable whose answer is on the form compares only with that
+  // answer, and any other rule with the stored values it reads, decrypted,
+  // asking for the passphrase when it is not known yet. The decryption is
+  // planned from the same variables that the comparison treats as answered
+  // on the form (`answeredOnForm`).
+  const baseValidationContext = useStageSelector(getValidationContext);
+  const nameVariables = useMemo(
+    () => (writesName ? [config.nameAttribute] : []),
+    [writesName, config.nameAttribute],
+  );
+  const personSubject = useMemo(
+    () => ({ entity: 'node' as const, type: config.personType }),
+    [config.personType],
+  );
+  const { contextFor: nameNetworkFor, passphraseNeeded: namePassphraseNeeded } =
+    useValidationNetwork(
+      baseValidationContext,
+      personSubject,
+      nameVariables,
+      personId,
+      answeredOnForm,
+    );
+  const nameValidationContext = useMemo<ValidationContext | undefined>(() => {
+    const {
+      codebook,
+      network: storedNetwork,
+      stageSubject,
+    } = baseValidationContext;
+    if (!stageSubject) return undefined;
+    // A label the stage saved is read as it is stored, so the people holding
+    // one are found in the stored network, whatever the name's rules compare
+    // with.
+    const savedLabelIds = new Set(
+      storedNetwork.nodes.flatMap((node) =>
+        holdsGeneratedLabel(
+          generatedLabels,
+          node[entityPrimaryKeyProperty],
+          node[entityAttributesProperty][config.nameAttribute],
+        )
+          ? [node[entityPrimaryKeyProperty]]
+          : [],
+      ),
+    );
+    const withoutSavedLabels = (network: NcNetwork): NcNetwork =>
+      savedLabelIds.size === 0
+        ? network
+        : {
+            ...network,
+            nodes: network.nodes.map((node) => {
+              if (!savedLabelIds.has(node[entityPrimaryKeyProperty])) {
+                return node;
+              }
+              const { [config.nameAttribute]: _label, ...attributes } =
+                node[entityAttributesProperty];
+              return { ...node, [entityAttributesProperty]: attributes };
+            }),
+          };
+    const { network, resolveNetwork } = nameNetworkFor(config.nameAttribute);
+    return {
+      codebook,
+      network: withoutSavedLabels(network),
+      ...(resolveNetwork !== undefined
+        ? {
+            resolveNetwork: async () =>
+              withoutSavedLabels(await resolveNetwork()),
+          }
+        : {}),
+      stageSubject,
+      formVariables: answeredOnForm,
+      ...(personId !== undefined ? { currentEntityId: personId } : {}),
+    };
+  }, [
+    baseValidationContext,
+    personId,
+    generatedLabels,
+    config.nameAttribute,
+    nameNetworkFor,
+    answeredOnForm,
+  ]);
 
   const handleSubmit: FormSubmitHandler = (values) => {
     const set: PersonDetails = readOwnDetails(values, config);
@@ -606,7 +661,7 @@ export default function PersonForm({
           fieldErrors: {
             [ROLE.sharedParents]: [
               text(wording.sharedParentsNotSibling, {
-                isYou: mode.anchor.isEgo ? 'true' : 'false',
+                isYou: mode.anchor.isEgo,
                 name: displayName(mode.anchor.id),
                 chosen: contentFormat.formatList(
                   request.sharedParentIds.map((id) =>
@@ -757,7 +812,11 @@ export default function PersonForm({
           <section data-question-step className="flex flex-col">
             {/* The navigation's prompter cannot be reached past the drawer. */}
             <PassphraseEntry
-              needed={nameLockedForPassphrase || lockedForPassphrase}
+              needed={
+                nameLockedForPassphrase ||
+                lockedForPassphrase ||
+                namePassphraseNeeded
+              }
             />
             {asksName && nameLocked && (
               <LockedAnswerField
@@ -850,10 +909,11 @@ export default function PersonForm({
                 needed={
                   passphraseNeeded &&
                   !nameLockedForPassphrase &&
-                  !lockedForPassphrase
+                  !lockedForPassphrase &&
+                  !namePassphraseNeeded
                 }
               />
-              {fieldComponents}
+              {formContent}
             </section>
           )}
         </QuestionFlow>
@@ -953,7 +1013,7 @@ function RelativesQuestions({
   const intl = useAppIntl();
   const { piped } = usePedigreeWords();
   const values = {
-    isYou: person.isEgo ? 'true' : 'false',
+    isYou: person.isEgo,
     name: displayName(person.id),
   };
   const options = [
@@ -1355,7 +1415,7 @@ function TwinFields({
         nameMode="opaque"
         label={showPiped(
           piped(wording.twinsLabel, {
-            isYou: isYou(person.id) ? 'true' : 'false',
+            isYou: isYou(person.id),
             name: displayName(person.id),
           }),
         )}
@@ -1704,8 +1764,7 @@ function ExistingRelationshipFields({
     return null;
   }
 
-  const isYou = (personId: string) =>
-    family.byId.get(personId)?.isEgo ? 'true' : 'false';
+  const isYou = (personId: string) => family.byId.get(personId)?.isEgo === true;
 
   return (
     <section className="flex flex-col">
@@ -1719,7 +1778,7 @@ function ExistingRelationshipFields({
             nameMode="opaque"
             label={showPiped(
               piped(wording.stillTogetherLabel, {
-                named: 'true',
+                named: true,
                 personIsYou: isYou(person.id),
                 partnerIsYou: isYou(partnerId),
                 partner: displayName(partnerId),
@@ -1867,8 +1926,8 @@ function ParentLinkFields({
    * parents, or a surrogate who carried one of their twins, recorded as
    * having carried `childId`. */
   anotherCarrier: { carrierId: string; childId: string } | undefined;
-  personIsYou: string;
-  parentIsYou: string;
+  personIsYou: boolean;
+  parentIsYou: boolean;
   parentName: string;
   personName: string;
 }) {
@@ -2459,9 +2518,9 @@ function PartnershipCurrentField({
       name={name}
       label={showPiped(
         piped(wording.stillTogetherLabel, {
-          named: 'true',
-          personIsYou: 'false',
-          partnerIsYou: partnerIsYou ? 'true' : 'false',
+          named: true,
+          personIsYou: false,
+          partnerIsYou: partnerIsYou,
           partner,
         }),
       )}
@@ -2657,7 +2716,7 @@ function ParentFields({
     joinReasons(reasonContext, siblingReasons),
     takenOver.length > 0
       ? piped(wording.standInPlaceTaken, {
-          anchorIsYou: anchor.isEgo ? 'true' : 'false',
+          anchorIsYou: anchor.isEgo,
           anchor: displayName(anchor.id),
           count: takenOver.length,
           names: takenOver.map(displayName),
@@ -2733,7 +2792,7 @@ function ParentFields({
     <Field
       component={RadioGroupField}
       name={ROLE.carriedPregnancyUnavailable}
-      label={text(wording.parentCarriedLabel, { named: 'false' })}
+      label={text(wording.parentCarriedLabel, { named: false })}
       options={carriedOptions(intl, carriedYesReason?.text)}
       hint={showPiped(carriedYesReason)}
       initialValue="no"
@@ -2748,15 +2807,14 @@ function ParentFields({
       label={showPiped(
         anchorCarrierFixed
           ? piped(wording.carriedSiblingsPregnancyLabel, {
-              single: siblingsWithoutCarrier.length === 1 ? 'true' : 'false',
+              single: siblingsWithoutCarrier.length === 1,
               count: siblingsWithoutCarrier.length,
               isYou:
-                onlySibling !== undefined && family.byId.get(onlySibling)?.isEgo
-                  ? 'true'
-                  : 'false',
+                onlySibling !== undefined &&
+                family.byId.get(onlySibling)?.isEgo === true,
               name: onlySibling === undefined ? '' : displayName(onlySibling),
             })
-          : piped(wording.parentCarriedLabel, { named: 'false' }),
+          : piped(wording.parentCarriedLabel, { named: false }),
       )}
       hint={showPiped(carriedChange)}
       {...carriedAnswer}
@@ -2773,8 +2831,8 @@ function ParentFields({
         name={aboutPerson(ROLE.replacedParentKind, givingWay)}
         label={showPiped(
           piped(wording.parentLinkKindLabel, {
-            parentIsYou: family.byId.get(givingWay)?.isEgo ? 'true' : 'false',
-            personIsYou: anchor.isEgo ? 'true' : 'false',
+            parentIsYou: family.byId.get(givingWay)?.isEgo === true,
+            personIsYou: anchor.isEgo,
             parent: displayName(givingWay),
             child: displayName(anchor.id),
           }),
@@ -2977,7 +3035,7 @@ function ChildFields({
 
   // The kinds of child are named as the participant's own when the anchor
   // is the participant.
-  const isYou = anchor.isEgo ? 'true' : 'false';
+  const isYou = anchor.isEgo;
   // Why an answer is unavailable, naming it.
   const childKindReasons = [
     anchor.sexAssignedAtBirth !== undefined &&
@@ -2997,7 +3055,7 @@ function ChildFields({
         {
           value: 'both',
           label: text(wording.biologicalParentBoth, {
-            firstIsYou: anchor.isEgo ? 'true' : 'false',
+            firstIsYou: anchor.isEgo,
             first: displayName(anchor.id),
             second: displayName(otherPartner),
           }),
@@ -3054,7 +3112,7 @@ function ChildFields({
               value: 'both',
               label: showPiped(
                 piped(wording.biologicalParentBoth, {
-                  firstIsYou: anchor.isEgo ? 'true' : 'false',
+                  firstIsYou: anchor.isEgo,
                   first: displayName(anchor.id),
                   second: displayName(otherPartner),
                 }),
@@ -3075,9 +3133,8 @@ function ChildFields({
           name={otherBiologicalField}
           label={showPiped(
             piped(wording.otherParentBiologicalLabel, {
-              otherIsYou: family.byId.get(raisedWithOtherParent)?.isEgo
-                ? 'true'
-                : 'false',
+              otherIsYou:
+                family.byId.get(raisedWithOtherParent)?.isEgo === true,
               other: displayName(raisedWithOtherParent),
             }),
           )}
@@ -3147,7 +3204,7 @@ function SiblingFields({
   const donors = anchorParentsOf('donor');
   const surrogates = anchorParentsOf('surrogate');
   const args = {
-    isYou: anchor.isEgo ? 'true' : 'false',
+    isYou: anchor.isEgo,
     name: displayName(anchor.id),
   };
   const parentLabel = (id: string) =>
@@ -3428,7 +3485,7 @@ function SiblingFields({
         label={showPiped(
           piped(wording.sharedDonorsLabel, {
             ...args,
-            hasSurrogate: surrogates.length > 0 ? 'true' : 'false',
+            hasSurrogate: surrogates.length > 0,
           }),
         )}
         options={[...donors, ...surrogates].map((id) => ({
@@ -3505,7 +3562,7 @@ function SiblingFields({
         options={SIBLING_KINDS.map((value) => ({
           value,
           // The kinds are named as the parents' children, never yours.
-          label: text(childKindWording(wording, value), { isYou: 'false' }),
+          label: text(childKindWording(wording, value), { isYou: false }),
           disabled: value === 'biological' && biologicalUnavailable,
         }))}
         required

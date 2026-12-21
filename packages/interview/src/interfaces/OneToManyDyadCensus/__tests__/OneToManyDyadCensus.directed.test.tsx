@@ -11,6 +11,8 @@ import { Provider } from 'react-redux';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { ItemProps, Key } from '@codaco/fresco-ui/collection/types';
+import type { NodeDefinition } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -136,18 +138,18 @@ const codebookWith = (
   edgeRules: Record<string, unknown> = {},
 ): ProtocolPayload['codebook'] => ({
   node: {
-    [PERSON]: {
+    [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: { [NAME_VAR]: { name: 'name', type: 'text' } },
-    },
-    [VENUE]: {
+    }),
+    [VENUE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Venue',
       color: 'node-color-seq-2',
       shape: { default: 'square' },
       variables: { [VENUE_NAME_VAR]: { name: 'name', type: 'text' } },
-    },
+    }),
   },
   edge: {
     [EDGE_TYPE]: {

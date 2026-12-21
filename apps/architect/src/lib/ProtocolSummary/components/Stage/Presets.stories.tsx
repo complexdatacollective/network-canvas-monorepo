@@ -28,12 +28,14 @@ const protocol: CurrentProtocol = {
       [PERSON]: {
         name: 'Person',
         color: 'node-color-seq-1',
+        label: 'default',
         shape: { default: 'circle' },
         variables: { [CLOSE]: { name: 'close', type: 'boolean' } },
       },
       [PLACE]: {
         name: 'Place',
         color: 'node-color-seq-2',
+        label: 'default',
         shape: { default: 'square' },
         variables: { [VISITED]: { name: 'visited', type: 'boolean' } },
       },
@@ -44,8 +46,8 @@ const protocol: CurrentProtocol = {
 };
 
 const index: IndexEntry[] = [
-  { id: CLOSE, name: 'close', type: 'boolean', stages: [] },
-  { id: VISITED, name: 'visited', type: 'boolean', stages: [] },
+  { id: CLOSE, name: 'close', type: 'boolean', stages: [], hits: [] },
+  { id: VISITED, name: 'visited', type: 'boolean', stages: [], hits: [] },
 ];
 
 const meta = {
@@ -123,8 +125,8 @@ export const SeveralNodeTypes: Story = {
     ).getAllByRole('listitem');
     await expect(attributes[0]).toHaveTextContent('Important to you');
     await expect(attributes.slice(1).map((item) => item.textContent)).toEqual([
-      'Personclose',
-      'Placevisited',
+      'Personclose (attribute type: Boolean)',
+      'Placevisited (attribute type: Boolean)',
     ]);
 
     // A layout the codebook no longer has is printed by its id.
@@ -143,8 +145,8 @@ export const OneNodeType: Story = {
       rowValue(closeness, 'Highlight attributes'),
     ).getAllByRole('listitem');
     await expect(attributes.slice(1).map((item) => item.textContent)).toEqual([
-      'close',
-      'visited',
+      'close (attribute type: Boolean)',
+      'visited (attribute type: Boolean)',
     ]);
   },
 };

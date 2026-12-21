@@ -1,5 +1,4 @@
 import type {
-  AssetBlockAlignment,
   AssetBlockSize,
   ColorReference,
   ComponentType,
@@ -16,6 +15,7 @@ import type {
   NOMINATION_ORDER_SORT_KEY,
   NodeColorReference,
   FramingSetting,
+  Functions,
   OrdinalColorReference,
   PedigreeCompletenessScope,
   PedigreeGenderWords,
@@ -95,6 +95,20 @@ export type ConditionsInput = Record<
             value?: number;
           };
         }
+      | {
+          type: 'participant';
+          id: string;
+          options: { is: boolean };
+        }
+      | {
+          type: 'function';
+          id: string;
+          options: {
+            function: string;
+            operator: FilterOperator;
+            value?: string | number | boolean | unknown[];
+          };
+        }
     )[];
   }
 >;
@@ -152,6 +166,19 @@ type ShapeMapping =
       thresholds: { value: number; shape: string }[];
     };
 
+/**
+ * A node type's own Label, as Architect stores it: its text, which is
+ * emitted as `TextInput` is (so text that shows values or contains inline
+ * logic is given as a locale map of ICU messages), and the conditions and
+ * uses of functions that the text reads, which are written onto the node
+ * type.
+ */
+export type NodeLabelInput = {
+  text: TextInput;
+  conditions?: ConditionsInput;
+  functions?: Functions;
+};
+
 export type NodeTypeEntry = {
   id: string;
   name: string;
@@ -161,6 +188,8 @@ export type NodeTypeEntry = {
   /** The type's custom shapes, by shape id: each names an SVG asset. */
   customShapes?: Record<string, { name: string; asset: string }>;
   variables: Map<string, VariableEntry>;
+  /** The type's own Label; without one, the type has the default Label. */
+  label?: NodeLabelInput;
 };
 
 export type EdgeTypeEntry = {
@@ -310,6 +339,7 @@ type FormFieldEntry = {
   prompt: TextInput;
   hint?: TextInput;
   showValidationHints?: boolean;
+  inline?: boolean;
 };
 
 // Unlike the shared form fields' `prompt`, composer attribute fields caption
@@ -348,13 +378,45 @@ export type NetworkComposerEdgeEntry = {
 type FormEntry = {
   title: TextInput;
   fields: FormFieldEntry[];
+  content?: FormContentInput;
 };
 
-type PanelEntry = {
+/** The blocks that place a form's fields in its document. */
+export type FormDocumentBlocks = Readonly<{
+  /** The block that places the field asking for `variable` (a variable id). */
+  field: (variable: string) => string;
+  /** Every field's block, in the order the fields were added. */
+  fields: readonly string[];
+  /** A top-level heading showing `text` as written. */
+  heading: (text: string) => string;
+}>;
+
+/**
+ * A form's document, written from the blocks that place its fields: markdown
+ * that may contain logic blocks. A string is the default language's message,
+ * written as it is (not escaped); a locale map gives each language its own
+ * document, which may contain different fields.
+ */
+export type FormContentInput = (blocks: FormDocumentBlocks) => TextInput;
+
+/**
+ * Which columns of a data file a stage or panel stores on the nodes it
+ * creates, and the attribute (by id) each is stored in, or the option of a
+ * categorical attribute that it is mapped to (`option`; see `ColumnMapping`
+ * in `@codaco/protocol-validation`). A column with no entry is not stored.
+ */
+export type ColumnMappingInput = {
+  column: string;
+  variable: string;
+  option?: string | number;
+}[];
+
+export type PanelEntry = {
   id: string;
   title: TextInput;
   dataSource: string;
   filter?: FilterInput;
+  columnMapping?: ColumnMappingInput;
 };
 
 /**
@@ -367,7 +429,6 @@ export type AssetBlockInput = {
   /** What the file shows or says; the image's alt text and the player's name. */
   description?: TextInput;
   size?: AssetBlockSize;
-  align?: AssetBlockAlignment;
   autoplay?: boolean;
   loop?: boolean;
 };
@@ -381,6 +442,8 @@ export type StageEntry = {
   filter?: FilterInput;
   /** What the stage's text tests to choose its wording, by condition id. */
   conditions?: ConditionsInput;
+  /** The uses of functions that the stage's text shows and tests, by id. */
+  functions?: Functions;
   subject?: StageSubjectInput;
   form?: FormEntry;
   prompts: PromptEntry[];
@@ -400,16 +463,12 @@ export type StageEntry = {
     maxNodes?: number;
     interactionMode?: 'drag' | 'select';
   };
-  // EgoForm: the heading and text shown above its questions
-  introductionPanel?: {
-    title: TextInput;
-    text?: TextInput;
-  };
   initialEdges: [number, number][];
   // NameGeneratorQuickAdd
   quickAdd?: string;
   // NameGeneratorRoster
   dataSource?: string;
+  columnMapping?: ColumnMappingInput;
   panelTitle?: TextInput;
   cardOptions?: {
     additionalProperties?: { label: TextInput; variable: string }[];
@@ -490,9 +549,9 @@ export type FamilyPedigreeNameFieldEntry = {
 };
 
 /** What a FamilyPedigree stage's tracker says about each kind of item. Each
- * is a message (see `localizedMessage` in protocol-validation): a string is
- * the default language's message as written, arguments and all. Any left out
- * get the wording Network Canvas supplies. */
+ * is built-in wording that can show contextual values: a string is the
+ * default language's message as written, the names of its values and all.
+ * Any left out get the wording Network Canvas supplies. */
 export type FamilyPedigreeItemTextEntry = {
   parents?: { listItem?: TextInput };
   siblings?: {
@@ -609,6 +668,8 @@ export type FormFieldInput = {
   prompt?: TextInput;
   hint?: TextInput;
   showValidationHints?: boolean;
+  /** The question beside the answer, rather than above it. */
+  inline?: boolean;
   component: ComponentType;
   parameters?: Record<string, unknown>;
   validation?: Record<string, unknown>;
@@ -632,6 +693,10 @@ export type AddStageInput = {
   interviewScript?: string;
   skipLogic?: SkipLogicInput;
   filter?: FilterInput;
+  /** What the stage's text tests to choose its wording, by condition id. */
+  conditions?: ConditionsInput;
+  /** The uses of functions that the stage's text shows and tests, by id. */
+  functions?: Functions;
   subject?: StageSubjectInput;
   initialNodes?: InitialNodesSpec;
   initialEdges?: [number, number][];
@@ -652,16 +717,23 @@ export type AddStageInput = {
   form?: {
     title?: TextInput;
     fields: FormFieldInput[];
-  };
-  // EgoForm: the heading and text shown above its questions
-  introductionPanel?: {
-    title?: TextInput;
-    text?: TextInput;
+    /**
+     * The form's document. Without one, an Ego Form's document is the heading
+     * "About you" above its fields, and every other form's is its fields, in
+     * the order they were added.
+     */
+    content?: FormContentInput;
   };
   // NameGeneratorQuickAdd
   quickAdd?: string;
   // NameGeneratorRoster
   dataSource?: string;
+  /**
+   * Which columns of the roster's data file are stored, and in which
+   * attribute. Without one, each column whose heading is the name of an
+   * attribute of the stage's node type is stored in it.
+   */
+  columnMapping?: ColumnMappingInput;
   panelTitle?: TextInput;
   cardOptions?: {
     additionalProperties?: { label: TextInput; variable: string }[];

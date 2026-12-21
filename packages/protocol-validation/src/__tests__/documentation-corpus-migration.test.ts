@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { migrateProtocol } from '../migration/migrate-protocol.ts';
 import { CURRENT_SCHEMA_VERSION } from '../schemas/index.ts';
+import { collectMigrationResources } from '../utils/dataFileColumns.ts';
 import { extractProtocol } from '../utils/extractProtocol.ts';
 import validateProtocol from '../validation/validate-protocol.ts';
 
@@ -42,12 +43,16 @@ describe('documentation protocol corpus', () => {
     '%s migrates to the current schema and validates',
     async (file) => {
       const buffer = readFileSync(path.join(corpusRoot, file));
-      const { protocol } = await extractProtocol(buffer);
+      const { protocol, assets } = await extractProtocol(buffer);
 
       // The v7→v8 step requires a `name`; Architect and Interviewer both pass
       // the file's own name, so this mirrors what a researcher's import does.
+      // The v8→v9 step is told which files the archive contains, and maps
+      // the columns of each data file that a stage creates nodes from, read
+      // from the archive as a host reads them.
       const migrated = migrateProtocol(protocol, CURRENT_SCHEMA_VERSION, {
         name: file.replace(/\.netcanvas$/, ''),
+        ...(await collectMigrationResources(protocol, assets)),
       });
       expect(migrated.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
 
@@ -62,4 +67,28 @@ describe('documentation protocol corpus', () => {
     },
     30_000,
   );
+
+  it("maps every column of the roster example's data file", async () => {
+    const file = 'Roster Example Protocol v1.netcanvas';
+    expect(corpusFiles).toContain(file);
+    const { protocol, assets } = await extractProtocol(
+      readFileSync(path.join(corpusRoot, file)),
+    );
+    const resources = await collectMigrationResources(protocol, assets);
+    const columns = Object.values(resources.dataFileColumns)
+      .flatMap((entry) => ('failure' in entry ? [] : entry))
+      .map(({ heading }) => heading);
+    expect(columns.length).toBeGreaterThan(0);
+
+    const migrated = migrateProtocol(protocol, CURRENT_SCHEMA_VERSION, {
+      name: 'Roster Example Protocol v1',
+      ...resources,
+    });
+    const mapped = migrated.stages.flatMap((stage) =>
+      stage.type === 'NameGeneratorRoster'
+        ? stage.columnMapping.map(({ column }) => column)
+        : [],
+    );
+    expect(new Set(mapped)).toEqual(new Set(columns));
+  });
 });

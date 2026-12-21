@@ -472,7 +472,7 @@ describe('a rule this filter cannot be about', () => {
 
     expect(
       await screen.findByText(
-        'This rule is about the ego, which these rules cannot ask about. Edit or delete the rule.',
+        'This rule is about the participant, but the rules in this rule set cannot ask about the participant. Edit or delete the rule.',
       ),
     ).toBeInTheDocument();
     await waitFor(() =>

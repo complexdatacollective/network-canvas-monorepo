@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 
 import { ExportGenerationError } from '../errors';
-import type { ExportCodebook } from '../input';
+import type { ProtocolExportInput } from '../input';
 import type { ExportFormat, ExportOptions } from '../options';
 import type {
   ExportFailure,
@@ -18,7 +18,7 @@ type ExportFileParams = {
   name: string;
   exportFormat: ExportFormat;
   network: ExportFileNetwork;
-  codebook: ExportCodebook;
+  protocol: ProtocolExportInput;
   exportOptions: ExportOptions;
   sessionId: string;
   /**
@@ -40,7 +40,7 @@ const exportFile = (
       name,
       exportFormat,
       network,
-      codebook,
+      protocol,
       exportOptions,
       sessionId,
       reportWarning,
@@ -48,7 +48,7 @@ const exportFile = (
     const toBytes = getFormatter(exportFormat);
 
     try {
-      const data = toBytes(network, codebook, exportOptions, reportWarning);
+      const data = toBytes(network, protocol, exportOptions, reportWarning);
       const success: ExportSuccess = {
         success: true,
         format: exportFormat,

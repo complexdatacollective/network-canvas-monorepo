@@ -216,7 +216,10 @@ describe('the migration from schema 8 to schema 9', () => {
     expect(
       refusal instanceof MigrationResultInvalidError ? refusal.issues : [],
     ).toEqual([
-      expect.objectContaining({ message: 'Duplicate entity name "Person"' }),
+      expect.objectContaining({
+        message:
+          'Two node or edge types are called "Person". Each type needs a name of its own.',
+      }),
     ]);
   });
 

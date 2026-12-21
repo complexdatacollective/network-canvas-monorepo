@@ -10,6 +10,8 @@ import {
   formatValidationRule,
 } from '../../messages.ts';
 import {
+  MigrationResourceError,
+  type MigrationResourceProblem,
   MigrationError,
   MigrationNotPossibleError,
   MigrationStepError,
@@ -74,6 +76,109 @@ describe('localized protocol failure guidance', () => {
         describeProtocolFileError(error),
       );
       expect(error.message).toBe(original);
+    },
+  );
+
+  const resourceProblems: [string, MigrationResourceProblem, string][] = [
+    [
+      'a missing file of a stage',
+      {
+        kind: 'missing',
+        file: 'roster.csv',
+        place: { kind: 'stage', stage: 'Classmates' },
+      },
+      'The stage “Classmates” uses the file “roster.csv”, which is not included in this protocol.',
+    ],
+    [
+      'a missing file of a side panel',
+      {
+        kind: 'missing',
+        file: 'roster.csv',
+        place: { kind: 'panel', stage: 'Names', panel: 'From the roster' },
+      },
+      'The side panel “From the roster” on the stage “Names” uses the file “roster.csv”, which is not included in this protocol.',
+    ],
+    [
+      'a missing file of a side panel without a title',
+      {
+        kind: 'missing',
+        file: 'roster.csv',
+        place: { kind: 'panel', stage: 'Names', panel: '' },
+      },
+      'A side panel on the stage “Names” uses the file “roster.csv”, which is not included in this protocol.',
+    ],
+    [
+      'a missing file that only the resources list',
+      { kind: 'missing', file: 'Clip', place: { kind: 'resources' } },
+      "The file “Clip” is listed among the protocol's resources, but it is not included in this protocol. The protocol cannot be migrated to the current version without this file. In the version of Architect that was used to make the protocol, add the file again or remove it from the protocol's resources,",
+    ],
+    [
+      'a file that cannot be read',
+      {
+        kind: 'unreadable',
+        file: 'roster.json',
+        place: { kind: 'stage', stage: 'Classmates' },
+      },
+      'The stage “Classmates” uses the data file “roster.json”, which cannot be read as a CSV file or a JSON network file.',
+    ],
+    [
+      'one name for two layouts in one file',
+      {
+        kind: 'layoutNameClash',
+        name: 'home',
+        idLayout: 'Spot',
+        nameLayout: 'home',
+        columns: [{ file: 'roster.csv', columns: ['home', 'home_x'] }],
+      },
+      'In the data file “roster.csv”, the columns “home”, “home_x” give positions in two different layout attributes, because “home” is the ID of the layout attribute “Spot” and also the name of the layout attribute “home”.',
+    ],
+    [
+      'one name for two layouts in two files',
+      {
+        kind: 'layoutNameClash',
+        name: 'home',
+        idLayout: 'Spot',
+        nameLayout: 'home',
+        columns: [
+          { file: 'places.csv', columns: ['home_x', 'home_y'] },
+          { file: 'roster.csv', columns: ['home'] },
+        ],
+      },
+      'The columns “home_x”, “home_y” in the data file “places.csv” and the column “home” in the data file “roster.csv” give positions in two different layout attributes,',
+    ],
+    [
+      'two columns for one coordinate',
+      {
+        kind: 'layoutPositionClash',
+        file: 'roster.csv',
+        layout: 'Spot',
+        axis: 'y',
+        columns: ['home_y', 'Spot_y'],
+      },
+      'In the data file “roster.csv”, the columns “home_y”, “Spot_y” all give the y coordinate of the position of a node in the layout attribute “Spot”.',
+    ],
+    [
+      'two columns for one position',
+      {
+        kind: 'layoutPositionClash',
+        file: 'roster.csv',
+        layout: 'Spot',
+        columns: ['home', 'Spot'],
+      },
+      'In the data file “roster.csv”, the columns “home”, “Spot” all give the position of a node in the layout attribute “Spot”.',
+    ],
+  ];
+
+  it.each(resourceProblems)(
+    'describes a migration refused because of %s in the same English with or without the catalog',
+    (_case, problem, opening) => {
+      const error = new MigrationResourceError(problem);
+      const message = describeProtocolFileErrorMessage(error);
+      if (!message) throw new Error('Expected a classified error');
+      const english = en.formatMessage(message.descriptor, message.values);
+      expect(english).toBe(describeProtocolFileError(error));
+      expect(english.startsWith(opening)).toBe(true);
+      expect(english).toMatch(/Nothing has been changed on this device\.$/);
     },
   );
 

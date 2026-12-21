@@ -1,23 +1,23 @@
-import type { ExportCodebook } from '../../input';
 import type { ExportOptions } from '../../options';
 import type { ExportWarning } from '../../output';
 import type { ExportFileNetwork } from '../../session/exportFile';
 import graphMLGenerator from './createGraphML';
+import type { LabelledProtocol } from './nodeLabel';
 
 class GraphMLFormatter {
   network: ExportFileNetwork;
-  codebook: ExportCodebook;
+  protocol: LabelledProtocol;
   exportOptions: ExportOptions;
   reportWarning: (warning: ExportWarning) => void;
 
   constructor(
     network: ExportFileNetwork,
-    codebook: ExportCodebook,
+    protocol: LabelledProtocol,
     exportOptions: ExportOptions,
     reportWarning: (warning: ExportWarning) => void,
   ) {
     this.network = network;
-    this.codebook = codebook;
+    this.protocol = protocol;
     this.exportOptions = exportOptions;
     this.reportWarning = reportWarning;
   }
@@ -25,7 +25,7 @@ class GraphMLFormatter {
   writeToString(): Promise<string> {
     return graphMLGenerator(
       this.network,
-      this.codebook,
+      this.protocol,
       this.exportOptions,
       this.reportWarning,
     );

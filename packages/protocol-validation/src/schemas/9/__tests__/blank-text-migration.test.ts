@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import {
   MigrationContentRefusedError,
   MigrationResultInvalidError,
@@ -156,7 +157,10 @@ const textSites = (document: unknown): Path[] =>
     setAt(marked, at, word);
     let migrated: unknown;
     try {
-      migrated = migrationV8toV9.migrate(ProtocolSchemaV8.parse(marked), {});
+      migrated = migrationV8toV9.migrate(
+        ProtocolSchemaV8.parse(marked),
+        readableDataFiles(marked),
+      );
     } catch {
       return false;
     }
@@ -297,7 +301,11 @@ describe.each(FIXTURES)('blank text in %s', (_name, fixture) => {
   const document = fixture();
   const sites = textSites(document);
   const found = sites.map((at) => at.join('.'));
-  const migrated = migrateProtocol(structuredClone(document), 9);
+  const migrated = migrateProtocol(
+    structuredClone(document),
+    9,
+    readableDataFiles(document),
+  );
 
   // The sweep finds its sites itself, so it is checked to find the families
   // it guards; a sweep that found nothing would pass vacuously.
@@ -336,11 +344,15 @@ describe.each(FIXTURES)('blank text in %s', (_name, fixture) => {
       // Only text schema 8 accepted blank is held to an outcome.
       if (!ProtocolSchemaV8.safeParse(blanked).success) return;
       if (outcome === 'repaired') {
-        expect(() => migrateProtocol(blanked, 9)).not.toThrow();
+        expect(() =>
+          migrateProtocol(blanked, 9, readableDataFiles(blanked)),
+        ).not.toThrow();
         return;
       }
       const expected = migratedPathOf(document, migrated, at);
-      const paths = issuePathsOf(() => migrateProtocol(blanked, 9));
+      const paths = issuePathsOf(() =>
+        migrateProtocol(blanked, 9, readableDataFiles(blanked)),
+      );
       expect(paths).not.toEqual([]);
       expect(
         paths.every((path) => startsWith(path, expected)),
@@ -404,7 +416,9 @@ describe('blank content the migration does not invent', () => {
       const document = structuredClone(ecoGeneticTemplate);
       setAt(document, at, blank);
       expect(ProtocolSchemaV8.safeParse(document).success).toBe(true);
-      const paths = issuePathsOf(() => migrateProtocol(document, 9));
+      const paths = issuePathsOf(() =>
+        migrateProtocol(document, 9, readableDataFiles(document)),
+      );
       expect(paths).toContainEqual(at);
     });
   });
@@ -418,7 +432,9 @@ describe('how a refusal names what to correct', () => {
   const placesOf = (at: Path, blank = ' ') => {
     const document = structuredClone(ecoGeneticTemplate);
     setAt(document, at, blank);
-    const refusal = refusalOf(() => migrateProtocol(document, 9));
+    const refusal = refusalOf(() =>
+      migrateProtocol(document, 9, readableDataFiles(document)),
+    );
     expect(refusal).toBeInstanceOf(MigrationContentRefusedError);
     return (refusal as MigrationContentRefusedError).problems.map(
       ({ place, message }) => `${place}: ${message}`,
@@ -427,7 +443,7 @@ describe('how a refusal names what to correct', () => {
 
   it('names a prompt by its stage', () => {
     expect(placesOf(['stages', 5, 'prompts', 1, 'text'])).toEqual([
-      'Stage “People in your life”, prompt 2: This string cannot be blank.',
+      'Stage “People in your life”, prompt 2: This wording cannot be blank.',
     ]);
   });
 
@@ -481,7 +497,9 @@ describe('how a refusal names what to correct', () => {
       { label: 'Again', value: 'a' },
       { label: 'Unwritten', value: ' ' },
     ]);
-    const refusal = refusalOf(() => migrateProtocol(document, 9));
+    const refusal = refusalOf(() =>
+      migrateProtocol(document, 9, readableDataFiles(document)),
+    );
     expect(refusal).toBeInstanceOf(MigrationContentRefusedError);
     expect(
       (refusal as MigrationContentRefusedError).problems.map(
@@ -504,7 +522,9 @@ describe('how a refusal names what to correct', () => {
       ...fields,
     ]);
     setAt(document, [...form, 2, 'prompt'], ' ');
-    const refusal = refusalOf(() => migrateProtocol(document, 9));
+    const refusal = refusalOf(() =>
+      migrateProtocol(document, 9, readableDataFiles(document)),
+    );
     expect(refusal).toBeInstanceOf(MigrationContentRefusedError);
     expect(
       (refusal as MigrationContentRefusedError).problems.map(
@@ -530,7 +550,10 @@ describe('the text given to blank schema 8 text', () => {
   const migrateWith = (at: Path, blank: string) => {
     const document = structuredClone(ecoGeneticTemplate);
     setAt(document, at, blank);
-    return { document, migrated: migrateProtocol(document, 9) };
+    return {
+      document,
+      migrated: migrateProtocol(document, 9, readableDataFiles(document)),
+    };
   };
 
   const stageWithId = (
@@ -628,7 +651,9 @@ describe('option labels that show nothing', () => {
       name: 'blanks',
       ...variable,
     });
-    return withReadableKeys(migrateProtocol(document, 9));
+    return withReadableKeys(
+      migrateProtocol(document, 9, readableDataFiles(document)),
+    );
   };
 
   const labelsOf = (protocol: unknown) => {
@@ -681,12 +706,11 @@ describe('option labels that show nothing', () => {
         { label: ' ', value: ' ' },
       ],
     });
-    expect(issuePathsOf(() => migrateProtocol(document, 9))).toContainEqual([
-      ...variable,
-      'options',
-      1,
-      'value',
-    ]);
+    expect(
+      issuePathsOf(() =>
+        migrateProtocol(document, 9, readableDataFiles(document)),
+      ),
+    ).toContainEqual([...variable, 'options', 1, 'value']);
   });
 });
 
@@ -702,7 +726,7 @@ describe('roster property labels that show nothing', () => {
     const label = ['stages', index, ...list, 0, 'label'];
     const variable = getAt(document, ['stages', index, ...list, 0, 'variable']);
     setAt(document, label, ' ');
-    const migrated = migrateProtocol(document, 9);
+    const migrated = migrateProtocol(document, 9, readableDataFiles(document));
     expect(getAt(migrated, label)).toEqual({
       en: getAt(document, [
         'codebook',
@@ -731,7 +755,7 @@ describe('condition labels that show nothing', () => {
       label: ' ',
       variable: 'had_testing',
     });
-    const migrated = migrateProtocol(document, 9);
+    const migrated = migrateProtocol(document, 9, readableDataFiles(document));
     const stages = getAt(migrated, ['stages']);
     const stage = Array.isArray(stages)
       ? stages.find(

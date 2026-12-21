@@ -24,17 +24,36 @@ const assignForType = (
   };
 };
 
-const shouldPrune = (x: unknown) =>
+type PruneOptions = {
+  /**
+   * Keep empty arrays rather than dropping them.
+   *
+   * A list that the researcher emptied is still a list, and the schema can
+   * require one that may be empty: a Name Generator Roster stage, and a panel
+   * whose nodes come from a data file, must each have a `columnMapping`, and an
+   * empty mapping is valid. Anything that writes a stage, or builds the
+   * protocol that a save would write, keeps empty arrays so that it does not
+   * remove a required list. This is the rule that protocol-builder's
+   * `withoutAbsentValues` uses for a submitted stage.
+   */
+  keepEmptyArrays?: boolean;
+};
+
+const shouldPrune = (x: unknown, { keepEmptyArrays = false }: PruneOptions) =>
   isNull(x) ||
   isUndefined(x) ||
-  (isObject(x) && isEmpty(x)) ||
-  (isArray(x) && (x as unknown[]).length === 0);
+  (isArray(x)
+    ? !keepEmptyArrays && (x as unknown[]).length === 0
+    : isObject(x) && isEmpty(x));
 
-const pruneObjects = <T extends Prunable>(obj: T): T => {
+const pruneObjects = <T extends Prunable>(
+  obj: T,
+  options: PruneOptions = {},
+): T => {
   const getNextValue = (value: unknown): unknown => {
     if (isObject(value) || isArray(value)) {
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- isObject/isArray narrow to object or any[]; the plain objects and arrays being pruned are the Prunable shapes (anything else, such as a Date, has no own pairs and prunes to empty)
-      return pruneObjects(value as Prunable);
+      return pruneObjects(value as Prunable, options);
     }
 
     return value;
@@ -46,7 +65,7 @@ const pruneObjects = <T extends Prunable>(obj: T): T => {
       const nextValue = getNextValue(value);
 
       // Ditch nulls and empties
-      if (shouldPrune(nextValue)) {
+      if (shouldPrune(nextValue, options)) {
         return memo;
       }
 

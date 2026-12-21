@@ -12,17 +12,26 @@ import type { FormSubmissionResult } from '@codaco/fresco-ui/form/store/types';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import {
   asEntityAttributeReference,
+  type Conditions,
   type FormField,
+  printContentDocument,
+  type Stage,
 } from '@codaco/protocol-validation';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entitySecureAttributesMeta,
   type NcEdge,
   type NcNode,
+  type VariableValue,
 } from '@codaco/shared-consts';
 
 import { testId, testVariableId } from '../../../__tests__/testIds';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
+import { StageDynamicValues } from '../../../dynamicValues/DynamicValueScope';
 import * as attributePatch from '../../../forms/formValuesToAttributePatch';
 import protocol from '../../../store/modules/protocol';
 import session from '../../../store/modules/session';
@@ -39,6 +48,7 @@ import PersonForm, {
 } from '../components/PersonForm';
 import {
   familyWithPlan,
+  nameFingerprint,
   planAddRelative,
   type Relation,
   readFamily,
@@ -46,7 +56,7 @@ import {
 } from '../model';
 import type { OwnedOptionLabels } from '../options';
 import { PedigreeWordsProvider } from '../pedigreeWords';
-import { config, link, person } from './fixtures';
+import { config, encryptedPerson, link, person } from './fixtures';
 import { pedigreeWordsIn, shownSentence } from './pedigreeWords';
 
 const OPTION_LABELS: OwnedOptionLabels = {
@@ -83,6 +93,7 @@ beforeAll(() => {
 
 const FORM_ID = 'person-form';
 const NICKNAME = testVariableId('nickname');
+const IS_PARTICIPANT = testId('condition is participant');
 const GENDER = testVariableId('gender');
 
 const nicknameField: FormField = {
@@ -102,8 +113,12 @@ type Setup = {
   /** Overrides the codebook's definition of the nickname variable. */
   nicknameVariable?: Record<string, unknown>;
   formFields?: FormField[];
-  /** Each encrypted name decrypted, by person id. */
-  decryptedNames?: ReadonlyMap<string, string>;
+  /** The researcher's form's text, in place of one that places each field. */
+  formContent?: string;
+  /** The stage's record of the labels it saved as names, by person id. */
+  generatedLabels?: Readonly<Record<string, string>>;
+  /** More variables of the person's type, by id. */
+  extraVariables?: Record<string, Record<string, unknown>>;
   optionLabels?: OwnedOptionLabels;
   /** What storing the submission comes to. */
   submitted?: Promise<FormSubmissionResult>;
@@ -114,6 +129,8 @@ type Setup = {
    * fixture's own text is English, so English is declared too.
    */
   protocolLocale?: string;
+  /** The stage's conditions, which the form's logic can choose by. */
+  conditions?: Conditions;
 };
 
 /** The pedigree's side panel, editing `editing` (or adding a relative of
@@ -128,13 +145,38 @@ function renderPersonForm(
     encryptedName = false,
     nicknameVariable = {},
     formFields = [],
-    decryptedNames = new Map(),
+    formContent,
+    generatedLabels = {},
+    extraVariables = {},
     optionLabels = OPTION_LABELS,
     submitted = Promise.resolve({ success: true }),
     genderIdentityOptions,
     protocolLocale = 'en',
+    conditions,
   }: Setup,
 ) {
+  // The researcher's form, if the test asks one, with a document in each
+  // language the protocol declares.
+  const form =
+    formFields.length === 0
+      ? undefined
+      : {
+          fields: formFields,
+          content:
+            formContent === undefined
+              ? {
+                  ...formOf(formFields).content,
+                  ...formOf(formFields, { locale: protocolLocale }).content,
+                }
+              : { en: formContent },
+        };
+  const stage = {
+    id: 'pedigree',
+    type: 'FamilyPedigree',
+    subject: { entity: 'node', types: [config.personType] },
+    ...(form === undefined ? {} : { form }),
+    ...(conditions === undefined ? {} : { conditions }),
+  } as unknown as Stage;
   const store = configureStore({
     reducer: { session, protocol, ui },
     preloadedState: {
@@ -154,7 +196,7 @@ function renderPersonForm(
         localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           node: {
-            [config.personType]: {
+            [config.personType]: withDefaultNodeLabel({
               name: 'person',
               variables: {
                 [config.nameAttribute]: {
@@ -176,17 +218,12 @@ function renderPersonForm(
                   options: [],
                 },
                 [GENDER]: { name: 'gender', type: 'categorical', options: [] },
+                ...extraVariables,
               },
-            },
+            }),
           },
         },
-        stages: [
-          {
-            id: 'pedigree',
-            type: 'FamilyPedigree',
-            subject: { entity: 'node', types: [config.personType] },
-          },
-        ],
+        stages: [stage],
       } as never,
     },
     middleware: (getDefault) => getDefault({ serializableCheck: false }),
@@ -217,7 +254,9 @@ function renderPersonForm(
       <PedigreeWordsProvider value={pedigreeWordsIn(protocolLocale)}>
         <Provider store={store}>
           <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-            <FormStoreProvider>{children}</FormStoreProvider>
+            <StageDynamicValues stage={stage}>
+              <FormStoreProvider>{children}</FormStoreProvider>
+            </StageDynamicValues>
           </CurrentStepProvider>
         </Provider>
       </PedigreeWordsProvider>
@@ -247,9 +286,8 @@ function renderPersonForm(
         framing="gendered"
         genderIdentityOptions={genderIdentityOptions ?? []}
         optionLabels={optionLabels}
-        formFields={formFields}
-        generatedLabels={{}}
-        decryptedNames={decryptedNames}
+        form={form}
+        generatedLabels={generatedLabels}
         displayName={(id) => id}
         nameField={{
           prompt: { en: 'Name (optional)' },
@@ -268,6 +306,9 @@ const save = async (user: ReturnType<typeof userEvent.setup>) =>
   user.click(screen.getByRole('button', { name: 'Save' }));
 
 const nameField = () => screen.getByRole('textbox', { name: /^Name/ });
+
+const PASSPHRASE_ERROR = /Enter your passphrase, then try again/;
+const DIFFERENT_ERROR = /must be different/;
 
 /** "Who carried the pregnancy?", asked in the child and sibling forms. */
 const whoCarried = () =>
@@ -335,12 +376,15 @@ describe('the person form', () => {
     }
   });
 
-  // The value the validators accepted is the value stored.
+  // The value the validators accepted is the value stored, spaces and all.
+  // The unique name differs from mum's by more than the spaces at either
+  // end: a text answer that differs only by those is the same answer, and
+  // `unique` refuses it.
   it.each([
     {
       rule: 'unique',
       validation: { unique: true },
-      typed: ' Julie ',
+      typed: ' Julia ',
     },
     {
       rule: 'a minimum length',
@@ -441,20 +485,334 @@ describe('the person form', () => {
     expect(result?.unset).toContain(config.nameAttribute);
   });
 
-  it('compares a name with the unique rule against the others decrypted', async () => {
+  it('refuses a name with the unique rule that someone else has', async () => {
     const { onSubmit, user } = renderPersonForm('sis', {
       nodes: [
-        person('mum', { name: [1, 2, 3], sex: ['female'] }),
+        person('mum', { name: 'Julie', sex: ['female'] }),
         person('sis', { sex: ['female'] }),
       ],
       nameValidation: { unique: true },
-      decryptedNames: new Map([['mum', 'Julie']]),
     });
     await user.type(nameField(), 'Julie');
     await save(user);
 
     expect(await screen.findByText('Must be unique.')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  // A label that the stage saved for someone left unnamed is given afresh,
+  // so a typed name may repeat it.
+  it('accepts a name with the unique rule that repeats a label saved for someone else', async () => {
+    const label = 'Mother of sis';
+    const { onSubmit, user } = renderPersonForm('sis', {
+      nodes: [
+        person('mum', { name: label, sex: ['female'] }),
+        person('sis', { sex: ['female'] }),
+      ],
+      nameValidation: { unique: true },
+      generatedLabels: { mum: nameFingerprint(label) },
+    });
+    await user.type(nameField(), label);
+    await save(user);
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0]?.[0].set[config.nameAttribute]).toBe(label);
+  });
+
+  describe('with the others’ names stored encrypted', () => {
+    const PASSPHRASE = 'pedigree unique name passphrase';
+
+    const renderWithMum = async () =>
+      renderPersonForm('sis', {
+        nodes: [
+          await encryptedPerson('mum', 'Julie', PASSPHRASE, {
+            sex: ['female'],
+          }),
+          person('sis', { sex: ['female'] }),
+        ],
+        encryptedName: true,
+        nameValidation: { unique: true },
+      });
+
+    it('compares a name with the unique rule against the others decrypted', async () => {
+      const { onSubmit, store, user } = await renderWithMum();
+      await act(() => unlockWith(store, PASSPHRASE));
+      await user.type(nameField(), 'Julie');
+      await save(user);
+
+      expect(await screen.findByText('Must be unique.')).toBeInTheDocument();
+      expect(onSubmit).not.toHaveBeenCalled();
+
+      await user.clear(nameField());
+      await user.type(nameField(), 'Jo');
+      await save(user);
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(onSubmit.mock.calls[0]?.[0].set[config.nameAttribute]).toBe('Jo');
+    });
+  });
+
+  // The name is asked by the panel itself, beside the researcher's fields,
+  // and its rules can name one of them. A field that logic hides has no
+  // answer while it is hidden, as saving leaves it: its stored answer, which
+  // saving clears, is never compared with in its place.
+  it('compares a name with a hidden researcher question as unanswered', async () => {
+    const { onSubmit, user } = renderPersonForm('sis', {
+      nodes: [person('sis', { name: 'Bea', nickname: 'Bea', sex: ['female'] })],
+      nameValidation: { differentFrom: NICKNAME },
+      formFields: [nicknameField],
+      // The nickname is asked only of the participant.
+      conditions: {
+        [IS_PARTICIPANT]: {
+          about: 'node',
+          rules: [
+            {
+              type: 'participant',
+              id: testId('rule is participant'),
+              options: { is: true },
+            },
+          ],
+        },
+      },
+      formContent: printContentDocument([
+        {
+          kind: 'logic',
+          logic: {
+            kind: 'conditions',
+            versions: [
+              {
+                conditionId: IS_PARTICIPANT,
+                when: 'met',
+                content: [{ kind: 'field', fieldId: nicknameField.id }],
+              },
+            ],
+            otherwise: [],
+          },
+        },
+      ]),
+    });
+    expect(nameField()).toHaveValue('Bea');
+    expect(screen.queryByRole('textbox', { name: /Nickname/ })).toBeNull();
+
+    await save(user);
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    const [result] = onSubmit.mock.calls[0] ?? [];
+    expect(result?.unset).toContain(NICKNAME);
+  });
+
+  // The name's rules compare as the researcher's fields' rules do
+  // (`useValidationNetwork`): with the answer on the form to a question that
+  // the form asks, and otherwise with the stored answer, decrypted.
+  describe('a name rule that names another variable', () => {
+    const PASSPHRASE = 'pedigree name rule passphrase';
+    const SECRET = testVariableId('secret');
+    const secretField: FormField = {
+      id: testId('field-secret'),
+      variable: asEntityAttributeReference(SECRET),
+      prompt: { en: 'Secret' },
+    };
+    const SECRET_ANSWERED = testId('condition secret answered');
+    const encryptedSecret = {
+      [SECRET]: {
+        name: 'secret',
+        type: 'text',
+        component: 'Text',
+        encrypted: true,
+      },
+    };
+
+    /** The sister, with `secret` stored encrypted. */
+    async function sisterWithSecret(
+      secret: string,
+      attributes: Record<string, VariableValue> = {},
+    ): Promise<NcNode> {
+      const { encryptedAttributes, secureAttributes } =
+        await generateSecureAttributes(
+          { [SECRET]: secret },
+          encryptedSecret as never,
+          (await encryptionFor(PASSPHRASE)).key,
+          'sis',
+        );
+      return {
+        ...person('sis', {
+          ...attributes,
+          ...encryptedAttributes,
+          sex: ['female'],
+        }),
+        [entitySecureAttributesMeta]: secureAttributes,
+      };
+    }
+
+    it('compares with the answer on the form to a question that the form asks', async () => {
+      const { onSubmit, user } = renderPersonForm('sis', {
+        nodes: [person('sis', { nickname: 'Bee', sex: ['female'] })],
+        nameValidation: { differentFrom: NICKNAME },
+        formFields: [nicknameField],
+      });
+      const nickname = screen.getByRole('textbox', { name: /Nickname/ });
+      await user.clear(nickname);
+      await user.type(nickname, 'Bea');
+      await user.type(nameField(), 'Bea');
+      await save(user);
+
+      await waitFor(() =>
+        expect(nameField()).toHaveAccessibleDescription(DIFFERENT_ERROR),
+      );
+      expect(onSubmit).not.toHaveBeenCalled();
+
+      // The stored nickname is not the answer while the form gives another.
+      await user.clear(nameField());
+      await user.type(nameField(), 'Bee');
+      await save(user);
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      expect(onSubmit.mock.calls[0]?.[0].set).toMatchObject({
+        [config.nameAttribute]: 'Bee',
+        [NICKNAME]: 'Bea',
+      });
+    });
+
+    // The nickname is shown only if the secret is answered: logic that
+    // cannot be decided until the passphrase is entered, so the nickname is
+    // shown locked, and its stored answer is kept on saving.
+    it('compares with the stored answer to a question shown locked', async () => {
+      const { onSubmit, user } = renderPersonForm('sis', {
+        nodes: [await sisterWithSecret('Hidden', { nickname: 'Bea' })],
+        nameValidation: { differentFrom: NICKNAME },
+        extraVariables: encryptedSecret,
+        formFields: [secretField, nicknameField],
+        conditions: {
+          [SECRET_ANSWERED]: {
+            about: 'node',
+            rules: [
+              {
+                type: 'node',
+                id: testId('rule secret answered'),
+                options: {
+                  type: config.personType,
+                  attribute: SECRET,
+                  operator: 'EXISTS',
+                },
+              },
+            ],
+          },
+        } as unknown as Conditions,
+        formContent: printContentDocument([
+          { kind: 'field', fieldId: secretField.id },
+          {
+            kind: 'logic',
+            logic: {
+              kind: 'conditions',
+              versions: [
+                {
+                  conditionId: SECRET_ANSWERED,
+                  when: 'met',
+                  content: [{ kind: 'field', fieldId: nicknameField.id }],
+                },
+              ],
+              otherwise: [],
+            },
+          },
+        ]),
+      });
+      expect(
+        screen.getByLabelText(/Nickname/, { selector: 'input' }),
+      ).toBeDisabled();
+
+      await user.type(nameField(), 'Bea');
+      await save(user);
+
+      await waitFor(() =>
+        expect(nameField()).toHaveAccessibleDescription(DIFFERENT_ERROR),
+      );
+      expect(onSubmit).not.toHaveBeenCalled();
+
+      await user.clear(nameField());
+      await user.type(nameField(), 'Beatrice');
+      await save(user);
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      const [result] = onSubmit.mock.calls[0] ?? [];
+      expect(result?.set).toHaveProperty([config.nameAttribute], 'Beatrice');
+      expect(result?.set).not.toHaveProperty([NICKNAME]);
+      expect(result?.unset).not.toContain(NICKNAME);
+    });
+
+    it('asks for the passphrase to compare with the stored answer to a question shown locked that is stored encrypted', async () => {
+      const { onSubmit, store, user } = renderPersonForm('sis', {
+        nodes: [await sisterWithSecret('Bea')],
+        nameValidation: { differentFrom: SECRET },
+        extraVariables: encryptedSecret,
+        formFields: [secretField],
+      });
+      expect(
+        screen.getByLabelText(/Secret/, { selector: 'input' }),
+      ).toBeDisabled();
+
+      await user.type(nameField(), 'Bea');
+      await save(user);
+
+      await waitFor(() =>
+        expect(nameField()).toHaveAccessibleDescription(PASSPHRASE_ERROR),
+      );
+      expect(onSubmit).not.toHaveBeenCalled();
+
+      // Once it is entered, the secret is answered on the form.
+      await act(() => unlockWith(store, PASSPHRASE));
+      const secret = await screen.findByRole('textbox', { name: /Secret/ });
+      expect(secret).toHaveValue('Bea');
+      await save(user);
+
+      await waitFor(() =>
+        expect(nameField()).toHaveAccessibleDescription(DIFFERENT_ERROR),
+      );
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    describe('naming a variable stored encrypted that the form does not ask', () => {
+      const renderSister = async () =>
+        renderPersonForm('sis', {
+          nodes: [await sisterWithSecret('Bea')],
+          nameValidation: { differentFrom: SECRET },
+          extraVariables: encryptedSecret,
+        });
+
+      it('compares with its stored answer decrypted', async () => {
+        const { onSubmit, store, user } = await renderSister();
+        await act(() => unlockWith(store, PASSPHRASE));
+        await user.type(nameField(), 'Bea');
+        await save(user);
+
+        await waitFor(() =>
+          expect(nameField()).toHaveAccessibleDescription(DIFFERENT_ERROR),
+        );
+        expect(onSubmit).not.toHaveBeenCalled();
+
+        await user.clear(nameField());
+        await user.type(nameField(), 'Bo');
+        await save(user);
+
+        await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+        expect(onSubmit.mock.calls[0]?.[0].set[config.nameAttribute]).toBe(
+          'Bo',
+        );
+      });
+
+      it('asks for the passphrase in the drawer, and saves nothing, until it is entered', async () => {
+        const { onSubmit, user } = await renderSister();
+        await user.type(nameField(), 'Bo');
+        await save(user);
+
+        await waitFor(() =>
+          expect(nameField()).toHaveAccessibleDescription(PASSPHRASE_ERROR),
+        );
+        expect(onSubmit).not.toHaveBeenCalled();
+        expect(
+          screen.getByRole('button', { name: 'Passphrase' }),
+        ).toBeInTheDocument();
+      });
+    });
   });
 
   // #2150: a researcher field is validated by the shared protocol form, which
@@ -628,6 +986,101 @@ describe('the person form', () => {
       expect(
         await screen.findByRole('textbox', { name: /Nickname/ }),
       ).toHaveValue('Bee');
+    });
+
+    // Logic that reads the protected name cannot be decided until the
+    // passphrase is entered, so the question that it controls is locked
+    // too, and its answer is kept as stored (`settleLockedLogic`).
+    describe('with a question shown only if the name has no answer', () => {
+      const NO_NAME = testId('condition no name');
+
+      async function renderUnnamedOnly() {
+        const { encryptedAttributes, secureAttributes } =
+          await generateSecureAttributes(
+            { [config.nameAttribute]: 'Bea' },
+            { [config.nameAttribute]: { ...encrypted, name: 'name' } },
+            (await encryptionFor(PASSPHRASE)).key,
+            'sis',
+          );
+        const sister = {
+          ...person('sis', {
+            ...encryptedAttributes,
+            [NICKNAME]: 'Bee',
+            sex: ['female'],
+          }),
+          [entitySecureAttributesMeta]: secureAttributes,
+        };
+        return renderPersonForm('sis', {
+          nodes: [sister],
+          encryptedName: true,
+          formFields: [nicknameField],
+          conditions: {
+            [NO_NAME]: {
+              about: 'node',
+              rules: [
+                {
+                  type: 'node',
+                  id: testId('rule no name'),
+                  options: {
+                    type: config.personType,
+                    attribute: config.nameAttribute,
+                    operator: 'NOT_EXISTS',
+                  },
+                },
+              ],
+            },
+          } as unknown as Conditions,
+          formContent: printContentDocument([
+            {
+              kind: 'logic',
+              logic: {
+                kind: 'conditions',
+                versions: [
+                  {
+                    conditionId: NO_NAME,
+                    when: 'met',
+                    content: [{ kind: 'field', fieldId: nicknameField.id }],
+                  },
+                ],
+                otherwise: [],
+              },
+            },
+          ]),
+        });
+      }
+
+      it('shows the question as a locked answer and keeps its answer when the form is saved', async () => {
+        const { onSubmit, user } = await renderUnnamedOnly();
+
+        const nickname = input(/Nickname/);
+        expect(nickname).toBeDisabled();
+        expect(nickname).toHaveAttribute('type', 'password');
+        expect(nickname).not.toHaveValue('');
+        expect(nickname).not.toHaveValue('Bee');
+
+        await save(user);
+
+        await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+        const [result] = onSubmit.mock.calls[0] ?? [];
+        expect(result?.set).not.toHaveProperty([NICKNAME]);
+        expect(result?.unset).not.toContain(NICKNAME);
+      });
+
+      it('hides the question by its logic once the passphrase is entered, and clears its answer', async () => {
+        const { onSubmit, store, user } = await renderUnnamedOnly();
+        await act(() => unlockWith(store, PASSPHRASE));
+
+        expect(
+          await screen.findByRole('textbox', { name: /^Name/ }),
+        ).toHaveValue('Bea');
+        expect(screen.queryByLabelText(/Nickname/)).toBeNull();
+
+        await save(user);
+
+        await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+        const [result] = onSubmit.mock.calls[0] ?? [];
+        expect(result?.unset).toContain(NICKNAME);
+      });
     });
   });
 });

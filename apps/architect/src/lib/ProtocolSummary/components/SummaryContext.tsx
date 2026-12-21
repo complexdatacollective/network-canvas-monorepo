@@ -8,6 +8,8 @@ export type IndexEntry = {
   type: string;
   component?: string;
   stages: string[];
+  /** Where the protocol refers to the variable, as the collector's paths. */
+  hits: readonly Readonly<{ path: readonly (string | number)[] }>[];
   [key: string]: unknown;
 };
 

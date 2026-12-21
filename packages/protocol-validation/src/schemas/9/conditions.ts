@@ -2,7 +2,11 @@ import { z } from 'zod';
 
 import type { DynamicValueRole } from './dynamic-values.ts';
 import { entityTypeReference } from './entity-type-reference.ts';
-import { filterRuleSchema } from './filters/index.ts';
+import {
+  AllOperators,
+  filterRuleSchema,
+  filterValueSchema,
+} from './filters/index.ts';
 import {
   createProtocolObjectId,
   type ProtocolObjectId,
@@ -68,9 +72,49 @@ export const EdgeCountRuleSchema = z
 
 export type EdgeCountRule = z.infer<typeof EdgeCountRuleSchema>;
 
+/**
+ * A rule that compares the result of one of the owner's uses of a function
+ * (a key of its `functions`, see `functions.ts`), with the operators of the
+ * function's result type: "Find attribute (name) has an answer", "Node
+ * number is greater than 3". Which operators and values fit the function is
+ * checked against the owner (`function-validation.ts`).
+ */
+export const FunctionRuleSchema = z.strictObject({
+  type: z.literal('function'),
+  id: z.uuid(),
+  options: z.strictObject({
+    /** The id of a use of a function of the owner (its `functions`). */
+    function: z.uuid(),
+    operator: AllOperators,
+    value: filterValueSchema,
+  }),
+});
+
+export type FunctionRule = z.infer<typeof FunctionRuleSchema>;
+
+/**
+ * A rule that asks whether the node the condition is about is the
+ * participant (`is: true`) or someone else (`is: false`). Only the interview
+ * knows, and only where it shows a node that may be the participant. The
+ * rule is available only in the fields of a Family Pedigree stage's person
+ * form (`dynamicValueParticipantRolesAt`): only a Family Pedigree stage's
+ * conditions may contain it, about the node that the form describes, and
+ * only that form's text may use them. No codebook entity type's conditions
+ * may contain it: the Family Pedigree labels the participant's node itself.
+ */
+export const ParticipantRuleSchema = z.strictObject({
+  type: z.literal('participant'),
+  id: z.uuid(),
+  options: z.strictObject({ is: z.boolean() }),
+});
+
+export type ParticipantRule = z.infer<typeof ParticipantRuleSchema>;
+
 export const ConditionRuleSchema = z.union([
   EdgeCountRuleSchema,
   filterRuleSchema,
+  FunctionRuleSchema,
+  ParticipantRuleSchema,
 ]);
 export type ConditionRule = z.infer<typeof ConditionRuleSchema>;
 
@@ -98,11 +142,15 @@ export type ConditionRole = (typeof CONDITION_ROLES)[number];
  *   there is one of a type, whether one has an attribute that matches, or
  *   how many there are. Where `about` is the edge a form describes, an edge
  *   rule compares that edge's own attributes instead.
+ * - A participant rule asks whether that node is the participant.
+ * - A function rule compares the result of one of the owner's uses of a
+ *   function, which says itself which node it is read on.
  *
  * `about` is required once a rule is about a node or an edge, and names
  * which entity on screen that is (the node a form describes, the first or
- * second node of a pair, and so on). A node type's label is about the node
- * it is on, `node`.
+ * second node of a pair, and so on). A node type's definitions are about the
+ * node they are on, `node`. A condition of only ego and function rules needs
+ * none.
  */
 export const ConditionSchema = z
   .strictObject({
@@ -115,11 +163,13 @@ export const ConditionSchema = z
       ctx.addIssue({
         code: 'custom',
         message:
-          'A condition with more than one rule must say how they combine, with a join of "AND" or "OR".',
+          'A condition with more than one rule must say whether all of the rules or any one of them must be met.',
         path: ['join'],
       });
     }
-    const needsAbout = condition.rules.some((rule) => rule.type !== 'ego');
+    const needsAbout = condition.rules.some(
+      (rule) => rule.type !== 'ego' && rule.type !== 'function',
+    );
     if (needsAbout && condition.about === undefined) {
       ctx.addIssue({
         code: 'custom',

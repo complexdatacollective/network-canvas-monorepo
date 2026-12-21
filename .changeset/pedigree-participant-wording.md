@@ -13,11 +13,7 @@ family.
 
 **Protocols (`@codaco/protocol-validation`)**
 
-- A message can choose its wording by `node_isParticipant`, whether the
-  node that a Family Pedigree person form is about is the participant. It is
-  offered only in that form's questions and is never missing. It chooses
-  wording and is never shown as words: the message gives a version for
-  `true`, and everyone else takes the `false` or `other` version.
+- A condition can have a participant rule (`{ type: 'participant', id, options: { is } }`), which asks whether the node that it is about is the participant. It is allowed only in the text, questions and hints of a Family Pedigree person form, and it chooses wording without being shown.
 - Exports `dynamicValueParticipantRolesAt`.
 
 **Interview runtime (`@codaco/interview`)**
@@ -25,12 +21,17 @@ family.
 - The Family Pedigree person form tells its questions whether the person is
   the participant, so the right version shows. `useProtocolForm` takes
   `isParticipant` for this.
+- When the participant leaves a Family Pedigree stage, "You" is saved as the
+  name of their own node, in the participant's language, unless the node
+  already has a name. It is saved and encrypted in the same way as the
+  labels of unnamed relatives.
 
 **Architect**
 
-- In a Family Pedigree person form question, the insert-a-value menu lists
-  **Participant or someone else** under Contextual Attributes. It inserts
-  one version of the text for the participant and one for everyone else. The
-  participant marker attribute stays in the menu too.
-- The CEGRM template's living-status and birth-year questions use it in
-  place of the participant marker attribute.
+- In a Family Pedigree person form, the rules of inline logic or of a logic
+  block can include a rule about the node with the rule type
+  **Participant**. Depending on its setting, the rule matches the
+  participant, or everyone else. A rule with the rule type **Attribute** can
+  still use the participant marker attribute.
+- The CEGRM template's living-status and birth-year questions use a
+  **Participant** rule in place of the participant marker attribute.

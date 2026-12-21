@@ -50,7 +50,8 @@ describe('variable schema conformance', () => {
         {
           path: `${testVariableId('egoId')}.validation.unique`,
           code: 'custom',
-          message: 'Ego attributes cannot use the "unique" validation',
+          message:
+            'An attribute of the ego cannot use the Unique value rule, because there is only one ego.',
         },
       ]);
     });
@@ -435,7 +436,7 @@ describe('variable schema conformance', () => {
         {
           path: `${testVariableId('count')}.encrypted`,
           code: 'custom',
-          message: 'Only text attributes can be encrypted',
+          message: 'Only a text attribute can be encrypted.',
         },
       ]);
     });
@@ -455,7 +456,7 @@ describe('variable schema conformance', () => {
         {
           path: `${testVariableId('when')}.encrypted`,
           code: 'custom',
-          message: 'Only text attributes can be encrypted',
+          message: 'Only a text attribute can be encrypted.',
         },
       ]);
     });
@@ -475,7 +476,7 @@ describe('variable schema conformance', () => {
         {
           path: `${testVariableId('egoSecret')}.encrypted`,
           code: 'custom',
-          message: 'Ego attributes cannot be encrypted',
+          message: 'An attribute of the ego cannot be encrypted.',
         },
       ]);
     });
@@ -495,7 +496,7 @@ describe('variable schema conformance', () => {
         {
           path: `${testVariableId('edgeSecret')}.encrypted`,
           code: 'custom',
-          message: 'Edge attributes cannot be encrypted',
+          message: 'An attribute of an edge cannot be encrypted.',
         },
       ]);
     });
@@ -722,7 +723,7 @@ describe('variable schema conformance', () => {
           path: `${testVariableId('isClose')}.options`,
           code: 'custom',
           message:
-            'Boolean options must offer at least one choice when component is "Boolean"',
+            'This Boolean attribute is answered with buttons, so it needs at least one option to show as a button.',
         },
       ]);
       expect(
@@ -734,7 +735,7 @@ describe('variable schema conformance', () => {
           path: `${testVariableId('isClose')}.options`,
           code: 'custom',
           message:
-            'Boolean options must offer at least one choice when component is "Boolean"',
+            'This Boolean attribute is answered with buttons, so it needs at least one option to show as a button.',
         },
       ]);
     });

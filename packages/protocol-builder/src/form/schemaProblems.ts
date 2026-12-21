@@ -5,6 +5,9 @@ import type {
   MessageDescriptor,
   MessageErrorValues,
 } from '@codaco/app-i18n/messages';
+import type { LocaleTag } from '@codaco/protocol-validation';
+
+import { problemInLanguage } from '../localization/problemLanguage.ts';
 
 /**
  * Every code the protocol schema's validator can put on an issue.
@@ -32,6 +35,13 @@ export type SchemaProblem = Readonly<{
   message: string;
   /** The draft holds nothing at this path, so the fault is that it is missing. */
   absent: boolean;
+  /**
+   * The language whose wording has the problem, in a protocol with more than
+   * one: each language can have wording of its own, or a form of its own, so
+   * the sentence names the language and is marked as about it
+   * (`problemInLanguage`).
+   */
+  language?: Readonly<{ locale: LocaleTag; name: string }>;
 }>;
 
 /**
@@ -124,6 +134,32 @@ const stageMessages = defineMessages({
     description:
       'Stands in for the name of a control in the sentences above, when the thing the protocol refused about the stage is not on screen at all — no part of the editor edits it. Reads as, for example, “A setting this editor does not show has no value, and this stage needs one.” A stage is one step of an interview.',
   },
+  logicWithoutRules: {
+    id: 'protocolBuilder.schemaProblem.logicWithoutRules',
+    defaultMessage:
+      '{fieldLabel} contains logic that has no rules. Add a rule to the logic, or delete the logic.',
+    description:
+      'Shown beside one section of a stage editor, and beside the text field, when the text contains logic (wording or content that is shown only when rules are met) whose “If” has no rules, which the stage cannot be saved with. fieldLabel is the name of the text field and starts the sentence.',
+  },
+  logicRulesRefused: {
+    id: 'protocolBuilder.schemaProblem.logicRulesRefused',
+    defaultMessage:
+      '{fieldLabel} contains logic with a rule that cannot be used. Open the logic to correct its rules.',
+    description:
+      'Shown beside one section of a stage editor, and beside the text field, when the text contains logic (wording or content that is shown only when rules are met) with a rule that the stage cannot be saved with. fieldLabel is the name of the text field and starts the sentence.',
+  },
+  elsewhereNothingThere: {
+    id: 'protocolBuilder.schemaProblem.elsewhereNothingThere',
+    defaultMessage: 'A required setting has no value.',
+    description:
+      'Shown in the stage editor’s list of problems, after the name of another stage or another part of the protocol (for example “Stage 3: Categorical Bin”), when the unsaved changes to the open stage leave a required setting there without a value. A stage is one step of an interview.',
+  },
+  elsewhereUnusable: {
+    id: 'protocolBuilder.schemaProblem.elsewhereUnusable',
+    defaultMessage: 'A setting has a value that is not allowed.',
+    description:
+      'Shown in the stage editor’s list of problems, after the name of another stage or another part of the protocol (for example “Stage 3: Categorical Bin”), when the unsaved changes to the open stage make a setting there invalid. A stage is one step of an interview.',
+  },
   unrecognised: {
     id: 'protocolBuilder.schemaProblem.unrecognised',
     defaultMessage: '{fieldLabel} holds something this stage cannot use.',
@@ -179,6 +215,29 @@ const SCHEMA_PROBLEM_COPY: Readonly<
 });
 
 /**
+ * The codes of the problems that the editor finds in a stage itself, beside
+ * those of its schema: a problem with the rules of logic, filed under the
+ * text that contains the logic (`withConditionProblemsAtTheirText`), since no
+ * field edits the rules on their own.
+ */
+export const EDITOR_PROBLEM_CODES = Object.freeze({
+  /** Logic whose “If” has no rules. */
+  logicWithoutRules: 'logic_without_rules',
+  /** Logic with a rule that the schema refuses. */
+  logicRulesRefused: 'logic_rules_refused',
+});
+
+const EDITOR_PROBLEM_COPY: Readonly<Record<string, SchemaProblemCopy>> =
+  Object.freeze({
+    [EDITOR_PROBLEM_CODES.logicWithoutRules]: authored(
+      stageMessages.logicWithoutRules,
+    ),
+    [EDITOR_PROBLEM_CODES.logicRulesRefused]: authored(
+      stageMessages.logicRulesRefused,
+    ),
+  });
+
+/**
  * The same record, read by a code the type system cannot vouch for.
  *
  * Issues arrive from more than one validator, so a code arrives
@@ -186,9 +245,10 @@ const SCHEMA_PROBLEM_COPY: Readonly<
  * asserting the string INTO the union, which would let an unknown code read an
  * entry that is not there and hand back `undefined` as if it were copy.
  */
-const COPY_BY_CODE: ReadonlyMap<string, SchemaProblemCopy> = new Map(
-  Object.entries(SCHEMA_PROBLEM_COPY),
-);
+const COPY_BY_CODE: ReadonlyMap<string, SchemaProblemCopy> = new Map([
+  ...Object.entries(SCHEMA_PROBLEM_COPY),
+  ...Object.entries(EDITOR_PROBLEM_COPY),
+]);
 
 /**
  * What the outline says about one schema problem, in the vocabulary of the
@@ -231,14 +291,41 @@ export function unattributedProblemSentence(problem: SchemaProblem): string {
   });
 }
 
+/**
+ * The sentence for a problem outside the stage being edited, which a host
+ * lists after the name of the place where it is (another stage, the codebook,
+ * the protocol's settings). The sentences above are about the open stage and a
+ * control in it, so they are not used here: the validator's own message, which
+ * is written about the thing that is wrong, or else a sentence about a setting
+ * in that place.
+ */
+export function elsewhereProblemSentence(problem: SchemaProblem): string {
+  if (COPY_BY_CODE.get(problem.code)?.kind === 'theValidatorsOwn') {
+    return problem.message;
+  }
+  return createMessageError(
+    problem.absent
+      ? stageMessages.elsewhereNothingThere
+      : stageMessages.elsewhereUnusable,
+  );
+}
+
 function problemSentence(
   problem: SchemaProblem,
   fieldLabel: MessageErrorValues[string],
 ): string {
   const copy = COPY_BY_CODE.get(problem.code);
-  if (copy?.kind === 'theValidatorsOwn') return problem.message;
-  const sentence = problem.absent
-    ? stageMessages.nothingThere
-    : (copy?.sentence ?? stageMessages.unrecognised);
-  return createMessageError(sentence, { fieldLabel });
+  const sentence =
+    copy?.kind === 'theValidatorsOwn'
+      ? problem.message
+      : createMessageError(
+          problem.absent
+            ? stageMessages.nothingThere
+            : (copy?.sentence ?? stageMessages.unrecognised),
+          { fieldLabel },
+        );
+  const { language } = problem;
+  return language === undefined
+    ? sentence
+    : problemInLanguage(sentence, language.locale, language.name);
 }

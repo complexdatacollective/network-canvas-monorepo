@@ -22,6 +22,7 @@ import {
   getSingleStageNodeType,
   getStageNodeTypes,
 } from '../generateNetwork/subject.ts';
+import { ENGLISH_FORMS } from './englishForms.ts';
 import { testId } from './testId.ts';
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
@@ -93,7 +94,6 @@ function makeRosterStage(overrides?: Record<string, unknown>): Stage {
     label: en('Roster'),
     type: 'NameGeneratorRoster',
     allAddedNotice: en('There is nothing left to add from this list.'),
-    unnamedLabel: en('Unnamed {count}'),
     minNodesNotice: en(
       '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
     ),
@@ -102,6 +102,7 @@ function makeRosterStage(overrides?: Record<string, unknown>): Stage {
     ),
     subject: { entity: 'node', types: ['node-type-1'] },
     dataSource: 'roster-asset',
+    columnMapping: [{ column: 'Name', variable: 'var-name' }],
     prompts: [{ id: 'prompt-ngr', text: en('Pick people') }],
     behaviours: { minNodes: 1, maxNodes: 8 },
     ...overrides,
@@ -280,7 +281,7 @@ function makeSkipRoutingCodebook(): Codebook {
           blocked: {
             name: 'Blocked',
             type: 'text',
-            validation: { minLength: 10, maxLength: 5 },
+            validation: { required: true, minLength: 10, maxLength: 5 },
           },
         },
       },
@@ -313,6 +314,7 @@ describe('generateNetwork', () => {
     Reflect.set(row[entityAttributesProperty], 'var-nickname', null);
 
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       codebook,
       stages: [makeRosterStage({ behaviours: { minNodes: 1, maxNodes: 1 } })],
       externalData: { 'stage-ngr': [row] },
@@ -374,6 +376,7 @@ describe('generateNetwork', () => {
     } as unknown as Stage;
 
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       codebook,
       stages: [generator, sociogram],
       seed: 42,
@@ -435,6 +438,7 @@ describe('generateNetwork', () => {
     } as unknown as Stage;
 
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       codebook,
       stages: [
         generatorOf('node-type-1'),
@@ -470,6 +474,7 @@ describe('generateNetwork', () => {
 
       expect(() =>
         generateNetwork({
+          ...ENGLISH_FORMS,
           codebook: makeSkipRoutingCodebook(),
           stages,
           seed: 42,
@@ -488,6 +493,7 @@ describe('generateNetwork', () => {
       } as Stage;
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeSkipRoutingCodebook(),
         stages,
         seed: 42,
@@ -511,6 +517,7 @@ describe('generateNetwork', () => {
       ];
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeSkipRoutingCodebook(),
         stages,
         seed: 42,
@@ -533,6 +540,7 @@ describe('generateNetwork', () => {
       ];
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeSkipRoutingCodebook(),
         stages,
         seed: 42,
@@ -558,6 +566,7 @@ describe('generateNetwork', () => {
       ];
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeSkipRoutingCodebook(),
         stages,
         seed: 42,
@@ -582,6 +591,7 @@ describe('generateNetwork', () => {
       ];
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeSkipRoutingCodebook(),
         stages,
         seed: 42,
@@ -601,6 +611,7 @@ describe('generateNetwork', () => {
       const stages = [makeFamilyPedigreeStage()];
 
       const { network, stageMetadata } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages,
         seed: 42,
@@ -633,7 +644,12 @@ describe('generateNetwork', () => {
         makeFamilyPedigreeStage(),
       ];
 
-      const { network } = generateNetwork({ codebook, stages, seed: 42 });
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed: 42,
+      });
 
       for (const node of network.nodes) {
         expect(node.type).not.toBe('person');
@@ -648,7 +664,12 @@ describe('generateNetwork', () => {
       const codebook = makeCodebook();
       const stages = [makeNameGeneratorStage({ behaviours: { minNodes: 9 } })];
 
-      const { network } = generateNetwork({ codebook, stages, seed: 42 });
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed: 42,
+      });
 
       expect(network.nodes.length).toBeGreaterThanOrEqual(9);
       for (const node of network.nodes) {
@@ -662,7 +683,12 @@ describe('generateNetwork', () => {
         makeNameGeneratorStage({ behaviours: { minNodes: 6, maxNodes: 3 } }),
       ];
 
-      const { network } = generateNetwork({ codebook, stages, seed: 42 });
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed: 42,
+      });
 
       expect(network.nodes.length).toBeGreaterThanOrEqual(6);
     });
@@ -674,6 +700,7 @@ describe('generateNetwork', () => {
       const stages = [makeNameGeneratorStage(), makeDyadCensusStage()];
 
       const { stageMetadata, network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages,
         seed: 42,
@@ -712,6 +739,7 @@ describe('generateNetwork', () => {
       const stages = [makeNameGeneratorStage(), makeTieStrengthCensusStage()];
 
       const { stageMetadata, network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages,
         seed: 42,
@@ -743,7 +771,12 @@ describe('generateNetwork', () => {
         makeFamilyPedigreeStage({ id: 'stage-fp-2' }),
       ];
 
-      const { stageMetadata } = generateNetwork({ codebook, stages, seed: 42 });
+      const { stageMetadata } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed: 42,
+      });
 
       const result = StageMetadataSchema.safeParse(stageMetadata);
       expect(result.success).toBe(true);
@@ -846,7 +879,12 @@ describe('generateNetwork', () => {
       const codebook = makeBinCodebook();
       const stages = [makeNameGeneratorStage(), makeOrdinalBinStage()];
 
-      const { network } = generateNetwork({ codebook, stages, seed: 42 });
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed: 42,
+      });
 
       expect(network.nodes.length).toBeGreaterThan(0);
       for (const node of network.nodes) {
@@ -859,6 +897,7 @@ describe('generateNetwork', () => {
       const stages = [makeNameGeneratorStage(), makeOrdinalBinStage()];
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages,
         seed: 42,
@@ -891,6 +930,7 @@ describe('generateNetwork', () => {
       const stages = [makeNameGeneratorStage(), makeCategoricalBinStage()];
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages,
         seed: 42,
@@ -922,6 +962,7 @@ describe('generateNetwork', () => {
       ];
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages,
         seed: 42,
@@ -941,6 +982,7 @@ describe('generateNetwork', () => {
       const stages = [makeNameGeneratorStage(), makeOrdinalBinStage()];
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages,
         seed: 42,
@@ -958,6 +1000,7 @@ describe('generateNetwork', () => {
 
       const attributesOf = (inProgressStageIndex?: number) =>
         generateNetwork({
+          ...ENGLISH_FORMS,
           codebook,
           stages,
           seed: 42,
@@ -983,6 +1026,7 @@ describe('generateNetwork', () => {
       ];
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages,
         seed: 42,
@@ -1010,6 +1054,7 @@ describe('generateNetwork', () => {
       let result: ReturnType<typeof generateNetwork> | undefined;
       expect(() => {
         result = generateNetwork({
+          ...ENGLISH_FORMS,
           codebook,
           stages,
           seed: 42,
@@ -1043,6 +1088,7 @@ describe('generateNetwork', () => {
       let result: ReturnType<typeof generateNetwork> | undefined;
       expect(() => {
         result = generateNetwork({
+          ...ENGLISH_FORMS,
           codebook,
           stages,
           seed: 42,
@@ -1057,12 +1103,160 @@ describe('generateNetwork', () => {
   });
 
   describe('roster-backed generation', () => {
+    describe('a roster stores only the attributes of its column mapping', () => {
+      // Name, Age and Nickname, of which the roster maps only the Name and
+      // Age columns. The interview stores no other column on the person
+      // (`applyColumnMapping`).
+      const codebook = makeCodebook({
+        node: {
+          'node-type-1': {
+            color: 'node-color-seq-1',
+            variables: {
+              'var-name': { name: 'Name', type: 'text' },
+              'var-age': { name: 'Age', type: 'number' },
+              'var-nick': { name: 'Nickname', type: 'text' },
+            },
+          },
+        },
+      });
+      const stage = makeRosterStage({
+        columnMapping: [
+          { column: 'Name', variable: 'var-name' },
+          { column: 'Age', variable: 'var-age' },
+        ],
+        behaviours: { minNodes: 3, maxNodes: 3 },
+      });
+
+      it('gives a person added from a row the row values only', () => {
+        // The rows have a value for Name only, so the people have no Age
+        // either: the interview stores nothing for an empty column.
+        for (let seed = 1; seed <= 20; seed++) {
+          const { network } = generateNetwork({
+            ...ENGLISH_FORMS,
+            codebook,
+            stages: [stage],
+            seed,
+            externalData: { 'stage-ngr': makeRosterPool(5) },
+          });
+
+          expect(network.nodes).toHaveLength(3);
+          for (const node of network.nodes) {
+            expect(node[entityAttributesProperty]).toEqual({
+              'var-name': rosterNameFor(node[entityPrimaryKeyProperty]),
+            });
+          }
+        }
+      });
+
+      it('keeps the row value of each mapped attribute', () => {
+        const rows = makeRosterPool(3).map((row, index) => ({
+          ...row,
+          [entityAttributesProperty]: {
+            ...row[entityAttributesProperty],
+            'var-age': 40 + index,
+          },
+        }));
+        const { network } = generateNetwork({
+          ...ENGLISH_FORMS,
+          codebook,
+          stages: [stage],
+          seed: 3,
+          externalData: { 'stage-ngr': rows },
+        });
+
+        expect(network.nodes).toHaveLength(3);
+        for (const node of network.nodes) {
+          const row = rows.find(
+            (candidate) =>
+              candidate[entityPrimaryKeyProperty] ===
+              node[entityPrimaryKeyProperty],
+          );
+          expect(node[entityAttributesProperty]).toEqual(
+            row?.[entityAttributesProperty],
+          );
+        }
+      });
+
+      it('draws only the mapped attributes for a person it makes up without rows', () => {
+        for (let seed = 1; seed <= 20; seed++) {
+          const { network } = generateNetwork({
+            ...ENGLISH_FORMS,
+            codebook,
+            stages: [stage],
+            seed,
+          });
+
+          expect(network.nodes).toHaveLength(3);
+          for (const node of network.nodes) {
+            const attributes = node[entityAttributesProperty];
+            expect(Object.keys(attributes).toSorted()).toEqual([
+              'var-age',
+              'var-name',
+            ]);
+            expect(typeof attributes['var-name']).toBe('string');
+            expect(typeof attributes['var-age']).toBe('number');
+          }
+        }
+      });
+
+      it('gives a roster without a mapping no attributes', () => {
+        // The interview reads a roster without a mapping as mapping no
+        // column (`parseExternalNetworkAsset`).
+        const unmapped = makeRosterStage({
+          columnMapping: undefined,
+          behaviours: { minNodes: 2, maxNodes: 2 },
+        });
+        const { network } = generateNetwork({
+          ...ENGLISH_FORMS,
+          codebook,
+          stages: [unmapped],
+          seed: 5,
+        });
+
+        expect(network.nodes).toHaveLength(2);
+        for (const node of network.nodes) {
+          expect(node[entityAttributesProperty]).toEqual({});
+        }
+      });
+
+      it('leaves an unmapped attribute to a later form', () => {
+        const asksNickname = {
+          id: 'stage-af',
+          label: en('Alter Form'),
+          type: 'AlterForm',
+          subject: { entity: 'node', types: ['node-type-1'] },
+          form: {
+            fields: [
+              { id: 'field-nick', variable: 'var-nick', prompt: 'Nickname' },
+            ],
+          },
+        } as unknown as Stage;
+        const { network } = generateNetwork({
+          ...ENGLISH_FORMS,
+          codebook,
+          stages: [stage, asksNickname],
+          seed: 9,
+          externalData: { 'stage-ngr': makeRosterPool(5) },
+        });
+
+        expect(network.nodes).toHaveLength(3);
+        for (const node of network.nodes) {
+          const attributes = node[entityAttributesProperty];
+          expect(Object.keys(attributes).toSorted()).toEqual([
+            'var-name',
+            'var-nick',
+          ]);
+        }
+      });
+    });
+
     it('draws every node on a roster stage from the roster, keeping ids and values', () => {
       const stage = makeRosterStage({
         behaviours: { minNodes: 3, maxNodes: 3 },
       });
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages: [stage],
         seed: 42,
@@ -1088,6 +1282,7 @@ describe('generateNetwork', () => {
       });
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages: [stage],
         seed: 7,
@@ -1113,6 +1308,7 @@ describe('generateNetwork', () => {
       ];
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages,
         seed: 42,
@@ -1129,6 +1325,7 @@ describe('generateNetwork', () => {
       });
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages: [stage],
         seed: 42,
@@ -1144,6 +1341,7 @@ describe('generateNetwork', () => {
       });
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages: [stage],
         seed: 42,
@@ -1166,6 +1364,7 @@ describe('generateNetwork', () => {
       });
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages: [stage],
         seed: 42,
@@ -1184,6 +1383,7 @@ describe('generateNetwork', () => {
       });
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages: [stage],
         seed: 42,
@@ -1202,6 +1402,7 @@ describe('generateNetwork', () => {
       });
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages: [stage],
         seed: 42,
@@ -1221,6 +1422,7 @@ describe('generateNetwork', () => {
       });
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages: [stage],
         seed: 42,
@@ -1248,6 +1450,7 @@ describe('generateNetwork', () => {
       ];
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages,
         seed: 42,
@@ -1273,6 +1476,7 @@ describe('generateNetwork', () => {
       });
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages: [stage],
         seed: 42,
@@ -1303,6 +1507,7 @@ describe('generateNetwork', () => {
       });
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages: [stage],
         seed: 42,
@@ -1331,6 +1536,7 @@ describe('generateNetwork', () => {
       });
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages: [stage],
         seed: 42,
@@ -1353,12 +1559,14 @@ describe('generateNetwork', () => {
       const externalData = { 'stage-ngr': makeRosterPool(8) };
 
       const first = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages,
         seed: 99,
         externalData,
       });
       const second = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages,
         seed: 99,
@@ -1390,7 +1598,13 @@ describe('generateNetwork', () => {
         } as unknown as Stage;
 
         expect(
-          () => generateNetwork({ codebook, stages: [stage], seed: 42 }),
+          () =>
+            generateNetwork({
+              ...ENGLISH_FORMS,
+              codebook,
+              stages: [stage],
+              seed: 42,
+            }),
           `Stage type "${stageType}" is not handled by generateNetwork`,
         ).not.toThrow();
       }
@@ -1405,7 +1619,12 @@ describe('generateNetwork', () => {
       } as unknown as Stage;
 
       expect(() =>
-        generateNetwork({ codebook, stages: [stage], seed: 42 }),
+        generateNetwork({
+          ...ENGLISH_FORMS,
+          codebook,
+          stages: [stage],
+          seed: 42,
+        }),
       ).toThrow(/Unsupported stage type "SomeNewStageType"/);
     });
   });
@@ -1434,10 +1653,20 @@ describe('generateNetwork', () => {
       ];
 
       expect(() =>
-        generateNetwork({ codebook, stages, seed: 42 }),
+        generateNetwork({
+          ...ENGLISH_FORMS,
+          codebook,
+          stages,
+          seed: 42,
+        }),
       ).not.toThrow();
 
-      const { network } = generateNetwork({ codebook, stages, seed: 42 });
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed: 42,
+      });
       expect(network.nodes).toHaveLength(4);
       expect(network.edges).toHaveLength(0);
     });
@@ -1476,6 +1705,7 @@ describe('generateNetwork', () => {
       } as unknown as Stage;
 
       const withoutDraft = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages: baseStages,
         seed: 42,
@@ -1483,6 +1713,7 @@ describe('generateNetwork', () => {
 
       const runWithDraft = () =>
         generateNetwork({
+          ...ENGLISH_FORMS,
           codebook,
           stages: [...baseStages, draftStage],
           seed: 42,
@@ -1519,10 +1750,16 @@ describe('generateNetwork', () => {
       } as unknown as Stage;
 
       expect(() =>
-        generateNetwork({ codebook, stages: [stage], seed: 42 }),
+        generateNetwork({
+          ...ENGLISH_FORMS,
+          codebook,
+          stages: [stage],
+          seed: 42,
+        }),
       ).not.toThrow();
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages: [stage],
         seed: 42,
@@ -1539,6 +1776,7 @@ describe('generateNetwork', () => {
       });
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages: [stage],
         seed: 42,
@@ -1558,6 +1796,7 @@ describe('generateNetwork', () => {
       });
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages: [stage],
         seed: 42,
@@ -1575,6 +1814,7 @@ describe('generateNetwork', () => {
       const stage = makeNameGeneratorStage({ behaviours: undefined });
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages: [stage],
         seed: 42,
@@ -1590,6 +1830,7 @@ describe('generateNetwork', () => {
       );
 
       const { droppedOut, currentStep } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages,
         seed: 42,
@@ -1623,6 +1864,7 @@ describe('generateNetwork', () => {
       ];
 
       const { droppedOut, currentStep } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages,
         seed: 42,
@@ -1655,6 +1897,7 @@ describe('generateNetwork', () => {
         const stages = [makeFinish('end-completed', 'completed')];
 
         const { droppedOut, currentStep } = generateNetwork({
+          ...ENGLISH_FORMS,
           codebook: makeCodebook(),
           stages,
           seed: 42,
@@ -1676,6 +1919,7 @@ describe('generateNetwork', () => {
         const outcomes = (stages: Stage[]) =>
           Array.from({ length: 30 }, (_, seed) => {
             const { droppedOut, currentStep } = generateNetwork({
+              ...ENGLISH_FORMS,
               codebook: makeCodebook(),
               stages,
               seed,
@@ -1705,6 +1949,7 @@ describe('generateNetwork', () => {
         ];
 
         const { droppedOut, currentStep } = generateNetwork({
+          ...ENGLISH_FORMS,
           codebook: makeCodebook(),
           stages,
           seed: 42,
@@ -1726,6 +1971,7 @@ describe('generateNetwork', () => {
         ];
 
         const { network, currentStep } = generateNetwork({
+          ...ENGLISH_FORMS,
           codebook: makeSkipRoutingCodebook(),
           stages,
           seed: 42,
@@ -1743,6 +1989,7 @@ describe('generateNetwork', () => {
       );
 
       const { droppedOut, currentStep } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: makeCodebook(),
         stages,
         seed: 42,
@@ -1817,6 +2064,7 @@ describe('generateNetwork layouts', () => {
     ];
 
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       codebook: twoTypeCodebook(),
       stages,
       seed: 7,
@@ -1853,6 +2101,7 @@ describe('generateNetwork layouts', () => {
     ];
 
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       codebook: twoTypeCodebook(),
       stages,
       seed: 7,
@@ -1902,6 +2151,7 @@ describe('generateNetwork layouts', () => {
     ];
 
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       codebook: twoTypeCodebook(),
       stages,
       seed: 7,
@@ -1939,6 +2189,7 @@ describe('generateNetwork layouts', () => {
     const stages: Stage[] = [composer];
 
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       codebook: makeCodebook(),
       stages,
       seed: 7,
@@ -2011,6 +2262,7 @@ describe('Sociogram placement', () => {
     sociogramEdgeProbability = always,
   ) =>
     generateNetwork({
+      ...ENGLISH_FORMS,
       codebook,
       stages,
       seed: 7,
@@ -2037,6 +2289,38 @@ describe('Sociogram placement', () => {
 
     expect(network.nodes.filter(isPlaced)).toHaveLength(4);
     expect(network.edges).toHaveLength(6);
+  });
+
+  it('reads an inverted edge probability and layout range the other way round, rather than throwing', () => {
+    const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
+      codebook,
+      stages: [
+        generator('people', 4),
+        sociogram('links', [connectPrompt('link')]),
+      ],
+      seed: 7,
+      config: {
+        sociogramEdgeProbability: { min: 1, max: 0.99 },
+        sociogramLayoutRange: { min: 0.6, max: 0.4 },
+      },
+    });
+
+    expect(network.edges.length).toBeGreaterThan(0);
+    const positions = network.nodes.map(
+      (node) =>
+        node[entityAttributesProperty]['var-layout'] as {
+          x: number;
+          y: number;
+        },
+    );
+    expect(positions).toHaveLength(4);
+    for (const { x, y } of positions) {
+      for (const coordinate of [x, y]) {
+        expect(coordinate).toBeGreaterThanOrEqual(0.4);
+        expect(coordinate).toBeLessThanOrEqual(0.6);
+      }
+    }
   });
 
   it('a connect-only Sociogram with automatic layout places everyone and connects them', () => {
@@ -2285,6 +2569,7 @@ describe('Sociogram placement', () => {
     });
     const generateRouted = (stages: Stage[], inProgressStageIndex: number) =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: withConsent,
         stages,
         seed: 7,
@@ -2389,6 +2674,7 @@ describe('a Sociogram showing several node types', () => {
 
   it('generated Sociogram edges satisfy endpoint rules', () => {
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       codebook,
       stages: [
         generator('people', 'node-type-1'),
@@ -2475,6 +2761,7 @@ describe('a Network Composer with several node entries', () => {
   });
   const generate = (edgeType: string) =>
     generateNetwork({
+      ...ENGLISH_FORMS,
       codebook,
       stages: [composer(edgeType)],
       seed: 7,
@@ -2499,6 +2786,23 @@ describe('a Network Composer with several node entries', () => {
     );
   });
 
+  it('reads an inverted edge probability or node count the other way round, rather than throwing', () => {
+    const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
+      codebook,
+      stages: [composer('edge-type-1')],
+      seed: 7,
+      config: {
+        networkComposerEdgeProbability: { min: 1, max: 0.99 },
+        nodeCount: { min: 6, max: 4 },
+      },
+    });
+
+    expect(network.nodes.length).toBeGreaterThanOrEqual(4);
+    expect(network.nodes.length).toBeLessThanOrEqual(6);
+    expect(network.edges.length).toBeGreaterThan(0);
+  });
+
   it('creates nodes of every entry type', () => {
     const network = generate('edge-type-1');
     expect(countOf(network, 'node-type-1')).toBeGreaterThan(0);
@@ -2508,6 +2812,7 @@ describe('a Network Composer with several node entries', () => {
   it('keeps the nodes of every entry together within the stage node bounds', () => {
     for (const seed of [1, 7, 23]) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages: [composer('edge-type-1')],
         seed,
@@ -2604,6 +2909,7 @@ describe('a census showing several node types', () => {
       ],
     });
     const { stageMetadata, network } = generateNetwork({
+      ...ENGLISH_FORMS,
       codebook,
       stages: [generators[0]!, census],
       seed: 11,
@@ -2654,6 +2960,7 @@ describe('a census showing several node types', () => {
         ],
       });
       const { stageMetadata, network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages: [...generators, census],
         seed: 7,
@@ -2707,6 +3014,7 @@ describe('a census showing several node types', () => {
     });
     const generate = (focalRole: 'target' | undefined) =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages: [...generators, census(focalRole)],
         seed: 3,
@@ -2753,6 +3061,7 @@ describe('a census showing several node types', () => {
     'One-to-Many with focal role %s joins only the pairs of its focal type',
     (focalRole, focalEnd) => {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages: [
           ...generators,

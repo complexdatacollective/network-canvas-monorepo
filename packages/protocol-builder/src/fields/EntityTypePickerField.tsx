@@ -1023,7 +1023,9 @@ function EntityTypeCodebookControls({
           finalFocus={() =>
             session.mode === 'create'
               ? createTrigger.current
-              : (editTriggers.current.get(session.typeId) ?? null)
+              : session.entity === 'ego'
+                ? null
+                : (editTriggers.current.get(session.typeId) ?? null)
           }
           readOnly={readOnly}
           // The selection goes through the picker's own `select`, so it is
@@ -1334,7 +1336,7 @@ export default function EntityTypePickerField({
           onClose={typeEditor.closeSession}
           onExitComplete={typeEditor.onSessionExited}
           finalFocus={() =>
-            typeEditor.session === null
+            typeEditor.session === null || typeEditor.session.entity === 'ego'
               ? null
               : (optionInputs.current.get(typeEditor.session.typeId) ?? null)
           }

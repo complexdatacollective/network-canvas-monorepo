@@ -199,6 +199,44 @@ const categoricalBinPromptFields = {
   binSortOrder: SortOrderSchema.optional(),
 };
 
+// The attribute that the "other" bin writes.
+const otherVariableField = entityAttributeReference({
+  subject: 'stageSubject',
+  requireType: ['text'],
+  usage: 'validatedAttribute',
+});
+// The question the "other" bin asks about the node just put in it, which is a
+// one-field form about that node.
+const otherVariablePromptField = localizedString(
+  nonBlankText(),
+  { format: 'markdown', lines: 'single' },
+  { dynamicValues: 'formField' },
+);
+// The "other" bin's caption, which is not about the node being placed.
+const otherOptionLabelField = localizedString(
+  nonBlankText(),
+  { format: 'markdown', lines: 'single' },
+  { dynamicValues: 'stageText' },
+);
+
+// Each field is declared once and used on both sides of the pipe, so the
+// loose shape that walks of the schema read and the union that it narrows to
+// cannot disagree about where a field's text sits.
+const categoricalBinPromptVariants = z.union([
+  promptSchema.extend({
+    ...categoricalBinPromptFields,
+    otherVariable: otherVariableField,
+    otherVariablePrompt: otherVariablePromptField,
+    otherOptionLabel: otherOptionLabelField,
+  }),
+  promptSchema.extend({
+    ...categoricalBinPromptFields,
+    otherVariable: z.undefined().optional(),
+    otherVariablePrompt: z.undefined().optional(),
+    otherOptionLabel: z.undefined().optional(),
+  }),
+]);
+
 // Loose shape + superRefine for the author-facing messages, piped into a
 // union so the static type proves otherOptionLabel and otherVariablePrompt
 // exist whenever otherVariable is set. The union must accept exactly what the
@@ -208,34 +246,16 @@ const categoricalBinPromptFields = {
 export const categoricalBinPromptSchema = promptSchema
   .extend({
     ...categoricalBinPromptFields,
-    otherVariable: entityAttributeReference({
-      subject: 'stageSubject',
-      requireType: ['text'],
-      usage: 'validatedAttribute',
-    }).optional(),
-    // The question the "other" bin asks about the node just put in it, which
-    // is a one-field form about that node.
-    otherVariablePrompt: localizedString(
-      nonBlankText(),
-      { format: 'markdown', lines: 'single' },
-      {
-        dynamicValues: 'formField',
-      },
-    ).optional(),
-    // The "other" bin's caption, which is not about the node being placed.
-    otherOptionLabel: localizedString(
-      nonBlankText(),
-      { format: 'markdown', lines: 'single' },
-      {
-        dynamicValues: 'stageText',
-      },
-    ).optional(),
+    otherVariable: otherVariableField.optional(),
+    otherVariablePrompt: otherVariablePromptField.optional(),
+    otherOptionLabel: otherOptionLabelField.optional(),
   })
   .superRefine((prompt, ctx) => {
     if (prompt.otherVariable === '') {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherVariable must name an attribute.',
+        message:
+          'The bin for other answers must store its answers in an attribute.',
         path: ['otherVariable'],
       });
       return;
@@ -245,14 +265,15 @@ export const categoricalBinPromptSchema = promptSchema
     if (prompt.otherVariable && !prompt.otherVariablePrompt) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherVariablePrompt is required when otherVariable is set.',
+        message:
+          'The bin for other answers needs a question to ask the participant.',
         path: ['otherVariablePrompt'],
       });
     }
     if (prompt.otherVariable && !prompt.otherOptionLabel) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherOptionLabel is required when otherVariable is set.',
+        message: 'The bin for other answers needs a label.',
         path: ['otherOptionLabel'],
       });
     }
@@ -261,57 +282,26 @@ export const categoricalBinPromptSchema = promptSchema
     if (!prompt.otherVariable && prompt.otherOptionLabel !== undefined) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherOptionLabel requires otherVariable to be set.',
+        message:
+          'A prompt without a bin for other answers cannot have a label for that bin.',
         path: ['otherOptionLabel'],
       });
     }
     if (!prompt.otherVariable && prompt.otherVariablePrompt !== undefined) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherVariablePrompt requires otherVariable to be set.',
+        message:
+          'A prompt without a bin for other answers cannot have a question for that bin.',
         path: ['otherVariablePrompt'],
       });
     }
   })
-  .transform(
-    narrowTo(
-      z.union([
-        promptSchema.extend({
-          ...categoricalBinPromptFields,
-          otherVariable: entityAttributeReference({
-            subject: 'stageSubject',
-            requireType: ['text'],
-            usage: 'validatedAttribute',
-          }),
-          otherVariablePrompt: localizedString(
-            nonBlankText(),
-            { format: 'markdown', lines: 'single' },
-            {
-              dynamicValues: 'formField',
-            },
-          ),
-          otherOptionLabel: localizedString(
-            nonBlankText(),
-            { format: 'markdown', lines: 'single' },
-            {
-              dynamicValues: 'prompt',
-            },
-          ),
-        }),
-        promptSchema.extend({
-          ...categoricalBinPromptFields,
-          otherVariable: z.undefined().optional(),
-          otherVariablePrompt: z.undefined().optional(),
-          otherOptionLabel: z.undefined().optional(),
-        }),
-      ]),
-    ),
-  );
+  .transform(narrowTo(categoricalBinPromptVariants));
 
 // The ROW is the variant here: a bin prompt that offers an 'other' option
 // carries all three of the fields that describe it, and one that does not
 // carries none of them. Half of each is a prompt the schema refuses.
-asExclusiveVariants(categoricalBinPromptSchema);
+asExclusiveVariants(categoricalBinPromptSchema, categoricalBinPromptVariants);
 
 // A One-to-Many Dyad Census prompt asks about one connection: edges of
 // `createEdge` between a focal node, whose type is one of `focalTypes`, and

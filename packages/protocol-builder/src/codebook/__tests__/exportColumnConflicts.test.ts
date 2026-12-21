@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { DEFAULT_LABEL, DEFAULT_NODE_LABEL } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import type { ProtocolBuilderProtocolContext } from '../../protocol-context.ts';
@@ -11,6 +13,7 @@ import {
   testTypeId,
   testVariableId,
 } from '../../testing/testId.ts';
+import { newEntityDraft } from '../components/CodebookEntityEditorDialog.tsx';
 import {
   type CodebookSubject,
   DuplicateVariableNameError,
@@ -63,17 +66,18 @@ const text = (name: string) => ({ name, type: 'text', component: 'Text' });
  */
 const sectionOf = (
   variables: Record<string, Record<string, unknown>>,
-): SectionDoc => ({
-  name: 'Person',
-  color: 'node-color-seq-1',
-  shape: { default: 'circle' },
-  variables: Object.fromEntries(
-    Object.entries(variables).map(([label, variable]) => [
-      testVariableId(label),
-      variable,
-    ]),
-  ),
-});
+): SectionDoc =>
+  withDefaultNodeLabel({
+    name: 'Person',
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+    variables: Object.fromEntries(
+      Object.entries(variables).map(([label, variable]) => [
+        testVariableId(label),
+        variable,
+      ]),
+    ),
+  });
 
 /** What a write refused with, as the researcher would read it. */
 const conflictOf = (write: () => unknown) => {
@@ -744,11 +748,11 @@ describe('the names the write stores', () => {
 });
 
 describe('the name of an entity type', () => {
-  const draft = {
+  const draft = withDefaultNodeLabel({
     name: 'Person',
     color: 'node-color-seq-1',
     shape: { default: 'circle' },
-  };
+  });
 
   it.each(['友人', 'amigo cercano', 'Collègue', 'Works With'])(
     'stores the name %j as typed',
@@ -776,5 +780,94 @@ describe('the name of an entity type', () => {
         draft: { name: '  amigo cercano  ' },
       }).name,
     ).toBe('amigo cercano');
+  });
+});
+
+describe('the Label of a new node type', () => {
+  const draft = withDefaultNodeLabel({
+    name: 'Person',
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+  });
+
+  it('gives a new node type the default Label, and nothing beside it, when the draft has none', () => {
+    const document = documentForNewEntity({ subject: NODE, draft });
+
+    expect(document.label).toBe(DEFAULT_LABEL);
+    expect(document).not.toHaveProperty('conditions');
+    expect(document).not.toHaveProperty('functions');
+  });
+
+  it('keeps the conditions and functions the draft already has', () => {
+    const own = testId('own condition');
+    const [condition] = Object.values(DEFAULT_NODE_LABEL.conditions);
+    const [use] = Object.values(DEFAULT_NODE_LABEL.functions);
+    const document = documentForNewEntity({
+      subject: NODE,
+      draft: {
+        ...draft,
+        conditions: { [own]: condition },
+        functions: { [own]: use },
+      },
+    });
+
+    expect(document.label).toBe(DEFAULT_LABEL);
+    expect(document.conditions).toEqual({ [own]: condition });
+    expect(document.functions).toEqual({ [own]: use });
+  });
+
+  it('keeps a Label the draft brings', () => {
+    const label = { en: '**Someone**' };
+    const document = documentForNewEntity({
+      subject: NODE,
+      draft: { ...draft, label },
+    });
+
+    expect(document.label).toEqual(label);
+    expect(document).not.toHaveProperty('conditions');
+  });
+
+  it('gives the participant no Label', () => {
+    expect(
+      documentForNewEntity({ subject: EGO, draft: {} }),
+    ).not.toHaveProperty('label');
+  });
+
+  it('opens the editor for a new node type with the default Label', () => {
+    expect(newEntityDraft('node', 0).label).toBe(DEFAULT_LABEL);
+    expect(newEntityDraft('node', 0)).not.toHaveProperty('conditions');
+    expect(newEntityDraft('node', 0)).not.toHaveProperty('functions');
+    expect(newEntityDraft('edge', 0)).not.toHaveProperty('label');
+  });
+});
+
+describe('a node type save', () => {
+  it('keeps the Label, dynamic attributes, conditions and functions exactly as they are', () => {
+    const own = testId('own');
+    const [condition] = Object.values(DEFAULT_NODE_LABEL.conditions);
+    const [use] = Object.values(DEFAULT_NODE_LABEL.functions);
+    const kept = {
+      label: { en: '*Someone*' },
+      dynamicAttributes: {
+        [testId('nickname')]: { name: 'Nickname', text: { en: 'Pal' } },
+      },
+      conditions: { [own]: condition },
+      functions: { [own]: use },
+    };
+    const authoritativeDocument = { ...sectionOf({}), ...kept };
+
+    for (const draft of [{ name: 'Contact' }, { ...kept, name: 'Contact' }]) {
+      const document = documentWithEntityProperties({
+        subject: NODE,
+        authoritativeDocument,
+        draft,
+      });
+
+      expect(document.name).toBe('Contact');
+      expect(document.label).toEqual(kept.label);
+      expect(document.dynamicAttributes).toEqual(kept.dynamicAttributes);
+      expect(document.conditions).toEqual(kept.conditions);
+      expect(document.functions).toEqual(kept.functions);
+    }
   });
 });

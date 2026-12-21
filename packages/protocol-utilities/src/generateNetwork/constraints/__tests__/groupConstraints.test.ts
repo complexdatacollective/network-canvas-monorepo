@@ -615,14 +615,16 @@ describe('emptyGroupBounds', () => {
 });
 
 describe('propagateComparatorBounds', () => {
+  // A number can be answered with any hundredth between its bounds, so each
+  // strict comparison steps a bound by one hundredth.
   it('raises floors along the chain and lowers ceilings back down it', () => {
     const { groups, inverted } = propagate(chain(0, 3));
 
     expect(groups.get('a')?.constraints.minValue).toBe(0);
-    expect(groups.get('a')?.constraints.maxValue).toBe(1);
-    expect(groups.get('b')?.constraints.minValue).toBe(1);
-    expect(groups.get('b')?.constraints.maxValue).toBe(2);
-    expect(groups.get('c')?.constraints.minValue).toBe(2);
+    expect(groups.get('a')?.constraints.maxValue).toBe(2.98);
+    expect(groups.get('b')?.constraints.minValue).toBe(0.01);
+    expect(groups.get('b')?.constraints.maxValue).toBe(2.99);
+    expect(groups.get('c')?.constraints.minValue).toBe(0.02);
     expect(groups.get('c')?.constraints.maxValue).toBe(3);
     expect([...inverted]).toEqual([]);
   });
@@ -646,13 +648,14 @@ describe('propagateComparatorBounds', () => {
 
     const { groups, inverted } = propagate(entity);
 
-    expect(groups.get('baseline')?.constraints.maxValue).toBe(9);
+    expect(groups.get('baseline')?.constraints.maxValue).toBe(9.99);
     expect(groups.get('baseline')?.constraints.minValue).toBeUndefined();
     expect([...inverted]).toEqual([]);
   });
 
+  // Two hundredths, for a chain that needs three values.
   it('reports every group a chain too long for its range leaves nothing for', () => {
-    const { groups, inverted, incomparable } = propagate(chain(0, 1));
+    const { groups, inverted, incomparable } = propagate(chain(0, 0.01));
 
     expect([...inverted].toSorted()).toEqual(['a', 'b', 'c']);
     // The fault here really is the range, so nothing is reported as a type
@@ -662,7 +665,7 @@ describe('propagateComparatorBounds', () => {
     // refuses the protocol still lands inside them.
     expect(groups.get('a')?.constraints).toMatchObject({
       minValue: 0,
-      maxValue: 1,
+      maxValue: 0.01,
     });
   });
 
@@ -936,7 +939,7 @@ describe('propagateComparatorBounds', () => {
     const { groups, inverted } = propagate(chain(0, 10));
 
     expect([...inverted]).toEqual([]);
-    expect(groups.get('c')?.constraints.minValue).toBe(2);
+    expect(groups.get('c')?.constraints.minValue).toBe(0.02);
   });
 
   it('leaves two dates at different resolutions alone', () => {
@@ -1095,10 +1098,11 @@ describe('propagateComparatorBounds', () => {
     });
   });
 
-  it('steps a fractional end by the grid and a whole-valued one by a unit', () => {
-    // One end of a comparison holding whole values does not make the other
-    // one's step a whole unit: the gap is the finer of the two, which is the
-    // closest any pair of values the two draws can produce comes.
+  it('steps a comparison between a fractional range and a whole-valued one by one hundredth', () => {
+    // A range with whole bounds is drawn in hundredths too, where its rules
+    // leave no whole value, so the gap is one hundredth whichever end is
+    // fractional: the closest that any pair of values the two draws can
+    // produce comes.
     const fractionalLower = propagate(
       numberPair(
         { minValue: 0.1, maxValue: 0.2 },
@@ -1118,10 +1122,10 @@ describe('propagateComparatorBounds', () => {
     expect(fractionalUpper.groups.get('a')?.constraints.maxValue).toBe(0.19);
   });
 
-  it('separates a range by the only two values it holds', () => {
-    // `[0.001, 0.009]` holds no multiple of the grid at all, so the draw is its
-    // two ends and nothing between them. A strict comparison across it is
-    // satisfied by those two, and a step of a whole grid place would refuse it.
+  it('steps a range in thousandths by one thousandth', () => {
+    // `[0.001, 0.009]` holds no hundredth, and is drawn in thousandths, as
+    // its bounds are written. A strict comparison across it steps by one
+    // thousandth, and a step of a hundredth would leave each end one value.
     const { groups, inverted } = propagate(
       numberPair(
         { minValue: 0.001, maxValue: 0.009 },
@@ -1130,8 +1134,8 @@ describe('propagateComparatorBounds', () => {
     );
 
     expect([...inverted]).toEqual([]);
-    expect(groups.get('a')?.constraints.maxValue).toBe(0.001);
-    expect(groups.get('b')?.constraints.minValue).toBe(0.009);
+    expect(groups.get('a')?.constraints.maxValue).toBe(0.008);
+    expect(groups.get('b')?.constraints.minValue).toBe(0.002);
   });
 
   it('still refuses a fractional chain longer than its range can separate', () => {

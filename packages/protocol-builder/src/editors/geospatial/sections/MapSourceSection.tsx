@@ -15,6 +15,7 @@ import {
 } from '../../../fields/geospatial/useGeoJsonFeatureProperties.ts';
 import { REQUIRED } from '../../../form/requiredField.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
+import { useRecheckWhenChanged } from '../../../form/useRecheckWhenChanged.ts';
 import { interfaceDocumentationUrl } from '../../../interfaces/documentation.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { useLatest } from '../../../state/useLatest.ts';
@@ -92,6 +93,10 @@ const DOCUMENTATION_LINK = Object.freeze({
  */
 function usePropertyValidation(properties: GeoJsonPropertiesState) {
   const read = useLatest(properties);
+  // The rule's verdict changes when the layer is read, which changes nothing
+  // in the form, so the editor's check of the draft is asked to run again:
+  // Preview is refused while the layer is still being read, as the save is.
+  useRecheckWhenChanged(properties.busy ? 'reading' : properties.names);
 
   return useMemo(
     () => ({

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import {
   originalCodebookKeys,
   withOriginalCodebookKeys,
@@ -22,10 +23,14 @@ const withKeysIn = (text: string, keys: ReadonlyMap<string, string>) =>
  * The migration gives each node type, edge type and variable whose key is
  * not a UUID a new random id, so the result, and each issue's path and
  * message, name each by the key the version 8 document gave it (see
- * `withOriginalCodebookKeys`).
+ * `withOriginalCodebookKeys`). Each data file that a stage reads is given
+ * as a file with no columns (`readableDataFiles`).
  */
 export const V8OutputSchema = ProtocolSchemaV8.transform((protocol, ctx) => {
-  const migrated = migrationV8toV9.migrate(protocol, {});
+  const migrated = migrationV8toV9.migrate(
+    protocol,
+    readableDataFiles(protocol),
+  );
   const result = ProtocolSchemaV9.safeParse(migrated);
   if (result.success) return withOriginalCodebookKeys(result.data, protocol);
   const keys = originalCodebookKeys(migrated, protocol);
