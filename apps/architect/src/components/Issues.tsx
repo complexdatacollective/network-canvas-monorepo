@@ -120,7 +120,7 @@ const IssuesTrigger = ({
         <TriangleAlert aria-hidden />
         <span
           aria-hidden
-          className="bg-warning-contrast text-warning text-2xs absolute inset-e-0 top-0 inline-flex min-w-4 items-center justify-center rounded-full px-1 leading-4 font-bold"
+          className="bg-warning-contrast text-warning ring-warning text-2xs absolute inset-e-0 top-0 inline-flex min-w-4 items-center justify-center rounded-full px-1 leading-4 font-bold ring-2"
         >
           {count}
         </span>
