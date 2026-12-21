@@ -28,25 +28,6 @@
     "DISCOURSE_CATEGORY_ID": 4,
   },
 
-  /**
-   * Cloudflare counts each limit separately in each of its locations, so a
-   * sender spread across locations can post a little more than this.
-   */
-  "ratelimits": [
-    {
-      /** Posts from one network address. */
-      "name": "POSTS_PER_ADDRESS",
-      "namespace_id": "1001",
-      "simple": { "limit": 2, "period": 60 },
-    },
-    {
-      /** Posts from everyone together, which caps a sender with many addresses. */
-      "name": "POSTS_IN_TOTAL",
-      "namespace_id": "1002",
-      "simple": { "limit": 10, "period": 60 },
-    },
-  ],
-
   /** A Discourse API key for `DISCOURSE_USERNAME`; see the README. */
   "secrets": {
     "required": ["DISCOURSE_API_KEY"],

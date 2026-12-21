@@ -5,7 +5,7 @@
  *
  * A browser cannot forge `Origin`, so the allow-list stops any other website
  * from posting through the Worker. It does not stop a script that sets the
- * header itself, which is why posts are also rate-limited.
+ * header itself.
  */
 
 const MAX_TITLE_LENGTH = 255;
@@ -87,22 +87,6 @@ function topicUrl(value: unknown, env: Env): string | null {
   return new URL(`/t/${slug}/${id}`, env.DISCOURSE_URL).toString();
 }
 
-/**
- * Whether this post is within the rate limits. The sender's address is only
- * the key that Cloudflare counts posts under: it is not stored or logged here.
- * A post refused by the limit on its address does not count towards the total.
- */
-async function withinRateLimits(
-  request: Request,
-  env: FeedbackEnv,
-): Promise<boolean> {
-  const address = request.headers.get('CF-Connecting-IP') ?? 'unknown';
-  const perAddress = await env.POSTS_PER_ADDRESS.limit({ key: address });
-  if (!perAddress.success) return false;
-  const inTotal = await env.POSTS_IN_TOTAL.limit({ key: 'all' });
-  return inTotal.success;
-}
-
 async function handleRequest(
   request: Request,
   env: FeedbackEnv,
@@ -134,10 +118,6 @@ async function handleRequest(
 
   const post = readPost(await request.json().catch(() => null));
   if (post === null) return json(400, { errors: [] }, cors);
-
-  if (!(await withinRateLimits(request, env))) {
-    return json(429, { errors: [] }, { ...cors, 'Retry-After': '60' });
-  }
 
   const response = await createTopic(post, app, env);
   const answer: unknown = await response.json().catch(() => null);
