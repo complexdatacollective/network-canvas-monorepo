@@ -146,7 +146,7 @@ export const InterviewTheme: Story = {
     docs: {
       description: {
         story:
-          'Inside the interview theme an alert keeps the solid treatment: a full fill in its colour, a pressed-in edge, the illustrated icons in their own colours, and a small all-caps title. Every icon shakes when it first scrolls into view.',
+          'Inside the interview theme an alert keeps the solid treatment: a full fill in its colour, a pressed-in edge, the illustrated icons in their own colours, and a small all-caps title. Each icon plays the animation of its variant when it first scrolls into view, as it does outside the interview theme.',
       },
     },
   },

@@ -53,21 +53,11 @@ function weightedSpring(
 }
 
 /**
- * Today's shake, which the interview theme keeps for every variant.
- */
-const SHAKE = {
-  delay: 0.3,
-  duration: 0.82,
-  ease: [0.36, 0.07, 0.19, 0.97],
-} as const;
-
-/**
  * Animates an alert's icon once, when the alert first scrolls into view.
  *
- * Inside the interview theme every icon shakes, as it always has. Elsewhere
- * each variant has its own movement, and the illustrated icons move their
- * parts (`data-icon-part`) as well as the whole icon. A custom icon has no
- * parts, so only the whole icon moves.
+ * Each variant has its own movement, in every theme, and the illustrated
+ * icons move their parts (`data-icon-part`) as well as the whole icon. A
+ * custom icon has no parts, so only the whole icon moves.
  */
 export function useAlertIconMotion(variant: AlertIconMotionVariant) {
   const unit = useRef(1);
@@ -119,15 +109,6 @@ export function useAlertIconMotion(variant: AlertIconMotionVariant) {
     const run = running.current;
     const part = (name: string) =>
       icon.querySelector<SVGGElement>(`[data-icon-part="${name}"]`);
-
-    if (icon.closest('[data-theme-interview]')) {
-      originY.jump(0.5);
-      run.push(
-        animate(turn, [-12, 8, -6, 3, 0], SHAKE),
-        animate(scale, [1, 1.14, 1], SHAKE),
-      );
-      return;
-    }
 
     unit.current = icon.offsetWidth / ICON_GRID;
     const u = unit.current;

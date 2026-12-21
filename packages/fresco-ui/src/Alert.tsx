@@ -4,11 +4,11 @@ import type { LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
 import * as React from 'react';
 
+import { useShouldSkipAnimations } from './hooks/useSafeAnimate';
 import InfoIcon from './icons/info.svg.react';
 import SuccessIcon from './icons/success.svg.react';
 import WarningIcon from './icons/warning.svg.react';
 import Surface from './layout/Surface';
-import { usePrefersReducedMotion } from './reducedMotion';
 import {
   headingTagBelow,
   type HeadingTag,
@@ -208,7 +208,7 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
     },
     ref,
   ) => {
-    const shouldReduceMotion = usePrefersReducedMotion();
+    const shouldSkipAnimations = useShouldSkipAnimations();
     const iconMotion = useAlertIconMotion(variant);
     const IconComponent =
       icon === false ? null : (icon ?? variantIcons[variant]);
@@ -236,7 +236,7 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
             style={iconMotion.style}
             viewport={{ once: true }}
             onViewportEnter={(entry) => {
-              if (shouldReduceMotion) return;
+              if (shouldSkipAnimations) return;
               const target = entry?.target;
               if (target instanceof HTMLElement) iconMotion.play(target);
             }}
