@@ -2155,6 +2155,14 @@
     "defaultMessage": "Undo",
     "description": "Accessible name of the icon button that undoes the last change to the protocol; read only by screen readers."
   },
+  "architect.projectNav.previewToolbarGroup.fillInEarlierStages": {
+    "defaultMessage": "Fill in the stages before this one with example data",
+    "description": "Label of a toggle in the preview settings of the stage editor toolbar. When on, the preview of a stage begins with example data for the stages before it only, so the nodes and edges that those stages add exist, and the stage itself starts with nothing filled in. While \"Start preview with example data\" is on, this toggle is on and cannot be changed."
+  },
+  "architect.projectNav.previewToolbarGroup.previewStartsEmpty": {
+    "defaultMessage": "The preview would skip the stage that it starts at, because there would be no nodes or edges for that stage to show. Turn on example data in the preview settings.",
+    "description": "Tooltip of the unavailable Preview button in the toolbar. The preview settings are opened by the button next to Preview."
+  },
   "architect.projectNav.printProtocolAction.print": {
     "defaultMessage": "Print",
     "description": "Label of the toolbar button on the Summary page that prints the protocol summary or saves it as a PDF. Print is a verb."
