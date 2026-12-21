@@ -1,6 +1,13 @@
 import { Plus } from 'lucide-react';
 import { motion, Reorder, type Variants } from 'motion/react';
-import { createElement, useCallback, useMemo, useRef, useState } from 'react';
+import {
+  createElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useSelector } from 'react-redux';
 import { useLocation } from 'wouter';
 
@@ -27,6 +34,7 @@ import { getProtocol, getStageList } from '~/selectors/protocol';
 import { cx } from '~/utils/cva';
 
 import NewStageScreen from '../Screens/NewStageScreen';
+import { prefetchWalkthroughs } from '../StageEditor/walkthrough/useWalkthrough';
 import {
   getStageDeletedAnnouncement,
   getStageMovedAnnouncement,
@@ -152,6 +160,10 @@ const Timeline = () => {
   // ducks/modules/protocol/stages.ts, which already does this correctly)
   // rather than off the pruned list.
   const protocol = useSelector(getProtocol);
+  // Each stage editor opened from here then has its walkthrough at hand.
+  useEffect(() => {
+    prefetchWalkthroughs(new Set(stages.map(({ type }) => type)));
+  }, [stages]);
   const dispatch = useAppDispatch();
   const { confirm, openDialog } = useDialog();
   const shouldReduceMotion = usePrefersReducedMotion();

@@ -222,7 +222,10 @@ export default function Section({
             {headerAction === undefined ? (
               heading
             ) : (
-              <div className="flex items-center gap-2">
+              // As tall as the small icon button that a header action usually
+              // is, so the header keeps its height while an action that its
+              // host loads later is not drawn yet.
+              <div className="flex min-h-10 items-center gap-2">
                 {heading}
                 {headerAction}
               </div>

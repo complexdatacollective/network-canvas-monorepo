@@ -2,6 +2,7 @@ import {
   createElement,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
 } from 'react';
@@ -36,6 +37,7 @@ import StageEditorChrome, {
 import StageEditorScroller from '~/components/StageEditor/StageEditorScroller';
 import { STAGE_FORM_ID } from '~/components/StageEditor/stageFormId';
 import { renderSectionWalkthroughButton } from '~/components/StageEditor/walkthrough/SectionWalkthroughButton';
+import { prefetchWalkthroughs } from '~/components/StageEditor/walkthrough/useWalkthrough';
 import { getActiveProtocolId, getProtocolOwnedHere } from '~/ducks/modules/app';
 import type { RootState } from '~/ducks/store';
 import {
@@ -124,6 +126,12 @@ const StageEditorPage = () => {
   const stage = useSelector((state: RootState) =>
     getStage(state, stageId ?? ''),
   );
+  // Started before the editor mounts, for a stage opened without the timeline
+  // having been shown first, such as after a reload.
+  const stageType = stage?.type ?? requestedType;
+  useLayoutEffect(() => {
+    if (stageType !== null) prefetchWalkthroughs([stageType]);
+  }, [stageType]);
   const stageIndex = useSelector((state: RootState) =>
     getStageIndex(state, stageId ?? ''),
   );
