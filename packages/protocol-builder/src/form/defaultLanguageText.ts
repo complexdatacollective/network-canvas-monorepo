@@ -13,11 +13,12 @@ import { useProtocolLocalization } from '../localization/ProtocolLocalization.ts
 import { REQUIRED } from './requiredField.ts';
 
 /**
- * Whether a field's value is wording with no text in the protocol's default
- * language. A protocol cannot be downloaded while text that the interview
- * shows has none (`findBuiltInWordingProblems`), so a field holding
- * Network Canvas's wording or the researcher's own is not answered until it
- * has some: text in other languages does not count.
+ * Whether a field's value is wording that a reader of the protocol's default
+ * language would be shown no text for: none in that language or in a
+ * closely related language (`lacksDefaultLanguageText`). A protocol cannot
+ * be downloaded while text that the interview shows has none
+ * (`findBuiltInWordingProblems`), so a field holding Network Canvas's
+ * wording or the researcher's own is not answered until it has some.
  */
 export const lacksDefaultLanguageWording = (
   value: unknown,
