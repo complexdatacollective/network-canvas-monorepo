@@ -29,10 +29,17 @@ export function createEmptyProtocol({
   name,
   description,
   localization = ENGLISH,
+  nameLocale,
 }: {
   name: string;
   description?: string;
   localization?: CurrentProtocol['localization'];
+  /**
+   * The language of the researcher's interface, which the finish stage is
+   * named in where Network Canvas has wording in it; otherwise it is named in
+   * the protocol's default language.
+   */
+  nameLocale?: string;
 }): CurrentProtocol {
   return {
     name: stripXmlIllegalCharacters(name),
@@ -43,6 +50,7 @@ export function createEmptyProtocol({
       createDefaultFinishSessionStage({
         id: createProtocolObjectId(),
         localization,
+        nameLocale,
       }),
     ],
     codebook: { node: {}, edge: {}, ego: {} },

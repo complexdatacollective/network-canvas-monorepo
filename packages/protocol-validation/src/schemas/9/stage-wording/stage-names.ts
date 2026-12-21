@@ -1,6 +1,6 @@
 import type { LocaleTag } from '../../../localization/localeTag.ts';
 import type { StageType } from '../stages/index.ts';
-import { suppliedTextFor } from '../supplied-text.ts';
+import { suppliedNameWordingFor } from '../supplied-text.ts';
 
 /**
  * Which parts a proposed stage name has, as the `parts` argument of
@@ -427,10 +427,11 @@ export const STAGE_NAME_WORDING = {
 const supplied: Readonly<Record<string, StageNameWording>> = STAGE_NAME_WORDING;
 
 /**
- * The wording a stage's proposed name is made from in a protocol language, or
- * `undefined` when Network Canvas supplies none in it (see `suppliedTextFor`):
- * a protocol whose default language is one of those gets no proposed name.
+ * The wording a stage's proposed name is made from in a language, or
+ * `undefined` when Network Canvas supplies none in it or in its base language
+ * (see `suppliedNameWordingFor`): a stage is then given no proposed name in
+ * that language.
  */
 export const stageNameWordingFor = (
   locale: LocaleTag,
-): StageNameWording | undefined => suppliedTextFor(supplied, locale);
+): StageNameWording | undefined => suppliedNameWordingFor(supplied, locale);

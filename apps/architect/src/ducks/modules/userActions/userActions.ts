@@ -678,7 +678,12 @@ export const createNetcanvas = createAppAsyncThunk(
   ) => {
     await instantiateProtocol(
       {
-        protocol: createEmptyProtocol({ name, description, localization }),
+        protocol: createEmptyProtocol({
+          name,
+          description,
+          localization,
+          nameLocale: getArchitectIntl().locale,
+        }),
         name,
         description,
       },
