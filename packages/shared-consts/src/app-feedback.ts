@@ -1,57 +1,57 @@
+import { randomUUID } from './random-uuid.ts';
+
 /**
- * `workers/community-feedback`, which posts the feedback written in Architect
- * and Interviewer anonymously on the community forum.
+ * The Feedback control in Architect, Interviewer and Fresco answers a PostHog
+ * survey of type API, "App feedback". The ids are the survey's and its
+ * feedback question's in PostHog, so a change to either there must change
+ * here too. The optional email is the survey's second question, answered by
+ * position. Which app a response came from is the `app` super property every
+ * product already registers.
  */
-export const COMMUNITY_FEEDBACK_URL = 'https://feedback.networkcanvas.com';
+const APP_FEEDBACK_SURVEY = {
+  id: '01a20a16-0382-0000-64b9-70293a6eed37',
+  question: '243dec7a-46fb-40aa-bd54-037e7d1c1c21',
+  emailResponseKey: '$survey_response_1',
+} as const;
 
-/** The most characters that the feedback may run to, counted as markdown. */
-export const APP_FEEDBACK_MAX_LENGTH = 5000;
+const APP_FEEDBACK_MAX_LENGTH = 5000;
 
-export type AnonymousFeedback = {
-  title: string;
-  /** What the person wrote, as markdown. */
-  body: string;
+type AppFeedbackResponse = {
+  feedback: string;
+  email?: string;
 };
 
-/**
- * The forum refused the post, with its reasons (for example, a title that is
- * too short). The person can change what they wrote and try again.
- */
-export class FeedbackRejectedError extends Error {
-  readonly reasons: readonly string[];
-
-  constructor(reasons: readonly string[]) {
-    super('The community forum refused the feedback.');
-    this.name = 'FeedbackRejectedError';
-    this.reasons = reasons;
-  }
-}
-
-const reasonsFrom = (value: unknown): string[] => {
-  if (typeof value !== 'object' || value === null) return [];
-  if (!('errors' in value) || !Array.isArray(value.errors)) return [];
-  return value.errors.filter(
-    (reason): reason is string => typeof reason === 'string',
-  );
-};
+type Capture = (event: string, properties: Record<string, unknown>) => unknown;
 
 /**
- * Posts feedback as a new topic on the community forum, under the forum's
- * anonymous account. It rejects unless the post was made, with a
- * `FeedbackRejectedError` when the forum refused what was written.
+ * What the Feedback control needs to answer the survey, bound to an app's own
+ * way of capturing an event. Each send is its own response.
+ *
+ * Opening the form is usage, so it goes through `capture`, which an app with
+ * analytics off already silences. What someone writes and sends is theirs to
+ * send either way: such an app passes `captureResponse` to deliver it. A
+ * `captureResponse` that returns a promise is awaited by the control, which
+ * keeps the text for another try if it rejects.
  */
-export async function postAnonymousFeedback(
-  feedback: AnonymousFeedback,
-): Promise<void> {
-  const response = await fetch(COMMUNITY_FEEDBACK_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(feedback),
-  });
-  if (response.ok) return;
-  if (response.status === 422) {
-    const answer: unknown = await response.json().catch(() => null);
-    throw new FeedbackRejectedError(reasonsFrom(answer));
-  }
-  throw new Error(`The feedback service answered HTTP ${response.status}.`);
+export function appFeedbackSurvey(
+  capture: Capture,
+  captureResponse: Capture = capture,
+) {
+  return {
+    maxLength: APP_FEEDBACK_MAX_LENGTH,
+    onShown: () => {
+      void capture('survey shown', { $survey_id: APP_FEEDBACK_SURVEY.id });
+    },
+    onSubmit: async ({ feedback, email }: AppFeedbackResponse) => {
+      await captureResponse('survey sent', {
+        $survey_id: APP_FEEDBACK_SURVEY.id,
+        $survey_submission_id: randomUUID(),
+        $survey_completed: true,
+        [`$survey_response_${APP_FEEDBACK_SURVEY.question}`]: feedback,
+        ...(email === undefined
+          ? {}
+          : { [APP_FEEDBACK_SURVEY.emailResponseKey]: email }),
+      });
+    },
+  };
 }
