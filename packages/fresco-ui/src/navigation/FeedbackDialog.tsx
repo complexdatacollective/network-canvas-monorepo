@@ -41,6 +41,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '../Popover';
+import { ScrollArea } from '../ScrollArea';
 import SegmentedSwitcherField from '../SegmentedSwitcher/SegmentedSwitcherField';
 import { useToast } from '../Toast';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../Tooltip';
@@ -521,101 +522,111 @@ export default function FeedbackDialog({
           formRef.current?.querySelector<HTMLElement>('[contenteditable]') ??
           true
         }
-        className="max-h-(--available-height) w-[min(36rem,var(--available-width))] overflow-y-auto"
+        className="w-[min(36rem,var(--available-width))] p-0"
       >
-        <PopoverTitle render={<Heading level="h2" margin="none" />}>
-          {intl.formatMessage(messages.title)}
-        </PopoverTitle>
-        <Paragraph>{intl.formatMessage(messages.description)}</Paragraph>
+        {/*
+          The title and the action stay in view, and the fields between them
+          scroll inside the popover's rounded edge. The height stops a little
+          short of the room there is: a popup that fills the room exactly is
+          one that the positioner moves to another side of the button.
+        */}
         <form
           ref={formRef}
           noValidate
           onSubmit={(event) => void handleSubmit(event)}
-          className="flex flex-col"
+          className="flex max-h-[calc(var(--available-height,100dvh)-0.5rem)] flex-col overflow-hidden rounded-[inherit]"
         >
-          <UnconnectedField
-            name="audience"
-            label={intl.formatMessage(messages.audienceLabel)}
-            hint={
-              <AppMessage
-                message={messages.audienceHint}
-                values={{ link: communityForumLink }}
-              />
-            }
-            component={SegmentedSwitcherField<Audience>}
-            size="sm"
-            value={draft.audience}
-            onChange={(audience) => audience && update({ audience })}
-            readOnly={sending}
-            options={[
-              {
-                value: 'forum',
-                label: intl.formatMessage(messages.audienceForum),
-                icon: Users,
-              },
-              {
-                value: 'team',
-                label: intl.formatMessage(messages.audienceTeam),
-                icon: Lock,
-              },
-            ]}
-          />
-          {toForum && (
+          <div className="px-6 pt-6 pb-2">
+            <PopoverTitle render={<Heading level="h2" margin="none" />}>
+              {intl.formatMessage(messages.title)}
+            </PopoverTitle>
+          </div>
+          <ScrollArea className="min-h-0 flex-1" viewportClassName="px-6">
+            <Paragraph>{intl.formatMessage(messages.description)}</Paragraph>
             <UnconnectedField
-              name="postTitle"
-              label={intl.formatMessage(messages.postTitleLabel)}
-              component={InputField}
-              placeholder={intl.formatMessage(messages.postTitlePlaceholder)}
-              value={draft.title}
-              onChange={(next) => update({ title: next ?? '' })}
-            />
-          )}
-          <UnconnectedField
-            key={generation}
-            name="feedback"
-            label={intl.formatMessage(
-              toForum ? messages.postLabel : messages.feedbackLabel,
-            )}
-            component={RichTextEditorField}
-            value={draft.document}
-            onChange={(document) =>
-              update({ document: document ?? EMPTY_DOCUMENT })
-            }
-            changeMode="input"
-            placeholder={intl.formatMessage(messages.feedbackPlaceholder)}
-            emojiMenu={false}
-            toolbarOptions={{
-              headings: false,
-              links: false,
-              thematicBreak: false,
-            }}
-            readOnly={sending}
-            className="[&_.ProseMirror]:min-h-40"
-            errors={feedbackError ? [feedbackError] : undefined}
-            showErrors={Boolean(feedbackError)}
-          />
-          {!toForum && (
-            <UnconnectedField
-              name="email"
-              label={intl.formatMessage(messages.emailLabel)}
-              hint={intl.formatMessage(messages.emailHint)}
-              component={InputField}
-              type="email"
-              autoComplete="email"
-              value={draft.email}
-              onChange={(email) => update({ email: email ?? '' })}
-              onBlur={setEmailChecked}
+              name="audience"
+              label={intl.formatMessage(messages.audienceLabel)}
+              hint={
+                <AppMessage
+                  message={messages.audienceHint}
+                  values={{ link: communityForumLink }}
+                />
+              }
+              component={SegmentedSwitcherField<Audience>}
+              size="sm"
+              value={draft.audience}
+              onChange={(audience) => audience && update({ audience })}
               readOnly={sending}
-              errors={emailError && emailChecked ? [emailError] : undefined}
-              showErrors={Boolean(emailError && emailChecked)}
+              options={[
+                {
+                  value: 'forum',
+                  label: intl.formatMessage(messages.audienceForum),
+                  icon: Users,
+                },
+                {
+                  value: 'team',
+                  label: intl.formatMessage(messages.audienceTeam),
+                  icon: Lock,
+                },
+              ]}
             />
-          )}
-          {status === 'failed' && !toForum && (
-            <FormErrors
-              errors={[intl.formatMessage(formMessages.submitFailed)]}
+            {toForum && (
+              <UnconnectedField
+                name="postTitle"
+                label={intl.formatMessage(messages.postTitleLabel)}
+                component={InputField}
+                placeholder={intl.formatMessage(messages.postTitlePlaceholder)}
+                value={draft.title}
+                onChange={(next) => update({ title: next ?? '' })}
+              />
+            )}
+            <UnconnectedField
+              key={generation}
+              name="feedback"
+              label={intl.formatMessage(
+                toForum ? messages.postLabel : messages.feedbackLabel,
+              )}
+              component={RichTextEditorField}
+              value={draft.document}
+              onChange={(document) =>
+                update({ document: document ?? EMPTY_DOCUMENT })
+              }
+              changeMode="input"
+              placeholder={intl.formatMessage(messages.feedbackPlaceholder)}
+              emojiMenu={false}
+              toolbarOptions={{
+                headings: false,
+                links: false,
+                thematicBreak: false,
+              }}
+              readOnly={sending}
+              className="[&_.ProseMirror]:min-h-40"
+              errors={feedbackError ? [feedbackError] : undefined}
+              showErrors={Boolean(feedbackError)}
             />
-          )}
-          <div className="flex justify-end">{action}</div>
+            {!toForum && (
+              <UnconnectedField
+                name="email"
+                label={intl.formatMessage(messages.emailLabel)}
+                hint={intl.formatMessage(messages.emailHint)}
+                component={InputField}
+                type="email"
+                autoComplete="email"
+                value={draft.email}
+                onChange={(email) => update({ email: email ?? '' })}
+                onBlur={setEmailChecked}
+                readOnly={sending}
+                errors={emailError && emailChecked ? [emailError] : undefined}
+                showErrors={Boolean(emailError && emailChecked)}
+              />
+            )}
+            {status === 'failed' && !toForum && (
+              <FormErrors
+                errors={[intl.formatMessage(formMessages.submitFailed)]}
+              />
+            )}
+          </ScrollArea>
+          <div className="flex justify-end px-6 pt-2 pb-6">{action}</div>
         </form>
       </PopoverContent>
     </Popover>
