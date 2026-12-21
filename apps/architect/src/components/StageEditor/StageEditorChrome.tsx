@@ -1,22 +1,7 @@
-import {
-  createElement,
-  useCallback,
-  useEffect,
-  useId,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
-import {
-  AppErrorMessage,
-  AppMessage,
-  useAppIntl,
-} from '@codaco/app-i18n/react';
-import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import { useStageDraftStore } from '@codaco/protocol-builder/form/stageDraftStore';
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
 import type {
@@ -26,20 +11,10 @@ import type {
   StageSectionsStore,
 } from '@codaco/protocol-builder/stage-editor-contract';
 import type { Stage } from '@codaco/protocol-validation';
-import { launchPreview } from '~/components/PreviewHost/launchPreview';
+import { usePreviewLauncher } from '~/components/PreviewHost/usePreviewLauncher';
 import { StageEditorToolbar } from '~/components/ProjectNav/StageEditorNav';
-import { useAppDispatch } from '~/ducks/hooks';
-import {
-  getPreviewRespectSkipLogic,
-  getPreviewUseSyntheticData,
-  setPreviewRespectSkipLogic,
-  setPreviewUseSyntheticData,
-} from '~/ducks/modules/app';
 import type { RootState } from '~/ducks/store';
-import { useSingleFlight } from '~/hooks/useSingleFlight';
-import { toSubmissionError } from '~/i18n/submissionErrors';
 import { getProtocol, getStageIndex } from '~/selectors/protocol';
-import { reportError } from '~/utils/reportError';
 
 import { registerOpenStage } from './openStageChange';
 import { previewBlockOf } from './previewBlock';
@@ -50,64 +25,6 @@ import { hasWalkthrough } from './walkthrough/parseWalkthrough';
 import StageWalkthrough from './walkthrough/StageWalkthrough';
 import { useWalkthroughState } from './walkthrough/walkthroughStore';
 import { WalkthroughToolbarControl } from './walkthrough/WalkthroughToolbarControl';
-
-const messages = defineMessages({
-  openingPreview: {
-    id: 'architect.chrome.stageEditor.stageEditor.openingPreview',
-    defaultMessage: 'Opening preview…',
-    description:
-      'Label of the Preview button in the stage editor toolbar while the preview window is being opened. Replaces the label Preview for a moment.',
-  },
-  preview: {
-    id: 'architect.chrome.stageEditor.stageEditor.preview',
-    defaultMessage: 'Preview',
-    description:
-      'Label of the button in the stage editor toolbar that opens the interview preview in a new window, starting at the stage being edited. The verb, not the name of the window.',
-  },
-  oK: {
-    id: 'architect.stageEditor.stageEditorChrome.oK',
-    defaultMessage: 'OK',
-    description:
-      'Button that closes the dialog shown when the interview preview cannot open from the stage editor, because the browser blocked its window or opening it failed.',
-  },
-  previewPopupBlocked: {
-    id: 'architect.stageEditor.stageEditor.previewPopupBlocked',
-    defaultMessage: 'Preview popup blocked',
-    description:
-      'Title of the dialog shown when the browser blocked the new window that the preview opens in.',
-  },
-  yourBrowserBlockedThePreviewPopup: {
-    id: 'architect.stageEditor.stageEditor.yourBrowserBlockedThePreviewPopup',
-    defaultMessage:
-      'Your browser blocked the preview popup. Allow popups for this site, then click Preview again.',
-    description:
-      'Body of the Preview popup blocked dialog. Tells the researcher to allow popups for this site and press the Preview button in the stage editor toolbar again.',
-  },
-  previewFailed: {
-    id: 'architect.stageEditor.stageEditor.previewFailed',
-    defaultMessage: 'Preview Failed',
-    description:
-      'Title of the error dialog shown when opening the preview window failed unexpectedly.',
-  },
-  failedToOpenPreview: {
-    id: 'architect.stageEditor.stageEditor.failedToOpenPreview',
-    defaultMessage: 'Failed to open preview',
-    description:
-      'Fallback body of the Preview Failed dialog, used when the error gives no more specific reason that could be shown instead.',
-  },
-  startPreviewWithExampleData: {
-    id: 'architect.stageEditor.stageEditor.startPreviewWithExampleData',
-    defaultMessage: 'Start preview with example data',
-    description:
-      'Label of a toggle in the preview options menu of the stage editor toolbar. When on, the preview begins with generated example data (nodes and edges) instead of an empty network.',
-  },
-  respectSkipLogic: {
-    id: 'architect.stageEditor.stageEditor.respectSkipLogic',
-    defaultMessage: 'Respect skip logic',
-    description:
-      "Label of a toggle in the preview options menu of the stage editor toolbar. When on, the preview applies the protocol's skip logic and so may skip stages, as a real interview would.",
-  },
-});
 
 type StageEditorActionsProps = Readonly<{
   /** The DOM id of the stage form, so the toolbar's save control can submit it. */
@@ -249,11 +166,6 @@ function StageEditorActions({
   elsewhere,
   onCancel,
 }: StageEditorActionsProps) {
-  const intl = useAppIntl();
-  const dispatch = useAppDispatch();
-  const { openDialog } = useDialog();
-  const useSyntheticData = useSelector(getPreviewUseSyntheticData);
-  const respectSkipLogic = useSelector(getPreviewRespectSkipLogic);
   const { identity } = useStageEditorForm();
   // The toolbar offers the walkthrough while it is closed, and a ring to
   // restore it while it is minimised; its open panel needs neither.
@@ -266,77 +178,22 @@ function StageEditorActions({
     check.getServerSnapshot,
   );
 
-  const [isOpeningPreview, setIsOpeningPreview] = useState(false);
-
   /**
-   * Launches the protocol the editor's check accepted for the draft on
+   * Previews the protocol the editor's check accepted for the draft on
    * screen: the result for exactly that draft, waited for if a check is still
    * pending, so what is previewed is what was checked. A refused draft opens
    * the list of problems instead, as a refused save does.
-   *
-   * Guarded by a latch of its own rather than by the button's `disabled` — two
-   * clicks in one tick would open two windows.
    */
-  const runPreview = useCallback(async () => {
+  const resolvePreview = useCallback(async () => {
     const result = await check.settle({ reveal: true });
-    if (!result.previewable || result.preview === undefined) return;
-
-    setIsOpeningPreview(true);
-    try {
-      const launched = await launchPreview({
-        protocol: result.preview.protocol,
-        startStage: result.preview.stageIndex,
-        useSyntheticData,
-        respectSkipLogic,
-      });
-      if (launched.kind === 'popup-blocked') {
-        void openDialog({
-          type: 'acknowledge',
-          intent: 'info',
-          title: createElement(AppMessage, {
-            message: messages.previewPopupBlocked,
-          }),
-          description: createElement(AppMessage, {
-            message: messages.yourBrowserBlockedThePreviewPopup,
-          }),
-          actions: {
-            primary: {
-              label: createElement(AppMessage, { message: messages.oK }),
-              value: true,
-            },
-          },
-        });
-      }
-    } catch (error) {
-      reportError(error);
-      void openDialog({
-        type: 'acknowledge',
-        intent: 'destructive',
-        title: createElement(AppMessage, { message: messages.previewFailed }),
-        description: createElement(AppErrorMessage, {
-          error: toSubmissionError(error, messages.failedToOpenPreview),
-        }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: messages.oK }),
-            value: true,
-          },
-        },
-      });
-    } finally {
-      setIsOpeningPreview(false);
-    }
-  }, [check, openDialog, respectSkipLogic, useSyntheticData]);
-  const handlePreview = useSingleFlight(runPreview);
-
-  const previewOptionsContent = (
-    <PreviewOptions
-      useSyntheticData={useSyntheticData}
-      respectSkipLogic={respectSkipLogic}
-      onUseSyntheticData={(next) => dispatch(setPreviewUseSyntheticData(next))}
-      onRespectSkipLogic={(next) => dispatch(setPreviewRespectSkipLogic(next))}
-    />
-  );
+    if (!result.previewable || result.preview === undefined) return undefined;
+    return {
+      protocol: result.preview.protocol,
+      startStage: result.preview.stageIndex,
+    };
+  }, [check]);
+  const { preview: handlePreview, isOpening: isOpeningPreview } =
+    usePreviewLauncher(resolvePreview);
 
   return (
     <StageEditorToolbar
@@ -347,12 +204,6 @@ function StageEditorActions({
       elsewhere={elsewhere}
       onCancel={onCancel}
       onPreview={handlePreview}
-      previewLabel={
-        isOpeningPreview
-          ? intl.formatMessage(messages.openingPreview)
-          : intl.formatMessage(messages.preview)
-      }
-      previewOptionsContent={previewOptionsContent}
       previewBlock={previewBlockOf(checked)}
       isOpeningPreview={isOpeningPreview}
       walkthrough={
@@ -367,63 +218,5 @@ function StageEditorActions({
         ) : undefined
       }
     />
-  );
-}
-
-function PreviewOptions({
-  useSyntheticData,
-  respectSkipLogic,
-  onUseSyntheticData,
-  onRespectSkipLogic,
-}: Readonly<{
-  useSyntheticData: boolean;
-  respectSkipLogic: boolean;
-  onUseSyntheticData: (next: boolean) => void;
-  onRespectSkipLogic: (next: boolean) => void;
-}>) {
-  const intl = useAppIntl();
-
-  // A `<label>` cannot name either of these: `ToggleField` renders a bare
-  // `<button role="switch">`, and a button's accessible name never comes from
-  // an associated label the way an `<input>`'s does. Each is pointed at its own
-  // text explicitly instead.
-  return (
-    <div className="flex flex-col gap-3">
-      <ToggleOption
-        label={intl.formatMessage(messages.startPreviewWithExampleData)}
-        value={useSyntheticData}
-        onChange={onUseSyntheticData}
-      />
-      <ToggleOption
-        label={intl.formatMessage(messages.respectSkipLogic)}
-        value={respectSkipLogic}
-        onChange={onRespectSkipLogic}
-      />
-    </div>
-  );
-}
-
-function ToggleOption({
-  label,
-  value,
-  onChange,
-}: Readonly<{
-  label: string;
-  value: boolean;
-  onChange: (next: boolean) => void;
-}>) {
-  const labelId = useId();
-
-  return (
-    <div className="flex items-center gap-3">
-      <ToggleField
-        aria-labelledby={labelId}
-        value={value}
-        onChange={(checked) => onChange(!!checked)}
-      />
-      <span id={labelId} className="text-sm">
-        {label}
-      </span>
-    </div>
   );
 }

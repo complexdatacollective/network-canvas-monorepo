@@ -78,7 +78,6 @@ const renderToolbar = ({
       sections={sectionsStore}
       onCancel={() => undefined}
       onPreview={() => undefined}
-      previewLabel="Preview"
       previewBlock={previewBlock}
       isOpeningPreview={false}
     />,
