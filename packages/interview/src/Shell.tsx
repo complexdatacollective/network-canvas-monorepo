@@ -615,17 +615,15 @@ type ShellProps = {
    * chooser stage would. Each time it changes it replaces the preference the
    * interview holds, in place: the step, the prompt and unsaved input stay. A
    * held preference outranks `requestedLocales`, so this is how a host changes the
-   * language once one is held without re-creating the interview. Architect's
-   * preview passes its toolbar's choice. Omit it to leave the preference to
-   * the participant.
+   * language once one is held without re-creating the interview. Omit it to
+   * leave the preference to the participant.
    */
   statedLocale?: string;
   /**
    * Told the language the interview now holds as the participant's
    * preference, whenever it changes: chosen on a language chooser stage,
    * stated through `statedLocale`, or restored from the tab's sessionStorage.
-   * For a host whose own controls follow the interview's language, as
-   * Architect's preview toolbar does. The choice is not interview data: the
+   * For a host whose own controls follow the interview's language. The choice is not interview data: the
    * interview keeps it itself, so a host must not store it with the session
    * or export it.
    */

@@ -26,7 +26,6 @@ import { formatConstraintConflictReason } from '@codaco/protocol-utilities/messa
 import {
   type CurrentProtocol,
   getLocaleMetadata,
-  type LocaleTag,
   resolveProtocolLocale,
   type Stage,
 } from '@codaco/protocol-validation';
@@ -37,7 +36,6 @@ import { reportError } from '~/utils/reportError';
 
 import { isPreviewMessage, type PreviewPayload } from './messages';
 import { collectPreviewRosterData } from './previewRosterData';
-import PreviewToolbar from './PreviewToolbar';
 import { ShellLanguageMessage } from './ShellLanguageMessage';
 import { useAssetResolver } from './useAssetResolver';
 const messages = defineMessages({
@@ -265,14 +263,6 @@ export function PreviewHost() {
   >(null);
   const onRequestAsset = useAssetResolver(protocolId);
   const [browserLanguages] = useState(readBrowserLanguages);
-  // The language this preview states, held only while the window is open: the
-  // author's choice in the toolbar, or one a language chooser stage stated.
-  // Null follows the browser.
-  const [statedLocale, setStatedLocale] = useState<LocaleTag | null>(null);
-  // Whether the running interview holds a preference in its own store, stated
-  // by a language chooser stage. Requested languages cannot override one, so
-  // from then on the toolbar's choice is stated to the interview instead.
-  const [preferenceHeld, setPreferenceHeld] = useState(false);
   useEffect(() => {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- lib.dom types window.opener as any; it is a WindowProxy or null, possibly cross-origin, so instanceof Window cannot check it
     const opener = window.opener as Window | null;
@@ -311,8 +301,6 @@ export function PreviewHost() {
       }
       setFailure(null);
       setInterviewPayload(nextPayload);
-      setStatedLocale(null);
-      setPreferenceHeld(false);
       setProtocolId(previewPayload.protocolId);
       setCurrentStep(previewPayload.startStage);
       setInitialStageOverrideIndex(
@@ -361,29 +349,6 @@ export function PreviewHost() {
   const handleFinish = useCallback<FinishHandler>(async () => {}, []);
   // Nothing in a preview is saved.
   const handleSync = useCallback<SyncHandler>(async () => {}, []);
-  // The interview now holds a preference (a language chooser stage stated
-  // one): the toolbar follows it.
-  const handleLocalePreferenceChange = useCallback((locale: LocaleTag) => {
-    setPreferenceHeld(true);
-    setStatedLocale(locale);
-  }, []);
-  // The Shell applies a change of requested languages in place, keeping the
-  // step, answers and unsaved input, so the stated language is passed as the
-  // first requested one.
-  const requestedLocales = useMemo(
-    () =>
-      statedLocale === null
-        ? browserLanguages
-        : [statedLocale, ...browserLanguages],
-    [statedLocale, browserLanguages],
-  );
-  // Once the interview holds a preference, the toolbar states its choice to
-  // the interview in place of that one, as a language chooser stage would:
-  // re-creating the interview instead would lose the prompt reached and any
-  // answer still in an unsubmitted form.
-  const changePreviewLocale = (locale: LocaleTag) => {
-    setStatedLocale(locale);
-  };
   // Re-run the handshake: the opener answers `preview:ready` with the payload
   // it captured at launch, and processPayload rebuilds a fresh session from it.
   //
@@ -516,28 +481,13 @@ export function PreviewHost() {
       </div>
     );
   }
-  // The language the interview shows, chosen as the interview chooses it.
-  const shownLocale = resolveProtocolLocale(
-    statedLocale,
-    browserLanguages,
-    interviewPayload.protocol.localization,
-  );
   return (
     <div className="flex h-screen flex-col">
-      <PreviewToolbar
-        options={interviewPayload.session.localeOptions}
-        value={shownLocale}
-        onChange={changePreviewLocale}
-      />
       <div className="min-h-0 flex-1">
         <Shell
-          requestedLocales={requestedLocales}
-          statedLocale={
-            preferenceHeld && statedLocale !== null ? statedLocale : undefined
-          }
+          requestedLocales={browserLanguages}
           payload={interviewPayload}
           onSync={handleSync}
-          onLocalePreferenceChange={handleLocalePreferenceChange}
           onFinish={handleFinish}
           finishConfirmationDescription={<PreviewFinishConfirmation />}
           completedActions={completedActions}
