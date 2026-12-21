@@ -357,11 +357,7 @@
   },
   "architect.chrome.stageEditor.stageEditor.openingPreview": {
     "defaultMessage": "Opening preview…",
-    "description": "Label of the Preview button in the stage editor toolbar while the preview window is being opened. Replaces the label Preview for a moment."
-  },
-  "architect.chrome.stageEditor.stageEditor.preview": {
-    "defaultMessage": "Preview",
-    "description": "Label of the button in the stage editor toolbar that opens the interview preview in a new window, starting at the stage being edited. The verb, not the name of the window."
+    "description": "Label of the Preview button in the toolbar while the preview window is being opened. Replaces the label Preview for a moment."
   },
   "architect.codebook.codebook.createEdgeType": {
     "defaultMessage": "Create edge type",
@@ -2163,6 +2159,10 @@
     "defaultMessage": "Print",
     "description": "Label of the toolbar button on the Summary page that prints the protocol summary or saves it as a PDF. Print is a verb."
   },
+  "architect.projectNav.projectActions.addAStageToPreview": {
+    "defaultMessage": "Add a stage before you preview the interview.",
+    "description": "Shown when the researcher points at or focuses the Preview button in the toolbar of the Stages page while the protocol has no stages yet, so there is nothing to preview. A stage is one step of an interview."
+  },
   "architect.projectNav.projectActions.couldNotBeSaved": {
     "defaultMessage": "\"{protocolName}\" could not be saved to source. Check the source files and your write permissions, then try again.",
     "description": "Body of the error dialog shown when writing the protocol to the source files failed. protocolName is the protocol name; technical details follow below it."
@@ -2265,7 +2265,7 @@
   },
   "architect.projectNav.stageEditorNav.preview": {
     "defaultMessage": "Preview",
-    "description": "Label of the stage editor toolbar button that opens a preview of the interview at the stage being edited. Preview is the action here."
+    "description": "Label of the toolbar button that opens a preview of the interview in a new window. In the stage editor the preview starts at the stage being edited, and on the Stages page it starts at the first stage. Preview is the action here."
   },
   "architect.projectNav.stageEditorNav.previewChecking": {
     "defaultMessage": "Checking this stage for problems…",
@@ -3841,7 +3841,7 @@
   },
   "architect.stageEditor.stageEditor.respectSkipLogic": {
     "defaultMessage": "Respect skip logic",
-    "description": "Label of a toggle in the preview options menu of the stage editor toolbar. When on, the preview applies the protocol's skip logic and so may skip stages, as a real interview would."
+    "description": "Label of a toggle in the preview settings of the toolbar. When on, the preview applies the protocol's skip logic and so may skip stages, as a real interview would."
   },
   "architect.stageEditor.stageEditor.stageNotFound": {
     "defaultMessage": "Stage not found",
@@ -3849,7 +3849,7 @@
   },
   "architect.stageEditor.stageEditor.startPreviewWithExampleData": {
     "defaultMessage": "Start preview with example data",
-    "description": "Label of a toggle in the preview options menu of the stage editor toolbar. When on, the preview begins with generated example data (nodes and edges) instead of an empty network."
+    "description": "Label of a toggle in the preview settings of the toolbar. When on, the preview begins with generated example data (nodes and edges) instead of an empty network."
   },
   "architect.stageEditor.stageEditor.thatStageNoLongerExistsIt": {
     "defaultMessage": "That stage no longer exists. It may have been deleted. Returning you to the protocol overview.",
@@ -3857,11 +3857,11 @@
   },
   "architect.stageEditor.stageEditor.yourBrowserBlockedThePreviewPopup": {
     "defaultMessage": "Your browser blocked the preview popup. Allow popups for this site, then click Preview again.",
-    "description": "Body of the Preview popup blocked dialog. Tells the researcher to allow popups for this site and press the Preview button in the stage editor toolbar again."
+    "description": "Body of the Preview popup blocked dialog. Tells the researcher to allow popups for this site and press the Preview button in the toolbar again."
   },
   "architect.stageEditor.stageEditorChrome.oK": {
     "defaultMessage": "OK",
-    "description": "Button that closes the dialog shown when the interview preview cannot open from the stage editor, because the browser blocked its window or opening it failed."
+    "description": "Button that closes the dialog shown when the interview preview cannot open, because the browser blocked its window or opening it failed."
   },
   "architect.stageEditor.stageEditorPage.otherTab": {
     "defaultMessage": "Another tab",
