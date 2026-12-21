@@ -1001,27 +1001,24 @@ function CodebookEntityFields({
               showErrors
             />
 
-            {/* Spaced from the icon below as one field is from the next. */}
-            <div className="mb-8">
-              <NodeShapeMappingFields
-                nodeColor={currentColor}
-                customShapes={customShapes}
-                variables={shapeMappingVariables(draft.variables)}
-                {...(currentDefaultShape === undefined
-                  ? {}
-                  : { defaultShape: currentDefaultShape })}
-                {...(currentMapping === undefined
-                  ? {}
-                  : { value: currentMapping })}
-                onChange={(mapping) =>
-                  onChange(replaceShapeMapping(draft, mapping))
-                }
-                {...(errors['shape.dynamic'] === undefined
-                  ? {}
-                  : { error: errors['shape.dynamic'] })}
-                disabled={disabled}
-              />
-            </div>
+            <NodeShapeMappingFields
+              nodeColor={currentColor}
+              customShapes={customShapes}
+              variables={shapeMappingVariables(draft.variables)}
+              {...(currentDefaultShape === undefined
+                ? {}
+                : { defaultShape: currentDefaultShape })}
+              {...(currentMapping === undefined
+                ? {}
+                : { value: currentMapping })}
+              onChange={(mapping) =>
+                onChange(replaceShapeMapping(draft, mapping))
+              }
+              {...(errors['shape.dynamic'] === undefined
+                ? {}
+                : { error: errors['shape.dynamic'] })}
+              disabled={disabled}
+            />
 
             <UnconnectedField
               name="icon"
@@ -1415,7 +1412,7 @@ function EntityEditor({
         open={dialog.open}
         onExitComplete={dialog.onExitComplete}
         title={dialog.title}
-        size="readable"
+        size="editor"
         // A save in flight refuses every way out, because the dialog is about
         // to show what became of it. Escape, a press outside and the close
         // button all arrive at `closeDialog`, so the guard refusing there
