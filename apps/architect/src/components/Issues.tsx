@@ -114,13 +114,13 @@ const IssuesTrigger = ({
     tooltipSide="top"
     variant="default"
     color="warning"
-    className="relative"
+    className="relative overflow-visible"
     icon={
       <>
         <TriangleAlert aria-hidden />
         <span
           aria-hidden
-          className="bg-warning-contrast text-warning ring-warning text-2xs absolute inset-e-0 top-0 inline-flex min-w-4 items-center justify-center rounded-full px-1 leading-4 font-bold ring-2"
+          className="bg-warning-contrast text-text text-2xs absolute inset-e-0 top-0 inline-flex min-w-4 items-center justify-center rounded-full px-1 leading-4 font-bold shadow-[0_1px_3px_color-mix(in_oklab,var(--shadow-color)_35%,transparent),0_2px_6px_color-mix(in_oklab,var(--shadow-color)_18%,transparent)]"
         >
           {count}
         </span>
