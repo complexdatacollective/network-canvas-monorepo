@@ -5,7 +5,7 @@ navOrder: 13
 
 ## The Label
 
-Every node is shown with a label: on the node itself, in lists of nodes, in a bin, on the cards of a roster, and wherever the text of a stage shows the node's **Label** (see [Piped Text](/en/design-protocols/key-concepts/piped-text)). The label is decided by the node type. Every node type has a [dynamic attribute](/en/design-protocols/key-concepts/piped-text#dynamic-attributes) called **Label**, which is worked out for each node of the type and shown as that node's label during the interview.
+Every node is shown with a label: on the node itself, in lists of nodes, in a bin, on the cards of a roster, and wherever the text of a stage shows the node's **label** (see [Piped Text](/en/design-protocols/key-concepts/piped-text)). The label is decided by the node type. Every node type has a [dynamic attribute](/en/design-protocols/key-concepts/piped-text#dynamic-attributes) called **label**, which is worked out for each node of the type and shown as that node's label during the interview.
 
 A node type gets its Label when it is created, and a protocol migrated from schema 8 gets one for each of its node types. The Label can be edited, but it cannot be deleted or renamed.
 
@@ -32,7 +32,7 @@ A new node type's Label is written in each of the protocol's languages for which
 Most protocols do not need to change the Label, because the Label of a new node type already shows each node's name. Change it when nodes should be labeled by something else, such as a nickname, or by a combination of attributes.
 
 1. In Architect, open the **Codebook** and edit the node type. You can also do this from a stage, when you create a node type or edit the one that the stage uses.
-2. In the **Dynamic attributes** section, the **Label** is listed first. Select its **Edit** button.
+2. In the **Dynamic attributes** section, the **label** is listed first. Select its **Edit** button.
 3. Edit the label in the editor, and save it.
 4. Save the node type.
 
@@ -66,9 +66,9 @@ A rule cannot test the Label itself or another dynamic attribute, because their 
 
 ### Editing the Label from a Stage
 
-In the text of a stage, the Label of a node is a pill, such as **Label** or **First node: Label**. Select the pill to edit the Label of the node type. The settings say that this is the label of every node of that type, and that changes apply everywhere that a node of the type is labeled. Your changes are saved to the codebook when you save the stage.
+In the text of a stage, the Label of a node is a pill, such as **label** or **First node: label**. Select the pill to edit the Label of the node type. The settings say that this is the label of every node of that type, and that changes apply everywhere that a node of the type is labeled. Your changes are saved to the codebook when you save the stage.
 
-On a [Per Alter Edge Form](/en/design-protocols/interface-documentation/per-alter-edge-form), the two nodes that an edge connects can be of any node type. When you select **First node: Label** or **Second node: Label**, Architect therefore first asks **Which node type’s label do you want to edit?** It lists the node types whose nodes the protocol's stages connect with edges of the edge type that the form asks about. If no stage connects any nodes with edges of that edge type, it lists every node type.
+On a [Per Alter Edge Form](/en/design-protocols/interface-documentation/per-alter-edge-form), the two nodes that an edge connects can be of any node type. When you select **First node: label** or **Second node: label**, Architect therefore first asks **Which node type’s label do you want to edit?** It lists the node types whose nodes the protocol's stages connect with edges of the edge type that the form asks about. If no stage connects any nodes with edges of that edge type, it lists every node type.
 
 ## A Label That Is Blank
 
@@ -84,7 +84,7 @@ The Label changes only what is displayed. It is not stored with the node, and it
 
 ## Translating the Label
 
-The Label is a translatable string, and it is translated in the [translation table](/en/design-protocols/tutorials/translating-your-protocol#the-translation-table) like any other. It has one row, named **Label**, in the group of rows for its node type. The rules of its inline logic are the same in every language, but each language has its own logic, so a translation can add or remove cases where its grammar needs them. See [Translating strings that show values](/en/design-protocols/key-concepts/piped-text#translating-strings-that-show-values).
+The Label is a translatable string, and it is translated in the [translation table](/en/design-protocols/tutorials/translating-your-protocol#the-translation-table) like any other. It has one row, named **label**, in the group of rows for its node type. The rules of its inline logic are the same in every language, but each language has its own logic, so a translation can add or remove cases where its grammar needs them. See [Translating strings that show values](/en/design-protocols/key-concepts/piped-text#translating-strings-that-show-values).
 
 ## Labeling Nodes from Roster Data
 

@@ -245,7 +245,7 @@ All four are optional, but you must define any type or layout a stage references
 - **Dynamic attributes.** A node type, an edge type and `ego` may have `dynamicAttributes`,
   keyed by a UUID: `{"<uuid>": {"name": "Preferred name", "text": {"en-US": "…"}}}`. `name` is
   unique among the entity's variable names and dynamic attribute names, and a node type's cannot
-  be "Label". `text` is a localized string of one line, like the Label. Text shows one as
+  be "label". `text` is a localized string of one line, like the Label. Text shows one as
   `<role>_dynamic_<id>`. A dynamic attribute is a value that stands on its own, such as a name;
   write grammar as inline logic instead. Rules cannot read a dynamic attribute.
 - **Definitions of the codebook entity.** The inline logic and functions of the Label or a
