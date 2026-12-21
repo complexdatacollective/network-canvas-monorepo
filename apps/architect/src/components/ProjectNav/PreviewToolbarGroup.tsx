@@ -66,7 +66,7 @@ const messages = defineMessages({
   previewStartsEmpty: {
     id: 'architect.projectNav.previewToolbarGroup.previewStartsEmpty',
     defaultMessage:
-      'The preview would skip the stage that it starts at, because there would be no nodes or edges for that stage to show. Turn on example data in the preview settings.',
+      'The stage that the preview starts at would be skipped, because there would be no nodes or edges for it to show. Turn on example data in the preview settings.',
     description:
       'Tooltip of the unavailable Preview button in the toolbar. The preview settings are opened by the button next to Preview.',
   },

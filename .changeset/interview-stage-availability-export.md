@@ -5,4 +5,4 @@
 'fresco': patch
 ---
 
-The new `@codaco/interview/stage-availability` entry point exports `buildStageAvailabilityMap`, which tells a host which stages the interview would pass over for a network, without loading the interview's React code.
+The new `@codaco/interview/stage-availability` entry point exports `buildStageAvailabilityMap`, which tells a host which stages are passed over during an interview with a given network, without loading the interview's React code.
