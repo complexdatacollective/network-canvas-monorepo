@@ -4,7 +4,6 @@ import FeedbackDialog from '@codaco/fresco-ui/navigation/FeedbackDialog';
 import { appFeedbackSurvey } from '@codaco/shared-consts';
 import { posthog, sendFeedbackEvent } from '~/analytics';
 import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
-import { useWideLayout } from '~/hooks/useWideLayout';
 import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
 import { FLOATING_FEEDBACK_WIDTH_VARIABLE } from '~/utils/floatingFeedbackWidth';
 
@@ -18,9 +17,9 @@ const survey = appFeedbackSurvey(
 const ownWidth = (element: HTMLElement): number =>
   element.getBoundingClientRect().width;
 
-// Below the tablet-landscape breakpoint the action toolbar needs the whole
-// width of the window, so the button sits above the toolbar instead of beside
-// it, and keeps only its icon, named in a tooltip, to cover less of the page.
+// The button is its icon alone, named in a tooltip. Below the tablet-landscape
+// breakpoint the action toolbar needs the whole width of the window, so the
+// button sits above the toolbar instead of beside it.
 //
 // The offset that puts the button 0.5rem above the action toolbar, the gap the
 // toolbar leaves beside the button on wider screens. The toolbar publishes how
@@ -34,7 +33,6 @@ const ABOVE_THE_TOOLBAR: CSSProperties & {
 
 /** Feedback about Architect, floating in the bottom corner at the start edge. */
 export default function FloatingFeedback() {
-  const wide = useWideLayout();
   const corner = usePublishedBlockHeight<HTMLDivElement>(
     FLOATING_FEEDBACK_WIDTH_VARIABLE,
     ownWidth,
@@ -48,7 +46,7 @@ export default function FloatingFeedback() {
     >
       <FeedbackDialog
         {...survey}
-        display={wide ? 'label' : 'icon'}
+        display="icon"
         variant="default"
         color="info"
         size="md"
