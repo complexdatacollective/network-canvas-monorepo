@@ -98,7 +98,8 @@ export const ShapesInUse: Story = {
     const tooltip = await screen.findByRole('tooltip', {
       name: 'This shape is the default shape. To delete it, choose another default shape.',
     });
-    // A popup is fully transparent for its first frame, until it begins to fade in.
+    // The popup starts its opening transition at opacity 0, and a busy runner
+    // can read it before the first frame of that transition.
     await waitFor(() => expect(tooltip).toBeVisible());
   },
 };

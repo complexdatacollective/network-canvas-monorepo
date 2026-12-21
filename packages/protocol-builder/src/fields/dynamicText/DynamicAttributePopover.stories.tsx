@@ -67,7 +67,11 @@ const openPill = async (canvasElement: HTMLElement) => {
     expect(canvas.getByTestId('stored')).toHaveTextContent('Nickname'),
   );
   await userEvent.click(canvas.getByTestId('pill'));
-  return body.findByRole('dialog', { name: 'Nickname' });
+  const dialog = await body.findByRole('dialog', { name: 'Nickname' });
+  // The popover starts its opening transition at opacity 0, and a busy
+  // runner can read it before the first frame of that transition.
+  await waitFor(() => expect(dialog).toBeVisible());
+  return dialog;
 };
 
 /** A new name is written to the codebook when the popover closes. */

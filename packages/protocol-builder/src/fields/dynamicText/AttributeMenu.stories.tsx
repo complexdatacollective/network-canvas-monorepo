@@ -137,7 +137,8 @@ export const FromABrace: Story = {
     const menu = await body.findByRole('dialog', {
       name: 'Insert an attribute',
     });
-    // A popup is fully transparent for its first frame, until it begins to fade in.
+    // The popup starts its opening transition at opacity 0, and a busy runner
+    // can read it before the first frame of that transition.
     await waitFor(() => expect(menu).toBeVisible());
   },
 };

@@ -150,9 +150,14 @@ const openPill = async (canvasElement: HTMLElement, name: string | RegExp) => {
     expect(canvas.getByTestId('stored')).toHaveTextContent('"label":'),
   );
   await userEvent.click(await canvas.findByTestId('pill'));
-  return within(canvasElement.ownerDocument.body).findByRole('dialog', {
-    name,
-  });
+  const dialog = await within(canvasElement.ownerDocument.body).findByRole(
+    'dialog',
+    { name },
+  );
+  // The popover starts its opening transition at opacity 0, and a busy
+  // runner can read it before the first frame of that transition.
+  await waitFor(() => expect(dialog).toBeVisible());
+  return dialog;
 };
 
 /** The label's wording, edited in place, and taken out of the text. */
@@ -207,7 +212,8 @@ export const EdgeEndLabel: Story = {
     const label = await body.findByRole('dialog', {
       name: /Label of person nodes/,
     });
-    // A popup is fully transparent for its first frame, until it begins to fade in.
+    // The popup starts its opening transition at opacity 0, and a busy runner
+    // can read it before the first frame of that transition.
     await waitFor(() => expect(label).toBeVisible());
   },
 };

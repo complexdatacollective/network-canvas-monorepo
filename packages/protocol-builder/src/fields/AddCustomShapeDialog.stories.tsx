@@ -60,7 +60,8 @@ export const ChoosingAnImage: Story = {
     );
 
     const school = await dialog.findByRole('button', { name: 'school.svg' });
-    // A popup is fully transparent for its first frame, until it begins to fade in.
+    // The popup starts its opening transition at opacity 0, and a busy runner
+    // can read it before the first frame of that transition.
     await waitFor(() => expect(school).toBeVisible());
     await expect(
       dialog.getByLabelText('Choose a file from your computer'),
