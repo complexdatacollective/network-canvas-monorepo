@@ -473,7 +473,7 @@ const Home = () => {
                     color="default"
                     variant="glass"
                     onClick={openFileDialog}
-                    className="@min-xl:h-16 @min-xl:px-8 @min-xl:text-lg"
+                    className="[--control-border-width:0px] @min-xl:h-16 @min-xl:px-8 @min-xl:text-lg"
                   >
                     <FolderOpen />
                     {intl.formatMessage(messages.openExistingProtocol)}
