@@ -17,8 +17,14 @@ post under their own account.
   `wrangler.jsonc`. Every other origin, and a request with no `Origin` header,
   gets HTTP 403, including the CORS preflight request. A browser cannot forge
   `Origin`, so no other website can post through the Worker. A script that
-  sets the header itself can still post, so consider a Cloudflare rate-limiting
-  rule on the route if spam arrives this way.
+  sets the header itself can still post, so posts are also rate-limited.
+- It accepts at most 2 posts a minute from one network address, and at most
+  10 a minute from everyone together. These limits are the `ratelimits` in
+  `wrangler.jsonc`. A post over either limit gets HTTP 429 with a
+  `Retry-After` header, and is not sent to the forum. Cloudflare counts each
+  limit separately in each of its locations, so a sender whose requests reach
+  several locations can post a little more than this. The address is only the
+  key that Cloudflare counts posts under; the Worker does not store or log it.
 - It accepts `POST` with a JSON body of `{ "title": string, "body": string }`.
   The body is markdown.
 - It answers HTTP 201 with `{ "url": string | null }`, the address of the new
@@ -26,6 +32,9 @@ post under their own account.
   too short), it answers HTTP 422 with `{ "errors": string[] }`, the messages
   returned by the forum. A request that it cannot read gets HTTP 400, and a
   failure on the forum gets HTTP 502.
+- Architect and Interviewer show their general message for a post that could
+  not be sent when the Worker answers HTTP 429, and keep what was written so
+  that it can be sent again.
 
 The Worker sends a new request to the forum, so the researcher's network
 address and cookies never reach it. It never logs what was written.
