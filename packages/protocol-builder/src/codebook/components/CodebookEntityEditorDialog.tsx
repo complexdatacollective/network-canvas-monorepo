@@ -8,9 +8,9 @@ import type { DialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { parseSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
-  DEFAULT_LABEL,
   EdgeColorSequence,
   NodeColorSequence,
+  withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
 
 import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
@@ -40,6 +40,7 @@ import {
   documentWithEntityProperties,
   entityPropertiesAbsentFrom,
 } from '../editing.ts';
+import { useNewNodeLabelWording } from '../nodeLabelWording.ts';
 import { useOpenedCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
 import {
   refusedWrite,
@@ -110,8 +111,9 @@ const egoMessages = defineMessages({
  *
  * Seeded with the next colour of the palette, so a second type does not open
  * in the first one's colour, and a node with the shape and icon every
- * interface has always drawn one with, and with the default Label, which
- * every node type has.
+ * interface has always drawn one with, and with the starting Label, which
+ * every node type has, in `labelWording` (`useNewNodeLabelWording`), with
+ * the conditions and functions that it reads (`withDefaultNodeLabel`).
  */
 const DEFAULT_NODE_ICON = 'add-a-person';
 
@@ -121,6 +123,7 @@ const nameStage = (stage: Readonly<{ label: string }>) => stage.label;
 export function newEntityDraft(
   entity: RuleEntityTarget,
   existingTypes: number,
+  labelWording: Readonly<Record<string, string>>,
 ): CodebookEntityDraft {
   if (entity === 'edge') {
     const palette = EdgeColorSequence;
@@ -130,13 +133,15 @@ export function newEntityDraft(
     };
   }
   const palette = NodeColorSequence;
-  return {
-    name: '',
-    color: palette[existingTypes % palette.length] ?? palette[0],
-    shape: { default: 'circle' },
-    icon: DEFAULT_NODE_ICON,
-    label: DEFAULT_LABEL,
-  };
+  return withDefaultNodeLabel(
+    {
+      name: '',
+      color: palette[existingTypes % palette.length] ?? palette[0],
+      shape: { default: 'circle' },
+      icon: DEFAULT_NODE_ICON,
+    },
+    labelWording,
+  );
 }
 
 /**
@@ -220,6 +225,7 @@ function EntityEditorDialog({
 }: CodebookEntityEditorDialogProps) {
   const intl = useAppIntl();
   const { codebook, orderedStages } = useProtocolContext();
+  const labelWording = useNewNodeLabelWording();
   const createEntity = useCreateCodebookEntity();
   const writeSection = useCodebookSectionWrite();
   const setDirection = useSetEdgeTypeDirection();
@@ -429,6 +435,7 @@ function EntityEditorDialog({
         initialDraft={newEntityDraft(
           entity,
           Object.keys(codebook[entity] ?? {}).length,
+          labelWording,
         )}
         readOnly={readOnly}
         {...(edgeType === undefined ? {} : { edgeType })}

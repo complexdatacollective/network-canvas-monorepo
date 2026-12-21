@@ -209,7 +209,6 @@ export const InADialog: Story = {
       'Type identity',
       'Node appearance',
       'Map attribute to shape',
-      'Custom label',
       'Dynamic attributes',
     ]);
 
@@ -496,66 +495,36 @@ export const AddingAShape: Story = {
   },
 };
 
-/** The "Custom label" section of the node type editor. */
-const labelSection = (canvasElement: HTMLElement) =>
-  within(within(canvasElement).getByRole('region', { name: 'Custom label' }));
-
 /**
- * The default label: the section is switched off and its description says
- * what the default label shows. Switched on, it shows the default's wording
- * and says what it does.
+ * The Label: listed first among the dynamic attributes, with no Delete, and
+ * edited in the dynamic attribute dialog, where its name is shown and cannot
+ * be changed.
  */
-export const DefaultLabel: Story = {
+export const Label: Story = {
   play: async ({ canvasElement }) => {
-    const section = labelSection(canvasElement);
-    const toggle = section.getByRole('switch', { name: 'Custom label' });
-    await expect(toggle).not.toBeChecked();
+    const canvas = within(canvasElement);
+    const list = canvas.getByRole('list', { name: 'Dynamic attributes' });
+    const [first] = within(list).getAllByRole('listitem');
+    if (first === undefined) throw new Error('expected the Label’s row');
+    await expect(first.querySelector('span')?.textContent).toBe('Label');
     await expect(
-      section.getByText(/nodes of this type show the default label/),
-    ).toBeVisible();
-    await expect(section.queryByRole('textbox')).not.toBeInTheDocument();
+      within(first).queryByRole('button', { name: /^Delete/ }),
+    ).not.toBeInTheDocument();
 
-    await userEvent.click(toggle);
-    await expect(
-      await section.findByRole('textbox', { name: 'Label' }),
-    ).toHaveTextContent('Node');
-    // Visible once the section has finished opening.
-    await waitFor(() =>
-      expect(section.getByText(/This is the default label\./)).toBeVisible(),
-    );
-  },
-};
-
-/**
- * A label of the type's own: the section starts switched on, and switching
- * it off asks before the default label replaces the type's own.
- */
-export const CustomLabel: Story = {
-  render: () => (
-    <ExistingNodeEditor document={PERSON_WITH_DYNAMIC_ATTRIBUTES} />
-  ),
-  play: async ({ canvasElement }) => {
-    const section = labelSection(canvasElement);
-    const toggle = section.getByRole('switch', { name: 'Custom label' });
-    await expect(toggle).toBeChecked();
-    await expect(
-      await section.findByRole('textbox', { name: 'Label' }),
-    ).toHaveTextContent('Somebody');
-
-    await userEvent.click(toggle);
-    const question = within(
-      await screen.findByRole('dialog', { name: 'Use the default label?' }),
-    );
-    await expect(
-      question.getByText(
-        /The default label replaces the label that you wrote for Person nodes/,
-      ),
-    ).toBeVisible();
     await userEvent.click(
-      question.getByRole('button', { name: 'Use the default label' }),
+      canvas.getByRole('button', { name: 'Edit the Label' }),
     );
-    await waitFor(() => expect(toggle).not.toBeChecked());
-    await expect(section.queryByRole('textbox')).not.toBeInTheDocument();
+    const dialog = within(
+      await screen.findByRole('dialog', {
+        name: 'Edit this dynamic attribute',
+      }),
+    );
+    const name = dialog.getByRole('textbox', { name: /^Name/ });
+    await expect(name).toHaveValue('Label');
+    await expect(name).toBeDisabled();
+    await expect(
+      await dialog.findByRole('textbox', { name: /Value/ }),
+    ).toHaveTextContent('Node');
   },
 };
 
@@ -574,7 +543,7 @@ export const DynamicAttributes: Story = {
       within(list)
         .getAllByRole('listitem')
         .map((item) => item.querySelector('span')?.textContent),
-    ).toEqual(['Mood', 'Unused']);
+    ).toEqual(['Label', 'Mood', 'Unused']);
 
     await userEvent.click(
       canvas.getByRole('button', { name: 'Delete dynamic attribute Mood' }),
@@ -601,7 +570,7 @@ export const DynamicAttributes: Story = {
         within(list)
           .getAllByRole('listitem')
           .map((item) => item.querySelector('span')?.textContent),
-      ).toEqual(['Mood', 'Nickname', 'Unused']),
+      ).toEqual(['Label', 'Mood', 'Nickname', 'Unused']),
     );
   },
 };

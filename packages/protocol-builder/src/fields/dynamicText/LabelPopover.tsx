@@ -1,34 +1,35 @@
-import { type RefObject, useEffect, useId, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
-import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
+import { formatMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
-import { Badge } from '@codaco/fresco-ui/Badge';
 import { Popover } from '@codaco/fresco-ui/Popover';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import {
-  isDefaultNodeLabel,
-  type Label,
+  codebookTextOf,
   LABEL_DEFINITION_KEY,
   parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
-import {
-  labelEditing,
-  useDefaultNodeLabelWording,
-  withDefaultLabel,
-} from '../../codebook/labelDraft.ts';
-import {
-  NodeLabelTextField,
-  UseDefaultLabelButton,
-} from '../../codebook/LabelSection.tsx';
 import { codebookDefinitionProblems } from '../../localization/dynamicAttributeProblems.ts';
 import { useCodebookDynamicAttributes } from '../../localization/useCodebookDynamicAttributes.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import type { ValuePopoverProps } from './codebookDefinitionSlot.ts';
+import { CodebookTextField } from './CodebookTextField.tsx';
 import { definitionPopoverMessages } from './definitionPopoverMessages.ts';
+import { withTextDefinitions } from './DynamicAttributeDialog.tsx';
 import { SavedNote } from './DynamicAttributePopover.tsx';
-import { useDynamicTextEnvironment } from './editorEnvironment.ts';
+import {
+  type TextDefinitions,
+  useDynamicTextEnvironment,
+} from './editorEnvironment.ts';
 import {
   colorOf,
   NodeTypeChoice,
@@ -42,15 +43,6 @@ import {
 } from './PillPopoverContent.tsx';
 import { RemoveFromWordingButton } from './RemoveFromWordingButton.tsx';
 
-const messages = defineMessages({
-  defaultBadge: {
-    id: 'protocolBuilder.labelPopover.defaultBadge',
-    defaultMessage: 'Default label',
-    description:
-      'Badge beside the heading of the settings of a node type’s label while the node type uses the label that Network Canvas provides.',
-  },
-});
-
 type EntityDefinition = Readonly<Record<string, unknown>>;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -58,9 +50,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /**
  * The popover that a node's Label pill in a stage's text opens: the Label
- * of the node's type, edited as the node type editor edits it
- * (`NodeLabelTextField`), with a note that it is the label of every node of
- * the type, “Use the default label” and “Remove from this wording”. For an
+ * of the node's type, edited as the node type editor's Dynamic attributes
+ * section edits it, with a note that it is the label of every node of the
+ * type, and “Remove from this wording”. For an
  * end of an edge, whose node can be of any type, it first asks which node
  * type's Label to edit: the types that the protocol's stages connect with
  * the edge type (`edgeEndNodeTypes`), or every node type where none does.
@@ -154,7 +146,8 @@ export function LabelPopover({
 
 /**
  * The Label of the node type `nodeType`, edited as the node type editor's
- * Label section edits it. Its changes are written when the popover closes.
+ * Dynamic attributes section edits it. Its changes are written when the
+ * popover closes.
  */
 function LabelSettings({
   nodeType,
@@ -170,7 +163,6 @@ function LabelSettings({
   const headingId = useId();
   const editorId = useId();
   const { codebook } = useProtocolContext();
-  const defaultWording = useDefaultNodeLabelWording();
   const { saveLabel } = useCodebookDynamicAttributes();
   // Text that cannot be edited opens the settings to read only.
   const { editable } = useDynamicTextEnvironment();
@@ -184,16 +176,14 @@ function LabelSettings({
     useState<EntityDefinition>(stored);
   const [refusal, setRefusal] = useState<string>();
   const [valueProblem, setValueProblem] = useState<string>();
-  const editing = labelEditing(entityDefinition, defaultWording);
+  const text = codebookTextOf(entityDefinition.label);
   const typeName = typeof stored.name === 'string' ? stored.name : nodeType;
-  const subject = { entity: 'node', type: nodeType } as const;
-
-  // Whether the question of “Use the default label” is open: a press in it
-  // is outside the popover, which stays open until it is answered.
-  const asking = useRef(false);
+  const subject = useMemo(
+    () => ({ entity: 'node', type: nodeType }) as const,
+    [nodeType],
+  );
 
   const commit = async (): Promise<boolean> => {
-    if (asking.current) return false;
     if (!editable || entityDefinition === opened) return true;
     const problems = codebookDefinitionProblems(
       subject,
@@ -206,10 +196,7 @@ function LabelSettings({
       problems.find((problem) => problem.locale === undefined)?.message,
     );
     if (problems.length > 0) return false;
-    const label: Label = isDefaultNodeLabel(entityDefinition)
-      ? 'default'
-      : editing.text;
-    const outcome = await saveLabel(nodeType, label, {
+    const outcome = await saveLabel(nodeType, text, {
       conditions: isRecord(entityDefinition.conditions)
         ? entityDefinition.conditions
         : {},
@@ -242,11 +229,6 @@ function LabelSettings({
                 type: typeName,
               })}
             </Heading>
-            {editing.isDefault && (
-              <Badge tone="success" appearance="outline" size="sm">
-                {intl.formatMessage(messages.defaultBadge)}
-              </Badge>
-            )}
           </div>
         </PillPopoverHeading>
         <Alert variant="info" className="mb-4">
@@ -256,16 +238,27 @@ function LabelSettings({
             })}
           </AlertDescription>
         </Alert>
-        <NodeLabelTextField
+        <CodebookTextField
           id={editorId}
+          name="label"
           ariaLabelledBy={headingId}
-          type={nodeType}
-          codebook={codebook}
-          editing={editing}
+          placeholder={intl.formatMessage(
+            definitionPopoverMessages.labelPlaceholder,
+          )}
           disabled={!editable}
-          onChange={(update) =>
+          subject={subject}
+          definitionKey={LABEL_DEFINITION_KEY}
+          entityDefinition={entityDefinition}
+          codebook={codebook}
+          text={text}
+          onTextChange={(next) =>
+            setEntityDefinition((current) => ({ ...current, label: next }))
+          }
+          onDefinitionsChange={(
+            update: (current: TextDefinitions) => TextDefinitions,
+          ) =>
             setEntityDefinition((current) =>
-              update(labelEditing(current, defaultWording)),
+              withTextDefinitions(current, update),
             )
           }
         />
@@ -282,22 +275,11 @@ function LabelSettings({
             </AlertDescription>
           </Alert>
         )}
-        <div className="border-outline mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-          <UseDefaultLabelButton
-            typeName={typeName}
-            isDefault={editing.isDefault}
-            disabled={!editable}
-            onUseDefault={() =>
-              setEntityDefinition((current) => withDefaultLabel(current))
-            }
-            onQuestionOpenChange={(open) => {
-              asking.current = open;
-            }}
-          />
-          {onRemove !== undefined && (
+        {onRemove !== undefined && (
+          <div className="border-outline mt-4 flex flex-wrap items-center justify-end gap-3 border-t pt-3">
             <RemoveFromWordingButton onRemove={onRemove} />
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </>
   );

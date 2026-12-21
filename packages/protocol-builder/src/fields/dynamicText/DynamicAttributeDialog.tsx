@@ -23,8 +23,10 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   type Codebook,
+  codebookTextOf,
   dynamicValueNameFor,
   isAttributeDynamicValueRole,
+  LABEL_DEFINITION_KEY,
 } from '@codaco/protocol-validation';
 import {
   CodebookNameSchema,
@@ -32,6 +34,7 @@ import {
   normalizeForComparison,
 } from '@codaco/shared-consts';
 
+import { nodeLabelNameMessages } from '../../codebook/components/DynamicAttributeList.tsx';
 import { useDiscardDraftGuard } from '../../form/discardDraftGuard.ts';
 import { codebookDefinitionProblems } from '../../localization/dynamicAttributeProblems.ts';
 import {
@@ -110,6 +113,13 @@ const dynamicAttributeMessages = defineMessages({
     description:
       'Shown under the name field of a dynamic attribute when an attribute or another dynamic attribute of the same node type, edge type or participant already has that name. name is what the researcher typed.',
   },
+  labelNameHint: {
+    id: 'protocolBuilder.dynamicAttributeDialog.labelNameHint',
+    defaultMessage:
+      'Every node type has this dynamic attribute. It is shown as the label of each node of the type, on the node and in lists of nodes. It cannot be renamed or deleted.',
+    description:
+      'Guidance under the name of a node type’s Label, in the dialog that edits it. The Label is a dynamic attribute that every node type has, so its name is shown but cannot be changed.',
+  },
   nameReserved: {
     id: 'protocolBuilder.dynamicAttributeDialog.nameReserved',
     defaultMessage:
@@ -153,6 +163,11 @@ export const dynamicAttributeOf = (
   entityDefinition: EntityDefinition,
   id: string,
 ): DynamicAttributeDraft | undefined => {
+  // A node type's Label is stored as its `label`, and has no name of its
+  // own to edit.
+  if (id === LABEL_DEFINITION_KEY) {
+    return { name: '', text: codebookTextOf(entityDefinition.label) };
+  }
   const stored = recordOf(entityDefinition.dynamicAttributes)[id];
   if (!isRecord(stored)) return undefined;
   return {
@@ -172,13 +187,16 @@ export const withDynamicAttribute = (
   entityDefinition: EntityDefinition,
   id: string,
   draft: DynamicAttributeDraft,
-): EntityDefinition => ({
-  ...entityDefinition,
-  dynamicAttributes: {
-    ...recordOf(entityDefinition.dynamicAttributes),
-    [id]: { name: draft.name, text: draft.text },
-  },
-});
+): EntityDefinition =>
+  id === LABEL_DEFINITION_KEY
+    ? { ...entityDefinition, label: draft.text }
+    : {
+        ...entityDefinition,
+        dynamicAttributes: {
+          ...recordOf(entityDefinition.dynamicAttributes),
+          [id]: { name: draft.name, text: draft.text },
+        },
+      };
 
 /** The entity type with its conditions and functions changed by `update`. */
 export const withTextDefinitions = (
@@ -300,12 +318,11 @@ export const dynamicAttributeDraftIssues = (
     name: '',
     text: {},
   };
-  const name = dynamicAttributeNameIssue(
-    subject,
-    entityDefinition,
-    id,
-    draft.name,
-  );
+  // The Label's name is fixed.
+  const name =
+    id === LABEL_DEFINITION_KEY
+      ? undefined
+      : dynamicAttributeNameIssue(subject, entityDefinition, id, draft.name);
   const written = withDynamicAttribute(entityDefinition, id, {
     name: normalizeCodebookName(draft.name),
     text: draft.text,
@@ -562,19 +579,32 @@ export function DynamicAttributeFields({
   after?: ReactNode;
 }>) {
   const intl = useAppIntl();
+  const isLabel = id === LABEL_DEFINITION_KEY;
   return (
     <>
-      <UnconnectedField
-        name="dynamic-attribute-name"
-        label={intl.formatMessage(dynamicAttributeMessages.nameLabel)}
-        component={InputField}
-        value={draft.name}
-        onChange={(name) => onDraftChange({ ...draft, name: name ?? '' })}
-        required
-        disabled={disabled}
-        errors={nameError === undefined ? undefined : [nameError]}
-        showErrors
-      />
+      {isLabel ? (
+        <UnconnectedField
+          name="dynamic-attribute-name"
+          label={intl.formatMessage(dynamicAttributeMessages.nameLabel)}
+          hint={intl.formatMessage(dynamicAttributeMessages.labelNameHint)}
+          component={InputField}
+          value={intl.formatMessage(nodeLabelNameMessages.labelName)}
+          onChange={() => undefined}
+          disabled
+        />
+      ) : (
+        <UnconnectedField
+          name="dynamic-attribute-name"
+          label={intl.formatMessage(dynamicAttributeMessages.nameLabel)}
+          component={InputField}
+          value={draft.name}
+          onChange={(name) => onDraftChange({ ...draft, name: name ?? '' })}
+          required
+          disabled={disabled}
+          errors={nameError === undefined ? undefined : [nameError]}
+          showErrors
+        />
+      )}
       <div className="mb-8">
         <p id={valueLabelId} className="mb-2 font-semibold">
           {intl.formatMessage(dynamicAttributeMessages.valueLabel)}

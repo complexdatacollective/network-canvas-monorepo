@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 
 import { COLOR_SEQUENCE_HUE_NAMES } from '@codaco/fresco-ui/form/fields/ColorPicker';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-import { NodeColorSequence } from '@codaco/protocol-validation';
+import {
+  englishNodeLabelWording,
+  NodeColorSequence,
+} from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { newEntityDraft } from '../../../codebook/components/CodebookEntityEditorDialog.tsx';
@@ -372,6 +375,7 @@ describe('creating the type a stage needs without leaving it', () => {
     const draft = newEntityDraft(
       'node',
       Object.keys(harness.hostCodebook().node ?? {}).length,
+      englishNodeLabelWording(),
     );
     const color = draftString(draft, 'color');
     const shape = draftString(draft, 'shape', 'default');

@@ -5,7 +5,6 @@ import {
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
-  DEFAULT_LABEL,
   EdgeDefinitionSchema,
   EgoDefinitionSchema,
   findValidationContradictions,
@@ -607,18 +606,6 @@ const variablesFromDocument = (
 };
 
 /**
- * A new node type's document with the default Label (`label: 'default'`)
- * when it has no Label of its own: every node type has a Label from the
- * moment it is created. The default Label reads fixed definitions of its own,
- * so nothing is added to the type's conditions or functions.
- */
-const withDefaultLabelIfMissing = (document: SectionDoc): void => {
-  if (!Object.hasOwn(document, 'label')) {
-    defineOwn(document, 'label', DEFAULT_LABEL);
-  }
-};
-
-/**
  * The properties of an entity type that its definitions' text reads, which
  * a save leaves out once nothing is left in them.
  */
@@ -675,7 +662,6 @@ export function documentForNewEntity(input: CreateEntityEditInput): SectionDoc {
   if (!Object.hasOwn(document, 'variables')) {
     document.variables = Object.create(null);
   }
-  if (input.subject.entity === 'node') withDefaultLabelIfMissing(document);
   validateEntityDocument(input.subject, document);
   return document;
 }

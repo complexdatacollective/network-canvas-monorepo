@@ -23,6 +23,7 @@ import {
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import type { CodebookSubject } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
+import { nodeLabelNameMessages } from './components/DynamicAttributeList.tsx';
 import type { CodebookEntityDraft } from './editing.ts';
 import type { CodebookDefinitionSectionProps } from './labelSectionSlot.ts';
 
@@ -202,12 +203,13 @@ type DialogSession = Readonly<{
 
 /**
  * The dynamic attributes section of the node type, edge type and
- * participant editors: the entity type's dynamic attributes by name (a node
- * type's Label has a section of its own), each opened in the dialog that
- * edits its name and value (`DynamicAttributeDialog`), and deleted unless
- * text shows it. A new one is created in the same dialog. Every change is
- * part of the editor's draft, saved with the entity type. Opened to one of
- * them (`focus`), its dialog opens at once.
+ * participant editors: a node type's Label first, which every node type has
+ * and which cannot be deleted, then the entity type's other dynamic
+ * attributes by name, each deleted unless text shows it. Each is opened in
+ * the dialog that edits its value, and the name of any but the Label
+ * (`DynamicAttributeDialog`). A new one is created in the same dialog. Every
+ * change is part of the editor's draft, saved with the entity type. Opened
+ * to one of them (`focus`), its dialog opens at once.
  */
 export default function DynamicAttributesSection({
   subject,
@@ -220,8 +222,12 @@ export default function DynamicAttributesSection({
   const { codebook, orderedStages } = useProtocolContext();
   // Opened to one of the dynamic attributes (from the codebook's list), its
   // dialog opens with the editor.
+  const hasLabel = subject.entity === 'node';
   const [session, setSession] = useState<DialogSession | null>(() =>
-    focus !== undefined && dynamicAttributeOf(draft, focus) !== undefined
+    focus !== undefined &&
+    (focus === LABEL_DEFINITION_KEY
+      ? hasLabel
+      : dynamicAttributeOf(draft, focus) !== undefined)
       ? { key: '0', mode: 'edit', id: focus, open: true }
       : null,
   );
@@ -272,12 +278,31 @@ export default function DynamicAttributesSection({
         ...descriptionTags,
       })}
     >
-      {dynamicAttributes.length === 0 ? (
+      {!hasLabel && dynamicAttributes.length === 0 ? (
         <Paragraph emphasis="muted">
           {intl.formatMessage(messages.none)}
         </Paragraph>
       ) : (
         <ul className="mb-4" aria-label="Dynamic attributes">
+          {hasLabel && (
+            <li className="mb-2 last:mb-0">
+              <div className="border-outline flex min-w-0 flex-wrap items-center justify-between gap-3 rounded border px-4 py-2">
+                <span className="text-match-parent min-w-0 wrap-break-word">
+                  {intl.formatMessage(nodeLabelNameMessages.labelName)}
+                </span>
+                <Button
+                  type="button"
+                  variant="text"
+                  size="sm"
+                  disabled={disabled}
+                  aria-label="Edit the Label"
+                  onClick={() => open('edit', LABEL_DEFINITION_KEY)}
+                >
+                  {intl.formatMessage(messages.edit)}
+                </Button>
+              </div>
+            </li>
+          )}
           {dynamicAttributes.map(({ id, name }) => (
             <li key={id} className="mb-2 last:mb-0">
               <div className="border-outline flex min-w-0 flex-wrap items-center justify-between gap-3 rounded border px-4 py-2">

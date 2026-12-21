@@ -71,7 +71,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'What the Label pill of a node opens in the text of a stage: the label of the node’s type, edited as the node type editor edits it, with “Use the default label” and “Remove from this wording”. Changes reach the codebook when the popover closes, or with the stage inside a stage editor. For an end of an edge, whose node can be of any type, it first asks which node type’s label to edit.',
+          'What the Label pill of a node opens in the text of a stage: the label of the node’s type, edited as the node type editor edits it, with “Remove from this wording”. Changes reach the codebook when the popover closes, or with the stage inside a stage editor. For an end of an edge, whose node can be of any type, it first asks which node type’s label to edit.',
       },
     },
   },
@@ -97,10 +97,10 @@ const openPill = async (canvasElement: HTMLElement, name: string) => {
 };
 
 /**
- * The default label: its badge and note. Editing it makes the label the
- * node type's own, written to the codebook when the popover closes.
+ * The starting Label, with its note. Editing it changes the node type's
+ * Label, written to the codebook when the popover closes.
  */
-export const DefaultLabel: Story = {
+export const StartingLabel: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const dialog = await openPill(canvasElement, 'Label of a node type');
@@ -111,16 +111,13 @@ export const DefaultLabel: Story = {
     await expect(heading).toBeVisible();
     // Above what scrolls in the popover, so that it stays in sight.
     await expect(heading.closest('[data-pill-popover-heading]')).not.toBeNull();
-    await expect(popover.getByText('Default label')).toBeVisible();
     await expect(
       popover.getByText(/This is the label of every person node/),
     ).toBeVisible();
-    await expect(
-      popover.getByRole('button', { name: 'Use the default label' }),
-    ).toBeDisabled();
     await expect(canvas.getByTestId('stored')).toHaveTextContent(
-      '"label":"default"',
+      '"label":{"en-US":',
     );
+    await expect(canvas.getByTestId('stored')).not.toHaveTextContent('!');
 
     const editor = popover.getByRole('textbox', { name: /Label/ });
     await userEvent.click(editor);
@@ -128,40 +125,7 @@ export const DefaultLabel: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     await waitFor(() =>
-      expect(canvas.getByTestId('stored')).toHaveTextContent('"en-US":'),
-    );
-    await expect(canvas.getByTestId('stored')).not.toHaveTextContent(
-      '"label":"default"',
-    );
-  },
-};
-
-/** A label of the type's own goes back to the default after a question. */
-export const UseTheDefaultLabel: Story = {
-  render: () => <CustomNodeLabelPill />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
-    const dialog = await openPill(canvasElement, 'Label of a node type');
-    const popover = within(dialog);
-    await expect(popover.queryByText('Default label')).not.toBeInTheDocument();
-    await userEvent.click(
-      popover.getByRole('button', { name: 'Use the default label' }),
-    );
-    const question = await body.findByRole('dialog', {
-      name: 'Use the default label?',
-    });
-    await userEvent.click(
-      within(question).getByRole('button', { name: 'Use the default label' }),
-    );
-    await waitFor(() =>
-      expect(popover.getByText('Default label')).toBeVisible(),
-    );
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(canvas.getByTestId('stored')).toHaveTextContent(
-        '"label":"default"',
-      ),
+      expect(canvas.getByTestId('stored')).toHaveTextContent('!'),
     );
   },
 };
@@ -182,9 +146,7 @@ export const LabelRequired: Story = {
       `${'{Backspace}'.repeat('Somebody'.length)}${'{Delete}'.repeat('Somebody'.length)}`,
     );
     await userEvent.keyboard('{Escape}');
-    await expect(
-      await popover.findByText('Enter the label, or use the default label.'),
-    ).toBeVisible();
+    await expect(await popover.findByText('Enter the label.')).toBeVisible();
     await expect(dialog).toBeInTheDocument();
     await expect(canvas.getByTestId('stored')).toHaveTextContent('Somebody');
   },
@@ -195,14 +157,16 @@ export const RemoveFromThisWording: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const dialog = await openPill(canvasElement, 'Label of a node type');
+    const stored = canvas.getByTestId('stored').textContent;
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Remove from this wording' }),
     );
     await expect(canvas.getByTestId('removed')).toHaveTextContent('removed');
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     await expect(canvas.getByTestId('stored')).toHaveTextContent(
-      '"label":"default"',
+      '"label":{"en-US":',
     );
+    await expect(canvas.getByTestId('stored').textContent).toBe(stored);
   },
 };
 

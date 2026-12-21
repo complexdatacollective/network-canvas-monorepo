@@ -33,4 +33,11 @@ export const definitionPopoverMessages = defineMessages({
     description:
       'Note in the settings of a node type’s label, which open when the researcher selects a Label pill in a text editor. type is the name of the node type, such as “Person”.',
   },
+  labelPlaceholder: {
+    id: 'protocolBuilder.labelSection.placeholder',
+    defaultMessage:
+      'Write the label, or insert attributes and logic from the toolbar…',
+    description:
+      'Placeholder in the empty editor of a node type’s label. The toolbar above the editor has an Attribute button and a Logic button.',
+  },
 });

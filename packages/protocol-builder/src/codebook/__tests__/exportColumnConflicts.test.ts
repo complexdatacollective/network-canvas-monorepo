@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
-import { DEFAULT_LABEL, DEFAULT_NODE_LABEL } from '@codaco/protocol-validation';
+import {
+  DEFAULT_NODE_LABEL,
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
@@ -790,12 +794,12 @@ describe('the Label of a new node type', () => {
     shape: { default: 'circle' },
   });
 
-  it('gives a new node type the default Label, and nothing beside it, when the draft has none', () => {
+  it('keeps the starting Label that the draft brings, and the definitions that it reads', () => {
     const document = documentForNewEntity({ subject: NODE, draft });
 
-    expect(document.label).toBe(DEFAULT_LABEL);
-    expect(document).not.toHaveProperty('conditions');
-    expect(document).not.toHaveProperty('functions');
+    expect(document.label).toEqual(draft.label);
+    expect(document.conditions).toEqual(draft.conditions);
+    expect(document.functions).toEqual(draft.functions);
   });
 
   it('keeps the conditions and functions the draft already has', () => {
@@ -806,14 +810,17 @@ describe('the Label of a new node type', () => {
       subject: NODE,
       draft: {
         ...draft,
-        conditions: { [own]: condition },
-        functions: { [own]: use },
+        conditions: { ...draft.conditions, [own]: condition },
+        functions: { ...draft.functions, [own]: use },
       },
     });
 
-    expect(document.label).toBe(DEFAULT_LABEL);
-    expect(document.conditions).toEqual({ [own]: condition });
-    expect(document.functions).toEqual({ [own]: use });
+    expect(document.label).toEqual(draft.label);
+    expect(document.conditions).toEqual({
+      ...draft.conditions,
+      [own]: condition,
+    });
+    expect(document.functions).toEqual({ ...draft.functions, [own]: use });
   });
 
   it('keeps a Label the draft brings', () => {
@@ -833,11 +840,12 @@ describe('the Label of a new node type', () => {
     ).not.toHaveProperty('label');
   });
 
-  it('opens the editor for a new node type with the default Label', () => {
-    expect(newEntityDraft('node', 0).label).toBe(DEFAULT_LABEL);
-    expect(newEntityDraft('node', 0)).not.toHaveProperty('conditions');
-    expect(newEntityDraft('node', 0)).not.toHaveProperty('functions');
-    expect(newEntityDraft('edge', 0)).not.toHaveProperty('label');
+  it('opens the editor for a new node type with the starting Label', () => {
+    const wording = englishNodeLabelWording();
+    expect(newEntityDraft('node', 0, wording)).toMatchObject(
+      defaultNodeLabel(wording),
+    );
+    expect(newEntityDraft('edge', 0, wording)).not.toHaveProperty('label');
   });
 });
 

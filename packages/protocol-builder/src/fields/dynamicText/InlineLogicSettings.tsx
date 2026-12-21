@@ -62,7 +62,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.inlineLogic.wordingOnly',
     defaultMessage: 'Only the wording of each case can be changed here.',
     description:
-      'Note in the settings of logic inside a sentence, where its rules and cases are shown but cannot be changed: for example the logic of the default label of nodes, which Network Canvas supplies.',
+      'Note in the settings of logic inside a sentence, where its rules and cases are shown but cannot be changed.',
   },
   remove: {
     id: 'protocolBuilder.inlineLogic.remove',

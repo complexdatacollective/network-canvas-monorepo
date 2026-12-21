@@ -146,9 +146,6 @@ describe('the popover of a node’s Label pill', () => {
     expect(
       within(dialog).getByRole('textbox', { name: /Label/ }),
     ).toHaveAttribute('contenteditable', 'false');
-    expect(
-      within(dialog).getByRole('button', { name: 'Use the default label' }),
-    ).toBeDisabled();
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(dialog).not.toBeInTheDocument());

@@ -117,36 +117,6 @@ const nameMessages = defineMessages({
     description:
       'Name of a contextual attribute: the label of the question that an answer is compared with, such as “Age”.',
   },
-  nodeHasName: {
-    id: 'protocolBuilder.contextualValues.nodeHasName',
-    defaultMessage: 'The node has a name',
-    description:
-      'Name of a Boolean contextual attribute: whether a node has an answer for an attribute called “name”. Wording can be different in each case.',
-  },
-  nodeName: {
-    id: 'protocolBuilder.contextualValues.nodeName',
-    defaultMessage: 'Name of the node',
-    description:
-      'Name of a contextual attribute: the answer that a node has for an attribute called “name”.',
-  },
-  nodeHasLabel: {
-    id: 'protocolBuilder.contextualValues.nodeHasLabel',
-    defaultMessage: 'The node has a label',
-    description:
-      'Name of a Boolean contextual attribute: whether a node has an answer for an attribute called “label”. Wording can be different in each case.',
-  },
-  nodeLabel: {
-    id: 'protocolBuilder.contextualValues.nodeLabel',
-    defaultMessage: 'Label of the node',
-    description:
-      'Name of a contextual attribute: the answer that a node has for an attribute called “label”.',
-  },
-  nodeNumber: {
-    id: 'protocolBuilder.contextualValues.nodeNumber',
-    defaultMessage: 'Node number',
-    description:
-      'Name of a contextual attribute: the number of a node among the nodes of its type, in the order in which they were added.',
-  },
   sourceNodeLabel: {
     id: 'protocolBuilder.contextualValues.sourceNodeLabel',
     defaultMessage: 'Label of the source node',
@@ -713,30 +683,6 @@ const caseMessages = defineMessages({
     description:
       'Heading over the version of the word for a relative used for any kind of relative that has no version of its own.',
   },
-  caseNodeNamed: {
-    id: 'protocolBuilder.contextualValues.caseNodeNamed',
-    defaultMessage: 'When the node has a name',
-    description:
-      'Heading over the version of the default label of a node used when the node has an answer for an attribute called “name”.',
-  },
-  caseNodeUnnamed: {
-    id: 'protocolBuilder.contextualValues.caseNodeUnnamed',
-    defaultMessage: 'When the node has no name',
-    description:
-      'Heading over the version of the default label of a node used when the node has no answer for an attribute called “name”.',
-  },
-  caseNodeLabelled: {
-    id: 'protocolBuilder.contextualValues.caseNodeLabelled',
-    defaultMessage: 'When the node has a label',
-    description:
-      'Heading over the version of the default label of a node used when the node has an answer for an attribute called “label”.',
-  },
-  caseNodeUnlabelled: {
-    id: 'protocolBuilder.contextualValues.caseNodeUnlabelled',
-    defaultMessage: 'When the node has no label',
-    description:
-      'Heading over the version of the default label of a node used when the node has no answer for an attribute called “label”.',
-  },
 });
 
 const yesNo = (
@@ -761,11 +707,6 @@ const CASES: Readonly<
   otherQuestionHasLabel: yesNo(
     caseMessages.caseNamesOtherQuestion,
     caseMessages.caseRefersToPreviousAnswer,
-  ),
-  nodeHasName: yesNo(caseMessages.caseNodeNamed, caseMessages.caseNodeUnnamed),
-  nodeHasLabel: yesNo(
-    caseMessages.caseNodeLabelled,
-    caseMessages.caseNodeUnlabelled,
   ),
   personIsParticipant: yesNo(
     caseMessages.casePersonIsParticipant,

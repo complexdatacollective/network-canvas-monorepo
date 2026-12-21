@@ -6,6 +6,7 @@ import {
   type Stage,
   stageSchema,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { testId, testTypeId } from '../../testing/testId.ts';
 import {
@@ -70,13 +71,8 @@ describe('the stages an edge type edit inside a stage edit is judged against', (
 
 const PLACE = testTypeId('place');
 const GROUP = testTypeId('group');
-const nodeType = (name: string): NonNullable<Codebook['node']>[string] => ({
-  name,
-  color: 'node-color-seq-1',
-  icon: 'add-a-person',
-  shape: { default: 'circle' },
-  label: 'default',
-});
+const nodeType = (name: string): NonNullable<Codebook['node']>[string] =>
+  nodeTypeFixture({ name, icon: 'add-a-person' });
 const codebook: Codebook = {
   node: {
     [PERSON]: nodeType('Person'),

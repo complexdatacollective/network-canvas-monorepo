@@ -12,7 +12,6 @@ import {
   type FunctionUse,
   hasDataFileOption,
   matchColumnsToVariables,
-  nodeLabelDefinition,
   type OptionColumnTarget,
   optionColumnTarget,
   type Variables,
@@ -657,9 +656,9 @@ const attributeUseAt = (
  * looks only at Text attributes (`findAttributeCandidates`), so changing the
  * type of one of these can change what the use gives: a Text attribute that
  * becomes a Number attribute is no longer found, and an attribute that becomes Text
- * is found. The uses are those of the node type's Label (the default Label
- * searches for "name" and "label"), the node type's other definitions, and
- * every stage, whose text and logic can be about a node of any type. A
+ * is found. The uses are those of the node type's definitions, its Label
+ * among them (the starting Label searches for "name" and "label"), and every
+ * stage, whose text and logic can be about a node of any type. A
  * search that is taken from an answer can find any Text attribute, so it
  * counts for every attribute.
  */
@@ -676,7 +675,6 @@ const attributesFoundByFindAttribute = (
     ]),
   );
   const uses: FunctionUse[] = [
-    ...Object.values(nodeLabelDefinition(definition).functions),
     ...Object.values(definition.functions ?? {}),
     ...stages.flatMap((stage) => Object.values(stage.functions ?? {})),
   ];
@@ -714,8 +712,8 @@ const attributesFoundByFindAttribute = (
  * that shows the attribute, a validation rule of another attribute, and a
  * column mapping of a different column or data file. So does a use of Find
  * attribute that finds the attribute, or would find it if the attribute were
- * a Text attribute (`attributesFoundByFindAttribute`): the default Label of a
- * node type finds every Text attribute whose name contains "name" or
+ * a Text attribute (`attributesFoundByFindAttribute`): the starting Label of
+ * a node type finds every Text attribute whose name contains "name" or
  * "label".
  *
  * Changing the type replaces the attribute's input control, options and

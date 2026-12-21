@@ -11,7 +11,6 @@ import { CreateDynamicAttributeDialog } from '../fields/dynamicText/DynamicAttri
 import { DynamicAttributePopover } from '../fields/dynamicText/DynamicAttributePopover.tsx';
 import { LabelPopover } from '../fields/dynamicText/LabelPopover.tsx';
 import DynamicAttributesSection from './DynamicAttributesSection.tsx';
-import LabelSection from './LabelSection.tsx';
 import {
   type CodebookDefinitionSections,
   CodebookDefinitionSectionsContext,
@@ -19,7 +18,6 @@ import {
 
 /** The sections of the entity type editor that edit its definitions. */
 const DEFINITION_SECTIONS: CodebookDefinitionSections = {
-  LabelSection,
   DynamicAttributesSection,
 };
 

@@ -18,20 +18,15 @@ export type CodebookDefinitionSectionProps = Readonly<{
   disabled: boolean;
   /**
    * The definition that the editor was opened to: `LABEL_DEFINITION_KEY`
-   * for a node type's Label, whose section then starts switched on, or the
-   * id of a dynamic attribute, whose dialog opens with the editor.
+   * for a node type's Label, or the id of a dynamic attribute, whose dialog
+   * opens with the editor.
    */
   focus?: string;
-  /**
-   * The DOM id of the section, so that the editor's dialog can find it, for
-   * example to start with focus in the Label's editor.
-   */
-  id?: string;
 }>;
 
 /**
  * The sections of the entity type editor that edit the type's definitions:
- * a node type's Label, and the dynamic attributes of a node type, an edge
+ * the dynamic attributes of a node type (its Label among them), an edge
  * type or the participant. Handed down rather than imported by the editor.
  *
  * Their text has inline logic, a rule names an entity type, and the picker
@@ -42,7 +37,6 @@ export type CodebookDefinitionSectionProps = Readonly<{
  * supplied.
  */
 export type CodebookDefinitionSections = Readonly<{
-  LabelSection?: ComponentType<CodebookDefinitionSectionProps>;
   DynamicAttributesSection?: ComponentType<CodebookDefinitionSectionProps>;
 }>;
 

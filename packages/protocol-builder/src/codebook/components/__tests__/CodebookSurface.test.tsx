@@ -218,11 +218,10 @@ describe('CodebookSurface', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent);
     expect(items('Person dynamic attributes')).toEqual([
-      'LabelDefault label',
+      'Label',
       'Mood',
       'Zest',
     ]);
-    // A label of the type's own has no badge.
     expect(items('Place dynamic attributes')).toEqual(['Label']);
     expect(items('Ego dynamic attributes')).toEqual(['Greeting']);
     // An edge type with none has no list.

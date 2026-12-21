@@ -9,6 +9,10 @@ import {
   type ProtocolEvent,
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { committedSource } from '../../testing/host/__tests__/committedSource.ts';
@@ -529,7 +533,7 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
             color: 'node-color-seq-2',
             icon: 'add-a-person',
             shape: { default: 'circle' },
-            label: 'default',
+            ...defaultNodeLabel(englishNodeLabelWording()),
             variables: {},
           }),
         },

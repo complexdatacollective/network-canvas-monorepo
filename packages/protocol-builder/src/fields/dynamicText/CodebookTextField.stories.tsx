@@ -5,6 +5,8 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   dynamicValueNameFor,
   type LocalizedString,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 
 import {
@@ -44,7 +46,7 @@ function EditedValue({ text }: Readonly<{ text: LocalizedString }>) {
   const [entityDefinition, setEntityDefinition] = useState<EntityDefinition>(
     () => ({
       name: 'person',
-      label: 'default',
+      ...defaultNodeLabel(englishNodeLabelWording('en-US')),
       dynamicAttributes: {
         [EDITED]: { name: 'Edited', text },
         [SHOWS_EDITED]: {

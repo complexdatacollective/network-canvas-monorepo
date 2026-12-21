@@ -26,9 +26,9 @@ const messages = defineMessages({
   },
   labelRequired: {
     id: 'protocolBuilder.dynamicAttributeProblem.labelRequired',
-    defaultMessage: 'Enter the label, or use the default label.',
+    defaultMessage: 'Enter the label.',
     description:
-      'Shown under the editor of a node type’s own label when it is empty in every language. “Use the default label” is the button that gives the node type the label that Network Canvas provides.',
+      'Shown under the editor of a node type’s label when it is empty in every language.',
   },
   rulesRequired: {
     id: 'protocolBuilder.dynamicAttributeProblem.rulesRequired',
@@ -68,7 +68,7 @@ export type CodebookDefinitionProblem = Readonly<{
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The text of a definition as it is stored, or undefined for the default Label. */
+/** The text of a definition as it is stored, or undefined where it has none. */
 const textOf = (
   key: string,
   definition: unknown,
@@ -83,8 +83,8 @@ const textOf = (
 
 /**
  * The definitions of one codebook entity type whose text has no wording in
- * any language: a dynamic attribute's value, or a node type's own Label
- * (never the default). The protocol refuses such text, so the editors refuse
+ * any language: a dynamic attribute's value, or a node type's Label. The
+ * protocol refuses such text, so the editors refuse
  * to keep it and say what to do instead.
  */
 const blankDefinitionProblems = (

@@ -345,7 +345,7 @@ export const AttributesThatCannotStoreTheValues: Story = {
 /**
  * An attribute of the person type that nothing in the protocol uses, with a
  * name as long as `composerName`. Its name contains neither "name" nor
- * "label", so the default Label does not look at it. `age` is used only by the roster stage that
+ * "label", so the starting Label does not look at it. `age` is used only by the roster stage that
  * the stories edit, so each of the two offers a Type control when a column is
  * mapped to it.
  */

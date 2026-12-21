@@ -186,7 +186,7 @@ export const ReadOnly: Story = {
 /**
  * Where the owner's definitions are only read (an owner without
  * `writeDefinitions`, as in a pill's popover in Architect's translation
- * table, or the default Label's fixed logic), the text can still be edited
+ * table, or the starting Label's fixed logic), the text can still be edited
  * but its logic cannot: the logic and its rules are shown, and nothing
  * offers to change them.
  */

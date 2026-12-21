@@ -159,12 +159,6 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
     { [GREETING]: { name: 'Greeting', text: en('Hello') } },
   ],
   [
-    ['interfaceText', 'messages', 'defaultNodeLabel'],
-    en(
-      '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Person {number}}}}}',
-    ),
-  ],
-  [
     ['codebook', 'node', PERSON, 'variables', CONTACT_TYPE, 'name'],
     'Contact type',
   ],

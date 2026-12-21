@@ -9,6 +9,10 @@ import type {
   DynamicValueSiteContext,
   Functions,
 } from '@codaco/protocol-validation';
+import {
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from '@codaco/protocol-validation';
 
 import type { FunctionRuleSource } from '../../fields/dynamicText/editorEnvironment.ts';
 import { entitiesInContext } from '../../fields/dynamicText/useEditorEnvironment.ts';
@@ -514,14 +518,14 @@ describe('the rules of a condition asked of a census pair', () => {
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording()),
         variables: { [AGE]: { name: 'Age', type: 'number' } },
       },
       [VENUE]: {
         name: 'Venue',
         color: 'node-color-seq-2',
         shape: { default: 'square' },
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording()),
         variables: {},
       },
     },

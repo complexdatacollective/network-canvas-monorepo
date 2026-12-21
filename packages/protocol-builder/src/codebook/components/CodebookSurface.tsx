@@ -294,7 +294,6 @@ function EntityCard({
 
           <DynamicAttributeList
             name={name}
-            definition={definition}
             matches={matchingDynamicAttributes(definition, {
               entity: subject.entity,
               search: '',

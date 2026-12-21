@@ -2,6 +2,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import {
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from '@codaco/protocol-validation';
 
 import StageEditor from '../../StageEditor.tsx';
 import {
@@ -605,7 +609,7 @@ export const NominationSummaryWithEdges: Story = {
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording()),
         variables: {
           [PERSON_TRUSTED]: {
             name: 'trusted_health_advice',
@@ -619,7 +623,7 @@ export const NominationSummaryWithEdges: Story = {
         color: 'node-color-seq-4',
         customShapes: { clinic: { name: 'Clinic', asset: 'clinic-shape' } },
         shape: { default: 'custom:clinic' },
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording()),
         variables: {
           [CLINIC_TRUSTED]: {
             name: 'trusted_health_advice',

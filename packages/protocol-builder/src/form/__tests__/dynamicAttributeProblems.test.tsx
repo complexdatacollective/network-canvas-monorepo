@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   dynamicValueNameFor,
   LABEL_DEFINITION_KEY,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 
 import {
@@ -30,7 +32,7 @@ const PERSON = { entity: 'node', type: 'person' } as const;
 describe('codebookDefinitionProblems', () => {
   it('finds a dynamic attribute that shows itself, directly or through another, by its id and language', () => {
     const problems = codebookDefinitionProblems(PERSON, {
-      label: 'default',
+      ...defaultNodeLabel(englishNodeLabelWording()),
       dynamicAttributes: {
         [NICKNAME]: { name: 'Nickname', text: { en: `{${greeting}}` } },
         [GREETING]: { name: 'Greeting', text: { en: `Hi {${nickname}}` } },
@@ -46,15 +48,18 @@ describe('codebookDefinitionProblems', () => {
     );
   });
 
-  it('finds a Label that shows itself, and nothing wrong with the default Label', () => {
+  it('finds a Label that shows itself, and nothing wrong with the starting Label', () => {
     expect(
       codebookDefinitionProblems(PERSON, { label: { fr: `{${label}}` } }),
     ).toEqual([
       expect.objectContaining({ key: LABEL_DEFINITION_KEY, locale: 'fr' }),
     ]);
-    expect(codebookDefinitionProblems(PERSON, { label: 'default' })).toEqual(
-      [],
-    );
+    expect(
+      codebookDefinitionProblems(
+        PERSON,
+        defaultNodeLabel(englishNodeLabelWording()),
+      ),
+    ).toEqual([]);
   });
 
   it('finds a dynamic attribute and a Label of its own that have no wording in any language, under no language', () => {
@@ -74,11 +79,7 @@ describe('codebookDefinitionProblems', () => {
       ]),
     ).toEqual([
       [NICKNAME, undefined, 'Enter a value.'],
-      [
-        LABEL_DEFINITION_KEY,
-        undefined,
-        'Enter the label, or use the default label.',
-      ],
+      [LABEL_DEFINITION_KEY, undefined, 'Enter the label.'],
     ]);
   });
 

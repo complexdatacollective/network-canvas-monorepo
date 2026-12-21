@@ -200,13 +200,13 @@ describe('columnAttributeTypeCanChange', () => {
     expect(canChange(RELATIONSHIP, 'relationship')).toBe(false);
   });
 
-  it('does not offer it for an attribute that the default Label finds, or would find as a Text attribute', () => {
+  it('does not offer it for an attribute that the starting Label finds, or would find as a Text attribute', () => {
     const canChange = columnAttributeTypeCanChange(
       protocolWith(),
       PERSON,
       ROSTER_MAPPING,
     );
-    // The default Label shows "nickname" when `name` has no answer.
+    // The starting Label shows "nickname" when `name` has no answer.
     expect(canChange(NICKNAME, 'nickname')).toBe(false);
     // As a Text attribute, "label_count" would be found by the "label"
     // search, and could become what the nodes are called.

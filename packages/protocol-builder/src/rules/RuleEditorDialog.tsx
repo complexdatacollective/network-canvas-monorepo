@@ -1974,8 +1974,7 @@ function RuleEditorFields({
  * The owner's uses of functions as the rule editor offers them: with the
  * uses chosen in this dialog, which are kept here until the rule is saved.
  * Choosing a function in a rule that is then cancelled must change nothing
- * of the owner's: not its functions, and not a node type's default Label,
- * which a write would make the type's own. `commitPendingUse` adds the
+ * of the owner's functions. `commitPendingUse` adds the
  * chosen use that the saved rule compares, and no other.
  */
 const usePendingFunctionUses = (
