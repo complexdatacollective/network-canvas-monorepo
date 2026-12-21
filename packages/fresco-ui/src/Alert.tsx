@@ -74,13 +74,7 @@ const alertVariants = cva({
         'interview:inset-surface',
       ],
       // A banner across the top of an app: square, with no edge of any kind.
-      // The content sits in a middle column of readable width; the outer
-      // columns share the rest equally, so the content stays centred on the
-      // whole banner whether or not the end column holds a close button.
-      true: [
-        'my-0 rounded-none',
-        'grid grid-cols-[minmax(0,1fr)_minmax(0,80ch)_minmax(auto,1fr)]',
-      ],
+      true: 'my-0 rounded-none',
     },
   },
   defaultVariants: {
@@ -236,42 +230,32 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
         )}
         {...props}
       >
-        <div
-          className={cx(
-            'flex min-w-0 flex-1 items-start gap-(--alert-gap)',
-            fullWidth && 'col-start-2',
-          )}
-        >
-          {IconComponent && (
-            <motion.span
-              aria-hidden="true"
-              style={iconMotion.style}
-              viewport={{ once: true }}
-              onViewportEnter={(entry) => {
-                if (shouldSkipAnimations) return;
-                const target = entry?.target;
-                if (target instanceof HTMLElement) iconMotion.play(target);
-              }}
-              className={alertIconClassName}
-            >
-              <IconComponent className="interview:size-10 size-full" />
-            </motion.span>
-          )}
-          <div className="min-w-0 flex-1">
-            <span className="sr-only" lang="en">
-              {announcedContext}:{' '}
-            </span>
-            {children}
-          </div>
+        {IconComponent && (
+          <motion.span
+            aria-hidden="true"
+            style={iconMotion.style}
+            viewport={{ once: true }}
+            onViewportEnter={(entry) => {
+              if (shouldSkipAnimations) return;
+              const target = entry?.target;
+              if (target instanceof HTMLElement) iconMotion.play(target);
+            }}
+            className={alertIconClassName}
+          >
+            <IconComponent className="interview:size-10 size-full" />
+          </motion.span>
+        )}
+        <div className="min-w-0 flex-1">
+          <span className="sr-only" lang="en">
+            {announcedContext}:{' '}
+          </span>
+          {children}
         </div>
         {dismissible && (
           <CloseButton
             size="sm"
             title={dismissLabel}
-            className={cx(
-              '-my-1 shrink-0',
-              fullWidth && 'col-start-3 justify-self-end',
-            )}
+            className="-my-1 shrink-0"
             onClick={() => {
               setDismissed(true);
               onDismissed?.();
