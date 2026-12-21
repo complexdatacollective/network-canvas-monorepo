@@ -35,7 +35,10 @@ the items as they are read, without their isolates, so Spanish still writes
 "e" before "Isabel". `formatListItems` (in `@codaco/app-i18n/messages`) and
 `formatListNodes` (in `@codaco/app-i18n/react`) format a list of strings and
 then draw each item in its own way, such as in quotation marks or as an
-element, and `formatListParts` returns the parts for other uses. An item of a
+element, and `formatListParts` returns the parts for other uses.
+`listPartsByItem` gives the parts of any formatted list with the index of the
+item that each element part stands for. All of these keep an empty item in its
+own place, although `Intl.ListFormat` gives it no part. An item of a
 list in an encoded message error may be `{ messageError, words }`, where
 `words` are the words that the item is read as when the list is formatted. `createAppIntl` takes an optional `direction`, which
 defaults to the locale's own, and the formatter that it makes has a

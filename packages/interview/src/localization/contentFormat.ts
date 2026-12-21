@@ -1,4 +1,8 @@
-import { isolatedText, withoutBidiFormatting } from '@codaco/app-i18n/messages';
+import {
+  isolatedText,
+  listPartsByItem,
+  withoutBidiFormatting,
+} from '@codaco/app-i18n/messages';
 import { textDirectionOf } from '@codaco/shared-consts';
 
 /**
@@ -105,19 +109,20 @@ function createContentFormat(locale: string): ContentFormat {
     // "Ana y Juan"), which an isolate in front of the item would hide. So
     // the words are chosen by each item without its bidi formatting
     // characters (an item that is itself a list, say, can start with an
-    // isolate), and each element part is then the item as it was given, by
-    // position, isolated.
-    formatList: (items, type = 'conjunction') => {
-      let next = 0;
-      return lists[type]
-        .formatToParts(items.map(withoutBidiFormatting))
-        .map((part) => {
-          if (part.type !== 'element') return part.value;
-          const item = items[next++] ?? part.value;
-          return isolatedText(item, direction);
-        })
-        .join('');
-    },
+    // isolate), and each element part is then the item that it stands for
+    // (`listPartsByItem`), as it was given, isolated.
+    formatList: (items, type = 'conjunction') =>
+      listPartsByItem(
+        items,
+        (sounds) => lists[type].formatToParts(sounds.map(String)),
+        withoutBidiFormatting,
+      )
+        .map((part) =>
+          part.type === 'literal'
+            ? part.value
+            : isolatedText(items[part.index] ?? '', direction),
+        )
+        .join(''),
     collator: new Intl.Collator(locale),
   };
 }

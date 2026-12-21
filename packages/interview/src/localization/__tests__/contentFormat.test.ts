@@ -87,6 +87,16 @@ describe('contentFormatFor', () => {
     expect(arabic).toContain(`${FSI}Bob${PDI}`);
   });
 
+  it('keeps each item of a list in its own place when one is empty', () => {
+    // Intl.ListFormat gives an empty item no part of its own.
+    expect(contentFormatFor('en').formatList(['Ann', '', 'Bob'])).toBe(
+      'Ann, , and Bob',
+    );
+    expect(contentFormatFor('es').formatList(['Ana', '', 'Isabel'])).toBe(
+      'Ana,  e Isabel',
+    );
+  });
+
   it('chooses the list words by the plain items, not by their isolates', () => {
     // Spanish writes "e" before a word that starts with an "i" sound; an
     // isolate in front of "Isabel" would hide it and give "y".

@@ -164,3 +164,59 @@ describe('a list of messages', () => {
     );
   });
 });
+
+/**
+ * `Intl.ListFormat` gives an empty item no part of its own, so matching the
+ * parts back to the items by their order would put each later item in the
+ * place of the one before it.
+ */
+describe('a list with an empty item', () => {
+  const english = createAppIntl({ locale: 'en' });
+
+  it('keeps every item in its own place', () => {
+    expect(english.formatList(['Ann', '', 'Bob'])).toBe('Ann, , and Bob');
+    expect(english.formatList(['', 'Bob'])).toBe(' and Bob');
+    expect(
+      english
+        .formatListToParts(['Ann', '', 'Bob'])
+        .filter(({ type }) => type === 'element')
+        .map(({ value }) => value),
+    ).toEqual(['Ann', '', 'Bob']);
+    expect(formatListItems(english, ['Ann', '', 'Bob'], quoted)).toBe(
+      '«Ann», «», and «Bob»',
+    );
+    expect(
+      formatListParts(english, ['Ann', '', 'Bob'], (item, index) => ({
+        item,
+        index,
+      })).filter((part) => typeof part !== 'string'),
+    ).toEqual([
+      { item: 'Ann', index: 0 },
+      { item: '', index: 1 },
+      { item: 'Bob', index: 2 },
+    ]);
+    const { container } = render(
+      <p>
+        {formatListNodes(english, ['Ann', '', 'Bob'], (item) => (
+          <b>{item}</b>
+        ))}
+      </p>,
+    );
+    expect(
+      Array.from(container.querySelectorAll('b'), (b) => b.textContent),
+    ).toEqual(['Ann', '', 'Bob']);
+  });
+
+  it('keeps an item whose words are only bidi formatting characters', () => {
+    expect(english.formatList([`${FSI}${PDI}`, 'Bob'])).toBe(
+      `${FSI}${PDI} and Bob`,
+    );
+  });
+
+  it('chooses the words beside it by the items that have words', () => {
+    expect(spanish.formatList(['Ana', '', 'Isabel'])).toBe('Ana,  e Isabel');
+    expect(formatListItems(spanish, ['Ana', '', 'Isabel'], quoted)).toBe(
+      '«Ana», «» e «Isabel»',
+    );
+  });
+});

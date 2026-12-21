@@ -5,6 +5,49 @@ import type { IntlShape } from './messages.ts';
 type ListOptions = Parameters<IntlShape['formatListToParts']>[1];
 
 /**
+ * A part of a list that `listPartsByItem` formats: the words that join the
+ * items, or the place of the item at `index`.
+ */
+export type ListPartByItem =
+  | { type: 'literal'; value: string }
+  | { type: 'element'; index: number; value: unknown };
+
+// An empty item has no part of its own in `Intl.ListFormat`'s parts, which
+// would move every later item into the place of the one before it. It is
+// formatted as an empty isolate instead: a string that has a part, and no
+// sound by which a language could choose the words beside it.
+const EMPTY_ITEM = '\u2068\u2069';
+
+/**
+ * The parts of `items` joined as a list by `format`, with each element part
+ * carrying the index of the item that it stands for. Each item is formatted
+ * as `soundOf` gives it (the words that the reader hears for it), and an
+ * empty item keeps its place in the list.
+ *
+ * This is the one way to match a formatted list's parts back to its items:
+ * everything that draws an item in its place in a list goes through it.
+ */
+export function listPartsByItem<Item>(
+  items: readonly Item[],
+  format: (
+    items: (Item | string)[],
+  ) => readonly { type: string; value: unknown }[],
+  soundOf: (item: Item) => Item | string = (item) => item,
+): ListPartByItem[] {
+  let next = 0;
+  return format(
+    items.map((item) => {
+      const sound = soundOf(item);
+      return sound === '' ? EMPTY_ITEM : sound;
+    }),
+  ).map((part) =>
+    part.type === 'element'
+      ? { type: 'element', index: next++, value: part.value }
+      : { type: 'literal', value: String(part.value) },
+  );
+}
+
+/**
  * `items` joined as `intl`'s language joins a list, with each item drawn by
  * `renderItem` in its place: the words that join the items and each item as
  * it is drawn, in order.
@@ -27,13 +70,14 @@ export function formatListParts<Item>(
   renderItem: (item: string, index: number) => Item,
   options?: ListOptions,
 ): (string | Item)[] {
-  let next = 0;
-  return intl.formatListToParts([...items], options).map((part) => {
+  return listPartsByItem(items, (sounds) =>
+    intl.formatListToParts(sounds, options),
+  ).map((part) => {
     if (part.type === 'literal') return part.value;
-    // Each item is one element part, in the order of the items.
-    const index = next++;
-    const item = items[index];
-    return item === undefined ? part.value : renderItem(item, index);
+    const item = items[part.index];
+    return item === undefined
+      ? String(part.value)
+      : renderItem(item, part.index);
   });
 }
 
@@ -50,15 +94,19 @@ export function formatListItems(
   renderItem: (item: string, index: number) => string,
   options?: ListOptions,
 ): string {
-  // The written items are isolated by the formatter itself, by the rule that
-  // it isolates any item of a list with.
-  const written = intl
-    .formatListToParts(items.map(renderItem), options)
-    .flatMap((part) => (part.type === 'literal' ? [] : [part.value]));
+  // Each written item is isolated by the formatter itself, by the rule that
+  // it isolates any item of a list with: formatted as a list of one, each
+  // item on its own, so that no item can take another's place.
   return formatListParts(
     intl,
     items,
-    (item, index) => written[index] ?? item,
+    (item, index) => {
+      const written = renderItem(item, index);
+      const part = intl
+        .formatListToParts([written], options)
+        .find(({ type }) => type === 'element');
+      return part === undefined ? written : part.value;
+    },
     options,
   ).join('');
 }

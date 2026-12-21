@@ -23,6 +23,7 @@ import {
   isolatedText,
   withoutBidiFormatting,
 } from './bidi.ts';
+import { listPartsByItem } from './lists.ts';
 import type { CatalogMessages } from './locales.ts';
 
 /**
@@ -85,7 +86,8 @@ export {
   withoutIsolates,
 } from './bidi.ts';
 export type { MessageErrorValues } from './messageErrors.ts';
-export { formatListItems, formatListParts } from './lists.ts';
+export { formatListItems, formatListParts, listPartsByItem } from './lists.ts';
+export type { ListPartByItem } from './lists.ts';
 
 /**
  * Words that are put among the words of `intl`'s language without being a
@@ -280,30 +282,26 @@ export function createAppIntl(options: {
   // The words of the list are chosen by each string item without its bidi
   // formatting characters, which are not sounds: an item that is a message
   // with an isolated value in it ("⁨Isabel⁩ a Juan") is read by the word it
-  // starts with. Each element part is then the item as it was given, by
-  // position, isolated.
+  // starts with. Each element part is then the item that it stands for
+  // (`listPartsByItem`), as it was given, isolated.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- FormatListToParts is generic over its rich items; this implementation passes each item through untouched or isolates a string one, which keeps every instantiation's part type
   const formatListToParts = ((
     values: Parameters<FormatListToParts>[0],
     opts?: Parameters<FormatListToParts>[1],
   ) => {
     const items = Array.from(values);
-    let next = 0;
-    return Array.from(
-      intl.formatListToParts(
-        items.map((item) =>
-          typeof item === 'string' ? withoutBidiFormatting(item) : item,
-        ),
-        opts,
-      ),
-      (part) => {
-        if (part.type !== 'element') return part;
-        const item = items[next++];
-        return typeof item === 'string'
-          ? { ...part, value: isolatedText(item, direction) }
-          : part;
-      },
-    );
+    return listPartsByItem(
+      items,
+      (sounds) => intl.formatListToParts(sounds, opts),
+      (item) => (typeof item === 'string' ? withoutBidiFormatting(item) : item),
+    ).map((part) => {
+      if (part.type === 'literal') return part;
+      const item = items[part.index];
+      return {
+        type: 'element',
+        value: typeof item === 'string' ? isolatedText(item, direction) : item,
+      };
+    });
   }) as FormatListToParts;
 
   // The same joining as react-intl's own formatList, over the isolated parts:
