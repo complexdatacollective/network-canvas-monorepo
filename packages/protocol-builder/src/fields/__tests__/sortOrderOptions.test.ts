@@ -25,11 +25,7 @@ describe('getSortOrderOptionGetter', () => {
         { property: '1234-1234-1234-2', direction: 'asc' },
       ];
 
-      const subject = sortOrderOptionGetter(
-        'property',
-        undefined,
-        mockAllValues,
-      );
+      const subject = sortOrderOptionGetter('property', {}, mockAllValues);
 
       expect(subject).toEqual([
         { label: '*', value: '*' },
@@ -51,7 +47,7 @@ describe('getSortOrderOptionGetter', () => {
         enIntl,
       );
 
-      const subject = sortOrderOptionGetter('property', undefined, allValues);
+      const subject = sortOrderOptionGetter('property', {}, allValues);
 
       expect(subject).toEqual([
         { label: '*', value: '*' },
@@ -70,11 +66,7 @@ describe('getSortOrderOptionGetter', () => {
         { property: '1234-1234-1234-2', direction: 'asc' },
       ];
 
-      const subject = sortOrderOptionGetter(
-        'direction',
-        undefined,
-        mockAllValues,
-      );
+      const subject = sortOrderOptionGetter('direction', {}, mockAllValues);
 
       expect(subject).toEqual([
         { label: 'Descending', value: 'desc' },
@@ -88,7 +80,7 @@ describe('getSortOrderOptionGetter', () => {
         enIntl,
       );
 
-      expect(sortOrderOptionGetter('label', undefined, [])).toEqual([]);
+      expect(sortOrderOptionGetter('label', {}, [])).toEqual([]);
     });
 
     /**
@@ -114,7 +106,7 @@ describe('getSortOrderOptionGetter', () => {
       );
 
       // No rule names it, so nothing about the rules can be what disables it.
-      const subject = sortOrderOptionGetter('property', undefined, [
+      const subject = sortOrderOptionGetter('property', {}, [
         { property: '1234-1234-1234-1', direction: 'asc' },
       ]);
 
@@ -149,11 +141,7 @@ describe('getSortOrderOptionGetter', () => {
         { property: '1234-1234-1234-2', direction: 'asc' },
       ];
 
-      const subject = sortOrderOptionGetter(
-        'property',
-        undefined,
-        mockAllValues,
-      );
+      const subject = sortOrderOptionGetter('property', {}, mockAllValues);
 
       expect(subject).toEqual([
         { label: '*', value: '*' },
@@ -173,11 +161,7 @@ describe('getSortOrderOptionGetter', () => {
         { property: '1234-1234-1234-2', direction: 'asc' },
       ];
 
-      const subject = sortOrderOptionGetter(
-        'direction',
-        undefined,
-        mockAllValues,
-      );
+      const subject = sortOrderOptionGetter('direction', {}, mockAllValues);
 
       expect(subject).toEqual([
         { label: 'Descending', value: 'desc' },

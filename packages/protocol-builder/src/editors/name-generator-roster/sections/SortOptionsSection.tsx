@@ -137,6 +137,7 @@ export const sortOptionsMessages = defineMessages({
 const sortOrderColumns = (intl: IntlShape): PropertyField[] => [
   {
     fieldName: 'property',
+    control: 'attribute',
     label: intl.formatMessage(sortOptionsMessages.attributeColumn),
   },
   {
@@ -148,6 +149,7 @@ const sortOrderColumns = (intl: IntlShape): PropertyField[] => [
 const sortableColumns = (intl: IntlShape): PropertyField[] => [
   {
     fieldName: 'variable',
+    control: 'attribute',
     label: intl.formatMessage(sortOptionsMessages.attributeColumn),
   },
   {

@@ -5,10 +5,12 @@ import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { resolveFieldErrorTarget } from '@codaco/fresco-ui/form/utils/focusFirstError';
 import type { MessageRule } from '@codaco/fresco-ui/form/validation/helpers';
+import type { VariableType } from '@codaco/protocol-validation';
 
 import {
   type SortableProperty,
   unusableSortProperties,
+  usedByOtherRows,
 } from '../../../fields/sortOrderOptions.ts';
 import type {
   DanglingCells,
@@ -38,7 +40,19 @@ const messages = defineMessages({
     defaultMessage:
       '{attribute} — no column of the data file is mapped to this attribute',
     description:
-      'Label of the only choice left for a roster setting that refers to an attribute to which no column of the data file is mapped, so the people in the roster have no value for it. attribute is the attribute’s name in the codebook, or its stored ID if the attribute has been deleted; it is the researcher’s own word and is never translated. Rendered inside a plain dropdown option, which can carry no styling, so the explanation is part of the label.',
+      'Label of the only choice left for a roster setting that refers to an attribute to which no column of the data file is mapped, so the people in the roster have no value for it. attribute is the attribute’s name in the codebook, or its stored ID if the attribute has been deleted; it is the researcher’s own word and is never translated. Used as the label of a checkbox in the roster search settings, which has no place for a separate explanation, so the explanation is part of the label.',
+  },
+  unmappedAttributeReason: {
+    id: 'protocolBuilder.rosterColumns.unmappedAttributeReason',
+    defaultMessage: 'No column of the data file is mapped to this attribute.',
+    description:
+      'Shown in the Attribute picker of a roster list, under an attribute that a row still names but to which no column of the data file is mapped, so the people in the roster have no value for it.',
+  },
+  usedByAnotherRow: {
+    id: 'protocolBuilder.rosterColumns.usedByAnotherRow',
+    defaultMessage: 'Another row in this list already uses this attribute.',
+    description:
+      'Shown in the Attribute picker of one row of a roster list (the attributes shown on a card, or the attributes that participants can sort by), under an attribute that cannot be chosen because another row of the same list already names it.',
   },
   unmappedAttributeRefusal: {
     id: 'protocolBuilder.rosterColumns.unmappedAttributeRefusal',
@@ -110,7 +124,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  */
 const mappedAttributes = (
   mapping: unknown,
-  variables: Readonly<Record<string, Readonly<{ name: string }>>>,
+  variables: Readonly<
+    Record<string, Readonly<{ name: string; type: VariableType }>>
+  >,
 ): readonly SortableProperty[] => {
   if (!Array.isArray(mapping)) return NO_ATTRIBUTES;
   const seen = new Set<string>();
@@ -128,7 +144,11 @@ const mappedAttributes = (
     seen.add(variable);
     const definition = variables[variable];
     if (definition === undefined) continue;
-    attributes.push({ value: variable, label: definition.name });
+    attributes.push({
+      value: variable,
+      label: definition.name,
+      type: definition.type,
+    });
   }
   return attributes;
 };
@@ -274,24 +294,25 @@ export function useColumnOptionGetter(
   attributes: readonly SortableProperty[] | undefined,
   orphans: readonly SortableProperty[],
 ): OptionGetter {
+  const intl = useAppIntl();
   return useMemo<OptionGetter>(
-    () => (fieldName, _rowValues, allValues) => {
+    () => (fieldName, rowValues, allValues) => {
       if (fieldName !== 'variable') return [];
-      const used = chosenColumns(allValues);
+      const used = usedByOtherRows(
+        chosenColumns(allValues),
+        rowValues.variable,
+      );
+      const usedReason = intl.formatMessage(messages.usedByAnotherRow);
       return [
-        ...(attributes ?? NO_ATTRIBUTES).map(({ value, label }) => ({
-          value,
-          label,
-          ...(used.includes(value) ? { disabled: true } : {}),
-        })),
-        ...orphans.map(({ value, label }) => ({
-          value,
-          label,
-          disabled: true,
-        })),
+        ...(attributes ?? NO_ATTRIBUTES).map((attribute) =>
+          used.has(attribute.value)
+            ? { ...attribute, disabled: true, unavailableReason: usedReason }
+            : attribute,
+        ),
+        ...orphans,
       ];
     },
-    [attributes, orphans],
+    [attributes, intl, orphans],
   );
 }
 
@@ -488,8 +509,11 @@ export function useOrphanedColumns(
         ? NO_ORPHANS
         : values.map((value) => ({
             value,
-            label: unmappedAttributeLabel(nameOf(value), intl),
+            label: nameOf(value),
             disabled: true,
+            unavailableReason: intl.formatMessage(
+              messages.unmappedAttributeReason,
+            ),
           })),
     [intl, nameOf, values],
   );

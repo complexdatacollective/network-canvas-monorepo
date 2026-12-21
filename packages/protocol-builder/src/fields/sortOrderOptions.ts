@@ -1,7 +1,10 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
 
-import type { OptionGetter } from '../form/arrayFields/MultiSelect.tsx';
+import type {
+  ColumnOption,
+  OptionGetter,
+} from '../form/arrayFields/MultiSelect.tsx';
 
 const messages = defineMessages({
   originalOrder: {
@@ -9,6 +12,18 @@ const messages = defineMessages({
     defaultMessage: '*',
     description:
       'The choice a sort rule offers for "leave these in the order they already have" — the order network members were placed in, or the order a data file lists them in. Written as an asterisk because that is the value the protocol stores and the shorthand researchers already read in Architect; a language that has a better one-character shorthand may use it.',
+  },
+  originalOrderDescription: {
+    id: 'protocolBuilder.sortOrder.originalOrderDescription',
+    defaultMessage: 'The order in which the data file lists the people',
+    description:
+      'Shown under the asterisk choice in the Attribute picker of a roster stage’s starting sort order, saying what that choice means: the people are left in the order of the rows of the data file that the roster is imported from.',
+  },
+  usedByAnotherRow: {
+    id: 'protocolBuilder.sortOrder.usedByAnotherRow',
+    defaultMessage: 'Another row in this list already sorts by this.',
+    description:
+      'Shown in the Attribute picker of one row of a roster stage’s sort order, under a choice that cannot be made because another row in the same list already sorts by it.',
   },
   descending: {
     id: 'protocolBuilder.sortOrder.descending',
@@ -51,11 +66,7 @@ const messages = defineMessages({
  * rule already names, but that disabling ends the moment the rule points
  * somewhere else, and one of these must never become choosable again.
  */
-export type SortableProperty = Readonly<{
-  value: string;
-  label: string;
-  disabled?: boolean;
-}>;
+export type SortableProperty = ColumnOption;
 
 /**
  * The fixed "preserve the source order" choice every sort rule offers
@@ -67,6 +78,7 @@ const ORIGINAL_ORDER_VALUE = '*';
 const originalOrderOption = (intl: IntlShape): SortableProperty => ({
   value: ORIGINAL_ORDER_VALUE,
   label: intl.formatMessage(messages.originalOrder),
+  description: intl.formatMessage(messages.originalOrderDescription),
 });
 
 export const directionOptions = (intl: IntlShape): SortableProperty[] => [
@@ -96,8 +108,17 @@ const toOption = ({
   value,
   label,
   disabled,
-}: SortableProperty): SortableProperty =>
-  disabled === true ? { value, label, disabled: true } : { value, label };
+  type,
+  unavailableReason,
+  description,
+}: SortableProperty): SortableProperty => ({
+  value,
+  label,
+  ...(disabled === true ? { disabled } : {}),
+  ...(type === undefined ? {} : { type }),
+  ...(unavailableReason === undefined ? {} : { unavailableReason }),
+  ...(description === undefined ? {} : { description }),
+});
 
 /**
  * How a sort rule names an attribute that is no longer in the codebook, worded
@@ -224,22 +245,45 @@ export const unusableSortProperties = (
  * which had drifted apart; this keeps the more hardened of the two, which
  * tolerates an `allValues` that is not yet an array of rows.
  */
+/**
+ * The values that rows other than the current one name. The current row's
+ * value is counted once less, so a row is never told that its own choice is
+ * taken.
+ */
+export const usedByOtherRows = (
+  values: readonly string[],
+  current: unknown,
+): ReadonlySet<string> => {
+  const others = [...values];
+  const own = typeof current === 'string' ? others.indexOf(current) : -1;
+  if (own !== -1) others.splice(own, 1);
+  return new Set(others);
+};
+
 export const getSortOrderOptionGetter =
   (
     sortableProperties: readonly SortableProperty[],
     intl: IntlShape,
   ): OptionGetter =>
-  (fieldName, _rowValues, allValues) => {
+  (fieldName, rowValues, allValues) => {
     switch (fieldName) {
       case 'property': {
-        const used = Array.isArray(allValues)
-          ? allValues.filter(hasSortProperty).map((row) => row.property)
-          : [];
+        const used = usedByOtherRows(
+          Array.isArray(allValues)
+            ? allValues.filter(hasSortProperty).map((row) => row.property)
+            : [],
+          rowValues.property,
+        );
+        const usedReason = intl.formatMessage(messages.usedByAnotherRow);
 
         return [originalOrderOption(intl), ...sortableProperties].map(
           (option) =>
-            used.includes(option.value)
-              ? { ...toOption(option), disabled: true }
+            used.has(option.value) && option.unavailableReason === undefined
+              ? {
+                  ...toOption(option),
+                  disabled: true,
+                  unavailableReason: usedReason,
+                }
               : toOption(option),
         );
       }

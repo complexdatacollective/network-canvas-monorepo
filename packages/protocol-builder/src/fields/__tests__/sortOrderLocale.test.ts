@@ -24,7 +24,7 @@ describe('sort-rule options, read in Spanish', () => {
       esIntl,
     );
 
-    expect(options('direction', undefined, [])).toEqual([
+    expect(options('direction', {}, [])).toEqual([
       { value: 'desc', label: 'Descendente' },
       { value: 'asc', label: 'Ascendente' },
     ]);

@@ -117,6 +117,7 @@ export const cardDisplayMessages = defineMessages({
 const cardPropertyColumns = (intl: IntlShape): PropertyField[] => [
   {
     fieldName: 'variable',
+    control: 'attribute',
     label: intl.formatMessage(cardDisplayMessages.attributeColumn),
   },
   {
