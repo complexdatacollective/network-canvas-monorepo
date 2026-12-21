@@ -28,7 +28,7 @@ const messages = defineMessages({
     id: 'architect.finishStageText.cannotBeDownloadedYet',
     defaultMessage: 'This protocol can’t be downloaded yet',
     description:
-      'Title of the notice on the stage list, and of the dialog shown when a download is refused, while a stage that ends the interview has no text for a screen it shows in the protocol’s default language, while Network Canvas’s built-in wording has no text in that language, while the protocol needs a fallback language and none has been chosen, or while two labels participants choose between are the same.',
+      'Title of the note in the Issues panel of the toolbar, and of the dialog shown when a download is refused, while a stage that ends the interview has no text for a screen it shows in the protocol’s default language, while Network Canvas’s built-in wording has no text in that language, while the protocol needs a fallback language and none has been chosen, or while two labels participants choose between are the same.',
   },
   missingFallbackLanguage: {
     id: 'architect.fallbackLanguage.missing',
@@ -46,9 +46,9 @@ const messages = defineMessages({
   labelCollisions: {
     id: 'architect.labelCollisions.downloadRefused',
     defaultMessage:
-      'Some answer options or diseases have the same label in one of the protocol’s languages, so participants could not tell them apart. The Stages page lists them. The protocol can’t be downloaded until each pair has different labels.',
+      'Some answer options or diseases have the same label in one of the protocol’s languages, so participants could not tell them apart. They are listed under Issues in the toolbar. The protocol can’t be downloaded until each pair has different labels.',
     description:
-      'Shown in the dialog that refuses to download (or send) a protocol while two answer options of one attribute, or two diseases of a Narrative Pedigree stage, have the same label in one of the protocol’s languages, as a participant would see it: written the same, differing only in capital letters or spaces at either end, or because one has no translation in that language and shows another language’s text instead. Researcher-facing. “The Stages page” is the Architect page listing the protocol’s stages, where a notice names each pair.',
+      'Shown in the dialog that refuses to download (or send) a protocol while two answer options of one attribute, or two diseases of a Narrative Pedigree stage, have the same label in one of the protocol’s languages, as a participant would see it: written the same, differing only in capital letters or spaces at either end, or because one has no translation in that language and shows another language’s text instead. Researcher-facing. “Issues” is the label of the toolbar button that opens a panel naming each pair.',
   },
   missingBuiltInWording: {
     id: 'architect.builtInWording.missingInDefaultLanguage',
@@ -136,8 +136,17 @@ export const DownloadRefusalMessage = ({
   );
 };
 
+const useDownloadRefusalProblem = () => {
+  const textProblem = useAppSelector(getDefaultLanguageTextProblem);
+  const fallbackProblem = useAppSelector(getFallbackLanguageMissing);
+  return textProblem ?? fallbackProblem;
+};
+
+export const useDefaultLanguageTextAlertShown = () =>
+  useDownloadRefusalProblem() !== null;
+
 /**
- * Stage-list notice shown whenever text a participant must read has none in
+ * Note in the Issues panel shown whenever text a participant must read has none in
  * the protocol's default language: a stage that ends the interview with no
  * text for a screen it shows, or Network Canvas's built-in wording, in a new
  * protocol in a language Network Canvas has no wording in, or text a
@@ -149,9 +158,7 @@ export const DownloadRefusalMessage = ({
  */
 const DefaultLanguageTextAlert = () => {
   const intl = useAppIntl();
-  const textProblem = useAppSelector(getDefaultLanguageTextProblem);
-  const fallbackProblem = useAppSelector(getFallbackLanguageMissing);
-  const problem = textProblem ?? fallbackProblem;
+  const problem = useDownloadRefusalProblem();
 
   if (problem === null) return null;
 

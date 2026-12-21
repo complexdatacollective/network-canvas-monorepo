@@ -16,8 +16,9 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { resolveFieldErrorTarget } from '@codaco/fresco-ui/form/utils/focusFirstError';
 import {
-  ToolbarButton,
+  ToolbarIconButton,
   ToolbarPopover,
+  type ToolbarPopoverProps,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import { focusStageSection } from '@codaco/protocol-builder/form/stageSections';
 import { useGoToProblem } from '@codaco/protocol-builder/localization/ProtocolLocalization';
@@ -35,6 +36,7 @@ import {
   resolveIssueTarget,
 } from '../utils/issues';
 import scrollTo from '../utils/scrollTo';
+import { ProtocolIssueList, useProtocolIssueCount } from './ProtocolIssues';
 const messages = defineMessages({
   issueDetail: {
     id: 'architect.presentation.issueDetail',
@@ -53,17 +55,118 @@ const messages = defineMessages({
     id: 'architect.issues.issues',
     defaultMessage: 'Issues ({issueCount, number})',
     description:
-      'Label of the toolbar button, and heading of the list it opens, showing how many problems must be fixed in the open stage. issueCount is that number.',
+      'Accessible name and tooltip of the warning icon button in the toolbar, and heading of the list it opens. The list contains the problems that must be fixed in the open stage and the notes about the protocol as a whole. issueCount is how many items the list contains.',
+  },
+  protocolHeading: {
+    id: 'architect.issues.protocolHeading',
+    defaultMessage: 'Notes about the whole protocol',
+    description:
+      'Heading of the last part of the Issues panel in the stage editor. It lists notes about the protocol as a whole rather than about the open stage, such as a note that the protocol cannot be downloaded yet or that not everything is translated yet.',
   },
 });
+
+/**
+ * Where the Issues panel opens, and how wide it may grow: a reading width, as
+ * other popups of text have. Without it a long problem (the ones in other
+ * stages name the stage first) widens the panel to the whole window.
+ */
+const issuesPanelProps: ToolbarPopoverProps['contentProps'] = {
+  side: 'top',
+  className:
+    'p-0 max-w-[min(var(--available-width),var(--container-2xl))] max-h-(--available-height) flex flex-col',
+  showArrow: true,
+};
+
+/** The panel's own heading, which repeats the button's name. */
+const IssuesHeading = ({ label }: { label: string }) => (
+  <>
+    <div className="flex items-center gap-4 px-5 py-2.5">
+      <TriangleAlert className="size-4 shrink-0" aria-hidden />
+      <span className="text-sm font-semibold tracking-wider uppercase">
+        {label}
+      </span>
+    </div>
+    <hr className="my-0" />
+  </>
+);
+
+/**
+ * The Issues control's button: an icon with the count in a badge, filled with
+ * the warning colour so that it stands out while there is anything to fix.
+ * The label, which includes the count, is its accessible name and tooltip.
+ */
+const IssuesTrigger = ({
+  label,
+  count,
+  ref,
+  ...props
+}: Omit<
+  React.ComponentProps<typeof ToolbarIconButton>,
+  'icon' | 'aria-label' | 'aria-labelledby'
+> & {
+  label: string;
+  count: string;
+}) => (
+  <ToolbarIconButton
+    ref={ref}
+    {...props}
+    aria-label={label}
+    tooltipSide="top"
+    variant="default"
+    color="warning"
+    className="relative"
+    icon={
+      <>
+        <TriangleAlert aria-hidden />
+        <span
+          aria-hidden
+          className="bg-warning-contrast text-warning text-2xs absolute inset-e-0 top-0 inline-flex min-w-4 items-center justify-center rounded-full px-1 leading-4 font-bold"
+        >
+          {count}
+        </span>
+      </>
+    }
+  />
+);
+
+/**
+ * The Issues control for a toolbar outside the stage editor: the notes about
+ * the protocol as a whole, while any is showing.
+ */
+export function useProtocolIssuesToolbarControl(): React.ReactNode {
+  const intl = useAppIntl();
+  const issueCount = useProtocolIssueCount();
+  const [open, setOpen] = useState(false);
+
+  // The last note dismissed shuts the panel, and the control goes with it.
+  if (open && issueCount === 0) setOpen(false);
+  if (issueCount === 0) return null;
+
+  const label = intl.formatMessage(messages.issues, { issueCount });
+  return (
+    <ToolbarPopover
+      key="protocol-issues"
+      open={open}
+      onOpenChange={setOpen}
+      contentProps={issuesPanelProps}
+      trigger={
+        <IssuesTrigger label={label} count={intl.formatNumber(issueCount)} />
+      }
+    >
+      <IssuesHeading label={label} />
+      <ProtocolIssueList />
+    </ToolbarPopover>
+  );
+}
 
 type UseIssuesToolbarControlResult = {
   control: React.ReactNode;
   openIssues: () => void;
   hasIssues: boolean;
   /**
-   * Whether the list is on screen with at least one problem in it: what a
-   * message that sends the researcher to it can rely on.
+   * Whether the list is on screen with at least one of the stage's own
+   * problems in it: what a message that sends the researcher to it can rely
+   * on. The notes about the whole protocol do not count.
    */
   listed: boolean;
 };
@@ -228,7 +331,7 @@ export function useIssuesToolbarControl(
       })),
     [fieldErrors, intl, sectionSnapshot, stageProblems],
   );
-  const hasIssues = flatIssues.length > 0 || elsewhereIssues.length > 0;
+  const stageHasIssues = flatIssues.length > 0 || elsewhereIssues.length > 0;
   // What the editor reports before any save: the problems that no field
   // states, the field errors on screen, and the problems the changes cause
   // elsewhere, which are what keep a stage from being previewed or saved.
@@ -237,7 +340,15 @@ export function useIssuesToolbarControl(
     elsewhereIssues.length > 0 ||
     Object.keys(fieldErrors).length > 0 ||
     sectionSnapshot.some((section) => section.problems.length > 0);
-  const issueCount = flatIssues.length + elsewhereIssues.length;
+  const stageListed = stageHasIssues && (submitFailed || reported);
+  // The notes about the protocol as a whole are listed after the stage's own
+  // problems. They never open the panel by themselves: a save or a preview is
+  // not refused for them.
+  const protocolIssueCount = useProtocolIssueCount();
+  const hasIssues = stageListed || protocolIssueCount > 0;
+  const issueCount =
+    (stageListed ? flatIssues.length + elsewhereIssues.length : 0) +
+    protocolIssueCount;
 
   const [open, setOpen] = useState(false);
 
@@ -253,8 +364,8 @@ export function useIssuesToolbarControl(
   const finalFocusRef = useRef<HTMLElement | false | null>(null);
 
   const openIssues = useCallback(() => {
-    if (hasIssues) setOpen(true);
-  }, [hasIssues]);
+    if (stageHasIssues) setOpen(true);
+  }, [stageHasIssues]);
 
   const goToProblem = useGoToProblem();
 
@@ -312,7 +423,7 @@ export function useIssuesToolbarControl(
   const [answeredRefusal, setAnsweredRefusal] = useState(errorFocusRequest);
   if (errorFocusRequest !== answeredRefusal) {
     setAnsweredRefusal(errorFocusRequest);
-    if (hasIssues) {
+    if (stageHasIssues) {
       setOpen(true);
     }
   }
@@ -364,7 +475,8 @@ export function useIssuesToolbarControl(
   const targets = useSyncExternalStore(subscribeToNothing, getTargets);
 
   const control = useMemo<React.ReactNode>(() => {
-    if (!hasIssues || !(submitFailed || reported)) return null;
+    if (!hasIssues) return null;
+    const label = intl.formatMessage(messages.issues, { issueCount });
 
     return (
       <ToolbarPopover
@@ -372,13 +484,7 @@ export function useIssuesToolbarControl(
         open={isOpen}
         onOpenChange={setOpen}
         contentProps={{
-          side: 'top',
-          // A reading width, as other popups of text have: without it a
-          // long problem (the ones in other stages name the stage first)
-          // widens the panel to the whole window.
-          className:
-            'p-0 max-w-[min(var(--available-width),var(--container-2xl))]',
-          showArrow: true,
+          ...issuesPanelProps,
           finalFocus: () => {
             const target = finalFocusRef.current;
             if (target === null || target === false) return target ?? true;
@@ -395,28 +501,16 @@ export function useIssuesToolbarControl(
           },
         }}
         trigger={
-          <ToolbarButton
-            icon={<TriangleAlert />}
-            color="warning"
-            className="aria-expanded:border-warning! aria-expanded:bg-warning! aria-expanded:text-warning-contrast!"
-          >
-            {intl.formatMessage(messages.issues, { issueCount: issueCount })}
-          </ToolbarButton>
+          <IssuesTrigger label={label} count={intl.formatNumber(issueCount)} />
         }
       >
+        <IssuesHeading label={label} />
         {/*
           One count for both lists, so the rows are numbered as the
           control counts them.
         */}
-        <div className="flex flex-col [counter-reset:issue]">
-          <div className="flex items-center gap-4 px-5 py-2.5">
-            <TriangleAlert className="size-4 shrink-0" aria-hidden />
-            <span className="text-sm font-semibold tracking-wider uppercase">
-              {intl.formatMessage(messages.issues, { issueCount: issueCount })}
-            </span>
-          </div>
-          <hr className="my-0" />
-          {flatIssues.length > 0 && (
+        <div className="flex min-h-0 flex-col overflow-y-auto [counter-reset:issue]">
+          {stageListed && flatIssues.length > 0 && (
             <ol className="m-0 list-none overflow-y-auto p-0">
               {map(flatIssues, ({ id, field, section, issue, refusal }) => {
                 // Row identity (`id`) and the field it is about are separate:
@@ -498,7 +592,7 @@ export function useIssuesToolbarControl(
               })}
             </ol>
           )}
-          {elsewhereIssues.length > 0 && (
+          {stageListed && elsewhereIssues.length > 0 && (
             <>
               {flatIssues.length > 0 && <hr className="my-0" />}
               <div className="px-5 py-2.5">
@@ -535,6 +629,21 @@ export function useIssuesToolbarControl(
               </ol>
             </>
           )}
+          {protocolIssueCount > 0 && (
+            <>
+              {stageListed && (
+                <>
+                  <hr className="my-0" />
+                  <div className="px-5 py-2.5">
+                    <span className="text-sm font-semibold">
+                      {intl.formatMessage(messages.protocolHeading)}
+                    </span>
+                  </div>
+                </>
+              )}
+              <ProtocolIssueList />
+            </>
+          )}
         </div>
       </ToolbarPopover>
     );
@@ -547,11 +656,16 @@ export function useIssuesToolbarControl(
     hasIssues,
     isOpen,
     issueCount,
-    reported,
-    submitFailed,
+    protocolIssueCount,
+    stageListed,
     targets,
     intl,
   ]);
 
-  return { control, openIssues, hasIssues, listed: control !== null };
+  return {
+    control,
+    openIssues,
+    hasIssues: stageHasIssues,
+    listed: stageListed,
+  };
 }

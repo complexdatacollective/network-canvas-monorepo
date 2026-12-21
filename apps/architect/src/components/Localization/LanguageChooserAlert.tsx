@@ -17,7 +17,7 @@ const messages = defineMessages({
     id: 'architect.localization.languageChooserAlert.title',
     defaultMessage: 'Participants can’t choose a language',
     description:
-      'Title of the note on the stage list shown while the protocol has more than one language but no Language Chooser stage.',
+      'Title of the note in the Issues panel of the toolbar, shown while the protocol has more than one language but no Language Chooser stage.',
   },
   description: {
     id: 'architect.localization.languageChooserAlert.description',
@@ -35,8 +35,21 @@ const messages = defineMessages({
   },
 });
 
+const useLanguageChooserNote = () => {
+  const lacksLanguageChooser = useAppSelector(getLacksLanguageChooser);
+  const protocolId = useAppSelector(getActiveProtocolId);
+  const isDismissed = useAppSelector(
+    (state) =>
+      protocolId !== null && getLanguageChooserNoteDismissed(state, protocolId),
+  );
+  return { isShown: lacksLanguageChooser && !isDismissed, protocolId };
+};
+
+export const useLanguageChooserAlertShown = () =>
+  useLanguageChooserNote().isShown;
+
 /**
- * Stage-list note shown while the protocol has several languages but no
+ * Note in the Issues panel, shown while the protocol has several languages but no
  * Language Chooser stage. Leaving the stage out is valid, since each interview
  * then opens in the language that best matches the participant's browser, so
  * the note can be dismissed for good.
@@ -44,13 +57,7 @@ const messages = defineMessages({
 const LanguageChooserAlert = () => {
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
-  const lacksLanguageChooser = useAppSelector(getLacksLanguageChooser);
-  const protocolId = useAppSelector(getActiveProtocolId);
-  const isDismissed = useAppSelector(
-    (state) =>
-      protocolId !== null && getLanguageChooserNoteDismissed(state, protocolId),
-  );
-  const isShown = lacksLanguageChooser && !isDismissed;
+  const { isShown, protocolId } = useLanguageChooserNote();
   const focusOnRemoval = useRef(false);
 
   // Dismissing removes the button that holds focus. Once it is gone, hand

@@ -13,7 +13,7 @@ const messages = defineMessages({
     id: 'architect.testingMapboxTokenAlert.revokedMapboxTestingToken',
     defaultMessage: 'Revoked Mapbox testing token',
     description:
-      "Title of an error alert at the top of the timeline, shown when the protocol uses Network Canvas's retired Mapbox testing token. Mapbox is the map service used by Geospatial stages.",
+      "Title of an error alert in the Issues panel of the toolbar, shown when the protocol uses Network Canvas's retired Mapbox testing token. Mapbox is the map service used by Geospatial stages.",
   },
   thisProtocolUsesARetiredNetwork: {
     id: 'architect.testingMapboxTokenAlert.thisProtocolUsesARetiredNetwork',
@@ -32,7 +32,7 @@ const messages = defineMessages({
     id: 'architect.testingMapboxTokenAlert.usingATestingMapboxToken',
     defaultMessage: 'Using a testing Mapbox token',
     description:
-      "Title of a warning alert at the top of the timeline, shown when the protocol uses Network Canvas's shared Mapbox testing token.",
+      "Title of a warning alert in the Issues panel of the toolbar, shown when the protocol uses Network Canvas's shared Mapbox testing token.",
   },
   thisProtocolUsesNetworkCanvasSShared: {
     id: 'architect.testingMapboxTokenAlert.thisProtocolUsesNetworkCanvasSShared',
@@ -48,6 +48,12 @@ const MAPBOX_TOKEN_HELP_URL =
 
 const openMapboxTokenHelp = () => {
   window.open(MAPBOX_TOKEN_HELP_URL, '_blank', 'noopener,noreferrer');
+};
+
+export const useTestingMapboxTokenAlertShown = () => {
+  const usesTestingToken = useSelector(getUsesTestingMapboxToken);
+  const usesRetiredToken = useSelector(getUsesRetiredMapboxToken);
+  return usesTestingToken || usesRetiredToken;
 };
 
 /**

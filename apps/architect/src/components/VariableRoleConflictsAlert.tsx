@@ -22,7 +22,7 @@ const messages = defineMessages({
     id: 'architect.variableRoleConflictsAlert.anAttributeIsWrittenBothWith',
     defaultMessage: 'An attribute is written both with and without validation',
     description:
-      'Title of the warning on the timeline when exactly one attribute (codebook variable) is written by a form with validation and by another stage type without validation.',
+      'Title of the warning in the Issues panel of the toolbar when exactly one attribute (codebook variable) is written by a form with validation and by another stage type without validation.',
   },
   attributesAreWrittenBothWith: {
     id: 'architect.variableRoleConflictsAlert.attributesAreWrittenBothWith',
@@ -36,14 +36,14 @@ const messages = defineMessages({
     defaultMessage:
       "Values written outside a form bypass the attribute's validation rules, so forms elsewhere can receive values they would reject. For each attribute below, remove it from either the form or the other stage.",
     description:
-      'Explanatory text in the timeline warning about attributes written both with and without validation. Tells the researcher to remove each listed attribute from either the form or the other stage.',
+      'Explanatory text in the warning in the Issues panel about attributes written both with and without validation. Tells the researcher to remove each listed attribute from either the form or the other stage.',
   },
   collectedByAForm: {
     id: 'architect.variableRoleConflictsAlert.collectedByAForm',
     defaultMessage:
       '<strong>{value1}</strong> — collected by a form in {value3}; written without validation in {value4}',
     description:
-      'One line in the timeline warning list for a conflicting attribute. value1 is the attribute name (shown bold), value3 is a list of stage names containing the form, value4 is a list of stages that write it without validation.',
+      'One line in the list of the warning in the Issues panel, for a conflicting attribute. value1 is the attribute name (shown bold), value3 is a list of stage names containing the form, value4 is a list of stages that write it without validation.',
   },
 });
 
@@ -69,6 +69,9 @@ const describeHits = (
       ),
     ),
   ]);
+
+export const useVariableRoleConflictsAlertShown = () =>
+  useSelector(getVariableRoleConflicts).length > 0;
 
 /**
  * Timeline warning shown when a codebook variable is written both by a form

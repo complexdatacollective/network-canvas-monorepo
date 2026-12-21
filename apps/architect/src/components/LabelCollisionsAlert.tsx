@@ -23,7 +23,7 @@ const messages = defineMessages({
     id: 'architect.labelCollisions.title',
     defaultMessage: 'Some labels are the same',
     description:
-      'Title of the warning on the stage list shown while two answer options of one attribute, or two diseases of a Narrative Pedigree stage, have the same label in one of the protocol’s languages: a participant would see the same text, perhaps differing only in capital letters or spaces at either end. Researcher-facing.',
+      'Title of the warning in the Issues panel of the toolbar, shown while two answer options of one attribute, or two diseases of a Narrative Pedigree stage, have the same label in one of the protocol’s languages: a participant would see the same text, perhaps differing only in capital letters or spaces at either end. Researcher-facing.',
   },
   description: {
     id: 'architect.labelCollisions.description',
@@ -83,8 +83,14 @@ const fixHref = (protocol: CurrentProtocol, collision: LabelCollision) => {
       });
 };
 
+export const useLabelCollisionsAlertShown = () => {
+  const collisions = useAppSelector(getLabelCollisions);
+  const protocol = useAppSelector(getProtocol);
+  return protocol !== null && collisions.length > 0;
+};
+
 /**
- * Stage-list warning naming each pair of labels a participant chooses between
+ * Warning in the Issues panel naming each pair of labels a participant chooses between
  * that reads the same in some language, with a link to where it is fixed. A
  * change of the protocol's languages can leave such a pair through fallback;
  * the change is made, and this says what it left. The protocol can still be

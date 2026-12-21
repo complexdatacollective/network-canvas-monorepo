@@ -27,6 +27,7 @@ import {
   ToolbarMenu,
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
+import { useProtocolIssuesToolbarControl } from '~/components/Issues';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import { getActiveProtocolId } from '~/ducks/modules/app';
 import { useProtocolUndoRedo } from '~/hooks/useProtocolUndoRedo';
@@ -481,6 +482,8 @@ const ProjectActions = ({
   const canRecoverHistory = mode !== 'locked';
   const showHistoryActions = canRecoverHistory && (canUndo || canRedo);
 
+  const issuesControl = useProtocolIssuesToolbarControl();
+
   const toolbarProps = useMemo(
     () => ({
       leadingActions: showHistoryActions ? (
@@ -514,6 +517,12 @@ const ProjectActions = ({
         additionalActions ? (
           <ToolbarSeparator key="additional-separator" />
         ) : null,
+        issuesControl ? (
+          <ToolbarGroup key="issues" aria-label={'Issues'}>
+            {issuesControl}
+          </ToolbarGroup>
+        ) : null,
+        issuesControl ? <ToolbarSeparator key="issues-separator" /> : null,
         <ToolbarGroup key="export" aria-label={'Export actions'}>
           {/* Export stays last: it is the action an overflowing toolbar
               keeps in view. While an item runs, or just after, the button
@@ -579,6 +588,7 @@ const ProjectActions = ({
       handleUndo,
       isExporting,
       isSavingSource,
+      issuesControl,
       isSending,
       returnLabel,
       sendSuccess,

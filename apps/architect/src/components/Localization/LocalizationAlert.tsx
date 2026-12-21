@@ -24,7 +24,7 @@ const messages = defineMessages({
     id: 'architect.localization.localizationAlert.missingTitle',
     defaultMessage: 'Not everything is translated yet',
     description:
-      'Title of the informational notice on the stage list shown while some of the protocol’s wording has no translation in one or more of its languages.',
+      'Title of the informational note in the Issues panel of the toolbar, shown while some of the protocol’s wording has no translation in one or more of its languages.',
   },
   missingDescription: {
     id: 'architect.localization.localizationAlert.missingDescription',
@@ -37,27 +37,26 @@ const messages = defineMessages({
     id: 'architect.localization.localizationAlert.showMissing',
     defaultMessage: 'Show missing translations',
     description:
-      'Link in the note about missing translations on the stage list. It opens the translation table showing only the localized strings with a translation missing.',
+      'Link in the note about missing translations in the Issues panel of the toolbar. It opens the translation table showing only the localized strings with a translation missing.',
   },
   dismissMissing: {
     id: 'architect.localization.localizationAlert.dismissMissing',
     defaultMessage: 'Dismiss the note about missing translations',
     description:
-      'Accessible name of the button that hides the note about missing translations on the stage list. The note comes back if more translations go missing.',
+      'Accessible name of the button that hides the note about missing translations in the Issues panel of the toolbar. The note comes back if more translations go missing.',
   },
 });
 
 /**
- * Stage-list note naming the languages some of the protocol's text is not
- * translated into. It does not stop the protocol being saved or used.
+ * Whether the note about missing translations shows, and what it is about.
  *
- * It can be dismissed, because a protocol may be translated in part on
- * purpose. The dismissal is remembered with the number of translations missing
- * at that moment, so the note returns once there are more.
+ * Also follows the count down, so gaps that appear after a partial fix are
+ * measured against what is missing now rather than what was missing when the
+ * note was dismissed. That runs wherever this is used, including while the
+ * note is not drawn, and waits for the protocol to load: with none, the count
+ * reads zero and would erase a dismissal that is still valid.
  */
-const LocalizationAlert = () => {
-  const intl = useAppIntl();
-  const languageName = useLanguageName();
+const useMissingTranslationsNote = () => {
   const dispatch = useAppDispatch();
   const { warnings } = useAppSelector(getLocalizationCoverage);
   const hasProtocol = useAppSelector(getProtocol) !== null;
@@ -71,22 +70,7 @@ const LocalizationAlert = () => {
   const missingCount = warnings.length;
   const isDismissed = dismissedAt !== null && missingCount <= dismissedAt;
   const showsMissing = missingCount > 0 && !isDismissed;
-  const focusOnRemoval = useRef(false);
 
-  // Dismissing removes the button that holds focus, which would drop it to
-  // the document body. Wait until the button is gone, then hand focus to the
-  // page heading, the same landing point a route change uses.
-  useEffect(() => {
-    if (showsMissing || !focusOnRemoval.current) return;
-    focusOnRemoval.current = false;
-    focusRouteTarget();
-  }, [showsMissing]);
-
-  // Follows the count down, so gaps that appear after a partial fix are
-  // measured against what is missing now rather than what was missing when the
-  // warning was dismissed. Runs while the alert renders nothing, and waits for
-  // the protocol to load: with none, the count reads zero and would erase a
-  // dismissal that is still valid.
   useEffect(() => {
     if (
       !hasProtocol ||
@@ -98,6 +82,37 @@ const LocalizationAlert = () => {
     }
     dispatch(dismissMissingTranslations(protocolId, missingCount));
   }, [dispatch, hasProtocol, protocolId, dismissedAt, missingCount]);
+
+  return { showsMissing, warnings, protocolId, missingCount };
+};
+
+export const useLocalizationAlertShown = () =>
+  useMissingTranslationsNote().showsMissing;
+
+/**
+ * Note in the Issues panel naming the languages some of the protocol's text is not
+ * translated into. It does not stop the protocol being saved or used.
+ *
+ * It can be dismissed, because a protocol may be translated in part on
+ * purpose. The dismissal is remembered with the number of translations missing
+ * at that moment, so the note returns once there are more.
+ */
+const LocalizationAlert = () => {
+  const intl = useAppIntl();
+  const languageName = useLanguageName();
+  const dispatch = useAppDispatch();
+  const { showsMissing, warnings, protocolId, missingCount } =
+    useMissingTranslationsNote();
+  const focusOnRemoval = useRef(false);
+
+  // Dismissing removes the button that holds focus, which would drop it to
+  // the document body. Wait until the button is gone, then hand focus to the
+  // page heading, the same landing point a route change uses.
+  useEffect(() => {
+    if (showsMissing || !focusOnRemoval.current) return;
+    focusOnRemoval.current = false;
+    focusRouteTarget();
+  }, [showsMissing]);
 
   if (!showsMissing) return null;
 
