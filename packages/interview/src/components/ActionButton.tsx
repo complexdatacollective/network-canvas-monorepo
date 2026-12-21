@@ -4,12 +4,12 @@ import { PlusIcon } from 'lucide-react';
 import { forwardRef } from 'react';
 
 import Icon, { type InterviewerIconName } from '@codaco/fresco-ui/Icon';
-import { cva, cx, type VariantProps } from '@codaco/fresco-ui/utils/cva';
+import { cva, cx } from '@codaco/fresco-ui/utils/cva';
 
 import {
-  actionCircleVariants,
+  actionCircleClass,
   actionIconClass,
-  actionPlusBadgeVariants,
+  actionPlusBadgeClass,
   actionPlusIconClass,
 } from './actionButtonVariants';
 import { addButtonName } from './addButtonName';
@@ -29,7 +29,7 @@ const actionButtonVariants = cva({
 
 const mainIconVariants = cva({
   base: cx(
-    actionCircleVariants(),
+    actionCircleClass,
     'bg-sea-green absolute inset-0 scale-100 text-white',
   ),
   variants: {
@@ -43,8 +43,6 @@ const mainIconVariants = cva({
     disabled: false,
   },
 });
-
-const plusContainerVariants = actionPlusBadgeVariants;
 
 const plusIconVariants = cva({
   base: actionPlusIconClass,
@@ -60,10 +58,12 @@ const plusIconVariants = cva({
   },
 });
 
-type ActionButtonProps = Omit<React.ComponentProps<'button'>, 'ref' | 'color'> &
-  VariantProps<typeof actionButtonVariants> & {
-    iconName: InterviewerIconName;
-  };
+type ActionButtonProps = Omit<
+  React.ComponentProps<'button'>,
+  'ref' | 'color'
+> & {
+  iconName: InterviewerIconName;
+};
 
 const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(
   ({ iconName, className, disabled, ...rest }, ref) => {
@@ -78,7 +78,7 @@ const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(
         <div className={mainIconVariants({ disabled })}>
           <Icon name={iconName} className={actionIconClass} aria-hidden />
         </div>
-        <div className={plusContainerVariants()}>
+        <div className={actionPlusBadgeClass}>
           <div>
             <PlusIcon
               className={plusIconVariants({ disabled })}

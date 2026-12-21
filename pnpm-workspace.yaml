@@ -160,7 +160,7 @@ catalog:
   tailwind-merge: ^3.7.0
   tailwindcss: ^4.3.3
   tsx: ^4.23.15
-  typescript: ^7.0.2
+  typescript: ^7.1.2
   uuid: ^14.0.3
   vite: ^8.4.4
   vite-plugin-dts: ^5.1.2
