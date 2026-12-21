@@ -8,6 +8,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
 import CloseButton from '../CloseButton';
+import { useAnimationsDisabled } from '../hooks/useSafeAnimate';
 import { MotionSurface } from '../layout/Surface';
 import { floatingBarPresence } from '../motion';
 import Paragraph from '../typography/Paragraph';
@@ -38,6 +39,7 @@ export function DataTableFloatingBar<TData extends RowData>({
   // TanStack Table returns a mutable ref with stable identity, defeating React Compiler memoization.
   'use no memo';
   const intl = useAppIntl();
+  const animationsDisabled = useAnimationsDisabled();
   const selectedCount = table.getFilteredSelectedRowModel().rows.length;
 
   return (
@@ -49,7 +51,7 @@ export function DataTableFloatingBar<TData extends RowData>({
           spacing="sm"
           shadow="md"
           variants={floatingBarPresence}
-          initial="initial"
+          initial={animationsDisabled ? false : 'initial'}
           animate="animate"
           exit="exit"
           className={cx(

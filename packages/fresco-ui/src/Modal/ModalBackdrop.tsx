@@ -2,6 +2,8 @@ import { Dialog } from '@base-ui/react/dialog';
 import { cx } from 'cva';
 import { motion, type Variants } from 'motion/react';
 
+import { useAnimationsDisabled } from '../hooks/useSafeAnimate';
+
 const backdropVariants: Variants = {
   initial: { opacity: 0 },
   animate: {
@@ -20,13 +22,14 @@ const backdropVariants: Variants = {
  * only way a test can state that a nested surface dims what is behind it.
  */
 export function ModalBackdrop(props: Dialog.Backdrop.Props) {
+  const animationsDisabled = useAnimationsDisabled();
   return (
     <Dialog.Backdrop
       data-modal-backdrop=""
       render={
         <motion.div
           variants={backdropVariants}
-          initial="initial"
+          initial={animationsDisabled ? false : 'initial'}
           animate="animate"
           exit="exit"
           className={cx(

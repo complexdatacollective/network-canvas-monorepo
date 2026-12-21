@@ -15,6 +15,7 @@ import {
   useState,
 } from 'react';
 
+import { useAnimationsDisabled } from './hooks/useSafeAnimate';
 import Surface, { type SurfaceVariants } from './layout/Surface';
 import { popupPresence } from './motion';
 import {
@@ -71,10 +72,12 @@ export function BaseUISharedPopoverContainer({
   children,
   ...layerProps
 }: BaseUISharedPopoverContainerProps) {
+  const animationsDisabled = useAnimationsDisabled();
   return (
     <motion.div
       {...popupAnimations[animation]}
       {...layerProps}
+      {...(animationsDisabled && { initial: false })}
       // Base UI focuses this layer, so it shares the surface's corners for the
       // focus outline to follow them.
       className="relative rounded"
