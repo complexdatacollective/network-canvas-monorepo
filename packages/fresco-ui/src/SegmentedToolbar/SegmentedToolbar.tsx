@@ -22,6 +22,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '../DropdownMenu';
+import { useAnimationsDisabled } from '../hooks/useSafeAnimate';
 import useTokenRadius from '../hooks/useTokenRadius';
 import { MotionSurface } from '../layout/Surface';
 import { motionItemProps, springs } from '../motion';
@@ -1047,7 +1048,11 @@ export function SegmentedToolbar({
   ref,
   ...props
 }: SegmentedToolbarProps) {
-  const reduceMotion = usePrefersReducedMotion() ?? false;
+  // With animations off, segments appear and move at once, as they do for
+  // reduced motion, so a segment is drawn whole on the frame it appears.
+  const animationsDisabled = useAnimationsDisabled();
+  const reduceMotion =
+    (usePrefersReducedMotion() ?? false) || animationsDisabled;
   const layoutGroupId = React.useId();
   const dragControls = useDragControls();
   // The pill's corners follow its segments' `rounded-full` at every size.

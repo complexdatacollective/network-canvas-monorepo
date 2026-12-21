@@ -3,6 +3,7 @@
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox';
 import { AnimatePresence, motion } from 'motion/react';
 
+import { useAnimationsDisabled } from '../../hooks/useSafeAnimate';
 import { springs } from '../../motion';
 import OptionLabel, { optionLabelText } from '../../OptionLabel';
 import {
@@ -152,6 +153,7 @@ export default function ToggleButtonGroupField(props: ToggleButtonGroupProps) {
   } = props;
 
   const { onOptionToggle } = useFormFeedback();
+  const animationsDisabled = useAnimationsDisabled();
 
   const handleToggleOption = (optionValue: string | number) => {
     if (readOnly) return;
@@ -235,7 +237,9 @@ export default function ToggleButtonGroupField(props: ToggleButtonGroupProps) {
                 <motion.div
                   key={`fill-${option.value}`}
                   className={fillIndicatorVariants({ catColor })}
-                  initial={{ scale: 0, opacity: 0 }}
+                  initial={
+                    animationsDisabled ? false : { scale: 0, opacity: 0 }
+                  }
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0, opacity: 0 }}
                   transition={springs.press}

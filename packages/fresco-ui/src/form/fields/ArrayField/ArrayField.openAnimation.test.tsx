@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { withAnimationsEnabled } from '@codaco/vitest-config/modern/with-animations-enabled';
+
 import DialogProvider from '../../../dialogs/DialogProvider';
 import ArrayField, { type ArrayFieldItemProps } from './ArrayField';
 
@@ -48,9 +50,7 @@ function Host({
 
 /**
  * The enter animation as Motion has written it onto the row, read
- * synchronously and outside `waitFor`: `skipAnimations` finishes an animation
- * on the next frame rather than not starting it, so this is the only window in
- * which the two behaviours differ.
+ * synchronously and outside `waitFor`, before a later frame moves it on.
  */
 function enterStyleOf(label: string): { opacity: string; transform: string } {
   const row = screen.getByText(label).closest('li');
@@ -87,37 +87,56 @@ describe('rows that are simply there when the list opens', () => {
     }
   });
 
-  it('still animates in a row the researcher adds', () => {
+  it('still animates in a row the researcher adds', () =>
+    withAnimationsEnabled(() => {
+      render(<Host />);
+
+      act(() => {
+        deliver(ROWS);
+      });
+
+      // `fireEvent` rather than `userEvent`: the row's enter state has to be
+      // read in the same turn the click renders it.
+      fireEvent.click(screen.getByRole('button', { name: 'Add Item' }));
+
+      expect(enterStyleOf('New')).toEqual(ENTERING);
+    }));
+
+  it('still animates in the first row added to a list that really is empty', () =>
+    withAnimationsEnabled(() => {
+      render(<Host />);
+
+      // No value ever arrives: this list is empty rather than still waiting.
+      fireEvent.click(screen.getByRole('button', { name: 'Add Item' }));
+
+      expect(enterStyleOf('New')).toEqual(ENTERING);
+    }));
+
+  it('still animates in a draft row opened on a list that really is empty', () =>
+    withAnimationsEnabled(() => {
+      // Without `immediateAdd` the new row is a draft the value never hears
+      // about, so the researcher's request is all that opens the list.
+      render(<Host immediateAdd={false} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Add Item' }));
+
+      expect(enterStyleOf('New')).toEqual(ENTERING);
+    }));
+});
+
+describe('with animations off', () => {
+  /**
+   * Skipping an animation still mounts the row at its enter values for a
+   * frame, so a row the researcher adds starts at rest instead.
+   */
+  it('draws a row the researcher adds whole on the frame it appears', () => {
     render(<Host />);
 
     act(() => {
       deliver(ROWS);
     });
-
-    // `fireEvent` rather than `userEvent`: the row's enter state has to be read
-    // in the same turn the click renders it, and `userEvent`'s await gives the
-    // skipped animation the frame it needs to finish.
     fireEvent.click(screen.getByRole('button', { name: 'Add Item' }));
 
-    expect(enterStyleOf('New')).toEqual(ENTERING);
-  });
-
-  it('still animates in the first row added to a list that really is empty', () => {
-    render(<Host />);
-
-    // No value ever arrives: this list is empty rather than still waiting.
-    fireEvent.click(screen.getByRole('button', { name: 'Add Item' }));
-
-    expect(enterStyleOf('New')).toEqual(ENTERING);
-  });
-
-  it('still animates in a draft row opened on a list that really is empty', () => {
-    // Without `immediateAdd` the new row is a draft the value never hears
-    // about, so the researcher's request is all that opens the list.
-    render(<Host immediateAdd={false} />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add Item' }));
-
-    expect(enterStyleOf('New')).toEqual(ENTERING);
+    expect(enterStyleOf('New')).toEqual(AT_REST);
   });
 });

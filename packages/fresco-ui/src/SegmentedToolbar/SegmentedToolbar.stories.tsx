@@ -703,8 +703,10 @@ async function addPrintAndSettle(canvasElement: HTMLElement) {
   await userEvent.click(canvas.getByRole('button', { name: 'Add Print' }));
   const print = canvas.getByRole('button', { name: 'Print' });
   const atRest = ['', 'none', `translateY(${HOST_SHOWN})`];
+  // With animations off a segment never grows in, so it has no filter at all.
+  const grownIn = ['', 'blur(0px) opacity(100%)'];
   await waitFor(() => {
-    expect(print.style.filter).toBe('blur(0px) opacity(100%)');
+    expect(grownIn).toContain(print.style.filter);
     for (const element of canvasElement.querySelectorAll<HTMLElement>('*')) {
       expect(atRest).toContain(element.style.transform);
     }
