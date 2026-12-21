@@ -187,7 +187,7 @@ describe('TranslationTable', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('lists a node type’s custom Label and each dynamic attribute as one row of text each', () => {
+  it('lists a node type’s custom label and each dynamic attribute as one row of text each', () => {
     const NICKNAME = testTypeId('nickname');
     const protocol = structuredClone(trilingual);
     const person = protocol.codebook.node?.[PERSON];
@@ -208,13 +208,13 @@ describe('TranslationTable', () => {
     ).toHaveLength(1);
   });
 
-  it('draws the starting Label of a node type as text with inline logic: one If … else, with the functions that it uses', () => {
+  it('draws the starting label of a node type as text with inline logic: one If … else, with the functions that it uses', () => {
     renderTable();
 
     const row = rowHeaders()
       .find((header) => rowName(header) === 'label')
       ?.closest('tr');
-    if (!row) throw new Error('expected the Label row');
+    if (!row) throw new Error('expected the label row');
     const english = within(row).getAllByRole('cell')[0];
     if (!english) throw new Error('expected the English cell');
     for (const placeholder of [
@@ -338,7 +338,7 @@ describe('TranslationTable', () => {
     },
     {
       row: /(^|\s)Label English$/,
-      kind: 'the starting Label, a line with inline logic',
+      kind: 'the starting label, a line with inline logic',
       formats: true,
     },
   ])(

@@ -134,7 +134,7 @@ describe('the popover of a dynamic attribute’s pill', () => {
   });
 });
 
-describe('the popover of a node’s Label pill', () => {
+describe('the popover of a node’s label pill', () => {
   it('can only be read in text that cannot be changed, and closes', async () => {
     const user = renderPill({
       valueName: NODE_LABEL,

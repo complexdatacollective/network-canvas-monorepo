@@ -555,15 +555,15 @@ test.describe('a dynamic attribute', () => {
   });
 });
 
-test.describe('a Label pill', () => {
-  test('opens the node type’s Label, which the stage writes to the codebook when it is saved', async ({
+test.describe('a label pill', () => {
+  test('opens the node type’s label, which the stage writes to the codebook when it is saved', async ({
     architectPage: page,
     seed,
   }) => {
     await seed(protocolWithCensus());
     const before = (await readProtocolJson(page)).codebook.node?.[PERSON_TYPE]
       ?.label;
-    if (before === undefined) throw new Error('the type has a Label');
+    if (before === undefined) throw new Error('the type has a label');
     await page.goto(`/protocol/stage/${CENSUS_STAGE_ID}`);
     await page.getByRole('button', { name: 'Edit prompt' }).click();
     const prompt = page.getByRole('textbox', { name: 'Prompt text' });
@@ -614,7 +614,7 @@ test.describe('a Label pill', () => {
         protocol.codebook.node?.[PERSON_TYPE]?.label?.en !== before.en,
     );
     const edited = saved.codebook.node?.[PERSON_TYPE]?.label;
-    if (edited === undefined) throw new Error('the Label was not changed');
+    if (edited === undefined) throw new Error('the label was not changed');
     expect(edited.en).toMatch(/ ⭐$/);
   });
 });

@@ -152,7 +152,7 @@ describe('the names of a codebook entity type’s dynamic attributes', () => {
     expect(parseIssues(CodebookSchema.safeParse(codebook))).toEqual([]);
   });
 
-  it('refuses a dynamic attribute of a node type called Label, which every node type already has', () => {
+  it('refuses a dynamic attribute of a node type called label, which every node type already has', () => {
     for (const name of ['Label', 'label', 'LABEL']) {
       const codebook = codebookWith(
         { dynamicAttributes: { [FIRST]: dynamicAttribute(name) } },
@@ -162,13 +162,13 @@ describe('the names of a codebook entity type’s dynamic attributes', () => {
         {
           path: pathOf('node', FIRST),
           code: 'custom',
-          message: `A dynamic attribute cannot be called "${name}": every node type already has a dynamic attribute called Label.`,
+          message: `A dynamic attribute cannot be called "${name}": every node type already has a dynamic attribute called label.`,
         },
       ]);
     }
   });
 
-  it('lets an attribute of a node type, and a dynamic attribute of an edge type or the participant, be called Label', () => {
+  it('lets an attribute of a node type, and a dynamic attribute of an edge type or the participant, be called label', () => {
     expect(
       parseIssues(
         CodebookSchema.safeParse(

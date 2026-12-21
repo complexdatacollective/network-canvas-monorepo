@@ -40,14 +40,14 @@ const naming = namingFor(enIntl, { context });
 const read = (name: string) =>
   presentationalTextValue(naming.recordedLabel(name));
 
-describe('the names of a node’s Label and dynamic attributes', () => {
+describe('the names of a node’s label and dynamic attributes', () => {
   it.each<readonly [LabelledDynamicValueRole, string]>([
     ['node', 'label'],
     ['dyadSource', 'First node: label'],
     ['dyadTarget', 'Second node: label'],
     ['edgeFrom', 'First node: label'],
     ['edgeTo', 'Second node: label'],
-  ])('names the Label of %s as “%s”', (role, shown) => {
+  ])('names the label of %s as “%s”', (role, shown) => {
     const name = dynamicValueNameFor({ kind: 'label', role });
     expect(read(name)).toBe(shown);
     // Drawn as the dynamic attribute that it is.

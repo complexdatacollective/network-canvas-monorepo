@@ -47,7 +47,7 @@ const messages = defineMessages({
     defaultMessage:
       'A rule can ask whether a node is the participant only in the fields of a Family Pedigree stage’s person form. Remove this rule.',
     description:
-      'Problem shown under the rules of an “If” that has a rule asking whether a node is the participant (the person being interviewed), where the rule cannot be used. The rule can be used only in the fields of a Family Pedigree stage’s person form (a form about one person in the participant’s family): in their wording, their inline logic and their logic blocks. It cannot be used anywhere else, including a node type’s Label and every dynamic attribute.',
+      'Problem shown under the rules of an “If” that has a rule asking whether a node is the participant (the person being interviewed), where the rule cannot be used. The rule can be used only in the fields of a Family Pedigree stage’s person form (a form about one person in the participant’s family): in their wording, their inline logic and their logic blocks. It cannot be used anywhere else, including a node type’s label and every dynamic attribute.',
   },
   noRules: {
     id: 'protocolBuilder.conditionRules.noRules',

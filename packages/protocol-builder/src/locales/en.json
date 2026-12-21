@@ -164,8 +164,8 @@
     "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares (for example, \"the name is Alice\") — in a stage’s skip logic, a stage’s filter, or the filter of a side panel — and the tick is refused. A rule that only checks whether the attribute was answered keeps working once it is encrypted, so it does not count. ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; stageNames is the names of the stages that contain those rules, each in quotation marks, already joined into one phrase in the reader’s language. A stage is one step of an interview."
   },
   "protocolBuilder.anonymisation.attributeUsedByTypeRule": {
-    "defaultMessage": "{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the Label or dynamic attributes of the \"{typeName}\" node type compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.} other {\"{attributeName}\" cannot be encrypted while # rules in the Label or dynamic attributes of the \"{typeName}\" node type compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.}}",
-    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares (for example, \"the name is Alice\") in the logic of the Label or of a dynamic attribute of the attribute’s own node type, and the tick is refused. The Label is the name shown on each node of the type; a dynamic attribute is a phrase that the type defines for use in other wording. A rule that only checks whether the attribute was answered keeps working once it is encrypted, so it does not count. ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; typeName is the researcher’s own name for the node type, such as \"person\"."
+    "defaultMessage": "{ruleCount, plural, one {\"{attributeName}\" cannot be encrypted while a rule in the label or dynamic attributes of the \"{typeName}\" node type compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.} other {\"{attributeName}\" cannot be encrypted while # rules in the label or dynamic attributes of the \"{typeName}\" node type compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.}}",
+    "description": "Shown in the encrypted-attributes section when a researcher ticks an attribute whose answers a rule already compares (for example, \"the name is Alice\") in the logic of the label or of a dynamic attribute of the attribute’s own node type, and the tick is refused. The label is the name shown on each node of the type; a dynamic attribute is a phrase that the type defines for use in other wording. A rule that only checks whether the attribute was answered keeps working once it is encrypted, so it does not count. ruleCount is how many comparing rules there are; attributeName is the researcher’s own name for the attribute; typeName is the researcher’s own name for the node type, such as \"person\"."
   },
   "protocolBuilder.anonymisation.clearTypeConfirmDescription": {
     "defaultMessage": "This will deselect all encrypted attributes for the {typeName} node type. Do you want to continue?",
@@ -361,7 +361,7 @@
   },
   "protocolBuilder.attributeGroups.dynamic": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading in the list of what can be inserted into text, above the dynamic attributes of one node, edge or the participant. A node’s Label is not listed here: it is listed first, in a group of its own. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant, such as a nickname or a short description, and that can be shown wherever an attribute can be shown."
+    "description": "Heading in the list of what can be inserted into text, above the dynamic attributes of one node, edge or the participant. A node’s label is not listed here: it is listed first, in a group of its own. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant, such as a nickname or a short description, and that can be shown wherever an attribute can be shown."
   },
   "protocolBuilder.attributeGroups.earlierAnswers": {
     "defaultMessage": "Answers from earlier stages",
@@ -516,7 +516,7 @@
     "description": "Heading of the section choosing what each card in a roster shows about a person besides their name. A roster is a list of people imported from a data file."
   },
   "protocolBuilder.cardDisplay.titledByName": {
-    "defaultMessage": "Each card is titled with the node type’s <strong>Label</strong>. These attributes appear beneath it.",
+    "defaultMessage": "Each card is titled with the node type’s <strong>label</strong>. These attributes appear beneath it.",
     "description": "Notice above the list saying what titles a card, so that a researcher does not add the same attribute a second time. Label is the name of the node type setting that says what each node is called; it is written with a capital letter as the name of that setting. The strong tag emphasises that word; move the tag with the word it marks."
   },
   "protocolBuilder.categoricalBin.otherValidationDescription": {
@@ -1333,7 +1333,7 @@
   },
   "protocolBuilder.codebookEntity.dynamicAttributesHeading": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading over one entity’s dynamic attributes on its card: values, such as a name or a short phrase, that the codebook defines for it and that can be shown in the text of any stage. A node type’s Label is listed first."
+    "description": "Heading over one entity’s dynamic attributes on its card: values, such as a name or a short phrase, that the codebook defines for it and that can be shown in the text of any stage. A node type’s label is listed first."
   },
   "protocolBuilder.codebookEntity.edgeTypesHeading": {
     "defaultMessage": "Edge types",
@@ -1949,7 +1949,7 @@
   },
   "protocolBuilder.conditionRules.participantNotKnown": {
     "defaultMessage": "A rule can ask whether a node is the participant only in the fields of a Family Pedigree stage’s person form. Remove this rule.",
-    "description": "Problem shown under the rules of an “If” that has a rule asking whether a node is the participant (the person being interviewed), where the rule cannot be used. The rule can be used only in the fields of a Family Pedigree stage’s person form (a form about one person in the participant’s family): in their wording, their inline logic and their logic blocks. It cannot be used anywhere else, including a node type’s Label and every dynamic attribute."
+    "description": "Problem shown under the rules of an “If” that has a rule asking whether a node is the participant (the person being interviewed), where the rule cannot be used. The rule can be used only in the fields of a Family Pedigree stage’s person form (a form about one person in the participant’s family): in their wording, their inline logic and their logic blocks. It cannot be used anywhere else, including a node type’s label and every dynamic attribute."
   },
   "protocolBuilder.contentBlock.audioDescriptionHint": {
     "defaultMessage": "This is read aloud, in place of the file’s name, to participants who use screen reader technology.",
@@ -2325,7 +2325,7 @@
   },
   "protocolBuilder.dynamicAttributeDialog.labelNameHint": {
     "defaultMessage": "Every node type has this dynamic attribute. It is shown as the label of each node of the type, on the node and in lists of nodes. It cannot be renamed or deleted.",
-    "description": "Guidance under the name of a node type’s Label, in the dialog that edits it. The Label is a dynamic attribute that every node type has, so its name is shown but cannot be changed."
+    "description": "Guidance under the name of a node type’s label, in the dialog that edits it. The label is a dynamic attribute that every node type has, so its name is shown but cannot be changed."
   },
   "protocolBuilder.dynamicAttributeDialog.nameInvalid": {
     "defaultMessage": "A name cannot contain line breaks, tabs or other control characters.",
@@ -2389,7 +2389,7 @@
   },
   "protocolBuilder.dynamicAttributeProblem.showsItself": {
     "defaultMessage": "A dynamic attribute cannot show itself, either directly or through another dynamic attribute.",
-    "description": "Shown under the value of a dynamic attribute, or of a node type’s label, whose wording shows that same dynamic attribute, either directly or through the wording of another dynamic attribute that shows it. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant; every node type has one called Label."
+    "description": "Shown under the value of a dynamic attribute, or of a node type’s label, whose wording shows that same dynamic attribute, either directly or through the wording of another dynamic attribute that shows it. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant; every node type has one called label."
   },
   "protocolBuilder.dynamicAttributeProblem.valueRequired": {
     "defaultMessage": "Enter a value.",
@@ -2416,8 +2416,8 @@
     "description": "One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: another dynamic attribute of the same type, whose value shows it. name is that dynamic attribute’s name."
   },
   "protocolBuilder.dynamicAttributesSection.inLabel": {
-    "defaultMessage": "the Label of this node type",
-    "description": "One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: the Label of the node type that it belongs to."
+    "defaultMessage": "the label of this node type",
+    "description": "One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: the label of the node type that it belongs to."
   },
   "protocolBuilder.dynamicAttributesSection.inStage": {
     "defaultMessage": "the stage “{name}”",
@@ -2425,7 +2425,7 @@
   },
   "protocolBuilder.dynamicAttributesSection.inUse": {
     "defaultMessage": "“{name}” cannot be deleted, because it is shown by {places}. Remove it from there first.",
-    "description": "Shown beside a dynamic attribute when the researcher tries to delete it while text still shows it. name is the dynamic attribute’s name. places is a list of where it is shown, such as: the stage “Who knows whom”, the Label, and the dynamic attribute “Nickname”."
+    "description": "Shown beside a dynamic attribute when the researcher tries to delete it while text still shows it. name is the dynamic attribute’s name. places is a list of where it is shown, such as: the stage “Who knows whom”, the label, and the dynamic attribute “Nickname”."
   },
   "protocolBuilder.dynamicAttributesSection.none": {
     "defaultMessage": "There are no dynamic attributes.",
@@ -2465,11 +2465,11 @@
   },
   "protocolBuilder.dynamicText.dyadSourceValue": {
     "defaultMessage": "First node: {attribute}",
-    "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that the Attribute button of a text editor opens): an attribute, the Label or a dynamic attribute of the first of two nodes that the text refers to, either the first node of a pair that a question asks about together or the first of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes."
+    "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that the Attribute button of a text editor opens): an attribute, the label or a dynamic attribute of the first of two nodes that the text refers to, either the first node of a pair that a question asks about together or the first of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes."
   },
   "protocolBuilder.dynamicText.dyadTargetValue": {
     "defaultMessage": "Second node: {attribute}",
-    "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that the Attribute button of a text editor opens): an attribute, the Label or a dynamic attribute of the second of two nodes that the text refers to, either the second node of a pair that a question asks about together or the second of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes."
+    "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that the Attribute button of a text editor opens): an attribute, the label or a dynamic attribute of the second of two nodes that the text refers to, either the second node of a pair that a question asks about together or the second of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes."
   },
   "protocolBuilder.dynamicText.elseIfNotRow": {
     "defaultMessage": "Else if not: {rules}",
@@ -2497,7 +2497,7 @@
   },
   "protocolBuilder.dynamicText.label": {
     "defaultMessage": "label",
-    "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that the Attribute button of a text editor opens): the Label of a node, which is shown on the node during the interview. Every node type has a Label, a dynamic attribute that the researcher can change. Shown on its own for the node that the text refers to, and as “First node: label” or “Second node: label” for one of two nodes. Written in lowercase, like the names that researchers give to dynamic attributes. A node is one entity in the network, which may not be a person."
+    "description": "Name of an inserted value, as it appears in the text and in the Attribute list (the list that the Attribute button of a text editor opens): the label of a node, which is shown on the node during the interview. Every node type has a label, a dynamic attribute that the researcher can change. Shown on its own for the node that the text refers to, and as “First node: label” or “Second node: label” for one of two nodes. Written in lowercase, like the names that researchers give to dynamic attributes. A node is one entity in the network, which may not be a person."
   },
   "protocolBuilder.dynamicText.logicBlockButton": {
     "defaultMessage": "Logic block",
@@ -2657,11 +2657,11 @@
   },
   "protocolBuilder.entityGroups.labelDescription": {
     "defaultMessage": "Text shown on the node",
-    "description": "Second line of the Label entry, the first entry of a node’s group in the list of what can be inserted into text. The Label is the text shown on the node during the interview."
+    "description": "Second line of the label entry, the first entry of a node’s group in the list of what can be inserted into text. The label is the text shown on the node during the interview."
   },
   "protocolBuilder.entityGroups.labelDescriptionPlaced": {
     "defaultMessage": "Text shown on the node being placed",
-    "description": "Second line of the Label entry in the list of what can be inserted into the prompt of a stage that places one node at a time (a bin stage set to Tap to place, or a map stage). The Label is the text shown during the interview on the node that the participant is placing."
+    "description": "Second line of the label entry in the list of what can be inserted into the prompt of a stage that places one node at a time (a bin stage set to Tap to place, or a map stage). The label is the text shown during the interview on the node that the participant is placing."
   },
   "protocolBuilder.entityGroups.node": {
     "defaultMessage": "Node",
@@ -2673,7 +2673,7 @@
   },
   "protocolBuilder.entityGroups.placesByDragging": {
     "defaultMessage": "Available when Placing nodes is set to Tap to place",
-    "description": "Shown under the Label of the node, which cannot be chosen, in the list of what can be inserted into the prompt of a bin stage. “Placing nodes” and “Tap to place” are the names of a setting of the stage and of one of its choices, and must match them. With “Drag and drop” the participant places many nodes at once, so the prompt is not about one node."
+    "description": "Shown under the label of the node, which cannot be chosen, in the list of what can be inserted into the prompt of a bin stage. “Placing nodes” and “Tap to place” are the names of a setting of the stage and of one of its choices, and must match them. With “Drag and drop” the participant places many nodes at once, so the prompt is not about one node."
   },
   "protocolBuilder.entityGroups.secondNode": {
     "defaultMessage": "Second node",
@@ -3317,7 +3317,7 @@
   },
   "protocolBuilder.functions.encryptedControl": {
     "defaultMessage": "An encrypted attribute cannot be used for this parameter.",
-    "description": "Shown under an entry that cannot be chosen in the list of values for a parameter of a function, such as the text that the function Find attribute looks for. The entry is an encrypted attribute, or a Label or dynamic attribute that may show one. Its answer cannot be read before the participant enters their passphrase, so it cannot be used for a parameter that determines which answer the function reads."
+    "description": "Shown under an entry that cannot be chosen in the list of values for a parameter of a function, such as the text that the function Find attribute looks for. The entry is an encrypted attribute, or a label or dynamic attribute that may show one. Its answer cannot be read before the participant enters their passphrase, so it cannot be used for a parameter that determines which answer the function reads."
   },
   "protocolBuilder.functions.example": {
     "defaultMessage": "For example, <b>{example}</b> becomes <b>{result}</b>.",
@@ -3941,11 +3941,11 @@
   },
   "protocolBuilder.labelPopover.chooseDescription": {
     "defaultMessage": "{end, select, first {The first node of a {edge} edge can be a node of any of these types. Changes apply to every node of the type that you choose.} other {The second node of a {edge} edge can be a node of any of these types. Changes apply to every node of the type that you choose.}}",
-    "description": "Explains the choice of a node type, in the settings that the Label pill of one end of an edge opens. end is first or second; edge is the name of the edge type, such as “Knows”."
+    "description": "Explains the choice of a node type, in the settings that the label pill of one end of an edge opens. end is first or second; edge is the name of the edge type, such as “Knows”."
   },
   "protocolBuilder.labelPopover.chooseTitle": {
     "defaultMessage": "Which node type’s label do you want to edit?",
-    "description": "Heading of the first step of the settings that the Label pill of one end of an edge opens. The ends of an edge can be nodes of several types, so the researcher first chooses which node type’s label to edit."
+    "description": "Heading of the first step of the settings that the label pill of one end of an edge opens. The ends of an edge can be nodes of several types, so the researcher first chooses which node type’s label to edit."
   },
   "protocolBuilder.labelPopover.connectedOn": {
     "defaultMessage": "{count, plural, one {Connected by {edge} edges on the stage {stages}} other {Connected by {edge} edges on the stages {stages}}}",
@@ -3953,11 +3953,11 @@
   },
   "protocolBuilder.labelPopover.everyNode": {
     "defaultMessage": "This is the label of every {type} node. Changes apply everywhere that a {type} node is labeled: on the node, in lists of nodes, and in every stage.",
-    "description": "Note in the settings of a node type’s label, which open when the researcher selects a Label pill in a text editor. type is the name of the node type, such as “Person”."
+    "description": "Note in the settings of a node type’s label, which open when the researcher selects a label pill in a text editor. type is the name of the node type, such as “Person”."
   },
   "protocolBuilder.labelPopover.title": {
     "defaultMessage": "Label of {type} nodes",
-    "description": "Heading of the settings of a node type’s label, which open when the researcher selects a Label pill in a text editor. type is the name of the node type, such as “Person”."
+    "description": "Heading of the settings of a node type’s label, which open when the researcher selects a label pill in a text editor. type is the name of the node type, such as “Person”."
   },
   "protocolBuilder.labelSection.placeholder": {
     "defaultMessage": "Write the label, or insert attributes and logic from the toolbar…",
@@ -4485,7 +4485,7 @@
   },
   "protocolBuilder.localizedTextNames.nodeTypeLabel": {
     "defaultMessage": "label",
-    "description": "Names the Label of a node type where its translatable string is listed without its translation, such as in the translation table. The Label is what is shown on every node of the type during the interview, such as the person’s name. Written in lowercase, like the names that researchers give to dynamic attributes."
+    "description": "Names the label of a node type where its translatable string is listed without its translation, such as in the translation table. The label is what is shown on every node of the type during the interview, such as the person’s name. Written in lowercase, like the names that researchers give to dynamic attributes."
   },
   "protocolBuilder.localizedTextNames.panelPosition": {
     "defaultMessage": "Panel {position, number}",

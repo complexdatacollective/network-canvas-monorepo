@@ -246,7 +246,7 @@ export const withDefaultNodeLabel = <D extends object>(
 };
 
 /**
- * A node type's Label after a change to the protocol's languages, with the
+ * A node type's label after a change to the protocol's languages, with the
  * conditions and functions that it then reads, or `undefined` where nothing
  * changes. Each language the protocol did not have gains the starting Label
  * as Network Canvas words it there (`catalogues`), where the Label has no

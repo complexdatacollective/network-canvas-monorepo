@@ -637,7 +637,7 @@ describe('codebook labels', () => {
 
   // A node type's `label` is its Label, the dynamic attribute that names each
   // node, not a translation of the type's name.
-  it('refuses a node type label that is not a Label', () => {
+  it('refuses a node type label that is not a label', () => {
     const path = [...person, 'label'];
     expect(failurePaths(withValueAt(path, 'Full name'))).toContain(
       pathKey(path),

@@ -95,7 +95,7 @@ describe('useCodebookDynamicAttributes', () => {
     });
   });
 
-  it('writes a node type’s Label with what it reads, and nothing that it does not', async () => {
+  it('writes a node type’s label with what it reads, and nothing that it does not', async () => {
     const harness = renderWrites();
     await harness.user.click(
       await screen.findByRole('button', { name: 'Save the label' }),

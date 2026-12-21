@@ -71,7 +71,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'What the Label pill of a node opens in the text of a stage: the label of the node’s type, edited as the node type editor edits it, with “Remove from this wording”. Changes reach the codebook when the popover closes, or with the stage inside a stage editor. For an end of an edge, whose node can be of any type, it first asks which node type’s label to edit.',
+          'What the label pill of a node opens in the text of a stage: the label of the node’s type, edited as the node type editor edits it, with “Remove from this wording”. Changes reach the codebook when the popover closes, or with the stage inside a stage editor. For an end of an edge, whose node can be of any type, it first asks which node type’s label to edit.',
       },
     },
   },

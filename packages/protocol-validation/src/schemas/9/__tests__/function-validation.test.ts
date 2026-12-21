@@ -43,7 +43,7 @@ const showing = (wording: string, name = 'Nickname') => ({
 const at = (...path: (string | number)[]) => path.join('.');
 
 describe('the functions of a node type', () => {
-  it('accepts the starting Label and its functions', () => {
+  it('accepts the starting label and its functions', () => {
     expect(problemsOf(protocolWithDefinitions())).toEqual([]);
   });
 
@@ -62,13 +62,13 @@ describe('the functions of a node type', () => {
     ).toContainEqual({
       path: at('codebook', 'node', PERSON, 'functions', FUNCTION, 'about'),
       message:
-        'In a node type’s Label and dynamic attributes, the "Node number" function must be about the node that they describe.',
+        'In a node type’s label and dynamic attributes, the "Node number" function must be about the node that they describe.',
     });
   });
 
   it.each([
     ['a text attribute', nodeValue('name')],
-    ['the Label', dynamicValueNameFor({ kind: 'label', role: 'node' })],
+    ['the label', dynamicValueNameFor({ kind: 'label', role: 'node' })],
     [
       'a dynamic attribute',
       dynamicValueNameFor({
@@ -106,17 +106,17 @@ describe('the functions of a node type', () => {
     [
       'a number attribute',
       nodeValue('age'),
-      'The "Initials" function can only take text as "Attribute": an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text.',
+      'The "Initials" function can only take text as "Attribute": an attribute that contains text, a label, a dynamic attribute, or the result of a function that gives text.',
     ],
     [
       'a function whose result is a number',
       functionName(OTHER_FUNCTION),
-      'The "Initials" function can only take text as "Attribute": an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text.',
+      'The "Initials" function can only take text as "Attribute": an attribute that contains text, a label, a dynamic attribute, or the result of a function that gives text.',
     ],
     [
       'an attribute of the participant',
       egoValue('egoName'),
-      'The "Initials" function can only read a value of the node that this node type’s Label and dynamic attributes describe.',
+      'The "Initials" function can only read a value of the node that this node type’s label and dynamic attributes describe.',
     ],
     [
       'an attribute that does not exist',
@@ -591,7 +591,7 @@ describe('rules that compare a function', () => {
     ]);
   });
 
-  it('refuses a rule on a function that reads a Label or a dynamic attribute, at any depth', () => {
+  it('refuses a rule on a function that reads a label or a dynamic attribute, at any depth', () => {
     const readsLabel = {
       [FUNCTION]: {
         function: 'initials',
@@ -612,7 +612,7 @@ describe('rules that compare a function', () => {
     ).toContainEqual({
       path: `${RULE}.function`,
       message:
-        'Rules cannot read a dynamic attribute or a Label, so this rule cannot use the "Initials" function, which reads one.',
+        'Rules cannot read a dynamic attribute or a label, so this rule cannot use the "Initials" function, which reads one.',
     });
   });
 });
@@ -829,7 +829,7 @@ describe('rules that ask whether a node is the participant', () => {
     );
   });
 
-  it('is refused in a node type’s Label', () => {
+  it('is refused in a node type’s label', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
@@ -913,7 +913,7 @@ describe('a rule about the participant in a node or an edge type’s definitions
           'type',
         ),
         message:
-          'A node type’s Label and dynamic attributes can test only the node itself, so they cannot use a rule about the participant. Remove this rule.',
+          'A node type’s label and dynamic attributes can test only the node itself, so they cannot use a rule about the participant. Remove this rule.',
       },
     ]);
   });
@@ -973,13 +973,13 @@ describe('the conditions of a node type', () => {
       {
         path: at('codebook', 'node', PERSON, 'conditions', CONDITION, 'about'),
         message:
-          'This condition must be about the node that the Label or dynamic attribute describes.',
+          'This condition must be about the node that the label or dynamic attribute describes.',
       },
     ]);
   });
 });
 
-// The interview works out a node's Label from the answers that a form's
+// The interview works out a node's label from the answers that a form's
 // logic shows, so the form's logic cannot read the Label first. Logic never
 // chooses by a Label or a dynamic attribute, nor by a function of one, as
 // rules never compare one.
@@ -1003,7 +1003,7 @@ describe('logic that chooses by a function', () => {
     `{${name}, select, missing {Their name?} other {Their name ({${name}})?}}`;
   const PROMPT = at('stages', 0, 'form', 'fields', 0, 'prompt', 'en');
 
-  it('refuses logic that chooses by a function of the Label', () => {
+  it('refuses logic that chooses by a function of the label', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
@@ -1025,7 +1025,7 @@ describe('logic that chooses by a function', () => {
       {
         path: PROMPT,
         message:
-          'This wording chooses between versions by the "Initials" function, but that function reads a Label or a dynamic attribute, so it cannot choose which version is shown.',
+          'This wording chooses between versions by the "Initials" function, but that function reads a label or a dynamic attribute, so it cannot choose which version is shown.',
       },
     ]);
   });
@@ -1062,12 +1062,12 @@ describe('logic that chooses by a function', () => {
       {
         path: PROMPT,
         message:
-          'This wording chooses between versions by the "Initials" function, but that function reads a Label or a dynamic attribute, so it cannot choose which version is shown.',
+          'This wording chooses between versions by the "Initials" function, but that function reads a label or a dynamic attribute, so it cannot choose which version is shown.',
       },
     ]);
   });
 
-  it('accepts text that shows a function of the Label', () => {
+  it('accepts text that shows a function of the label', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
@@ -1168,7 +1168,7 @@ describe('the values that a function’s parameters read', () => {
       {
         path: path(FUNCTION, 'search'),
         message:
-          'The "Find attribute" function can only take text as "Text to look for": an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text.',
+          'The "Find attribute" function can only take text as "Text to look for": an attribute that contains text, a label, a dynamic attribute, or the result of a function that gives text.',
       },
       {
         path: path(OTHER_FUNCTION, 'count'),
@@ -1203,7 +1203,7 @@ describe('the values that a function’s parameters read', () => {
     );
   });
 
-  it('refuses a search that reads an encrypted attribute, directly or through a Label that may show one', () => {
+  it('refuses a search that reads an encrypted attribute, directly or through a label that may show one', () => {
     const secret = {
       secret: { name: 'Secret', type: 'text', encrypted: true },
     };
@@ -1311,7 +1311,7 @@ describe('the values that a function’s parameters read', () => {
       {
         path: path(FUNCTION, 'search'),
         message:
-          'The "Find attribute" function cannot read an interview attribute, because a dynamic attribute, including the Label, cannot show one.',
+          'The "Find attribute" function cannot read an interview attribute, because a dynamic attribute, including the label, cannot show one.',
       },
     ]);
     expect(

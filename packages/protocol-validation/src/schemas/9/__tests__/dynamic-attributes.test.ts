@@ -149,7 +149,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
     ]);
   });
 
-  describe('and the Label, whose text may contain inline logic', () => {
+  describe('and the label, whose text may contain inline logic', () => {
     const accepted = (text: string) =>
       codebookProblemsOf(
         protocolWithDefinitions({
@@ -292,7 +292,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
       ]);
     });
 
-    it('through the Label', () => {
+    it('through the label', () => {
       expect(
         codebookProblemsOf(
           protocolWithDefinitions({
@@ -335,7 +335,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
     });
   });
 
-  it('may show the Label and other dynamic attributes of its type', () => {
+  it('may show the label and other dynamic attributes of its type', () => {
     expect(
       codebookProblemsOf(
         protocolWithDefinitions({
@@ -414,7 +414,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
         ({ path }) => path.join('.').startsWith(at),
       );
 
-    it('expects the text of a dynamic attribute and of the Label in every language, as other text', () => {
+    it('expects the text of a dynamic attribute and of the label in every language, as other text', () => {
       const protocol = protocolWithDefinitions({
         locales: BILINGUAL,
         person: {
@@ -585,7 +585,7 @@ describe('the dynamic attributes of a codebook entity type', () => {
     });
   });
 
-  it('collects its text, and the Label’s, as text of the type', () => {
+  it('collects its text, and the label’s, as text of the type', () => {
     const protocol = protocolWithDefinitions({
       person: {
         label: { en: 'Someone' },

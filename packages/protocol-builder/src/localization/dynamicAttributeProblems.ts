@@ -16,7 +16,7 @@ const messages = defineMessages({
     defaultMessage:
       'A dynamic attribute cannot show itself, either directly or through another dynamic attribute.',
     description:
-      'Shown under the value of a dynamic attribute, or of a node type’s label, whose wording shows that same dynamic attribute, either directly or through the wording of another dynamic attribute that shows it. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant; every node type has one called Label.',
+      'Shown under the value of a dynamic attribute, or of a node type’s label, whose wording shows that same dynamic attribute, either directly or through the wording of another dynamic attribute that shows it. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant; every node type has one called label.',
   },
   valueRequired: {
     id: 'protocolBuilder.dynamicAttributeProblem.valueRequired',

@@ -150,7 +150,7 @@ describe('a text Network Canvas words, in the translation table', () => {
     await waitFor(() => expect(title).toHaveAttribute('aria-invalid', 'true'));
   });
 
-  it('starts the Label of a node type in a language that Network Canvas does not word from the logic of its English wording', () => {
+  it('starts the label of a node type in a language that Network Canvas does not word from the logic of its English wording', () => {
     renderTranslationTable({
       ...study(),
       localization: { defaultLocale: 'en', locales: ['en', 'ja'] },
@@ -161,7 +161,7 @@ describe('a text Network Canvas words, in the translation table', () => {
       .getAllByRole('rowheader')
       .find((each) => each.firstElementChild?.textContent === 'label');
     const row = header?.closest('tr');
-    if (!row) throw new Error('expected the Label row');
+    if (!row) throw new Error('expected the label row');
     const japanese = within(row).getAllByRole('cell')[1];
     const starting = japanese?.querySelector('[data-starting-translation]');
     if (!starting) throw new Error('expected the English wording’s logic');

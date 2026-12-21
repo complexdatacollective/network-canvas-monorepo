@@ -259,7 +259,7 @@ describe('getIsUsed', () => {
     expect(result[variable6]).toBe(false);
   });
 
-  describe('a node type’s Label and dynamic attributes', () => {
+  describe('a node type’s label and dynamic attributes', () => {
     const INITIALS = testVariableId('initials');
     const stateWithPerson = (person: Record<string, unknown>) =>
       asState({
@@ -277,7 +277,7 @@ describe('getIsUsed', () => {
     const shown = (variableId: string) =>
       dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
 
-    it('counts the attributes that a custom Label shows, and those that a dynamic attribute reads through a function', () => {
+    it('counts the attributes that a custom label shows, and those that a dynamic attribute reads through a function', () => {
       const result = getIsUsed(
         stateWithPerson({
           label: { en: `{${shown(variable1)}}` },
@@ -303,7 +303,7 @@ describe('getIsUsed', () => {
       expect(result[variable3]).toBe(false);
     });
 
-    it('counts no attribute for the starting Label', () => {
+    it('counts no attribute for the starting label', () => {
       const result = getIsUsed(
         stateWithPerson(defaultNodeLabel(englishNodeLabelWording())),
       );

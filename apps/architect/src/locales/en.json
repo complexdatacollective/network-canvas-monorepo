@@ -632,8 +632,8 @@
     "description": "Entry in the Used In cell of a codebook node type: an edge type lists this node type in its allowed connections (the pairs of node types that edges of that type may connect). name is that edge type's name. Read by the researcher."
   },
   "architect.codebook.usage.label": {
-    "defaultMessage": "Used in the Label of \"{type}\"",
-    "description": "Entry in the Used In cell of a codebook attribute: the Label of a node type shows the attribute, or uses it to choose between versions of its wording. The Label is the dynamic attribute that labels each node of the type. type is the node type's name."
+    "defaultMessage": "Used in the label of \"{type}\"",
+    "description": "Entry in the Used In cell of a codebook attribute: the label of a node type shows the attribute, or uses it to choose between versions of its wording. The label is the dynamic attribute that labels each node of the type. type is the node type's name."
   },
   "architect.codebook.usage.shape": {
     "defaultMessage": "Used in shape settings for \"{name}\"",

@@ -158,7 +158,7 @@ const placeOf = (
  * it: a condition through the functions its rules compare; a function
  * through every value that its parameters read; a dynamic attribute through its
  * text, in every language, read where its entity type's text is; and a
- * node's Label through its node type's Label (`nodeLabelDefinition`), which
+ * node's label through its node type's Label (`nodeLabelDefinition`), which
  * is the type's own text, read so too. The one walk of what text reads: every decision
  * of what to supply text with, or of what it depends on, follows names
  * through it.

@@ -1446,7 +1446,7 @@ describe('setTranslations', () => {
     expect((await validateProtocol(saved)).success).toBe(true);
   });
 
-  it('keeps the conditions and functions that a node type’s Label and dynamic attributes read, and removes only those that nothing reads', () => {
+  it('keeps the conditions and functions that a node type’s label and dynamic attributes read, and removes only those that nothing reads', () => {
     const PERSON = testTypeId('person');
     const NICKNAME = testVariableId('nickname');
     const KNOWN = testId('condition/known');

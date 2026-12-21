@@ -118,7 +118,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Chooses the function whose result a rule compares, such as Node number or Find attribute (name), from the same groups as the Insert attribute menu, without the values that text shows. A function with parameters shows them before it is used; a rule cannot read a Label or a dynamic attribute in them. Choosing one adds a new use of the function, and each function nested in its parameters, to the owner of the rule, and the rule stores its id.',
+          'Chooses the function whose result a rule compares, such as Node number or Find attribute (name), from the same groups as the Insert attribute menu, without the values that text shows. A function with parameters shows them before it is used; a rule cannot read a label or a dynamic attribute in them. Choosing one adds a new use of the function, and each function nested in its parameters, to the owner of the rule, and the rule stores its id.',
       },
     },
   },

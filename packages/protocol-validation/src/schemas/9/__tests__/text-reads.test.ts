@@ -48,7 +48,7 @@ const namesOf = (reads: ReturnType<typeof textReads>) =>
   reads.map(({ name }) => name);
 
 describe('textReads', () => {
-  it('reads the starting Label’s fixed definitions where a dynamic attribute shows the Label', () => {
+  it('reads the starting label’s fixed definitions where a dynamic attribute shows the label', () => {
     // A Dyad Census prompt "Regarding {node_label}", written as a dynamic
     // attribute of a type that has the starting Label.
     const codebook = codebookWith(
@@ -77,7 +77,7 @@ describe('textReads', () => {
     );
   });
 
-  it('reads a researcher’s Label through its dynamic attributes and the values its functions take', () => {
+  it('reads a researcher’s label through its dynamic attributes and the values its functions take', () => {
     const functions: Functions = {
       [INITIALS]: { function: 'initials', from: { value: dynamic(TITLE) } },
     };

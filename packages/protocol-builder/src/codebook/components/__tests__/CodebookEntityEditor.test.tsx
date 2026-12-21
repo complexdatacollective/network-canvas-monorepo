@@ -571,7 +571,7 @@ describe('CodebookEntityEditor', () => {
    * attributes, and the conditions and functions that their text reads,
    * exactly as they are.
    */
-  it('saves a node type’s Label, dynamic attributes, conditions and functions unchanged when another property changes', async () => {
+  it('saves a node type’s label, dynamic attributes, conditions and functions unchanged when another property changes', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<SubmitEntity>(async () => applied());
     const INITIALS = testId('function/initials');
@@ -755,7 +755,7 @@ describe('CodebookEntityEditor', () => {
   });
 });
 
-describe('a node type’s Label', () => {
+describe('a node type’s label', () => {
   const NICKNAME = testVariableId('nickname');
   const MOOD = testId('dynamic attribute/mood');
   const UNUSED_CONDITION = testId('condition/unused');
@@ -827,7 +827,7 @@ describe('a node type’s Label', () => {
     expect(onSubmit.mock.calls[0]?.[0]).toEqual({ ...kept, name: 'Adult' });
   });
 
-  it('opened to the Label, opens its dialog at once, with its name shown and fixed', async () => {
+  it('opened to the label, opens its dialog at once, with its name shown and fixed', async () => {
     render(
       <CodebookEntityEditor
         mode="update"
@@ -849,7 +849,7 @@ describe('a node type’s Label', () => {
     expect(name).toHaveValue('label');
     expect(name).toBeDisabled();
   });
-  it('refuses to save a Label that has no wording, and says what to do instead', async () => {
+  it('refuses to save a label that has no wording, and says what to do instead', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<SubmitEntity>(async () => applied());
     renderEditor({ ...LABELLED, label: {} }, onSubmit);
@@ -863,7 +863,7 @@ describe('a node type’s Label', () => {
     ).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
   });
-  it('refuses to save a Label with an “If” that has no rules, and names the Label', async () => {
+  it('refuses to save a label with an “If” that has no rules, and names the label', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<SubmitEntity>(async () => applied());
     const RULELESS = testId('condition/ruleless');
@@ -965,7 +965,7 @@ describe('the dynamic attributes of an entity type', () => {
       screen.getByRole('button', { name: 'Delete dynamic attribute Mood' }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '“Mood” cannot be deleted, because it is shown by the Label of this node type.',
+      '“Mood” cannot be deleted, because it is shown by the label of this node type.',
     );
 
     await user.click(

@@ -369,7 +369,7 @@ const usedInCell = (variableId: string) =>
   within(section(`variable-${variableId}`)).getAllByRole('cell')[2];
 
 describe('printable summary codebook', () => {
-  it('prints a node type’s own Label, with its inline logic as versions', () => {
+  it('prints a node type’s own label, with its inline logic as versions', () => {
     renderCodebook();
     const person = section(`entity-${TEXT_PERSON}`);
     expect(within(person).getByText('label')).toBeVisible();
@@ -379,7 +379,7 @@ describe('printable summary codebook', () => {
     expect(person).toHaveTextContent(/Friend/);
   });
 
-  it('prints the starting Label as any Label, with its inline logic as versions', () => {
+  it('prints the starting label as any label, with its inline logic as versions', () => {
     renderCodebook();
     const place = section(`entity-${TEXT_PLACE}`);
     expect(within(place).getByText('label')).toBeVisible();
@@ -394,12 +394,12 @@ describe('printable summary codebook', () => {
     expect(ego.getByText(/Hello/)).toBeVisible();
   });
 
-  it('names the Label or dynamic attribute that uses an attribute in Used In', () => {
+  it('names the label or dynamic attribute that uses an attribute in Used In', () => {
     renderCodebook();
     expect(usedInCell(NICKNAME)).toHaveTextContent(
-      'Used in the Label of "Person"',
+      'Used in the label of "Person"',
     );
-    expect(usedInCell(SHY)).toHaveTextContent('Used in the Label of "Person"');
+    expect(usedInCell(SHY)).toHaveTextContent('Used in the label of "Person"');
     expect(usedInCell(EGO_NICKNAME)).toHaveTextContent(
       'Used in the participant’s dynamic attribute "greeting"',
     );

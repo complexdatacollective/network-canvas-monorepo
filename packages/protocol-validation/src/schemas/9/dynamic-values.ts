@@ -56,7 +56,7 @@ import { isSameOptionValue } from './variables/variable.ts';
  *   entity: a node or edge form's fields, and the question a Categorical Bin
  *   asks about the node just put in its "other" bin;
  * - `codebookDefinition`, the text of a codebook entity type's definitions:
- *   a node type's own Label and any entity type's dynamic attributes, shown
+ *   a node type's own label and any entity type's dynamic attributes, shown
  *   wherever text shows them. They read only their own entity (its
  *   attributes, Label, dynamic attributes, conditions and functions) and
  *   today's date, so that they never depend on the stage and an exporter
@@ -664,7 +664,7 @@ const foreignToCodebook = (
 export const CODEBOOK_OWN_ENTITY: Readonly<
   Record<NonNullable<DynamicValueSiteContext['codebookEntity']>, string>
 > = {
-  node: 'the node that this node type’s Label and dynamic attributes describe',
+  node: 'the node that this node type’s label and dynamic attributes describe',
   edge: 'the edge that this edge type’s dynamic attributes describe',
   ego: 'the participant',
 };
@@ -999,7 +999,7 @@ export const dynamicValueStatus = (
         problem:
           context.codebookEntity === undefined
             ? `cannot use ${description} in this wording`
-            : `cannot use ${description}: a dynamic attribute, including the Label, cannot show an interview attribute`,
+            : `cannot use ${description}: a dynamic attribute, including the label, cannot show an interview attribute`,
       };
     }
     const problem = withoutCases();
@@ -1127,7 +1127,7 @@ export const dynamicValueStatus = (
         numeric,
         optional: !numeric || absent,
         ...(readsWording && {
-          unchoosable: `This wording chooses between versions by ${description}, but that function reads a Label or a dynamic attribute, so it cannot choose which version is shown.`,
+          unchoosable: `This wording chooses between versions by ${description}, but that function reads a label or a dynamic attribute, so it cannot choose which version is shown.`,
         }),
       },
     };

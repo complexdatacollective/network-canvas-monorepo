@@ -124,7 +124,7 @@ describe('ConditionSchema', () => {
   });
 });
 
-describe('a node type’s Label', () => {
+describe('a node type’s label', () => {
   it('is required on every node type', () => {
     const protocol = protocolWithDefinitions();
     const nodeTypes: Record<string, Record<string, unknown>> = protocol.codebook
@@ -135,7 +135,7 @@ describe('a node type’s Label', () => {
     ]);
   });
 
-  it('may be the starting Label', () => {
+  it('may be the starting label', () => {
     expect(personProblems(defaultNodeLabel(englishNodeLabelWording()))).toEqual(
       [],
     );

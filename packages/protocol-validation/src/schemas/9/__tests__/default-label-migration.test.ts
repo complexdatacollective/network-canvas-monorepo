@@ -28,7 +28,7 @@ const nodeTypesOf = (protocol: unknown): [string, unknown][] => {
   return isRecord(types) ? Object.entries(types) : [];
 };
 
-describe('the starting Label, in the 8 to 9 migration', () => {
+describe('the starting label, in the 8 to 9 migration', () => {
   it('is written into every node type', () => {
     const document = asSchema8Protocol(completeProtocol());
     expect(nodeTypesOf(document).length).toBeGreaterThan(1);
@@ -61,7 +61,7 @@ describe('the starting Label, in the 8 to 9 migration', () => {
     );
   });
 
-  it('stores the starting Label in English, and the definitions it reads', () => {
+  it('stores the starting label in English, and the definitions it reads', () => {
     const document = asSchema8Protocol(completeProtocol());
     const migrated = migrateProtocol(document, 9, readableDataFiles(document));
     const { label, conditions, functions } = startingLabel();
@@ -193,7 +193,7 @@ const defaultLabelChoice = (variables: [string, Variable][]) => {
   return undefined;
 };
 
-describe("the starting Label on the repository's protocols", () => {
+describe("the starting label on the repository's protocols", () => {
   const types = corpus.flatMap((source) => {
     const protocol: unknown = JSON.parse(
       readFileSync(path.join(protocolsRoot, source, 'protocol.json'), 'utf8'),

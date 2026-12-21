@@ -30,7 +30,7 @@ describe('textPlaceOf', () => {
     });
   });
 
-  it('reads a node type’s Label and the text of each codebook entity type’s dynamic attributes as text of the type', () => {
+  it('reads a node type’s label and the text of each codebook entity type’s dynamic attributes as text of the type', () => {
     const PERSON_TYPE = ['codebook', 'node', 'person'] as const;
     const KNOWS_TYPE = ['codebook', 'edge', 'knows'] as const;
     const EGO = ['codebook', 'ego'] as const;

@@ -529,7 +529,7 @@ test.describe('the translation table, for the codebook', () => {
     );
   });
 
-  test('has a row for the starting Label of a node type, under the node type', async ({
+  test('has a row for the starting label of a node type, under the node type', async ({
     architectPage: page,
     seed,
   }) => {
@@ -556,7 +556,7 @@ test.describe('the translation table, for the codebook', () => {
     ).toHaveCount(1);
   });
 
-  test("has a row for a node type's own Label, under the node type", async ({
+  test("has a row for a node type's own label, under the node type", async ({
     architectPage: page,
     seed,
   }) => {

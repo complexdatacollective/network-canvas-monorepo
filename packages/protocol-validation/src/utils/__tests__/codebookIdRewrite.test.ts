@@ -75,7 +75,7 @@ const protocol = () => ({
 });
 
 describe('rewriteCodebookIds and a codebook entity type’s definitions', () => {
-  it('finds the attributes that the Label and a dynamic attribute show, and that a function reads', () => {
+  it('finds the attributes that the label and a dynamic attribute show, and that a function reads', () => {
     const hits = [
       ...walkSchemaReferences(ProtocolStructureSchema, protocol()),
     ].filter(isAttributeHit);
@@ -94,7 +94,7 @@ describe('rewriteCodebookIds and a codebook entity type’s definitions', () => 
     );
   });
 
-  it('renames the attributes that the Label and a dynamic attribute show, the attribute that a function reads, and the node type that a function counts', () => {
+  it('renames the attributes that the label and a dynamic attribute show, the attribute that a function reads, and the node type that a function counts', () => {
     const copy = protocol();
     rewriteCodebookIds(ProtocolStructureSchema, copy, {
       typeId: renamedId,

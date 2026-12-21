@@ -62,7 +62,7 @@ const optionValues = () =>
     .map((option) => option.getAttribute('data-attribute-id'));
 
 describe('the attribute list', () => {
-  it('opens on the node’s Label, highlighted, with what it is', async () => {
+  it('opens on the node’s label, highlighted, with what it is', async () => {
     renderList();
     const [first] = screen.getAllByRole('option');
     expect(first).toHaveAttribute('data-attribute-id', 'node_label');
@@ -72,7 +72,7 @@ describe('the attribute list', () => {
     await waitFor(() => expect(first).toHaveAttribute('data-highlighted'));
     // The Label's group is named for a screen reader but draws no subheading.
     expect(
-      screen.getByRole('group', { name: 'Node, Label' }),
+      screen.getByRole('group', { name: 'Node, label' }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Label', { selector: 'span.uppercase' })).toBe(
       null,

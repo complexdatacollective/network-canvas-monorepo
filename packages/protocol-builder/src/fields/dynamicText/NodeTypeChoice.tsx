@@ -17,14 +17,14 @@ const messages = defineMessages({
     id: 'protocolBuilder.labelPopover.chooseTitle',
     defaultMessage: 'Which node type’s label do you want to edit?',
     description:
-      'Heading of the first step of the settings that the Label pill of one end of an edge opens. The ends of an edge can be nodes of several types, so the researcher first chooses which node type’s label to edit.',
+      'Heading of the first step of the settings that the label pill of one end of an edge opens. The ends of an edge can be nodes of several types, so the researcher first chooses which node type’s label to edit.',
   },
   chooseDescription: {
     id: 'protocolBuilder.labelPopover.chooseDescription',
     defaultMessage:
       '{end, select, first {The first node of a {edge} edge can be a node of any of these types. Changes apply to every node of the type that you choose.} other {The second node of a {edge} edge can be a node of any of these types. Changes apply to every node of the type that you choose.}}',
     description:
-      'Explains the choice of a node type, in the settings that the Label pill of one end of an edge opens. end is first or second; edge is the name of the edge type, such as “Knows”.',
+      'Explains the choice of a node type, in the settings that the label pill of one end of an edge opens. end is first or second; edge is the name of the edge type, such as “Knows”.',
   },
   connectedOn: {
     id: 'protocolBuilder.labelPopover.connectedOn',

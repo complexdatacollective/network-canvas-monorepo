@@ -60,7 +60,7 @@ export type VariablePickerGroup = Readonly<{
   label: string;
   /**
    * Whether `label` is only said by a screen reader, not drawn: the group of
-   * a node's Label, which opens its entity's groups under the entity's own
+   * a node's label, which opens its entity's groups under the entity's own
    * heading.
    */
   labelHidden?: boolean;

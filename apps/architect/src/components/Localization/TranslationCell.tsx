@@ -1306,7 +1306,7 @@ const useDynamicSite = (
       conditions === undefined || functions === undefined
         ? undefined
         : { conditions: conditions.values, functions: functions.values };
-    // A node type's Label and the text of an entity type's dynamic
+    // A node type's label and the text of an entity type's dynamic
     // attributes read only their own entity, whatever stage shows them.
     const definitionOf =
       site === 'codebookDefinition' ? codebookEntityAt(stablePath) : undefined;

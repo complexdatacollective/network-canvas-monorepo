@@ -187,7 +187,7 @@ describe('the codebook’s editors', () => {
     );
   });
 
-  it('lists each node type’s Label first', () => {
+  it('lists each node type’s label first', () => {
     renderCodebook({}, (protocol) => {
       const person = protocol.codebook.node?.[PERSON];
       if (person === undefined) throw new Error('No Person node type.');
@@ -217,11 +217,11 @@ describe('the codebook’s editors', () => {
     ).toBeInTheDocument();
   });
 
-  it('opens a node type’s Label from its row, in the dialog that edits a dynamic attribute', async () => {
+  it('opens a node type’s label from its row, in the dialog that edits a dynamic attribute', async () => {
     const { user } = renderCodebook();
 
     await user.click(
-      screen.getByRole('button', { name: 'Edit the Label of person' }),
+      screen.getByRole('button', { name: 'Edit the label of person' }),
     );
     await screen.findByRole('dialog', { name: 'Edit this node type' });
     const dialog = await screen.findByRole('dialog', {

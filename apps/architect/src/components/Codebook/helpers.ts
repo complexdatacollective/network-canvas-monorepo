@@ -58,9 +58,9 @@ const extraMessages = defineMessages({
   },
   label: {
     id: 'architect.codebook.usage.label',
-    defaultMessage: 'Used in the Label of "{type}"',
+    defaultMessage: 'Used in the label of "{type}"',
     description:
-      "Entry in the Used In cell of a codebook attribute: the Label of a node type shows the attribute, or uses it to choose between versions of its wording. The Label is the dynamic attribute that labels each node of the type. type is the node type's name.",
+      "Entry in the Used In cell of a codebook attribute: the label of a node type shows the attribute, or uses it to choose between versions of its wording. The label is the dynamic attribute that labels each node of the type. type is the node type's name.",
   },
   dynamicAttribute: {
     id: 'architect.codebook.usage.dynamicAttribute',

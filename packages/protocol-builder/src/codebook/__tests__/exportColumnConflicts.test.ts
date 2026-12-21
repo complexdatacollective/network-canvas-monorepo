@@ -787,14 +787,14 @@ describe('the name of an entity type', () => {
   });
 });
 
-describe('the Label of a new node type', () => {
+describe('the label of a new node type', () => {
   const draft = withDefaultNodeLabel({
     name: 'Person',
     color: 'node-color-seq-1',
     shape: { default: 'circle' },
   });
 
-  it('keeps the starting Label that the draft brings, and the definitions that it reads', () => {
+  it('keeps the starting label that the draft brings, and the definitions that it reads', () => {
     const document = documentForNewEntity({ subject: NODE, draft });
 
     expect(document.label).toEqual(draft.label);
@@ -823,7 +823,7 @@ describe('the Label of a new node type', () => {
     expect(document.functions).toEqual({ ...draft.functions, [own]: use });
   });
 
-  it('keeps a Label the draft brings', () => {
+  it('keeps a label the draft brings', () => {
     const label = { en: '**Someone**' };
     const document = documentForNewEntity({
       subject: NODE,
@@ -834,13 +834,13 @@ describe('the Label of a new node type', () => {
     expect(document).not.toHaveProperty('conditions');
   });
 
-  it('gives the participant no Label', () => {
+  it('gives the participant no label', () => {
     expect(
       documentForNewEntity({ subject: EGO, draft: {} }),
     ).not.toHaveProperty('label');
   });
 
-  it('opens the editor for a new node type with the starting Label', () => {
+  it('opens the editor for a new node type with the starting label', () => {
     const wording = englishNodeLabelWording();
     expect(newEntityDraft('node', 0, wording)).toMatchObject(
       defaultNodeLabel(wording),
@@ -850,7 +850,7 @@ describe('the Label of a new node type', () => {
 });
 
 describe('a node type save', () => {
-  it('keeps the Label, dynamic attributes, conditions and functions exactly as they are', () => {
+  it('keeps the label, dynamic attributes, conditions and functions exactly as they are', () => {
     const own = testId('own');
     const [condition] = Object.values(DEFAULT_NODE_LABEL.conditions);
     const [use] = Object.values(DEFAULT_NODE_LABEL.functions);

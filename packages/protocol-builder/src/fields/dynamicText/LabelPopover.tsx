@@ -49,12 +49,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * The popover that a node's Label pill in a stage's text opens: the Label
+ * The popover that a node's label pill in a stage's text opens: the Label
  * of the node's type, edited as the node type editor's Dynamic attributes
  * section edits it, with a note that it is the label of every node of the
  * type, and “Remove from this wording”. For an
  * end of an edge, whose node can be of any type, it first asks which node
- * type's Label to edit: the types that the protocol's stages connect with
+ * type's label to edit: the types that the protocol's stages connect with
  * the edge type (`edgeEndNodeTypes`), or every node type where none does.
  * Changes are kept with the stage, or written to the codebook outside one,
  * when the popover closes (`useCodebookDynamicAttributes`).

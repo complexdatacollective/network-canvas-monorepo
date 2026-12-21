@@ -80,7 +80,7 @@ const outline = (groups: ReturnType<typeof entityGroups>) =>
   }));
 
 describe('the groups of the Insert attribute menu', () => {
-  it('lists each entity’s Label, attributes, dynamic attributes and functions, then the interview’s, then the functions about no entity', () => {
+  it('lists each entity’s label, attributes, dynamic attributes and functions, then the interview’s, then the functions about no entity', () => {
     expect(
       outline(
         entityGroups(enIntl, sourceAt(), { values: true, functions: true }),
@@ -153,7 +153,7 @@ describe('the groups of the Insert attribute menu', () => {
     ]);
   });
 
-  it('opens a node’s group with its Label, saying what it is, and the node being placed as that node', () => {
+  it('opens a node’s group with its label, saying what it is, and the node being placed as that node', () => {
     const [first] = entityGroups(enIntl, sourceAt(), {
       values: true,
       functions: true,
@@ -180,7 +180,7 @@ describe('the groups of the Insert attribute menu', () => {
     );
   });
 
-  it('lists a node that the stage offers only in another setting, first, with its Label disabled and the reason', () => {
+  it('lists a node that the stage offers only in another setting, first, with its label disabled and the reason', () => {
     const groups = entityGroups(enIntl, sourceAt(['ego']), {
       values: true,
       functions: true,
@@ -304,7 +304,7 @@ describe('the groups of the Insert attribute menu', () => {
 
   // Validation accepts First letters and Initials of an edge end's Label,
   // and the interview reads them, so the menu offers them too.
-  it('offers the ends of an edge First letters and Initials of their Label', () => {
+  it('offers the ends of an edge First letters and Initials of their label', () => {
     const source = sourceAt(['edgeFrom', 'edgeTo']);
     const groups = entityGroups(enIntl, source, {
       values: true,
@@ -447,7 +447,7 @@ describe('the values that a parameter of a function can read', () => {
     expect(listed(groups)).toContain('Name');
   });
 
-  it('leave out Labels and dynamic attributes where they cannot be read, as in a rule', () => {
+  it('leave out labels and dynamic attributes where they cannot be read, as in a rule', () => {
     const groups = entityGroups(
       enIntl,
       { ...sourceAt(), readsDynamicAttributes: false },

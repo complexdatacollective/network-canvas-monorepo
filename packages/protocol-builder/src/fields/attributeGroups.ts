@@ -36,7 +36,7 @@ export const attributeGroupMessages = defineMessages({
     id: 'protocolBuilder.attributeGroups.dynamic',
     defaultMessage: 'Dynamic attributes',
     description:
-      'Heading in the list of what can be inserted into text, above the dynamic attributes of one node, edge or the participant. A node’s Label is not listed here: it is listed first, in a group of its own. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant, such as a nickname or a short description, and that can be shown wherever an attribute can be shown.',
+      'Heading in the list of what can be inserted into text, above the dynamic attributes of one node, edge or the participant. A node’s label is not listed here: it is listed first, in a group of its own. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant, such as a nickname or a short description, and that can be shown wherever an attribute can be shown.',
   },
 });
 

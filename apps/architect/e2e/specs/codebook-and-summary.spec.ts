@@ -732,7 +732,7 @@ async function editPersonType(page: Page) {
   return dialog;
 }
 
-test.describe('the Label of a node type', () => {
+test.describe('the label of a node type', () => {
   test('is the first of its dynamic attributes, and is edited in the dynamic attribute dialog, whose name it cannot change', async ({
     architectPage: page,
     seed,
@@ -740,7 +740,7 @@ test.describe('the Label of a node type', () => {
     await seed(protocolWithCensus());
     const before = (await readProtocolJson(page)).codebook.node?.[PERSON_TYPE]
       ?.label;
-    if (before === undefined) throw new Error('the type has a Label');
+    if (before === undefined) throw new Error('the type has a label');
     const dialog = await editPersonType(page);
 
     // Listed first, with no Delete.
@@ -751,7 +751,7 @@ test.describe('the Label of a node type', () => {
     await expect(first).toContainText('label');
     await expect(first.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
 
-    await dialog.getByRole('button', { name: 'Edit the Label' }).click();
+    await dialog.getByRole('button', { name: 'Edit the label' }).click();
     const labelDialog = page.getByRole('dialog', {
       name: 'Edit this dynamic attribute',
     });

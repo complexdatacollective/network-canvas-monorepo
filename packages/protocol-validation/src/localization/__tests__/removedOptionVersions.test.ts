@@ -172,7 +172,7 @@ describe('withoutRemovedOptionVersions', () => {
     expect(withoutRemovedOptionVersions(protocol, MOOD_ID, [])).toBe(protocol);
   });
 
-  it('removes the versions that the text of a node type’s dynamic attribute and own Label write for a deleted option', () => {
+  it('removes the versions that the text of a node type’s dynamic attribute and own label write for a deleted option', () => {
     const attributeId = testId('closeness wording');
     const text = (closeVersion: string) =>
       `{${NODE_CLOSE}, select, missing {someone}${closeVersion} other {someone}}`;

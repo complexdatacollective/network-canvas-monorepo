@@ -570,7 +570,7 @@ const filledBranches = (
 /**
  * One translation of text with values, read-only, for a place that shows
  * text rather than editing it (a cell of the translation table): its words,
- * with each value as a pill (a function's, a Label's and a dynamic
+ * with each value as a pill (a function's, a label's and a dynamic
  * attribute's as their editor draws them), each piece of inline logic as
  * the pill of its versions, and each logic block as its branches, each
  * labelled with the case in which it is shown.

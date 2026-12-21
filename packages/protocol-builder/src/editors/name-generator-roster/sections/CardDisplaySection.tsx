@@ -64,7 +64,7 @@ export const cardDisplayMessages = defineMessages({
   titledByName: {
     id: 'protocolBuilder.cardDisplay.titledByName',
     defaultMessage:
-      'Each card is titled with the node type’s <strong>Label</strong>. These attributes appear beneath it.',
+      'Each card is titled with the node type’s <strong>label</strong>. These attributes appear beneath it.',
     description:
       'Notice above the list saying what titles a card, so that a researcher does not add the same attribute a second time. Label is the name of the node type setting that says what each node is called; it is written with a capital letter as the name of that setting. The strong tag emphasises that word; move the tag with the word it marks.',
   },

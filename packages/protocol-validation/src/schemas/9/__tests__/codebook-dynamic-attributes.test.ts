@@ -39,7 +39,7 @@ const title = dynamicValueNameFor({
 const initials = dynamicValueNameFor({ kind: 'function', id: INITIALS });
 const known = dynamicValueNameFor({ kind: 'condition', conditionId: KNOWN });
 
-describe('a node type’s Label', () => {
+describe('a node type’s label', () => {
   it('is text of its own', () => {
     expect(CodebookTextSchema.parse({ en: `**{${NICKNAME}}** 🌟` })).toEqual({
       en: `**{${NICKNAME}}** 🌟`,
@@ -129,7 +129,7 @@ describe('the definitions of one codebook entity type', () => {
     },
   } as const;
 
-  it('are its dynamic attributes and its Label', () => {
+  it('are its dynamic attributes and its label', () => {
     const label = { en: `{${pronoun}}` };
     const definitions = codebookDefinitionsOf({
       label,
@@ -142,7 +142,7 @@ describe('the definitions of one codebook entity type', () => {
     expect(codebookDefinitionsOf(undefined)).toEqual({});
   });
 
-  it('each have the text of a dynamic attribute, or of a node type’s own Label', () => {
+  it('each have the text of a dynamic attribute, or of a node type’s own label', () => {
     expect(codebookTextOf({ name: 'Pronoun', text: { en: 'they' } })).toEqual({
       en: 'they',
     });
@@ -184,7 +184,7 @@ describe('the definitions of one codebook entity type', () => {
     ).toBe(true);
   });
 
-  it('find a definition that shows itself through the Label and a function', () => {
+  it('find a definition that shows itself through the label and a function', () => {
     const definitions = {
       [LABEL_DEFINITION_KEY]: { en: `{${initials}}` },
       [TITLE]: { name: 'Title', text: { en: `{${LABEL}}` } },

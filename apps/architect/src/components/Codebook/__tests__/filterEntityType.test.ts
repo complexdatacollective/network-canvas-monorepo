@@ -147,7 +147,7 @@ describe('filterEntityType', () => {
     };
     const withDefinition = { entity: 'node' as const, definition, intl };
 
-    it('lists the Label and every dynamic attribute when no filter is active', () => {
+    it('lists the label and every dynamic attribute when no filter is active', () => {
       const result = filterEntityType(variables, {
         ...withDefinition,
         name: 'Person',
@@ -181,7 +181,7 @@ describe('filterEntityType', () => {
       });
     });
 
-    it('keeps a node type whose only match is its Label', () => {
+    it('keeps a node type whose only match is its label', () => {
       const result = filterEntityType(variables, {
         ...withDefinition,
         name: 'Person',
@@ -197,7 +197,7 @@ describe('filterEntityType', () => {
       });
     });
 
-    it('gives an edge type or the participant no Label row', () => {
+    it('gives an edge type or the participant no label row', () => {
       const result = filterEntityType([], {
         entity: 'ego',
         definition,

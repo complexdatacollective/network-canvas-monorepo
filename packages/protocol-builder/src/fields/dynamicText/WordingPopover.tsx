@@ -79,7 +79,7 @@ const WordingSourceContext = createContext<WordingSlotValue>({
 });
 
 /**
- * The popover of a dynamic attribute's or a Label's pill where only its
+ * The popover of a dynamic attribute's or a label's pill where only its
  * wording is edited: its name and what it belongs to, a note that a change
  * applies wherever it is shown, the editor of its wording, and “Remove from
  * this wording”. The host writes each change as it is made. A Label pill

@@ -902,7 +902,7 @@ describe('the attributes a passphrase protects', () => {
         return harness;
       };
 
-      it('refuses to encrypt it, naming the type whose Label or dynamic attributes compare it', async () => {
+      it('refuses to encrypt it, naming the type whose label or dynamic attributes compare it', async () => {
         await tickNameWithType({
           functions: {
             [FUNCTION]: {
@@ -937,7 +937,7 @@ describe('the attributes a passphrase protects', () => {
         });
         expect(
           await screen.findByText(
-            '"name" cannot be encrypted while 2 rules in the Label or dynamic attributes of the "person" node type compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.',
+            '"name" cannot be encrypted while 2 rules in the label or dynamic attributes of the "person" node type compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.',
           ),
         ).toBeInTheDocument();
         expect(attributeCheckbox('person', 'name')).not.toBeChecked();

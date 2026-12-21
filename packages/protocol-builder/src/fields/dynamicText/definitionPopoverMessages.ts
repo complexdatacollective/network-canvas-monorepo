@@ -24,14 +24,14 @@ export const definitionPopoverMessages = defineMessages({
     id: 'protocolBuilder.labelPopover.title',
     defaultMessage: 'Label of {type} nodes',
     description:
-      'Heading of the settings of a node type’s label, which open when the researcher selects a Label pill in a text editor. type is the name of the node type, such as “Person”.',
+      'Heading of the settings of a node type’s label, which open when the researcher selects a label pill in a text editor. type is the name of the node type, such as “Person”.',
   },
   everyNode: {
     id: 'protocolBuilder.labelPopover.everyNode',
     defaultMessage:
       'This is the label of every {type} node. Changes apply everywhere that a {type} node is labeled: on the node, in lists of nodes, and in every stage.',
     description:
-      'Note in the settings of a node type’s label, which open when the researcher selects a Label pill in a text editor. type is the name of the node type, such as “Person”.',
+      'Note in the settings of a node type’s label, which open when the researcher selects a label pill in a text editor. type is the name of the node type, such as “Person”.',
   },
   labelPlaceholder: {
     id: 'protocolBuilder.labelSection.placeholder',

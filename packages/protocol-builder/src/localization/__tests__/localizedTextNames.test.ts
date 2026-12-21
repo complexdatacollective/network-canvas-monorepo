@@ -585,7 +585,7 @@ const schemaPatterns = (
 const patternAlong = (schema: z.ZodType, path: Path): string[] | undefined => {
   const node = unwrap(schema);
   const [segment, ...rest] = path;
-  // A union is read through first: a node type's Label is `'default'` or a
+  // A union is read through first: a node type's label is `'default'` or a
   // localized string.
   if (node instanceof z.ZodUnion) {
     for (const option of node.options) {
@@ -672,7 +672,7 @@ describe('nameLocalizedText', () => {
     expect(unnamed).toEqual([]);
   });
 
-  it('names a custom Label of a node type as its Label', () => {
+  it('names a custom label of a node type as its label', () => {
     expect(name(['codebook', 'node', PERSON, 'label'])).toEqual([
       { key: '["label"]', label: 'Label' },
     ]);

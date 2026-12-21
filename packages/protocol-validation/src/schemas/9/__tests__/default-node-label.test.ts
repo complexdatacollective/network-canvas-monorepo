@@ -51,7 +51,7 @@ const CATALOGUES = {
 const { argumentNames } = DEFAULT_NODE_LABEL;
 
 describe('withDefaultNodeLabel', () => {
-  it('gives a node type the starting Label in English, and the fixed definitions that it reads', () => {
+  it('gives a node type the starting label in English, and the fixed definitions that it reads', () => {
     const definition = withDefaultNodeLabel(PERSON_TYPE);
     expect(definition).toEqual({
       ...PERSON_TYPE,
@@ -62,7 +62,7 @@ describe('withDefaultNodeLabel', () => {
     expect(NodeDefinitionSchema.parse(definition)).toEqual(definition);
   });
 
-  it('words the starting Label in each language that it is given', () => {
+  it('words the starting label in each language that it is given', () => {
     expect(
       withDefaultNodeLabel(PERSON_TYPE, {
         en: DEFAULT_WORDING,
@@ -74,7 +74,7 @@ describe('withDefaultNodeLabel', () => {
     });
   });
 
-  it('replaces a Label of the node type’s own, and keeps everything else', () => {
+  it('replaces a label of the node type’s own, and keeps everything else', () => {
     const own = {
       ...PERSON_TYPE,
       label: { en: `{${NICKNAME}}` },
@@ -102,7 +102,7 @@ describe('withDefaultNodeLabel', () => {
   });
 });
 
-describe('the fixed definitions of the starting Label', () => {
+describe('the fixed definitions of the starting label', () => {
   it('bind each argument of its wording to a condition or a function about the node', () => {
     const { conditions, functions } = DEFAULT_NODE_LABEL;
     const comparedBy = (name: string) => {
@@ -148,7 +148,7 @@ describe('the fixed definitions of the starting Label', () => {
 });
 
 describe('defaultNodeLabelText', () => {
-  it('renames exactly the five arguments of the starting Label', () => {
+  it('renames exactly the five arguments of the starting label', () => {
     const text = defaultNodeLabelText(DEFAULT_WORDING);
     expect(text).toBe(
       `{${argumentNames.hasName}, select, true {{${argumentNames.name}}} other {{${argumentNames.hasLabel}, select, true {{${argumentNames.label}}} other {Node {${argumentNames.number}}}}}}`,
@@ -161,7 +161,7 @@ describe('defaultNodeLabelText', () => {
     expect(defaultNodeLabelText('{unclosed')).toBe('{unclosed');
   });
 
-  it('names only what the starting Label reads', () => {
+  it('names only what the starting label reads', () => {
     expect(
       dynamicValueNamesIn(defaultNodeLabelText(DEFAULT_WORDING)).toSorted(),
     ).toEqual(Object.values(argumentNames).toSorted());
@@ -184,7 +184,7 @@ describe('defaultNodeLabelWording', () => {
 });
 
 describe('nodeLabelDefinition', () => {
-  it('reads the Label with the node type’s conditions and functions', () => {
+  it('reads the label with the node type’s conditions and functions', () => {
     const functions = {
       [OWN_FUNCTION]: { function: 'nodeNumber', about: 'node' },
     } as const;
@@ -197,7 +197,7 @@ describe('nodeLabelDefinition', () => {
     });
   });
 
-  it('reads the starting Label with its fixed definitions', () => {
+  it('reads the starting label with its fixed definitions', () => {
     expect(nodeLabelDefinition(withDefaultNodeLabel(PERSON_TYPE))).toEqual({
       text: { en: defaultNodeLabelText(DEFAULT_WORDING) },
       conditions: DEFAULT_NODE_LABEL.conditions,
@@ -205,7 +205,7 @@ describe('nodeLabelDefinition', () => {
     });
   });
 
-  it('reads a node type without a Label as having no text', () => {
+  it('reads a node type without a label as having no text', () => {
     expect(nodeLabelDefinition({})).toEqual({
       text: {},
       conditions: {},
@@ -232,7 +232,7 @@ describe('defaultNodeLabel', () => {
     expect(label.conditions).not.toBe(DEFAULT_NODE_LABEL.conditions);
   });
 
-  it('is a Label that the protocol accepts', () => {
+  it('is a label that the protocol accepts', () => {
     const { label, conditions, functions } = defaultNodeLabel(
       englishNodeLabelWording(),
     );
@@ -252,7 +252,7 @@ describe('defaultNodeLabel', () => {
   });
 });
 
-describe('the starting Label in a protocol', () => {
+describe('the starting label in a protocol', () => {
   it('is stored on the node type, and the protocol needs no other wording for it', async () => {
     const protocol = protocolWithDefinitions();
     expect(
@@ -266,7 +266,7 @@ describe('the starting Label in a protocol', () => {
 });
 
 describe('nodeTypeFixture', () => {
-  it('is a node type with the starting Label that the schema accepts, over what the test gives', () => {
+  it('is a node type with the starting label that the schema accepts, over what the test gives', () => {
     const fixture = nodeTypeFixture({ name: 'Place', icon: 'add-a-place' });
     expect(NodeDefinitionSchema.parse(fixture)).toEqual(fixture);
     expect(fixture).toMatchObject({

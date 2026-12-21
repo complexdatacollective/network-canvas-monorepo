@@ -48,7 +48,7 @@ describe('codebookDefinitionProblems', () => {
     );
   });
 
-  it('finds a Label that shows itself, and nothing wrong with the starting Label', () => {
+  it('finds a label that shows itself, and nothing wrong with the starting label', () => {
     expect(
       codebookDefinitionProblems(PERSON, { label: { fr: `{${label}}` } }),
     ).toEqual([
@@ -62,7 +62,7 @@ describe('codebookDefinitionProblems', () => {
     ).toEqual([]);
   });
 
-  it('finds a dynamic attribute and a Label of its own that have no wording in any language, under no language', () => {
+  it('finds a dynamic attribute and a label of its own that have no wording in any language, under no language', () => {
     const problems = codebookDefinitionProblems(PERSON, {
       label: {},
       dynamicAttributes: {
@@ -83,7 +83,7 @@ describe('codebookDefinitionProblems', () => {
     ]);
   });
 
-  it('finds a Label and a dynamic attribute whose text has an “If” with no rules, under no language', () => {
+  it('finds a label and a dynamic attribute whose text has an “If” with no rules, under no language', () => {
     const RULELESS = testId('condition/ruleless');
     const COMPLETE = testId('condition/complete');
     const ifOf = (conditionId: string) =>
@@ -132,7 +132,7 @@ describe('codebookDefinitionProblems', () => {
   // Whether a node is the participant is refused by the editor of the
   // Label's or the dynamic attribute's own text, which says why. It is not a
   // dynamic attribute that shows itself.
-  it('does not say that a Label or a dynamic attribute that asks whether the node is the participant shows itself', () => {
+  it('does not say that a label or a dynamic attribute that asks whether the node is the participant shows itself', () => {
     const ASKS = testId('condition/asks-participant');
     const ifAsks = `{${dynamicValueNameFor({ kind: 'condition', conditionId: ASKS })}, select, true {You} other {Them}}`;
     expect(
@@ -213,7 +213,7 @@ describe('namedCodebookDefinitionProblem', () => {
     );
   });
 
-  it('names a Label’s problem by its node type', () => {
+  it('names a label’s problem by its node type', () => {
     expect(
       readMessage(
         namedCodebookDefinitionProblem({

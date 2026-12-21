@@ -651,7 +651,7 @@ describe('what a use of a function reads', () => {
     ]);
   });
 
-  it('reads a Label or a dynamic attribute when only a count reads one', () => {
+  it('reads a label or a dynamic attribute when only a count reads one', () => {
     const functions: Functions = {
       [LETTERS]: {
         function: 'firstLetters',

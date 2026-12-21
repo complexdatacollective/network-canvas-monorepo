@@ -180,7 +180,7 @@ describe('CodebookTextField', () => {
     ).toBeInTheDocument();
   });
 
-  it('does not offer the Label to the Label’s own text', async () => {
+  it('does not offer the label to the label’s own text', async () => {
     const { user } = renderField(
       { en: 'Pal' },
       { label: { en: 'Pal' }, editing: LABEL_DEFINITION_KEY },
@@ -193,7 +193,7 @@ describe('CodebookTextField', () => {
     expect(within(list).queryByRole('option', { name: /^Label/ })).toBeNull();
   });
 
-  it('does not offer the Label to a dynamic attribute that the Label shows', async () => {
+  it('does not offer the label to a dynamic attribute that the label shows', async () => {
     const { user } = renderField(
       { en: 'Pal' },
       { label: { en: `{${edited}}` } },
@@ -206,7 +206,7 @@ describe('CodebookTextField', () => {
     expect(within(list).queryByRole('option', { name: /^Label/ })).toBeNull();
   });
 
-  it('offers the Label to a dynamic attribute that the Label does not show', async () => {
+  it('offers the label to a dynamic attribute that the label does not show', async () => {
     const { user } = renderField({ en: 'Pal' });
     const list = await openAttributeMenu(user);
 

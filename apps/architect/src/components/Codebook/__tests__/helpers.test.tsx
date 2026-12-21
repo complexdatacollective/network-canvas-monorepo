@@ -388,11 +388,11 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
   });
 });
 
-// A node type's Label and every entity type's dynamic attributes are codebook
+// A node type's label and every entity type's dynamic attributes are codebook
 // text: an attribute that one of them shows, or chooses its wording by (through
 // one of the type's conditions or uses of a function), is in use there, and the
 // Used In cell names which one, rather than "Used elsewhere in this protocol".
-describe('Used In names the Label or dynamic attribute that uses an attribute', () => {
+describe('Used In names the label or dynamic attribute that uses an attribute', () => {
   const PERSON = testTypeId('person');
   const NICKNAME = testVariableId('nickname');
   const MOOD = testVariableId('mood');
@@ -502,9 +502,9 @@ describe('Used In names the Label or dynamic attribute that uses an attribute', 
       ({ label }) => label,
     );
 
-  it('names the Label, for an attribute that it chooses its wording by through a condition', () => {
+  it('names the label, for an attribute that it chooses its wording by through a condition', () => {
     expect(usageOf({ entity: 'node', type: PERSON }, SHY)).toEqual([
-      'Used in the Label of "Person"',
+      'Used in the label of "Person"',
     ]);
   });
 
@@ -514,10 +514,10 @@ describe('Used In names the Label or dynamic attribute that uses an attribute', 
     ]);
   });
 
-  it('names both a stage and the Label when both use the attribute', () => {
+  it('names both a stage and the label when both use the attribute', () => {
     expect(usageOf({ entity: 'node', type: PERSON }, MOOD)).toEqual([
       'Names',
-      'Used in the Label of "Person"',
+      'Used in the label of "Person"',
     ]);
   });
 

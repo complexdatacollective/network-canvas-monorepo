@@ -611,8 +611,8 @@ const tableGroups = () =>
     ];
   });
 
-describe('TranslationTable: the rows of the Label and dynamic attributes', () => {
-  it('groups them under their node type, edge type or the participant, the Label first', () => {
+describe('TranslationTable: the rows of the label and dynamic attributes', () => {
+  it('groups them under their node type, edge type or the participant, the label first', () => {
     renderTable(protocolWithDynamicAttributes);
 
     expect(

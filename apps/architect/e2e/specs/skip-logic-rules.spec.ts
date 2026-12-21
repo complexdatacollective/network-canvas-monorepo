@@ -170,7 +170,7 @@ test('network-filter rules use the same editable-list workflow', async ({
   ).toHaveCount(1);
 });
 
-test('rules in a node type’s Label compare a function and never ask whether the node is the participant, and the Label’s conditions store them', async ({
+test('rules in a node type’s label compare a function and never ask whether the node is the participant, and the label’s conditions store them', async ({
   architectPage: page,
   seed,
 }) => {
@@ -181,7 +181,7 @@ test('rules in a node type’s Label compare a function and never ask whether th
     .getByRole('button', { name: 'Edit entity' })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
-  await dialog.getByRole('button', { name: 'Edit the Label' }).click();
+  await dialog.getByRole('button', { name: 'Edit the label' }).click();
   const labelDialog = page.getByRole('dialog', {
     name: 'Edit this dynamic attribute',
   });

@@ -799,7 +799,7 @@ describe('v8 to v9 localization migration', () => {
   });
 
   describe('codebook labels', () => {
-    it('gives no edge type or attribute a label, and each node type the starting Label in English', () => {
+    it('gives no edge type or attribute a label, and each node type the starting label in English', () => {
       const migrated = migrateReadable(schema8Protocol());
       const nodeTypes = Object.values(
         getAt(migrated, ['codebook', 'node']) ?? {},

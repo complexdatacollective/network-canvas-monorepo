@@ -200,7 +200,7 @@ describe('columnAttributeTypeCanChange', () => {
     expect(canChange(RELATIONSHIP, 'relationship')).toBe(false);
   });
 
-  it('does not offer it for an attribute that the starting Label finds, or would find as a Text attribute', () => {
+  it('does not offer it for an attribute that the starting label finds, or would find as a Text attribute', () => {
     const canChange = columnAttributeTypeCanChange(
       protocolWith(),
       PERSON,
@@ -213,7 +213,7 @@ describe('columnAttributeTypeCanChange', () => {
     expect(canChange(LABEL_COUNT, 'label_count')).toBe(false);
   });
 
-  it('offers it for those attributes when the node type’s own Label finds no attribute', () => {
+  it('offers it for those attributes when the node type’s own label finds no attribute', () => {
     const canChange = columnAttributeTypeCanChange(
       protocolWith({
         person: (section) => ({ ...section, label: { 'en-US': 'A person' } }),

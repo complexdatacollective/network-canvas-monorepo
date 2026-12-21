@@ -122,7 +122,7 @@ describe('useEditorEnvironment', () => {
   // Only a Family Pedigree person form knows whether a node is the
   // participant. A node type's Label and dynamic attributes are shown
   // wherever the node appears, so their rules may never ask it.
-  it('does not let the rules of a node type’s Label or dynamic attributes ask whether the node is the participant', () => {
+  it('does not let the rules of a node type’s label or dynamic attributes ask whether the node is the participant', () => {
     const site = siteAboutNode();
     const codebookSite: DynamicMessageSite = {
       ...site,

@@ -77,7 +77,7 @@ export type CodebookTextFieldProps = Readonly<{
   subject: CodebookSubject;
   /**
    * The definition whose text this is: `LABEL_DEFINITION_KEY` for a node
-   * type's Label, or a dynamic attribute's id.
+   * type's label, or a dynamic attribute's id.
    */
   definitionKey: string;
   /**

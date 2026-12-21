@@ -298,7 +298,7 @@ const walk = (
 
   if (node instanceof z.ZodUnion) {
     // A value that a branch of literals accepts is that branch, and holds
-    // no text: a node type's Label that is `'default'`.
+    // no text: a node type's label that is `'default'`.
     if (
       !isRecord(value) &&
       node.options.some((option) =>

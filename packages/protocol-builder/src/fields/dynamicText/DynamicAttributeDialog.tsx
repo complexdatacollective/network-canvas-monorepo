@@ -118,7 +118,7 @@ const dynamicAttributeMessages = defineMessages({
     defaultMessage:
       'Every node type has this dynamic attribute. It is shown as the label of each node of the type, on the node and in lists of nodes. It cannot be renamed or deleted.',
     description:
-      'Guidance under the name of a node type’s Label, in the dialog that edits it. The Label is a dynamic attribute that every node type has, so its name is shown but cannot be changed.',
+      'Guidance under the name of a node type’s label, in the dialog that edits it. The label is a dynamic attribute that every node type has, so its name is shown but cannot be changed.',
   },
   nameReserved: {
     id: 'protocolBuilder.dynamicAttributeDialog.nameReserved',
@@ -148,7 +148,7 @@ const dynamicAttributeMessages = defineMessages({
 });
 
 /** The name that every node type's Label has, which no other may take. */
-const LABEL_NAME = 'Label';
+const LABEL_NAME = 'label';
 
 type EntityDefinition = Readonly<Record<string, unknown>>;
 

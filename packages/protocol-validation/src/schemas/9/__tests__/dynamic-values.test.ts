@@ -1256,7 +1256,7 @@ describe('what the definitions of a codebook entity type can show', () => {
     ).toEqual({
       status: 'unavailable',
       problem:
-        'cannot use an attribute of the participant, because this wording can show only the values of the node that this node type’s Label and dynamic attributes describe',
+        'cannot use an attribute of the participant, because this wording can show only the values of the node that this node type’s label and dynamic attributes describe',
     });
     expect(statusOf({ kind: 'intrinsic', name: 'now' }).status).toBe(
       'available',
@@ -1264,7 +1264,7 @@ describe('what the definitions of a codebook entity type can show', () => {
     expect(statusOf({ kind: 'intrinsic', name: 'protocolName' })).toEqual({
       status: 'unavailable',
       problem:
-        'cannot use the protocol’s name: a dynamic attribute, including the Label, cannot show an interview attribute',
+        'cannot use the protocol’s name: a dynamic attribute, including the label, cannot show an interview attribute',
     });
     expect(statusOf({ kind: 'intrinsic', name: 'interviewId' }).status).toBe(
       'unavailable',
@@ -1336,12 +1336,12 @@ describe('what the definitions of a codebook entity type can show', () => {
     expect(statusOf({ kind: 'function', id: PAIR_NUMBER })).toEqual({
       status: 'unavailable',
       problem:
-        'has a function that is about another node, but this wording can show only the values of the node that this node type’s Label and dynamic attributes describe',
+        'has a function that is about another node, but this wording can show only the values of the node that this node type’s label and dynamic attributes describe',
     });
     expect(statusOf({ kind: 'function', id: EGO_INITIALS })).toEqual({
       status: 'unavailable',
       problem:
-        'has a function that cannot use an attribute of the participant, because this wording can show only the values of the node that this node type’s Label and dynamic attributes describe',
+        'has a function that cannot use an attribute of the participant, because this wording can show only the values of the node that this node type’s label and dynamic attributes describe',
     });
     // Through any number of other functions.
     expect(statusOf({ kind: 'function', id: CHAINED }).status).toBe(
@@ -1397,12 +1397,12 @@ describe('what the definitions of a codebook entity type can show', () => {
       [
         context,
         { kind: 'label', role: 'focal' },
-        'cannot use the label of another node, because this wording can show only the values of the node that this node type’s Label and dynamic attributes describe',
+        'cannot use the label of another node, because this wording can show only the values of the node that this node type’s label and dynamic attributes describe',
       ],
       [
         context,
         { kind: 'dynamicAttribute', role: 'dyadSource', id: PRONOUN },
-        'cannot use a dynamic attribute of another node, because this wording can show only the values of the node that this node type’s Label and dynamic attributes describe',
+        'cannot use a dynamic attribute of another node, because this wording can show only the values of the node that this node type’s label and dynamic attributes describe',
       ],
       [
         edge,

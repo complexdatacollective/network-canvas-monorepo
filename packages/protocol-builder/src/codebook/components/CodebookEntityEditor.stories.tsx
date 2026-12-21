@@ -505,14 +505,14 @@ export const Label: Story = {
     const canvas = within(canvasElement);
     const list = canvas.getByRole('list', { name: 'Dynamic attributes' });
     const [first] = within(list).getAllByRole('listitem');
-    if (first === undefined) throw new Error('expected the Label’s row');
+    if (first === undefined) throw new Error('expected the label’s row');
     await expect(first.querySelector('span')?.textContent).toBe('label');
     await expect(
       within(first).queryByRole('button', { name: /^Delete/ }),
     ).not.toBeInTheDocument();
 
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Edit the Label' }),
+      canvas.getByRole('button', { name: 'Edit the label' }),
     );
     const dialog = within(
       await screen.findByRole('dialog', {
@@ -549,7 +549,7 @@ export const DynamicAttributes: Story = {
       canvas.getByRole('button', { name: 'Delete dynamic attribute Mood' }),
     );
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
-      '“Mood” cannot be deleted, because it is shown by the Label of this node type. Remove it from there first.',
+      '“Mood” cannot be deleted, because it is shown by the label of this node type. Remove it from there first.',
     );
 
     await userEvent.click(

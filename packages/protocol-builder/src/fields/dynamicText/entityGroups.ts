@@ -84,13 +84,13 @@ const messages = defineMessages({
     id: 'protocolBuilder.entityGroups.labelDescription',
     defaultMessage: 'Text shown on the node',
     description:
-      'Second line of the Label entry, the first entry of a node’s group in the list of what can be inserted into text. The Label is the text shown on the node during the interview.',
+      'Second line of the label entry, the first entry of a node’s group in the list of what can be inserted into text. The label is the text shown on the node during the interview.',
   },
   labelDescriptionPlaced: {
     id: 'protocolBuilder.entityGroups.labelDescriptionPlaced',
     defaultMessage: 'Text shown on the node being placed',
     description:
-      'Second line of the Label entry in the list of what can be inserted into the prompt of a stage that places one node at a time (a bin stage set to Tap to place, or a map stage). The Label is the text shown during the interview on the node that the participant is placing.',
+      'Second line of the label entry in the list of what can be inserted into the prompt of a stage that places one node at a time (a bin stage set to Tap to place, or a map stage). The label is the text shown during the interview on the node that the participant is placing.',
   },
   choosesVersion: {
     id: 'protocolBuilder.entityGroups.choosesVersion',
@@ -102,13 +102,13 @@ const messages = defineMessages({
     id: 'protocolBuilder.functions.encryptedControl',
     defaultMessage: 'An encrypted attribute cannot be used for this parameter.',
     description:
-      'Shown under an entry that cannot be chosen in the list of values for a parameter of a function, such as the text that the function Find attribute looks for. The entry is an encrypted attribute, or a Label or dynamic attribute that may show one. Its answer cannot be read before the participant enters their passphrase, so it cannot be used for a parameter that determines which answer the function reads.',
+      'Shown under an entry that cannot be chosen in the list of values for a parameter of a function, such as the text that the function Find attribute looks for. The entry is an encrypted attribute, or a label or dynamic attribute that may show one. Its answer cannot be read before the participant enters their passphrase, so it cannot be used for a parameter that determines which answer the function reads.',
   },
   placesByDragging: {
     id: 'protocolBuilder.entityGroups.placesByDragging',
     defaultMessage: 'Available when Placing nodes is set to Tap to place',
     description:
-      'Shown under the Label of the node, which cannot be chosen, in the list of what can be inserted into the prompt of a bin stage. “Placing nodes” and “Tap to place” are the names of a setting of the stage and of one of its choices, and must match them. With “Drag and drop” the participant places many nodes at once, so the prompt is not about one node.',
+      'Shown under the label of the node, which cannot be chosen, in the list of what can be inserted into the prompt of a bin stage. “Placing nodes” and “Tap to place” are the names of a setting of the stage and of one of its choices, and must match them. With “Drag and drop” the participant places many nodes at once, so the prompt is not about one node.',
   },
 });
 

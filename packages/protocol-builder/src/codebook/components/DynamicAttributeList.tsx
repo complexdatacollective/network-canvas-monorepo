@@ -12,7 +12,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.codebookEntity.dynamicAttributesHeading',
     defaultMessage: 'Dynamic attributes',
     description:
-      'Heading over one entity’s dynamic attributes on its card: values, such as a name or a short phrase, that the codebook defines for it and that can be shown in the text of any stage. A node type’s Label is listed first.',
+      'Heading over one entity’s dynamic attributes on its card: values, such as a name or a short phrase, that the codebook defines for it and that can be shown in the text of any stage. A node type’s label is listed first.',
   },
 });
 
@@ -183,7 +183,7 @@ export default function DynamicAttributeList({
         {matches.label && (
           <li>
             <Row
-              ariaLabel={`Edit the Label of ${name}`}
+              ariaLabel={`Edit the label of ${name}`}
               disabled={disabled}
               onEdit={
                 onEdit === undefined

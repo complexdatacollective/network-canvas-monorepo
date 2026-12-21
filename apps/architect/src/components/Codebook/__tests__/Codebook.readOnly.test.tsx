@@ -75,7 +75,7 @@ describe('Codebook while another tab owns the protocol', () => {
     });
     // Every node type lists its Label, which opens the type's editor.
     const labelRows = screen.getAllByRole('button', {
-      name: /^Edit the Label of /,
+      name: /^Edit the label of /,
     });
     // Every layout that nothing uses carries one.
     const deleteLayoutButtons = screen.getAllByRole('button', {

@@ -171,7 +171,7 @@ describe('CodebookSurface', () => {
     expect(onCreateEntity).toHaveBeenCalledWith('ego');
   });
 
-  it('lists the dynamic attributes of each entity type, with a node type’s Label first', () => {
+  it('lists the dynamic attributes of each entity type, with a node type’s label first', () => {
     const PLACE = testTypeId('place');
     render(
       <CodebookSurface
@@ -230,7 +230,7 @@ describe('CodebookSurface', () => {
     ).toBeNull();
   });
 
-  it('opens the editor to the Label or the dynamic attribute that a row names', async () => {
+  it('opens the editor to the label or the dynamic attribute that a row names', async () => {
     const user = userEvent.setup();
     const onEditEntity = vi.fn();
     const MOOD = testId('dynamic-attribute/mood');
@@ -261,7 +261,7 @@ describe('CodebookSurface', () => {
     );
 
     await user.click(
-      screen.getByRole('button', { name: 'Edit the Label of Person' }),
+      screen.getByRole('button', { name: 'Edit the label of Person' }),
     );
     expect(onEditEntity).toHaveBeenLastCalledWith(
       { entity: 'node', type: PERSON },

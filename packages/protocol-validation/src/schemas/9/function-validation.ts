@@ -119,7 +119,7 @@ const wrongTypeProblem = (
 ): string =>
   values === 'number'
     ? `can only take a number as "${label}": an attribute that contains a number, or the result of a function that gives a number`
-    : `can only take text as "${label}": an attribute that contains text, a Label, a dynamic attribute, ${
+    : `can only take text as "${label}": an attribute that contains text, a label, a dynamic attribute, ${
         owner.self === undefined ? 'an interview attribute, ' : ''
       }or the result of a function that gives text`;
 
@@ -204,7 +204,7 @@ const parameterValueProblem = (
       ) {
         return owner.self === undefined
           ? 'reads an interview attribute that this stage’s wording cannot show'
-          : 'cannot read an interview attribute, because a dynamic attribute, including the Label, cannot show one';
+          : 'cannot read an interview attribute, because a dynamic attribute, including the label, cannot show one';
       }
       break;
     case 'contextual':
@@ -213,7 +213,7 @@ const parameterValueProblem = (
       // which each site that shows it checks (`dynamicValueStatus`).
       return owner.self === undefined
         ? undefined
-        : 'cannot read a contextual attribute, because a node type’s Label and dynamic attributes cannot use one';
+        : 'cannot read a contextual attribute, because a node type’s label and dynamic attributes cannot use one';
     case 'label':
     case 'condition':
     default:
@@ -529,7 +529,7 @@ const codebookUseProblem = (
   if (self === 'node') {
     return use.about === 'node'
       ? undefined
-      : `In a node type’s Label and dynamic attributes, ${describeFunction(use)} must be about the node that they describe.`;
+      : `In a node type’s label and dynamic attributes, ${describeFunction(use)} must be about the node that they describe.`;
   }
   return `${functionNamed(use)} is about a node, so ${
     self === 'edge' ? 'an edge type’s' : 'the participant’s'

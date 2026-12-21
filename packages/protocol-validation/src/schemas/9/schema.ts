@@ -219,7 +219,7 @@ const validateFilterRules = (
       if (!allowLayoutRules) {
         addIssue({
           message:
-            'A condition of a node type’s Label or dynamic attributes cannot check a layout. Only the rules of a stage can check where a node is placed.',
+            'A condition of a node type’s label or dynamic attributes cannot check a layout. Only the rules of a stage can check where a node is placed.',
           path: [...rulePath, 'options', 'attribute'],
         });
         return;
@@ -329,7 +329,7 @@ const validateFunctionRule = (
   }
   if (functionReadsDynamicAttribute(functionId, functions)) {
     addIssue({
-      message: `Rules cannot read a dynamic attribute or a Label, so this rule cannot use ${describeFunction(use)}, which reads one.`,
+      message: `Rules cannot read a dynamic attribute or a label, so this rule cannot use ${describeFunction(use)}, which reads one.`,
       path: [...optionsPath, 'function'],
     });
     return;
@@ -504,7 +504,7 @@ const validateConditions = (
     ) {
       addIssue({
         message:
-          'This condition must be about the node that the Label or dynamic attribute describes.',
+          'This condition must be about the node that the label or dynamic attribute describes.',
         path: [...conditionPath, 'about'],
       });
       continue;
@@ -539,7 +539,7 @@ const validateConditions = (
           message:
             subject?.entity === 'edge'
               ? 'An edge type’s dynamic attributes can test only the edge itself, so they cannot use a rule about the participant. Remove this rule.'
-              : 'A node type’s Label and dynamic attributes can test only the node itself, so they cannot use a rule about the participant. Remove this rule.',
+              : 'A node type’s label and dynamic attributes can test only the node itself, so they cannot use a rule about the participant. Remove this rule.',
           path: [...rulePath, 'type'],
         });
         return;
@@ -1229,7 +1229,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     ctx.addIssue({ code: 'custom' as const, ...problem });
   }
 
-  // The dynamic attributes of the codebook entity types (a node type's Label
+  // The dynamic attributes of the codebook entity types (a node type's label
   // among them): never showing themselves.
   for (const problem of findDynamicAttributeProblems({
     codebook: protocol.codebook,

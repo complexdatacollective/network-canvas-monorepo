@@ -61,7 +61,7 @@ const codebookOf = (store: ReturnType<typeof makeStore>) =>
 // its Label, the dynamic attribute that labels each node of the type. Its id
 // is a new UUID.
 describe('new codebook entries', () => {
-  it('gives a new node type its name and the starting Label, in the protocol’s languages', async () => {
+  it('gives a new node type its name and the starting label, in the protocol’s languages', async () => {
     const store = makeStore();
 
     const { type } = await store
@@ -90,7 +90,7 @@ describe('new codebook entries', () => {
     );
   });
 
-  it('keeps a Label that a new node type brings', async () => {
+  it('keeps a label that a new node type brings', async () => {
     const store = makeStore();
     const label = { fr: '*Quelqu’un*' };
 
@@ -171,7 +171,7 @@ describe('a write of a type the codebook holds', () => {
     };
   };
 
-  it('stores the Label, dynamic attributes, conditions and functions that it carries', async () => {
+  it('stores the label, dynamic attributes, conditions and functions that it carries', async () => {
     const store = makeStore();
     const person = labelledPerson();
 

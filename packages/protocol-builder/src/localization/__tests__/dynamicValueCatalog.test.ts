@@ -424,7 +424,7 @@ describe('what the text of a node type’s definitions can show', () => {
   });
   const choices = dynamicValueChoices(context);
 
-  it('offers the node’s Label and its attributes, encrypted ones included, but no ego attribute', () => {
+  it('offers the node’s label and its attributes, encrypted ones included, but no ego attribute', () => {
     expect(
       choices
         .filter(

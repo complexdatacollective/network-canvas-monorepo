@@ -70,7 +70,7 @@ const messages = defineMessages({
     defaultMessage:
       '“{name}” cannot be deleted, because it is shown by {places}. Remove it from there first.',
     description:
-      'Shown beside a dynamic attribute when the researcher tries to delete it while text still shows it. name is the dynamic attribute’s name. places is a list of where it is shown, such as: the stage “Who knows whom”, the Label, and the dynamic attribute “Nickname”.',
+      'Shown beside a dynamic attribute when the researcher tries to delete it while text still shows it. name is the dynamic attribute’s name. places is a list of where it is shown, such as: the stage “Who knows whom”, the label, and the dynamic attribute “Nickname”.',
   },
   inStage: {
     id: 'protocolBuilder.dynamicAttributesSection.inStage',
@@ -80,9 +80,9 @@ const messages = defineMessages({
   },
   inLabel: {
     id: 'protocolBuilder.dynamicAttributesSection.inLabel',
-    defaultMessage: 'the Label of this node type',
+    defaultMessage: 'the label of this node type',
     description:
-      'One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: the Label of the node type that it belongs to.',
+      'One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: the label of the node type that it belongs to.',
   },
   inDynamicAttribute: {
     id: 'protocolBuilder.dynamicAttributesSection.inDynamicAttribute',
@@ -295,7 +295,7 @@ export default function DynamicAttributesSection({
                   variant="text"
                   size="sm"
                   disabled={disabled}
-                  aria-label="Edit the Label"
+                  aria-label="Edit the label"
                   onClick={() => open('edit', LABEL_DEFINITION_KEY)}
                 >
                   {intl.formatMessage(messages.edit)}

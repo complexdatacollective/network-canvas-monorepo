@@ -424,7 +424,7 @@ describe('withoutUnusedTextDefinitions: functions', () => {
 });
 
 describe('withoutUnusedTextDefinitions: codebook entity types', () => {
-  it('never drops the starting Label, or the definitions that it reads', () => {
+  it('never drops the starting label, or the definitions that it reads', () => {
     const node = nodeTypeFixture();
     const saved = withoutUnusedTextDefinitions(node, ENGLISH);
     expect(saved).toEqual(node);
@@ -451,7 +451,7 @@ describe('withoutUnusedTextDefinitions: codebook entity types', () => {
     expect(withoutUnusedTextDefinitions(withUnread, ENGLISH)).toEqual(node);
   });
 
-  it('keeps what a Label of the type’s own reads, and drops it once the Label is the starting Label again', () => {
+  it('keeps what a label of the type’s own reads, and drops it once the label is the starting label again', () => {
     const CONDITION = testId('label-condition');
     const FUNCTION = testId('label-function');
     const own = {

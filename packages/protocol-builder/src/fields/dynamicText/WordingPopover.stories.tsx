@@ -133,7 +133,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'What a Label pill or a dynamic attribute’s pill opens where only wording is edited, as in a cell of the translation table: what the wording belongs to, a note that a change applies wherever it is shown, the editor of its wording in the language being edited, and “Remove from this wording”. A Label pill for one end of an edge first asks which node type’s label to edit.',
+          'What a label pill or a dynamic attribute’s pill opens where only wording is edited, as in a cell of the translation table: what the wording belongs to, a note that a change applies wherever it is shown, the editor of its wording in the language being edited, and “Remove from this wording”. A Label pill for one end of an edge first asks which node type’s label to edit.',
       },
     },
   },
