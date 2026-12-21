@@ -6,7 +6,6 @@ import {
 const defaultIntl = createAppIntl({ locale: 'en' });
 import { createSelector } from '@reduxjs/toolkit';
 
-import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
 import {
   type Codebook,
   codebookDefinitionsOf,
@@ -95,18 +94,17 @@ type StageMeta = {
 };
 
 /**
- * Each stage's name (in the protocol's default language) and id, by its
+ * Each stage's name and id, by its
  * index. What a "Used In" description names a stage by, wherever one is
  * drawn: the Codebook page and the printable summary.
  */
 export const stageMetaOf = (
   protocol: Readonly<{
     stages: readonly Pick<Stage, 'label' | 'id'>[];
-    localization: Parameters<typeof declaredTranslationText>[1];
   }>,
 ): StageMeta[] =>
   protocol.stages.map(({ label, id }) => ({
-    label: declaredTranslationText(label, protocol.localization),
+    label,
     id,
   }));
 

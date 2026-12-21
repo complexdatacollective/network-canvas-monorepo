@@ -5,7 +5,6 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { suppliedWordingIn } from '@codaco/interview/supplied-wording';
-import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
 import {
   collectLocalizedStrings,
   type LanguageChange,
@@ -236,9 +235,8 @@ export const useLanguageActions = (
   );
 
   /**
-   * The name of the stage that contains the form at `form`, in the
-   * protocol's default language: the open stage's unsaved name for the
-   * stage open in an editor.
+   * The name of the stage that contains the form at `form`: the open stage's
+   * unsaved name for the stage open in an editor.
    */
   const stageName = useCallback(
     (form: readonly (string | number)[]) => {
@@ -248,8 +246,9 @@ export const useLanguageActions = (
         draftStage?.index === index
           ? draftStage.stage
           : protocol?.stages[index];
-      const label = isRecord(stage) ? stage.label : undefined;
-      return declaredTranslationText(label, protocol?.localization);
+      return isRecord(stage) && typeof stage.label === 'string'
+        ? stage.label
+        : '';
     },
     [draftStage, protocol],
   );

@@ -2117,12 +2117,10 @@ const CellWordingSlot = ({
       stages: stages ?? [],
       stageName: (stageId: string) => {
         const stage = stages?.find((candidate) => candidate.id === stageId);
-        return stage === undefined
-          ? ''
-          : resolveTranslation(stage.label, localization, locale).text;
+        return stage?.label ?? '';
       },
     }),
-    [codebook, stages, localization, locale],
+    [codebook, stages],
   );
   return (
     <WordingSlot source={source} nodeTypes={nodeTypes}>

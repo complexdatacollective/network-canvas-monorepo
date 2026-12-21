@@ -1,6 +1,5 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { interfaceDisplayName } from '@codaco/protocol-builder/interfaces/interfaceNames';
-import { resolveDeclaredTranslation } from '@codaco/protocol-builder/localization/localizedText';
 import { nameLocalizedText } from '@codaco/protocol-builder/localization/localizedTextNames';
 import type { CurrentProtocol, LocaleTag } from '@codaco/protocol-validation';
 import { codebookHref } from '~/components/Codebook/codebookLinks';
@@ -95,7 +94,7 @@ export type PlaceDetails = {
    */
   kind: string;
   /**
-   * A stage's name, in the protocol's default language, or a type's name;
+   * A stage's name or a type's name;
    * null where `kind` says it all.
    */
   name: PlaceName | null;
@@ -115,14 +114,11 @@ export const describePlace = (
     case 'stage': {
       const index = protocol.stages.findIndex(({ id }) => id === place.stageId);
       const stage = protocol.stages[index];
-      const label = resolveDeclaredTranslation(
-        stage?.label,
-        protocol.localization,
-      );
+      // A stage's name is one plain string, in no particular language.
       const name =
-        label === undefined || label.text === ''
+        stage === undefined || stage.label === ''
           ? { text: unnamed, lang: null }
-          : { text: label.text, lang: label.lang };
+          : { text: stage.label, lang: null };
       const kind = intl.formatMessage(messages.stagePosition, {
         position: index + 1,
       });
