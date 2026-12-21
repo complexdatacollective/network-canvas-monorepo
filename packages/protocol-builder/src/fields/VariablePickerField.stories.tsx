@@ -402,9 +402,11 @@ export const FirstAttribute: Story = {
   args: { options: [], create: 'created' },
   play: async ({ canvasElement }) => {
     await openPopup(canvasElement);
-    await expect(
-      await screen.findByText(/Nothing has been recorded about this type yet/u),
-    ).toBeVisible();
+    const empty = await screen.findByText(
+      /Nothing has been recorded about this type yet/u,
+    );
+    // A popup is fully transparent for its first frame, until it begins to fade in.
+    await waitFor(() => expect(empty).toBeVisible());
   },
 };
 

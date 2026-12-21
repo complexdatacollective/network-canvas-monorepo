@@ -59,9 +59,9 @@ export const ChoosingAnImage: Story = {
       await screen.findByRole('dialog', { name: 'Add a custom shape' }),
     );
 
-    await expect(
-      await dialog.findByRole('button', { name: 'school.svg' }),
-    ).toBeVisible();
+    const school = await dialog.findByRole('button', { name: 'school.svg' });
+    // A popup is fully transparent for its first frame, until it begins to fade in.
+    await waitFor(() => expect(school).toBeVisible());
     await expect(
       dialog.getByLabelText('Choose a file from your computer'),
     ).toBeInTheDocument();

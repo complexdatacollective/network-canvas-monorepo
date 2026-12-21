@@ -204,8 +204,10 @@ export const EdgeEndLabel: Story = {
     await userEvent.click(
       within(choice).getByRole('button', { name: /^person/ }),
     );
-    await expect(
-      await body.findByRole('dialog', { name: /Label of person nodes/ }),
-    ).toBeVisible();
+    const label = await body.findByRole('dialog', {
+      name: /Label of person nodes/,
+    });
+    // A popup is fully transparent for its first frame, until it begins to fade in.
+    await waitFor(() => expect(label).toBeVisible());
   },
 };

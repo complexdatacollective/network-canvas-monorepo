@@ -142,9 +142,9 @@ export const OfferedValues: Story = {
     const menu = within(
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
-    await expect(
-      await menu.findByRole('option', { name: /^Unrelated/ }),
-    ).toBeVisible();
+    const unrelated = await menu.findByRole('option', { name: /^Unrelated/ });
+    // A popup is fully transparent for its first frame, until it begins to fade in.
+    await waitFor(() => expect(unrelated).toBeVisible());
     await expect(
       menu.queryByRole('option', { name: /^Shows edited/ }),
     ).not.toBeInTheDocument();

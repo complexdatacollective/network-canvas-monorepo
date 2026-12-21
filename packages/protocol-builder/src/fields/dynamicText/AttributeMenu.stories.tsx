@@ -134,9 +134,11 @@ export const FromABrace: Story = {
     const editor = await canvas.findByRole('textbox', { name: CONTENT_LABEL });
     await userEvent.click(editor);
     await userEvent.keyboard('{{');
-    await expect(
-      await body.findByRole('dialog', { name: 'Insert an attribute' }),
-    ).toBeVisible();
+    const menu = await body.findByRole('dialog', {
+      name: 'Insert an attribute',
+    });
+    // A popup is fully transparent for its first frame, until it begins to fade in.
+    await waitFor(() => expect(menu).toBeVisible());
   },
 };
 

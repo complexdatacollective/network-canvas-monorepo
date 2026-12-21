@@ -262,9 +262,9 @@ export const AgreeingToWhatTheChangeCosts: Story = {
 
     // The question is portalled out of the story root and makes the page
     // behind it inert, so it is reached through the document.
-    await expect(
-      await screen.findByText(/This will remove every disease/),
-    ).toBeVisible();
+    const warning = await screen.findByText(/This will remove every disease/);
+    // A popup is fully transparent for its first frame, until it begins to fade in.
+    await waitFor(() => expect(warning).toBeVisible());
     await userEvent.click(await confirmButton());
     await waitFor(async () => {
       await expect(

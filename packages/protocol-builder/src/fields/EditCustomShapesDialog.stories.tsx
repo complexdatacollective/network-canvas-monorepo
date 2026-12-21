@@ -95,11 +95,11 @@ export const ShapesInUse: Story = {
     ).not.toHaveAttribute('aria-disabled');
 
     await userEvent.hover(deleteHome);
-    await expect(
-      await screen.findByRole('tooltip', {
-        name: 'This shape is the default shape. To delete it, choose another default shape.',
-      }),
-    ).toBeVisible();
+    const tooltip = await screen.findByRole('tooltip', {
+      name: 'This shape is the default shape. To delete it, choose another default shape.',
+    });
+    // A popup is fully transparent for its first frame, until it begins to fade in.
+    await waitFor(() => expect(tooltip).toBeVisible());
   },
 };
 
