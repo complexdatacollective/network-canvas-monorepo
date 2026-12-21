@@ -1,7 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Bell, CheckCircle } from 'lucide-react';
+import { Bell, CheckCircle, Clock } from 'lucide-react';
+import { useState } from 'react';
+import { expect, within } from 'storybook/test';
 
 import { Alert, AlertDescription, AlertTitle } from './Alert';
+import { Button } from './Button';
+import { ThemedRegion } from './ThemedRegion';
 import Heading from './typography/Heading';
 import { UnorderedList } from './typography/UnorderedList';
 
@@ -31,12 +35,6 @@ const meta = {
         'accent',
       ],
       description: 'The visual style variant of the alert',
-    },
-    appearance: {
-      control: 'select',
-      options: ['solid', 'soft'],
-      description:
-        'Both appearances use the full intent colour. solid uses an inset treatment; soft uses an elevated treatment. Role, aria-live, screen-reader label and icon are identical either way.',
     },
     density: {
       control: 'select',
@@ -81,7 +79,7 @@ export const Variants: Story = {
     docs: {
       description: {
         story:
-          'The info variant uses the illustrated Fresco light bulb, and success uses an illustrated check badge. Warning and destructive variants share the illustrated warning icon, with the accent color following the alert intent. Icons perform a short attention shake when they enter the viewport, respecting reduced-motion preferences.',
+          "Outside the interview theme an alert is a light tint of its colour with a darker band along the bottom edge, and its title is in sentence case. The info and accent variants use the illustrated light bulb, success uses the illustrated badge, and warning and destructive share the illustrated sign, each drawn in the alert's colour. Each icon moves once when the alert first scrolls into view, unless reduced motion is on: see the Icon Animations story.",
       },
     },
   },
@@ -121,55 +119,148 @@ export const Variants: Story = {
           An error occurred while processing your request.
         </AlertDescription>
       </Alert>
+
+      <Alert variant="accent">
+        <AlertTitle>Key concept</AlertTitle>
+        <AlertDescription>
+          The accent variant highlights a note or key concept without a
+          particular meaning.
+        </AlertDescription>
+      </Alert>
     </div>
   ),
 };
 
-export const SoftAppearance: Story = {
-  name: 'Soft Appearance',
+const allVariants = [
+  ['default', 'Notice', 'A default alert has no particular meaning.'],
+  ['info', 'Information', 'Changes made while reviewing will not be saved.'],
+  ['success', 'Success', 'Your changes have been saved.'],
+  ['warning', 'Warning', 'Review your changes before you continue.'],
+  ['destructive', 'Error', 'Something went wrong.'],
+  ['accent', 'Key concept', 'A note that highlights an idea.'],
+] as const;
+
+export const InterviewTheme: Story = {
+  name: 'Interview Theme',
   parameters: {
     docs: {
       description: {
         story:
-          'appearance="soft" keeps the full intent colour and replaces the inset treatment with elevation. Role, aria-live, screen-reader label and icon are identical to the solid appearance.',
+          'Inside the interview theme an alert keeps the solid treatment: a full fill in its colour, a pressed-in edge, the illustrated icons in their own colours, and a small all-caps title. Every icon shakes when it first scrolls into view.',
       },
     },
   },
   render: () => (
-    <div className="flex flex-col gap-4">
-      <Alert variant="info" appearance="soft">
-        <AlertTitle>Information</AlertTitle>
-        <AlertDescription>
-          A soft info notice uses the full info colour with elevation.
-        </AlertDescription>
-      </Alert>
-
-      <Alert variant="success" appearance="soft">
-        <AlertTitle>Success</AlertTitle>
-        <AlertDescription>Your changes have been saved.</AlertDescription>
-      </Alert>
-
-      <Alert variant="warning" appearance="soft">
-        <AlertTitle>Warning</AlertTitle>
-        <AlertDescription>
-          Review your changes before proceeding.
-        </AlertDescription>
-      </Alert>
-
-      <Alert variant="destructive" appearance="soft">
-        <AlertTitle>Error</AlertTitle>
-        <AlertDescription>Something went wrong.</AlertDescription>
-      </Alert>
-
-      <Alert variant="accent" appearance="soft">
-        <AlertTitle>Key concept</AlertTitle>
-        <AlertDescription>
-          The accent variant is a non-semantic brand highlight for
-          note/key-concept callouts.
-        </AlertDescription>
-      </Alert>
-    </div>
+    <ThemedRegion theme="interview" className="bg-background rounded p-6">
+      <div className="flex flex-col gap-4">
+        {allVariants.map(([variant, title, description]) => (
+          <Alert key={variant} variant={variant}>
+            <AlertTitle>{title}</AlertTitle>
+            <AlertDescription>{description}</AlertDescription>
+          </Alert>
+        ))}
+        <Alert variant="info" density="compact">
+          <AlertTitle>Read-only review</AlertTitle>
+          <AlertDescription>
+            Changes made while reviewing this interview will not be saved.
+          </AlertDescription>
+        </Alert>
+      </div>
+    </ThemedRegion>
   ),
+  play: async ({ canvasElement }) => {
+    const title = within(canvasElement).getByText('Information');
+    await expect(getComputedStyle(title).textTransform).toBe('uppercase');
+  },
+};
+
+export const TintedTitle: Story = {
+  name: 'Tinted Title',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "Outside the interview theme the title is in sentence case, at the size of the alert's text.",
+      },
+    },
+  },
+  render: () => (
+    <Alert variant="info">
+      <AlertTitle>Information</AlertTitle>
+      <AlertDescription>
+        Interviews that were exported keep their export date.
+      </AlertDescription>
+    </Alert>
+  ),
+  play: async ({ canvasElement }) => {
+    const title = within(canvasElement).getByText('Information');
+    await expect(getComputedStyle(title).textTransform).toBe('none');
+  },
+};
+
+function IconAnimationsDemo() {
+  const [run, setRun] = useState(0);
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <Button size="sm" onClick={() => setRun((count) => count + 1)}>
+          Play again
+        </Button>
+      </div>
+      <div key={run} className="flex flex-col gap-4">
+        <Alert variant="info">
+          <AlertTitle>Switches on</AlertTitle>
+          <AlertDescription>
+            The bulb drops into place, and then its rays spring out.
+          </AlertDescription>
+        </Alert>
+        <Alert variant="accent">
+          <AlertTitle>Rocks and settles</AlertTitle>
+          <AlertDescription>
+            The bulb rocks on its base, and its rays brighten as it slows.
+          </AlertDescription>
+        </Alert>
+        <Alert variant="success">
+          <AlertTitle>Stamped</AlertTitle>
+          <AlertDescription>
+            The badge turns and grows into place, the ribbons drop in, and the
+            tick pops in last.
+          </AlertDescription>
+        </Alert>
+        <Alert variant="warning">
+          <AlertTitle>Set down</AlertTitle>
+          <AlertDescription>
+            The sign lands with a squash and a small hop, and the exclamation
+            mark settles a moment later.
+          </AlertDescription>
+        </Alert>
+        <Alert variant="destructive">
+          <AlertTitle>Shudders</AlertTitle>
+          <AlertDescription>
+            The sign shudders on its base and comes to rest.
+          </AlertDescription>
+        </Alert>
+        <Alert variant="success" icon={Clock} density="compact">
+          <AlertDescription>
+            A custom icon has no parts, so the whole icon moves.
+          </AlertDescription>
+        </Alert>
+      </div>
+    </div>
+  );
+}
+
+export const IconAnimations: Story = {
+  name: 'Icon Animations',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Each variant moves its icon once, on springs with some mass, when the alert first scrolls into view. Nothing moves when reduced motion is on. Use Play again to watch them again.',
+      },
+    },
+  },
+  render: () => <IconAnimationsDemo />,
 };
 
 export const CompactDensity: Story = {

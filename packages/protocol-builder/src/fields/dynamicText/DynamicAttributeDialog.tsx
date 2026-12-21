@@ -515,7 +515,7 @@ function DynamicAttributeDialogBody({
           valueHintId={valueHintId}
         />
         {refusal !== undefined && (
-          <Alert variant="destructive" appearance="soft" density="compact">
+          <Alert variant="destructive" density="compact">
             <AlertDescription>{decode(refusal)}</AlertDescription>
           </Alert>
         )}

@@ -778,7 +778,6 @@ export function InterviewRoute({ sessionId }: { sessionId: string }) {
       {reviewMode && (
         <Alert
           variant="info"
-          appearance="soft"
           density="compact"
           className="fixed top-[calc(1rem+env(safe-area-inset-top))] left-1/2 z-50 m-0! w-[min(32rem,calc(100%-2rem))] -translate-x-1/2"
         >

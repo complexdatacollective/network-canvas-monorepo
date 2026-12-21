@@ -1,7 +1,7 @@
 'use client';
 
 import type { LucideIcon } from 'lucide-react';
-import { motion, useAnimation } from 'motion/react';
+import { motion } from 'motion/react';
 import * as React from 'react';
 
 import InfoIcon from './icons/info.svg.react';
@@ -16,48 +16,85 @@ import {
 } from './typography/EnclosingHeadingLevel';
 import Heading from './typography/Heading';
 import { paragraphVariants } from './typography/Paragraph';
+import { useAlertIconMotion } from './useAlertIconMotion';
 import { cva, cx, type VariantProps } from './utils/cva';
 
+/**
+ * Outside the interview theme an alert is a light tint of its colour with a
+ * darker band along the bottom edge, and the text keeps the colour of the text
+ * around it. The interview theme (`interview:`) keeps the solid treatment: a
+ * full fill in the alert's colour, its contrast ink and a pressed-in edge.
+ * `--alert-tint` comes from the theme, so a dark theme can use a stronger
+ * tint.
+ */
 const alertVariants = cva({
-  base: 'my-6 flex w-full rounded first:mt-0 last:mb-0',
+  base: [
+    'my-6 flex w-full items-start text-inherit first:mt-0 last:mb-0',
+    'bg-[color-mix(in_oklab,var(--alert-color)_var(--alert-tint,9%),transparent)]',
+    'interview:inset-surface',
+  ],
   variants: {
     variant: {
       default:
-        'bg-surface text-surface-contrast [--link-underline-active:initial] [--link-underline-rest:initial] [--link:var(--surface-link)]',
-      info: 'text-info-contrast bg-info [--link:var(--info-contrast)]',
+        'interview:bg-surface interview:text-surface-contrast interview:[--link-underline-active:initial] interview:[--link-underline-rest:initial] interview:[--link:var(--surface-link)] [--alert-color:currentColor]',
+      info: 'interview:bg-info interview:text-info-contrast interview:[--link:var(--info-contrast)] [--alert-color:var(--info)]',
       destructive:
-        'text-destructive-contrast bg-destructive [--link:var(--destructive-contrast)]',
+        'interview:bg-destructive interview:text-destructive-contrast interview:[--link:var(--destructive-contrast)] [--alert-color:var(--destructive)]',
       success:
-        'text-success-contrast bg-success [--link:var(--success-contrast)]',
+        'interview:bg-success interview:text-success-contrast interview:[--link:var(--success-contrast)] [--alert-color:var(--success)]',
       warning:
-        'text-warning-contrast bg-warning [--link:var(--warning-contrast)]',
-      accent: 'text-accent-contrast bg-accent [--link:var(--accent-contrast)]',
-    },
-    appearance: {
-      solid: 'inset-surface',
-      soft: 'elevation-medium [--published-bg:inherit]',
+        'interview:bg-warning interview:text-warning-contrast interview:[--link:var(--warning-contrast)] [--alert-color:var(--warning)]',
+      accent:
+        'interview:bg-accent interview:text-accent-contrast interview:[--link:var(--accent-contrast)] [--alert-color:var(--accent)]',
     },
     density: {
-      default: 'items-start gap-4',
-      compact: 'items-center gap-3',
+      default: [
+        'gap-3 rounded px-5 py-4',
+        'shadow-[inset_0_-3px_0_color-mix(in_oklab,var(--alert-color)_16%,transparent)]',
+        'interview:gap-4 interview:px-6 interview:py-4',
+      ],
+      compact: [
+        'dashboard:text-sm gap-2.5 rounded-sm px-3.5 py-2',
+        'shadow-[inset_0_-2px_0_color-mix(in_oklab,var(--alert-color)_16%,transparent)]',
+        'interview:items-center interview:gap-3 interview:rounded interview:px-4 interview:py-3',
+      ],
     },
   },
   defaultVariants: {
     variant: 'default',
-    appearance: 'solid',
     density: 'default',
   },
 });
+
+/**
+ * The illustrated icons draw their parts in the alert's own colour outside the
+ * interview theme: a badge or sign in the alert's colour with pale marks, and
+ * a white bulb with a blue base, a mustard filament and mustard rays. Inside
+ * the interview theme none of these are set, so each icon falls back to the
+ * colours it is drawn with.
+ */
+const tintedIconColours = [
+  'dashboard:[--alert-icon-body:var(--alert-color)]',
+  'dashboard:[--alert-icon-body-shade:oklch(from_var(--alert-color)_calc(l_-_0.07)_c_h)]',
+  'dashboard:[--alert-icon-tick:oklch(var(--platinum))]',
+  'dashboard:[--alert-icon-tick-shade:oklch(var(--platinum--dark))]',
+  'dashboard:[--warning-icon-accent:oklch(var(--platinum))]',
+  'dashboard:[--warning-icon-accent-dark:oklch(var(--platinum--dark))]',
+  'dashboard:[--alert-bulb-glass:oklch(var(--white))]',
+  'dashboard:[--alert-bulb-glass-shade:color-mix(in_oklab,oklch(var(--mustard))_18%,oklch(var(--white)))]',
+  'dashboard:[--alert-bulb-base:oklch(var(--cerulean-blue))]',
+  'dashboard:[--alert-bulb-base-shade:oklch(var(--cerulean-blue--dark))]',
+  'dashboard:[--alert-bulb-filament:oklch(var(--mustard--dark))]',
+  'dashboard:[--alert-bulb-rays:oklch(var(--mustard))]',
+  'interview:[--warning-icon-accent:var(--alert-color)]',
+  'interview:[--warning-icon-accent-dark:color-mix(in_oklab,var(--alert-color)_70%,black)]',
+];
 
 type Variant = NonNullable<VariantProps<typeof alertVariants>['variant']>;
 type Density = NonNullable<VariantProps<typeof alertVariants>['density']>;
 type AlertIcon =
   | LucideIcon
   | React.ComponentType<React.SVGProps<SVGSVGElement>>;
-type AlertIconStyle = React.CSSProperties & {
-  '--warning-icon-accent'?: string;
-  '--warning-icon-accent-dark'?: string;
-};
 
 // The illustrated icons are imported directly rather than through Icon, whose
 // name lookup holds every Lucide icon: an Alert is often on an app's first
@@ -83,23 +120,6 @@ const variantIcons: Record<Variant, AlertIcon | null> = {
   // The accent (note/key-concept) variant shares the illustrated light-bulb
   // with `info`. Overridable via the `icon` prop.
   accent: InfoAlertIcon,
-};
-
-const variantIconStyles: Record<Variant, AlertIconStyle | undefined> = {
-  default: undefined,
-  info: undefined,
-  success: undefined,
-  warning: {
-    '--warning-icon-accent': 'var(--warning)',
-    '--warning-icon-accent-dark':
-      'color-mix(in oklab, var(--warning) 70%, black)',
-  },
-  destructive: {
-    '--warning-icon-accent': 'var(--destructive)',
-    '--warning-icon-accent-dark':
-      'color-mix(in oklab, var(--destructive) 70%, black)',
-  },
-  accent: undefined,
 };
 
 /**
@@ -133,12 +153,15 @@ const variantContextLabels: Record<Variant, string> = {
   accent: 'Note',
 };
 
+// A custom (line) icon is drawn in the alert's colour, a little darker than
+// the colour itself; in the interview theme it takes the alert's ink.
 const alertIconVariants = cva({
-  base: 'inline-flex shrink-0 origin-center items-center justify-center',
+  base: 'interview:text-inherit inline-flex shrink-0 items-center justify-center text-[color-mix(in_oklab,var(--alert-color)_75%,currentColor)]',
   variants: {
     density: {
-      default: 'size-14',
-      compact: 'size-7',
+      default: 'interview:mt-0 interview:size-14 -mt-0.5 size-7',
+      compact:
+        'interview:mt-0 interview:size-7 mt-[calc(0.5lh-0.625rem)] size-5',
     },
   },
   defaultVariants: {
@@ -147,10 +170,11 @@ const alertIconVariants = cva({
 });
 
 const alertIconGraphicVariants = cva({
+  base: 'size-full',
   variants: {
     density: {
-      default: 'size-12',
-      compact: 'size-6',
+      default: 'interview:size-12',
+      compact: 'interview:size-6',
     },
   },
   defaultVariants: {
@@ -169,7 +193,6 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
     {
       className,
       variant = 'default',
-      appearance,
       density,
       icon,
       contextLabel,
@@ -178,11 +201,10 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
     },
     ref,
   ) => {
-    const animation = useAnimation();
     const shouldReduceMotion = usePrefersReducedMotion();
+    const iconMotion = useAlertIconMotion(variant);
     const IconComponent =
       icon === false ? null : (icon ?? variantIcons[variant]);
-    const iconStyle = icon == null ? variantIconStyles[variant] : undefined;
     const resolvedDensity: Density = density ?? 'default';
     const announcedContext = contextLabel ?? variantContextLabels[variant];
 
@@ -190,10 +212,11 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
       <Surface
         ref={ref}
         role={variantRoles[variant]}
-        spacing={resolvedDensity === 'compact' ? 'xs' : 'sm'}
-        shadow="sm"
+        spacing="none"
+        shadow="none"
         className={cx(
-          alertVariants({ variant, appearance, density }),
+          alertVariants({ variant, density }),
+          tintedIconColours,
           className,
         )}
         noContainer
@@ -203,24 +226,17 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
         {IconComponent && (
           <motion.span
             aria-hidden="true"
-            animate={animation}
-            onViewportEnter={() => {
+            style={iconMotion.style}
+            viewport={{ once: true }}
+            onViewportEnter={(entry) => {
               if (shouldReduceMotion) return;
-              void animation.start({
-                rotate: [-12, 8, -6, 3, 0],
-                scale: [1, 1.14, 1],
-                transition: {
-                  delay: 0.3,
-                  duration: 0.82,
-                  ease: [0.36, 0.07, 0.19, 0.97],
-                },
-              });
+              const target = entry?.target;
+              if (target instanceof HTMLElement) iconMotion.play(target);
             }}
             className={alertIconVariants({ density: resolvedDensity })}
           >
             <IconComponent
               className={alertIconGraphicVariants({ density: resolvedDensity })}
-              style={iconStyle}
             />
           </motion.span>
         )}
@@ -250,9 +266,10 @@ export type AlertTitleProps = React.HTMLAttributes<HTMLHeadingElement> & {
    * enclose, so a title inside one lands one below the NEAREST of them
    * without being told; with no heading above it at all the level stays `h4`.
    *
-   * Changes the element only. The title keeps the small all-caps treatment
-   * that makes it read as an alert's title at every level, because that is
-   * about what the thing IS rather than about how deep in the page it sits.
+   * Changes the element only. The title looks the same at every level,
+   * because how it looks is about what the thing IS rather than about how
+   * deep in the page it sits: a semibold title the size of the alert's text,
+   * or, in the interview theme, the small all-caps treatment.
    */
   headingLevel?: HeadingTag;
 };
@@ -271,10 +288,13 @@ const AlertTitle = React.forwardRef<HTMLParagraphElement, AlertTitleProps>(
     return (
       <Heading
         level="h4"
-        variant="all-caps"
         {...(tag === 'h4' ? {} : { render: React.createElement(tag) })}
         ref={ref}
-        className={cx('mt-0!', className)}
+        className={cx(
+          'mt-0! text-[1em] font-bold not-last:mb-0.5',
+          'interview:text-sm interview:font-black interview:tracking-widest interview:uppercase interview:not-last:mb-[0.5em]',
+          className,
+        )}
         {...props}
       />
     );

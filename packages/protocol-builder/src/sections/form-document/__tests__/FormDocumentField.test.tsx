@@ -176,12 +176,11 @@ describe('the note about fields that differ between languages', () => {
     expect(paragraphs[0]).toHaveTextContent(
       'The español form does not include 1 field that the American English form contains: age. Forms in different languages can contain different fields.',
     );
-    // The Alert's compact density: the content is centred beside the small
-    // icon, as in the other small notices of the stage editor.
-    expect(alert).toHaveClass('items-center');
-    expect(alert).not.toHaveClass('items-start');
+    // The Alert's compact density, as in the other small notices of the stage
+    // editor: small text beside the small icon.
+    expect(alert).toHaveClass('dashboard:text-sm');
     expect(alert.querySelector(':scope > [aria-hidden="true"]')).toHaveClass(
-      'size-7',
+      'size-5',
     );
   });
 

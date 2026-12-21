@@ -114,6 +114,10 @@
       color-mix(in oklab, var(--shadow-color) 70%, transparent);
 
     --background: color-mix(in oklab, var(--brand) 3%, white);
+
+    /* How strongly an alert is tinted with its colour (see Alert in
+       @codaco/fresco-ui). The interview theme fills alerts solid instead. */
+    --alert-tint: 9%;
     /* Canonical light-theme text color; applications should inherit this. */
     --text: oklch(var(--cyber-grape));
 
@@ -289,6 +293,9 @@
    */
   [data-theme='dark'] {
     --background: oklch(0.2 0.03 var(--base-hue));
+
+    /* A pale tint disappears against a dark page, so alerts are tinted more. */
+    --alert-tint: 16%;
     --text: oklch(0.95 0.01 var(--base-hue));
 
     /* Primary/accent/secondary are dark enough that white `-contrast` text

@@ -392,7 +392,7 @@ export default function CodebookSurface({
         </div>
 
         {context.issues.length > 0 && (
-          <Alert variant="warning" appearance="soft">
+          <Alert variant="warning">
             <AlertTitle>{intl.formatMessage(messages.issuesTitle)}</AlertTitle>
             <AlertDescription>
               <ul

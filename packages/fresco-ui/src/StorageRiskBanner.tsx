@@ -151,7 +151,10 @@ export function StorageRiskBanner({
       contextLabel={contextLabelByRisk[risk]}
       density="compact"
       className={cx(
-        'border-outline my-0 shrink-0 rounded-none! border-x-0 border-t-0 border-b px-6 py-2 shadow-none!',
+        // Outside the interview theme the alert's own bottom edge marks where
+        // the banner ends; the interview's solid banner keeps a border.
+        'my-0 shrink-0 rounded-none! px-6 py-2',
+        'interview:border-outline interview:border-x-0 interview:border-t-0 interview:border-b interview:shadow-none!',
         className,
       )}
       {...props}

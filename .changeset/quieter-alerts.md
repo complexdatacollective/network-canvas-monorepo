@@ -1,0 +1,11 @@
+---
+'@codaco/fresco-ui': major
+'@codaco/tailwind-config': minor
+'@codaco/architect': minor
+'@codaco/interviewer': minor
+'fresco': minor
+---
+
+Alerts in Architect, in the Interviewer and Fresco dashboards, and on the documentation site are quieter. An alert now has a light tint of its colour, a slightly darker line along its bottom edge, a smaller icon and a title in sentence case. The icons keep their illustrations in new colours, and each kind of alert has its own short animation when it first comes into view. Nothing moves when reduced motion is turned on. Alerts during an interview look as they did before.
+
+Breaking: `Alert` no longer accepts the `appearance` prop. The tinted look that `appearance="soft"` gave is now the look of every alert outside the interview theme, so remove the prop. The default theme defines a new `--alert-tint` variable for the strength of the tint.

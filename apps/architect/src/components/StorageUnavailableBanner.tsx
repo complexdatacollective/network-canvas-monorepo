@@ -84,13 +84,12 @@ const StorageUnavailableBanner = () => {
     <Alert
       variant="warning"
       density="compact"
-      className="my-0 rounded-none! px-7 py-2.5 shadow-none!"
+      className="my-0 rounded-none! px-7 py-2.5"
     >
       <AlertDescription className="flex items-center justify-between gap-5 text-sm">
         <span>{intl.formatMessage(messages.thisProtocolIsnTBeingSavedOn)}</span>
         <Button
           size="sm"
-          color="primary"
           onClick={() => {
             // This is the one escape hatch for work that isn't being persisted,
             // so a failed download must surface rather than fail silently.

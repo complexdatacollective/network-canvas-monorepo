@@ -251,12 +251,7 @@ function LabelSettings({
             )}
           </div>
         </PillPopoverHeading>
-        <Alert
-          variant="info"
-          appearance="soft"
-          density="compact"
-          className="mb-4"
-        >
+        <Alert variant="info" density="compact" className="mb-4">
           <AlertDescription>
             {intl.formatMessage(definitionPopoverMessages.everyNode, {
               type: typeName,
@@ -283,7 +278,7 @@ function LabelSettings({
         )}
         {editable && <SavedNote />}
         {refusal !== undefined && (
-          <Alert variant="destructive" appearance="soft" density="compact">
+          <Alert variant="destructive" density="compact">
             <AlertDescription>
               {formatMessageError(refusal, intl) ?? refusal}
             </AlertDescription>
