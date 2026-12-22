@@ -10,6 +10,7 @@ import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { REQUIRED } from '../form/requiredField.ts';
 import { useEdgeTypeConnectionsReason } from '../sections/useEdgeTypeConnectionsReason.ts';
 import { useStageNodeTypes } from '../sections/useStageSubject.ts';
+import { chooseSelectOption } from '../testing/chooseSelectOption.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import { fixtureStageId, fixtureTypeId } from '../testing/protocolFixture.ts';
 import { testTypeId } from '../testing/testId.ts';
@@ -730,8 +731,8 @@ export const AnEdgeTypeThatCannotBeChosen: Story = {
     if (between === undefined || and === undefined) {
       throw new Error('The new connection has no node type controls.');
     }
-    await userEvent.selectOptions(between, 'person');
-    await userEvent.selectOptions(and, 'person');
+    await chooseSelectOption(userEvent, between, 'person');
+    await chooseSelectOption(userEvent, and, 'person');
     await userEvent.click(editor.getByRole('button', { name: 'Save entity' }));
 
     // The type can be chosen as soon as the change is saved.

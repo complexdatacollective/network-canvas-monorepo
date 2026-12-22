@@ -27,6 +27,7 @@ import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../../../protocol-context.ts';
 import { ProtocolBuilder } from '../../../ProtocolBuilder.tsx';
+import { chooseSelectOption } from '../../../testing/chooseSelectOption.ts';
 import { beforeCall } from '../../../testing/host/beforeCall.ts';
 import {
   createInMemoryHost,
@@ -1166,6 +1167,10 @@ const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
 const PERSON = fixtureTypeId('node', 'person');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 
+/** The name that a connection's select shows for a node type. */
+const nodeTypeName = (type: string) =>
+  type === PERSON ? 'person' : 'family member';
+
 const edgeSection = (typeId: string) =>
   sectionId({ kind: 'codebookEdge', typeId });
 const stageSection = (handle: Parameters<typeof fixtureStageId>[0]) =>
@@ -1301,12 +1306,12 @@ describe('an edge type’s direction and allowed connections', () => {
     expect(
       await within(dialog).findByRole('switch', { name: 'Directed' }),
     ).toBeChecked();
-    expect(within(dialog).getByRole('combobox', { name: 'From' })).toHaveValue(
-      PERSON,
-    );
-    expect(within(dialog).getByRole('combobox', { name: 'To' })).toHaveValue(
-      FAMILY_MEMBER,
-    );
+    expect(
+      within(dialog).getByRole('combobox', { name: 'From' }),
+    ).toHaveTextContent('person');
+    expect(
+      within(dialog).getByRole('combobox', { name: 'To' }),
+    ).toHaveTextContent('family member');
     expect(
       within(dialog).queryByRole('combobox', { name: 'Between' }),
     ).not.toBeInTheDocument();
@@ -1325,10 +1330,10 @@ describe('an edge type’s direction and allowed connections', () => {
 
     expect(
       await within(dialog).findByRole('combobox', { name: 'Between' }),
-    ).toHaveValue(PERSON);
-    expect(within(dialog).getByRole('combobox', { name: 'and' })).toHaveValue(
-      PERSON,
-    );
+    ).toHaveTextContent('person');
+    expect(
+      within(dialog).getByRole('combobox', { name: 'and' }),
+    ).toHaveTextContent('person');
   });
 
   it('refuses the Directed switch when a pedigree uses the type', async () => {
@@ -1716,8 +1721,8 @@ describe('an edge type’s direction and allowed connections', () => {
       if (source === undefined || target === undefined) {
         throw new Error('no row was added');
       }
-      await user.selectOptions(source, first);
-      await user.selectOptions(target, second);
+      await chooseSelectOption(user, source, nodeTypeName(first));
+      await chooseSelectOption(user, target, nodeTypeName(second));
     }
 
     expect(
@@ -1733,13 +1738,15 @@ describe('an edge type’s direction and allowed connections', () => {
     await user.click(
       await within(dialog).findByRole('button', { name: 'Add connection' }),
     );
-    await user.selectOptions(
+    await chooseSelectOption(
+      user,
       within(dialog).getByRole('combobox', { name: 'Between' }),
-      FAMILY_MEMBER,
+      'family member',
     );
-    await user.selectOptions(
+    await chooseSelectOption(
+      user,
       within(dialog).getByRole('combobox', { name: 'and' }),
-      FAMILY_MEMBER,
+      'family member',
     );
     await user.click(screen.getByRole('button', { name: 'Save entity' }));
     const alert = await within(dialog).findByText(/Nothing was saved\./);
@@ -1827,13 +1834,15 @@ describe('an edge type’s direction and allowed connections', () => {
     await user.click(
       await within(dialog).findByRole('button', { name: 'Add connection' }),
     );
-    await user.selectOptions(
+    await chooseSelectOption(
+      user,
       within(dialog).getByRole('combobox', { name: 'Between' }),
-      PERSON,
+      'person',
     );
-    await user.selectOptions(
+    await chooseSelectOption(
+      user,
       within(dialog).getByRole('combobox', { name: 'and' }),
-      PERSON,
+      'person',
     );
     await user.click(screen.getByRole('button', { name: 'Save entity' }));
 
@@ -1979,9 +1988,9 @@ describe('an edge type’s direction and allowed connections', () => {
       if (source === undefined || target === undefined) {
         throw new Error('no row was added');
       }
-      await user.selectOptions(source, rule.sourceType);
+      await chooseSelectOption(user, source, nodeTypeName(rule.sourceType));
       if (rule.targetType !== '') {
-        await user.selectOptions(target, rule.targetType);
+        await chooseSelectOption(user, target, nodeTypeName(rule.targetType));
       }
     }
     await user.click(screen.getByRole('button', { name: 'Save entity' }));
@@ -1999,20 +2008,22 @@ describe('an edge type’s direction and allowed connections', () => {
       name: 'Add connection',
     });
     await user.click(add);
-    await user.selectOptions(
+    await chooseSelectOption(
+      user,
       within(dialog).getByRole('combobox', { name: 'Between' }),
-      PERSON,
+      'person',
     );
-    await user.selectOptions(
+    await chooseSelectOption(
+      user,
       within(dialog).getByRole('combobox', { name: 'and' }),
-      PERSON,
+      'person',
     );
     await user.click(add);
     const [, source] = within(dialog).getAllByRole('combobox', {
       name: 'Between',
     });
     if (source === undefined) throw new Error('no row was added');
-    await user.selectOptions(source, PERSON);
+    await chooseSelectOption(user, source, 'person');
     await user.click(screen.getByRole('button', { name: 'Save entity' }));
 
     const [, target] = within(dialog).getAllByRole('combobox', {
@@ -2020,7 +2031,7 @@ describe('an edge type’s direction and allowed connections', () => {
     });
     await waitFor(() => expect(target).toHaveFocus());
     expect(target).toHaveAttribute('aria-invalid', 'true');
-    expect(source).toHaveAttribute('aria-invalid', 'false');
+    expect(source).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   it('lets a type a pedigree uses be made undirected again', async () => {

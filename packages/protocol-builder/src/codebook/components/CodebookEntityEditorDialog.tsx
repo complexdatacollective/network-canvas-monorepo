@@ -293,7 +293,11 @@ function EntityEditorDialog({
   const edgeType: EdgeTypeEditing | undefined = (() => {
     if (entity !== 'edge') return undefined;
     const nodeTypes = Object.entries(codebook.node ?? {}).map(
-      ([id, definition]) => ({ id, name: definition.name }),
+      ([id, definition]) => ({
+        id,
+        name: definition.name,
+        appearance: definition,
+      }),
     );
     const draft = stageUnderEdit();
     if (mode === 'create') {

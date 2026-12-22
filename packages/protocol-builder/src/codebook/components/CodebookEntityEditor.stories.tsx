@@ -8,8 +8,10 @@ import {
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
 
+import type { ConnectionNodeType } from '../../fields/AllowedConnectionsField.tsx';
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import { buttonPaint, TRANSPARENT } from '../../testing/buttonPaint.ts';
+import { chooseSelectOption } from '../../testing/chooseSelectOption.ts';
 import { ProtocolWithShapeImages } from '../../testing/ProtocolWithShapeImages.tsx';
 import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { codebookRefusalMessage } from '../compoundFailureCopy.ts';
@@ -627,9 +629,17 @@ export const Participant: Story = {
 
 const KNOWS_ID = testTypeId('knows');
 
-const NODE_TYPES = [
-  { id: PERSON_ID, name: 'Person' },
-  { id: PLACE_ID, name: 'Place' },
+const NODE_TYPES: readonly ConnectionNodeType[] = [
+  {
+    id: PERSON_ID,
+    name: 'Person',
+    appearance: { color: 'node-color-seq-1', shape: { default: 'circle' } },
+  },
+  {
+    id: PLACE_ID,
+    name: 'Place',
+    appearance: { color: 'node-color-seq-2', shape: { default: 'square' } },
+  },
 ];
 
 /** An edge type that runs from a person to a place, or between two people. */
@@ -750,8 +760,8 @@ export const UndirectedEdgeTypeWithConnections: Story = {
     if (source === undefined || target === undefined) {
       throw new Error('expected a second connection row');
     }
-    await userEvent.selectOptions(source, PLACE_ID);
-    await userEvent.selectOptions(target, PERSON_ID);
+    await chooseSelectOption(userEvent, source, 'Place');
+    await chooseSelectOption(userEvent, target, 'Person');
     await expect(
       editor.getByText(
         'This connection is already listed. For an undirected edge type, the order of the two node types does not matter.',

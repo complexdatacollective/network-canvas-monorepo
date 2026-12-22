@@ -2,7 +2,12 @@
 
 import { Select } from '@base-ui/react/select';
 import { Check, ChevronDown } from 'lucide-react';
-import { type ComponentPropsWithoutRef, useId, useState } from 'react';
+import {
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+  useId,
+  useState,
+} from 'react';
 
 import {
   useDrawnOnTopWhenOpened,
@@ -31,14 +36,16 @@ import {
 
 type SelectProps = FieldValueProps<string | number> &
   InjectedFieldProps & {
-    placeholder?: string;
+    'placeholder'?: string;
     /**
      * A flat list, or a list of labelled groups (`Select.Group`, each named
      * by its label and drawn with its icon). Group and option may be mixed
      * in one list; only one level of nesting is supported.
      */
-    options: SelectOptionOrGroup[];
-    className?: string;
+    'options': SelectOptionOrGroup[];
+    'className'?: string;
+    /** Names the trigger as where a refused save sends focus (`focusFirstError`). */
+    'data-field-focus-target'?: string;
   } & Omit<
     ComponentPropsWithoutRef<typeof Select.Root>,
     | 'onValueChange'
@@ -64,6 +71,20 @@ function ColorDot({ color }: Readonly<{ color: string }>) {
   );
 }
 
+/** An option's glyph, drawn before its label. */
+function OptionGlyph({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <span
+      aria-hidden
+      // Dimmed with the label when the option cannot be chosen.
+      data-option-name
+      className="flex shrink-0"
+    >
+      {children}
+    </span>
+  );
+}
+
 function SelectField(props: SelectProps) {
   const {
     options,
@@ -85,6 +106,7 @@ function SelectField(props: SelectProps) {
     'aria-required': ariaRequired,
     'aria-disabled': ariaDisabled,
     'aria-readonly': ariaReadOnly,
+    'data-field-focus-target': focusTarget,
     ...rest
   } = props;
 
@@ -151,6 +173,9 @@ function SelectField(props: SelectProps) {
         })}
       >
         {option.color !== undefined && <ColorDot color={option.color} />}
+        {option.glyph !== undefined && (
+          <OptionGlyph>{option.glyph}</OptionGlyph>
+        )}
         {/*
           Drawn only while the list is open: Base UI can mount the list
           before it opens, and a preview is often a whole control. Hidden
@@ -252,6 +277,7 @@ function SelectField(props: SelectProps) {
         aria-required={ariaRequired}
         aria-disabled={ariaDisabled || disabled || undefined}
         aria-readonly={ariaReadOnly || readOnly || undefined}
+        data-field-focus-target={focusTarget}
         className={selectWrapperVariants({
           size,
           className: cx('w-full', className),
@@ -285,11 +311,16 @@ function SelectField(props: SelectProps) {
                   {option.label.text}
                 </span>
               );
-            return option.color === undefined ? (
+            return option.color === undefined && option.glyph === undefined ? (
               label
             ) : (
               <span className="flex min-w-0 items-center gap-2">
-                <ColorDot color={option.color} />
+                {option.color !== undefined && (
+                  <ColorDot color={option.color} />
+                )}
+                {option.glyph !== undefined && (
+                  <OptionGlyph>{option.glyph}</OptionGlyph>
+                )}
                 <span className="min-w-0 truncate">{label}</span>
               </span>
             );

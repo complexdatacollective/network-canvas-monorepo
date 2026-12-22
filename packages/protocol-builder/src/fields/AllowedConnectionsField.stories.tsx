@@ -5,12 +5,27 @@ import { expect, userEvent, within } from 'storybook/test';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 
 import type { ConnectionRow } from '../codebook/edgeTypeDraft.ts';
-import AllowedConnectionsField from './AllowedConnectionsField.tsx';
+import { chooseSelectOption } from '../testing/chooseSelectOption.ts';
+import AllowedConnectionsField, {
+  type ConnectionNodeType,
+} from './AllowedConnectionsField.tsx';
 
-const NODE_TYPES = [
-  { id: 'person', name: 'Person' },
-  { id: 'place', name: 'Place' },
-  { id: 'group', name: 'Group' },
+const NODE_TYPES: readonly ConnectionNodeType[] = [
+  {
+    id: 'person',
+    name: 'Person',
+    appearance: { color: 'node-color-seq-1', shape: { default: 'circle' } },
+  },
+  {
+    id: 'place',
+    name: 'Place',
+    appearance: { color: 'node-color-seq-2', shape: { default: 'square' } },
+  },
+  {
+    id: 'group',
+    name: 'Group',
+    appearance: { color: 'node-color-seq-3', shape: { default: 'diamond' } },
+  },
 ];
 
 /**
@@ -84,13 +99,15 @@ export const NoConnections: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Add connection' }),
     );
-    await userEvent.selectOptions(
+    await chooseSelectOption(
+      userEvent,
       canvas.getByRole('combobox', { name: 'Between' }),
-      'person',
+      'Person',
     );
-    await userEvent.selectOptions(
+    await chooseSelectOption(
+      userEvent,
       canvas.getByRole('combobox', { name: 'and' }),
-      'group',
+      'Group',
     );
     await expect(reported(canvasElement)).toBe('person-group');
   },

@@ -38,6 +38,7 @@ import {
   offeredAttributes,
   unavailableReason,
 } from '../../../testing/attributePicker.ts';
+import { chooseSelectOption } from '../../../testing/chooseSelectOption.ts';
 import {
   MINTED_OPTION_ID,
   stubbedOptionId,
@@ -422,7 +423,6 @@ describe('the family pedigree stage editor', () => {
   it('does not make a relationship type from its picker that cannot join two people of the stage’s type', async () => {
     const harness = openFixture();
     await harness.opened();
-    const PERSON = fixtureTypeId('node', 'person');
     const before = Object.keys(harness.editorCodebook().edge ?? {});
 
     await harness.user.click(
@@ -439,13 +439,15 @@ describe('the family pedigree stage editor', () => {
     await harness.user.click(
       editor.getByRole('button', { name: 'Add connection' }),
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       editor.getByRole('combobox', { name: 'Between' }),
-      PERSON,
+      'person',
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       editor.getByRole('combobox', { name: 'and' }),
-      PERSON,
+      'person',
     );
     await harness.user.click(
       editor.getByRole('button', { name: 'Save entity' }),

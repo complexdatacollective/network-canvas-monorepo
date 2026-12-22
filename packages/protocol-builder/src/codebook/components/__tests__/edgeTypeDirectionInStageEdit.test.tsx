@@ -5,13 +5,13 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 
 import OneToManyDyadCensusPromptsSection from '../../../editors/one-to-many-dyad-census/sections/OneToManyDyadCensusPromptsSection.tsx';
 import EntityTypePickerField from '../../../fields/EntityTypePickerField.tsx';
+import { chooseSelectOption } from '../../../testing/chooseSelectOption.ts';
 import { fixtureTypeId } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId, testTypeId } from '../../../testing/testId.ts';
 
 const SPARE = testTypeId('spare-edge');
 const PERSON = fixtureTypeId('node', 'person');
-const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 
 const STAGE_EDIT_LOCK =
   'While other stages use this edge type, or the prompts of this stage set a focal role for it, its direction can only be changed from the codebook, not while a stage is being edited.';
@@ -237,11 +237,13 @@ describe('an edge type made from a stage’s edge picker', () => {
     await harness.user.click(
       editor.getByRole('button', { name: 'Add connection' }),
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       editor.getByRole('combobox', { name: 'Between' }),
       between,
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       editor.getByRole('combobox', { name: 'and' }),
       between,
     );
@@ -267,7 +269,7 @@ describe('an edge type made from a stage’s edge picker', () => {
     await harness.opened();
     harness.receiveCodebookUpdate({ edge: { [SPARE]: SPARE_DIRECTED } });
 
-    const { dialog } = await createFromPrompt(harness, FAMILY_MEMBER);
+    const { dialog } = await createFromPrompt(harness, 'family member');
 
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(createdNamed(harness, 'Workmate')).toHaveLength(1);
@@ -293,7 +295,7 @@ describe('an edge type made from a stage’s edge picker', () => {
     await harness.opened();
     harness.receiveCodebookUpdate({ edge: { [SPARE]: SPARE_DIRECTED } });
 
-    const { dialog } = await createFromPrompt(harness, PERSON);
+    const { dialog } = await createFromPrompt(harness, 'person');
 
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(createdNamed(harness, 'Workmate')).toHaveLength(1);

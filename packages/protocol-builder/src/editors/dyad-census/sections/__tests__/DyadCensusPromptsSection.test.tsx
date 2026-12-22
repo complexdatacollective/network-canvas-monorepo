@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { chooseSelectOption } from '../../../../testing/chooseSelectOption.ts';
 import {
   fixtureStageId,
   fixtureTypeId,
@@ -440,13 +441,15 @@ describe('the pairs that a dyad census prompt asks about', () => {
     await harness.user.click(
       editor.getByRole('button', { name: 'Add connection' }),
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       editor.getByRole('combobox', { name: 'Between' }),
-      FAMILY_MEMBER,
+      'family member',
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       editor.getByRole('combobox', { name: 'and' }),
-      FAMILY_MEMBER,
+      'family member',
     );
     await harness.user.click(
       editor.getByRole('button', { name: 'Save entity' }),
