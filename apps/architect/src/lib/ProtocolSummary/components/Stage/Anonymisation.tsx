@@ -146,7 +146,7 @@ const Anonymisation = ({
 
       {hasEncryptedVariables && (
         <>
-          <Paragraph className="mb-5">
+          <Paragraph margin="none">
             {intl.formatMessage(messages.theFollowingAttributesWillBeEncrypted)}
           </Paragraph>
           <MiniTable

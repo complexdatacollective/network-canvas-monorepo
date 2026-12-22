@@ -393,8 +393,11 @@ const isReviewWriter = (value: unknown): value is ReviewWriter =>
   value === OWN_MODEL ||
   REVIEW_PROVIDERS.some((provider) => provider === value);
 
-const StepIntro = ({ text }: { text: string }) => (
-  <Paragraph className="max-w-[65ch]">{text}</Paragraph>
+/** `margin="none"` is for a step whose parts are spaced by a gap. */
+const StepIntro = ({ text, margin }: { text: string; margin?: 'none' }) => (
+  <Paragraph margin={margin} className="max-w-[65ch]">
+    {text}
+  </Paragraph>
 );
 
 const sentCell =
@@ -424,7 +427,10 @@ function BeforeStep() {
 
   return (
     <div className="flex flex-col gap-4">
-      <StepIntro text={intl.formatMessage(messages.beforeDescription)} />
+      <StepIntro
+        margin="none"
+        text={intl.formatMessage(messages.beforeDescription)}
+      />
       {/* Two equal columns of sentences that wrap: the table's own cells
           size to their content on one line, which suits data, not prose. */}
       <Table
@@ -479,7 +485,7 @@ function SynopsisStep() {
   useFocusFirstErrorOnRefusal(root);
 
   return (
-    <div ref={root} className="flex flex-col gap-4">
+    <div ref={root}>
       <StepIntro text={intl.formatMessage(messages.synopsisDescription)} />
       <Field
         name={SYNOPSIS}
@@ -521,7 +527,7 @@ function ParticipantsStep() {
     : (draft.administration ?? undefined);
 
   return (
-    <div ref={root} className="flex flex-col gap-4">
+    <div ref={root}>
       <StepIntro text={intl.formatMessage(messages.participantsDescription)} />
       <Field
         name={POPULATION}
@@ -617,7 +623,10 @@ function QuestionsStep() {
 
   return (
     <div className="flex flex-col gap-4">
-      <StepIntro text={intl.formatMessage(messages.questionsDescription)} />
+      <StepIntro
+        margin="none"
+        text={intl.formatMessage(messages.questionsDescription)}
+      />
       <ol className="m-0 flex list-none flex-col gap-2 p-0">
         {keys.map((key, index) => {
           const name = questionField(key);
@@ -747,7 +756,10 @@ function ModelStep({ preferOwnModel = false }: { preferOwnModel?: boolean }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <StepIntro text={intl.formatMessage(messages.modelDescription)} />
+      <StepIntro
+        margin="none"
+        text={intl.formatMessage(messages.modelDescription)}
+      />
       {refusal !== null && (
         <Alert variant="warning" className="my-0">
           <AlertDescription>{refusal}</AlertDescription>

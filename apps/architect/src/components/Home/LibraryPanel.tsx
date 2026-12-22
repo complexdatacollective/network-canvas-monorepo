@@ -1511,7 +1511,7 @@ const LibraryPanel = ({
       >
         {info && (
           <div className="flex flex-col gap-5">
-            <Paragraph className="whitespace-pre-wrap">
+            <Paragraph margin="none" className="whitespace-pre-wrap">
               {info.description?.trim() ||
                 intl.formatMessage(chromeMessages.thisProtocolHasNoDescription)}
             </Paragraph>

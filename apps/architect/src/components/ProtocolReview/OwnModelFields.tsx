@@ -192,8 +192,8 @@ export default function OwnModelFields() {
     test.status === 'failed' ? formatOwnModelFailure(intl, test.code) : null;
 
   return (
-    <div ref={root} className="flex flex-col gap-4">
-      <Paragraph intent="smallText" margin="none" className="max-w-[65ch]">
+    <div ref={root}>
+      <Paragraph intent="smallText" className="max-w-[65ch]">
         {intl.formatMessage(messages.privacy)}
       </Paragraph>
       <Field

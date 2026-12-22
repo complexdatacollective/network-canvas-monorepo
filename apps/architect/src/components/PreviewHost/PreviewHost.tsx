@@ -425,6 +425,7 @@ export function PreviewHost() {
             <Alert
               key={`${conflict.entity}-${conflict.variableIds.join(',')}-${index}`}
               variant="destructive"
+              className="my-0"
             >
               <AlertTitle>
                 {intl.formatMessage(messages.conflictSubject, {

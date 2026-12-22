@@ -164,7 +164,7 @@ const ExperimentsPage = () => {
         })}
       />
       <div className="mx-auto my-10 flex w-full max-w-4xl flex-col gap-6">
-        <Alert variant="info">
+        <Alert variant="info" className="my-0">
           <AlertDescription>
             {intl.formatMessage(messages.notice, {
               versioning: renderVersioning,
