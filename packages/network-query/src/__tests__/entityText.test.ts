@@ -640,7 +640,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
         'text' in use.search &&
         use.search.text === 'name',
     ) ?? [testId('no such function')];
-    const OLD = testTypeId('type without a Label');
+    const OLD = testTypeId('type with the starting Label');
     const NAMED = testVariableId('name of an old type');
     const old = {
       node: {
@@ -648,6 +648,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
           name: 'Old',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
+          ...defaultNodeLabel(englishNodeLabelWording()),
           variables: { [NAMED]: { name: 'name', type: 'text' } },
         },
       },

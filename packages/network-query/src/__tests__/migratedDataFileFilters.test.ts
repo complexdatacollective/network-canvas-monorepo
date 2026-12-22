@@ -419,10 +419,7 @@ type Panel = {
 
 const panelOf = (id: string): Panel => {
   const stage = migrated.stages.find(
-    (candidate) =>
-      'label' in candidate &&
-      typeof candidate.label === 'object' &&
-      Object.values(candidate.label).includes(id),
+    (candidate) => 'label' in candidate && candidate.label === id,
   );
   const panel =
     stage !== undefined && 'panels' in stage && Array.isArray(stage.panels)

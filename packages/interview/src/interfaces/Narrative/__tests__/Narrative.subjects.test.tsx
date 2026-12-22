@@ -26,6 +26,7 @@ vi.mock('../../../canvas/CanvasNode', async (importOriginal) => {
 
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import { asEntityAttributeReference } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -79,7 +80,7 @@ const stage: StageProps<'Narrative'>['stage'] = {
 
 const codebook = {
   node: {
-    [PERSON]: {
+    [PERSON]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' as const },
@@ -87,8 +88,8 @@ const codebook = {
         [NAME]: { name: 'name', type: 'text' as const },
         [CLOSE]: { name: 'close', type: 'boolean' as const },
       },
-    },
-    [PLACE]: {
+    }),
+    [PLACE]: withDefaultNodeLabel({
       name: 'Place',
       color: 'node-color-seq-2',
       shape: { default: 'square' as const },
@@ -96,7 +97,7 @@ const codebook = {
         [PLACE_NAME]: { name: 'name', type: 'text' as const },
         [BUSY]: { name: 'busy', type: 'boolean' as const },
       },
-    },
+    }),
   },
   edge: {},
   layouts: { [LAYOUT]: { name: 'map' } },

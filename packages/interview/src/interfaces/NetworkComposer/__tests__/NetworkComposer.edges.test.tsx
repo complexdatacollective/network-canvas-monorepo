@@ -113,12 +113,12 @@ const directedCodebook = {
   ...codebook,
   node: {
     ...codebook.node,
-    [ORG_TYPE]: {
+    [ORG_TYPE]: withDefaultNodeLabel({
       name: 'Organisation',
       color: 'node-color-seq-2',
       shape: { default: 'square' as const },
       variables: { [ORG_NAME_VAR]: { name: 'name', type: 'text' } },
-    },
+    }),
   },
   edge: {
     [EDGE_TYPE]: { ...codebook.edge[EDGE_TYPE], directed: true as const },

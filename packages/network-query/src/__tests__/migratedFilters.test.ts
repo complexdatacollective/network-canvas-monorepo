@@ -254,10 +254,7 @@ const migrated = migrateProtocol(structuredClone(schema8Protocol), 9);
 
 const stageLabeled = (label: string) => {
   const stage = migrated.stages.find(
-    (candidate) =>
-      'label' in candidate &&
-      typeof candidate.label === 'object' &&
-      Object.values(candidate.label).includes(label),
+    (candidate) => 'label' in candidate && candidate.label === label,
   );
   if (stage === undefined) throw new Error(`No migrated stage ${label}`);
   return stage;

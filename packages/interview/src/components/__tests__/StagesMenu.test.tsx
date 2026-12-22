@@ -269,19 +269,19 @@ describe('StagesMenu unavailable screens', () => {
 });
 
 describe('StagesMenu screen names', () => {
-  it('shows each name in the interview language, falling back to the default, with no language of its own', () => {
+  it('shows each name as the protocol gives it, in every interview language, with no language of its own', () => {
     renderMenu({
       localization: { defaultLocale: 'en', locales: ['en', 'ar'] },
       locale: 'ar',
       stages: [
         {
-          id: 'translated',
+          id: 'braces',
           type: 'Information',
-          label: 'Welcome',
+          label: "Don't skip {this}",
           items: [],
         },
         {
-          id: 'untranslated',
+          id: 'plain',
           type: 'Information',
           label: 'Thank you',
           items: [],
@@ -291,7 +291,9 @@ describe('StagesMenu screen names', () => {
 
     // The interview sets one language for everything it renders, so neither
     // name, nor anything between it and the menu, names a language.
-    expect(screen.getByText('مرحبا').closest('[lang], [dir]')).toBeNull();
+    expect(
+      screen.getByText("Don't skip {this}").closest('[lang], [dir]'),
+    ).toBeNull();
     expect(screen.getByText('Thank you').closest('[lang], [dir]')).toBeNull();
   });
 });

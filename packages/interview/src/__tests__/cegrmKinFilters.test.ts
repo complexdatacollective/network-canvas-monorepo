@@ -14,7 +14,7 @@ import {
 type Stage = {
   id: string;
   type: string;
-  label: Record<string, string>;
+  label: string;
   filter?: Filter;
   panels?: { filter: Filter }[];
   presets?: { id: string; filter?: Filter }[];
@@ -43,7 +43,7 @@ const protocol =
 
 type StageKey = { type: string; label: string };
 
-// Stage ids are UUIDs, so each stage is found by its type and English label.
+// Stage ids are UUIDs, so each stage is found by its type and label.
 const nonKinNameGenerator = {
   type: 'NameGeneratorQuickAdd',
   label: 'People in your life',
@@ -62,7 +62,7 @@ const completedMapNarrative = { type: 'Narrative', label: 'The completed map' };
 
 const getStage = ({ type, label }: StageKey): Stage => {
   const matches = protocol.stages.filter(
-    (candidate) => candidate.type === type && candidate.label.en === label,
+    (candidate) => candidate.type === type && candidate.label === label,
   );
   const [stage] = matches;
   if (!stage || matches.length > 1) {

@@ -535,7 +535,7 @@ describe('SettingsDialog synthetic tab — generation failure toast', () => {
     // "name from content" is prohibited for this role), so assert on the
     // rendered <li> by its text content instead of an accessible-name query.
     const conflictItem = screen.getByText(
-      /Node "Person", Band \(Unique value\): Too few distinct values are available/,
+      /Node "Person", Band \(Must be unique\): Too few distinct values are available/,
     );
     expect(conflictItem.tagName).toBe('LI');
     // Bounding and scrolling long content is fresco-ui Toast's job, not this

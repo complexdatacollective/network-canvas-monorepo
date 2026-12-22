@@ -67,9 +67,9 @@ const NODE_LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
 /**
  * The node's Label, in `locale`: its type's Label (`codebook.node[type]
  * .label`, read by `nodeLabelDefinition`), which is the type's own text; a
- * type without a Label shows nothing. Its inline logic is resolved on the node, as any text's
- * is. The Label is one line of plain text, its spaces closed up; one that
- * comes out blank shows nothing, so `text` is empty.
+ * type without a Label shows nothing. Its inline logic is resolved on the
+ * node, as any text's is. The Label is one line of plain text, its spaces
+ * closed up; one that comes out blank shows nothing, so `text` is empty.
  *
  * `network` gives Node number and Number of nodes, `connectivity` the edges
  * that rules ask about, `nodeNumber` the number of a node that is not in the
@@ -154,9 +154,8 @@ const LABELLED_TYPE = 'labelled';
 
 /**
  * Everything that a node type's Label reads (`textReads`): its own text, in
- * any language, and everything
- * that those read in turn, each with the conditions and functions of the
- * definition that names it.
+ * any language, and everything that it reads in turn, each with the
+ * conditions and functions of the definition that names it.
  */
 const labelReads = (definition: LabelOwner): readonly TextRead[] =>
   textReads(
@@ -235,8 +234,8 @@ export const labelPlan = (definition: LabelOwner): LabelPlan => {
  * directly, through the dynamic attributes and functions it shows, and
  * through every value that those functions' parameters read; for Find
  * attribute, every text attribute it may find (`findAttributeCandidates`),
- * or every text attribute when its search is taken from an answer. For the default
- * Label, the text attributes that Find attribute (name) and Find attribute
+ * or every text attribute when its search is taken from an answer. For the
+ * starting Label, the text attributes that Find attribute (name) and Find attribute
  * (label) can return. Each once, in order.
  */
 export const attributesLabelMayShow = (

@@ -304,12 +304,12 @@ describe('NetworkComposer with several node entries', () => {
     ...codebook,
     node: {
       ...codebook.node,
-      [PLACE_TYPE]: {
+      [PLACE_TYPE]: withDefaultNodeLabel({
         name: 'Place',
         color: 'node-color-seq-2',
         shape: { default: 'square' as const },
         variables: { [PLACE_NAME_VAR]: { name: 'place name', type: 'text' } },
-      },
+      }),
     },
   };
 

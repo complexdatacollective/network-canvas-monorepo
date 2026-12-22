@@ -538,12 +538,12 @@ describe('DynamicValueScope', () => {
         ...codebook,
         node: {
           ...codebook.node,
-          [PET]: {
+          [PET]: withDefaultNodeLabel({
             name: 'Pet',
             color: 'node-color-seq-2',
             shape: { default: 'square' },
             variables: { [PET_NAME]: { name: 'name', type: 'text' } },
-          },
+          }),
         },
       },
       false,
@@ -687,12 +687,12 @@ describe('TieStrengthCensus with a prompt that has nothing to ask', () => {
     ...base,
     node: {
       ...base.node,
-      [VENUE_TYPE]: {
+      [VENUE_TYPE]: withDefaultNodeLabel({
         name: 'Venue',
         color: 'node-color-seq-2',
         shape: { default: 'square' },
         variables: {},
-      },
+      }),
     },
     edge: {
       ...base.edge,
