@@ -176,7 +176,7 @@ const ExperimentsPage = () => {
             className="mt-1 size-8 shrink-0"
             aria-hidden="true"
           />
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="min-w-0 flex-1">
             <Heading level="h2" id={headingId}>
               {intl.formatMessage(messages.reviewTitle)}
             </Heading>
