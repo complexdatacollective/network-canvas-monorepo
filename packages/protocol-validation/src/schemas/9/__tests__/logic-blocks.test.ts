@@ -40,7 +40,7 @@ const conditions = {
 };
 
 /** A protocol whose only stage is an Information page of `content`. */
-const pageWith = (content: string, label = localized('Welcome')) =>
+const pageWith = (content: string) =>
   withFinishStage(
     withTestCodebookIds({
       ...createBaseProtocol(),
@@ -48,7 +48,7 @@ const pageWith = (content: string, label = localized('Welcome')) =>
         {
           id: testId('info'),
           type: 'Information',
-          label,
+          label: 'Welcome',
           conditions,
           content: localized(content),
         },

@@ -530,10 +530,9 @@ describe('supplied finish text', () => {
       renamed: { en: 'de' },
     };
 
-    it('gives the corrected language its own supplied text', () => {
+    it('gives the corrected language its own supplied text, and keeps the stage’s name', () => {
       expect(afterChange(stage, correctedToGerman)).toEqual({
         ...stage,
-        label: { de: DEFAULT_FINISH_SESSION_TEXT.de.label },
         content: { de: DEFAULT_FINISH_SESSION_TEXT.de.content },
         finishedContent: { de: DEFAULT_FINISH_SESSION_TEXT.de.finishedContent },
       });
@@ -546,7 +545,7 @@ describe('supplied finish text', () => {
           after: { defaultLocale: 'ja', locales: ['ja'] },
           renamed: { en: 'ja' },
         }),
-      ).toEqual({ ...stage, label: {}, content: {}, finishedContent: {} });
+      ).toEqual({ ...stage, content: {}, finishedContent: {} });
     });
   });
 });
@@ -570,7 +569,7 @@ describe('closing text missing in the default language', () => {
 
   // Network Canvas has no wording in this language, so the settings are
   // left for the researcher to write (see the built-in wording problems).
-  it('creates the stage with no text, rather than text in another language', () => {
+  it('creates the stage with no name or text, rather than text in another language', () => {
     expect(
       createDefaultFinishSessionStage({
         id: testId('end'),
@@ -580,7 +579,7 @@ describe('closing text missing in the default language', () => {
       id: testId('end'),
       type: 'FinishSession',
       mode: 'confirmation',
-      label: {},
+      label: '',
       content: {},
       finishedContent: {},
       outcome: 'completed',

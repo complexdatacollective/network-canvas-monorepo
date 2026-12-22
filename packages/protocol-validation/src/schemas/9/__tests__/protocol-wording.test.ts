@@ -82,6 +82,7 @@ describe("Network Canvas's own wording for a text of a protocol", () => {
   });
 
   it('is not given for text Network Canvas does not word', () => {
+    expect(supplied(['stages', 0, 'content'])).toBeUndefined();
     expect(supplied(['stages', 0, 'label'])).toBeUndefined();
     expect(supplied(['stages', 3, 'finishLabel'])).toBeUndefined();
     expect(

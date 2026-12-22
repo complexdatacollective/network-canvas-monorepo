@@ -78,7 +78,7 @@ const censusProtocol = ({
       {
         id: testId('census'),
         type: stageType,
-        label: localized('Census'),
+        label: 'Census',
         ...CENSUS_FIELDS[stageType],
         ...(conditions !== undefined && { conditions }),
         prompts: prompts.map((fields, index) => ({

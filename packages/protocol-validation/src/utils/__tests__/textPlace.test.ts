@@ -49,7 +49,7 @@ describe('textPlaceOf', () => {
   });
 
   it('reads any other text as text, with its owner where it has one', () => {
-    expect(textPlaceOf([...STAGE, 'label'])).toEqual({
+    expect(textPlaceOf([...STAGE, 'content'])).toEqual({
       kind: 'text',
       owner: STAGE,
     });
@@ -58,7 +58,7 @@ describe('textPlaceOf', () => {
     for (const path of [
       [...FORM, 'fields', 1, 'variable'],
       [...STAGE, 'fields', 1, 'prompt'],
-      [...STAGE, 'content'],
+      [...STAGE, 'panelTitle'],
     ]) {
       expect(textPlaceOf(path).kind).toBe('text');
     }
@@ -91,13 +91,18 @@ describe('the place of a localized string', () => {
           label: 'About you',
           form: formOf([{ id: 'f1', variable: 'v1', prompt: { en: 'Name?' } }]),
         },
+        {
+          type: 'Information',
+          label: 'Welcome',
+          content: { en: 'Hello' },
+        },
       ],
     });
     expect(hits.map(({ path, place }) => [path.join('.'), place.kind])).toEqual(
       expect.arrayContaining([
-        ['stages.0.label', 'text'],
         ['stages.0.form.content', 'formContent'],
         ['stages.0.form.fields.0.prompt', 'formFieldText'],
+        ['stages.1.content', 'text'],
       ]),
     );
   });

@@ -26,7 +26,7 @@ import {
 } from './definitions.ts';
 
 /** The name that every node type's Label has, which no other may take. */
-const LABEL_NAME = 'Label';
+const LABEL_NAME = 'label';
 
 type NamedEntityDefinition = Readonly<{
   variables?: Readonly<Record<string, Readonly<{ name: string }>>>;

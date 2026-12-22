@@ -6,7 +6,7 @@ const protocol = {
   localization: { defaultLocale: 'en', locales: ['en'] },
   stages: [
     {
-      label: { en: 'Friends' },
+      label: 'Friends',
       prompts: [{ text: { en: ' ' } }],
     },
   ],
@@ -34,7 +34,7 @@ describe('findRefusedContent', () => {
   it('does not claim a place the migration writes itself', () => {
     expect(
       findRefusedContent(protocol, [
-        { code: 'custom', path: ['stages', 0, 'label', 'en'], message: 'x' },
+        { code: 'custom', path: ['stages', 0, 'label'], message: 'x' },
       ]),
     ).toBeUndefined();
   });

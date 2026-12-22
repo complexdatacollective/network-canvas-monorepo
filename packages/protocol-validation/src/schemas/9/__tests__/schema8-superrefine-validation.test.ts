@@ -459,7 +459,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
           stage,
           {
             ...stage,
-            label: localized('Duplicate Stage'),
+            label: 'Duplicate Stage',
             form: {
               ...stage.form,
               content: formOf([{ id: testId('copy-field') }]).content,

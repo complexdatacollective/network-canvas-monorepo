@@ -66,8 +66,17 @@ describe('built-in wording in a default language Network Canvas has none in', ()
     );
   });
 
-  it('stops the protocol leaving its editor until the default language has it', async () => {
+  it('lets the protocol leave its editor where a related language it includes has it', async () => {
     const protocol = protocolIn(mexicanWithSpanish);
+    expect(findBuiltInWordingProblems(protocol)).toEqual([]);
+    expect((await validateProtocol(protocol)).success).toBe(true);
+  });
+
+  it('stops the protocol leaving its editor until the default language or a related language has it', async () => {
+    const protocol = protocolIn({
+      defaultLocale: 'es-MX',
+      locales: ['es-MX', 'en'],
+    });
     const problems = findBuiltInWordingProblems(protocol);
     expect(problems).toContainEqual({
       path: ['interfaceText', 'navigation', 'back'],

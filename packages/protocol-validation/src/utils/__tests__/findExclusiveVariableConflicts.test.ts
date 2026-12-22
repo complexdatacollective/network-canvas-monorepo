@@ -194,7 +194,7 @@ describe('findExclusiveVariableConflicts', () => {
       familyPedigree(),
       familyPedigree({
         id: 'fp2',
-        label: localized('Second pedigree'),
+        label: 'Second pedigree',
         nodeConfiguration: withoutGender,
       }),
     ]);
@@ -361,7 +361,7 @@ describe('findStageManagedOptionBindings', () => {
   it('returns one binding per stage when several stages bind the attribute', () => {
     const protocol = protocolWith([
       familyPedigree(),
-      familyPedigree({ id: 'fp2', label: localized('Second family') }),
+      familyPedigree({ id: 'fp2', label: 'Second family' }),
     ]);
     expect(
       findStageManagedOptionBindings(protocol).map(

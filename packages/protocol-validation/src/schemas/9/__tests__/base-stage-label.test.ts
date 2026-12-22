@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { testId } from '../../../__tests__/testIds.ts';
-import { localized } from '../../../utils/test-utils.ts';
 import { baseStageSchema } from '../stages/base.ts';
 
 /**
@@ -18,7 +17,7 @@ import { baseStageSchema } from '../stages/base.ts';
 describe('baseStageSchema label requirement (#663)', () => {
   const validBase = {
     id: testId('s1'),
-    label: localized('Welcome and consent'),
+    label: 'Welcome and consent',
   };
 
   it('requires label on every stage', () => {
@@ -36,7 +35,7 @@ describe('baseStageSchema label requirement (#663)', () => {
   it('rejects an empty label', () => {
     const result = baseStageSchema.safeParse({
       ...validBase,
-      label: localized(''),
+      label: '',
     });
 
     expect(result.success).toBe(false);
@@ -50,7 +49,7 @@ describe('baseStageSchema label requirement (#663)', () => {
   it('rejects a label made only of spaces', () => {
     const result = baseStageSchema.safeParse({
       ...validBase,
-      label: localized('   '),
+      label: '   ',
     });
 
     expect(result.success).toBe(false);
@@ -59,6 +58,19 @@ describe('baseStageSchema label requirement (#663)', () => {
         result.error.issues.some((issue) => issue.path.includes('label')),
       ).toBe(true);
     }
+  });
+
+  // The name is not translated: it is for the researcher and interviewer.
+  it('rejects a label written as translations', () => {
+    const result = baseStageSchema.safeParse({
+      ...validBase,
+      label: { en: 'Welcome and consent' },
+    });
+
+    expect(result.success).toBe(false);
+    expect(
+      result.error?.issues.map(({ path, code }) => ({ path, code })),
+    ).toEqual([{ path: ['label'], code: 'invalid_type' }]);
   });
 
   it('accepts a stage that provides a label', () => {

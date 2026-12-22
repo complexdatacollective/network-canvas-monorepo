@@ -26,17 +26,22 @@ const testing = (conditionId: string) =>
 
 const RULES = { rules: [] };
 
-/** An Ego Form named `label`, with one field whose question is `question`. */
+/** An Ego Form whose text above its one field is `text`, and the field’s question `question`. */
 const egoForm = <Extra extends Readonly<Record<string, unknown>>>(
-  label: Readonly<Record<string, string>>,
+  text: Readonly<Record<string, string>>,
   extra: Extra,
   question: Readonly<Record<string, string>> = { en: 'Name?' },
 ) => ({
   id: 'stage',
   type: 'EgoForm',
-  label,
+  label: 'About you',
   form: {
-    content: { en: fieldBlockMarkdown(NAME_FIELD) },
+    content: Object.fromEntries(
+      Object.entries(text).map(([locale, message]) => [
+        locale,
+        `${message}\n\n${fieldBlockMarkdown(NAME_FIELD)}`,
+      ]),
+    ),
     fields: [{ id: NAME_FIELD, variable: 'name', prompt: question }],
   },
   ...extra,

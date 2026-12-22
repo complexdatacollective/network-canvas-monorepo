@@ -335,7 +335,8 @@ const withoutColumnMapping = (stage: unknown) => {
 /**
  * A schema 9 protocol written in English, as schema 8 held it: each localized
  * string is its English text, put through `rewrite` (text with placeholders,
- * which schema 8 never held, stays localized), Narrative highlights (each
+ * which schema 8 never held, stays localized), and so is each stage's name,
+ * which is a plain string in both, Narrative highlights (each
  * the attribute of its entry's one row) and legend edges are ids, Network
  * Composer edges have no label and its one node entry is its stage subject,
  * quick-add attribute and node form, a node stage (a census stage among
@@ -404,6 +405,9 @@ export const asSchema8Protocol = (
     Reflect.set(parent, key, rewrite(text));
   }
   for (const stage of document.stages) {
+    if (isRecord(stage) && typeof stage.label === 'string') {
+      stage.label = rewrite(stage.label);
+    }
     composerNodeEntry(stage);
     sociogramPromptHighlights(stage);
     censusSubject(stage);

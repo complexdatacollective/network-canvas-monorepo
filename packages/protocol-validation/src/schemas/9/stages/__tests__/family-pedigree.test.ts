@@ -784,7 +784,7 @@ describe('FamilyPedigree in a whole protocol', () => {
     const second = {
       ...base,
       id: testId('fp2'),
-      label: localized('Family again'),
+      label: 'Family again',
     };
     const twoStages = (secondStage: Record<string, unknown>) => ({
       ...protocolWith(base),

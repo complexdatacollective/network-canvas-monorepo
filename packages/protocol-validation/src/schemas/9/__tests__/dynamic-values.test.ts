@@ -279,11 +279,14 @@ describe('dynamic values in stage text', () => {
   });
 
   it('keeps sites outside the field boundary literal', () => {
-    const protocol = editing('information', (stage) => {
-      stage.label = { en: guarded(EGO_NAME) };
+    const protocol = editing('narrative', (stage) => {
+      const presets = stage.presets as Record<string, unknown>[];
+      presets[0]!.label = { en: guarded(EGO_NAME) };
     });
+    const index = stageIndex(protocol, 'narrative');
     expect(issuesOf(protocol)).toEqual([
       expect.objectContaining({
+        path: `stages.${index}.presets.0.label.en`,
         message: expect.stringContaining('cannot contain placeholders'),
       }),
     ]);

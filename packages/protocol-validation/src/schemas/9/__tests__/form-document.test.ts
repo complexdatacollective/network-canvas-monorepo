@@ -631,10 +631,9 @@ describe('the languages a form field is expected in', () => {
     ];
     expect(expectedLocalesOf(prompt(0), parsed)).toEqual(['en', 'fr']);
     expect(expectedLocalesOf(prompt(1), parsed)).toEqual(['en']);
-    expect(expectedLocalesOf(['stages', 0, 'label'], parsed)).toEqual([
-      'en',
-      'fr',
-    ]);
+    expect(expectedLocalesOf(['stages', 0, 'form', 'content'], parsed)).toEqual(
+      ['en', 'fr'],
+    );
   });
 
   it('are the languages shown a document that places the field, the fallback one included', () => {

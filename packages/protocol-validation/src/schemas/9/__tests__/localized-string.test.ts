@@ -379,7 +379,11 @@ describe('schema version boundary', () => {
     content: text,
   });
 
-  const schema9Protocol = (label: unknown, text: unknown) => ({
+  const schema9Protocol = (
+    label: unknown,
+    wording: unknown,
+    text: unknown,
+  ) => ({
     name: 'Boundary',
     schemaVersion: 9,
     localization: { defaultLocale: 'en', locales: ['en'] },
@@ -393,9 +397,9 @@ describe('schema version boundary', () => {
         label,
         content: text,
         finishedContent: text,
-        finishLabel: label,
-        finishConfirmation: label,
-        finishFailed: label,
+        finishLabel: wording,
+        finishConfirmation: wording,
+        finishFailed: wording,
         outcome: 'completed',
       },
     ],
@@ -405,7 +409,7 @@ describe('schema version boundary', () => {
     expect(
       VersionedProtocolSchema.safeParse(
         withFinishStage(
-          schema9Protocol(localized('Welcome'), localized('Hello')),
+          schema9Protocol('Welcome', localized('Finish'), localized('Hello')),
         ),
       ).success,
     ).toBe(true);
@@ -415,24 +419,42 @@ describe('schema version boundary', () => {
     expect(
       parseIssues(
         ProtocolSchemaV9.safeParse(
-          withFinishStage(schema9Protocol('Welcome', 'Hello')),
+          withFinishStage(schema9Protocol('Welcome', 'Finish', 'Hello')),
         ),
       ),
     ).toEqual([
       { path: 'stages.0.content', code: 'invalid_type' },
-      { path: 'stages.0.label', code: 'invalid_type' },
       { path: 'stages.1.content', code: 'invalid_type' },
       { path: 'stages.1.finishConfirmation', code: 'invalid_type' },
       { path: 'stages.1.finishFailed', code: 'invalid_type' },
       { path: 'stages.1.finishLabel', code: 'invalid_type' },
       { path: 'stages.1.finishedContent', code: 'invalid_type' },
+    ]);
+  });
+
+  it('rejects translated stage names in schema 9', () => {
+    expect(
+      parseIssues(
+        ProtocolSchemaV9.safeParse(
+          withFinishStage(
+            schema9Protocol(
+              localized('Welcome'),
+              localized('Finish'),
+              localized('Hello'),
+            ),
+          ),
+        ),
+      ),
+    ).toEqual([
+      { path: 'stages.0.label', code: 'invalid_type' },
       { path: 'stages.1.label', code: 'invalid_type' },
     ]);
   });
 
   it('requires schema 9 to declare its languages', () => {
     const { localization: _localization, ...protocol } = schema9Protocol(
-      localized('Welcome'),
+      'Welcome',
+      localized('Finish'),
       localized('Hello'),
     );
     expect(

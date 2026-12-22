@@ -1430,10 +1430,7 @@ describe('Migrating introduction panels from schema 8 to 9', () => {
       schema8WithStages(egoFormWithPanel({ title: ' ', text: ' ' }, ' ')),
     );
     const position = stages.length - 1;
-    expect(stages.at(-2)).toHaveProperty(
-      'label',
-      localized(`Stage ${position}`),
-    );
+    expect(stages.at(-2)).toHaveProperty('label', `Stage ${position}`);
     expect(formDocumentOf(stages.at(-2))).toEqual(
       localized(`# Stage ${position}\n\n${HIDDEN_FIELD_BLOCK}`),
     );
@@ -1492,8 +1489,8 @@ describe('Migrating introduction panels from schema 8 to 9', () => {
 
     expect(result.success).toBe(true);
     expect(migrated.stages.slice(0, 4)).toMatchObject([
-      { label: localized('About you') },
-      { label: localized('Stage 2') },
+      { label: 'About you' },
+      { label: 'Stage 2' },
       { type: 'Information', content: localized('# About them') },
       { type: 'AlterForm', label: 'About them' },
     ]);
@@ -2256,14 +2253,12 @@ describe('Migrating protocol object ids from schema 8 to 9', () => {
   // makes from its introduction panel, which takes the same label.
   const stageLabelled = (
     protocol: {
-      stages: readonly { id: string; type: string; label: unknown }[];
+      stages: readonly { id: string; type: string; label: string }[];
     },
     label: string,
   ) =>
     protocol.stages.find(
-      (stage) =>
-        stage.type !== 'Information' &&
-        JSON.stringify(stage.label) === JSON.stringify(localized(label)),
+      (stage) => stage.type !== 'Information' && stage.label === label,
     );
 
   it('gives every object a UUID that no other object in the protocol has', () => {
@@ -2591,17 +2586,17 @@ describe('Migrating layouts from schema 8 to 9', () => {
     ).toEqual([
       {
         layout: 'near',
-        label: localized('Map'),
+        label: 'Map',
         prompts: [localized('Prompt 0'), localized('Prompt 1')],
       },
       {
         layout: 'far',
-        label: localized('Map'),
+        label: 'Map',
         prompts: [localized('Prompt 2'), localized('Prompt 3')],
       },
       {
         layout: 'near',
-        label: localized('Map'),
+        label: 'Map',
         prompts: [localized('Prompt 4')],
       },
     ]);
