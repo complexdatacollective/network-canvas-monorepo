@@ -233,7 +233,7 @@ export const familyPedigreeMessages = defineMessages({
   relationshipToParticipantDescription: {
     id: 'protocolBuilder.pedigree.relationshipToParticipantDescription',
     defaultMessage:
-      'Saves how each person is related to the participant, such as parent, sibling or cousin, so that later stages can filter or skip on it. The interview works it out from the family the participant draws; it is never asked.',
+      'Saves how each person is related to the participant, such as parent, sibling or cousin, so that later stages can filter or skip on it. The attribute is automatically calculated based on the pedigree structure.',
     description:
       'Explains what recording the relationship to the participant does. A filter or skip logic in a later stage can only test a person’s own attributes, which is why the relationship is saved as one. It is updated every time the participant leaves the stage.',
   },
@@ -258,14 +258,14 @@ export const familyPedigreeMessages = defineMessages({
   },
   relationshipToParticipantLabel: {
     id: 'protocolBuilder.pedigree.relationshipToParticipantLabel',
-    defaultMessage: 'Relationship to the participant',
+    defaultMessage: 'Select an attribute',
     description:
       'Label of the control choosing the categorical attribute that holds each family member’s relationship to the participant.',
   },
   relationshipToParticipantHint: {
     id: 'protocolBuilder.pedigree.relationshipToParticipantHint',
     defaultMessage:
-      'The interface sets this attribute’s options: parent, sibling, cousin and so on, naming neither gender nor side of the family. Everyone connected to the participant is given one; the participant is not. To show a later stage only first-degree biological relatives, for example, filter on parent, donor, sibling, child and donor-conceived child.',
+      'This categorical attribute will store the relationship of each node to the participant (ego). The attribute’s option values (parent, sibling, cousin and so on) are automatically set.',
     description:
       'Guidance under the relationship-to-the-participant attribute control. The option values are fixed by the interface; their labels can be translated in the codebook. Donor-conceived child is a child conceived with the person as a gamete donor.',
   },
@@ -569,7 +569,7 @@ export const familyPedigreeMessages = defineMessages({
   completenessDescription: {
     id: 'protocolBuilder.pedigree.completenessDescription',
     defaultMessage:
-      'Check that participants have recorded a minimum part of their family, and every required detail about each person, before they continue. Switched off, they can continue with whatever they have drawn.',
+      'Ensure that participants have recorded a minimum part of their family, and every required detail about each person, before they can continue.',
     description:
       'Description of the completeness section. The participant is the person being interviewed. The required details are sex assigned at birth and any additional person field the codebook marks as required; gender identity is never required. Whether the participant may continue without them is the enforcement choice below.',
   },
@@ -816,20 +816,20 @@ export const familyPedigreeMessages = defineMessages({
   framingDescription: {
     id: 'protocolBuilder.pedigree.framingSavedDescription',
     defaultMessage:
-      'Choose the kinship words used for family members the participant hasn’t named. Named people are shown by name. A label in these words is also saved as the name of anyone left unnamed.',
+      'Choose the kinship words used by this stage to create an intuitive and inclusive interview environment.',
     description:
       'Description of the wording section. The participant is the person being interviewed; the words are kinship words such as mother, sibling or egg parent. A family member the participant has not given a name to is shown by their kinship to the participant instead. The participant themselves is always shown as “You”.',
   },
   framingLabel: {
     id: 'protocolBuilder.pedigree.framingLabel',
-    defaultMessage: 'Words for family members',
+    defaultMessage: 'Family member wording',
     description:
       'Label of the control choosing which words describe family members: everyday kinship words, egg and sperm parent words, or whichever the participant prefers.',
   },
   framingHint: {
     id: 'protocolBuilder.pedigree.framingHint',
     defaultMessage:
-      'Everyday kinship words are used unless you choose otherwise.',
+      'Select the kinship words that are displayed to the participant during the interview. Everyday kinship words are used unless you choose otherwise.',
     description:
       'Guidance under the wording control, saying which choice applies when the researcher makes none.',
   },
@@ -1062,7 +1062,7 @@ export const familyPedigreeMessages = defineMessages({
 
   personFormTitle: {
     id: 'protocolBuilder.pedigree.personFormTitle',
-    defaultMessage: 'Additional person fields',
+    defaultMessage: 'Additional form fields',
     description:
       'Heading of the section holding the extra questions a Family Pedigree asks about each family member, after its own questions.',
   },
