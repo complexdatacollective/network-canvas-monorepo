@@ -390,7 +390,7 @@ export default function NodeShapeMappingFields({
   );
 
   return (
-    <div className="flex flex-col gap-5">
+    <div>
       <Section
         title={intl.formatMessage(messages.shapeMappingToggle)}
         description={intl.formatMessage(messages.shapeMappingDescription)}
@@ -402,145 +402,143 @@ export default function NodeShapeMappingFields({
         }}
         disabled={disabled}
       >
-        <div className="flex flex-col gap-4">
-          <UnconnectedField
-            name="shape-mapping-attribute"
-            label={intl.formatMessage(messages.shapeMappingAttribute)}
-            component={VariablePickerField}
-            options={options}
-            value={selectedId}
+        <UnconnectedField
+          name="shape-mapping-attribute"
+          label={intl.formatMessage(messages.shapeMappingAttribute)}
+          component={VariablePickerField}
+          options={options}
+          value={selectedId}
+          disabled={disabled}
+          onChange={(next) => {
+            const variable = next === undefined ? undefined : variables[next];
+            if (next === undefined || variable === undefined) return;
+            onChange(mappingForVariable(next, variable));
+          }}
+        />
+
+        {selected !== undefined && mapping.type === 'discrete' && (
+          <ShapeMappingField
+            name="shape-for-each-value"
+            label={intl.formatMessage(messages.shapeForEachValue)}
+            answers={answers.map((answer) => ({
+              value: answer.value,
+              label:
+                answer.label.lang !== undefined &&
+                answer.label.dir !== undefined
+                  ? {
+                      text: answer.label.text,
+                      lang: answer.label.lang,
+                      dir: answer.label.dir,
+                    }
+                  : answer.label.text,
+            }))}
+            shapeFor={(answerValue) => shapeForValue(mapping, answerValue)}
+            onShapeChange={(answerValue, shape) =>
+              onChange(withDiscreteShape(mapping, answerValue, shape))
+            }
+            nodeColor={nodeColor}
+            customShapes={customShapes}
             disabled={disabled}
-            onChange={(next) => {
-              const variable = next === undefined ? undefined : variables[next];
-              if (next === undefined || variable === undefined) return;
-              onChange(mappingForVariable(next, variable));
-            }}
           />
+        )}
 
-          {selected !== undefined && mapping.type === 'discrete' && (
-            <ShapeMappingField
-              name="shape-for-each-value"
-              label={intl.formatMessage(messages.shapeForEachValue)}
-              answers={answers.map((answer) => ({
-                value: answer.value,
-                label:
-                  answer.label.lang !== undefined &&
-                  answer.label.dir !== undefined
-                    ? {
-                        text: answer.label.text,
-                        lang: answer.label.lang,
-                        dir: answer.label.dir,
-                      }
-                    : answer.label.text,
-              }))}
-              shapeFor={(answerValue) => shapeForValue(mapping, answerValue)}
-              onShapeChange={(answerValue, shape) =>
-                onChange(withDiscreteShape(mapping, answerValue, shape))
-              }
-              nodeColor={nodeColor}
-              customShapes={customShapes}
-              disabled={disabled}
-            />
-          )}
-
-          {selected !== undefined && mapping.type === 'breakpoints' && (
-            <div className="flex flex-col gap-3">
-              {groupHeading(intl.formatMessage(messages.shapeThresholds))}
-              {/* Everything under the lowest threshold, which is the type's
+        {selected !== undefined && mapping.type === 'breakpoints' && (
+          <div className="flex flex-col gap-3">
+            {groupHeading(intl.formatMessage(messages.shapeThresholds))}
+            {/* Everything under the lowest threshold, which is the type's
                   own default shape and not something to be chosen again. */}
-              <div className={`${ROW_CLASSES} flex-wrap opacity-70`}>
-                <span className="text-sm">
-                  {intl.formatMessage(messages.shapeBelowFirstThreshold)}
-                </span>
-                {/* Mathematical mapping symbol, independent of locale. */}
-                {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx */}
-                <span className="text-xl text-current/70">→</span>
-                <div className="max-w-full">
-                  <UnconnectedField
-                    name="shape-below-first-threshold"
-                    label={intl.formatMessage(messages.shapeDefaultSwatch)}
-                    labelHidden
-                    component={ShapePickerField}
-                    small
-                    nodeColor={nodeColor}
-                    customShapes={customShapes}
-                    value={defaultShape}
-                    disabled
-                    onChange={() => undefined}
-                  />
-                </div>
-                <span className="ms-auto text-xs text-current/70">
-                  {intl.formatMessage(messages.shapeUsesDefault)}
-                </span>
-                <IconButton
-                  icon={<Trash2 aria-hidden="true" />}
-                  color="destructive"
-                  variant="text"
-                  disabled
-                  aria-label="Below first threshold cannot be removed"
-                  lang="en"
-                />
-              </div>
-
-              {thresholds.length === 0 && (
-                <Paragraph className="mb-0! text-sm text-current/70">
-                  {intl.formatMessage(messages.shapeNoThresholds)}
-                </Paragraph>
-              )}
-
-              {thresholds.map((threshold, index) => (
-                <ThresholdRow
-                  key={thresholdKeys[index]}
-                  threshold={threshold}
-                  index={index}
-                  config={config}
+            <div className={`${ROW_CLASSES} flex-wrap opacity-70`}>
+              <span className="text-sm">
+                {intl.formatMessage(messages.shapeBelowFirstThreshold)}
+              </span>
+              {/* Mathematical mapping symbol, independent of locale. */}
+              {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx */}
+              <span className="text-xl text-current/70">→</span>
+              <div className="max-w-full">
+                <UnconnectedField
+                  name="shape-below-first-threshold"
+                  label={intl.formatMessage(messages.shapeDefaultSwatch)}
+                  labelHidden
+                  component={ShapePickerField}
+                  small
                   nodeColor={nodeColor}
                   customShapes={customShapes}
-                  disabled={disabled}
-                  onUpdate={(next) =>
-                    onChange(
-                      withThresholds(
-                        mapping,
-                        thresholds.map((current, position) =>
-                          position === index ? next : current,
-                        ),
-                      ),
-                    )
-                  }
-                  onRemove={() =>
-                    onChange(
-                      withThresholds(
-                        mapping,
-                        thresholds.filter((_, position) => position !== index),
-                      ),
-                    )
-                  }
+                  value={defaultShape}
+                  disabled
+                  onChange={() => undefined}
                 />
-              ))}
-
-              {thresholds.length < MAX_SHAPE_THRESHOLDS &&
-                nextValue !== undefined && (
-                  <div>
-                    <Button
-                      type="button"
-                      color="primary"
-                      disabled={disabled}
-                      onClick={() =>
-                        onChange(
-                          withThresholds(mapping, [
-                            ...thresholds,
-                            { value: nextValue, shape: 'square' },
-                          ]),
-                        )
-                      }
-                    >
-                      {intl.formatMessage(messages.shapeAddThreshold)}
-                    </Button>
-                  </div>
-                )}
+              </div>
+              <span className="ms-auto text-xs text-current/70">
+                {intl.formatMessage(messages.shapeUsesDefault)}
+              </span>
+              <IconButton
+                icon={<Trash2 aria-hidden="true" />}
+                color="destructive"
+                variant="text"
+                disabled
+                aria-label="Below first threshold cannot be removed"
+                lang="en"
+              />
             </div>
-          )}
-        </div>
+
+            {thresholds.length === 0 && (
+              <Paragraph className="mb-0! text-sm text-current/70">
+                {intl.formatMessage(messages.shapeNoThresholds)}
+              </Paragraph>
+            )}
+
+            {thresholds.map((threshold, index) => (
+              <ThresholdRow
+                key={thresholdKeys[index]}
+                threshold={threshold}
+                index={index}
+                config={config}
+                nodeColor={nodeColor}
+                customShapes={customShapes}
+                disabled={disabled}
+                onUpdate={(next) =>
+                  onChange(
+                    withThresholds(
+                      mapping,
+                      thresholds.map((current, position) =>
+                        position === index ? next : current,
+                      ),
+                    ),
+                  )
+                }
+                onRemove={() =>
+                  onChange(
+                    withThresholds(
+                      mapping,
+                      thresholds.filter((_, position) => position !== index),
+                    ),
+                  )
+                }
+              />
+            ))}
+
+            {thresholds.length < MAX_SHAPE_THRESHOLDS &&
+              nextValue !== undefined && (
+                <div>
+                  <Button
+                    type="button"
+                    color="primary"
+                    disabled={disabled}
+                    onClick={() =>
+                      onChange(
+                        withThresholds(mapping, [
+                          ...thresholds,
+                          { value: nextValue, shape: 'square' },
+                        ]),
+                      )
+                    }
+                  >
+                    {intl.formatMessage(messages.shapeAddThreshold)}
+                  </Button>
+                </div>
+              )}
+          </div>
+        )}
       </Section>
 
       <FieldErrors
