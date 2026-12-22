@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import { type ComponentProps, type ReactNode, useState } from 'react';
 
 import { Button } from '@codaco/fresco-ui/Button';
+import Surface from '@codaco/fresco-ui/layout/Surface';
 import {
   controlVariants,
   groupSpacingVariants,
@@ -191,8 +192,10 @@ const State = ({
   </div>
 );
 
+// Each group stands on a surface, as it does in the app: the shade of a card
+// depends on the surface under it.
 const LibraryCards = () => (
-  <section>
+  <Surface as="section" noContainer spacing="lg" shadow="sm">
     <Heading level="h2">Resources page</Heading>
     <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-5">
       {LIBRARY_CARDS.map(({ state, card }) => (
@@ -209,7 +212,7 @@ const LibraryCards = () => (
         </State>
       ))}
     </div>
-  </section>
+  </Surface>
 );
 
 const CHOICES: readonly Readonly<{
@@ -241,7 +244,7 @@ const CHOICES: readonly Readonly<{
 const BrowserCards = () => {
   const [host] = useState(() => createStoryHost());
   return (
-    <section>
+    <Surface as="section" noContainer spacing="lg" shadow="sm">
       <Heading level="h2">Resource browser</Heading>
       <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
         <ResourceClientProvider>
@@ -259,14 +262,14 @@ const BrowserCards = () => {
           </div>
         </ResourceClientProvider>
       </ProtocolBuilder>
-    </section>
+    </Surface>
   );
 };
 
 const PickerCards = () => {
   const [host] = useState(() => createStoryHost());
   return (
-    <section>
+    <Surface as="section" noContainer spacing="lg" shadow="sm">
       <Heading level="h2">Resource picker field</Heading>
       <ProtocolBuilder adapter={host.adapter} protocolId={host.protocolId}>
         <ResourceClientProvider>
@@ -295,7 +298,7 @@ const PickerCards = () => {
           </div>
         </ResourceClientProvider>
       </ProtocolBuilder>
-    </section>
+    </Surface>
   );
 };
 
