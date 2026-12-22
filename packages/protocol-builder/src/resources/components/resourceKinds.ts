@@ -219,27 +219,8 @@ const kindMessages = defineMessages({
   },
 });
 
-const statusMessages = defineMessages({
-  staged: {
-    id: 'protocolBuilder.resourceKinds.stagedStatus',
-    defaultMessage: 'Imported, not yet saved',
-    description:
-      'Shown after the type of a resource that the researcher imported while this stage was open, which the protocol will only hold once the stage (one step of an interview) is saved.',
-  },
-});
-
 export function resourceKindLabel(kind: ResourceKind, intl: IntlShape): string {
   return intl.formatMessage(kindMessages[kind]);
-}
-
-/** What to say of a resource's status: nothing once the protocol contains it. */
-export function resourceStatusLabel(
-  status: 'committed' | 'staged',
-  intl: IntlShape,
-): string | undefined {
-  return status === 'staged'
-    ? intl.formatMessage(statusMessages.staged)
-    : undefined;
 }
 
 /**

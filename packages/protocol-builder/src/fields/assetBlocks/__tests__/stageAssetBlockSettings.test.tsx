@@ -83,9 +83,6 @@ describe('the settings of a file block in a stage editor', () => {
     expect(
       settings.queryByRole('button', { name: 'Remove this resource' }),
     ).toBeNull();
-    expect(
-      settings.queryByRole('button', { name: 'Discard this resource' }),
-    ).toBeNull();
 
     expect(settings.queryByRole('button', { name: /Delete/ })).toBeNull();
 

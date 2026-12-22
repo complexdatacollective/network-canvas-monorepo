@@ -73,7 +73,7 @@ function expectOnlyNamedBy(control: HTMLElement, name: string) {
 }
 
 describe('ResourceChoiceCard', () => {
-  it('is chosen by its name, described by its type and status', async () => {
+  it('is chosen by its name, described by its type', async () => {
     const { adapter, protocolId } = createResourceHost();
     const descriptor = await stage(adapter, protocolId, 'image', 'skyline.png');
 
@@ -85,9 +85,7 @@ describe('ResourceChoiceCard', () => {
     const button = theOnlyControl();
     expect(button).toHaveAccessibleName('skyline.png');
     expectOnlyNamedBy(button, 'skyline.png');
-    expect(button).toHaveAccessibleDescription(
-      'Image · Imported, not yet saved',
-    );
+    expect(button).toHaveAccessibleDescription('Image');
 
     await userEvent.click(button);
     expect(onSelect).toHaveBeenCalledWith(descriptor);

@@ -87,15 +87,13 @@ it('lists an imported file as staged, and lets a second field reference it, befo
     expect(fieldValue('backgroundImage')).toBe('staged-resource-1'),
   );
 
-  // The host is holding it, and says which of the two kinds of resource it is:
-  // a researcher looking at their own import is told it is not saved yet.
+  // The host is holding it, and says which of the two kinds of resource it is.
   expect(await staged()).toEqual([
     expect.objectContaining({
       id: 'staged-resource-1',
       status: 'staged',
     }),
   ]);
-  expect(await screen.findByText('Imported, not yet saved')).toBeVisible();
 
   // And the protocol itself is unchanged: the manifest still holds exactly what
   // it held when the stage was opened.

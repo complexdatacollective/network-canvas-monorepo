@@ -125,16 +125,12 @@ const LIBRARY_CARDS: readonly Readonly<{
   },
 ];
 
-const descriptorOf = (
-  kind: Descriptor['kind'],
-  name: string,
-  status: Descriptor['status'] = 'committed',
-): Descriptor => ({
+const descriptorOf = (kind: Descriptor['kind'], name: string): Descriptor => ({
   // Images show the one picture that the story's host stores.
   id: kind === 'image' ? IMAGE_RESOURCE.id : `${kind}-1`,
   kind,
   name: Redacted.make(name),
-  status,
+  status: 'committed',
 });
 
 /** A card as the picker field of a stage draws it. */
@@ -167,18 +163,6 @@ const PICKER_CARDS: readonly Readonly<{
     state: 'API key',
     change: 'Change the API key',
     card: { descriptor: descriptorOf('apikey', 'Mapbox token') },
-  },
-  {
-    state: 'Imported since the stage was opened',
-    change: 'Change the image',
-    card: {
-      descriptor: descriptorOf('image', 'Skyline', 'staged'),
-      actions: (
-        <Button size="sm" color="destructive">
-          Discard this resource
-        </Button>
-      ),
-    },
   },
 ];
 
@@ -229,10 +213,6 @@ const CHOICES: readonly Readonly<{
   {
     state: 'Network data',
     descriptor: descriptorOf('network', 'class roster.csv'),
-  },
-  {
-    state: 'Imported since the stage was opened',
-    descriptor: descriptorOf('image', 'Skyline', 'staged'),
   },
   {
     state: 'Not available',

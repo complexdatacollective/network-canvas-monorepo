@@ -174,7 +174,7 @@ const importNetworkFile = async (
     await screen.findByLabelText('Choose a file from your computer'),
     new File([IMPORTED_NETWORK], fileName, { type: 'application/json' }),
   );
-  await dialog.findByRole('button', { name: 'Discard this resource' });
+  await dialog.findByRole('heading', { name: fileName });
 };
 
 const panelsOf = (
@@ -1336,23 +1336,6 @@ const saveTheRow = async (
   await waitFor(() => expect(screen.queryAllByRole('dialog')).toHaveLength(0));
 };
 
-/** Points a panel at a file already staged in this session. */
-const pickTheStagedFile = async (
-  harness: Harness,
-  dialog: ReturnType<typeof within>,
-  fileName: string,
-) => {
-  await harness.user.click(
-    dialog.getByRole('radio', { name: 'Use a network data file' }),
-  );
-  await harness.user.click(
-    await screen.findByRole('button', { name: fileName }),
-  );
-};
-
-const STILL_IN_USE =
-  'This resource is still used elsewhere on this stage, so it was not discarded.';
-
 const ONE_PANEL = [
   {
     id: testId('panel-1'),
@@ -1360,121 +1343,8 @@ const ONE_PANEL = [
     dataSource: 'existing',
   },
 ];
-const TWO_PANELS = [
-  ...ONE_PANEL,
-  {
-    id: testId('panel-2'),
-    title: en('Second panel'),
-    dataSource: 'existing',
-  },
-];
-
-/**
- * One imported network file, through the whole life a panel dialog can give
- * it, asked the only question that destroys anything: may these bytes go?
- *
- * Discarding drops the file for the entire editing session, and a row dialog
- * is the one place where the stage has TWO answers about what names it — the
- * draft on screen, which a save would commit, and the row as it stands
- * committed, which a cancel would leave. Both are futures the researcher still
- * has, so a reference in either is a reference the discard would leave
- * dangling, and the count that gates the discard has to see both. Every case
- * below differs only in which of them holds the file.
- */
-describe('discarding an imported network from a panel dialog', () => {
-  type Lifecycle = Readonly<{
-    /** What holds the file when the researcher asks to discard it. */
-    holder: string;
-    seeded: SectionDoc[];
-    /** Leaves a panel dialog open, showing the imported file. */
-    reach: (harness: Harness) => Promise<ReturnType<typeof within>>;
-    /** Whether the bytes may go. */
-    discarded: boolean;
-  }>;
-
-  const lifecycle: readonly Lifecycle[] = [
-    {
-      holder: 'only the dialog that imported it',
-      seeded: ONE_PANEL,
-      discarded: true,
-      reach: async (harness) => {
-        const dialog = await openPanel(harness, 'Edit panel');
-        await importNetworkFile(harness, dialog, 'community.json');
-        return dialog;
-      },
-    },
-    {
-      /**
-       * The row's own committed copy. Written over rather than counted
-       * alongside the draft, it read as a single reference: the discard was
-       * allowed, the bytes went, and the dialog-local clear that came with
-       * them was undone by cancelling the row — leaving the stage naming a
-       * file the host had deleted.
-       */
-      holder: 'the saved copy of the row the dialog has open',
-      seeded: ONE_PANEL,
-      discarded: false,
-      reach: async (harness) => {
-        const dialog = await openPanel(harness, 'Edit panel');
-        await importNetworkFile(harness, dialog, 'community.json');
-        await saveTheRow(harness, dialog);
-        return openPanel(harness, 'Edit panel');
-      },
-    },
-    {
-      /**
-       * The panel next door. Its pick is in the stage form; this dialog's is
-       * not, so a count blind to the asking field read the neighbour's lone
-       * reference as "only this field uses it".
-       */
-      holder: 'the other panel',
-      seeded: TWO_PANELS,
-      discarded: false,
-      reach: async (harness) => {
-        const first = await openPanel(harness, 'Edit panel', 0);
-        await importNetworkFile(harness, first, 'community.json');
-        await saveTheRow(harness, first);
-        const second = await openPanel(harness, 'Edit panel', 1);
-        await pickTheStagedFile(harness, second, 'community.json');
-        return second;
-      },
-    },
-  ];
-
-  it.each(lifecycle)(
-    'is refused while $holder names it',
-    async ({ seeded, reach, discarded }) => {
-      const harness = renderStageEditor({
-        stage: nameGeneratorWith(seeded),
-        sections: panels,
-      });
-
-      const dialog = await reach(harness);
-      await harness.user.click(
-        await dialog.findByRole('button', { name: 'Discard this resource' }),
-      );
-
-      if (discarded) {
-        await waitFor(async () => {
-          expect(await stagedInTheHost(harness)).toEqual([]);
-        });
-        expect(dialog.queryByRole('alert')).toBeNull();
-        return;
-      }
-
-      expect(await dialog.findByRole('alert')).toHaveTextContent(STILL_IN_USE);
-      // The bytes are still staged, so every reference to them still
-      // resolves — which is the whole point of the refusal.
-      expect(await stagedInTheHost(harness)).not.toEqual([]);
-    },
-  );
-
-  /**
-   * And the refusal leaves a stage that saves. This is the state the discard
-   * used to reach: the file gone, the dialog's own field cleared, and the
-   * committed row still naming it the moment the researcher cancelled.
-   */
-  it('leaves the panel naming a file the save can still promote', async () => {
+describe('an imported network in a panel dialog', () => {
+  it('is saved with the stage once the panel names it', async () => {
     const harness = renderStageEditor({
       stage: nameGeneratorWith(ONE_PANEL),
       sections: panels,
@@ -1485,16 +1355,6 @@ describe('discarding an imported network from a panel dialog', () => {
     await saveTheRow(harness, dialog);
     const staged = (await stagedInTheHost(harness))[0];
     if (staged === undefined) throw new Error('the import staged nothing');
-
-    const reopened = await openPanel(harness, 'Edit panel');
-    await harness.user.click(
-      await reopened.findByRole('button', { name: 'Discard this resource' }),
-    );
-    expect(await reopened.findByRole('alert')).toHaveTextContent(STILL_IN_USE);
-    await harness.user.click(reopened.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() =>
-      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
-    );
 
     const request = await harness.submit();
     expect(panelsOf(request)[0]).toMatchObject({ dataSource: staged.id });

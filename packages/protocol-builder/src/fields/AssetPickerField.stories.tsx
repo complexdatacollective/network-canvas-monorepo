@@ -4,9 +4,7 @@ import { expect, screen, userEvent, within } from 'storybook/test';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import Field from '@codaco/fresco-ui/form/Field/Field';
-import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
-import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import StageEditorShell from '../form/StageEditorShell.tsx';
 import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
@@ -16,7 +14,6 @@ import {
   IMAGE_RESOURCE,
   PROTOCOL_RESOURCES,
   ROSTER_RESOURCE,
-  communityRosterFile,
   skylineImageFile,
   type StoryResource,
   type StoryStage,
@@ -34,62 +31,10 @@ const PERSON = fixtureTypeId('node', 'person');
 type StagePreset =
   /** A stage showing one image. */
   | 'welcome-screen'
-  /** A name generator with two side panels, which may name the same file. */
-  | 'two-panels'
   /** A roster name generator, whose data source is a network resource. */
   | 'roster';
 
 type StageScenario = Readonly<{ stage: StoryStage; children: ReactNode }>;
-
-/**
- * The id and title of a side panel, mounted so the stage draft the picker
- * asks "is anything else using this?" of is a real one.
- *
- * The form replaces `panels` wholesale with the paths that are mounted, so a
- * panel left without its `id` would not be one the schema reads, and a picker
- * inside it would find no references at all, including its own. They carry
- * nothing a researcher decides, so they are mounted out of sight.
- */
-function panelIdentityFields(index: number): ReactNode {
-  return (
-    <div className="hidden">
-      <Field
-        component={InputField}
-        name={`panels[${index}].id`}
-        nameMode="path"
-        label={`Panel ${index + 1} id`}
-        labelHidden
-      />
-      <Field
-        component={InputField}
-        name={`panels[${index}].title`}
-        nameMode="path"
-        label={`Panel ${index + 1} title`}
-        labelHidden
-      />
-    </div>
-  );
-}
-
-function panelPicker(index: number, label: string): ReactNode {
-  return (
-    <Field
-      component={AssetPickerField}
-      name={`panels[${index}].dataSource`}
-      nameMode="path"
-      label={label}
-      kind="network"
-    />
-  );
-}
-
-function panel(index: number, holding: string): SectionDoc {
-  return {
-    id: testId(`panel-${index + 1}`),
-    title: { en: `Panel ${index + 1}` },
-    dataSource: holding,
-  };
-}
 
 /**
  * Keyed by preset rather than switched on it, so a preset added above without
@@ -122,25 +67,6 @@ const STAGE_SCENARIOS: Readonly<
         label="Welcome image"
         kind="image"
       />
-    ),
-  }),
-  'two-panels': (holding) => ({
-    stage: {
-      stageId: fixtureStageId('name-generator-1'),
-      type: 'NameGenerator',
-      fields: {
-        label: 'People',
-        subject: { entity: 'node', types: [PERSON] },
-        panels: [panel(0, holding ?? ''), panel(1, holding ?? '')],
-      },
-    },
-    children: (
-      <>
-        {panelIdentityFields(0)}
-        {panelPicker(0, 'First panel')}
-        {panelIdentityFields(1)}
-        {panelPicker(1, 'Second panel')}
-      </>
     ),
   }),
   'roster': (holding) => ({
@@ -356,7 +282,7 @@ export const ChoosingOne: Story = {
 /**
  * A file imported for this edit and not yet saved. It takes its asset id the
  * moment it is staged, so the field can point at it before the stage is
- * finished — and until then it is the researcher's to discard.
+ * finished.
  */
 export const ImportingAFile: Story = {
   play: async ({ canvasElement }) => {
@@ -372,63 +298,14 @@ export const ImportingAFile: Story = {
     );
 
     await expect(
-      await canvas.findByText('Imported, not yet saved'),
-    ).toBeInTheDocument();
-    await expect(
-      canvas.getByRole('button', { name: 'Discard this resource' }),
-    ).toBeInTheDocument();
+      await canvas.findByRole('button', { name: 'Change the image' }),
+    ).toBeEnabled();
   },
 };
 
 /** A data file, which shows the mark for its type in place of a picture. */
 export const ADataFile: Story = {
   args: { stage: 'roster', holding: ROSTER_RESOURCE.id },
-};
-
-/**
- * Two fields on the same stage naming one imported file. Discarding drops it
- * for the whole edit, so the field that asks is refused and offered the thing
- * it can always do instead: let go of it.
- */
-export const SharedWithAnotherField: Story = {
-  args: { stage: 'two-panels', resources: [] },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await awaitPassiveEffects();
-
-    const first = await canvas.findByRole('group', { name: 'First panel' });
-    const second = canvas.getByRole('group', { name: 'Second panel' });
-
-    await userEvent.click(
-      within(first).getByRole('button', { name: 'Select a data file' }),
-    );
-    await userEvent.upload(
-      await screen.findByLabelText('Choose a file from your computer'),
-      communityRosterFile(),
-    );
-    await within(first).findByText('Imported, not yet saved');
-
-    // The second field is pointed at the very same import, which the browser
-    // offers because it lists everything staged in this edit.
-    await userEvent.click(
-      within(second).getByRole('button', { name: 'Select a data file' }),
-    );
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'community.json' }),
-    );
-    await within(second).findByText('Imported, not yet saved');
-
-    await userEvent.click(
-      within(first).getByRole('button', { name: 'Discard this resource' }),
-    );
-
-    await expect(await within(first).findByRole('alert')).toHaveTextContent(
-      'This resource is still used elsewhere on this stage, so it was not discarded.',
-    );
-    await expect(
-      within(first).getByRole('button', { name: 'Remove this resource' }),
-    ).toBeEnabled();
-  },
 };
 
 /**
