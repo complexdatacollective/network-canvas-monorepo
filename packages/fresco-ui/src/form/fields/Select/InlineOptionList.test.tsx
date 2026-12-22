@@ -1,11 +1,12 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createRef } from 'react';
+import { type ComponentProps, createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import InlineOptionList from './InlineOptionList';
+import type { SelectOptionGroup } from './shared';
 
-const OPTIONS = [
+const OPTIONS: SelectOptionGroup[] = [
   {
     label: 'Text',
     options: [
@@ -27,13 +28,26 @@ const OPTIONS = [
   },
 ];
 
-const renderList = (value?: string) => {
+/** The same options with no picture, whose button jsdom would stop Tab at. */
+const WITHOUT_PICTURE = OPTIONS.map((group) => ({
+  ...group,
+  options: group.options.map(({ value, label, description }) => ({
+    value,
+    label,
+    description,
+  })),
+}));
+
+const renderList = (
+  value?: string,
+  options: ComponentProps<typeof InlineOptionList>['options'] = OPTIONS,
+) => {
   const onChoose = vi.fn();
   const startRef = createRef<HTMLDivElement>();
   render(
     <InlineOptionList
       aria-label="Controls"
-      options={OPTIONS}
+      options={options}
       value={value}
       onChoose={onChoose}
       startRef={startRef}
@@ -60,7 +74,7 @@ describe('a list of options drawn in place', () => {
   });
 
   it('marks the option in use, starts on it, and is one stop for Tab', async () => {
-    const { startRef, user } = renderList('area');
+    const { startRef, user } = renderList('area', WITHOUT_PICTURE);
 
     expect(startRef.current).toBe(option('Area'));
     expect(option('Area')).toHaveAttribute('aria-selected', 'true');
@@ -68,6 +82,21 @@ describe('a list of options drawn in place', () => {
     expect(option('Area')).toHaveFocus();
     await user.tab();
     expect(document.body).toHaveFocus();
+  });
+
+  // jsdom does not implement `inert`, so Tab stops at the button there, though
+  // it does not in a browser. What keeps it out is asserted instead.
+  it('keeps the controls of an option’s picture out of the Tab order', () => {
+    renderList('area');
+
+    const picture = screen.getByRole('button', { hidden: true });
+    expect(picture.closest('[inert]')).toHaveAttribute('data-option-preview');
+    const stops = [
+      ...screen
+        .getByRole('listbox')
+        .querySelectorAll<HTMLElement>('button, [tabindex="0"]'),
+    ].filter((element) => element.closest('[inert]') === null);
+    expect(stops).toEqual([option('Area')]);
   });
 
   it('moves with the keyboard, and chooses with Enter and Space', async () => {

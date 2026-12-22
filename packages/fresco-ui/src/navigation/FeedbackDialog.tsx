@@ -30,6 +30,7 @@ import { validations } from '../form/validation/functions';
 import {
   Popover,
   PopoverContent,
+  PopoverDescription,
   PopoverTitle,
   PopoverTrigger,
 } from '../Popover';
@@ -414,7 +415,9 @@ export default function FeedbackDialog({
             </PopoverTitle>
           </div>
           <ScrollArea className="min-h-0 flex-1" viewportClassName="px-6">
-            <Paragraph>{intl.formatMessage(messages.description)}</Paragraph>
+            <PopoverDescription render={<Paragraph />}>
+              {intl.formatMessage(messages.description)}
+            </PopoverDescription>
             <UnconnectedField
               key={generation}
               name="feedback"

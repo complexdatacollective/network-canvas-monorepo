@@ -408,6 +408,17 @@ function PopoverTitle(props: ComponentProps<typeof BasePopover.Title>) {
   return <BasePopover.Title {...props} />;
 }
 
+/**
+ * Describes the popup. Place it inside `PopoverContent`; Base UI then points
+ * the popup's `aria-describedby` at it. Use `render` to draw it as a
+ * `Paragraph`.
+ */
+function PopoverDescription(
+  props: ComponentProps<typeof BasePopover.Description>,
+) {
+  return <BasePopover.Description {...props} />;
+}
+
 export function ArrowSvg(props: ComponentProps<'svg'>) {
   // Each arrow needs its own clip; useId's punctuation is not safe in `url()`.
   const clipId = `popover-arrow-${useId().replace(/[^\w-]/g, '')}`;
@@ -452,4 +463,10 @@ export function ArrowSvg(props: ComponentProps<'svg'>) {
   );
 }
 
-export { Popover, PopoverContent, PopoverTitle, PopoverTrigger };
+export {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+};
