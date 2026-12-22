@@ -15,7 +15,7 @@ export type Burden = {
 type Fields = { fields?: unknown[] };
 type ProtocolStage = {
   type: string;
-  /** Localized, in Sketch's one language. */
+  /** One plain string, which is not translated. */
   label?: string;
   filter?: unknown;
   form?: Fields;

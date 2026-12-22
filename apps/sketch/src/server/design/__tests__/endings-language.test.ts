@@ -135,7 +135,7 @@ describe('language', () => {
     const finish = protocol.stages.find(
       (s) => s.id === sketchStageId('finish'),
     );
-    expect(finish?.label).toEqual({ es: 'Finalizar entrevista' });
+    expect(finish?.label).toBe('Finalizar entrevista');
     expect(JSON.stringify(result.protocol)).not.toContain('"en":');
   });
 

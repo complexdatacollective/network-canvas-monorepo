@@ -1593,7 +1593,7 @@ export const compile = (
   stages.unshift({
     id: sid('researcher_notes'),
     type: 'Information',
-    label: localized('Researcher notes (delete before fielding)'),
+    label: 'Researcher notes (delete before fielding)',
     content: pageContent('Notes for the research team', notes.join('\n\n')),
   });
   stageMap.unshift({ added: 'researcher notes' });
