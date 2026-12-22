@@ -455,10 +455,12 @@ function buildManualDragPlaceAndReposition(): ScenarioDefinition {
         throw new Error('Could not measure the canvas or the bottom row');
       }
 
-      // The bottom row of controls floats over the canvas. Its empty centre
+      // The bottom row of controls floats over the canvas. Its empty parts
       // must not keep the participant from reaching a person placed there.
+      // Its centre is where the drawer comes up during a drag, to take people
+      // back, so the person is dropped beside that.
       const coveredTarget = {
-        x: 0.5,
+        x: 0.3,
         y:
           (bottomRowBox.y + bottomRowBox.height / 2 - canvasBox.y) /
           canvasBox.height,
