@@ -518,8 +518,11 @@ function StageEditorFormBody({
    * to `elsewhere`).
    */
   const [check] = useState(() => {
-    /** The fields whose error a check showed, and not the form itself. */
-    const shownByCheck = new Set<string>();
+    /**
+     * The fields whose error a check showed, and not the form itself, each
+     * with the check's verdict that was shown.
+     */
+    const shownByCheck = new Map<string, string>();
     const source: StageCheckSource = {
       reading: () => latestStored().status,
       prepare: (exactly) => {
@@ -599,14 +602,17 @@ function StageEditorFormBody({
         // there to be checked by the save.
         const state = storeApi.getState();
         const defaultLocale = latestLocalization()?.defaultLocale;
-        // An error that an earlier check showed is looked at again: what
-        // caused it may have changed with nothing typed (a file that was
-        // still being read has now been read), and only the form's own check
-        // of the field takes its error away.
-        for (const name of shownByCheck) {
-          if ((state.getFieldErrors(name)?.length ?? 0) === 0) {
-            shownByCheck.delete(name);
-          } else {
+        // An error that an earlier check showed is looked at again once the
+        // check says something else of its field: what caused it may have
+        // changed with nothing typed (a file that was still being read has
+        // now been read), and only the form's own check of the field takes
+        // its error away.
+        for (const [name, shown] of shownByCheck) {
+          const verdict = JSON.stringify(result.fields[name]);
+          if (verdict === shown) continue;
+          if (verdict === undefined) shownByCheck.delete(name);
+          else shownByCheck.set(name, verdict);
+          if ((state.getFieldErrors(name)?.length ?? 0) > 0) {
             void state.validateField(name, { showErrors: true });
           }
         }
@@ -618,7 +624,7 @@ function StageEditorFormBody({
           ) {
             continue;
           }
-          shownByCheck.add(name);
+          shownByCheck.set(name, JSON.stringify(result.fields[name]));
           void state.validateField(name, { showErrors: true });
         }
       },
