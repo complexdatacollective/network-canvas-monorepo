@@ -43,4 +43,14 @@ describe('parseCSV', () => {
 
     await expect(parseCSV(file)).resolves.toEqual(rows);
   });
+
+  // A researcher may keep only these columns of an export before importing it,
+  // so nothing in the file says that Fresco wrote it.
+  it('removes the apostrophe from a list that contains only the import columns', async () => {
+    const file = new File(["identifier,label\n'+15550100,'=1+1"], 'edited.csv');
+
+    await expect(parseCSV(file)).resolves.toEqual([
+      { identifier: '+15550100', label: '=1+1' },
+    ]);
+  });
 });
