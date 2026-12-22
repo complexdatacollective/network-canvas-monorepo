@@ -847,9 +847,8 @@ describe('FamilyPedigree in a whole protocol', () => {
   });
 });
 
-// "Is the participant" is available only in the fields of a Family Pedigree
-// stage's person form, and a stage's condition only about a node or edge that
-// some text on the stage refers to (design §18).
+// A stage's condition is only about a node or edge that some text on the stage
+// refers to (design §18).
 describe('the conditions of a Family Pedigree stage', () => {
   const CONDITION = testId('is-you');
   const conditionName = dynamicValueNameFor({
@@ -857,11 +856,6 @@ describe('the conditions of a Family Pedigree stage', () => {
     conditionId: CONDITION,
   });
   const choosing = `{${conditionName}, select, true {you} other {them}}`;
-  const participantRule = {
-    type: 'participant',
-    id: testId('participant-rule'),
-    options: { is: true },
-  };
   const nodeRule = {
     type: 'node',
     id: testId('node-rule'),
@@ -907,10 +901,10 @@ describe('the conditions of a Family Pedigree stage', () => {
         }));
   };
 
-  it('may ask whether the node in the person form is the participant', () => {
+  it('may be about the person that the person form describes', () => {
     expect(
       issuesOf(
-        { about: 'node', rules: [participantRule] },
+        { about: 'node', rules: [nodeRule] },
         { field: `How old are ${choosing}?` },
       ),
     ).toEqual([]);
@@ -919,7 +913,7 @@ describe('the conditions of a Family Pedigree stage', () => {
   it('cannot be shown by the stage’s prompt, which no node is in', () => {
     expect(
       issuesOf(
-        { about: 'node', rules: [participantRule] },
+        { about: 'node', rules: [nodeRule] },
         { prompt: `Draw ${choosing} family` },
       ),
     ).toEqual([
@@ -933,16 +927,14 @@ describe('the conditions of a Family Pedigree stage', () => {
   it.each(['dyadSource', 'dyadTarget', 'focal'])(
     'cannot be about %s, which no text on the stage refers to',
     (about) => {
-      for (const rule of [participantRule, nodeRule]) {
-        expect(issuesOf({ about, rules: [rule] })).toEqual([
-          {
-            path: `stages.0.conditions.${CONDITION}.about`,
-            message: expect.stringContaining(
-              'but no wording on this stage refers to that node',
-            ),
-          },
-        ]);
-      }
+      expect(issuesOf({ about, rules: [nodeRule] })).toEqual([
+        {
+          path: `stages.0.conditions.${CONDITION}.about`,
+          message: expect.stringContaining(
+            'but no wording on this stage refers to that node',
+          ),
+        },
+      ]);
     },
   );
 });

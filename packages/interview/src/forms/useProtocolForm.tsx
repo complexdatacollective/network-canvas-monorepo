@@ -398,10 +398,6 @@ function ProtocolFormDocument({
  *                    answers leave them. The form's text and validation messages naming
  *                    a field then show the node's label as the interface
  *                    shows it, in place of the codebook's label rules.
- * @param isParticipant - Whether the node the form describes is the
- *                    participant, where the interface draws the participant
- *                    among its nodes (Family Pedigree's person form), so the
- *                    fields' text can choose its wording by it.
  * @param describesOwnNode - Whether a node form's fields can show its own node
  *                    although that node is not of the stage's subject (a
  *                    Network Composer node entry's form).
@@ -419,7 +415,6 @@ export default function useProtocolForm({
   lockedPrecedingVariables = NO_VARIABLES,
   newEntityAttributes,
   labelNode,
-  isParticipant,
   describesOwnNode,
 }: (
   | {
@@ -454,7 +449,6 @@ export default function useProtocolForm({
     NonNullable<ValidationContext['currentEntityAttributes']>
   >;
   labelNode?: LabelNode;
-  isParticipant?: boolean;
   describesOwnNode?: boolean;
 }) {
   const stageValidationContext = useStageSelector(getValidationContext);
@@ -876,7 +870,6 @@ export default function useProtocolForm({
         variables={formVariables}
         {...(newEntityAttributes !== undefined && { newEntityAttributes })}
         {...(labelNode !== undefined && { labelNode })}
-        {...(isParticipant !== undefined && { isParticipant })}
         {...(settledDocument !== undefined && {
           document: settledDocument.reading,
         })}

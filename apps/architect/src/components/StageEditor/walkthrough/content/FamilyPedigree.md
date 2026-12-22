@@ -143,7 +143,7 @@ Choose **Logic block** in the toolbar to show some questions only in some cases.
 
 Read more about [forms](https://documentation.networkcanvas.com/design-protocols/key-concepts/forms).
 
-> Do: Word each question for the person that it asks about, such as "How old are you?" for the participant and "How old is this person?" for a relative. Place the cursor in the question, choose **Logic** in the toolbar, and choose **If … else**. Then add the **Participant** rule **The node is the participant**.
+> Do: Word each question for the person that it asks about, such as "How old are you?" for the participant and "How old is this person?" for a relative. Place the cursor in the question, choose **Logic** in the toolbar, and choose **If … else**. Then add a rule that the attribute that marks the participant is true.
 
 > Avoid: Long forms with many items. Participants answer the additional person fields for every family member, so shorter forms reduce response burden and encourage more complete family trees.
 

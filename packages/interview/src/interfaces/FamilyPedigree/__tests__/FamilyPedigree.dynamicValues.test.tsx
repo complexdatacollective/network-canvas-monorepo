@@ -16,6 +16,7 @@ import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 import {
   asEntityAttributeReference,
+  createProtocolObjectId,
   dynamicValueNameFor,
   type FramingSetting,
   printContentDocument,
@@ -40,7 +41,6 @@ import { nameFingerprint } from '../model';
 vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
 
 const IS_PARTICIPANT = '7d0c3c1e-2a7e-4f3b-9c55-0a6f1e2b3c4d';
-const IS_PARTICIPANT_RULE = '8e1d4d2f-3b8f-4a4c-8d66-1b7a2f3c4d5e';
 
 class ObserverStub {
   observe() {}
@@ -320,9 +320,14 @@ async function interview({
         about: 'node',
         rules: [
           {
-            type: 'participant',
-            id: IS_PARTICIPANT_RULE,
-            options: { is: true },
+            type: 'node',
+            id: createProtocolObjectId(),
+            options: {
+              type: stage.personType,
+              attribute: asEntityAttributeReference(stage.ego),
+              operator: 'EXACTLY',
+              value: true,
+            },
           },
         ],
       },

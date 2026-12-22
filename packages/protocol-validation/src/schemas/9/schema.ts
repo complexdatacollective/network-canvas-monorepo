@@ -38,7 +38,6 @@ import { findDynamicAttributeProblems } from './dynamic-attribute-validation.ts'
 import type { DynamicValueRole } from './dynamic-value-names.ts';
 import {
   findDynamicValueProblems,
-  type StageRoles,
   stageRolesOf,
 } from './dynamic-value-validation.ts';
 import { stageRoleName } from './dynamic-values.ts';
@@ -378,14 +377,10 @@ const validateFunctionRule = (
  * Who declares a set of conditions, which decides what their rules may ask:
  * - `stage`, a stage, whose rules are asked of its subject (`subject`) and
  *   of the participant. A condition may be about only a role that some text
- *   on the stage refers to (`roles`, `stageRolesOf`). A participant rule
- *   needs a node that may be the participant (`roles.participantRoles`):
- *   only the fields of a Family Pedigree's person form have one.
+ *   on the stage refers to (`roles`, `stageRolesOf`).
  * - `codebook`, a codebook entity type, whose rules are asked of the entity
  *   itself (`subject`, absent for the participant, whose conditions have
- *   only rules about the participant's own attributes). Codebook text never
- *   asks whether the node is the participant, so a participant rule is
- *   refused in every codebook entity type's conditions.
+ *   only rules about the participant's own attributes).
  */
 type ConditionsSubject =
   | { entity: 'node'; types: readonly string[] }
@@ -396,7 +391,7 @@ type ConditionsOwner =
   | Readonly<{
       kind: 'stage';
       subject: ConditionsSubject;
-      roles: StageRoles;
+      roles: ReadonlySet<DynamicValueRole>;
     }>
   | Readonly<{
       kind: 'codebook';
@@ -438,9 +433,6 @@ const conditionVariablesFor =
     return subject?.entity === entity ? subjectVariables : [];
   };
 
-const PARTICIPANT_RULE_REFUSAL =
-  'A rule can ask whether a node is the participant only in the fields of a Family Pedigree stage’s person form. Remove this rule.';
-
 /**
  * Checks the rules of `conditions`, which sit at `basePath`, against the
  * codebook, the entity (`owner.subject`) their node and edge rules are asked
@@ -448,9 +440,7 @@ const PARTICIPANT_RULE_REFUSAL =
  * subject's type; an edge rule asks about that node's edges, or, where the
  * subject is an edge, about that edge itself; a rule that counts edges needs
  * a node to count for. A function rule compares one of the owner's
- * functions; a participant rule asks about a node that may be the
- * participant. A codebook entity type's conditions are about the entity
- * itself.
+ * functions. A codebook entity type's conditions are about the entity itself.
  */
 const validateConditions = (
   conditions: Conditions | undefined,
@@ -487,7 +477,7 @@ const validateConditions = (
     if (
       owner.kind === 'stage' &&
       condition.about !== undefined &&
-      !owner.roles.roles.has(condition.about)
+      !owner.roles.has(condition.about)
     ) {
       addIssue({
         message: `This condition is about ${stageRoleName(condition.about)}, but no wording on this stage refers to that ${condition.about === 'edge' ? 'edge' : 'node'}.`,
@@ -513,22 +503,6 @@ const validateConditions = (
       const rulePath = [...rulesPath, ruleIndex];
       if (rule.type === 'function') {
         validateFunctionRule(rule, rulePath, functions, variablesFor, addIssue);
-        return;
-      }
-      if (rule.type === 'participant') {
-        // The one table of where a node may be the participant
-        // (`dynamicValueParticipantRolesAt`): a codebook entity type's
-        // definitions have none.
-        const mayBeParticipant =
-          owner.kind === 'stage' &&
-          condition.about !== undefined &&
-          owner.roles.participantRoles.has(condition.about);
-        if (!mayBeParticipant) {
-          addIssue({
-            message: PARTICIPANT_RULE_REFUSAL,
-            path: [...rulePath, 'type'],
-          });
-        }
         return;
       }
       // A node or an edge type's definitions read only the entity itself,

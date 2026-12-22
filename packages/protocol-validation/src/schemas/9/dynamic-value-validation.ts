@@ -23,7 +23,6 @@ import {
   type DynamicValueStage,
   type DynamicValueVariable,
   dynamicValueAbsentRolesAt,
-  dynamicValueParticipantRolesAt,
   dynamicValueLabelOnlyRolesAt,
   dynamicValuePlacedRoleAt,
   dynamicValueRolesAt,
@@ -245,7 +244,6 @@ export const dynamicValueContextFor = ({
     absentRoles: dynamicValueAbsentRolesAt(valueStage, site),
     withheldRoles: dynamicValueWithheldRolesAt(valueStage, site),
     ...withPlacedRole(dynamicValuePlacedRoleAt(valueStage, site)),
-    participantRoles: dynamicValueParticipantRolesAt(valueStage, site, form),
     conditions: conditionsContextOf(
       isRecord(stage) ? stage.conditions : undefined,
     ),
@@ -327,7 +325,6 @@ export const stageDynamicValueContext = ({
       ...entryFormRoles('nodes'),
       ...entryFormRoles('edges'),
     ]),
-    participantRoles: formField.participantRoles,
   };
 };
 
@@ -347,37 +344,22 @@ type SiteHit = Readonly<{
   fieldBlocks?: true;
 }>;
 
-/**
- * The roles that some text on a stage refers to (`roles`), and those among
- * them whose node may be the participant (`participantRoles`): what the
- * stage's conditions and functions may be about. A condition or a function
- * about any other role could never be used during the interview.
- */
-export type StageRoles = Readonly<{
-  roles: ReadonlySet<DynamicValueRole>;
-  participantRoles: ReadonlySet<DynamicValueRole>;
-}>;
-
-const NO_STAGE_ROLES: StageRoles = {
-  roles: new Set<DynamicValueRole>(),
-  participantRoles: new Set<DynamicValueRole>(),
-};
+const NO_STAGE_ROLES: ReadonlySet<DynamicValueRole> =
+  new Set<DynamicValueRole>();
 
 /**
- * The roles of each stage of a protocol (`StageRoles`), by its index: the
- * union of what each site of the stage's text can show
- * (`dynamicValueContextFor`), over the text that the stage has. A stage
- * with no text has none. `hits` are the protocol's localized strings
+ * The roles that some text on each stage of a protocol refers to, by the
+ * stage's index: the union of what each site of the stage's text can show
+ * (`dynamicValueContextFor`), over the text that the stage has. A stage's
+ * conditions and functions may be about only these: one about any other role
+ * could never be used during the interview. A stage with no text has none. `hits` are the protocol's localized strings
  * (`collectLocalizedStrings`).
  */
 export const stageRolesOf = (
   protocol: Readonly<{ codebook: unknown; stages: readonly unknown[] }>,
   hits: readonly Pick<SiteHit, 'path' | 'dynamicValues' | 'contextualValues'>[],
-): ((stageIndex: number) => StageRoles) => {
-  const byStage = new Map<
-    number,
-    { roles: Set<DynamicValueRole>; participantRoles: Set<DynamicValueRole> }
-  >();
+): ((stageIndex: number) => ReadonlySet<DynamicValueRole>) => {
+  const byStage = new Map<number, Set<DynamicValueRole>>();
   for (const hit of hits) {
     const [root, stageIndex] = hit.path;
     if (
@@ -394,14 +376,8 @@ export const stageRolesOf = (
       hit.contextualValues,
     );
     if (context === undefined) continue;
-    const roles = byStage.get(stageIndex) ?? {
-      roles: new Set<DynamicValueRole>(),
-      participantRoles: new Set<DynamicValueRole>(),
-    };
-    for (const role of context.roles) roles.roles.add(role);
-    for (const role of context.participantRoles ?? []) {
-      roles.participantRoles.add(role);
-    }
+    const roles = byStage.get(stageIndex) ?? new Set<DynamicValueRole>();
+    for (const role of context.roles) roles.add(role);
     byStage.set(stageIndex, roles);
   }
   return (stageIndex) => byStage.get(stageIndex) ?? NO_STAGE_ROLES;

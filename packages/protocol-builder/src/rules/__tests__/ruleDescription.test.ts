@@ -1194,55 +1194,6 @@ describe('a rule that counts edges', () => {
   });
 });
 
-describe('a rule that asks whether the node is the participant', () => {
-  it('says which answer it matches', () => {
-    const is = describeRule({
-      rule: { id: testId('is'), type: 'participant', options: { is: true } },
-      codebook,
-    });
-    const isNot = describeRule({
-      rule: {
-        id: testId('is-not'),
-        type: 'participant',
-        options: { is: false },
-      },
-      codebook,
-    });
-
-    expect(is.text).toBe('The node is the participant');
-    expect(is.target).toBe('node');
-    expect(is.problems).toEqual([]);
-    expect(isNot.text).toBe('The node is not the participant');
-  });
-
-  it('is refused where the rule set asks nothing about nodes', () => {
-    const description = describeRule({
-      rule: {
-        id: testId('ego-only'),
-        type: 'participant',
-        options: { is: true },
-      },
-      codebook,
-      targets: ['ego'],
-    });
-
-    expect(description.problems.map(({ code }) => code)).toEqual([
-      'targetNotOffered',
-    ]);
-  });
-
-  it('is unfinished until it says which answer it matches', () => {
-    const description = describeRule({
-      rule: { id: testId('unfinished'), type: 'participant', options: {} },
-      codebook,
-    });
-
-    expect(description.problems.map(({ code }) => code)).toEqual([
-      'incomplete',
-    ]);
-  });
-});
-
 describe('a rule that compares the result of a function', () => {
   const NUMBER = testId('function/number');
   const functions: FunctionRuleReading = {

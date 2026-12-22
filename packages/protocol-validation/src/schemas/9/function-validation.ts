@@ -76,7 +76,7 @@ const ownersOf = (
           codebook: protocol.codebook,
           stage: owner,
         }),
-        ...stageRoles(stageIndex),
+        roles: stageRoles(stageIndex),
       };
       return [
         {

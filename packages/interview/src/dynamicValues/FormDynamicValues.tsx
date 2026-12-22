@@ -127,7 +127,6 @@ export function FormDynamicValues({
   newEntityAttributes,
   coerce,
   labelNode,
-  isParticipant,
   document,
   describesOwnNode = false,
   children,
@@ -156,14 +155,6 @@ export function FormDynamicValues({
    * Ignored unless the form describes a node of the stage's own subject.
    */
   labelNode?: LabelNode;
-  /**
-   * Whether the node the form describes is the participant, where an
-   * interface draws the participant among the nodes it asks about (a Family
-   * Pedigree's person form), so its fields' text can be worded for them.
-   * Codebook text never reads it. Ignored unless the form describes a node
-   * of the stage's own subject.
-   */
-  isParticipant?: boolean;
   /**
    * The form's document in the language shown, with the variable of each
    * field that it places, for a form whose fields its logic shows.
@@ -305,15 +296,6 @@ export function FormDynamicValues({
     }),
     [fromType, toType],
   );
-  const participants = useMemo(
-    () =>
-      isParticipant === undefined ||
-      liveAttributes === undefined ||
-      formSubject?.entity !== 'node'
-        ? {}
-        : { node: isParticipant },
-    [isParticipant, liveAttributes, formSubject],
-  );
   const fromLabel = useNodeLabel(fromNode);
   const toLabel = useNodeLabel(toNode);
 
@@ -376,7 +358,6 @@ export function FormDynamicValues({
         ids,
         types,
         nodeNumbers,
-        participants,
         node: ownNode,
       }),
       role,
@@ -390,7 +371,6 @@ export function FormDynamicValues({
     ids,
     types,
     nodeNumbers,
-    participants,
     ownNode,
   ]);
   const shownAttributes = shown?.attributes ?? liveAttributes;
@@ -456,7 +436,6 @@ export function FormDynamicValues({
         ...(fromLabel !== undefined && { edgeFrom: fromLabel }),
         ...(toLabel !== undefined && { edgeTo: toLabel }),
       },
-      participants,
       node: ownNode,
     }),
     [
@@ -469,7 +448,6 @@ export function FormDynamicValues({
       nodeLabel,
       fromLabel,
       toLabel,
-      participants,
       ownNode,
     ],
   );

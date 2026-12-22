@@ -709,7 +709,6 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           withDynamicValueEntities(dynamicValueSources ?? NO_SOURCES, {
             attributes: { node: person.attributes },
             ids: { node: person.id },
-            participants: { node: person.isEgo },
           }),
           'node',
         ).shown,

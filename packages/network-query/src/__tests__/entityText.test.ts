@@ -440,9 +440,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
   const PEEK_ID = testId('dynamic peek');
   const WHO_ID = testId('dynamic who');
   const CALLED_ID = testId('dynamic called');
-  const IS_PARTICIPANT = testId('condition is the participant');
-  const IS_SOMEONE_ELSE = testId('condition is not the participant');
-  const OTHER_ID = testId('dynamic other');
+  const HAS_NICKNAME = testId('condition has a nickname');
   const LABEL_INITIALS_FN = testId('function initials of the label');
   const LABEL_INITIALS_ID = testId('dynamic initials of the label');
   const PROTOCOL_NAME = dynamicValueNameFor({
@@ -483,23 +481,17 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
           },
         },
         conditions: {
-          [IS_PARTICIPANT]: {
+          [HAS_NICKNAME]: {
             about: 'node',
             rules: [
               {
-                type: 'participant',
-                id: testId('rule is the participant'),
-                options: { is: true },
-              },
-            ],
-          },
-          [IS_SOMEONE_ELSE]: {
-            about: 'node',
-            rules: [
-              {
-                type: 'participant',
-                id: testId('rule is not the participant'),
-                options: { is: false },
+                type: 'node',
+                id: testId('rule has a nickname'),
+                options: {
+                  type: PERSON,
+                  attribute: NICKNAME,
+                  operator: 'EXISTS',
+                },
               },
             ],
           },
@@ -514,13 +506,7 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
           [WHO_ID]: {
             name: 'who',
             text: {
-              en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: IS_PARTICIPANT })}, select, true {you} other {them}}`,
-            },
-          },
-          [OTHER_ID]: {
-            name: 'other',
-            text: {
-              en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: IS_SOMEONE_ELSE })}, select, true {them} other {you}}`,
+              en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: HAS_NICKNAME })}, select, true {known} other {unknown}}`,
             },
           },
           [CALLED_ID]: {
@@ -608,20 +594,6 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
     expect(
       shown(`{${ownDynamic('dyadSource', PEEK_ID)}}`, { intrinsics }),
     ).toBe('[||Jim Bob]');
-  });
-
-  it('never reads whether its own entity is the participant in a type’s dynamic attribute', () => {
-    // Codebook text has no stage context: whether a node is the participant
-    // is known only where a stage shows it, so a type's own definitions
-    // never read it.
-    const who = `{${ownDynamic('dyadSource', WHO_ID)}}`;
-    expect(shown(who, { participants: { dyadSource: true } })).toBe('them');
-    expect(shown(who, { participants: { dyadTarget: true } })).toBe('them');
-    expect(shown(who)).toBe('them');
-    const other = `{${ownDynamic('dyadSource', OTHER_ID)}}`;
-    expect(shown(other)).toBe('them');
-    expect(shown(other, { participants: { dyadSource: false } })).toBe('them');
-    expect(shown(other, { participants: { dyadSource: true } })).toBe('them');
   });
 
   it('shows the label that the host gives in place of the codebook Label only in the stage’s own text', () => {

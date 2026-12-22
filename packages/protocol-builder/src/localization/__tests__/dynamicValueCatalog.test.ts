@@ -5,7 +5,6 @@ import {
   type DynamicValueSiteContext,
   dynamicValueContextFor,
   dynamicValueNameFor,
-  dynamicValueParticipantRolesAt,
   dynamicValueRolesAt,
   type LabelledDynamicValueRole,
   codebookDefinitionValueContext,
@@ -270,28 +269,6 @@ describe('dynamicValueChoices', () => {
       labelOf('dyadTarget'),
     ]);
     expect(censusNames([PERSON])).toContain(attribute('dyadSource', NODE_NAME));
-  });
-
-  it('offers no value for whether the node is the participant on a Family Pedigree person form: a rule asks it', () => {
-    const form = { entity: 'node', isStageSubject: true } as const;
-    const pedigree: DynamicValueSiteContext = {
-      ...contextFor('FamilyPedigree', 'formField', true),
-      participantRoles: dynamicValueParticipantRolesAt(
-        { type: 'FamilyPedigree' },
-        'formField',
-        form,
-      ),
-    };
-    const choices = dynamicValueChoices(pedigree);
-    expect(
-      choices
-        .map((choice) => choice.name)
-        .filter((name) => name.startsWith('node_')),
-    ).toEqual([
-      'node_label',
-      attribute('node', NODE_NAME),
-      attribute('node', CLOSENESS),
-    ]);
   });
 
   it('offers an edge form both ends of its edge by label alone', () => {

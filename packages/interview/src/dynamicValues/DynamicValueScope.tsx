@@ -421,11 +421,6 @@ export type DynamicValueEntities = Readonly<{
    */
   nodeNumbers?: RoleValues<number>;
   /**
-   * Whether each node that may be the participant is. Only the stage's own
-   * text and logic read it; codebook text never does.
-   */
-  participants?: RoleValues<boolean>;
-  /**
    * The type of the nodes on screen and their codebook variables, where they
    * are not of the stage's subject (a Network Composer node entry's, or the
    * one node type of a census prompt).
@@ -467,7 +462,6 @@ export function DynamicValueEntity({
   ids,
   types,
   nodeNumbers,
-  participants,
   node,
   labelOnlyRoles,
   children,
@@ -483,21 +477,10 @@ export function DynamicValueEntity({
             ids,
             types,
             nodeNumbers,
-            participants,
             node,
             labelOnlyRoles,
           }),
-    [
-      parent,
-      attributes,
-      labels,
-      ids,
-      types,
-      nodeNumbers,
-      participants,
-      node,
-      labelOnlyRoles,
-    ],
+    [parent, attributes, labels, ids, types, nodeNumbers, node, labelOnlyRoles],
   );
 
   return (

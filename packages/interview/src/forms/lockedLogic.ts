@@ -84,7 +84,6 @@ const variablesReadBy = (
         readFunction(rule.options.function);
         continue;
       }
-      if (rule.type === 'participant') continue;
       const attribute =
         'attribute' in rule.options ? rule.options.attribute : undefined;
       if (typeof attribute !== 'string') continue;

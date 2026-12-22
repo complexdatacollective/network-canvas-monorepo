@@ -87,21 +87,6 @@ export function useOffersEdgeCountRules(): boolean {
   return useContext(EdgeCountRulesContext);
 }
 
-const ParticipantRulesContext = createContext(false);
-
-/**
- * Lets the rule editors beneath build rules that ask whether a node is the
- * participant. Only a condition has one, and only where the node that its
- * rules are about may be the participant: the fields of a Family Pedigree
- * stage's person form (`dynamicValueParticipantRolesAt`). Codebook text (a
- * node type's Label and every dynamic attribute) never knows.
- */
-export const ParticipantRulesProvider = ParticipantRulesContext.Provider;
-
-export function useOffersParticipantRules(): boolean {
-  return useContext(ParticipantRulesContext);
-}
-
 const DataFileRowAttributesContext = createContext<
   DataFileRowAttributes | undefined
 >(undefined);

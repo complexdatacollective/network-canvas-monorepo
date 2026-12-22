@@ -1883,10 +1883,6 @@
     "defaultMessage": "Add at least one rule.",
     "description": "Problem shown under the rules of an “If” in a dynamic attribute or a logic block that has no rules yet."
   },
-  "protocolBuilder.conditionRules.participantNotKnown": {
-    "defaultMessage": "A rule can ask whether a node is the participant only in the fields of a Family Pedigree stage’s person form. Remove this rule.",
-    "description": "Problem shown under the rules of an “If” that has a rule asking whether a node is the participant (the person being interviewed), where the rule cannot be used. The rule can be used only in the fields of a Family Pedigree stage’s person form (a form about one person in the participant’s family): in their wording, their inline logic and their logic blocks. It cannot be used anywhere else, including a node type’s label and every dynamic attribute."
-  },
   "protocolBuilder.contentBlock.audioDescriptionHint": {
     "defaultMessage": "This is read aloud, in place of the file’s name, to participants who use screen reader technology.",
     "description": "Guidance under the description control of an audio recording placed in the text of a page."
@@ -8387,14 +8383,6 @@
     "defaultMessage": "has no answer",
     "description": "Name of the comparison that a rule makes of a function’s result when it matches only if the function gives no answer, as in “Find attribute (name) has no answer”."
   },
-  "protocolBuilder.ruleDescription.participantIs": {
-    "defaultMessage": "The node is the participant",
-    "description": "Describes a rule that a node meets when it is the participant (the person being interviewed), such as on the person form of a Family Pedigree stage, where the participant is one of the people in the family. Also a choice in the rule editor."
-  },
-  "protocolBuilder.ruleDescription.participantIsNot": {
-    "defaultMessage": "The node is not the participant",
-    "description": "Describes a rule that a node meets when it is anyone other than the participant (the person being interviewed). Also a choice in the rule editor."
-  },
   "protocolBuilder.ruleDescription.presenceExists": {
     "defaultMessage": "exists",
     "description": "The whole predicate of a rule that asks only whether any network member of a given type is present in the interview network: \"Person exists\". Follows the type name."
@@ -8675,14 +8663,6 @@
     "defaultMessage": "Select an operator…",
     "description": "Placeholder shown in the empty control where a researcher chooses the comparison a rule makes."
   },
-  "protocolBuilder.ruleEditor.participantOperatorHint": {
-    "defaultMessage": "Choose whether the rule matches when the node is the participant, or when it is someone else.",
-    "description": "Guidance under the control where a researcher chooses whether a rule matches a node that is the participant (the person being interviewed) or a node that is someone else."
-  },
-  "protocolBuilder.ruleEditor.participantSection": {
-    "defaultMessage": "Participant",
-    "description": "Heading of the part of the rule editor where a researcher says whether the rule matches the participant (the person being interviewed) or everyone else."
-  },
   "protocolBuilder.ruleEditor.presenceConditionSection": {
     "defaultMessage": "Presence condition",
     "description": "Heading of the section where a researcher says whether the rule matches when an entity type is present or when it is absent."
@@ -8798,14 +8778,6 @@
   "protocolBuilder.ruleEditor.ruleKindNodePresenceHint": {
     "defaultMessage": "Based on the presence or absence of this node type in the interview network.",
     "description": "Explains the \"Presence\" choice for a rule about a node — a member of the interview network."
-  },
-  "protocolBuilder.ruleEditor.ruleKindParticipant": {
-    "defaultMessage": "Participant",
-    "description": "One of the choices for what a rule about a node is based on: whether the node is the participant (the person being interviewed). Offered only where a node can be the participant, such as on the person form of a Family Pedigree stage."
-  },
-  "protocolBuilder.ruleEditor.ruleKindParticipantHint": {
-    "defaultMessage": "Based on whether this node is the participant.",
-    "description": "Explains the \"Participant\" choice for a rule about a node: the rule asks whether the node is the participant (the person being interviewed)."
   },
   "protocolBuilder.ruleEditor.ruleKindPresence": {
     "defaultMessage": "Presence",

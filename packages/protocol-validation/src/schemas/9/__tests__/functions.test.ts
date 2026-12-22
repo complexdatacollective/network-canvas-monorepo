@@ -370,17 +370,21 @@ describe('the uses of functions of an owner', () => {
   });
 });
 
-describe('rules that compare a function’s result, or ask whether a node is the participant', () => {
+describe('rules that compare a function’s result', () => {
   const functionRule = (options: Readonly<Record<string, unknown>>) => ({
     type: 'function',
     id: testId('function-rule'),
     options: { function: testId('function'), ...options },
   });
-  const participantRule = (is: unknown) => ({
-    type: 'participant',
-    id: testId('participant-rule'),
-    options: { is },
-  });
+  const nodeRule = {
+    type: 'node',
+    id: testId('node-rule'),
+    options: {
+      type: testTypeId('person'),
+      attribute: testVariableId('age'),
+      operator: 'EXISTS',
+    },
+  };
 
   it('compares a function’s result by any operator, with a value where it needs one', () => {
     for (const options of [
@@ -409,7 +413,7 @@ describe('rules that compare a function’s result, or ask whether a node is the
     ).toBe(false);
   });
 
-  it('needs no entity for a condition of only ego and function rules, but does for a participant rule', () => {
+  it('needs no entity for a condition of only ego and function rules, but does for a node rule', () => {
     // A function says itself which node it is read on.
     expect(
       parseIssues(
@@ -430,9 +434,7 @@ describe('rules that compare a function’s result, or ask whether a node is the
       ),
     ).toEqual([]);
     expect(
-      parseIssues(
-        ConditionSchema.safeParse({ rules: [participantRule(true)] }),
-      ),
+      parseIssues(ConditionSchema.safeParse({ rules: [nodeRule] })),
     ).toEqual([
       {
         path: 'about',
@@ -444,18 +446,9 @@ describe('rules that compare a function’s result, or ask whether a node is the
     expect(
       ConditionSchema.safeParse({
         about: 'node',
-        rules: [participantRule(false)],
+        rules: [nodeRule],
       }).success,
     ).toBe(true);
-  });
-
-  it('asks whether a node is the participant with yes or no only', () => {
-    expect(
-      ConditionSchema.safeParse({
-        about: 'node',
-        rules: [participantRule('yes')],
-      }).success,
-    ).toBe(false);
   });
 });
 

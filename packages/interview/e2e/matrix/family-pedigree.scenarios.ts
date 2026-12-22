@@ -1785,17 +1785,22 @@ function dynamicValuesWordedForParticipant(): ScenarioDefinition {
   const { synth, fp, person, relate, parents } = scaffold({
     askGenderIdentity: false,
   });
-  // The question is inline logic on a condition that the person is the
-  // participant.
+  // The question is inline logic on a condition about the attribute that
+  // marks the participant.
   const isParticipant = createConditionId();
   fp.stageEntry.conditions = {
     [isParticipant]: {
       about: 'node',
       rules: [
         {
-          type: 'participant',
+          type: 'node',
           id: createProtocolObjectId(),
-          options: { is: true },
+          options: {
+            type: fp.personType,
+            attribute: fp.ego,
+            operator: 'EXACTLY',
+            value: true,
+          },
         },
       ],
     },

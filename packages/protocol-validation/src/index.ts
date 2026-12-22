@@ -322,7 +322,6 @@ export {
   dynamicValueCaseOf,
   dynamicValueLabelOnlyRolesAt,
   dynamicValueNameFor,
-  dynamicValueParticipantRolesAt,
   dynamicValueReferencesIn,
   dynamicValueRolesAt,
   dynamicValueStatus,
@@ -447,8 +446,6 @@ export {
   type FunctionRule,
   FunctionRuleSchema,
   isEdgeCountRule,
-  type ParticipantRule,
-  ParticipantRuleSchema,
 } from './schemas/9/conditions.ts';
 export {
   dynamicValueContextFor,

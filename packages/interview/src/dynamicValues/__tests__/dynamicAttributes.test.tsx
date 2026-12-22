@@ -69,7 +69,7 @@ const ID = {
   pronoun: testId('dynamic pronoun'),
   children: testId('dynamic children'),
   work: testId('dynamic work'),
-  you: testId('dynamic you'),
+  who: testId('dynamic who'),
   gone: testId('dynamic gone'),
   dear: testId('dynamic dear'),
   family: testId('dynamic family'),
@@ -81,7 +81,7 @@ const ID = {
 };
 
 const PERSON = testTypeId('person');
-const PARTICIPANT = testId('condition participant');
+const NAMED = testId('condition named');
 
 const ego = (variableId: string) =>
   dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId });
@@ -155,10 +155,10 @@ const EGO_DEFINITIONS: CodebookDynamicAttributes =
 /** The dynamic attributes of each person. */
 const PERSON_DEFINITIONS: CodebookDynamicAttributes =
   CodebookDynamicAttributesSchema.parse({
-    [ID.you]: {
-      name: 'you',
+    [ID.who]: {
+      name: 'who',
       text: {
-        en: `{${conditionOf(PARTICIPANT)}, select, true {you} other {this person}}`,
+        en: `{${conditionOf(NAMED)}, select, true {someone you named} other {this person}}`,
       },
     },
     // Text that shows the person's own name.
@@ -184,13 +184,17 @@ const CODEBOOK: Codebook = {
         conditions: {
           ...person.conditions,
           ...ConditionsSchema.parse({
-            [PARTICIPANT]: {
+            [NAMED]: {
               about: 'node',
               rules: [
                 {
-                  type: 'participant',
-                  id: testId('rule participant'),
-                  options: { is: true },
+                  type: 'node',
+                  id: testId('rule named'),
+                  options: {
+                    type: PERSON,
+                    attribute: NAME,
+                    operator: 'EXISTS',
+                  },
                 },
               ],
             },
@@ -210,12 +214,10 @@ const sourcesWith = ({
   attributes = {},
   person,
   role = 'node',
-  participant,
 }: {
   attributes?: Record<string, unknown>;
   person?: Record<string, unknown>;
   role?: AttributeDynamicValueRole;
-  participant?: boolean;
 }): DynamicValueSources => ({
   intrinsics: { now: undefined },
   attributes: {
@@ -224,7 +226,6 @@ const sourcesWith = ({
   },
   types: person === undefined ? {} : { [role]: PERSON },
   codebook: CODEBOOK,
-  ...(participant !== undefined && { participants: { [role]: participant } }),
   variablesFor: (asked) =>
     asked === 'ego' || asked === role ? VARIABLES : undefined,
 });
@@ -277,17 +278,15 @@ const shown = (
     attributes = {},
     person,
     role,
-    participant,
     locale = 'en',
   }: {
     attributes?: Record<string, unknown>;
     person?: Record<string, unknown>;
     role?: AttributeDynamicValueRole;
-    participant?: boolean;
     locale?: LocaleTag;
   } = {},
 ): string => {
-  const sources = sourcesWith({ attributes, person, role, participant });
+  const sources = sourcesWith({ attributes, person, role });
   const { unmount } = render(
     <TestProtocolLocalization localization={LOCALIZATION} locale={locale}>
       <Shown value={message} sources={sources} />
@@ -372,7 +371,7 @@ describe('dynamic attributes in the interview', () => {
     expect(shown(message)).toBe('You have your children.');
   });
 
-  it('chooses by a condition, and never by whether the person is the participant', () => {
+  it('chooses by a condition of the entity that it belongs to', () => {
     const work = { en: `Tell us about {${nameOf(ID.work)}}.` };
     expect(shown(work, { attributes: { [AGE]: 40 } })).toBe(
       'Tell us about your work.',
@@ -381,18 +380,11 @@ describe('dynamic attributes in the interview', () => {
       'Tell us about your school.',
     );
 
-    // Codebook text has no stage context: a type's dynamic attribute never
-    // reads whether the person is the participant, which only the stage
-    // that shows them knows, so the rule "is the participant" is false of
-    // them there.
-    const you = { en: `Tell us about {${dynamicOf(ID.you, 'node')}}.` };
-    expect(shown(you, { person: {}, participant: true })).toBe(
-      'Tell us about this person.',
+    const who = { en: `Tell us about {${dynamicOf(ID.who, 'node')}}.` };
+    expect(shown(who, { person: { [NAME]: 'Ada' } })).toBe(
+      'Tell us about someone you named.',
     );
-    expect(shown(you, { person: {}, participant: false })).toBe(
-      'Tell us about this person.',
-    );
-    expect(shown(you, { person: {} })).toBe('Tell us about this person.');
+    expect(shown(who, { person: {} })).toBe('Tell us about this person.');
   });
 
   it('reads a dynamic attribute on the entity in each role, by that entity’s own answers', () => {

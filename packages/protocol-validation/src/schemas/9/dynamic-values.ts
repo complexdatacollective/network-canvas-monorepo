@@ -292,29 +292,6 @@ export const dynamicValueLabelOnlyRolesAt = (
 };
 
 /**
- * The roles at a site whose node may be the participant, so the conditions
- * of text there can ask whether it is (the rule "is the participant"): the
- * node that a Family Pedigree's person form describes, which is the
- * participant when the panel is about them. This is the only place where the
- * rule is available: no other site, and no codebook text, has a node that may
- * be the participant. Architect's editor, the validation of a stage's
- * conditions and the validation of the text that uses them all read it.
- */
-export const dynamicValueParticipantRolesAt = (
-  stage: DynamicValueStage,
-  site: DynamicValueSite,
-  form: DynamicValueForm | undefined,
-): ReadonlySet<DynamicValueRole> =>
-  new Set<DynamicValueRole>(
-    stage.type === 'FamilyPedigree' &&
-      site === 'formField' &&
-      form?.entity === 'node' &&
-      form.isStageSubject
-      ? ['node']
-      : [],
-  );
-
-/**
  * The roles a site can show that may have no entity on screen while its text
  * shows: a bin stage in select mode has no node to place once every node has
  * been placed. Even a node's label can then be missing, so text showing it
@@ -544,11 +521,6 @@ export type DynamicValueSiteContext = Readonly<{
    */
   placedRole?: DynamicValueRole;
   /**
-   * The roles among `roles` whose node may be the participant
-   * (`dynamicValueParticipantRolesAt`); absent, none is.
-   */
-  participantRoles?: ReadonlySet<DynamicValueRole>;
-  /**
    * The roles among `roles` whose node can be of any of several node types
    * (`dynamicValueLabelOnlyRolesAt`), so text shows only its Label; absent,
    * none is.
@@ -602,12 +574,6 @@ export type DynamicValueSiteContext = Readonly<{
     Readonly<{
       about?: DynamicValueRole | undefined;
       functions?: readonly string[] | undefined;
-      /**
-       * Set for a condition with a rule that asks whether the node is the
-       * participant (`ParticipantRule`): text can use it only where
-       * `participantRoles` contains its `about`.
-       */
-      asksParticipant?: true | undefined;
     }>
   >;
   /**
@@ -1045,20 +1011,6 @@ export const dynamicValueStatus = (
         problem: `has logic ${rulesAboutProblem(condition.about, context)}`,
       };
     }
-    // Whether a node is the participant is known only where the node that
-    // the rules are about may be the participant: the person form of a
-    // Family Pedigree stage (`dynamicValueParticipantRolesAt`).
-    if (
-      condition.asksParticipant === true &&
-      (condition.about === undefined ||
-        context.participantRoles?.has(condition.about) !== true)
-    ) {
-      return {
-        status: 'unavailable',
-        problem:
-          'has logic whose rules ask whether the node is the participant, which is known only in the fields of a Family Pedigree stage’s person form',
-      };
-    }
     for (const functionId of condition.functions ?? []) {
       const problem = functionReadProblem(functionId, context);
       if (problem !== undefined) {
@@ -1304,15 +1256,11 @@ export const conditionsContextOf = (
           ? [functionId]
           : [];
       });
-      const asksParticipant = ruleList.some(
-        (rule) => entryOf(rule, 'type') === 'participant',
-      );
       return [
         id,
         {
           ...(typeof about === 'string' && isConditionRole(about) && { about }),
           ...(functions.length > 0 && { functions }),
-          ...(asksParticipant && { asksParticipant: true as const }),
         },
       ];
     }),
@@ -1347,10 +1295,7 @@ export const functionsContextOf = (
  * dynamic attributes, and its own conditions and functions; and of what the
  * interview knows, today's date only. They read no other entity and nothing
  * about the interview, so they never depend on the stage that shows them,
- * and an exporter can evaluate them. They never ask whether the node is the
- * participant: only the fields of a Family Pedigree stage's person form can
- * (`dynamicValueParticipantRolesAt`), and the Family Pedigree labels the
- * participant's node itself.
+ * and an exporter can evaluate them.
  * Validation and Architect's palette both build their answers from this, as
  * they do for a stage's text from `dynamicValueContextFor`.
  *
@@ -1387,7 +1332,6 @@ export const codebookDefinitionValueContext = ({
   const functions = functionsContextOf(entryOf(definition, 'functions'));
   return {
     roles: new Set<DynamicValueRole>([entity]),
-    participantRoles: new Set<DynamicValueRole>(),
     codebookEntity: entity,
     intrinsics: new Set<IntrinsicDynamicValue>(['now']),
     conditions: conditionsContextOf(entryOf(definition, 'conditions')),
@@ -1410,7 +1354,6 @@ export const interfaceTextValueContext = (
   binding: ContextualBinding | undefined,
 ): DynamicValueSiteContext => ({
   roles: new Set<DynamicValueRole>(),
-  participantRoles: new Set<DynamicValueRole>(),
   ...(binding === undefined ? {} : { contextual: binding }),
   variablesFor: () => undefined,
 });

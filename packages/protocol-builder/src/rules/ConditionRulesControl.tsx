@@ -42,13 +42,6 @@ const messages = defineMessages({
     description:
       'Label of the control under the rules of an “If” where a researcher chooses whether all of the rules must match or any one rule can match.',
   },
-  participantNotKnown: {
-    id: 'protocolBuilder.conditionRules.participantNotKnown',
-    defaultMessage:
-      'A rule can ask whether a node is the participant only in the fields of a Family Pedigree stage’s person form. Remove this rule.',
-    description:
-      'Problem shown under the rules of an “If” that has a rule asking whether a node is the participant (the person being interviewed), where the rule cannot be used. The rule can be used only in the fields of a Family Pedigree stage’s person form (a form about one person in the participant’s family): in their wording, their inline logic and their logic blocks. It cannot be used anywhere else, including a node type’s label and every dynamic attribute.',
-  },
   noRules: {
     id: 'protocolBuilder.conditionRules.noRules',
     defaultMessage: 'Add at least one rule.',
@@ -102,11 +95,6 @@ export type ConditionScope = Readonly<{
   subject: ConditionSubject;
   allowEgoRules: boolean;
   /**
-   * The roles among `aboutChoices` whose node may be the participant, which
-   * a rule may ask about; absent, none.
-   */
-  participantRoles?: ReadonlySet<ConditionRole>;
-  /**
    * The owner's uses of functions, which a rule may compare the result of;
    * absent, no rule compares a function.
    */
@@ -127,16 +115,9 @@ const aboutOf = (
     ? value
     : aboutChoices[0];
 
-/** Whether the node that a condition is about may be the participant. */
-const mayBeParticipant = (
-  about: ConditionRole | undefined,
-  participantRoles: ReadonlySet<ConditionRole> | undefined,
-): boolean => about !== undefined && participantRoles?.has(about) === true;
-
 /**
  * Why a condition cannot be saved as it is, or undefined when it can: no
- * rules, a rule that asks whether a node is the participant where no node
- * may be, or a rule that its codebook or its targets refuse.
+ * rules, or a rule that its codebook or its targets refuse.
  */
 export const conditionProblem = (
   condition: ConditionDraft,
@@ -145,19 +126,12 @@ export const conditionProblem = (
     codebook,
     subject,
     allowEgoRules,
-    participantRoles,
     functionRules,
   }: ConditionScope,
   intl: IntlShape,
 ): string | undefined => {
   if (condition.rules.length === 0) return intl.formatMessage(messages.noRules);
   const about = aboutOf(condition.about, aboutChoices);
-  if (
-    !mayBeParticipant(about, participantRoles) &&
-    condition.rules.some((rule) => rule.type === 'participant')
-  ) {
-    return intl.formatMessage(messages.participantNotKnown);
-  }
   return ruleSetValidationMessage(
     {
       rules: [...condition.rules],
@@ -226,7 +200,6 @@ export function ConditionRulesControl({
   codebook,
   subject,
   allowEgoRules,
-  participantRoles,
   functionRules,
   undoable = false,
 }: ConditionRulesControlProps) {
@@ -270,7 +243,6 @@ export function ConditionRulesControl({
             component={ConditionRuleSetField}
             targets={targets}
             aboutEdge={about === 'edge'}
-            participantRules={mayBeParticipant(about, participantRoles)}
             joinLabel={intl.formatMessage(messages.match)}
             // One line for each rule, as the settings of logic are narrow.
             density="compact"

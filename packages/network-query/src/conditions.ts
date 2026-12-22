@@ -85,17 +85,6 @@ const ruleHolds = (
       rule.options.value,
     );
   }
-  if (rule.type === 'participant') {
-    // A node on screen is the participant only where the interview says so
-    // (the Family Pedigree's person form): everywhere else it is someone
-    // else. An edge, or a role with nothing on screen, is neither.
-    return (
-      about !== undefined &&
-      about !== 'edge' &&
-      sources.attributes[about] !== undefined &&
-      (sources.participants?.[about] ?? false) === rule.options.is
-    );
-  }
   const connectivity = sources.connectivity ?? EMPTY_CONNECTIVITY;
   if (rule.type === 'ego') {
     if (isEdgeCountRule(rule) || !('attribute' in rule.options)) return false;

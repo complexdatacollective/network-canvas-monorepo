@@ -23,11 +23,10 @@ import {
   attributeField,
   chooseAttributeById,
 } from '../../testing/attributePicker.ts';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
+import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import {
   type ConditionScope,
   ConditionRulesControl,
-  conditionProblem,
 } from '../ConditionRulesControl.tsx';
 import RuleEditorDialog from '../RuleEditorDialog.tsx';
 import { type RuleSetVariant, ruleSetTargets } from '../ruleSet.ts';
@@ -262,81 +261,6 @@ describe('the rules of skip logic and filters', () => {
       'CONTAINS',
       'DOES_NOT_CONTAIN',
     ]);
-  });
-});
-
-/**
- * Whether a node is the participant is known only where the node may be the
- * participant: in the fields of a Family Pedigree stage's person form. No
- * codebook text (a node type's Label or any dynamic attribute) asks.
- */
-describe('a rule that asks whether the node is the participant', () => {
-  const NODE_SCOPE = {
-    aboutChoices: ['node'],
-    codebook: testCodebook,
-    subject: { entity: 'node', type: PERSON },
-    allowEgoRules: true,
-  } as const satisfies ConditionScope;
-  const IS_PARTICIPANT: ConditionDraft = {
-    about: 'node',
-    rules: [
-      { id: testId('participant'), type: 'participant', options: { is: true } },
-    ],
-  };
-  const intl = createAppIntl({ locale: 'en' });
-
-  it('can be built where the node may be the participant', async () => {
-    const user = userEvent.setup();
-    renderControl({ ...NODE_SCOPE, participantRoles: new Set(['node']) });
-
-    await user.click(screen.getByRole('button', { name: 'Add new rule' }));
-    const dialog = await screen.findByRole('dialog', { name: RULE_EDITOR });
-    await user.click(within(dialog).getByRole('radio', { name: /^Node/ }));
-    await user.click(
-      await within(dialog).findByRole('option', { name: /^Participant/ }),
-    );
-    await user.click(
-      await within(dialog).findByRole('radio', {
-        name: 'The node is the participant',
-      }),
-    );
-    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
-
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
-    );
-    expect(latest.rules).toEqual([
-      expect.objectContaining({ type: 'participant', options: { is: true } }),
-    ]);
-  });
-
-  it('is not offered where no node may be the participant', async () => {
-    const user = userEvent.setup();
-    renderControl(NODE_SCOPE);
-
-    await user.click(screen.getByRole('button', { name: 'Add new rule' }));
-    const dialog = await screen.findByRole('dialog', { name: RULE_EDITOR });
-    await user.click(within(dialog).getByRole('radio', { name: /^Node/ }));
-
-    expect(
-      await within(dialog).findByRole('option', { name: /^Attribute/ }),
-    ).toBeInTheDocument();
-    expect(
-      within(dialog).queryByRole('option', { name: /^Participant/ }),
-    ).toBeNull();
-  });
-
-  it('is accepted only where the node may be the participant', () => {
-    expect(
-      conditionProblem(
-        IS_PARTICIPANT,
-        { ...NODE_SCOPE, participantRoles: new Set(['node']) },
-        intl,
-      ),
-    ).toBeUndefined();
-    expect(conditionProblem(IS_PARTICIPANT, NODE_SCOPE, intl)).toMatch(
-      /^A rule can ask whether a node is the participant only in/,
-    );
   });
 });
 

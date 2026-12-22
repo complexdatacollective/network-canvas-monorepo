@@ -509,7 +509,6 @@ export default function PersonForm({
     precedingVariables: builtInVariables,
     lockedPrecedingVariables: lockedBuiltInVariables,
     labelNode,
-    isParticipant: isEgo,
   });
 
   // The name's rules compare as the researcher's fields' rules do: a rule

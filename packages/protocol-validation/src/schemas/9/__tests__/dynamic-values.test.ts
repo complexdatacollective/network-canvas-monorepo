@@ -22,7 +22,6 @@ import {
 import {
   type AttributeDynamicValueRole,
   codebookDefinitionValueContext,
-  conditionsContextOf,
   dynamicValueArgumentsAt,
   dynamicValueNameFor,
   dynamicValuePlacedRoleAt,
@@ -1235,9 +1234,8 @@ describe('what the definitions of a codebook entity type can show', () => {
     caseKeys: readonly string[] = [],
   ) => dynamicValueStatus(value, at, caseKeys);
 
-  it('is about the node that the definition is on, which is never asked whether it is the participant', () => {
+  it('is about the node that the definition is on', () => {
     expect([...context.roles]).toEqual(['node']);
-    expect([...(context.participantRoles ?? [])]).toEqual([]);
     expect(context.entityTypeOf?.('node')).toBe(PERSON);
     expect(
       statusOf({ kind: 'attribute', role: 'node', variableId: NICKNAME_ID }),
@@ -1349,32 +1347,6 @@ describe('what the definitions of a codebook entity type can show', () => {
     );
   });
 
-  // Codebook text has no stage, so whether its node is the participant is
-  // never known there: only a Family Pedigree's person form knows (§18).
-  it('refuses logic that asks whether the node is the participant', () => {
-    const asking: DynamicValueSiteContext = {
-      ...context,
-      conditions: conditionsContextOf({
-        [testId('is-you')]: {
-          about: 'node',
-          rules: [
-            { type: 'participant', id: testId('rule'), options: { is: true } },
-          ],
-        },
-      }),
-    };
-    expect(
-      statusOf({ kind: 'condition', conditionId: testId('is-you') }, asking, [
-        'true',
-        'other',
-      ]),
-    ).toEqual({
-      status: 'unavailable',
-      problem:
-        'has logic whose rules ask whether the node is the participant, which is known only in the fields of a Family Pedigree stage’s person form',
-    });
-  });
-
   // Codebook text belongs to no stage, so a value of another entity is
   // refused for that reason, never described by a stage's role.
   it('names another entity’s value without a stage’s roles', () => {
@@ -1461,7 +1433,6 @@ describe('what the definitions of a codebook entity type can show', () => {
       type: KNOWS,
     });
     expect([...edge.roles]).toEqual(['edge']);
-    expect([...(edge.participantRoles ?? [])]).toEqual([]);
     const ego = codebookDefinitionValueContext({ codebook, entity: 'ego' });
     expect(
       dynamicValueStatus(

@@ -92,29 +92,10 @@ export const FunctionRuleSchema = z.strictObject({
 
 export type FunctionRule = z.infer<typeof FunctionRuleSchema>;
 
-/**
- * A rule that asks whether the node the condition is about is the
- * participant (`is: true`) or someone else (`is: false`). Only the interview
- * knows, and only where it shows a node that may be the participant. The
- * rule is available only in the fields of a Family Pedigree stage's person
- * form (`dynamicValueParticipantRolesAt`): only a Family Pedigree stage's
- * conditions may contain it, about the node that the form describes, and
- * only that form's text may use them. No codebook entity type's conditions
- * may contain it: the Family Pedigree labels the participant's node itself.
- */
-export const ParticipantRuleSchema = z.strictObject({
-  type: z.literal('participant'),
-  id: z.uuid(),
-  options: z.strictObject({ is: z.boolean() }),
-});
-
-export type ParticipantRule = z.infer<typeof ParticipantRuleSchema>;
-
 export const ConditionRuleSchema = z.union([
   EdgeCountRuleSchema,
   filterRuleSchema,
   FunctionRuleSchema,
-  ParticipantRuleSchema,
 ]);
 export type ConditionRule = z.infer<typeof ConditionRuleSchema>;
 
@@ -142,7 +123,6 @@ export type ConditionRole = (typeof CONDITION_ROLES)[number];
  *   there is one of a type, whether one has an attribute that matches, or
  *   how many there are. Where `about` is the edge a form describes, an edge
  *   rule compares that edge's own attributes instead.
- * - A participant rule asks whether that node is the participant.
  * - A function rule compares the result of one of the owner's uses of a
  *   function, which says itself which node it is read on.
  *

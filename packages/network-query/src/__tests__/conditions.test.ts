@@ -43,13 +43,6 @@ const functionRule = (
   ],
 });
 
-const participantRule = (is: boolean): Condition => ({
-  about: 'node',
-  rules: [
-    { type: 'participant', id: testId(`participant ${is}`), options: { is } },
-  ],
-});
-
 const sources = (
   attributes: Record<string, unknown>,
   extra: Partial<LogicSources> = {},
@@ -123,27 +116,5 @@ describe('function rules', () => {
 
   it('counts any rule on a function as reading the network where the functions are not known', () => {
     expect(conditionReadsNetwork(functionRule(FIND, 'EXISTS'))).toBe(true);
-  });
-});
-
-describe('participant rules', () => {
-  it('asks whether the node is the participant, where the interview says', () => {
-    const yes = sources({}, { participants: { node: true } });
-    const no = sources({}, { participants: { node: false } });
-    expect(conditionHolds(participantRule(true), yes)).toBe(true);
-    expect(conditionHolds(participantRule(false), yes)).toBe(false);
-    expect(conditionHolds(participantRule(true), no)).toBe(false);
-    expect(conditionHolds(participantRule(false), no)).toBe(true);
-  });
-
-  it('reads a node on screen as someone else where the interview does not say', () => {
-    expect(conditionHolds(participantRule(true), sources({}))).toBe(false);
-    expect(conditionHolds(participantRule(false), sources({}))).toBe(true);
-  });
-
-  it('is false either way of a node that is not on screen', () => {
-    const offScreen: LogicSources = { ...sources({}), attributes: {} };
-    expect(conditionHolds(participantRule(true), offScreen)).toBe(false);
-    expect(conditionHolds(participantRule(false), offScreen)).toBe(false);
   });
 });

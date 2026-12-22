@@ -63,14 +63,6 @@ describe('the protocol reference', () => {
     expect(PROTOCOL_REFERENCE).not.toContain('isParticipant');
   });
 
-  // A participant rule is valid only in a Family Pedigree stage's conditions,
-  // for its person form; codebook text has no stage, so it cannot ask
-  // whether a node is the participant.
-  it('confines the participant rule to a Family Pedigree person form', () => {
-    expect(PROTOCOL_REFERENCE).toContain(
-      'only the conditions of a Family Pedigree stage, used by the text of its person form, may contain one, and never those of a codebook entity',
-    );
-  });
   // packages/protocol-validation/src/schemas/9/common/prompts.ts
   // (sociogramPromptSchema): a Sociogram prompt's task follows from its
   // fields, a highlight or connect task may turn positioning off, and

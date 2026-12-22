@@ -286,9 +286,9 @@ export const isWholeLogic = (message: string): boolean => {
 // ---------------------------------------------------------------------------
 
 /**
- * Whether `node` chooses by a yes-or-no value (a condition, a Boolean
- * attribute, or whether a node is the participant): If… (`true`), If not…
- * (`false`) and Otherwise (`other`). As validation reads it.
+ * Whether `node` chooses by a yes-or-no value (a condition or a Boolean
+ * attribute): If… (`true`), If not… (`false`) and Otherwise (`other`). As
+ * validation reads it.
  */
 const isYesNoSelect = (node: MessageNode | undefined): node is MessageSwitch =>
   node?.kind === 'switch' &&

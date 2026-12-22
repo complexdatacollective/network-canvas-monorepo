@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { ecosystemLocales } from '@codaco/app-i18n/locales';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import {
-  codebookDefinitionValueContext,
   dynamicValueContextFor,
   type DynamicValueRole,
   type DynamicValueSiteContext,
@@ -49,16 +48,12 @@ const siteWith = (name: string): DynamicMessageSite => {
 };
 
 /**
- * Text that shows one node of the type `person`, with rules about it; the
- * node may be the participant where `participantRoles` says so.
+ * Text that shows one node of the type `person`, with rules about it.
  */
-const siteAboutNode = (
-  participantRoles?: ReadonlySet<DynamicValueRole>,
-): DynamicMessageSite => ({
+const siteAboutNode = (): DynamicMessageSite => ({
   context: {
     roles: new Set<DynamicValueRole>(['node']),
     variablesFor: () => ({}),
-    ...(participantRoles !== undefined && { participantRoles }),
   },
   conditions: {
     values: {},
@@ -104,45 +99,6 @@ describe('useEditorEnvironment', () => {
 
     rerender({ site: siteWith('Pet name') });
     expect(result.current.pillLabelsKey).not.toBe(before);
-  });
-
-  it('lets the rules ask whether the node is the participant only where it may be', () => {
-    const scopeFor = (site: DynamicMessageSite) =>
-      renderHook(
-        () => useEditorEnvironment({ site, locale: 'en', readOnly: false }),
-        { wrapper },
-      ).result.current.environment.conditions.scope;
-
-    expect([
-      ...(scopeFor(siteAboutNode(new Set(['node']))).participantRoles ?? []),
-    ]).toEqual(['node']);
-    expect([...(scopeFor(siteAboutNode()).participantRoles ?? [])]).toEqual([]);
-  });
-
-  // Only a Family Pedigree person form knows whether a node is the
-  // participant. A node type's Label and dynamic attributes are shown
-  // wherever the node appears, so their rules may never ask it.
-  it('does not let the rules of a node type’s label or dynamic attributes ask whether the node is the participant', () => {
-    const site = siteAboutNode();
-    const codebookSite: DynamicMessageSite = {
-      ...site,
-      context: codebookDefinitionValueContext({
-        codebook: site.conditions?.codebook,
-        entity: 'node',
-        type: 'person',
-      }),
-    };
-    const { participantRoles } = renderHook(
-      () =>
-        useEditorEnvironment({
-          site: codebookSite,
-          locale: 'en',
-          readOnly: false,
-        }),
-      { wrapper },
-    ).result.current.environment.conditions.scope;
-
-    expect([...(participantRoles ?? [])]).toEqual([]);
   });
 });
 

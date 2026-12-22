@@ -171,9 +171,8 @@ type RoleValues<T> = Readonly<Partial<Record<DynamicValueRole, T | undefined>>>;
 
 /**
  * The entities on screen, by role: each one's attributes, label, id (for
- * one saved in the network), entity type, Node number (for a node not in the
- * network yet), and whether it is the participant. A role given `undefined`
- * is taken off screen.
+ * one saved in the network), entity type, and Node number (for a node not in
+ * the network yet). A role given `undefined` is taken off screen.
  */
 export type LogicEntities = Readonly<{
   attributes?: RoleValues<Readonly<Record<string, unknown>>>;
@@ -181,7 +180,6 @@ export type LogicEntities = Readonly<{
   ids?: RoleValues<string>;
   types?: RoleValues<string>;
   nodeNumbers?: RoleValues<number>;
-  participants?: RoleValues<boolean>;
   /**
    * The type of the nodes on screen and their codebook variables, where they
    * are not of the stage's subject (a Network Composer node entry's, or the
@@ -233,7 +231,6 @@ export const withLogicEntities = <S extends LogicSources>(
     ids,
     types,
     nodeNumbers,
-    participants,
     node,
     labelOnlyRoles,
   }: LogicEntities,
@@ -256,7 +253,6 @@ export const withLogicEntities = <S extends LogicSources>(
     entityIds: withRoles(sources.entityIds ?? {}, ids),
     types: typesOnScreen,
     nodeNumbers: withRoles(sources.nodeNumbers ?? {}, nodeNumbers),
-    participants: withRoles(sources.participants ?? {}, participants),
     variablesFor: (role: DynamicValueRole) => {
       const known = variablesFor?.(role);
       if (known !== undefined || (role !== 'edgeFrom' && role !== 'edgeTo')) {

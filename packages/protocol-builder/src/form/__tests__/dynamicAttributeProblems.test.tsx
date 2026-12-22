@@ -129,35 +129,6 @@ describe('codebookDefinitionProblems', () => {
     ]);
   });
 
-  // Whether a node is the participant is refused by the editor of the
-  // Label's or the dynamic attribute's own text, which says why. It is not a
-  // dynamic attribute that shows itself.
-  it('does not say that a label or a dynamic attribute that asks whether the node is the participant shows itself', () => {
-    const ASKS = testId('condition/asks-participant');
-    const ifAsks = `{${dynamicValueNameFor({ kind: 'condition', conditionId: ASKS })}, select, true {You} other {Them}}`;
-    expect(
-      codebookDefinitionProblems(PERSON, {
-        label: { en: ifAsks },
-        dynamicAttributes: {
-          [NICKNAME]: { name: 'Nickname', text: { en: ifAsks } },
-          [GREETING]: { name: 'Greeting', text: { en: `Hi {${nickname}}` } },
-        },
-        conditions: {
-          [ASKS]: {
-            about: 'node',
-            rules: [
-              {
-                type: 'participant',
-                id: testId('rule/participant'),
-                options: { is: true },
-              },
-            ],
-          },
-        },
-      }),
-    ).toEqual([]);
-  });
-
   it('finds the problems of the participant’s dynamic attributes', () => {
     const own = dynamicValueNameFor({
       kind: 'dynamicAttribute',

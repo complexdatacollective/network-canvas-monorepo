@@ -18,7 +18,6 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-import type { Codebook } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import {
@@ -41,8 +40,6 @@ import type { RuleDraft } from '../rule.ts';
 import {
   DataFileRowAttributesProvider,
   EdgeCountRulesProvider,
-  ParticipantRulesProvider,
-  RuleCodebookProvider,
 } from '../ruleCodebookSource.ts';
 import {
   describeRule,
@@ -1783,114 +1780,6 @@ describe('saving a rule', () => {
         options: { type: PERSON, operator: 'NOT_EXISTS' },
       },
     ]);
-  });
-});
-
-/**
- * A rule asked of a node that may be the participant, as a condition of a
- * Family Pedigree's person form or of a node type's Label asks it: built
- * against a codebook given for the one node type the rule is about.
- */
-describe('a rule that asks whether the node is the participant', () => {
-  const person = testCodebook.node?.[PERSON];
-  if (person === undefined) throw new Error('The codebook has no person.');
-  const PERSON_ONLY: Codebook = { node: { [PERSON]: person } };
-
-  const renderParticipantEditor = (
-    seed: RuleDraft,
-    { offered }: Readonly<{ offered: boolean }>,
-  ) => {
-    const onSave = vi.fn<(rule: RuleDraft) => void>();
-    render(
-      <RuleCodebookProvider value={PERSON_ONLY}>
-        <ParticipantRulesProvider value={offered}>
-          <SpiedEditor seed={seed} onSave={onSave} onCancel={() => undefined} />
-        </ParticipantRulesProvider>
-      </RuleCodebookProvider>,
-    );
-    return { onSave };
-  };
-
-  it('is offered where the node may be the participant, and saves whether it is', async () => {
-    const user = userEvent.setup();
-    const { onSave } = renderParticipantEditor(
-      { type: '', id: testId('participant-rule') },
-      { offered: true },
-    );
-
-    await user.click(
-      await screen.findByRole('radio', {
-        name: 'Node - match a node type or one of its attributes.',
-      }),
-    );
-    await user.click(
-      await screen.findByRole('option', { name: /^Participant/ }),
-    );
-    await user.click(
-      await screen.findByRole('radio', {
-        name: 'The node is not the participant',
-      }),
-    );
-    await finishAndClose(user);
-
-    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
-    expect(savedRule(onSave)).toEqual({
-      id: testId('participant-rule'),
-      type: 'participant',
-      options: { is: false },
-    });
-  });
-
-  it('is not offered where no node may be the participant', async () => {
-    const user = userEvent.setup();
-    renderParticipantEditor({ type: '' }, { offered: false });
-
-    await user.click(
-      await screen.findByRole('radio', {
-        name: 'Node - match a node type or one of its attributes.',
-      }),
-    );
-    expect(
-      await screen.findByRole('option', { name: /^Attribute/ }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('option', { name: /^Participant/ }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('opens a stored rule on the answer that it matches', async () => {
-    const user = userEvent.setup();
-    const { onSave } = renderParticipantEditor(
-      { type: 'participant', id: testId('stored'), options: { is: true } },
-      { offered: true },
-    );
-
-    expect(
-      await screen.findByRole('radio', { name: 'The node is the participant' }),
-    ).toBeChecked();
-    await user.click(
-      screen.getByRole('radio', { name: 'The node is not the participant' }),
-    );
-    await finishAndClose(user);
-
-    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
-    expect(savedRule(onSave)).toEqual({
-      id: testId('stored'),
-      type: 'participant',
-      options: { is: false },
-    });
-  });
-
-  it('is not finished until it says which answer it matches', () => {
-    expect(
-      ruleDraftRefusal(
-        { id: testId('unfinished'), type: 'participant', options: {} },
-        PERSON_ONLY,
-        QUERY_TARGETS,
-      ),
-    ).toEqual({
-      fieldErrors: { 'options.operator': expect.any(String) },
-    });
   });
 });
 

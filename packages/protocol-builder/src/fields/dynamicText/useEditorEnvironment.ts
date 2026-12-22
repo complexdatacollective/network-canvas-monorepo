@@ -4,7 +4,6 @@ import { useAppDirection, useAppIntl } from '@codaco/app-i18n/react';
 import type { RichTextOutsideHistory } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
-  type ConditionRole,
   type DynamicValueRole,
   type DynamicValueSiteContext,
   dynamicValueNameFor,
@@ -215,11 +214,6 @@ export function useEditorEnvironment({
     mayShow === undefined
       ? offered
       : offered.filter((choice) => mayShow(choice.name));
-  // The roles whose rules may ask whether the node is the participant: only
-  // the node of a Family Pedigree stage's person form, never in codebook text.
-  const participantRoles = new Set<ConditionRole>(
-    aboutChoices.filter((role) => context.participantRoles?.has(role) === true),
-  );
   const entities = entitiesInContext(context);
   const functionRules: FunctionRuleSource = {
     naming,
@@ -242,7 +236,6 @@ export function useEditorEnvironment({
     codebook,
     subject,
     allowEgoRules,
-    participantRoles,
     functionRules,
     // Where the conditions are written through this editor's undo history.
     undoable: definitionsHistory !== null,

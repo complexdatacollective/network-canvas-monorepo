@@ -5,6 +5,8 @@ import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 import {
+  asEntityAttributeReference,
+  createProtocolObjectId,
   dynamicValueNameFor,
   PEDIGREE_RELATIONSHIPS_TO_PARTICIPANT,
   type FramingSetting,
@@ -130,7 +132,6 @@ type StoryOptions = {
 
 /** Whether the person a form describes is the participant. */
 const IS_PARTICIPANT = '3f6b2a1c-5d4e-4c8b-9a7f-2e1d0c9b8a76';
-const IS_PARTICIPANT_RULE = '4a7c3b2d-6e5f-4d9c-8b0a-3f2e1d0c9b87';
 
 /** What only the story's shell takes: how the interview is hosted. */
 type ShellOptions = {
@@ -291,9 +292,14 @@ export function buildInterview({
           about: 'node',
           rules: [
             {
-              type: 'participant',
-              id: IS_PARTICIPANT_RULE,
-              options: { is: true },
+              type: 'node',
+              id: createProtocolObjectId(),
+              options: {
+                type: people.id,
+                attribute: asEntityAttributeReference(stage.ego),
+                operator: 'EXACTLY',
+                value: true,
+              },
             },
           ],
         },

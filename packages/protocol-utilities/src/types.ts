@@ -95,11 +95,6 @@ export type ConditionsInput = Record<
           };
         }
       | {
-          type: 'participant';
-          id: string;
-          options: { is: boolean };
-        }
-      | {
           type: 'function';
           id: string;
           options: {
