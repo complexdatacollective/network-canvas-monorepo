@@ -39,7 +39,8 @@ export type EditingLanguageSwitcherProps = Readonly<{
  * Every localized field draws one beside its control and they all move
  * together, so the menu doubles as the field's record of which languages its
  * text still has to be translated into. The button says so itself, on one
- * line: a long language name is cut short before the badges are. A protocol written in one language has
+ * line. Where there is no room for the badges, only the number of missing
+ * translations is left beside the language's name. A protocol written in one language has
  * nothing to choose between, and draws nothing.
  */
 export function EditingLanguageSwitcher({
@@ -63,7 +64,7 @@ export function EditingLanguageSwitcher({
   const languages = sortByLanguageName(localization.locales, name, intl.locale);
 
   return (
-    <div className={cx('flex min-w-0', className)}>
+    <div className={cx('@container flex min-w-0', className)}>
       <DropdownMenu>
         <DropdownMenuTrigger
           disabled={disabled}
@@ -76,7 +77,7 @@ export function EditingLanguageSwitcher({
               // same colour rather than inverting to `--published-bg`, which
               // a surface may not set.
               className="ui-enabled:not-aria-expanded:hover:bg-current/10 ui-enabled:not-aria-expanded:hover:text-current"
-              icon={<Languages aria-hidden="true" />}
+              icon={<Languages aria-hidden="true" className="shrink-0" />}
             />
           }
         >
@@ -91,7 +92,7 @@ export function EditingLanguageSwitcher({
               size="sm"
               tone="neutral"
               appearance="outline"
-              className="shrink-0 text-current"
+              className="hidden shrink-0 text-current @min-[22rem]:inline-flex"
             >
               {intl.formatMessage(languageMessages.defaultLanguage)}
             </Badge>
@@ -103,12 +104,17 @@ export function EditingLanguageSwitcher({
               appearance="outline"
               className="shrink-0 text-current"
             >
-              {intl.formatMessage(languageMessages.missingCount, {
-                count: missing.size,
-              })}
+              <span aria-hidden="true" className="@min-[22rem]:hidden">
+                {intl.formatNumber(missing.size)}
+              </span>
+              <span className="sr-only @min-[22rem]:not-sr-only">
+                {intl.formatMessage(languageMessages.missingCount, {
+                  count: missing.size,
+                })}
+              </span>
             </Badge>
           )}
-          <ChevronDown aria-hidden="true" />
+          <ChevronDown aria-hidden="true" className="shrink-0" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           <DropdownMenuRadioGroup

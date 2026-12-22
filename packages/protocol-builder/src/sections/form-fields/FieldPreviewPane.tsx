@@ -589,7 +589,10 @@ export default function FieldPreviewPane({
         <Heading id={headingId} level="h3" margin="none">
           {intl.formatMessage(fieldPreviewMessages.title)}
         </Heading>
-        <EditingLanguageSwitcher values={shownTexts} />
+        <EditingLanguageSwitcher
+          values={shownTexts}
+          className="grow basis-[22rem] justify-end"
+        />
       </div>
       <Paragraph className="mt-2 max-w-[65ch]">
         {intl.formatMessage(fieldPreviewMessages.description)}
