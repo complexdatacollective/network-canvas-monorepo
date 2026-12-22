@@ -61,7 +61,7 @@ export const Editing: Story = {
     });
     await expect(
       canvas.getByRole('region', { name: 'What the host was asked to commit' }),
-    ).toHaveTextContent('"label": { "en-US": "Welcome screen" }');
+    ).toHaveTextContent('"label": "Welcome screen"');
   },
 };
 
@@ -88,7 +88,7 @@ export const ShowingAValue: Story = {
     await awaitPassiveEffects();
 
     const page = await canvas.findByRole('textbox', {
-      name: /^Rich Text/,
+      name: /^Create or edit content/,
     });
     await userEvent.click(page);
     await userEvent.keyboard(' {{');

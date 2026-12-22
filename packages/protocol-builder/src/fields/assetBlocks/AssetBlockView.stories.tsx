@@ -683,6 +683,14 @@ export const VideoSettingsOpenInPlace: Story = {
     const near = await openVideoSettings(block);
     const firstRow = near.querySelector('[data-block-shelf-rows] > *');
     if (firstRow === null) throw new Error('No row');
+    // The page scrolls smoothly, and can start to a few frames after the
+    // settings have opened: until it has, they stand still under the view.
+    await waitFor(() =>
+      expect(firstRow.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        bottomOfView + 1,
+      ),
+    );
+    await settledIn(firstRow);
     await expect(firstRow).toContainElement(
       within(near).getByRole('textbox', { name: 'Description' }),
     );

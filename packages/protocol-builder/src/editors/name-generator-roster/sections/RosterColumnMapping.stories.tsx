@@ -58,14 +58,19 @@ const mappingRows = (canvasElement: HTMLElement) => {
     .filter((row) => within(row).queryAllByRole('cell').length > 0);
 };
 
+/**
+ * The headings of the columns that the table lists, in its order. A row's
+ * first cell also shows some of the column's values under its heading.
+ */
+const mappingHeadings = (canvasElement: HTMLElement) =>
+  mappingRows(canvasElement).map((row) => row.dataset.column);
+
 /** The row of the column mapping table for the column with this heading. */
 const mappingRow = async (canvasElement: HTMLElement, heading: string) => {
   let found: HTMLElement | undefined;
   await waitFor(() => {
     found = mappingRows(canvasElement).find(
-      (row) =>
-        within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent ===
-        heading,
+      (row) => row.dataset.column === heading,
     );
     if (found === undefined) throw new Error(`There is no ${heading} row.`);
   });
@@ -137,12 +142,7 @@ export const MappedAutomatically: Story = {
     await waitFor(async () =>
       expect(attributeOf(await mappingRow(canvasElement, 'age'))).toBe('age'),
     );
-    await expect(
-      mappingRows(canvasElement).map(
-        (row) =>
-          within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent,
-      ),
-    ).toEqual(['name', 'age']);
+    await expect(mappingHeadings(canvasElement)).toEqual(['name', 'age']);
     await expect(attributeOf(await mappingRow(canvasElement, 'name'))).toBe(
       'name',
     );
@@ -251,12 +251,7 @@ export const ColumnMissingFromTheFile: Story = {
       }),
     );
     await waitFor(() =>
-      expect(
-        mappingRows(canvasElement).map(
-          (row) =>
-            within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent,
-        ),
-      ).toEqual(['name', 'age']),
+      expect(mappingHeadings(canvasElement)).toEqual(['name', 'age']),
     );
     await userEvent.click(canvas.getByRole('button', { name: 'Save stage' }));
     await waitFor(async () => {

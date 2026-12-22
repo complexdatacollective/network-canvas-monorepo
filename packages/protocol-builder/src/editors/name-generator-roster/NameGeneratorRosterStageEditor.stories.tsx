@@ -54,10 +54,17 @@ export const OrderingTheRoster: Story = {
     const sortable = await canvas.findByRole('list', {
       name: /Sortable properties/,
     });
-    await userEvent.selectOptions(
-      within(sortable).getByRole('combobox', { name: /Attribute/ }),
-      'name',
+    const attribute = within(sortable).getByRole('combobox', {
+      name: /Attribute/,
+    });
+    await userEvent.click(attribute);
+    // The list opens in a popup outside the editor.
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole('option', {
+        name: 'name',
+      }),
     );
+    await waitFor(() => expect(attribute).toHaveTextContent('name'));
     await userEvent.type(
       within(sortable).getByRole('textbox', { name: /Label/ }),
       'Name',
