@@ -59,7 +59,7 @@ Four buttons appear around a person when the mouse comes to rest on them, while 
 
 ![The participant, labeled You, alone on the canvas with Parent, Sibling, Partner and Child buttons around their symbol.](/assets/img/interface-documentation/family-pedigree/add-menu.png 'The add buttons around the participant on a first visit')
 
-Choosing one opens a side panel, titled for the relationship ("Add your parent", or "Add a parent of Tom"), where the participant describes the new person one group of questions at a time: who the person is, how they are related, and then any [additional person fields](#additional-person-fields). The new person is drawn on the canvas while the panel is open. No answer is chosen in advance. Choosing an answer from a list of options moves on to the next group by itself, after a short pause, once no later question in the group is still waiting for an answer and no required question in it is left unanswered. Typed answers and ticked boxes never move the panel on. The group's button reads **Skip** while every question in the group is optional and none is answered, and **Continue** otherwise. Pressing **Continue** with a required question unanswered keeps the group open and shows why. **Back** returns to the group before, with its answers kept. **Save**, in the last group, adds the person to the family, and **Cancel** discards them.
+Choosing one opens a side panel, titled for the relationship ("Add your parent", or "Add a parent of Tom"), where the participant describes the new person one group of questions at a time: who the person is, how they are related, and then any [additional form fields](#additional-form-fields). The new person is drawn on the canvas while the panel is open. No answer is chosen in advance. Choosing an answer from a list of options moves on to the next group by itself, after a short pause, once no later question in the group is still waiting for an answer and no required question in it is left unanswered. Typed answers and ticked boxes never move the panel on. The group's button reads **Skip** while every question in the group is optional and none is answered, and **Continue** otherwise. Pressing **Continue** with a required question unanswered keeps the group open and shows why. **Back** returns to the group before, with its answers kept. **Save**, in the last group, adds the person to the family, and **Cancel** discards them.
 
 ![The side panel titled Add your parent, open beside the canvas. It asks for an optional name and then gender identity, with Cancel and Continue at the foot. The new parent and an unnamed second parent are already drawn above the participant.](/assets/img/interface-documentation/family-pedigree/add-parent-panel.png 'Adding a parent: the first group of questions')
 
@@ -74,7 +74,7 @@ Selecting a person with a click, a tap, or the Enter or Space key opens their de
 1. The person's own details: their name, their gender identity if the stage asks about it, and their sex assigned at birth. The name is optional (see [Name](#name)). The participant is not asked their own name, because they are shown as "You". Sex assigned at birth is a required question, offering female, male, intersex, don't know and prefer not to say. Gender identity, where the stage asks about it, is required as well and offers the options you define, so give it an option for a relative whose gender identity the participant does not know (see [Gender identity](#gender-identity)).
 2. When editing a person, and only if the stage has a [completeness requirement](#completeness), whether the person has siblings and whether they have children, where none are recorded.
 3. How the person is related to the others (see below).
-4. Any [additional person fields](#additional-person-fields) you have added.
+4. Any [additional form fields](#additional-form-fields) you have added.
 
 When adding a person, the panel asks how they are related to the person to whom they are being added:
 
@@ -107,7 +107,7 @@ The history belongs to the prompt being answered, and starts afresh each time th
 
 ## Configuring the stage
 
-The stage editor in Architect has a section for each part of this. Start by choosing the **Node type** of the people, which is the person type in your codebook. While a [Narrative Pedigree](/en/design-protocols/interface-documentation/narrative-pedigree) stage draws this stage's family, the node type cannot be changed.
+The stage editor in Architect has a section for each part of this. Start by choosing the node type of the people in the **Node configuration** section, which is the person type in your codebook. While a [Narrative Pedigree](/en/design-protocols/interface-documentation/narrative-pedigree) stage draws this stage's family, the node type cannot be changed.
 
 ### Prompt
 
@@ -133,7 +133,7 @@ A participant may not know a relative's name, so they can always leave it blank.
 
 The side panel asks for the name with a question and a hint beneath it. Network Canvas supplies both: "Name (optional)", and a hint saying that a first name or nickname is fine and that a person left unnamed is shown by how they are related to the participant. Change them under **Name question** and **Name question guidance**. Both are always shown during the interview, so neither can be left empty.
 
-The name attribute's validation rules apply to the names that the participant types, and you can set them in the **Validation** section under the name control. If the attribute is unique, a typed name cannot repeat another typed name of a person of the stage's type. The **Required answer** rule is not offered here, because every family member ends up with a name: the interface fills in anyone left unnamed, so a blank name is never a missing detail. If the attribute already has a required rule, you can uncheck it there. Saved labels are not checked against the other rules, such as a maximum length.
+The name attribute's validation rules apply to the names that the participant types, and you can set them in the **Validation** section under the name control. If the attribute is unique, a typed name cannot repeat another typed name of a person of the stage's type. The **Required** rule is not offered here, because every family member ends up with a name: the interface fills in anyone left unnamed, so a blank name is never a missing detail. If the attribute already has a required rule, you can uncheck it there. Saved labels are not checked against the other rules, such as a maximum length.
 
 If your study encrypts the name attribute, the participant is asked for their passphrase when they reach the stage. Until they enter it, they cannot add or change people, and anyone with an encrypted name is shown by how they are related to the participant. The same happens if the passphrase does not unlock the names already saved. Names that the participant types, and the labels saved for anyone left unnamed, are stored encrypted with that passphrase.
 
@@ -258,7 +258,7 @@ The question opens by itself a moment after the stage loads, and stays open unti
 
 When the participant chooses, their choice is kept with the interview session. It is not exported.
 
-### Additional person fields
+### Additional form fields
 
 Optionally ask more about each family member. These fields come last in the side panel, after the interface's own questions about the person and how they are related. Participants answer them for every person that they add, and for themselves, so keep them short.
 

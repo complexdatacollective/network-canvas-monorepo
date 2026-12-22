@@ -113,7 +113,7 @@ Every node type has a dynamic attribute called **label**, which decides the labe
 
 Select a label pill to edit the label of its node type. A change applies everywhere that a node of the type is labeled, and is saved to the codebook when you save the stage. See [Editing the label from a stage](/en/design-protocols/key-concepts/node-labelling#editing-the-label-from-a-stage).
 
-A Family Pedigree stage labels its nodes in its own way, and its form's questions and hints show the label that the family tree shows: the name that the participant entered, "You" for the participant, or, for a relative left unnamed, the term that the stage assigns according to the relationship, such as "Mother" or "Sister 2". This term comes from the stage's wording and from the kinship words that are chosen in the stage's **Words for family members** setting. As the participant changes a relative's name, gender identity or sex assigned at birth in the side panel, the label shows what the family tree will show after the changes are saved. For an unnamed relative, it is the label that the stage saves as the relative's name when the participant leaves the stage.
+A Family Pedigree stage labels its nodes in its own way, and its form's questions and hints show the label that the family tree shows: the name that the participant entered, "You" for the participant, or, for a relative left unnamed, the term that the stage assigns according to the relationship, such as "Mother" or "Sister 2". This term comes from the stage's wording and from the kinship words that are chosen in the stage's **Family member wording** setting. As the participant changes a relative's name, gender identity or sex assigned at birth in the side panel, the label shows what the family tree will show after the changes are saved. For an unnamed relative, it is the label that the stage saves as the relative's name when the participant leaves the stage.
 
 The label is the usual way to identify a node in a question, as in "Are Jim and Alice friends?". A specific attribute is preferable when the translatable string needs that particular answer, such as a nickname, even where the label shows something else.
 
@@ -388,7 +388,6 @@ On a Dyad Census, Tie-Strength Census or One-to-Many Dyad Census stage that show
 
 Some translatable strings never accept piped values:
 
-- stage names
 - image descriptions, because they stand in for an image
 - strings in the codebook, such as the labels of options, apart from the label and dynamic attributes
 
