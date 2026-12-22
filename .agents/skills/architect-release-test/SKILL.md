@@ -88,8 +88,8 @@ refused popup is a failure, not a pass.
   confirmation and automatic modes, a second finish stage, the reorder rule
   (finish stages swap among themselves, never rise above another stage) and
   the refusal to delete the last one. The other stage is an Information
-  stage whose page is written as one rich text in the "Rich Text" box of its
-  "Content" section: a Heading 1, then a short sentence.
+  stage whose page is written as one rich text in the "Create or edit content" box of its
+  "Configure content" section: a Heading 1, then a short sentence.
 - `bins-and-encryption` (pane) — a Categorical Bin with tap to place and the
   completion gate, and an Anonymisation stage that encrypts a text attribute
   with no experiment to enable, its explanation led by a Heading 1.
@@ -107,7 +107,7 @@ refused popup is a failure, not a pass.
 **The other Playwright slices:**
 
 - `stage-preview` — previews a stage of the Sample Protocol template with
-  "Start preview with example data" on (made-up people fill the name
+  "Generate example attributes for all entities" on (made-up people fill the name
   generator) and off (it starts empty), and checks the bare `/preview/`
   route.
 - `send-to-interviewer` — sends a protocol with one Information stage (its

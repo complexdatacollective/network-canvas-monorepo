@@ -577,7 +577,7 @@ include it.
 1. "add-information-stage": Create your protocol, then use "Add new stage" to
    open the interface picker. Confirm it lists multiple stage types, choose
    "Information", give the stage a name, type some recognizable text into
-   the "Rich Text" field of its "Content" section, and save. Confirm the stage appears in the "Protocol stages" timeline,
+   the "Create or edit content" field of its "Configure content" section, and save. Confirm the stage appears in the "Protocol stages" timeline,
    above "Finish Interview".
 2. "edit-stage": Reopen the stage with its "Edit stage" control, change the
    stage name, save, and confirm the timeline shows the new name.
@@ -625,25 +625,26 @@ include it.
 "Preview" in a stage editor opens that stage, as a participant would see it,
 in a new tab at /preview/. This browser lets the app open that tab, so the
 preview must render here: a "Preview popup blocked" dialog, or no new tab, is
-a fail. "Preview settings", beside "Preview", holds the switch "Start
-preview with example data": while it is on, the preview fills the interview
+a fail. "Preview settings", beside "Preview", holds the switch "Generate example
+   attributes for all entities": while it is on, the preview fills the interview
 with made-up people and answers; while it is off, the interview starts empty.
 1. "seed": On the start screen open the "Templates" tab and open "Sample
    Protocol" from its card. A "Name your protocol" dialog asks for a name:
    replace the suggested name with "${name}" and press "Create Protocol".
    Confirm the editor opens under that name, then open the stage "Quick Add
    Name Generator" with its "Edit stage" control and note its prompt text.
-2. "example-data": Open "Preview settings" and make sure "Start preview with
-   example data" is on (switch it on if it is not), then close the settings.
+2. "example-data": Open "Preview settings" and make sure "Generate example
+   attributes for all entities" is on (switch it on if it is not), then close the settings.
    Press "Preview". Confirm a new tab opens at ${previewUrl} and shows this
    stage: its prompt (currently "Within the past 6 months, who have you felt
    close to, or discussed important personal matters with?") and an "Added
    Nodes" list holding at least one person. Note how many, close the preview
    tab, and select the editor's tab again.
-3. "no-example-data": In "Preview settings" switch "Start preview with
-   example data" off and press "Preview" again. Confirm the new preview tab
+3. "no-example-data": In "Preview settings" switch "Generate example
+   attributes for all entities" off and press "Preview" again. Confirm the new preview tab
    shows the same prompt with an "Added Nodes" list that holds nobody. Close
-   it, select the editor's tab, and switch "Start preview with example data"
+   it, select the editor's tab, and switch "Generate example
+   attributes for all entities"
    back on.
 4. "preview-route": Open a new tab directly at ${previewUrl} and confirm the
    preview page boots under the deployed headers: with no Architect tab
@@ -794,11 +795,11 @@ row's Remove control.
    (Default) and French. Go to the stages and confirm the "Not everything is
    translated yet" note is gone, since French is complete.
 8. "preview-language": Open "Finish Interview" with its "Edit stage" control
-   and press "Preview". In the new preview tab confirm the "Preview
-   language" select offers English and French ("français"), and the stage
-   shows the heading "Finish Interview". Choose "français" and confirm the
-   heading becomes "Terminer l’entretien" and the finish button "Terminer";
-   choose English again and confirm "Finish Interview" returns. Close the
+   and press "Preview". The preview opens in the language of the browser, or in the
+   protocol's default language when the protocol does not include that
+   language. In the new preview tab confirm the stage shows the heading
+   "Finish Interview", and that the page has no "Preview language" select.
+   Close the
    preview tab, select the editor's tab, and leave the editor with
    "Cancel".
 9. "cleanup": Delete your protocol from the start screen.`,
@@ -859,10 +860,9 @@ the exact spelling.
    select to Spanish. Go to the stages and confirm the warning is gone.
 5. "preview-fallback": Open the stage "Finalizar entrevista" (the finish
    stage, named in Spanish now) with its "Edit stage" control and press
-   "Preview". In the new preview tab choose Mexican Spanish in the "Preview
-   language" select and confirm the stage shows the Spanish heading
-   "Finalizar entrevista" and finish button "Finalizar" (the variant has no
-   text, so Spanish is shown, never English). Close the preview tab, select
+   "Preview". The protocol has no text in English, so in the new preview tab
+   confirm the stage shows the Spanish heading "Finalizar entrevista" and
+   finish button "Finalizar", never English. Close the preview tab, select
    the editor's tab and leave the editor with "Cancel".
 6. "decline-base": On the "Languages" page press "Add languages", choose
    Austrian German ("de-AT") and press the dialog's own "Add languages".
@@ -918,7 +918,8 @@ Interviewer tab the app opens, and there you may delete only the protocol
 named "${name}".
 1. "create": Create your protocol. Use "Add new stage", choose
    "Information" and name the stage "Welcome". Its page is one rich text:
-   click into the "Rich Text" text box of its "Content" section, make the
+   click into the "Create or edit content" text box of its
+   "Configure content" section, make the
    first line a Heading 1 (the toolbar's "Text style" menu, then "Heading
    1", or type "# " at the start of the line), type "Sent from Architect",
    press Enter, type any short sentence, and save ("Finished Editing"). Confirm the timeline reads "Welcome", "Finish
@@ -970,7 +971,7 @@ versions, and its logic decides which version is shown.
    to the stages.
 2. "attribute-menu": Use "Add new stage" and choose "Information". Name the
    stage "Values". Click into the page's text editor (its text box is named
-   "Rich Text", in the "Content" section), type "Today is " (with the
+   "Create or edit content", in the "Configure content" section), type "Today is " (with the
    trailing space), then press the field's "Attribute" button. Confirm the
    menu opens with a group "Ego attributes" that lists "nickname", a group
    "Dynamic attributes" that lists "Create dynamic attribute", and a group
@@ -1002,16 +1003,16 @@ versions, and its logic decides which version is shown.
    "Sam" and "there". Close it with Escape without changing anything. Confirm
    the editor's "Stage sections" outline reports no section with a problem.
    Stay in the editor.
-5. "preview": Open "Preview settings" and switch "Start preview with example
-   data" off, so the preview has no made-up nickname, and close the settings.
+5. "preview": Open "Preview settings" and switch "Generate example
+   attributes for all entities" off, so the preview has no made-up nickname, and close the settings.
    Press the editor's "Preview" button. Confirm a new tab opens at /preview/
    and shows today's date after "Today is", nothing after "Your nickname
    is" (an attribute with no answer shows nothing), and "Hello there" (the
    preview has no nickname, so the rule is not met and the "Otherwise"
    version shows). Fail if no preview tab opens, or if the page shows a
    placeholder, braces, a raw code, the word "nickname" or "Sam / there".
-   Close the preview tab, select the editor's tab again, and switch "Start
-   preview with example data" back on.
+   Close the preview tab, select the editor's tab again, and switch "Generate example
+   attributes for all entities" back on.
 6. "cleanup": Leave the editor (discarding nothing you need), then delete your
    protocol from the start screen.`,
   },
@@ -1051,8 +1052,8 @@ computer { action: "key" }. Refusal dialogs close with their "OK" button.
    and save. Confirm the timeline reads "Finish Interview", "Screened out", in
    that order — a new finish stage goes after the existing ones.
 4. "finish-order": Add an "Information" stage named "Before finish". Its
-   page is one rich text: click into the "Rich Text" text box of its
-   "Content" section, make the first line a Heading 1 (the toolbar's "Text
+   page is one rich text: click into the "Create or edit content" text box of its
+   "Configure content" section, make the first line a Heading 1 (the toolbar's "Text
    style" menu, then "Heading 1", or type "# " at the start of the line),
    type a heading, press Enter, type a short sentence, and save it. Confirm the timeline reads
    "Before finish", "Finish Interview", "Screened out" — the app never places
@@ -1087,10 +1088,10 @@ computer { action: "key" }. Refusal dialogs close with their "OK" button.
     checklist: `
 Attributes are chosen or created through an attribute picker: its "Select
 attribute" button opens a window with a search box ("Find or create an
-attribute"); typing a new name offers a row "Create new attribute called
-“<name>”." that creates it. A node type is created from the stage's "Node
-type" chips with "Create new node type" (a dialog asking for "Node type name",
-saved with "Save entity"); confirm any "Choose the node type" prompt.
+attribute"); typing a new name offers a row "Create “<name>”" that
+creates it. A node type is created from the stage's "Select a node type" chips
+with "Create new" (a dialog titled "Create new node type", asking for "Node
+type name", saved with "Save entity"); confirm any "Choose the node type" prompt.
 1. "seed": Create your protocol. Use "Add new stage" and choose "Name
    Generator (quick add)". Name it "People", create the node type "person",
    create the quick-add attribute "name" through the picker, and add one prompt
@@ -1148,7 +1149,7 @@ Before schema 9, form and census stages opened with an introduction panel
 (its editor section was titled "Task introduction", with "Title" and
 "Introduction text" fields). No stage editor has that section now. An Ego
 Form's introduction is the heading and text at the top of its form: the
-stage's "Form" section is one text editor (its text box is named "Form
+stage's "Form Configuration" section is one text editor (its text box is named "Form
 content") in which each question is a field block among the text. On the Per
 Alter Form, Per Alter Edge Form, Dyad Census and Tie-Strength Census those
 panels are now Information stages.
