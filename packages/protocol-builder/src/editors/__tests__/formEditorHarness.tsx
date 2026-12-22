@@ -29,6 +29,7 @@ import type {
   renderStageEditor,
 } from '../../testing/renderStageEditor.tsx';
 import { testOptionId, testVariableId } from '../../testing/testId.ts';
+import { switchOnValidation } from '../../testing/validationSection.ts';
 
 type Harness = ReturnType<typeof renderStageEditor>;
 
@@ -420,6 +421,7 @@ export const authorsDateSettingsFromField = async (
   // The earliest date is a rule of the validation, in the field's settings,
   // and is written at the resolution chosen above.
   const settings = await openFieldSettings(harness, editor, fieldId);
+  await switchOnValidation(harness.user, settings);
   await harness.user.click(
     settings.getByRole('checkbox', { name: 'Earliest date' }),
   );

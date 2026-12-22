@@ -58,6 +58,7 @@ import {
   testTypeId,
   testVariableId,
 } from '../../../testing/testId.ts';
+import { switchOnValidation } from '../../../testing/validationSection.ts';
 import { writeInto } from '../../__tests__/writeInto.ts';
 import { familyPedigreeStageEditor } from '../FamilyPedigreeStageEditor.ts';
 import {
@@ -524,15 +525,11 @@ describe('the attribute slots', () => {
     const harness = openFixture();
     await harness.opened();
 
-    const section = (await screen.findByText('Person attributes')).closest(
-      'section',
+    const rules = within(
+      await screen.findByRole('region', { name: 'Name validation' }),
     );
-    if (!(section instanceof HTMLElement)) throw new Error('no section');
-    // The first rules in the section are the name attribute's.
-    const [required] = await within(section).findAllByRole('checkbox', {
-      name: 'Required answer',
-    });
-    if (required === undefined) throw new Error('no Required answer rule');
+    await switchOnValidation(harness.user, rules);
+    const required = rules.getByRole('checkbox', { name: 'Required answer' });
     expect(required).toHaveAttribute('aria-disabled', 'true');
     expect(required).toHaveAccessibleDescription(
       'Not available for this stage. Every family member always has a name: the one that the participant types, or a label based on their relationship to the participant.',

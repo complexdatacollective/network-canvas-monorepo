@@ -42,7 +42,7 @@ import {
 } from '../../codebook/useCodebookVariableEdits.ts';
 import CodebookVariableValidationSection from '../../codebook/validation/CodebookVariableValidationSection.tsx';
 import DraftVariableValidationSection from '../../codebook/validation/DraftVariableValidationSection.tsx';
-import type { DateBounds } from '../../codebook/validation/VariableValidationEditor.tsx';
+import type { ClearableDateBounds } from '../../codebook/validation/VariableValidationEditor.tsx';
 import {
   isOptionListToWrite,
   optionsForShape,
@@ -1113,7 +1113,7 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
    * above do; the row's own rule for its settings judges the result. `null`
    * for any other control, so the attribute's own bounds are not drawn either.
    */
-  const dateBounds = useMemo((): DateBounds | null => {
+  const dateBounds = useMemo((): ClearableDateBounds | null => {
     if (shape !== 'datePicker') return null;
     const effective = isRecord(liveParameters) ? liveParameters : inherited;
     const bound = (value: unknown): string | undefined =>
@@ -1134,6 +1134,23 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
             value,
           ),
         ),
+      onClear: () => {
+        const { min: _min, max: _max, ...rest } = effective ?? {};
+        const inheritsDates =
+          inherited?.min !== undefined || inherited?.max !== undefined;
+        // A field with no settings of its own takes the attribute's, dates
+        // included. One that is to have no dates names its resolution, so
+        // that it has settings of its own.
+        const written = parametersForShape(
+          'datePicker',
+          inheritsDates ? { ...rest, type: dateResolutionOf(effective) } : rest,
+        );
+        setRowValue(
+          PARAMETERS_FIELD,
+          isEqual(written, inherited) ? undefined : written,
+        );
+        return true;
+      },
     };
   }, [inherited, liveParameters, setRowValue, shape]);
 

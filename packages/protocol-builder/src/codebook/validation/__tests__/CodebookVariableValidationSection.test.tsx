@@ -14,6 +14,7 @@ import {
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
 import { testVariableId } from '../../../testing/testId.ts';
+import { switchOnValidation } from '../../../testing/validationSection.ts';
 import CodebookVariableValidationSection from '../CodebookVariableValidationSection.tsx';
 
 const STORY = testVariableId('story');
@@ -140,9 +141,9 @@ describe('the rules one codebook attribute’s answers have to satisfy', () => {
    * schema's own mask says so, and Architect drops the rule for ego too.
    */
   it('does not offer uniqueness for the participant’s own attributes', async () => {
-    open(EGO, EGO_NAME);
+    const harness = open(EGO, EGO_NAME);
 
-    await screen.findByRole('checkbox', { name: 'Required answer' });
+    await switchOnValidation(harness.user);
 
     expect(
       await screen.findByRole('checkbox', { name: 'Required answer' }),
@@ -163,7 +164,7 @@ describe('the rules one codebook attribute’s answers have to satisfy', () => {
   it('keeps a rule for the attribute it was asked about with the stage, and saves it with the stage', async () => {
     const harness = open(EGO, EGO_NAME);
 
-    await screen.findByRole('checkbox', { name: 'Required answer' });
+    await switchOnValidation(harness.user);
     await harness.user.click(
       await screen.findByRole('checkbox', { name: 'Required answer' }),
     );
@@ -180,7 +181,7 @@ describe('the rules one codebook attribute’s answers have to satisfy', () => {
   it('discards a rule with the stage when the stage is cancelled', async () => {
     const harness = open(EGO, EGO_NAME);
 
-    await screen.findByRole('checkbox', { name: 'Required answer' });
+    await switchOnValidation(harness.user);
     await harness.user.click(
       await screen.findByRole('checkbox', { name: 'Required answer' }),
     );
@@ -222,7 +223,7 @@ describe('the rules one codebook attribute’s answers have to satisfy', () => {
     const harness = open(PERSON, STORY);
     harness.receiveCodebookUpdate(personHolding('number'));
 
-    await screen.findByRole('checkbox', { name: 'Required answer' });
+    await switchOnValidation(harness.user);
     // Switched on and not answered, so it is held on screen and never
     // written: the codebook still says this attribute has no rules.
     await harness.user.click(
@@ -261,10 +262,28 @@ describe('the rules one codebook attribute’s answers have to satisfy', () => {
   it('offers no change on a stage this researcher may only read', async () => {
     const harness = open(EGO, EGO_NAME, { readOnly: true });
 
+    harness.receiveCodebookUpdate({
+      ego: {
+        variables: {
+          [EGO_NAME]: {
+            name: 'ego_name',
+            type: 'text',
+            validation: { required: true },
+          },
+        },
+      },
+    });
     await harness.opened();
     expect(
       await screen.findByRole('checkbox', { name: 'Required answer' }),
     ).toHaveAttribute('aria-readonly', 'true');
+    await harness.user.click(
+      screen.getByRole('switch', { name: 'Validation' }),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Remove the rules' }),
+    ).not.toBeInTheDocument();
+    expect(egoEditorValidation(harness, EGO_NAME)).toEqual({ required: true });
   });
 
   it('renders nothing for an attribute the codebook does not have', async () => {
@@ -307,8 +326,7 @@ describe('rules changed while a collaborator is changing the same codebook', () 
   it('keeps a rule a collaborator added, when the stage is saved', async () => {
     const harness = open(EGO, EGO_NAME);
 
-    await screen.findByRole('checkbox', { name: 'Required answer' });
-    await screen.findByRole('checkbox', { name: 'Required answer' });
+    await switchOnValidation(harness.user);
     collaboratorRules(harness, { minLength: 3 });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Required answer' }));
 
@@ -327,8 +345,7 @@ describe('rules changed while a collaborator is changing the same codebook', () 
   it('brings the collaborator’s rule to the screen, so the next edit keeps it', async () => {
     const harness = open(EGO, EGO_NAME);
 
-    await screen.findByRole('checkbox', { name: 'Required answer' });
-    await screen.findByRole('checkbox', { name: 'Required answer' });
+    await switchOnValidation(harness.user);
     collaboratorRules(harness, { minLength: 3 });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Required answer' }));
 
@@ -352,8 +369,7 @@ describe('rules changed while a collaborator is changing the same codebook', () 
   it('holds nothing when a rule is switched on and straight back off', async () => {
     const harness = open(EGO, EGO_NAME);
 
-    await screen.findByRole('checkbox', { name: 'Required answer' });
-    await screen.findByRole('checkbox', { name: 'Required answer' });
+    await switchOnValidation(harness.user);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Required answer' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Required answer' }));
 
@@ -384,7 +400,7 @@ describe('rules changed while a collaborator is changing the same codebook', () 
       sectionId: EGO_SECTION,
     });
 
-    await screen.findByRole('checkbox', { name: 'Required answer' });
+    await switchOnValidation(harness.user);
     await harness.user.click(
       await screen.findByRole('checkbox', { name: 'Required answer' }),
     );
@@ -416,29 +432,12 @@ describe('rules changed while a collaborator is changing the same codebook', () 
 });
 
 describe('the rules, while a collaborator is changing the same attribute', () => {
-  /**
-   * Every rule is its own checkbox: there is no switch over the section that
-   * a rule added or cleared elsewhere would have to be kept in step with.
-   */
-  it('has no switch over the whole section', async () => {
-    const harness = open(EGO, EGO_NAME);
-
-    await harness.opened();
-    await screen.findByRole('checkbox', { name: 'Required answer' });
-    expect(
-      screen.queryByRole('switch', { name: 'Validation' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('checkbox', { name: 'Validation' }),
-    ).not.toBeInTheDocument();
-  });
-
   it('shows a rule a collaborator added', async () => {
     const harness = open(EGO, EGO_NAME);
 
     await harness.opened();
     expect(
-      await screen.findByRole('checkbox', { name: 'Required answer' }),
+      await screen.findByRole('switch', { name: 'Validation' }),
     ).not.toBeChecked();
 
     harness.receiveCodebookUpdate({
@@ -453,11 +452,13 @@ describe('the rules, while a collaborator is changing the same attribute', () =>
       },
     });
 
+    // The section comes on with the rule, rather than hiding it.
     await waitFor(() =>
       expect(
         screen.getByRole('checkbox', { name: 'Required answer' }),
       ).toBeChecked(),
     );
+    expect(screen.getByRole('switch', { name: 'Validation' })).toBeChecked();
   });
 
   it('shows the rules a collaborator cleared as off', async () => {
@@ -537,7 +538,7 @@ describe('a rule on screen that the stage draft has not taken yet', () => {
     const harness = open(PERSON, STORY);
     harness.receiveCodebookUpdate(personHolding('number'));
 
-    await screen.findByRole('checkbox', { name: 'Required answer' });
+    await switchOnValidation(harness.user);
     // Switched on with no target yet, so it is held on screen and not kept.
     await harness.user.click(
       await screen.findByRole('checkbox', {
@@ -630,7 +631,7 @@ describe('a rule the mounting stage rules out', () => {
     const harness = openRulingOut();
     harness.receiveCodebookUpdate(personHolding('text'));
 
-    await screen.findByRole('checkbox', { name: 'Required answer' });
+    await switchOnValidation(harness.user);
     const required = await screen.findByRole('checkbox', {
       name: 'Required answer',
     });
@@ -693,6 +694,7 @@ describe('the earliest and latest dates of a date attribute', () => {
     const harness = open(PERSON, STORY);
     harness.receiveCodebookUpdate(personHolding('datetime'));
 
+    await switchOnValidation(harness.user);
     await harness.user.click(
       await screen.findByRole('checkbox', { name: 'Earliest date' }),
     );
@@ -705,6 +707,42 @@ describe('the earliest and latest dates of a date attribute', () => {
         min: '2020-01-01',
       }),
     );
+    expect(personEditorVariable(harness, STORY).validation).toBeUndefined();
+  });
+
+  it('removes the dates with the rules when the section is switched off, and keeps the resolution', async () => {
+    const harness = open(PERSON, STORY);
+    harness.receiveCodebookUpdate({
+      node: {
+        [PERSON_TYPE]: withDefaultNodeLabel({
+          name: 'person',
+          color: 'node-color-seq-1',
+          icon: 'add-a-person',
+          shape: { default: 'circle' },
+          variables: {
+            [STORY]: {
+              name: 'story',
+              type: 'datetime',
+              component: 'DatePicker',
+              parameters: { type: 'year', min: '1990', max: '2000' },
+              validation: { required: true },
+            },
+          },
+        }),
+      },
+    });
+
+    const toggle = await screen.findByRole('switch', { name: 'Validation' });
+    expect(toggle).toBeChecked();
+    await harness.user.click(toggle);
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Remove the rules' }),
+    );
+
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    expect(personEditorVariable(harness, STORY).parameters).toEqual({
+      type: 'year',
+    });
     expect(personEditorVariable(harness, STORY).validation).toBeUndefined();
   });
 
@@ -766,7 +804,7 @@ describe('the earliest and latest dates of a date attribute', () => {
       },
     });
 
-    await screen.findByRole('checkbox', { name: 'Required answer' });
+    await switchOnValidation(harness.user);
     expect(
       screen.queryByRole('checkbox', { name: 'Earliest date' }),
     ).not.toBeInTheDocument();

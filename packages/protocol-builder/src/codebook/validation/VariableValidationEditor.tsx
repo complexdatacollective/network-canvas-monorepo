@@ -860,6 +860,16 @@ export type DateBounds = Readonly<{
   onChange(bound: 'min' | 'max', value: string | undefined): void;
 }>;
 
+/**
+ * The bounds of a date picker in a Validation section, which has a switch.
+ * Switching the section off removes both bounds with the rules.
+ */
+export type ClearableDateBounds = DateBounds &
+  Readonly<{
+    /** Removes both bounds. Answers whether they were removed. */
+    onClear(): boolean | Promise<boolean>;
+  }>;
+
 const DATE_BOUND_ROWS = [
   {
     bound: 'min',

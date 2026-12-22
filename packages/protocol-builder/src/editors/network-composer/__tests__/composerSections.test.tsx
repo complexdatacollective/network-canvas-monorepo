@@ -23,6 +23,7 @@ import {
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
+import { switchOnValidation } from '../../../testing/validationSection.ts';
 import {
   addEdgeType,
   addPersonVariable,
@@ -1334,6 +1335,7 @@ describe('what a network composer lets the participant build', () => {
       'Text',
     );
 
+    await switchOnValidation(harness.user, dialog);
     await harness.user.click(
       await dialog.findByRole('checkbox', { name: 'Required answer' }),
     );
@@ -2455,6 +2457,7 @@ describe('the rules a composer field authors', () => {
       await dialog.findByRole('combobox', { name: 'Input control' }),
       'DatePicker',
     );
+    await switchOnValidation(harness.user, dialog);
     await harness.user.click(
       dialog.getByRole('checkbox', { name: 'Earliest date' }),
     );
@@ -2844,8 +2847,9 @@ describe('the rules a composer field authors', () => {
       },
     ]);
 
-    await openRow(harness, 'Edit form field');
+    const dialog = await openRow(harness, 'Edit form field');
     await chooseAttributeById(harness.user, picker('Attribute'), IS_CLOSE);
+    await switchOnValidation(harness.user, dialog);
     await harness.user.click(
       await screen.findByRole('checkbox', {
         name: 'Different from another attribute',
@@ -2918,7 +2922,8 @@ describe('the rules a composer field authors', () => {
       },
     ]);
 
-    await openRow(harness, 'Edit form field');
+    const dialog = await openRow(harness, 'Edit form field');
+    await switchOnValidation(harness.user, dialog);
     await harness.user.click(
       await screen.findByRole('checkbox', {
         name: 'Different from another attribute',
@@ -2977,7 +2982,8 @@ describe('the rules a composer field authors', () => {
       [FAMILY_MEMBER],
     );
 
-    await openRow(harness, 'Edit form field');
+    const dialog = await openRow(harness, 'Edit form field');
+    await switchOnValidation(harness.user, dialog);
     await harness.user.click(
       await screen.findByRole('checkbox', {
         name: 'Different from another attribute',

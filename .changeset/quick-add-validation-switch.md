@@ -2,4 +2,4 @@
 '@codaco/architect': minor
 ---
 
-In the Name Generator (using Quick Add) stage editor, the Validation section now has a description, and it can be switched on and off like the other optional sections. If you switch it off, Architect asks you to confirm and then removes the validation rules from the attribute.
+The Validation section of an attribute can now be switched on and off, like the other optional sections, in every stage editor that shows one. Switching it off removes the validation rules, and the earliest and latest dates of a date attribute, after asking you to confirm. The section also has a description, except in the settings of a form field.

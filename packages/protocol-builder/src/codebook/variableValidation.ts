@@ -340,6 +340,10 @@ export const formatCommitted = (value: unknown): string => {
   return typeof value === 'string' ? value : '';
 };
 
+/** Whether a rule map contains any rule, finished or not. */
+export const hasRules = (rules: Readonly<ValidationMap>): boolean =>
+  Object.keys(rules).length > 0;
+
 export const isValidationMap = (value: unknown): value is ValidationMap =>
   isRecord(value);
 

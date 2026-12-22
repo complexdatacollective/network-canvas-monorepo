@@ -431,7 +431,9 @@ export const DatePickerWithDateRows: Story = {
     const dialog = await openSettings(canvasElement, editor, MET_ON_FIELD);
     const settings = within(dialog);
 
-    const required = settings.getByRole('checkbox', {
+    // The new date has no rules yet, so its Validation section is off.
+    await userEvent.click(settings.getByRole('switch', { name: 'Validation' }));
+    const required = await settings.findByRole('checkbox', {
       name: 'Required answer',
     });
     const earliest = settings.getByRole('checkbox', { name: 'Earliest date' });

@@ -21,6 +21,7 @@ import {
   testOptionId,
   testVariableId,
 } from '../../../../testing/testId.ts';
+import { switchOnValidation } from '../../../../testing/validationSection.ts';
 import { writeInto } from '../../../__tests__/writeInto.ts';
 import CategoricalBinPromptsSection from '../CategoricalBinPromptsSection.tsx';
 
@@ -403,6 +404,7 @@ describe('the attribute the follow-up bin’s answers are stored in', () => {
     await openFollowUp(harness);
 
     const followUp = within(followUpGroup());
+    await switchOnValidation(harness.user, followUp);
 
     // Both attributes are picked in this one dialog, and only the field each
     // control was given tells them apart — so the evidence is the rule
@@ -435,6 +437,7 @@ describe('the attribute the follow-up bin’s answers are stored in', () => {
     await openFollowUp(harness);
 
     const group = within(followUpGroup());
+    await switchOnValidation(harness.user, group);
     expect(
       group.getByRole('checkbox', { name: 'Required answer' }),
     ).toBeInTheDocument();
@@ -468,6 +471,7 @@ describe('the attribute the follow-up bin’s answers are stored in', () => {
     const bins = within(
       screen.getByRole('region', { name: 'Categorical response' }),
     );
+    await switchOnValidation(harness.user, within(followUpGroup()));
     // The values behind the bins stay editable: those the interview does read.
     expect(
       bins.getByRole('region', { name: 'Choice values' }),
@@ -805,6 +809,7 @@ describe('the rules the follow-up attribute’s answers have to satisfy', () => 
     expect(
       dialog.getByText('Enable validation of the other attribute.'),
     ).toBeInTheDocument();
+    await switchOnValidation(harness.user, dialog);
     await harness.user.click(
       await dialog.findByRole('checkbox', { name: 'Required answer' }),
     );

@@ -27,6 +27,7 @@ import {
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
+import { switchOnValidation } from '../../../testing/validationSection.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
   giveAgeAControl,
@@ -1039,6 +1040,7 @@ describe('the settings of a field whose control has settings', () => {
     });
     const settings = await openFieldSettings(harness, editor, MET_ON_FIELD);
 
+    await switchOnValidation(harness.user, settings);
     expect(
       settings.getByRole('checkbox', { name: 'Required answer' }),
     ).toBeInTheDocument();

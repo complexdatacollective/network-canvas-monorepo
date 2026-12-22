@@ -15,6 +15,7 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { switchOnValidation } from '../../../testing/validationSection.ts';
 import AttributeValueFields from '../../AttributeValueFields.tsx';
 import type { FieldCodebookWrites } from '../fieldCodebookWrites.ts';
 import { InlineAttributeDraft } from '../InlineAttributeDraft.tsx';
@@ -251,6 +252,7 @@ describe('an attribute’s options edited in place', () => {
   it('says why removing an option that the Minimum selection needs is refused, and removes it once the minimum is made smaller', async () => {
     const { harness, settings } = await open();
 
+    await switchOnValidation(harness.user, settings);
     await harness.user.click(
       settings.getByRole('checkbox', { name: 'Minimum selection' }),
     );

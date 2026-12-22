@@ -95,12 +95,6 @@ const messages = defineMessages({
     description:
       'Refusal shown when a researcher saves a quick-add stage without saying which attribute receives what the participant types, which would create network members with no name at all.',
   },
-  validationDescription: {
-    id: 'protocolBuilder.quickAdd.validationDescription',
-    defaultMessage: 'Choose which validation rules apply to this attribute.',
-    description:
-      'Description under the heading of the Validation section of a quick-add stage. A validation rule is a requirement that the answer typed by the participant has to meet. The attribute is the one chosen in the control above.',
-  },
   noTextAttribute: {
     id: 'protocolBuilder.quickAdd.noTextAttribute',
     defaultMessage:
@@ -272,8 +266,6 @@ export default function QuickAddSection() {
       <CodebookVariableValidationSection
         subject={subject}
         variableId={fillsIn}
-        description={messages.validationDescription}
-        toggleable
       />
     </BuilderSection>
   );

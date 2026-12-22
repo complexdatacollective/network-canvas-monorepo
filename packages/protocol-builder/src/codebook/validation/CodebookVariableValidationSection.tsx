@@ -1,14 +1,12 @@
 import { isEqual } from 'es-toolkit';
 import { useState } from 'react';
 
-import { commonMessages } from '@codaco/app-i18n/common';
 import {
   formatMessageError,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
-import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import Section from '@codaco/fresco-ui/Section';
 
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
@@ -31,6 +29,7 @@ import {
 } from '../variableParameters.ts';
 import {
   completeRuleValues,
+  hasRules,
   heldRuleValues,
   isValidationMap,
   ruleMapIssueForWrite,
@@ -40,8 +39,9 @@ import {
   writableRuleValues,
 } from '../variableValidation.ts';
 import { useCodebookSectionWrite } from '../writes.ts';
+import { useConfirmRemoveRules } from './useConfirmRemoveRules.ts';
 import VariableValidationEditor, {
-  type DateBounds,
+  type ClearableDateBounds,
 } from './VariableValidationEditor.tsx';
 
 export type CodebookVariableValidationSectionProps = Readonly<{
@@ -50,7 +50,7 @@ export type CodebookVariableValidationSectionProps = Readonly<{
   /** The attribute, as the field above this section holds it. */
   variableId: string | undefined;
   /**
-   * Said under the section's title, which has no description otherwise.
+   * Said under the section's title, in place of the default description.
    *
    * A DESCRIPTOR, because the words belong to the section that mounts this:
    * a categorical bin's follow-up attribute is not "the attribute", it is the
@@ -107,15 +107,6 @@ export type CodebookVariableValidationSectionProps = Readonly<{
    */
   density?: 'default' | 'compact';
   /**
-   * Gives the section a switch, like the stage editor's other optional
-   * sections (see `BuilderSection`'s `capability`). It is on when the
-   * attribute has rules, and switching it off removes them, after asking.
-   *
-   * For an attribute with rules only: the switch does not clear the earliest
-   * and latest dates of a date attribute, which are not rules.
-   */
-  toggleable?: boolean;
-  /**
    * The earliest and latest dates, for a host that stores them somewhere
    * other than the attribute's own `parameters` — a Network Composer field
    * keeps its own. `null` for a host whose control is not the date picker, so
@@ -123,7 +114,7 @@ export type CodebookVariableValidationSectionProps = Readonly<{
    * writes the attribute's own bounds when the codebook collects it with the
    * date picker.
    */
-  dateBounds?: DateBounds | null;
+  dateBounds?: ClearableDateBounds | null;
 }>;
 
 /**
@@ -157,7 +148,6 @@ export default function CodebookVariableValidationSection({
   stageRendering,
   unavailableRules,
   density = 'default',
-  toggleable = false,
   dateBounds,
   accessibleName,
 }: CodebookVariableValidationSectionProps) {
@@ -190,11 +180,13 @@ export default function CodebookVariableValidationSection({
         title ?? intl.formatMessage(validationSectionMessages.sectionTitle)
       }
       {...(accessibleName !== undefined && { accessibleName })}
-      {...(description !== undefined && {
-        description: intl.formatMessage(description),
+      // A section in a popover has no description, unless its host gives one.
+      {...((description !== undefined || density === 'default') && {
+        description: intl.formatMessage(
+          description ?? validationSectionMessages.sectionDescription,
+        ),
       })}
       density={density}
-      toggleable={toggleable}
       disabled={disabled || readOnly}
       {...(stageRendering === undefined ? {} : { stageRendering })}
       {...(unavailableRules === undefined ? {} : { unavailableRules })}
@@ -209,9 +201,6 @@ const validationOf = (variable: unknown): ValidationMap => {
   const validation = Reflect.get(variable, 'validation');
   return isValidationMap(validation) ? validation : {};
 };
-
-const hasRules = (validation: ValidationMap): boolean =>
-  Object.keys(validation).length > 0;
 
 const propertyOf = (variable: unknown, key: string): unknown =>
   typeof variable === 'object' && variable !== null
@@ -240,7 +229,6 @@ function VariableValidationSection({
   accessibleName,
   description,
   density,
-  toggleable,
   disabled,
   stageRendering,
   unavailableRules,
@@ -254,14 +242,13 @@ function VariableValidationSection({
   accessibleName?: string;
   description?: string;
   density: 'default' | 'compact';
-  toggleable: boolean;
   disabled: boolean;
   stageRendering?: StageRendering;
   unavailableRules?: Readonly<Record<string, string>>;
-  dateBounds?: DateBounds | null;
+  dateBounds?: ClearableDateBounds | null;
 }>) {
   const intl = useAppIntl();
-  const { confirm } = useDialog();
+  const confirmRemoveRules = useConfirmRemoveRules();
   const write = useCodebookSectionWrite();
   const variable = variables[variableId];
   const committed = validationOf(variable);
@@ -279,18 +266,6 @@ function VariableValidationSection({
    */
   const [draft, setDraft] = useState<ValidationMap>(committed);
   const [refusal, setRefusal] = useState<Refusal | undefined>(undefined);
-  /**
-   * The rules this section last asked the codebook for, and a count that
-   * re-seeds the switch.
-   *
-   * `Section` reads `defaultOpen` once. Rules added or removed somewhere else
-   * would leave the switch saying the opposite of what the attribute has, so
-   * the section is remounted for those. It is not remounted for its own
-   * changes: that would close it as soon as the researcher unchecked the last
-   * rule.
-   */
-  const [asked, setAsked] = useState<ValidationMap | undefined>(undefined);
-  const [switchGeneration, setSwitchGeneration] = useState(0);
   // Adjusted during render rather than in an effect: a change made elsewhere
   // is the codebook moving under the editor, and showing the rules it
   // replaced for a frame first is showing the researcher something untrue.
@@ -310,11 +285,6 @@ function VariableValidationSection({
    */
   const [seenType, setSeenType] = useState(variableType);
   if (!isEqual(seen, committed)) {
-    const ours = asked !== undefined && isEqual(asked, committed);
-    if (!ours && hasRules(seen) !== hasRules(committed)) {
-      setSwitchGeneration((generation) => generation + 1);
-    }
-    setAsked(undefined);
     setSeen(committed);
     setSeenType(variableType);
     // A rule still being finished is not in the codebook: it stays on screen
@@ -349,7 +319,6 @@ function VariableValidationSection({
    */
   const commit = async (next: ValidationMap): Promise<boolean> => {
     setRefusal(undefined);
-    setAsked(next);
     const outcome = await write(subject, (document) =>
       documentWithUpdatedVariable({
         subject,
@@ -365,7 +334,6 @@ function VariableValidationSection({
       }),
     );
     if (outcome.status === 'applied') return true;
-    setAsked((standing) => (standing === next ? undefined : standing));
     setRefusal({
       message: outcome.message,
       held: outcome.refusal.kind === 'held',
@@ -390,30 +358,6 @@ function VariableValidationSection({
     void commit(writable);
   };
 
-  const requestOpenChange = async (open: boolean): Promise<boolean> => {
-    if (open) return true;
-    // Asked only when there is something to lose. A refused change has removed
-    // nothing, so the section stays open over the rules that are still there.
-    if (hasRules(committed)) {
-      const confirmed = await confirm({
-        title: intl.formatMessage(validationSectionMessages.clearTitle),
-        description: intl.formatMessage(
-          validationSectionMessages.clearDescription,
-        ),
-        confirmLabel: intl.formatMessage(
-          validationSectionMessages.clearConfirm,
-        ),
-        cancelLabel: intl.formatMessage(commonMessages.cancel),
-        intent: 'warning',
-        onConfirm: () => undefined,
-      });
-      if (confirmed !== true || !(await commit({}))) return false;
-    }
-    setRefusal(undefined);
-    setDraft({});
-    return true;
-  };
-
   const ownDateBounds = useOwnDateBounds({
     enabled:
       hostDateBounds === undefined &&
@@ -430,15 +374,64 @@ function VariableValidationSection({
   });
   const dateBounds = hostDateBounds ?? ownDateBounds;
 
-  const sectionProps = {
-    title,
-    ...(accessibleName !== undefined && { accessibleName }),
-    ...(description !== undefined && { description }),
-    density,
-    disabled,
+  const hasDates =
+    dateBounds !== undefined &&
+    (dateBounds.min !== undefined || dateBounds.max !== undefined);
+  const configured = hasRules(committed) || hasDates;
+  /**
+   * The section's switch, which is on when there are rules or dates.
+   *
+   * `Section` reads `defaultOpen` once, so rules that arrive from somewhere
+   * else, such as a collaborator, would stay hidden behind a switch that is
+   * off. The section is remounted open for those. It is left open when the
+   * last rule goes, so that unchecking it does not close the section under
+   * the researcher.
+   */
+  const [open, setOpen] = useState(configured);
+  const [seenConfigured, setSeenConfigured] = useState(configured);
+  const [switchGeneration, setSwitchGeneration] = useState(0);
+  if (seenConfigured !== configured) {
+    setSeenConfigured(configured);
+    if (configured && !open) {
+      setOpen(true);
+      setSwitchGeneration((generation) => generation + 1);
+    }
+  }
+
+  const requestOpenChange = async (nextOpen: boolean): Promise<boolean> => {
+    if (!nextOpen) {
+      // Asked only when there is something to lose. A refused change has
+      // removed nothing, so the section stays open over what is still there.
+      if (configured) {
+        const fromAttribute =
+          hasRules(committed) || (hasDates && hostDateBounds === undefined);
+        if (!(await confirmRemoveRules(fromAttribute))) return false;
+        if (hasRules(committed) && !(await commit({}))) return false;
+      }
+      // Asked for whether or not there are dates: a date that was refused is
+      // on the screen but not in `dateBounds`' store.
+      if (dateBounds !== undefined && !(await dateBounds.onClear())) {
+        return false;
+      }
+      setRefusal(undefined);
+      setDraft({});
+    }
+    setOpen(nextOpen);
+    return true;
   };
-  const rules = (
-    <>
+
+  return (
+    <Section
+      key={switchGeneration}
+      title={title}
+      {...(accessibleName !== undefined && { accessibleName })}
+      {...(description !== undefined && { description })}
+      density={density}
+      disabled={disabled}
+      toggleable
+      defaultOpen={configured}
+      onOpenChange={requestOpenChange}
+    >
       {refusal !== undefined && (
         <Alert variant={refusal.held ? 'warning' : 'destructive'}>
           <AlertDescription>
@@ -469,19 +462,6 @@ function VariableValidationSection({
           ? {}
           : { dateBounds })}
       />
-    </>
-  );
-
-  if (!toggleable) return <Section {...sectionProps}>{rules}</Section>;
-  return (
-    <Section
-      key={switchGeneration}
-      {...sectionProps}
-      toggleable
-      defaultOpen={hasRules(committed)}
-      onOpenChange={requestOpenChange}
-    >
-      {rules}
     </Section>
   );
 }
@@ -519,7 +499,7 @@ function useOwnDateBounds({
   committedRules: ValidationMap;
   stageRendering: StageRendering | undefined;
   onRefused(refusal: Refusal): void;
-}>): DateBounds | undefined {
+}>): ClearableDateBounds | undefined {
   const write = useCodebookSectionWrite();
   const committedParameters = propertyOf(variable, 'parameters');
   /** Bounds on screen that were not written, with what is wrong with them. */
@@ -579,7 +559,9 @@ function useOwnDateBounds({
     void writeBounds(written);
   };
 
-  const writeBounds = async (written: Record<string, unknown> | undefined) => {
+  const writeBounds = async (
+    written: Record<string, unknown> | undefined,
+  ): Promise<boolean> => {
     const outcome = await write(subject, (document) =>
       documentWithUpdatedVariable({
         subject,
@@ -592,11 +574,24 @@ function useOwnDateBounds({
         replaceProperties: ['parameters'],
       }),
     );
-    if (outcome.status === 'applied') return;
+    if (outcome.status === 'applied') return true;
     onRefused({
       message: outcome.message,
       held: outcome.refusal.kind === 'held',
     });
+    return false;
+  };
+
+  const onClear = async (): Promise<boolean> => {
+    const saved = readParameters(committedParameters);
+    if (saved.min !== undefined || saved.max !== undefined) {
+      const { min: _min, max: _max, ...rest } = saved;
+      const cleared = await writeBounds(parametersForShape('datePicker', rest));
+      if (!cleared) return false;
+    }
+    setPending(undefined);
+    setBoundRefusal(undefined);
+    return true;
   };
 
   return {
@@ -605,6 +600,7 @@ function useOwnDateBounds({
     max: boundText(shown.max),
     issues: parameterIssues,
     onChange,
+    onClear,
   };
 }
 
