@@ -15,6 +15,7 @@ import {
   attributeGroupMessages,
   entityGroupMessages,
   entityHeading,
+  interviewHeading,
   nodeTypeColor,
 } from '../attributeGroups.ts';
 import type { VariablePickerOption } from '../VariablePickerField.tsx';
@@ -84,7 +85,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.entityGroups.labelDescription',
     defaultMessage: 'Text shown on the node',
     description:
-      'Second line of the label entry, the first entry of a node’s group in the list of what can be inserted into text. The label is the text shown on the node during the interview.',
+      'Second line of the label entry, the first of a node’s dynamic attributes in the list of what can be inserted into text. The label is the text shown on the node during the interview.',
   },
   labelDescriptionPlaced: {
     id: 'protocolBuilder.entityGroups.labelDescriptionPlaced',
@@ -292,7 +293,7 @@ export type EntityGroupsOptions = Readonly<{
   accepts?: ParameterAccepts;
 }>;
 
-/** The order of the values in the Interview group. */
+/** The order of the interview's attributes. */
 const INTERVIEW_ORDER: readonly string[] = [
   'interviewId',
   'protocolName',
@@ -303,11 +304,12 @@ const INTERVIEW_ORDER: readonly string[] = [
  * The groups of the Insert attribute menu (design §6, §21): for built-in
  * wording, first its contextual attributes, in the order in which its
  * binding names them; then for each entity
- * in context, its Label (for a node, first, with what it is), then its
- * attributes, then its other dynamic attributes (by name, then the row that
- * creates one), then the functions read on it; then the interview
+ * in context, its attributes, then its dynamic attributes (a node's Label
+ * first, with what it is, then the others by name, then the row that creates
+ * one), then the functions read on it; then the same for the interview: its
  * attributes, then the functions that are about no entity (Number of nodes,
- * Today's date). An entity that the stage offers in another setting is
+ * Today's date). The interview has no dynamic attributes, because the
+ * codebook defines them only for its entities. An entity that the stage offers in another setting is
  * listed in its place with its Label disabled and the reason. Without
  * `values`, the same groups with the functions alone, for the rule editor.
  * A value that cannot be shown carries the reason; the list gathers such
@@ -349,23 +351,6 @@ export const entityGroups = (
     optionOf(intl, source, choice, refusedOf(choice));
   const offersFunction = (kind: CatalogFunction) =>
     accepts === undefined || functionResult(kind) === accepts.type;
-  const labelGroup = (
-    entity: EditorEntity,
-    heading: NonNullable<VariablePickerGroup['entity']>,
-    options: readonly VariablePickerOption[],
-  ): VariablePickerGroup[] =>
-    options.length === 0
-      ? []
-      : [
-          {
-            id: `${entity.role}-label`,
-            label: intl.formatMessage(valueNamingMessages.label),
-            labelHidden: true,
-            entity: heading,
-            ordered: true,
-            options,
-          },
-        ];
   const withheldGroups = (entity: WithheldEntity): VariablePickerGroup[] => {
     if (!values || !isLabelledDynamicValueRole(entity.role)) return [];
     const heading = entityHeading(
@@ -373,13 +358,21 @@ export const entityGroups = (
       entity.role,
       nodeTypeColor(source.codebook, entity.type),
     );
-    return labelGroup(entity, heading, [
+    return [
       {
-        value: dynamicValueNameFor({ kind: 'label', role: entity.role }),
-        label: intl.formatMessage(valueNamingMessages.label),
-        unavailableReason: withheldReason(intl, entity.withheld),
+        id: `${entity.role}-dynamic`,
+        label: intl.formatMessage(attributeGroupMessages.dynamic),
+        entity: heading,
+        ordered: true,
+        options: [
+          {
+            value: dynamicValueNameFor({ kind: 'label', role: entity.role }),
+            label: intl.formatMessage(valueNamingMessages.label),
+            unavailableReason: withheldReason(intl, entity.withheld),
+          },
+        ],
       },
-    ]);
+    ];
   };
   const ordered = [
     ...source.entities.map((entity) => ({ entity, withheld: undefined })),
@@ -414,8 +407,12 @@ export const entityGroups = (
     const attributes = values
       ? choicesOf(entity.role, ['attribute']).map(optionFor)
       : [];
+    // The label is a dynamic attribute of every node, listed before the others.
     const dynamicAttributes = values
-      ? choicesOf(entity.role, ['dynamicAttribute']).map(optionFor)
+      ? [
+          ...label,
+          ...choicesOf(entity.role, ['dynamicAttribute']).map(optionFor),
+        ]
       : [];
     const creation =
       values && accepts === undefined
@@ -427,7 +424,6 @@ export const entityGroups = (
           .map((kind) => functionOption(intl, kind, entity.role))
       : [];
     return [
-      ...labelGroup(entity, heading, label),
       ...(attributes.length > 0
         ? [
             {
@@ -518,8 +514,9 @@ export const entityGroups = (
     ...(interview.length > 0
       ? [
           {
-            id: 'interview',
-            label: intl.formatMessage(entityGroupMessages.interview),
+            id: 'interview-attributes',
+            label: intl.formatMessage(entityGroupMessages.attributes),
+            entity: interviewHeading(intl),
             ordered: true,
             options: interview,
           },
@@ -528,8 +525,9 @@ export const entityGroups = (
     ...(contextFree.length > 0
       ? [
           {
-            id: 'functions',
+            id: 'interview-functions',
             label: intl.formatMessage(entityGroupMessages.functions),
+            entity: interviewHeading(intl),
             ordered: true,
             options: contextFree,
           },

@@ -36,14 +36,14 @@ export const attributeGroupMessages = defineMessages({
     id: 'protocolBuilder.attributeGroups.dynamic',
     defaultMessage: 'Dynamic attributes',
     description:
-      'Heading in the list of what can be inserted into text, above the dynamic attributes of one node, edge or the participant. A node’s label is not listed here: it is listed first, in a group of its own. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant, such as a nickname or a short description, and that can be shown wherever an attribute can be shown.',
+      'Heading in the list of what can be inserted into text, above the dynamic attributes of one node, edge or the participant. A node’s label, the text shown on it during the interview, is listed here first. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant, such as a nickname or a short description, and that can be shown wherever an attribute can be shown.',
   },
 });
 
 /**
  * The headings of the Insert attribute menu of researcher text: one for each
- * entity in context, above that entity's groups, then the groups of an
- * entity, then the groups that belong to no entity.
+ * entity in context and one for the interview, above the groups of each, then
+ * the groups themselves.
  */
 export const entityGroupMessages = defineMessages({
   contextual: {
@@ -92,19 +92,19 @@ export const entityGroupMessages = defineMessages({
     id: 'protocolBuilder.entityGroups.attributes',
     defaultMessage: 'Attributes',
     description:
-      'Heading in the list of what can be inserted into text, above the attributes of one node, edge or the participant. An attribute is a value that the codebook defines and that is recorded during the interview.',
+      'Heading in the list of what can be inserted into text, above the attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview.',
   },
   functions: {
     id: 'protocolBuilder.entityGroups.functions',
     defaultMessage: 'Functions',
     description:
-      'Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and above the functions that are about no one in particular, such as Today’s date. A function is a calculation that Network Canvas provides.',
+      'Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Today’s date. A function is a calculation that Network Canvas provides.',
   },
   interview: {
     id: 'protocolBuilder.entityGroups.interview',
     defaultMessage: 'Interview',
     description:
-      'Heading in the list of what can be inserted into text, above the facts about the interview itself that can be shown in text, such as the interview ID and the protocol name.',
+      'Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its attributes, such as the interview ID and the protocol name, and functions such as Today’s date.',
   },
 });
 
@@ -145,4 +145,15 @@ export const entityHeading = (
   id: role,
   label: intl.formatMessage(ENTITY_HEADINGS[role]),
   ...(color !== undefined && { color }),
+});
+
+/**
+ * The heading of what is about the interview and no entity in it, in the same
+ * lists. It has the same groups as an entity.
+ */
+export const interviewHeading = (
+  intl: IntlShape,
+): NonNullable<VariablePickerGroup['entity']> => ({
+  id: 'interview',
+  label: intl.formatMessage(entityGroupMessages.interview),
 });

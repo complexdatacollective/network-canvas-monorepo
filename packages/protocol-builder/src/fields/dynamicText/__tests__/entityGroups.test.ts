@@ -80,19 +80,12 @@ const outline = (groups: ReturnType<typeof entityGroups>) =>
   }));
 
 describe('the groups of the Insert attribute menu', () => {
-  it('lists each entity’s label, attributes, dynamic attributes and functions, then the interview’s, then the functions about no entity', () => {
+  it('lists each entity’s attributes, dynamic attributes and functions, then the interview’s attributes and functions', () => {
     expect(
       outline(
         entityGroups(enIntl, sourceAt(), { values: true, functions: true }),
       ),
     ).toEqual([
-      {
-        id: 'node-label',
-        entity: 'Node',
-        label: 'label',
-        options: ['label'],
-        action: undefined,
-      },
       {
         id: 'node-attributes',
         entity: 'Node',
@@ -104,7 +97,7 @@ describe('the groups of the Insert attribute menu', () => {
         id: 'node-dynamic',
         entity: 'Node',
         label: 'Dynamic attributes',
-        options: ['Nickname'],
+        options: ['label', 'Nickname'],
         action: undefined,
       },
       {
@@ -137,15 +130,15 @@ describe('the groups of the Insert attribute menu', () => {
         action: undefined,
       },
       {
-        id: 'interview',
-        entity: undefined,
-        label: 'Interview',
+        id: 'interview-attributes',
+        entity: 'Interview',
+        label: 'Attributes',
         options: ['Interview ID', 'Protocol name', 'Interview language'],
         action: undefined,
       },
       {
-        id: 'functions',
-        entity: undefined,
+        id: 'interview-functions',
+        entity: 'Interview',
         label: 'Functions',
         options: ['Number of nodes (node type)', 'Today’s date'],
         action: undefined,
@@ -153,19 +146,19 @@ describe('the groups of the Insert attribute menu', () => {
     ]);
   });
 
-  it('opens a node’s group with its label, saying what it is, and the node being placed as that node', () => {
-    const [first] = entityGroups(enIntl, sourceAt(), {
-      values: true,
-      functions: true,
-    });
-    expect(first).toMatchObject({
-      id: 'node-label',
-      labelHidden: true,
-      options: [{ label: 'Label', description: 'Text shown on the node' }],
+  it('lists a node’s label first among its dynamic attributes, saying what it is, and the node being placed as that node', () => {
+    const dynamicOf = (groups: ReturnType<typeof entityGroups>) =>
+      groups.find((group) => group.id === 'node-dynamic');
+    const dynamic = dynamicOf(
+      entityGroups(enIntl, sourceAt(), { values: true, functions: true }),
+    );
+    expect(dynamic?.options[0]).toMatchObject({
+      label: 'label',
+      description: 'Text shown on the node',
     });
 
     const placing = sourceAt();
-    const [placed] = entityGroups(
+    const placed = entityGroups(
       enIntl,
       {
         ...placing,
@@ -175,7 +168,7 @@ describe('the groups of the Insert attribute menu', () => {
       },
       { values: true, functions: true },
     );
-    expect(placed?.options[0]?.description).toBe(
+    expect(dynamicOf(placed)?.options[0]?.description).toBe(
       'Text shown on the node being placed',
     );
   });
@@ -194,7 +187,8 @@ describe('the groups of the Insert attribute menu', () => {
       ],
     });
     expect(groups[0]).toMatchObject({
-      id: 'node-label',
+      id: 'node-dynamic',
+      label: 'Dynamic attributes',
       entity: { id: 'node', label: 'Node' },
       options: [
         {
@@ -207,7 +201,7 @@ describe('the groups of the Insert attribute menu', () => {
     // Nothing else of the node is offered: no attributes, no functions.
     expect(
       groups.filter((group) => group.entity?.id === 'node').map((g) => g.id),
-    ).toEqual(['node-label']);
+    ).toEqual(['node-dynamic']);
     // Without values (the rule editor) it is not listed.
     expect(
       entityGroups(enIntl, sourceAt(['ego']), {
@@ -275,12 +269,11 @@ describe('the groups of the Insert attribute menu', () => {
       functions: false,
     });
     expect(groups.map((group) => group.id)).toEqual([
-      'node-label',
       'node-attributes',
       'node-dynamic',
       'ego-attributes',
-      'interview',
-      'functions',
+      'interview-attributes',
+      'interview-functions',
     ]);
     expect(groups.at(-1)?.options.map((option) => option.value)).toEqual([
       'now',
@@ -295,7 +288,7 @@ describe('the groups of the Insert attribute menu', () => {
     expect(groups.map((group) => group.id)).toEqual([
       'node-functions',
       'ego-functions',
-      'functions',
+      'interview-functions',
     ]);
     expect(groups.at(-1)?.options.map((option) => option.label)).toEqual([
       'Number of nodes (node type)',
@@ -371,8 +364,8 @@ describe('the groups of the Insert attribute menu in built-in wording', () => {
     expect(groups.map((group) => group.id)).toEqual([
       'contextual',
       'ego-attributes',
-      'interview',
-      'functions',
+      'interview-attributes',
+      'interview-functions',
     ]);
     // The groups of the old menu for built-in wording are gone.
     expect(groups.map((group) => group.label)).not.toContain('Placeholders');
@@ -413,7 +406,7 @@ describe('the groups of the Insert attribute menu in built-in wording', () => {
         values: true,
         functions: false,
       }).map((group) => group.id),
-    ).toEqual(['contextual', 'interview', 'functions']);
+    ).toEqual(['contextual', 'interview-attributes', 'interview-functions']);
   });
 });
 

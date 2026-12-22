@@ -9,22 +9,8 @@ import VariablePickerList from '../VariablePickerList.tsx';
 const NODE = { id: 'node', label: 'Node' };
 const PARTICIPANT = { id: 'ego', label: 'Participant' };
 
-/** An Insert attribute menu's groups: a node's Label first, then the rest. */
+/** An Insert attribute menu's groups. */
 const GROUPS: readonly VariablePickerGroup[] = [
-  {
-    id: 'node-label',
-    label: 'Label',
-    labelHidden: true,
-    entity: NODE,
-    ordered: true,
-    options: [
-      {
-        value: 'node_label',
-        label: 'Label',
-        description: 'Text shown on the node being placed',
-      },
-    ],
-  },
   {
     id: 'node-attributes',
     label: 'Attributes',
@@ -33,6 +19,19 @@ const GROUPS: readonly VariablePickerGroup[] = [
     options: [
       { value: 'node-name', label: 'name', type: 'text' },
       { value: 'node-age', label: 'age', type: 'number' },
+    ],
+  },
+  {
+    id: 'node-dynamic',
+    label: 'Dynamic attributes',
+    entity: NODE,
+    ordered: true,
+    options: [
+      {
+        value: 'node_label',
+        label: 'label',
+        description: 'Text shown on the node being placed',
+      },
     ],
   },
   {
@@ -62,21 +61,23 @@ const optionValues = () =>
     .map((option) => option.getAttribute('data-attribute-id'));
 
 describe('the attribute list', () => {
-  it('opens on the node’s label, highlighted, with what it is', async () => {
+  it('opens on the first option, highlighted', async () => {
     renderList();
     const [first] = screen.getAllByRole('option');
-    expect(first).toHaveAttribute('data-attribute-id', 'node_label');
-    expect(first).toHaveAccessibleDescription(
+    expect(first).toHaveAttribute('data-attribute-id', 'node-name');
+    await waitFor(() => expect(first).toHaveAttribute('data-highlighted'));
+  });
+
+  it('lists a node’s label under the heading Dynamic attributes, with what it is', () => {
+    renderList();
+    const label = within(
+      screen.getByRole('group', { name: 'Node, Dynamic attributes' }),
+    ).getByRole('option');
+    expect(label).toHaveAttribute('data-attribute-id', 'node_label');
+    expect(label).toHaveAccessibleDescription(
       expect.stringContaining('Text shown on the node being placed'),
     );
-    await waitFor(() => expect(first).toHaveAttribute('data-highlighted'));
-    // The Label's group is named for a screen reader but draws no subheading.
-    expect(
-      screen.getByRole('group', { name: 'Node, label' }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('Label', { selector: 'span.uppercase' })).toBe(
-      null,
-    );
+    expect(screen.getByText('Dynamic attributes')).toBeInTheDocument();
   });
 
   it('finds an option by its entity’s heading and its name together', async () => {

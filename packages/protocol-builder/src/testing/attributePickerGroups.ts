@@ -7,6 +7,7 @@ import {
 import {
   entityGroupMessages,
   entityHeading,
+  interviewHeading,
 } from '../fields/attributeGroups.ts';
 import type { VariablePickerOption } from '../fields/VariablePickerField.tsx';
 import type { VariablePickerGroup } from '../fields/VariablePickerList.tsx';
@@ -88,7 +89,8 @@ export function useAttributeGroups(): readonly VariablePickerGroup[] {
     },
     {
       id: 'interview',
-      label: intl.formatMessage(entityGroupMessages.interview),
+      label: intl.formatMessage(entityGroupMessages.functions),
+      entity: interviewHeading(intl),
       options: [{ value: 'now', label: 'Today’s date', type: 'datetime' }],
     },
   ];

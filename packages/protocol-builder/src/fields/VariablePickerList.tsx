@@ -58,12 +58,6 @@ import {
 export type VariablePickerGroup = Readonly<{
   id: string;
   label: string;
-  /**
-   * Whether `label` is only said by a screen reader, not drawn: the group of
-   * a node's label, which opens its entity's groups under the entity's own
-   * heading.
-   */
-  labelHidden?: boolean;
   options: readonly VariablePickerOption[];
   /**
    * The entity that the group is part of (the Insert attribute menu's
@@ -315,6 +309,20 @@ const ITEM_CLASSES = cx(
 );
 
 /**
+ * The heading of a top-level section of the list: an entity (Focal node,
+ * Participant), the interview, or a group that belongs to neither.
+ */
+const SECTION_HEADING_CLASSES =
+  'font-heading flex items-center gap-2 px-4 pt-2 pb-1 text-lg font-extrabold';
+
+/**
+ * The heading of a part of a section (Attributes, Dynamic attributes,
+ * Functions), and of the attributes that are not available here.
+ */
+const SUBSECTION_HEADING_CLASSES =
+  'px-4 py-1.5 text-xs font-semibold tracking-wide text-current/70 uppercase';
+
+/**
  * The link inside the invitation to make a first attribute.
  *
  * A tag inside the sentence rather than markup around a fragment of it, so a
@@ -385,7 +393,6 @@ type CreateState =
 type Section = Readonly<{
   id: string;
   label?: string;
-  labelHidden?: boolean;
   rows: readonly VariablePickerOption[];
   entity?: VariablePickerGroup['entity'];
   action?: VariablePickerGroup['action'];
@@ -526,9 +533,8 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       ...groups.map((group): Section => ({
         id: group.id,
         label: group.label,
-        ...(group.labelHidden === true && { labelHidden: true }),
-        // A group that belongs to no entity (Contextual attributes,
-        // Interview) is searched by its own heading in the same way.
+        // A group that belongs to no entity (Contextual attributes) is
+        // searched by its own heading in the same way.
         rows: filtered(
           group.options,
           group.ordered === true,
@@ -1012,11 +1018,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         </Fragment>
       );
     }
-    const subheading = section.labelHidden !== true && (
-      <span className="px-4 py-1.5 text-xs font-semibold tracking-wide text-current/70 uppercase">
-        {section.label}
-      </span>
-    );
     return (
       <Combobox.Group
         key={section.id}
@@ -1028,7 +1029,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         )}
       >
         {entity === undefined ? (
-          <Combobox.GroupLabel className="px-4 py-1.5 text-sm font-semibold text-current/70">
+          <Combobox.GroupLabel className={SECTION_HEADING_CLASSES}>
             {section.label}
           </Combobox.GroupLabel>
         ) : (
@@ -1046,18 +1047,20 @@ export default function VariablePickerList(props: VariablePickerListProps) {
               {opensEntity && (
                 <span
                   data-entity-heading={entity.id}
-                  className="flex items-center gap-2 px-4 pt-1.5 pb-0.5 text-sm font-semibold"
+                  className={SECTION_HEADING_CLASSES}
                 >
                   {entity.color !== undefined && (
                     <span
-                      className="size-2.5 shrink-0 rounded-full"
+                      className="size-3 shrink-0 rounded-full"
                       style={{ backgroundColor: entity.color }}
                     />
                   )}
                   {entity.label}
                 </span>
               )}
-              {subheading}
+              <span className={SUBSECTION_HEADING_CLASSES}>
+                {section.label}
+              </span>
             </div>
           </>
         )}
@@ -1161,7 +1164,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
                   drawnBefore && 'border-outline mt-2 border-t pt-2',
                 )}
               >
-                <Combobox.GroupLabel className="px-4 py-1.5 text-sm font-semibold text-current/70">
+                <Combobox.GroupLabel className={SUBSECTION_HEADING_CLASSES}>
                   {intl.formatMessage(words.unavailableHeading)}
                 </Combobox.GroupLabel>
                 {gathered.map(({ option, origin }) =>

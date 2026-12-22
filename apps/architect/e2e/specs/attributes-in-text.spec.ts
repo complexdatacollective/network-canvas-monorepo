@@ -86,7 +86,7 @@ test.describe('the Attribute menu', () => {
     // Typing the trigger opens the menu at the caret. It has one group for
     // each entity that the text can show: the participant's attributes, its
     // dynamic attributes and the functions read on it; the interview's
-    // attributes; and the functions that are about no entity. No node is in
+    // attributes and the functions that are about no entity. No node is in
     // context on an Information stage, so no node type's attribute is listed.
     await page.keyboard.type('{');
     await expect(attributes.menu()).toBeVisible();
@@ -104,15 +104,14 @@ test.describe('the Attribute menu', () => {
       attributes.menuGroup('Participant, Functions').getByRole('option'),
       ['First letters (attribute, how many)', 'Initials (attribute)'],
     );
-    await expectNames(attributes.menuGroup('Interview').getByRole('option'), [
-      'Interview ID',
-      'Protocol name',
-      'Interview language',
-    ]);
-    await expectNames(attributes.menuGroup('Functions').getByRole('option'), [
-      'Number of nodes (node type)',
-      'Today’s date',
-    ]);
+    await expectNames(
+      attributes.menuGroup('Interview, Attributes').getByRole('option'),
+      ['Interview ID', 'Protocol name', 'Interview language'],
+    );
+    await expectNames(
+      attributes.menuGroup('Interview, Functions').getByRole('option'),
+      ['Number of nodes (node type)', 'Today’s date'],
+    );
     await expect(attributes.menuOptions()).toHaveCount(11);
     await expect(
       attributes.menu().getByRole('option', { name: /nickname/ }),

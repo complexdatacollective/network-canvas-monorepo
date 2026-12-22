@@ -151,7 +151,7 @@ function EntityGroupsHarness() {
       label: 'Dynamic attributes',
       entity: node,
       ordered: true,
-      options: [{ value: 'node_label', label: 'Label' }],
+      options: [{ value: 'node_label', label: 'label' }],
       action: {
         label: 'Create dynamic attribute',
         description:
@@ -170,8 +170,9 @@ function EntityGroupsHarness() {
       ],
     },
     {
-      id: 'interview',
-      label: 'Interview',
+      id: 'interview-attributes',
+      label: 'Attributes',
+      entity: { id: 'interview', label: 'Interview' },
       ordered: true,
       options: [{ value: 'protocolName', label: 'Protocol name' }],
     },
@@ -232,7 +233,11 @@ export const GroupedByEntity: Story = {
     // names the group with all the text in a hidden label, hidden or not.
     // So the label contains the name alone, and not the drawn heading or
     // group name (which the testing library would leave out of the name).
-    for (const name of ['Node, Attributes', 'Node, Functions', 'Interview']) {
+    for (const name of [
+      'Node, Attributes',
+      'Node, Functions',
+      'Interview, Attributes',
+    ]) {
       const labelId = canvas
         .getByRole('group', { name })
         .getAttribute('aria-labelledby');
